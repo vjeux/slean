@@ -235,8 +235,8 @@ pub(crate) const TIER1: &[&str] = &[
     "slean-ir",
     // slean-ir's C entry points and `Lean.Dynlib`'s loading (spec 004 FR36).
     "slean-ir-capi",
-    // The runtime core: object layouts, the allocator, tasks, IO, the lean.h mirrors, libuv, the
-    // fork server, Win32 FFI (SAFETY.md tier 1).
+    // The runtime core: object layouts, the allocator, tasks, IO, the lean.h mirrors, libuv, Win32
+    // FFI (SAFETY.md tier 1).
     "slean-rt-core",
     // The .olean reader, writer, import maps and compactor (region mapping, object layouts).
     "slean-olean-abi",

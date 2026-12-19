@@ -38,7 +38,7 @@
 //! - **Instance closed terms and instance builders** (`instHashableName`, `Name.instBEq`, ...):
 //!   never as a Rust closure (`Closure::from_fn`, an external object). Reachable from Init's
 //!   environment, such an object cannot be compacted ("external objects cannot be compacted":
-//!   `--incr-save` snapshots, a fork server's frozen environment). The closed ones are their
+//!   `--incr-save` snapshots). The closed ones are their
 //!   modules' `lean_consts` constants, partial applications of their lambdas' symbols.
 //! - **No `.ir`** (spec 002 FR30, DEC-15): every Init and Std declaration Rust reaches is ported to
 //!   Rust here; nothing of Lean's compiled `.ir` stands in for it, linked or resolved at run time.

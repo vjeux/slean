@@ -265,19 +265,26 @@ impl Lsp {
             .collect()
     }
 
-    /// Whether every file worker forked from the server's worker zygote runs without transparent
-    /// huge pages (spec 042 FR6); `None` without one (stock Lean's server, or no /proc).
+    /// Whether the server's children (its session server, which holds the workers' sessions, and
+    /// the workers' shims) run without transparent huge pages (spec 042 FR6); `None` without a
+    /// session server (stock Lean's server, or no /proc).
     pub(crate) fn workers_without_thp(&self) -> Option<bool> {
         if !cfg!(target_os = "linux") {
             return None;
         }
-        let w = forked_workers(proc_table(), self.child.id());
-        (!w.is_empty()).then(|| w.iter().all(|w| !w.thp))
+        let w = workers_below(proc_table(), self.child.id());
+        w.iter()
+            .any(|w| w.session_server)
+            .then(|| w.iter().all(|w| !w.thp))
     }
 
-    /// The server's children (its file workers).
+    /// The server's file workers: its children but its session server, which serves them all and
+    /// ends with the server.
     pub(crate) fn workers(&self) -> usize {
-        children_of(self.child.id()).len()
+        children_of(self.child.id())
+            .iter()
+            .filter(|c| !c.session_server)
+            .count()
     }
 
     /// `shutdown` (its answer awaited), then `exit`: the server's exit status, once it has exited.
@@ -713,17 +720,19 @@ mod tests {
     }
 }
 
-/// A child process: its resident, peak resident and anonymous resident memory in KiB, and whether
-/// it may map transparent huge pages (`THP_enabled` of /proc's status; true where there is none).
+/// A child process: its resident, peak resident and anonymous resident memory in KiB, whether it
+/// may map transparent huge pages (`THP_enabled` of /proc's status; true where there is none), and
+/// whether it is the language server's session server (spec 044 FR23).
 pub(crate) struct Worker {
     pub rss_kib: u64,
     pub peak_kib: u64,
     pub anon_kib: u64,
     pub thp: bool,
+    pub session_server: bool,
 }
 
-/// The file workers below the process `pid` (the language server), with their memory: its
-/// children, where the server's worker zygote (spec 042 FR1) stands for the workers it forked.
+/// The processes below the process `pid` (the language server), with their memory: its children,
+/// its session server among them (spec 044 FR23), which holds the workers' sessions.
 /// On Linux from /proc (`VmRSS`, `VmHWM`, `RssAnon`; `/proc/PID/task/TID/children` needs a
 /// kernel option). Elsewhere (macOS, which has no /proc) from `ps -A -o pid=,ppid=,rss=`, whose
 /// resident size is the current one: the peak there is the resident size when asked.
@@ -740,12 +749,11 @@ pub(crate) fn children_of(pid: u32) -> Vec<Worker> {
     ps_children(&String::from_utf8_lossy(&o.stdout), pid)
 }
 
-/// A process as /proc shows it: its id, its parent's, whether its command line is the language
-/// server's worker zygote's (`--slean-worker-zygote`), and its memory.
+/// A process as /proc shows it: its id, its parent's, and its memory (whether its command line is
+/// the language server's session server's, `--slean-session-server`, among it).
 struct Proc {
     pid: u32,
     ppid: u32,
-    zygote: bool,
     mem: Worker,
 }
 
@@ -769,9 +777,6 @@ fn proc_table() -> Vec<Proc> {
         out.push(Proc {
             pid,
             ppid: field("PPid:") as u32,
-            zygote: cmdline
-                .split(|&b| b == 0)
-                .any(|a| a == b"--slean-worker-zygote"),
             mem: Worker {
                 rss_kib: field("VmRSS:"),
                 peak_kib: field("VmHWM:"),
@@ -780,37 +785,21 @@ fn proc_table() -> Vec<Proc> {
                     l.strip_prefix("THP_enabled:")
                         .is_some_and(|v| v.trim() == "0")
                 }),
+                session_server: cmdline
+                    .split(|&b| b == 0)
+                    .any(|a| a == b"--slean-session-server"),
             },
         });
     }
     out
 }
 
-/// The workers below `pid` in `procs` that its worker zygote forked.
-fn forked_workers(procs: Vec<Proc>, pid: u32) -> Vec<Worker> {
-    let zygotes: Vec<u32> = procs
-        .iter()
-        .filter(|p| p.ppid == pid && p.zygote)
-        .map(|p| p.pid)
-        .collect();
-    procs
-        .into_iter()
-        .filter(|p| zygotes.contains(&p.ppid))
-        .map(|p| p.mem)
-        .collect()
-}
-
-/// The workers below `pid` in `procs`: its children, but a worker zygote is not a worker: the
-/// workers it forked, its children (which keep its command line), are.
+/// The processes below `pid` in `procs`: its children (its file workers' shims and its session
+/// server, whose sessions they are), not theirs.
 fn workers_below(procs: Vec<Proc>, pid: u32) -> Vec<Worker> {
-    let zygotes: Vec<u32> = procs
-        .iter()
-        .filter(|p| p.ppid == pid && p.zygote)
-        .map(|p| p.pid)
-        .collect();
     procs
         .into_iter()
-        .filter(|p| (p.ppid == pid && !p.zygote) || zygotes.contains(&p.ppid))
+        .filter(|p| p.ppid == pid)
         .map(|p| p.mem)
         .collect()
 }
@@ -821,11 +810,13 @@ fn ps_children(ps: &str, pid: u32) -> Vec<Worker> {
         .filter_map(|l| {
             let mut w = l.split_whitespace().map(|v| v.parse::<u64>().ok());
             let (_child, ppid, rss) = (w.next()??, w.next()??, w.next()??);
+            // no session server off Linux (spec 044 FR23)
             (ppid == u64::from(pid)).then_some(Worker {
                 rss_kib: rss,
                 peak_kib: rss,
                 anon_kib: 0,
                 thp: true,
+                session_server: false,
             })
         })
         .collect()
@@ -835,35 +826,35 @@ fn ps_children(ps: &str, pid: u32) -> Vec<Worker> {
 mod children_tests {
     use super::*;
 
-    /// spec 004 FR29: the file workers the server's worker zygote forked are the ones measured,
-    /// though they keep its command line; the zygote itself and the workers' own children are not.
+    /// spec 004 FR29, spec 044 FR23: the language server's children are measured, its session
+    /// server among them (the workers' sessions live there), but the server is no worker; the
+    /// workers' own children are not measured.
     #[test]
-    fn the_workers_a_zygote_forked_are_measured() {
-        let p = |pid, ppid, zygote, rss_kib| Proc {
+    fn the_session_server_is_measured_but_is_no_worker() {
+        let p = |pid, ppid, session_server, rss_kib| Proc {
             pid,
             ppid,
-            zygote,
             mem: Worker {
                 rss_kib,
                 peak_kib: rss_kib,
                 anon_kib: rss_kib / 2,
                 thp: false,
+                session_server,
             },
         };
-        // The server 10: a worker stub 11, the zygote 12, its forked worker 13 (the zygote's
-        // command line) and that worker's child 14; 20 is another server's zygote.
+        // The server 10: a worker 11, its session server 12 and the worker's child 14; 20 is
+        // another server's session server.
         let procs = vec![
             p(10, 1, false, 100),
             p(11, 10, false, 20),
-            p(12, 10, true, 200),
-            p(13, 12, true, 1500),
-            p(14, 13, false, 7),
+            p(12, 10, true, 1500),
+            p(14, 11, false, 7),
             p(20, 1, true, 300),
-            p(21, 20, true, 900),
         ];
         let w = workers_below(procs, 10);
         assert_eq!(w.iter().map(|w| w.rss_kib).collect::<Vec<_>>(), [20, 1500]);
         assert_eq!(w.iter().map(|w| w.anon_kib).sum::<u64>(), 760);
+        assert_eq!(w.iter().filter(|w| !w.session_server).count(), 1);
     }
 
     /// spec 004 FR29: the file workers are found and measured without /proc (macOS): from `ps`,

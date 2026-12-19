@@ -153,12 +153,10 @@ pub fn native_imports(setup_file: &str) -> Vec<String> {
 }
 
 /// The file `SLEAN_INTERNAL_NATIVE_IMPORTS` names for a `lean` run: `names`, one per line, outside
-/// the build directory (which keeps Lake's files only), named after its contents and kept. The
-/// variable is part of the environment that names a run's fork server (spec 042 FR4): a file of
-/// its own for each run (as it was) gave each run a server of its own, and past a runtime
-/// directory's 2 servers each ran by itself, importing the Lean core again (bench-1.6.0's
-/// precompile-tactics, Dec 18: 12 modules importing one precompiled library, 15 `lean` at once,
-/// 21.5 GiB). Runs importing the same precompiled modules share the file, and so their server.
+/// the build directory (which keeps Lake's files only), named after its contents and kept: runs
+/// importing the same precompiled modules share the file (a file of its own for each run once
+/// left one per module run: bench-1.6.0's precompile-tactics, Dec 18, 12 modules importing one
+/// precompiled library).
 pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::PathBuf> {
     use std::hash::{Hash, Hasher};
     let text: String = names.iter().map(|n| format!("{n}\n")).collect();
@@ -197,8 +195,7 @@ mod tests {
         assert!(super::native_imports("/w/B.setup.json").is_empty());
         let f = super::write_native_imports(&super::native_imports("/w/A.setup.json")).unwrap();
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "Foo.Bar\nLib\n");
-        // spec 042 FR4: the same modules, the same file (and so the same fork server); others,
-        // another.
+        // the same modules, the same file; others, another.
         assert_eq!(
             super::write_native_imports(&["Foo.Bar".into(), "Lib".into()]).unwrap(),
             f

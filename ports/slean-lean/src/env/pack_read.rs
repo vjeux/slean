@@ -45,7 +45,7 @@ type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
 
 /// A pack open in this process and what was built of it: its rows' objects, persistent, by id.
 pub struct PackMat {
-    /// Its file: what its parts' regions are named after (spec 042 FR2's frozen imports check
+    /// Its file: what its parts' regions are named after (spec 011 FR32's kept imports check
     /// that it is the file they were built from).
     path: PathBuf,
     pack: Pack,
@@ -120,20 +120,9 @@ const DEFERRED_EXTS: [&str; 6] = [
 ];
 
 /// spec 017 FR59: the interpreter's IR declarations (`.ir` parts' `declMapExt` entries, read a
-/// module at a time by `findEnvDecl` through `getModuleIREntries`): deferred in a process that
-/// runs by itself (190 MB of an `import Lean`'s 971 MB of objects from the core's package pack),
-/// built ahead in one that forks the runs it serves ([`preload_file`]), whose forks share them.
+/// module at a time by `findEnvDecl` through `getModuleIREntries`): deferred, also when the parts
+/// are built ahead (190 MB of an `import Lean`'s 971 MB of objects from the core's package pack).
 const IR_EXT: &str = "Lean.IR.declMapExt";
-
-/// Whether this process builds parts ahead for the runs it forks ([`preload_file`]): its IR
-/// declarations are built with the parts, not deferred.
-static BUILDS_AHEAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Whether this process builds its parts' IR declarations with them ([`BUILDS_AHEAD`]): only one
-/// that builds parts ahead for the runs it forks ([`Preload::build`]).
-pub fn builds_ahead() -> bool {
-    BUILDS_AHEAD.load(std::sync::atomic::Ordering::Relaxed)
-}
 
 /// [`DEFERRED_EXTS`] as names.
 fn deferred_ext_names() -> Vec<Name> {
@@ -265,8 +254,8 @@ fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
     Some(arr)
 }
 
-/// A memo table: this thread's own ([`Lazy`]), or shared by a zygote's build threads
-/// ([`Shared`]).
+/// A memo table: this thread's own ([`Lazy`]), or shared by the threads building a large closure
+/// ahead ([`Shared`]).
 enum Table<T: lean_obj::Value> {
     Local(Lazy<T>),
     Shared(Arc<Shared<T>>),
@@ -321,7 +310,7 @@ impl<T: lean_obj::Value> Table<T> {
     }
 }
 
-/// spec 042 FR3: a memo table a zygote's build threads share, so a row the modules of several
+/// spec 017 FR58: a memo table the threads building a closure ahead share, so a row the modules of several
 /// threads reach is built once (each thread's own memo built Mathlib's shared rows once a thread:
 /// its parts took 23.5 GB on 8 threads, 7.9 GB on one). Its objects are persistent, which threads
 /// share without counting references; a row two threads build at once keeps the first one's.
@@ -543,7 +532,7 @@ impl AsRef<[u8]> for Mapped {
 }
 
 /// The mapping of the pack file at `path`, shared by the threads that open it while one holds it
-/// (each mapping's pages count in the process's resident memory: the zygote's 8 build threads
+/// (each mapping's pages count in the process's resident memory: 8 threads building a closure ahead
 /// mapping Mathlib's package pack each peaked at 32.8 GB resident, 9.0 GB once they ended); a file
 /// replaced since it was mapped (another inode, size or time) is mapped again. In a process running
 /// sessions a mapping outlives the packs holding it (spec 044 FR22): the next sessions map the same
@@ -773,8 +762,8 @@ impl PackMat {
                     LArray::from_vec(extra),
                     LArray::from_obj(entries),
                 );
-                // Named after the pack: the file it was built from, whose identity a frozen import
-                // checks (spec 042 FR2). A region of no bytes: nothing mapped, nothing to free
+                // Named after the pack: the file it was built from, whose identity a kept import
+                // checks (spec 011 FR32). A region of no bytes: nothing mapped, nothing to free
                 // (slean-olean-abi's `CompactedRegion.free` leaves one alone).
                 let file = FilePath::mk(LString::new(&self.path.to_string_lossy()));
                 let region = CompactedRegion::mk(
@@ -1190,9 +1179,8 @@ impl Builder<'_> {
             return Ok(d);
         }
         let mut d = false;
-        let ahead = BUILDS_AHEAD.load(std::sync::atomic::Ordering::Relaxed);
-        for (want, s) in deferred_ext_names().into_iter().zip(DEFERRED_EXTS) {
-            if !(ahead && s == IR_EXT) && name_is(&self.tt, n, &want)? {
+        for want in deferred_ext_names() {
+            if name_is(&self.tt, n, &want)? {
                 d = true;
                 break;
             }
@@ -1777,14 +1765,14 @@ impl Builder<'_> {
     }
 }
 
-/// spec 017 FR54, spec 042 FR3: the parts built from packs in this process, persistent, by pack
-/// (its content id, as [`PackMat::open`] keeps packs: the one pack a CDN install links into each
+/// spec 017 FR54, FR58: the parts built from packs in this process, persistent, by pack (its
+/// content id, as [`PackMat::open`] keeps packs: the one pack a CDN install links into each
 /// package's directory is found through whichever link a reader names), module row and chain
-/// (data or IR): a later import in the process (a Lake worker's next module, a REPL's next
-/// command) reads them instead of building them again, and so do the workers the zygote forks
-/// after building them ahead ([`preload_file`]), whose walk finds a module through the first
-/// search-path directory holding it where Lake's `--setup` names its package's link (keyed by
-/// path, every part `lake build` read missed: 18 s of a 24 s file importing Mathlib).
+/// (data or IR): a later import in the process (a session's, a Lake worker's next module, a REPL's
+/// next command) reads them instead of building them again, also after building them ahead
+/// ([`preload_imports`]), whose walk finds a module through the first search-path directory
+/// holding it where Lake's `--setup` names its package's link (keyed by path, every part
+/// `lake build` read missed: 18 s of a 24 s file importing Mathlib).
 type Preloaded = HashMap<([u8; 32], u32, bool), lean_obj::Persistent<Parts>>;
 
 fn preloaded() -> &'static std::sync::Mutex<Preloaded> {
@@ -1813,7 +1801,7 @@ fn preloaded_parts(id: [u8; 32], row: u32, ir: bool, limit: usize) -> Option<Par
     Some(LArray::from_vec(p.iter().take(limit).cloned().collect()))
 }
 
-/// Keeps `parts` (all of the module's chain) for later workers, persistent.
+/// Keeps `parts` (all of the module's chain) for later imports, persistent.
 fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts) {
     parts.as_obj().mark_persistent();
     if let Some(p) = lean_obj::Persistent::of(parts) {
@@ -1824,20 +1812,9 @@ fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts) {
     }
 }
 
-/// spec 042 FR3, spec 017 DEC-9: in the worker zygote, before it forks the worker of `file`, the
-/// parts of every module of the file's import closure that a pack holds, built and kept
-/// persistent (pure data: no environment is made and no initializer runs), so that the worker and
-/// every later one read them instead of building them; the number of modules built. The closure
-/// is found first (each module's pack and imports, on this thread: the search path is the
-/// process's), then its modules built on scoped threads, all joined before this returns (the
-/// zygote forks only a single-threaded process).
-pub fn preload_file(file: &Path) -> Result<usize, IoError> {
-    plan_file(file)?.build()
-}
-
-/// spec 042 FR3: the modules of a file's import closure whose parts [`preload_file`] builds, found
-/// (on this thread, nothing built) by [`plan_file`] and built by [`Preload::build`]: a fork
-/// server's pristine zygote answers a run between the two when they are few.
+/// spec 017 FR58: the modules of an import's closure whose parts [`preload_imports`] builds, found
+/// (on this thread, nothing built) by [`plan_imports`] and built by [`Preload::build`] (spec 017
+/// FR59: their IR declarations stay deferred).
 #[derive(Default)]
 pub struct Preload {
     /// (pack, module row) of each module a pack holds, not built yet.
@@ -1850,32 +1827,14 @@ pub struct Preload {
 /// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
 static PRELOADED: std::sync::Mutex<Vec<Vec<String>>> = std::sync::Mutex::new(Vec::new());
 
-/// spec 042 FR3: [`preload_file`]'s closure of `file`'s imports, nothing built yet.
-pub fn plan_file(file: &Path) -> Result<Preload, IoError> {
-    let text = std::fs::read_to_string(file).map_err(|e| fail(file, &e))?;
-    let header = crate::elab::parse_imports_fast::parse_imports_prime(
-        LString::new(&text),
-        LString::new(&file.to_string_lossy()),
-    )?;
-    crate::data::util::path::init_search_path_internal()?;
-    use lean_types::lean::setup::{ImportApi as _, ModuleHeaderApi as _};
-    plan_imports(
-        header
-            .imports()
-            .iter()
-            .map(|i| i.module().clone())
-            .collect(),
-    )
-}
-
-/// spec 042 FR3, spec 017 FR58: [`preload_file`] of the modules `imports` (and `Init`), the
-/// search path already set: the parts of their closure's modules a pack holds, built ahead (a
-/// large closure on threads sharing each pack's memo) and kept for the import that reads them.
+/// spec 017 FR58: the modules `imports` (and `Init`), the search path already set: the parts of
+/// their closure's modules a pack holds, built ahead (a large closure on threads sharing each
+/// pack's memo) and kept for the import that reads them.
 pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
-    plan_imports(imports)?.build_here()
+    plan_imports(imports)?.build()
 }
 
-/// spec 042 FR3: [`preload_imports`]'s closure of `imports` (and `Init`), nothing built yet.
+/// spec 017 FR58: [`preload_imports`]'s closure of `imports` (and `Init`), nothing built yet.
 pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
     let mut todo = imports;
     // A header whose imports were built ahead already in this process (with the same search
@@ -1964,14 +1923,6 @@ impl Preload {
     /// Builds the parts of its modules (a large closure on threads sharing each pack's memo) and
     /// keeps them for the import that reads them: the number of modules built.
     pub fn build(self) -> Result<usize, IoError> {
-        BUILDS_AHEAD.store(true, std::sync::atomic::Ordering::Relaxed);
-        self.build_here()
-    }
-
-    /// [`Preload::build`] for this process's own import (FR58's, [`preload_imports`]): its
-    /// interpreter's IR declarations stay deferred (spec 017 FR59), as in any process that forks
-    /// no runs to share them.
-    pub fn build_here(self) -> Result<usize, IoError> {
         let Preload { jobs, done_key } = self;
         let Some(done_key) = done_key else {
             return Ok(0);
@@ -2126,7 +2077,6 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
     // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo` by
     // `content_id`; cap extra helper threads globally so concurrent sessions cooperate via
     // `try_claim_part` instead of multiplying threads and glibc arenas.
-    let before = task_count();
     let total_threads = std::thread::available_parallelism()
         .map_or(1, |p| p.get())
         .clamp(1, 8)
@@ -2170,15 +2120,6 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
             run_worker(false);
         });
         drop(helpers);
-        // A joined thread leaves the process a little after `join` returns (its task exits after it
-        // clears its id): the zygote forks only once they are gone (`fork_runtime` refuses a
-        // process with other threads, and the worker would then import by itself).
-        for _ in 0..400 {
-            if task_count() <= before {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
     } else {
         run_worker(false);
     }
@@ -2192,47 +2133,11 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
     Ok(n)
 }
 
-/// spec 042 FR4: the names of the modules the header of `file` imports, sorted: what a fork
-/// server's import parent serves; `None` when the header cannot be read.
-pub fn header_key(file: &Path) -> Option<Vec<String>> {
-    use lean_types::lean::setup::{ImportApi as _, ModuleHeaderApi as _};
-    let text = std::fs::read_to_string(file).ok()?;
-    let header = crate::elab::parse_imports_fast::parse_imports_prime(
-        LString::new(&text),
-        LString::new(&file.to_string_lossy()),
-    )
-    .ok()?;
-    let mut key: Vec<String> = header
-        .imports()
-        .iter()
-        .filter_map(|i| crate::env::native_slean::dotted(i.module()))
-        .collect();
-    key.sort();
-    Some(key)
-}
-
-/// spec 042 FR4: whether this process built the parts of every module `imports` names (a header's
-/// [`header_key`]) as a walk of [`preload_file`] found it in a pack: a closure is built whole, so
-/// a header whose direct imports were built lacks no part (but of a pack replaced since, which
-/// the next walk finds).
-pub fn imports_built(imports: &[String]) -> bool {
-    WALKED.with(|w| {
-        let w = w.borrow();
-        imports.iter().all(|m| {
-            w.get(m).is_some_and(|x| {
-                pack_id(&x.path)
-                    .and_then(|id| preloaded_parts(id, x.row, false, 0))
-                    .is_some()
-            })
-        })
-    })
-}
-
-/// The most modules [`preload_file`] builds on its own thread; more are built on threads of their
+/// The most modules [`preload_imports`] builds on its own thread; more are built on threads of their
 /// own (a first request's whole closure: Mathlib's 9,000 modules in 6 s on 8 threads).
 const ON_THIS_THREAD: usize = 512;
 
-/// What a walk of [`preload_file`] learned of a module held by a pack: the pack, its content id
+/// What a walk of [`preload_imports`] learned of a module held by a pack: the pack, its content id
 /// then, the module's row and the modules it imports.
 #[derive(Clone)]
 struct Walked {
@@ -2243,17 +2148,13 @@ struct Walked {
 }
 
 thread_local! {
-    /// spec 042 FR3: the modules earlier walks found in packs, by name: a fork server's later
-    /// requests (a Lake worker's restarts, each with another module's header) walk again only
-    /// the modules they add.
+    /// spec 017 FR58: the modules earlier walks found in packs, by name: the process's later
+    /// imports (a session's, each with another module's header) walk again only the modules they
+    /// add.
     static WALKED: std::cell::RefCell<HashMap<String, Walked>> = Default::default();
 }
 
 /// The number of the process's threads (`/proc/self/task`), 1 where it cannot be read.
-fn task_count() -> usize {
-    std::fs::read_dir("/proc/self/task").map_or(1, |d| d.count())
-}
-
 /// The pack holding module `m` whose `.olean` path is `olean`, and its module row: its own `.slean`
 /// beside the `.olean` when there is no `.olean` file, else a package pack of the search-path
 /// directory its root resolves to (spec 017 FR54, DEC-12's order).
@@ -2306,8 +2207,8 @@ pub fn open_packs() -> usize {
     OPEN.with(|o| o.borrow().len())
 }
 
-/// spec 017 FR54: drops this thread's open packs (an import that has read every part, a
-/// zygote's build thread at its end): their memos, whose objects stay alive through the parts
+/// spec 017 FR54: drops this thread's open packs (an import that has read every part, a thread
+/// building a closure ahead at its end): their memos, whose objects stay alive through the parts
 /// that hold them (kept for the process's later imports), and their mappings.
 pub fn release_open() {
     OPEN_AT.with(|o| o.borrow_mut().clear());

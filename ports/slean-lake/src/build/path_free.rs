@@ -1,8 +1,8 @@
 //! spec 031 FR105: whether a module's build is path-independent, so that Lake's artifact cache
 //! may hold its outputs for the package's other checkouts and worktrees. Three conditions:
 //! - its run observed nothing of the workspace (slean-rt-core's `observe`, armed by
-//!   `SLEAN_INTERNAL_OBSERVE` in the run, wherever it runs: forked from the fork server, in a lake
-//!   worker or by itself: no current directory, no value naming the workspace, no process
+//!   `SLEAN_INTERNAL_OBSERVE` in the run, wherever it runs: a session of the session server or of a
+//!   lake worker, or by itself: no current directory, no value naming the workspace, no process
 //!   spawned);
 //! - its log holds nothing above trace level (a module restored from the cache replays no log, as
 //!   in stock Lake);

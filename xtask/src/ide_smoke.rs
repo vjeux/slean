@@ -340,8 +340,8 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
         if mib > max_rss_mib {
             return Err(format!("peak RSS {mib} MiB over {max_rss_mib} MiB"));
         }
-        // spec 042 FR6: forked from the language server's zygote, it maps no transparent huge
-        // page (Linux, where its status tells; stock Lean's worker may).
+        // spec 042 FR6: a session of the language server's session server, it maps no
+        // transparent huge page (Linux, where its status tells; stock Lean's worker may).
         if lsp.workers_without_thp() == Some(false) {
             return Err("the file worker may map transparent huge pages".into());
         }
@@ -1109,11 +1109,11 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             Ok("the import's module data lists its extensions in its own modules' order".into())
         },
     );
-    // spec 011 FR32's covering rule, spec 042 FR2: the language server's worker for a file whose
-    // imports lack a module whose initializers ran in the zygote (for an earlier file's import, which
-    // the zygote made too) runs fresh. `UseRef` imports only `RefBase`, whose `initialize` makes an
-    // `IO.Ref`; after `MRef` (importing `RefDecl`, whose `initialize` pushes to it) was checked, it
-    // still finds it empty, as alone. Red first: "leaked: #[1]".
+    // spec 044 FR3, FR5, FR23: the language server's workers are sessions of one session server, a
+    // worker's initializers its session's: a file whose imports lack a module whose initializers ran
+    // in another worker sees none of what they did. `UseRef` imports only `RefBase`, whose
+    // `initialize` makes an `IO.Ref`; after `MRef` (importing `RefDecl`, whose `initialize` pushes to
+    // it) was checked, it still finds it empty, as alone. Red first: "leaked: #[1]".
     step(
         &mut steps,
         "env: a smaller closure in the language server",
@@ -1143,8 +1143,6 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
                     wait_version(&mut lsp, &uri, 1, timeout, &mut diags)
                 };
                 check("MRef.lean", REF_M)?;
-                // The zygote makes `MRef`'s import after its worker did.
-                std::thread::sleep(Duration::from_secs(3));
                 check("UseRef.lean", REF_USE)
             })();
             let _ = lsp.shutdown(Duration::from_secs(5));
@@ -1153,7 +1151,7 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             if errors != 0 {
                 return Err(format!("UseRef.lean after MRef.lean: {d}"));
             }
-            Ok("a file importing fewer modules than the zygote's checked fresh".into())
+            Ok("a file importing fewer modules than another worker's saw none of their initializers".into())
         },
     );
     // spec 011 FR32: a REPL session's scope is the session, as in the reference REPL's one process:

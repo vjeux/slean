@@ -1112,33 +1112,6 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
     }
 }
 
-/// spec 010 FR27: `fork(2)` with this allocator's process-wide locks held across it, so that the
-/// child, in which only the calling thread lives on, finds none of them held forever by a thread
-/// that is gone. The child allocates from the calling thread's heap (its own copy); blocks of other
-/// threads' heaps it frees are only ever pushed onto their pages' remote lists.
-///
-/// # Safety
-/// As `fork` in a multi-threaded process: until it exits, the child must not wait for anything
-/// another thread of the parent may have held at the fork (a lock of another library, a task).
-#[cfg(all(unix, feature = "runtime"))]
-pub unsafe fn fork_with_allocator() -> libc::pid_t {
-    let abandoned = ABANDONED.lock();
-    let segments = SEGMENTS.lock();
-    let pool = SEGMENT_POOL.lock();
-    // SAFETY: the caller's contract; the locks this allocator takes are held, and released on both
-    // sides below (the child's copies are its own).
-    let pid = unsafe { libc::fork() };
-    drop(pool);
-    drop(segments);
-    drop(abandoned);
-    if pid == 0 {
-        // spec 010 FR49: while the child has one thread, its descriptor table is sized as the
-        // driver sizes a new process's (a fork copies only what the open descriptors need).
-        crate::init::reserve_fd_table();
-    }
-    pid
-}
-
 /// spec 010 FR16: gives back what the calling thread's heap holds and no longer uses: the blocks
 /// other threads freed into it (which only its thread collects, as it allocates), its empty pages,
 /// and its empty segments, which any thread's heap takes before mapping new ones. For threads that

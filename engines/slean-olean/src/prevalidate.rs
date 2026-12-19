@@ -28,13 +28,6 @@ static VALIDATOR: OnceLock<Validator> = OnceLock::new();
 /// The import walk's search path, its directories in order ([`set_search_path`]).
 static ROOTS: OnceLock<Vec<std::path::PathBuf>> = OnceLock::new();
 static WALKS: AtomicU64 = AtomicU64::new(0);
-static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// No validation on worker threads in this process from now on (the language server's worker
-/// zygote, which must stay single-threaded to fork: spec 042 FR2): an import validates its files as it reads them.
-pub fn disable() {
-    DISABLED.store(true, Ordering::Relaxed);
-}
 
 /// spec 017 FR28: the search path the import walk finds module files on, its directories in order
 /// (made once, by the first registration): where the workers find the files of the modules each
@@ -264,7 +257,7 @@ fn enqueue(chains: Vec<Vec<String>>) {
 /// process, by its first file), when a validator is registered. The workers, idle when the queue
 /// is empty, live as long as the process.
 pub fn submit(chains: Vec<Vec<String>>) {
-    if VALIDATOR.get().is_none() || DISABLED.load(Ordering::Relaxed) {
+    if VALIDATOR.get().is_none() {
         return;
     }
     enqueue(chains);

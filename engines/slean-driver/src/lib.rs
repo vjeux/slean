@@ -28,18 +28,15 @@ mod build_cli;
 /// slean-lean's port at startup.
 mod cadical_search;
 mod export;
-/// spec 042 FR4: the per-user fork server of `lean FILE.lean` runs.
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-mod fork_server;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
-mod replicas;
+/// spec 044 FR23: the session server of `lean FILE.lean` runs and the language server's workers.
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+mod session_server;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_decline;
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-mod worker_zygote;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
 mod tools;
@@ -174,8 +171,8 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
 pub fn main() {
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it
-    // starts (its worker zygote, the workers forked from it, their shims; the flag is inherited)
-    // map no transparent huge page.
+    // starts (its session server, whose sessions the workers are, and the workers' shims; the
+    // flag is inherited) map no transparent huge page.
     #[cfg(target_os = "linux")]
     if std::env::args_os().nth(1).is_some_and(|a| a == "--server") {
         let _ = nix::sys::prctl::set_thp_disable(true);
@@ -327,15 +324,15 @@ pub fn main() {
         }
         _ => {}
     }
-    // spec 042 FR1: the language server's worker zygote, and a worker the watchdog started with
-    // its socket, which asks it for a forked worker (slean's runtime on Unix only).
+    // spec 044 FR23: the session server, which runs `lean FILE.lean` runs and the language
+    // server's workers as sessions of its process (slean's runtime on Linux only).
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-    if args.get(1).is_some_and(|a| a == worker_zygote::FLAG) {
+    if args.get(1).is_some_and(|a| a == session_server::FLAG) {
         let rest: Vec<String> = args[2..]
             .iter()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
-        std::process::exit(worker_zygote::main(&rest));
+        std::process::exit(session_server::main(&rest));
     }
     // spec 031 FR66: the worker slean's `lake build` runs its modules in.
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
@@ -348,18 +345,18 @@ pub fn main() {
             .iter()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
-        if let Some(code) = worker_zygote::shim(&rest) {
+        if let Some(code) = session_server::shim(&rest) {
             std::process::exit(code);
         }
     }
-    // spec 042 FR4: a run of a file, forked from the fork server of its environment.
+    // spec 044 FR23: a run of a file, a session of the session server of its environment.
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     {
         let rest: Vec<String> = args[1..]
             .iter()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
-        if let Some(code) = fork_server::client(&rest) {
+        if let Some(code) = session_server::client(&rest) {
             std::process::exit(code);
         }
     }
@@ -390,8 +387,8 @@ pub fn main() {
 }
 
 /// spec 017 DEC-8: `--no-proof-cache` turns the proof-term cache off (slean-elab's `proof_cache`,
-/// on by default) and leaves the command line: Lean's own option parsing never sees it (in a run
-/// forked from the fork server too, spec 042 FR4).
+/// on by default) and leaves the command line: Lean's own option parsing never sees it (a session
+/// server declines a run with it: the cache is the process's, spec 044 FR23).
 pub(crate) fn proof_cache_flag<S: AsRef<std::ffi::OsStr>>(args: Vec<S>) -> Vec<S> {
     if !args.iter().any(|a| a.as_ref() == "--no-proof-cache") {
         return args;

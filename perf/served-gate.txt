@@ -1,1 +1,0 @@
-12170791 retired user-space instructions of the forked run of `lean` on `import Lean` served from the fork server's import parent at 8bc8475f (cargo xtask startup --write-served; the landing gate allows +10%)

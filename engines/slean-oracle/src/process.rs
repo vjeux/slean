@@ -379,8 +379,8 @@ pub struct Usage {
     /// every run).
     #[serde(default)]
     pub load1: Option<f64>,
-    /// spec 004 FR49: the peak summed `Pss_Anon` (KiB) of the run's whole tree, the fork server
-    /// it started and the runs that served it included, when the run was watched ([`Spec::tree`]).
+    /// spec 004 FR49: the peak summed `Pss_Anon` (KiB) of the run's whole tree, the session server
+    /// it started included, when the run was watched ([`Spec::tree`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pss_anon_kb: Option<u64>,
 }
@@ -404,7 +404,7 @@ pub struct Spec {
     /// Count instructions and cycles with `perf stat -e instructions:u,cycles:u`.
     pub perf: bool,
     /// spec 004 FR49: watch the run's whole tree (Linux): a private `XDG_RUNTIME_DIR`, so that a
-    /// `lean` starts a fork server of its own (spec 042 FR4); the usage's CPU time then holds the
+    /// `lean` starts a session server of its own (spec 044 FR23); the usage's CPU time then holds the
     /// groups the run started, its `pss_anon_kb` the tree's peak; what it left running is ended.
     pub tree: bool,
     /// Run with this file as `/etc/hosts`: in a new user namespace (with the same user id) and
@@ -584,7 +584,7 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
             },
         });
     }
-    // spec 004 FR49: a watched run's own runtime directory, so that the fork server its `lean`
+    // spec 004 FR49: a watched run's own runtime directory, so that the session server its `lean`
     // starts is its own (a short path: a socket's holds at most 107 bytes).
     #[cfg(target_os = "linux")]
     let runtime = spec.tree.then(|| {

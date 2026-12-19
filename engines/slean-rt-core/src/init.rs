@@ -117,20 +117,6 @@ pub(crate) fn set_batch_elaboration(v: bool) {
     BATCH_ELABORATION.store(v, Ordering::Relaxed);
 }
 
-/// Whether `lean_main`'s own thread waits, blocked, for the thread it runs the shell on.
-static WAITING_MAIN_THREAD: AtomicBool = AtomicBool::new(false);
-
-/// spec 010 FR27: whether this process's main thread is blocked joining the thread that runs
-/// `lean_main`'s shell (it holds no lock while it waits).
-pub fn waiting_main_thread() -> bool {
-    WAITING_MAIN_THREAD.load(Ordering::Relaxed)
-}
-
-// set by `lean_main` (the `lean-lib` feature) and `lean_run_main`
-pub(crate) fn set_waiting_main_thread(v: bool) {
-    WAITING_MAIN_THREAD.store(v, Ordering::Relaxed);
-}
-
 /// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
 static THREAD_STACK_SIZE: AtomicUsize = AtomicUsize::new(1024 * 1024 * 1024);
 /// Extra space reserved on top of a requested stack size (`LEAN_STACK_BUFFER_SPACE`).
@@ -299,9 +285,6 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         return unsafe { main_fn(argc, argv) };
     }
     let args = SendPtr((main_fn, argv));
-    // spec 010 FR27: this thread only joins the stand-in, holding nothing, so a fork from the
-    // stand-in (`task::fork_runtime`: `repl --serve`, a fork server) counts it as a quiet thread
-    set_waiting_main_thread(true);
     let h = spawn_lean_thread(None, move || {
         let a = args;
         let _guard = crate::stack_overflow::StackGuard::new();
@@ -309,9 +292,7 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
     })
     .expect("failed to create thread");
-    let r = h.join();
-    set_waiting_main_thread(false);
-    match r {
+    match h.join() {
         Ok(r) => r.0,
         Err(e) => std::panic::resume_unwind(e),
     }

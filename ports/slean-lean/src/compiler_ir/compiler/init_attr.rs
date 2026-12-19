@@ -74,16 +74,6 @@ fn native_imports_of(file: Option<std::path::PathBuf>) -> std::collections::Hash
         .unwrap_or_default()
 }
 
-/// spec 042 FR4, spec 015 FR21: in a process the fork server forked for a run (or an import parent
-/// for a header's runs), the file of native imports that run's `SLEAN_INTERNAL_NATIVE_IMPORTS`
-/// names (`None`: it has none), before anything is imported: the variable is no part of the
-/// environment that names a server, so the server's own (its first run's) decides nothing. A
-/// process that already read its native imports keeps them (an import parent's runs share its
-/// import, and its header's native imports).
-pub fn set_native_imports(file: Option<&std::path::Path>) {
-    let _ = NATIVE_IMPORTS.set(native_imports_of(file.map(std::path::Path::to_path_buf)));
-}
-
 /// `Lean.getIOTypeArg` (private): `α` of `IO α`.
 pub fn get_io_type_arg(e: &Expr) -> Option<&Expr> {
     match e.view() {

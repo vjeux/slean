@@ -41,8 +41,7 @@ pub fn import_modules_persistent(
     )
 }
 
-/// [`import_modules_kept_core`], its environment then given to the import hook
-/// ([`set_import_hook`]), once.
+/// [`import_modules_kept_core`], then a session's initializers (spec 044 FR5).
 pub(crate) fn import_modules_kept(
     imports: LArray<Import>,
     opts: Options,
@@ -63,29 +62,7 @@ pub(crate) fn import_modules_kept(
     {
         crate::compiler_ir::compiler::init_attr::run_init_attrs(env.clone(), opts)?;
     }
-    let hook = IMPORT_HOOK
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .take();
-    if let Some(hook) = hook {
-        hook(&env);
-    }
     Ok(env)
-}
-
-/// What a process does with the environment of its next import: a worker forked from the language
-/// server's zygote checks that its header's modules hold every module whose initializers ran in its
-/// process (spec 011 FR32's covering rule, spec 042 FR2).
-pub type ImportHook = Box<dyn FnOnce(&LeanEnvironment) + Send>;
-
-static IMPORT_HOOK: std::sync::Mutex<Option<ImportHook>> = std::sync::Mutex::new(None);
-
-/// spec 011 FR32: `hook` gets the environment of the next import this process makes through the
-/// environment loader, once.
-pub fn set_import_hook(hook: ImportHook) {
-    *IMPORT_HOOK
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(hook);
 }
 
 /// spec 011: `importModules (loadExts := true) imports opts trustLevel plugins leakEnv level arts`
@@ -120,7 +97,7 @@ fn import_modules_kept_core(
         crate::data::data::options::get_bool(&opts, &n, false)
     };
     let prof_opts = opts.clone();
-    // spec 011 FR32 Tier 1 (and spec 042 FR2): an import this process made already, unless a file
+    // spec 011 FR32 Tier 1: an import this process made already, unless a file
     // changed since; every import it makes is kept for the later ones
     let key = import_key(
         &imports,
@@ -155,17 +132,6 @@ fn import_modules_kept_core(
                 ));
             }
         }
-        let hook_args = PRELOAD_HOOK.get().map(|_| {
-            pack_import_args(
-                &imports,
-                &opts,
-                trust_level,
-                &plugins,
-                leak_env,
-                level,
-                &arts,
-            )
-        });
         // `withImporting x`: `try importingRef.set true; x finally importingRef.set false;
         // runInitializersRef.set false`
         let flag =
@@ -299,9 +265,6 @@ fn import_modules_kept_core(
                     // `Runtime.forget`: never freed, or freed with the session (spec 044 OQ2)
                     let _ = lean_types::externs::init::system::io::forget(s);
                     let _ = lean_types::externs::init::system::io::forget(st);
-                    if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
-                        hook(args);
-                    }
                     release_packs();
                     return Ok(env);
                 }
@@ -340,9 +303,6 @@ fn import_modules_kept_core(
             // imported (spec 044 OQ2)
             let _ = lean_types::externs::init::system::io::forget(s);
             let _ = lean_types::externs::init::system::io::forget(st);
-            if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
-                hook(args);
-            }
             release_packs();
             Ok(env)
         })();
@@ -1050,91 +1010,46 @@ pub fn print_import_srcs(input: LString, file_name: LOption<LString>) -> Result<
 }
 
 // ---------------------------------------------------------------------------------------------
-// spec 042 FR2: imports a language server's worker zygote made and froze.
+// spec 011 FR32 Tier 1: the imports a process made and kept.
 
-/// An import the worker zygote froze: its arguments' key, the environment, and its modules'
-/// files with their modification times then (a file changed since makes it stale).
+/// An import the process kept: its arguments' key, the environment, and its modules' files with
+/// their modification times then (a file changed since makes it stale).
 struct Frozen {
     key: u64,
     env: lean_obj::Shared<LeanEnvironment>,
     files: Vec<(Box<[u8]>, Option<slean_olean::archive::FileId>)>,
 }
 
-/// The zygote's frozen imports, newest last; inherited by the workers it forks.
+/// The process's kept imports, newest last.
 static FROZEN: std::sync::Mutex<Vec<Frozen>> = std::sync::Mutex::new(Vec::new());
 
 /// How many imports a process keeps (the oldest goes first; spec 011 FR32 Tier 1).
 const FROZEN_MAX: usize = 8;
 
-/// What a forked worker does with an import it made itself: asks the zygote to make it too.
-type PreloadHook = Box<dyn Fn(Obj) + Send + Sync>;
-
-static PRELOAD_HOOK: std::sync::OnceLock<PreloadHook> = std::sync::OnceLock::new();
-
-/// Whether this process is the worker zygote, or forked from it: set by [`preload_import`], so
-/// inherited by every process the zygote forks after its first import.
-static ZYGOTE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// spec 017 FR54: after an import of a process that runs by itself (every kept import, the
-/// header's included, not only `importModules`'), the packs it opened on this thread are let go of: their memos (a slot for every row the import reached, ~860 MB of tables
-/// after a by-itself `import Lean` from the core's package pack, against the 971 MB of objects the
-/// environment reaches) and their mappings; the parts built from them stay the environment's and
-/// the process's later imports'. The worker zygote and the processes it forks keep them: its
-/// next imports share their rows, and a forked process's memo is the zygote's pages, which
-/// freeing would copy.
+/// spec 017 FR54: after an import (every kept import, the header's included, not only
+/// `importModules`'), the packs it opened on this thread are let go of: their memos (a slot for
+/// every row the import reached, ~860 MB of tables after a by-itself `import Lean` from the core's
+/// package pack, against the 971 MB of objects the environment reaches) and their mappings; the
+/// parts built from them stay the environment's and the process's later imports'.
 pub fn release_packs() {
-    if PRELOAD_HOOK.get().is_none() && !ZYGOTE.load(std::sync::atomic::Ordering::Relaxed) {
-        crate::env::pack_read::release_open();
-        // the tables were Rust's, from glibc's arenas, which keep what is freed into them
-        slean_rt::alloc::trim_system_heap();
-        if slean_base::log("import-census").is_some() {
-            let anon = std::fs::read_to_string("/proc/self/status")
-                .ok()
-                .and_then(|s| {
-                    s.lines()
-                        .find(|l| l.starts_with("RssAnon:"))
-                        .map(|l| l.trim_start_matches("RssAnon:").trim().to_string())
-                })
-                .unwrap_or_default();
-            slean_base::logln!(
-                "import-census",
-                "after the packs' release: anonymous resident {anon}\n{}",
-                slean_rt::alloc::heap_stats()
-            );
-        }
+    crate::env::pack_read::release_open();
+    // the tables were Rust's, from glibc's arenas, which keep what is freed into them
+    slean_rt::alloc::trim_system_heap();
+    if slean_base::log("import-census").is_some() {
+        let anon = std::fs::read_to_string("/proc/self/status")
+            .ok()
+            .and_then(|s| {
+                s.lines()
+                    .find(|l| l.starts_with("RssAnon:"))
+                    .map(|l| l.trim_start_matches("RssAnon:").trim().to_string())
+            })
+            .unwrap_or_default();
+        slean_base::logln!(
+            "import-census",
+            "after the packs' release: anonymous resident {anon}\n{}",
+            slean_rt::alloc::heap_stats()
+        );
     }
-}
-
-/// spec 042 FR2: `hook` gets the arguments of every import this process makes itself, as one
-/// object for [`preload_import`] (a forked worker sends them to its zygote).
-pub fn set_preload_hook(hook: PreloadHook) {
-    let _ = PRELOAD_HOOK.set(hook);
-}
-
-/// [`import_modules_kept`]'s arguments as one object, [`preload_import`]'s.
-fn pack_import_args(
-    imports: &LArray<Import>,
-    opts: &Options,
-    trust_level: u32,
-    plugins: &LArray<Plugin>,
-    leak_env: bool,
-    level: u8,
-    arts: &Obj,
-) -> Obj {
-    Obj::new_ctor(
-        0,
-        [
-            imports.clone().into_obj(),
-            opts.clone().into_obj(),
-            Nat::small(trust_level as usize).into_obj(),
-            plugins.clone().into_obj(),
-            Obj::boxed(leak_env as usize),
-            Obj::boxed(level as usize),
-            arts.clone(),
-        ],
-        0,
-    )
-    .finish()
 }
 
 /// A key of an import's arguments: equal arguments give equal keys (a hash of their values).
@@ -1386,98 +1301,6 @@ pub fn fresh_realizations(env: LeanEnvironment) -> LeanEnvironment {
     );
     let ctx = RealizationContext::mk(ctx.env().clone(), ctx.opts().clone(), map.into_obj());
     env.with_import_realization_ctx_q(LOption::some(ctx))
-}
-
-/// spec 042 FR2: the names of the modules an import's arguments (`args`, [`set_preload_hook`]'s)
-/// import, dotted.
-pub fn import_args_modules(args: &Obj) -> Vec<String> {
-    use lean_types::lean::setup::ImportApi as _;
-    let Some(c) = args.ctor() else {
-        return Vec::new();
-    };
-    LArray::<Import>::from_obj(c.field(0).clone())
-        .iter()
-        .filter_map(|i| crate::env::native_slean::dotted(i.module()))
-        .collect()
-}
-
-/// spec 042 FR2: in the worker zygote, the import [`set_preload_hook`]'s `args` describe, made as
-/// the worker made it, the environment frozen (spec 010 FR26), and kept (the oldest of more than three dropped) for the workers forked afterwards,
-/// which take it instead of importing. `false` when it was kept already.
-pub fn preload_import(args: Obj) -> Result<bool, IoError> {
-    let c = args.ctor().expect("preload_import's arguments");
-    let imports = LArray::<Import>::from_obj(c.field(0).clone());
-    let opts = Options::from_obj(c.field(1).clone());
-    let trust_level = c.field(2).unbox().unwrap_or(0) as u32;
-    let plugins = LArray::<Plugin>::from_obj(c.field(3).clone());
-    let leak_env = c.field(4).unbox() == Some(1);
-    let level = c.field(5).unbox().unwrap_or(2) as u8;
-    let arts = c.field(6).clone();
-    let key = import_key(
-        &imports,
-        &opts,
-        trust_level,
-        &plugins,
-        leak_env,
-        level,
-        &arts,
-        &crate::data::util::path::search_path_dirs(),
-    );
-    if frozen_get(key).is_some() {
-        return Ok(false);
-    }
-    // spec 011 FR32: the zygote keeps one line of imports, each holding the modules of every one
-    // before it: an import whose modules lack one whose initializers ran here is not made (the
-    // workers forked afterwards would see what those initializers did; a worker importing it runs
-    // fresh), so that the workers whose imports cover the zygote's still share its imports.
-    let closure = import_closure(&imports, level, &arts)?;
-    if crate::compiler_ir::compiler::init_attr::foreign_inits(&|m| closure.contains(m)).is_some() {
-        return Ok(false);
-    }
-    ZYGOTE.store(true, std::sync::atomic::Ordering::Relaxed);
-    let env = import_modules_kept(imports, opts, trust_level, plugins, leak_env, level, arts)?;
-    // Its lazily imported states stay lazy: each worker computes the ones it reads (computing all
-    // of Mathlib's here would hold gigabytes no worker reads). Kept by the import (Tier 1).
-    env.as_obj().freeze_persistent();
-    Ok(true)
-}
-
-/// The modules an import of `imports` at `level` (with the artifacts `arts`) holds, by their names
-/// (`A.B`): `importModulesCore`'s walk of their files, without the import's initializers.
-fn import_closure(
-    imports: &LArray<Import>,
-    level: u8,
-    arts: &Obj,
-) -> Result<std::collections::HashSet<String>, IoError> {
-    use lean_types::lean::environment::ImportStateApi as _;
-    let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(
-        lean_types::lean::environment::ImportState::mk(
-            slean_rt::containers::HashMapExt::empty(),
-            LArray::new(),
-        ),
-    );
-    crate::env::module_data::import_modules_core(
-        imports,
-        lean_types::lean::environment::OLeanLevel::from_repr(level),
-        arts.clone(),
-        level < 2,
-        false,
-        &st,
-    )?;
-    let s = lean_types::externs::init::system::st::r_ref_get_(&st);
-    let names = s
-        .module_names()
-        .iter()
-        .map(|n| {
-            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), false)
-                .as_str()
-                .to_string()
-        })
-        .collect();
-    // The files' regions stay mapped for the import that follows, as the loader keeps its walk's.
-    std::mem::forget(s);
-    std::mem::forget(st);
-    Ok(names)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

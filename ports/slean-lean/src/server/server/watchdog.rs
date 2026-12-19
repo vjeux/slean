@@ -4613,35 +4613,35 @@ fn kill_child(
 }
 
 // ---------------------------------------------------------------------------------------------
-// spec 042 FR1: workers forked from a zygote.
+// spec 044 FR23: workers run as sessions of a session server.
 
-/// The worker zygote's socket, once started (`None`: workers are spawned as before).
-static WORKER_ZYGOTE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+/// The session server's socket, once started (`None`: workers are spawned as before).
+static SESSION_SERVER: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
 
-/// The environment the watchdog gives its workers: the worker zygote's socket in
-/// `SLEAN_INTERNAL_WORKER_ZYGOTE`, which makes `lean --worker` ask the zygote for a forked worker, once the
-/// zygote is started (on the first worker); nothing when it could not start (a build without
-/// slean's runtime rejects the option).
+/// The environment the watchdog gives its workers: the session server's socket in
+/// `SLEAN_INTERNAL_SESSION_SERVER`, which makes `lean --worker` run as a session of the server,
+/// once the server is started (on the first worker); nothing when it could not start (a build
+/// without slean's runtime rejects the option).
 fn worker_env(worker_path: &str) -> lean_obj::LArray<lean_types::Prod<LString, LOption<LString>>> {
     use lean_types::ProdApi as _;
-    match WORKER_ZYGOTE.get_or_init(|| start_worker_zygote(worker_path)) {
+    match SESSION_SERVER.get_or_init(|| start_session_server(worker_path)) {
         Some(sock) => lean_obj::LArray::from_vec(vec![lean_types::Prod::new(
-            LString::new("SLEAN_INTERNAL_WORKER_ZYGOTE"),
+            LString::new("SLEAN_INTERNAL_SESSION_SERVER"),
             LOption::some(LString::new(sock)),
         )]),
         None => lean_obj::LArray::new(),
     }
 }
 
-/// Starts `worker_path --slean-worker-zygote <socket>` and waits for its `ready` line: its socket,
-/// or `None` when it did not start.
+/// Starts `worker_path --slean-session-server <socket>`, which ends with the watchdog, and waits
+/// for its `ready` line: its socket, or `None` when it did not start.
 #[cfg(target_os = "linux")]
-fn start_worker_zygote(worker_path: &str) -> Option<String> {
+fn start_session_server(worker_path: &str) -> Option<String> {
     use std::io::BufRead as _;
     let sock =
-        std::env::temp_dir().join(format!("slean-worker-zygote-{}.sock", std::process::id()));
+        std::env::temp_dir().join(format!("slean-session-server-{}.sock", std::process::id()));
     let mut child = std::process::Command::new(worker_path)
-        .arg("--slean-worker-zygote")
+        .arg("--slean-session-server")
         .arg(&sock)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
@@ -4655,9 +4655,9 @@ fn start_worker_zygote(worker_path: &str) -> Option<String> {
     (line.trim() == "ready").then(|| sock.to_string_lossy().into_owned())
 }
 
-/// No zygote off Linux: workers are spawned as before.
+/// No session server off Linux: workers are spawned as before.
 #[cfg(not(target_os = "linux"))]
-fn start_worker_zygote(_worker_path: &str) -> Option<String> {
+fn start_session_server(_worker_path: &str) -> Option<String> {
     None
 }
 

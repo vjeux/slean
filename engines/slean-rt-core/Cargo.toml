@@ -70,8 +70,3 @@ slean-init = { path = "../../ports/slean-init" }
 # lean-obj's inline arithmetic call: the integration tests link them (`use slean_rt_std as _`).
 slean-rt = { path = "../slean-rt", features = ["abi"] }
 
-# spec 010 FR27: a fork from a quiet task manager, without the test harness's threads.
-[[test]]
-name = "fork_runtime"
-harness = false
-required-features = ["abi"]

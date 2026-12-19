@@ -5,24 +5,21 @@
 
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import | --write-served]
-      `lean` on an empty file, by itself (not through the fork server): the fewest retired
+pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
+      `lean` on an empty file, by itself (not through the session server): the fewest retired
       user-space instructions of 3 runs after 2 warm-up runs, against main's count in
       perf/startup-gate.txt; fails over +5% (the landing gate runs the same check). --write
       records the count there. Then `import Lean`, by itself too, against perf/import-gate.txt,
-      failing over +10%; --write-import
-      records that count alone. Then `import Lean` served by the fork server from its import
-      parent (runs 3 to 5 of a fork server of its own: the forked run's instructions:u, which the
-      zygote counts, spec 042 FR4) against perf/served-gate.txt, failing over +10%;
-      --write-served records that count alone. The baselines are the gate build's (the no-LTO `gate` profile the
-      gates and the lander build): another build's counts are reported, not judged, and not
-      written. BIN defaults to target/slean-toolchain/bin/lean.
+      failing over +10%; --write-import records that count alone. The baselines are the gate
+      build's (the no-LTO `gate` profile the gates and the lander build): another build's counts
+      are reported, not judged, and not written. BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
 /// spec 004 FR2: the environment of the measured runs: each `lean` runs by itself (spec 004
-/// FR48): since 45fd0fb9 (Dec 18) a `lean` asks the fork server by default, and the asking process
-/// retires 8 M instructions however much work it asks for (post-merge cycle 317: 0.008 G for both).
-pub const STARTUP_ENV: &[(&str, &str)] = &[crate::perf::NO_FORK_SERVER];
+/// FR48): a `lean` asks the session server by default (spec 044 FR23), and the asking process
+/// retires a few million instructions however much work it asks for (post-merge cycle 317:
+/// 0.008 G for both).
+pub const STARTUP_ENV: &[(&str, &str)] = &[crate::perf::NO_SESSION_SERVER];
 
 /// The allowed growth over main's count, in percent.
 pub const ALLOWED_PERCENT: f64 = 5.0;
@@ -149,24 +146,7 @@ pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
         || measure_import(slean),
         |m| import_verdict(m, ibase, iname),
     )?;
-    // spec 004 FR50: the served `import Lean`, measured again once over its allowance too.
-    let sname = if gate {
-        SERVED_GATE_BASELINE
-    } else {
-        "a gate build's"
-    };
-    let sbase = read(SERVED_GATE_BASELINE);
-    let first = measure_served(slean)?;
-    let served = match served_verdict(first, sbase, sname) {
-        Ok(line) => line,
-        Err(_) => served_verdict(measure_served(slean)?, sbase, sname).map(|line| {
-            format!(
-                "{line} (measured again: the first count, {:.3} G, was over)",
-                first.unwrap_or(0) as f64 / 1e9
-            )
-        })?,
-    };
-    Ok(format!("{empty}\n{import}\n{served}"))
+    Ok(format!("{empty}\n{import}"))
 }
 
 /// spec 004 FR2: a count over its allowance is measured once more, and only a second count over
@@ -236,114 +216,6 @@ pub fn measure_import(slean: &Path) -> Result<u64, String> {
     best.ok_or_else(|| "startup: no measured import run".into())
 }
 
-/// spec 004 FR50: the baseline of `import Lean` served by the fork server.
-pub const SERVED_GATE_BASELINE: &str = "perf/served-gate.txt";
-
-/// The allowed growth of the served `import Lean` over main's count, in percent.
-pub const ALLOWED_SERVED_PERCENT: f64 = 10.0;
-
-/// The served run's retired user-space instructions in a `SLEAN_LOG=zygote` text: the last
-/// `worker used ..., N instructions:u` line's N (spec 042 FR4; none where the machine counts no
-/// instructions).
-pub fn served_instructions(log: &str) -> Option<u64> {
-    log.lines()
-        .rev()
-        .filter(|l| l.contains("worker used"))
-        .find_map(|l| {
-            let (before, _) = l.rsplit_once(" instructions:u")?;
-            before.rsplit(' ').next()?.parse().ok()
-        })
-}
-
-/// spec 004 FR50: `import Lean` served by the fork server from its import parent: the forked
-/// run's retired user-space instructions, which the forking zygote counts and the shim logs
-/// (spec 042 FR4, `SLEAN_LOG=zygote`), the fewest of runs 3 to 5 of a fork server of its own
-/// (a private `XDG_RUNTIME_DIR`; the first run starts it, a header's later runs come from its
-/// import parent). `None` where the machine counts no instructions.
-pub fn measure_served(slean: &Path) -> Result<Option<u64>, String> {
-    let slean = &runnable(slean)?;
-    let dir = std::env::temp_dir().join(format!("slean-served-{}", std::process::id()));
-    // A short runtime directory: a socket's path holds at most 107 bytes.
-    let runtime = PathBuf::from(format!("/tmp/slean-served-{}", std::process::id()));
-    for d in [&dir, &runtime] {
-        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
-    }
-    let file = dir.join("import.lean");
-    std::fs::write(&file, "import Lean\n").map_err(|e| e.to_string())?;
-    // One log for every run: the environment names the server, so it must not change.
-    let log = dir.join("zygote.log");
-    let mut best: Option<u64> = None;
-    let mut counted = true;
-    let result = (|| {
-        for run in 0..5 {
-            let before = std::fs::metadata(&log).map_or(0, |m| m.len() as usize);
-            let o = std::process::Command::new(slean)
-                .arg(&file)
-                .env("XDG_RUNTIME_DIR", &runtime)
-                .env("SLEAN_LOG", format!("zygote={}", log.display()))
-                .env_remove(crate::perf::NO_FORK_SERVER.0)
-                .current_dir(&dir)
-                .output()
-                .map_err(|e| format!("startup: {}: {e}", slean.display()))?;
-            if !o.status.success() {
-                return Err(format!(
-                    "startup: served `{} import.lean` failed: {}",
-                    slean.display(),
-                    String::from_utf8_lossy(&o.stderr)
-                ));
-            }
-            let text = std::fs::read(&log).unwrap_or_default();
-            let new = String::from_utf8_lossy(text.get(before..).unwrap_or_default());
-            if run >= 2 {
-                match served_instructions(&new) {
-                    Some(n) => best = Some(best.map_or(n, |b| b.min(n))),
-                    None => counted = false,
-                }
-            }
-        }
-        Ok(())
-    })();
-    slean_oracle::tree::end(&runtime.join("slean"), &Default::default());
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_dir_all(&runtime);
-    result?;
-    Ok(best.filter(|_| counted))
-}
-
-/// The verdict on the served `import Lean` against its baseline: a line, or an error over the
-/// allowed growth (without a baseline, or a count, it only reports).
-pub fn served_verdict(
-    measured: Option<u64>,
-    baseline: Option<u64>,
-    name: &str,
-) -> Result<String, String> {
-    let Some(m) = measured else {
-        return Ok(
-            "startup: served `import Lean`: the fork server counted no instructions (no PMU here)"
-                .into(),
-        );
-    };
-    let Some(b) = baseline else {
-        return Ok(format!(
-            "startup: served `import Lean` retired {:.3} G instructions in its forked run (no baseline in {name})",
-            m as f64 / 1e9
-        ));
-    };
-    let pct = 100.0 * (m as f64 - b as f64) / b.max(1) as f64;
-    let line = format!(
-        "startup: served `import Lean` retired {:.3} G instructions in its forked run, {pct:+.1}% against main's {:.3} G ({name})",
-        m as f64 / 1e9,
-        b as f64 / 1e9
-    );
-    if pct > ALLOWED_SERVED_PERCENT {
-        Err(format!(
-            "{line}: over the allowed +{ALLOWED_SERVED_PERCENT}%. The fork server's run from its import parent got slower: compare `SLEAN_LOG=zygote lean import.lean` (third run on) with main's"
-        ))
-    } else {
-        Ok(line)
-    }
-}
-
 /// The verdict on `import Lean` against its baseline: a line, or an error over the
 /// allowed growth (without a baseline it only reports).
 pub fn import_verdict(measured: u64, baseline: Option<u64>, name: &str) -> Result<String, String> {
@@ -361,7 +233,7 @@ pub fn import_verdict(measured: u64, baseline: Option<u64>, name: &str) -> Resul
     );
     if pct > ALLOWED_IMPORT_PERCENT {
         Err(format!(
-            "{line}: over the allowed +{ALLOWED_IMPORT_PERCENT}%. The import path got slower: profile `SLEAN_INTERNAL_NO_FORK_SERVER=1 lean import.lean` against main's"
+            "{line}: over the allowed +{ALLOWED_IMPORT_PERCENT}%. The import path got slower: profile `SLEAN_INTERNAL_NO_SESSION_SERVER=1 lean import.lean` against main's"
         ))
     } else {
         Ok(line)
@@ -393,40 +265,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             || root.join("target/slean-toolchain/bin/lean"),
             PathBuf::from,
         );
-    let writing = args
-        .iter()
-        .any(|a| a == "--write" || a == "--write-import" || a == "--write-served");
+    let writing = args.iter().any(|a| a == "--write" || a == "--write-import");
     if writing && !gate_build(&slean) {
         return Err(format!(
             "startup: {} is not a gate build: the baselines are the gate profile's (`cargo xtask slean`'s default build, not --lto)",
             slean.display()
         ));
-    }
-    if args.iter().any(|a| a == "--write-served") {
-        // spec 004 FR50: records the served `import Lean` count alone.
-        let n = measure_served(&slean)?.ok_or(
-            "startup: the fork server counted no instructions here (no PMU): nothing to record",
-        )?;
-        let head = std::process::Command::new("git")
-            .args(["rev-parse", "--short=8", "HEAD"])
-            .current_dir(&root)
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-            .unwrap_or_default();
-        let path = root.join(SERVED_GATE_BASELINE);
-        std::fs::write(
-            &path,
-            format!(
-                "{n} retired user-space instructions of the forked run of `lean` on `import Lean` served from the fork server's import parent at {head} (cargo xtask startup --write-served; the landing gate allows +{ALLOWED_SERVED_PERCENT}%)\n"
-            ),
-        )
-        .map_err(|e| e.to_string())?;
-        println!(
-            "startup: served import {} G recorded in {}",
-            n as f64 / 1e9,
-            SERVED_GATE_BASELINE
-        );
-        return Ok(());
     }
     if args.iter().any(|a| a == "--write-import") {
         // spec 004 FR2: records the `import Lean` count alone (the empty file's
@@ -509,49 +353,11 @@ mod tests {
         );
     }
 
-    /// spec 004 FR50: the served run's count is the last `worker used` line's instructions:u in
-    /// the shim's zygote log; a line without one (no PMU) gives none.
-    #[test]
-    fn the_served_count_is_read_from_the_zygote_log() {
-        let log = "zygote: replica ready\n\
-                   worker used 0.410 s user, 0.050 s system, peak 512000 KB, 806000000 instructions:u\n\
-                   worker used 0.081 s user, 0.010 s system, peak 300000 KB, 85000000 instructions:u\n";
-        assert_eq!(served_instructions(log), Some(85_000_000));
-        assert_eq!(
-            served_instructions("worker used 0.081 s user, 0.010 s system, peak 300000 KB\n"),
-            None
-        );
-        assert_eq!(served_instructions(""), None);
-    }
-
-    /// spec 004 FR50: the served `import Lean` fails over +10% of main's count, reports without
-    /// a baseline, and only reports where the machine counts nothing (positive controls).
-    #[test]
-    fn the_served_import_fails_over_ten_percent() {
-        let name = SERVED_GATE_BASELINE;
-        assert!(served_verdict(Some(110_000_000), Some(100_000_000), name).is_ok());
-        let e = served_verdict(Some(111_000_000), Some(100_000_000), name).unwrap_err();
-        assert!(
-            e.contains("+11.0%") && e.contains("over the allowed +10%"),
-            "{e}"
-        );
-        assert!(
-            served_verdict(Some(1), None, name)
-                .unwrap()
-                .contains("no baseline")
-        );
-        assert!(
-            served_verdict(None, Some(1), name)
-                .unwrap()
-                .contains("no PMU")
-        );
-    }
-
     /// spec 004 FR2: both checks measure a `lean` that runs by itself, never the client of the
-    /// fork server (which retires 8 M instructions whatever it asks for).
+    /// session server (which retires a few million instructions whatever it asks for).
     #[test]
     fn startup_checks_measure_lean_by_itself() {
-        assert!(STARTUP_ENV.contains(&("SLEAN_INTERNAL_NO_FORK_SERVER", "1")));
+        assert!(STARTUP_ENV.contains(&("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")));
     }
 
     /// spec 004 FR2: the landing gate fails when `lean` on an empty file retires more than 5%

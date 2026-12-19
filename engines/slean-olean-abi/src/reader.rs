@@ -163,8 +163,8 @@ static SHARED_READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64
 static SHARING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// spec 011 FR32: this process's reads of unchanged files share their regions from now on: a
-/// process that imports several times (the REPL, verify-batch's worker, a persistent lake worker,
-/// the language server's zygote) calls it before its first import. A process that imports once
+/// process that imports several times (the REPL, verify-batch's worker, a lake worker, the session
+/// server) calls it before its first import. A process that imports once
 /// (`lean FILE`) reads each region file once and keeps no table (the startup gate: the table's
 /// bookkeeping cost about 22M instructions on an image-less `import Lean`, whose region files are
 /// each read once).
