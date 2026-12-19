@@ -744,11 +744,42 @@ struct Native {
 unsafe impl Send for Native {}
 unsafe impl Sync for Native {}
 
-/// Native symbol lookups, successes and failures (`g_native_symbol_cache`); native code is never
-/// unloaded once the interpreter runs.
-fn native_cache() -> &'static RwLock<FxMap<FnId, Option<Native>>> {
-    static C: OnceLock<RwLock<FxMap<FnId, Option<Native>>>> = OnceLock::new();
+/// Native symbol lookups, successes and failures (`g_native_symbol_cache`), by function id, read
+/// without a lock ([`FnSlots`]): 0 for none yet, 1 for a lookup that found nothing, else the
+/// address shifted left once and whether it is the boxed version (a symbol is never at address
+/// 0). Native code is never unloaded once the interpreter runs.
+fn native_cache() -> &'static FnSlots<std::sync::atomic::AtomicU64> {
+    static C: OnceLock<FnSlots<std::sync::atomic::AtomicU64>> = OnceLock::new();
     C.get_or_init(Default::default)
+}
+
+/// The lookup of `f` [`native_cache`] holds, if any.
+fn cached_native(f: FnId) -> Option<Option<Native>> {
+    let v = native_cache()
+        .get(f)?
+        .load(std::sync::atomic::Ordering::Acquire);
+    match v {
+        0 => None,
+        1 => Some(None),
+        v => Some(Some(Native {
+            addr: (v >> 1) as usize as *mut c_void,
+            boxed: v & 1 == 1,
+        })),
+    }
+}
+
+/// Records the lookup of `f` in [`native_cache`].
+fn cache_native(f: FnId, n: Option<Native>) {
+    let v = n.map_or(1, |n| ((n.addr as usize as u64) << 1) | u64::from(n.boxed));
+    if let Some(s) = native_cache().slot(f) {
+        s.store(v, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Held while a native symbol is looked up, so that each is looked up once.
+fn native_lookups() -> &'static std::sync::Mutex<()> {
+    static L: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    &L
 }
 
 /// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
@@ -1417,12 +1448,12 @@ impl Interp {
     /// The native code of `code`, called by the function `caller` (none at an entry point), if
     /// this process has it.
     fn resolve_native(&self, code: &Code, caller: Option<FnId>) -> Option<Native> {
-        crate::jit::aot::ensure_loaded();
-        if let Some(&n) = native_cache().read().unwrap().get(&code.id) {
+        if let Some(n) = cached_native(code.id) {
             return n;
         }
-        let mut cache = native_cache().write().unwrap();
-        if let Some(&n) = cache.get(&code.id) {
+        crate::jit::aot::ensure_loaded();
+        let mut lookups = native_lookups().lock().unwrap();
+        if let Some(n) = cached_native(code.id) {
             return n;
         }
         let mut r = None;
@@ -1479,7 +1510,7 @@ impl Interp {
         // which calls the extern's C function directly (outside the lock: compiling looks up
         // other symbols).
         if r.is_none() && code.is_extern && self.env.stock_links(&code.name) {
-            drop(cache);
+            drop(lookups);
             r = self.env.extern_boxed(code).map(|addr| Native {
                 addr: addr as *mut c_void,
                 boxed: true,
@@ -1487,8 +1518,8 @@ impl Interp {
             if r.is_some() {
                 missed = None;
             }
-            cache = native_cache().write().unwrap();
-            if let Some(&n) = cache.get(&code.id) {
+            lookups = native_lookups().lock().unwrap();
+            if let Some(n) = cached_native(code.id) {
                 return n;
             }
         }
@@ -1503,7 +1534,8 @@ impl Interp {
                 "interp",
             );
         }
-        cache.insert(code.id, r);
+        cache_native(code.id, r);
+        drop(lookups);
         r
     }
 

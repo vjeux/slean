@@ -63,10 +63,13 @@ fn str_bytes(s: &LObj) -> &[u8] {
 /// interpreter loads is looked up by its name). They are slean's own objects: a name object of an
 /// imported module's region is released with the region (`CompactedRegion.free`).
 fn name_obj(f: FnId) -> LName {
-    static C: OnceLock<RwLock<FxMap<FnId, Held<LName>>>> = OnceLock::new();
+    // By function id, read without a lock (spec 015 FR34: every lookup of a function the
+    // interpreter resolves asks for its name, from every thread).
+    static C: OnceLock<slean_ir::code::FnSlots<lean_obj::PersistentCell<LName>>> = OnceLock::new();
     let c = C.get_or_init(Default::default);
-    if let Some(n) = c.read().unwrap().get(&f) {
-        return n.0.clone();
+    let known = |g: FnId| c.get(g).and_then(|s| s.get()).map(|p| p.to_owned());
+    if let Some(n) = known(f) {
+        return n;
     }
     let name = name_of(f);
     let comps = name.comps();
@@ -75,13 +78,16 @@ fn name_obj(f: FnId) -> LName {
         .checked_sub(1)
         .filter(|&k| k > 0)
         .and_then(|k| slean_ir::code::interned(&Name::from_comps(comps[..k].to_vec())))
-        .and_then(|p| c.read().unwrap().get(&p).map(|h| h.0.clone()));
+        .and_then(known);
     let n = match parent {
         Some(p) => lean_name_from(p, &comps[comps.len() - 1..]),
         None => lean_name_from(Value::from_obj(LObj::boxed(0)), comps),
     };
-    c.write().unwrap().insert(f, Held(n.clone()));
-    n
+    // A scalar (the anonymous name) is persistent too.
+    match (c.slot(f), lean_obj::Persistent::of(&n)) {
+        (Some(s), Some(p)) => s.set(p).to_owned(),
+        _ => n,
+    }
 }
 
 /// A new persistent Lean `Name`: `base` (persistent, or anonymous) extended by `comps`. Lean's C++
