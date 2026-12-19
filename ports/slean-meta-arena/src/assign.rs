@@ -833,6 +833,48 @@ fn check_types_and_assign<C: ArenaCtx>(
     mvar: ExprId,
     v: ExprId,
 ) -> R<bool> {
+    if !C::defeq_tracing(chk) {
+        return check_types_and_assign_inner(chk, mvar, v);
+    }
+    let mty = chk
+        .ctx
+        .mctx()
+        .decl(mvar)
+        .map(|d| d.ty)
+        .unwrap_or_else(|| chk.st.mk_sort(slean_term::LevelId::ZERO));
+    let vty = crate::infer::infer_type(chk, v)
+        .unwrap_or_else(|_| chk.st.mk_sort(slean_term::LevelId::ZERO));
+    let mvar_ty = inst(chk, mty);
+    let val = inst(chk, v);
+    let val_ty = inst(chk, vty);
+    C::defeq_trace_push(
+        chk,
+        crate::trace::DefEqTraceEvent::CheckTypesEnter {
+            mvar,
+            mvar_ty,
+            val,
+            val_ty,
+        },
+    );
+    let r = check_types_and_assign_inner(chk, mvar, v);
+    let outcome = match &r {
+        Ok(true) => crate::synth::SynthTraceOutcome::Ok,
+        Ok(false) => crate::synth::SynthTraceOutcome::Fail,
+        Err(e) if crate::is_stuck(e) => crate::synth::SynthTraceOutcome::Stuck,
+        Err(_) => crate::synth::SynthTraceOutcome::Fail,
+    };
+    C::defeq_trace_push(
+        chk,
+        crate::trace::DefEqTraceEvent::CheckTypesExit { outcome },
+    );
+    r
+}
+
+fn check_types_and_assign_inner<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    mvar: ExprId,
+    v: ExprId,
+) -> R<bool> {
     if crate::tracing() {
         let (a, b) = (chk.pp(mvar), chk.pp(v));
         crate::trace(|| format!("  assign? {a} := {b}"));
@@ -981,6 +1023,16 @@ fn fo_approx<C: ArenaCtx>(
             return Ok(false);
         }
         v = head_beta(chk, v);
+        if C::defeq_tracing(chk) {
+            C::defeq_trace_push(
+                chk,
+                crate::trace::DefEqTraceEvent::FoApprox {
+                    mvar,
+                    args: args.to_vec(),
+                    val: v,
+                },
+            );
+        }
         if check_point(chk, |chk| fo_approx_aux(chk, mvar, args, v))? {
             return Ok(true);
         }
@@ -1105,6 +1157,16 @@ fn process_const_approx<C: ArenaCtx>(
     if num_scope_args != args.len() && !chk.ctx.config().const_approx {
         return Ok(false);
     }
+    if C::defeq_tracing(chk) {
+        C::defeq_trace_push(
+            chk,
+            crate::trace::DefEqTraceEvent::ConstApprox {
+                mvar,
+                args: args.to_vec(),
+                val: v,
+            },
+        );
+    }
     if pattern_prefix == 0 {
         return assign_const(chk, idx, mvar, args.len(), v);
     }
@@ -1210,8 +1272,24 @@ fn process_assignment_inner<C: ArenaCtx>(
     match check_assignment(chk, idx, mvar, &args, v)? {
         Checked::Fail => use_fo_approx(chk, idx, mvar, &args, args.len(), v0),
         Checked::Ok(v) => {
+            if C::defeq_tracing(chk) {
+                C::defeq_trace_push(
+                    chk,
+                    crate::trace::DefEqTraceEvent::BeforeMkLambda {
+                        mvar,
+                        args: args.clone(),
+                        val: v,
+                    },
+                );
+            }
             let v = mk_lambda_fvars_with_let_deps(chk, &args, v)?;
             if use_quasi && !crate::check::is_type_correct(chk, v)? {
+                if C::defeq_tracing(chk) {
+                    C::defeq_trace_push(
+                        chk,
+                        crate::trace::DefEqTraceEvent::AssignTypeError { mvar, val: v },
+                    );
+                }
                 return use_fo_approx(chk, idx, mvar, &args, args.len(), v0);
             }
             check_types_and_assign(chk, mvar, v)

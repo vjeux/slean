@@ -79,6 +79,38 @@ pub enum DefEqTraceEvent {
         /// Boolean or stuck outcome.
         outcome: SynthTraceOutcome,
     },
+    /// `trace[Meta.isDefEq.assign.beforeMkLambda] "{mvar} {args} := {val}"`.
+    BeforeMkLambda {
+        /// Head metavariable.
+        mvar: ExprId,
+        /// Pattern free-variable arguments.
+        args: Vec<ExprId>,
+        /// Checked value before `mkLambdaFVars`.
+        val: ExprId,
+    },
+    /// `trace[Meta.isDefEq.assign.typeError] "{mvar} := {val}"`.
+    AssignTypeError {
+        /// Head metavariable.
+        mvar: ExprId,
+        /// Candidate lambda value that failed `isTypeCorrect`.
+        val: ExprId,
+    },
+    /// `withTraceNodeBefore `Meta.isDefEq.assign.checkTypes` (`"({mvar} : {mvar_ty}) := ({val} : {val_ty})"`).
+    CheckTypesEnter {
+        /// Metavariable being assigned.
+        mvar: ExprId,
+        /// Metavariable's type.
+        mvar_ty: ExprId,
+        /// Candidate value.
+        val: ExprId,
+        /// Candidate value's type.
+        val_ty: ExprId,
+    },
+    /// Matching exit of [`DefEqTraceEvent::CheckTypesEnter`].
+    CheckTypesExit {
+        /// Boolean or stuck outcome.
+        outcome: SynthTraceOutcome,
+    },
     /// `trace[Meta.isDefEq.transparency] "raising transparency {from} → implicit"`.
     TransparencyBump {
         /// Transparency before raising to `Implicit`.
@@ -152,7 +184,18 @@ pub enum DefEqTraceEvent {
     HintCandExit {
         /// Whether the hint candidate succeeded.
         ok: bool,
+        /// Post-body instantiated left-hand term (for `withTraceNode`'s post-body header).
+        t: ExprId,
+        /// Post-body instantiated right-hand term.
+        s: ExprId,
     },
+    /// Local binders opened by `isDefEqBinding` (so inner traces print their user names).
+    BindingEnter {
+        /// `(local_fvar_id, binder_name, domain_type)`.
+        binders: Vec<(u32, NameId, ExprId)>,
+    },
+    /// Matching exit of [`DefEqTraceEvent::BindingEnter`].
+    BindingExit,
 }
 
 /// Unified chronological trace event stream for native `SynthInstance` + `isDefEq` + `isLevelDefEq`

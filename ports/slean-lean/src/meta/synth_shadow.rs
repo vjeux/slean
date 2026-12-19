@@ -44,6 +44,9 @@ crate::static_name! {
     TR_IS_DEF_EQ_UNFOLD_R = "Meta.isDefEq.delta.unfoldRight";
     TR_IS_DEF_EQ_UNFOLD_LR = "Meta.isDefEq.delta.unfoldLeftRight";
     TR_IS_DEF_EQ_ASSIGN = "Meta.isDefEq.assign";
+    TR_IS_DEF_EQ_BEFORE_MK_LAMBDA = "Meta.isDefEq.assign.beforeMkLambda";
+    TR_IS_DEF_EQ_TYPE_ERROR = "Meta.isDefEq.assign.typeError";
+    TR_IS_DEF_EQ_CHECK_TYPES = "Meta.isDefEq.assign.checkTypes";
     TR_IS_DEF_EQ_TRANSPARENCY = "Meta.isDefEq.transparency";
     TR_IS_DEF_EQ_STUCK = "Meta.isDefEq.stuck";
     TR_IS_DEF_EQ_STUCK_MVAR = "Meta.isDefEq.stuckMVar";
@@ -238,8 +241,22 @@ fn nested_stamp(
 }
 
 thread_local! {
-    static SYNTH_MEMO: std::cell::RefCell<Option<SynthMemo>> = const { std::cell::RefCell::new(None) };
+    static SYNTH_MEMO: std::cell::RefCell<Vec<SynthMemo>> = const { std::cell::RefCell::new(Vec::new()) };
     static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = const { std::cell::RefCell::new(None) };
+}
+
+fn take_synth_memo() -> Option<SynthMemo> {
+    SYNTH_MEMO.with(|m| m.try_borrow_mut().ok().and_then(|mut g| g.pop()))
+}
+
+fn put_synth_memo(memo: SynthMemo) {
+    let _ = SYNTH_MEMO.with(|m| {
+        m.try_borrow_mut().map(|mut g| {
+            if g.len() < 2 {
+                g.push(memo);
+            }
+        })
+    });
 }
 
 pub(super) fn decode_key(
@@ -739,6 +756,9 @@ impl SynthHost for MetaCtx {
     }
 
     fn record_instance(chk: &mut slean_meta_arena::Checker<'_, Self>, name: NameId) {
+        if chk.ctx.diag_on {
+            chk.ctx.diag_instances.borrow_mut().push(name);
+        }
         let s = state(chk);
         if s.diag {
             s.diag_instances.push(name);
@@ -746,14 +766,18 @@ impl SynthHost for MetaCtx {
     }
 
     fn tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.synth.as_ref().is_some_and(|s| s.tracing)
+        chk.ctx.synth_tracing || chk.ctx.synth.as_ref().is_some_and(|s| s.tracing)
     }
 
     fn trace_push(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ev: slean_meta_arena::synth::SynthTraceEvent,
     ) -> usize {
-        let v = &mut state(chk).trace;
+        let v = if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
+            dt
+        } else {
+            &mut state(chk).trace
+        };
         let idx = v.len();
         v.push(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev));
         idx
@@ -764,9 +788,12 @@ impl SynthHost for MetaCtx {
         idx: usize,
         f: impl FnOnce(&mut slean_meta_arena::synth::SynthTraceEvent),
     ) {
-        if let Some(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev)) =
-            state(chk).trace.get_mut(idx)
-        {
+        let v = if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
+            dt
+        } else {
+            &mut state(chk).trace
+        };
+        if let Some(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev)) = v.get_mut(idx) {
             f(ev);
         }
     }
@@ -836,7 +863,11 @@ pub(crate) fn native_main(
     let opts = synth_options(&m.inner().options());
     let same_meta = {
         use slean_rt::containers::PersistentHashMapExt as _;
-        let marker = SYNTH_MEMO.with(|c| c.borrow().as_ref().and_then(|t| t.marker.clone()));
+        let marker = SYNTH_MEMO.with(|c| {
+            c.try_borrow()
+                .ok()
+                .and_then(|g| g.last().and_then(|t| t.marker.clone()))
+        });
         marker.is_some_and(|k| m.with_state(|s| s.cache().synth_instance().contains(&k)))
     };
     let cancel = {
@@ -877,7 +908,6 @@ pub(crate) fn native_main(
         }
     };
     let diag_on = m.inner().is_diagnostics_enabled();
-    let in_simp_closure = simp_native::foreign::in_closure();
     let ngen_after = m.inner().with_state(|s| s.ngen().idx().clone());
     let globals = crate::meta::imports::get_global_instances_index(m.inner_mut())?;
     let erased = crate::meta::imports::get_erased_instances(m.inner_mut())?;
@@ -941,22 +971,9 @@ pub(crate) fn native_main(
         Declined(String),
         Skipped,
     }
-    // The arena and the decoder's records, shared with the isDefEq shadow on this thread.
-    // When called re-entrantly from a Lean closure inside native `simp` (`in_simp_closure`),
-    // `PERSIST` is held by the outer `simp` session, so run on a fresh temporary `Persist`.
-    let mut persist = if in_simp_closure {
-        None
-    } else {
-        PERSIST.with(|p| p.try_borrow_mut().ok().and_then(|mut g| g.take()))
-    }
-    .unwrap_or_else(|| Persist {
-        arena: Default::default(),
-        dec: Dec::new(lctx.clone()),
-        session: None,
-        imported: Default::default(),
-        spare: Vec::new(),
-        kept: None,
-    });
+    // Warm `Persist` slot (up to 2 kept per thread, so re-entrant calls from native `simp`
+    // closures reuse a warm arena + decoded `DiscrTree` instead of rebuilding from scratch).
+    let mut persist = super::take_persist(&lctx);
     let Persist {
         arena,
         dec: pdec,
@@ -1102,13 +1119,7 @@ pub(crate) fn native_main(
                 };
                 chk.ctx.arena.mvar_counter = before.mvar_counter().to_u64().unwrap_or(0);
                 // What earlier questions on this arena decoded of the instance tree.
-                let mut memo = if in_simp_closure {
-                    None
-                } else {
-                    SYNTH_MEMO.with(|m| m.try_borrow_mut().ok().and_then(|mut g| g.take()))
-                }
-                .filter(|_| kept)
-                .unwrap_or_default();
+                let mut memo = take_synth_memo().filter(|_| kept).unwrap_or_default();
                 let erased = state(chk).erased.clone();
                 let stamp = nested_stamp(chk, opts.canon);
                 memo.refresh(&erased, stamp, same_meta);
@@ -1243,17 +1254,15 @@ pub(crate) fn native_main(
                 if answered {
                     t.memo.marker = Some(lean_key.clone());
                 }
-                if !in_simp_closure {
-                    let _ = SYNTH_MEMO.with(|m| m.try_borrow_mut().map(|mut g| *g = Some(t.memo)));
-                }
+                put_synth_memo(t.memo);
             }
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
             out
         },
     );
-    if !too_big && !in_simp_closure {
-        let _ = PERSIST.with(|p| p.try_borrow_mut().map(|mut g| *g = Some(persist)));
+    if !too_big {
+        super::put_persist(persist);
     }
     with_counts(|c| match out {
         Out::Answered => c.answered += 1,
@@ -1628,7 +1637,7 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
 
 /// Drops what the instance tree's memo holds (the arena it was on was emptied).
 pub(crate) fn drop_memo() {
-    SYNTH_MEMO.with(|m| m.borrow_mut().take());
+    let _ = SYNTH_MEMO.with(|m| m.try_borrow_mut().map(|mut g| g.clear()));
 }
 
 /// Runs `f` with a single `SynthState` open for `base_lctx` (`seed.base_local_instances`), so a
@@ -1685,9 +1694,7 @@ pub(super) fn with_base_synth<R>(
         let s = crate::meta::instances::instances_state(&env);
         (s.discr_tree().clone(), s.erased().clone())
     };
-    let mut memo = SYNTH_MEMO
-        .with(|x| x.borrow_mut().take())
-        .unwrap_or_default();
+    let mut memo = take_synth_memo().unwrap_or_default();
     let stamp = nested_stamp(chk, seed.opts.canon);
     let same_meta = {
         use slean_rt::containers::PersistentHashMapExt as _;
@@ -1735,7 +1742,7 @@ pub(super) fn with_base_synth<R>(
             if let Some(k) = last_marker {
                 t.memo.marker = Some(k);
             }
-            SYNTH_MEMO.with(|x| *x.borrow_mut() = Some(t.memo));
+            put_synth_memo(t.memo);
         }
     }
     chk.ctx.synth_seed = Some(seed);
@@ -1947,9 +1954,7 @@ fn resolution_in<T>(
             let s = crate::meta::instances::instances_state(&env);
             (s.discr_tree().clone(), s.erased().clone())
         };
-        let mut memo = SYNTH_MEMO
-            .with(|x| x.borrow_mut().take())
-            .unwrap_or_default();
+        let mut memo = take_synth_memo().unwrap_or_default();
         let stamp = nested_stamp(chk, seed.opts.canon);
         // The kept nested answers hold while the question's Meta cache is the one they were kept
         // with ([`SynthMemo::marker`]).
@@ -1993,7 +1998,7 @@ fn resolution_in<T>(
         if let Some(mut s) = chk.ctx.synth.take() {
             seed.lean = s.lean.take();
             if let Some(t) = s.tree {
-                SYNTH_MEMO.with(|x| *x.borrow_mut() = Some(t.memo));
+                put_synth_memo(t.memo);
             }
         }
         r
@@ -2565,7 +2570,50 @@ impl<T> Missed<T> {
 // Unified `trace.Meta.{synthInstance,isDefEq,isLevelDefEq}*` encoding and replay into `MetaM`
 // (spec 023 FR36, FR79).
 
-enum EncodedArenaTrace {
+pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> (bool, bool) {
+    if !m.inner().options().has_trace() {
+        return (false, false);
+    }
+    let c = m.inner();
+    let synth_tr = [
+        TR_SYNTH.get(),
+        TR_INSTANCES.get(),
+        TR_APPLY.get(),
+        TR_TRY_RESOLVE.get(),
+        TR_ANSWER.get(),
+        TR_NEW_ANSWER.get(),
+        TR_UNUSED_ARGS.get(),
+        TR_RESUME.get(),
+    ]
+    .into_iter()
+    .any(|cls| crate::core::rt::trace::is_tracing_enabled_for(c, cls));
+    let defeq_tr = [
+        TR_IS_DEF_EQ.get(),
+        TR_IS_DEF_EQ_ON_FAILURE.get(),
+        TR_IS_DEF_EQ_DELTA.get(),
+        TR_IS_DEF_EQ_UNFOLD_L.get(),
+        TR_IS_DEF_EQ_UNFOLD_R.get(),
+        TR_IS_DEF_EQ_UNFOLD_LR.get(),
+        TR_IS_DEF_EQ_ASSIGN.get(),
+        TR_IS_DEF_EQ_BEFORE_MK_LAMBDA.get(),
+        TR_IS_DEF_EQ_TYPE_ERROR.get(),
+        TR_IS_DEF_EQ_CHECK_TYPES.get(),
+        TR_IS_DEF_EQ_TRANSPARENCY.get(),
+        TR_IS_DEF_EQ_STUCK.get(),
+        TR_IS_DEF_EQ_STUCK_MVAR.get(),
+        TR_IS_DEF_EQ_FO_APPROX.get(),
+        TR_IS_DEF_EQ_CONST_APPROX.get(),
+        TR_IS_DEF_EQ_HINT.get(),
+        TR_IS_LEVEL_DEF_EQ.get(),
+        TR_IS_LEVEL_DEF_EQ_STEP.get(),
+        TR_IS_LEVEL_DEF_EQ_STUCK.get(),
+    ]
+    .into_iter()
+    .any(|cls| crate::core::rt::trace::is_tracing_enabled_for(c, cls));
+    (synth_tr, defeq_tr)
+}
+
+pub(super) enum EncodedArenaTrace {
     // --- SynthInstance ---
     Instances(Vec<Expr>),
     SubgoalEnter {
@@ -2650,6 +2698,24 @@ enum EncodedArenaTrace {
     AssignExit {
         outcome: slean_meta_arena::synth::SynthTraceOutcome,
     },
+    BeforeMkLambda {
+        mvar: Expr,
+        args: Vec<Expr>,
+        val: Expr,
+    },
+    AssignTypeError {
+        mvar: Expr,
+        val: Expr,
+    },
+    CheckTypesEnter {
+        mvar: Expr,
+        mvar_ty: Expr,
+        val: Expr,
+        val_ty: Expr,
+    },
+    CheckTypesExit {
+        outcome: slean_meta_arena::synth::SynthTraceOutcome,
+    },
     TransparencyBump {
         from: slean_meta_arena::Transparency,
     },
@@ -2691,7 +2757,13 @@ enum EncodedArenaTrace {
     },
     HintCandExit {
         ok: bool,
+        t: Expr,
+        s: Expr,
     },
+    BindingEnter {
+        binders: Vec<(u32, Name, Expr)>,
+    },
+    BindingExit,
     // --- isLevelDefEq ---
     LevelEnter {
         lhs: lean_types::lean::level::Level,
@@ -2823,7 +2895,7 @@ fn transparency_str(t: slean_meta_arena::Transparency) -> &'static str {
     }
 }
 
-fn encode_arena_trace(
+pub(super) fn encode_arena_trace(
     chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     dec: Option<&Dec>,
     evs: &[slean_meta_arena::trace::ArenaTraceEvent],
@@ -2936,6 +3008,32 @@ fn encode_arena_trace(
                     rhs: encode_trace_expr(chk, dec, *rhs, &mut memo),
                 },
                 D::AssignExit { outcome } => EncodedArenaTrace::AssignExit { outcome: *outcome },
+                D::BeforeMkLambda { mvar, args, val } => EncodedArenaTrace::BeforeMkLambda {
+                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
+                    args: args
+                        .iter()
+                        .map(|&a| encode_trace_expr(chk, dec, a, &mut memo))
+                        .collect(),
+                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                },
+                D::AssignTypeError { mvar, val } => EncodedArenaTrace::AssignTypeError {
+                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
+                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                },
+                D::CheckTypesEnter {
+                    mvar,
+                    mvar_ty,
+                    val,
+                    val_ty,
+                } => EncodedArenaTrace::CheckTypesEnter {
+                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
+                    mvar_ty: encode_trace_expr(chk, dec, *mvar_ty, &mut memo),
+                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                    val_ty: encode_trace_expr(chk, dec, *val_ty, &mut memo),
+                },
+                D::CheckTypesExit { outcome } => {
+                    EncodedArenaTrace::CheckTypesExit { outcome: *outcome }
+                }
                 D::TransparencyBump { from } => EncodedArenaTrace::TransparencyBump { from: *from },
                 D::MVarPair {
                     t,
@@ -2984,7 +3082,24 @@ fn encode_arena_trace(
                 D::HintSucceeded { name } => EncodedArenaTrace::HintSucceeded {
                     name: chk.ctx.name_obj(&chk.st, *name),
                 },
-                D::HintCandExit { ok } => EncodedArenaTrace::HintCandExit { ok: *ok },
+                D::HintCandExit { ok, t, s } => EncodedArenaTrace::HintCandExit {
+                    ok: *ok,
+                    t: encode_trace_expr(chk, dec, *t, &mut memo),
+                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                },
+                D::BindingEnter { binders } => EncodedArenaTrace::BindingEnter {
+                    binders: binders
+                        .iter()
+                        .map(|&(id, n, ty)| {
+                            (
+                                id,
+                                chk.ctx.name_obj(&chk.st, n),
+                                encode_trace_expr(chk, dec, ty, &mut memo),
+                            )
+                        })
+                        .collect(),
+                },
+                D::BindingExit => EncodedArenaTrace::BindingExit,
             },
             A::Level(ev) => match ev {
                 L::Enter { lhs, rhs } => EncodedArenaTrace::LevelEnter {
@@ -3006,7 +3121,53 @@ fn encode_arena_trace(
         .collect()
 }
 
-fn replay_arena_trace(
+fn msg_exprs_list(es: &[Expr]) -> lean_types::lean::message::MessageData {
+    let mut l = lean_types::List::nil();
+    for e in es.iter().rev() {
+        l = lean_types::List::cons(crate::core::rt::message::of_expr(e), l);
+    }
+    crate::core::rt::message::of_list(l)
+}
+
+pub(super) fn replay_arena_trace_with_mvars(
+    m: &mut MetaM<'_>,
+    evs: &[EncodedArenaTrace],
+    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64)>,
+    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+) -> crate::meta::imports::MetaResult<()> {
+    if evs.is_empty() {
+        return Ok(());
+    }
+    let mut trace_mctx = m.mctx();
+    let lctx_tr = m.lctx().clone();
+    let insts_tr = m.local_instances().clone();
+    let prop = Expr::sort(lean_types::lean::level::Level::zero());
+    for (id, idx) in trace_mvars {
+        if crate::data::vocab::metavar_context::find_decl_q(&trace_mctx, &id)
+            .get()
+            .is_none()
+        {
+            trace_mctx = trace_mctx.with_mvar_counter(lean_obj::Nat::from_u64(idx));
+            trace_mctx = crate::data::vocab::metavar_context::add_expr_mvar_decl(
+                trace_mctx,
+                id,
+                Name::anonymous(),
+                lctx_tr.clone(),
+                insts_tr.clone(),
+                prop.clone(),
+                lean_types::lean::metavar_context::MetavarKind::Natural,
+                lean_obj::Nat::small(0),
+            );
+        }
+    }
+    for id in trace_lmvars {
+        trace_mctx = crate::data::vocab::metavar_context::add_level_mvar_decl(trace_mctx, id);
+    }
+    let mut idx = 0;
+    m.with_mctx(trace_mctx, |m| replay_arena_trace(m, evs, &mut idx))
+}
+
+pub(super) fn replay_arena_trace(
     m: &mut MetaM<'_>,
     evs: &[EncodedArenaTrace],
     idx: &mut usize,
@@ -3398,6 +3559,69 @@ fn replay_arena_trace(
                     "",
                 );
             }
+            EncodedArenaTrace::BeforeMkLambda { mvar, args, val } => {
+                let (mv, args, val) = (mvar.clone(), args.clone(), val.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_BEFORE_MK_LAMBDA.get()) {
+                    add_trace(
+                        m,
+                        TR_IS_DEF_EQ_BEFORE_MK_LAMBDA.get(),
+                        m!(mv, " ", msg_exprs_list(&args), " := ", val),
+                    )?;
+                }
+            }
+            EncodedArenaTrace::AssignTypeError { mvar, val } => {
+                let (mv, val) = (mvar.clone(), val.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_TYPE_ERROR.get()) {
+                    add_trace(m, TR_IS_DEF_EQ_TYPE_ERROR.get(), m!(mv, " := ", val))?;
+                }
+            }
+            EncodedArenaTrace::CheckTypesEnter {
+                mvar,
+                mvar_ty,
+                val,
+                val_ty,
+            } => {
+                let (mv, mty, v, vty) =
+                    (mvar.clone(), mvar_ty.clone(), val.clone(), val_ty.clone());
+                *idx += 1;
+                let _: crate::meta::imports::MetaResult<bool> = with_trace_node_before(
+                    m,
+                    TR_IS_DEF_EQ_CHECK_TYPES.get(),
+                    bool_trace_result,
+                    |_| {
+                        Ok(m!(
+                            "(",
+                            mv.clone(),
+                            " : ",
+                            mty.clone(),
+                            ") := (",
+                            v.clone(),
+                            " : ",
+                            vty.clone(),
+                            ")"
+                        ))
+                    },
+                    |m| {
+                        replay_arena_trace(m, evs, idx)?;
+                        let outcome = match evs.get(*idx) {
+                            Some(EncodedArenaTrace::CheckTypesExit { outcome }) => {
+                                *idx += 1;
+                                *outcome
+                            }
+                            _ => O::Fail,
+                        };
+                        match outcome {
+                            O::Ok => Ok(true),
+                            O::Fail => Ok(false),
+                            O::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
+                        }
+                    },
+                    true,
+                    "",
+                );
+            }
             EncodedArenaTrace::TransparencyBump { from } => {
                 let from = *from;
                 *idx += 1;
@@ -3455,13 +3679,7 @@ fn replay_arena_trace(
                     add_trace(
                         m,
                         TR_IS_DEF_EQ_FO_APPROX.get(),
-                        m!(
-                            mv,
-                            " ",
-                            message::of_array_expr(&expr_array(&args)),
-                            " := ",
-                            val
-                        ),
+                        m!(mv, " ", msg_exprs_list(&args), " := ", val),
                     )?;
                 }
             }
@@ -3472,13 +3690,7 @@ fn replay_arena_trace(
                     add_trace(
                         m,
                         TR_IS_DEF_EQ_CONST_APPROX.get(),
-                        m!(
-                            mv,
-                            " ",
-                            message::of_array_expr(&expr_array(&args)),
-                            " := ",
-                            val
-                        ),
+                        m!(mv, " ", msg_exprs_list(&args), " := ", val),
                     )?;
                 }
             }
@@ -3490,27 +3702,23 @@ fn replay_arena_trace(
                 }
             }
             EncodedArenaTrace::HintCandEnter { name, t, s } => {
-                let (name, t, s) = (name.clone(), t.clone(), s.clone());
+                let (name, t0, s0) = (name.clone(), t.clone(), s.clone());
                 *idx += 1;
+                let after = std::cell::RefCell::new((t0, s0));
                 let _: crate::meta::imports::MetaResult<bool> = with_trace_node(
                     m,
                     TR_IS_DEF_EQ_HINT.get(),
                     bool_trace_result,
                     |_, _| {
-                        Ok(m!(
-                            "hint ",
-                            name.clone(),
-                            " at ",
-                            t.clone(),
-                            " =?= ",
-                            s.clone()
-                        ))
+                        let (t, s) = after.borrow().clone();
+                        Ok(m!("hint ", name.clone(), " at ", t, " =?= ", s))
                     },
                     |m| {
                         replay_arena_trace(m, evs, idx)?;
                         let ok = match evs.get(*idx) {
-                            Some(EncodedArenaTrace::HintCandExit { ok }) => {
+                            Some(EncodedArenaTrace::HintCandExit { ok, t, s }) => {
                                 *idx += 1;
+                                *after.borrow_mut() = (t.clone(), s.clone());
                                 *ok
                             }
                             _ => false,
@@ -3520,6 +3728,28 @@ fn replay_arena_trace(
                     true,
                     "",
                 );
+            }
+            EncodedArenaTrace::BindingEnter { binders } => {
+                let binders = binders.clone();
+                *idx += 1;
+                let mut lctx = m.lctx().clone();
+                for (id, name, ty) in binders {
+                    lctx = crate::data::vocab::local_context::mk_local_decl(
+                        lctx,
+                        trace_fvar_id(id),
+                        name,
+                        ty,
+                        lean_types::lean::expr::BinderInfo::Default,
+                        lean_types::lean::local_context::LocalDeclKind::Default,
+                    );
+                }
+                m.with_lctx(lctx, |m| {
+                    replay_arena_trace(m, evs, idx)?;
+                    if matches!(evs.get(*idx), Some(EncodedArenaTrace::BindingExit)) {
+                        *idx += 1;
+                    }
+                    Ok(())
+                })?;
             }
             EncodedArenaTrace::HintSucceeded { name } => {
                 let name = name.clone();
@@ -3599,7 +3829,9 @@ fn replay_arena_trace(
             | EncodedArenaTrace::OnFailureExit { .. }
             | EncodedArenaTrace::DeltaExit { .. }
             | EncodedArenaTrace::AssignExit { .. }
+            | EncodedArenaTrace::CheckTypesExit { .. }
             | EncodedArenaTrace::HintCandExit { .. }
+            | EncodedArenaTrace::BindingExit
             | EncodedArenaTrace::LevelExit { .. } => break,
         }
     }

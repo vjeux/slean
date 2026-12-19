@@ -495,6 +495,29 @@ struct MetaCtx {
     pub(crate) meta_tiers: Option<Box<meta_tiers::MetaTiers>>,
     /// Definitions whose body is hidden from this module (`recordUnfoldAxiom`).
     pub(crate) unfold_axioms: RefCell<Vec<NameId>>,
+    /// Chronological `trace.Meta.{isDefEq,isLevelDefEq,synthInstance}*` buffer when tracing is on
+    /// for a standalone native `is_def_eq` call (spec 023 FR79). `None` when tracing is off.
+    pub(crate) defeq_trace: Option<Vec<slean_meta_arena::trace::ArenaTraceEvent>>,
+    /// Whether `trace.Meta.synthInstance*` is also active during a traced `is_def_eq` call.
+    pub(crate) synth_tracing: bool,
+    /// Whether `diagnostics` is enabled for this question.
+    pub(crate) diag_on: bool,
+    /// Instances recorded by nested `synthPending` when `diag_on` is true.
+    pub(crate) diag_instances: RefCell<Vec<NameId>>,
+    /// Whether `Meta.Context.trackZetaDelta` is enabled for this question.
+    track_zeta_delta: bool,
+    /// Foreign free-variable ordinals whose `let` value unfolded while `track_zeta_delta` was true.
+    tracked_zeta_delta: RefCell<Vec<u32>>,
+    /// Custom `canUnfold?` Lean closure (`withCanUnfoldPred` / `withCbvOpaqueGuard`), when set.
+    custom_can_unfold: Option<CustomCanUnfold>,
+}
+
+struct CustomCanUnfold {
+    pred: lean_obj::closure::Closure,
+    base_cfg: lean_types::lean::meta::basic::Config,
+    core_ctx: lean_types::lean::core_m::Context,
+    core_ref: lean_obj::monad::LeanRef<lean_types::lean::core_m::State>,
+    error: RefCell<Option<lean_types::lean::exception::Exception>>,
 }
 
 /// Lean's `TransparencyMode` as the native engine's.
@@ -1056,14 +1079,16 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn defeq_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.synth.as_ref().is_some_and(|s| s.defeq_tracing)
+        chk.ctx.defeq_trace.is_some() || chk.ctx.synth.as_ref().is_some_and(|s| s.defeq_tracing)
     }
 
     fn defeq_trace_push(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ev: slean_meta_arena::trace::DefEqTraceEvent,
     ) {
-        if let Some(s) = chk.ctx.synth.as_mut() {
+        if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
+            dt.push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
+        } else if let Some(s) = chk.ctx.synth.as_mut() {
             s.trace
                 .push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
         }
@@ -1073,7 +1098,9 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ev: slean_meta_arena::level::LevelTraceEvent,
     ) {
-        if let Some(s) = chk.ctx.synth.as_mut() {
+        if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
+            dt.push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
+        } else if let Some(s) = chk.ctx.synth.as_mut() {
             s.trace
                 .push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
         }
@@ -1421,6 +1448,9 @@ impl ReduceCtx for MetaCtx {
         if b && mvars {
             self.mvar_lets.set(true);
         }
+        if b && self.track_zeta_delta {
+            self.tracked_zeta_delta.borrow_mut().push(k);
+        }
         b
     }
 
@@ -1476,6 +1506,31 @@ impl ReduceCtx for MetaCtx {
         let b = if hidden {
             self.unfold_axioms.borrow_mut().push(n);
             false
+        } else if let Some(cu) = self.custom_can_unfold.as_ref() {
+            use lean_types::lean::meta::basic::ConfigApi as _;
+            let cfg = cu
+                .base_cfg
+                .clone()
+                .with_transparency(self.transparency)
+                .with_can_unfold_predicate_config(self.at_matcher);
+            match crate::env::environment::find_meta(&self.env, &name, false) {
+                Some(info) => lean_obj::monad::Layer::with_state_ref(
+                    &cu.core_ctx,
+                    &cu.core_ref,
+                    lean_obj::monad::Io::new(),
+                    |core| match cu.pred.call(core, vec![cfg.into_obj(), info.into_obj()]) {
+                        Ok(r) => r.unbox() == Some(1),
+                        Err(e) => {
+                            let mut err = cu.error.borrow_mut();
+                            if err.is_none() {
+                                *err = Some(lean_types::lean::exception::Exception::from_obj(e));
+                            }
+                            false
+                        }
+                    },
+                ),
+                None => false,
+            }
         } else {
             crate::meta::get_unfoldable_const::can_unfold_name_env(
                 &self.env,
@@ -3006,14 +3061,38 @@ pub fn is_def_eq(
         Class::DefEq
     };
     let shadow = defeq_enabled();
-    if !shadow && !obj_only(m) {
-        // `isDefEqQuick`'s `t == s` (`isDefEqQuickOther`, `Expr.eqv`): true, with no effect.
+    let (synth_tr, defeq_tr) = if !shadow {
+        synth_shadow::arena_trace_flags(m)
+    } else {
+        (false, false)
+    };
+    let arena_tr = synth_tr || defeq_tr;
+    if !shadow && !arena_tr {
+        // O(1) trivial fast paths: identical terms (`expr_eqv`), `Sort`, `Lit`, `BVar`.
         if t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(&t, &s) {
             return Ok(true);
         }
+        use lean_types::lean::expr::ExprView;
+        match (t.view(), s.view()) {
+            (ExprView::Sort { u }, ExprView::Sort { u: v }) => {
+                return crate::meta::level_def_eq::is_level_def_eq_aux_impl(
+                    m,
+                    u.clone(),
+                    v.clone(),
+                );
+            }
+            (ExprView::Lit { a0 }, ExprView::Lit { a0: b0 }) => {
+                return Ok(a0 == b0);
+            }
+            (ExprView::Bvar { de_bruijn_index: a }, ExprView::Bvar { de_bruijn_index: b }) => {
+                return Ok(a == b);
+            }
+            _ => {}
+        }
     }
-    if !shadow && !obj_only(m) && !small_question(&t, &s) {
+    if !shadow {
         NATIVE_READS.with(|r| r.set(0));
+        NATIVE_EFFECTS.with(|e| *e.borrow_mut() = None);
         let p = shadow_at(
             m,
             class,
@@ -3024,11 +3103,13 @@ pub fn is_def_eq(
             Some(current_ngen(m)),
         );
         let reads = NATIVE_READS.with(|r| r.replace(0));
+        let eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
         match p {
             Some(Promotion::Answer(b, wb)) => {
                 synth_shadow::record_search_deps(m.inner_mut(), reads)?;
                 synth_shadow::LeanTiers::flush_kept(m)?;
                 meta_tiers::MetaTiers::flush_kept(m);
+                flush_native_effects(m, eff)?;
                 match wb {
                     Some(wb) => apply_write_back(m, Some((&t, &s)), wb),
                     None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
@@ -3039,6 +3120,7 @@ pub fn is_def_eq(
                 synth_shadow::record_search_deps(m.inner_mut(), reads)?;
                 synth_shadow::LeanTiers::flush_kept(m)?;
                 meta_tiers::MetaTiers::flush_kept(m);
+                flush_native_effects(m, eff)?;
                 advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
                 return crate::meta::basic_misc::throw_is_def_eq_stuck();
             }
@@ -3325,10 +3407,8 @@ pub(crate) fn run_arena_elab(
     let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
     NATIVE_READS.with(|r| r.set(0));
 
-    let res: Option<(ArenaElab, WriteBack)> = PERSIST.with(|p| {
-        let Ok(mut g) = p.try_borrow_mut() else {
-            return None;
-        };
+    let res: Option<(ArenaElab, WriteBack)> = {
+        let mut persist = take_persist(&lctx);
         let Persist {
             arena,
             dec,
@@ -3336,14 +3416,7 @@ pub(crate) fn run_arena_elab(
             imported,
             spare,
             kept: kept_caches,
-        } = g.get_or_insert_with(|| Persist {
-            arena: Default::default(),
-            dec: Dec::new(lctx.clone()),
-            session: None,
-            imported: ImportedMemo::default(),
-            spare: Vec::new(),
-            kept: None,
-        });
+        } = &mut persist;
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
             &fallback,
@@ -3537,11 +3610,11 @@ pub(crate) fn run_arena_elab(
                 ans
             },
         );
-        if too_big {
-            *g = None;
+        if !too_big {
+            put_persist(persist);
         }
         out
-    });
+    };
 
     let reads = NATIVE_READS.with(|r| r.replace(0));
     if let Some((out, wb)) = res {
@@ -3581,16 +3654,59 @@ const NATIVE_FRESH_MAX: usize = 4096;
 /// visits a few hundred at most (Structures under 512, Grind under 1024).
 const COLLECT_MAX: usize = 8192;
 
-/// Whether Meta answers `t =?= s` itself, both sides being small ([`NATIVE_MIN_DEPTH`]).
-fn small_question(t: &Expr, s: &Expr) -> bool {
-    use lean_types::expr_data::ExprDataApi as _;
-    t.approx_depth() < NATIVE_MIN_DEPTH && s.approx_depth() < NATIVE_MIN_DEPTH
-}
-
 thread_local! {
     /// The reads the last promoted answer noted ([`slean_meta_arena::RecordedRead`] bits): Meta
     /// records them as its own reads would, for an enclosing type class search's cache entry.
     static NATIVE_READS: Cell<u8> = const { Cell::new(0) };
+    /// Trace, diagnostics, and `trackZetaDelta` side effects recorded by the last promoted
+    /// native `is_def_eq` answer (spec 023 FR79).
+    static NATIVE_EFFECTS: RefCell<Option<NativeEffects>> = const { RefCell::new(None) };
+}
+
+struct NativeEffects {
+    trace: Vec<synth_shadow::EncodedArenaTrace>,
+    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64)>,
+    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    diag_unfolds: Vec<(Name, u64)>,
+    diag_instances: Vec<Name>,
+    unfold_axioms: Vec<Name>,
+    zeta_delta_fvars: Vec<lean_types::lean::expr::FVarId>,
+    custom_unfold_err: Option<lean_types::lean::exception::Exception>,
+}
+
+fn flush_native_effects(
+    m: &mut MetaM<'_>,
+    eff: Option<NativeEffects>,
+) -> crate::meta::imports::MetaResult<()> {
+    let Some(eff) = eff else {
+        return Ok(());
+    };
+    if let Some(ex) = eff.custom_unfold_err {
+        return Err(ex);
+    }
+    if !eff.trace.is_empty() {
+        synth_shadow::replay_arena_trace_with_mvars(
+            m,
+            &eff.trace,
+            eff.trace_mvars,
+            eff.trace_lmvars,
+        )?;
+    }
+    for (n, count) in eff.diag_unfolds {
+        for _ in 0..count {
+            crate::meta::basic_state::record_unfold(m, n.clone());
+        }
+    }
+    for n in eff.diag_instances {
+        crate::meta::imports::record_instance(m, n)?;
+    }
+    for n in eff.unfold_axioms {
+        crate::meta::basic_state::record_unfold_axiom(m, n);
+    }
+    for fv in eff.zeta_delta_fvars {
+        crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
+    }
+    Ok(())
 }
 
 /// Whether Meta's own engine must answer: a trace option or diagnostics are on (`Options.hasTrace`:
@@ -4323,6 +4439,24 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         ignore_transparency: false,
         meta_tiers: None,
         unfold_axioms: RefCell::new(Vec::new()),
+        defeq_trace: None,
+        synth_tracing: false,
+        diag_on: m.inner().is_diagnostics_enabled(),
+        diag_instances: RefCell::new(Vec::new()),
+        track_zeta_delta: m.context().track_zeta_delta(),
+        tracked_zeta_delta: RefCell::new(Vec::new()),
+        custom_can_unfold: m
+            .context()
+            .custom_can_unfold_predicate_q()
+            .get()
+            .cloned()
+            .map(|pred| CustomCanUnfold {
+                pred: lean_obj::closure::Closure::from_obj(pred),
+                base_cfg: m.config_ref().clone(),
+                core_ctx: m.inner().ctx().clone(),
+                core_ref: lean_obj::monad::LeanRef::alloc(m.inner().get_state()),
+                error: RefCell::new(None),
+            }),
     }
 }
 
@@ -4342,7 +4476,7 @@ fn shadow_at(
     // A promoted question is counted and reported only when asked (`defeq-native-stats`): a
     // promoted run writes nothing of its own on standard error.
     let quiet = matches!(want, Want::Native(_) | Want::Rewrite(..)) && !native_stats_on();
-    if custom {
+    if custom && !matches!(want, Want::Native(_)) {
         if !quiet {
             with_stats(|s| s[class as usize].skipped_custom += 1);
         }
@@ -4361,6 +4495,13 @@ fn shadow_at(
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let mut ctx = new_meta_ctx(m);
+    if matches!(want, Want::Native(_)) {
+        let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
+        if synth_tr || defeq_tr {
+            ctx.defeq_trace = Some(Vec::new());
+            ctx.synth_tracing = synth_tr;
+        }
+    }
     {
         // The engine's cache keys are Meta's only if its configuration is Meta's.
         use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
@@ -4439,10 +4580,8 @@ fn shadow_at(
     let mut t_exit = None;
     // The arena and the decoder's records, kept between questions on one store, used in place
     // (a question never starts another on its thread: one that would is skipped).
-    let outcome = PERSIST.with(|p| {
-        let Ok(mut g) = p.try_borrow_mut() else {
-            return Outcome::Skipped;
-        };
+    let outcome = {
+        let mut persist = take_persist(&lctx);
         let Persist {
             arena,
             dec,
@@ -4450,14 +4589,7 @@ fn shadow_at(
             imported,
             spare,
             kept: kept_caches,
-        } = g.get_or_insert_with(|| Persist {
-            arena: Default::default(),
-            dec: Dec::new(lctx.clone()),
-            session: None,
-            imported: ImportedMemo::default(),
-            spare: Vec::new(),
-            kept: None,
-        });
+        } = &mut persist;
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
             &fallback,
@@ -4502,11 +4634,11 @@ fn shadow_at(
                 out
             },
         );
-        if too_big {
-            *g = None;
+        if !too_big {
+            put_persist(persist);
         }
         out
-    });
+    };
     // The native answer stands for Meta's (or its search ends stuck, keeping what it cached): the
     // entries its resolutions' nested queries made go to Meta's cache, as Meta's own would.
     if let Some(l) = lean_out
@@ -4802,7 +4934,33 @@ struct KeptCaches {
 const KEPT_ROOM: usize = 1 << 16;
 
 thread_local! {
-    static PERSIST: RefCell<Option<Persist>> = const { RefCell::new(None) };
+    static PERSIST: RefCell<Vec<Persist>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Takes a warm [`Persist`] slot for this thread (up to 2 kept warm so re-entrant native
+/// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena).
+pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Persist {
+    PERSIST
+        .with(|p| p.try_borrow_mut().ok().and_then(|mut g| g.pop()))
+        .unwrap_or_else(|| Persist {
+            arena: Default::default(),
+            dec: Dec::new(lctx.clone()),
+            session: None,
+            imported: ImportedMemo::default(),
+            spare: Vec::new(),
+            kept: None,
+        })
+}
+
+/// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept).
+pub(super) fn put_persist(persist: Persist) {
+    let _ = PERSIST.with(|p| {
+        p.try_borrow_mut().map(|mut g| {
+            if g.len() < 2 {
+                g.push(persist);
+            }
+        })
+    });
 }
 
 /// One question on the checker: decoded, run natively, compared with Meta's answer. The free
@@ -4862,12 +5020,10 @@ fn shadow_question_on(
     };
     let mut t = t0;
     dec.begin(lctx.clone(), Some(mctx.clone()));
-    lap(0, &mut t);
-    // A promoted question whose sides are mostly new to the arena costs more to decode than Meta
-    // takes to answer it ([`NATIVE_FRESH_MAX`]): Meta answers.
-    if let Want::Native(_) = want {
-        dec.fresh_limit = Some(NATIVE_FRESH_MAX);
+    if matches!(want, Want::Native(_)) {
+        dec.allow_foreign_fvars = true;
     }
+    lap(0, &mut t);
     let other = match &want {
         Want::Term(out) | Want::Bool(out, _) | Want::Native(out) | Want::Rewrite(out, ..) => out,
     };
@@ -4885,7 +5041,9 @@ fn shadow_question_on(
             .iter()
             .filter_map(|li| dec.expr(&mut chk.st, li.as_obj())),
     );
-    dec.collect_limit = Some(COLLECT_MAX);
+    if !matches!(want, Want::Native(_)) {
+        dec.collect_limit = Some(COLLECT_MAX);
+    }
     let collected = dec.collect(&mut chk.st, &roots);
     dec.collect_limit = None;
     if collected.is_none() {
@@ -5041,6 +5199,11 @@ fn shadow_question_on(
     if let Want::Native(_) = want {
         // The native engine answers for Meta: its effects written back on `true`. The decoder is
         // lent to the resolutions' lookups in Meta's cache ([`synth_shadow::LeanTiers`]).
+        let prev_unfolds = if chk.ctx.diag_on {
+            chk.unfolds.replace(Default::default())
+        } else {
+            None
+        };
         if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
             l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
         }
@@ -5054,10 +5217,115 @@ fn shadow_question_on(
         {
             *dec = d;
         }
+        let unfolds_map = if chk.ctx.diag_on {
+            let cur = chk.unfolds.take();
+            chk.unfolds = prev_unfolds;
+            cur
+        } else {
+            None
+        };
         {
             use slean_meta_arena::ArenaCtx as _;
             NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
             NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+        }
+        // Encode trace, diagnostics, hidden-def axioms, and tracked zeta-delta FVars while
+        // `fvar_objs`/`kv_objs` are lent.
+        let custom_unfold_err = chk
+            .ctx
+            .custom_can_unfold
+            .as_ref()
+            .and_then(|cu| cu.error.borrow_mut().take());
+        let has_trace = chk.ctx.defeq_trace.as_ref().is_some_and(|v| !v.is_empty());
+        let has_diag = chk.ctx.diag_on
+            && (unfolds_map.as_ref().is_some_and(|m| !m.is_empty())
+                || !chk.ctx.diag_instances.borrow().is_empty());
+        let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
+        let has_zd = chk.ctx.track_zeta_delta && !chk.ctx.tracked_zeta_delta.borrow().is_empty();
+        if custom_unfold_err.is_some() || has_trace || has_diag || has_axioms || has_zd {
+            use lean_types::lean::expr::MVarIdApi as _;
+            let trace_evs = chk.ctx.defeq_trace.take().unwrap_or_default();
+            let trace = if trace_evs.is_empty() {
+                Vec::new()
+            } else {
+                synth_shadow::encode_arena_trace(chk, Some(&*dec), &trace_evs)
+            };
+            let trace_mvars = if trace.is_empty() {
+                Vec::new()
+            } else {
+                chk.ctx
+                    .arena
+                    .created_mvar_indices()
+                    .iter()
+                    .filter_map(|&(term, idx)| match chk.st.expr_view(term) {
+                        TExprView::MVar(n) => Some((
+                            lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+                            idx,
+                        )),
+                        _ => None,
+                    })
+                    .collect()
+            };
+            let trace_lmvars = if trace.is_empty() {
+                Vec::new()
+            } else {
+                chk.ctx
+                    .arena
+                    .all_lmvars()
+                    .iter()
+                    .filter_map(|d| match chk.st.level_view(d.level) {
+                        TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
+                            chk.ctx.name_obj(&chk.st, n),
+                        )),
+                        _ => None,
+                    })
+                    .collect()
+            };
+            let diag_unfolds = unfolds_map
+                .map(|map| {
+                    map.into_iter()
+                        .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let diag_instances = chk
+                .ctx
+                .diag_instances
+                .borrow_mut()
+                .drain(..)
+                .map(|n| chk.ctx.name_obj(&chk.st, n))
+                .collect();
+            let unfold_axioms = chk
+                .ctx
+                .unfold_axioms
+                .borrow_mut()
+                .drain(..)
+                .map(|n| chk.ctx.name_obj(&chk.st, n))
+                .collect();
+            let zeta_delta_fvars = chk
+                .ctx
+                .tracked_zeta_delta
+                .borrow_mut()
+                .drain(..)
+                .filter_map(|k| {
+                    chk.ctx
+                        .fvar_objs
+                        .get(k as usize)
+                        .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+                })
+                .collect();
+            NATIVE_EFFECTS.with(|e| {
+                *e.borrow_mut() = Some(NativeEffects {
+                    trace,
+                    trace_mvars,
+                    trace_lmvars,
+                    diag_unfolds,
+                    diag_instances,
+                    unfold_axioms,
+                    zeta_delta_fvars,
+                    custom_unfold_err,
+                });
+            });
         }
         // not a Lean exception: the native engine's.
         let promotion = match res {
@@ -5926,9 +6194,13 @@ impl Dec {
             match st.expr_view(e) {
                 TExprView::MVar(n) => self.register_mvar(st, e, n, &mut stack)?,
                 TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => {
+                    let j = k & !FOREIGN_FVAR;
+                    if self.collected_fvars.contains(&j) {
+                        continue;
+                    }
                     // Its declaration in the question's local context (decoded again when that
                     // is another object), whose metavariables the question reads too.
-                    let c = self.fvar_closure(st, (k & !FOREIGN_FVAR) as usize)?;
+                    let c = self.fvar_closure(st, j as usize)?;
                     visits = visits.saturating_add(c.mvars.len() + c.levels.len() + c.fvars.len());
                     if visits.saturating_add(self.level_visits - levels_before) > limit {
                         return None;
@@ -6056,6 +6328,8 @@ impl Dec {
         levels.dedup();
         fvars.sort_unstable();
         fvars.dedup();
+        children.sort_unstable();
+        children.dedup();
         self.closure_versions += 1;
         let c = std::rc::Rc::new(FVarClosure {
             mvars,

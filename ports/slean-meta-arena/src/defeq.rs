@@ -650,6 +650,20 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
     }
+    let tracing = C::defeq_tracing(chk);
+    if tracing && !fvars.is_empty() {
+        let binders = fvars
+            .iter()
+            .filter_map(|&x| {
+                let ExprView::FVar(fv) = chk.st.expr_view(x) else {
+                    return None;
+                };
+                let d = chk.local_decl(x)?;
+                Some((fv.0, d.name, inst(chk, d.ty)))
+            })
+            .collect();
+        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingEnter { binders });
+    }
     let r = (|| {
         // `isDefEqBindingDomain`: each domain against `b`'s, then its `isClass?` (whose telescope
         // takes the generator's names) before the next.
@@ -664,6 +678,9 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         let e2 = instantiate_rev(chk, e2, &fvars);
         is_expr_def_eq_aux(chk, e1, e2)
     })();
+    if tracing && !fvars.is_empty() {
+        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingExit);
+    }
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
@@ -1356,10 +1373,14 @@ fn try_hint_candidate<C: ArenaCtx>(
         Ok(true)
     });
     if tracing {
+        let ta = inst(chk, t);
+        let sa = inst(chk, s);
         C::defeq_trace_push(
             chk,
             crate::trace::DefEqTraceEvent::HintCandExit {
                 ok: matches!(res, Ok(true)),
+                t: ta,
+                s: sa,
             },
         );
     }
@@ -1708,25 +1729,70 @@ fn is_def_eq_delta_step<C: ArenaCtx>(
     };
     let ti = delta_candidate(chk, t)?;
     let si = delta_candidate(chk, s)?;
+    let tr = C::defeq_tracing(chk);
     match (ti, si) {
         (None, None) => Ok(DeltaStep::Unknown),
-        (Some(_), None) => match unfold_definition(chk, t)? {
-            None => Ok(DeltaStep::Unknown),
-            Some(t) => k(chk, t, s),
-        },
-        (None, Some(_)) => match unfold_definition(chk, s)? {
-            None => Ok(DeltaStep::Unknown),
-            Some(s) => k(chk, t, s),
-        },
-        (Some((tn, th)), Some((sn, sh))) => match hints_cmp(th, sh) {
-            std::cmp::Ordering::Less => match unfold_definition(chk, t)? {
+        (Some((tn, _)), None) => {
+            if tr {
+                C::defeq_trace_push(
+                    chk,
+                    crate::trace::DefEqTraceEvent::DeltaUnfold {
+                        kind: crate::trace::DeltaUnfoldKind::Left,
+                        name: tn,
+                    },
+                );
+            }
+            match unfold_definition(chk, t)? {
                 None => Ok(DeltaStep::Unknown),
                 Some(t) => k(chk, t, s),
-            },
-            std::cmp::Ordering::Greater => match unfold_definition(chk, s)? {
+            }
+        }
+        (None, Some((sn, _))) => {
+            if tr {
+                C::defeq_trace_push(
+                    chk,
+                    crate::trace::DefEqTraceEvent::DeltaUnfold {
+                        kind: crate::trace::DeltaUnfoldKind::Right,
+                        name: sn,
+                    },
+                );
+            }
+            match unfold_definition(chk, s)? {
                 None => Ok(DeltaStep::Unknown),
                 Some(s) => k(chk, t, s),
-            },
+            }
+        }
+        (Some((tn, th)), Some((sn, sh))) => match hints_cmp(th, sh) {
+            std::cmp::Ordering::Less => {
+                if tr {
+                    C::defeq_trace_push(
+                        chk,
+                        crate::trace::DefEqTraceEvent::DeltaUnfold {
+                            kind: crate::trace::DeltaUnfoldKind::Left,
+                            name: tn,
+                        },
+                    );
+                }
+                match unfold_definition(chk, t)? {
+                    None => Ok(DeltaStep::Unknown),
+                    Some(t) => k(chk, t, s),
+                }
+            }
+            std::cmp::Ordering::Greater => {
+                if tr {
+                    C::defeq_trace_push(
+                        chk,
+                        crate::trace::DefEqTraceEvent::DeltaUnfold {
+                            kind: crate::trace::DeltaUnfoldKind::Right,
+                            name: sn,
+                        },
+                    );
+                }
+                match unfold_definition(chk, s)? {
+                    None => Ok(DeltaStep::Unknown),
+                    Some(s) => k(chk, t, s),
+                }
+            }
             std::cmp::Ordering::Equal => {
                 if tn == sn
                     && matches!(chk.st.expr_view(t), ExprView::App(..))
@@ -1734,6 +1800,15 @@ fn is_def_eq_delta_step<C: ArenaCtx>(
                     && try_heuristic(chk, t, s)?
                 {
                     return Ok(DeltaStep::Eq);
+                }
+                if tr {
+                    C::defeq_trace_push(
+                        chk,
+                        crate::trace::DefEqTraceEvent::DeltaUnfold {
+                            kind: crate::trace::DeltaUnfoldKind::LeftRight,
+                            name: tn,
+                        },
+                    );
                 }
                 unfold_both(chk, t, s)
             }
@@ -1876,7 +1951,7 @@ fn is_def_eq_delta<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
         },
         (Some((tn, th)), Some((sn, sh))) => {
             if tn == sn {
-                unfold_both_def_eq(chk, t, s)
+                unfold_both_def_eq(chk, tn, t, s)
             } else {
                 unfold_non_proj_fn_def_eq(chk, (tn, th), (sn, sh), t, s)
             }
@@ -1899,12 +1974,26 @@ fn unfold_then<C: ArenaCtx>(
 }
 
 /// `unfoldBothDefEq fn t s`
-fn unfold_both_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+fn unfold_both_def_eq<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    name: NameId,
+    t: ExprId,
+    s: ExprId,
+) -> R<LB> {
     match (chk.st.expr_view(t), chk.st.expr_view(s)) {
         (ExprView::Const(_, l1), ExprView::Const(_, l2)) => {
             let (l1, l2) = (chk.st.levels(l1).to_vec(), chk.st.levels(l2).to_vec());
             if is_list_level_def_eq(chk, &l1, &l2)? {
                 return Ok(LB::True);
+            }
+            if C::defeq_tracing(chk) {
+                C::defeq_trace_push(
+                    chk,
+                    crate::trace::DefEqTraceEvent::DeltaUnfold {
+                        kind: crate::trace::DeltaUnfoldKind::LeftRight,
+                        name,
+                    },
+                );
             }
             unfold_then(
                 chk,
@@ -1923,6 +2012,15 @@ fn unfold_both_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprI
         (ExprView::App(..), ExprView::App(..)) => {
             if try_heuristic(chk, t, s)? {
                 return Ok(LB::True);
+            }
+            if C::defeq_tracing(chk) {
+                C::defeq_trace_push(
+                    chk,
+                    crate::trace::DefEqTraceEvent::DeltaUnfold {
+                        kind: crate::trace::DeltaUnfoldKind::LeftRight,
+                        name,
+                    },
+                );
             }
             unfold_then(
                 chk,

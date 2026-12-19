@@ -1391,16 +1391,7 @@ fn run(
         Skipped(&'static str),
         Promoted(Box<Promoted>),
     }
-    let mut persist = PERSIST
-        .with(|p| p.borrow_mut().take())
-        .unwrap_or_else(|| Persist {
-            arena: Default::default(),
-            dec: Dec::new(lctx.clone()),
-            session: None,
-            imported: Default::default(),
-            spare: Vec::new(),
-            kept: None,
-        });
+    let mut persist = super::take_persist(&lctx);
     let Persist {
         arena,
         dec: pdec,
@@ -1729,7 +1720,7 @@ fn run(
         },
     );
     if !too_big {
-        PERSIST.with(|p| *p.borrow_mut() = Some(persist));
+        super::put_persist(persist);
     }
     let obj_ns = match mode {
         Mode::Shadow(_, ns) => ns,
