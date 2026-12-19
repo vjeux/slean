@@ -1,4 +1,4 @@
-//! spec 017 FR45: Lake's own module build in native mode (the default: not `SLEAN_OLEAN=1`), on
+//! spec 017 FR45: Lake's own module build in native mode (the default: not `SLEAN_PACK=0`), on
 //! [`crate::slean_files`]: a module is built as its
 //! own `.slean` and found where `lean` finds it (its library directory's store or its own
 //! `.slean`, or a store of another of the workspace's library directories, as a CDN install
@@ -74,8 +74,11 @@ fn list_search_dirs(lib: &Path) -> Vec<PathBuf> {
         if let Some(root) = root {
             let build = |p: &Path| p.join(".lake").join("build").join("lib").join("lean");
             dirs.push(build(root));
-            if let Ok(rd) = std::fs::read_dir(root.join(".lake").join("packages")) {
-                let mut pkgs: Vec<PathBuf> = rd.flatten().map(|e| build(&e.path())).collect();
+            let packages = root.join(".lake").join("packages");
+            // spec 031 FR106: observed (a plan holds the listing).
+            if let Ok(names) = slean_base::observe::read_dir_names(&packages) {
+                let mut pkgs: Vec<PathBuf> =
+                    names.iter().map(|n| build(&packages.join(n))).collect();
                 pkgs.sort();
                 dirs.extend(pkgs);
             }
@@ -140,32 +143,25 @@ pub fn olean_files(olean: &FilePath) -> Vec<PathBuf> {
 /// records them for the module's content id ([`recorded_part_hashes`]); else from the store's
 /// table of them (Lake's hashes of the parts' bytes, recorded when the store was written: what a
 /// rehash computes); else, for a store written before the table, hashed from the decoded parts.
-pub fn part_hashes(
-    m: &Obj,
-    held: &Held,
-    name: &str,
-    dirs: &[PathBuf],
-) -> Result<HashMap<String, u64>, String> {
+pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, u64>, String> {
     let trace = path(&md::trace_file(m.clone()));
     // (The module's content id is read only for a trace that records one: spec 031 FR85 step 2.1.)
-    let id = || module_id(held, name, dirs);
+    let id = || module_id(held, name);
     if let Some(p) = recorded_part_hashes(&trace, id, matches!(held, Held::Own(_)))? {
         return Ok(p);
     }
-    if let Some(t) = slean_db::native::part_hashes(held, name) {
+    if let Some(t) = slean_pack::local_pack::part_hashes_of_held(held, name) {
         return Ok(t.into_iter().map(|(s, h)| (s.to_string(), h)).collect());
     }
     // Decoding runs on a thread of its own, outside the build's workers: a decoder using rayon's
     // pool from a worker that is one of its threads may run another build job meanwhile, one that
     // waits for this one (a deadlock when the workers were rayon's: Lake's tests/lake/tests/trace,
     // a numeric trace).
-    let search = || dirs.to_vec();
     let files = std::thread::scope(|s| {
-        s.spawn(|| slean_db::native::module_files(held, name, &search))
+        s.spawn(|| slean_pack::held::module_files(held, name))
             .join()
             .map_err(|_| "decoding panicked".to_string())
-    })?
-    .map_err(|e| format!("{}: {e}", held.path().display()))?;
+    })??;
     Ok(files
         .iter()
         .map(|(s, b)| (s.to_string(), crate::build::trace::of_bytes(b)))
@@ -178,9 +174,8 @@ fn hex_id(id: &[u8; 16]) -> String {
 }
 
 /// The content id of the module `name` where it is held.
-fn module_id(held: &Held, name: &str, dirs: &[PathBuf]) -> Result<[u8; 16], String> {
-    let search = || dirs.to_vec();
-    slean_db::native::module_id(held, name, &search)
+fn module_id(held: &Held, name: &str) -> Result<[u8; 16], String> {
+    slean_pack::held::module_id(held)
         .ok_or_else(|| format!("{}: no module {name}", held.path().display()))
 }
 
@@ -196,8 +191,13 @@ fn recorded_part_hashes(
     id: impl FnOnce() -> Result<[u8; 16], String>,
     own: bool,
 ) -> Result<Option<HashMap<String, u64>>, String> {
-    let Ok(text) = std::fs::read_to_string(trace_file) else {
-        return Ok(None);
+    // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
+    let text = match slean_pack::lake_traces::get(trace_file) {
+        Some(r) => String::from_utf8_lossy(&r.data).into_owned(),
+        None => match slean_base::observe::read_to_string(trace_file) {
+            Ok(text) => text,
+            Err(_) => return Ok(None),
+        },
     };
     // spec 031 FR85 step 2.1: a trace with no `"s"` anywhere records no content id, and for a
     // module's own `.slean` it is not taken: neither its JSON nor the module's content id is read
@@ -214,7 +214,7 @@ fn recorded_part_hashes(
         return Ok(None);
     };
     match o.get("s") {
-        Some(s) => {
+        Some(s) if own => {
             let Some(s) = s.as_str() else {
                 return Ok(None);
             };
@@ -222,6 +222,11 @@ fn recorded_part_hashes(
                 return Ok(None);
             }
         }
+        // spec 017 FR61, DEC-13: a module compacted into `<Pkg>.package.slean` (`own == false`)
+        // may still carry its pre-compaction `"s"` content id in `LakeTraces`; let `part_hashes`
+        // read the authoritative `PartHashes` section from the package pack instead of failing on
+        // `module_id` (which is `None` for a package pack).
+        Some(_) => return Ok(None),
         None if own => return Ok(None),
         None => {}
     }
@@ -253,7 +258,7 @@ fn recorded_part_hashes(
 pub fn own_file(m: &Obj) -> Option<PathBuf> {
     match held(m)?.0 {
         Held::Own(p) => Some(p),
-        Held::Store(_) => None,
+        Held::Package(_) => None,
     }
 }
 
@@ -339,6 +344,13 @@ mod tests {
         assert!(recorded_part_hashes(&f, || Ok(id), true).unwrap().is_none());
         assert!(
             recorded_part_hashes(&f, || Ok(id), false)
+                .unwrap()
+                .is_none()
+        );
+        // spec 017 FR61, DEC-13: a compacted package pack has no per-module content id; a
+        // pre-compaction trace carrying `"s"` must return `Ok(None)` without failing `id()`.
+        assert!(
+            recorded_part_hashes(&f, || Err("no module id in package pack".into()), false)
                 .unwrap()
                 .is_none()
         );

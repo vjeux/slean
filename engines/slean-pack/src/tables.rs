@@ -4,8 +4,10 @@
 
 use crate::format::{ConstRow, ModuleRow, Ref, ValueRow};
 use rustc_hash::FxHashMap;
+use std::collections::hash_map::Entry;
 
 /// FNV-style mixing of a row's content (a hash only picks candidates: equality is checked).
+#[inline]
 fn mix(h: u64, w: u64) -> u64 {
     (h ^ w).wrapping_mul(0x0100_0000_01b3).rotate_left(29)
 }
@@ -30,64 +32,104 @@ impl ValueTable {
         self.rows.is_empty()
     }
 
-    fn row_refs(&self, i: usize) -> &[u64] {
-        let r = &self.rows[i];
-        &self.refs[r.refs_at as usize..r.refs_at as usize + r.count as usize]
-    }
-
-    fn row_scalars(&self, i: usize) -> &[u8] {
-        let start = self.rows[i].scalars_at as usize;
-        let end = self
-            .rows
-            .get(i + 1)
-            .map_or(self.scalars.len(), |n| n.scalars_at as usize);
-        &self.scalars[start..end]
-    }
-
     /// The row holding this content, appended if new. Every `Ref::Value` in `refs` must already
     /// be a row (children first).
     pub fn intern(&mut self, kind: u8, tag: u8, refs: &[Ref], scalars: &[u8]) -> u32 {
+        if refs.len() <= 16 {
+            let mut stack = [0u64; 16];
+            for (dst, r) in stack.iter_mut().zip(refs) {
+                *dst = r.encode();
+            }
+            return self.intern_encoded(kind, tag, &stack[..refs.len()], scalars);
+        }
         let words: Vec<u64> = refs.iter().map(|r| r.encode()).collect();
+        self.intern_encoded(kind, tag, &words, scalars)
+    }
+
+    /// Zero-allocation variant of [`Self::intern`] taking pre-encoded [`Ref::encode`] words.
+    pub fn intern_encoded(&mut self, kind: u8, tag: u8, words: &[u64], scalars: &[u8]) -> u32 {
         let mut h = mix(0xcbf2_9ce4_8422_2325, ((kind as u64) << 8) | tag as u64);
-        for &w in &words {
+        for &w in words {
             h = mix(h, w);
         }
-        for c in scalars.chunks(8) {
+        let mut chunks = scalars.chunks_exact(8);
+        for c in &mut chunks {
+            h = mix(h, u64::from_le_bytes(c.try_into().unwrap()));
+        }
+        let rem = chunks.remainder();
+        if !rem.is_empty() {
             let mut b = [0u8; 8];
-            b[..c.len()].copy_from_slice(c);
+            b[..rem.len()].copy_from_slice(rem);
             h = mix(h, u64::from_le_bytes(b));
         }
         h = mix(h, scalars.len() as u64);
-        let mut cand = self.dedup.get(&h).copied();
-        while let Some(c) = cand {
-            let r = self.rows[c as usize];
-            if r.kind == kind
-                && r.tag == tag
-                && self.row_refs(c as usize) == words.as_slice()
-                && self.row_scalars(c as usize) == scalars
-            {
-                return c;
+        let Self {
+            rows,
+            refs,
+            scalars: scalar_buf,
+            dedup,
+            next,
+        } = self;
+        match dedup.entry(h) {
+            Entry::Occupied(mut occ) => {
+                let head = *occ.get();
+                let mut cand = head;
+                loop {
+                    let ci = cand as usize;
+                    let r = rows[ci];
+                    if r.kind == kind
+                        && r.tag == tag
+                        && r.count as usize == words.len()
+                        && &refs[r.refs_at as usize..r.refs_at as usize + r.count as usize] == words
+                    {
+                        let s_start = r.scalars_at as usize;
+                        let s_end = rows
+                            .get(ci + 1)
+                            .map_or(scalar_buf.len(), |n| n.scalars_at as usize);
+                        if &scalar_buf[s_start..s_end] == scalars {
+                            return cand;
+                        }
+                    }
+                    let nxt = next[ci];
+                    if nxt == u32::MAX {
+                        break;
+                    }
+                    cand = nxt;
+                }
+                let id = rows.len() as u32;
+                let refs_at = refs.len() as u32;
+                refs.extend_from_slice(words);
+                let scalars_at = scalar_buf.len() as u32;
+                scalar_buf.extend_from_slice(scalars);
+                rows.push(ValueRow {
+                    kind,
+                    tag,
+                    count: words.len() as u32,
+                    refs_at,
+                    scalars_at,
+                });
+                occ.insert(id);
+                next.push(head);
+                id
             }
-            cand = match self.next[c as usize] {
-                u32::MAX => None,
-                n => Some(n),
-            };
+            Entry::Vacant(vac) => {
+                let id = rows.len() as u32;
+                let refs_at = refs.len() as u32;
+                refs.extend_from_slice(words);
+                let scalars_at = scalar_buf.len() as u32;
+                scalar_buf.extend_from_slice(scalars);
+                rows.push(ValueRow {
+                    kind,
+                    tag,
+                    count: words.len() as u32,
+                    refs_at,
+                    scalars_at,
+                });
+                vac.insert(id);
+                next.push(u32::MAX);
+                id
+            }
         }
-        let id = self.rows.len() as u32;
-        let refs_at = self.refs.len() as u32;
-        self.refs.extend_from_slice(&words);
-        let scalars_at = self.scalars.len() as u32;
-        self.scalars.extend_from_slice(scalars);
-        self.rows.push(ValueRow {
-            kind,
-            tag,
-            count: words.len() as u32,
-            refs_at,
-            scalars_at,
-        });
-        let prev = self.dedup.insert(h, id).unwrap_or(u32::MAX);
-        self.next.push(prev);
-        id
     }
 }
 
@@ -96,7 +138,9 @@ impl ValueTable {
 pub struct ListTable {
     pub offsets: Vec<u32>,
     pub ids: Vec<u32>,
-    dedup: FxHashMap<Vec<u32>, u32>,
+    /// Content hash -> first list index with it, chained through `next` (zero per-list heap allocs).
+    dedup: FxHashMap<u64, u32>,
+    next: Vec<u32>,
 }
 
 impl ListTable {
@@ -105,6 +149,7 @@ impl ListTable {
             offsets: vec![0],
             ids: Vec::new(),
             dedup: FxHashMap::default(),
+            next: Vec::new(),
         }
     }
 
@@ -117,14 +162,49 @@ impl ListTable {
     }
 
     pub fn intern(&mut self, ids: &[u32]) -> u32 {
-        if let Some(&i) = self.dedup.get(ids) {
-            return i;
+        let mut h = mix(0xcbf2_9ce4_8422_2325, ids.len() as u64);
+        for &x in ids {
+            h = mix(h, x as u64);
         }
-        let i = self.len() as u32;
-        self.ids.extend_from_slice(ids);
-        self.offsets.push(self.ids.len() as u32);
-        self.dedup.insert(ids.to_vec(), i);
-        i
+        let Self {
+            offsets,
+            ids: id_buf,
+            dedup,
+            next,
+        } = self;
+        match dedup.entry(h) {
+            Entry::Occupied(mut occ) => {
+                let head = *occ.get();
+                let mut cand = head;
+                loop {
+                    let ci = cand as usize;
+                    let start = offsets[ci] as usize;
+                    let end = offsets[ci + 1] as usize;
+                    if &id_buf[start..end] == ids {
+                        return cand;
+                    }
+                    let nxt = next[ci];
+                    if nxt == u32::MAX {
+                        break;
+                    }
+                    cand = nxt;
+                }
+                let i = (offsets.len() - 1) as u32;
+                id_buf.extend_from_slice(ids);
+                offsets.push(id_buf.len() as u32);
+                occ.insert(i);
+                next.push(head);
+                i
+            }
+            Entry::Vacant(vac) => {
+                let i = (offsets.len() - 1) as u32;
+                id_buf.extend_from_slice(ids);
+                offsets.push(id_buf.len() as u32);
+                vac.insert(i);
+                next.push(u32::MAX);
+                i
+            }
+        }
     }
 }
 

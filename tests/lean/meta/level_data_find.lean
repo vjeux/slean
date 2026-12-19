@@ -6,7 +6,8 @@ open Lean Meta
 pre-order over max/imax/succ levels with and without a match. -/
 
 #eval show MetaM Unit from do
-  let m ← mkFreshLevelMVar
+  -- Fixed level mvar name (spec 001 DEC-9: ambient `ngen` counter is free).
+  let m := mkLevelMVar ⟨`testMVar⟩
   let ls := [Level.zero, Level.one, mkLevelParam `u, m, mkLevelMax (mkLevelParam `u) m,
     mkLevelIMax Level.zero (mkLevelSucc (mkLevelParam `v))]
   for l in ls do

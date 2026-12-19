@@ -47,6 +47,12 @@ names! {
     N_HADD = ["HAdd", "hAdd"];
     N_NAT = ["Nat"];
     N_INT = ["Int"];
+    N_INT_INST_DECIDABLE_EQ = ["Int", "instDecidableEq"];
+    N_LIST_DECIDABLE_BALL = ["List", "decidableBAll"];
+    N_INST_DECIDABLE_OR = ["instDecidableOr"];
+    N_NAT_CAST_NAT_CAST = ["NatCast", "natCast"];
+    N_INT_OF_NAT = ["Int", "ofNat"];
+    N_INT_CAST = ["IntCast", "intCast"];
     N_FIN = ["Fin"];
     N_EQ = ["Eq"];
     N_LE = ["LE", "le"];
@@ -531,13 +537,9 @@ pub fn add_int_inequality(
                 .inner_mut()
                 .inner_mut()
                 .inner_mut();
-            calls::mk_app_m(
-                meta,
-                N_LE_OF_LE_OF_EQ.get(),
-                &[Expr::cast_ref(&c[1]).clone(), pr],
-            )
-            .map(|e| e.into_obj())
-            .map_err(|e| e.into_obj())
+            le_of_le_of_eq(meta, Expr::cast_ref(&c[1]).clone(), pr)
+                .map(|e| e.into_obj())
+                .map_err(|e| e.into_obj())
         });
     let problem = super::core::add_inequality(
         p.problem().clone(),
@@ -944,12 +946,143 @@ pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: &Expr, n: &Nat) -> Met
                 ),
                 ne.clone(),
             );
+            let ce = Expr::app(
+                Expr::app(closed!(lc_const("coordinate_eval")), ne.clone()),
+                atoms.clone(),
+            );
+            // `(coordinate n).eval atoms`, `ce`'s left-hand side.
+            let eval = Expr::app(
+                Expr::app(
+                    closed!(lc_const("eval")),
+                    Expr::app(closed!(lc_const("coordinate")), ne),
+                ),
+                atoms.clone(),
+            );
+            if let Some((ak, prf)) = n
+                .to_u64()
+                .filter(|_| unfoldable_atom(e))
+                .and_then(|k| atom_get_proof(&atoms, k, &get, &eval, &ce))
+            {
+                // `prf : aₖ = (coordinate n).eval atoms`, where the atom `aₖ` is `e` up to
+                // instances.
+                return Ok(if ak == *e {
+                    prf
+                } else {
+                    let eq = crate::meta::app_builder::exports::mk_eq(meta(m), e.clone(), eval)?;
+                    crate::meta::app_builder::exports::mk_expected_prop_hint_e(prf, eq)
+                });
+            }
             let eq = super::omega_m::mk_eq_refl_with_expected_type(meta(m), e.clone(), get)?;
-            let ce = Expr::app(Expr::app(closed!(lc_const("coordinate_eval")), ne), atoms);
             let symm = crate::meta::app_builder::exports::mk_eq_symm(meta(m), ce)?;
             crate::meta::app_builder::exports::mk_eq_trans(meta(m), eq, symm)
         }
     }
+}
+
+/// Whether a kernel checking `rfl : e = atoms.get k` may unfold the atom `e` itself: its head is a
+/// definition, not a free variable or a cast (`↑x` unfolds to the constructor `Int.ofNat x`, at
+/// which the kernel stops).
+fn unfoldable_atom(e: &Expr) -> bool {
+    let e = crate::meta::infer_type::consume_mdata(e);
+    match e.get_app_fn().view() {
+        ExprView::Const { decl_name, .. } => ![
+            &N_NAT_CAST,
+            &N_NAT_CAST_NAT_CAST,
+            &N_INT_OF_NAT,
+            &N_INT_CAST,
+        ]
+        .iter()
+        .any(|n| calls::name_beq(decl_name, n.get())),
+        _ => false,
+    }
+}
+
+/// `Lean.Omega.IntList.<s>`.
+fn intlist_const(s: &str) -> Expr {
+    Expr::r#const(
+        crate::tactic::elab::deriving::dotted(&["Lean", "Omega", "IntList", s]),
+        List::nil(),
+    )
+}
+
+/// For the `k`-th atom `aₖ` of `atoms` (`Coeffs.ofList [a₀, …]`), `aₖ` and a proof of `aₖ =
+/// eval` (spec 027 FR19; `eval` is `(coordinate k).eval atoms`, `ce : eval = get`, `get` is
+/// `atoms.get k`):
+/// `IntList.get L₀ k = IntList.get Lₖ 0` by `rfl` (`Lⱼ` the list from its `j`-th atom), then
+/// `IntList.get_cons_zero : IntList.get Lₖ 0 = aₖ`. Not Lean's `rfl : aₖ = atoms.get k`: to
+/// check that, a kernel may unfold the atom itself (an `if` that `min` or `max` became, its
+/// decision evaluated on symbolic numbers) before reducing `atoms.get k` to it (90,507 unfolds for
+/// one atom of x86-model's `Load.lean`); both sides of this `rfl` are lookups in the list, which
+/// reduce to `some aₖ` without looking into the atoms. `None` when `atoms` is not a list literal
+/// of more than `k` atoms.
+fn atom_get_proof(
+    atoms: &Expr,
+    k: u64,
+    get: &Expr,
+    eval: &Expr,
+    ce: &Expr,
+) -> Option<(Expr, Expr)> {
+    let ExprView::App { arg: l0, .. } = atoms.view() else {
+        return None;
+    };
+    let k = usize::try_from(k).ok()?;
+    // `Lₖ = aₖ :: Lₖ₊₁`.
+    let mut l = l0.clone();
+    for _ in 0..k {
+        let args = l.get_app_args();
+        if args.len() != 3 {
+            return None;
+        }
+        l = args[2].clone();
+    }
+    let args = l.get_app_args();
+    if args.len() != 3 {
+        return None;
+    }
+    let (lk, ak, lk1) = (l.clone(), args[1].clone(), args[2].clone());
+    let int = N_INT.expr(vec![]);
+    let one = Level::succ(Level::zero());
+    let eq_fn = |s: &str| {
+        Expr::r#const(
+            crate::tactic::elab::deriving::dotted(&["Eq", s]),
+            List::from_vec(vec![one.clone()]),
+        )
+    };
+    let app_n = |f: Expr, args: Vec<Expr>| args.into_iter().fold(f, Expr::app);
+    let nat = |i: usize| crate::data::vocab::expr::mk_nat_lit(Nat::from_u64(i as u64));
+    let get_at = |l: &Expr, i: Expr| app_n(closed!(intlist_const("get")), vec![l.clone(), i]);
+    let (get0, getk) = (get_at(&lk, nat(0)), get_at(l0, nat(k)));
+    // `IntList.get L₀ k = IntList.get Lₖ 0`.
+    let lookup = crate::meta::app_builder::exports::mk_expected_prop_hint_e(
+        app_n(eq_fn("refl"), vec![int.clone(), getk.clone()]),
+        app_n(
+            Expr::r#const(
+                crate::tactic::elab::deriving::dotted(&["Eq"]),
+                List::from_vec(vec![one.clone()]),
+            ),
+            vec![int.clone(), getk.clone(), get0.clone()],
+        ),
+    );
+    let zero = app_n(
+        closed!(intlist_const("get_cons_zero")),
+        vec![ak.clone(), lk1],
+    );
+    // `IntList.get L₀ k = aₖ`, reversed: `aₖ = IntList.get L₀ k`, which is `get` (`Coeffs.get`
+    // and `Coeffs.ofList` are reducible); then `get = eval`, `ce` reversed.
+    let to_ak = app_n(
+        eq_fn("trans"),
+        vec![int.clone(), getk.clone(), get0, ak.clone(), lookup, zero],
+    );
+    let from_ak = app_n(eq_fn("symm"), vec![int.clone(), getk, ak.clone(), to_ak]);
+    let ce_rev = app_n(
+        eq_fn("symm"),
+        vec![int.clone(), eval.clone(), get.clone(), ce.clone()],
+    );
+    let out = app_n(
+        eq_fn("trans"),
+        vec![int, ak.clone(), get.clone(), eval.clone(), from_ak, ce_rev],
+    );
+    Some((ak, out))
 }
 
 /// `mkAtomLinearCombo e`.
@@ -1072,6 +1205,118 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
     Ok((lc, prf2, facts))
 }
 
+/// The instance of `Decidable (Coeffs.isZero x ∨ Coeffs.isZero y)` that instance synthesis finds:
+/// `instDecidableOr` of `List.decidableBAll (fun x => x = 0) (fun a => Int.instDecidableEq a 0) x`
+/// and of the same over `y` (spec 027 FR18: the proof of each product's linear combination
+/// decides that one factor is a constant).
+fn is_zero_or_instance(x: &Expr, y: &Expr) -> Expr {
+    let ball = |c: &Expr| {
+        [
+            N_INT.expr(vec![]),
+            closed!(is_zero_lambda(false)),
+            closed!(is_zero_lambda(true)),
+            c.clone(),
+        ]
+        .into_iter()
+        .fold(cnst(&N_LIST_DECIDABLE_BALL, vec![Level::zero()]), Expr::app)
+    };
+    let is_zero = |c: &Expr| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), c.clone());
+    [is_zero(x), is_zero(y), ball(x), ball(y)]
+        .into_iter()
+        .fold(cnst(&N_INST_DECIDABLE_OR, vec![]), Expr::app)
+}
+
+/// `fun x => x = 0` (`decidable`: `fun a => Int.instDecidableEq a 0`), as `Coeffs.isZero`'s
+/// instance names them.
+fn is_zero_lambda(decidable: bool) -> Expr {
+    let int = || N_INT.expr(vec![]);
+    let args = [Expr::bvar(Nat::small(0)), int_to_expr(&Int::from_i64(0))];
+    let (name, body) = if decidable {
+        (
+            "a",
+            args.into_iter()
+                .fold(cnst(&N_INT_INST_DECIDABLE_EQ, vec![]), Expr::app),
+        )
+    } else {
+        (
+            "x",
+            std::iter::once(int())
+                .chain(args)
+                .fold(cnst(&N_EQ, vec![Level::succ(Level::zero())]), Expr::app),
+        )
+    };
+    Expr::lam(
+        lean_types::init::prelude::Name::str(
+            crate::tactic::names::anonymous(),
+            lean_obj::LString::new(name),
+        ),
+        int(),
+        body,
+        lean_types::lean::expr::BinderInfo::Default,
+    )
+}
+
+/// The sides `(a, b)` of the equation `p` proves, as its type is inferred (`Expr.eq?`, without
+/// reducing it); `None` when the type is not one, or has metavariables.
+fn eq_sides(m: &mut MetaM<'_>, p: &Expr) -> MetaResult<Option<(Expr, Expr)>> {
+    let ty = m.infer_type(p.clone())?;
+    if ty.has_mvar() {
+        return Ok(None);
+    }
+    let (head, args) = app_parts(&ty);
+    Ok((is(&head, &N_EQ) && args.len() == 3).then(|| (args[1].clone(), args[2].clone())))
+}
+
+/// `mkAppM congr prfs` for a congruence lemma `{a b c d : Int} → a = b → c = d → …` (or `{a b}`
+/// with one equation): its implicit arguments are the sides of the equations, which is what the
+/// application builder's unification gives them, so the term is built directly, without
+/// metavariables (spec 027 FR18: each node of a linear combination's proof is one).
+fn congr_app(m: &mut MetaM<'_>, congr: &ConstName, prfs: &[Expr]) -> MetaResult<Expr> {
+    let mut sides = Vec::with_capacity(2 * prfs.len());
+    for p in prfs {
+        let Some((a, b)) = eq_sides(m, p)? else {
+            return calls::mk_app_m(m, congr.get(), prfs);
+        };
+        sides.push(a);
+        sides.push(b);
+    }
+    Ok(sides
+        .into_iter()
+        .chain(prfs.iter().cloned())
+        .fold(cnst(congr, vec![]), Expr::app))
+}
+
+/// `mkAppM ``le_of_le_of_eq #[h, prf]` (`h : a ≤ b`, `prf : b = c`): `@le_of_le_of_eq α a b c inst h
+/// prf`, the type, instance and sides read from the proofs' types as the application builder's
+/// unification assigns them (spec 027 FR18).
+fn le_of_le_of_eq(m: &mut MetaM<'_>, h: Expr, prf: Expr) -> MetaResult<Expr> {
+    let ty = m.infer_type(h.clone())?;
+    let le = ty.get_app_fn();
+    let args = ty.get_app_args();
+    if let ExprView::Const { decl_name, us } = le.view()
+        && calls::name_beq(decl_name, N_LE.get())
+        && args.len() == 4
+        && !ty.has_mvar()
+        && let Some((_, c)) = eq_sides(m, &prf)?
+    {
+        return Ok([
+            args[0].clone(),
+            args[2].clone(),
+            args[3].clone(),
+            c,
+            args[1].clone(),
+            h,
+            prf,
+        ]
+        .into_iter()
+        .fold(
+            Expr::r#const(N_LE_OF_LE_OF_EQ.get().clone(), us.clone()),
+            Expr::app,
+        ));
+    }
+    calls::mk_app_m(m, N_LE_OF_LE_OF_EQ.get(), &[h, prf])
+}
+
 /// `mkEqTrans (← mkAppM congr (← prfs…)) (← mkEqSymm eval)`.
 fn congr_proof(
     m: &mut OmegaM<'_>,
@@ -1087,7 +1332,7 @@ fn congr_proof(
                 .map(Expr::from_obj)?,
         );
     }
-    let c = meta_err(calls::mk_app_m(meta(m), congr.get(), &args))?;
+    let c = meta_err(congr_app(meta(m), congr, &args))?;
     let s = meta_err(crate::meta::app_builder::exports::mk_eq_symm(meta(m), eval))?;
     meta_err(crate::meta::app_builder::exports::mk_eq_trans(
         meta(m),
@@ -1179,6 +1424,7 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
             let (cx, cy) = (coeffs_to_expr(xl.coeffs()), coeffs_to_expr(yl.coeffs()));
             let is_zero = |c: &Expr| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), c.clone());
             let or = app(&N_OR, vec![is_zero(&cx), is_zero(&cy)]);
+            let inst = is_zero_or_instance(&cx, &cy);
             let caps = vec![
                 xl.clone().into_obj(),
                 yl.clone().into_obj(),
@@ -1187,14 +1433,15 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
                 or.into_obj(),
                 cx.into_obj(),
                 cy.into_obj(),
+                inst.into_obj(),
             ];
             let prf = proof_fn_with(caps, |m, c| {
                 let (a, b) = (Lc::cast_ref(&c[0]), Lc::cast_ref(&c[1]));
                 let (xp, yp) = (&c[2], &c[3]);
-                let h = meta_err(crate::meta::app_builder::exports::mk_decide_proof(
-                    meta(m),
+                let h = super::core::decide_proof(
                     Expr::cast_ref(&c[4]).clone(),
-                ))?;
+                    Expr::cast_ref(&c[7]).clone(),
+                );
                 let xe = super::core::linear_combo_to_expr_with(
                     a.r#const(),
                     Expr::cast_ref(&c[5]).clone(),

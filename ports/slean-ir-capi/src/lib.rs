@@ -14,8 +14,12 @@ pub mod dynlib;
 
 use std::sync::{Arc, OnceLock, RwLock};
 
+// spec 004 FR54: the unit tests link Lean's CaDiCaL bindings, which slean-lean calls.
+#[cfg(test)]
+use slean_cadical as _;
+
 use lean_obj::ffi::{as_raw, into_raw};
-use lean_obj::{LString, Nat, Obj as LObj, Value};
+use lean_obj::{LString, Nat, Obj as LObj, Shared, Value};
 use lean_types::init::prelude::Name as LName;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
@@ -25,7 +29,7 @@ use slean_ir::abi::{self, Obj};
 use slean_ir::code::{ByAddr, ByImports, Code, FnId, FxMap, intern, name_of};
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::interp::{
-    self, Env, Interp, catch, run_boxed, type_returns_uint32, with_interpreter,
+    self, Env, Interp, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
 };
 use slean_ir::name::{Comp, Name};
 
@@ -36,14 +40,6 @@ fn raw<T: Value>(v: &T) -> Obj {
 
 /// lean-obj's object pointer type.
 type RawLean = *mut lean_obj::ffi::lean_object;
-
-/// A Lean object held by a process-wide cache or by code compiled from it, and only read or
-/// reference-counted, which Lean does from any thread.
-struct Held<T>(T);
-// SAFETY: as above.
-unsafe impl<T> Send for Held<T> {}
-// SAFETY: as above.
-unsafe impl<T> Sync for Held<T> {}
 
 /// Whether `o` is persistent (imported, or marked so): never freed, reference-count free.
 fn is_persistent(o: &LObj) -> bool {
@@ -63,10 +59,13 @@ fn str_bytes(s: &LObj) -> &[u8] {
 /// interpreter loads is looked up by its name). They are slean's own objects: a name object of an
 /// imported module's region is released with the region (`CompactedRegion.free`).
 fn name_obj(f: FnId) -> LName {
-    static C: OnceLock<RwLock<FxMap<FnId, Held<LName>>>> = OnceLock::new();
+    // By function id, read without a lock (spec 015 FR34: every lookup of a function the
+    // interpreter resolves asks for its name, from every thread).
+    static C: OnceLock<slean_ir::code::FnSlots<lean_obj::PersistentCell<LName>>> = OnceLock::new();
     let c = C.get_or_init(Default::default);
-    if let Some(n) = c.read().unwrap().get(&f) {
-        return n.0.clone();
+    let known = |g: FnId| c.get(g).and_then(|s| s.get()).map(|p| p.to_owned());
+    if let Some(n) = known(f) {
+        return n;
     }
     let name = name_of(f);
     let comps = name.comps();
@@ -75,13 +74,16 @@ fn name_obj(f: FnId) -> LName {
         .checked_sub(1)
         .filter(|&k| k > 0)
         .and_then(|k| slean_ir::code::interned(&Name::from_comps(comps[..k].to_vec())))
-        .and_then(|p| c.read().unwrap().get(&p).map(|h| h.0.clone()));
+        .and_then(known);
     let n = match parent {
         Some(p) => lean_name_from(p, &comps[comps.len() - 1..]),
         None => lean_name_from(Value::from_obj(LObj::boxed(0)), comps),
     };
-    c.write().unwrap().insert(f, Held(n.clone()));
-    n
+    // A scalar (the anonymous name) is persistent too.
+    match (c.slot(f), lean_obj::Persistent::of(&n)) {
+        (Some(s), Some(p)) => s.set(p).to_owned(),
+        _ => n,
+    }
 }
 
 /// A new persistent Lean `Name`: `base` (persistent, or anonymous) extended by `comps`. Lean's C++
@@ -116,27 +118,34 @@ fn decode_name(n: &LObj) -> Name {
         .unwrap_or_else(|e| interp::throw(format!("decoding a name: {e}")))
 }
 
-/// Code compiled from `Decl` objects, by object address. Persistent (imported) declarations stay
-/// until their regions are released; the current module's declarations are kept alive by a
-/// reference while cached, so that their address cannot be reused, and the cache of those is
-/// emptied when it grows past [`LOCAL_CODES_MAX`]. Both forget what they hold once regions are
-/// released ([`ByAddr::forgetting`]): a code holds its `Decl` object, which may lie in them.
-struct DeclCodes {
-    persistent: ByAddr<Arc<Code>>,
-    local: ByAddr<(Arc<Code>, Held<LObj>)>,
+/// Code compiled from persistent (imported) `Decl` objects, by object address, kept until their
+/// regions are released ([`ByAddr::forgetting`]: a code holds its `Decl` object, which may lie in
+/// them).
+fn persistent_codes() -> &'static RwLock<ByAddr<Arc<Code>>> {
+    static C: OnceLock<RwLock<ByAddr<Arc<Code>>>> = OnceLock::new();
+    C.get_or_init(|| RwLock::new(ByAddr::forgetting()))
 }
+
+/// Code compiled from the other `Decl` objects (the current module's, a session's import's), by
+/// object address: each kept alive by a reference while cached, so that its address cannot be
+/// reused, emptied when it grows past [`LOCAL_CODES_MAX`], and forgotten once regions are released
+/// like [`persistent_codes`]. The bound session's own (spec 044 FR3), else the process's: a
+/// worker's sessions import apart, and one cache for all of them was emptied by each in turn, every
+/// write waiting on the others.
+/// spec 003 FR21: each `Decl` is held marked multi-threaded, since the session's other threads drop
+/// it when they empty the cache.
+struct LocalCodes(RwLock<ByAddr<(Arc<Code>, Shared<LObj>)>>);
+
+impl Default for LocalCodes {
+    fn default() -> Self {
+        LocalCodes(RwLock::new(ByAddr::forgetting()))
+    }
+}
+
+static LOCAL_CODES: lean_obj::session::SessionLocal<LocalCodes> =
+    lean_obj::session::SessionLocal::new();
 
 const LOCAL_CODES_MAX: usize = 10_000;
-
-fn decl_codes() -> &'static RwLock<DeclCodes> {
-    static C: OnceLock<RwLock<DeclCodes>> = OnceLock::new();
-    C.get_or_init(|| {
-        RwLock::new(DeclCodes {
-            persistent: ByAddr::forgetting(),
-            local: ByAddr::forgetting(),
-        })
-    })
-}
 
 /// spec 015 FR36: what finding the code of a function answered, for the imports that answered it.
 /// An imported declaration's IR is its module's, read from the imports, so the answer is the same
@@ -155,11 +164,22 @@ enum Found {
 const IMPORTS_FOUND_MAX: usize = 8;
 
 /// The answers of [`Found`] by imports ([`ByImports`]: by the address of the environments' header,
-/// made by the import and shared by every environment extending it, which each set holds).
-fn found_by_imports() -> &'static RwLock<ByImports<Held<LObj>, Found>> {
-    static C: OnceLock<RwLock<ByImports<Held<LObj>, Found>>> = OnceLock::new();
-    C.get_or_init(|| RwLock::new(ByImports::new(IMPORTS_FOUND_MAX)))
+/// made by the import and shared by every environment extending it, which each set holds): the
+/// bound session's own (spec 044 FR3), else the process's. A worker's sessions import apart, each
+/// with a header of its own: one map of [`IMPORTS_FOUND_MAX`] sets for all of them dropped every
+/// set at each session's first lookups, and its writes made the others' lookups wait (threads of a
+/// worker running 48 sessions blocked in [`LeanEnv::find`]).
+/// spec 003 FR21: each header is held marked multi-threaded, as the session's threads share the map.
+struct FoundByImports(RwLock<ByImports<Shared<LObj>, Found>>);
+
+impl Default for FoundByImports {
+    fn default() -> Self {
+        FoundByImports(RwLock::new(ByImports::new(IMPORTS_FOUND_MAX)))
+    }
 }
+
+static FOUND_BY_IMPORTS: lean_obj::session::SessionLocal<FoundByImports> =
+    lean_obj::session::SessionLocal::new();
 
 /// Interned function ids by the hash Lean caches in `Name` objects (its `hash` computed field).
 fn ids_by_lean_hash() -> &'static RwLock<FxMap<u64, Vec<FnId>>> {
@@ -247,13 +267,13 @@ fn lazy_code(d: &LObj, known: Option<FnId>) -> Result<Code, String> {
     let sig = Decoder::new()
         .decl_signature(LiveObj(raw(d)), Some(name))
         .map_err(|e| e.to_string())?;
-    let r = Held(d.clone());
+    // spec 003 FR21: the body may be decoded on another thread (a compile thread's), and the closure
+    // dropped there: the `Decl` crosses marked multi-threaded.
+    let r = Shared::new(d.clone());
     let decl_name = sig.name.clone();
     let source: slean_ir::code::BodySource = Box::new(move || {
-        // The whole `Held` (`Send`), not its field.
-        let r = &r;
         let decl = Decoder::new()
-            .decl(LiveObj(raw(&r.0)), Some(decl_name.clone()))
+            .decl(LiveObj(raw(r.get())), Some(decl_name.clone()))
             .map_err(|e| e.to_string())?;
         slean_ir::code::compile_body(&decl)
     });
@@ -274,16 +294,13 @@ fn lazy_code(d: &LObj, known: Option<FnId>) -> Result<Code, String> {
 fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
     let persistent = is_persistent(d);
     let addr = d.addr();
-    {
-        let c = decl_codes().read().unwrap();
-        let found = if persistent {
-            c.persistent.get(addr)
-        } else {
-            c.local.get(addr).map(|(code, _)| code)
-        };
-        if let Some(code) = found {
-            return code.clone();
-        }
+    let found = if persistent {
+        persistent_codes().read().unwrap().get(addr).cloned()
+    } else {
+        LOCAL_CODES.with(|c| c.0.read().unwrap().get(addr).map(|(code, _)| code.clone()))
+    };
+    if let Some(code) = found {
+        return code;
     }
     let code = Arc::new(lazy_code(d, known).unwrap_or_else(|e| {
         interp::throw(format!(
@@ -291,17 +308,22 @@ fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
             name_of(name_id(decl_name_obj(d)))
         ))
     }));
-    let mut c = decl_codes().write().unwrap();
     if persistent {
-        c.persistent.insert(addr, code.clone());
+        persistent_codes()
+            .write()
+            .unwrap()
+            .insert(addr, code.clone());
     } else {
-        let local = c.local.current();
-        if local.len() >= LOCAL_CODES_MAX {
-            local.clear();
-        }
-        local
-            .entry(addr)
-            .or_insert_with(|| (code.clone(), Held(d.clone())));
+        LOCAL_CODES.with(|c| {
+            let mut c = c.0.write().unwrap();
+            let local = c.current();
+            if local.len() >= LOCAL_CODES_MAX {
+                local.clear();
+            }
+            local
+                .entry(addr)
+                .or_insert_with(|| (code.clone(), Shared::new(d.clone())));
+        });
     }
     code
 }
@@ -312,38 +334,128 @@ fn found_code(d: &IrDecl, f: FnId, boxed: bool) -> Arc<Code> {
     decl_code(d.as_obj(), (!boxed).then_some(f))
 }
 
-/// An interpreter environment over a Lean `Environment` and `Options`. Its queries call Lean
-/// where `ir_interpreter.cpp` does (once per interpreter and function, ...), except the lookup of
-/// an imported declaration's code, which the first environment of the same imports answers for
-/// all of them ([`Found`], spec 015 FR36: a fresh interpreter per environment otherwise looks up
-/// again every function it runs, 7.5% of Mathlib's Order/Basic); heartbeats are a cheap heuristic
-/// (spec 001 FR5) and may charge fewer (FR2). slean-ir's own work (decoding and compiling IR) is
-/// cached across interpreters.
-pub struct LeanEnv {
+/// How a [`LeanEnv`] holds its `Environment` and `Options` objects (spec 003 FR21): the holder
+/// decides which threads may use the environment, and the compiler holds every use to it.
+pub trait Objects {
+    fn env(&self) -> &LeanEnvironment;
+    fn opts(&self) -> &Options;
+}
+
+/// Borrowed from the call that made the environment (an entry point, a stub closure's
+/// invocation), as the C++ interpreter refers to its caller's objects: holding references longer
+/// would make them shared, and Lean's in-place updates of the environment copy shared objects
+/// (allocations that count in heartbeats). Raw pointers: neither `Send` nor `Sync`.
+pub struct Borrowed {
     env: RawLean,
     opts: RawLean,
-    /// References to both, for an environment that outlives its creating call
-    /// ([`LeanEnv::new_owned`]).
-    _held: Option<(LeanEnvironment, Options)>,
+}
+
+impl Objects for Borrowed {
+    fn env(&self) -> &LeanEnvironment {
+        // SAFETY: a valid `Environment` for this value's life (`LeanEnv::new`'s contract).
+        unsafe { lean_obj::ffi::borrow(&self.env) }
+    }
+
+    fn opts(&self) -> &Options {
+        // SAFETY: valid `Options` for this value's life (`LeanEnv::new`'s contract).
+        unsafe { lean_obj::ffi::borrow(&self.opts) }
+    }
+}
+
+/// Held with the counts of the thread that made it, for that thread's interpreter kept past the
+/// call ([`Env::owned`]): neither `Send` nor `Sync`.
+pub struct Owned {
+    env: LeanEnvironment,
+    opts: Options,
+}
+
+impl Objects for Owned {
+    fn env(&self) -> &LeanEnvironment {
+        &self.env
+    }
+
+    fn opts(&self) -> &Options {
+        &self.opts
+    }
+}
+
+/// Held marked multi-threaded (atomic counts), for compiled code, which any thread runs, and for
+/// a session's other threads ([`Env::shared`]): `Send` and `Sync`.
+pub struct SharedObjs {
+    env: Shared<LeanEnvironment>,
+    opts: Shared<Options>,
+}
+
+impl Objects for SharedObjs {
+    fn env(&self) -> &LeanEnvironment {
+        self.env.get()
+    }
+
+    fn opts(&self) -> &Options {
+        self.opts.get()
+    }
+}
+
+/// An interpreter environment over a Lean `Environment` and `Options`, held as `O` says. Its
+/// queries call Lean where `ir_interpreter.cpp` does (once per interpreter and function, ...),
+/// except the lookup of an imported declaration's code, which the first environment of the same
+/// imports answers for all of them ([`Found`], spec 015 FR36: a fresh interpreter per environment
+/// otherwise looks up again every function it runs, 7.5% of Mathlib's Order/Basic); heartbeats
+/// are a cheap heuristic (spec 001 FR5) and may charge fewer (FR2). slean-ir's own work (decoding
+/// and compiling IR) is cached across interpreters.
+///
+/// spec 003 FR21: an environment over the objects of the thread that made it stays on that thread;
+/// another thread gets its shared copy ([`Env::shared`], a [`SharedObjs`] one):
+///
+/// ```compile_fail,E0277
+/// fn on_another_thread(env: slean_ir_capi::LeanEnv) {
+///     std::thread::spawn(move || drop(env));
+/// }
+/// ```
+pub struct LeanEnv<O: Objects = Borrowed> {
+    objs: O,
     /// The last function whose module [`LeanEnv::imported_module`] found, and that module: a
     /// symbol lookup asks it twice in a row (`module_has_native_code`, then `native_names`),
     /// and the search costs a query of the imports' map (spec 015 FR34).
     module_memo: std::sync::Mutex<Option<(FnId, Option<(usize, ImportedModule)>)>>,
 }
 
-// SAFETY: the objects are only read and reference-counted, which Lean does from any thread.
-unsafe impl Send for LeanEnv {}
-// SAFETY: as above.
-unsafe impl Sync for LeanEnv {}
+/// spec 003 FR21's positive control, checked as this crate compiles: a shared environment crosses
+/// threads.
+const _: () = {
+    const fn crosses_threads<T: Send + Sync>() {}
+    crosses_threads::<LeanEnv<SharedObjs>>();
+};
 
-/// An imported module: its index among the imports and its name.
+/// An imported module: its index among the imports and its name (no Lean object, so that a
+/// shared environment's memo crosses threads).
 #[derive(Clone)]
 struct ImportedModule {
-    idx: lean_obj::Nat,
-    name: lean_types::init::prelude::Name,
+    idx: u64,
+    name: FnId,
 }
 
 impl LeanEnv {
+    /// Borrows `env` and `opts` for the call that creates this environment ([`Borrowed`]).
+    ///
+    /// # Safety
+    /// `env` and `opts` are a valid Lean `Environment` and `Options` that outlive this value.
+    pub unsafe fn new(env: Obj, opts: Obj) -> LeanEnv {
+        LeanEnv::of(Borrowed {
+            env: env as RawLean,
+            opts: opts as RawLean,
+        })
+    }
+}
+
+impl<O: Objects> LeanEnv<O> {
+    fn of(objs: O) -> LeanEnv<O> {
+        LeanEnv {
+            objs,
+            module_memo: Default::default(),
+        }
+    }
+
     /// The imported module that declares `f`, if any: a key (its name's object, which the imports
     /// keep alive) and the module.
     fn imported_module(&self, f: &Name) -> Option<(usize, ImportedModule)> {
@@ -357,13 +469,14 @@ impl LeanEnv {
         let env = self.env();
         let opt_idx = slean_lean::env::environment::get_module_idx_for_q(env, &name_obj(id));
         let found = opt_idx.get().and_then(|idx| {
+            let i = idx.to_u64()?;
             let names = slean_lean::env::environment::all_imported_module_names(env);
-            let name = idx.to_u64().and_then(|i| names.get(i as usize))?.clone();
+            let name = names.get(i as usize)?;
             Some((
-                as_raw(&name) as usize,
+                as_raw(name) as usize,
                 ImportedModule {
-                    idx: idx.clone(),
-                    name,
+                    idx: i,
+                    name: name_id(name.as_obj()),
                 },
             ))
         });
@@ -376,9 +489,9 @@ impl LeanEnv {
         let pkg =
             slean_lean::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
                 self.env(),
-                &m.idx,
+                &Nat::from_u64(m.idx),
             );
-        let module_name = name_of(name_id(m.name.as_obj()));
+        let module_name = name_of(m.name);
         let init = slean_ir::name::module_init_fn_name(
             &module_name,
             pkg.get().map(|p| p.as_str()),
@@ -386,65 +499,30 @@ impl LeanEnv {
         );
         (module_name, init)
     }
-    /// Borrows `env` and `opts` for the call that creates this environment (an entry point or a
-    /// stub closure's invocation), as the C++ interpreter refers to its caller's objects: holding
-    /// references longer would make them shared, and Lean's in-place updates of the environment
-    /// copy shared objects (allocations that count in heartbeats).
-    ///
-    /// # Safety
-    /// `env` and `opts` are a valid Lean `Environment` and `Options` that outlive this value.
-    pub unsafe fn new(env: Obj, opts: Obj) -> LeanEnv {
-        LeanEnv {
-            env: env as RawLean,
-            opts: opts as RawLean,
-            _held: None,
-            module_memo: Default::default(),
-        }
+
+    /// This environment holding its own references, for this thread ([`Owned`]).
+    fn owned_copy(&self) -> LeanEnv<Owned> {
+        LeanEnv::of(Owned {
+            env: self.env().clone(),
+            opts: self.opts().clone(),
+        })
     }
 
-    /// Like [`LeanEnv::new`], holding references: for code compiled just in time, which outlives
-    /// the call that compiled it (its calls into the interpreter run in this environment when
-    /// no interpreter of the thread can take them).
-    ///
-    /// # Safety
-    /// `env` and `opts` are a valid Lean `Environment` and `Options`.
-    pub unsafe fn new_owned(env: Obj, opts: Obj) -> LeanEnv {
-        // SAFETY: valid objects, per the contract.
-        let e = unsafe { LeanEnv::new(env, opts) };
-        e.owned_copy()
-    }
-
-    /// This environment holding its own references.
-    fn owned_copy(&self) -> LeanEnv {
-        LeanEnv {
-            env: self.env,
-            opts: self.opts,
-            _held: Some((self.env().clone(), self.opts().clone())),
-            module_memo: Default::default(),
-        }
-    }
-
-    /// [`LeanEnv::owned_copy`] with the objects marked multi-threaded (atomic counts), as a value
-    /// given to a task is: for code that any thread may run (spec 015 FR10).
-    fn shared_copy(&self) -> LeanEnv {
-        let env = lean_obj::Shared::new(self.env().clone()).into_inner();
-        let opts = lean_obj::Shared::new(self.opts().clone()).into_inner();
-        LeanEnv {
-            env: self.env,
-            opts: self.opts,
-            _held: Some((env, opts)),
-            module_memo: Default::default(),
-        }
+    /// This environment for any thread: its objects marked multi-threaded, as a value given to a
+    /// task is ([`SharedObjs`]; spec 015 FR10).
+    fn shared_copy(&self) -> LeanEnv<SharedObjs> {
+        LeanEnv::of(SharedObjs {
+            env: Shared::new(self.env().clone()),
+            opts: Shared::new(self.opts().clone()),
+        })
     }
 
     fn env(&self) -> &LeanEnvironment {
-        // SAFETY: a valid `Environment` for this value's life (`new`'s contract, or `held`).
-        unsafe { lean_obj::ffi::borrow(&self.env) }
+        self.objs.env()
     }
 
     fn opts(&self) -> &Options {
-        // SAFETY: valid `Options` for this value's life (`new`'s contract, or `held`).
-        unsafe { lean_obj::ffi::borrow(&self.opts) }
+        self.objs.opts()
     }
 
     /// `find_ir_decl` / `find_ir_decl_boxed`: the `Option Decl` of `f`.
@@ -454,11 +532,11 @@ impl LeanEnv {
     /// then theirs, looked the module up twice for every declaration the interpreter loads).
     fn find_decl(&self, f: FnId, boxed: bool) -> Option<IrDecl> {
         let module = self.imported_module(&name_of(f));
-        self.find_decl_at(f, boxed, module.as_ref().map(|(_, m)| &m.idx))
+        self.find_decl_at(f, boxed, module.as_ref().map(|(_, m)| m.idx))
     }
 
     /// [`LeanEnv::find_decl`] in the imported module `idx`, or the current module without one.
-    fn find_decl_at(&self, f: FnId, boxed: bool, idx: Option<&lean_obj::Nat>) -> Option<IrDecl> {
+    fn find_decl_at(&self, f: FnId, boxed: bool, idx: Option<u64>) -> Option<IrDecl> {
         use slean_lean::compiler_ir::compiler::ir::compiler_m::{
             find_interp_decl_at, find_interp_decl_boxed_at,
         };
@@ -467,7 +545,7 @@ impl LeanEnv {
         } else {
             find_interp_decl_at
         };
-        find(self.env(), &name_obj(f), idx)
+        find(self.env(), &name_obj(f), idx.map(Nat::from_u64).as_ref())
     }
 
     /// The code of `f` (or of `f._boxed`): an imported declaration's from what the first lookup
@@ -475,27 +553,26 @@ impl LeanEnv {
     /// the current module's from this environment.
     fn find(&self, f: FnId, boxed: bool) -> Option<Arc<Code>> {
         let header = self.env().base().private().header().as_obj();
-        let known = found_by_imports()
-            .read()
-            .unwrap()
-            .get(header.addr(), f, boxed);
+        let known = FOUND_BY_IMPORTS.with(|c| c.0.read().unwrap().get(header.addr(), f, boxed));
         let found = match known {
             Some(found) => found,
             None => {
                 let found = match self.imported_module(&name_of(f)) {
                     Some((_, m)) => Found::Imported(
-                        self.find_decl_at(f, boxed, Some(&m.idx))
+                        self.find_decl_at(f, boxed, Some(m.idx))
                             .map(|d| found_code(&d, f, boxed)),
                     ),
                     None => Found::Local,
                 };
-                found_by_imports().write().unwrap().insert(
-                    header.addr(),
-                    || Held(header.clone()),
-                    f,
-                    boxed,
-                    found.clone(),
-                );
+                FOUND_BY_IMPORTS.with(|c| {
+                    c.0.write().unwrap().insert(
+                        header.addr(),
+                        || Shared::new(header.clone()),
+                        f,
+                        boxed,
+                        found.clone(),
+                    )
+                });
                 found
             }
         };
@@ -521,7 +598,7 @@ impl LeanEnv {
 
 type IrDecl = lean_types::lean::compiler::ir::basic::Decl;
 
-impl Env for LeanEnv {
+impl<O: Objects> Env for LeanEnv<O> {
     fn code(&self, f: FnId) -> Option<Arc<Code>> {
         self.find(f, false)
     }
@@ -546,9 +623,10 @@ impl Env for LeanEnv {
         // FR34).
         use slean_lean::compiler_ir::compiler::mod_pkg_ext;
         let pkg = match self.imported_module(f) {
-            Some((_, m)) => {
-                mod_pkg_ext::environment_get_module_package_by_idx_q(self.env(), &m.idx)
-            }
+            Some((_, m)) => mod_pkg_ext::environment_get_module_package_by_idx_q(
+                self.env(),
+                &Nat::from_u64(m.idx),
+            ),
             None => mod_pkg_ext::environment_get_module_package_q(self.env().clone()),
         };
         let stem = f.mangle(&slean_ir::name::package_symbol_prefix(
@@ -647,7 +725,7 @@ impl Env for LeanEnv {
                 Some(d) => into_raw(name_obj(d)) as Obj,
                 None => abi::lean_box(0),
             };
-            let r = abi::lean_profileit(category, self.opts as Obj, clo, decl);
+            let r = abi::lean_profileit(category, raw(self.opts()), clo, decl);
             abi::lean_dec(r);
             abi::lean_dec(category);
         }
@@ -686,7 +764,7 @@ impl Env for LeanEnv {
     }
 
     fn identity(&self) -> (usize, usize) {
-        (self.env as usize, self.opts as usize)
+        (raw(self.env()) as usize, raw(self.opts()) as usize)
     }
 
     fn closure_ctx(&self) -> (Obj, Obj) {
@@ -718,9 +796,15 @@ impl Env for LeanEnv {
     fn owned(&self) -> Option<Arc<dyn Env>> {
         Some(Arc::new(self.owned_copy()))
     }
+
+    fn shared(&self) -> Option<Arc<SharedEnv>> {
+        Some(Arc::new(self.shared_copy()))
+    }
 }
 
-impl slean_ir::jit::JitEnv for LeanEnv {
+/// spec 003 FR21: only an environment of multi-threaded objects compiles code, which any thread
+/// runs and the JIT's threads keep.
+impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     fn decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
         // spec 015 FR10: the declarations of the module being elaborated are read from its
         // kernel-checked environment, which the running code may itself be producing (a
@@ -778,15 +862,8 @@ pub fn install() {
         lean_obj::dynsym::has_table() && lean_obj::dynsym::lookup(name.as_bytes()).is_none()
     });
     slean_ir::code::set_regions_generation(slean_rt::containers::regions::generation);
-}
-
-/// spec 011 FR19: binds the interpreter to this process's runtime and to Lean's environment objects
-/// (idempotent): what the C entry points do first, for an import image's hit, which skips the
-/// initializers that would (slean-compiler-ir's `init_attr::ensure_interpreter_ready`).
-#[unsafe(no_mangle)]
-pub extern "C" fn slean_ir_ensure_ready() -> u8 {
-    init();
-    1
+    // spec 010 FR24: an idle worker releases its cached interpreter and the environment it holds
+    slean_rt::task::on_worker_idle(slean_ir::interp::release_thread_interpreter);
 }
 
 /// `with_interpreter` on a Lean environment: reuse this thread's interpreter if it runs on the

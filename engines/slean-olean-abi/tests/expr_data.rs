@@ -2,6 +2,8 @@
 //! expressions of the reference toolchain's modules, read through the compacted-region externs
 //! (apart from roundtrip.rs: this test links slean-lean, the overrides' crate).
 
+// spec 004 FR54: Lean's CaDiCaL bindings, which slean-lean calls.
+use slean_cadical as _;
 use slean_olean_abi::externs::lean_compacted_region_read;
 use slean_rt::lean::*;
 use std::ffi::CStr;

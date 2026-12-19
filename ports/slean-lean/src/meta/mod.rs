@@ -120,7 +120,6 @@ pub mod try_this;
 pub mod unification_hint;
 pub mod util_diff;
 pub mod whnf;
-pub mod whnf_memo;
 pub mod whnf_shadow;
 
 pub mod options_startup;

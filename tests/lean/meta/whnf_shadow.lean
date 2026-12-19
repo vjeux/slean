@@ -53,6 +53,6 @@ def run (dbg : Option String) (file : System.FilePath) : IO String := do
   let file := dir / "Shadowed.lean"
   IO.FS.writeFile file src
   let plain ← run none file
-  let shadowed ← run (some "whnf-core-shadow,whnf-shadow,defeq-shadow") file
+  let shadowed ← run (some "whnf-core-shadow,whnf-shadow") file
   IO.print plain
   IO.println (if plain == shadowed then "same" else s!"differs:\n{shadowed}")

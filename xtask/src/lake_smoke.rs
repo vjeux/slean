@@ -1,0 +1,104 @@
+//! spec 004 FR53: the lander's Lake smoke check. Before a union lands, its toolchain makes, builds
+//! and runs a new package (`lake new smoke`, `lake build`, `lake exe smoke`), a few seconds once
+//! the toolchain is built (vjeux, Dec 19 12:35 PT, relayed by the coordinator: d75afe6c's "pack
+//! Expr row 1 invalid reference" broke every run of the toolchain, which no type-check sees, and
+//! held three lanes for 40 minutes after it landed).
+
+use std::path::Path;
+use std::process::Command;
+use std::time::Instant;
+
+/// What `lake exe smoke` prints in a package `lake new` made (its `Main.lean`'s greeting).
+const GREETING: &str = "Hello, world!";
+
+pub const USAGE: &str = "  lake-smoke
+      spec 004 FR53: builds the toolchain (`cargo xtask slean`, incremental), then runs `lake new
+      smoke`, `lake build` and `lake exe smoke` with it in target/lake-smoke, with caches of its
+      own; fails when a step fails or the executable does not print its greeting. The lander runs
+      it on each union before it lands.
+";
+
+pub fn cli(_args: impl Iterator<Item = String>) -> Result<(), String> {
+    run(&crate::util::repo_root())
+}
+
+/// [`USAGE`]'s check in `root`.
+pub fn run(root: &Path) -> Result<(), String> {
+    crate::stdlib::build_slean(std::iter::empty())?;
+    let bin = root.join("target/slean-toolchain/bin");
+    let scratch = root.join("target/lake-smoke");
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
+    let path = std::env::join_paths(std::iter::once(bin.clone()).chain(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    )))
+    .map_err(|e| format!("lake-smoke: PATH: {e}"))?;
+    let lake = |dir: &Path, args: &[&str]| -> Result<String, String> {
+        let o = Command::new(bin.join("lake"))
+            .args(args)
+            .current_dir(dir)
+            .env("PATH", &path)
+            .env("XDG_CACHE_HOME", scratch.join("cache"))
+            .env("LAKE_CACHE_DIR", scratch.join("lake-cache"))
+            .env_remove("LEAN_PATH")
+            .env_remove("ELAN_TOOLCHAIN")
+            .output()
+            .map_err(|e| format!("lake-smoke: lake {}: {e}", args.join(" ")))?;
+        let text =
+            String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
+        if o.status.success() {
+            Ok(text)
+        } else {
+            Err(format!(
+                "lake-smoke: `lake {}` failed ({}):\n{}",
+                args.join(" "),
+                o.status,
+                tail(&text)
+            ))
+        }
+    };
+    let started = Instant::now();
+    lake(&scratch, &["new", "smoke"])?;
+    let pkg = scratch.join("smoke");
+    lake(&pkg, &["build"])?;
+    greeted(&lake(&pkg, &["exe", "smoke"])?)?;
+    eprintln!(
+        "pre-push: lake-smoke passed in {:.1} s (spec 004 FR53)",
+        started.elapsed().as_secs_f64()
+    );
+    let _ = std::fs::remove_dir_all(&scratch);
+    Ok(())
+}
+
+/// The executable's output holds its greeting.
+fn greeted(out: &str) -> Result<(), String> {
+    if out.contains(GREETING) {
+        Ok(())
+    } else {
+        Err(format!(
+            "lake-smoke: `lake exe smoke` printed {:?}, not {GREETING:?}",
+            tail(out)
+        ))
+    }
+}
+
+/// The last lines of a step's output, for its error.
+fn tail(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(15)..].join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 004 FR53: the smoke executable passes when it prints its greeting; output without it
+    /// (a crash's last words, nothing) fails, naming what it printed (positive controls).
+    #[test]
+    fn the_smoke_executable_must_greet() {
+        assert!(greeted("Hello, world!\n").is_ok());
+        let e = greeted("INTERNAL PANIC: pack Expr row 1 invalid reference").unwrap_err();
+        assert!(e.contains("invalid reference"), "{e}");
+        assert!(greeted("").is_err());
+    }
+}

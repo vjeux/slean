@@ -304,4 +304,22 @@ mod tests {
         assert!(active.contains("no_mangle"), "{active}");
         assert!(active.contains("l_Lean_f"), "{active}");
     }
+
+    /// spec 016 FR7: an entry's body is its Rust call alone, with no closure around it (one more
+    /// body to type- and borrow-check per entry: 27,526 in slean-lean), and its object parameters
+    /// are `lean_obj::ffi::O`: the glue of every port is part of its crate's frontend.
+    #[test]
+    fn an_entry_is_its_rust_call_alone() {
+        let f = quote!(
+            pub fn f(x: &lean_obj::Obj, y: lean_obj::Obj) -> lean_obj::Obj {
+                x.clone()
+            }
+        );
+        let out = expand(quote!("Lean.f", boxed), f)
+            .expect("expands")
+            .to_string();
+        assert!(!out.contains("move ||"), "{out}");
+        assert!(!out.contains("slean_rt :: lean :: lean_object"), "{out}");
+        assert!(out.contains("x0 : :: lean_obj :: ffi :: O"), "{out}");
+    }
 }

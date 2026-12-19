@@ -7,7 +7,6 @@ use super::{jstr, mk_obj};
 use lean_obj::{LArray, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::json::basic::{Json, JsonApi};
-use lean_types::lean::data::s_map::SMapApi as _;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::{KernelEnvironmentApi as _, LeanEnvironment};
 use slean_rt::containers::HashMapExt as _;

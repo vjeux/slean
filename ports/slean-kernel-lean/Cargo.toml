@@ -17,6 +17,8 @@ lean-types = { path = "../lean-types" }
 # slean-kernel on `addDecl` and the kernel queries (spec 014 FR15), its logs (`SLEAN_LOG`).
 slean-base = { path = "../../engines/slean-base" }
 slean-kernel = { path = "../../engines/slean-kernel" }
+# The reducer `Checker` Meta's native whnf and isDefEq run on (`nbe_bridge::with_meta_checker`).
+slean-meta-arena = { path = "../slean-meta-arena" }
 slean-term = { path = "../../engines/slean-term" }
 num-bigint = { workspace = true }
 

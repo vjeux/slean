@@ -1,0 +1,1090 @@
+//! spec 044: a module's run as a session of a long-lived process, instead of a forked child.
+//!
+//! A process that runs sessions ([`enable`], before its builtin initialization) notes every
+//! reference cell created until [`freeze`] ends its pristine phase. Those cells are its **global
+//! cells** (FR2): [`freeze`] marks them in their header ([`GLOBAL_CELL`]) and makes them and what
+//! they hold multi-threaded, so that sessions on any thread may read them. While a session is
+//! bound to a thread ([`Session::run`], and the tasks it creates, FR4), every read or write of a
+//! global cell goes to the session's own cell for it, made on first use from the global cell's
+//! value ([`cell_of`], FR3); the global cell itself is never written by a session. A cell created
+//! after the pristine phase is local: its header has no mark and it takes the plain path, at the
+//! cost of the one test of that mark.
+//!
+//! A session also holds the values Rust code keeps per session ([`SessionLocal`]), its standard
+//! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
+//! code [`Session::run`] returns.
+
+use crate::lean::*;
+use std::any::Any;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+
+/// spec 044 FR2: the bit of a reference cell's `m_other` that marks a global cell. A cell's header
+/// is otherwise `m_other = 0` (`lean_st_mk_ref`), and nothing reads a cell's `m_other`.
+pub const GLOBAL_CELL: u8 = 0x01;
+
+/// Whether this process runs sessions ([`enable`]).
+static ENABLED: AtomicBool = AtomicBool::new(false);
+/// Whether cells created now are global (from [`enable`] to [`freeze`]).
+static TRACKING: AtomicBool = AtomicBool::new(false);
+/// The cells created while [`TRACKING`], one reference held to each ([`note_pristine`]).
+static PRISTINE: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+/// How many sessions were freed.
+static FREED: AtomicU64 = AtomicU64::new(0);
+
+/// Whether a session of this process is alive (made and not freed yet).
+pub fn running() -> bool {
+    NEXT_ID.load(Ordering::Relaxed) - 1 > FREED.load(Ordering::Relaxed)
+}
+
+/// spec 044 FR9: whether the session bound to this thread is canceled ([`Session::interrupt`]).
+pub(crate) fn interrupted() -> bool {
+    CURRENT.with(|c| {
+        c.borrow()
+            .as_ref()
+            .is_some_and(|s| s.interrupted.load(Ordering::Acquire))
+    })
+}
+
+/// spec 044 OQ2: how many sessions were made and how many freed (a session's cells go with it),
+/// and how many tasks carry a session: what a long-lived process keeps of the sessions it ran.
+pub fn census() -> (u64, u64, usize) {
+    let tasks = TASKS
+        .iter()
+        .map(|m| lock(m).as_ref().map_or(0, HashMap::len))
+        .sum();
+    (
+        NEXT_ID.load(Ordering::Relaxed) - 1,
+        FREED.load(Ordering::Relaxed),
+        tasks,
+    )
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// spec 044: this process runs sessions. Called before the builtin initialization, whose cells
+/// become the global ones.
+pub fn enable() {
+    ENABLED.store(true, Ordering::Relaxed);
+    TRACKING.store(true, Ordering::Relaxed);
+}
+
+/// Whether this process runs sessions.
+pub fn enabled() -> bool {
+    ENABLED.load(Ordering::Relaxed)
+}
+
+/// Whether cells created now are global ones ([`enable`] to [`freeze`]):
+/// [`crate::object::lean_st_mk_ref`] then takes a reference to each, for good, and notes it
+/// ([`note_pristine`]).
+#[inline(always)]
+pub(crate) fn tracking() -> bool {
+    TRACKING.load(Ordering::Relaxed)
+        || (TRACKING_THREADS.load(Ordering::Relaxed) > 0
+            && THREAD_TRACKING.with(core::cell::Cell::get))
+}
+
+/// Number of threads currently inside [`run_pristine_tracking`] (zero after lazy frontend init,
+/// keeping the common `tracking()` check one relaxed atomic load).
+static TRACKING_THREADS: AtomicUsize = AtomicUsize::new(0);
+static PRISTINE_TRACK_LOCK: Mutex<()> = Mutex::new(());
+
+thread_local! {
+    /// Whether this thread alone is tracking newly created cells into `PRISTINE`
+    /// ([`run_pristine_tracking`]), without affecting concurrent sessions on other threads.
+    static THREAD_TRACKING: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// The cell at `cell` was created while [`tracking`], a reference taken to it for good (so that no
+/// later cell gets its address, which would then pass for global).
+#[cold]
+pub(crate) fn note_pristine(cell: usize) {
+    lock(&PRISTINE).push(cell);
+}
+
+/// spec 044 FR2: runs `f` unbound on this thread with thread-scoped global-cell tracking enabled,
+/// so lazy deferred frontend initialization (`slean-lake`'s `ensure_frontend`, spec 031 FR85 +
+/// spec 044 DEC-8) records ONLY cells allocated by this initializing thread into `PRISTINE` —
+/// never cells allocated concurrently by live sessions (`lake_session` or its tasks) on other
+/// threads. Call [`freeze`] inside `f` to seal the recorded cells.
+pub fn run_pristine_tracking<R>(f: impl FnOnce() -> R) -> R {
+    let _serial = lock(&PRISTINE_TRACK_LOCK);
+    let _unbound = Bound::new(None);
+    struct Guard(bool);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            THREAD_TRACKING.with(|t| t.set(self.0));
+            TRACKING_THREADS.fetch_sub(1, Ordering::Release);
+        }
+    }
+    TRACKING_THREADS.fetch_add(1, Ordering::Acquire);
+    let prev = THREAD_TRACKING.with(|t| t.replace(true));
+    let _guard = Guard(prev);
+    f()
+}
+
+/// Runs `f` with no session bound to the calling thread.
+pub fn run_unbound<R>(f: impl FnOnce() -> R) -> R {
+    let _unbound = Bound::new(None);
+    f()
+}
+
+/// spec 044 FR2: ends the pristine phase: every cell created since [`enable`] is a global cell from
+/// now on, marked multi-threaded with what it holds (sessions on other threads read its value and
+/// count references to it). Returns how many there are.
+pub fn freeze() -> usize {
+    TRACKING.store(false, Ordering::Relaxed);
+    let cells = std::mem::take(&mut *lock(&PRISTINE));
+    for &c in &cells {
+        let c = c as *mut lean_object;
+        // SAFETY: a cell kept alive by the reference `lean_st_mk_ref` took; its header's
+        // `m_other` is a cell's (zero but for this mark), written before any session exists.
+        unsafe {
+            (*c).m_other |= GLOBAL_CELL;
+            crate::object::lean_mark_mt(c);
+        }
+    }
+    cells.len()
+}
+
+/// A session: what one module's run keeps for itself (spec 044).
+pub struct Session {
+    id: u64,
+    /// The session's own cell for each global cell it used, by the global cell's address, one
+    /// reference held to each.
+    cells: Mutex<HashMap<usize, usize>>,
+    /// The values of [`SessionLocal`]s, by the address of the `SessionLocal`.
+    locals: Mutex<HashMap<usize, Arc<dyn Any + Send + Sync>>>,
+    /// The session's standard streams (`IO.FS.Stream` objects, one reference held each; 0: the
+    /// process's).
+    streams: [AtomicUsize; 3],
+    /// The code `IO.Process.exit` ended the session with.
+    exit: Mutex<Option<i32>>,
+    /// When `true`, `IO.Process.exit` passes through to the real process exit instead of unwinding
+    /// (used by `slean-lake`'s top-level CLI session, which runs across an `extern "C"` boundary).
+    pass_through_exit: AtomicBool,
+    /// The C streams under the session's standard streams ([`Session::capture`]), flushed by
+    /// [`Session::flush_streams`] (0: none).
+    files: [AtomicUsize; 3],
+    /// How many of the session's tasks are not resolved yet ([`Session::wait_tasks`]).
+    tasks: Mutex<usize>,
+    /// The references handed to the session ([`hold`]), released when it ends.
+    held: Mutex<Vec<usize>>,
+    /// spec 044 FR8: per-session environment variable overrides (`Some(v)` set, `None` unset);
+    /// variables absent here fall through to the process environment.
+    env: Mutex<HashMap<String, Option<String>>>,
+    tasks_done: std::sync::Condvar,
+    /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
+    interrupted: AtomicBool,
+}
+
+thread_local! {
+    /// The session bound to this thread.
+    static CURRENT: RefCell<Option<Arc<Session>>> = const { RefCell::new(None) };
+}
+
+impl Session {
+    /// A new session, with the process's streams.
+    pub fn new() -> Arc<Session> {
+        Arc::new(Session {
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+            cells: Mutex::new(HashMap::new()),
+            locals: Mutex::new(HashMap::new()),
+            streams: [
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+            ],
+            exit: Mutex::new(None),
+            pass_through_exit: AtomicBool::new(false),
+            files: [
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+            ],
+            tasks: Mutex::new(0),
+            held: Mutex::new(Vec::new()),
+            env: Mutex::new(HashMap::new()),
+            tasks_done: std::sync::Condvar::new(),
+            interrupted: AtomicBool::new(false),
+        })
+    }
+
+    /// Marks this session as the process's own top-level CLI session so `IO.Process.exit` exits
+    /// the process cleanly (running process exit hooks) instead of unwinding through `extern "C"`.
+    pub fn set_pass_through_exit(&self) {
+        self.pass_through_exit.store(true, Ordering::Relaxed);
+    }
+
+    /// spec 044 FR9: cancels the session (its client went away): `IO.checkCanceled` is true from
+    /// then on in its own thread and its tasks, so that its elaboration stops at the next check.
+    pub fn interrupt(&self) {
+        self.interrupted.store(true, Ordering::Release);
+    }
+
+    /// spec 044 FR8: overrides environment variables for this session (seen by `IO.getEnv`,
+    /// `UV.System.osGetenv`, and children spawned with `inheritEnv = true`, without mutating the
+    /// process environment).
+    pub fn set_env(&self, vars: impl IntoIterator<Item = (String, String)>) {
+        let mut e = lock(&self.env);
+        for (k, v) in vars {
+            e.insert(k, Some(v));
+        }
+    }
+
+    /// spec 044 FR8: marks environment variable `name` as unset within this session.
+    pub fn unset_env(&self, name: impl Into<String>) {
+        lock(&self.env).insert(name.into(), None);
+    }
+
+    /// spec 044 FR1: waits until every task the session created is resolved or freed, as the end
+    /// of a `lean` process waits for its tasks (`lean_finalize_task_manager`), or until `timeout`
+    /// passes; whether they all finished.
+    pub fn wait_tasks(&self, timeout: std::time::Duration) -> bool {
+        let deadline = std::time::Instant::now() + timeout;
+        let mut n = lock(&self.tasks);
+        while *n > 0 {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            n = self
+                .tasks_done
+                .wait_timeout(n, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
+        true
+    }
+
+    /// The session's number, unique in the process (never 0).
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// spec 044 FR7: the session's standard stream `i` (0 input, 1 output, 2 error) is `stream`.
+    ///
+    /// # Safety
+    /// `stream` is a live `IO.FS.Stream` object, whose reference the session takes.
+    pub unsafe fn set_stream(&self, i: usize, stream: *mut lean_object) {
+        // SAFETY: the session's streams are read from any of its threads: multi-threaded; the old
+        // stream's reference is the session's.
+        unsafe {
+            crate::object::lean_mark_mt(stream);
+            let old = self.streams[i].swap(stream as usize, Ordering::AcqRel);
+            if old != 0 {
+                lean_dec(old as *mut lean_object);
+            }
+        }
+    }
+
+    /// spec 044 FR7: the session's standard stream `i` (0 input, 1 output, 2 error) reads from or
+    /// writes to `fd`, through a C stream of its own; what it writes reaches `fd` once
+    /// [`Session::flush_streams`] ran.
+    #[cfg(unix)]
+    pub fn capture(&self, i: usize, fd: std::os::fd::OwnedFd) -> std::io::Result<()> {
+        use std::os::fd::IntoRawFd as _;
+        let raw = fd.into_raw_fd();
+        let mode = if i == 0 { c"r" } else { c"w" };
+        // SAFETY: `raw` is a descriptor this function owns, which the C stream takes (or which is
+        // closed when it cannot); the handle object takes the stream, the session the handle's
+        // stream object.
+        unsafe {
+            let f = libc::fdopen(raw, mode.as_ptr());
+            if f.is_null() {
+                let e = std::io::Error::last_os_error();
+                libc::close(raw);
+                return Err(e);
+            }
+            let stream = crate::io::stream_of_file(f);
+            self.set_stream(i, stream);
+            self.files[i].store(f as usize, Ordering::Release);
+        }
+        Ok(())
+    }
+
+    /// Flushes the C streams under the session's standard output and error ([`Session::capture`]).
+    /// Not its input's: a thread reading it holds that stream's lock until its read returns (spec
+    /// 044 FR10: an exit from a task flushed it, and waited for the worker's next message).
+    pub fn flush_streams(&self) {
+        for f in &self.files[1..] {
+            let f = f.load(Ordering::Acquire);
+            if f != 0 {
+                // SAFETY: a C stream the session's handle object keeps open while the session
+                // lives.
+                unsafe { libc::fflush(f as *mut libc::FILE) };
+            }
+        }
+    }
+
+    /// spec 044 FR10: what the session writes from now on to its captured standard output and
+    /// error goes nowhere: their descriptors are pointed at `/dev/null` (a process prints nothing
+    /// after its exit); what it wrote before stays where it went once flushed.
+    fn drop_output(&self) {
+        #[cfg(unix)]
+        if let Ok(null) = std::fs::OpenOptions::new().write(true).open("/dev/null") {
+            use std::os::fd::AsRawFd as _;
+            for f in &self.files[1..] {
+                let f = f.load(Ordering::Acquire);
+                if f != 0 {
+                    // SAFETY: a C stream the session's handle object keeps open while the session
+                    // lives; `dup2` replaces its descriptor atomically with one onto `/dev/null`,
+                    // which the stream keeps writing to.
+                    unsafe { libc::dup2(null.as_raw_fd(), libc::fileno(f as *mut libc::FILE)) };
+                }
+            }
+        }
+    }
+
+    /// spec 044 FR10: a read of the session's captured standard input ends at once, as the
+    /// process's exit ends it: a socket's reading side is shut (a pipe or a file is left as it is:
+    /// `shutdown` refuses it).
+    fn end_input(&self) {
+        #[cfg(unix)]
+        {
+            let f = self.files[0].load(Ordering::Acquire);
+            if f != 0 {
+                // SAFETY: a C stream the session's handle object keeps open while the session
+                // lives; shutting its socket's reading side changes no descriptor.
+                unsafe { libc::shutdown(libc::fileno(f as *mut libc::FILE), libc::SHUT_RD) };
+            }
+        }
+    }
+
+    /// The session's standard stream `i` (borrowed: the session holds it while it lives), or
+    /// `None` for the process's.
+    pub(crate) fn stream(&self, i: usize) -> Option<*mut lean_object> {
+        let s = self.streams[i].load(Ordering::Acquire) as *mut lean_object;
+        (!s.is_null()).then_some(s)
+    }
+
+    /// The session's own cell for the global cell `r` (borrowed: the session holds it), made on
+    /// first use with the value `r` holds then.
+    fn cell(&self, r: *mut lean_object) -> *mut lean_object {
+        let mut cells = lock(&self.cells);
+        if let Some(&c) = cells.get(&(r as usize)) {
+            return c as *mut lean_object;
+        }
+        // SAFETY: `r` is a global cell, multi-threaded and alive for good, which no session writes;
+        // its value is read with a new reference, which the new cell takes. The new cell is
+        // multi-threaded: the session's tasks share it.
+        let c = unsafe {
+            // read with no session bound: the global cell's own value
+            let v = {
+                let _unbound = Bound::new(None);
+                crate::object::lean_st_ref_get(r)
+            };
+            let c = crate::object::lean_st_mk_ref(v);
+            crate::object::lean_mark_mt(c);
+            c
+        };
+        cells.insert(r as usize, c as usize);
+        c
+    }
+
+    /// Runs `f` with this session bound to the calling thread (and to the tasks `f` creates):
+    /// `Ok` with its result, or the panic that ended it early, which ends only the session (spec
+    /// 044 FR10; an exit ends it without unwinding, [`end_by_exit`]). Fires [`on_session_switch`] hooks when this thread last ran
+    /// another session (spec 044 FR3, matching `task_enter` for reused pool threads such as
+    /// `lake-lean-*`).
+    pub fn run<R>(self: &Arc<Session>, f: impl FnOnce() -> R) -> Result<R, Ended> {
+        switch_thread_to(self.id);
+        let _bound = Bound::new(Some(self.clone()));
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+            Ok(r) => Ok(r),
+            Err(p) => Err(Ended::Panic(
+                p.downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                    .unwrap_or_else(|| "a panic".to_string()),
+            )),
+        }
+    }
+
+    /// The exit code `IO.Process.exit` ended the session with, if it did.
+    pub fn exit_code(&self) -> Option<i32> {
+        *lock(&self.exit)
+    }
+}
+
+/// How a session's run ended early.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// Its Lean code exited with this code ([`end_by_exit`], [`Session::exit_code`]).
+    Exit(i32),
+    /// A panic, with its message.
+    Panic(String),
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        FREED.fetch_add(1, Ordering::Relaxed);
+        let cells: Vec<usize> = lock(&self.cells).drain().map(|(_, c)| c).collect();
+        let held = std::mem::take(&mut *lock(&self.held));
+        let streams = self.streams.iter().map(|s| s.swap(0, Ordering::AcqRel));
+        // SAFETY: the references the session held: to its own cells, to the objects handed to it
+        // ([`hold`]) and to its streams.
+        unsafe {
+            for o in cells.into_iter().chain(held).chain(streams) {
+                if o != 0 {
+                    lean_dec(o as *mut lean_object);
+                }
+            }
+        }
+    }
+}
+
+/// A binding of a session (or of none) to the calling thread, undone when dropped.
+pub(crate) struct Bound(Option<Arc<Session>>);
+
+impl Bound {
+    fn new(s: Option<Arc<Session>>) -> Bound {
+        let id = s.as_ref().map_or(0, |s| s.id);
+        let old = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s));
+        slean_base::session_cache::follow(id);
+        Bound(old)
+    }
+}
+
+impl Drop for Bound {
+    fn drop(&mut self) {
+        let s = self.0.take();
+        let id = s.as_ref().map_or(0, |s| s.id);
+        CURRENT.with(|c| *c.borrow_mut() = s);
+        slean_base::session_cache::follow(id);
+    }
+}
+
+/// Binds the session `s` to the calling thread until the result is dropped (a thread spawned to run
+/// a session's code, spec 044 FR4).
+pub fn bind(s: Arc<Session>) -> impl Drop {
+    Bound::new(Some(s))
+}
+
+/// Whether a session is bound to the calling thread.
+pub fn bound() -> bool {
+    CURRENT.with(|c| c.borrow().is_some())
+}
+
+/// The session bound to the calling thread.
+pub fn current() -> Option<Arc<Session>> {
+    CURRENT.with(|c| c.borrow().clone())
+}
+
+/// The number of the session bound to the calling thread, 0 for none (slean-ir's interpreter keeps
+/// `[init]` values and caches per session).
+pub fn bound_session_id() -> u64 {
+    bound_id().unwrap_or(0)
+}
+
+/// spec 044 OQ2: the bound session takes the reference `o` (an object's address), released when
+/// the session ends; with none bound the reference is kept for good.
+///
+/// # Safety
+/// `o` is an owned reference to a live object, or a scalar.
+pub unsafe fn hold(o: usize) {
+    take(o)
+}
+
+/// [`hold`] for the runtime's own callers, whose `o` is an owned reference by their ABI
+/// (`Runtime.forget`'s argument, [`crate::object::lean_runtime_forget`]).
+pub(crate) fn take(o: usize) {
+    if let Some(s) = current() {
+        lock(&s.held).push(o);
+    }
+}
+
+/// spec 044 FR3: the cell a read or write of `r` uses: `r` itself, unless it is a global cell and
+/// a session is bound, whose own cell for it it is then.
+///
+/// # Safety
+/// `r` is a live reference cell.
+#[inline(always)]
+pub(crate) unsafe fn cell_of(r: *mut lean_object) -> *mut lean_object {
+    // SAFETY: a live cell (the caller's contract), whose header is readable.
+    if unsafe { (*r).m_other } & GLOBAL_CELL == 0 {
+        return r;
+    }
+    cell_of_global(r)
+}
+
+fn cell_of_global(r: *mut lean_object) -> *mut lean_object {
+    match current() {
+        Some(s) => s.cell(r),
+        None => r,
+    }
+}
+
+/// Whether a session is currently bound to the calling thread.
+pub(crate) fn is_bound() -> bool {
+    CURRENT.with(|c| c.borrow().is_some())
+}
+
+/// spec 044 FR10: `IO.Process.exit` or `IO.Process.forceExit` called by Lean code in a session
+/// (that is not its process's own command, [`Session::set_pass_through_exit`]): the session ends
+/// as a process would, without unwinding (Rust's unwinding stops at the Lean ABI's `extern "C"`
+/// frames, and aborted the process): its first exit code recorded, its output flushed and from
+/// then on dropped (a process prints nothing after its exit), a read of its input ended (a
+/// language server's worker exits from a task, its main thread waiting for its next message), its
+/// tasks canceled. The caller
+/// returns an IO error, which ends the run's Lean code as it propagates; what runs the session
+/// reports the recorded code (`Session::exit_code`). `false`, nothing done, without such a session.
+pub fn end_by_exit(code: i32) -> bool {
+    let Some(s) = current() else {
+        return false;
+    };
+    if s.pass_through_exit.load(Ordering::Relaxed) {
+        return false;
+    }
+    lock(&s.exit).get_or_insert(code);
+    s.flush_streams();
+    s.drop_output();
+    s.end_input();
+    s.interrupt();
+    true
+}
+
+/// spec 044 FR10: whether the session bound to this thread ended by an exit ([`end_by_exit`]).
+pub(crate) fn exited() -> bool {
+    current().is_some_and(|s| s.exit_code().is_some())
+}
+
+/// spec 044 FR4: the sessions of the tasks created while one was bound, by the task's address, in
+/// shards ([`shard`]), so that the task manager's threads creating, entering and finishing the
+/// tasks of a worker's many sessions at once seldom wait on one another (one lock was every task's,
+/// with a worker's 64 sessions running on its threads).
+static TASKS: [Mutex<Option<HashMap<usize, Arc<Session>>>>; SHARDS] =
+    [const { Mutex::new(None) }; SHARDS];
+
+/// How many shards [`TASKS`] has.
+const SHARDS: usize = 64;
+
+/// The shard of [`TASKS`] that holds the task at address `task` (a small object, 8-byte aligned:
+/// the bits above spread the tasks).
+fn shard(task: usize) -> &'static Mutex<Option<HashMap<usize, Arc<Session>>>> {
+    &TASKS[(task >> 3) % SHARDS]
+}
+
+/// A task was created on this thread: it carries the session bound here, if any. Only a process
+/// that runs sessions looks (spec 044: no shared counter's cache line moves with each task).
+#[inline(always)]
+pub(crate) fn task_created(task: usize) {
+    if ENABLED.load(Ordering::Relaxed) {
+        task_created_slow(task);
+    }
+}
+
+#[cold]
+fn task_created_slow(task: usize) {
+    if let Some(s) = current() {
+        *lock(&s.tasks) += 1;
+        let old = lock(shard(task))
+            .get_or_insert_with(HashMap::new)
+            .insert(task, s);
+        // the leftover of a task freed without notice at the same address
+        if let Some(old) = old {
+            old.task_done();
+        }
+    }
+}
+
+impl Session {
+    /// One of the session's tasks is resolved or freed.
+    fn task_done(&self) {
+        let mut n = lock(&self.tasks);
+        *n = n.saturating_sub(1);
+        if *n == 0 {
+            self.tasks_done.notify_all();
+        }
+    }
+}
+
+/// The task's closure is about to run on this thread: binds the task's session, or none, until
+/// the returned binding is dropped; `None` (nothing to bind or undo) in a process that runs no
+/// sessions.
+pub(crate) fn task_enter(task: usize) -> Option<Bound> {
+    if !ENABLED.load(Ordering::Relaxed) {
+        return None;
+    }
+    let s = lock(shard(task))
+        .as_ref()
+        .and_then(|m| m.get(&task).cloned());
+    // spec 044 FR3: a thread that last ran another session's work drops what it keeps for itself
+    // (its caches, keyed by the objects of that session's run) before running this one's
+    if let Some(s) = &s {
+        switch_thread_to(s.id);
+    }
+    Some(Bound::new(s))
+}
+
+fn switch_thread_to(id: u64) {
+    let last = LAST_SESSION.with(|l| l.replace(id));
+    if last != 0 && last != id {
+        for f in SWITCH_HOOKS.get().into_iter().flatten() {
+            f();
+        }
+    }
+}
+
+/// spec 044 FR3: immediately runs the registered [`on_session_switch`] hooks on the calling
+/// thread and clears `LAST_SESSION` (called when a reused runner thread finishes a session so no
+/// session-scoped thread-local caches outlive the session).
+pub fn run_switch_hooks() {
+    LAST_SESSION.with(|l| l.set(0));
+    for f in SWITCH_HOOKS.get().into_iter().flatten() {
+        f();
+    }
+}
+
+thread_local! {
+    /// The session whose work this thread last ran ([`task_enter`]), 0 for none.
+    static LAST_SESSION: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
+}
+
+/// What a thread drops when it starts running another session's work ([`on_session_switch`]).
+static SWITCH_HOOKS: OnceLock<Vec<fn()>> = OnceLock::new();
+
+/// spec 044 FR3: `hooks` run on a thread that starts running a session's task after running
+/// another session's (a task manager's worker): each drops a cache the thread keeps for itself.
+/// Set once, before any session runs.
+pub fn on_session_switch(hooks: Vec<fn()>) {
+    let _ = SWITCH_HOOKS.set(hooks);
+}
+
+/// The task is resolved or freed: it carries its session no more.
+#[inline(always)]
+pub(crate) fn task_finished(task: usize) {
+    if ENABLED.load(Ordering::Relaxed) {
+        task_finished_slow(task);
+    }
+}
+
+#[cold]
+fn task_finished_slow(task: usize) {
+    let s = lock(shard(task)).as_mut().and_then(|m| m.remove(&task));
+    if let Some(s) = s {
+        s.task_done();
+    }
+}
+
+/// spec 044 FR13: a value kept per session: the bound session's own, made with `Default` at its
+/// first use there, or else the process's.
+pub struct SessionLocal<T: Default + Send + Sync + 'static> {
+    process: OnceLock<Arc<T>>,
+}
+
+impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
+    pub const fn new() -> Self {
+        SessionLocal {
+            process: OnceLock::new(),
+        }
+    }
+
+    /// The bound session's value, or the process's.
+    pub fn get(&'static self) -> Arc<T> {
+        match self.session_value() {
+            Some(v) => v
+                .downcast::<T>()
+                .unwrap_or_else(|_| unreachable!("a SessionLocal's value has its type")),
+            None => self.process.get_or_init(|| Arc::new(T::default())).clone(),
+        }
+    }
+
+    /// `f` on the bound session's value, or on the process's: as [`SessionLocal::get`], without
+    /// taking a reference (the value a thread used last is found without a lock).
+    pub fn with<R>(&'static self, f: impl FnOnce(&T) -> R) -> R {
+        let key = self as *const Self as usize;
+        let Some(sid) = bound_id() else {
+            return f(self.process.get_or_init(|| Arc::new(T::default())));
+        };
+        let hit = LOCALS.with(|l| {
+            l.borrow()
+                .iter()
+                .find(|e| e.0 == key && e.1 == sid)
+                .map(|e| e.2.clone())
+        });
+        let v = match hit {
+            Some(v) => v,
+            None => match self.session_value() {
+                Some(v) => v,
+                None => return f(self.process.get_or_init(|| Arc::new(T::default()))),
+            },
+        };
+        f(v.downcast_ref::<T>()
+            .unwrap_or_else(|| unreachable!("a SessionLocal's value has its type")))
+    }
+
+    /// The bound session's value, made on first use, kept as this thread's last value of `self`.
+    fn session_value(&'static self) -> Option<Arc<dyn Any + Send + Sync>> {
+        let key = self as *const Self as usize;
+        let sid = bound_id()?;
+        let hit = LOCALS.with(|l| {
+            l.borrow()
+                .iter()
+                .find(|e| e.0 == key && e.1 == sid)
+                .map(|e| e.2.clone())
+        });
+        if hit.is_some() {
+            return hit;
+        }
+        let s = current()?;
+        let v = lock(&s.locals)
+            .entry(key)
+            .or_insert_with(|| Arc::new(T::default()) as Arc<dyn Any + Send + Sync>)
+            .clone();
+        LOCALS.with(|l| {
+            let mut l = l.borrow_mut();
+            match l.iter_mut().find(|e| e.0 == key) {
+                Some(e) => *e = (key, sid, v.clone()),
+                None => l.push((key, sid, v.clone())),
+            }
+        });
+        Some(v)
+    }
+}
+
+thread_local! {
+    /// spec 044 FR2: each session-local's value this thread used last (by the session-local's
+    /// address), with the session it is that session's (a session's id is never reused): no lock
+    /// on the way to it again.
+    #[allow(clippy::type_complexity)]
+    static LOCALS: core::cell::RefCell<Vec<(usize, u64, Arc<dyn Any + Send + Sync>)>> =
+        const { core::cell::RefCell::new(Vec::new()) };
+}
+
+/// The id of the session bound to this thread.
+fn bound_id() -> Option<u64> {
+    CURRENT.with(|c| c.borrow().as_ref().map(|s| s.id))
+}
+
+/// spec 044 FR8: returns `Some(val)` when the bound session overrides environment variable `name`
+/// (`Some(Some(v))` set, `Some(None)` unset), or `None` to fall through to the process environment.
+pub fn env_var(name: &str) -> Option<Option<String>> {
+    CURRENT.with(|c| {
+        let guard = c.borrow();
+        let s = guard.as_ref()?;
+        let e = lock(&s.env);
+        e.get(name).cloned()
+    })
+}
+
+/// spec 044 FR8: writes an environment variable override into the bound session (preventing
+/// process-wide `setenv`/`unsetenv` while sessions run). Returns `true` when a session handled it.
+pub fn set_current_env(name: String, value: Option<String>) -> bool {
+    CURRENT.with(|c| {
+        let guard = c.borrow();
+        let Some(s) = guard.as_ref() else {
+            return false;
+        };
+        lock(&s.env).insert(name, value);
+        true
+    })
+}
+
+/// spec 044 FR8: returns the bound session's environment overrides for child process spawning
+/// (`IO.Process.spawn` with `inheritEnv = true`), or empty when unbound or no overrides exist.
+pub fn current_env_overrides() -> Vec<(String, Option<String>)> {
+    CURRENT.with(|c| {
+        let guard = c.borrow();
+        let Some(s) = guard.as_ref() else {
+            return Vec::new();
+        };
+        let e = lock(&s.env);
+        if e.is_empty() {
+            return Vec::new();
+        }
+        e.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+    })
+}
+
+impl<T: Default + Send + Sync + 'static> Default for SessionLocal<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    slean_base::session_cache! {
+        /// A test cache: the numbers pushed on this thread for the bound session.
+        static PUSHED: RefCell<Vec<u64>> = RefCell::new(Vec::new());
+        static LAST: core::cell::Cell<u64> = core::cell::Cell::new(7);
+    }
+
+    fn pushed() -> Vec<u64> {
+        PUSHED.with(|c| c.fresh().borrow().clone())
+    }
+
+    fn push(n: u64) {
+        PUSHED.with(|c| c.fresh().borrow_mut().push(n));
+    }
+
+    /// spec 003 FR22: a session cache keeps its value while the thread runs one session's work,
+    /// and starts over when it runs another's: in `Session::run`, after it, and under `bind`.
+    #[test]
+    fn session_caches_start_over_in_each_session() {
+        push(1);
+        LAST.with(|c| c.fresh().set(1));
+        assert_eq!(pushed(), [1]);
+        let (a, b) = (Session::new(), Session::new());
+        assert_eq!(
+            a.run(|| {
+                let fresh = pushed();
+                push(2);
+                push(3);
+                (fresh, pushed(), LAST.with(|c| c.fresh().get()))
+            }),
+            Ok((vec![], vec![2, 3], 7))
+        );
+        // back to the process's work: what session `a` cached is gone
+        assert_eq!(pushed(), Vec::<u64>::new());
+        push(4);
+        // the same session again in a nested run keeps the thread's values
+        assert_eq!(
+            b.run(|| {
+                push(5);
+                b.run(pushed).unwrap()
+            }),
+            Ok(vec![5])
+        );
+        {
+            let _bound = bind(a.clone());
+            assert_eq!(pushed(), Vec::<u64>::new());
+            push(6);
+            assert_eq!(pushed(), [6]);
+        }
+        assert_eq!(pushed(), Vec::<u64>::new());
+    }
+
+    /// spec 003 FR22: a task carrying another session's work starts with fresh caches, and the
+    /// thread's own work after it too.
+    #[test]
+    fn a_task_of_another_session_starts_with_fresh_caches() {
+        ENABLED.store(true, Ordering::Relaxed);
+        let s = Session::new();
+        // an address standing for a task's: the sessions' task table only keys by it
+        let task = Box::into_raw(Box::new(0u64)) as usize;
+        s.run(|| task_created(task)).unwrap();
+        push(1);
+        {
+            let _entered = task_enter(task);
+            assert_eq!(pushed(), Vec::<u64>::new());
+            push(2);
+            assert_eq!(pushed(), [2]);
+        }
+        assert_eq!(pushed(), Vec::<u64>::new());
+        task_finished(task);
+        // SAFETY: the box made above, no longer named by the task table.
+        drop(unsafe { Box::from_raw(task as *mut u64) });
+    }
+
+    /// spec 044 FR13: a session-local value is the bound session's own, and the process's outside
+    /// any session.
+    #[test]
+    fn session_locals_are_per_session() {
+        static COUNT: SessionLocal<AtomicUsize> = SessionLocal::new();
+        COUNT.get().fetch_add(1, Ordering::Relaxed);
+        let (a, b) = (Session::new(), Session::new());
+        a.run(|| COUNT.get().fetch_add(10, Ordering::Relaxed))
+            .unwrap();
+        a.run(|| COUNT.get().fetch_add(10, Ordering::Relaxed))
+            .unwrap();
+        b.run(|| COUNT.get().fetch_add(100, Ordering::Relaxed))
+            .unwrap();
+        assert_eq!(COUNT.get().load(Ordering::Relaxed), 1);
+        assert_eq!(a.run(|| COUNT.get().load(Ordering::Relaxed)), Ok(20));
+        assert_eq!(b.run(|| COUNT.get().load(Ordering::Relaxed)), Ok(100));
+        // the value a thread used last, found again without the session's lock, is still the
+        // bound session's
+        let read = || COUNT.with(|c| c.load(Ordering::Relaxed));
+        assert_eq!(a.run(read), Ok(20));
+        assert_eq!(b.run(read), Ok(100));
+        assert_eq!(a.run(read), Ok(20));
+        assert_eq!(read(), 1);
+    }
+
+    /// spec 044 FR10: a panic in a session ends its run, with the message, and leaves the thread's
+    /// binding as it was.
+    #[test]
+    fn a_panic_ends_only_its_session() {
+        let s = Session::new();
+        let r: Result<(), Ended> = s.run(|| panic!("in the session"));
+        assert_eq!(r, Err(Ended::Panic("in the session".into())));
+        assert_eq!(bound_session_id(), 0);
+        assert_eq!(s.run(bound_session_id), Ok(s.id()));
+    }
+
+    /// spec 044 FR10: Lean code's exit ends its session without unwinding: the first code kept,
+    /// the session canceled; with no session bound, or for the process's own command's session,
+    /// nothing is done (the process exits).
+    #[test]
+    fn an_exit_ends_its_session_without_unwinding() {
+        assert!(!end_by_exit(3));
+        let s = Session::new();
+        assert_eq!(
+            s.run(|| {
+                assert!(end_by_exit(3));
+                assert!(end_by_exit(4));
+                interrupted()
+            }),
+            Ok(true)
+        );
+        assert_eq!(s.exit_code(), Some(3));
+        let lake = Session::new();
+        lake.set_pass_through_exit();
+        assert_eq!(lake.run(|| end_by_exit(5)), Ok(false));
+        assert_eq!(lake.exit_code(), None);
+    }
+
+    /// spec 044 FR9: a session's cancellation is its own: interrupting one session cancels its
+    /// thread, never another session's, nor a thread with no session bound.
+    #[test]
+    fn an_interrupt_cancels_only_its_session() {
+        let a = Session::new();
+        let b = Session::new();
+        a.interrupt();
+        assert_eq!(a.run(interrupted).ok(), Some(true));
+        assert_eq!(b.run(interrupted).ok(), Some(false));
+        assert!(!interrupted());
+    }
+
+    /// spec 010 FR19, spec 044: a session alive is running, so the C library's heap is not trimmed
+    /// under the process's other sessions.
+    #[test]
+    fn a_live_session_is_running() {
+        let s = Session::new();
+        assert!(running());
+        drop(s);
+    }
+
+    /// spec 044 OQ2: a session's run is no batch elaboration, even in a process whose `lean_main`
+    /// said it is one: what a batch elaboration freezes (the speculative checks' declarations,
+    /// spec 014 FR41) lives as long as the process, and every session of a worker froze its own.
+    #[test]
+    fn a_session_is_no_batch_elaboration() {
+        crate::init::set_batch_elaboration(true);
+        let in_session = Session::new().run(crate::init::batch_elaboration);
+        let outside = crate::init::batch_elaboration();
+        crate::init::set_batch_elaboration(false);
+        assert_eq!((in_session, outside), (Ok(false), true));
+    }
+
+    /// spec 044 FR8: sessions read their own environment overrides through `IO.getEnv` without
+    /// mutating the process environment or interfering with concurrent sessions.
+    #[test]
+    fn sessions_read_their_own_environment() {
+        const VAR: &str = "TEST_FR8_SESSION_ENV";
+        let a = Session::new();
+        let b = Session::new();
+        a.set_env([(VAR.to_string(), "alpha".to_string())]);
+        b.set_env([(VAR.to_string(), "beta".to_string())]);
+
+        let read_env = || {
+            // SAFETY: allocates a fresh Lean string for `VAR`, passes it borrowed to
+            // `lean_io_getenv`, reads the returned `Option String` (`none` = scalar 0, `some s` =
+            // ctor 1 field 0), and releases both objects.
+            unsafe {
+                let key = crate::string::lean_mk_string_from_bytes(VAR.as_ptr().cast(), VAR.len());
+                let raw = crate::io::lean_io_getenv(key);
+                crate::lean::lean_dec(key);
+                let out = if crate::lean::lean_is_scalar(raw) {
+                    None
+                } else {
+                    let s = crate::lean::lean_ctor_get(raw, 0);
+                    let bytes = crate::lean::lean_string_bytes(s);
+                    let end = bytes.iter().position(|&c| c == 0).unwrap_or(bytes.len());
+                    Some(String::from_utf8_lossy(&bytes[..end]).into_owned())
+                };
+                crate::lean::lean_dec(raw);
+                out
+            }
+        };
+
+        assert_eq!(read_env(), None, "unbound thread sees process env");
+        assert_eq!(a.run(&read_env), Ok(Some("alpha".into())));
+        assert_eq!(b.run(&read_env), Ok(Some("beta".into())));
+        // Mutating inside session `a` affects only `a`, never `b` or the process.
+        a.run(|| {
+            assert!(set_current_env(VAR.to_string(), Some("alpha2".into())));
+            assert_eq!(read_env(), Some("alpha2".into()));
+            assert!(set_current_env(VAR.to_string(), None));
+            assert_eq!(read_env(), None);
+        })
+        .unwrap();
+        assert_eq!(b.run(&read_env), Ok(Some("beta".into())));
+        assert_eq!(read_env(), None);
+    }
+
+    /// spec 044 FR2, FR3: `Session::run` fires `on_session_switch` hooks when a reused thread
+    /// moves from one session to another, and `run_pristine_tracking` enables `tracking()` ONLY
+    /// on the initializing thread (never on concurrent threads running live sessions).
+    #[test]
+    fn session_run_fires_switch_hooks_and_pristine_tracking_is_thread_scoped() {
+        thread_local! {
+            static LOCAL_SWITCHES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+        }
+        fn hook() {
+            LOCAL_SWITCHES.with(|c| c.set(c.get() + 1));
+        }
+        // Only assert count if no other test in this binary already registered `SWITCH_HOOKS`.
+        on_session_switch(vec![hook]);
+        let ours = SWITCH_HOOKS
+            .get()
+            .is_some_and(|hs| hs.iter().any(|&h| core::ptr::fn_addr_eq(h, hook as fn())));
+
+        let a = Session::new();
+        let b = Session::new();
+        // Run on a dedicated thread so `LAST_SESSION` and `LOCAL_SWITCHES` start at 0.
+        let count = std::thread::spawn(move || {
+            a.run(|| ()).unwrap();
+            assert_eq!(LOCAL_SWITCHES.with(core::cell::Cell::get), 0);
+            b.run(|| ()).unwrap();
+            let after_b = LOCAL_SWITCHES.with(core::cell::Cell::get);
+            run_switch_hooks();
+            let after_explicit = LOCAL_SWITCHES.with(core::cell::Cell::get);
+            (after_b, after_explicit)
+        })
+        .join()
+        .unwrap();
+        if ours {
+            assert_eq!(
+                count,
+                (1, 2),
+                "switching A -> B in Session::run fires hooks once, and run_switch_hooks() fires once more"
+            );
+        }
+
+        // Thread-scoped pristine tracking: a concurrent thread must NOT see `tracking() == true`
+        // while this thread is inside `run_pristine_tracking`.
+        let barrier_in = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let barrier_out = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let bi = barrier_in.clone();
+        let bo = barrier_out.clone();
+        let peer_saw = std::thread::spawn(move || {
+            bi.wait();
+            let seen = tracking();
+            bo.wait();
+            seen
+        });
+        let self_saw = run_pristine_tracking(|| {
+            assert!(!bound(), "run_pristine_tracking runs unbound");
+            barrier_in.wait();
+            let s = tracking();
+            barrier_out.wait();
+            s
+        });
+        assert!(self_saw, "initializing thread sees tracking() == true");
+        assert!(!tracking(), "tracking() resets after run_pristine_tracking");
+        assert!(
+            !peer_saw.join().unwrap(),
+            "concurrent threads must NOT see tracking() == true during run_pristine_tracking"
+        );
+    }
+}

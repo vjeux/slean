@@ -385,7 +385,15 @@ pub(crate) fn submit(
         }
     }
     let checked = checked.and_then(shared_of);
-    engine().push(Msg::Submit(Submission { slot, checked }));
+    let session = match slean_rt::session::current() {
+        Some(s) => (s.id(), Some(Arc::downgrade(&s))),
+        None => (0, None),
+    };
+    engine().push(Msg::Submit(Submission {
+        slot,
+        checked,
+        session,
+    }));
 }
 
 /// The engine thread's messages.
@@ -398,6 +406,10 @@ enum Msg {
 struct Submission {
     slot: Arc<Slot>,
     checked: Option<SharedObj>,
+    /// spec 044 FR3: the session the declaration was elaborated in (its number, 0 for none, and
+    /// the session itself, to drop its speculative environment once it ends): each session's
+    /// declarations are checked against its own speculative environment.
+    session: (u64, Option<std::sync::Weak<slean_rt::session::Session>>),
 }
 
 /// A queue served by threads of its own.
@@ -669,18 +681,32 @@ fn dispatch(slot: Arc<Slot>, env: &SharedObj) {
 const PRUNE_EVERY: usize = 64;
 
 fn engine_main() {
-    let mut spec_env = SpecEnv::default();
+    // spec 044 FR3: a speculative environment per session, dropped once its session ended. A
+    // process running several files at once (sessions of a Lake worker) interleaves their
+    // submissions: one environment, rebased from one file's checked environment to another's at
+    // nearly each of them, speculated against the wrong file (every such speculation refused at
+    // use, the real check run after it) and rebuilt its pending declarations each time.
+    type PerSession = (SpecEnv, Option<std::sync::Weak<slean_rt::session::Session>>);
+    let mut spec_envs: FxHashMap<u64, PerSession> = FxHashMap::default();
     let mut submissions = 0usize;
     loop {
         let Msg::Submit(sub) = engine().pop();
         submissions += 1;
         if submissions.is_multiple_of(PRUNE_EVERY) {
-            spec_env.prune_cancelled();
+            spec_envs
+                .retain(|_, (_, session)| session.as_ref().is_none_or(|w| w.strong_count() > 0));
+            for (spec_env, _) in spec_envs.values_mut() {
+                spec_env.prune_cancelled();
+            }
             let mut s = slots().lock().expect("speculation slots");
             s.by_addr.retain(|_, slot| !slot.cancelled());
             let Slots { by_addr, order } = &mut *s;
             order.retain(|k| by_addr.contains_key(k));
         }
+        let (id, session) = sub.session;
+        let (spec_env, _) = spec_envs
+            .entry(id)
+            .or_insert_with(|| (SpecEnv::default(), session));
         if let Some(c) = &sub.checked {
             spec_env.rebase(c);
         }

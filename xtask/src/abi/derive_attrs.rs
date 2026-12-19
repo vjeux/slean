@@ -498,7 +498,7 @@ impl TypeDb {
                 break;
             };
             let r = self.db.consts()[i as usize];
-            if r.kind != slean_db::format::kind::DEFN || (r.misc >> 2) & 3 != 1 {
+            if r.kind != slean_pack::format::const_kind::DEFN || (r.misc >> 2) & 3 != 1 {
                 break;
             }
             match self.head_args(ExprId(r.value)) {

@@ -34,15 +34,6 @@ thread_local! {
     static LAST: std::cell::RefCell<Option<(Vec<u8>, Serving)>> = const { std::cell::RefCell::new(None) };
 }
 
-/// spec 011 FR26: the archive holding the content-addressed region `path` (a region cache entry's):
-/// its file and its identity.
-pub fn content_archive(path: &str) -> Option<(Vec<u8>, FileId)> {
-    let (a, _) = archived(path).filter(|(a, _)| a.content_addressed())?;
-    let dir = std::path::Path::new(path).parent()?;
-    let file = dir.join(slean_olean::archive::FILE_NAME);
-    Some((file.as_os_str().as_encoded_bytes().to_vec(), a.id()))
-}
-
 static HITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Counts a region mapped from an archive (see [`hits`]).
@@ -56,25 +47,11 @@ pub fn hits() -> u64 {
 }
 
 /// The archived region of the file `path`, if an archive in one of its directories holds it and
-/// the file still has the identity the archive recorded, or the archive is content-addressed (spec
-/// 038 DEC-2: a region cache entry, whose regions have no file of their own). Returns the archive
-/// and the entry.
+/// the file still has the identity the archive recorded. Returns the archive and the entry.
 pub fn lookup(path: &str) -> Option<(Arc<Archive>, Entry)> {
     let (a, e) = archived(path)?;
-    if a.content_addressed() {
-        return Some((a, e));
-    }
     let id = FileId::of_path(path.as_bytes())?;
     (id == e.source).then_some((a, e))
-}
-
-/// Whether a content-addressed archive in one of `path`'s directories holds its region (spec 017
-/// DEC-2: a region cache entry's part): [`lookup`]'s answer for such an archive, without its `stat`
-/// of the file, which only another archive's entries need (an import image's key asked [`lookup`]
-/// for this of each of its regions: 55,600 `statx` calls of an `import Mathlib` hit, half of
-/// them).
-pub fn content_addressed(path: &str) -> bool {
-    archived(path).is_some_and(|(a, _)| a.content_addressed())
 }
 
 fn is_sep_byte(c: u8) -> bool {
@@ -98,11 +75,10 @@ pub(crate) fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
     }
     let first = bytes.iter().rposition(|&c| is_sep_byte(c))?;
     let dir = &bytes[..first];
-    let live = |s: &Serving| !s.as_ref().is_some_and(|(a, _)| a.is_gone());
     let last = LAST.with(|l| {
         l.borrow()
             .as_ref()
-            .filter(|(d, s)| d.as_slice() == dir && live(s))
+            .filter(|(d, _)| d.as_slice() == dir)
             .map(|(_, s)| s.clone())
     });
     let serving = match last {
@@ -110,11 +86,8 @@ pub(crate) fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
         None => {
             let known = archives().read().unwrap().serving.get(dir).cloned();
             let s = match known {
-                Some(s) if live(&s) => s,
-                _ => {
-                    // Not looked up yet, or its archive gone (removed or replaced since its file
-                    // closed: spec 017 FR22 reads nothing more from it): looked up afresh, a gone
-                    // archive opened afresh by slean-olean.
+                Some(s) => s,
+                None => {
                     let s = serving_archive(bytes, first);
                     archives()
                         .write()
@@ -147,7 +120,7 @@ pub(crate) fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
 fn serving_archive(bytes: &[u8], first: usize) -> Option<(Arc<Archive>, usize)> {
     let mut slash = first;
     loop {
-        // Opened once per process, shared with the region cache (spec 017 DEC-7).
+        // Opened once per process (slean-olean's memo).
         if let Some(a) = slean_olean::archive::shared(&bytes[..slash.max(1)]) {
             return Some((a, slash));
         }
@@ -155,62 +128,5 @@ fn serving_archive(bytes: &[u8], first: usize) -> Option<(Arc<Archive>, usize)> 
             return None;
         }
         slash = bytes[..slash].iter().rposition(|&c| is_sep_byte(c))?;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// spec 017 FR49: a region looked up after its archive was found gone (removed or replaced since
-    /// its file closed: spec 017 FR22 reads nothing more from it) comes from the archive now in its
-    /// directory, not from the one this process opened first.
-    #[test]
-    fn a_region_of_a_gone_archive_is_looked_up_afresh() {
-        let dir = std::env::temp_dir().join(format!("slean-abi-gone-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let region = |fill: u8| {
-            let mut b = vec![fill; 3000];
-            b[..5].copy_from_slice(b"olean");
-            b[80..88].copy_from_slice(&(7u64 << 40).to_le_bytes());
-            b
-        };
-        slean_olean::archive::write_content_addressed(&dir, &[("m.olean", &region(1))]).unwrap();
-        let path = dir.join("m.olean");
-        let path = path.to_str().unwrap();
-        let (first, e) = lookup(path).unwrap();
-        // Its one region mapped: its file closed.
-        assert!(first.map_anywhere(&e).is_some());
-        slean_olean::archive::write_content_addressed(&dir, &[("m.olean", &region(2))]).unwrap();
-        // The next map finds it replaced: nothing, and the archive gone.
-        assert!(first.map_anywhere(&e).is_none());
-        assert!(first.is_gone());
-        let (second, e2) = lookup(path).unwrap();
-        assert!(!Arc::ptr_eq(&first, &second));
-        assert_ne!(e.source, e2.source);
-        assert_eq!(second.read_at(&e2, 5, 1).unwrap(), [2]);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    /// spec 011 FR17: whether a region is a content-addressed archive's is answered from the archive
-    /// alone: yes for a region cache entry's part (no file of its own), no for a path no archive
-    /// holds.
-    #[test]
-    fn a_region_cache_entry_is_content_addressed_without_a_file() {
-        let dir = std::env::temp_dir().join(format!("slean-abi-content-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let mut region = vec![1u8; 3000];
-        region[..5].copy_from_slice(b"olean");
-        region[80..88].copy_from_slice(&(9u64 << 40).to_le_bytes());
-        slean_olean::archive::write_content_addressed(&dir, &[("m.olean", &region)]).unwrap();
-        let held = dir.join("m.olean");
-        assert!(content_addressed(held.to_str().unwrap()));
-        assert!(lookup(held.to_str().unwrap()).is_some_and(|(a, _)| a.content_addressed()));
-        let other = dir.join("n.olean");
-        assert!(!content_addressed(other.to_str().unwrap()));
-        assert!(!content_addressed("relative/m.olean"));
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

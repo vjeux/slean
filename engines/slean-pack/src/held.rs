@@ -1,0 +1,159 @@
+//! spec 017 FR45, FR54 (DEC-9): where a module is held natively, as `lean` finds it (a package pack
+//! of its search-path directory, else its own `.slean`, a module pack, when its `.olean` does not
+//! exist), and what Lake's native builds read of it: its part files, its content id and Lake's
+//! hashes of its parts.
+
+use crate::adapter;
+use std::path::{Path, PathBuf};
+
+/// Where a module is held natively.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Held {
+    /// A package pack of its search-path directory (`lib/lean/core.slean`, a CDN install's).
+    Package(PathBuf),
+    /// Its own `.slean`, a module pack (`lean -o M.slean`).
+    Own(PathBuf),
+}
+
+impl Held {
+    /// The pack's file.
+    pub fn path(&self) -> &Path {
+        match self {
+            Held::Package(p) | Held::Own(p) => p,
+        }
+    }
+}
+
+/// The module `name` (dotted, components unescaped) of the search-path directory `dir`, as `lean`
+/// reads it: its own `.slean` when its `.olean` does not exist, else a package pack of `dir`
+/// holding it (spec 017 DEC-12: a module's own pack overrides the package pack of its directory,
+/// an installed package's module edited in place; spec 031 FR106: what a recorded `lake build`
+/// looked for observed, absent ones included).
+pub fn find(dir: &Path, name: &str) -> Option<Held> {
+    let mut olean = dir.to_path_buf();
+    olean.extend(name.split('.'));
+    let olean = olean.with_extension("olean");
+    if !slean_base::observe::exists(&olean)
+        && let Some(own) = find_own(&olean)
+    {
+        return Some(own);
+    }
+    adapter::package_pack_holding(dir, name).map(Held::Package)
+}
+
+/// The module pack beside the `.olean` path `olean`, when there is one (in RAM under spec 017
+/// DEC-13 in-memory build mode, or on disk).
+pub fn find_own(olean: &Path) -> Option<Held> {
+    let own = olean.with_extension("slean");
+    if crate::mem_store::is_enabled() && crate::mem_store::global().contains_path(&own) {
+        return Some(Held::Own(own));
+    }
+    if !slean_base::observe::is_file(&own) {
+        return None;
+    }
+    let mut magic = [0u8; 8];
+    std::fs::File::open(&own)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
+        .ok()?;
+    crate::raw::is_pack(&magic).then_some(Held::Own(own))
+}
+
+/// The part files of the module `name` where it is held, made from the pack's rows: `(suffix,
+/// bytes)` per part, in chain order.
+pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+    let fail = |m: String| format!("{}: {m}", held.path().display());
+    let mem_pack = if crate::mem_store::is_enabled() {
+        crate::mem_store::global()
+            .get_by_path(held.path())
+            .map(|(_, p)| p)
+    } else {
+        None
+    };
+    let disk_pack;
+    let pack: &crate::raw::Pack = match &mem_pack {
+        Some(p) => p,
+        None => {
+            disk_pack = adapter::open_mapped(held.path())
+                .ok_or_else(|| fail("not a readable pack".into()))?;
+            &disk_pack
+        }
+    };
+    let files = match held {
+        Held::Own(_) => adapter::module_files(pack),
+        Held::Package(_) => {
+            let row = adapter::module_row_in(pack, name)
+                .ok_or_else(|| fail(format!("the pack holds no module {name}")))?;
+            adapter::module_files_of(pack, row)
+        }
+    }
+    .map_err(|e| fail(e.to_string()))?;
+    files
+        .into_iter()
+        .map(|(info, b)| {
+            let suffix = adapter::part_suffix(info.level)
+                .ok_or_else(|| fail(format!("a part of level {}", info.level)))?;
+            Ok((suffix, b))
+        })
+        .collect()
+}
+
+/// The content id of the module where it is held: a module pack's own (a package pack's module
+/// has none of its own: `None`).
+pub fn module_id(held: &Held) -> Option<[u8; 16]> {
+    match held {
+        Held::Own(p) => {
+            if crate::mem_store::is_enabled()
+                && let Some((_, pack)) = crate::mem_store::global().get_by_path(p)
+            {
+                return adapter::module_identity(&pack).ok().map(|(_, id)| id);
+            }
+            let pack = adapter::open_mapped(p)?;
+            adapter::module_identity(&pack).ok().map(|(_, id)| id)
+        }
+        Held::Package(_) => None,
+    }
+}
+
+/// spec 017 FR50: Lake's hashes of the module's part files as its module pack records them, read
+/// each time (every rebuild of the module rewrites it); `None` for a package pack's module (a CDN
+/// install's traces record them) or a module pack written before the record.
+pub fn part_hashes(held: &Held) -> Option<Vec<(&'static str, u64)>> {
+    let Held::Own(p) = held else {
+        return None;
+    };
+    if crate::mem_store::is_enabled()
+        && let Some((_, pack)) = crate::mem_store::global().get_by_path(p)
+    {
+        return crate::records::parse_part_hashes_record(adapter::part_hashes(&pack)?).ok();
+    }
+    let mut head = [0u8; 16];
+    std::fs::File::open(p)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .ok()?;
+    if !crate::raw::is_pack(&head) || head[12] != crate::format::Profile::Module as u8 {
+        return None;
+    }
+    let pack = adapter::open_mapped(p)?;
+    crate::records::parse_part_hashes_record(adapter::part_hashes(&pack)?).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 017 FR45: a module whose `.olean` exists is held by no pack of its own; one without it
+    /// is held by its own `.slean` only when that is a pack.
+    #[test]
+    fn a_module_is_held_by_its_own_pack_only() {
+        let d = std::env::temp_dir().join(format!("slean-pack-held-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("A")).unwrap();
+        std::fs::write(d.join("A/B.slean"), b"SLEANDB1 not a pack").unwrap();
+        assert_eq!(find(&d, "A.B"), None, "a value store is no pack");
+        std::fs::write(d.join("A/C.olean"), b"").unwrap();
+        std::fs::write(d.join("A/C.slean"), b"").unwrap();
+        assert_eq!(find(&d, "A.C"), None, "the .olean is read");
+        assert_eq!(find(&d, "A.D"), None);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

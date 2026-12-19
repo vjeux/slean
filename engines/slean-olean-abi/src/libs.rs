@@ -138,6 +138,42 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
 }
 
 /// The libraries (of `libs`, sorted) containing the code pointers `funs` (`used_libs`).
+/// spec 043 FR10: what a region's library table records beside a library's name, its file's
+/// identity: length, modification time and (on Unix) inode. A library linked again at the same
+/// path, such as a package's ahead-of-time library after an edit (spec 015), then refuses a region
+/// saved against the one before: its closures' code moved by the base address alone would land
+/// elsewhere in the new code. The program itself (an empty name) is the running executable: a
+/// snapshot saved by another build of slean is refused rather than read with its closures pointing
+/// into other code (it crashed `--incr-load`). None for a file that cannot be read.
+pub fn library_identity(id: &str) -> Option<String> {
+    let path = if id.is_empty() {
+        std::env::current_exe().ok()?
+    } else {
+        std::path::PathBuf::from(id)
+    };
+    let m = std::fs::metadata(path).ok()?;
+    let mtime = m
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    #[cfg(unix)]
+    let ino = std::os::unix::fs::MetadataExt::ino(&m);
+    #[cfg(not(unix))]
+    let ino = 0u64;
+    Some(format!("{}:{mtime}:{ino}", m.len()))
+}
+
+/// A library table's name ([`library_identity`]): the library's path, then, for a region saved
+/// since spec 043 FR10, a NUL and its identity.
+pub fn split_library_id(id: &str) -> (&str, Option<&str>) {
+    match id.split_once('\0') {
+        Some((path, identity)) => (path, Some(identity)),
+        None => (id, None),
+    }
+}
+
 pub fn used_libs(
     libs: &[LibInfo],
     funs: impl Iterator<Item = usize>,

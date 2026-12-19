@@ -116,7 +116,8 @@ pub fn decode_sign(s: LString) -> Prod<Boxed<bool>, LString> {
     Prod::new(Boxed::new(neg), LString::new(rest))
 }
 
-fn dec_int(s: &str) -> lean_obj::Int {
+/// `decodeDecInt`, on the literal's spelling (shared with the native reader, spec 031 FR113).
+pub(crate) fn dec_int(s: &str) -> lean_obj::Int {
     let (neg, s) = sign(s);
     let n = dec_num(s);
     if neg {
@@ -220,7 +221,8 @@ fn substring_str(s: &lean_types::init::prelude::SubstringRaw) -> String {
     text.get(start..stop.max(start)).unwrap_or("").to_string()
 }
 
-fn drop_initial(s: &str) -> &str {
+/// `dropInitialNewline`.
+pub(crate) fn drop_initial(s: &str) -> &str {
     let mut cs = s.chars();
     match cs.next() {
         Some('\r') => {
@@ -244,7 +246,7 @@ pub fn drop_initial_newline(s: LString) -> LString {
 }
 
 /// `s.drop n |>.dropEnd k |>.copy` (by characters).
-fn strip(s: &str, n: usize, k: usize) -> String {
+pub(crate) fn strip(s: &str, n: usize, k: usize) -> String {
     let chars: Vec<char> = s.chars().collect();
     let end = chars.len().saturating_sub(k).max(n.min(chars.len()));
     chars[n.min(chars.len())..end].iter().collect()
@@ -263,10 +265,12 @@ pub fn elab_float(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<f64> {
     Ok(decode_float_compiled(LString::new(&s)))
 }
 
-fn radix(m: &mut CoreM<'_>, x: &TSyntax, k: &str, name: &str, base: u64) -> CoreResult<Nat> {
-    let s = lit(m, k, raw(x), name)?;
+/// The value of a binary, octal or hexadecimal literal (`elabBinNum`'s, `elabOctNum`'s,
+/// `elabHexNum`'s fold over the spelling after its `0b`/`0o`/`0x`), shared with the native reader
+/// (spec 031 FR113).
+pub(crate) fn decode_radix(spelling: &str, base: u64) -> Nat {
     let b = Nat::from_u64(base);
-    Ok(s.chars().skip(2).fold(Nat::from_u64(0), |n, c| {
+    spelling.chars().skip(2).fold(Nat::from_u64(0), |n, c| {
         if c == '_' {
             n
         } else {
@@ -277,7 +281,12 @@ fn radix(m: &mut CoreM<'_>, x: &TSyntax, k: &str, name: &str, base: u64) -> Core
             };
             n.mul(&b).add(&Nat::from_u64(u64::from(d)))
         }
-    }))
+    })
+}
+
+fn radix(m: &mut CoreM<'_>, x: &TSyntax, k: &str, name: &str, base: u64) -> CoreResult<Nat> {
+    let s = lit(m, k, raw(x), name)?;
+    Ok(decode_radix(&s, base))
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabBinNum x`.
@@ -316,12 +325,27 @@ pub fn elab_literal_string(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<LString
 }
 
 /// `elabBasicStringCore lit i out`: the escapes of a basic string decoded from byte `i`.
-fn basic_string_core(
-    m: &mut CoreM<'_>,
-    lit: &str,
-    mut i: usize,
-    mut out: String,
-) -> CoreResult<String> {
+fn basic_string_core(m: &mut CoreM<'_>, lit: &str, i: usize, out: String) -> CoreResult<String> {
+    match decode_basic_from(lit, i, out) {
+        Ok(s) => Ok(s),
+        Err(escape) => {
+            let text = slean_lean::core::rt::message::of_text(&format!(
+                "invalid unicode escape `{escape}`"
+            ));
+            slean_lean::elab::throw::throw_error(m, text)
+        }
+    }
+}
+
+/// `elabBasicStringCore lit 0 ""` (shared with the native reader, spec 031 FR113): the string,
+/// or the text of a `\u`/`\U` escape that names no character.
+pub(crate) fn decode_basic_string(lit: &str) -> Result<String, String> {
+    decode_basic_from(lit, 0, String::new())
+}
+
+/// `elabBasicStringCore lit i out`'s decoding: the string, or the text of the escape that names
+/// no character.
+fn decode_basic_from(lit: &str, mut i: usize, mut out: String) -> Result<String, String> {
     while let Some(curr) = lit.get(i..).and_then(|r| r.chars().next()) {
         i += curr.len_utf8();
         if curr != '\\' {
@@ -354,12 +378,7 @@ fn basic_string_core(
                         i = next + escape.len();
                         continue;
                     }
-                    None => {
-                        let text = slean_lean::core::rt::message::of_text(&format!(
-                            "invalid unicode escape `{escape}`"
-                        ));
-                        return slean_lean::elab::throw::throw_error(m, text);
-                    }
+                    None => return Err(escape),
                 }
             }
             _ => {

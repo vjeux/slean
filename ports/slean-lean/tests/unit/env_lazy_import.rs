@@ -22,33 +22,3 @@ mod tests {
         assert_eq!(mode_of(false, true), Mode::Off);
     }
 }
-
-mod participant_tests {
-    use super::*;
-
-    /// spec 011 FR19: the registry's saved state puts back what it held (bits and names), and
-    /// bytes it did not write are refused, nothing changed.
-    #[test]
-    fn the_lazy_import_registry_round_trips_through_its_saved_state() {
-        set_bit(&LAZY, 3);
-        set_bit(&EXPORT_LOCAL, 70);
-        set_bit(&LAZY_SCOPED, 4095);
-        lazy_descrs()
-            .lock()
-            .unwrap()
-            .insert("participantTest".to_owned());
-        let saved = save_state();
-        LAZY[0].fetch_and(!(1 << 3), Ordering::Relaxed);
-        EXPORT_LOCAL[1].fetch_and(!(1 << 6), Ordering::Relaxed);
-        LAZY_SCOPED[63].fetch_and(!(1 << 63), Ordering::Relaxed);
-        lazy_descrs().lock().unwrap().remove("participantTest");
-        assert!(!restore_state(&saved[..saved.len() - 1]), "a cut state");
-        assert!(!bit(&LAZY, 3), "a refused state changes nothing");
-        let mut longer = saved.clone();
-        longer.push(0);
-        assert!(!restore_state(&longer), "trailing bytes");
-        assert!(restore_state(&saved));
-        assert!(bit(&LAZY, 3) && bit(&EXPORT_LOCAL, 70) && bit(&LAZY_SCOPED, 4095));
-        assert!(lazy_descrs().lock().unwrap().contains("participantTest"));
-    }
-}

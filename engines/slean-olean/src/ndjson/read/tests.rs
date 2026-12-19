@@ -91,11 +91,11 @@ fn chunk_boundaries_do_not_matter() {
     let a = read_bytes(text.as_bytes(), 1).expect("read");
     let b = read_bytes(text.as_bytes(), 8).expect("read");
     let ha = match &a.decls[0] {
-        ExportDecl::Constant(c) => a.store.expr(c.cval().ty).hash(),
+        ExportDecl::Constant(c) => *a.store.expr(c.cval().ty),
         _ => panic!(),
     };
     let hb = match &b.decls[0] {
-        ExportDecl::Constant(c) => b.store.expr(c.cval().ty).hash(),
+        ExportDecl::Constant(c) => *b.store.expr(c.cval().ty),
         _ => panic!(),
     };
     assert_eq!(ha, hb);
@@ -153,13 +153,19 @@ fn names_and_levels_across_chunks_do_not_matter() {
     // hashes, not their ids (which a parallel read assigns in any order).
     let shape = |s: &slean_term::Frozen, id: u32| {
         let n = s.expr(ExprId(id));
-        let kids = match n.view() {
+        let kids = match s.expr_view(ExprId(id)) {
             ExprView::App(f, a) => [f.0, a.0, u32::MAX],
             ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
             ExprView::Let(_, t, v, b, _) => [t.0, v.0, b.0],
             _ => [u32::MAX; 3],
         };
-        (n.kind(), n.hash(), n.loose_bvar_range(), n.flags(), kids)
+        (
+            n.kind(),
+            s.expr_leaf_hash(ExprId(id)),
+            n.loose_bvar_range(),
+            n.flags(),
+            kids,
+        )
     };
     for threads in [3, 8] {
         let many = read_fast(&src, text.len() as u64, threads, ReadOptions::default())
@@ -226,12 +232,18 @@ fn names_interned_by_parsers_do_not_matter() {
     assert!(chunking(len, 3).1 > 8, "several chunks per parser");
     let shape = |s: &slean_term::Frozen, id: u32| {
         let n = s.expr(ExprId(id));
-        let kids = match n.view() {
+        let kids = match s.expr_view(ExprId(id)) {
             ExprView::App(f, a) => [f.0, a.0, u32::MAX],
             ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
             _ => [u32::MAX; 3],
         };
-        (n.kind(), n.hash(), n.loose_bvar_range(), n.flags(), kids)
+        (
+            n.kind(),
+            s.expr_leaf_hash(ExprId(id)),
+            n.loose_bvar_range(),
+            n.flags(),
+            kids,
+        )
     };
     let names = |e: &Export| -> Vec<String> {
         e.decls
@@ -293,12 +305,12 @@ fn a_deferred_index_finds_the_leaves() {
             let mut local = deferred.store.local();
             for id in 0..5 {
                 let node = deferred.store.expr(ExprId(id));
-                let again = local.intern_expr(node.view());
+                let again = local.intern_expr(deferred.store.expr_view(ExprId(id)));
                 if node.kind().is_leaf() {
                     assert_eq!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
                 } else {
                     assert_ne!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
-                    assert_eq!(local.expr_view(again), node.view());
+                    assert_eq!(local.expr_view(again), deferred.store.expr_view(ExprId(id)));
                 }
             }
         }
@@ -310,7 +322,7 @@ fn a_deferred_index_finds_the_leaves() {
 #[test]
 fn claims_are_taken_once() {
     let s = Store::new();
-    let bulk = s.bulk_exprs(200_001);
+    let bulk = s.bulk_exprs(200_001, true);
     let raw = RawExpr {
         kind: ExprKind::BVar,
         bits: 0,
@@ -335,6 +347,54 @@ fn claims_are_taken_once() {
     );
     assert!(!w.claim_write(200_064, raw));
     assert!(!w.claim_write(1 << 40, raw));
+}
+
+/// spec 014 FR21: a run of applications claims each of its ids once, a word of the claims at a
+/// time: a run reaching an id claimed before (at either end, in any word) or the bound is refused
+/// (and the bulk load given up), and the ids around a run are free.
+#[test]
+fn runs_of_applications_are_claimed_once() {
+    let s = Store::new();
+    s.reserve_exprs(4096);
+    let bulk = s.bulk_exprs(1000, true);
+    let apps = |n: usize| vec![(0u32, 0u32); n];
+    let raw = RawExpr {
+        kind: ExprKind::BVar,
+        bits: 0,
+        a: 0,
+        b: 0,
+        c: 0,
+        d: 0,
+    };
+    let w = bulk.writer();
+    // Ids 1..=200: four words, ending mid-word.
+    assert!(w.claim_write_apps(1, &apps(200)));
+    assert!(bulk.writer().claim_write(0, raw), "the id before it");
+    assert!(
+        bulk.writer().claim_write_apps(201, &apps(63)),
+        "the ids after it, up to a word's end"
+    );
+    assert!(
+        !bulk.writer().claim_write_apps(200, &apps(1)),
+        "its last id"
+    );
+    assert!(!bulk.writer().claim_write_apps(0, &apps(2)), "its first id");
+    assert!(!bulk.writer().claim_write(130, raw), "an id inside it");
+    assert!(
+        !bulk.writer().claim_write_apps(100, &apps(500)),
+        "a run over it"
+    );
+    assert!(w.claim_write_apps(900, &apps(0)), "an empty run");
+    assert!(
+        !bulk.writer().claim_write_apps(990, &apps(11)),
+        "a run past the bound"
+    );
+    assert!(
+        bulk.writer().claim_write_apps(990, &apps(10)),
+        "a run up to the bound"
+    );
+    let held = w.finish().expect("one range").expect("ids");
+    assert_eq!(held.range(), 1..201);
 }
 
 /// spec 014 FR21: a file that defines expression ids a second time in later chunks (each chunk's
@@ -368,6 +428,33 @@ fn an_id_defined_in_two_chunks_is_refused() {
             .expect("a duplicate");
         assert!(e.msg.contains("defined twice"), "{}", e.msg);
         assert_eq!(e.line, Some(60_002), "{threads} threads");
+    }
+}
+
+/// spec 014 FR21: applications defined a second time in later chunks are refused as binders are
+/// ([`an_id_defined_in_two_chunks_is_refused`]): the runs that would write them again find their
+/// ids claimed.
+#[test]
+fn an_application_defined_in_two_chunks_is_refused() {
+    let mut text = String::new();
+    text.push_str("{\"ie\":0,\"sort\":0}\n");
+    let line = |i: u64| format!("{{\"app\":{{\"arg\":0,\"fn\":{}}},\"ie\":{i}}}\n", i - 1);
+    for _ in 0..2 {
+        for i in 1..60_000u64 {
+            text.push_str(&line(i));
+        }
+    }
+    let src = SliceSource(text.as_bytes());
+    for threads in [1, 4, 8] {
+        assert!(
+            read_fast(&src, text.len() as u64, threads, ReadOptions::default()).is_none(),
+            "{threads} threads"
+        );
+        let e = read_bytes(text.as_bytes(), threads)
+            .err()
+            .expect("a duplicate");
+        assert!(e.msg.contains("defined twice"), "{}", e.msg);
+        assert_eq!(e.line, Some(60_001), "{threads} threads");
     }
 }
 
@@ -479,4 +566,52 @@ fn lean_4_38s_inductive_flags_are_refused() {
         }
     }
     assert!(read_bytes(SMALL.as_bytes(), 2).is_ok());
+}
+
+/// spec 014 FR55: an export read keeps its binders' names and infos, on the fast path and on the
+/// slow one; with `skip_binder_names` it keeps neither (they read back anonymous and the
+/// default), and still refuses a binder whose name is not a name.
+#[test]
+fn binder_names_are_kept_unless_a_checker_skips_them() {
+    let text = |name: u32| {
+        format!(
+            r#"{{"in":1,"str":{{"pre":0,"str":"Nat"}}}}
+{{"in":2,"str":{{"pre":1,"str":"zero"}}}}
+{{"const":{{"name":1,"us":[]}},"ie":0}}
+{{"in":4,"str":{{"pre":0,"str":"n"}}}}
+{{"forallE":{{"binderInfo":"implicit","body":0,"name":{name},"type":0}},"ie":1}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":1}}}}
+"#
+        )
+    };
+    let good = text(4);
+    let src = SliceSource(good.as_bytes());
+    let size = good.len() as u64;
+    for skip in [false, true] {
+        let opts = ReadOptions {
+            skip_binder_names: skip,
+            ..ReadOptions::default()
+        };
+        let fast = read_fast(&src, size, 2, opts).expect("fast path");
+        let slow = read_slow(&src, size, 2, !skip).expect("slow path");
+        for e in [&fast, &slow] {
+            let ExportDecl::Constant(ConstantInfo::Axiom(ax)) = &e.decls[0] else {
+                panic!("expected an axiom");
+            };
+            let (s, ty) = (&e.store, ax.cval.ty);
+            let (name, info) = (s.binder_name(ty), s.binder_info(ty));
+            if skip {
+                assert_eq!((name, info), (NameId::ANONYMOUS, BinderInfo::Default));
+            } else {
+                assert_eq!(s.name_to_string(name), "n");
+                assert_eq!(info, BinderInfo::Implicit);
+            }
+        }
+        let bad = text(9);
+        let src = SliceSource(bad.as_bytes());
+        let err = read_source(&src, bad.len() as u64, 2, opts)
+            .err()
+            .expect("a binder naming no name is refused");
+        assert!(err.msg.contains("undefined name"), "{}", err.msg);
+    }
 }

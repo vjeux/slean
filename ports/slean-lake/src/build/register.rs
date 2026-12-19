@@ -82,6 +82,8 @@ fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
     )
     .u8(0, u8::from(optional))
     .finish();
+    // spec 031 FR112: the plan keeps the jobs registered outside the root package.
+    crate::plan::jobs::saw_register(&job);
     let jobs = ctx.ctor().expect("a BuildContext").field(3);
     let arr = st_ref_take_r(jobs);
     let arr = LArray::<Obj>::from_obj(arr).push(job.clone());
@@ -331,8 +333,10 @@ pub fn register_job_m(
         let jobs = args[0].ctor().expect("a BuildContext").field(3).clone();
         let j = s(js.get().clone());
         let push = Closure::from_fn(1, move |a| {
+            let opaque = crate::build::job_basic::to_opaque(j.get().clone());
+            crate::plan::jobs::saw_register(&opaque);
             lean_obj::LArray::<Obj>::from_obj(a[0].clone())
-                .push(crate::build::job_basic::to_opaque(j.get().clone()))
+                .push(opaque)
                 .into_obj()
         })
         .into_obj();

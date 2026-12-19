@@ -48,48 +48,24 @@ pub enum Node<'a> {
     Opaque(u8),
 }
 
-/// spec 011 FR19: a shallow copy of `o` whose object fields are `fields` (as many as it has): a
-/// constructor (the same tag, its scalar bytes copied), an array, or a closure (the same function
-/// and arity). `None` for any other kind, or a different number of fields.
-pub fn with_fields(o: &Obj, fields: Vec<Obj>) -> Option<Obj> {
-    match node(o) {
-        Node::Ctor {
-            tag,
-            fields: old,
-            scalars,
-        } if old.len() == fields.len() => {
-            // SAFETY: a fresh constructor of `o`'s shape: each field slot takes over one owned
-            // reference, and the scalar area (as large as `o`'s) gets `o`'s bytes.
-            unsafe {
-                let p = slean_rt::lean::lean_alloc_ctor(
-                    tag as u32,
-                    fields.len() as u32,
-                    scalars.len() as u32,
-                );
-                let fs = lean_ctor_obj_cptr(p);
-                for (i, f) in fields.into_iter().enumerate() {
-                    *fs.add(i) = f.into_raw();
-                }
-                std::ptr::copy_nonoverlapping(
-                    scalars.as_ptr(),
-                    lean_ctor_scalar_cptr(p),
-                    scalars.len(),
-                );
-                Some(Obj::from_raw(p))
-            }
-        }
-        Node::Array(old) if old.len() == fields.len() => Some(crate::Value::into_obj(
-            crate::LArray::<Obj>::from_vec(fields),
-        )),
-        Node::Closure { fun, arity, fixed } if fixed.len() == fields.len() => {
-            // SAFETY: the function and arity of a live closure, with as many fixed arguments: the
-            // shape compiled code (or `pap`) built it with.
-            let c = unsafe {
-                crate::closure::Closure::pap(fun as *const core::ffi::c_void, arity as u32, fields)
-            };
-            Some(crate::Value::into_obj(c))
-        }
-        _ => None,
+/// spec 044 FR2: whether `o` is a global cell (a reference cell made during the pristine phase,
+/// which every session reads and writes through its own copy), not a cell a session made.
+pub fn is_global_cell(o: &Obj) -> bool {
+    o.tag() == Some(LeanRef) && ref_parts(o).1 & slean_rt::session::GLOBAL_CELL != 0
+}
+
+/// A reference cell's value and its header's `m_other` byte (spec 044's global-cell mark).
+fn ref_parts(o: &Obj) -> (&Obj, u8) {
+    let p: *mut lean_object = o.as_raw();
+    // SAFETY: `o` is a live reference cell (its callers check the tag): its header is readable,
+    // and it holds a valid object in `m_value`, which it owns; the walk reads it within one call,
+    // as Lean code holding the reference would.
+    unsafe {
+        let r = p as *const lean_ref_object;
+        (
+            &*(std::ptr::addr_of!((*r).m_value) as *const Obj),
+            (*p).m_other,
+        )
     }
 }
 
@@ -187,15 +163,7 @@ fn node_in(o: &Obj, force: bool) -> Node<'_> {
             };
             Node::Thunk(value)
         }
-        LeanRef => {
-            // SAFETY: a reference holds a valid object in `m_value`, which it owns; the walk
-            // reads it within one call, as Lean code holding the reference would.
-            let value = unsafe {
-                let r = p as *const lean_ref_object;
-                &*(std::ptr::addr_of!((*r).m_value) as *const Obj)
-            };
-            Node::Ref(value)
-        }
+        LeanRef => Node::Ref(ref_parts(o).0),
         t => Node::Opaque(t),
     }
 }
@@ -802,7 +770,7 @@ fn code_anchor() -> usize {
     code_anchor as fn() -> usize as usize
 }
 
-/// spec 011 FR19: the entry of a Rust closure without data whose function is `fun` and whose fixed
+/// spec 031 FR90: the entry of a Rust closure without data whose function is `fun` and whose fixed
 /// arguments are `fixed` (its trampoline's first fixed argument is the entry's address, a boxed
 /// scalar: [`crate::closure`]), as its offset from a fixed point of this binary's code, the same in
 /// every run of the binary while the address moves; `None` for any other closure.

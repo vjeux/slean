@@ -2998,10 +2998,26 @@ pub fn handle_did_change_watched_files(
         .filter(|(_, path)| ext_is(path, "lean"))
         .cloned()
         .collect();
+    // spec 031 FR118: a module's `.slean` changing changes the `.ilean` it holds.
     let ilean_changes: Vec<_> = changes
         .iter()
-        .filter(|(_, path)| ext_is(path, "ilean"))
-        .cloned()
+        .filter_map(|(c, path)| {
+            if ext_is(path, "ilean") {
+                return Some((c.clone(), path.clone()));
+            }
+            if !ext_is(path, "slean") {
+                return None;
+            }
+            use lean_types::init::system::file_path::FilePathApi as _;
+            let ilean = std::path::Path::new(path.to_string().as_str()).with_extension("ilean");
+            let deleted = c.r#type() == FileChangeType::Deleted;
+            (deleted || slean_pack::ilean::held(&ilean)).then(|| {
+                (
+                    c.clone(),
+                    FilePath::mk(LString::new(&ilean.to_string_lossy())),
+                )
+            })
+        })
         .collect();
     if !lean_changes.is_empty() {
         let import_data =
@@ -3125,39 +3141,61 @@ pub fn start_loading_references(
                 );
             use lean_types::init::system::file_path::FilePathApi as _;
             let mut visited_paths = std::collections::HashSet::<std::path::PathBuf>::new();
-            for path in crate::data::util::path::find_all_with_ext(
-                &olean_search_path,
-                LString::new("ilean"),
-            )?
-            .iter()
-            {
-                let loaded: Result<(), IoError> = (|| {
-                    if false {
-                        // `FS.realPath` failing is a load error like any other: skipped.
-                        let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
-                            return Ok(());
-                        };
-                        if !visited_paths.insert(real) {
-                            return Ok(());
-                        }
+            let mut paths: Vec<lean_types::init::system::file_path::FilePath> =
+                crate::data::util::path::find_all_with_ext(
+                    &olean_search_path,
+                    LString::new("ilean"),
+                )?
+                .iter()
+                .cloned()
+                .collect();
+            // spec 031 FR118: and the `.ilean` files the search path's packs hold.
+            // Each once: a search path naming a directory twice (the toolchain's) lists its
+            // `.ilean` files twice, and a second load replaces the first with the same data.
+            let mut seen = std::collections::HashSet::new();
+            paths.retain(|p| seen.insert(p.to_string().as_str().to_owned()));
+            for dir in olean_search_path.iter() {
+                for p in slean_pack::ilean::under(std::path::Path::new(dir.to_string().as_str())) {
+                    let s = p.to_string_lossy().into_owned();
+                    if seen.insert(s.clone()) {
+                        paths.push(lean_types::init::system::file_path::FilePath::mk(
+                            LString::new(&s),
+                        ));
                     }
-                    let ilean = crate::server::server::references::ilean_load(path)?;
-                    atomically(rd_mutex.get(), |r| {
-                        let rd = r.get();
-                        let refs = rd.references().clone();
-                        let rd = rd.with_references(references_empty());
-                        let refs = crate::server::server::references::references_add_ilean(
-                            refs,
-                            path.clone(),
-                            ilean,
-                        )?;
-                        r.set(rd.with_references(refs));
-                        Ok(())
-                    })
-                })();
-                // A race with the build system, for example: not fatal.
-                let _ = loaded;
+                }
             }
+            // spec 042 FR5: each module's source looked up once for the whole load.
+            let src = crate::data::util::path::get_src_search_path()?;
+            crate::data::util::path::with_source_lookups(src, || {
+                for path in paths.iter() {
+                    let loaded: Result<(), IoError> = (|| {
+                        if false {
+                            // `FS.realPath` failing is a load error like any other: skipped.
+                            let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
+                                return Ok(());
+                            };
+                            if !visited_paths.insert(real) {
+                                return Ok(());
+                            }
+                        }
+                        let ilean = crate::server::server::references::ilean_load(path)?;
+                        atomically(rd_mutex.get(), |r| {
+                            let rd = r.get();
+                            let refs = rd.references().clone();
+                            let rd = rd.with_references(references_empty());
+                            let refs = crate::server::server::references::references_add_ilean(
+                                refs,
+                                path.clone(),
+                                ilean,
+                            )?;
+                            r.set(rd.with_references(refs));
+                            Ok(())
+                        })
+                    })();
+                    // A race with the build system, for example: not fatal.
+                    let _ = loaded;
+                }
+            });
             Ok(Obj::boxed(0))
         })();
         lean_obj::closure::est_out(r.map_err(Value::into_obj))
@@ -3691,6 +3729,8 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
             DidChangeWatchedFilesRegistrationOptions::mk(lean_obj::LArray::from_vec(vec![
                 FileSystemWatcher::mk(LString::new("**/*.lean"), LOption::none()),
                 FileSystemWatcher::mk(LString::new("**/*.ilean"), LOption::none()),
+                // spec 031 FR118: a native build's modules keep their `.ilean` in their `.slean`.
+                FileSystemWatcher::mk(LString::new("**/*.slean"), LOption::none()),
             ]));
         let options = to_json_at(
             crate::lean_globals::lean::data::lsp::workspace::INST_TO_JSON_DID_CHANGE_WATCHED_FILES_REGISTRATION_OPTIONS.get().clone().into_obj(),
@@ -4570,35 +4610,35 @@ fn kill_child(
 }
 
 // ---------------------------------------------------------------------------------------------
-// spec 042 FR1: workers forked from a zygote.
+// spec 044 FR23: workers run as sessions of a session server.
 
-/// The worker zygote's socket, once started (`None`: workers are spawned as before).
-static WORKER_ZYGOTE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+/// The session server's socket, once started (`None`: workers are spawned as before).
+static SESSION_SERVER: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
 
-/// The environment the watchdog gives its workers: the worker zygote's socket in
-/// `SLEAN_INTERNAL_WORKER_ZYGOTE`, which makes `lean --worker` ask the zygote for a forked worker, once the
-/// zygote is started (on the first worker); nothing when it could not start (a build without
-/// slean's runtime rejects the option).
+/// The environment the watchdog gives its workers: the session server's socket in
+/// `SLEAN_INTERNAL_SESSION_SERVER`, which makes `lean --worker` run as a session of the server,
+/// once the server is started (on the first worker); nothing when it could not start (a build
+/// without slean's runtime rejects the option).
 fn worker_env(worker_path: &str) -> lean_obj::LArray<lean_types::Prod<LString, LOption<LString>>> {
     use lean_types::ProdApi as _;
-    match WORKER_ZYGOTE.get_or_init(|| start_worker_zygote(worker_path)) {
+    match SESSION_SERVER.get_or_init(|| start_session_server(worker_path)) {
         Some(sock) => lean_obj::LArray::from_vec(vec![lean_types::Prod::new(
-            LString::new("SLEAN_INTERNAL_WORKER_ZYGOTE"),
+            LString::new("SLEAN_INTERNAL_SESSION_SERVER"),
             LOption::some(LString::new(sock)),
         )]),
         None => lean_obj::LArray::new(),
     }
 }
 
-/// Starts `worker_path --slean-worker-zygote <socket>` and waits for its `ready` line: its socket,
-/// or `None` when it did not start.
+/// Starts `worker_path --slean-session-server <socket>`, which ends with the watchdog, and waits
+/// for its `ready` line: its socket, or `None` when it did not start.
 #[cfg(target_os = "linux")]
-fn start_worker_zygote(worker_path: &str) -> Option<String> {
+fn start_session_server(worker_path: &str) -> Option<String> {
     use std::io::BufRead as _;
     let sock =
-        std::env::temp_dir().join(format!("slean-worker-zygote-{}.sock", std::process::id()));
+        std::env::temp_dir().join(format!("slean-session-server-{}.sock", std::process::id()));
     let mut child = std::process::Command::new(worker_path)
-        .arg("--slean-worker-zygote")
+        .arg("--slean-session-server")
         .arg(&sock)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
@@ -4612,9 +4652,9 @@ fn start_worker_zygote(worker_path: &str) -> Option<String> {
     (line.trim() == "ready").then(|| sock.to_string_lossy().into_owned())
 }
 
-/// No zygote off Linux: workers are spawned as before.
+/// No session server off Linux: workers are spawned as before.
 #[cfg(not(target_os = "linux"))]
-fn start_worker_zygote(_worker_path: &str) -> Option<String> {
+fn start_session_server(_worker_path: &str) -> Option<String> {
     None
 }
 

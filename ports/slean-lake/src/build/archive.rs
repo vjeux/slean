@@ -28,7 +28,7 @@ pub fn in_archive(file: &std::path::Path) -> bool {
     file.ancestors()
         .skip(1)
         .take(4)
-        .any(|d| d.join(ARCHIVE_MARKER).exists())
+        .any(|d| slean_base::observe::exists(d.join(ARCHIVE_MARKER)))
 }
 
 /// spec 031 FR18 (spec 003 FR14): removes every native binary ([`is_native_binary`]) under `dir`,
@@ -46,6 +46,7 @@ pub fn strip_native(dir: &std::path::Path) -> std::io::Result<usize> {
             if ty.is_dir() {
                 stack.push(path);
             } else if is_native_binary(&e.file_name().to_string_lossy()) {
+                slean_base::observe::mutate("remove", &path);
                 std::fs::remove_file(&path)?;
                 removed += 1;
             }
@@ -58,6 +59,7 @@ pub fn strip_native(dir: &std::path::Path) -> std::io::Result<usize> {
 /// (the archive's URL).
 pub fn mark_archive(dir: &std::path::Path, url: &str) -> std::io::Result<usize> {
     let n = strip_native(dir)?;
+    slean_base::observe::mutate("write", &dir.join(ARCHIVE_MARKER));
     std::fs::write(dir.join(ARCHIVE_MARKER), format!("{url}\n"))?;
     Ok(n)
 }

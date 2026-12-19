@@ -73,6 +73,63 @@ fn module_packs_give_back_the_module_files() {
     }
 }
 
+/// spec 015 FR4, spec 017 FR54: a module part file a pack holds and the file system does not is
+/// identified by the pack, nothing decoded: a module pack by its content id, a package pack by its
+/// content id and the module's row; another pack (a module rebuilt) gives another identity, and a
+/// module no pack holds none.
+#[test]
+fn held_parts_are_identified_by_their_pack() {
+    let lib = lib_lean();
+    let tmp = std::env::temp_dir().join(format!("slean-pack-identity-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let own = tmp.join("own");
+    std::fs::create_dir_all(own.join("Init")).unwrap();
+    let pack_of = |m: &str| {
+        let img = Image::open_module(&lib.join(format!("{m}.olean"))).unwrap();
+        adapter::module_pack(&m.replace('/', "."), &img, None, Vec::new()).unwrap()
+    };
+    let hex = |p: &Pack| -> String {
+        p.content_id[..16]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    };
+    let coe = pack_of("Init/Coe");
+    let coe_id = hex(&Pack::open(Arc::new(coe.clone())).unwrap());
+    std::fs::write(own.join("Init/Coe.slean"), &coe).unwrap();
+    assert_eq!(
+        adapter::held_part_identity(&own.join("Init/Coe.ir")).as_deref(),
+        Some(coe_id.as_str())
+    );
+    let core = pack_of("Init/Core");
+    std::fs::write(own.join("Init/Coe.slean"), &core).unwrap();
+    assert_ne!(
+        adapter::held_part_identity(&own.join("Init/Coe.olean")).as_deref(),
+        Some(coe_id.as_str()),
+        "another pack"
+    );
+    // A package pack of the directory: the module's row in it.
+    let pkg = tmp.join("pkg");
+    std::fs::create_dir_all(&pkg).unwrap();
+    let packs: Vec<Pack> = [coe, core]
+        .into_iter()
+        .map(|b| Pack::open(Arc::new(b)).unwrap())
+        .collect();
+    let refs: Vec<&Pack> = packs.iter().collect();
+    let merged = slean_pack::merge::package(&refs).unwrap();
+    let merged_id = hex(&Pack::open(Arc::new(merged.clone())).unwrap());
+    std::fs::write(pkg.join("pkg.slean"), &merged).unwrap();
+    assert_eq!(
+        adapter::held_part_identity(&pkg.join("Init/Core.ir")),
+        Some(format!("{merged_id}:1"))
+    );
+    assert_eq!(
+        adapter::held_part_identity(&pkg.join("Init/Prelude.ir")),
+        None
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
 /// spec 017 FR51: every row of a module pack is read with its references checked, and its term
 /// tables thaw into a store with the same ids.
 #[test]

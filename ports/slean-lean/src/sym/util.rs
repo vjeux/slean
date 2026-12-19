@@ -10,10 +10,8 @@
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::trace::TraceM;
 use crate::meta::basic::MetaOps;
-use crate::sym::alpha_share_common_safe::{Set, find};
-use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::sym_m::{panic_default, share_common};
-use lean_obj::{LString, Nat, Value};
+use lean_obj::{LString, Nat};
 use lean_types::Option as LOption;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -164,9 +162,8 @@ pub fn expr_check_max_shared(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<()> {
         if !seen.insert(e.obj().addr()) {
             continue;
         }
-        let ok = s.with_state(|st| {
-            find(Set::cast_ref(st.share().set()), &e).is_some_and(|prev| is_same_expr(&prev, &e))
-        });
+        let ok = s
+            .with_state(|st| crate::sym::sym_store::alpha_contains_exact_obj(st.share().set(), &e));
         if !ok {
             return throw_not_max_shared(s, &e, msg);
         }
@@ -214,10 +211,13 @@ pub fn mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: &str) ->
     boxed
 )]
 pub fn levels_already_normalized(e: &Expr) -> bool {
+    // A borrowed walk that records by address only the subterms that may be shared
+    // (`is_likely_unshared`: a node with one reference has one parent here, so the walk reaches it
+    // once); a clone on the stack would make each node look shared.
     let mut seen = slean_leanobj::fx::FxHashSet::default();
-    let mut todo = vec![e.clone()];
+    let mut todo: Vec<&Expr> = vec![e];
     while let Some(e) = todo.pop() {
-        if !seen.insert(e.obj().addr()) {
+        if !e.obj().is_likely_unshared() && !seen.insert(e.obj().addr()) {
             continue;
         }
         match e.view() {
@@ -240,8 +240,8 @@ pub fn levels_already_normalized(e: &Expr) -> bool {
             | ExprView::Lam {
                 binder_type, body, ..
             } => {
-                todo.push(body.clone());
-                todo.push(binder_type.clone());
+                todo.push(body);
+                todo.push(binder_type);
             }
             ExprView::LetE {
                 r#type,
@@ -249,16 +249,16 @@ pub fn levels_already_normalized(e: &Expr) -> bool {
                 body,
                 ..
             } => {
-                todo.push(body.clone());
-                todo.push(value.clone());
-                todo.push(r#type.clone());
+                todo.push(body);
+                todo.push(value);
+                todo.push(r#type);
             }
             ExprView::App { r#fn, arg } => {
-                todo.push(arg.clone());
-                todo.push(r#fn.clone());
+                todo.push(arg);
+                todo.push(r#fn);
             }
-            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
+            ExprView::Mdata { expr, .. } => todo.push(expr),
+            ExprView::Proj { r#struct, .. } => todo.push(r#struct),
             _ => {}
         }
     }

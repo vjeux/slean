@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--no-perf] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -16,13 +16,23 @@ pub const USAGE: &str =
       rebuilt, only the failing tests rerun) and the first failing commit is printed. Every H
       hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
       PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
-      +5% instructions or +10% peak RSS (`--no-perf` skips it). Exits 1 on new failures or
-      regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
+      +5% instructions or +10% peak RSS (`--no-perf` skips it). Then the default-path canary (spec 004
+      FR49, `cargo xtask canary`: the session server on, each run watched whole), in the build's layout
+      and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
+      skips it). Then the multi-session memory check (spec 004 FR52): lean-bench's 40-module
+      lake-parallel built cold by the `--memcheck` toolchain, lake's in-process sessions on, failing on
+      any memory report and bisecting from its last pass (`--no-memcheck` skips it). Exits 1 on new
+      failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
       still compile (`--no-versions` skips it), and each cycle runs one of them's lean-tests in
       rotation (`--version-tests V` runs V, `--no-version-tests` none). State in
-      ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing.
+      ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing. `--bisect-async`
+      (spec 004 FR55) queues its new failures for the bisect worker instead of bisecting them, and
+      bisects no performance, canary, memcheck or Mathlib regression, so a cycle never waits on a
+      bisection;
+      `--bisect-worker`, run in a worktree of its own (its own XDG_CACHE_HOME), bisects the queued
+      failures and appends each culprit to ~/.cache/slean/post-merge-bisect-results.log.
 ";
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -34,6 +44,15 @@ struct State {
     /// spec 004 FR6: the performance check's baseline (none before its first cycle).
     #[serde(default)]
     perf_base: Option<PerfBase>,
+    /// spec 004 FR49: the default-path canary's baseline (none before its first cycle).
+    #[serde(default)]
+    canary_base: Option<PerfBase>,
+    /// spec 004 FR49: the canary's baseline in the release layout.
+    #[serde(default)]
+    canary_release_base: Option<PerfBase>,
+    /// spec 004 FR52: the last commit the multi-session memcheck build passed at.
+    #[serde(default)]
+    last_memcheck_green: Option<String>,
     /// spec 004 FR6, spec 036 FR5: when the other supported Lean versions were last compiled.
     #[serde(default)]
     last_versions_unix: u64,
@@ -65,6 +84,130 @@ pub fn tests_verdict(ran: bool, none_failing: bool) -> &'static str {
         (false, _) => "DID NOT RUN",
         (true, true) => "PASS",
         (true, false) => "FAIL",
+    }
+}
+
+/// spec 004 FR55: a bisection the cycle leaves to the bisect worker (`--bisect-async`): the new
+/// failures (lean-tests' and slean-tests' items) between the last tested head and this one.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct BisectJob {
+    good: String,
+    bad: String,
+    items: Vec<String>,
+}
+
+fn queue_path() -> std::path::PathBuf {
+    state_path().with_file_name("post-merge-bisect-queue.json")
+}
+
+fn read_queue() -> Vec<BisectJob> {
+    read_queue_at(&queue_path())
+}
+
+fn read_queue_at(path: &Path) -> Vec<BisectJob> {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn write_queue(queue: &[BisectJob]) {
+    write_queue_at(&queue_path(), queue)
+}
+
+fn write_queue_at(path: &Path, queue: &[BisectJob]) {
+    if let Some(d) = path.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let _ = std::fs::write(
+        path,
+        serde_json::to_string_pretty(queue).unwrap_or_default(),
+    );
+}
+
+/// spec 004 FR6: the first failing commits of `fresh` between `green` and `head`, each with the
+/// items it broke: each candidate built in `root`, only the items still failing rerun.
+fn bisect_new_failures(
+    root: &Path,
+    green: &str,
+    head: &str,
+    fresh: &[String],
+) -> Result<Vec<(String, Vec<String>)>, String> {
+    let list = git(
+        root,
+        &[
+            "rev-list",
+            "--reverse",
+            "--first-parent",
+            &format!("{green}..{head}"),
+        ],
+    )?;
+    let commits: Vec<String> = list.lines().map(String::from).collect();
+    if commits.len() <= 1 {
+        return Ok(if commits.is_empty() {
+            vec![]
+        } else {
+            vec![(culprit_line(root, &commits, (0, 0)), fresh.to_vec())]
+        });
+    }
+    let found = culprits(commits.len(), fresh, |i, rest| {
+        let c = &commits[i];
+        if !build(root, c)? {
+            println!("post-merge: bisect {c}: does not build on its own (skipped)");
+            return Ok(None);
+        }
+        let f = items_failing(root, rest)?;
+        let verdict = match f.len() {
+            0 => "good".to_string(),
+            k if k == rest.len() => "bad".to_string(),
+            k => format!("bad for {k} of {}: {}", rest.len(), f.join(", ")),
+        };
+        println!("post-merge: bisect {c}: {verdict}");
+        Ok(Some(f))
+    })?;
+    Ok(found
+        .into_iter()
+        .map(|(run, items)| (culprit_line(root, &commits, run), items))
+        .collect())
+}
+
+/// spec 004 FR55: `--bisect-worker`: bisects the queued jobs, oldest first, in this tree (a worktree
+/// of its own, its oracle directory its own through XDG_CACHE_HOME, so the cycle's runs never wait
+/// on it), printing each culprit and appending it to post-merge-bisect-results.log; returns when
+/// the queue is empty.
+fn bisect_worker(root: &Path) -> Result<(), String> {
+    git(root, &["fetch", "-q", "origin"])?;
+    loop {
+        let mut queue = read_queue();
+        if queue.is_empty() {
+            println!("post-merge: the bisect queue is empty");
+            return Ok(());
+        }
+        let job = queue.remove(0);
+        write_queue(&queue);
+        println!(
+            "post-merge: bisecting {} new failure(s) over ({}, {}]",
+            job.items.len(),
+            job.good,
+            job.bad
+        );
+        let groups = bisect_new_failures(root, &job.good, &job.bad, &job.items)?;
+        let mut text = format!("post-merge: bisect of ({}, {}]:\n", job.good, job.bad);
+        for (c, items) in &groups {
+            text.push_str(&format!("post-merge: CULPRIT {c}\n"));
+            for id in items.iter().take(20) {
+                text.push_str(&format!("post-merge: new failure {id}\n"));
+            }
+        }
+        print!("{text}");
+        use std::io::Write as _;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(state_path().with_file_name("post-merge-bisect-results.log"))
+        {
+            let _ = f.write_all(text.as_bytes());
+        }
     }
 }
 
@@ -156,6 +299,12 @@ fn xtask_capped(root: &Path, args: &[&str], cap: Option<usize>) -> Result<bool, 
 /// `xtask slean`, after `xtask stdlib` in a tree that still has it (spec 004 FR6: main deleted it
 /// with the C compile path, Dec 16; a bisection still builds older commits).
 fn build(root: &Path, rev: &str) -> Result<bool, String> {
+    Ok(checkout(root, rev)? && xtask(root, &["slean"])?)
+}
+
+/// Checks `rev` out in `root`, its sources cleaned, and builds what such a revision builds before
+/// its toolchain (`xtask stdlib`, where it has one); false when that fails.
+fn checkout(root: &Path, rev: &str) -> Result<bool, String> {
     git(root, &["checkout", "-q", "-f", "--detach", rev])?;
     git(
         root,
@@ -164,10 +313,7 @@ fn build(root: &Path, rev: &str) -> Result<bool, String> {
         ],
     )?;
     let main_rs = std::fs::read_to_string(root.join("xtask/src/main.rs")).unwrap_or_default();
-    if has_task(&main_rs, "stdlib") && !xtask(root, &["stdlib"])? {
-        return Ok(false);
-    }
-    xtask(root, &["slean"])
+    Ok(!has_task(&main_rs, "stdlib") || xtask(root, &["stdlib"])?)
 }
 
 /// Whether xtask's `main.rs` (its text) dispatches task `name`.
@@ -463,13 +609,16 @@ fn culprit_line(root: &Path, commits: &[String], (first, last): (usize, usize)) 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let root = crate::util::repo_root();
-    let work = crate::oracle::work_dir(None);
     if let Some(j) = count_arg(&args, "-j").or_else(|| count_arg(&args, "--jobs")) {
         let _ = JOBS.set(j);
     }
     if let Some(j) = count_arg(&args, "--mathlib-jobs") {
         let _ = MATHLIB_JOBS.set(j);
     }
+    if args.iter().any(|a| a == "--bisect-worker") {
+        return bisect_worker(&root);
+    }
+    let bisect_async = args.iter().any(|a| a == "--bisect-async");
     let hours: u64 = args
         .iter()
         .position(|a| a == "--mathlib-hours")
@@ -597,46 +746,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("{}", wording_line(&head, &wording, &state.wording_exempt));
         state.wording_exempt = wording;
     }
-    // Each culprit with the new failures it caused (spec 004 FR6).
+    // Each culprit with the new failures it caused (spec 004 FR6), or (FR55, `--bisect-async`) the
+    // failures queued for the bisect worker, so the cycle never waits on a bisection.
     let mut groups: Vec<(String, Vec<String>)> = vec![];
     if !fresh.is_empty()
         && !args.iter().any(|a| a == "--no-bisect")
         && let Some(green) = bisect_base(&state)
     {
-        let list = git(
-            &root,
-            &[
-                "rev-list",
-                "--reverse",
-                "--first-parent",
-                &format!("{green}..{head}"),
-            ],
-        )?;
-        let commits: Vec<String> = list.lines().map(String::from).collect();
-        if commits.len() > 1 {
-            let found = culprits(commits.len(), &fresh, |i, rest| {
-                let c = &commits[i];
-                if !build(&root, c)? {
-                    println!("post-merge: bisect {c}: does not build on its own (skipped)");
-                    return Ok(None);
-                }
-                let f = items_failing(&root, rest)?;
-                let verdict = match f.len() {
-                    0 => "good".to_string(),
-                    k if k == rest.len() => "bad".to_string(),
-                    k => format!("bad for {k} of {}: {}", rest.len(), f.join(", ")),
-                };
-                println!("post-merge: bisect {c}: {verdict}");
-                Ok(Some(f))
-            })?;
-            groups = found
-                .into_iter()
-                .map(|(run, items)| (culprit_line(&root, &commits, run), items))
-                .collect();
+        if bisect_async {
+            let mut queue = read_queue();
+            queue.push(BisectJob {
+                good: green.clone(),
+                bad: head.clone(),
+                items: fresh.clone(),
+            });
+            write_queue(&queue);
+            println!(
+                "post-merge: {head}: {} new failure(s) queued for the bisect worker over ({green}, {head}] (`cargo xtask post-merge --bisect-worker`)",
+                fresh.len()
+            );
+        } else {
+            groups = bisect_new_failures(&root, &green, &head, &fresh)?;
             // Back to main's head for the next cycle and anyone using the toolchain.
             let _ = build(&root, &head);
-        } else if !commits.is_empty() {
-            groups = vec![(culprit_line(&root, &commits, (0, 0)), fresh.clone())];
         }
     }
     for (c, items) in &groups {
@@ -650,11 +782,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let mut proof_cache: Option<Result<String, String>> = None;
-    let image = image_check(&root, &work);
-    match &image {
-        Ok(line) => println!("{line}"),
-        Err(e) => println!("post-merge: {head}: {e}"),
-    }
     let perf = if args.iter().any(|a| a == "--no-perf") {
         Ok(String::new())
     } else {
@@ -662,10 +789,49 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &root,
             &mut state,
             &head,
-            !args.iter().any(|a| a == "--no-bisect"),
+            !bisect_async && !args.iter().any(|a| a == "--no-bisect"),
         )
     };
     match &perf {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
+    let mut canary: Result<String, String> = Ok(String::new());
+    if !args.iter().any(|a| a == "--no-canary") {
+        let mut build: Option<CanaryMeasures> = None;
+        for layout in [Layout::Build, Layout::Release] {
+            let (r, measured) = canary_check(
+                &root,
+                &mut state,
+                &head,
+                !bisect_async && !args.iter().any(|a| a == "--no-bisect"),
+                layout,
+                build.as_ref(),
+            );
+            if layout == Layout::Build {
+                build = measured;
+            }
+            match &r {
+                Ok(line) => println!("{line}"),
+                Err(e) => println!("{e}"),
+            }
+            if canary.is_ok() {
+                canary = r;
+            }
+        }
+    }
+    let memcheck = if args.iter().any(|a| a == "--no-memcheck") {
+        Ok(String::new())
+    } else {
+        memcheck_check(
+            &root,
+            &mut state,
+            &head,
+            !bisect_async && !args.iter().any(|a| a == "--no-bisect"),
+        )
+    };
+    match &memcheck {
         Ok(line) if !line.is_empty() => println!("{line}"),
         Ok(_) => {}
         Err(e) => println!("{e}"),
@@ -700,6 +866,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // them (Dec 15: 136 modules' .ilean broke and were bisected by hand).
         let mm_fresh = new_failures(&mm_failing, &state.mathlib_failing);
         if !mm_fresh.is_empty()
+            && !bisect_async
             && !args.iter().any(|a| a == "--no-bisect")
             && let Some(green) = state.last_mathlib_green.clone()
         {
@@ -741,8 +908,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             fresh.len()
         ));
     }
-    image?;
     perf?;
+    canary?;
+    memcheck?;
     versions?;
     version_tests?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
@@ -1087,14 +1255,8 @@ pub const PERF_ITEMS: &[&str] = &[
 /// item does the same work in every run (Dec 14, one build, four runs each: with them, core/grind
 /// counted 31.07 or 33.67 G and core/structural 69.0 or 80.6-83.2 G, as the JIT's background
 /// compiles and the kernel threads' interleaving fell; without them, 31.06-31.07 G and 68.97-68.98
-/// G). Import images off too: a new binary's first runs build its image, so a run's count depended on
-/// whether the image had been saved yet (kernel perf, Dec 15: core/structural read 84, then 77, then
-/// 68.5 G on one build; the cycle at 8a044f27 flagged +6.5%). Changing it starts a new baseline.
-pub const PERF_ENV: &[&str] = &[
-    "SLEAN_JIT=0",
-    "SLEAN_TUNE=par-kernel-workers=0",
-    "SLEAN_IMAGES=0",
-];
+/// G). Changing it starts a new baseline.
+pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_TUNE=par-kernel-workers=0"];
 
 /// spec 004 FR6: rounds per item, the best kept: a run that read its files from disk (more than
 /// 100 major faults) gives no measure, and on a busy box the first run of mathlib/startup often
@@ -1271,45 +1433,77 @@ fn perf_measure(root: &Path, items: &[String]) -> Result<PerfMeasure, String> {
     Ok(perf_measure_of(&text))
 }
 
-/// spec 004 FR6: the performance check. [`PERF_ITEMS`] measured with the cycle's toolchain against
-/// the baseline (the previous cycle's measures); an item over its allowance is measured again and
-/// the best of the two counts, and what is still over is reported and bisected (each step builds
-/// the commit and measures the regressed items), then the measures become the next baseline. The
-/// first cycle only records the baseline.
-fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Result<String, String> {
-    let all: Vec<String> = PERF_ITEMS.iter().map(|s| s.to_string()).collect();
-    let mut now = perf_measure(root, &all)?;
-    let env = PERF_ENV.join(" ");
-    let Some(base) = state.perf_base.clone().filter(|b| b.env == env) else {
-        state.perf_base = Some(PerfBase {
+/// spec 004 FR6, FR49: a check of measures against the band of the last [`PERF_WINDOW`] cycles'
+/// highs: the performance check (instructions, peak RSS) and the default-path canary (wall time,
+/// the tree's peak `Pss_Anon`). An item over its allowance is measured again and the best of the
+/// two counts; what is still over is reported and bisected (each step builds the commit and
+/// measures the regressed items), then the measures become the next baseline. The first cycle
+/// only records the baseline.
+struct BandCheck<'a> {
+    /// `perf` or `canary`: the word of its lines (`perf check`, `PERF CULPRIT`).
+    name: &'static str,
+    /// What the band allows, for its line (`+5% instructions and +10% peak RSS`).
+    allows: String,
+    /// The measured runs' environment: a baseline measured otherwise is not compared with.
+    env: String,
+    items: Vec<String>,
+    measure: &'a dyn Fn(&[String]) -> Result<PerfMeasure, String>,
+    regressions: fn(&PerfMeasure, &PerfMeasure) -> Vec<String>,
+    /// How many cycles' measures the band holds before it judges: until then a cycle's measures
+    /// only join it (the canary's wall times and peaks swing more than instruction counts).
+    judged_from: usize,
+}
+
+fn band_check(
+    root: &Path,
+    slot: &mut Option<PerfBase>,
+    check: &BandCheck,
+    head: &str,
+    bisect: bool,
+) -> Result<String, String> {
+    let name = check.name;
+    let mut now = (check.measure)(&check.items)?;
+    let Some(base) = slot.clone().filter(|b| b.env == check.env) else {
+        *slot = Some(PerfBase {
             commit: head.to_string(),
             items: now.clone(),
             window: vec![now.clone()],
-            env,
+            env: check.env.clone(),
         });
         return Ok(format!(
-            "post-merge: {head}: perf baseline recorded ({} items)",
+            "post-merge: {head}: {name} baseline recorded ({} items)",
             now.len()
         ));
     };
-    let band = base.band();
-    let mut regs = perf_regressions(&band, &now);
-    if !regs.is_empty() {
-        let again = perf_measure(root, &regressed_ids(&regs))?;
-        now = perf_best(&now, &again);
-        regs = perf_regressions(&band, &now);
+    if base.window.len() < check.judged_from {
+        let held = base.window.len();
+        *slot = Some(base.next(head, &now));
+        return Ok(format!(
+            "post-merge: {head}: {name} check: {} items measured; the band judges from {} cycles' measures ({} held)",
+            now.len(),
+            check.judged_from,
+            held + 1
+        ));
     }
-    state.perf_base = Some(base.next(head, &now));
+    let band = base.band();
+    let mut regs = (check.regressions)(&band, &now);
+    if !regs.is_empty() {
+        let again = (check.measure)(&regressed_ids(&regs))?;
+        now = perf_best(&now, &again);
+        regs = (check.regressions)(&band, &now);
+    }
+    *slot = Some(base.next(head, &now));
     if regs.is_empty() {
         return Ok(format!(
-            "post-merge: {head}: perf check: {} items within +{PERF_INSTRUCTIONS_PERCENT}% instructions and +{PERF_RSS_PERCENT}% peak RSS of the last {} cycles' highs (since {})",
+            "post-merge: {head}: {name} check: {} items within {} of the last {} cycles' highs (since {})",
             now.len(),
+            check.allows,
             base.window.len().max(1),
             base.commit
         ));
     }
     let mut msg = format!(
-        "post-merge: {head}: perf regression against the last {} cycles' highs (since {}):\n  {}",
+        "post-merge: {head}: {name} regression against the last {} cycles' highs (since {}):\n  {}",
         base.window.len().max(1),
         base.commit,
         regs.join("\n  ")
@@ -1330,16 +1524,16 @@ fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Resul
             let found = first_bad(commits.len(), |i| {
                 let c = &commits[i];
                 if !build(root, c)? {
-                    println!("post-merge: perf bisect {c}: does not build on its own (skipped)");
+                    println!("post-merge: {name} bisect {c}: does not build on its own (skipped)");
                     return Ok(None);
                 }
-                let mut m = perf_measure(root, &ids)?;
-                if !perf_regressions(&band, &m).is_empty() {
-                    m = perf_best(&m, &perf_measure(root, &ids)?);
+                let mut m = (check.measure)(&ids)?;
+                if !(check.regressions)(&band, &m).is_empty() {
+                    m = perf_best(&m, &(check.measure)(&ids)?);
                 }
-                let bad = !perf_regressions(&band, &m).is_empty();
+                let bad = !(check.regressions)(&band, &m).is_empty();
                 println!(
-                    "post-merge: perf bisect {c}: {}",
+                    "post-merge: {name} bisect {c}: {}",
                     if bad { "bad" } else { "good" }
                 );
                 Ok(Some(bad))
@@ -1352,11 +1546,266 @@ fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Resul
             None
         };
         if let Some(c) = culprit {
-            msg.push_str(&format!("\npost-merge: PERF CULPRIT {c}"));
+            msg.push_str(&format!(
+                "\npost-merge: {} CULPRIT {c}",
+                name.to_uppercase()
+            ));
         }
     }
     Err(msg)
 }
+
+/// spec 004 FR52 (spec 003 FR23): the multi-session memory check ([`crate::canary::memcheck_lake`])
+/// with the `--memcheck` toolchain built from this tree. A failure is bisected from the last commit
+/// that passed (each step checks the commit out and builds its `--memcheck` toolchain); the first
+/// cycle only records whether it passes.
+fn memcheck_check(
+    root: &Path,
+    state: &mut State,
+    head: &str,
+    bisect: bool,
+) -> Result<String, String> {
+    let run = |root: &Path| -> Result<Result<f64, String>, String> {
+        if !xtask(root, &["slean", "--memcheck"])? {
+            return Ok(Err("`cargo xtask slean --memcheck` failed".into()));
+        }
+        crate::canary::memcheck_lake(&root.join("target/slean-memcheck-toolchain/bin/lean"))
+    };
+    let why = match run(root)? {
+        Ok(wall) => {
+            state.last_memcheck_green = Some(head.to_string());
+            return Ok(format!(
+                "post-merge: {head}: memcheck multi-session lake build PASS ({wall:.1} s)"
+            ));
+        }
+        Err(why) => why,
+    };
+    let mut msg = format!("post-merge: {head}: memcheck multi-session lake build FAIL: {why}");
+    if let (true, Some(green)) = (bisect, state.last_memcheck_green.clone()) {
+        let list = git(
+            root,
+            &[
+                "rev-list",
+                "--reverse",
+                "--first-parent",
+                &format!("{green}..{head}"),
+            ],
+        )?;
+        let commits: Vec<String> = list.lines().map(String::from).collect();
+        let found = if commits.len() > 1 {
+            let found = first_bad(commits.len(), |i| {
+                let c = &commits[i];
+                if !checkout(root, c)? {
+                    println!(
+                        "post-merge: memcheck bisect {c}: does not build on its own (skipped)"
+                    );
+                    return Ok(None);
+                }
+                let bad = run(root)?.is_err();
+                println!(
+                    "post-merge: memcheck bisect {c}: {}",
+                    if bad { "bad" } else { "good" }
+                );
+                Ok(Some(bad))
+            })?;
+            let _ = build(root, head);
+            Some(found)
+        } else {
+            (!commits.is_empty()).then_some((0, 0))
+        };
+        if let Some(found) = found {
+            msg.push_str(&format!(
+                "\npost-merge: MEMCHECK CULPRIT {}",
+                culprit_line(root, &commits, found)
+            ));
+        }
+    }
+    Err(msg)
+}
+
+/// spec 004 FR6: the performance check: [`PERF_ITEMS`] measured with the cycle's toolchain
+/// (`xtask perf`, [`PERF_ENV`]) against the band of the last cycles' highs ([`band_check`]).
+fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Result<String, String> {
+    let measure = |ids: &[String]| perf_measure(root, ids);
+    let check = BandCheck {
+        name: "perf",
+        allows: format!(
+            "+{PERF_INSTRUCTIONS_PERCENT}% instructions and +{PERF_RSS_PERCENT}% peak RSS"
+        ),
+        env: PERF_ENV.join(" "),
+        items: PERF_ITEMS.iter().map(|s| s.to_string()).collect(),
+        measure: &measure,
+        regressions: perf_regressions,
+        judged_from: 1,
+    };
+    band_check(root, &mut state.perf_base, &check, head, bisect)
+}
+
+/// The allowed growth of a canary item's wall time over its band, in percent (spec 004 FR49: the
+/// canary runs alone on the post-merge box, best of [`crate::canary::ROUNDS`]).
+pub const CANARY_WALL_PERCENT: f64 = 15.0;
+
+/// The allowed growth of a canary item's whole-tree peak `Pss_Anon` over its band, in percent.
+pub const CANARY_PSS_PERCENT: f64 = 20.0;
+
+/// spec 004 FR49: the canary's band judges once it holds this many cycles' measures.
+pub const CANARY_JUDGED_FROM: usize = 3;
+
+/// The canary's measures as the band check keeps them: wall time in milliseconds and the tree's
+/// peak `Pss_Anon` in KiB.
+pub fn canary_measure_of(
+    m: &std::collections::BTreeMap<String, crate::canary::Measure>,
+) -> PerfMeasure {
+    m.iter()
+        .map(|(id, x)| {
+            (
+                id.clone(),
+                ((x.wall_s * 1000.0).round() as u64, x.pss_anon_kb),
+            )
+        })
+        .collect()
+}
+
+/// The canary items of `now` over their allowance against `base`, one line each.
+pub fn canary_regressions(base: &PerfMeasure, now: &PerfMeasure) -> Vec<String> {
+    let mut out = vec![];
+    for (id, &(w1, p1)) in now {
+        let Some(&(w0, p0)) = base.get(id) else {
+            continue;
+        };
+        let pct = |a: u64, b: u64| (b as f64 / a.max(1) as f64 - 1.0) * 100.0;
+        if w0 > 0 && w1 > 0 && pct(w0, w1) > CANARY_WALL_PERCENT {
+            out.push(format!(
+                "{id}: wall {:.2} s -> {:.2} s (+{:.1}%, over +{CANARY_WALL_PERCENT}%)",
+                w0 as f64 / 1000.0,
+                w1 as f64 / 1000.0,
+                pct(w0, w1)
+            ));
+        }
+        if p0 > 0 && p1 > 0 && pct(p0, p1) > CANARY_PSS_PERCENT {
+            out.push(format!(
+                "{id}: whole-tree Pss_Anon {} MiB -> {} MiB (+{:.1}%, over +{CANARY_PSS_PERCENT}%)",
+                p0 / 1024,
+                p1 / 1024,
+                pct(p0, p1)
+            ));
+        }
+    }
+    out
+}
+/// spec 004 FR49: the canary's two layouts of the cycle's toolchain: the build's own
+/// (`target/slean-toolchain`, a module file per module) and the release's (spec 035 FR8: the Lean
+/// core one package pack, `lib/lean/core.slean`, Dec 18: `leanchecker --fresh` went
+/// single-threaded on it alone, 2.74 s -> 40.86 s).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Layout {
+    Build,
+    Release,
+}
+
+impl Layout {
+    /// The word of the layout's lines and baseline (`canary`, `canary-release`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Layout::Build => "canary",
+            Layout::Release => "canary-release",
+        }
+    }
+}
+
+/// The release layout of the tree's toolchain (`target/slean-pack-toolchain`, made by
+/// `slean-pack-toolchain`'s code in this process, so that a bisection's older commits get it too),
+/// made again whenever the toolchain's build stamp changed since it was last made.
+fn release_layout(root: &Path) -> Result<std::path::PathBuf, String> {
+    let from = root.join("target/slean-toolchain");
+    let out = root.join("target/slean-pack-toolchain");
+    let stamp = std::fs::read_to_string(from.join(crate::util::BUILD_STAMP)).unwrap_or_default();
+    let marker = out.join(".canary-build-stamp");
+    if !stamp.is_empty()
+        && out.join("bin/lean").is_file()
+        && std::fs::read_to_string(&marker).is_ok_and(|s| s == stamp)
+    {
+        return Ok(out.join("bin/lean"));
+    }
+    let summary = crate::pack_toolchain::pack_toolchain_into(&from, &out)?;
+    println!("post-merge: canary-release: {summary}");
+    std::fs::write(&marker, &stamp).map_err(|e| format!("{}: {e}", marker.display()))?;
+    Ok(out.join("bin/lean"))
+}
+
+/// spec 004 FR49: the default-path canary ([`crate::canary`]) with the cycle's toolchain in
+/// `layout`, against the band of the last cycles' highs ([`band_check`]); each measurement's
+/// numbers are printed. The cycle's first measurement (returned) also holds the checks that need
+/// no history: a served program against its run by itself ([`crate::canary::parity`]) and, in the
+/// release layout, each program against its run in the build's layout (`build`,
+/// [`crate::canary::layout_parity`]).
+fn canary_check(
+    root: &Path,
+    state: &mut State,
+    head: &str,
+    bisect: bool,
+    layout: Layout,
+    build: Option<&CanaryMeasures>,
+) -> (Result<String, String>, Option<CanaryMeasures>) {
+    let name = layout.name();
+    let first: std::cell::RefCell<Option<CanaryMeasures>> = std::cell::RefCell::new(None);
+    let measure = |ids: &[String]| -> Result<PerfMeasure, String> {
+        let lean = match layout {
+            Layout::Build => root.join("target/slean-toolchain/bin/lean"),
+            Layout::Release => release_layout(root)?,
+        };
+        let m = crate::canary::measure(&lean, ids, None)?;
+        println!("post-merge: {name} measured: {}", crate::canary::line(&m));
+        first.borrow_mut().get_or_insert_with(|| m.clone());
+        Ok(canary_measure_of(&m))
+    };
+    let check = BandCheck {
+        name,
+        allows: format!(
+            "+{CANARY_WALL_PERCENT}% wall time and +{CANARY_PSS_PERCENT}% whole-tree Pss_Anon"
+        ),
+        env: format!("default path, lean-bench {}", crate::canary::REV),
+        items: crate::canary::ITEMS.iter().map(|s| s.to_string()).collect(),
+        measure: &measure,
+        regressions: canary_regressions,
+        judged_from: CANARY_JUDGED_FROM,
+    };
+    let slot = match layout {
+        Layout::Build => &mut state.canary_base,
+        Layout::Release => &mut state.canary_release_base,
+    };
+    let band = band_check(root, slot, &check, head, bisect);
+    let first = first.take();
+    let mut lines = vec![];
+    if let Some(m) = &first {
+        let served = crate::canary::parity(m);
+        if !served.is_empty() {
+            lines.push(format!(
+                "post-merge: {head}: {name} parity: the default path costs more than a `lean` by itself: {}",
+                served.join("; ")
+            ));
+        }
+        if let Some(b) = build {
+            let packed = crate::canary::layout_parity(b, m);
+            if !packed.is_empty() {
+                lines.push(format!(
+                    "post-merge: {head}: {name} parity: the release layout costs more than the build's: {}",
+                    packed.join("; ")
+                ));
+            }
+        }
+    }
+    if lines.is_empty() {
+        return (band, first);
+    }
+    let r = match band {
+        Ok(line) | Err(line) => Err(format!("{line}\n{}", lines.join("\n"))),
+    };
+    (r, first)
+}
+
+/// A canary measurement, by item.
+type CanaryMeasures = std::collections::BTreeMap<String, crate::canary::Measure>;
 
 /// The measures in an `xtask perf` report (`items[].slean.instructions`, `.max_rss_kb`).
 pub fn perf_measure_of(report: &str) -> PerfMeasure {
@@ -1375,160 +1824,102 @@ pub fn perf_measure_of(report: &str) -> PerfMeasure {
     out
 }
 
-/// Whether an image log (`SLEAN_LOG=image`: `<event> <key> <pid>` lines) records a hit (`hit`, or
-/// `fast-hit` from the mapped fast path, slean_oracle::slean::HIT_EVENTS).
-pub fn image_hit(log: &str) -> bool {
-    log.lines().any(|l| {
-        l.split(' ')
-            .next()
-            .is_some_and(|e| slean_oracle::slean::HIT_EVENTS.contains(&e))
-    })
-}
-
-/// spec 011 / spec 004 FR6 (runtime, Dec 12): `import Mathlib` twice with a fresh image
-/// directory (`SLEAN_IMAGES=always`: the first run saves) must hit the image on the second run;
-/// a regression that silently falls back to an unsaveable import (or rejects the image) fails.
-/// It runs twice: with the save in the process (`SLEAN_DEBUG=image-sync`), and as users get it, the
-/// save in a background child (runtime's image-bg), the second run waiting until the image has landed
-/// (an `.img` and no `.saving` lock, at most 30 s; runtime, Dec 13).
-fn image_check(root: &Path, work: &Path) -> Result<String, String> {
-    let mathlib = work.join("src/mathlib4");
-    let lean = root.join("target/slean-toolchain/bin/lean");
-    if !mathlib.join(".lake/build/lib/lean/Mathlib.olean").is_file() {
-        return Ok(format!(
-            "post-merge: image check skipped: no Mathlib build in {}",
-            mathlib.display()
-        ));
-    }
-    let mut paths = vec![mathlib.join(".lake/build/lib/lean")];
-    if let Ok(rd) = std::fs::read_dir(mathlib.join(".lake/packages")) {
-        let mut pkgs: Vec<_> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
-        pkgs.sort();
-        paths.extend(pkgs.into_iter().map(|p| p.join(".lake/build/lib/lean")));
-    }
-    let lean_path = std::env::join_paths(&paths).map_err(|e| e.to_string())?;
-    let mut lines = vec![];
-    for sync in [true, false] {
-        let dir = std::env::temp_dir().join(format!(
-            "slean-image-check-{}-{}",
-            std::process::id(),
-            if sync { "sync" } else { "background" }
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        let r = image_check_in(&lean, &lean_path, &dir, sync);
-        lines.push(settle_check_dir(&dir, r)?);
-    }
-    Ok(format!("post-merge: image check: {}", lines.join("; ")))
-}
-
-/// spec 004 FR6: a passing image check's directory goes; a failing one's stays and the error names
-/// it, so what the saving process left there (`.unsaveable`, `.seen`, the image logs) can be read
-/// (runtime, Dec 14: a background save logged only `save-failed`, and its directory was gone).
-fn settle_check_dir(dir: &Path, r: Result<String, String>) -> Result<String, String> {
-    match r {
-        Ok(s) => {
-            let _ = std::fs::remove_dir_all(dir);
-            Ok(s)
-        }
-        Err(e) => Err(format!("{e} (its directory is kept: {})", dir.display())),
-    }
-}
-
-/// One image check in the fresh directory `dir` (see [`image_check`]).
-fn image_check_in(
-    lean: &Path,
-    lean_path: &std::ffi::OsStr,
-    dir: &Path,
-    sync: bool,
-) -> Result<String, String> {
-    // The check's own image cache (its cache home, the user's other caches linked).
-    let home = crate::util::cache_home_owning(&dir.join("cache-home"), &["images"])?;
-    let images = slean_base::cache_dir_in(&home, "images");
-    // The image directory exists first: with SLEAN_IMAGES=always nothing else creates it, and a
-    // save lock in a missing directory reads as `busy`.
-    std::fs::create_dir_all(&images).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("check.lean"), "import Mathlib\n").map_err(|e| e.to_string())?;
-    let mode = if sync {
-        "in-process save"
-    } else {
-        "background save"
-    };
-    let mut logs = vec![];
-    let mut times = vec![];
-    for run in 0..2 {
-        if run == 1 && !sync {
-            let since = std::time::Instant::now();
-            while !image_settled(&images) {
-                if since.elapsed() > std::time::Duration::from_secs(30) {
-                    return Err(format!(
-                        "image check ({mode}): no image landed within 30 s of the first `import Mathlib` exiting (first run's log: {:?})",
-                        logs[0]
-                    ));
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-        }
-        let log = dir.join(format!("image-{run}.log"));
-        let t = std::time::Instant::now();
-        let mut cmd = Command::new(lean);
-        cmd.arg("check.lean")
-            .current_dir(dir)
-            .env("LEAN_PATH", lean_path)
-            .env("XDG_CACHE_HOME", &home)
-            .env("SLEAN_IMAGES", "always")
-            .env("SLEAN_LOG", format!("image={}", log.display()));
-        if sync {
-            cmd.env("SLEAN_DEBUG", "image-sync");
-        }
-        let out = cmd
-            .output()
-            .map_err(|e| format!("{}: {e}", lean.display()))?;
-        times.push(t.elapsed().as_secs_f64());
-        if !out.status.success() {
-            return Err(format!(
-                "image check ({mode}): `import Mathlib` failed: {}",
-                String::from_utf8_lossy(&out.stderr)
-                    .lines()
-                    .take(5)
-                    .collect::<Vec<_>>()
-                    .join(" | ")
-            ));
-        }
-        logs.push(
-            std::fs::read_to_string(&log)
-                .unwrap_or_default()
-                .trim()
-                .to_string(),
-        );
-    }
-    if image_hit(&logs[1]) {
-        Ok(format!(
-            "{mode}: `import Mathlib` saved its image ({:.1} s) and hit it on the second run ({:.1} s)",
-            times[0], times[1]
-        ))
-    } else {
-        Err(format!(
-            "image check ({mode}): the second `import Mathlib` didn't hit its image (first run's log: {:?}; second's: {:?})",
-            logs[0], logs[1]
-        ))
-    }
-}
-
-/// Whether a background save has landed in `images`: an image file there, and no save lock.
-fn image_settled(images: &Path) -> bool {
-    let names: Vec<String> = std::fs::read_dir(images)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
-    names.iter().any(|n| n.ends_with(".img")) && !names.iter().any(|n| n.ends_with(".saving"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR49: the canary's band judges only once it holds CANARY_JUDGED_FROM cycles'
+    /// measures (a noisy first baseline must not bisect); then an item over its allowance fails
+    /// the cycle (positive control), and every cycle's measures join the window.
+    #[test]
+    fn the_canary_band_judges_once_it_holds_three_cycles() {
+        let measures = std::cell::RefCell::new(vec![]);
+        let measure = |_: &[String]| -> Result<super::PerfMeasure, String> {
+            Ok(measures.borrow_mut().remove(0))
+        };
+        let check = super::BandCheck {
+            name: "canary",
+            allows: "+15% wall time".into(),
+            env: "test".into(),
+            items: vec!["big-proof".into()],
+            measure: &measure,
+            regressions: super::canary_regressions,
+            judged_from: super::CANARY_JUDGED_FROM,
+        };
+        let m = |w: u64| -> super::PerfMeasure { [("big-proof".to_string(), (w, 1000))].into() };
+        let mut slot = None;
+        let root = std::path::Path::new("/nonexistent");
+        // A first cycle, and two more ten times slower: not judged yet.
+        *measures.borrow_mut() = vec![m(1000), m(10_000), m(10_000)];
+        for (i, head) in ["c1", "c2", "c3"].iter().enumerate() {
+            let line = super::band_check(root, &mut slot, &check, head, false).unwrap();
+            if i == 0 {
+                assert!(line.contains("canary baseline recorded"), "{line}");
+            } else {
+                assert!(line.contains("the band judges from 3"), "{line}");
+            }
+        }
+        assert_eq!(slot.as_ref().unwrap().window.len(), 3);
+        // Within the band's highs: passes; past them (re-measured, still over): fails.
+        *measures.borrow_mut() = vec![m(10_500)];
+        let ok = super::band_check(root, &mut slot, &check, "c4", false).unwrap();
+        assert!(ok.contains("canary check: 1 items within"), "{ok}");
+        *measures.borrow_mut() = vec![m(20_000), m(19_000)];
+        let err = super::band_check(root, &mut slot, &check, "c5", false).unwrap_err();
+        assert!(
+            err.contains("canary regression") && err.contains("big-proof: wall"),
+            "{err}"
+        );
+    }
+
+    /// spec 004 FR49: a canary item over +15% wall time or +20% whole-tree Pss_Anon is a
+    /// regression, named with both measures; within the allowance, a missing measure, or an
+    /// item the baseline lacks is not (positive controls). The measures are kept as milliseconds
+    /// and KiB.
+    #[test]
+    fn canary_regressions_need_fifteen_percent_wall_or_twenty_percent_pss() {
+        let m = |v: &[(&str, u64, u64)]| -> super::PerfMeasure {
+            v.iter()
+                .map(|&(id, w, p)| (id.to_string(), (w, p)))
+                .collect()
+        };
+        let base = m(&[("big-proof", 3300, 1000), ("kernel-check", 2740, 1000)]);
+        let now = m(&[
+            ("big-proof", 11400, 1000),
+            ("kernel-check", 3000, 1300),
+            ("lake-parallel", 9, 9),
+        ]);
+        let r = super::canary_regressions(&base, &now);
+        assert_eq!(r.len(), 2, "{r:?}");
+        assert!(
+            r[0].starts_with("big-proof: wall 3.30 s -> 11.40 s") && r[0].contains("+245.5%"),
+            "{r:?}"
+        );
+        assert!(
+            r[1].starts_with("kernel-check: whole-tree Pss_Anon") && r[1].contains("+30.0%"),
+            "{r:?}"
+        );
+        assert!(
+            super::canary_regressions(
+                &base,
+                &m(&[("big-proof", 3790, 1199), ("kernel-check", 0, 0)])
+            )
+            .is_empty()
+        );
+        let measured = std::collections::BTreeMap::from([(
+            "big-proof".to_string(),
+            crate::canary::Measure {
+                wall_s: 3.3004,
+                cpu_s: 12.0,
+                pss_anon_kb: 1000,
+                alone_wall_s: None,
+            },
+        )]);
+        assert_eq!(
+            super::canary_measure_of(&measured),
+            m(&[("big-proof", 3300, 1000)])
+        );
+    }
 
     /// spec 004 FR6: an item over +5% instructions or +10% peak RSS against the baseline is a
     /// regression, named with both counts; within the allowance, a missing measure, or an item
@@ -1571,11 +1962,7 @@ mod tests {
     fn perf_baselines_are_kept_per_environment() {
         assert_eq!(
             super::PERF_ENV,
-            [
-                "SLEAN_JIT=0",
-                "SLEAN_TUNE=par-kernel-workers=0",
-                "SLEAN_IMAGES=0"
-            ]
+            ["SLEAN_JIT=0", "SLEAN_TUNE=par-kernel-workers=0"]
         );
         assert_eq!(super::PERF_RUNS, "2");
         let env = super::PERF_ENV.join(" ");
@@ -1704,24 +2091,6 @@ mod tests {
         assert!(super::proof_cache_verdict(cold, "proof-cache miss C 1us\n").is_err());
     }
 
-    /// spec 004 FR6: a passing image check's directory is removed, a failing one's is kept and
-    /// named in the error.
-    #[test]
-    fn a_failing_image_check_keeps_its_directory() {
-        let dir = std::env::temp_dir().join(format!("slean-pm-keep-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let e = super::settle_check_dir(&dir, Err("no image landed".into())).unwrap_err();
-        assert!(
-            dir.is_dir() && e.contains(&dir.display().to_string()),
-            "{e}"
-        );
-        assert_eq!(
-            super::settle_check_dir(&dir, Ok("hit".into())).unwrap(),
-            "hit"
-        );
-        assert!(!dir.exists());
-    }
-
     /// spec 004 FR6: new failures that pass a rerun alone at the same commit are flaky, not
     /// bisected; ones that fail it again are bisected (positive control).
     #[test]
@@ -1745,35 +2114,6 @@ mod tests {
             c.windows(2)
                 .any(|w| w[0] == "--filter" && w[1] == "tests/elab/grind_inj.lean")
         );
-    }
-
-    /// spec 004 FR6: the background-save image check waits until an image has landed: an `.img`
-    /// and no `.saving` lock (a saver's temporary file doesn't count).
-    #[test]
-    fn a_background_save_has_landed_once_its_lock_is_gone() {
-        let d = std::env::temp_dir().join(format!("slean-pm-settled-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        assert!(!super::image_settled(&d));
-        std::fs::write(d.join("k.tmp.42"), "").unwrap();
-        std::fs::write(d.join("k.saving"), "").unwrap();
-        assert!(!super::image_settled(&d));
-        std::fs::write(d.join("k.img"), "").unwrap();
-        assert!(!super::image_settled(&d));
-        std::fs::remove_file(d.join("k.saving")).unwrap();
-        assert!(super::image_settled(&d));
-        let _ = std::fs::remove_dir_all(&d);
-    }
-
-    /// spec 004 FR6: the image check passes only on a hit in the second run's log (positive
-    /// control: a save without a later hit, the unsaveable fallback, fails).
-    #[test]
-    fn the_image_check_needs_a_hit() {
-        assert!(image_hit("hit 1a2b 77\n"));
-        assert!(image_hit("fast-hit 1a2b 77\n"));
-        assert!(!image_hit("miss 1a2b 76\nsave 1a2b 76\n"));
-        assert!(!image_hit("miss 1a2b 76\nsave-failed 1a2b 76\n"));
-        assert!(!image_hit(""));
     }
 
     /// spec 004 FR6: a commit that does not build on its own is skipped, never blamed: the
@@ -2091,6 +2431,29 @@ mod tests {
         })
         .unwrap();
         assert_eq!(skip, vec![((1, 2), s(&["a"]))]);
+    }
+
+    /// spec 004 FR55: the bisect queue keeps its jobs in the order the cycles queued them, each
+    /// with its range and items, and a missing or unreadable queue is an empty one.
+    #[test]
+    fn bisect_jobs_queue_in_order() {
+        let dir = std::env::temp_dir().join(format!("pm-queue-{}", std::process::id()));
+        let path = dir.join("queue.json");
+        assert!(read_queue_at(&path).is_empty());
+        let job = |g: &str, b: &str, i: &str| BisectJob {
+            good: g.into(),
+            bad: b.into(),
+            items: vec![i.into()],
+        };
+        let q = vec![
+            job("a1", "b1", "tests/elab/x.lean"),
+            job("b1", "c1", "slean-tests:y"),
+        ];
+        write_queue_at(&path, &q);
+        assert_eq!(read_queue_at(&path), q);
+        std::fs::write(&path, "not json").unwrap();
+        assert!(read_queue_at(&path).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any

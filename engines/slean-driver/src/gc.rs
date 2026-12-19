@@ -6,16 +6,13 @@ use std::path::Path;
 
 /// The caches of the cache root `slean gc` reports, by directory name.
 const CACHES: &[&str] = &[
-    "images",
-    "regions",
     "proofs",
+    "incr",
     "exact-index",
-    "unpacked-db",
     "cdn",
     "plugin-shims",
     "delegated",
     "durations",
-    "lean-version",
     "module-summaries",
 ];
 
@@ -67,24 +64,17 @@ pub fn main(args: &[String]) -> i32 {
     }
     // Only the caches that exist: a cache's own lookup may create its directory.
     let has = |c: &str| root.join(c).is_dir();
-    if has("images") {
-        slean_image::gc();
-    }
-    slean_db::native::collect_garbage(
-        slean_db::native::retention_days(),
-        slean_db::native::max_bytes(),
-    );
     if has("proofs") {
         slean_lean::elab::proof_cache::gc();
     }
     if has("exact-index") {
         slean_lean::meta::exact_index::gc();
     }
-    slean_db::cdn::gc_cache(&root.join("cdn"), Path::new(""));
-    // slean-db's unpacked compact databases (spec 017 FR39): whole files, safe to remove while mapped.
+    slean_pack::cdn::gc_cache(&root.join("cdn"), Path::new(""));
+    // Lake's snapshots of elaborations (spec 043 FR8): a module's directory as a whole.
     slean_base::evict_lru(
-        &root.join("unpacked-db"),
-        slean_base::lru::budget("unpacked-db"),
+        &root.join("incr"),
+        slean_base::tune("incr-max-bytes").unwrap_or_else(|| slean_base::lru::budget("incr")),
         &[],
     );
     slean_base::evict_lru(
@@ -94,16 +84,10 @@ pub fn main(args: &[String]) -> i32 {
         &[],
     );
     // slean-olean's module summaries (a log and its seal per library; either may go alone: a log
-    // without its seal is checked entry by entry, a seal without its log seals nothing) and Lake's
-    // `lean --version` answers (each written again by the next `lake build` that needs it)
+    // without its seal is checked entry by entry, a seal without its log seals nothing)
     slean_base::evict_lru(
         &root.join("module-summaries"),
         slean_base::lru::module_summaries_budget(),
-        &[],
-    );
-    slean_base::evict_lru(
-        &root.join("lean-version"),
-        slean_base::lru::lean_version_budget(),
         &[],
     );
     println!("{:<16} {:>12} {:>12}", "cache", "before", "after");

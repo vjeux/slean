@@ -127,13 +127,13 @@ fn empty_summary() -> DiagSummary {
 
 /// `mkConstWithLevelParams declName`.
 pub(crate) fn mk_const_with_level_params(m: &mut MetaM<'_>, decl_name: &Name) -> R<Expr> {
-    let Some(info) = crate::meta::imports::environment_find_q(&m.env(), decl_name) else {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    let Some(cval) =
+        m.with_env_ref(|env| crate::env::environment::find_const_val_info(env, decl_name, false))
+    else {
         return crate::meta::imports::throw_unknown_constant::<Expr>(m, decl_name.clone());
     };
-    let ps: Vec<Name> = crate::data::vocab::declaration::level_params(&info)
-        .iter()
-        .cloned()
-        .collect();
+    let ps: Vec<Name> = cval.level_params().iter().cloned().collect();
     let us = ps
         .into_iter()
         .rev()

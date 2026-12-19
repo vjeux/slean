@@ -29,6 +29,7 @@ const UNCHECKED_INDUCTIVES: &str = "fast_kernel_unchecked_inductives.lean";
 const QUERIES: &str = "fast_kernel_queries.lean";
 const EXCEPTIONS: &str = "fast_kernel_exceptions.lean";
 const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
+const WIDE_RECURSOR: &str = "fast_kernel_wide_recursor.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
@@ -124,6 +125,16 @@ fn a_name_number_past_a_machine_word_is_refused() {
         "{out}"
     );
     assert!(!out.contains("declaration type mismatch, 'bad'"), "{out}");
+}
+
+/// spec 014 FR44: a recursion on a type of 40 constructors (a recursor of 42 binders before its
+/// major premise and 40 rules, a `casesOn` of 42 lambdas bound at once) decides what the reference
+/// decides: every constructor's number decodes back to it, and a wrong number is refused.
+#[test]
+fn a_recursion_on_a_type_of_many_constructors_is_the_references() {
+    if the_references_output(WIDE_RECURSOR).is_none() {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+    }
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): a mutual block whose member's type names

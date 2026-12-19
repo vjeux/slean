@@ -5,6 +5,22 @@
 //! `tests/perf/let-fold.lean` with `n` raised from 16 to 60, compressed with zstd:
 //! `let d := bits #n 0; (rfl : d + 0 = Nat.add d 0)`, where `bits #n 0` makes 2^n recursive
 //! calls to evaluate (never ending, at 60) and the comparison needs only `HAdd.hAdd` unfolded.
+//!
+//! `unfold-before-literal.ndjson.zst` is the arena's `perf/unfold-before-literal` test, its
+//! export with the count of `g` that `slowA`, `slowB` and `slowC` call raised from 19 to 60,
+//! compressed with zstd: `[slowA, 1].sum = slowA + (1 + 0)`, `[slowB, 0].sum = slowB + 0` and
+//! `[2, slowC, 1].sum = 2 + (slowC + (1 + 0))`, all by `rfl`, where the comparisons need only
+//! unfolding and evaluating `g 60 _` never ends.
+//!
+//! `cases-alike.ndjson.zst` is lean4export's output (Lean v4.36.0), compressed with zstd, of
+//! `alike_1` and `alike_2` in
+//!
+//! ```lean
+//! def costly (n : Nat) : Bool := n == n + 0
+//! theorem alike_1 (p q : Nat) : (false && costly p) = (false && (p == q)) := rfl
+//! theorem alike_2 (p q : Nat) :
+//!     ((false && costly p) && (q == p)) = ((false && (p == q)) && costly q) := rfl
+//! ```
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
@@ -12,6 +28,8 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 const LET_FOLD: &[u8] = include_bytes!("data/let-fold.ndjson.zst");
+const UNFOLD_BEFORE_LITERAL: &[u8] = include_bytes!("data/unfold-before-literal.ndjson.zst");
+const CASES_ALIKE: &[u8] = include_bytes!("data/cases-alike.ndjson.zst");
 
 /// The evaluation-based kernel's verdict on `text`, which must come within `limit`.
 fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckError> {
@@ -104,6 +122,130 @@ fn a_ladder_of_beta_redexes_is_checked_in_linear_time() {
     assert!(r.is_ok(), "{r:?}");
 }
 
+/// An export of axioms `T : Type`, `g : T → T → T` and the definition `shared : T → T :=
+/// fun x => eₙ` where `e₀ = x` and `eᵢ₊₁ = g eᵢ eᵢ`: an open term of `n + 1` nodes whose tree
+/// has `2ⁿ` leaves, each node met twice by the inference of the one above it.
+fn shared_open_term(n: u32) -> Vec<u8> {
+    let mut s = String::new();
+    let mut line = |l: String| {
+        s.push_str(&l);
+        s.push('\n');
+    };
+    for (i, name) in ["T", "g", "shared", "x"].iter().enumerate() {
+        line(format!(
+            r#"{{"in":{},"str":{{"pre":0,"str":"{name}"}}}}"#,
+            i + 1
+        ));
+    }
+    line(r#"{"il":1,"succ":0}"#.into());
+    line(r#"{"ie":0,"sort":1}"#.into());
+    line(r#"{"const":{"name":1,"us":[]},"ie":1}"#.into());
+    line(r#"{"forallE":{"binderInfo":"default","body":1,"name":4,"type":1},"ie":2}"#.into());
+    line(r#"{"forallE":{"binderInfo":"default","body":2,"name":4,"type":1},"ie":3}"#.into());
+    line(r#"{"const":{"name":2,"us":[]},"ie":4}"#.into());
+    line(r#"{"bvar":0,"ie":5}"#.into());
+    let (mut e, mut next) = (5u32, 6u32);
+    for _ in 0..n {
+        line(format!(r#"{{"app":{{"arg":{e},"fn":4}},"ie":{next}}}"#));
+        line(format!(
+            r#"{{"app":{{"arg":{e},"fn":{next}}},"ie":{}}}"#,
+            next + 1
+        ));
+        e = next + 1;
+        next += 2;
+    }
+    line(format!(
+        r#"{{"ie":{next},"lam":{{"binderInfo":"default","body":{e},"name":4,"type":1}}}}"#
+    ));
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#.into());
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":3}}"#.into());
+    line(format!(
+        r#"{{"def":{{"all":[3],"hints":{{"regular":1}},"levelParams":[],"name":3,"safety":"safe","type":2,"value":{next}}}}}"#
+    ));
+    s.into_bytes()
+}
+
+/// An export of axioms `T : Type`, `C : T → … → T → Type` (`n` arguments) and
+/// `g : (y : T) → C y … y`, and the definition `u : (x : T) → C x … x := fun x => g x`: checking
+/// `u` infers `g x`, whose type is `C x … x` evaluated, and compares it with the declared one, an
+/// application wider than the evaluator's and the inference's fixed spines.
+fn wide_application(n: u32) -> Vec<u8> {
+    let mut s = String::new();
+    let mut line = |l: String| {
+        s.push_str(&l);
+        s.push('\n');
+    };
+    for (i, name) in ["T", "C", "g", "u", "x"].iter().enumerate() {
+        line(format!(
+            r#"{{"in":{},"str":{{"pre":0,"str":"{name}"}}}}"#,
+            i + 1
+        ));
+    }
+    line(r#"{"il":1,"succ":0}"#.into());
+    line(r#"{"ie":0,"sort":1}"#.into());
+    line(r#"{"const":{"name":1,"us":[]},"ie":1}"#.into());
+    line(r#"{"const":{"name":2,"us":[]},"ie":2}"#.into());
+    line(r#"{"const":{"name":3,"us":[]},"ie":3}"#.into());
+    line(r#"{"bvar":0,"ie":4}"#.into());
+    let mut next = 5u32;
+    // `T → … → T → Type` with `n` arrows.
+    let mut c_ty = 0u32;
+    for _ in 0..n {
+        line(format!(
+            r#"{{"forallE":{{"binderInfo":"default","body":{c_ty},"name":5,"type":1}},"ie":{next}}}"#
+        ));
+        c_ty = next;
+        next += 1;
+    }
+    // `C #0 … #0`.
+    let mut app = 2u32;
+    for _ in 0..n {
+        line(format!(r#"{{"app":{{"arg":4,"fn":{app}}},"ie":{next}}}"#));
+        app = next;
+        next += 1;
+    }
+    let pi = next;
+    line(format!(
+        r#"{{"forallE":{{"binderInfo":"default","body":{app},"name":5,"type":1}},"ie":{pi}}}"#
+    ));
+    let g_x = pi + 1;
+    line(format!(r#"{{"app":{{"arg":4,"fn":3}},"ie":{g_x}}}"#));
+    let lam = g_x + 1;
+    line(format!(
+        r#"{{"ie":{lam},"lam":{{"binderInfo":"default","body":{g_x},"name":5,"type":1}}}}"#
+    ));
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#.into());
+    line(format!(
+        r#"{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":{c_ty}}}}}"#
+    ));
+    line(format!(
+        r#"{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":3,"type":{pi}}}}}"#
+    ));
+    line(format!(
+        r#"{{"def":{{"all":[4],"hints":{{"regular":1}},"levelParams":[],"name":4,"safety":"safe","type":{pi},"value":{lam}}}}}"#
+    ));
+    s.into_bytes()
+}
+
+/// spec 014 FR53: applications wider than the fixed spines (here 40 and 100 arguments) are
+/// evaluated and inferred, their arguments on the stack up to 64 and in a vector past that.
+#[test]
+fn a_wide_application_is_checked() {
+    for n in [40, 100] {
+        let r = verdict(wide_application(n), Duration::from_secs(60));
+        assert!(r.is_ok(), "{n} arguments: {r:?}");
+    }
+}
+
+/// spec 014 FR52: an open term met many times is inferred once: an open term whose inference
+/// takes a few steps keeps its type in the memo, not in the direct-mapped caches alone, so a
+/// term of 200 levels each naming the one below twice (2^200 leaves) is checked at once.
+#[test]
+fn a_shared_open_term_is_inferred_once() {
+    let r = verdict(shared_open_term(200), Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
 /// spec 014 FR14: a `let`'s body is checked with its variable free and bound to its value, so
 /// a comparison that needs only unfolding does not evaluate the value: the arena's `let-fold`
 /// is accepted at once (it evaluated `bits #n 0` before, 2^n calls, which at n = 60 never ends).
@@ -112,6 +254,69 @@ fn a_let_value_is_not_evaluated_for_a_comparison() {
     let text = zstd::decode_all(LET_FOLD).expect("decompress the export");
     let r = verdict(text, Duration::from_secs(60));
     assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR42: a replay for Lean's refusals spends steps of its own, never the budget of the
+/// probe it runs in: the arena's `unfold-before-literal` is accepted at once. Its third
+/// comparison settles inside FR34's probe of the arguments of the two sides' `Nat.add 2 …`, and
+/// the replay of that settlement spent the probe's budget, so the probe failed and `slowC` was
+/// evaluated (a recursion too deep to end at `g 60`, declined after 18 s).
+#[test]
+fn a_replay_for_lean_s_refusals_spends_no_probe_s_budget() {
+    let text = zstd::decode_all(UNFOLD_BEFORE_LITERAL).expect("decompress the export");
+    let r = verdict(text, Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR47: two applications of `Bool.and`, which cases on its first argument, whose first
+/// arguments are `false` (`alike_1`), or reduce to it (`alike_2`), are unfolded to that branch
+/// before their arguments are compared: neither theorem unfolds `costly`, which comparing the
+/// second arguments, `costly p` with `p == q`, did.
+#[test]
+fn a_shared_branch_is_taken_before_the_arguments_are_compared() {
+    use slean_term::Terms;
+    use slean_term::decl::ExportDecl;
+    let text = zstd::decode_all(CASES_ALIKE).expect("decompress the export");
+    std::thread::Builder::new()
+        .stack_size(512 << 20)
+        .spawn(move || {
+            let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+            let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+            let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
+            let mut w = slean_kernel::nbe::Worker::<false>::with_loader(
+                &ex.store,
+                &env,
+                slean_kernel::nbe::Buffers::new(),
+                &holding,
+            );
+            w.set_stack_room(512 << 20);
+            let mut counted = 0;
+            for k in 0..ex.decls.len() {
+                let name = match &ex.decls[k] {
+                    ExportDecl::Constant(c) => ex.store.name_to_string(c.name()),
+                    _ => String::new(),
+                };
+                let count = name.starts_with("alike_");
+                if count {
+                    w.count_unfolds();
+                }
+                w.check(&ex.decls, k)
+                    .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+                if count {
+                    counted += 1;
+                    for (counts, st) in w.take_unfolds() {
+                        for (c, n) in counts {
+                            let c = st.name_to_string(c);
+                            assert_ne!(c, "costly", "{name} unfolds costly {n} times");
+                        }
+                    }
+                }
+            }
+            assert_eq!(counted, 2, "both theorems are checked");
+        })
+        .expect("spawn")
+        .join()
+        .expect("the check thread");
 }
 
 /// spec 014 FR15: a check takes at most its step budget and stops when cancelled (both polled

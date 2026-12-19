@@ -379,6 +379,10 @@ pub struct Usage {
     /// every run).
     #[serde(default)]
     pub load1: Option<f64>,
+    /// spec 004 FR49: the peak summed `Pss_Anon` (KiB) of the run's whole tree, the session server
+    /// it started included, when the run was watched ([`Spec::tree`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pss_anon_kb: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -399,6 +403,10 @@ pub struct Spec {
     pub stack_limit: Option<u64>,
     /// Count instructions and cycles with `perf stat -e instructions:u,cycles:u`.
     pub perf: bool,
+    /// spec 004 FR49: watch the run's whole tree (Linux): a private `XDG_RUNTIME_DIR`, so that a
+    /// `lean` starts a session server of its own (spec 044 FR23); the usage's CPU time then holds the
+    /// groups the run started, its `pss_anon_kb` the tree's peak; what it left running is ended.
+    pub tree: bool,
     /// Run with this file as `/etc/hosts`: in a new user namespace (with the same user id) and
     /// mount namespace, where it is bind-mounted over `/etc/hosts`.
     pub hosts_file: Option<PathBuf>,
@@ -416,6 +424,7 @@ impl Spec {
             timeout: Duration::from_secs(3600),
             stack_limit: None,
             perf: false,
+            tree: false,
             hosts_file: None,
             max_rss_kb: max_rss_kb(),
         }
@@ -571,8 +580,22 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
                 instructions: None,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
         });
+    }
+    // spec 004 FR49: a watched run's own runtime directory, so that the session server its `lean`
+    // starts is its own (a short path: a socket's holds at most 107 bytes).
+    #[cfg(target_os = "linux")]
+    let runtime = spec.tree.then(|| {
+        static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        PathBuf::from(format!("/tmp/slean-tree-{}-{n}", std::process::id()))
+    });
+    #[cfg(target_os = "linux")]
+    if let Some(dir) = &runtime {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        cmd.env("XDG_RUNTIME_DIR", dir);
     }
     let load1 = crate::machine::load_average();
     let start = Instant::now();
@@ -582,6 +605,8 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
         .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
     let pid = child.id() as i32;
     RUNNING.lock().unwrap().push(pid);
+    #[cfg(target_os = "linux")]
+    let watch = runtime.as_ref().map(|_| crate::tree::Watch::start(pid));
     let (done_tx, done_rx) = mpsc::channel::<()>();
     let (fired_tx, fired_rx) = mpsc::channel::<()>();
     // A run-wide deadline (the landing gate's check-pass budget) shortens the timeout.
@@ -653,6 +678,9 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
         }
     }
     let major_faults = zombie_major_faults(pid);
+    // The tree's last sample while the exited program is not yet reaped.
+    #[cfg(target_os = "linux")]
+    let used = watch.map(crate::tree::Watch::finish);
     #[cfg(unix)]
     let (reaped, user_s, sys_s, max_rss_kb) = {
         use wait4::Wait4;
@@ -673,6 +701,23 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     let _ = watchdog.join();
     // Make sure nothing the program left behind in its group keeps running.
     kill_group(pid);
+    #[cfg(target_os = "linux")]
+    if let (Some(dir), Some(u)) = (&runtime, &used) {
+        crate::tree::end(&dir.join("slean"), &u.groups);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    // A watched run's CPU time holds the groups it started, which it never waited for.
+    #[cfg(target_os = "linux")]
+    let (user_s, sys_s, pss_anon_kb) = match &used {
+        Some(u) => (
+            user_s + u.groups_user_s,
+            sys_s + u.groups_sys_s,
+            Some(u.pss_anon_kb),
+        ),
+        None => (user_s, sys_s, None),
+    };
+    #[cfg(not(target_os = "linux"))]
+    let pss_anon_kb: Option<u64> = None;
     RUNNING.lock().unwrap().retain(|&p| p != pid);
     let status = reaped.map_err(|e| format!("wait: {e}"))?;
     #[cfg(unix)]
@@ -717,6 +762,7 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
             instructions,
             cycles,
             load1,
+            pss_anon_kb,
         },
     })
 }

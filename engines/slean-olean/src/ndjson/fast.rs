@@ -6,8 +6,8 @@
 
 #![forbid(unsafe_code)]
 
-use crate::ndjson::BinderInfo;
-use crate::ndjson::parse::{Arenas, Comp, ERec, FastRec, LRec, NumSpan, Span};
+use crate::ndjson::parse::{Arenas, Comp, ERec, FastDecl, FastRec, LRec, NumSpan, Span};
+use crate::ndjson::{BinderInfo, DefinitionSafety, ReducibilityHints};
 
 struct C<'a> {
     s: &'a [u8],
@@ -160,6 +160,135 @@ pub fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<FastRec> {
     record(&mut c, ar)
 }
 
+impl C<'_> {
+    /// The ids of a list whose `[` is read, up to and with its `]`, pushed to `ar`.
+    #[inline(always)]
+    fn ids(&mut self, ar: &mut Arenas) -> Option<NumSpan> {
+        let start = ar.nums.len() as u32;
+        if self.lit(b"]").is_none() {
+            loop {
+                ar.nums.push(self.num()?);
+                if self.lit(b",").is_none() {
+                    self.lit(b"]")?;
+                    break;
+                }
+            }
+        }
+        Some(NumSpan {
+            start,
+            len: ar.nums.len() as u32 - start,
+        })
+    }
+}
+
+/// A theorem's or a definition's line (`{"thm":{…}}`, `{"def":{…}}`, without its newline: 712 K
+/// of Mathlib's 722 K declarations) in the layout lean4export writes, read without the general
+/// parser's keys and values in between: the record [`crate::ndjson::parse::parse_line`] gives,
+/// or `None` for any other line, which that parser then reads.
+pub fn decl_line(line: &[u8], ar: &mut Arenas) -> Option<FastDecl> {
+    let start = ar.nums.len();
+    let d = decl_fields(line, ar);
+    if d.is_none() {
+        ar.nums.truncate(start);
+    }
+    d
+}
+
+/// [`decl_line`], its lists pushed to `ar` (the caller drops them if it gives `None`).
+#[inline(always)]
+fn decl_fields(line: &[u8], ar: &mut Arenas) -> Option<FastDecl> {
+    let mut c = C {
+        s: line,
+        i: 0,
+        nl: false,
+    };
+    let thm = match line.get(2)? {
+        b't' => true,
+        b'd' => false,
+        _ => return None,
+    };
+    if thm {
+        c.lit(b"{\"thm\":{\"all\":[")?;
+    } else {
+        c.lit(b"{\"def\":{\"all\":[")?;
+    }
+    let all = c.ids(ar)?;
+    let hints = if thm {
+        None
+    } else {
+        c.lit(b",\"hints\":")?;
+        Some(if c.lit(b"\"abbrev\"").is_some() {
+            ReducibilityHints::Abbrev
+        } else if c.lit(b"\"opaque\"").is_some() {
+            ReducibilityHints::Opaque
+        } else {
+            c.lit(b"{\"regular\":")?;
+            // The height modulo 2^32, as the general parser takes it.
+            let h = c.num()? as u32;
+            c.lit(b"}")?;
+            ReducibilityHints::Regular(h)
+        })
+    };
+    c.lit(b",\"levelParams\":[")?;
+    let lps = c.ids(ar)?;
+    c.lit(b",\"name\":")?;
+    let name = c.num()?;
+    let safety = if thm {
+        None
+    } else {
+        c.lit(b",\"safety\":")?;
+        Some(if c.lit(b"\"safe\"").is_some() {
+            DefinitionSafety::Safe
+        } else if c.lit(b"\"unsafe\"").is_some() {
+            DefinitionSafety::Unsafe
+        } else {
+            c.lit(b"\"partial\"")?;
+            DefinitionSafety::Partial
+        })
+    };
+    c.lit(b",\"type\":")?;
+    let ty = c.num()?;
+    c.lit(b",\"value\":")?;
+    let value = c.num()?;
+    c.lit(b"}}")?;
+    c.done()?;
+    Some(FastDecl {
+        name,
+        lps,
+        ty,
+        value,
+        all,
+        def: hints.zip(safety),
+    })
+}
+
+/// Up to eight literal bytes as the word they make (the first in the low byte) and the mask of
+/// their bytes, for [`at`].
+const fn lit(b: &[u8]) -> (u64, u64) {
+    assert!(b.len() <= 8, "a word holds eight bytes");
+    let mut v = 0u64;
+    let mut k = 0;
+    while k < b.len() {
+        v |= (b[k] as u64) << (8 * k);
+        k += 1;
+    }
+    let mask = if b.len() == 8 {
+        u64::MAX
+    } else {
+        (1 << (8 * b.len())) - 1
+    };
+    (v, mask)
+}
+
+/// Whether the literal `l` ([`lit`]) is at `w[i..]`, compared a word at a time (a line read in a
+/// window keeps eight bytes after each of its literals' starts inside the window: a number has
+/// at most 16 digits).
+#[inline(always)]
+fn at<const N: usize>(w: &[u8; N], i: usize, l: (u64, u64)) -> Option<()> {
+    let x = u64::from_le_bytes(*w.get(i..)?.first_chunk::<8>()?);
+    (x & l.1 == l.0).then_some(())
+}
+
 /// Bytes [`binder_line`] reads at once: a binder line of four ids of up to 16 digits fits.
 const BINDER_WIN: usize = 160;
 
@@ -272,6 +401,13 @@ pub fn app_line(buf: &[u8]) -> Option<(u64, u64, u64, usize)> {
 /// newline, with the position of that newline (so the line needs no separate scan).
 #[inline]
 pub fn fast_record(buf: &[u8], ar: &mut Arenas) -> Option<(FastRec, usize)> {
+    // Names (one line in 26) read in a window of bytes, as applications are.
+    if let Some(w) = buf.first_chunk::<NAME_WIN>()
+        && w[3] == b'n'
+        && let Some(r) = name_window(w, ar)
+    {
+        return Some(r);
+    }
     let mut c = C {
         s: buf,
         i: 0,
@@ -577,6 +713,10 @@ mod tests {
             let mut a = parse::Arenas::default();
             let mut b = parse::Arenas::default();
             let general = parse::parse_line(line.as_bytes(), &mut a).expect(line);
+            assert!(
+                fast::decl_line(line.as_bytes(), &mut parse::Arenas::default()).is_none(),
+                "{line}"
+            );
             match fast::fast_line(line.as_bytes(), &mut b) {
                 Some(r) => {
                     assert!(fast, "the fast path should decline {line}");
@@ -594,95 +734,239 @@ mod tests {
 /// digits each, with its newline, fits.
 const APP_WIN: usize = 96;
 
-/// Powers of ten up to an eight-digit word.
-const POW10: [u64; 9] = [
-    1,
-    10,
-    100,
-    1_000,
-    10_000,
-    100_000,
-    1_000_000,
-    10_000_000,
-    100_000_000,
-];
+/// Bytes [`name_window`] reads at once: a name line of two ids of up to 16 digits and a string
+/// of up to 25 bytes fits (with the eight bytes [`at`] reads at its end).
+const NAME_WIN: usize = 96;
+
+/// The name record at the start of `w`, `{"in":I,"str":{"pre":P,"str":"S"}}` or
+/// `{"in":I,"num":{"i":N,"pre":P}}` ending at a newline, read in a window as applications are:
+/// [`fast_record`]'s record and the position of the newline; `None` for anything else (a string
+/// with an escape, a longer one), which [`record`] then reads.
+#[inline(always)]
+fn name_window(w: &[u8; NAME_WIN], ar: &mut Arenas) -> Option<(FastRec, usize)> {
+    at(w, 0, lit(b"{\"in\":"))?;
+    let mut i = 6;
+    let id = window_num(w, &mut i)?;
+    if at(w, i, lit(b",\"str\":{")).is_some() {
+        at(w, i + 8, lit(b"\"pre\":"))?;
+        i += 14;
+        let pre = window_num(w, &mut i)?;
+        at(w, i, lit(b",\"str\":\""))?;
+        i += 8;
+        // The string up to its closing quote, without escapes or control characters.
+        let rest = &w[i..];
+        let q = memchr::memchr2(b'"', b'\\', rest)?;
+        if rest[q] != b'"' {
+            return None;
+        }
+        let body = &rest[..q];
+        if body.iter().any(|&c| c < 0x20) {
+            return None;
+        }
+        let s = std::str::from_utf8(body).ok()?;
+        i += q + 1;
+        at(w, i, lit(b"}}\n"))?;
+        let comp = Comp::Str(push_str(ar, s));
+        return Some((FastRec::Name { id, pre, comp }, i + 2));
+    }
+    at(w, i, lit(b",\"num\":{"))?;
+    at(w, i + 8, lit(b"\"i\":"))?;
+    i += 12;
+    let n = window_num(w, &mut i)?;
+    at(w, i, lit(b",\"pre\":"))?;
+    i += 7;
+    let pre = window_num(w, &mut i)?;
+    at(w, i, lit(b"}}\n"))?;
+    Some((
+        FastRec::Name {
+            id,
+            pre,
+            comp: Comp::Num(n),
+        },
+        i + 2,
+    ))
+}
 
 /// [`app_line`] on a window of [`APP_WIN`] bytes.
 #[inline(always)]
 fn app_window(w: &[u8; APP_WIN]) -> Option<(u64, u64, u64, usize)> {
-    if w[..14] != *b"{\"app\":{\"arg\":" {
-        return None;
-    }
+    // The 14-byte prefix as two overlapping words.
+    at(w, 0, lit(b"{\"app\":{"))?;
+    at(w, 6, lit(b":{\"arg\":"))?;
     let mut i = 14;
     let a = window_num(w, &mut i)?;
-    if w[i..i + 6] != *b",\"fn\":" {
-        return None;
-    }
+    at(w, i, lit(b",\"fn\":"))?;
     i += 6;
     let f = window_num(w, &mut i)?;
-    if w[i..i + 7] != *b"},\"ie\":" {
-        return None;
-    }
+    at(w, i, lit(b"},\"ie\":"))?;
     i += 7;
     let id = window_num(w, &mut i)?;
-    if w[i] != b'}' || w[i + 1] != b'\n' {
-        return None;
-    }
+    at(w, i, lit(b"}\n"))?;
     Some((id, f, a, i + 1))
 }
 
-/// The eight bytes of `w` from `i`, the first in the low byte.
-#[inline(always)]
-fn word<const N: usize>(w: &[u8; N], i: usize) -> u64 {
-    u64::from_le_bytes(w[i..i + 8].try_into().expect("8 bytes"))
-}
-
-/// How many bytes of `x` (bytes minus `'0'`, the first in the low byte) are digits before the
-/// first that is not, at most 8 (a carry out of a non-digit byte only reaches later bytes).
-#[inline(always)]
-fn digit_count(x: u64) -> usize {
-    let t = (x.wrapping_add(0x7676_7676_7676_7676) | x) & 0x8080_8080_8080_8080;
-    (t.trailing_zeros() / 8) as usize
-}
-
-/// The number written by the digits in the high bytes of `v` (the first digit lowest), up to
-/// eight, combined pairwise with three multiplications.
-#[inline(always)]
-fn fold_digits(mut v: u64) -> u64 {
-    v = (v.wrapping_mul(10).wrapping_add(v >> 8)) & 0x00ff_00ff_00ff_00ff;
-    v = (v.wrapping_mul(100).wrapping_add(v >> 16)) & 0x0000_ffff_0000_ffff;
-    (v.wrapping_mul(10000).wrapping_add(v >> 32)) & 0x0000_0000_ffff_ffff
-}
-
 /// A JSON number of 1 to 16 digits without a leading zero at `w[*i..]` (`None` for anything
-/// else, longer numbers included: [`fast_record`] reads those), a word at a time.
+/// else, longer numbers included: [`fast_record`] reads those), sixteen bytes at a time with
+/// SSE4.1 on builds that target it ([`crate::digits`]), a word at a time otherwise.
+#[cfg(all(target_arch = "x86_64", target_feature = "sse4.1"))]
 #[inline(always)]
 fn window_num<const N: usize>(w: &[u8; N], i: &mut usize) -> Option<u64> {
-    const ZEROS: u64 = 0x3030_3030_3030_3030;
-    let x = word(w, *i) ^ ZEROS;
-    let n = digit_count(x);
-    if n < 8 {
-        if n == 0 || (n > 1 && x & 0xff == 0) {
+    let (v, n) = crate::digits::number(w, *i)?;
+    *i += n;
+    Some(v)
+}
+
+#[cfg(not(all(target_arch = "x86_64", target_feature = "sse4.1")))]
+use words::window_num;
+
+/// [`window_num`] a word at a time, on builds that do not target SSE4.1.
+#[cfg(not(all(target_arch = "x86_64", target_feature = "sse4.1")))]
+mod words {
+    /// Powers of ten up to an eight-digit word.
+    const POW10: [u64; 9] = [
+        1,
+        10,
+        100,
+        1_000,
+        10_000,
+        100_000,
+        1_000_000,
+        10_000_000,
+        100_000_000,
+    ];
+
+    /// The eight bytes of `w` from `i`, the first in the low byte.
+    #[inline(always)]
+    fn word<const N: usize>(w: &[u8; N], i: usize) -> u64 {
+        u64::from_le_bytes(w[i..i + 8].try_into().expect("8 bytes"))
+    }
+
+    /// How many bytes of `x` (bytes minus `'0'`, the first in the low byte) are digits before the
+    /// first that is not, at most 8 (a carry out of a non-digit byte only reaches later bytes).
+    #[inline(always)]
+    fn digit_count(x: u64) -> usize {
+        let t = (x.wrapping_add(0x7676_7676_7676_7676) | x) & 0x8080_8080_8080_8080;
+        (t.trailing_zeros() / 8) as usize
+    }
+
+    /// The number written by the digits in the high bytes of `v` (the first digit lowest), up to
+    /// eight, combined pairwise with three multiplications.
+    #[inline(always)]
+    fn fold_digits(mut v: u64) -> u64 {
+        v = (v.wrapping_mul(10).wrapping_add(v >> 8)) & 0x00ff_00ff_00ff_00ff;
+        v = (v.wrapping_mul(100).wrapping_add(v >> 16)) & 0x0000_ffff_0000_ffff;
+        (v.wrapping_mul(10000).wrapping_add(v >> 32)) & 0x0000_0000_ffff_ffff
+    }
+
+    /// A JSON number of 1 to 16 digits without a leading zero at `w[*i..]` (`None` for anything
+    /// else, longer numbers included: [`super::fast_record`] reads those), a word at a time.
+    #[inline(always)]
+    pub(super) fn window_num<const N: usize>(w: &[u8; N], i: &mut usize) -> Option<u64> {
+        const ZEROS: u64 = 0x3030_3030_3030_3030;
+        let x = word(w, *i) ^ ZEROS;
+        let n = digit_count(x);
+        if n < 8 {
+            if n == 0 || (n > 1 && x & 0xff == 0) {
+                return None;
+            }
+            *i += n;
+            return Some(fold_digits(x << (8 * (8 - n))));
+        }
+        if x & 0xff == 0 {
             return None;
         }
-        *i += n;
-        return Some(fold_digits(x << (8 * (8 - n))));
+        let y = word(w, *i + 8) ^ ZEROS;
+        let m = digit_count(y);
+        if m == 8 && w[*i + 16].is_ascii_digit() {
+            return None;
+        }
+        *i += 8 + m;
+        let hi = fold_digits(x);
+        Some(if m == 0 {
+            hi
+        } else {
+            hi * POW10[m] + fold_digits(y << (8 * (8 - m)))
+        })
     }
-    if x & 0xff == 0 {
-        return None;
+}
+
+#[cfg(test)]
+mod decl_tests {
+    use crate::ndjson::{fast, parse};
+
+    /// spec 014 FR11: a theorem's or a definition's line read by the declaration fast path gives
+    /// the general parser's record (every hint and safety, empty and longer lists, heights past
+    /// 2^32), and the fast path declines every other layout, which the general parser reads (or
+    /// refuses).
+    #[test]
+    fn decl_lines_agree_with_the_parser() {
+        let lines: &[(&str, bool)] = &[
+            (
+                r#"{"thm":{"all":[485],"levelParams":[],"name":485,"type":1906,"value":1909}}"#,
+                true,
+            ),
+            (
+                r#"{"thm":{"all":[603,7],"levelParams":[2,65],"name":603,"type":2302,"value":2327}}"#,
+                true,
+            ),
+            (
+                r#"{"def":{"all":[20],"hints":"abbrev","levelParams":[2],"name":20,"safety":"safe","type":56,"value":59}}"#,
+                true,
+            ),
+            (
+                r#"{"def":{"all":[56],"hints":{"regular":1},"levelParams":[],"name":56,"safety":"unsafe","type":164,"value":227}}"#,
+                true,
+            ),
+            (
+                r#"{"def":{"all":[5,6],"hints":"opaque","levelParams":[1,2,3],"name":5,"safety":"partial","type":1,"value":2}}"#,
+                true,
+            ),
+            (
+                r#"{"def":{"all":[5],"hints":{"regular":4294967297},"levelParams":[],"name":5,"safety":"safe","type":1,"value":2}}"#,
+                true,
+            ),
+            (
+                r#"{"thm":{"levelParams":[],"all":[485],"name":485,"type":1906,"value":1909}}"#,
+                false,
+            ),
+            (
+                r#"{"thm":{"all":[485], "levelParams":[],"name":485,"type":1906,"value":1909}}"#,
+                false,
+            ),
+            (
+                r#"{"thm":{"all":[0485],"levelParams":[],"name":485,"type":1906,"value":1909}}"#,
+                false,
+            ),
+            (
+                r#"{"def":{"all":[20],"hints":{"regular":01},"levelParams":[2],"name":20,"safety":"safe","type":56,"value":59}}"#,
+                false,
+            ),
+            (
+                r#"{"opaque":{"all":[1],"isUnsafe":false,"levelParams":[],"name":1,"type":2,"value":3}}"#,
+                false,
+            ),
+            (
+                r#"{"thm":{"all":[485],"levelParams":[],"name":485,"type":1906,"value":1909}} "#,
+                false,
+            ),
+        ];
+        for &(line, fast) in lines {
+            let mut ar = parse::Arenas::default();
+            match fast::decl_line(line.as_bytes(), &mut ar) {
+                Some(d) => {
+                    assert!(fast, "the fast path should decline {line}");
+                    let mut a = parse::Arenas::default();
+                    let general = parse::parse_line(line.as_bytes(), &mut a).expect(line);
+                    assert_eq!(
+                        format!("{:?}", parse::Rec::Decl(Box::new(d.drec(&ar)))),
+                        format!("{general:?}"),
+                        "{line}"
+                    );
+                }
+                None => assert!(!fast, "the fast path should accept {line}"),
+            }
+        }
     }
-    let y = word(w, *i + 8) ^ ZEROS;
-    let m = digit_count(y);
-    if m == 8 && w[*i + 16].is_ascii_digit() {
-        return None;
-    }
-    *i += 8 + m;
-    let hi = fold_digits(x);
-    Some(if m == 0 {
-        hi
-    } else {
-        hi * POW10[m] + fold_digits(y << (8 * (8 - m)))
-    })
 }
 
 #[cfg(test)]
@@ -737,6 +1021,65 @@ mod window_tests {
         assert_eq!(app_line(&padded(long)), None);
         let mut ar = Arenas::default();
         assert!(fast_record(&padded(long), &mut ar).is_some());
+    }
+}
+
+#[cfg(test)]
+mod name_window_tests {
+    use super::*;
+
+    /// spec 014 FR11: a name line read in a window of bytes gives the record the general fast
+    /// path gives (ids of each digit count, strings of each length, numeric components), and
+    /// nothing for a layout it does not read (an escape, a leading zero, a string too long for
+    /// the window), which the general fast path then reads alike.
+    #[test]
+    fn name_lines_read_in_a_window_agree() {
+        let mut lines = Vec::new();
+        for id in [1u64, 10, 4_273_914, 12_345_678, 123_456_789_012] {
+            for s in ["x", "Nat", "αβ", "_hyg", "a_very_long_component_name_x", ""] {
+                lines.push(format!(
+                    r#"{{"in":{id},"str":{{"pre":{},"str":"{s}"}}}}"#,
+                    id / 2
+                ));
+            }
+            for n in [0u64, 7, 123_456] {
+                lines.push(format!(
+                    r#"{{"in":{id},"num":{{"i":{n},"pre":{}}}}}"#,
+                    id / 3
+                ));
+            }
+        }
+        for line in [
+            r#"{"in":1,"str":{"pre":0,"str":"a"b"}}"#,
+            r#"{"in":01,"str":{"pre":0,"str":"x"}}"#,
+            r#"{"in":1,"num":{"pre":0,"i":1}}"#,
+            r#"{"in":1,"str":{"pre":0,"str":"x"}} "#,
+        ] {
+            lines.push(line.to_string());
+        }
+        for line in &lines {
+            let mut b = line.as_bytes().to_vec();
+            b.push(b'\n');
+            let mut padded = b.clone();
+            padded.resize(b.len() + NAME_WIN, b' ');
+            let (mut a1, mut a2) = (Arenas::default(), Arenas::default());
+            let window = name_window(padded.first_chunk().expect("window"), &mut a1);
+            let mut c = C {
+                s: &b,
+                i: 0,
+                nl: true,
+            };
+            let general = record(&mut c, &mut a2).map(|r| (r, c.i));
+            if window.is_some() {
+                assert_eq!(format!("{window:?}"), format!("{general:?}"), "{line}");
+                assert_eq!(a1.text, a2.text, "{line}");
+            }
+            assert_eq!(
+                format!("{:?}", fast_record(&padded, &mut Arenas::default())),
+                format!("{:?}", general),
+                "{line}"
+            );
+        }
     }
 }
 

@@ -85,15 +85,24 @@ fn ctx<'a>(m: &EMatchM<'a>) -> &'a Context {
 )]
 pub fn assign_q(g: &mut GoalM<'_>, c: Choice, bidx: &Nat, e: Expr) -> Res<LOption<Choice>> {
     let i = bidx.to_u64().map_or(usize::MAX, |v| v as usize);
-    let Some(v) = c.assignment().iter().nth(i).cloned() else {
+    let Some(v) = c.assignment().get(i).cloned() else {
         return panic_m(
             "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assign? Lean.Meta.Tactic.Grind.EMatch:135:4: unreachable code has been reached",
         );
     };
     if v.ptr_eq(&unassigned()) {
-        let mut a = c.assignment().clone();
-        a.make_mut().set(i, e);
-        return Ok(LOption::some(c.with_assignment(a)));
+        drop(v);
+        let c = crate::core::rt::fields::modify_field(
+            c,
+            2,
+            |ch: &Choice| ch.assignment().as_obj(),
+            |obj| {
+                let mut a = LArray::<Expr>::from_obj(obj);
+                a.make_mut().set(i, e);
+                a.into_obj()
+            },
+        );
+        return Ok(LOption::some(c));
     }
     if is_eqv(g, &v, &e)? {
         Ok(LOption::some(c))
@@ -113,15 +122,24 @@ pub fn assign_delayed_eq_proof_q(
     bidx: &Nat,
 ) -> Res<LOption<Choice>> {
     let i = bidx.to_u64().map_or(usize::MAX, |v| v as usize);
-    let Some(v) = c.assignment().iter().nth(i).cloned() else {
+    let Some(v) = c.assignment().get(i).cloned() else {
         return panic_m(
             "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignDelayedEqProof? Lean.Meta.Tactic.Grind.EMatch:150:4: unreachable code has been reached",
         );
     };
     if v.ptr_eq(&unassigned()) {
-        let mut a = c.assignment().clone();
-        a.make_mut().set(i, delayed_eq_proof());
-        return Ok(LOption::some(c.with_assignment(a)));
+        drop(v);
+        let c = crate::core::rt::fields::modify_field(
+            c,
+            2,
+            |ch: &Choice| ch.assignment().as_obj(),
+            |obj| {
+                let mut a = LArray::<Expr>::from_obj(obj);
+                a.make_mut().set(i, delayed_eq_proof());
+                a.into_obj()
+            },
+        );
+        return Ok(LOption::some(c));
     }
     Ok(LOption::some(c))
 }
@@ -247,6 +265,13 @@ pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<
     if crate::grind::goal_types::is_eqv(g, &p_arg, &e_arg)? {
         return Ok(true);
     }
+    if !p_arg.has_expr_mvar()
+        && !p_arg.has_level_mvar()
+        && !e_arg.has_expr_mvar()
+        && !e_arg.has_level_mvar()
+    {
+        return crate::sym::sym_m::is_def_eq_i(crate::grind::handles::sym(g), p_arg, e_arg);
+    }
     crate::grind::handles::meta(g).with_transparency(TransparencyMode::Instances, |m| {
         crate::grind::meta_calls::is_def_eq(m, p_arg, e_arg)
     })
@@ -339,15 +364,18 @@ pub fn push_choice(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
 }
 
 /// `matchArgs? c p e` (private): the arguments of `p` matched against those of `e`, last first.
-pub fn match_args_q(g: &mut GoalM<'_>, c: Choice, p: &Expr, e: &Expr) -> Res<LOption<Choice>> {
-    let (mut c, mut p, mut e) = (c, p.clone(), e.clone());
+pub fn match_args_q(
+    g: &mut GoalM<'_>,
+    mut c: Choice,
+    mut p: &Expr,
+    mut e: &Expr,
+) -> Res<LOption<Choice>> {
     loop {
         let ExprView::App { r#fn: pf, arg: pa } = p.view() else {
             return Ok(LOption::some(c));
         };
-        let (pf, pa) = (pf.clone(), pa.clone());
         let (ef, ea) = match e.view() {
-            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
+            ExprView::App { r#fn, arg } => (r#fn, arg),
             // `e.appArg!` on a non-application: Lean's panic, then the default `Expr`.
             _ => {
                 return panic_m(
@@ -355,7 +383,7 @@ pub fn match_args_q(g: &mut GoalM<'_>, c: Choice, p: &Expr, e: &Expr) -> Res<LOp
                 );
             }
         };
-        let Some(c2) = match_arg_q(g, c, &pa, &ea)?.get().cloned() else {
+        let Some(c2) = match_arg_q(g, c, pa, ea)?.get().cloned() else {
             return Ok(LOption::none());
         };
         c = c2;
@@ -381,15 +409,14 @@ pub fn match_args_prefix_q(
     if pn == en {
         return match_args_q(g, c, p, e);
     }
-    let mut pre = e.clone();
+    let mut pre = e;
     for _ in 0..(en - pn) {
         let ExprView::App { r#fn, .. } = pre.view() else {
             break;
         };
-        let f = r#fn.clone();
-        pre = f;
+        pre = r#fn;
     }
-    match_args_q(g, c, p, &pre)
+    match_args_q(g, c, p, pre)
 }
 
 /// `isCandidate n pFn pNumArgs maxGeneration` (private).
@@ -436,6 +463,29 @@ pub fn process_match(
     let max_generation = get_max_generation(m)?;
     let p_fn = app_fn(p).clone();
     let num_args = app_num_args(p);
+    if let Some(max_gen_u32) = max_generation
+        .to_u64()
+        .map(|v| v.min(u32::MAX as u64) as u32)
+        && let Some(cands) = crate::grind::egraph_store::ematch_eqc_candidates(
+            goal(m),
+            e,
+            &p_fn,
+            num_args,
+            max_gen_u32,
+        )
+    {
+        for (curr, g_u32) in cands {
+            if let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
+                .get()
+                .cloned()
+                && let Some(c2) = match_args_q(goal(m), c1, p, &curr)?.get().cloned()
+            {
+                let g_nat = Nat::from_u64(g_u32 as u64);
+                push_choice(m, choice_update_gen(c2, &g_nat))?;
+            }
+        }
+        return Ok(());
+    }
     let mut curr = e.clone();
     loop {
         let n = get_enode(goal(m), &curr)?;
@@ -465,6 +515,84 @@ pub fn process_offset(
     e: &Expr,
 ) -> Res<()> {
     let max_generation = get_max_generation(m)?;
+    if let Some(max_gen_u32) = max_generation
+        .to_u64()
+        .map(|v| v.min(u32::MAX as u64) as u32)
+        && let Some(cands) =
+            crate::grind::egraph_store::ematch_offset_candidates(goal(m), e, max_gen_u32)
+    {
+        for (curr, g_u32) in cands {
+            let n_gen = Nat::from_u64(g_u32 as u64);
+            let sym = crate::grind::handles::sym(goal(m));
+            if let Some(ok) = crate::sym::arith::eval_num::entry_is_offset_q(sym, curr.clone())?
+                .get()
+                .cloned()
+            {
+                let (e_arg, k2) = (ok.fst().clone(), ok.snd().clone());
+                if let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
+                    .get()
+                    .cloned()
+                {
+                    if k2 < *k {
+                        let c1 = choice_update_gen(c1, &n_gen);
+                        let cn = List::cons(
+                            Cnstr::offset(LOption::none(), p_arg.clone(), k.sub(&k2), e_arg),
+                            c1.cnstrs().clone(),
+                        );
+                        push_choice(m, c1.with_cnstrs(cn))?;
+                    } else if k2 == *k {
+                        if let Some(c2) = match_arg_q(goal(m), c1, p_arg, &e_arg)?.get().cloned() {
+                            push_choice(m, choice_update_gen(c2, &n_gen))?;
+                        }
+                    } else {
+                        let e2 = crate::data::vocab::expr3::mk_nat_add(
+                            e_arg,
+                            crate::data::vocab::expr::mk_nat_lit(k2.sub(k)),
+                        );
+                        let e2 =
+                            crate::sym::canon::sym_canon(crate::grind::handles::sym(goal(m)), e2)?;
+                        let e2 = crate::sym::sym_m::share_common(
+                            crate::grind::handles::sym(goal(m)),
+                            e2,
+                        )?;
+                        crate::grind::internalize::internalize_impl(
+                            goal(m),
+                            e2.clone(),
+                            n_gen.add(&Nat::small(1)),
+                            LOption::none(),
+                        )?;
+                        if let Some(c2) = match_arg_q(goal(m), c1, p_arg, &e2)?.get().cloned() {
+                            push_choice(m, choice_update_gen(c2, &n_gen))?;
+                        }
+                    }
+                }
+            } else if let Some(k2) = crate::sym::arith::eval_num::entry_eval_nat_q(
+                crate::grind::handles::sym(goal(m)),
+                curr.clone(),
+            )?
+            .get()
+            .cloned()
+                && let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
+                    .get()
+                    .cloned()
+                && k2 >= *k
+            {
+                let e2 = crate::data::vocab::expr::mk_nat_lit(k2.sub(k));
+                let e2 = crate::sym::canon::sym_canon(crate::grind::handles::sym(goal(m)), e2)?;
+                let e2 = crate::sym::sym_m::share_common(crate::grind::handles::sym(goal(m)), e2)?;
+                crate::grind::internalize::internalize_impl(
+                    goal(m),
+                    e2.clone(),
+                    n_gen.add(&Nat::small(1)),
+                    LOption::none(),
+                )?;
+                if let Some(c2) = match_arg_q(goal(m), c1, p_arg, &e2)?.get().cloned() {
+                    push_choice(m, choice_update_gen(c2, &n_gen))?;
+                }
+            }
+        }
+        return Ok(());
+    }
     let mut curr = e.clone();
     loop {
         let n = get_enode(goal(m), &curr)?;
@@ -545,27 +673,35 @@ pub fn get_apps_of(g: &mut GoalM<'_>, p: &Expr) -> Res<LOption<List<Expr>>> {
         return Ok(LOption::none());
     }
     let key = crate::core::head_index::to_head_index(p.clone());
-    Ok(g.with_state(|goal| {
-        let map = goal.to_goal_state().app_map();
-        let h = crate::core::head_index::hash(&key);
-        slean_rt::containers::phash_map::raw::find_entry_aux(
-            &crate::grind::internalize::HeadIndexOps,
-            map,
-            h,
-            key.obj(),
-        )
-        .map(|(_, v)| LOption::some(List::<Expr>::cast_ref(v).clone()))
-        .unwrap_or_else(LOption::none)
-    }))
+    Ok(crate::grind::egraph_store::app_map_list(g, &key)
+        .flatten()
+        .map_or_else(LOption::none, LOption::some))
 }
 
 /// `processContinue c p` (private): a multi-pattern's next pattern matched against each
 /// application with its head.
 pub fn process_continue(m: &mut EMatchM<'_>, c: Choice, p: &Expr) -> Res<()> {
+    let max_generation = get_max_generation(m)?;
+    if let Some(max_gen_u32) = max_generation
+        .to_u64()
+        .map(|v| v.min(u32::MAX as u64) as u32)
+        && let Some(cands) =
+            crate::grind::egraph_store::ematch_continue_candidates(goal(m), p, max_gen_u32)
+    {
+        for (app, g_u32) in cands {
+            if let Some(c2) = match_args_prefix_q(goal(m), c.clone(), p, &app)?
+                .get()
+                .cloned()
+            {
+                let g_nat = Nat::from_u64(g_u32 as u64);
+                push_choice(m, choice_update_gen(c2, &g_nat))?;
+            }
+        }
+        return Ok(());
+    }
     let Some(apps) = get_apps_of(goal(m), p)?.get().cloned() else {
         return Ok(());
     };
-    let max_generation = get_max_generation(m)?;
     for app in apps.iter() {
         let n = get_enode(goal(m), app)?;
         if *n.generation() < max_generation
@@ -663,13 +799,46 @@ fn with_init_app<R>(
 /// `main p cnstrs` (private): the first pattern matched against each application with its head
 /// (modified since the last round when `useMT`), each match's choices processed.
 pub fn main(m: &mut EMatchM<'_>, p: &Expr, cnstrs: List<Cnstr>) -> Res<()> {
+    let use_mt = ctx(m).use_mt();
+    let gmt = goal(m).with_state(|goal| goal.to_goal_state().ematch().gmt().clone());
+    if let Some(gmt_u32) = gmt.to_u64().map(|v| v.min(u32::MAX as u64) as u32)
+        && let Some(cands) =
+            crate::grind::egraph_store::ematch_main_candidates(goal(m), p, use_mt, gmt_u32)
+    {
+        if cands.is_empty() {
+            return Ok(());
+        }
+        let num_params = ctx(m).thm().num_params().clone();
+        let assignment = replicate_unassigned(&num_params);
+        for (app, g_u32) in cands {
+            if check_max_instances_exceeded(goal(m))? {
+                return Ok(());
+            }
+            let gen0 = Nat::from_u64(g_u32 as u64);
+            let (cn, asg) = (cnstrs.clone(), assignment.clone());
+            with_init_app(m, &app, |m| {
+                let c0 = Choice::mk(
+                    cn,
+                    gen0,
+                    asg,
+                    slean_rt::containers::phash_map::raw::mk_empty_entries(),
+                );
+                if let Some(c) = match_args_prefix_q(goal(m), c0, p, &app)?.get().cloned() {
+                    m.inner_mut()
+                        .state()
+                        .update(|s| s.with_choice_stack(List::cons(c, List::nil())));
+                    process_choices(m)?;
+                }
+                Ok(())
+            })?;
+        }
+        return Ok(());
+    }
     let Some(apps) = get_apps_of(goal(m), p)?.get().cloned() else {
         return Ok(());
     };
     let num_params = ctx(m).thm().num_params().clone();
     let assignment = replicate_unassigned(&num_params);
-    let use_mt = ctx(m).use_mt();
-    let gmt = goal(m).with_state(|goal| goal.to_goal_state().ematch().gmt().clone());
     for app in apps.iter() {
         if check_max_instances_exceeded(goal(m))? {
             return Ok(());
@@ -713,6 +882,44 @@ pub fn match_eq_bwd_pat(m: &mut EMatchM<'_>, p: &Expr) -> Res<()> {
     let use_mt = ctx(m).use_mt();
     let gmt = goal(m).with_state(|goal| goal.to_goal_state().ematch().gmt().clone());
     let false_e = crate::sym::sym_m::get_false_expr(crate::grind::handles::sym(goal(m)))?;
+    if let Some(gmt_u32) = gmt.to_u64().map(|v| v.min(u32::MAX as u64) as u32)
+        && let Some(cands) =
+            crate::grind::egraph_store::ematch_bwd_eq_candidates(goal(m), &false_e, use_mt, gmt_u32)
+    {
+        for (expr, g_u32) in cands {
+            if check_max_instances_exceeded(goal(m))? {
+                return Ok(());
+            }
+            let (h, a) = crate::sym::expr_match::safe::spine(&expr);
+            if let Some([alpha, lhs, rhs]) =
+                crate::sym::expr_match::safe::app_of(&h, &a, EQ.get(), 3)
+            {
+                let (alpha, lhs, rhs) = (alpha.clone(), lhs.clone(), rhs.clone());
+                let c00 = Choice::mk(
+                    List::nil(),
+                    Nat::from_u64(g_u32 as u64),
+                    assignment.clone(),
+                    slean_rt::containers::phash_map::raw::mk_empty_entries(),
+                );
+                if let Some(c0) = match_arg_q(goal(m), c00, &p_alpha, &alpha)?.get().cloned() {
+                    for (l, r) in [(&lhs, &rhs), (&rhs, &lhs)] {
+                        let Some(c1) = match_arg_q(goal(m), c0.clone(), &p_lhs, l)?.get().cloned()
+                        else {
+                            continue;
+                        };
+                        let Some(c2) = match_arg_q(goal(m), c1, &p_rhs, r)?.get().cloned() else {
+                            continue;
+                        };
+                        m.inner_mut()
+                            .state()
+                            .update(|s| s.with_choice_stack(List::cons(c2, List::nil())));
+                        process_choices(m)?;
+                    }
+                }
+            }
+        }
+        return Ok(());
+    }
     let mut curr = false_e.clone();
     loop {
         if check_max_instances_exceeded(goal(m))? {

@@ -18,8 +18,45 @@ macro_rules! names {
             pub fn new(st: &mut impl TermsMut) -> Names {
                 Names { $($field: st.mk_name_from_dotted($s),)* }
             }
+
+            /// The names of the overlay `st`: those its base holds as the base's
+            /// ([`Names::of_base`]), the others interned into `st`.
+            pub fn of_local(st: &mut Local<'_>) -> Names {
+                let known = Names::of_base(st.base());
+                Names {
+                    $($field: if known.$field.0 & LOCAL_BIT == 0 {
+                        known.$field
+                    } else {
+                        st.mk_name_from_dotted($s)
+                    },)*
+                }
+            }
         }
     };
+}
+
+impl Names {
+    /// A new store holding the names (spec 014 FR58): kernels over it, and over its later
+    /// versions (thawed, grown and frozen again, which keeps every id), find them all in their
+    /// base.
+    pub fn new_store() -> Store {
+        let store = Store::new();
+        Names::new(&mut store.builder());
+        store
+    }
+
+    /// spec 014 FR58: the names as the frozen store `base` holds them (an overlay's id for one it
+    /// does not), looked up once per store ([`Frozen::memo`]): a kernel made for each
+    /// declaration (Lean's `addDecl`) or session copies them instead of interning its dotted
+    /// names again, 47 K instructions each time.
+    pub fn of_base(base: &Frozen) -> &Names {
+        let slot = base.memo().get_or_init(|| {
+            let mut l = base.local();
+            Box::new(Names::new(&mut l))
+        });
+        slot.downcast_ref::<Names>()
+            .expect("a frozen store's memo holds the kernel's names")
+    }
 }
 
 names! {
@@ -77,4 +114,57 @@ names! {
     q_ = "q",
     mk_ = "mk",
     ih_suffix = "_ih",
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 014 FR58: an overlay's names are the base's where the base holds them, looked up
+    /// once per frozen store, and interned into the overlay where it does not: the ids
+    /// interning every dotted name finds.
+    #[test]
+    fn an_overlay_s_names_are_the_ones_interning_finds() {
+        let store = Store::new();
+        {
+            let mut b = store.builder();
+            b.mk_name_from_dotted("Nat.add");
+            b.mk_name_from_dotted("Eq");
+        }
+        let frozen = store.freeze();
+        let (mut a, mut b) = (frozen.local(), frozen.local());
+        let copied = Names::of_local(&mut a);
+        let interned = Names::new(&mut b);
+        assert_eq!(copied.nat_add, interned.nat_add);
+        assert_eq!(copied.nat, interned.nat);
+        assert_eq!(copied.eq, interned.eq);
+        assert_eq!(copied.nat_add.0 & LOCAL_BIT, 0, "the base holds `Nat.add`");
+        assert_ne!(
+            copied.quot.0 & LOCAL_BIT,
+            0,
+            "the base does not hold `Quot`"
+        );
+        assert_eq!(a.name_to_string(copied.quot), "Quot");
+        assert_eq!(a.name_to_string(copied.quot_mk), "Quot.mk");
+        assert!(
+            std::ptr::eq(Names::of_base(&frozen), Names::of_base(&frozen)),
+            "looked up once per store"
+        );
+        // Thawed, grown with `Quot` and frozen again: the names looked up before stay, and the
+        // overlay's `Quot` is the store's now.
+        let nat_add = copied.nat_add;
+        drop((a, b));
+        let store = frozen.thaw().ok().expect("a heap store thaws");
+        let quot = store.builder().mk_name_from_dotted("Quot");
+        let frozen = store.freeze();
+        let mut c = frozen.local();
+        let again = Names::of_local(&mut c);
+        assert_eq!(again.quot, quot);
+        assert_eq!(again.nat_add, nat_add);
+        // A store made with the names holds them all.
+        let full = Names::new_store().freeze();
+        let names = Names::of_local(&mut full.local());
+        assert_eq!(names.quot.0 & LOCAL_BIT, 0);
+        assert_eq!(names.ih_suffix.0 & LOCAL_BIT, 0);
+    }
 }

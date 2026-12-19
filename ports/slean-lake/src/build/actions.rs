@@ -41,23 +41,20 @@ fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
     )
 }
 
-/// spec 031 FR66: `lean args` with `env` run by a worker, as `IO.Process.output` reports it; `None`
-/// when the module's `lean` must be spawned: no worker ran it, or its output is not UTF-8 (which
-/// `IO.Process.output` reports as an error, which the spawned `lean` then gives). On Unix no
-/// worker runs it: the spawned `lean` runs forked from the per-user fork server of the build's
-/// environment (spec 042 FR4), which outlives the build, so a later build's modules import what
-/// an earlier build's froze.
+/// spec 031 FR66, spec 044 FR1: `lean args` with `env` run as a session of a worker, as
+/// `IO.Process.output` reports it; `None` when the module's `lean` must be spawned (on Linux, a
+/// session of the per-user session server of the build's environment, spec 044 FR23): no worker
+/// ran it, or its
+/// output is not UTF-8 (which `IO.Process.output` reports as an error, which the spawned `lean` then
+/// gives).
 fn worker_output(
+    module: &str,
     lean: &str,
     args: &[String],
     env: &[(&str, String)],
-    closure: Option<&std::collections::BTreeSet<String>>,
 ) -> Option<lean_types::init::system::io::Output> {
     use lean_types::init::system::io::OutputApi as _;
-    if cfg!(unix) && std::env::var_os("SLEAN_INTERNAL_NO_FORK_SERVER").is_none() {
-        return None;
-    }
-    let ran = crate::build::lake_workers::run(lean, args, env, closure)?;
+    let ran = crate::build::lake_workers::run(module, lean, args, env)?;
     let stdout = String::from_utf8(ran.stdout).ok()?;
     let stderr = String::from_utf8(ran.stderr).ok()?;
     Some(lean_types::init::system::io::Output::mk(
@@ -65,6 +62,31 @@ fn worker_output(
         LString::new(&stdout),
         LString::new(&stderr),
     ))
+}
+
+/// spec 045 FR6: a module's setup without its import artifacts, as Lake's `--setup` file writes it
+/// (its module's pre-imports' setups: [`crate::build::lake_workers::schedule::PreImport::setup`]).
+fn setup_template(setup: &lean_types::lean::setup::ModuleSetup) -> String {
+    let c = setup.as_obj().ctor().expect("a ModuleSetup");
+    let fields: [Obj; 7] = std::array::from_fn(|i| {
+        if i == 3 {
+            crate::util::name::name_map_empty()
+        } else {
+            c.field(i).clone()
+        }
+    });
+    let without = Obj::new_ctor(0, fields, 1).u8(0, c.u8(0)).finish();
+    slean_lean::data::data::json::compress(module_setup_to_json(without))
+        .as_str()
+        .to_string()
+}
+
+/// spec 031 FR115: a module's name as the build's schedule knows it
+/// ([`crate::build::lake_workers::schedule`]).
+pub(crate) fn module_key(name: &lean_types::init::prelude::Name) -> String {
+    slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), false)
+        .as_str()
+        .to_string()
 }
 
 /// `SearchPath.toString`: the directories joined with the platform's separator.
@@ -227,6 +249,14 @@ pub fn compile_exe(
         let mut raw = vec!["-o".to_string(), s(&bin)];
         raw.extend(link_args.iter().map(|a| a.as_str().to_string()));
         let planned = slean_ir::exe_link::plan(&raw).map_err(|e| log.error(&e))?;
+        // spec 017 DEC-10: on Linux the toolchain's `ld.lld` links it, as its C compiler runs it.
+        if let Some(argv) =
+            slean_ir::exe_link::lld_link(std::path::Path::new(&s(&linker)), &planned)
+        {
+            let args = mk_args_in(log, &bin, argv[1..].iter().map(String::as_str))?;
+            let args = spawn(&argv[0], args, deployment_env(&ver));
+            return unit(proc_in(log, &args, false, &LOption::none()));
+        }
         let mut args = planned[..2].to_vec();
         args.extend(mk_args_in(
             log,
@@ -390,12 +420,20 @@ pub fn compile_lean_module(
         // spec 017 FR45: in native mode `lean` writes the module as its own `.slean` (all its parts),
         // in place of the `.olean` files, which are removed (`lean` reads a module's own `.slean`
         // only when its `.olean` does not exist).
+        let native = matches!(art(1), Some(_) if crate::build::native_slean::enabled());
         match art(1) {
-            Some(o) if crate::build::native_slean::enabled() => {
+            Some(o) if native => {
                 for f in crate::build::native_slean::olean_files(&o) {
+                    // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60)
+                    // is cleared there.
+                    if slean_pack::lake_traces::clear(&f) {
+                        continue;
+                    }
+                    crate::plan::obs::mutate("remove", std::path::Path::new(&f));
                     let _ = std::fs::remove_file(f);
                 }
                 let out = crate::build::native_slean::output_file(&o);
+                crate::build::local_pack::note_module_built(std::path::Path::new(&s(&out)));
                 create_parent_dirs(log, &out)?;
                 args.push("-o".to_string());
                 args.push(s(&out));
@@ -409,7 +447,9 @@ pub fn compile_lean_module(
             let opts = lean_options_to_options(sc.field(6).clone());
             bool_option(&opts, POSTPONE_COMPILE.get())
         };
-        if !postpone {
+        // spec 017 FR63 (DEC-10 slice 3): in native mode a module's build writes no C; a target
+        // that compiles C has it written on its own (`build_c_only`).
+        if !postpone && !native {
             out_arg(log, &mut args, 7, "-c")?;
         }
         out_arg(log, &mut args, 8, "-b")?;
@@ -417,11 +457,39 @@ pub fn compile_lean_module(
         let json = module_setup_to_json(setup.as_obj().clone());
         let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
         log.io(slean_init::system::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
-        // spec 031 FR66: the package modules it imports (`importArts`), which choose its worker.
-        let closure: Option<std::collections::BTreeSet<String>> =
-            serde_json::from_str::<serde_json::Value>(text.as_str())
-                .ok()
-                .and_then(|v| Some(v.get("importArts")?.as_object()?.keys().cloned().collect()));
+        // spec 043 FR8: the module's elaboration snapshot, loaded when one saved after the last
+        // build with the same imports is there.
+        // Built before: its build trace is there (Lake rewrites it once this build succeeds).
+        let rebuilt = art(1).is_some_and(|o| {
+            let trace = std::path::Path::new(&s(&o)).with_extension("trace");
+            slean_pack::lake_traces::get(&trace).is_some() || trace.exists()
+        });
+        // Lake's arguments for `lean` (`moreLeanArgs`, a lint's options): what the snapshot's run
+        // saw too.
+        let lean_args_v: Vec<String> = lean_args.iter().map(|a| a.as_str().to_string()).collect();
+        let incr = incr_snapshot_dir(
+            &s(&lean),
+            &s(&lean_file),
+            text.as_str(),
+            &lean_args_v,
+            rebuilt,
+        );
+        // The foreground build only loads (the save, about 40% of a module's elaboration, runs
+        // in the background after it, `refresh_incr_snapshot`), the current slot even while a
+        // background save runs: that one writes the other slot.
+        if let Some(dir) = &incr
+            && let Some(snap) = current_incr_snapshot(dir)
+        {
+            // Used now: another build's trim (its share of the budget) spares an entry used in
+            // the last ten minutes (`lru::YOUNG`).
+            if let Ok(f) = std::fs::OpenOptions::new()
+                .write(true)
+                .open(dir.join("current"))
+            {
+                let _ = f.set_modified(std::time::SystemTime::now());
+            }
+            args.push(format!("--incr-load={}", snap.display()));
+        }
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());
@@ -442,19 +510,52 @@ pub fn compile_lean_module(
             if let Some(f) = &natives_env {
                 env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
             }
+            // spec 031 FR105: the run records what it observes of the workspace, for the choice
+            // to share the module with the package's other checkouts (a record left by an earlier
+            // run removed first).
+            if let Some(root) = crate::build::path_free::observing() {
+                let _ = std::fs::remove_file(slean_rt::observe::result_file(
+                    std::path::Path::new(&root),
+                    std::path::Path::new(s(&lean_file).as_str()),
+                ));
+                env.push((slean_rt::observe::VAR, root));
+            }
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.
-            let out = match worker_output(&s(&lean), &args, &env, closure.as_ref()) {
-                Some(out) => {
-                    log.push(
-                        crate::util::elog::TRACE,
-                        &crate::util::proc::cmd_log(&spawn_args),
-                    );
-                    out
+            // spec 043 FR8: a run that loads a snapshot takes its imports from it, not from a
+            // worker's (a worker's would be loaded again beside them).
+            let loads = args.iter().any(|a| a.starts_with("--incr-load="));
+            let me = module_key(lean_types::init::prelude::Name::cast_ref(
+                setup.as_obj().ctor().expect("a ModuleSetup").field(0),
+            ));
+            // spec 031 FR115: its process slot goes first to the module the longest chain of
+            // the build's modules waits on.
+            let priority = crate::build::lake_workers::schedule::priority(&me);
+            // spec 045 FR6: the modules left waiting on this one alone import ahead.
+            for p in crate::build::lake_workers::schedule::note_started(&me, setup_template(&setup))
+            {
+                crate::build::lake_workers::pre_import(p);
+            }
+            let out = crate::build::lake_workers::schedule::with_priority(priority, || {
+                let worker = if loads {
+                    None
+                } else {
+                    worker_output(&me, &s(&lean), &args, &env)
+                };
+                match worker {
+                    Some(out) => {
+                        log.push(
+                            crate::util::elog::TRACE,
+                            &crate::util::proc::cmd_log(&spawn_args),
+                        );
+                        Ok(out)
+                    }
+                    None => {
+                        crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())
+                    }
                 }
-                None => crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())?,
-            };
+            })?;
             use lean_types::init::system::io::OutputApi;
             let out_log_pos = log.pos();
             let stdout = out.stdout().as_str().to_string();
@@ -509,8 +610,24 @@ pub fn compile_lean_module(
                 Ok(Obj::boxed(0))
             }
         });
-        if let Some(f) = &natives_file {
-            let _ = std::fs::remove_file(f);
+        if let Some(dir) = &incr
+            && ran.is_ok()
+            && natives_file.is_none()
+        {
+            // The setup as this build had it: Lake rewrites the module's setup file for its next
+            // build of the module (another lint, other options) while the save may still start.
+            let setup_copy = dir.join("setup.json");
+            if std::fs::write(&setup_copy, text.as_str()).is_ok() {
+                refresh_incr_snapshot(
+                    dir,
+                    &s(&lean),
+                    &s(&lean_file),
+                    &setup_copy.display().to_string(),
+                    &lean_args_v,
+                    &search_path(&lean_path),
+                );
+            }
+            trim_incr_snapshots(dir);
         }
         ran?;
         if postpone && let (Some(ir_file), Some(c_file)) = (art(6), art(7)) {
@@ -530,6 +647,190 @@ pub fn compile_lean_module(
         }
         Ok(Obj::boxed(0))
     })
+}
+
+/// spec 043 FR8: the module's current snapshot in `dir`: the slot (`a` or `b`) its `current` file
+/// names, when that slot's three files are all there.
+fn current_incr_snapshot(dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    let slot = std::fs::read_to_string(dir.join("current")).ok()?;
+    let slot = slot.trim();
+    if slot != "a" && slot != "b" {
+        return None;
+    }
+    let snap = dir.join(format!("{slot}.incr"));
+    let complete = ["", ".deps", ".seal"].iter().all(|ext| {
+        let mut p = snap.clone().into_os_string();
+        p.push(ext);
+        std::path::Path::new(&p).exists()
+    });
+    complete.then_some(snap)
+}
+
+/// Whether the background save Lake last started for `dir` still runs (its process, by the id it
+/// left, is a `lean` saving there; where `/proc` cannot tell, it is taken as done).
+fn refresh_running(dir: &std::path::Path) -> bool {
+    let Ok(pid) = std::fs::read_to_string(dir.join("refresh.pid")) else {
+        return false;
+    };
+    let Ok(cmdline) = std::fs::read(format!("/proc/{}/cmdline", pid.trim())) else {
+        return false;
+    };
+    let needle = format!("--incr-save={}", dir.display());
+    String::from_utf8_lossy(&cmdline)
+        .split('\0')
+        .any(|a| a.starts_with(&needle))
+}
+
+/// spec 043 FR8: starts, detached, a `lean` that elaborates the module's text as it is now and
+/// saves its snapshot into the slot `current` does not name, then names that slot current
+/// (`SLEAN_INTERNAL_INCR_PUBLISH`): the next build loads a snapshot of the last text built, never
+/// one being written. None while the last one still runs (it writes that slot; its snapshot is of
+/// an older text, which the next build's edit is computed against).
+fn refresh_incr_snapshot(
+    dir: &std::path::Path,
+    lean: &str,
+    lean_file: &str,
+    setup_file: &str,
+    lean_args: &[String],
+    lean_path: &str,
+) {
+    if refresh_running(dir) {
+        return;
+    }
+    let current = std::fs::read_to_string(dir.join("current")).unwrap_or_default();
+    let slot = if current.trim() == "a" { "b" } else { "a" };
+    let snap = dir.join(format!("{slot}.incr"));
+    let mut cmd = std::process::Command::new(lean);
+    cmd.args(lean_args)
+        .arg(lean_file)
+        .arg("--setup")
+        .arg(setup_file)
+        .arg(format!("--incr-save={}", snap.display()))
+        .env("LEAN_PATH", lean_path)
+        .env(
+            "SLEAN_INTERNAL_INCR_PUBLISH",
+            format!("{}:{slot}", dir.join("current").display()),
+        )
+        // Not through a session server, whose sessions it would hold up (perf-corpus-lake: the next
+        // module 0.55 s -> 1.0-3.6 s); it lowers its own priority to the lowest (slean-driver's
+        // main, on `SLEAN_INTERNAL_INCR_PUBLISH`): the build comes first.
+        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        cmd.process_group(0);
+    }
+    if let Ok(child) = cmd.spawn() {
+        let _ = std::fs::write(dir.join("refresh.pid"), child.id().to_string());
+    }
+}
+
+/// spec 043 FR8: the cache directory of the elaboration snapshot of the module `lean_file`
+/// (`$XDG_CACHE_HOME/slean/incr/<file>-<imports>/`, kept under its share of the caches' budget,
+/// spec 007 FR9), when the file is the workspace's own (not under `.lake/packages/`), was built
+/// before (`rebuilt`: an edit; a first build saves nothing) and the build is not a CI job's.
+/// Its name holds what the snapshot's run saw: the `lean` binary, Lake's arguments for it, the
+/// module's setup (its options, its imports' files) and each import's build trace (its inputs' hash, its
+/// own imports' included, and its outputs' hashes), so a build whose imports changed finds no
+/// snapshot (Lean's `--incr-load` reuses the loaded imports as they were). `None` when a trace is
+/// missing.
+fn incr_snapshot_dir(
+    lean: &str,
+    lean_file: &str,
+    setup_text: &str,
+    lean_args: &[String],
+    rebuilt: bool,
+) -> Option<std::path::PathBuf> {
+    // A CI job's build (`CI` set, as CI services set it) leaves no process behind it.
+    if !rebuilt || lean_file.contains("/.lake/packages/") || std::env::var_os("CI").is_some() {
+        return None;
+    }
+    let root = slean_base::cache_dir("incr")?;
+    let mut fp = Fnv::new();
+    let meta = std::fs::metadata(lean).ok()?;
+    fp.feed(lean.as_bytes());
+    fp.feed(&meta.len().to_le_bytes());
+    let mtime = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    fp.feed(&mtime.as_nanos().to_le_bytes());
+    fp.feed(setup_text.as_bytes());
+    for a in lean_args {
+        fp.feed(a.as_bytes());
+    }
+    let setup: serde_json::Value = serde_json::from_str(setup_text).ok()?;
+    let mut imports: Vec<(&String, &serde_json::Value)> =
+        setup.get("importArts")?.as_object()?.iter().collect();
+    imports.sort_by(|a, b| a.0.cmp(b.0));
+    fn first_path(v: &serde_json::Value) -> Option<&str> {
+        match v {
+            serde_json::Value::String(s) => Some(s),
+            serde_json::Value::Array(a) => a.iter().find_map(first_path),
+            serde_json::Value::Object(o) => o.values().find_map(first_path),
+            _ => None,
+        }
+    }
+    for (module, arts) in imports {
+        let trace = std::path::Path::new(first_path(arts)?).with_extension("trace");
+        // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
+        let bytes = match slean_pack::lake_traces::get(&trace) {
+            Some(r) => r.data,
+            None => std::fs::read(trace).ok()?,
+        };
+        let t: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+        fp.feed(module.as_bytes());
+        fp.feed(t.get("depHash")?.to_string().as_bytes());
+        fp.feed(t.get("outputs")?.to_string().as_bytes());
+    }
+    let mut file = Fnv::new();
+    file.feed(
+        std::fs::canonicalize(lean_file)
+            .ok()?
+            .to_string_lossy()
+            .as_bytes(),
+    );
+    let dir = root.join(format!("{:016x}-{:016x}", file.0, fp.0));
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
+}
+
+/// The snapshots' cache under its budget, least recently used first, `keep` (the one just saved)
+/// spared: `SLEAN_TUNE=incr-max-bytes`, else its share of the caches' budget (spec 007 FR9: the
+/// import images' 8 parts, 2 GiB of the default 25).
+fn trim_incr_snapshots(keep: &std::path::Path) {
+    let Some(root) = slean_base::cache_dir("incr") else {
+        return;
+    };
+    let budget = slean_base::tune::<u64>("incr-max-bytes")
+        .unwrap_or_else(|| slean_base::lru::budget("incr"));
+    let entries = slean_base::lru::entries(&root);
+    let young = std::time::SystemTime::now() - slean_base::lru::YOUNG;
+    for e in slean_base::lru::over_budget(&entries, budget, young, &[keep]) {
+        let _ = std::fs::remove_dir_all(&e.path);
+    }
+}
+
+/// FNV-1a, 64 bits: a cache key stable across runs and toolchains.
+struct Fnv(u64);
+
+impl Fnv {
+    fn new() -> Fnv {
+        Fnv(0xcbf2_9ce4_8422_2325)
+    }
+    fn feed(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.0 ^= u64::from(*b);
+            self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        // A separator, so that consecutive feeds do not run together.
+        self.0 ^= 0xff;
+        self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
+    }
 }
 
 /// `{msg with fileName}`: a `SerialMessage` holds its `BaseMessage String` (whose field 0 is

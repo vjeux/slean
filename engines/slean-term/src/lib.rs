@@ -38,7 +38,7 @@
 //!
 //! Memory safety (SAFETY.md, spec 003 FR2): a tier-1 crate with an `unsafe` budget
 //! (`cargo xtask unsafe-report --check`). Its `unsafe` is the store's own memory: chunk
-//! allocation and reads, the contiguous expression block, mapped files, and the boxed
+//! allocation and reads, the contiguous expression block, expression rows read in place, and the boxed
 //! entries the store owns; every block states its invariant in a `SAFETY:` comment.
 
 #![warn(missing_docs)]
@@ -46,33 +46,40 @@
 
 mod bulk;
 mod chunked;
-mod compact;
+mod cold;
 pub mod decl;
+mod eqv_memo;
 pub mod hash;
 mod ids;
+mod idtable;
 mod local;
 mod mapped;
 mod mdata;
 mod node;
+pub mod rows;
+pub mod rows_v2;
 mod store;
+mod subst_memo;
 mod terms;
 
 pub use bulk::{BulkExprs, BulkWriter, Held, RawExpr};
-pub use compact::compact_to_bytes;
+pub use eqv_memo::EqvMemo;
 pub use ids::*;
-pub use local::Local;
+pub use idtable::IdTable;
+pub use local::{Local, LocalParts};
 pub use mapped::{Backing, TermCounts};
 pub use mdata::{
     ContentHashes, DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode,
     kvmap_hash, syntax_hash,
 };
 pub use node::{
-    ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
+    Cold, ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
     LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView, NodeEnv,
-    SUPPORT_MAX_RANGE,
+    SUPPORT_MAX_RANGE, Shape,
 };
 pub use num_bigint::BigUint;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
+pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};
 
 #[cfg(test)]

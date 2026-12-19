@@ -382,6 +382,15 @@ pub fn instantiate_prime(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> R
     if !progress {
         return call(m, &kna, goal);
     }
+    if saved.is_none() {
+        // Not tracing: drop the pre-round `goal` before invoking `kp` so `goal2` stays exclusive.
+        drop(goal);
+        let r = call(m, &kp, goal2)?;
+        return match r.view() {
+            ActionResultView::Closed { .. } => Ok(ActionResult::closed(List::nil())),
+            _ => Ok(r),
+        };
+    }
     let r = call(m, &kp, goal2)?;
     let ActionResultView::Closed { seq } = r.view() else {
         return Ok(r);

@@ -38,8 +38,6 @@ lean_obj::import! {
     fn enable_initializers_execution() -> Obj = "lean_enable_initializer_execution";
     /// `Lean.importModules`
     fn import_modules(imports: Obj, opts: Obj, trust: u32, plugins: Obj, leak_env: u8, load_exts: u8, level: u8, arts: Obj) -> Result<Obj, IoError> = "l_Lean_importModules";
-    /// `Lake.DNameMap.empty`
-    fn empty_name_map(e: Obj) -> Obj = "l_Lake_DNameMap_empty";
     /// `System.FilePath.fileName`
     fn file_name(p: FilePath) -> Obj = "l_System_FilePath_fileName";
     /// `System.FilePath.withExtension`
@@ -343,13 +341,12 @@ fn import_modules_using_cache_obj(
     {
         return Ok(field(p, 1).clone());
     }
-    // spec 031 FR61: Lean's frontend first (spec 031 FR85's deferred initializers): an image holds
-    // the builtin registrations as they stood when it was saved, with the frontend initialized.
+    // spec 031 FR61: Lean's frontend first (spec 031 FR85's deferred initializers).
     crate::lake_main::ensure_frontend();
     enable_initializers_execution();
     // spec 031 FR61: the environment stays in the cache until the process exits, so it is imported
-    // persistent (`leakEnv`), through slean's import images (spec 011): a configuration's imports
-    // (`import Lake`, `lakefile.olean`'s) are mapped back from the image an earlier `lake` saved.
+    // persistent (`leakEnv`), through slean's environment loader (spec 011): a configuration's
+    // imports (`import Lake`, `lakefile.olean`'s) kept for the process's later ones.
     let env = slean_lean::elab::import::import_modules_persistent(
         LArray::from_obj(imports.clone().into_obj()),
         lean_types::lean::data::options::Options::from_obj(opts),

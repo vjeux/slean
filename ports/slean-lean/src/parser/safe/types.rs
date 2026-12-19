@@ -48,17 +48,30 @@ pub fn input_at_end(c: &InputContext, p: usize) -> bool {
 }
 
 /// `c.get p`: the character at `p`, `'A'` at an invalid position.
+#[inline]
 pub fn input_get(c: &InputContext, p: usize) -> u32 {
+    let bytes = c.input_string().as_bytes();
+    if p < bytes.len() {
+        let b = bytes[p];
+        if b < 0x80 {
+            return b as u32;
+        }
+    }
     slean_rt::string::utf8_get(c.input_string(), &Nat::small(p))
 }
 
 /// `c.next p`.
+#[inline]
 pub fn input_next(c: &InputContext, p: usize) -> usize {
     let s = c.input_string().as_bytes();
     if p >= s.len() {
         return p + 1;
     }
-    p + slean_rt::string::utf8_width(s[p]).max(1)
+    let b = s[p];
+    if b < 0x80 {
+        return p + 1;
+    }
+    p + slean_rt::string::utf8_width(b).max(1)
 }
 
 /// `c.prev p`.
@@ -329,6 +342,16 @@ pub fn set_pos(s: ParserState, p: usize) -> ParserState {
 /// `s.pushSyntax n`.
 pub fn push_syntax(s: ParserState, n: Syntax) -> ParserState {
     modify_stack(s, |st| stack_push(st, n))
+}
+
+/// `{ s.pushSyntax n with pos := stop_pos }` in a single `ParserState` update.
+#[inline]
+pub fn push_syntax_and_set_pos(s: ParserState, n: Syntax, stop_pos: PosRaw) -> ParserState {
+    update(s, |m| {
+        let st = take_stack(m);
+        m.set(STX_STACK_FIELD, stack_push(st, n).into_obj());
+        m.set(POS_FIELD, stop_pos.into_obj());
+    })
 }
 
 /// `s.popSyntax`.

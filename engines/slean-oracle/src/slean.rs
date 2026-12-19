@@ -26,8 +26,8 @@ pub struct Slean {
     /// binary and environment are reused only for them.
     pub id: H,
     /// Hash of the binary and its `lake` alone: what a toolchain directory holding them depends on
-    /// (one per binary, whatever the environment, so programs that key caches on their own path,
-    /// like import images, see the same binary in every pass).
+    /// (one per binary, whatever the environment, so programs that key caches on their own path
+    /// see the same binary in every pass).
     pub bin_id: H,
     /// Extra environment of every slean process (`--slean-env`, e.g. a mode switch).
     pub env: Vec<(String, String)>,
@@ -186,7 +186,7 @@ impl Slean {
 /// How many environment variables of their own both sides get: slean its `SLEAN_*` switches
 /// plus padding, the reference padding only. Code that reads the whole environment charges
 /// heartbeats per variable, so the counts must match; a fixed count also keeps the reference's
-/// results (whose key includes it) valid across slean environments (variants, `--rust`, images).
+/// results (whose key includes it) valid across slean environments (variants, `--rust`).
 pub const ENV_SLOTS: usize = 24;
 
 /// spec 040 FR54: the variables every slean run of the oracle gets unless `--slean-env` (or the
@@ -194,8 +194,14 @@ pub const ENV_SLOTS: usize = 24;
 /// by default in batch builds), so that every parity run elaborates from scratch and a cached
 /// proof never stands in for one the run would build; and the CDN off (`SLEAN_CDN=0`; spec 006
 /// FR9, spec 035 DEC-15 turn it on by default), so that no run fetches objects over the network
-/// and every run builds what it checks (the coordinator, Dec 13).
-pub const PARITY_DEFAULTS: &[(&str, &str)] = &[("SLEAN_CDN", "0"), ("SLEAN_PROOF_CACHE", "0")];
+/// and every run builds what it checks (the coordinator, Dec 13); and Lake's sharing of modules
+/// across checkouts off (`SLEAN_LAKE_SHARE=0`; spec 031 FR105 turns it on by default), so that a
+/// test's build restores no module another test's built, and prints what stock Lake prints.
+pub const PARITY_DEFAULTS: &[(&str, &str)] = &[
+    ("SLEAN_CDN", "0"),
+    ("SLEAN_PROOF_CACHE", "0"),
+    ("SLEAN_LAKE_SHARE", "0"),
+];
 
 /// The padding variables a side with `own` variables of its own gets (at least 0).
 pub fn padding_slots(own: usize) -> usize {
@@ -334,14 +340,14 @@ mod tests {
         assert!(
             crate::corpus::item_slean_env("tests/lean/simp/simp_arena_rejects.lean").is_empty()
         );
-        // spec 040 FR53: the items asserting `.olean` files also get SLEAN_OLEAN=1.
+        // spec 040 FR53: the items asserting `.olean` files also get SLEAN_PACK=0.
         assert_eq!(
             crate::corpus::item_slean_env("tests/lake/tests/copyDep"),
-            &[("SLEAN_TUNE", "precompile=clang"), ("SLEAN_OLEAN", "1")]
+            &[("SLEAN_TUNE", "precompile=clang"), ("SLEAN_PACK", "0")]
         );
         assert_eq!(
             crate::corpus::item_slean_env("tests/pkg/rebuild"),
-            &[("SLEAN_OLEAN", "1")]
+            &[("SLEAN_PACK", "0")]
         );
         let spec = sl.apply_with(crate::process::Spec::new(&bin, &dir), extra);
         let own: Vec<_> = spec
@@ -394,115 +400,5 @@ mod tests {
                 .contains("without a reason")
         );
         assert_eq!(decline_reason(Some(2), "error: x", true), None);
-    }
-}
-
-/// The import-image cache a slean environment uses, when images are on: its directory (the
-/// `images` cache of the environment's `XDG_CACHE_HOME`), the images it holds (count and bytes)
-/// and the import sets it has only marked as seen once (a second miss saves an image). `None`
-/// when images are off or the environment sets no cache home of its own.
-pub fn image_cache_state(env: &[(String, String)]) -> Option<(PathBuf, usize, u64, usize)> {
-    if env.iter().any(|(k, v)| k == "SLEAN_IMAGES" && v == "0") {
-        return None;
-    }
-    let home = PathBuf::from(&env.iter().find(|(k, _)| k == "XDG_CACHE_HOME")?.1);
-    // slean-config's `cache_dir_in(home, "images")`.
-    let dir = home.join("slean").join("images");
-    let (mut images, mut bytes, mut seen) = (0, 0, 0);
-    if let Ok(rd) = std::fs::read_dir(&dir) {
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().to_string();
-            if name.ends_with(".seen") {
-                seen += 1;
-            } else if let Ok(m) = e.metadata()
-                && m.is_file()
-            {
-                images += 1;
-                bytes += m.len();
-            }
-        }
-    }
-    Some((dir, images, bytes, seen))
-}
-
-/// One line describing an image cache's state.
-pub fn image_cache_line(state: &(PathBuf, usize, u64, usize)) -> String {
-    format!(
-        "{} image(s), {:.1} GB, {} import set(s) seen once",
-        state.1,
-        state.2 as f64 / 1e9,
-        state.3
-    )
-}
-
-/// spec 040 FR17: the image log events that are hits: `hit`, and `fast-hit`, the mapped fast
-/// path's (olean/db and runtime, Dec 15: the image check read a fast hit as a miss).
-pub const HIT_EVENTS: &[&str] = &["hit", "fast-hit"];
-
-/// What one item's image logs show across `--images`' saving and loading passes (spec 040
-/// FR17): its saves, its hits, the misses on a key it saved (the image was evicted at the
-/// cache's size cap before the loading pass), and a problem: a miss on a key the saving pass
-/// didn't save (the key changed between identical runs) or a rejected image.
-#[derive(Debug, Default, PartialEq)]
-pub struct ImageOutcome {
-    pub saved: usize,
-    pub hits: usize,
-    pub evicted: usize,
-    pub problem: Option<String>,
-}
-
-/// Reads one item's image log (SLEAN_LOG=image) of the saving pass and of the loading pass (lines
-/// `save|hit|miss|reject <key> …`).
-pub fn image_outcome(save_log: &str, hit_log: &str) -> ImageOutcome {
-    let key_of = |l: &str, ev: &str| -> Option<String> {
-        let mut w = l.split(' ');
-        (w.next() == Some(ev)).then(|| w.next().unwrap_or("").to_string())
-    };
-    let saved: Vec<String> = save_log.lines().filter_map(|l| key_of(l, "save")).collect();
-    let mut o = ImageOutcome {
-        saved: saved.len(),
-        ..Default::default()
-    };
-    for l in hit_log.lines() {
-        if HIT_EVENTS.iter().any(|ev| key_of(l, ev).is_some()) {
-            o.hits += 1;
-        } else if let Some(k) = key_of(l, "miss") {
-            if saved.contains(&k) {
-                o.evicted += 1;
-            } else if !saved.is_empty() && o.problem.is_none() {
-                o.problem = Some(format!(
-                    "the loading pass missed key {k}, which the saving pass didn't save ({})",
-                    saved.join(", ")
-                ));
-            }
-        } else if key_of(l, "reject").is_some() && o.problem.is_none() {
-            o.problem = Some(format!("rejected: {l}"));
-        }
-    }
-    o
-}
-
-#[cfg(test)]
-mod image_outcome_tests {
-    use super::*;
-
-    /// spec 040 FR17: a loading-pass miss on the key the saving pass saved is an eviction at the
-    /// cache's size cap (Mathlib's 8,713 import sets don't fit 20 GiB), not a failure; a miss on
-    /// another key (the key changed between identical runs) or a rejection is.
-    #[test]
-    fn image_misses_after_eviction_are_told_from_key_changes() {
-        let save = "miss aaa 10\nsave aaa 10\n";
-        assert_eq!(image_outcome(save, "hit aaa 11\n").hits, 1);
-        assert_eq!(image_outcome(save, "fast-hit aaa 11\n").hits, 1);
-        let evicted = image_outcome(save, "miss aaa 12\nsave aaa 12\n");
-        assert_eq!(
-            (evicted.hits, evicted.evicted, evicted.problem),
-            (0, 1, None)
-        );
-        let changed = image_outcome(save, "miss bbb 12\nsave bbb 12\n");
-        assert!(changed.problem.unwrap().contains("bbb"));
-        let rejected = image_outcome(save, "reject aaa stale\n");
-        assert!(rejected.problem.unwrap().contains("rejected"));
-        assert_eq!(image_outcome("", "miss ccc 1\n").problem, None);
     }
 }

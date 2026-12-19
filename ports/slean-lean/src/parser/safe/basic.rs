@@ -1047,50 +1047,55 @@ pub fn finish_comment_block(
 }
 
 /// `whitespace c s`: consumes whitespace and comments.
+/// `whitespace c s`: skips spaces, newlines, `--` line comments and nested `/- ... -/` block
+/// comments, rejecting tabs and isolated carriage returns.
 pub fn whitespace(c: &ParserContext, s: ParserState) -> ParserState {
-    let x = cx(c);
+    let ic = input_of(c);
+    let x = Ctx(ic);
+    let bytes = ic.input_string().as_bytes();
+    let end = pos_usize(ic.end_pos()).min(bytes.len());
     let mut i = state_pos(&s);
     let start = i;
     let mut s = s;
     loop {
-        if x.at_end(i) {
+        // Fast ASCII scan over spaces, newlines, and `-- ... \n` line comments.
+        while i < end {
+            match bytes[i] {
+                b' ' | b'\n' => i += 1,
+                b'-' if i + 1 < end && bytes[i + 1] == b'-' => {
+                    i += 2;
+                    while i < end && bytes[i] != b'\n' {
+                        i += 1;
+                    }
+                }
+                _ => break,
+            }
+        }
+        if i >= end {
             break;
         }
-        let curr = x.get(i);
-        if curr == b'\t' as u32 {
-            return mk_unexpected_error(
-                set_pos(s, i),
-                LString::new("tabs are not allowed; please configure your editor to expand them"),
-                List::nil(),
-                false,
-            );
-        } else if curr == b'\r' as u32 {
-            return mk_unexpected_error(
-                set_pos(s, i),
-                LString::new("isolated carriage returns are not allowed"),
-                List::nil(),
-                false,
-            );
-        } else if is_whitespace(curr) {
-            i = x.next(i);
-        } else if curr == b'-' as u32 {
-            let j = x.next(i);
-            if x.get(j) == b'-' as u32 {
-                // `--` line comment: up to the newline, then more whitespace
-                let mut k = x.next(j);
-                while !x.at_end(k) && x.get(k) != b'\n' as u32 {
-                    k = x.next(k);
-                }
-                i = k;
-            } else {
-                break;
-            }
-        } else if curr == b'/' as u32 {
-            let j = x.next(i);
-            if x.get(j) == b'-' as u32 {
-                let k = x.next(j);
-                let curr = x.get(k);
-                if curr == b'-' as u32 || curr == b'!' as u32 {
+        let b = bytes[i];
+        if b < 0x80 {
+            if b == b'\t' {
+                return mk_unexpected_error(
+                    set_pos(s, i),
+                    LString::new(
+                        "tabs are not allowed; please configure your editor to expand them",
+                    ),
+                    List::nil(),
+                    false,
+                );
+            } else if b == b'\r' {
+                return mk_unexpected_error(
+                    set_pos(s, i),
+                    LString::new("isolated carriage returns are not allowed"),
+                    List::nil(),
+                    false,
+                );
+            } else if b == b'/' && i + 1 < end && bytes[i + 1] == b'-' {
+                let k = i + 2;
+                let curr = if k < end { bytes[k] } else { b'A' };
+                if curr == b'-' || curr == b'!' {
                     break; // "/--" and "/-!" doc comment are actual tokens
                 }
                 s = finish_comment_block(false, 1, c, set_pos(s, x.next(k)));
@@ -1102,7 +1107,12 @@ pub fn whitespace(c: &ParserContext, s: ParserState) -> ParserState {
                 break;
             }
         } else {
-            break;
+            let curr = x.get(i);
+            if is_whitespace(curr) {
+                i = x.next(i);
+            } else {
+                break;
+            }
         }
     }
     if i == start { s } else { set_pos(s, i) }
@@ -1892,11 +1902,11 @@ fn token_fn_aux(c: &ParserContext, s: ParserState) -> ParserState {
     } else {
         let ic = input_of(c);
         let tk: lean_types::Option<lean_obj::LString> =
-            lean_obj::retype(crate::data::data::trie::match_prefix(
-                ic.input_string(),
+            lean_obj::retype(crate::data::data::trie::match_prefix_bytes(
+                ic.input_string().as_bytes(),
                 lean_obj::retype_ref(c.to_parser_context_core().tokens()),
-                pos(i),
-                ic.end_pos().byte_idx(),
+                i,
+                pos_usize(ic.end_pos()),
             ));
         ident_fn_aux(i, &tk, Name::anonymous(), true, c, s)
     }
@@ -1924,10 +1934,12 @@ pub fn token_fn(expected: &List<LString>, c: &ParserContext, s: ParserState) -> 
     if cx(c).at_end(i) {
         return mk_eoi_error(s, expected.clone());
     }
-    let tkc = s.cache().token_cache().clone();
-    if pos_usize(tkc.start_pos()) == i {
-        let s = push_syntax(s, tkc.token().clone());
-        s.with_pos(tkc.stop_pos().clone())
+    let hit = {
+        let tkc = s.cache().token_cache();
+        (pos_usize(tkc.start_pos()) == i).then(|| (tkc.token().clone(), tkc.stop_pos().clone()))
+    };
+    if let Some((tok, stop_pos)) = hit {
+        push_syntax_and_set_pos(s, tok, stop_pos)
     } else {
         let s = token_fn_aux(c, s);
         update_token_cache(i, s)
@@ -1952,9 +1964,12 @@ pub fn peek_token_aux(
 
 /// `peekToken c s`.
 pub fn peek_token(c: &ParserContext, s: ParserState) -> (ParserState, Result<Syntax, ParserState>) {
-    let tkc = s.cache().token_cache().clone();
-    if pos_usize(tkc.start_pos()) == state_pos(&s) {
-        (s, Ok(tkc.token().clone()))
+    let hit = {
+        let tkc = s.cache().token_cache();
+        (pos_usize(tkc.start_pos()) == state_pos(&s)).then(|| tkc.token().clone())
+    };
+    if let Some(tok) = hit {
+        (s, Ok(tok))
     } else {
         peek_token_aux(c, s)
     }
@@ -3223,6 +3238,25 @@ fn append<T: Value + Clone>(a: &List<T>, b: &List<T>) -> List<T> {
     List::from_vec(a.iter().chain(b.iter()).cloned().collect())
 }
 
+/// Fast-path `Name.toString` for single-segment unescaped ASCII category names (`term`, `doElem`,
+/// `tactic`, `command`, `level`, `stx`, ...) so speculative backtracking misses in
+/// `leading_parser_aux` skip `escape_part_opt` and string allocation.
+#[inline]
+fn simple_category_label(kind: &Name) -> Option<LString> {
+    if let lean_types::init::prelude::NameView::Str { pre, str } = kind.view()
+        && matches!(pre.view(), lean_types::init::prelude::NameView::Anonymous)
+    {
+        let bs = str.as_bytes();
+        if !bs.is_empty()
+            && bs[0].is_ascii_alphabetic()
+            && bs.iter().all(|&b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return Some(str.clone());
+        }
+    }
+    None
+}
+
 /// `leadingParserAux kind tables behavior c s`.
 pub fn leading_parser_aux(
     kind: &Name,
@@ -3239,8 +3273,9 @@ pub fn leading_parser_aux(
     let ps = append(tables.leading_parsers(), &as_parser_list(ps));
     if ps.iter().next().is_none() {
         // if there are no applicable parsers, consume the leading token and flag it as unexpected at this position
-        let k =
-            slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true);
+        let k = simple_category_label(kind).unwrap_or_else(|| {
+            slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true)
+        });
         let s = token_fn(&List::from_vec(vec![k.clone()]), c, s);
         if has_error(&s) {
             return s;

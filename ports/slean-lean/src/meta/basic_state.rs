@@ -37,11 +37,7 @@ fn empty_phash_map() -> Obj {
 
 /// `modifyCache f`.
 pub fn modify_cache(m: &mut MetaM<'_>, f: impl FnOnce(Cache) -> Cache) {
-    crate::meta::whnf_memo::cache_replaced();
-    m.state().update(|s: State| {
-        let c = s.cache().clone();
-        s.with_cache(f(c))
-    });
+    m.state().update(|s: State| s.update_cache(f));
 }
 
 /// `resetCache`: `modifyCache fun _ => {}`.
@@ -73,10 +69,7 @@ pub fn modify_diag(m: &mut MetaM<'_>, f: impl FnOnce(Diagnostics) -> Diagnostics
     if !m.inner().is_diagnostics_enabled() {
         return;
     }
-    m.state().update(|s: State| {
-        let d = s.diag().clone();
-        s.with_diag(f(d))
-    });
+    m.state().update(|s: State| s.update_diag(f));
 }
 
 /// `counter.insert declName (counter.find? declName + 1, or 1)`.
@@ -437,24 +430,21 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.modifyInferTypeCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn modify_infer_type_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
         super::modify_cache(m, |c| {
-            let ic = c.infer_type().clone();
-            c.with_infer_type(Value::from_obj(apply(&f, ic.into_obj())))
+            c.update_infer_type(|ic| Value::from_obj(apply(&f, ic.into_obj())))
         });
         Ok(())
     }
     #[lean_obj::lean_export("Lean.Meta.modifyDefEqTransientCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn modify_def_eq_transient_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
         super::modify_cache(m, |c| {
-            let t = c.def_eq_trans().clone();
-            c.with_def_eq_trans(Value::from_obj(apply(&f, t.into_obj())))
+            c.update_def_eq_trans(|t| Value::from_obj(apply(&f, t.into_obj())))
         });
         Ok(())
     }
     #[lean_obj::lean_export("Lean.Meta.modifyDefEqPermCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn modify_def_eq_perm_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {
         super::modify_cache(m, |c| {
-            let p = c.def_eq_perm().clone();
-            c.with_def_eq_perm(Value::from_obj(apply(&f, p.into_obj())))
+            c.update_def_eq_perm(|p| Value::from_obj(apply(&f, p.into_obj())))
         });
         Ok(())
     }

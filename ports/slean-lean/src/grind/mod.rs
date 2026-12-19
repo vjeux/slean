@@ -16,13 +16,13 @@ pub mod homo_startup;
 pub mod init_globals;
 /// slean-meta's ports called directly (perf).
 pub mod meta_calls;
-pub mod parent_index;
 pub mod solver_ext_startup;
 
 pub mod ac;
 pub mod ac_types_startup;
 pub mod action;
 pub mod anchor;
+pub mod arena_bridge;
 pub mod arith;
 pub mod attr;
 pub mod beta;
@@ -42,6 +42,7 @@ pub mod e_match_add;
 pub mod e_match_inst;
 pub mod e_match_theorem;
 pub mod e_match_theorem_param;
+pub mod egraph_store;
 pub mod ematch_action;
 pub mod ematch_round;
 pub mod ematch_theorem_ptr;

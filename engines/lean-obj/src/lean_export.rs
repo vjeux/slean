@@ -62,17 +62,35 @@ pub struct ExportEntryPtr(pub *const ExportEntry);
 unsafe impl Sync for ExportEntryPtr {}
 
 /// `lean_export_entry!(NAME = ExportEntry { .. })`: adds the entry to the `slean_exports` link
-/// section (a static, kept by the linker).
+/// section (a static, kept by the linker). One definition per target (spec 016): each of the
+/// 27,000 uses expands to its own target's static alone, not every target's under `cfg`s.
+#[cfg(target_os = "linux")]
 #[macro_export]
 macro_rules! lean_export_entry {
     ($name:ident = $entry:expr) => {
-        #[cfg(not(target_os = "windows"))]
         #[used]
-        #[cfg_attr(target_os = "linux", unsafe(link_section = "slean_exports"))]
-        #[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,slean_exports"))]
+        #[unsafe(link_section = "slean_exports")]
         static $name: $crate::lean_export::ExportEntry = $entry;
+    };
+}
 
-        #[cfg(target_os = "windows")]
+/// `lean_export_entry!` on macOS: the `__DATA,slean_exports` section.
+#[cfg(target_os = "macos")]
+#[macro_export]
+macro_rules! lean_export_entry {
+    ($name:ident = $entry:expr) => {
+        #[used]
+        #[unsafe(link_section = "__DATA,slean_exports")]
+        static $name: $crate::lean_export::ExportEntry = $entry;
+    };
+}
+
+/// `lean_export_entry!` on Windows: a pointer to the entry in the `.slexp$m` section, between the
+/// `$a` and `$z` markers.
+#[cfg(target_os = "windows")]
+#[macro_export]
+macro_rules! lean_export_entry {
+    ($name:ident = $entry:expr) => {
         const _: () = {
             static ENTRY: $crate::lean_export::ExportEntry = $entry;
             #[used]
@@ -81,6 +99,16 @@ macro_rules! lean_export_entry {
                 &ENTRY as *const $crate::lean_export::ExportEntry,
             );
         };
+    };
+}
+
+/// `lean_export_entry!` elsewhere: the static alone.
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+#[macro_export]
+macro_rules! lean_export_entry {
+    ($name:ident = $entry:expr) => {
+        #[used]
+        static $name: $crate::lean_export::ExportEntry = $entry;
     };
 }
 

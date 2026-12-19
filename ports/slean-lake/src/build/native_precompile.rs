@@ -153,16 +153,24 @@ pub fn native_imports(setup_file: &str) -> Vec<String> {
 }
 
 /// The file `SLEAN_INTERNAL_NATIVE_IMPORTS` names for a `lean` run: `names`, one per line, outside
-/// the build directory (which keeps Lake's files only); the caller removes it once `lean` exits.
+/// the build directory (which keeps Lake's files only), named after its contents and kept: runs
+/// importing the same precompiled modules share the file (a file of its own for each run once
+/// left one per module run: bench-1.6.0's precompile-tactics, Dec 18, 12 modules importing one
+/// precompiled library).
 pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::PathBuf> {
-    static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let file = std::env::temp_dir().join(format!(
-        "slean-native-imports-{}-{}",
-        std::process::id(),
-        SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-    ));
+    use std::hash::{Hash, Hasher};
     let text: String = names.iter().map(|n| format!("{n}\n")).collect();
-    std::fs::write(&file, text)?;
+    // `DefaultHasher::new` hashes with fixed keys: the same name in every process.
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    let file = std::env::temp_dir().join(format!("slean-native-imports-{:016x}", h.finish()));
+    if std::fs::read_to_string(&file).is_ok_and(|t| t == text) {
+        return Ok(file);
+    }
+    crate::plan::obs::mutate("write", &file);
+    // A run reading it meanwhile reads it whole; the modules a build runs at once write it from as
+    // many threads.
+    slean_base::replace::replace_file(&file, text.as_bytes())?;
     Ok(file)
 }
 
@@ -187,7 +195,12 @@ mod tests {
         assert!(super::native_imports("/w/B.setup.json").is_empty());
         let f = super::write_native_imports(&super::native_imports("/w/A.setup.json")).unwrap();
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "Foo.Bar\nLib\n");
-        let _ = std::fs::remove_file(f);
+        // the same modules, the same file; others, another.
+        assert_eq!(
+            super::write_native_imports(&["Foo.Bar".into(), "Lib".into()]).unwrap(),
+            f
+        );
+        assert_ne!(super::write_native_imports(&["Lib".into()]).unwrap(), f);
         super::set_native_imports("/w/A.setup.json", vec![]);
         assert!(super::native_imports("/w/A.setup.json").is_empty());
     }

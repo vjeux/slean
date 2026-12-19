@@ -38,7 +38,7 @@ const fn host_target_for(os: &str, arch: &str) -> &'static str {
 
 /// The target an `--asan`, `--lto` or PGO build names explicitly (so that its RUSTFLAGS stay off
 /// build scripts and procedural macros).
-const HOST_TARGET: &str = host_target_for(std::env::consts::OS, std::env::consts::ARCH);
+pub(crate) const HOST_TARGET: &str = host_target_for(std::env::consts::OS, std::env::consts::ARCH);
 
 /// macOS (spec 035 FR7): upstream LLVM `clang` (used for PGO so C matches rustc's LLVM version)
 /// does not implicitly discover the Xcode SDK like Apple's `/usr/bin/clang` wrapper; resolve
@@ -248,12 +248,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     )
     .iter()
     .any(|f| f == "-Crelocation-model=static");
-    let shared_mode = shared_from(
-        needs_pic_gate_shared(
-            nonpic,
-            cfg!(target_os = "linux") && (args.has("lto") || pgo != Pgo::Off),
-        ),
+    let shared_mode = shared_mode(
+        nonpic,
+        args.has("lto") || pgo != Pgo::Off,
         pgo == Pgo::Generate,
+        memcheck || asan,
     );
     let pic_shared = if shared_mode == SharedFrom::PicGate {
         Some(pic_shared_library(&args, &root)?)
@@ -332,11 +331,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         )]
     };
     // where cargo puts the binaries
-    let bin_dir = if asan || !codegen.is_empty() || cfg!(windows) {
-        target.join(HOST_TARGET).join(profile)
-    } else {
-        target.join(profile)
-    };
+    let bin_dir = bin_dir(&target, profile, &features);
     // One binary, the multi-call `slean` (spec 004 FR26): its package is the only one whose build
     // script reads the link arguments (rewritten by the gate link's retries below), so a relink
     // recompiles no library; the tools' `main` packages and every library only see whether
@@ -707,7 +702,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     paths.extend(std::env::split_paths(&path));
     let lc_name = format!("leanchecker{}", std::env::consts::EXE_SUFFIX);
     let lib_lean = toolchain.join("lib/lean");
-    let has_init_lib = lib_lean.join(slean_db::native::STORE_FILE).is_file()
+    let has_init_lib = lib_lean.join(slean_pack::install::CORE).is_file()
         || lib_lean.join("Init/Data/Nat/Basic.slean").is_file()
         || lib_lean.join("Init/Data/Nat/Basic.olean").is_file();
     let has_leanchecker = bin.join(&lc_name).exists() && has_init_lib;
@@ -994,10 +989,35 @@ fn needs_pic_gate_shared(nonpic: bool, linux_lto: bool) -> bool {
     nonpic || linux_lto
 }
 
+/// Where cargo puts the binaries of a build given `features` (its feature and target arguments):
+/// under the host triple when they name a `--target`. The memcheck build names none, and since its
+/// codegen flags were no longer empty (`--cfg slean_no_crosscheck`), the binary was looked for
+/// under the triple: `release-debug/slean -> .../lean.tmp: No such file or directory`.
+fn bin_dir(target: &Path, profile: &str, features: &[&str]) -> PathBuf {
+    if features.contains(&"--target") {
+        target.join(HOST_TARGET).join(profile)
+    } else {
+        target.join(profile)
+    }
+}
+
+/// [`SharedFrom`] for a toolchain build: `nonpic` (static relocation model), `lto_or_pgo` (`--lto`
+/// or a PGO build), `pgo_generate` (PGO's instrumented build), `checked` (a memcheck or asan
+/// build).
+fn shared_mode(nonpic: bool, lto_or_pgo: bool, pgo_generate: bool, checked: bool) -> SharedFrom {
+    shared_from(
+        needs_pic_gate_shared(nonpic, cfg!(target_os = "linux") && lto_or_pgo),
+        pgo_generate || checked,
+    )
+}
+
 /// [`SharedFrom`] for a build (`nonpic`: its binaries cannot be re-linked into a shared library;
-/// `pgo_generate`: PGO's instrumented build) on this platform.
-fn shared_from(nonpic: bool, pgo_generate: bool) -> SharedFrom {
-    if !cfg!(any(target_os = "linux", target_os = "macos", windows)) || pgo_generate {
+/// `instrumented`: PGO's instrumented build, which only trains, or a memcheck or asan build, whose
+/// thin-LTO `release-debug` objects take local-exec thread-local storage on Linux, which no shared
+/// library can hold: `R_X86_64_TPOFF32 ... cannot be used with -shared` failed every `--memcheck`
+/// build's link) on this platform.
+fn shared_from(nonpic: bool, instrumented: bool) -> SharedFrom {
+    if !cfg!(any(target_os = "linux", target_os = "macos", windows)) || instrumented {
         SharedFrom::Stock
     } else if nonpic {
         SharedFrom::PicGate
@@ -1713,10 +1733,9 @@ impl Linker {
 }
 
 /// spec 035 FR11: the source of `win_symtab.c` for the sorted symbol names `syms`: the table
-/// `slean_win_syms` of each name and its address, the lookup by name
-/// (`slean_win_symtab_lookup`, which `dlsym_addr` calls) and, for an import image's save, the whole
-/// table and its length (`slean_win_symtab_all`, spec 011 FR33: the closure code an image names),
-/// both exported by their own object (`__declspec(dllexport)`).
+/// `slean_win_syms` of each name and its address, and the lookup by name
+/// (`slean_win_symtab_lookup`, which `dlsym_addr` calls), exported by its own object
+/// (`__declspec(dllexport)`).
 fn win_symtab_source(syms: &BTreeSet<String>) -> String {
     let mut src = String::with_capacity(syms.len() * 64 + 1024);
     src.push_str("#include <stddef.h>\n#include <string.h>\n");
@@ -1741,10 +1760,6 @@ fn win_symtab_source(syms: &BTreeSet<String>) -> String {
            if (c < 0) lo = mid + 1; else hi = mid;\n\
          }\n\
          return NULL;\n\
-         }\n\
-         __declspec(dllexport) const slean_sym_t *slean_win_symtab_all(size_t *n) {\n\
-         *n = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);\n\
-         return slean_win_syms;\n\
          }\n",
     );
     src
@@ -1850,11 +1865,10 @@ mod tests {
         assert_eq!(libs.len(), super::TOOLCHAIN_LIBRARIES.len());
     }
 
-    /// spec 011 FR33: the Windows symbol table exports its lookup and, for an import image's save
-    /// (which names closure code by address), the whole table with its length; the table holds each
-    /// name with its address, in order.
+    /// spec 035 FR11: the Windows symbol table exports its lookup; the table holds each name with
+    /// its address, in order.
     #[test]
-    fn the_windows_symbol_table_is_exported_whole() {
+    fn the_windows_symbol_table_exports_its_lookup() {
         let syms: std::collections::BTreeSet<String> =
             ["l_List_map", "lean_alloc_small"].map(String::from).into();
         let src = super::win_symtab_source(&syms);
@@ -1865,11 +1879,7 @@ mod tests {
         assert!(
             src.contains("__declspec(dllexport) void *slean_win_symtab_lookup(const char *name)")
         );
-        let all = &src[src
-            .find("__declspec(dllexport) const slean_sym_t *slean_win_symtab_all(size_t *n) {")
-            .expect("the whole table")..];
-        assert!(all.contains("*n = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);"));
-        assert!(all.contains("return slean_win_syms;"));
+        assert!(!src.contains("slean_win_symtab_all"));
     }
 
     /// spec 002 FR30 (DEC-15): no build path links Lean's compiled `.ir`: `cargo xtask slean` refuses the
@@ -2338,6 +2348,41 @@ mod tests {
     }
 
     use super::resolve_cc_in;
+
+    /// spec 010 FR10, spec 035 FR10: a memcheck or asan build (thin-LTO `release-debug`, PIE)
+    /// keeps the stock libraries instead of re-linking its objects into a shared library, which
+    /// their local-exec thread-local storage cannot go into: the `--memcheck` build's link failed
+    /// (`R_X86_64_TPOFF32 against ... cannot be used with -shared`).
+    #[test]
+    fn a_checked_build_keeps_the_stock_libraries() {
+        use super::{SharedFrom, shared_mode};
+        // --memcheck and --asan: no --lto, not non-PIC, not PGO
+        assert_eq!(shared_mode(false, false, false, true), SharedFrom::Stock);
+        if cfg!(any(target_os = "linux", target_os = "macos")) {
+            // the gate build still links its own
+            assert_eq!(shared_mode(false, false, false, false), SharedFrom::Link);
+        }
+    }
+
+    /// spec 010 FR10: a build's binaries are looked for where cargo puts them: under the host
+    /// triple with a `--target`, else in the profile's directory (the memcheck build's).
+    #[test]
+    fn the_binaries_are_where_cargo_puts_them() {
+        use super::{HOST_TARGET, bin_dir};
+        let t = std::path::Path::new("/t");
+        assert_eq!(
+            bin_dir(
+                t,
+                "release-debug",
+                &["--features", "slean-runtime,memcheck"]
+            ),
+            t.join("release-debug")
+        );
+        assert_eq!(
+            bin_dir(t, "release", &["--features", "x", "--target", HOST_TARGET]),
+            t.join(HOST_TARGET).join("release")
+        );
+    }
 
     /// spec 035 FR10: a PIC build's libleanshared is its own link's; a non-PIC one's (thin LTO,
     /// PGO's optimized build on x86-64 Linux, spec 004 FR22) the gate build's; PGO's instrumented

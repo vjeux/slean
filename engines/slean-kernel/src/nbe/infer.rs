@@ -1,5 +1,5 @@
 //! Type inference: the types of terms (in an environment of values) and of values, as
-//! values. Follows Lean 4's `infer_type_core` (v4.36.0, as ported in [`crate::tc`]).
+//! values. Follows Lean 4's `infer_type_core` (lean4 `src/kernel/type_checker.cpp`, v4.36.0).
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -11,6 +11,11 @@ use crate::error::{R, reject};
 
 /// Entries of the direct-mapped cache in front of the memos of inference.
 pub(super) const INFER_CACHE: usize = 1 << 13;
+
+/// The steps ([`Vk::steps_taken`]) the inference of an open term must take for its type to go
+/// to the memo (spec 014 FR52): a cheaper one is inferred again if the direct-mapped caches lost
+/// it, and a dearer one is inferred once however many times its term is met.
+const MEMO_OPEN_STEPS: u64 = 64;
 
 /// An entry of the inference cache: term, environment, substitution, type, the
 /// universe parameters it is valid under (`LevelsId::EMPTY`: any), and whether the
@@ -75,11 +80,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let v = self.env_get(env, n.raw_a())?;
             return self.type_of(v);
         }
-        let env = if n.loose_bvar_range() == 0 {
-            EnvId::EMPTY
-        } else {
-            env
-        };
+        let env = if n.is_closed() { EnvId::EMPTY } else { env };
         stat!(self.infers);
         let slot = infer_slot(e, env, sub);
         let c = self.infer_cache[slot];
@@ -155,6 +156,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.count_step()?;
         self.guard()?;
         let (mark, mode_mark) = (self.scoped, self.mode_uses);
+        let steps = self.steps_taken();
         let t = self.infer_miss(e, &n, env, sub, infer_only)?;
         // A check that used a constant only the declaration's safety mode or block allows holds
         // for that declaration alone: it is kept for inference (spec 014 FR15).
@@ -164,8 +166,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         } else {
             self.uparams
         };
-        self.infer_memo[usize::from(!checked)].insert(key, (t, tag));
-        self.log(super::region::Undo::InferMemo(u8::from(!checked), key));
+        // spec 014 FR52: the type of an open term goes to the memo only when it took a few steps
+        // to infer: as for values, one that is cheap to infer again is kept by the direct-mapped
+        // caches alone (the memo's inserts of every open term's type were 0.5% of a check).
+        if env == EnvId::EMPTY || self.steps_taken().saturating_sub(steps) >= MEMO_OPEN_STEPS {
+            self.infer_memo[usize::from(!checked)].insert(key, (t, tag));
+            self.log(super::region::Undo::InferMemo(u8::from(!checked), key));
+        }
         let entry = InferEntry {
             e: e.0,
             env: env.0,
@@ -289,12 +296,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         sub: Sub,
         infer_only: bool,
     ) -> R<V> {
-        match n.view() {
-            ExprView::BVar(i) => {
+        match n.shape() {
+            Shape::BVar(i) => {
                 let v = self.env_get(env, i)?;
                 self.type_of(v)
             }
-            ExprView::Sort(l) => {
+            Shape::Sort(l) => {
                 if !infer_only {
                     self.check_level(l)?;
                 }
@@ -302,13 +309,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let l1 = self.st.mk_succ(l);
                 Ok(self.mk_sort(l1))
             }
-            ExprView::Const(c, ls) => {
+            Shape::Const(c, ls) => {
                 self.const_use(c, ls, infer_only)?;
                 let ls = self.subst_levels(sub, ls);
                 self.const_type(c, ls)
             }
-            ExprView::App(..) => self.infer_app(e, n, env, sub, infer_only),
-            ExprView::Lam(_, t, b, _) => {
+            Shape::App(..) => self.infer_app(e, n, env, sub, infer_only),
+            Shape::Lam(t, b) => {
                 let d = self.eval(t, env, sub)?;
                 let mut body_ty = None;
                 if !infer_only {
@@ -337,7 +344,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 Ok(p)
             }
-            ExprView::Pi(_, t, b, _) => {
+            Shape::Pi(t, b) => {
                 let s = self.infer(t, env, sub, infer_only)?;
                 let u = match self.ensure_sort(s) {
                     Ok(u) => u,
@@ -357,7 +364,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, v);
                 Ok(self.mk_sort(l))
             }
-            ExprView::Let(n, t, val, b, _) => {
+            Shape::Let(t, val) => {
+                let (n, b) = (self.st.binder_name(e), self.st.let_body(e));
                 if !infer_only {
                     let s = self.infer(t, env, sub, false)?;
                     if let Err(err) = self.ensure_sort(s) {
@@ -395,17 +403,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.infer(b, env2, sub, infer_only)
             }
             // `infer_lit`: a numeral's size is checked as it enters the kernel, a small one's too.
-            ExprView::NatSmall(_) => {
+            Shape::NatSmall(_) => {
                 self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
                 self.lit_type(true, infer_only)
             }
-            ExprView::NatBig(id) => {
+            Shape::NatBig(id) => {
                 self.check_nat_size(crate::limits::nat_bytes(self.st.nat(id)))?;
                 self.lit_type(true, infer_only)
             }
-            ExprView::Str(_) => self.lit_type(false, infer_only),
-            ExprView::MData(_, x) => self.infer(x, env, sub, infer_only),
-            ExprView::Proj(s, i, x) => {
+            Shape::Str(_) => self.lit_type(false, infer_only),
+            Shape::MData(_, x) => self.infer(x, env, sub, infer_only),
+            Shape::Proj(i, x) => {
+                let s = self.st.proj_struct(e);
                 self.ensure_const(s)?;
                 let xt = self.infer(x, env, sub, infer_only)?;
                 let xv = self.eval(x, env, sub)?;
@@ -420,8 +429,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     r => r,
                 }
             }
-            ExprView::FVar(_) => reject("unexpected free variable in a declaration"),
-            ExprView::MVar(_) => reject("kernel type checker does not support meta variables"),
+            Shape::FVar(_) => reject("unexpected free variable in a declaration"),
+            Shape::MVar(_) => reject("kernel type checker does not support meta variables"),
         }
     }
 
@@ -439,7 +448,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // the nodes below it.
         const SPINE: usize = 16;
         let mut buf = [ExprId(0); SPINE];
-        let mut wide: Vec<ExprId> = Vec::new();
+        let mut wide: smallvec::SmallVec<[ExprId; super::eval::WIDE]> = smallvec::SmallVec::new();
         buf[0] = n.app_arg();
         let mut k = 1;
         let mut f = n.app_fn();
@@ -565,7 +574,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let f = self.ex(n.app_fn());
         f.kind() == ExprKind::App
-            && matches!(self.ex(f.app_fn()).view(), ExprView::Const(c, _) if c == self.names.eager_reduce)
+            && matches!(self.ex(f.app_fn()).shape(), Shape::Const(c, _) if c == self.names.eager_reduce)
     }
 
     /// Checks the lambda `e` (in `env`) against the Pi value `want`: what inferring its type
@@ -600,7 +609,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let (mut wt, mut wenv, ws) = (ExprId(wn.a), EnvId(wn.b), Sub(wn.c));
             let mut wd = V(wn.d);
             loop {
-                let ExprView::Lam(_, t, b, _) = self.ex(e).view() else {
+                let Shape::Lam(t, b) = self.ex(e).shape() else {
                     unreachable!("a lambda")
                 };
                 let s = self.infer(t, env, sub, false)?;

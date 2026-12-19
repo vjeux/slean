@@ -264,12 +264,9 @@ fn registered_fns(r: &lean_obj::Obj) -> Vec<lean_obj::Obj> {
     l.iter().cloned().collect()
 }
 
-crate::env::environment::list_tags! {
-    static EQNS_FN_TAGS = "eqns-getter-modules";
-}
-crate::env::environment::list_tags! {
-    static UNFOLD_EQN_FN_TAGS = "unfold-eqn-getter-modules";
-}
+static EQNS_FN_TAGS: crate::env::environment::ListTags = crate::env::environment::ListTags::new();
+static UNFOLD_EQN_FN_TAGS: crate::env::environment::ListTags =
+    crate::env::environment::ListTags::new();
 
 /// The tags of the getters of the reference `r` (one of the two).
 fn getter_tags(r: &lean_obj::Obj) -> &'static crate::env::environment::ListTags {

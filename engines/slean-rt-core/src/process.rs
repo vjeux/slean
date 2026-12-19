@@ -1,6 +1,7 @@
 //! Child processes: `IO.Process.spawn`, `wait`, `tryWait`, `kill`, `takeStdin`, pid. Ported from
-//! `src/runtime/process.cpp` (Lean 4, Apache 2.0): `fork`/`execvp` on Unix and `CreateProcessW`
-//! (via `std::process::Command`) on Windows.
+//! `src/runtime/process.cpp` (Lean 4, Apache 2.0): `posix_spawnp` on Unix (spec 010 FR50; `fork`
+//! and `execvp` for a child that fails, which reports it as Lean's does) and `CreateProcessW` (via
+//! `std::process::Command`) on Windows.
 
 use crate::abi;
 #[cfg(unix)]
@@ -331,6 +332,142 @@ unsafe fn redirect(mode: u8, pipe: &Option<Pipe>, target: c_int) {
     }
 }
 
+/// spec 010 FR50: the environment a child gets: this process's (when `inherit`) with `vars`
+/// applied in order (a value set, `None` unset), as the forked child's `setenv`/`unsetenv` apply
+/// them; `None` when an entry holds a NUL byte.
+#[cfg(unix)]
+fn child_environment(inherit: bool, vars: &[(CString, Option<CString>)]) -> Option<Vec<CString>> {
+    let mut env: Vec<(Vec<u8>, Vec<u8>)> = if inherit {
+        std::env::vars_os()
+            .map(|(k, v)| (k.into_encoded_bytes(), v.into_encoded_bytes()))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    for (k, v) in vars {
+        env.retain(|(ek, _)| ek.as_slice() != k.as_bytes());
+        if let Some(v) = v {
+            env.push((k.as_bytes().to_vec(), v.as_bytes().to_vec()));
+        }
+    }
+    env.into_iter()
+        .map(|(mut k, v)| {
+            k.push(b'=');
+            k.extend_from_slice(&v);
+            CString::new(k).ok()
+        })
+        .collect()
+}
+
+/// `posix_spawn_file_actions_addchdir_np` (glibc 2.29, macOS 10.15), looked up when first needed as
+/// Rust's std looks it up: a program linked against an older C library (stock Lean's bundled
+/// sysroot) still links, and its children with a directory are forked.
+#[cfg(unix)]
+type AddChdir = unsafe extern "C" fn(*mut libc::posix_spawn_file_actions_t, *const c_char) -> c_int;
+
+#[cfg(unix)]
+fn addchdir_np() -> Option<AddChdir> {
+    static F: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let p = *F.get_or_init(|| {
+        // SAFETY: a lookup of a NUL-terminated symbol name in the process.
+        unsafe {
+            crate::os::lookup_process_symbol(c"posix_spawn_file_actions_addchdir_np") as usize
+        }
+    });
+    // SAFETY: the C library's function of that name, whose signature is `AddChdir`'s.
+    (p != 0).then(|| unsafe { core::mem::transmute::<usize, AddChdir>(p) })
+}
+
+/// spec 010 FR50: the child of [`spawn`] started by `posix_spawnp` (glibc: `clone` with
+/// `CLONE_VM | CLONE_VFORK`), which copies none of this process's memory, its page tables
+/// included: its standard streams, directory, environment, session and signals set up as the forked
+/// child has them (Lean's: the spawning thread's mask, `SIGPIPE` ignored). `None` when it did not start:
+/// a program that cannot run, a directory that cannot be entered, an environment entry with a NUL
+/// byte, a session on macOS (no `POSIX_SPAWN_SETSID` there); [`spawn`] then forks a child that
+/// reports it, as Lean's runtime does.
+#[cfg(unix)]
+#[allow(clippy::too_many_arguments)]
+unsafe fn posix_spawn_child(
+    argv: &[*const c_char],
+    env: &[(CString, Option<CString>)],
+    inherit_env: bool,
+    modes: [u8; 3],
+    pipes: &[Option<Pipe>; 3],
+    cwd: &Option<CString>,
+    do_setsid: bool,
+) -> Option<Pid> {
+    if cfg!(not(target_os = "linux")) && do_setsid {
+        return None;
+    }
+    let envp_c = child_environment(inherit_env, env)?;
+    let mut envp: Vec<*mut c_char> = envp_c.iter().map(|c| c.as_ptr() as *mut c_char).collect();
+    envp.push(core::ptr::null_mut());
+    // SAFETY: the file actions and attributes are initialized before use and destroyed after;
+    // every pointer they and `posix_spawnp` take (argv, envp, the directory, `/dev/null`) is a
+    // NUL-terminated string or array that outlives the call; the descriptors are the pipe ends
+    // `spawn` made.
+    unsafe {
+        let mut fa: libc::posix_spawn_file_actions_t = core::mem::zeroed();
+        if libc::posix_spawn_file_actions_init(&mut fa) != 0 {
+            return None;
+        }
+        let mut attr: libc::posix_spawnattr_t = core::mem::zeroed();
+        if libc::posix_spawnattr_init(&mut attr) != 0 {
+            libc::posix_spawn_file_actions_destroy(&mut fa);
+            return None;
+        }
+        let mut ready = true;
+        for (target, (mode, pipe)) in modes.iter().zip(pipes).enumerate() {
+            let target = target as c_int;
+            let r = match pipe {
+                Some(p) => libc::posix_spawn_file_actions_adddup2(
+                    &mut fa,
+                    if target == 0 { p.read } else { p.write },
+                    target,
+                ),
+                None if *mode == NUL => libc::posix_spawn_file_actions_addopen(
+                    &mut fa,
+                    target,
+                    c"/dev/null".as_ptr(),
+                    if target == 0 {
+                        libc::O_RDONLY
+                    } else {
+                        libc::O_WRONLY
+                    },
+                    0,
+                ),
+                None => 0,
+            };
+            ready &= r == 0;
+        }
+        if let Some(dir) = cwd {
+            ready &= addchdir_np().is_some_and(|f| f(&mut fa, dir.as_ptr()) == 0);
+        }
+        // Signals as a forked child has them: the spawning thread's mask, and the dispositions
+        // `exec` keeps (an ignored `SIGPIPE`, as Lean's runtime leaves it, stays ignored).
+        #[cfg(target_os = "linux")]
+        if do_setsid {
+            ready &= libc::posix_spawnattr_setflags(&mut attr, libc::POSIX_SPAWN_SETSID) == 0;
+        }
+        let mut pid: Pid = 0;
+        let r = if ready {
+            libc::posix_spawnp(
+                &mut pid,
+                argv[0],
+                &fa,
+                &attr,
+                argv.as_ptr() as *const *mut c_char,
+                envp.as_ptr(),
+            )
+        } else {
+            -1
+        };
+        libc::posix_spawnattr_destroy(&mut attr);
+        libc::posix_spawn_file_actions_destroy(&mut fa);
+        (r == 0).then_some(pid)
+    }
+}
+
 #[cfg(unix)]
 #[allow(clippy::too_many_arguments)]
 unsafe fn spawn(
@@ -343,10 +480,10 @@ unsafe fn spawn(
     do_setsid: bool,
 ) -> Result<lean_obj_res, c_int> {
     // SAFETY: the borrowed `SpawnArgs` fields are read as Lean lays them out (arrays of strings,
-    // `Option String`s, pairs). Every C string and argv pointer is built before `fork`; the child
-    // only sets up its environment, descriptors, directory and session, then `execvp`s or
-    // `_exit`s. The parent closes its pipe ends and wraps the others in fresh handles, and the
-    // `Child` cell it returns is fresh, with every field set.
+    // `Option String`s, pairs). Every C string and argv pointer is built before `posix_spawnp` or
+    // `fork`; a forked child only sets up its signals, environment, descriptors, directory and
+    // session, then `execvp`s or `_exit`s. The parent closes its pipe ends and wraps the others in
+    // fresh handles, and the `Child` cell it returns is fresh, with every field set.
     unsafe {
         let pipes = [
             setup_stdio(modes[0])?,
@@ -361,6 +498,16 @@ unsafe fn spawn(
         let mut argv: Vec<*const c_char> = argv_c.iter().map(|s| s.as_ptr()).collect();
         argv.push(core::ptr::null());
         let mut env_c = Vec::new();
+        // spec 044 FR8: a child inheriting the environment sees the bound session's env overrides
+        // before any explicit `SpawnArgs.env` entries.
+        if inherit_env {
+            for (k, v) in crate::session::current_env_overrides() {
+                if let Ok(kc) = CString::new(k) {
+                    let vc = v.and_then(|s| CString::new(s).ok());
+                    env_c.push((kc, vc));
+                }
+            }
+        }
         for i in 0..lean_array_size(env) {
             let pair = lean_array_get_core(env, i);
             let (k, v) = (lean_ctor_get(pair, 0), lean_ctor_get(pair, 1));
@@ -376,8 +523,24 @@ unsafe fn spawn(
         } else {
             Some(cstring(lean_ctor_get(cwd, 0)))
         };
+        if slean_base::observe::on() {
+            let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
+            slean_base::observe::emit(&slean_base::observe::Event::Spawn {
+                argv: &argv_b,
+                cwd: cwd_c.as_ref().map(|c| c.as_bytes()),
+            });
+        }
 
-        let pid = libc::fork();
+        // spec 010 FR50: `posix_spawn`, which copies nothing of this process (Lake's gigabytes).
+        // It cannot reproduce a failed child: a program that does not run, a directory that
+        // cannot be entered, or a session it cannot express (macOS): the forked child below
+        // reports those as Lean's runtime does.
+        let spawned =
+            posix_spawn_child(&argv, &env_c, inherit_env, modes, &pipes, &cwd_c, do_setsid);
+        let pid = match spawned {
+            Some(pid) => pid,
+            None => libc::fork(),
+        };
         if pid == 0 {
             if !inherit_env {
                 #[cfg(target_os = "linux")]
@@ -479,6 +642,18 @@ unsafe fn spawn(
         }
         if !inherit_env {
             c.env_clear();
+        } else {
+            // spec 044 FR8: inherit the bound session's environment overrides.
+            for (k, v) in crate::session::current_env_overrides() {
+                match v {
+                    Some(v) => {
+                        c.env(k, v);
+                    }
+                    None => {
+                        c.env_remove(k);
+                    }
+                }
+            }
         }
         for i in 0..lean_array_size(env) {
             let pair = lean_array_get_core(env, i);
@@ -555,6 +730,11 @@ pub unsafe extern "C-unwind" fn lean_io_process_spawn(args: lean_obj_arg) -> lea
         if modes[0] == INHERIT {
             libc::fflush(crate::io::stdio_out());
         }
+        // spec 031 FR105: a process a lake worker's run spawned.
+        crate::observe::spawn(
+            crate::io::c_path(lean_ctor_get(args, 1))
+                .map_or(&[][..], |p| core::ffi::CStr::from_ptr(p).to_bytes()),
+        );
         let r = spawn(
             lean_ctor_get(args, 1),
             lean_ctor_get(args, 2),
@@ -570,32 +750,4 @@ pub unsafe extern "C-unwind" fn lean_io_process_spawn(args: lean_obj_arg) -> lea
             Err(e) => io_error(e),
         }
     }
-}
-
-/// spec 010 FR28: points this process's standard output and error at `out` and `err` (a forked
-/// child's job pipes or files, after [`crate::task::fork_runtime`]). Every C stream (Lean's
-/// handles are C streams) and Rust's standard streams are flushed first, so that nothing written
-/// before lands in the new files; then `dup2` puts the new files on descriptors 1 and 2, where every
-/// writer writes (Lean's `IO.println`, Rust's `println!`, a panic's message, C code), and the
-/// originals are closed (a file already on its descriptor stays).
-#[cfg(unix)]
-pub fn redirect_stdio(out: std::os::fd::OwnedFd, err: std::os::fd::OwnedFd) -> std::io::Result<()> {
-    use std::io::Write as _;
-    use std::os::fd::{AsRawFd as _, IntoRawFd as _};
-    let _ = std::io::stdout().flush();
-    let _ = std::io::stderr().flush();
-    // SAFETY: `fflush(NULL)` flushes every open C stream, each under its own lock.
-    unsafe { libc::fflush(core::ptr::null_mut()) };
-    for (fd, target) in [(out, 1), (err, 2)] {
-        if fd.as_raw_fd() == target {
-            // already in place: keep it open
-            let _ = fd.into_raw_fd();
-            continue;
-        }
-        // SAFETY: `fd` is an open descriptor owned here; `dup2` replaces `target` atomically.
-        if unsafe { libc::dup2(fd.as_raw_fd(), target) } < 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-    }
-    Ok(())
 }

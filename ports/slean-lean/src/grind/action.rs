@@ -109,6 +109,7 @@ pub fn concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: &Obj) -> Res<Actio
 
 /// `recordIfNeeded s? goal r mkTac` (v4.37): when `r` closed the goal with `seq`, `mkTac` joins
 /// the script only if `seq` cannot close `goal` from the saved state `s?` without it.
+#[allow(dead_code)]
 fn record_if_needed(
     m: &mut GrindM<'_>,
     saved: &Option<SavedState>,
@@ -140,8 +141,6 @@ pub fn terminal_action(
     kna: &Obj,
     kp: &Obj,
 ) -> Res<ActionResult> {
-    let saved = None;
-    let goal0 = goal.clone();
     let (progress, goal2) = goal_m_run(m, goal, |g| {
         let r = Closure::cast_ref(check)
             .call(g, Vec::new())
@@ -151,11 +150,7 @@ pub fn terminal_action(
     if progress {
         if inconsistent(&goal2) {
             close_with(m, mk_tac)
-        } else if false {
-            let r = call_k(m, kp, goal2)?;
-            record_if_needed(m, &saved, goal0, r, |m| call_mk(m, mk_tac))
         } else {
-            let _ = (&saved, &goal0);
             call_k(m, kp, goal2)
         }
     } else {
@@ -234,24 +229,32 @@ pub fn solver_action(
     kp: &Obj,
 ) -> Res<ActionResult> {
     let saved = save_state_if_tracing(m)?;
-    let (result, goal2) = goal_m_run(m, goal.clone(), |g| {
+    let saved_goal = saved.is_some().then(|| goal.clone());
+    let (result, goal2) = goal_m_run(m, goal, |g| {
         let r = Closure::cast_ref(check)
             .call(g, Vec::new())
             .map_err(Exception::from_obj)?;
         Ok(check_result_of(lean_types::Boxed::<u8>::cast_ref(&r).get()))
     })?;
     match result {
-        CheckResult::None => call_k(m, kna, goal2),
-        CheckResult::Progress => call_k(m, kp, goal2),
+        CheckResult::None => {
+            drop(saved_goal);
+            call_k(m, kna, goal2)
+        }
+        CheckResult::Progress => {
+            drop(saved_goal);
+            call_k(m, kp, goal2)
+        }
         CheckResult::Propagated => {
             let ((), goal3) = goal_m_run(m, goal2, crate::grind::core::process_new_facts)?;
             if inconsistent(&goal3) {
+                drop(saved_goal);
                 close_with(m, mk_tac)
-            } else if tracing(m)? {
+            } else if let Some(orig_goal) = saved_goal {
                 let r = call_k(m, kp, goal3)?;
                 if let ActionResultView::Closed { seq } = r.view() {
                     let seq = seq.clone();
-                    if check_seq_at(m, &saved, goal, seq.clone())? {
+                    if check_seq_at(m, &saved, orig_goal, seq.clone())? {
                         Ok(ActionResult::closed(seq))
                     } else {
                         let tac = call_mk(m, mk_tac)?;
@@ -264,7 +267,10 @@ pub fn solver_action(
                 call_k(m, kp, goal3)
             }
         }
-        CheckResult::Closed => close_with(m, mk_tac),
+        CheckResult::Closed => {
+            drop(saved_goal);
+            close_with(m, mk_tac)
+        }
     }
 }
 
@@ -288,17 +294,19 @@ fn mbtc_syntax(m: &mut GrindM<'_>) -> TSyntax {
 /// script only if the script does not close the goal without it.
 pub fn mbtc(m: &mut GrindM<'_>, goal: Goal, kna: &Obj, kp: &Obj) -> Res<ActionResult> {
     let saved = save_state_if_tracing(m)?;
-    let (progress, goal2) = goal_m_run(m, goal.clone(), crate::grind::types_solvers::solvers_mbtc)?;
+    let saved_goal = saved.is_some().then(|| goal.clone());
+    let (progress, goal2) = goal_m_run(m, goal, crate::grind::types_solvers::solvers_mbtc)?;
     if !progress {
+        drop(saved_goal);
         return call_k(m, kna, goal2);
     }
-    if !tracing(m)? {
+    let Some(orig_goal) = saved_goal else {
         return call_k(m, kp, goal2);
-    }
+    };
     let r = call_k(m, kp, goal2)?;
     if let ActionResultView::Closed { seq } = r.view() {
         let seq = seq.clone();
-        if check_seq_at(m, &saved, goal, seq.clone())? {
+        if check_seq_at(m, &saved, orig_goal, seq.clone())? {
             Ok(ActionResult::closed(seq))
         } else {
             let tac = mbtc_syntax(m);
@@ -732,16 +740,15 @@ pub fn entry_and_also(
     run_action(m, &x, goal, k_na, k_p)
 }
 
-/// `Action.loop n x goal kna kp`: `x` repeated up to `n` times while it applies; a heartbeat or
-/// recursion-depth exception (caught as `tryCatchRuntimeEx` does) is reported and leaves the goal
-/// stuck.
-pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> Res<ActionResult> {
-    let r = if n == Nat::small(0) {
-        call_k(m, &kp, goal.clone())
+/// Inner continuation of `Action.loop` that moves `goal` uniquely (refcount 1) into each step so
+/// `GoalState` / `EGraphSlot` updates stay in-place without cloning across every iteration.
+fn action_loop_step(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> Res<ActionResult> {
+    if n == Nat::small(0) {
+        call_k(m, &kp, goal)
     } else {
         let n1 = n.sub(&Nat::small(1));
         let k = cont(vec![n1.into_obj(), x.clone(), kp.clone()], |m, c, g| {
-            action_loop(
+            action_loop_step(
                 m,
                 Nat::cast_ref(&c[0]).clone(),
                 c[1].clone(),
@@ -749,9 +756,16 @@ pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> R
                 c[2].clone(),
             )
         });
-        run_action(m, &x, goal.clone(), kp, k)
-    };
-    match r {
+        run_action(m, &x, goal, kp, k)
+    }
+}
+
+/// `Action.loop n x goal kna kp`: `x` repeated up to `n` times while it applies; a heartbeat or
+/// recursion-depth exception (caught as `tryCatchRuntimeEx` does) is reported and leaves the goal
+/// stuck.
+pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> Res<ActionResult> {
+    let fallback = goal.clone();
+    match action_loop_step(m, n, x, goal, kp) {
         Ok(r) => Ok(r),
         Err(ex) => {
             if crate::env::core_m::is_max_heartbeat(ex.clone())
@@ -760,7 +774,7 @@ pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> R
                 let msg = crate::env::exception::to_message_data(ex);
                 let sym = m.inner_mut().inner_mut();
                 crate::sym::sym_m::report_issue_if_verbose(sym, msg)?;
-                Ok(ActionResult::stuck(List::from_vec(vec![goal])))
+                Ok(ActionResult::stuck(List::from_vec(vec![fallback])))
             } else {
                 Err(ex)
             }

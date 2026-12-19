@@ -1,0 +1,228 @@
+//! `IO.Process.spawn` on Unix (spec 010 FR50): a child started by `posix_spawnp` sees what the
+//! request sets up, and a child that cannot start reports it as Lean's runtime does. This binary
+//! links slean-rt-core alone and builds the `SpawnArgs` objects here, as Lean lays them out.
+#![cfg(all(feature = "abi", target_os = "linux"))]
+
+use core::ffi::c_char;
+use slean_rt_core::io::lean_io_prim_handle_read;
+use slean_rt_core::lean::*;
+use slean_rt_core::process::{lean_io_process_child_wait, lean_io_process_spawn};
+// the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
+use slean_init as _;
+// slean-rt-std's C entries those ports call (big-number arithmetic, float printing)
+use slean_rt as _;
+
+const PIPED: u8 = 0;
+const INHERIT: u8 = 1;
+const NUL: u8 = 2;
+
+/// A fresh Lean string.
+unsafe fn string(s: &str) -> lean_obj_res {
+    let c = std::ffi::CString::new(s).unwrap();
+    // SAFETY: a NUL-terminated C string the call copies.
+    unsafe { lean_mk_string(c.as_ptr() as *const c_char) }
+}
+
+/// A fresh `Option` of `v`: `none` for `None`.
+unsafe fn option(v: Option<lean_obj_res>) -> lean_obj_res {
+    // SAFETY: `Option.some v`, a fresh constructor owning `v`; `none` is the scalar 0.
+    unsafe {
+        match v {
+            None => lean_box(0),
+            Some(v) => {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, v);
+                o
+            }
+        }
+    }
+}
+
+/// What a child did: its exit code and the bytes of its standard output (piped).
+struct Ran {
+    exit: u32,
+    stdout: Vec<u8>,
+}
+
+/// `IO.Process.spawn {cmd, args, cwd, env, inheritEnv, setsid, stdin := NUL, stdout := PIPED,
+/// stderr}` then its output read to the end and its exit waited for; `Err` with the errno the
+/// spawn failed with.
+fn spawn(
+    cmd: &str,
+    args: &[&str],
+    cwd: Option<&str>,
+    env: &[(&str, Option<&str>)],
+    inherit_env: bool,
+    setsid: bool,
+    stderr: u8,
+) -> Result<Ran, ()> {
+    // SAFETY: a `SpawnArgs` built as Lean lays it out (its stdio config's three `UInt8` modes,
+    // five object fields, then `inheritEnv` and `setsid` as `UInt8`s at scalar offset 5 * 8),
+    // passed owned; the result's `Child` read as Lean lays it out (three handles, the pid), its
+    // stdout handle read to the end, then waited for and released.
+    unsafe {
+        let cfg = lean_alloc_ctor(0, 0, 3);
+        lean_ctor_set_uint8(cfg, 0, NUL);
+        lean_ctor_set_uint8(cfg, 1, PIPED);
+        lean_ctor_set_uint8(cfg, 2, stderr);
+        let mut arr = lean_mk_empty_array();
+        for a in args {
+            arr = lean_array_push(arr, string(a));
+        }
+        let mut envs = lean_mk_empty_array();
+        for (k, v) in env {
+            let pair = lean_alloc_ctor(0, 2, 0);
+            lean_ctor_set(pair, 0, string(k));
+            lean_ctor_set(pair, 1, option(v.map(|v| string(v))));
+            envs = lean_array_push(envs, pair);
+        }
+        let sa = lean_alloc_ctor(0, 5, 2);
+        lean_ctor_set(sa, 0, cfg);
+        lean_ctor_set(sa, 1, string(cmd));
+        lean_ctor_set(sa, 2, arr);
+        lean_ctor_set(sa, 3, option(cwd.map(|d| string(d))));
+        lean_ctor_set(sa, 4, envs);
+        lean_ctor_set_uint8(sa, 5 * 8, inherit_env as u8);
+        lean_ctor_set_uint8(sa, 5 * 8 + 1, setsid as u8);
+        let r = lean_io_process_spawn(sa);
+        if !lean_io_result_is_ok(r) {
+            lean_dec(r);
+            return Err(());
+        }
+        let child = lean_io_result_get_value(r);
+        let out = lean_ctor_get(child, 1);
+        let mut stdout = Vec::new();
+        loop {
+            let rr = lean_io_prim_handle_read(out, 1 << 16);
+            assert!(lean_io_result_is_ok(rr));
+            let a = lean_io_result_get_value(rr);
+            let n = lean_sarray_size(a);
+            stdout.extend_from_slice(std::slice::from_raw_parts(lean_sarray_cptr(a), n));
+            lean_dec(rr);
+            if n == 0 {
+                break;
+            }
+        }
+        let w = lean_io_process_child_wait(lean_box(0), child);
+        assert!(lean_io_result_is_ok(w));
+        let exit = lean_unbox_uint32(lean_io_result_get_value(w));
+        lean_dec(w);
+        lean_dec(r);
+        Ok(Ran { exit, stdout })
+    }
+}
+
+fn sh(script: &str) -> Vec<&str> {
+    vec!["-c", script]
+}
+
+/// spec 010 FR50: a spawned child runs in the given directory, with the given variables set and
+/// unset over this process's environment (or only them), its standard error at `/dev/null` or
+/// piped, in a session of its own when asked, with signals as Lean's runtime leaves them to a child
+/// (`SIGPIPE` ignored, nothing blocked); a program that cannot run and a directory that cannot be
+/// entered are reported by the child, as Lean's runtime reports them (exit code 255).
+#[test]
+fn a_spawned_child_sees_what_its_request_sets_up() {
+    // SAFETY: once, before any Lean object of this test: the handle class and Lean's signals.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    let dir = std::env::temp_dir().join(format!("slean-spawn-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir_s = dir.canonicalize().unwrap().to_string_lossy().into_owned();
+    // SAFETY: set before any thread of this test reads the environment.
+    unsafe {
+        std::env::set_var("SLEAN_SPAWN_KEEP", "kept");
+        std::env::set_var("SLEAN_SPAWN_DROP", "dropped");
+    }
+    // Directory, overrides and unsets over the inherited environment.
+    let r = spawn(
+        "sh",
+        &sh(r#"pwd; echo "$SLEAN_SPAWN_KEEP ${SLEAN_SPAWN_DROP-unset} $SLEAN_SPAWN_NEW""#),
+        Some(&dir_s),
+        &[
+            ("SLEAN_SPAWN_DROP", None),
+            ("SLEAN_SPAWN_NEW", Some("one")),
+            ("SLEAN_SPAWN_NEW", Some("new")),
+        ],
+        true,
+        false,
+        INHERIT,
+    )
+    .unwrap();
+    assert_eq!(r.exit, 0);
+    assert_eq!(
+        String::from_utf8(r.stdout).unwrap(),
+        format!("{dir_s}\nkept unset new\n")
+    );
+    // Only the given variables.
+    let r = spawn(
+        "/bin/sh",
+        &sh(r#"echo "${SLEAN_SPAWN_KEEP-none} $ONLY""#),
+        None,
+        &[("ONLY", Some("only"))],
+        false,
+        false,
+        INHERIT,
+    )
+    .unwrap();
+    assert_eq!(String::from_utf8(r.stdout).unwrap(), "none only\n");
+    // Standard error at `/dev/null`, and the exit code.
+    let r = spawn(
+        "sh",
+        &sh("echo err >&2; echo out; exit 3"),
+        None,
+        &[],
+        true,
+        false,
+        NUL,
+    )
+    .unwrap();
+    assert_eq!((r.exit, r.stdout.as_slice()), (3, &b"out\n"[..]));
+    // A session of its own: its session id is its pid.
+    let r = spawn(
+        "sh",
+        &sh(r#"set -- $(cat /proc/$$/stat); [ "$6" = "$1" ] && echo leader"#),
+        None,
+        &[],
+        true,
+        true,
+        INHERIT,
+    )
+    .unwrap();
+    assert_eq!(String::from_utf8(r.stdout).unwrap(), "leader\n");
+    // Signals as Lean's runtime leaves them to a child (stock's and the forked child's): `SIGPIPE`
+    // ignored (`initialize_io` ignores it, and `exec` keeps an ignored signal ignored), nothing
+    // blocked.
+    let r = spawn(
+        "sh",
+        &sh(r#"grep -E '^Sig(Ign|Blk)' /proc/$$/status"#),
+        None,
+        &[],
+        true,
+        false,
+        INHERIT,
+    )
+    .unwrap();
+    let s = String::from_utf8(r.stdout).unwrap();
+    let field = |name: &str| {
+        let v = s.lines().find_map(|l| l.strip_prefix(name)).unwrap();
+        u64::from_str_radix(v.trim(), 16).unwrap()
+    };
+    assert_ne!(field("SigIgn:") & (1 << (libc::SIGPIPE - 1)), 0, "{s}");
+    assert_eq!(field("SigBlk:"), 0, "{s}");
+    // A program that cannot run: the child reports it.
+    let r = spawn("slean-no-such-program", &[], None, &[], true, false, PIPED).unwrap();
+    assert_eq!(r.exit, 255);
+    // A directory that cannot be entered: the child reports it.
+    let r = spawn(
+        "sh",
+        &sh("echo ran"),
+        Some("/nonexistent/slean"),
+        &[],
+        true,
+        false,
+        INHERIT,
+    )
+    .unwrap();
+    assert_eq!((r.exit, r.stdout.as_slice()), (255, &b""[..]));
+    let _ = std::fs::remove_dir_all(&dir);
+}

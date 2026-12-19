@@ -213,7 +213,7 @@ pub fn dec_eq_hash(a: u64, b: u64) -> bool {
 /// `Lake.computeBinFileHash`: `Hash.ofByteArray` of the file's bytes (`mix nil (hash bytes)`).
 #[lean_obj::lean_export("Lake.computeBinFileHash", io, boxed)]
 pub fn compute_bin_file_hash(file: &FilePath) -> Result<u64, IoError> {
-    let bytes = slean_init::system::init::system::io::read_bin_file(file)?;
+    let bytes = crate::util::io::read_bin_file(file)?;
     let bytes = lean_obj::LByteArray::cast_ref(bytes.as_obj());
     Ok(mix(NIL, slean_rt::array::byte_array_hash(bytes)))
 }
@@ -248,6 +248,22 @@ pub fn load_q(file: &FilePath) -> Option<Boxed<u64>> {
 /// `Lake.getFileMTime`: the `modified` time of the file's metadata.
 #[lean_obj::lean_export("Lake.getFileMTime", io, boxed)]
 pub fn get_file_m_time(file: &FilePath) -> Result<SystemTime, IoError> {
+    // spec 031 FR117: a record a pack holds (spec 017 FR60) has the time it was written.
+    use lean_types::init::system::file_path::FilePathApi;
+    if let Some(r) = slean_pack::lake_traces::get(std::path::Path::new(file.to_string().as_str())) {
+        use lean_types::init::system::io::SystemTimeApi;
+        return Ok(SystemTime::mk(
+            lean_obj::Int::from_i64(r.mtime.0),
+            r.mtime.1,
+        ));
+    }
+    // spec 031 FR118: a module's `.ilean` its pack holds has the pack's time.
+    if let Some(pack) = slean_pack::ilean::holder(std::path::Path::new(file.to_string().as_str())) {
+        let pack = FilePath::mk(LString::new(&pack.to_string_lossy()));
+        return Ok(lean_types::externs::init::system::io::metadata(&pack)?
+            .modified()
+            .clone());
+    }
     Ok(lean_types::externs::init::system::io::metadata(file)?
         .modified()
         .clone())

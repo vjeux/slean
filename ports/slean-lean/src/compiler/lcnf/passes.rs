@@ -8,7 +8,7 @@ use crate::core::rt::core_m::CoreOps;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::basic::{Decl, Purity};
+use lean_types::lean::compiler::lcnf::basic::Decl;
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi, PassManager, PassManagerApi};
 use lean_types::lean::compiler::lcnf::simp::config::{Config, ConfigApi};
@@ -192,16 +192,14 @@ pub fn pass_save_impure() -> Pass {
 /// (`recordFinalImpureDecl`) and returns the normalized ones (its `decl` is rebound).
 fn save_all(
     m: &mut CompilerM<'_>,
-    pu: Purity,
+    phase: Phase,
     decls: LArray<Decl>,
-    save: fn(&mut CoreM<'_>, Decl) -> crate::core::rt::core_m::CoreResult<Obj>,
     impure: bool,
 ) -> Res<LArray<Decl>> {
     let mut out = Vec::with_capacity(decls.len());
     for d in decls.iter() {
-        let n =
-            crate::compiler::lcnf::internalize::normalize_fvar_ids(m.inner_mut(), pu, d.clone())?;
-        save(m.inner_mut(), n.clone())?;
+        // (saved with its free variables numbered from the start: `normalizeFVarIds`)
+        let n = crate::compiler::lcnf::phase_ext::save_normalized(m.inner_mut(), phase, d.clone())?;
         if impure {
             let name = n.to_signature().name().clone();
             m.inner_mut().modify_env(|env| {
@@ -222,14 +220,7 @@ fn save_all(
     boxed
 )]
 pub fn pass_save_base_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
-    save_all(
-        m,
-        Purity::Pure,
-        LArray::from_obj(decls),
-        crate::compiler::lcnf::phase_ext::decl_save_base,
-        false,
-    )
-    .map(Value::into_obj)
+    save_all(m, Phase::Base, LArray::from_obj(decls), false).map(Value::into_obj)
 }
 
 /// `Pass.saveMono`'s `run`.
@@ -239,14 +230,7 @@ pub fn pass_save_base_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     boxed
 )]
 pub fn pass_save_mono_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
-    save_all(
-        m,
-        Purity::Pure,
-        LArray::from_obj(decls),
-        crate::compiler::lcnf::phase_ext::decl_save_mono,
-        false,
-    )
-    .map(Value::into_obj)
+    save_all(m, Phase::Mono, LArray::from_obj(decls), false).map(Value::into_obj)
 }
 
 /// `Pass.saveImpure`'s `run`: also records each declaration as final (`recordFinalImpureDecl`).
@@ -256,14 +240,7 @@ pub fn pass_save_mono_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     boxed
 )]
 pub fn pass_save_impure_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
-    save_all(
-        m,
-        Purity::Impure,
-        LArray::from_obj(decls),
-        crate::compiler::lcnf::phase_ext::decl_save_impure,
-        true,
-    )
-    .map(Value::into_obj)
+    save_all(m, Phase::Impure, LArray::from_obj(decls), true).map(Value::into_obj)
 }
 
 fn passes(v: Vec<Obj>) -> LArray<Pass> {

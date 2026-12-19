@@ -280,14 +280,15 @@ pub fn mk_model(
     use lean_types::lean::meta::tactic::grind::types::{ENodeApi, GoalApi, GoalStateApi};
     use lean_types::lean_std::data::hash_map::basic::HashMap;
     use slean_rt::containers::{HashMapExt, PersistentArrayExt};
-    let exprs: Vec<Expr> =
+    let exprs: Vec<Expr> = crate::grind::egraph_store::goal_exprs_vec(goal).unwrap_or_else(|| {
         lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
             goal.to_goal_state().exprs(),
         )
         .foldl(Vec::new(), |mut v, e| {
             v.push(e.clone());
             v
-        });
+        })
+    });
     let mut model = HashMap::<Expr, Rat>::empty();
     for e in &exprs {
         let node = crate::grind::goal_types::goal_get_enode(m, goal, e.clone())?;

@@ -237,6 +237,18 @@ pub fn add_lookahead_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
 
 /// The class of `e` from `e` around its `next` ring (`Goal.getEqc.go`).
 fn eqc_of(goal: &Goal, e: &Expr) -> Vec<Expr> {
+    if let Some(v) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+        let Some(start) = eg.core.find(e.as_obj().addr()) else {
+            return Vec::new();
+        };
+        let mut ids = Vec::new();
+        eg.core.eqc_members(start, &mut ids);
+        ids.into_iter()
+            .map(|id| eg.exprs[id.0 as usize].clone())
+            .collect()
+    }) {
+        return v;
+    }
     let mut acc = Vec::new();
     let mut cur = e.clone();
     loop {
@@ -286,26 +298,70 @@ pub fn get_eqc(g: &mut GoalM<'_>, e: &Expr, sort: bool) -> Res<List<Expr>> {
 /// `Expr.lt` of its first element when sorted).
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.getEqcs", boxed)]
 pub fn goal_get_eqcs(goal: &Goal, sort: bool) -> List<List<Expr>> {
-    let exprs: Vec<Expr> = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
-        Vec::new(),
-        |mut v, e| {
-            v.push(e.clone());
-            v
-        },
-    );
-    let mut r: Vec<Vec<Expr>> = Vec::new();
-    for e in exprs {
-        let Some(n) = goal_get_enode_q(goal, &e).get().cloned() else {
-            continue;
-        };
-        if n.self_().ptr_eq(n.root()) {
-            let mut eqc = eqc_of(goal, n.self_());
-            if sort {
-                eqc.sort_by(|a, b| gen_lt(goal, a, b));
+    let mut r: Vec<Vec<Expr>> = if let Some(classes) =
+        crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+            let cmp_id = |a: &slean_meta_arena::grind::NodeId,
+                          b: &slean_meta_arena::grind::NodeId| {
+                let ga = eg.core.node(*a).generation;
+                let gb = eg.core.node(*b).generation;
+                if ga != gb {
+                    return ga.cmp(&gb);
+                }
+                let ea = &eg.exprs[a.0 as usize];
+                let eb = &eg.exprs[b.0 as usize];
+                if slean_leanobj::expr_lt::lt(ea, eb) {
+                    std::cmp::Ordering::Less
+                } else if slean_leanobj::expr_lt::lt(eb, ea) {
+                    std::cmp::Ordering::Greater
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            };
+            let mut out: Vec<Vec<slean_meta_arena::grind::NodeId>> = Vec::new();
+            for i in 0..eg.core.nodes.len() {
+                let id = slean_meta_arena::grind::NodeId(i as u32);
+                if eg.core.is_root(id) {
+                    let mut ids = Vec::new();
+                    eg.core.eqc_members(id, &mut ids);
+                    if sort {
+                        ids.sort_by(&cmp_id);
+                    }
+                    out.push(ids);
+                }
             }
-            r.push(eqc);
+            if sort {
+                out.sort_by(|a, b| cmp_id(&a[0], &b[0]));
+            }
+            out.into_iter()
+                .map(|ids| {
+                    ids.into_iter()
+                        .map(|m| eg.exprs[m.0 as usize].clone())
+                        .collect::<Vec<Expr>>()
+                })
+                .collect::<Vec<Vec<Expr>>>()
+        }) {
+        return List::from_vec(classes.into_iter().map(List::from_vec).collect());
+    } else {
+        let exprs: Vec<Expr> = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs())
+            .foldl(Vec::new(), |mut v, e| {
+                v.push(e.clone());
+                v
+            });
+        let mut out: Vec<Vec<Expr>> = Vec::new();
+        for e in exprs {
+            let Some(n) = goal_get_enode_q(goal, &e).get().cloned() else {
+                continue;
+            };
+            if n.self_().ptr_eq(n.root()) {
+                let mut eqc = eqc_of(goal, n.self_());
+                if sort {
+                    eqc.sort_by(|a, b| gen_lt(goal, a, b));
+                }
+                out.push(eqc);
+            }
         }
-    }
+        out
+    };
     if sort {
         r.sort_by(|a, b| gen_lt(goal, &a[0], &b[0]));
     }

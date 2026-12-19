@@ -132,7 +132,7 @@ pub fn init_fn_order_set_methods() -> IoResult {
 )]
 pub fn init_fn_order_ext() -> IoResult {
     let initial = ::lean_types::lean::meta::tactic::grind::order::types::lean_meta_grind_order_inst_inhabited_state_default::<crate::data::derive_rt::Rt>();
-    crate::grind::types_solvers::register_solver_extension(
+    crate::grind::types_solvers::register_builtin_solver_extension(
         order_initial_pap(initial.into_obj()).into_obj(),
     )
     .map(lean_obj::Value::into_obj)

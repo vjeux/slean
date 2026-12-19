@@ -12,6 +12,9 @@ use num_bigint::BigUint;
 pub trait Terms {
     /// The expression node `e`.
     fn expr(&self, e: ExprId) -> &ExprNode;
+    /// The cold fields of expression `e` (spec 014 DEC-20): a binder's name and info, a `let`'s
+    /// name and body, a projection's structure ([`Terms::binder_name`], ...).
+    fn cold(&self, e: ExprId) -> Cold;
     /// The level node `l`.
     fn level(&self, l: LevelId) -> &LevelNode;
     /// The name node `n`.
@@ -38,10 +41,66 @@ pub trait Terms {
     #[doc(hidden)]
     fn syntax_hash(&self, s: SyntaxId) -> u64;
 
-    /// Decodes the expression `e`.
-    #[inline]
+    /// Decodes the expression `e`, its cold fields included (a binder's name and info, a
+    /// `let`'s name, body and flag, a projection's structure); [`ExprNode::shape`] gives the
+    /// rest from the node alone.
+    #[inline(always)]
     fn expr_view(&self, e: ExprId) -> ExprView {
-        self.expr(e).view()
+        let n = self.expr(e);
+        n.view(if n.has_cold() {
+            self.cold(e)
+        } else {
+            Cold::default()
+        })
+    }
+
+    /// The binder name of the `Lam`, `Pi` or `Let` `e` (anonymous for a binder of a bulk load,
+    /// which keeps none).
+    #[inline]
+    fn binder_name(&self, e: ExprId) -> NameId {
+        NameId(self.cold(e).x)
+    }
+
+    /// The binder info of the `Lam` or `Pi` `e` (the default for a binder of a bulk load,
+    /// which keeps none).
+    #[inline]
+    fn binder_info(&self, e: ExprId) -> BinderInfo {
+        BinderInfo::from_bits(self.cold(e).y as u8)
+    }
+
+    /// The body of the `Let` `e`.
+    #[inline]
+    fn let_body(&self, e: ExprId) -> ExprId {
+        ExprId(self.cold(e).y)
+    }
+
+    /// The structure of the `Proj` `e`.
+    #[inline]
+    fn proj_struct(&self, e: ExprId) -> NameId {
+        NameId(self.cold(e).x)
+    }
+
+    /// The content hash of the leaf `e`: its names, levels and literals by their content, not
+    /// their ids, so that stores built in different orders agree on it (`slean check
+    /// --digest`); 0 for a compound term, whose children an id names.
+    fn expr_leaf_hash(&self, e: ExprId) -> u64 {
+        match self.expr(e).shape() {
+            Shape::BVar(i) => crate::hash::hash1(1, u64::from(i)),
+            Shape::FVar(f) => crate::hash::hash1(2, u64::from(f.0)),
+            Shape::MVar(n) => crate::hash::hash1(3, self.name_hash(n)),
+            Shape::Sort(l) => crate::hash::hash1(4, self.level(l).hash),
+            Shape::Const(c, ls) => crate::hash::hash2(5, self.name_hash(c), self.levels_info(ls).0),
+            Shape::NatSmall(v) => crate::hash::hash1(10, crate::node::nat_small_hash(v)),
+            Shape::NatBig(n) => crate::hash::hash1(10, self.nat_hash(n)),
+            Shape::Str(s) => crate::hash::hash1(11, self.str_hash(s)),
+            _ => 0,
+        }
+    }
+
+    /// The `nonDep` flag of the `Let` `e`.
+    #[inline]
+    fn let_nondep(&self, e: ExprId) -> bool {
+        self.expr(e).let_nondep()
     }
 
     /// Decodes the level `l`.
@@ -112,20 +171,46 @@ pub trait Terms {
     }
 
     /// Splits an application spine into its head and arguments (pushed onto `args` in
-    /// order, after its current contents).
-    fn app_spine(&self, e: ExprId, args: &mut Vec<ExprId>) -> ExprId {
+    /// order, after its current contents) in a single spine traversal using a 16-entry stack
+    /// buffer so `args` reserves exact capacity once without a second walk or repeated grows.
+    #[inline]
+    fn app_spine(&self, mut e: ExprId, args: &mut Vec<ExprId>) -> ExprId {
+        let node = self.expr(e);
+        if node.kind() != ExprKind::App {
+            return e;
+        }
+        let mut tmp = [e; 16];
+        tmp[0] = node.app_arg();
+        e = node.app_fn();
+        let mut n = 1usize;
+        while n < 16 {
+            let nd = self.expr(e);
+            if nd.kind() != ExprKind::App {
+                args.reserve(n);
+                for i in (0..n).rev() {
+                    args.push(tmp[i]);
+                }
+                return e;
+            }
+            tmp[n] = nd.app_arg();
+            e = nd.app_fn();
+            n += 1;
+        }
         let start = args.len();
-        let mut cur = e;
         loop {
-            let n = self.expr(cur);
-            if n.kind() != ExprKind::App {
+            let nd = self.expr(e);
+            if nd.kind() != ExprKind::App {
                 break;
             }
-            args.push(n.app_arg());
-            cur = n.app_fn();
+            args.push(nd.app_arg());
+            e = nd.app_fn();
         }
         args[start..].reverse();
-        cur
+        args.reserve(16);
+        for i in (0..16).rev() {
+            args.push(tmp[i]);
+        }
+        e
     }
 }
 
@@ -148,6 +233,12 @@ pub trait TermsMut: Terms {
     fn intern_mdata(&mut self, m: KVMap) -> MDataId;
     /// Interns a syntax tree.
     fn intern_syntax(&mut self, s: SyntaxNode) -> SyntaxId;
+
+    /// The substitutions the store keeps the results of, for its terms' lifetime (`None`: it
+    /// keeps none).
+    fn subst_memo(&mut self) -> Option<&mut crate::SubstMemo> {
+        None
+    }
 
     /// `Name.str prefix s`
     fn mk_name_str(&mut self, prefix: NameId, s: &str) -> NameId {
@@ -322,10 +413,6 @@ impl<T: Terms + ?Sized> NodeEnv for Env<'_, T> {
         *self.0.expr(e)
     }
     #[inline(always)]
-    fn name_hash(&self, n: NameId) -> u64 {
-        self.0.name(n).hash
-    }
-    #[inline(always)]
     fn level_info(&self, l: LevelId) -> (u64, u8) {
         let n = self.0.level(l);
         (n.hash, n.flags)
@@ -333,18 +420,6 @@ impl<T: Terms + ?Sized> NodeEnv for Env<'_, T> {
     #[inline(always)]
     fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
         self.0.levels_info(ls)
-    }
-    #[inline(always)]
-    fn str_hash(&self, s: StrId) -> u64 {
-        self.0.str_hash(s)
-    }
-    #[inline(always)]
-    fn nat_hash(&self, n: NatId) -> u64 {
-        self.0.nat_hash(n)
-    }
-    #[inline(always)]
-    fn mdata_hash(&self, m: MDataId) -> u64 {
-        self.0.mdata_hash(m)
     }
 }
 

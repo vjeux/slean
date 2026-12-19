@@ -64,8 +64,11 @@ struct State {
     /// How many threads are blocked in `wait_any` (on `task_finished_cv`, woken at every task's
     /// end).
     any_waiters: u32,
-    /// spec 010 FR37: the idle standard workers waiting for a task, the most recently idle last.
+    /// spec 010 FR37: the idle standard workers waiting for a task, the most recently idle last
+    /// (by their parks' `rank`).
     idle_stack: Vec<std::sync::Arc<Park>>,
+    /// spec 010 FR37: the last rank a worker going idle after a task took.
+    idle_tick: u64,
     /// spec 010 FR47: the workers [`blocking`] lends now, at most `std_workers_limit`.
     lent: u32,
     /// The standard workers the manager was made with (`LEAN_NUM_THREADS`).
@@ -77,6 +80,20 @@ struct State {
 struct Park {
     cv: Condvar,
     woken: AtomicBool,
+    /// Its place on the idle stack (under the manager's lock): higher went idle after a task more
+    /// recently, 0 the coldest.
+    rank: core::sync::atomic::AtomicU64,
+}
+
+/// spec 010 FR37: where an idle worker waits on the idle stack.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// On top: it has just run a task.
+    Warm,
+    /// Where it was: woken only to collect for `collect_all`.
+    Keep,
+    /// At the bottom: back from giving its memory back after an idle timeout.
+    Cold,
 }
 
 pub(crate) struct TaskManager {
@@ -131,8 +148,9 @@ static TASK_MANAGER: AtomicPtr<TaskManager> = AtomicPtr::new(null_mut());
 static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
 /// spec 010 FR16: gives back what the heaps of the calling thread and of every standard task manager
-/// worker no longer use (`alloc::collect`): this thread at once, each idle worker as it wakes, and
-/// each busy one between its tasks. For a long-lived process between requests (a build daemon
+/// worker no longer use (`alloc::collect_all_free`: with FR18, every free page's memory now, not
+/// after the purge delay): this thread at once, each idle worker as it wakes, and each busy one
+/// between its tasks. For a long-lived process between requests (a build daemon
 /// after a reply): its workers collect by themselves only after 100 ms without tasks, which
 /// back-to-back requests may never give them.
 ///
@@ -141,120 +159,13 @@ static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::Atom
 /// every arena under its lock.
 pub fn collect_all() {
     run_idle_hooks();
-    crate::alloc::collect();
+    crate::alloc::collect_all_free();
     COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
     if let Some(m) = tm() {
         let mut lock = Lock::new(&m.mutex);
         TaskManager::wake_all(m.locked(&mut lock), &m.queue_cv);
     }
     crate::alloc::trim_system_heap();
-}
-
-/// spec 011 FR15: runs `f` with the task manager's lock held when no thread but the caller runs a
-/// task (every other worker idle, nothing queued), given how many threads the manager knows to hold
-/// nothing: its idle workers and the threads blocked waiting for a task. While `f` runs they can
-/// only wait on the manager's condition variables or their parking (a worker collecting its heap
-/// holds only the allocator's locks). `f(0)` without a task manager; `None`, `f` not run, when
-/// another thread runs a task.
-pub fn with_workers_parked<R>(f: impl FnOnce(usize) -> R) -> Option<R> {
-    // an import runs in a task (the header's), whose worker is this thread
-    let here = usize::from(CURRENT_TASK.with(|c| !c.get().is_null()));
-    let Some(m) = tm() else {
-        return Some(f(0));
-    };
-    let mut lock = Lock::new(&m.mutex);
-    let (holding_nothing, quiet) = {
-        let st = m.locked(&mut lock);
-        let idle = st.idle_std_workers as usize;
-        let busy = st.std_workers.len() - idle + st.num_dedicated_workers as usize;
-        (
-            idle + st.waiters.len() + st.any_waiters as usize,
-            busy == here && st.queues_size == 0,
-        )
-    };
-    quiet.then(|| f(holding_nothing))
-}
-
-/// This process's threads (`/proc/self/status`), `None` where it cannot be read.
-fn threads() -> Option<usize> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    status
-        .lines()
-        .find_map(|l| l.strip_prefix("Threads:"))?
-        .trim()
-        .parse()
-        .ok()
-}
-
-/// How [`fork_runtime`]'s error starts when another thread lives (a pool of another library, the
-/// decoding threads of a region cache fill): a process that cannot fork again, which another
-/// process must take over ([`fork_refused_for_threads`]).
-const FORK_REFUSED_FOR_THREADS: &str = "fork_runtime:";
-
-/// Whether `err`, an error of [`fork_runtime`], refused the fork because another thread lives: a
-/// fork server hands its request to a process of its own that has none (a lake worker's
-/// pristine process forks one anew, spec 031 FR66).
-pub fn fork_refused_for_threads(err: &str) -> bool {
-    err.strip_prefix(FORK_REFUSED_FOR_THREADS)
-        .is_some_and(|r| r.ends_with("known to hold nothing"))
-}
-
-/// spec 010 FR27: forks a process that goes on running Lean code, tasks included, from a parent
-/// whose task manager is quiet: no task queued or running, every worker parked
-/// ([`with_workers_parked`]), and no thread alive but those, the caller and `lean_main`'s blocked
-/// main thread (`/proc/self/status`, where there is one). The allocator's process-wide locks are
-/// held across the fork (`alloc::fork_with_allocator`). The child forgets the parked workers, which
-/// it does not have, so its first task starts a worker of its own; the parent's stay parked, then
-/// go on. Returns the child's pid in the parent and 0 in the child; an error, with no fork, when a
-/// task runs or is queued, when the caller runs one, or when another thread lives (a pool of another
-/// library, a child process's reaper). A child ends with `std::process::exit`: under `lean_main`'s
-/// stand-in thread it has no main thread to return to.
-#[cfg(unix)]
-pub fn fork_runtime() -> Result<libc::pid_t, String> {
-    if CURRENT_TASK.with(|c| !c.get().is_null()) {
-        return Err("fork_runtime: called from a task".into());
-    }
-    with_workers_parked(|holding_nothing| {
-        let known = 1 + holding_nothing + usize::from(crate::init::waiting_main_thread());
-        if let Some(n) = threads()
-            && n != known
-        {
-            return Err(format!(
-                "{FORK_REFUSED_FOR_THREADS} {n} threads, of which {known} are known to hold nothing"
-            ));
-        }
-        // what the process buffered is written once, by the parent, not again by the child
-        {
-            use std::io::Write as _;
-            let _ = std::io::stdout().flush();
-            let _ = std::io::stderr().flush();
-        }
-        // SAFETY: `fflush(NULL)` flushes every open C stream, each under its own lock (no parked
-        // thread holds one).
-        unsafe { libc::fflush(core::ptr::null_mut()) };
-        // SAFETY: every other thread holds nothing: parked workers and waiters (the manager's lock
-        // held, `with_workers_parked`), `lean_main`'s main thread blocked joining; the allocator's
-        // locks are held across the fork.
-        let pid = unsafe { crate::alloc::fork_with_allocator() };
-        if pid == 0
-            && let Some(m) = tm()
-        {
-            // SAFETY: T1: the manager's lock is held: `with_workers_parked`'s, which the child
-            // holds too, as the thread that forked.
-            unsafe { m.forget_threads() };
-        }
-        if pid < 0 {
-            Err(format!("fork_runtime: {}", std::io::Error::last_os_error()))
-        } else {
-            Ok(pid)
-        }
-    })
-    .unwrap_or_else(|| Err("fork_runtime: a task is running or queued".into()))
-}
-
-#[cfg(not(unix))]
-pub fn fork_runtime() -> Result<i32, String> {
-    Err("fork_runtime: fork is not supported on this platform".into())
 }
 
 #[inline(always)]
@@ -290,6 +201,7 @@ unsafe fn free_task_imp(imp: *mut lean_task_imp) {
 
 unsafe fn free_task(t: *mut lean_task_object) {
     crate::task_context::finished(t as usize);
+    crate::session::task_finished(t as usize);
     // SAFETY: T3, T4: the task's last owner frees it once, with the imp it still has.
     unsafe {
         let imp = (*t).m_imp.load(Ordering::Relaxed);
@@ -385,24 +297,6 @@ impl TaskManager {
         }
     }
 
-    /// spec 010 FR27: in the child of a fork, the threads the state names (workers, waiters) are
-    /// gone; they are forgotten, their join handles leaked (no thread to join or detach).
-    ///
-    /// # Safety
-    /// T1: the lock is held; no task runs (a fork from a quiet manager, [`fork_runtime`]).
-    unsafe fn forget_threads(&self) {
-        // SAFETY: T1, the caller's contract.
-        let st = unsafe { self.st() };
-        for h in st.std_workers.drain(..) {
-            core::mem::forget(h);
-        }
-        st.idle_std_workers = 0;
-        st.num_dedicated_workers = 0;
-        st.waiters.clear();
-        st.any_waiters = 0;
-        st.idle_stack.clear();
-    }
-
     /// The state, the lock `lock` holds standing for T1 (checked: held, and this manager's).
     fn locked<'a>(&'a self, lock: &'a mut Lock<'_>) -> &'a mut State {
         assert!(lock.g.is_some() && core::ptr::eq(lock.m, &self.mutex));
@@ -440,21 +334,35 @@ impl TaskManager {
 
     /// spec 010 FR37: an idle standard worker waits on its own `park` until a task wakes it or `timeout`
     /// passes: whether it timed out without being woken. It waits on top of the idle stack when it
-    /// has just run a task (`warm`), at the bottom otherwise (back from giving its memory back after a
-    /// timeout, its heap is the coldest). Taken off the stack when it wakes for another reason.
+    /// has just run a task ([`Place::Warm`]), where it was when woken only to collect for
+    /// `collect_all` ([`Place::Keep`]), at the bottom otherwise (back from giving its memory back
+    /// after a timeout, its heap is the coldest). Taken off the stack when it wakes for another
+    /// reason.
     fn park_idle(
         &self,
         lock: &mut Lock,
         park: &std::sync::Arc<Park>,
         timeout: Option<std::time::Duration>,
-        warm: bool,
+        place: Place,
     ) -> bool {
         park.woken.store(false, Ordering::Relaxed);
-        let stack = &mut self.locked(lock).idle_stack;
-        if warm {
-            stack.push(park.clone());
-        } else {
-            stack.insert(0, park.clone());
+        let st = self.locked(lock);
+        let rank = |p: &std::sync::Arc<Park>| p.rank.load(Ordering::Relaxed);
+        match place {
+            Place::Warm => {
+                st.idle_tick += 1;
+                park.rank.store(st.idle_tick, Ordering::Relaxed);
+                st.idle_stack.push(park.clone());
+            }
+            Place::Keep => {
+                let r = rank(park);
+                let i = st.idle_stack.partition_point(|p| rank(p) <= r);
+                st.idle_stack.insert(i, park.clone());
+            }
+            Place::Cold => {
+                park.rank.store(0, Ordering::Relaxed);
+                st.idle_stack.insert(0, park.clone());
+            }
         }
         let timed_out = match timeout {
             Some(d) => lock.wait_timeout(&park.cv, d),
@@ -477,7 +385,7 @@ impl TaskManager {
         if self.shutting_down.load(Ordering::Relaxed) {
             return;
         }
-        let h = crate::init::spawn_lean_thread(None, move || self.worker_main())
+        let h = crate::init::spawn_lean_thread_in(None, None, move || self.worker_main())
             .expect("failed to create thread");
         // SAFETY: T1: called with the lock held.
         unsafe { self.st() }.std_workers.push(h);
@@ -489,6 +397,7 @@ impl TaskManager {
         let park = std::sync::Arc::new(Park {
             cv: Condvar::new(),
             woken: AtomicBool::new(false),
+            rank: core::sync::atomic::AtomicU64::new(0),
         });
         // SAFETY: T1: the state is read and written with `lock` held (`wait` releases and takes
         // it back, and `run_task` returns with it held); each `st()` borrow ends before them.
@@ -501,23 +410,45 @@ impl TaskManager {
             // FR18: what was freed too recently to go back to the system then goes back after the
             // purge delay, if the worker is still idle.
             const COLLECT_AFTER: std::time::Duration = std::time::Duration::from_millis(100);
+            // and at most once a second: a worker of a busy process (sessions' tasks in bursts)
+            // went idle for 100 ms many times a second, and each collect swept its whole heap
+            // (`sweep_heap`: 0.9% of a cold Mathlib cone's cycles in a lake worker of 8 sessions)
+            const COLLECT_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+            let mut collected = std::time::Instant::now();
             let purge_after =
                 std::time::Duration::from_millis(crate::alloc::purge_delay_ms() as u64 + 50);
             // how long to stay idle before collecting (none: nothing to collect)
             let mut collect_in: Option<std::time::Duration> = None;
             // and on `collect_all`: once per request, between tasks
             let mut collect_epoch = COLLECT_EPOCH.load(Ordering::Acquire);
-            // spec 010 FR37: whether it ran a task since it last waited (it then waits on top)
+            // spec 010 FR37: whether it ran a task since it last waited (it then waits on top), or
+            // was woken only to collect for `collect_all` (it then waits where it was: the worker
+            // that ran the last request's heaviest work, whose heap takes the longest to sweep,
+            // went back last, under every other worker, and the next request's work went to
+            // another worker's heap: a language server's file worker left about 10 MiB of sparse
+            // pages behind in a different worker's heap at each document version)
             let mut ran_task = false;
+            let mut collected_for_all = false;
+            let mut place = |ran_task: &mut bool, collected_for_all: &mut bool| match (
+                core::mem::take(ran_task),
+                core::mem::take(collected_for_all),
+            ) {
+                (true, _) => Place::Warm,
+                (false, true) => Place::Keep,
+                (false, false) => Place::Cold,
+            };
             loop {
                 let epoch = COLLECT_EPOCH.load(Ordering::Acquire);
                 if epoch != collect_epoch {
                     collect_epoch = epoch;
                     lock.unlock();
                     run_idle_hooks();
-                    let pending = crate::alloc::collect();
+                    // (`collect_all`: every free page's memory goes back now)
+                    let pending = crate::alloc::collect_all_free();
+                    collected = std::time::Instant::now();
                     lock.lock();
                     collect_in = pending.then_some(purge_after);
+                    collected_for_all = true;
                     continue;
                 }
                 let st = self.st();
@@ -526,20 +457,22 @@ impl TaskManager {
                         break;
                     }
                     if let Some(after) = collect_in {
-                        let warm = core::mem::take(&mut ran_task);
-                        if self.park_idle(&mut lock, &park, Some(after), warm)
+                        let after = after.max(COLLECT_EVERY.saturating_sub(collected.elapsed()));
+                        let at = place(&mut ran_task, &mut collected_for_all);
+                        if self.park_idle(&mut lock, &park, Some(after), at)
                             && self.st().queues_size == 0
                         {
                             lock.unlock();
                             run_idle_hooks();
                             let pending = crate::alloc::collect();
+                            collected = std::time::Instant::now();
                             lock.lock();
                             collect_in = pending.then_some(purge_after);
                         }
                         continue;
                     }
-                    let warm = core::mem::take(&mut ran_task);
-                    self.park_idle(&mut lock, &park, None, warm);
+                    let at = place(&mut ran_task, &mut collected_for_all);
+                    self.park_idle(&mut lock, &park, None, at);
                     continue;
                 }
                 // Throttle when the maximum was decreased by `task_get` (not during shutdown).
@@ -570,7 +503,7 @@ impl TaskManager {
         unsafe {
             self.st().num_dedicated_workers += 1;
             let tp = TaskPtr(t);
-            crate::init::spawn_lean_thread(None, move || {
+            crate::init::spawn_lean_thread_in(None, None, move || {
                 let tp = tp;
                 let _guard = crate::stack_overflow::StackGuard::new();
                 let mut lock = Lock::new(&self.mutex);
@@ -603,7 +536,10 @@ impl TaskManager {
             (*imp).m_closure = null_mut();
             lock.unlock();
             let ctx = crate::task_context::enter(t as usize);
+            // spec 044 FR4: the task runs in the session it was created in
+            let session = crate::session::task_enter(t as usize);
             let v = lean_apply_1(c, lean_box(0));
+            drop(session);
             crate::task_context::exit(ctx);
             // If deactivation was delayed by `m_keep_alive`, deactivate after the final execution.
             if !v.is_null() && (*imp).m_keep_alive != 0 {
@@ -646,6 +582,7 @@ impl TaskManager {
             // value's store, so no locked reader sees the cleared `m_imp` without the value.
             let imp = (*t).m_imp.swap(null_mut(), Ordering::Relaxed);
             crate::task_context::finished(t as usize);
+            crate::session::task_finished(t as usize);
             (*t).m_value.store(v, Ordering::Release);
             // After the value: a `sync` dependent runs right here and reads it.
             self.handle_finished(lock, imp);
@@ -943,6 +880,7 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             waiters: Vec::new(),
             any_waiters: 0,
             idle_stack: Vec::new(),
+            idle_tick: 0,
             lent: 0,
             std_workers_limit: num_workers,
         }),
@@ -955,7 +893,7 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
 }
 
 /// spec 010 FR33: the task manager of a shell started in a process that may hold one already (a
-/// fork server's child, `startup::run_shell`, whose parent ran tasks before forking): an existing
+/// session's run, `startup::run_shell`, in a process whose earlier sessions ran tasks): an existing
 /// manager keeps running, with `num_workers` (when not 0) as its worker limit when no task runs
 /// (a worker waiting inside a task holds a raised limit, which stays); otherwise one is made, as
 /// by [`lean_init_task_manager_using`]. Returns whether a manager existed.
@@ -1070,6 +1008,7 @@ unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_
             lean_inc_ref(o);
         }
         crate::task_context::created(t as usize);
+        crate::session::task_created(t as usize);
         t
     }
 }
@@ -1112,6 +1051,7 @@ pub unsafe extern "C-unwind" fn lean_task_spawn_core(
     prio: u32,
     keep_alive: bool,
 ) -> lean_obj_res {
+    crate::refs::note_spawn();
     // SAFETY: O2: the owned closure runs now (no manager) or moves into a fresh queued task.
     unsafe {
         match tm() {
@@ -1154,6 +1094,7 @@ pub unsafe extern "C-unwind" fn lean_task_map_core(
     sync: bool,
     keep_alive: bool,
 ) -> lean_obj_res {
+    crate::refs::note_spawn();
     // SAFETY: O2, T3: the owned `f` and `t` move into a fresh task depending on `t`, or, without
     // a manager or for a `sync` map of a finished task, `f` is applied to `t`'s value at once.
     unsafe {
@@ -1241,6 +1182,7 @@ pub unsafe extern "C-unwind" fn lean_task_bind_core(
     sync: bool,
     keep_alive: bool,
 ) -> lean_obj_res {
+    crate::refs::note_spawn();
     // SAFETY: as `lean_task_map_core`, with `bind`'s closure.
     unsafe {
         match tm() {
@@ -1257,6 +1199,10 @@ pub unsafe extern "C-unwind" fn lean_task_bind_core(
 
 #[abi]
 pub extern "C-unwind" fn lean_io_check_canceled_core() -> bool {
+    // spec 044 FR9: a session whose client went away is canceled, its tasks and its own thread
+    if crate::session::interrupted() {
+        return true;
+    }
     let t = CURRENT_TASK.with(|c| c.get());
     if t.is_null() {
         return false;
@@ -1550,21 +1496,39 @@ pub unsafe extern "C-unwind" fn lean_io_wait_any(task_list: b_lean_obj_arg) -> l
 /// as it goes idle, before it collects its heap, and by `collect_all`. A long-lived process (the
 /// language server's file worker) otherwise kept, in every idle worker, the environment of the
 /// document version that worker last elaborated, after an edit replaced it.
-static IDLE_HOOKS: std::sync::Mutex<Vec<fn()>> = std::sync::Mutex::new(Vec::new());
+static IDLE_HOOKS: [std::sync::OnceLock<fn()>; MAX_IDLE_HOOKS] =
+    [const { std::sync::OnceLock::new() }; MAX_IDLE_HOOKS];
+
+/// The idle hooks a process can register ([`on_worker_idle`]; a dozen today).
+const MAX_IDLE_HOOKS: usize = 64;
+
+/// Serializes [`on_worker_idle`]'s registrations, which fill [`IDLE_HOOKS`] in order.
+static IDLE_HOOKS_ADDED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Registers `f` to run on each task manager worker as it goes idle (see [`IDLE_HOOKS`]); a
 /// function registered twice runs once.
 pub fn on_worker_idle(f: fn()) {
-    let mut hooks = IDLE_HOOKS.lock().unwrap_or_else(|e| e.into_inner());
-    if !hooks.iter().any(|g| std::ptr::fn_addr_eq(*g, f)) {
-        hooks.push(f);
+    let _added = IDLE_HOOKS_ADDED.lock().unwrap_or_else(|e| e.into_inner());
+    for slot in &IDLE_HOOKS {
+        match slot.get() {
+            Some(g) if std::ptr::fn_addr_eq(*g, f) => return,
+            Some(_) => {}
+            None => {
+                let _ = slot.set(f);
+                return;
+            }
+        }
     }
+    panic!("more than {MAX_IDLE_HOOKS} idle hooks");
 }
 
-/// Runs the idle hooks on the calling thread.
+/// Runs the idle hooks on the calling thread. spec 044 FR3: a lake worker runs them at every
+/// session switch of a thread, so this takes no lock and allocates nothing: one load per hook.
 pub fn run_idle_hooks() {
-    let hooks: Vec<fn()> = IDLE_HOOKS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    for f in hooks {
-        f();
+    for slot in &IDLE_HOOKS {
+        match slot.get() {
+            Some(f) => f(),
+            None => break,
+        }
     }
 }

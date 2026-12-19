@@ -222,30 +222,6 @@ pub fn lookup(_name: &[u8]) -> Option<usize> {
     None
 }
 
-/// spec 011 FR33 (Windows): the Lean-ABI symbols of slean's own image (the executable, or
-/// libleanshared.dll), each by run-time address and name, and whether it lies in a writable data
-/// section (an object global's slot, FR34): slean-rt-core's in-process table (`slean_win_syms`,
-/// spec 035 FR11), which [`dlsym_addr`] searches by name, read once.
-#[cfg(windows)]
-pub fn own_symbols() -> &'static [(usize, String, bool)] {
-    static T: OnceLock<Vec<(usize, String, bool)>> = OnceLock::new();
-    T.get_or_init(slean_rt::process_symbol_table)
-}
-
-/// spec 011 FR34: the word the 8-byte slot at `addr` holds now (an object global's, or a scalar
-/// one's), read atomically (a concurrent store to the global is no data race).
-///
-/// # Safety
-/// `addr` is 8-aligned in a data section of an image the process keeps loaded (the page holding it
-/// is mapped and readable, and an aligned word never crosses a page).
-pub unsafe fn slot_word(addr: usize) -> usize {
-    // SAFETY: the caller's contract: `addr` is an aligned word of a mapped, readable data page.
-    unsafe {
-        (*(addr as *const core::sync::atomic::AtomicUsize))
-            .load(std::sync::atomic::Ordering::Acquire)
-    }
-}
-
 /// Whether [`lookup`] has the GNU hash table of slean's own object (Linux ELF only).
 #[cfg(not(target_os = "linux"))]
 pub fn has_table() -> bool {
@@ -349,72 +325,5 @@ mod tests {
         assert_eq!(gnu_hash(b""), 5381);
         assert_eq!(gnu_hash(b"printf"), 0x156b_2bb8);
         assert_eq!(lookup(b"slean_dynsym_no_such_symbol_anywhere"), None);
-    }
-}
-
-/// spec 011 FR19: the 8-byte data objects slean's own object exports (the slots of its object
-/// globals, `l_*`, and of its 64-bit scalar ones): each name, address and the word it holds now.
-/// Empty without the GNU hash table (macOS, Windows).
-#[cfg(target_os = "linux")]
-pub fn object_slots() -> Vec<(&'static [u8], usize, usize)> {
-    const STT_OBJECT: u8 = 1;
-    let Some(t) = table() else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    // SAFETY: every symbol the hash table covers is visited through its buckets and chains, within
-    // the bounds its header sizes (a chain ends with an odd hash); names are NUL-terminated strings
-    // of the mapped string table, which lives as long as the process; a defined 8-byte data object
-    // is mapped and aligned for the process, and read atomically (a concurrent store to the global
-    // is no data race).
-    unsafe {
-        for b in 0..t.nbuckets as usize {
-            let mut i = *t.buckets.add(b);
-            if i < t.symoffset {
-                continue;
-            }
-            for _ in 0..MAX_CHAIN {
-                let sym = &*t.symtab.add(i as usize);
-                if sym.st_shndx != SHN_UNDEF && sym.st_info & 0xf == STT_OBJECT && sym.st_size == 8
-                {
-                    let name = CStr::from_ptr(t.strtab.add(sym.st_name as usize) as *const c_char);
-                    let addr = t.bias + sym.st_value as usize;
-                    let word = (*(addr as *const core::sync::atomic::AtomicUsize))
-                        .load(std::sync::atomic::Ordering::Acquire);
-                    out.push((name.to_bytes(), addr, word));
-                }
-                if *t.chain.add((i - t.symoffset) as usize) & 1 == 1 {
-                    break;
-                }
-                i += 1;
-            }
-        }
-    }
-    out
-}
-
-/// spec 011 FR19: no exported slots without the GNU hash table.
-#[cfg(not(target_os = "linux"))]
-pub fn object_slots() -> Vec<(&'static [u8], usize, usize)> {
-    Vec::new()
-}
-
-/// spec 011 FR19: the object the object global at `addr` holds, with a new reference (`None`
-/// when its slot holds null).
-///
-/// # Safety
-/// `addr` is the slot of an object global (`lean_object *`, initialized), not of a scalar one.
-pub unsafe fn slot_obj(addr: usize) -> Option<crate::Obj> {
-    // SAFETY: the caller's contract: `addr` is an initialized object global's slot (mapped and
-    // aligned, read atomically), holding a live object or a scalar, which globals keep alive for the
-    // process; the new reference is the returned `Obj`'s.
-    unsafe {
-        let w = (*(addr as *const core::sync::atomic::AtomicUsize))
-            .load(std::sync::atomic::Ordering::Acquire);
-        (w != 0).then(|| {
-            let o = w as *mut slean_rt::lean::lean_object;
-            slean_rt::lean::lean_inc(o);
-            crate::Obj::from_raw(o)
-        })
     }
 }

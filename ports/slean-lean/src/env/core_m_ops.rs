@@ -3,13 +3,14 @@
 //! `DeclNameGenerator.mkUniqueName`. The checks run on every step (`checkSystem`,
 //! `checkInterrupted`, the option flags) stay compiled: their bodies are a few instructions.
 
+use crate::core::rt::core_m::CoreOps as _;
 use crate::env::environment::instantiate_level_params_call;
 use crate::env::environment::{contains_on_branch, set_exporting};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::core_m::{
-    CacheApi, ColdApi, Context, ContextApi, DeclNameGenerator, DeclNameGeneratorApi, SavedState,
-    SavedStateApi, StateApi,
+    CacheApi, Cold, ColdApi, Context, ContextApi, DeclNameGenerator, DeclNameGeneratorApi,
+    SavedState, SavedStateApi, StateApi,
 };
 use lean_types::lean::declaration::{ConstantInfo, ConstantVal, ConstantValApi};
 use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment, LeanEnvironmentApi};
@@ -93,6 +94,17 @@ pub fn mk_unique_name(
 }
 
 // ----- Core.Context -----
+
+/// `Core.Context.setOptions ctx options`: the option flags re-read.
+#[lean_obj::lean_export("Lean.Core.Context.setOptions")]
+pub fn context_set_options(
+    ctx: Context,
+    options: lean_types::lean::data::options::Options,
+) -> Context {
+    let flags = crate::env::core_m::option_flags_of_options(&options);
+    let cold: Cold = ctx.to_cold().clone().with_options(options);
+    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
+}
 
 // ----- CoreM -----
 
@@ -272,6 +284,14 @@ pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
 
 // ----- Heartbeats, recorded dependencies, compilation and `ImportM` -----
 
+/// `Core.modifyRecordedDeps f`, in place (spec 016).
+fn modify_recorded_deps(
+    m: &mut CoreM<'_>,
+    f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
+) {
+    m.state().update(|s| s.update_recorded_deps(f));
+}
+
 /// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
 #[lean_obj::lean_export("Lean.Core.checkMaxHeartbeatsCore", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn check_max_heartbeats_core(
@@ -308,13 +328,84 @@ pub fn get_recorded_option_nat(
 
 /// `recordOptionAccess name value` (private): inside a recording computation, the first lookup of
 /// `name` that agrees with the recording's base options.
+#[lean_obj::lean_export(
+    "_private.Lean.CoreM.0.Lean.recordOptionAccess",
+    boxed,
+    types(ret = "()")
+)]
 pub fn record_option_access(
     m: &mut CoreM<'_>,
     name: Name,
     value: &lean_types::Option<lean_types::lean::data::kv_map::DataValue>,
 ) -> CoreResult<Obj> {
     {
-        let _ = (m, name, value);
+        use lean_types::lean::core_m::RecordedDepsApi;
+        if !m.ctx().is_recording_deps() {
+            return Ok(unit());
+        }
+        let (seen, same) = m.with_state(|s| {
+            let d = s.recorded_deps();
+            let seen = d
+                .options()
+                .iter()
+                .any(|n| lean_types::externs::init::prelude::name_beq(n, &name));
+            let base = crate::data::data::options::find_q(d.base(), &name);
+            let same = match (base.get(), value.get()) {
+                (None, None) => true,
+                (Some(a), Some(b)) => {
+                    ::lean_types::lean::data::kv_map::lean_inst_beq_data_value_beq::<
+                        crate::data::derive_rt::Rt,
+                    >(a, b)
+                }
+                _ => false,
+            };
+            (seen, same)
+        });
+        if !seen && same {
+            modify_recorded_deps(m, |d| {
+                let opts = d.options().clone().push(name);
+                d.with_options(opts)
+            });
+        }
+        Ok(unit())
+    }
+}
+
+/// `recordExtGenAccess ext`: inside a recording computation, the generation of the
+/// generation-tracked extension `ext` the first time it is read (an untracked one panics through
+/// the original).
+#[lean_obj::lean_export("Lean.recordExtGenAccess", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
+pub fn record_ext_gen_access(
+    m: &mut CoreM<'_>,
+    ext: lean_types::lean::environment::EnvExtension<Obj>,
+) -> CoreResult<Obj> {
+    let _ = (&m, &ext);
+
+    {
+        use lean_types::lean::core_m::RecordedDepsApi;
+        use lean_types::lean::environment::EnvExtensionApi;
+        if !m.ctx().is_recording_deps() {
+            return Ok(unit());
+        }
+        let Some(i) = ext.gen_idx_q().get().cloned() else {
+            // `return panic! s!"environment extension `{ext.name}` (index {ext.idx}) is not
+            // generation-tracked"`
+            let msg = format!(
+                "environment extension `{}` (index {}) is not generation-tracked",
+                crate::env::environment::ext_name_string(&ext),
+                ext.idx()
+            );
+            return Ok(core_panic(unit(), "Lean.recordExtGenAccess", 969, 13, &msg));
+        };
+        let known = m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
+        if !known {
+            let env = m.with_state(|s| s.env().clone());
+            let generation = crate::env::environment::env_ext_get_gen_at(&env, &i);
+            modify_recorded_deps(m, |d| {
+                let gens = d.ext_gens().clone().push(Prod::new(i, generation));
+                d.with_ext_gens(gens)
+            });
+        }
         Ok(unit())
     }
 }
@@ -397,9 +488,45 @@ pub fn with_fresh_macro_scope(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
     })
 }
 
-/// `instMonadOptionsCoreM`'s `getOptions`: the context's options.
+/// `instMonadOptionsCoreM.checkedOptions ctx`: the options, after Lean's panic inside a recording
+/// computation.
+#[lean_obj::lean_export("Lean.Core.instMonadOptionsCoreM.checkedOptions", boxed)]
 pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Options {
+    if lean_types::compat::core_ctx_is_recording_deps(ctx) {
+        return core_panic(
+            ctx.to_cold().options().clone(),
+            "Lean.Core.instMonadOptionsCoreM.checkedOptions",
+            409,
+            6,
+            "`getOptions` called inside a computation recording its dependencies; use \
+             `Lean.getRecordedOption` for reads that can influence the result and \
+             `getOptionsUnrestricted` for all others",
+        );
+    }
     ctx.to_cold().options().clone()
+}
+
+/// `panic! msg` in `decl` at `Lean.CoreM:line:col`: Lean's message (`mkPanicMessageWithDecl`),
+/// then `default`.
+fn core_panic<T: lean_obj::Value>(default: T, decl: &str, line: u32, col: u32, msg: &str) -> T {
+    let s = format!("PANIC at {decl} Lean.CoreM:{line}:{col}: {msg}");
+    lean_types::externs::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::<T>::from_obj(default.into_obj()),
+        lean_obj::LString::new(&s),
+    )
+}
+
+/// A failed `assert!` in a `CoreM` action: Lean's panic, then `instInhabitedCoreM`'s default
+/// action, which throws the default exception.
+fn core_assert_failed<T>(decl: &str, line: u32, col: u32, msg: &str) -> Result<T, Exception> {
+    use lean_types::lean::exception::ExceptionApi as _;
+    core_panic(unit(), decl, line, col, msg);
+    Err(Exception::error(
+        lean_types::init::prelude::Syntax::missing(),
+        crate::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            .get()
+            .clone(),
+    ))
 }
 
 static EMPTY_CAPTION: lean_obj::LeanLazy<lean_obj::LString> =
@@ -506,6 +633,15 @@ pub fn with_restore_or_save_full(
     use lean_types::lean::core_m::{SavedState, SavedStateApi};
     use lean_types::{Prod, ProdApi};
     if let Some(p) = reusable.get() {
+        if lean_types::compat::core_ctx_is_recording_deps(m.ctx()) {
+            return core_assert_failed(
+                "Lean.Core.withRestoreOrSaveFull",
+                559,
+                4,
+                "assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 \
+                 ).isRecordingDeps\n    ",
+            );
+        }
         let state = p.snd().clone();
         let s = state.to_state().clone();
         m.state().update(|_| s.clone());
@@ -673,8 +809,9 @@ lean_obj::import! {
     pap fn wa_lam_1_pap(
         heartbeats: Obj, act: Obj, st: Obj, opts: Obj, file_name: Obj, file_map: Obj, ns: Obj,
         open_decls: Obj, init_heartbeats: Obj, max_heartbeats: Obj, quot_context: Obj,
-        macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj
-    ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 18;
+        macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj,
+        recording: Obj, t: Obj
+    ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 20;
 }
 
 // v4.37's `_lam_1` also takes the context's `checkDeprecated`, after `suppressElabErrors`.
@@ -711,9 +848,56 @@ pub fn wa_lam_1(
     rec_depth: Obj,
     r#ref: Obj,
     suppress: u8,
+    recording: u8,
+    _t: u8,
     a: Obj,
 ) -> Obj {
-    use lean_types::lean::core_m::{State, StateApi};
+    wa_lam_1_core(
+        heartbeats,
+        act,
+        st,
+        opts,
+        file_name,
+        file_map,
+        ns,
+        open_decls,
+        init_heartbeats,
+        max_heartbeats,
+        quot_context,
+        macro_scope,
+        cancel_tk,
+        rec_depth,
+        r#ref,
+        suppress,
+        None,
+        recording,
+        a,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn wa_lam_1_core(
+    heartbeats: Obj,
+    act: Obj,
+    st: Obj,
+    opts: Obj,
+    file_name: Obj,
+    file_map: Obj,
+    ns: Obj,
+    open_decls: Obj,
+    init_heartbeats: Obj,
+    max_heartbeats: Obj,
+    quot_context: Obj,
+    macro_scope: Obj,
+    cancel_tk: Obj,
+    rec_depth: Obj,
+    r#ref: Obj,
+    suppress: u8,
+    check_deprecated: Option<u8>,
+    recording: u8,
+    a: Obj,
+) -> Obj {
+    use lean_types::lean::core_m::{Cold, ColdApi, ContextApi, State, StateApi};
     use lean_types::lean::data::options::{OptionApi, Options};
     let opts = Options::from_obj(opts);
     let decl = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
@@ -745,8 +929,10 @@ pub fn wa_lam_1(
         lean_types::init::prelude::Syntax::from_obj(r#ref),
         flags,
         suppress != 0,
-        false,
+        recording != 0,
     );
+    let _ = check_deprecated;
+    let ctx = ctx;
     let action = wa_lam_0_pap(heartbeats, act, a).into_obj();
     let (r, _st) = {
         lean_obj::monad::Layer::run_io(&ctx, State::from_obj(st), |m| {
@@ -769,7 +955,7 @@ pub fn wa_lam_1(
 
 /// `Core.wrapAsync act cancelTk?`: the name generators split between this branch and the forked
 /// one, then a closure running `act` on the fork's state with the context's cancellation token
-/// `cancelTk?`.
+/// `cancelTk?` (a fork while recording dependencies fails Lean's assertion after the split).
 #[lean_obj::lean_export("Lean.Core.wrapAsync", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn wrap_async(
     m: &mut CoreM<'_>,
@@ -794,6 +980,16 @@ pub fn wrap_async(
     let (child_dngen, parent_dngen) = (p.fst().clone(), p.snd().clone());
     m.state()
         .update(|s| s.with_aux_decl_n_gen(parent_dngen.clone()));
+    if lean_types::compat::core_ctx_is_recording_deps(m.ctx()) {
+        // the forked action's final state, and with it its recorded dependencies, is discarded
+        return core_assert_failed(
+            "Lean.Core.wrapAsync",
+            735,
+            2,
+            "assertion violation: !( __do_lift._@.Lean.CoreM.467288738._hygCtx._hyg.112.0 \
+             ).isRecordingDeps\n  ",
+        );
+    }
     let st = m.with_state(|s| {
         s.clone()
             .with_aux_decl_n_gen(child_dngen.clone())
@@ -822,6 +1018,8 @@ pub fn wrap_async(
         ctx.curr_rec_depth().clone().into_obj(),
         ctx.r#ref().clone().into_obj(),
         Obj::boxed(ctx.suppress_elab_errors() as usize),
+        Obj::boxed(0),
+        Obj::boxed(1),
     );
     Ok(f.into_obj())
 }
@@ -1035,19 +1233,6 @@ pub fn wrap_async_as_snapshot(
 
 // ----- `compileDecls` (its closures paps of its exported lambdas) -----
 
-/// `modifyEnv f` in `CoreM`: the environment updated, the cache reset.
-pub(crate) fn core_modify_env(
-    m: &mut CoreM<'_>,
-    f: impl FnOnce(LeanEnvironment) -> LeanEnvironment,
-) {
-    use lean_types::lean::core_m::StateApi;
-    m.state().update(|s| {
-        let env = f(s.env().clone());
-        s.with_env(env)
-            .with_cache(crate::core::rt::imports::core_cache_default())
-    });
-}
-
 /// `withExporting (isExporting := false) x` in `CoreM` (`withoutExporting`): outside the module
 /// system, or when not exporting, just `x`; otherwise `x` with exporting off, restored after.
 fn core_without_exporting(
@@ -1065,9 +1250,9 @@ fn core_without_exporting(
     if !is_module || !old {
         return x(m);
     }
-    core_modify_env(m, |env| set_exporting(env, false));
+    m.modify_env(|env| set_exporting(env, false));
     let r = x(m);
-    core_modify_env(m, |env| set_exporting(env, old));
+    m.modify_env(|env| set_exporting(env, old));
     r
 }
 
@@ -1105,7 +1290,7 @@ pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result
             saved_state_restore(m, &state)?;
             for d in LArray::<Name>::cast_ref(&decls).iter() {
                 let d = d.clone();
-                core_modify_env(m, move |env| {
+                m.modify_env(move |env| {
                     crate::compiler_ir::compiler::noncomputable_attr::add_noncomputable(env, d)
                 });
             }
@@ -1157,15 +1342,15 @@ pub fn cd_lam_0(m: &mut CoreM<'_>, res: &Obj) -> Result<Obj, Exception> {
 #[lean_obj::lean_export("Lean.compileDecls._lam_1", via = "Lean.Core.CoreM", boxed)]
 pub fn cd_lam_1(
     m: &mut CoreM<'_>,
-    res: Obj,
-    async_env: &Obj,
+    res: &Obj,
+    async_env: Obj,
     decls: Obj,
     log_errors: u8,
     _a: &Obj,
 ) -> Result<Obj, Exception> {
-    core_modify_env(m, |_| LeanEnvironment::from_obj(async_env.clone()));
+    m.modify_env(|_| LeanEnvironment::from_obj(async_env));
     let r = do_compile(m, LArray::from_obj(decls), log_errors != 0);
-    cd_lam_0(m, &res)?;
+    cd_lam_0(m, res)?;
     r
 }
 
@@ -1215,7 +1400,7 @@ pub fn compile_decls(
         Obj::boxed(log_errors as usize),
     );
     let main_env = res.main_env().clone();
-    core_modify_env(m, |_| main_env);
+    m.modify_env(|_| main_env);
     let tk = slean_init::system::init::system::cancel_token::new();
     let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
         N_COMPILE_DECLS.get().clone(),
@@ -1372,11 +1557,16 @@ pub fn import_m_run_core_m(
     ictx: &lean_types::lean::environment::Context,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
-    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
+    use lean_types::lean::core_m::{
+        Cold, ColdApi, ContextApi, DeclNameGenerator, DeclNameGeneratorApi, StateApi,
+    };
     use lean_types::lean::data::options::{OptionApi, Options};
     use lean_types::lean::environment::ContextApi as _;
     use lean_types::lean::exception::ExceptionView;
-    let recorded_deps = Obj::boxed(0);
+    let recorded_deps = crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+        .get()
+        .clone()
+        .into_obj();
     let state = lean_types::compat::core_state_mk(
         ictx.env().clone(),
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -1603,7 +1793,11 @@ pub fn core_m_to_io_prime(
     core_m_to_io(x, ctx, s).map(|p| p.fst().clone())
 }
 
-/// `id` as a closure (a closed term): what `withConsistentCtx` passes to `withOptions`.
+/// `id` as a closure (a closed term): what `withConsistentCtx` passes to `withOptions`, and
+/// `reportViolation`'s `Inhabited` default.
+pub(crate) fn id_fn() -> &'static Obj {
+    ID_FN.get()
+}
 static ID_FN: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     lean_obj::closure::Closure::from_fn_with(vec![], 1, |_c, mut args| args.remove(0)).into_obj()
 });
@@ -1619,7 +1813,7 @@ pub(crate) fn with_consistent_ctx_raw(x: &Obj, ctx: Context, st: &Obj) -> Obj {
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
     let ctx = ctx.with_to_cold(cold);
-    crate::env::globals::with_options_unrestricted_raw(ID_FN.get(), x, ctx.as_obj(), st)
+    crate::env::globals::core_with_options_l(ID_FN.get().clone(), x.clone(), ctx.as_obj(), st)
 }
 
 /// `withConsistentCtx x`.
@@ -1698,6 +1892,7 @@ pub fn core_try_catch_runtime_ex(m: &mut CoreM<'_>, x: Obj, h: Obj) -> CoreResul
 }
 
 /// `Core.withOptionsUnrestricted f x` (Lean source: src/Lean/CoreM.lean).
+#[lean_obj::lean_export("Lean.Core.withOptionsUnrestricted", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn with_options_unrestricted(m: &mut CoreM<'_>, f: Obj, x: Obj) -> CoreResult<Obj> {
     let st = m.state_ref().as_obj().clone();
     let ctx = m.ctx().clone().into_obj();
@@ -1750,6 +1945,18 @@ pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     Ok(())
 }
 
+/// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }`, in place.
+#[lean_obj::lean_export("Lean.Core.modifyRecordedDeps", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
+pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
+    let _ = (&m, &f);
+
+    modify_recorded_deps(m, |d| {
+        lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
+    });
+
+    Ok(())
+}
+
 /// `modifyInstLevelTypeCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨f c₁, c₂⟩`, in place.
 #[lean_obj::lean_export("Lean.Core.modifyInstLevelTypeCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn modify_inst_level_type_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
@@ -1771,3 +1978,7 @@ pub fn modify_inst_level_value_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()
     });
     Ok(())
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "core_m_ops/derived.rs"]
+pub mod derived;

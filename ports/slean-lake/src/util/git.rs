@@ -100,9 +100,21 @@ fn exec_in(log: &mut Log, repo: &FilePath, args: &[&str]) -> Result<(), Failed> 
     proc_in(log, &git(repo, args), true, &LOption::none())
 }
 
+/// spec 031 FR106, FR107: a git query whose answer Lake takes without starting git here (the
+/// query started as the load began, or `.git`'s files read natively), observed for the plan as
+/// the query it answers.
+fn observed(dir: &std::path::Path, args: &[&str]) {
+    let argv: Vec<&std::ffi::OsStr> = std::iter::once("git")
+        .chain(args.iter().copied())
+        .map(std::ffi::OsStr::new)
+        .collect();
+    crate::plan::obs::spawn(&argv, Some(dir));
+}
+
 fn capture_opt(repo: &FilePath, args: &[&str]) -> Option<String> {
     let dir = s(repo);
     let dir = std::path::Path::new(&dir);
+    observed(dir, args);
     // spec 031 FR63: the answer of the query started as the load began, when it still holds.
     if let Some(git_prefetch::Answer::Captured(r)) = git_prefetch::take(dir, args) {
         return r;
@@ -123,6 +135,7 @@ pub(crate) fn native_remote_url(repo: &std::path::Path) -> Option<Option<String>
 }
 
 fn test(repo: &FilePath, args: &[&str]) -> bool {
+    observed(std::path::Path::new(&s(repo)), args);
     // spec 031 FR63: as in `capture_opt`.
     if let Some(git_prefetch::Answer::Tested(r)) =
         git_prefetch::take(std::path::Path::new(&s(repo)), args)
@@ -254,6 +267,10 @@ fn resolve_opt(repo: &FilePath, rev: &str) -> Option<String> {
     if rev == "HEAD"
         && let Some(h) = crate::util::git_native::head(std::path::Path::new(&s(repo)))
     {
+        observed(
+            std::path::Path::new(&s(repo)),
+            &["rev-parse", "--verify", "--end-of-options", "HEAD"],
+        );
         return Some(h);
     }
     capture_opt(repo, &["rev-parse", "--verify", "--end-of-options", rev])
