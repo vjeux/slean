@@ -103,7 +103,12 @@ pub fn rewrite(
         let skip = calls::options_get_bool(&calls::options(m), OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
         // spec 027 FR21: the native engine rewrites in one question when it can.
         if let Some(r) = crate::meta::whnf_shadow::rewrite(m, &heq, &e, symm, config, !skip)? {
-            return rewrite_result(m, mvar_id, &r.mvars, &r.binder_infos, heq_in, r.e_new, r.eq_proof);
+            return match r.result {
+                Ok((e_new, eq_prf)) => {
+                    rewrite_result(m, mvar_id, &r.mvars, &r.binder_infos, heq_in, e_new, eq_prf)
+                }
+                Err((lhs, e)) => throw_no_instance(m, mvar_id, config, &e, &lhs),
+            };
         }
         let heq_type = m.infer_type(heq.clone())?;
         let heq_type = m.instantiate_mvars(heq_type);
@@ -155,19 +160,7 @@ pub fn rewrite(
             crate::meta::kabstract::exports::kabstract(m, e.clone(), lhs.clone(), config.occs().clone())
         })?;
         if e_abst.loose_bvar_range() == 0 {
-            // v4.33-v4.35 expose the difference under the ambient configuration (spec 036).
-            let p = {
-                let ctx = rewrite_ctx(m, config);
-                m.with_ctx(&ctx, |m| crate::meta::check::exports::add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone()))
-            }?;
-            let (tgt, pat) = (p.fst().clone(), p.snd().clone());
-            let msg = m!(
-                "Did not find an occurrence of the pattern",
-                indent_expr(&pat),
-                "\nin the target expression",
-                indent_expr(&tgt)
-            );
-            return throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg));
+            return throw_no_instance(m, mvar_id, config, &e, &lhs);
         }
         // The rewrite proof.
         let e_new = calls::instantiate1(&e_abst, &rhs);
@@ -244,6 +237,32 @@ pub fn rewrite(
         )?;
         rewrite_result(m, mvar_id, &new_mvars, &binder_infos, heq_in, e_new, eq_prf)
     })
+}
+
+/// `MVarId.rewrite`'s error for a pattern `lhs` with no instance in `e`, their difference exposed
+/// under the rewrite's configuration.
+fn throw_no_instance<T>(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    config: &RewriteConfig,
+    e: &Expr,
+    lhs: &Expr,
+) -> MetaResult<T> {
+    // v4.33-v4.35 expose the difference under the ambient configuration (spec 036).
+    let p = {
+        let ctx = rewrite_ctx(m, config);
+        m.with_ctx(&ctx, |m| {
+            crate::meta::check::exports::add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone())
+        })
+    }?;
+    let (tgt, pat) = (p.fst().clone(), p.snd().clone());
+    let msg = m!(
+        "Did not find an occurrence of the pattern",
+        indent_expr(&pat),
+        "\nin the target expression",
+        indent_expr(&tgt)
+    );
+    throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg))
 }
 
 /// `MVarId.rewrite`'s result: the rule's metavariables left unassigned (tagged after the goal),

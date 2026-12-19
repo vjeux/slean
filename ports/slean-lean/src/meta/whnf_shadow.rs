@@ -135,10 +135,9 @@ enum Promotion {
 
 /// A native rewrite's result as Lean's terms ([`rewrite`]).
 pub struct Rewritten {
-    /// `eNew`
-    pub e_new: Expr,
-    /// `eqProof`
-    pub eq_proof: Expr,
+    /// `(eNew, eqProof)`, or the pattern and target of a rewrite that found no instance of the
+    /// pattern (`Err`), for which Meta throws.
+    pub result: Result<(Expr, Expr), (Expr, Expr)>,
     /// The rule's telescope's metavariables.
     pub mvars: Vec<Expr>,
     /// Their binders' infos.
@@ -2866,8 +2865,14 @@ fn rewritten(
     let mut enc = |e: ExprId| {
         encode(chk, Some(dec), e, &mut memo).ok_or("a term the encoding cannot express")
     };
-    let e_new = enc(r.e_new)?;
-    let eq_proof = enc(r.eq_proof)?;
+    let result = match r.outcome {
+        slean_meta_arena::rewrite::Outcome::Done { e_new, eq_proof } => {
+            Ok((enc(e_new)?, enc(eq_proof)?))
+        }
+        slean_meta_arena::rewrite::Outcome::NoInstance { pattern, target } => {
+            Err((enc(pattern)?, enc(target)?))
+        }
+    };
     let mvars = r
         .mvars
         .iter()
@@ -2891,8 +2896,7 @@ fn rewritten(
     Ok((
         wb,
         Rewritten {
-            e_new,
-            eq_proof,
+            result,
             mvars,
             binder_infos,
             binder_names,
@@ -2902,8 +2906,9 @@ fn rewritten(
 
 /// `MVarId.rewrite`'s core (spec 027 FR21): the native engine rewrites `e` by the rule's proof
 /// `heq` in one question, its effects written into Meta's state (the rule's metavariables
-/// declared and named as its binders, their assignments). `None`: Meta rewrites (a trace option
-/// or diagnostics, a question the engine declines, a rewrite Meta reports as failing).
+/// declared and named as its binders, their assignments), a pattern with no instance included.
+/// `None`: Meta rewrites (a trace option or diagnostics, a question the engine declines, a
+/// rewrite Meta fails otherwise).
 pub fn rewrite(
     m: &mut MetaM<'_>,
     heq: &Expr,
@@ -3585,6 +3590,11 @@ pub(super) fn encode_mdata(
             return Some(<LKV as Value>::cast_ref(o).clone());
         }
     }
+    // The kernel loader's marker of a loaded constant's metadata (`[(anonymous, slot)]`, which
+    // only its own encoder maps back to the object) is no map of Lean's.
+    if kv.0.iter().any(|&(n, _)| n == NameId::ANONYMOUS) {
+        return None;
+    }
     let mut entries = Vec::with_capacity(kv.0.len());
     for &(n, ref dv) in &kv.0 {
         // Never emit an internal marker map with an anonymous key as a literal `KVMap`.
@@ -4006,7 +4016,10 @@ fn shadow_at(
     ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
         mctx: mctx.clone(),
         opts: synth_shadow::synth_options(&m.inner().options()),
-        base_local_instances: None,
+        // A rewrite's telescope makes its metavariables at the question's local context, with
+        // its local instances (spec 027 FR21).
+        base_local_instances: matches!(want, Want::Rewrite(..))
+            .then(|| m.local_instances().clone()),
         lean: Some(
             LEAN_TIERS_BEFORE
                 .with(|b| b.borrow_mut().take())

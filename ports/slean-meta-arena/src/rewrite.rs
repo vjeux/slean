@@ -226,19 +226,36 @@ fn local_decl<C: ArenaCtx>(
     Ok(x)
 }
 
-/// What [`rewrite`] answers: Lean's `RewriteResult` fields, and the metavariables the rule's
-/// telescope made (with their binders' infos and names), whose unassigned ones are new goals.
+/// What [`rewrite`] answers: the metavariables the rule's telescope made (with their binders'
+/// infos and names), whose unassigned ones are new goals, and the rewrite or why Meta fails it.
 pub struct Rewritten {
-    /// `eNew`: the expression rewritten.
-    pub e_new: ExprId,
-    /// `eqProof`: `e = eNew`.
-    pub eq_proof: ExprId,
     /// The telescope's metavariables, in order.
     pub mvars: Vec<ExprId>,
     /// Their binders' infos.
     pub binder_infos: Vec<BinderInfo>,
     /// Their binders' names (each metavariable's user name).
     pub binder_names: Vec<NameId>,
+    /// The rewrite's result.
+    pub outcome: Outcome,
+}
+
+/// A rewrite's result.
+pub enum Outcome {
+    /// Lean's `RewriteResult` fields: `eNew`, the expression rewritten, and `eqProof : e = eNew`.
+    Done {
+        /// `eNew`
+        e_new: ExprId,
+        /// `eqProof`
+        eq_proof: ExprId,
+    },
+    /// `kabstract` found no instance of the pattern (at the occurrences asked): Meta throws
+    /// "Did not find an occurrence of the pattern" for `pattern` in `target` (instantiated).
+    NoInstance {
+        /// The pattern: the equation's side the rewrite looks for.
+        pattern: ExprId,
+        /// The expression rewritten, its metavariables instantiated.
+        target: ExprId,
+    },
 }
 
 /// The rewrite's configuration (`Rewrite.Config`), and the `tactic.skipAssignedInstances`
@@ -325,7 +342,8 @@ fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
 
 /// `mvarId.rewrite e heq symm config` from its `inferType heq` to its `RewriteResult`, the goal's
 /// own steps (its context, `checkNotAssigned`, the new goals' tags, the rule's other
-/// metavariables) left to the caller. A rewrite Meta fails declines: Meta reports it.
+/// metavariables) left to the caller. A pattern with no instance is answered ([`Outcome`]), for
+/// the caller to throw Meta's error; any other failure declines: Meta rewrites and reports it.
 pub fn rewrite<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     heq: ExprId,
@@ -414,7 +432,15 @@ pub fn rewrite<C: ArenaCtx>(
     rw_cfg.offset_cnstrs = cfg.offset_cnstrs;
     let e_abst = C::with_config(chk, rw_cfg, |chk| kabstract(chk, e, lhs, &cfg.occs))?;
     if chk.st.expr(e_abst).loose_bvar_range() == 0 {
-        return decline("rewrite: no instance of the pattern");
+        return Ok(Rewritten {
+            mvars,
+            binder_infos: bis,
+            binder_names: names,
+            outcome: Outcome::NoInstance {
+                pattern: lhs,
+                target: e,
+            },
+        });
     }
     let e_new = slean_kernel::expr::instantiate1(&mut chk.st, e_abst, rhs);
     let e_new = crate::inst(chk, e_new);
@@ -450,10 +476,9 @@ pub fn rewrite<C: ArenaCtx>(
         }
     }
     Ok(Rewritten {
-        e_new,
-        eq_proof,
         mvars,
         binder_infos: bis,
         binder_names: names,
+        outcome: Outcome::Done { e_new, eq_proof },
     })
 }
