@@ -113,6 +113,64 @@ struct Zygote {
     /// spec 042 FR4: the modules whose parts this zygote built itself since it was forked (a
     /// replica takes no more runs once they are [`replicas::REPLICA_LAG`]).
     built: usize,
+    /// spec 042 FR2: in the language server's zygote, the imports its workers made themselves that
+    /// it has not made yet ([`Pending`]).
+    pending: Pending,
+}
+
+/// spec 042 FR2: the imports a language server's workers made themselves, which the zygote makes
+/// only before it forks a worker of the same header again: a header opened once (one file, its
+/// edits) costs the zygote nothing, where making each one at once held a second import of it
+/// beside its worker's for no worker (a Mathlib header's 0.3 GB of anonymous memory).
+#[derive(Default)]
+struct Pending {
+    /// Each import's header (its modules' names, sorted, without `Init`) and the file of its
+    /// arguments ([`send_preload`]), oldest first.
+    imports: Vec<(Vec<String>, PathBuf)>,
+}
+
+impl Pending {
+    /// The most imports kept (spec 042 FR2's three; the oldest goes first).
+    const MAX: usize = 3;
+
+    /// Keeps the import of `header` whose arguments are in `file`, in place of an earlier one of
+    /// the same header.
+    fn add(&mut self, header: Vec<String>, file: PathBuf) {
+        self.imports.retain(|(h, f)| {
+            let same = *h == header;
+            if same {
+                let _ = std::fs::remove_file(f);
+            }
+            !same
+        });
+        self.imports.push((header, file));
+        while self.imports.len() > Self::MAX {
+            let (_, f) = self.imports.remove(0);
+            let _ = std::fs::remove_file(f);
+        }
+    }
+
+    /// The file of the arguments of the import of `header`, no longer kept here.
+    fn take(&mut self, header: &[String]) -> Option<PathBuf> {
+        let i = self.imports.iter().position(|(h, _)| h == header)?;
+        Some(self.imports.remove(i).1)
+    }
+
+    /// Removes every file kept.
+    fn clear(&mut self) {
+        for (_, f) in self.imports.drain(..) {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+}
+
+/// spec 042 FR2: an import's header as [`Pending`] keys it: its modules' names, sorted, without
+/// `Init` (which a header without `prelude` imports implicitly).
+fn header_of(mut modules: Vec<String>) -> Vec<String> {
+    modules.retain(|m| m != "Init");
+    modules.sort();
+    modules.dedup();
+    modules
 }
 
 /// Serves workers on `socket` until the watchdog that started the zygote is gone, or, for a fork
@@ -192,6 +250,7 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
         },
         next_replica: 0,
         built: 0,
+        pending: Pending::default(),
     };
     {
         let mut out = std::io::stdout().lock();
@@ -241,6 +300,7 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
                 // Its own socket (an import parent's is not the one it was started with), and
                 // a pristine zygote's import parents' (they end with it).
                 let _ = std::fs::remove_file(&z.socket);
+                z.pending.clear();
                 for p in z
                     .parents
                     .iter()
@@ -332,10 +392,23 @@ impl Zygote {
             // spec 042 FR4: a fork server's pristine zygote imports nothing, nor do its replicas:
             // the run forked for a header's first run makes its import itself, and the header's
             // import parent, if it is asked again, makes it then.
-            if self.parents.is_none() && !self.replica {
-                preload(Path::new(path));
-            } else {
+            if self.parents.is_some() || self.replica {
                 let _ = std::fs::remove_file(path);
+            } else if let (None, Some(header)) = (
+                &self.pristine,
+                req.get("header").and_then(|h| h.as_array()).map(|h| {
+                    header_of(
+                        h.iter()
+                            .filter_map(|m| m.as_str().map(String::from))
+                            .collect(),
+                    )
+                }),
+            ) {
+                // The language server's zygote: made before it forks a worker of the header
+                // again ([`Pending`]).
+                self.pending.add(header, PathBuf::from(path));
+            } else {
+                preload(Path::new(path));
             }
             return None;
         }
@@ -467,6 +540,14 @@ impl Zygote {
         natives: Option<&Path>,
     ) -> Option<Worker> {
         if let Some(f) = file {
+            // spec 042 FR2: the import a worker of this header made itself, made here first, for
+            // this worker and the ones after it.
+            if !self.pending.imports.is_empty()
+                && let Some(args) = slean_lean::env::pack_read::header_key(f)
+                    .and_then(|h| self.pending.take(&header_of(h)))
+            {
+                preload(&args);
+            }
             self.built += build_ahead(f);
         }
         // spec 042 FR4: the worker waits until its instructions are counted (a counter opened on
@@ -1056,6 +1137,41 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// spec 042 FR2: the language server's zygote keeps a worker's import for the next worker of
+    /// the same header (its modules, in any order, `Init` or not), one per header, the oldest
+    /// dropped past three, each dropped one's file removed.
+    #[test]
+    fn a_worker_s_import_waits_for_the_next_worker_of_its_header() {
+        use super::{Pending, header_of};
+        let dir = std::env::temp_dir().join(format!("slean-pending-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let file = |n: &str| {
+            let f = dir.join(n);
+            std::fs::write(&f, b"x").unwrap();
+            f
+        };
+        let h = |ms: &[&str]| header_of(ms.iter().map(|m| m.to_string()).collect());
+        let mut p = Pending::default();
+        let a1 = file("a1");
+        p.add(h(&["Init", "Mathlib"]), a1.clone());
+        // Another worker of the same header: its file replaces the first.
+        let a2 = file("a2");
+        p.add(h(&["Mathlib"]), a2.clone());
+        assert!(!a1.exists());
+        let (b, c, d) = (file("b"), file("c"), file("d"));
+        p.add(h(&["B", "A"]), b.clone());
+        p.add(h(&["C"]), c.clone());
+        // A fourth header: the oldest (Mathlib's) goes.
+        p.add(h(&["D"]), d.clone());
+        assert!(!a2.exists());
+        assert_eq!(p.take(&h(&["Mathlib"])), None);
+        assert_eq!(p.take(&h(&["A", "B", "Init"])), Some(b.clone()));
+        assert_eq!(p.take(&h(&["A", "B"])), None);
+        p.clear();
+        assert!(!c.exists() && !d.exists() && b.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// In a worker: the arguments of an import it made itself, saved to a file (a compacted region,
@@ -1063,11 +1179,12 @@ mod tests {
 fn send_preload(zygote: &Path, args: lean_obj::Obj) {
     let dir = zygote.parent().unwrap_or(Path::new("/tmp"));
     let file = dir.join(format!("slean-worker-import-{}.olean", std::process::id()));
+    let header = slean_lean::elab::import::import_args_modules(&args);
     if !save_import(&file, args) {
         return;
     }
     if let Ok(mut c) = UnixStream::connect(zygote) {
-        let req = serde_json::json!({ "preload": file.to_string_lossy() });
+        let req = serde_json::json!({ "preload": file.to_string_lossy(), "header": header });
         let _ = writeln!(c, "{req}");
     }
 }

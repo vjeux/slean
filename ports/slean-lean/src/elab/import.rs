@@ -1346,6 +1346,19 @@ pub fn fresh_realizations(env: LeanEnvironment) -> LeanEnvironment {
     env.with_import_realization_ctx_q(LOption::some(ctx))
 }
 
+/// spec 042 FR2: the names of the modules an import's arguments (`args`, [`set_preload_hook`]'s)
+/// import, dotted.
+pub fn import_args_modules(args: &Obj) -> Vec<String> {
+    use lean_types::lean::setup::ImportApi as _;
+    let Some(c) = args.ctor() else {
+        return Vec::new();
+    };
+    LArray::<Import>::from_obj(c.field(0).clone())
+        .iter()
+        .filter_map(|i| crate::env::native_slean::dotted(i.module()))
+        .collect()
+}
+
 /// spec 042 FR2: in the worker zygote, the import [`set_preload_hook`]'s `args` describe, made as
 /// the worker made it, the environment frozen (spec 010 FR26), and kept (the oldest of more than three dropped) for the workers forked afterwards,
 /// which take it instead of importing. `false` when it was kept already.
