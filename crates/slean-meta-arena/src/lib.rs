@@ -532,6 +532,8 @@ pub struct MCtx {
     pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
     /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
     pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
+    /// [`eqv_key`]'s answers.
+    pub(crate) eqv_keys: FxHashMap<ExprId, ExprId>,
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: std::rc::Rc<[u32]>,
@@ -1553,28 +1555,85 @@ pub trait ArenaCtx: ReduceCtx {
     }
 }
 
-/// `f.betaRev args.reverse (useZeta := zeta)` (`Expr.betaRev`, metadata dropped): `f` applied to
-/// `args`, its leading `fun`s instantiated (and its `let`s among them, with `zeta`).
+/// `e`'s key in Lean's `Expr`-keyed maps (`BEq Expr` is `Expr.eqv`, and `Expr.hash` reads no
+/// binder name or binder info): `e` with every binder anonymous and of default info, so a term
+/// met again under other binder names finds the entry, as in Lean (`DefEqCacheKey`).
+pub(crate) fn eqv_key<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    if let Some(&k) = chk.ctx.mctx().eqv_keys.get(&e) {
+        return k;
+    }
+    let k = match chk.st.expr_view(e) {
+        ExprView::App(f, a) => {
+            let (f2, a2) = (eqv_key(chk, f), eqv_key(chk, a));
+            if (f2, a2) == (f, a) {
+                e
+            } else {
+                chk.st.mk_app(f2, a2)
+            }
+        }
+        ExprView::Lam(_, t, b, _) => {
+            let (t, b) = (eqv_key(chk, t), eqv_key(chk, b));
+            chk.st
+                .mk_lam(NameId::ANONYMOUS, t, b, slean_term::BinderInfo::Default)
+        }
+        ExprView::Pi(_, t, b, _) => {
+            let (t, b) = (eqv_key(chk, t), eqv_key(chk, b));
+            chk.st
+                .mk_pi(NameId::ANONYMOUS, t, b, slean_term::BinderInfo::Default)
+        }
+        ExprView::Let(_, t, v, b, nondep) => {
+            let (t, v, b) = (eqv_key(chk, t), eqv_key(chk, v), eqv_key(chk, b));
+            chk.st.mk_let(NameId::ANONYMOUS, t, v, b, nondep)
+        }
+        ExprView::MData(m, x) => {
+            let x2 = eqv_key(chk, x);
+            if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
+        }
+        ExprView::Proj(n, i, x) => {
+            let x2 = eqv_key(chk, x);
+            if x2 == x { e } else { chk.st.mk_proj(n, i, x2) }
+        }
+        _ => e,
+    };
+    chk.ctx.mctx_mut().eqv_keys.insert(e, k);
+    k
+}
+
+/// `f.betaRev args.reverse (useZeta := zeta)` (`Expr.betaRev`, Lean/Expr.lean; metadata dropped):
+/// `f`'s own leading `fun`s (and its `let`s among them, with `zeta`) instantiated with `args`
+/// at once, the rest applied. A `fun` an argument brings in is not reduced: `(fun f => f) g a`
+/// is `g a` with `g` a `fun`.
 pub fn beta_rev<C: ReduceCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     args: &[ExprId],
     zeta: bool,
 ) -> ExprId {
-    let mut v = f;
+    if args.is_empty() {
+        return f;
+    }
+    let sz = args.len();
+    // `go e i`: `e` is under `i` of `f`'s binders, its loose variables the first `i` arguments.
+    let mut e = f;
     let mut i = 0;
-    while i < args.len() {
-        match chk.st.expr_view(v) {
-            ExprView::Lam(_, _, body, _) => {
-                v = chk.instantiate_body(body, args[i]);
-                i += 1;
+    loop {
+        match chk.st.expr_view(e) {
+            ExprView::Lam(_, _, b, _) => {
+                if i + 1 < sz {
+                    e = b;
+                    i += 1;
+                } else {
+                    return chk.instantiate_rev(b, args);
+                }
             }
-            ExprView::Let(_, _, val, body, _) if zeta => v = chk.instantiate_body(body, val),
-            ExprView::MData(_, x) => v = x,
-            _ => break,
+            ExprView::Let(_, _, v, b, _) if zeta => e = chk.instantiate_body(b, v),
+            ExprView::MData(_, x) => e = x,
+            _ => {
+                let h = chk.instantiate_rev(e, &args[..i]);
+                return chk.st.mk_apps(h, &args[i..]);
+            }
         }
     }
-    chk.st.mk_apps(v, &args[i..])
 }
 
 /// `instantiateLevelMVars` with the context's universe assignments (C++

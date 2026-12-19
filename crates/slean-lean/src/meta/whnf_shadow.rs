@@ -1192,9 +1192,9 @@ impl ReduceCtx for MetaCtx {
     }
 
     fn unfold_ok(&self, st: &Local<'_>, c: &slean_term::decl::ConstantInfo) -> bool {
-        // `getUnfoldableConst?`: a theorem unfolds only at `all` (`getTheoremInfo`).
+        // `getUnfoldableConst?` (Lean/Meta/GetUnfoldableConst.lean): a theorem never unfolds.
         if matches!(c, slean_term::decl::ConstantInfo::Thm(_)) {
-            return self.transparency == crate::meta::basic::TransparencyMode::All;
+            return false;
         }
         let n = c.name();
         let key = (self.transparency as u8, self.at_matcher, n);

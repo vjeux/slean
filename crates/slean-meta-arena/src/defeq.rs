@@ -126,11 +126,22 @@ pub(crate) fn unfold_definition<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
 ) -> R<Option<ExprId>> {
-    let Some(r) = chk.unfold_definition_ctx(e)? else {
-        return Ok(None);
-    };
-    let (h, args) = spine(chk, r);
-    Ok(Some(crate::beta_rev(chk, h, &args, true)))
+    use slean_kernel::ctx::Delta;
+    match C::delta(chk, e)? {
+        // The context's `unfoldDefinition?` (its `deltaBetaDefinition`, smart unfolding): the
+        // result as it is, beta-reduced once already (a `fun` an argument brings stays applied).
+        Delta::To(next) => Ok(Some(next)),
+        Delta::Stop => Ok(None),
+        // The kernel's unfolding: the value applied to the arguments, beta-reduced as
+        // `deltaBetaDefinition` does (`betaRev` with `useZeta`).
+        Delta::Kernel => {
+            let Some(r) = chk.unfold_definition_ctx(e)? else {
+                return Ok(None);
+            };
+            let (h, args) = spine(chk, r);
+            Ok(Some(crate::beta_rev(chk, h, &args, true)))
+        }
+    }
 }
 
 /// `whnfCore e`
@@ -224,17 +235,20 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     // cache, others to the permanent one (emptied by every `isDefEq`, `resetDefEqPermCaches`).
     let key = chk.ctx.config().lean_key();
     let permanent = !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar();
-    let pair = |t: ExprId, s: ExprId| {
+    // `DefEqCacheKey`'s `BEq` compares the terms by `Expr.eqv` (binder names and infos aside).
+    let pair = |chk: &mut Checker<'_, C>, t: ExprId, s: ExprId| {
+        let (t, s) = (crate::eqv_key(chk, t), crate::eqv_key(chk, s));
         if t.raw() <= s.raw() {
             (t, s, key)
         } else {
             (s, t, key)
         }
     };
+    let k = pair(chk, t, s);
     let cached = if permanent {
-        chk.ctx.mctx().def_eq_perm.get(&pair(t, s)).copied()
+        chk.ctx.mctx().def_eq_perm.get(&k).copied()
     } else {
-        chk.ctx.mctx().def_eq_trans.get(&pair(t, s)).copied()
+        chk.ctx.mctx().def_eq_trans.get(&k).copied()
     };
     if let Some(r) = cached {
         crate::trace(|| format!("  cache {r}"));
@@ -244,10 +258,11 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     // `cacheResult` (no postponed constraint: the engine declines on them). A transient key is
     // made again from the terms instantiated now.
     if permanent {
-        chk.ctx.mctx_mut().def_eq_perm.insert(pair(t, s), r);
+        chk.ctx.mctx_mut().def_eq_perm.insert(k, r);
     } else {
         let (t, s) = (inst(chk, t), inst(chk, s));
-        chk.ctx.mctx_mut().def_eq_trans.insert(pair(t, s), r);
+        let k = pair(chk, t, s);
+        chk.ctx.mctx_mut().def_eq_trans.insert(k, r);
     }
     Ok(r)
 }

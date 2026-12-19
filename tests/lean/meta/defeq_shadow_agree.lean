@@ -39,7 +39,9 @@ assigned a variable `α` and its universe another universe metavariable (`isDefE
 applications are compared, `getFunInfoNArgs` taking a name on a miss of Meta's cache): the engine
 takes Meta's names. Positive controls: with the checker's cached reductions taking no names, the
 sums' questions differ; with a constructor taken as a delta candidate, the length one does; with
-instantiations saving nothing, the `Box` one does. (The reference prints no shadow counts.)
+instantiations saving nothing, the `Box` one does; with `betaRev` reducing the `fun` an argument
+brings, `ap g 1 = g 1` does (`id`'s unfolding is the redex `(fun f x => f x) g 1`, whose type
+`isDefEqProofIrrel` infers, opening the `fun`). (The reference prints no shadow counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -177,6 +179,10 @@ example (l : List Nat) (h : 2 ≤ l.length) : 2 ≤ [0, 1].length := by
 
 example (h : ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ True) :
     ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ id True := h
+
+def ap : (Nat → Nat) → Nat → Nat := id (fun f x => f x)
+
+example (g : Nat → Nat) : ap g 1 = g 1 := rfl
 "
 
 def srcNamesMeta : String := "import Lean
