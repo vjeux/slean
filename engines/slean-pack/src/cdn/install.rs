@@ -450,16 +450,59 @@ fn merge(staging: &Path, build: &Path) -> Result<(usize, usize), String> {
 /// spec 035 FR21: prepares the install of `object` (fetched for `entry`) and its Lake files
 /// (`<package>/lib/lean/...`, `<package>/ir/...`, DEC-4) into `packages` (from [`packages`], the
 /// workspace's own first) in the workspace's `.lake` ([`Staged`]), nothing Lake reads changed
-/// until it is committed: with
-/// [`Mode::Pack`] the object made raw as the package pack of the packages it holds modules of
-/// while the Lake files are unpacked; with [`Mode::Hydrate`], each module whose trace the Lake
-/// files hold gets its `.olean` files beside it.
+/// until it is committed: with [`Mode::Pack`] the object made raw as the package pack of the
+/// packages it holds modules of while the Lake files are unpacked; with [`Mode::Hydrate`], each
+/// module whose trace the Lake files hold gets its `.olean` files beside it.
 pub fn stage(
     object: &Path,
     entry: &Entry,
     lake_files: &Path,
     packages: &[(String, PathBuf)],
     mode: Mode,
+) -> Result<Staged, String> {
+    stage_from(
+        entry,
+        packages,
+        mode,
+        || Ok(object.to_path_buf()),
+        || Ok(lake_files.to_path_buf()),
+    )
+}
+
+/// spec 035 FR21: [`stage`] of `entry`'s object and Lake files fetched with `fetcher`, both
+/// downloads at once (each reused when a verified copy is in the cache), each staged once it is
+/// verified: with [`Mode::Pack`] the Lake files are unpacked while the object still downloads.
+/// Nothing is staged from a download not verified, and nothing is in place before the [`Staged`]
+/// is committed, so that a failed download installs nothing (a trace without its module would
+/// claim it built).
+pub fn fetch_stage(
+    fetcher: &crate::cdn::Fetcher,
+    entry: &Entry,
+    packages: &[(String, PathBuf)],
+    mode: Mode,
+) -> Result<Staged, String> {
+    stage_from(
+        entry,
+        packages,
+        mode,
+        || fetcher.fetch(entry),
+        || {
+            fetcher
+                .fetch_lake_files(entry)?
+                .ok_or_else(|| format!("{}: no Lake files in the index", entry.project))
+        },
+    )
+}
+
+/// [`stage`] of the object and Lake files `object` and `lake_files` give, on a thread each: with
+/// [`Mode::Pack`] each staged as soon as it is given; with [`Mode::Hydrate`] the Lake files once
+/// the object is hydrated (their modules' `.olean` files go beside their traces).
+fn stage_from(
+    entry: &Entry,
+    packages: &[(String, PathBuf)],
+    mode: Mode,
+    object: impl FnOnce() -> Result<PathBuf, String> + Send,
+    lake_files: impl FnOnce() -> Result<PathBuf, String> + Send,
 ) -> Result<Staged, String> {
     // The workspace's `.lake`: its own build directory's parent.
     let lake_dir = packages
@@ -489,28 +532,37 @@ pub fn stage(
         .zip(&staged.dirs)
         .map(|((name, _), d)| (name.clone(), d.staging.clone()))
         .collect();
-    let unpacked = match mode {
-        Mode::Hydrate => {
-            let dir = hydrated(object, entry, &crate::cdn::default_cache())?;
-            unpack_lake_files(lake_files, &targets, Some(&dir))?
+    let holders = holders(entry, packages);
+    let stagings: Vec<&Path> = holders.iter().map(|&i| targets[i].1.as_path()).collect();
+    let failed = |what: &str| format!("{}: {what} failed", entry.project);
+    let unpacked = std::thread::scope(|s| {
+        let targets = &targets;
+        let lake = s.spawn(move || -> Result<_, String> {
+            let lake = lake_files()?;
+            match mode {
+                Mode::Pack => unpack_lake_files(&lake, targets, None).map(Some),
+                Mode::Hydrate => Ok(None),
+            }
+            .map(|u| (lake, u))
+        });
+        let placed = object().and_then(|object| match mode {
+            Mode::Pack => stage_pack(&object, entry, &stagings).map(|()| None),
+            Mode::Hydrate => hydrated(&object, entry, &crate::cdn::default_cache()).map(Some),
+        });
+        let (lake, unpacked) = lake
+            .join()
+            .map_err(|_| failed("staging the Lake files"))??;
+        match (placed?, unpacked) {
+            (None, Some(unpacked)) => Ok(unpacked),
+            (Some(dir), _) => unpack_lake_files(&lake, targets, Some(&dir)),
+            (None, None) => Err(failed("staging")),
         }
-        Mode::Pack => {
-            let holders = holders(entry, packages);
-            let stagings: Vec<&Path> = holders.iter().map(|&i| targets[i].1.as_path()).collect();
-            let unpacked = std::thread::scope(|s| {
-                let unpacked = s.spawn(|| unpack_lake_files(lake_files, &targets, None));
-                let placed = stage_pack(object, entry, &stagings);
-                let unpacked = unpacked
-                    .join()
-                    .map_err(|_| format!("{}: unpacking the Lake files failed", entry.project))?;
-                placed.and(unpacked)
-            })?;
-            staged.pack = holders
-                .first()
-                .map(|&i| packages[i].1.join("lib/lean").join(PACK_FILE));
-            unpacked
-        }
-    };
+    })?;
+    if mode == Mode::Pack {
+        staged.pack = holders
+            .first()
+            .map(|&i| packages[i].1.join("lib/lean").join(PACK_FILE));
+    }
     staged.modules = unpacked.modules;
     for (d, n) in staged.dirs.iter_mut().zip(unpacked.files) {
         d.files = n;
@@ -531,36 +583,14 @@ pub fn install(
 }
 
 /// spec 035 FR21: fetches `entry`'s object and Lake files with `fetcher` and installs them as
-/// [`install`] does: both downloads at once, nothing staged before both are verified (a trace
-/// without its module would claim it built), everything in place when it returns.
+/// [`install`] does: [`fetch_stage`], then [`Staged::commit`]; everything in place when it returns.
 pub fn fetch_install(
     fetcher: &crate::cdn::Fetcher,
     entry: &Entry,
     packages: &[(String, PathBuf)],
     mode: Mode,
 ) -> Result<Installed, String> {
-    let (object, lake) = fetch_both(fetcher, entry)?;
-    install(&object, entry, &lake, packages, mode)
-}
-
-/// spec 035 FR21: `entry`'s object and its Lake files in the cache, verified, downloaded at once
-/// (each reused when a verified copy is there, as [`crate::cdn::Fetcher::fetch`] does).
-pub fn fetch_both(
-    fetcher: &crate::cdn::Fetcher,
-    entry: &Entry,
-) -> Result<(PathBuf, PathBuf), String> {
-    std::thread::scope(|s| {
-        let lake = s.spawn(|| {
-            fetcher
-                .fetch_lake_files(entry)?
-                .ok_or_else(|| format!("{}: no Lake files in the index", entry.project))
-        });
-        let object = fetcher.fetch(entry);
-        let lake = lake
-            .join()
-            .map_err(|_| format!("{}: fetching the Lake files failed", entry.project))?;
-        Ok((object?, lake?))
-    })
+    fetch_stage(fetcher, entry, packages, mode)?.commit()
 }
 
 /// What [`unpack_lake_files`] unpacked: the modules whose traces it holds, and how many files went
@@ -860,8 +890,9 @@ mod tests {
     }
 
     /// spec 035 FR21: a fetch and install downloads the object and its Lake files at once and
-    /// installs both, the Lake files unpacked while the pack is made raw; nothing is installed
-    /// when either download fails, so no trace claims a module whose pack is missing.
+    /// installs both, each staged once verified (the Lake files unpacked while the object still
+    /// downloads, then while the pack is made raw); nothing is installed when either download
+    /// fails, so no trace claims a module whose pack is missing.
     #[test]
     fn fetch_install_overlaps_and_installs_nothing_half_fetched() {
         let d = std::env::temp_dir().join(format!("slean-cdn-fetchinst-{}", std::process::id()));
@@ -909,11 +940,20 @@ mod tests {
             .canonicalize()
             .unwrap()
             .join(".lake/packages/dep/.lake/build/lib/lean");
-        // Only the Lake files on the channel: nothing installed.
+        // Only the Lake files on the channel: staged while the object's download fails, then
+        // nothing in place and nothing of the staging left.
         std::fs::copy(&lake, release.join(entry.lake_files_name())).unwrap();
         assert!(fetch_install(&fetcher, &entry, &packages, Mode::Pack).is_err());
         assert!(!lib.join("Dep.trace").exists(), "a trace without its pack");
         assert!(!lib.join(PACK_FILE).exists());
+        let lake_dir = ws.canonicalize().unwrap().join(".lake");
+        assert!(
+            !std::fs::read_dir(&lake_dir)
+                .unwrap()
+                .flatten()
+                .any(|e| e.file_name().to_string_lossy().starts_with(STAGING)),
+            "no staging left"
+        );
         // Both: the pack placed and the Lake files unpacked.
         std::fs::copy(&object, release.join(entry.file_name())).unwrap();
         let done = fetch_install(&fetcher, &entry, &packages, Mode::Pack).unwrap();

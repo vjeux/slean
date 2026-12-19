@@ -171,7 +171,8 @@ static STAGED: std::sync::Mutex<Option<(String, slean_pack::cdn::install::Staged
 /// spec 035 FR21: from the start of a `lake build` in `dir`, the channel's assets for the revisions
 /// its manifest pins are fetched in the background, verified into the cache, and their install
 /// prepared in the workspace's `.lake` while the workspace is described (the pack made raw, the
-/// Lake files unpacked: `slean_pack::cdn::install::stage`), so that the install is the moves
+/// Lake files unpacked as each arrives: `slean_pack::cdn::install::fetch_stage`), so that the
+/// install is the moves
 /// alone. Only when the build would fetch them: `SLEAN_CDN` on and no `--no-cdn`, a dependency
 /// package the manifest lists with no build directory, and the channel not checked already for
 /// these revisions and this toolchain (FR4: a no-op build stays offline). The prefetch never
@@ -241,7 +242,8 @@ fn channel_of(toolchain: &Toolchain) -> slean_pack::cdn::Channel {
 }
 
 /// [`prefetch`]'s work: the index, then the object and its Lake files at once, when the channel
-/// serves this toolchain an object for the workspace's revisions, then their install staged.
+/// serves this toolchain an object for the workspace's revisions, its install staged as each
+/// arrives (`slean_pack::cdn::install::fetch_stage`).
 fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), String> {
     let fetcher = slean_pack::cdn::Fetcher::new(base);
     let index = fetcher.fetch_index()?;
@@ -253,17 +255,11 @@ fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), Str
         return Ok(());
     };
     notice_fetch(base, &fetcher, &entry);
-    let (object, lake) = slean_pack::cdn::install::fetch_both(&fetcher, &entry)?;
-    slean_pack::cdn::log(&format!(
-        "slean-cdn: {}: prefetched {}: its object and Lake files are in the cache",
-        ws.display(),
-        entry.project
-    ));
     let packages = slean_pack::cdn::install::packages(ws)?;
     let staged =
-        slean_pack::cdn::install::stage(&object, &entry, &lake, &packages, mode_of(toolchain))?;
+        slean_pack::cdn::install::fetch_stage(&fetcher, &entry, &packages, mode_of(toolchain))?;
     slean_pack::cdn::log(&format!(
-        "slean-cdn: {}: staged {}'s install in .lake",
+        "slean-cdn: {}: prefetched {}: its object and Lake files are in the cache, their install staged in .lake",
         ws.display(),
         entry.project
     ));
