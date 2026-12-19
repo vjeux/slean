@@ -85,7 +85,7 @@ pub use obj::{
 pub use ptrmap::{PtrMap, PtrSet};
 pub use sarray::{LByteArray, LFloat32Array, LFloatArray, LScalarArray};
 pub use statics::{LeanLazy, LeanLazyWith, LeanStatic};
-pub use threads::{Persistent, Shared};
+pub use threads::{Persistent, PersistentCell, Shared};
 
 /// Charges `n` heartbeats (Rust-native state at the Lean source's allocation points, never more
 /// than Lean).

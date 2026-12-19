@@ -322,7 +322,7 @@ impl<T: lean_obj::Value> Table<T> {
 /// share without counting references; a row two threads build at once keeps the first one's.
 struct Shared<T: lean_obj::Value> {
     len: usize,
-    chunks: Box<[std::sync::OnceLock<Box<[std::sync::OnceLock<lean_obj::Persistent<T>>]>>]>,
+    chunks: Box<[std::sync::OnceLock<Box<[lean_obj::PersistentCell<T>]>>]>,
 }
 
 impl<T: lean_obj::Value> Shared<T> {
@@ -335,12 +335,12 @@ impl<T: lean_obj::Value> Shared<T> {
         }
     }
 
-    fn slot(&self, i: usize) -> Option<&std::sync::OnceLock<lean_obj::Persistent<T>>> {
+    fn slot(&self, i: usize) -> Option<&lean_obj::PersistentCell<T>> {
         self.chunks.get(i / CHUNK)?.get()?.get(i % CHUNK)
     }
 
     fn get(&self, i: usize) -> Option<T> {
-        self.slot(i)?.get().map(lean_obj::Persistent::to_owned)
+        self.slot(i)?.get().map(|p| p.to_owned())
     }
 
     fn has(&self, i: usize) -> bool {
@@ -352,7 +352,7 @@ impl<T: lean_obj::Value> Shared<T> {
             return v;
         };
         let chunk = chunk.get_or_init(|| {
-            std::iter::repeat_with(std::sync::OnceLock::new)
+            std::iter::repeat_with(lean_obj::PersistentCell::default)
                 .take(CHUNK)
                 .collect()
         });
@@ -360,9 +360,7 @@ impl<T: lean_obj::Value> Shared<T> {
         let Some(p) = lean_obj::Persistent::of(&v) else {
             return v;
         };
-        let slot = &chunk[i % CHUNK];
-        let _ = slot.set(p);
-        slot.get().map_or(v, lean_obj::Persistent::to_owned)
+        chunk[i % CHUNK].set(p).to_owned()
     }
 }
 
