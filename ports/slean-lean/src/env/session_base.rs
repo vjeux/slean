@@ -433,12 +433,17 @@ pub fn facts(
         };
         if let Some(what) = mutable {
             let name = names.get(idx).cloned().unwrap_or_else(|| format!("#{idx}"));
-            if persistent.contains(&idx) {
-                return Err(format!("the persistent extension {name} holds {what}"));
-            }
+            // a persistent extension's state is made again from its imported entries, by the
+            // taking session's own registration (`attributeExtension`'s attributes capture the
+            // cells their modules' initializers made: 30-36 prepares a build had no base)
             slean_base::logln!(
                 "env-loader",
-                "base: {name}'s state ({what}) is each session's"
+                "base: {name}'s state ({what}) is each session's{}",
+                if persistent.contains(&idx) {
+                    " (its imported entries added again)"
+                } else {
+                    ""
+                }
             );
             refresh.push(idx);
         }
@@ -747,7 +752,7 @@ pub fn take(
         );
         return Ok(None);
     }
-    let env = refreshed(env, &refresh)?;
+    let env = refreshed(env, &refresh, opts)?;
     slean_base::logln!(
         "env-loader",
         "base taken {} (initializers and slots {} ms)",
@@ -759,7 +764,11 @@ pub fn take(
 
 /// `env` with the extension slots `slots` given the bound session's initial states again (their
 /// extensions' `mkInitial`, as a fresh process makes them).
-fn refreshed(env: LeanEnvironment, slots: &[usize]) -> Result<LeanEnvironment, IoError> {
+fn refreshed(
+    env: LeanEnvironment,
+    slots: &[usize],
+    opts: &lean_types::lean::data::options::Options,
+) -> Result<LeanEnvironment, IoError> {
     use lean_types::lean::environment::{
         EnvExtensionApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
         VisibilityMapApi as _,
@@ -771,6 +780,11 @@ fn refreshed(env: LeanEnvironment, slots: &[usize]) -> Result<LeanEnvironment, I
     let kenv = env.base().private().clone();
     let mut exts: Vec<Obj> = kenv.extensions().iter().cloned().collect();
     for &idx in slots {
+        // a persistent extension's: its imported entries added again (`addImportedFn`)
+        if let Some(state) = crate::env::module_data::imported_state_again(&env, opts, idx)? {
+            exts[idx] = state;
+            continue;
+        }
         let (Some(ext), Some(slot)) = (registered.get(idx), exts.get_mut(idx)) else {
             continue;
         };
@@ -929,7 +943,11 @@ pub fn run_base_initializers(
 
 /// FR19 for an import that extended the base `p`: the slots the base's walk found get the bound
 /// session's initial states.
-pub fn refresh_extended(env: LeanEnvironment, p: &Prefix) -> Result<LeanEnvironment, IoError> {
+pub fn refresh_extended(
+    env: LeanEnvironment,
+    p: &Prefix,
+    opts: &lean_types::lean::data::options::Options,
+) -> Result<LeanEnvironment, IoError> {
     let slots = walked(p.key, &p.env, &p.lazy).unwrap_or_default();
     if p.pinned {
         use lean_obj::Value as _;
@@ -938,7 +956,7 @@ pub fn refresh_extended(env: LeanEnvironment, p: &Prefix) -> Result<LeanEnvironm
             .unwrap_or_else(|e| e.into_inner())
             .retain(|b| !b.env.get().as_obj().ptr_eq(p.env.as_obj()));
     }
-    refreshed(env, &slots)
+    refreshed(env, &slots, opts)
 }
 
 lean_obj::import! {

@@ -278,7 +278,9 @@ fn import_modules_kept_core(
                                 level != 2,
                             )?;
                             Some(match &session_prefix {
-                                Some(p) => crate::env::session_base::refresh_extended(env, p)?,
+                                Some(p) => {
+                                    crate::env::session_base::refresh_extended(env, p, &opts)?
+                                }
                                 None => env,
                             })
                         } else {

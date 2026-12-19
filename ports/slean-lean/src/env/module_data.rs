@@ -2616,6 +2616,40 @@ pub fn with_import_modules(
 use lean_types::lean::environment::{EnvExtension, PersistentEnvExtensionState};
 
 /// `extDescr.toEnvExtension.getState (asyncMode := .sync) env`: a persistent extension's state.
+/// spec 044 FR19: the state of the persistent extension at environment-extension index `ext_idx`
+/// made again in the calling session: its imported entries (the state's, in `env`) added again
+/// by the session's own registration of it (`addImportedFn`, its initializers having run in the
+/// session), as `finalizeImport` adds them; `None` when no persistent extension of the session's
+/// is at that index.
+pub(crate) fn imported_state_again(
+    env: &LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    ext_idx: usize,
+) -> Result<Option<Obj>, IoError> {
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    let descrs = persistent_env_extensions();
+    let Some(descr) = descrs
+        .iter()
+        .find(|d| d.to_env_extension().idx().to_u64() == Some(ext_idx as u64))
+    else {
+        return Ok(None);
+    };
+    let e = EnvExtension::<Obj>::cast_ref(descr.to_env_extension().as_obj());
+    let s = fpe_get_state(e, env);
+    let s = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s).clone();
+    let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
+    let state =
+        lean_obj::closure::decode_est_out(Closure::cast_ref(descr.add_imported_fn()).apply3(
+            s.imported_entries().clone().into_obj(),
+            ctx.into_obj(),
+            Obj::boxed(0),
+        ))
+        .map_err(IoError::from_obj)?;
+    Ok(Some(
+        PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), state).into_obj(),
+    ))
+}
+
 fn fpe_get_state(e: &EnvExtension<Obj>, env: &LeanEnvironment) -> Obj {
     let sync = AsyncMode::sync();
     let anonymous = Name::anonymous();
