@@ -403,6 +403,15 @@ pub fn register_symbol(name: &str, addr: usize) {
         .write()
         .unwrap()
         .insert(name.to_string(), addr);
+    if name.starts_with("initialize_") {
+        note_initializers_changed();
+    }
+}
+
+/// A library was loaded, or a module initializer registered: a module found without a native
+/// initializer may have one now (spec 044 FR18: `slean_base::natives`).
+pub fn note_initializers_changed() {
+    slean_base::natives::note_initializers_changed();
 }
 
 /// The compiled code this process does not resolve by name (spec 004 FR26): `(exact names,
@@ -575,6 +584,7 @@ fn open_global(path: &Path) -> Result<*mut c_void, String> {
     let h = dl_open(&c, RTLD_NOW | RTLD_GLOBAL)
         .map_err(|e| format!("cannot load {}: {e}", path.display()))?;
     allow_native_object(path);
+    note_initializers_changed();
     Ok(h)
 }
 
