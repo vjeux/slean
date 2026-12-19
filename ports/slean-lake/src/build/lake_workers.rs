@@ -18,6 +18,29 @@ mod machine_lanes;
 #[path = "schedule.rs"]
 pub mod schedule;
 
+/// EXPERIMENT (local only): the time a pre-import is asked for, and a module's start and end.
+pub fn experiment_log(what: &str, module: &str, extra: &str) {
+    if let Ok(path) = std::env::var("SLEAN_PREIMPORT_LOG") {
+        use std::io::Write as _;
+        let ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = f.write_all(format!("{ms} {what} {module} {extra}\n").as_bytes());
+        }
+    }
+}
+
+/// spec 045 FR6: asks a worker to import `p`'s header ahead of its module.
+pub fn pre_import(p: schedule::PreImport) {
+    experiment_log("ask", &p.module, &format!("{} {}", p.last, p.header.len()));
+}
+
 /// What a module's `lean` did: as `IO.Process.output` reports it.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Ran {

@@ -34,6 +34,51 @@ fn a_modules_priority_is_its_longest_chain_of_importers() {
     assert_eq!(priority("Fr106.Unknown"), 1);
 }
 
+/// spec 045 FR6: once exactly one of a module's imports is left to finish and its `lean` has
+/// started, the module's pre-import is its statements before that import followed by that import's
+/// own statements, asked for once, whichever of the two comes last.
+#[test]
+fn the_pre_import_is_the_statements_before_the_last_import_then_its_own() {
+    use lake_workers::schedule::{PreImport, import_finished, note_header, note_started};
+    let v = |xs: &[&str]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    // Names of their own: the schedule is the process's.
+    note_header("Fr6.U", v(&["Fr6.P", "Fr6.Q"]));
+    note_header("Fr6.A", v(&["Fr6.X", "Fr6.U", "Fr6.Y"]));
+    assert_eq!(import_finished("Fr6.A", "Fr6.X"), None);
+    // One import left, not started: nothing yet (the module may be up to date).
+    assert_eq!(import_finished("Fr6.A", "Fr6.Y"), None);
+    let a = PreImport {
+        module: "Fr6.A".to_string(),
+        last: "Fr6.U".to_string(),
+        header: v(&["Fr6.X", "Fr6.P", "Fr6.Q"]),
+    };
+    assert_eq!(note_started("Fr6.U"), vec![a]);
+    // Asked for once.
+    assert_eq!(note_started("Fr6.U"), vec![]);
+    assert_eq!(import_finished("Fr6.A", "Fr6.U"), None);
+    // The last import started before the others finished; its own statements alone when it is the
+    // first statement.
+    note_header("Fr6.B", v(&["Fr6.U", "Fr6.Z"]));
+    assert_eq!(
+        import_finished("Fr6.B", "Fr6.Z").map(|p| p.header),
+        Some(v(&["Fr6.P", "Fr6.Q"]))
+    );
+    // A single import that started: asked for at once.
+    note_header("Fr6.D", v(&["Fr6.V"]));
+    note_header("Fr6.V", v(&["Fr6.P"]));
+    assert_eq!(
+        note_started("Fr6.V")
+            .into_iter()
+            .map(|p| p.module)
+            .collect::<Vec<_>>(),
+        v(&["Fr6.D"])
+    );
+    // A last import whose header is not known: no pre-import.
+    note_header("Fr6.C", v(&["Fr6.W", "Fr6.Unknown"]));
+    assert_eq!(note_started("Fr6.Unknown"), vec![]);
+    assert_eq!(import_finished("Fr6.C", "Fr6.W"), None);
+}
+
 /// spec 031 FR115: a freed slot goes to the waiting module with the highest priority, whatever
 /// the order they asked in.
 #[test]

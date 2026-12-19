@@ -523,6 +523,14 @@ pub fn compile_lean_module(
                     setup.as_obj().ctor().expect("a ModuleSetup").field(0),
                 ),
             ));
+            let me = module_key(lean_types::init::prelude::Name::cast_ref(
+                setup.as_obj().ctor().expect("a ModuleSetup").field(0),
+            ));
+            crate::build::lake_workers::experiment_log("start", &me, "");
+            // spec 045 FR6: the modules left waiting on this one alone import ahead.
+            for p in crate::build::lake_workers::schedule::note_started(&me) {
+                crate::build::lake_workers::pre_import(p);
+            }
             let out = crate::build::lake_workers::schedule::with_priority(priority, || {
                 let worker = if loads {
                     None
@@ -542,6 +550,7 @@ pub fn compile_lean_module(
                     }
                 }
             })?;
+            crate::build::lake_workers::experiment_log("done", &me, "");
             use lean_types::init::system::io::OutputApi;
             let out_log_pos = log.pos();
             let stdout = out.stdout().as_str().to_string();
