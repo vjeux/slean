@@ -237,7 +237,12 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     let permanent = !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar();
     // `DefEqCacheKey`'s `BEq` compares the terms by `Expr.eqv` (binder names and infos aside).
     let pair = |chk: &mut Checker<'_, C>, t: ExprId, s: ExprId| {
-        let (t, s) = (crate::eqv_key(chk, t), crate::eqv_key(chk, s));
+        let mut memo = std::mem::take(&mut chk.ctx.mctx_mut().eqv_keys);
+        let (t, s) = (
+            crate::eqv_key(chk, &mut memo, t),
+            crate::eqv_key(chk, &mut memo, s),
+        );
+        chk.ctx.mctx_mut().eqv_keys = memo;
         if t.raw() <= s.raw() {
             (t, s, key)
         } else {
