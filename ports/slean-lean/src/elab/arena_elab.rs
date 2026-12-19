@@ -35,6 +35,8 @@ use slean_term::{ExprId, LevelView, NameId, TermsMut as _};
 
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
 
+pub(crate) mod lval;
+
 static KIND_APP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "app"]));
 static KIND_EXPLICIT: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "explicit"]));
@@ -148,6 +150,13 @@ enum LoweredTerm {
         arg: Box<LoweredTerm>,
         info_idx: u32,
     },
+    /// Dot notation ([`lval`]): the head, its accesses, the final application's arguments.
+    LVals {
+        base: Box<LoweredTerm>,
+        lvals: Vec<lval::LoweredLVal>,
+        args: Vec<LoweredTerm>,
+        info_idx: u32,
+    },
 }
 
 impl LoweredTerm {
@@ -258,6 +267,20 @@ impl LoweredTerm {
                 arg: Box::new(arg.to_arena(st, intern_name, fvars)),
                 info_idx: *info_idx,
             },
+            LoweredTerm::LVals {
+                base,
+                lvals,
+                args,
+                info_idx,
+            } => ElabTerm::LVals {
+                base: Box::new(base.to_arena(st, intern_name, fvars)),
+                lvals: lvals.iter().map(|l| l.to_arena(st, intern_name)).collect(),
+                args: args
+                    .iter()
+                    .map(|a| a.to_arena(st, intern_name, fvars))
+                    .collect(),
+                info_idx: *info_idx,
+            },
         }
     }
 }
@@ -320,6 +343,7 @@ fn arg_at(stx: &Syntax, i: u64) -> Syntax {
 #[inline]
 fn is_eligible_root_kind(kind: &Name) -> bool {
     kind == KIND_APP.get()
+        || lval::is_proj(kind)
         || kind == KIND_BINOP.get()
         || kind == KIND_BINREL.get()
         || kind == KIND_UNOP.get()
@@ -612,6 +636,10 @@ fn lower_syntax(
         let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
             return Ok(None);
         };
+        if matches!(f, LoweredTerm::LVals { .. }) {
+            // `@x.f`: `numImplicitParams` and named `self` under explicit mode.
+            return Ok(None);
+        }
         let info_idx = ctx.info_slot(&cur_stx);
         return Ok(Some(LoweredTerm::App {
             f: Box::new(f),
@@ -643,9 +671,13 @@ fn lower_syntax(
             let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
                 return Ok(None);
             };
+            if matches!(f, LoweredTerm::LVals { .. }) {
+                return Ok(None);
+            }
             (true, f)
         } else {
-            let bump = fn_kind != *KIND_IDENT.get();
+            // `elabAppFn` elaborates an identifier or projection head without `elabTerm`.
+            let bump = fn_kind != *KIND_IDENT.get() && !lval::is_proj(&fn_kind);
             let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, bump)? else {
                 return Ok(None);
             };
@@ -672,6 +704,35 @@ fn lower_syntax(
             args.push(la);
         }
         let info_idx = ctx.info_slot(&cur_stx);
+        if let LoweredTerm::LVals {
+            base,
+            lvals,
+            args: head_args,
+            info_idx: head_info,
+        } = f_lowered
+        {
+            // Dot notation: the arguments are the last access's (`elabAppLValsAux`); a head in
+            // parentheses is a term of its own, applied to them.
+            if !head_args.is_empty() || (fn_kind != *KIND_IDENT.get() && !lval::is_proj(&fn_kind)) {
+                return Ok(Some(LoweredTerm::App {
+                    f: Box::new(LoweredTerm::LVals {
+                        base,
+                        lvals,
+                        args: head_args,
+                        info_idx: head_info,
+                    }),
+                    args,
+                    explicit,
+                    info_idx,
+                }));
+            }
+            return Ok(Some(LoweredTerm::LVals {
+                base,
+                lvals,
+                args,
+                info_idx,
+            }));
+        }
         return Ok(Some(LoweredTerm::App {
             f: Box::new(f_lowered),
             args,
@@ -894,6 +955,10 @@ fn lower_syntax(
         return Ok(Some(LoweredTerm::QuotedName { name, info_idx }));
     }
 
+    if lval::is_proj(&cur_kind) {
+        return lval::lower_proj(m, ctx, &cur_stx, depth);
+    }
+
     if cur_kind == *KIND_IDENT.get() {
         return lower_ident(m, ctx, &cur_stx);
     }
@@ -915,10 +980,7 @@ fn lower_ident(
 
     // 1. Local free variable resolution (exact match to `TermElabM.resolveLocalName`).
     if let Some(p) = tem::resolve_local_name(m, val.clone())?.get().cloned() {
-        if !p.snd().is_nil() {
-            // Dot field projections (`x.foo`) stay on the Obj path in Slice 1.
-            return Ok(None);
-        }
+        let n_fields = p.snd().iter().count();
         let fvar_expr = p.fst().clone();
         if ctx.save_rec_app_syntax {
             if let ExprView::Fvar { fvar_id } = fvar_expr.view() {
@@ -932,6 +994,14 @@ fn lower_ident(
             }
         }
         let slot = ctx.intern_fvar(fvar_expr);
+        if n_fields > 0 {
+            // `x.f`: dot notation on a local.
+            if !lval::no_aux_decls(m) {
+                return Ok(None);
+            }
+            let head = lval::LoweredHead::FVar(slot);
+            return Ok(lval::lower_ident_fields(ctx, stx, head, n_fields));
+        }
         let info_idx = ctx.info_slot(stx);
         return Ok(Some(LoweredTerm::FVar { slot, info_idx }));
     }
@@ -989,14 +1059,23 @@ fn lower_ident(
     let Some(head) = it.next() else {
         return Ok(None);
     };
-    if it.next().is_some() || !head.snd().is_nil() {
+    if it.next().is_some() {
         return Ok(None);
     }
+    let n_fields = head.snd().iter().count();
     let decl_name = head.fst().clone();
     if crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
         || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
     {
         return Ok(None);
+    }
+    if n_fields > 0 {
+        // `C.x.f`: dot notation on a constant.
+        if !lval::no_aux_decls(m) {
+            return Ok(None);
+        }
+        let head = lval::LoweredHead::Const(decl_name);
+        return Ok(lval::lower_ident_fields(ctx, stx, head, n_fields));
     }
     let info_idx = ctx.info_slot(stx);
     Ok(Some(LoweredTerm::Const {

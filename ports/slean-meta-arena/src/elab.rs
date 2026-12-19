@@ -18,7 +18,7 @@ use slean_term::{
 };
 
 #[inline]
-fn app_head<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
+pub(crate) fn app_head<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
     while let ExprView::App(f, _) = chk.st.expr_view(e) {
         e = f;
     }
@@ -152,6 +152,25 @@ pub enum ElabTerm {
         f: Box<ElabTerm>,
         /// Operand.
         arg: Box<ElabTerm>,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
+    /// An already elaborated argument (`Arg.expr`): dot notation's value. Its type is checked
+    /// where it is used; it never propagates the expected type (`shouldPropagateExpectedTypeFor`).
+    Expr {
+        /// The elaborated expression.
+        id: ExprId,
+    },
+    /// Dot notation `base.f₁.….fₙ a₁ … aₘ` (`elabAppLValsAux`, [`crate::elab_lval`]): the
+    /// accesses applied to the elaborated `base` one by one, the last one to `args`.
+    LVals {
+        /// The head: a local or constant (its `TermInfo` gets the expected type, as
+        /// `elabAppFnResolutions` gives it), or a term elaborated without expected type.
+        base: Box<ElabTerm>,
+        /// The accesses, left to right (at least one).
+        lvals: Vec<crate::elab_lval::LValSel>,
+        /// The final application's positional arguments.
+        args: Vec<ElabTerm>,
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
@@ -295,8 +314,23 @@ impl ElabState {
         infos
     }
 
+    /// The session's well-known names.
+    pub(crate) fn names(&self) -> ElabNames {
+        self.names
+    }
+
+    /// Queues the instance metavariable `m` for the session's synthesis passes.
+    pub(crate) fn push_inst_mvar(&mut self, m: ExprId) {
+        self.inst_mvars.push(m);
+    }
+
+    /// Records an error context Lean's elaborator registers ([`ElabErrInfo`]).
+    pub(crate) fn push_err(&mut self, e: ElabErrInfo) {
+        self.errs.push(e);
+    }
+
     #[inline]
-    fn record(&mut self, info_idx: u32, expr: ExprId, expected_ty: Option<ExprId>) {
+    pub(crate) fn record(&mut self, info_idx: u32, expr: ExprId, expected_ty: Option<ExprId>) {
         if self.record_info && info_idx != NO_INFO {
             self.infos.push(ElabInfoRecord {
                 info_idx,
@@ -648,6 +682,36 @@ fn elab_term_go<C: ArenaCtx>(
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
+        ElabTerm::Expr { id } => Ok(*id),
+        ElabTerm::LVals {
+            base,
+            lvals,
+            args,
+            info_idx,
+        } => {
+            let f = match &**base {
+                ElabTerm::FVar {
+                    id,
+                    info_idx: b_info,
+                } => {
+                    es.record(*b_info, *id, expected_ty);
+                    *id
+                }
+                ElabTerm::Const {
+                    name,
+                    levels,
+                    info_idx: b_info,
+                } => {
+                    let c = elab_const_head(chk, *name, levels.as_deref())?;
+                    es.record(*b_info, c, expected_ty);
+                    c
+                }
+                other => elab_term_go(chk, es, other, None)?,
+            };
+            let e = crate::elab_lval::elab_lvals(chk, es, f, lvals, args, expected_ty, *info_idx)?;
+            es.record(*info_idx, e, expected_ty);
+            Ok(e)
+        }
         ElabTerm::UnOp { f, arg, info_idx } => {
             let f_expr = match &**f {
                 ElabTerm::FVar {
@@ -784,7 +848,7 @@ fn mk_hole<C: ArenaCtx>(
 }
 
 /// Builds `Expr.const name ls`, minting fresh universe metavariables when `levels` is `None`.
-fn elab_const_head<C: ArenaCtx>(
+pub(crate) fn elab_const_head<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     name: NameId,
     levels: Option<&[LevelId]>,
@@ -947,7 +1011,7 @@ fn unwrap_opt_or_auto_param<C: ArenaCtx>(
 /// propagates `expected_ty` before the first explicit argument, recursively elaborates every
 /// explicit argument inside the same arena session, synthesizes queued instance metavariables
 /// for this application, and checks `expected_ty`.
-fn elab_app_args<C: ArenaCtx>(
+pub(crate) fn elab_app_args<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     f: ExprId,
@@ -1094,7 +1158,8 @@ fn elab_app_args_core<C: ArenaCtx>(
                     }
                     break;
                 }
-                if !propagated {
+                // `shouldPropagateExpectedTypeFor`: never at an already elaborated argument.
+                if !propagated && !matches!(args[arg_idx], ElabTerm::Expr { .. }) {
                     propagated = true;
                     if let Some(et) = expected_ty {
                         propagate_expected_type(chk, f_type, args.len() - arg_idx, explicit, et)?;

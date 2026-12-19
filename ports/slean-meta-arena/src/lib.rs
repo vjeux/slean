@@ -25,6 +25,7 @@ pub mod ctx;
 pub mod defeq;
 pub mod discr;
 pub mod elab;
+pub mod elab_lval;
 pub mod funinfo;
 pub mod grind;
 pub mod infer;
@@ -1938,6 +1939,17 @@ pub trait ArenaCtx: ReduceCtx {
     /// `getAuxParentProjectionInfo? c`: the child structure's number of parameters, and whether
     /// it is a class.
     fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(u32, bool)>;
+
+    /// Dot notation's environment lookups (`resolveLValAux`, Lean.Elab.App): what `key` names
+    /// on a value whose type is headed by the constant `s` (`None`: a function type). Hosts
+    /// without an environment decline.
+    fn lval_target(
+        _chk: &mut Checker<'_, Self>,
+        _s: Option<NameId>,
+        _key: crate::elab_lval::LValKey,
+    ) -> crate::elab_lval::LValLookup {
+        crate::elab_lval::LValLookup::Decline
+    }
 
     /// `f` at default transparency (`checkTypesAndAssign` compares types there).
     fn at_default<T>(

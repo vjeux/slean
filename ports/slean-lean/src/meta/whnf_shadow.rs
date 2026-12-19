@@ -437,6 +437,12 @@ struct MetaCtx {
     mvar_lets: Cell<bool>,
     /// `exponentiation.threshold` ([`slean_meta_arena::ArenaCtx::exponent_threshold`]).
     exponent_threshold: u64,
+    /// Where dot notation resolves methods (`findMethod?`: the options and open declarations),
+    /// for native elaboration ([`run_arena_elab`]).
+    lval_scope: Option<(
+        lean_types::lean::data::options::Options,
+        lean_types::List<lean_types::lean::data::open_decl::OpenDecl>,
+    )>,
     /// Meta's options (their identity keys [`KeptCaches`]).
     options: Obj,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
@@ -908,6 +914,47 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
             .get()
             .cloned()?;
         Some(chk.ctx.name_id(&mut chk.st, &pf))
+    }
+
+    fn lval_target(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        s: Option<NameId>,
+        key: slean_meta_arena::elab_lval::LValKey,
+    ) -> slean_meta_arena::elab_lval::LValLookup {
+        use crate::elab::arena_elab::lval::{ObjKey, ObjLookup, ObjTarget};
+        use slean_meta_arena::elab_lval::{LValKey, LValLookup, LValTarget};
+        let Some((opts, open_decls)) = chk.ctx.lval_scope.clone() else {
+            return LValLookup::Decline;
+        };
+        let s = s.map(|s| chk.ctx.name_obj(&chk.st, s));
+        let key = match key {
+            LValKey::Field(f) => ObjKey::Field(chk.ctx.name_obj(&chk.st, f)),
+            LValKey::Idx(i) => ObjKey::Idx(i),
+        };
+        let env = chk.ctx.env.clone();
+        match crate::elab::arena_elab::lval::lval_target(&env, &opts, &open_decls, s.as_ref(), &key)
+        {
+            ObjLookup::Found(ObjTarget::ProjFn {
+                path,
+                proj_fn,
+                num_params,
+            }) => LValLookup::Found(LValTarget::ProjFn {
+                path: path
+                    .iter()
+                    .map(|n| chk.ctx.name_id(&mut chk.st, n))
+                    .collect(),
+                proj_fn: chk.ctx.name_id(&mut chk.st, &proj_fn),
+                num_params,
+            }),
+            ObjLookup::Found(ObjTarget::Method { name, base }) => {
+                LValLookup::Found(LValTarget::Method {
+                    name: chk.ctx.name_id(&mut chk.st, &name),
+                    base: chk.ctx.name_id(&mut chk.st, &base),
+                })
+            }
+            ObjLookup::NotFound => LValLookup::NotFound,
+            ObjLookup::Decline => LValLookup::Decline,
+        }
     }
 
     fn aux_parent_projection_info(
@@ -3114,6 +3161,11 @@ pub(crate) fn run_arena_elab(
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let mut ctx = new_meta_ctx(m);
+    ctx.lval_scope = Some({
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let c = m.inner().ctx().to_cold();
+        (c.options().clone(), c.open_decls().clone())
+    });
     let lctx = m.lctx().clone();
     let local_insts: Vec<Expr> = m
         .local_instances()
@@ -4114,6 +4166,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         lctx: m.lctx().clone(),
         reducible_class_field: ov.reducible_class_field,
         exponent_threshold: ov.exponent_threshold,
+        lval_scope: None,
         options: m.inner().options().as_obj().clone(),
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
