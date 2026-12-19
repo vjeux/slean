@@ -950,7 +950,20 @@ pub fn run_frontend(
     let loaded = incr_load_file_name_q
         .get()
         .and_then(|f| match run_frontend_unsafe_1(f.clone()) {
-            Ok(incr) => Some(incr),
+            // spec 043 FR3: a snapshot one of whose commands read a file or spawned a process gives
+            // no command back: the file may have changed since (an `input_file` Lake rebuilt the
+            // module for).
+            Ok(incr) => match crate::reuse::batch::external_read() {
+                Some(why) => {
+                    slean_base::logln!(
+                        "incr",
+                        "slean incr: the snapshot was not used ({why}): no reuse"
+                    );
+                    crate::reuse::batch::forget_loaded();
+                    None
+                }
+                None => Some(incr),
+            },
             Err(e) => {
                 slean_base::logln!(
                     "incr",

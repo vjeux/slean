@@ -672,6 +672,10 @@ fn refresh_incr_snapshot(
             "SLEAN_INTERNAL_INCR_PUBLISH",
             format!("{}:{slot}", dir.join("current").display()),
         )
+        // Not through the fork server the build's modules run in, whose runs it would hold up
+        // (perf-corpus-lake: the next module 0.55 s -> 1.0-3.6 s); it lowers its own priority to
+        // the lowest (slean-driver's main, on `SLEAN_INTERNAL_INCR_PUBLISH`): the build comes first.
+        .env("SLEAN_INTERNAL_NO_FORK_SERVER", "1")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());

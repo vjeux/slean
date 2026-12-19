@@ -357,6 +357,11 @@ pub fn main() {
         }
     }
     let args = proof_cache_flag(args);
+    // spec 043 FR7: Lake's background save of a module's snapshot runs at the lowest priority,
+    // which its threads inherit, so that it holds up none of the build's modules.
+    if std::env::var_os("SLEAN_INTERNAL_INCR_PUBLISH").is_some() {
+        let _ = slean_rt::uv::sys::setpriority(0, 19);
+    }
     // Native code of the packages, from `slean build`: decided from the
     // imported modules (spec 015 FR4).
     crate::aot::set_up();

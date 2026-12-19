@@ -196,6 +196,24 @@ pub fn current_dir() {
     }
 }
 
+/// spec 043 FR3: called, armed or not, with each file or directory Lean code opens for reading
+/// (`IO.FS.Handle.mk`, `System.FilePath.readDir`) and, with `None`, each process it spawns:
+/// slean-lean records it as a read of the command being elaborated, whose result then depends on
+/// more than its text and imports (`include_str`'s file, an `input_dir` a `#eval` lists). Set once
+/// at startup.
+static EFFECT_HOOK: std::sync::OnceLock<fn(Option<&[u8]>)> = std::sync::OnceLock::new();
+
+/// Sets the hook called with each file or directory Lean code reads and each process it spawns.
+pub fn set_effect_hook(hook: fn(Option<&[u8]>)) {
+    let _ = EFFECT_HOOK.set(hook);
+}
+
+fn effect(path: Option<&[u8]>) {
+    if let Some(hook) = EFFECT_HOOK.get() {
+        hook(path);
+    }
+}
+
 /// A value Lean code got (`what`: a real path, an environment variable's value): an observation
 /// when it names the workspace.
 pub fn value(what: &str, v: &[u8]) {
@@ -219,6 +237,7 @@ pub fn value(what: &str, v: &[u8]) {
 /// A file opened for reading, or a directory listed (`path` as Lean code gave it): a read
 /// recorded when it lies in the workspace and is not one of the run's inputs.
 pub fn open_read(path: &[u8]) {
+    effect(Some(path));
     let s = scope();
     let Some(sc) = s.as_ref() else {
         return;
@@ -244,6 +263,7 @@ pub fn open_read(path: &[u8]) {
 
 /// A process was spawned.
 pub fn spawn(cmd: &[u8]) {
+    effect(None);
     if scope().is_some() {
         note(PROCESS, &format!("spawn {}", String::from_utf8_lossy(cmd)));
     }

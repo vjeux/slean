@@ -117,7 +117,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 /// One `lean` run in `dir` on `Scenario.lean`: its standard output (the messages).
 fn lean(bin: &Path, dir: &Path, args: &[String], log: bool) -> Result<(String, String), String> {
     let mut cmd = Command::new(bin);
-    cmd.current_dir(dir).args(args).arg("Scenario.lean");
+    // `./`: the file's directory known to Lean (`include_str` reads a path relative to it).
+    cmd.current_dir(dir).args(args).arg("./Scenario.lean");
     // A cache of the run's own, so that one run's caches do not serve another's.
     cmd.env("XDG_CACHE_HOME", dir.join("cache"));
     if log {

@@ -91,7 +91,7 @@ pub const INTERNAL_VARS: &[Entry] = &[
     ),
     e(
         "SLEAN_INTERNAL_NO_FORK_SERVER",
-        "Set for a `lean` that runs by itself what the fork server (spec 042 FR4) could not take (a run its import parent sent back fresh), and for a measurement of the path of a platform without `fork`.",
+        "Set for a `lean` that runs by itself what the fork server (spec 042 FR4) could not take (a run its import parent sent back fresh), for Lake's background save of a module's snapshot (spec 043 FR7), which must not hold up the build's runs, and for a measurement of the path of a platform without `fork`.",
     ),
     e(
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",

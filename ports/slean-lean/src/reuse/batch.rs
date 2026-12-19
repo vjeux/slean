@@ -28,7 +28,7 @@ use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot,
 };
 use lean_types::prelude::*;
-use slean_record::{CollectedCommand, ConstPart, Recording};
+use slean_record::{CollectedCommand, ConstPart, Read, Recording};
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -50,6 +50,7 @@ pub fn begin_recording() {
         slean_record::collect_commands(true);
         return;
     }
+    slean_rt::observe::set_effect_hook(record_effect);
     let (capture, enter, exit, release) = slean_record::task_context_hooks();
     slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
         capture,
@@ -58,6 +59,24 @@ pub fn begin_recording() {
         release,
     });
     slean_record::collect_commands(true);
+}
+
+/// spec 043 FR3: a file or directory the command being elaborated read through I/O (`Some`), or a
+/// process it spawned (`None`, which may read anything): a read of the command's recording that
+/// its text and imports do not determine ([`external_read`]).
+fn record_effect(path: Option<&[u8]>) {
+    if !slean_record::recording_enabled() {
+        return;
+    }
+    match path {
+        Some(p) => slean_record::record(
+            Read::IoFile {
+                path: slean_base::hash::murmur64a(p, 0) as slean_record::Fp,
+            },
+            0,
+        ),
+        None => slean_record::record(Read::Volatile, 0),
+    }
 }
 
 /// spec 043 FR1: forgets a previous run's cut-off in this process (a Lake worker runs several
@@ -236,6 +255,35 @@ static LOADED: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 /// The text and the recordings the loaded snapshot holds.
 fn load() -> Option<(String, HashMap<u64, Recording>)> {
     let bytes = LOADED.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+    parse(&bytes)
+}
+
+/// spec 043 FR3: what one of the loaded snapshot's commands read that its text and imports do not
+/// determine, if any: a file or directory read through I/O (`include_str`, a `#eval`'s
+/// `IO.FS.readFile`), a process spawned or another volatile read. A run takes no command from such
+/// a snapshot, neither through Lean's reuse of the commands before the edit nor through the cut-off
+/// after it: Lake rebuilds a module whose `input_file` changed though its text did not, and the
+/// command must read the file as it is now. None without recordings (a snapshot slean did not
+/// save: stock's `--incr-load`).
+pub fn external_read() -> Option<&'static str> {
+    let g = LOADED.lock().unwrap_or_else(|e| e.into_inner());
+    let (_, recs) = parse(g.as_ref()?)?;
+    recs.values().find_map(|r| {
+        r.reads.iter().find_map(|(read, _)| match read {
+            Read::IoFile { .. } => Some("a command read a file through I/O"),
+            Read::Volatile => Some("a command spawned a process or read the clock"),
+            _ => None,
+        })
+    })
+}
+
+/// Forgets the loaded snapshot's recordings: the run does not use the snapshot.
+pub fn forget_loaded() {
+    *LOADED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// The text and the recordings of a snapshot's recordings section ([`encode`]).
+fn parse(bytes: &[u8]) -> Option<(String, HashMap<u64, Recording>)> {
     let mut input = bytes.strip_prefix(MAGIC.as_slice())?;
     let u64_ = |input: &mut &[u8]| -> Option<u64> {
         let (b, rest) = input.split_first_chunk::<8>()?;
