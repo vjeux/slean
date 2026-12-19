@@ -18,6 +18,10 @@ const LEAN_SYNC_PRIO: u32 = u32::MAX;
 
 thread_local! {
     static CURRENT_TASK: Cell<*mut lean_task_object> = const { Cell::new(null_mut()) };
+    /// spec 010 FR54: the continuation a `Task.bind` closure running on this thread returned null
+    /// for (`task_bind_fn1`: its nested task is unfinished), which `run_task` takes under the
+    /// manager's lock (owned).
+    static BIND_CONT: Cell<*mut lean_object> = const { Cell::new(null_mut()) };
 }
 
 /// Whether this thread is running a task's closure (a C++ exception thrown there escapes the
@@ -547,21 +551,30 @@ impl TaskManager {
             }
             lock.lock();
             CURRENT_TASK.with(|cur| cur.set(prev));
+            // spec 010 FR54: a `bind` whose nested task is unfinished left its continuation here,
+            // not in the imp: written there unlocked, a deactivation meanwhile (the task's last
+            // owner gone) would find no closure to release, and the continuation, with the nested
+            // task it holds, leaked once the task was freed as deleted.
+            let cont = BIND_CONT.with(|b| b.replace(null_mut()));
             if (*imp).m_deleted != 0 {
                 lock.unlock();
                 if !v.is_null() {
                     lean_dec(v);
                 }
+                if !cont.is_null() {
+                    lean_dec_ref(cont);
+                }
                 free_task(t);
                 lock.lock();
             } else if !v.is_null() {
+                debug_assert!(cont.is_null());
                 self.resolve_core(lock, t, v);
             } else {
-                // `bind` task has not finished yet, re-add as dependency of nested task.
-                let c = (*imp).m_closure;
-                lock.unlock();
-                self.add_dep(lean_to_task(*lean_closure_arg_cptr(c)), t);
-                lock.lock();
+                // `bind` task has not finished yet, re-added as a dependency of the nested task
+                // with the lock held throughout: once it is released, a deactivation may take
+                // the continuation from the imp and free it, with the nested task it names.
+                (*imp).m_closure = cont;
+                self.add_dep_core(lock, lean_to_task(*lean_closure_arg_cptr(cont)), t);
             }
         }
     }
@@ -680,8 +693,22 @@ impl TaskManager {
                 return;
             }
             let mut lock = Lock::new(&self.mutex);
+            self.add_dep_core(&mut lock, t1, t2);
+        }
+    }
+
+    /// [`Self::add_dep`] with the lock `lock` holds.
+    unsafe fn add_dep_core(
+        &'static self,
+        lock: &mut Lock,
+        t1: *mut lean_task_object,
+        t2: *mut lean_task_object,
+    ) {
+        // SAFETY: T1, T3: under the lock, `t2` goes into `t1`'s dependency list while `t1` is
+        // unfinished, else to the queue.
+        unsafe {
             if !(*t1).m_value.load(Ordering::Acquire).is_null() {
-                self.enqueue_core(&mut lock, t2);
+                self.enqueue_core(lock, t2);
                 return;
             }
             (*imp_of(t2)).m_next_dep = (*imp_of(t1)).m_head_dep;
@@ -1163,11 +1190,13 @@ unsafe extern "C-unwind" fn task_bind_fn1(
             lean_dec_ref(new_task);
             v
         } else {
-            let cur = CURRENT_TASK.with(|c| c.get());
-            let imp = imp_of(cur);
             let c = mk_closure_2_1(task_bind_fn2 as *mut c_void, new_task);
             lean_mark_mt(c);
-            (*imp).m_closure = c;
+            // `run_task` takes it under the lock (spec 010 FR54)
+            BIND_CONT.with(|b| {
+                debug_assert!(b.get().is_null());
+                b.set(c)
+            });
             // notify the queue that the task did not finish yet
             null_mut()
         }

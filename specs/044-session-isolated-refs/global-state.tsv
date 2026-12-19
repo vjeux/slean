@@ -2604,6 +2604,7 @@ slean-rt-core	startup	INITIALIZED	atomic	TODO
 slean-rt-core	startup	INIT_TIME	once	TODO	
 slean-rt-core	startup	SET_UP	atomic	TODO	
 slean-rt-core	startup::run_shell	ONE_AT_A_TIME	lock	TODO	
+slean-rt-core	task	BIND_CONT	thread-local	thread	the continuation a Task.bind closure running on this thread left for its unfinished nested task, taken by run_task under the manager's lock when the closure returns (spec 010 FR54)
 slean-rt-core	task	COLLECT_EPOCH	atomic	TODO	
 slean-rt-core	task	CURRENT_TASK	thread-local	thread	the task running on this thread, set and cleared around its run: the runtime's machinery
 slean-rt-core	task	IDLE_HOOKS	lock	TODO	
