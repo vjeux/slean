@@ -63,6 +63,8 @@ static IMPORTS: lean_obj::session::SessionLocal<Imports> = lean_obj::session::Se
 /// An import begins on the calling thread, finding its modules in the search-path directories
 /// `roots`: the facts its session (or its process) saw before are checked again when it asks.
 pub fn begin_import_in(roots: Vec<PathBuf>) {
+    static READER: std::sync::Once = std::sync::Once::new();
+    READER.call_once(|| slean_olean_abi::reader::set_identity(reader_identity));
     IMPORTS.with(|i| {
         let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
         let n = i.begun.fetch_add(1, Ordering::Relaxed) + 1;
@@ -216,7 +218,38 @@ pub fn stamp(path: &Path) -> Option<FileIdentity> {
         ));
     }
     // (its directory's identity when it was asked, and its own)
-    let ask = |path: &Path| std::fs::metadata(path).ok().map(|m| identity_of(&m));
+    known(&STAMP_FILES, path, |path| {
+        std::fs::metadata(path).ok().map(|m| identity_of(&m))
+    })
+}
+
+/// Cached `(parent directory identity, file identity)` pairs for [`stamp`].
+static STAMP_FILES: Facts<(FileIdentity, FileIdentity)> = Facts::new();
+
+/// Cached `(parent directory identity, region identity)` pairs for [`file_id`].
+static FILE_IDS: Facts<(FileIdentity, slean_olean::archive::FileId)> = Facts::new();
+
+/// The identity of the file at `path` as a region read records one (`FileId`: size, times, device,
+/// inode; following symbolic links), or `None` when there is none: within an import, asked of the
+/// file system once while its directory is unchanged, as [`stamp`]. The region reader asks it of
+/// each region file whose shared region a read would take (spec 011 FR32), an import base of each
+/// of its files (spec 044 FR17): a `statx` per file per import before, 6.3 a module for a library
+/// of loose parts (`.olean`, `.olean.server`, `.olean.private`, `.ir`, `.ir.sig`).
+pub fn file_id(path: &Path) -> Option<slean_olean::archive::FileId> {
+    known(&FILE_IDS, path, |path| {
+        std::fs::metadata(path)
+            .ok()
+            .map(|m| slean_olean::archive::FileId::of_metadata(&m))
+    })
+}
+
+/// What `ask` says of the file at `path`, kept in `facts` with its directory's identity: within an
+/// import, asked again only when its directory changed (a file renamed into or out of it).
+fn known<T: Clone>(
+    facts: &Facts<(FileIdentity, T)>,
+    path: &Path,
+    ask: impl Fn(&Path) -> Option<T>,
+) -> Option<T> {
     let Some(e) = epoch() else {
         return ask(path);
     };
@@ -228,30 +261,43 @@ pub fn stamp(path: &Path) -> Option<FileIdentity> {
         return None;
     }
     let d_identity = seen.identity?;
-    if let Some((held_d, id)) = STAMP_FILES.get(path)
+    if let Some((held_d, v)) = facts.get(path)
         && held_d == d_identity
     {
-        return Some(id);
+        return Some(v);
     }
-    let id = ask(path)?;
-    STAMP_FILES.put(path, (d_identity, id));
-    Some(id)
+    let v = ask(path)?;
+    facts.put(path, (d_identity, v.clone()));
+    Some(v)
 }
 
-/// Cached `(parent directory identity, file identity)` pairs for [`stamp`].
-static STAMP_FILES: Facts<(FileIdentity, FileIdentity)> = Facts::new();
-
-/// Re-stats `path` directly and refreshes [`stamp`]'s cache entry. Used when an in-place slot
-/// write (such as `lake_traces::fill_pack`) grew a pack file without changing its parent
-/// directory's identity.
+/// Re-stats `path` directly and refreshes [`stamp`]'s and [`file_id`]'s cache entries. Used when an
+/// in-place slot write (such as `lake_traces::fill_pack`) grew a pack file without changing its
+/// parent directory's identity.
 pub fn refresh_stamp(path: &Path) -> Option<FileIdentity> {
-    let id = std::fs::metadata(path).ok().map(|m| identity_of(&m))?;
+    let meta = std::fs::metadata(path).ok()?;
+    let id = identity_of(&meta);
     if let Some(d) = path.parent()
         && let Ok(dm) = std::fs::metadata(d)
     {
-        STAMP_FILES.put(path, (identity_of(&dm), id));
+        let d_identity = identity_of(&dm);
+        STAMP_FILES.put(path, (d_identity, id));
+        FILE_IDS.put(
+            path,
+            (d_identity, slean_olean::archive::FileId::of_metadata(&meta)),
+        );
     }
     Some(id)
+}
+
+/// spec 044 FR22: the region reader's identities of the files it shares regions of come from
+/// [`file_id`] (a recorded build's, spec 031 FR106, from the file system: each an event).
+fn reader_identity(path: &str) -> Option<slean_olean::archive::FileId> {
+    if slean_base::observe::on() {
+        slean_olean::archive::FileId::of_path(path.as_bytes())
+    } else {
+        file_id(Path::new(path))
+    }
 }
 
 /// What a pack file's header says.

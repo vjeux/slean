@@ -1,6 +1,6 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
-use slean_lean::env::fs_view::{begin_import_in, exists, pack_header, stamp};
+use slean_lean::env::fs_view::{begin_import_in, exists, file_id, pack_header, stamp};
 use std::path::{Path, PathBuf};
 
 /// A fresh directory of this test's own.
@@ -60,6 +60,34 @@ fn an_import_reads_a_directory_once() {
         assert!(exists(&d.join("a.olean")));
         begin_import_in(Vec::new());
         assert!(!exists(&d.join("a.olean")), "and the file removed");
+        let _ = std::fs::remove_dir_all(&d);
+    });
+}
+
+/// spec 044 FR22: a file's identity as a region read records it (`file_id`, which the region
+/// reader asks of each file whose shared region a read takes, and an import base of each of its
+/// files) is the file system's, asked once an import while its directory is unchanged: a file
+/// renamed into place after the import asked keeps the identity the import saw, and the next
+/// import sees the new one.
+#[test]
+fn a_files_identity_is_asked_once_an_import() {
+    in_session(|| {
+        let d = scratch("ids");
+        let f = d.join("a.olean");
+        let of_path =
+            |f: &Path| slean_olean::archive::FileId::of_path(f.to_str().unwrap().as_bytes());
+        put(&f, b"one");
+        begin_import_in(Vec::new());
+        let first = file_id(&f);
+        assert!(first.is_some());
+        assert_eq!(first, of_path(&f), "the file system's identity");
+        put(&f, b"two, longer");
+        assert_eq!(file_id(&f), first, "the import keeps what it saw");
+        begin_import_in(Vec::new());
+        let second = file_id(&f);
+        assert_ne!(second, first, "the next import sees the file replaced");
+        assert_eq!(second, of_path(&f));
+        assert!(file_id(&d.join("b.olean")).is_none());
         let _ = std::fs::remove_dir_all(&d);
     });
 }

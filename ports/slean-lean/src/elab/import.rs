@@ -1201,7 +1201,16 @@ pub(crate) fn module_files(
 /// that its own `.slean` holds (spec 017 FR45: native mode writes no `.olean`, `.ir` or `.ir.sig`
 /// file), that `.slean`'s.
 pub(crate) fn file_identity(p: &[u8]) -> Option<slean_olean::archive::FileId> {
-    slean_olean::archive::FileId::of_path(p).or_else(|| {
+    // spec 044 FR17, FR22: within an import, asked of the file system once per directory (a base's
+    // files are thousands, each a `statx` at every take before); a recorded build's (spec 031
+    // FR106) from the file system, each an event
+    let one = |p: &[u8]| match std::str::from_utf8(p) {
+        Ok(path) if !slean_base::observe::on() => {
+            crate::env::fs_view::file_id(std::path::Path::new(path))
+        }
+        _ => slean_olean::archive::FileId::of_path(p),
+    };
+    one(p).or_else(|| {
         let stem = [
             &b".olean.private"[..],
             b".olean.server",
@@ -1211,7 +1220,7 @@ pub(crate) fn file_identity(p: &[u8]) -> Option<slean_olean::archive::FileId> {
         ]
         .iter()
         .find_map(|ext| p.strip_suffix(*ext))?;
-        slean_olean::archive::FileId::of_path(&[stem, b".slean"].concat())
+        one(&[stem, b".slean"].concat())
     })
 }
 
