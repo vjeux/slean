@@ -602,10 +602,6 @@ pub fn compile_lean_module(
                 Ok(Obj::boxed(0))
             }
         });
-        if let Some(f) = &natives_file {
-            crate::plan::obs::mutate("remove", f);
-            let _ = std::fs::remove_file(f);
-        }
         if let Some(dir) = &incr
             && ran.is_ok()
             && natives_file.is_none()

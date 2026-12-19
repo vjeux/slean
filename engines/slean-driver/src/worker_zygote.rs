@@ -372,11 +372,23 @@ impl Zygote {
         // is forked from here: they load before its import (an import parent imported first),
         // with the parts built ahead here shared.
         let fresh = req.get("fresh").and_then(|v| v.as_bool()) == Some(true);
+        // spec 015 FR21: the run's native imports, which its import (and so its header's import
+        // parent's) runs the initializers of.
+        let natives = req
+            .get("native_imports")
+            .and_then(|v| v.as_str())
+            .map(PathBuf::from);
         if self.parents.is_some() && !fresh {
-            match file
+            let key = file
                 .as_deref()
                 .and_then(slean_lean::env::pack_read::header_key)
-            {
+                .map(|mut k| {
+                    if let Some(n) = &natives {
+                        k.push(format!("\0native imports {}", n.display()));
+                    }
+                    k
+                });
+            match key {
                 // A header asked for the first time gets no import parent: a replica forks its
                 // run, which makes its import itself, which ends with it. A cold `lake build`'s
                 // modules each have a header of their own, and an import parent kept for one run
@@ -387,14 +399,23 @@ impl Zygote {
                     if self.parents.as_ref().is_some_and(|p| p.contains_key(&key))
                         || !self.seen.insert(key.clone()) =>
                 {
-                    let _ = self.to_import_parent(conn, Some(key));
+                    let _ = self.to_import_parent(conn, Some(key), natives.as_deref());
                 }
                 // A header's first run goes to a replica, which forks it: the pristine zygote,
                 // whose fork copies the page tables of every part it built, forks none.
                 Some(_) if !self.replicas.is_empty() => {
-                    let _ = self.to_import_parent(conn, None);
+                    let _ = self.to_import_parent(conn, None, None);
                 }
-                Some(_) => return self.fork_worker(conn, file.as_deref(), &args, cwd, sock),
+                Some(_) => {
+                    return self.fork_worker(
+                        conn,
+                        file.as_deref(),
+                        &args,
+                        cwd,
+                        sock,
+                        natives.as_deref(),
+                    );
+                }
                 None => {
                     answer(
                         &conn,
@@ -412,7 +433,7 @@ impl Zygote {
             }
             return None;
         }
-        self.fork_worker(conn, file.as_deref(), &args, cwd, sock)
+        self.fork_worker(conn, file.as_deref(), &args, cwd, sock, natives.as_deref())
     }
 
     /// spec 042 FR3: forks the worker of the run `conn` asked for (`args` in `cwd`, its streams
@@ -425,6 +446,7 @@ impl Zygote {
         args: &[String],
         cwd: &str,
         sock: &str,
+        natives: Option<&Path>,
     ) -> Option<Worker> {
         if let Some(f) = file {
             build_ahead(f);
@@ -471,6 +493,7 @@ impl Zygote {
                     let _ = self.sigchld.thread_unblock();
                     let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
                 }
+                slean_lean::compiler_ir::compiler::init_attr::set_native_imports(natives);
                 std::process::exit(run_worker(
                     &args,
                     Path::new(cwd),
@@ -510,7 +533,12 @@ impl Zygote {
     /// (`None`, a header asked for the first time) to the next of the replicas, forked from this
     /// pristine zygote first if none serves it (a replica that took [`REPLICA_RUNS`] runs ends
     /// once its runs did, and a fresh one takes its place): `{"redirect": SOCKET}`.
-    fn to_import_parent(&mut self, conn: UnixStream, key: Option<Vec<String>>) -> Option<Worker> {
+    fn to_import_parent(
+        &mut self,
+        conn: UnixStream,
+        key: Option<Vec<String>>,
+        natives: Option<&Path>,
+    ) -> Option<Worker> {
         let slot = match &key {
             None => {
                 let slot = self.next_replica % self.replicas.len();
@@ -596,6 +624,10 @@ impl Zygote {
                 self.parents = None;
                 self.replica = slot.is_some();
                 self.replicas = Vec::new();
+                // An import parent imports its header with its runs' native imports.
+                if slot.is_none() {
+                    slean_lean::compiler_ir::compiler::init_attr::set_native_imports(natives);
+                }
                 let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
                 None
             }
@@ -738,6 +770,10 @@ pub fn shim(args: &[String]) -> Option<i32> {
 }
 
 /// [`shim`] with the zygote's socket `zygote` (a fork server's too, spec 042 FR4).
+/// spec 015 FR21: the variable naming a run's native imports, sent with the run to the fork server
+/// (spec 042 FR4) rather than naming its server.
+pub const NATIVE_IMPORTS: &str = "SLEAN_INTERNAL_NATIVE_IMPORTS";
+
 pub fn shim_with(zygote: &Path, args: &[String], fresh: bool) -> Option<i32> {
     let cwd = std::env::current_dir().ok()?;
     let sock = own_socket_path(zygote);
@@ -754,6 +790,9 @@ pub fn shim_with(zygote: &Path, args: &[String], fresh: bool) -> Option<i32> {
     // pristine zygote, never sent to an import parent.
     if fresh {
         req["fresh"] = true.into();
+    }
+    if let Some(n) = std::env::var_os(NATIVE_IMPORTS) {
+        req["native_imports"] = n.to_string_lossy().into_owned().into();
     }
     writeln!(control, "{req}").ok()?;
     let mut control = BufReader::new(control);

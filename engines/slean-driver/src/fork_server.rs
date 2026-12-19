@@ -134,7 +134,19 @@ fn socket_path() -> Option<PathBuf> {
     meta.len().hash(&mut h);
     meta.modified().ok()?.hash(&mut h);
     let mut env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os()
-        .filter(|(k, _)| !["PWD", "OLDPWD", "SHLVL", "_"].iter().any(|s| k == s))
+        // `SLEAN_INTERNAL_NATIVE_IMPORTS` goes with each run (spec 015 FR21: Lake names a file
+        // for each module importing a precompiled library), not in the server's name.
+        .filter(|(k, _)| {
+            ![
+                "PWD",
+                "OLDPWD",
+                "SHLVL",
+                "_",
+                crate::worker_zygote::NATIVE_IMPORTS,
+            ]
+            .iter()
+            .any(|s| k == s)
+        })
         .collect();
     env.sort();
     env.hash(&mut h);

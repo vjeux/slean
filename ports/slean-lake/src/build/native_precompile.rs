@@ -153,17 +153,27 @@ pub fn native_imports(setup_file: &str) -> Vec<String> {
 }
 
 /// The file `SLEAN_INTERNAL_NATIVE_IMPORTS` names for a `lean` run: `names`, one per line, outside
-/// the build directory (which keeps Lake's files only); the caller removes it once `lean` exits.
+/// the build directory (which keeps Lake's files only), named after its contents and kept. The
+/// variable is part of the environment that names a run's fork server (spec 042 FR4): a file of
+/// its own for each run (as it was) gave each run a server of its own, and past a runtime
+/// directory's 2 servers each ran by itself, importing the Lean core again (bench-1.6.0's
+/// precompile-tactics, Dec 18: 12 modules importing one precompiled library, 15 `lean` at once,
+/// 21.5 GiB). Runs importing the same precompiled modules share the file, and so their server.
 pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::PathBuf> {
-    static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let file = std::env::temp_dir().join(format!(
-        "slean-native-imports-{}-{}",
-        std::process::id(),
-        SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-    ));
+    use std::hash::{Hash, Hasher};
     let text: String = names.iter().map(|n| format!("{n}\n")).collect();
+    // `DefaultHasher::new` hashes with fixed keys: the same name in every process.
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    let file = std::env::temp_dir().join(format!("slean-native-imports-{:016x}", h.finish()));
+    if std::fs::read_to_string(&file).is_ok_and(|t| t == text) {
+        return Ok(file);
+    }
     crate::plan::obs::mutate("write", &file);
-    std::fs::write(&file, text)?;
+    // Written beside it and renamed into place: a run reading it meanwhile reads it whole.
+    let part = file.with_extension(format!("{}.part", std::process::id()));
+    std::fs::write(&part, text)?;
+    std::fs::rename(&part, &file)?;
     Ok(file)
 }
 
@@ -188,7 +198,13 @@ mod tests {
         assert!(super::native_imports("/w/B.setup.json").is_empty());
         let f = super::write_native_imports(&super::native_imports("/w/A.setup.json")).unwrap();
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "Foo.Bar\nLib\n");
-        let _ = std::fs::remove_file(f);
+        // spec 042 FR4: the same modules, the same file (and so the same fork server); others,
+        // another.
+        assert_eq!(
+            super::write_native_imports(&["Foo.Bar".into(), "Lib".into()]).unwrap(),
+            f
+        );
+        assert_ne!(super::write_native_imports(&["Lib".into()]).unwrap(), f);
         super::set_native_imports("/w/A.setup.json", vec![]);
         assert!(super::native_imports("/w/A.setup.json").is_empty());
     }

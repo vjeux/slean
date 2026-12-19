@@ -58,14 +58,30 @@ fn dotted(n: &Name) -> String {
 /// slean's build runs natively without it: `SLEAN_INTERNAL_NATIVE_IMPORTS` names a file of such modules,
 /// which slean's `lake` writes for each module it builds so.
 fn is_native_import(module: &Name) -> bool {
-    static S: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
-    let s = S.get_or_init(|| {
-        std::env::var_os("SLEAN_INTERNAL_NATIVE_IMPORTS")
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .map(|t| parse_native_imports(&t))
-            .unwrap_or_default()
+    let s = NATIVE_IMPORTS.get_or_init(|| {
+        native_imports_of(std::env::var_os("SLEAN_INTERNAL_NATIVE_IMPORTS").map(Into::into))
     });
     !s.is_empty() && s.contains(&dotted(module))
+}
+
+/// The modules [`is_native_import`] answers for, read once a process.
+static NATIVE_IMPORTS: std::sync::OnceLock<std::collections::HashSet<String>> =
+    std::sync::OnceLock::new();
+
+fn native_imports_of(file: Option<std::path::PathBuf>) -> std::collections::HashSet<String> {
+    file.and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|t| parse_native_imports(&t))
+        .unwrap_or_default()
+}
+
+/// spec 042 FR4, spec 015 FR21: in a process the fork server forked for a run (or an import parent
+/// for a header's runs), the file of native imports that run's `SLEAN_INTERNAL_NATIVE_IMPORTS`
+/// names (`None`: it has none), before anything is imported: the variable is no part of the
+/// environment that names a server, so the server's own (its first run's) decides nothing. A
+/// process that already read its native imports keeps them (an import parent's runs share its
+/// import, and its header's native imports).
+pub fn set_native_imports(file: Option<&std::path::Path>) {
+    let _ = NATIVE_IMPORTS.set(native_imports_of(file.map(std::path::Path::to_path_buf)));
 }
 
 /// `Lean.getIOTypeArg` (private): `α` of `IO α`.
