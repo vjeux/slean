@@ -220,7 +220,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // -1 (perf-kernel, Dec 18, spec 014 FR21): `Chunked::slot` offsets a chunk's pointer with
     // `wrapping_add`, which needs no `unsafe`.
     // -4 (perf-kernel, Dec 18, spec 014 FR13): the bulk build's prefetch of children is deleted.
-    ("slean-term", 32),
+    // -3 (Dec 18): the mapped store files' reader and its arena offsets went with slean-db, their
+    // one user.
+    ("slean-term", 29),
     // +2 (Dec 10, frontend's OK): the builtin registry's section read and declaration closure
     // (spec 002 FR19).
     // +4 (Dec 11, frontend's OK): the executable's GNU hash table (`lean_obj::dynsym`, spec 002

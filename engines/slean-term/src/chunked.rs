@@ -24,7 +24,7 @@ pub(crate) struct Chunked<T: Copy> {
     /// 32,768 slots read the table's 64 pages of zeroes, a page fault each and eight tables to a
     /// store, for every store dropped (14% of a Mathlib-heavy file's page faults, perf-daemon).
     used: AtomicUsize,
-    /// The chunks point into memory owned elsewhere (a mapped file): never freed here.
+    /// The chunks point into memory owned elsewhere (a pack's mapped rows): never freed here.
     mapped: bool,
     /// Null, or one zeroed block holding the first `region_chunks` chunks
     /// ([`Chunked::reserve_contiguous`]), freed as one block.

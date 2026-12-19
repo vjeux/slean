@@ -38,7 +38,7 @@
 //!
 //! Memory safety (SAFETY.md, spec 003 FR2): a tier-1 crate with an `unsafe` budget
 //! (`cargo xtask unsafe-report --check`). Its `unsafe` is the store's own memory: chunk
-//! allocation and reads, the contiguous expression block, mapped files, and the boxed
+//! allocation and reads, the contiguous expression block, expression rows read in place, and the boxed
 //! entries the store owns; every block states its invariant in a `SAFETY:` comment.
 
 #![warn(missing_docs)]
