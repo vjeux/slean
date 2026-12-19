@@ -10,7 +10,7 @@
 //!
 //! A cell shared between threads, or persistent (a registry, a cache an initializer made), is not
 //! recorded: other threads write it meanwhile, and what this thread wrote there holds for any
-//! rerun.
+//! rerun. Such cells are left as Lean leaves them: it never rolls back an `IO.Ref` write.
 //!
 //! The journal is the thread's: a write another thread makes is not recorded, so a task spawned
 //! while a journal that watches spawns is open makes it leaky ([`note_spawn`]) and its rollback
