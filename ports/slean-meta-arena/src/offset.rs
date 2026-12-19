@@ -242,6 +242,7 @@ fn eval_nat_core<C: ArenaCtx>(
     let pow = |chk: &mut Checker<'_, C>, over: &mut bool, b: ExprId, n: ExprId| {
         let n = eval_nat_core(chk, n, over)?;
         if n > BigUint::from(C::exponent_threshold(chk)) {
+            C::warn_exponent(chk, &n.to_u64_digits());
             *over = true;
             return None;
         }
@@ -665,9 +666,10 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             }
         }
         "Nat.pow" => {
-            // `checkExponent`: above `exponentiation.threshold` Meta leaves the term unreduced.
+            // `checkExponent`: above `exponentiation.threshold` Meta warns and leaves unreduced.
             let th = C::exponent_threshold(chk);
             let Some(k) = small(&b).filter(|&k| k as u64 <= th) else {
+                C::warn_exponent(chk, &b.to_u64_digits());
                 return Ok(None);
             };
             num_traits_pow(&a, k)

@@ -137,7 +137,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     self.reduce_recursor(v)?
                 };
                 match r {
-                    Some(r) => self.whnf_core_again(r, cheap),
+                    Some(r) => {
+                        if self.diag_unfolds.is_some() {
+                            self.count_unfold(v);
+                        }
+                        self.whnf_core_again(r, cheap)
+                    }
                     None => Ok(v),
                 }
             }

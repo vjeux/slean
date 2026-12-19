@@ -2656,6 +2656,16 @@ pub(super) enum EncodedArenaTrace {
     ResumeSize {
         size: usize,
     },
+    NestedEnter {
+        ty: Expr,
+    },
+    NestedResult {
+        val: Option<Expr>,
+        cached: bool,
+    },
+    NestedExit {
+        outcome: slean_meta_arena::synth::SynthTraceOutcome,
+    },
     ResumeExit,
     // --- isDefEq ---
     DefEqEnter {
@@ -2971,6 +2981,14 @@ pub(super) fn encode_arena_trace(
                     goal_ty: encode_trace_expr(chk, dec, *goal_ty, &mut memo),
                 },
                 E::ResumeSize { size } => EncodedArenaTrace::ResumeSize { size: *size },
+                E::NestedEnter { ty } => EncodedArenaTrace::NestedEnter {
+                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                },
+                E::NestedResult { val, cached } => EncodedArenaTrace::NestedResult {
+                    val: val.map(|v| encode_trace_expr(chk, dec, v, &mut memo)),
+                    cached: *cached,
+                },
+                E::NestedExit { outcome } => EncodedArenaTrace::NestedExit { outcome: *outcome },
                 E::ResumeExit => EncodedArenaTrace::ResumeExit,
             },
             A::DefEq(ev) => match ev {
@@ -3444,6 +3462,51 @@ pub(super) fn replay_arena_trace(
                     add_trace(m, TR_RESUME.get(), m!("size: ", size))?;
                 }
             }
+            EncodedArenaTrace::NestedEnter { ty } => {
+                let ty = ty.clone();
+                *idx += 1;
+                let _: crate::meta::imports::MetaResult<Option<()>> = with_trace_node(
+                    m,
+                    TR_SYNTH.get(),
+                    crate::core::rt::trace::option_trace_result,
+                    |_, _| Ok(m!(ty.clone())),
+                    |m| {
+                        replay_arena_trace(m, evs, idx)?;
+                        let outcome = match evs.get(*idx) {
+                            Some(EncodedArenaTrace::NestedExit { outcome }) => {
+                                *idx += 1;
+                                *outcome
+                            }
+                            _ => slean_meta_arena::synth::SynthTraceOutcome::Ok,
+                        };
+                        match outcome {
+                            slean_meta_arena::synth::SynthTraceOutcome::Ok => Ok(Some(())),
+                            slean_meta_arena::synth::SynthTraceOutcome::Fail => Ok(None),
+                            slean_meta_arena::synth::SynthTraceOutcome::Stuck => {
+                                crate::meta::basic_misc::throw_is_def_eq_stuck()
+                            }
+                        }
+                    },
+                    true,
+                    "",
+                );
+            }
+            EncodedArenaTrace::NestedResult { val, cached } => {
+                let (val, cached) = (val.clone(), *cached);
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_SYNTH.get()) {
+                    let vmsg = match val {
+                        Some(v) => m!(v),
+                        None => m!("<not-available>"),
+                    };
+                    let msg = if cached {
+                        m!("result ", vmsg, " (cached)")
+                    } else {
+                        m!("result ", vmsg)
+                    };
+                    add_trace(m, TR_SYNTH.get(), msg)?;
+                }
+            }
             EncodedArenaTrace::DefEqEnter { t, s, transparency } => {
                 let (t, s, tr) = (t.clone(), s.clone(), *transparency);
                 *idx += 1;
@@ -3849,6 +3912,7 @@ pub(super) fn replay_arena_trace(
             | EncodedArenaTrace::ApplyExit { .. }
             | EncodedArenaTrace::TryResolveExit { .. }
             | EncodedArenaTrace::AnswerExit
+            | EncodedArenaTrace::NestedExit { .. }
             | EncodedArenaTrace::ResumeExit
             | EncodedArenaTrace::DefEqExit { .. }
             | EncodedArenaTrace::OnFailureExit { .. }
