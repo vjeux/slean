@@ -2612,16 +2612,15 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     {
         return Ok(Some(Step::Visit(r)));
     }
-    // `simpMatchCore`: each equation theorem by `withReducible <| tryTheorem? e thm`.
+    // `simpMatchCore`: each equation theorem by `withReducible <| tryTheorem? e thm` (extra
+    // arguments retried).
     let Some(eqns) = C::simp_match_eqns(chk, c) else {
         return decline("simp: simpMatch's equation theorems");
     };
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     for thm in eqns {
-        if let Some(r) = with_cfg(chk, cfg, |chk| {
-            try_theorem_with_extra_args(chk, s, e, &thm, 0)
-        })? {
+        if let Some(r) = with_cfg(chk, cfg, |chk| try_theorem(chk, s, e, &thm))? {
             return Ok(Some(Step::Visit(r)));
         }
     }
@@ -2889,15 +2888,72 @@ fn try_theorem_with_extra_args<C: SimpHost>(
 ) -> R<Option<Res>> {
     // `withNewMCtxDepth` (`incDepth`: universe metavariables of the outer depths read-only too).
     crate::with_new_mctx_depth(chk, |chk| {
-        let val = thm_value(chk, thm)?;
-        let ty = crate::infer::infer_type(chk, val)?;
-        let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
-        let ty = inst(chk, ty);
-        let ty = chk.whnf(ty)?;
-        let Some((_, lhs, _)) = eq_q(chk, ty) else {
-            return decline("simp: a simp theorem that is not an equation");
-        };
-        try_theorem_core(chk, s, lhs, &xs, &bis, val, ty, e, thm, num_extra)
+        let t = instantiate_theorem(chk, thm)?;
+        try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, num_extra)
+    })
+}
+
+/// `tryTheorem? e thm` (Lean/Meta/Tactic/Simp/Rewrite.lean, for `simpMatchCore`):
+/// `tryTheoremCore` with no extra argument, then, failing, with the arguments `e` has past the
+/// left-hand side's, in the same deeper context (what the first attempt assigned stays).
+fn try_theorem<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    thm: &SimpThm,
+) -> R<Option<Res>> {
+    crate::with_new_mctx_depth(chk, |chk| {
+        let t = instantiate_theorem(chk, thm)?;
+        if let Some(r) = try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, 0)? {
+            return Ok(Some(r));
+        }
+        let lhs_args = spine(chk, t.lhs).1.len();
+        let e_args = spine(chk, e).1.len();
+        if e_args <= lhs_args {
+            return Ok(None);
+        }
+        try_theorem_core(
+            chk,
+            s,
+            t.lhs,
+            &t.xs,
+            &t.bis,
+            t.val,
+            t.ty,
+            e,
+            thm,
+            e_args - lhs_args,
+        )
+    })
+}
+
+/// A simp theorem made ready for `tryTheoremCore`: its value (`thm.getValue`), its type's
+/// `forallMetaTelescopeReducing` metavariables and binder infos, the equation (`whnf` of the
+/// instantiated type) and its left-hand side.
+struct ThmInst {
+    val: ExprId,
+    xs: Vec<ExprId>,
+    bis: Vec<slean_term::BinderInfo>,
+    ty: ExprId,
+    lhs: ExprId,
+}
+
+/// [`ThmInst`] of `thm`, at the current (new) depth.
+fn instantiate_theorem<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ThmInst> {
+    let val = thm_value(chk, thm)?;
+    let ty = crate::infer::infer_type(chk, val)?;
+    let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
+    let ty = inst(chk, ty);
+    let ty = chk.whnf(ty)?;
+    let Some((_, lhs, _)) = eq_q(chk, ty) else {
+        return decline("simp: a simp theorem that is not an equation");
+    };
+    Ok(ThmInst {
+        val,
+        xs,
+        bis,
+        ty,
+        lhs,
     })
 }
 
@@ -2967,9 +3023,9 @@ fn try_theorem_core<C: SimpHost>(
         proof,
         cache: true,
     };
-    // Lean returns such a result, whose metavariables the end of `withNewMCtxDepth` drops.
+    // "resulting expression has unassigned metavariables": none (the theorem stays recorded).
     if has_assignable_mvar(chk, r.expr) {
-        return decline("simp: a rewrite's result with a metavariable of the theorem's");
+        return Ok(None);
     }
     add_extra_args(chk, r, &extra).map(Some)
 }
