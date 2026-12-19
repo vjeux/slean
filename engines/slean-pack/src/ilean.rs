@@ -22,17 +22,12 @@ pub const MAGIC: [u8; 8] = *b"SLNILN01";
 
 // ----- JSON as Lean writes it (`Json.compress`) -----
 
-/// A JSON value, its objects' fields in their order.
+/// A JSON value as a reference's key is read ([`ref_ident`]): its strings and objects (their
+/// fields in their order); any other value only checked.
 enum Json {
-    Null,
-    Bool(bool),
-    /// A number written as a natural number is (no sign, no leading zero, no fraction).
-    Nat(u64),
-    /// Any other number, as written.
-    Num(String),
     Str(String),
-    Arr(Vec<Json>),
     Obj(Vec<(String, Json)>),
+    Other,
 }
 
 struct Parser<'a> {
@@ -51,20 +46,19 @@ impl Parser<'_> {
 
     fn value(&mut self) -> Option<Json> {
         match self.peek()? {
-            b'n' => self.word("null", Json::Null),
-            b't' => self.word("true", Json::Bool(true)),
-            b'f' => self.word("false", Json::Bool(false)),
+            b'n' => self.word("null", Json::Other),
+            b't' => self.word("true", Json::Other),
+            b'f' => self.word("false", Json::Other),
             b'"' => self.string().map(Json::Str),
             b'[' => {
                 self.at += 1;
-                let mut items = Vec::new();
                 if self.eat(b']').is_some() {
-                    return Some(Json::Arr(items));
+                    return Some(Json::Other);
                 }
                 loop {
-                    items.push(self.value()?);
+                    self.value()?;
                     if self.eat(b']').is_some() {
-                        return Some(Json::Arr(items));
+                        return Some(Json::Other);
                     }
                     self.eat(b',')?;
                 }
@@ -97,11 +91,7 @@ impl Parser<'_> {
     }
 
     fn number(&mut self) -> Option<Json> {
-        let text = self.number_text()?;
-        Some(match nat_of(text) {
-            Some(n) => Json::Nat(n),
-            None => Json::Num(text.to_owned()),
-        })
+        self.number_text().map(|_| Json::Other)
     }
 
     fn number_text(&mut self) -> Option<&str> {
@@ -220,39 +210,6 @@ fn write_nat(mut n: u64, out: &mut Vec<u8>) {
         }
     }
     out.extend_from_slice(&buf[at..]);
-}
-
-/// `v` as Lean's `Json.compress` writes it, its objects' fields in their order.
-fn write(v: &Json, out: &mut Vec<u8>) {
-    match v {
-        Json::Null => out.extend_from_slice(b"null"),
-        Json::Bool(b) => out.extend_from_slice(if *b { b"true" } else { b"false" }),
-        Json::Nat(n) => write_nat(*n, out),
-        Json::Num(t) => out.extend_from_slice(t.as_bytes()),
-        Json::Str(s) => write_string(s, out),
-        Json::Arr(items) => {
-            out.push(b'[');
-            for (i, x) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push(b',');
-                }
-                write(x, out);
-            }
-            out.push(b']');
-        }
-        Json::Obj(entries) => {
-            out.push(b'{');
-            for (i, (k, x)) in entries.iter().enumerate() {
-                if i > 0 {
-                    out.push(b',');
-                }
-                write_string(k, out);
-                out.push(b':');
-                write(x, out);
-            }
-            out.push(b'}');
-        }
-    }
 }
 
 // ----- The references' keys -----
