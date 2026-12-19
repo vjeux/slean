@@ -7,6 +7,10 @@
 
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi as _};
+use rustc_hash::FxHashMap;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::mem::ManuallyDrop;
 
 /// The name with these string components (`a.b.c` is `&["a", "b", "c"]`), built once per thread.
 /// Ports use it for Lean's closed terms (syntax kinds, trace classes, options, declarations),
@@ -17,13 +21,6 @@ use lean_types::init::prelude::{Name, NameApi as _};
 /// is by the slice's address and length, confirmed by comparing the components (a slice built
 /// at run time may reuse an address with other strings); only a miss hashes the components.
 pub fn name(parts: &[&str]) -> Name {
-    use std::cell::RefCell;
-    use std::collections::HashMap;
-    type ByAddr = HashMap<(usize, usize), (Box<[Box<str>]>, Name), AddrHash>;
-    thread_local! {
-        static BY_ADDR: RefCell<std::mem::ManuallyDrop<ByAddr>> =
-            RefCell::new(std::mem::ManuallyDrop::new(HashMap::with_hasher(AddrHash)));
-    }
     let addr = (parts.as_ptr() as usize, parts.len());
     let same =
         |k: &[Box<str>]| k.len() == parts.len() && k.iter().zip(parts).all(|(a, b)| &**a == *b);
@@ -44,6 +41,43 @@ pub fn name(parts: &[&str]) -> Name {
         }
     });
     n
+}
+
+type ByAddr = HashMap<(usize, usize), (Box<[Box<str>]>, Name), AddrHash>;
+type ByContent = FxHashMap<u64, Vec<(Box<[Box<str>]>, Name)>>;
+type DottedByAddr = HashMap<(usize, usize), (Box<str>, Name), AddrHash>;
+
+thread_local! {
+    /// [`name`]'s cache, by the literal's address and length.
+    static BY_ADDR: RefCell<ManuallyDrop<ByAddr>> =
+        RefCell::new(ManuallyDrop::new(HashMap::with_hasher(AddrHash)));
+    /// [`name_by_content`]'s cache, by the components' FxHash: each built name with its
+    /// components.
+    static CACHE: RefCell<ManuallyDrop<ByContent>> = RefCell::new(ManuallyDrop::new(FxHashMap::default()));
+    /// [`name_dotted`]'s cache, by the literal's address and length.
+    static DOTTED_BY_ADDR: RefCell<ManuallyDrop<DottedByAddr>> =
+        RefCell::new(ManuallyDrop::new(HashMap::with_hasher(AddrHash)));
+    /// Whether this thread registered [`release_at_thread_end`].
+    static AT_THREAD_END: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Has this thread's caches released when it ends its Lean code (spec 010 FR24:
+/// `lean_finalize_thread`, a task manager worker's or a dedicated task's thread's end, while the
+/// runtime is up), once per thread. They are never dropped otherwise (a thread-exit destructor
+/// could run after the runtime is gone): a language server's file worker runs hundreds of
+/// dedicated tasks an edit, each on a thread of its own, which kept the names each built.
+fn release_at_end() {
+    if let Ok(false) = AT_THREAD_END.try_with(|c| c.replace(true)) {
+        slean_rt::init::register_thread_finalizer(release_at_thread_end, std::ptr::null_mut());
+    }
+}
+
+extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
+    let by_addr = BY_ADDR.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
+    let cache = CACHE.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
+    let dotted = DOTTED_BY_ADDR.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
+    drop((by_addr, cache, dotted));
+    let _ = AT_THREAD_END.try_with(|c| c.set(false));
 }
 
 /// A bound on the names a thread keeps in each cache (a caller passing names it reads at run
@@ -82,14 +116,7 @@ impl std::hash::Hasher for AddrHasher {
 
 /// [`name`]'s second level: by the components' FxHash.
 fn name_by_content(parts: &[&str]) -> Name {
-    use rustc_hash::FxHashMap;
-    use std::cell::RefCell;
     use std::hash::Hasher;
-    thread_local! {
-        /// By the components' FxHash: each built name with its components.
-        static CACHE: RefCell<std::mem::ManuallyDrop<FxHashMap<u64, Vec<(Box<[Box<str>]>, Name)>>>> =
-            RefCell::new(std::mem::ManuallyDrop::new(FxHashMap::default()));
-    }
     let mut hasher = rustc_hash::FxHasher::default();
     for p in parts {
         hasher.write(p.as_bytes());
@@ -119,12 +146,13 @@ fn name_by_content(parts: &[&str]) -> Name {
     if full {
         return build();
     }
-    // built off the heartbeat count, as a closed term is (`LeanLazy` too); never dropped (a
-    // thread-exit destructor could run after the runtime is gone)
+    // built off the heartbeat count, as a closed term is (`LeanLazy` too); released at the
+    // thread's end ([`release_at_end`])
     let hb = slean_leanobj::abi::heartbeats();
     let n = build();
     slean_leanobj::abi::set_heartbeats(hb);
     let key: Box<[Box<str>]> = parts.iter().map(|s| Box::<str>::from(*s)).collect();
+    release_at_end();
     CACHE.with(|c| c.borrow_mut().entry(h).or_default().push((key, n.clone())));
     n
 }
@@ -141,15 +169,8 @@ pub fn name_fresh(parts: &[&str]) -> Name {
 /// [`name`] of a dotted literal (`"Lean.Parser.Term.app"`): its components split at dots, the
 /// name built once per thread (keyed by the literal's address, then its contents).
 pub fn name_dotted(dotted: &str) -> Name {
-    use std::cell::RefCell;
-    use std::collections::HashMap;
-    type ByAddr = HashMap<(usize, usize), (Box<str>, Name), AddrHash>;
-    thread_local! {
-        static BY_ADDR: RefCell<std::mem::ManuallyDrop<ByAddr>> =
-            RefCell::new(std::mem::ManuallyDrop::new(HashMap::with_hasher(AddrHash)));
-    }
     let addr = (dotted.as_ptr() as usize, dotted.len());
-    let hit = BY_ADDR.with(|c| {
+    let hit = DOTTED_BY_ADDR.with(|c| {
         c.borrow()
             .get(&addr)
             .and_then(|(k, n)| (&**k == dotted).then(|| n.clone()))
@@ -159,7 +180,7 @@ pub fn name_dotted(dotted: &str) -> Name {
     }
     let parts: Vec<&str> = dotted.split('.').collect();
     let n = name_by_content(&parts);
-    BY_ADDR.with(|c| {
+    DOTTED_BY_ADDR.with(|c| {
         let mut c = c.borrow_mut();
         if c.len() < MAX_CACHED {
             c.insert(addr, (Box::from(dotted), n.clone()));
