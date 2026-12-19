@@ -101,3 +101,26 @@ fn a_package_pack_s_modules_are_its_directory_s() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// spec 017 FR54: once a by-itself import has read every part, the packs it opened on its thread
+/// are let go of, their memos and mappings (`import Lean` from the core's package pack kept 860 MB
+/// of memo tables to the end of the process, Dec 18), whatever the import's path: the header's
+/// kept import as `importModules`'.
+#[test]
+fn a_by_itself_import_lets_go_of_its_packs() {
+    let dir = std::env::temp_dir().join(format!("slean-pack-release-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if core_pack(&dir).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let parts = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), false, 3)
+        .expect("the pack holds it")
+        .expect("its parts");
+    assert!(parts.len() > 0);
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 1);
+    slean_lean::elab::import::release_packs();
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -1926,6 +1926,11 @@ impl PackMat {
     }
 }
 
+/// How many packs this thread holds open ([`PackMat::open`]'s).
+pub fn open_packs() -> usize {
+    OPEN.with(|o| o.borrow().len())
+}
+
 /// spec 017 FR54: drops this thread's open packs (an import that has read every part, a
 /// zygote's build thread at its end): their memos, whose objects stay alive through the parts
 /// that hold them (kept for the process's later imports), and their mappings.

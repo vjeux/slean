@@ -218,6 +218,7 @@ fn import_modules_kept_core(
                     if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
                         hook(args);
                     }
+                    release_packs();
                     return Ok(env);
                 }
                 "the kept import declined"
@@ -245,6 +246,7 @@ fn import_modules_kept_core(
             if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
                 hook(args);
             }
+            release_packs();
             Ok(env)
         })();
         importing.set(Obj::boxed(0));
@@ -968,6 +970,40 @@ type PreloadHook = Box<dyn Fn(Obj) + Send + Sync>;
 
 static PRELOAD_HOOK: std::sync::OnceLock<PreloadHook> = std::sync::OnceLock::new();
 
+/// Whether this process is the worker zygote, or forked from it: set by [`preload_import`], so
+/// inherited by every process the zygote forks after its first import.
+static ZYGOTE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 017 FR54: after an import of a process that runs by itself (every kept import, the
+/// header's included, not only `importModules`'), the packs it opened on this thread are let go of: their memos (a slot for every row the import reached, ~860 MB of tables
+/// after a by-itself `import Lean` from the core's package pack, against the 971 MB of objects the
+/// environment reaches) and their mappings; the parts built from them stay the environment's and
+/// the process's later imports'. The worker zygote and the processes it forks keep them: its
+/// next imports share their rows, and a forked process's memo is the zygote's pages, which
+/// freeing would copy.
+pub fn release_packs() {
+    if PRELOAD_HOOK.get().is_none() && !ZYGOTE.load(std::sync::atomic::Ordering::Relaxed) {
+        crate::env::pack_read::release_open();
+        // the tables were Rust's, from glibc's arenas, which keep what is freed into them
+        slean_rt::alloc::trim_system_heap();
+        if slean_base::log("import-census").is_some() {
+            let anon = std::fs::read_to_string("/proc/self/status")
+                .ok()
+                .and_then(|s| {
+                    s.lines()
+                        .find(|l| l.starts_with("RssAnon:"))
+                        .map(|l| l.trim_start_matches("RssAnon:").trim().to_string())
+                })
+                .unwrap_or_default();
+            slean_base::logln!(
+                "import-census",
+                "after the packs' release: anonymous resident {anon}\n{}",
+                slean_rt::alloc::heap_stats()
+            );
+        }
+    }
+}
+
 /// spec 042 FR2: `hook` gets the arguments of every import this process makes itself, as one
 /// object for [`preload_import`] (a forked worker sends them to its zygote).
 pub fn set_preload_hook(hook: PreloadHook) {
@@ -1272,6 +1308,7 @@ pub fn preload_import(args: Obj) -> Result<bool, IoError> {
     if crate::compiler_ir::compiler::init_attr::foreign_inits(&|m| closure.contains(m)).is_some() {
         return Ok(false);
     }
+    ZYGOTE.store(true, std::sync::atomic::Ordering::Relaxed);
     let env = import_modules_kept(imports, opts, trust_level, plugins, leak_env, level, arts)?;
     // Its lazily imported states stay lazy: each worker computes the ones it reads (computing all
     // of Mathlib's here would hold gigabytes no worker reads). Kept by the import (Tier 1).
