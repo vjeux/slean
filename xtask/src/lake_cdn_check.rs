@@ -25,9 +25,10 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       durations and job numbers aside, lines in any order) (FR5). In native mode, the default
       (spec 017 FR45), the object must be installed as the dependency's package pack,
       `cdn.package.slean` (FR22), its Lake files not fetched (FR23: the pack holds them), nothing
-      hydrated, only the other dependency and the workspace built, and a second build must fetch and build nothing; its first build prefetches the
+      hydrated, only the other dependency and the workspace built (the raw pack it made kept in the
+      cache: FR24), and a second build must fetch and build nothing; its first build prefetches the
       object while the workspace is described (FR9), and after `lake clean` a build installs it
-      again rather than building it (FR4).
+      again rather than building it (FR4), linking the raw pack the first install kept (FR24).
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
       (default $LEAN_SYSROOT/bin/lake).
 ";
@@ -532,26 +533,44 @@ pub fn run(args: &Args) -> Result<(), String> {
         .skip(before_clean)
         .map(|l| format!("{l}\n"))
         .collect();
+    // spec 035 FR24: installed as a link to the raw pack the first native install kept in the
+    // cache (one copy), not decoded again.
+    let kept: Vec<PathBuf> = std::fs::read_dir(cache.join("slean/cdn"))
+        .map(|rd| {
+            rd.filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.to_string_lossy().ends_with(".raw.slean"))
+                .collect()
+        })
+        .unwrap_or_default();
+    #[cfg(unix)]
+    let linked = {
+        use std::os::unix::fs::MetadataExt as _;
+        let ino = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino())).ok();
+        kept.len() == 1 && ino(&kept[0]).is_some() && ino(&kept[0]) == ino(&store)
+    };
+    #[cfg(not(unix))]
+    let linked = kept.len() == 1;
     let refilled = clean.code == 0
         && c1.code == 0
         && c1.out.contains("Built Consumer")
         && c1.out.contains("Built Extra")
         && !c1.out.contains("Built Dep")
         && store.is_file()
+        && linked
         && clog.contains("prefetched")
         && clog.contains("installed");
     println!(
         "10. native, lake clean, build   exit {}  {}",
         c1.code,
         if refilled {
-            "the dependency's package pack prefetched and installed again, not built"
+            "the dependency's package pack prefetched and linked from the one the first install kept, not built"
         } else {
             "WRONG"
         }
     );
     if !refilled {
         failures.push(format!(
-            "a native build after lake clean (store {}):\n{}{}\n{}{}\nSLEAN_LOG=cdn since the clean:\n{clog}",
+            "a native build after lake clean (store {}, linked from the kept pack {linked}, kept {kept:?}):\n{}{}\n{}{}\nSLEAN_LOG=cdn since the clean:\n{clog}",
             store.is_file(),
             clean.out,
             clean.err,
