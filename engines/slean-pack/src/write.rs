@@ -163,7 +163,54 @@ pub fn content_id_of<'a>(
 
 /// A raw section's BLAKE3-256 hash.
 pub fn section_hash(bytes: &[u8]) -> [u8; 32] {
-    *blake3::hash(bytes).as_bytes()
+    hash_cut(bytes, HASH_LEAF)
+}
+
+/// The most bytes of a section [`section_hash`] hashes on one thread: past it, the two subtrees
+/// BLAKE3's tree splits it into are hashed on threads of their own, down to subtrees of at most
+/// this many bytes, and their chaining values merged (`blake3::hazmat`): the same hash, a
+/// package pack's 2.4 GB expression section in a tenth of the time.
+const HASH_LEAF: usize = 64 << 20;
+
+/// [`section_hash`] with subtrees of at most `leaf` bytes hashed on one thread.
+fn hash_cut(bytes: &[u8], leaf: usize) -> [u8; 32] {
+    use blake3::hazmat::{Mode, left_subtree_len, merge_subtrees_root};
+    if bytes.len() <= leaf.max(blake3::CHUNK_LEN) {
+        return *blake3::hash(bytes).as_bytes();
+    }
+    let split = left_subtree_len(bytes.len() as u64);
+    let (l, r) = bytes.split_at(split as usize);
+    let (lcv, rcv) = subtrees((l, 0), (r, split), leaf);
+    *merge_subtrees_root(&lcv, &rcv, Mode::Hash).as_bytes()
+}
+
+/// The chaining values of two sibling subtrees (each its bytes and their offset in the input),
+/// the left one on a thread of its own.
+fn subtrees(
+    l: (&[u8], u64),
+    r: (&[u8], u64),
+    leaf: usize,
+) -> (blake3::hazmat::ChainingValue, blake3::hazmat::ChainingValue) {
+    std::thread::scope(|s| {
+        let left = s.spawn(|| subtree(l.0, l.1, leaf));
+        let right = subtree(r.0, r.1, leaf);
+        (left.join().expect("a hashing thread"), right)
+    })
+}
+
+/// The chaining value of the subtree `bytes`, at offset `at` of the input.
+fn subtree(bytes: &[u8], at: u64, leaf: usize) -> blake3::hazmat::ChainingValue {
+    use blake3::hazmat::{HasherExt as _, Mode, left_subtree_len, merge_subtrees_non_root};
+    if bytes.len() <= leaf.max(blake3::CHUNK_LEN) {
+        return blake3::Hasher::new()
+            .set_input_offset(at)
+            .update(bytes)
+            .finalize_non_root();
+    }
+    let split = left_subtree_len(bytes.len() as u64);
+    let (l, r) = bytes.split_at(split as usize);
+    let (lcv, rcv) = subtrees((l, at), (r, at + split), leaf);
+    merge_subtrees_non_root(&lcv, &rcv, Mode::Hash)
 }
 
 /// [`section_hash`] of each section, on a thread each.
@@ -322,4 +369,26 @@ pub fn to_bytes(profile: Profile, toolchain: &str, sections: &[Section]) -> (Vec
         })
         .collect();
     (container(profile as u8, Codec::Raw, &tc, &id, &placed), id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 017 FR52: a section's hash is BLAKE3's, however its subtrees are cut for threads.
+    #[test]
+    fn a_section_hash_is_blake3_however_it_is_cut() {
+        let bytes: Vec<u8> = (0..300_000u32)
+            .map(|i| i.wrapping_mul(2_654_435_761) as u8)
+            .collect();
+        for len in [
+            0, 1, 1023, 1024, 1025, 2048, 2049, 3072, 5000, 65_536, 100_001, 300_000,
+        ] {
+            let b = &bytes[..len];
+            let want = *blake3::hash(b).as_bytes();
+            for leaf in [1, 1024, 2048, 4096, 50_000, HASH_LEAF] {
+                assert_eq!(hash_cut(b, leaf), want, "{len} bytes, leaf {leaf}");
+            }
+        }
+    }
 }
