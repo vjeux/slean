@@ -680,6 +680,19 @@ pub struct LMVarDecl {
     pub depth: u32,
 }
 
+/// A metavariable context's number, its own among every context the process makes (each
+/// `default` takes the next): a reduction kept for one context's generation is never read in
+/// another's ([`MCtx::reduction_generation`]).
+#[derive(Debug)]
+struct MCtxId(u64);
+
+impl Default for MCtxId {
+    fn default() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        MCtxId(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
 /// The metavariable context of one question: its metavariables (append-only), what was assigned
 /// before the engine ran (the base) and what the engine assigned, newest last.
 #[derive(Default, Debug)]
@@ -787,6 +800,12 @@ pub struct MCtx {
     /// back or a new base value may change what [`inst`] gives ([`MCtx::compress`], which saves
     /// an instantiation, gives the same and leaves it).
     assign_gen: u64,
+    /// This context among every one the process makes ([`MCtx::reduction_generation`]).
+    id: MCtxId,
+    /// What moves, besides [`MCtx::assign_gen`], when a reduction may give another term: a
+    /// saved instantiation ([`MCtx::compress`]: a value read again reads the instantiated one)
+    /// and a delayed assignment found ([`MCtx::add_delayed`]).
+    side_gen: u64,
     /// [`inst`]'s results, kept from call to call within a generation ([`InstMemo`]).
     inst_memo: InstMemo,
     /// The index in Meta's name generator of the name of each variable the engine opened for a
@@ -1090,6 +1109,14 @@ impl MCtx {
     /// Records a delayed metavariable assignment decoded from Meta's context.
     pub fn add_delayed(&mut self, m: ExprId, d: DelayedAssign) {
         self.delayed.insert(m, d);
+        self.side_gen += 1;
+    }
+
+    /// spec 027 FR32: the state a reduction of a term with metavariables reads, as a key: equal
+    /// keys, the same context with the same assignments, values and delayed assignments, so the
+    /// same reduction ([`Checker::whnf`] keeps such results for it).
+    pub fn reduction_generation(&self) -> [u64; 3] {
+        [self.id.0, self.assign_gen, self.side_gen]
     }
 
     /// The delayed assignment for `m`, if any.
@@ -1822,6 +1849,7 @@ impl MCtx {
     /// work"): a later `whnfCore` of `m` reads `v`. Undone by [`MCtx::rollback`], dropped with
     /// the depth or the snapshot it was made at, and written back with the assignments.
     fn compress(&mut self, m: ExprId, v: ExprId) {
+        self.side_gen += 1;
         let prev = self.evalue.insert(m, v);
         self.etrail.push(m);
         self.eprev.push(prev);
@@ -1830,6 +1858,7 @@ impl MCtx {
 
     /// [`MCtx::compress`] for the universe metavariable `l`.
     fn compress_level(&mut self, l: LevelId, v: LevelId) {
+        self.side_gen += 1;
         let prev = self.lvalue.insert(l, v);
         self.ltrail.push(l);
         self.lprev.push(prev);
@@ -2941,6 +2970,59 @@ mod tests {
         b.thaw(frozen);
         assert_eq!(b.value(k), Some(n));
         assert!(b.engine_assigned().is_empty());
+    }
+
+    /// spec 027 FR32: the key a reduction of a term with metavariables is kept under moves with
+    /// everything such a reduction reads (an assignment, a saved instantiation, a delayed
+    /// assignment found, a rollback that undoes, a snapshot put back), not when nothing it reads
+    /// changes (a new depth, a rollback with nothing to undo), and is another context's
+    /// in another context.
+    #[test]
+    fn the_reduction_generation_moves_with_what_a_reduction_reads() {
+        let base = slean_term::Store::new().freeze();
+        let mut st = base.local();
+        let prefix = st.mk_name_from_dotted("_uniq");
+        let ty = st.mk_sort(LevelId::ZERO);
+        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        let b = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        assert_ne!(
+            a.reduction_generation(),
+            b.reduction_generation(),
+            "two contexts"
+        );
+        a.ngen = NameGen { prefix, idx: 1 };
+        let mut mk =
+            |a: &mut MCtx| a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+        let (m, n, k) = (mk(&mut a), mk(&mut a), mk(&mut a));
+        let mut last = a.reduction_generation();
+        let mut moved = |a: &MCtx, moves: bool, what: &str| {
+            let now = a.reduction_generation();
+            assert_eq!(now != last, moves, "{what}");
+            last = now;
+        };
+        let cp = a.checkpoint();
+        a.rollback(cp);
+        moved(&a, false, "a rollback with nothing to undo");
+        a.assign(m, n);
+        moved(&a, true, "an assignment");
+        let frozen = a.freeze();
+        moved(&a, false, "a new depth");
+        a.compress(m, ty);
+        moved(&a, true, "a saved instantiation");
+        a.add_delayed(
+            k,
+            DelayedAssign {
+                fvars: Vec::new(),
+                pending: n,
+            },
+        );
+        moved(&a, true, "a delayed assignment found");
+        let snap = a.snapshot();
+        a.restore(&snap);
+        moved(&a, true, "a snapshot put back");
+        a.thaw(frozen);
+        moved(&a, true, "a depth's end");
     }
 
     /// spec 027 FR25: [`inst`]'s memo holds within one generation of the assignments. An

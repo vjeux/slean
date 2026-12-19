@@ -63,6 +63,10 @@ struct Meta {
     iota: bool,
     /// What `whnf` does with a term at its delta step, by term: unfold to another, or stop.
     delta: HashMap<ExprId, Option<ExprId>>,
+    /// The state of the metavariables, as `MCtx::reduction_generation` names it (`None`: no
+    /// reduction of a term with metavariables is kept), and how many values were read.
+    generation: Option<u64>,
+    values_read: std::cell::Cell<u32>,
 }
 
 impl ReduceCtx for Meta {
@@ -70,7 +74,12 @@ impl ReduceCtx for Meta {
     const FOREIGN_FVARS: bool = true;
 
     fn mvar_value(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+        self.values_read.set(self.values_read.get() + 1);
         self.mvars.get(&m).and_then(|&(_, v)| v)
+    }
+
+    fn reduction_generation(&self) -> Option<[u64; 3]> {
+        self.generation.map(|g| [1, g, 0])
     }
 
     fn mvar_type(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
@@ -133,6 +142,8 @@ fn meta() -> Meta {
         beta: true,
         iota: true,
         delta: HashMap::new(),
+        generation: None,
+        values_read: std::cell::Cell::new(0),
     }
 }
 
@@ -224,6 +235,35 @@ fn metavariables_reduce_decline_and_stay_uncached() {
         m.ctx.mvars.insert(nv, (ty, Some(t)));
         assert_eq!(m.whnf(fnv).unwrap(), t);
         assert!(m.is_def_eq(fnv, t).unwrap());
+    });
+}
+
+/// spec 027 FR32: `whnf` of a term with a metavariable is kept for the state of the
+/// metavariables the context names: reduced again in that state, it is not worked out again; in
+/// another (after an assignment), it is, and sees the assignment.
+#[test]
+fn whnf_of_a_term_with_metavariables_is_kept_for_one_state() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        m.ctx.generation = Some(0);
+        let (ty, t, f, _) = terms(&mut m.st);
+        let nn = m.st.mk_name_from_dotted("n");
+        let nv = m.st.mk_mvar(nn);
+        m.ctx.mvars.insert(nv, (ty, None));
+        let fnv = m.st.mk_app(f, nv);
+        assert_eq!(m.whnf(fnv).unwrap(), nv);
+        let reads = m.ctx.values_read.get();
+        assert!(reads > 0, "the metavariable's value was read");
+        assert_eq!(m.whnf(fnv).unwrap(), nv);
+        assert_eq!(m.ctx.values_read.get(), reads, "the same state: kept");
+        m.ctx.mvars.insert(nv, (ty, Some(t)));
+        m.ctx.generation = Some(1);
+        assert_eq!(m.whnf(fnv).unwrap(), t);
+        assert!(
+            m.ctx.values_read.get() > reads,
+            "another state: worked out again"
+        );
     });
 }
 

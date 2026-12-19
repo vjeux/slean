@@ -64,9 +64,26 @@ pub struct Caches {
     infer: [FxHashMap<u32, ExprId>; 2],
     whnf_core: FxHashMap<u32, (ExprId, u32)>,
     whnf: FxHashMap<u32, (ExprId, u32)>,
+    /// spec 027 FR32: `whnf` of terms with metavariables, each result with the state it holds
+    /// for ([`ReduceCtx::reduction_generation`]), the names, steps and heartbeats its computation
+    /// took.
+    whnf_mvars: FxHashMap<u32, KeptWhnf>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
 }
+
+/// A `whnf` result kept for one state of the metavariables ([`Caches::whnf_mvars`]).
+#[derive(Clone, Copy)]
+struct KeptWhnf {
+    result: ExprId,
+    generation: [u64; 3],
+    names: u32,
+    ticks: u64,
+    heartbeats: u64,
+}
+
+/// The most results [`Caches::whnf_mvars`] keeps before it starts again.
+const WHNF_MVARS_ROOM: usize = 1 << 16;
 
 impl Caches {
     /// Empties them, their room kept (a set reused by the next session instead of grown again).
@@ -75,6 +92,7 @@ impl Caches {
         self.infer[1].clear();
         self.whnf_core.clear();
         self.whnf.clear();
+        self.whnf_mvars.clear();
         self.success.clear();
         self.failure.clear();
     }
@@ -91,6 +109,7 @@ impl Caches {
         self.infer[1].retain(|&k, _| closed(k));
         self.whnf_core.retain(|&k, _| closed(k));
         self.whnf.retain(|&k, _| closed(k));
+        self.whnf_mvars.clear();
         self.success
             .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
         self.failure
@@ -104,6 +123,7 @@ impl Caches {
             self.infer[1].capacity(),
             self.whnf_core.capacity(),
             self.whnf.capacity(),
+            self.whnf_mvars.capacity(),
             self.success.capacity(),
             self.failure.capacity(),
         ]
@@ -529,6 +549,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         map(&mut self.caches.whnf_core, keep);
         map(&mut self.caches.whnf, keep);
+        map(&mut self.caches.whnf_mvars, keep);
         map(&mut self.unfold_cache, keep);
         map(&mut self.fvar_cache, keep);
         set(&mut self.caches.success, keep);
@@ -1862,7 +1883,34 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             return Ok(r);
         }
+        // spec 027 FR32: a term with metavariables, which Meta reduces again each time, reduces
+        // the same while the metavariables read the same: its result is kept for that state, a
+        // hit taking again the names, steps and heartbeats the computation took
+        // (`getStuckMVar?`'s and the projections' `whnf` of the same instance terms, pass after
+        // pass of `isDefEqArgs`, were a fifth of FLT's `NumberField.AdeleRing`).
+        let generation = if cacheable {
+            None
+        } else {
+            self.ctx.reduction_generation()
+        };
+        if let Some(g) = generation
+            && let Some(&k) = self.caches.whnf_mvars.get(&e.raw())
+            && k.generation == g
+        {
+            self.ticks += k.ticks;
+            if self.max_ticks > 0 && self.ticks > self.max_ticks {
+                return decline(slean_kernel::nbe::OUT_OF_STEPS);
+            }
+            if k.names != 0 {
+                self.ctx.replay_names(k.names);
+            }
+            if k.heartbeats != 0 {
+                self.ctx.replay_heartbeats(k.heartbeats);
+            }
+            return Ok(k.result);
+        }
         let before = self.ctx.name_counter();
+        let (ticks0, beats0) = (self.ticks, self.ctx.heartbeats());
         self.enter()?;
         let r = self.whnf_loop(e);
         self.depth -= 1;
@@ -1873,6 +1921,25 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && let Some(names) = names
         {
             self.caches.whnf.insert(e.raw(), (r, names));
+        }
+        if let Some(g) = generation
+            && self.ctx.caches_reliable()
+            && let Some(names) = names
+            && self.ctx.reduction_generation() == Some(g)
+        {
+            if self.caches.whnf_mvars.len() >= WHNF_MVARS_ROOM {
+                self.caches.whnf_mvars.clear();
+            }
+            self.caches.whnf_mvars.insert(
+                e.raw(),
+                KeptWhnf {
+                    result: r,
+                    generation: g,
+                    names,
+                    ticks: self.ticks - ticks0,
+                    heartbeats: self.ctx.heartbeats().saturating_sub(beats0),
+                },
+            );
         }
         // Meta keeps this result in its own cache (a term without free variables or expression
         // metavariables, `useWHNFCache`): a computation around it that Meta makes again finds it

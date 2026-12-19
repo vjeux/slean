@@ -1536,6 +1536,18 @@ impl ReduceCtx for MetaCtx {
         self.arena.replay_names(n);
     }
 
+    fn reduction_generation(&self) -> Option<[u64; 3]> {
+        Some(self.arena.reduction_generation())
+    }
+
+    fn heartbeats(&self) -> u64 {
+        slean_leanobj::abi::heartbeats()
+    }
+
+    fn replay_heartbeats(&self, n: u64) {
+        slean_leanobj::abi::add_heartbeats(n);
+    }
+
     fn lean_cached_names(&mut self, n: u32) {
         self.arena.lean_cached_names(n);
     }

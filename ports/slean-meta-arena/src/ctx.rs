@@ -176,6 +176,24 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn replay_names(&mut self, _n: u32) {}
 
+    /// spec 027 FR32: the state a reduction of a term with metavariables reads, as a key
+    /// ([`crate::MCtx::reduction_generation`]); `None`: such reductions are not kept.
+    #[inline(always)]
+    fn reduction_generation(&self) -> Option<[u64; 3]> {
+        None
+    }
+
+    /// The heartbeats counted so far on this thread (a kept reduction's computation's, charged
+    /// again at each hit with [`Self::replay_heartbeats`]).
+    #[inline(always)]
+    fn heartbeats(&self) -> u64 {
+        0
+    }
+
+    /// Charges again the `n` heartbeats a kept reduction's computation counted.
+    #[inline(always)]
+    fn replay_heartbeats(&self, _n: u64) {}
+
     /// The `n` names a computation took whose result Meta keeps in its own cache (`whnf` of a
     /// term without free variables): counted as taken on a miss of Meta's caches, so that a
     /// computation around it does not take them again ([`Self::name_counter`]).
