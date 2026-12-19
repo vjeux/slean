@@ -437,8 +437,9 @@ const SUPPORT_CACHE: usize = 1 << 10;
 /// Entries of the direct-mapped cache of trimmed environments.
 const TRIM_CACHE: usize = 1 << 13;
 
-/// The longest run of environment nodes over a frame: a longer one becomes a frame.
-const ENV_RUN: usize = 8;
+/// The longest run of environment nodes over a frame: a longer one becomes a frame (spec 014
+/// FR56: four, the fewest instructions on Mathlib; eight walked twice the nodes per lookup).
+const ENV_RUN: usize = 4;
 
 /// The most binders before a recursor's major premise, or rules, that a step of a recursion
 /// reads off the recursor itself; past them, what it reads is kept for the session
@@ -3152,6 +3153,31 @@ mod buffers_tests {
         assert_eq!(t0, t1, "slot 5 is not read");
         assert_ne!(t0, t2, "slot 69 is read");
         assert_ne!(t0, envs[0], "a trimmed environment");
+    }
+
+    /// spec 014 FR56: pushing many values keeps every run of nodes over a frame at most
+    /// `ENV_RUN` long, and each slot reads back the value pushed there.
+    #[test]
+    fn environment_runs_stay_short_and_read_back() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let vals: Vec<V> = (0..50).map(|i| w.mk_nat_small(i)).collect();
+        let mut e = EnvId::EMPTY;
+        for (n, &v) in vals.iter().enumerate() {
+            e = w.push(e, v);
+            let node = w.envs[e.0 as usize];
+            assert!(
+                node.frame || usize::from(node.depth) <= ENV_RUN,
+                "a run of {} nodes after {} pushes",
+                node.depth,
+                n + 1
+            );
+            for i in 0..=n {
+                let got = w.env_get(e, i as u32).expect("a slot of the environment");
+                assert_eq!(got, vals[n - i], "slot {i} after {} pushes", n + 1);
+            }
+        }
     }
 
     /// spec 014 FR44: binding many values at once ([`Vk::push_all`], a closure applied to many
