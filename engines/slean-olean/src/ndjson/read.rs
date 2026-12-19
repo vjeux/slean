@@ -514,6 +514,10 @@ fn parse_chunk<const COLD: bool>(
     };
     let end_rel = (end - read_start) as usize;
     chunk.recs.reserve((end - start) as usize / 48);
+    // A batch of applications, read before their ids are claimed (below): kept across runs, as
+    // every line that is not an application starts the loop again.
+    const BATCH: usize = 64;
+    let mut batch = [(0u32, 0u32); BATCH];
     while pos < end_rel && (read_start + pos as u64) < size {
         // Applications first (nine lines in ten), straight into the store: a run of them at a
         // time, the chunk's counts kept in locals until the run ends.
@@ -527,8 +531,6 @@ fn parse_chunk<const COLD: bool>(
             // at a time (consecutive ids, children in range), the batch's ids claimed a word of
             // the claims at a time and written ([`BulkWriter::claim_write_apps`]); any other
             // application falls back.
-            const BATCH: usize = 64;
-            let mut batch = [(0u32, 0u32); BATCH];
             while !COLD && pos < limit {
                 let mut k = 0usize;
                 let mut first = 0u64;
