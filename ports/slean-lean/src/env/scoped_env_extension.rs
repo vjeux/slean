@@ -9,7 +9,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::compat::{CompatWriteLog, write_log_decl, write_log_missing, write_log_unlogged};
+use lean_types::compat::{CompatWriteLog, write_log_decl};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::attributes::AttributeKind;

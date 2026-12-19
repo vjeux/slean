@@ -12,7 +12,7 @@ use lean_types::lean::data::declaration_range::DeclarationRanges;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::s_map::SMapApi as _;
 use lean_types::lean::declaration::ConstantInfo;
-use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironment};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprApi as _};
 use lean_types::lean::linter::env_linter::basic::{NamedEnvLinter, NamedEnvLinterApi as _};

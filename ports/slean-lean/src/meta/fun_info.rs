@@ -11,16 +11,13 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
-use lean_types::lean::meta::basic::{ParamInfo, ParamInfoApi as _};
+use lean_types::lean::meta::basic::ParamInfo;
 use slean_leanobj::fx::FxHashSet;
 use slean_rt::containers::PersistentHashMapExt as _;
 
 type R<T> = MetaResult<T>;
 use crate::core::rt::views::*;
-use lean_types::lean::meta::basic::{
-    CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, FunInfo, FunInfoApi as _, InfoCacheKey,
-    InfoCacheKeyApi as _, StateApi as _,
-};
+use lean_types::lean::meta::basic::{FunInfo, InfoCacheKey};
 
 /// `getFunInfoAux fn maxArgs?`: the cache lookup of `checkFunInfoCache`, then the compiled body.
 pub fn get_fun_info_aux(m: &mut MetaM<'_>, f: &Expr, max_args: Option<Nat>) -> MetaResult<FunInfo> {

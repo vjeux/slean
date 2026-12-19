@@ -5,8 +5,6 @@
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::meta::imports::{self as lean, MetaResult};
 
-use lean_types::lean::meta::basic::ExprConfigCacheKey;
-
 // `checkInferTypeCache`'s (held on v4.37).
 use slean_rt::containers::PersistentHashMapExt;
 

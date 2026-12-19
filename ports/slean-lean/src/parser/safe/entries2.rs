@@ -226,8 +226,6 @@ pub fn add_quot_depth_lam_0(i: &Obj, c: Obj) -> Obj {
 }
 
 lean_obj::import! {
-    /// `String.instHashableRaw.hash` (Init's derived instance).
-    fn string_pos_raw_hash(p: &lean_types::init::prelude::PosRaw) -> u64 = "l_String_instHashableRaw_hash";
     /// `instHashableParserCacheKey`'s `hash` as a native closure.
     pap fn parser_cache_key_hash_pap() -> Closure =
         "l_Lean_Parser_instHashableParserCacheKey___lam__0___boxed" / 1;

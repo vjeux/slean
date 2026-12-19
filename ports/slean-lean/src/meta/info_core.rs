@@ -7,8 +7,8 @@ use crate::core::rt::core_m::CoreM;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::elab::info_tree::types::{
-    ElabInfo, ElabInfoApi as _, Info, InfoApi as _, InfoState, InfoStateApi as _, InfoTree,
-    InfoTreeApi as _, TermInfo, TermInfoApi as _,
+    ElabInfo, ElabInfoApi as _, Info, InfoApi as _, InfoStateApi as _, InfoTree, InfoTreeApi as _,
+    TermInfo, TermInfoApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;

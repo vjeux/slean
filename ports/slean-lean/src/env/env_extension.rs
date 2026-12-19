@@ -9,7 +9,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::compat::{env_ext_name, write_log_decl, write_log_missing};
+use lean_types::compat::{env_ext_name, write_log_decl};
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::env_extension::MapDeclarationExtension;
 use lean_types::lean::environment::{

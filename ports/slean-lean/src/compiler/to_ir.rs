@@ -9,8 +9,8 @@ use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic as ir;
 use lean_types::lean::compiler::ir::basic::{
-    AltApi as _, ArgApi as _, CtorInfoApi as _, DeclApi as _, DeclInfoApi as _, ExprApi as _,
-    FnBodyApi as _, JoinPointIdApi as _, LitValApi as _, ParamApi as _, VarIdApi as _,
+    AltApi as _, ArgApi as _, CtorInfoApi as _, DeclApi as _, ExprApi as _, FnBodyApi as _,
+    JoinPointIdApi as _, LitValApi as _, ParamApi as _, VarIdApi as _,
 };
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Code, CodeView, CtorInfo, Decl, DeclValueView, LetDecl,

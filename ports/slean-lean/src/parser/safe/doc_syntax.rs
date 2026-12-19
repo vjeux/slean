@@ -80,11 +80,6 @@ fn is_lit(kind: &Name, stx: &Syntax) -> Option<String> {
     }
 }
 
-fn str_lit_kind() -> Name {
-    use lean_types::init::prelude::NameApi as _;
-    Name::str(Name::anonymous(), LString::new("str"))
-}
-
 pub(crate) fn verso_text_kind() -> Name {
     crate::lean_globals::lean::doc_string::syntax::VERSO_TEXT_KIND
         .get()

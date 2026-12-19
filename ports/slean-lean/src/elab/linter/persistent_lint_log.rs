@@ -7,9 +7,7 @@
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::{Inhabited, Name};
-use lean_types::lean::environment::{
-    EnvironmentHeaderApi as _, LeanEnvironment, PersistentEnvExtension,
-};
+use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
 use lean_types::lean::linter::persistent_lint_log::LintEntry;
 // Code-quality entries are new in v4.35.
 

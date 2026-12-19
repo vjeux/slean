@@ -1230,7 +1230,6 @@ pub fn check_syntax_node_kind_at_namespaces_entry(
 
 mod macro_stack_paps {
     lean_obj::import! {
-        pub pap fn while_expanding(line: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_addMacroStack___redArg___lam__0" / 3;
         pub pap fn add(inst_value_bool: lean_obj::Obj, to_pure: lean_obj::Obj, msg_data: lean_obj::Obj, macro_stack: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_addMacroStack___redArg___lam__1___boxed" / 5;
     }
 }

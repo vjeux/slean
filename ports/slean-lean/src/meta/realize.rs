@@ -9,13 +9,8 @@ use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::OptionApi as _;
 use lean_types::lean::data::position::Position;
-use lean_types::lean::language::basic::{
-    Diagnostics, DiagnosticsApi as _, Snapshot, SnapshotApi as _, SnapshotTask,
-    SnapshotTaskApi as _, SnapshotTree, SnapshotTreeApi as _,
-};
-use lean_types::lean::message::{BaseMessageApi as _, MessageLogApi as _};
+use lean_types::lean::language::basic::{Diagnostics, Snapshot, SnapshotTask, SnapshotTree};
 
 type Message = lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>;
 

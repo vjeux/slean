@@ -424,9 +424,6 @@ pub(crate) mod region {
         /// `CompactedRegion.read (α := ModuleData) fname depRegions` (Lean source:
         /// src/Lean/CompactedRegion.lean; an extern of the runtime).
         pub fn read(fname: &lean_types::init::system::file_path::FilePath, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::ModuleData, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "lean_compacted_region_read";
-        /// spec 017 FR44: `CompactedRegion.read` of a region given as its file's bytes, which `fname` only
-        /// names (slean-olean-abi's).
-        pub fn read_bytes(fname: &lean_types::init::system::file_path::FilePath, bytes: &lean_obj::LByteArray, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<lean_types::Prod<lean_types::lean::environment::ModuleData, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "slean_compacted_region_read_bytes";
         /// `Array.set!` out of range: the runtime's index panic, the array unchanged.
         pub fn array_set_panic(a: lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj = "lean_array_set_panic";
         /// `CompactedRegion.save fname key data depRegions prev allowClosures`.

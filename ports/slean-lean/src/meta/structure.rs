@@ -9,7 +9,7 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::{Nat, Value as _};
+use lean_obj::Nat;
 
 fn nat_usize(n: &Nat) -> usize {
     n.to_u64().unwrap_or(u64::MAX) as usize

@@ -770,10 +770,3 @@ fn get_doc_string_text(
         ),
     )
 }
-
-/// `` `Lean.Parser.Command.commentBody ``.
-fn comment_body_kind() -> Name {
-    ["Lean", "Parser", "Command", "commentBody"]
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}

@@ -228,17 +228,6 @@ enum Reason<'a> {
     OwnedAnnotation,
 }
 
-/// v4.37's `LitValue.isPossibleRef` (src/Lean/Compiler/LCNF/Basic.lean): a string, or a `Nat` past
-/// `2^31 - 1` (`Nat.isPossibleRef`), which are allocated at run time.
-fn lit_value_is_possible_ref(v: &lean_types::lean::compiler::lcnf::basic::LitValue) -> bool {
-    use lean_types::lean::compiler::lcnf::basic::LitValueView;
-    match v.view() {
-        LitValueView::Str { .. } => true,
-        LitValueView::Nat { val } => *val > lean_obj::Nat::from_u64((1 << 31) - 1),
-        _ => false,
-    }
-}
-
 /// `PP.run (PP.ppFVar fvarId)`: the binder name, else (`try .. catch _`) the variable's name.
 fn pp_fvar(m: &mut CompilerM<'_>, f: &FVarId) -> Res<String> {
     let n = lean_obj::except::try_catch(m, |m| get_binder_name(m, f), |_, _| Ok(f.name().clone()))?;

@@ -7,10 +7,7 @@
 //! export!.
 
 use super::ring_m::{get_prime, modify_with};
-use super::types::{
-    CompatRingState as RingState, CompatSemiringState as SemiringState,
-    state_get_nc_ring as get_nc_ring, state_get_nc_semiring as get_nc_semiring,
-};
+use super::types::{CompatRingState as RingState, CompatSemiringState as SemiringState};
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, report_issue, sym, throw_error};
 use crate::m;

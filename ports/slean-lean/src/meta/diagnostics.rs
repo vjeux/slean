@@ -12,9 +12,8 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::message::{MessageData, MessageDataApi as _, TraceData, TraceDataApi as _};
-use lean_types::lean::meta::basic::DiagnosticsApi as _;
-use lean_types::lean::meta::diagnostics::{DiagSummary, DiagSummaryApi as _};
+use lean_types::lean::message::{MessageData, TraceData};
+use lean_types::lean::meta::diagnostics::DiagSummary;
 
 type R<T> = MetaResult<T>;
 

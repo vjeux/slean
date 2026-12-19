@@ -11,7 +11,6 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
-use slean_rt::containers::smap::SMapExt;
 
 type Res<T> = Result<T, Exception>;
 
