@@ -271,6 +271,14 @@ pub fn compile_exe(
         let mut raw = vec!["-o".to_string(), s(&bin)];
         raw.extend(link_args.iter().map(|a| a.as_str().to_string()));
         let planned = slean_ir::exe_link::plan(&raw).map_err(|e| log.error(&e))?;
+        // spec 017 DEC-10: on Linux the toolchain's `ld.lld` links it, as its C compiler runs it.
+        if let Some(argv) =
+            slean_ir::exe_link::lld_link(std::path::Path::new(&s(&linker)), &planned)
+        {
+            let args = mk_args_in(log, &bin, argv[1..].iter().map(String::as_str))?;
+            let args = spawn(&argv[0], args, deployment_env(&ver));
+            return unit(proc_in(log, &args, false, &LOption::none()));
+        }
         let mut args = planned[..2].to_vec();
         args.extend(mk_args_in(
             log,
