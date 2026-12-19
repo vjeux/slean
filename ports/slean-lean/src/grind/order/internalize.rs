@@ -575,7 +575,8 @@ pub fn adapt_nat(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     boxed
 )]
 pub fn adapt(g: &mut GoalM<'_>, alpha: Expr, e: Expr) -> Res<Prod<Expr, Expr>> {
-    if lean_glue::instances::lean_expr_eqv(alpha.obj(), konst(NAT.get(), vec![]).obj()) {
+    if matches!(alpha.view(), lean_types::lean::expr::ExprView::Const { decl_name, .. } if decl_name == NAT.get())
+    {
         let e_new = adapt_nat(g, e)?;
         let int = crate::sym::sym_m::get_int_expr(sym(g))?;
         return Ok(Prod::new(int, e_new));

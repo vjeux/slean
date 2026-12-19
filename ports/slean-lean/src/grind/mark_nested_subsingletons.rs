@@ -20,11 +20,10 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;
-use slean_rt::containers::HashMapExt;
+use rustc_hash::FxHashMap;
+use smallvec::SmallVec;
 
 name! {
     NESTED_PROOF = "Lean.Grind.nestedProof",
@@ -32,7 +31,9 @@ name! {
     DECIDABLE = "Decidable",
 }
 
-type Cache = HashMap<ExprPtr, Expr>;
+/// Stack-local per-call memo storing `(kept_key, result)` by key address so key addresses stay
+/// valid across nested `preprocess` calls without Lean `Std.HashMap` / `ExprPtr` boxing.
+type Cache = FxHashMap<usize, (Expr, Expr)>;
 
 fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
     g.inner_mut().inner_mut().inner_mut()
@@ -125,8 +126,20 @@ fn classify_result_type(m: &mut MetaM<'_>, rt: &Expr) -> Res<Quick> {
     }
 }
 
+/// Borrowed `e.getAppFn` and `e.getAppArgs` into a stack `SmallVec` (zero `Expr` clones).
+fn app_spine_ref(e: &Expr) -> (&Expr, SmallVec<[&Expr; 8]>) {
+    let mut args: SmallVec<[&Expr; 8]> = SmallVec::new();
+    let mut f = e;
+    while let ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg);
+        f = r#fn;
+    }
+    args.reverse();
+    (f, args)
+}
+
 /// `classifyArrow headType args` (private).
-fn classify_arrow(m: &mut MetaM<'_>, head_type: &Expr, args: &[Expr]) -> Res<Quick> {
+fn classify_arrow(m: &mut MetaM<'_>, head_type: &Expr, args: &[&Expr]) -> Res<Quick> {
     let mut ty = head_type.clone();
     let mut i = 0usize;
     loop {
@@ -135,7 +148,7 @@ fn classify_arrow(m: &mut MetaM<'_>, head_type: &Expr, args: &[Expr]) -> Res<Qui
                 let idx = de_bruijn_index.to_small();
                 return match idx {
                     Some(idx) if idx < i && i - 1 - idx < args.len() => {
-                        classify_result_type(m, &args[i - 1 - idx])
+                        classify_result_type(m, args[i - 1 - idx])
                     }
                     _ => Ok(Quick::Undef),
                 };
@@ -193,7 +206,7 @@ fn is_proof_or_decidable_quick(m: &mut MetaM<'_>, e: &Expr) -> Res<Quick> {
             classify_result_type(m, &t)
         }
         ExprView::App { .. } => {
-            let (f, args) = app_spine(e);
+            let (f, args) = app_spine_ref(e);
             match f.view() {
                 ExprView::Const { decl_name, us } => {
                     let t = const_type_at(m, decl_name, us)?;
@@ -234,9 +247,9 @@ fn is_proof_or_decidable(m: &mut MetaM<'_>, e: &Expr) -> Res<ProofOrDecidable> {
     }
 }
 
+#[inline(always)]
 fn cache_insert(cache: &mut Cache, e: &Expr, v: &Expr) {
-    let c = std::mem::replace(cache, Cache::empty());
-    *cache = c.insert(ExprPtr::mk(e.clone()), v.clone());
+    cache.insert(e.obj().addr(), (e.clone(), v.clone()));
 }
 
 fn mark(c: &Name, a: Expr, e: Expr) -> Expr {
@@ -248,7 +261,7 @@ fn visit(m: &mut MetaM<'_>, cache: &mut Cache, e: &Expr) -> Res<Expr> {
     if is_marked_subsingleton_app(e) {
         return Ok(e.clone());
     }
-    if let Some(r) = cache.get(&ExprPtr::mk(e.clone())) {
+    if let Some((_, r)) = cache.get(&e.obj().addr()) {
         return Ok(r.clone());
     }
     match is_proof_or_decidable(m, e)? {
@@ -405,9 +418,25 @@ fn preprocess(m: &mut MetaM<'_>, cache: &mut Cache, e: Expr) -> Res<Expr> {
     let e = crate::meta::transform::exports::beta_reduce(m.inner_mut(), e)?;
     let e = crate::sym::sym_m::entry_unfold_reducible(m, e)?;
     let e = visit(m, cache, &e)?;
-    let e = crate::grind::util::entry_erase_irrelevant_mdata(m.inner_mut(), e)?;
-    let e = crate::grind::util::fold_projs(m, e)?;
-    crate::sym::util::entry_normalize_levels(m.inner_mut(), e)
+    let flags = crate::grind::arena_bridge::scan_obj_preprocess_flags(&e);
+    use slean_meta_arena::grind::preprocess::{
+        FLAG_MDATA_OUTSIDE_BINDER, FLAG_PROJ, FLAG_UNNORM_LEVEL,
+    };
+    let e = if flags & FLAG_MDATA_OUTSIDE_BINDER != 0 {
+        crate::grind::util::entry_erase_irrelevant_mdata(m.inner_mut(), e)?
+    } else {
+        e
+    };
+    let e = if flags & FLAG_PROJ != 0 {
+        crate::grind::util::fold_projs(m, e)?
+    } else {
+        e
+    };
+    if flags & (FLAG_UNNORM_LEVEL | FLAG_PROJ) != 0 {
+        crate::sym::util::entry_normalize_levels(m.inner_mut(), e)
+    } else {
+        Ok(e)
+    }
 }
 
 /// `markNestedSubsingletons e`: the nested proofs and `Decidable` instances of `e` marked, under
@@ -415,7 +444,7 @@ fn preprocess(m: &mut MetaM<'_>, cache: &mut Cache, e: Expr) -> Res<Expr> {
 #[lean_obj::lean_export("Lean.Meta.Grind.markNestedSubsingletons", boxed)]
 pub fn mark_nested_subsingletons(g: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     crate::grind::handles::profileit_grind(g, "grind mark subsingleton", move |g| {
-        let mut cache = Cache::empty();
+        let mut cache = Cache::default();
         visit(meta_of(g), &mut cache, &e)
     })
 }
@@ -428,7 +457,7 @@ pub fn mark_proof(g: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
         return Ok(e);
     }
     let m = meta_of(g);
-    let mut cache = Cache::empty();
+    let mut cache = Cache::default();
     let prop = infer_type(m, e.clone())?;
     let prop = preprocess(m, &mut cache, prop)?;
     Ok(mark(NESTED_PROOF.get(), prop, e))

@@ -140,6 +140,7 @@ pub(crate) struct EGraphSlot {
     app_map: FxHashMap<HeadIndexKey, SmallVec<[AppEntry; 8]>>,
     pre_instances: FxHashSet<PreInstanceKey>,
     kept_pre_objs: Vec<Obj>,
+    hom_internalized: FxHashSet<usize>,
 }
 
 impl EGraphSlot {
@@ -154,6 +155,7 @@ impl EGraphSlot {
             app_map: FxHashMap::default(),
             pre_instances: FxHashSet::default(),
             kept_pre_objs: Vec::new(),
+            hom_internalized: FxHashSet::default(),
         }
     }
 
@@ -1174,5 +1176,26 @@ pub(crate) fn ematch_bwd_eq_candidates(
             }
         }
         out
+    })
+}
+
+/// Flat-arena `Homo.State.internalized` check-and-insert: returns `Some(true)` if `e` was newly
+/// marked, `Some(false)` if already internalized by the homomorphism solver, or `None` on legacy
+/// goals.
+#[inline]
+pub(crate) fn hom_mark_internalized(g: &mut GoalM<'_>, e: &Expr) -> Option<bool> {
+    let addr = e.as_obj().addr();
+    if with_goal_egraph_ref(g, |eg| eg.hom_internalized.contains(&addr))? {
+        return Some(false);
+    }
+    with_egraph_mut(g, |eg| {
+        if eg.hom_internalized.insert(addr) {
+            if eg.core.find(addr).is_none() {
+                eg.kept_pre_objs.push(e.as_obj().clone());
+            }
+            true
+        } else {
+            false
+        }
     })
 }
