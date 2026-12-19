@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -19,15 +19,18 @@ pub const USAGE: &str =
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Then the default-path canary (spec 004
       FR49, `cargo xtask canary`: the session server on, each run watched whole), in the build's layout
       and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
-      skips it). Exits 1 on new failures or
-      regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
+      skips it). Then the multi-session memory check (spec 004 FR52): lean-bench's 40-module
+      lake-parallel built cold by the `--memcheck` toolchain, lake's in-process sessions on, failing on
+      any memory report and bisecting from its last pass (`--no-memcheck` skips it). Exits 1 on new
+      failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
       still compile (`--no-versions` skips it), and each cycle runs one of them's lean-tests in
       rotation (`--version-tests V` runs V, `--no-version-tests` none). State in
       ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing. `--bisect-async`
       (spec 004 FR55) queues its new failures for the bisect worker instead of bisecting them, and
-      bisects no performance, canary or Mathlib regression, so a cycle never waits on a bisection;
+      bisects no performance, canary, memcheck or Mathlib regression, so a cycle never waits on a
+      bisection;
       `--bisect-worker`, run in a worktree of its own (its own XDG_CACHE_HOME), bisects the queued
       failures and appends each culprit to ~/.cache/slean/post-merge-bisect-results.log.
 ";
@@ -47,6 +50,9 @@ struct State {
     /// spec 004 FR49: the canary's baseline in the release layout.
     #[serde(default)]
     canary_release_base: Option<PerfBase>,
+    /// spec 004 FR52: the last commit the multi-session memcheck build passed at.
+    #[serde(default)]
+    last_memcheck_green: Option<String>,
     /// spec 004 FR6, spec 036 FR5: when the other supported Lean versions were last compiled.
     #[serde(default)]
     last_versions_unix: u64,
@@ -293,6 +299,12 @@ fn xtask_capped(root: &Path, args: &[&str], cap: Option<usize>) -> Result<bool, 
 /// `xtask slean`, after `xtask stdlib` in a tree that still has it (spec 004 FR6: main deleted it
 /// with the C compile path, Dec 16; a bisection still builds older commits).
 fn build(root: &Path, rev: &str) -> Result<bool, String> {
+    Ok(checkout(root, rev)? && xtask(root, &["slean"])?)
+}
+
+/// Checks `rev` out in `root`, its sources cleaned, and builds what such a revision builds before
+/// its toolchain (`xtask stdlib`, where it has one); false when that fails.
+fn checkout(root: &Path, rev: &str) -> Result<bool, String> {
     git(root, &["checkout", "-q", "-f", "--detach", rev])?;
     git(
         root,
@@ -301,10 +313,7 @@ fn build(root: &Path, rev: &str) -> Result<bool, String> {
         ],
     )?;
     let main_rs = std::fs::read_to_string(root.join("xtask/src/main.rs")).unwrap_or_default();
-    if has_task(&main_rs, "stdlib") && !xtask(root, &["stdlib"])? {
-        return Ok(false);
-    }
-    xtask(root, &["slean"])
+    Ok(!has_task(&main_rs, "stdlib") || xtask(root, &["stdlib"])?)
 }
 
 /// Whether xtask's `main.rs` (its text) dispatches task `name`.
@@ -812,6 +821,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    let memcheck = if args.iter().any(|a| a == "--no-memcheck") {
+        Ok(String::new())
+    } else {
+        memcheck_check(
+            &root,
+            &mut state,
+            &head,
+            !bisect_async && !args.iter().any(|a| a == "--no-bisect"),
+        )
+    };
+    match &memcheck {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
@@ -886,6 +910,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     perf?;
     canary?;
+    memcheck?;
     versions?;
     version_tests?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
@@ -1524,6 +1549,74 @@ fn band_check(
             msg.push_str(&format!(
                 "\npost-merge: {} CULPRIT {c}",
                 name.to_uppercase()
+            ));
+        }
+    }
+    Err(msg)
+}
+
+/// spec 004 FR52 (spec 003 FR23): the multi-session memory check ([`crate::canary::memcheck_lake`])
+/// with the `--memcheck` toolchain built from this tree. A failure is bisected from the last commit
+/// that passed (each step checks the commit out and builds its `--memcheck` toolchain); the first
+/// cycle only records whether it passes.
+fn memcheck_check(
+    root: &Path,
+    state: &mut State,
+    head: &str,
+    bisect: bool,
+) -> Result<String, String> {
+    let run = |root: &Path| -> Result<Result<f64, String>, String> {
+        if !xtask(root, &["slean", "--memcheck"])? {
+            return Ok(Err("`cargo xtask slean --memcheck` failed".into()));
+        }
+        crate::canary::memcheck_lake(&root.join("target/slean-memcheck-toolchain/bin/lean"))
+    };
+    let why = match run(root)? {
+        Ok(wall) => {
+            state.last_memcheck_green = Some(head.to_string());
+            return Ok(format!(
+                "post-merge: {head}: memcheck multi-session lake build PASS ({wall:.1} s)"
+            ));
+        }
+        Err(why) => why,
+    };
+    let mut msg = format!("post-merge: {head}: memcheck multi-session lake build FAIL: {why}");
+    if let (true, Some(green)) = (bisect, state.last_memcheck_green.clone()) {
+        let list = git(
+            root,
+            &[
+                "rev-list",
+                "--reverse",
+                "--first-parent",
+                &format!("{green}..{head}"),
+            ],
+        )?;
+        let commits: Vec<String> = list.lines().map(String::from).collect();
+        let found = if commits.len() > 1 {
+            let found = first_bad(commits.len(), |i| {
+                let c = &commits[i];
+                if !checkout(root, c)? {
+                    println!(
+                        "post-merge: memcheck bisect {c}: does not build on its own (skipped)"
+                    );
+                    return Ok(None);
+                }
+                let bad = run(root)?.is_err();
+                println!(
+                    "post-merge: memcheck bisect {c}: {}",
+                    if bad { "bad" } else { "good" }
+                );
+                Ok(Some(bad))
+            })?;
+            let _ = build(root, head);
+            Some(found)
+        } else {
+            (!commits.is_empty()).then_some((0, 0))
+        };
+        if let Some(found) = found {
+            msg.push_str(&format!(
+                "\npost-merge: MEMCHECK CULPRIT {}",
+                culprit_line(root, &commits, found)
             ));
         }
     }
