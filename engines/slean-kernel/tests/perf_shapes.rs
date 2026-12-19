@@ -122,6 +122,58 @@ fn a_ladder_of_beta_redexes_is_checked_in_linear_time() {
     assert!(r.is_ok(), "{r:?}");
 }
 
+/// An export of axioms `T : Type`, `g : T → T → T` and the definition `shared : T → T :=
+/// fun x => eₙ` where `e₀ = x` and `eᵢ₊₁ = g eᵢ eᵢ`: an open term of `n + 1` nodes whose tree
+/// has `2ⁿ` leaves, each node met twice by the inference of the one above it.
+fn shared_open_term(n: u32) -> Vec<u8> {
+    let mut s = String::new();
+    let mut line = |l: String| {
+        s.push_str(&l);
+        s.push('\n');
+    };
+    for (i, name) in ["T", "g", "shared", "x"].iter().enumerate() {
+        line(format!(
+            r#"{{"in":{},"str":{{"pre":0,"str":"{name}"}}}}"#,
+            i + 1
+        ));
+    }
+    line(r#"{"il":1,"succ":0}"#.into());
+    line(r#"{"ie":0,"sort":1}"#.into());
+    line(r#"{"const":{"name":1,"us":[]},"ie":1}"#.into());
+    line(r#"{"forallE":{"binderInfo":"default","body":1,"name":4,"type":1},"ie":2}"#.into());
+    line(r#"{"forallE":{"binderInfo":"default","body":2,"name":4,"type":1},"ie":3}"#.into());
+    line(r#"{"const":{"name":2,"us":[]},"ie":4}"#.into());
+    line(r#"{"bvar":0,"ie":5}"#.into());
+    let (mut e, mut next) = (5u32, 6u32);
+    for _ in 0..n {
+        line(format!(r#"{{"app":{{"arg":{e},"fn":4}},"ie":{next}}}"#));
+        line(format!(
+            r#"{{"app":{{"arg":{e},"fn":{next}}},"ie":{}}}"#,
+            next + 1
+        ));
+        e = next + 1;
+        next += 2;
+    }
+    line(format!(
+        r#"{{"ie":{next},"lam":{{"binderInfo":"default","body":{e},"name":4,"type":1}}}}"#
+    ));
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#.into());
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":3}}"#.into());
+    line(format!(
+        r#"{{"def":{{"all":[3],"hints":{{"regular":1}},"levelParams":[],"name":3,"safety":"safe","type":2,"value":{next}}}}}"#
+    ));
+    s.into_bytes()
+}
+
+/// spec 014 FR52: an open term met many times is inferred once: an open term whose inference
+/// takes a few steps keeps its type in the memo, not in the direct-mapped caches alone, so a
+/// term of 200 levels each naming the one below twice (2^200 leaves) is checked at once.
+#[test]
+fn a_shared_open_term_is_inferred_once() {
+    let r = verdict(shared_open_term(200), Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
 /// spec 014 FR14: a `let`'s body is checked with its variable free and bound to its value, so
 /// a comparison that needs only unfolding does not evaluate the value: the arena's `let-fold`
 /// is accepted at once (it evaluated `bits #n 0` before, 2^n calls, which at n = 60 never ends).

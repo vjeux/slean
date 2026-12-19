@@ -12,6 +12,11 @@ use crate::error::{R, reject};
 /// Entries of the direct-mapped cache in front of the memos of inference.
 pub(super) const INFER_CACHE: usize = 1 << 13;
 
+/// The steps ([`Vk::steps_taken`]) the inference of an open term must take for its type to go
+/// to the memo (spec 014 FR52): a cheaper one is inferred again if the direct-mapped caches lost
+/// it, and a dearer one is inferred once however many times its term is met.
+const MEMO_OPEN_STEPS: u64 = 64;
+
 /// An entry of the inference cache: term, environment, substitution, type, the
 /// universe parameters it is valid under (`LevelsId::EMPTY`: any), and whether the
 /// term was checked (a checked result also answers inference-only queries).
@@ -155,6 +160,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.count_step()?;
         self.guard()?;
         let (mark, mode_mark) = (self.scoped, self.mode_uses);
+        let steps = self.steps_taken();
         let t = self.infer_miss(e, &n, env, sub, infer_only)?;
         // A check that used a constant only the declaration's safety mode or block allows holds
         // for that declaration alone: it is kept for inference (spec 014 FR15).
@@ -164,8 +170,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         } else {
             self.uparams
         };
-        self.infer_memo[usize::from(!checked)].insert(key, (t, tag));
-        self.log(super::region::Undo::InferMemo(u8::from(!checked), key));
+        // spec 014 FR52: the type of an open term goes to the memo only when it took a few steps
+        // to infer: as for values, one that is cheap to infer again is kept by the direct-mapped
+        // caches alone (the memo's inserts of every open term's type were 0.5% of a check).
+        if env == EnvId::EMPTY || self.steps_taken().saturating_sub(steps) >= MEMO_OPEN_STEPS {
+            self.infer_memo[usize::from(!checked)].insert(key, (t, tag));
+            self.log(super::region::Undo::InferMemo(u8::from(!checked), key));
+        }
         let entry = InferEntry {
             e: e.0,
             env: env.0,

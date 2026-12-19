@@ -1535,6 +1535,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// One counted step: every [`POLL_EVERY`] of them, a poll of the budget and the cancel
     /// callback.
     #[inline(always)]
+    /// The steps counted so far ([`Vk::count_step`]).
+    #[inline(always)]
+    pub(super) fn steps_taken(&self) -> u64 {
+        self.steps + u64::from(self.poll_interval - self.poll_left)
+    }
+
     fn count_step(&mut self) -> R<()> {
         self.poll_left -= 1;
         if self.poll_left == 0 {
