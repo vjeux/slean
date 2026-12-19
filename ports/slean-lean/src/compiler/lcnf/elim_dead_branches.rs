@@ -493,10 +493,6 @@ struct Interp<'d> {
     decls: &'d [Decl],
     curr_fn_idx: usize,
     assignments: Vec<Assignment>,
-    /// spec 023 FR75: the Rust pass's assignments while its fixpoint runs, as exact mirrors of the
-    /// `Std.HashMap`s (`assignments` is then unused); `None` for the exported entries'
-    /// interpreter, whose state is Lean's `InterpState`.
-    fix: Option<Vec<MirrorMap>>,
     fun_vals: Vec<Value>,
 }
 
@@ -504,11 +500,6 @@ impl Interp<'_> {
     /// Borrowed lookup in the current declaration's assignment (`None` means `bot`).
     #[inline]
     fn find_var_value_ref(&self, var: &FVarId) -> Option<&Value> {
-        if let Some(fix) = &self.fix {
-            return fix[self.curr_fn_idx]
-                .get(var)
-                .map(<Value as lean_obj::Value>::cast_ref);
-        }
         self.assignments[self.curr_fn_idx].get(var)
     }
 
@@ -535,10 +526,6 @@ impl Interp<'_> {
     /// `modifyAssignment (·.insert var v)`: in place, as Lean's `modify`.
     #[inline]
     fn insert(&mut self, var: &FVarId, v: Value) {
-        if let Some(fix) = &mut self.fix {
-            fix[self.curr_fn_idx].insert(var.clone(), v.into_obj());
-            return;
-        }
         let slot = &mut self.assignments[self.curr_fn_idx];
         let a = std::mem::replace(slot, HashMapExt::empty());
         *slot = a.insert(var.clone(), v);
@@ -547,31 +534,6 @@ impl Interp<'_> {
     /// `updateVarAssignment`.
     #[inline]
     fn update_var_assignment(&mut self, var: &FVarId, new_val: &Value) {
-        if let Some(fix) = &mut self.fix {
-            let map = &mut fix[self.curr_fn_idx];
-            if let Some(slot) = map.get_mut(var) {
-                let cur = <Value as lean_obj::Value>::cast_ref(slot);
-                if is_top(cur) || is_bot(new_val) || cur.obj().ptr_eq(new_val.obj()) {
-                    return;
-                }
-                let updated = if is_top(new_val) {
-                    top()
-                } else {
-                    widening(&self.env, cur, new_val)
-                };
-                *slot = updated.into_obj();
-                return;
-            }
-            let updated = if is_bot(new_val) {
-                bot()
-            } else if is_top(new_val) {
-                top()
-            } else {
-                widening(&self.env, &bot(), new_val)
-            };
-            map.insert(var.clone(), updated.into_obj());
-            return;
-        }
         let val = self.find_var_value(var);
         let updated = widening(&self.env, &val, new_val);
         self.insert(var, updated);
@@ -902,19 +864,11 @@ impl Interp<'_> {
         Ok(false)
     }
 
-    /// `inferMain`.
-    fn infer_main(&mut self, m: &mut CompilerM<'_>) -> Res<()> {
-        self.infer_main_from(m, Nat::from_u64(0))
-    }
-
     /// `inferMain n`.
     fn infer_main_from(&mut self, m: &mut CompilerM<'_>, n0: Nat) -> Res<()> {
         let mut n = n0;
         loop {
-            match &mut self.fix {
-                Some(fix) => *fix = self.decls.iter().map(|_| MirrorMap::empty()).collect(),
-                None => self.assignments = self.decls.iter().map(|_| HashMapExt::empty()).collect(),
-            }
+            self.assignments = self.decls.iter().map(|_| HashMapExt::empty()).collect();
             if !self.infer_step(m)? {
                 return crate::core::rt::trace::trace(&mut CompilerTrace(m), &cls(), || {
                     crate::m!("Termination after ", nat(&n), " steps")
@@ -923,6 +877,769 @@ impl Interp<'_> {
             n = Nat::add(&n, &Nat::from_u64(1));
         }
     }
+}
+
+/// A variable's number in its declaration's [`EDecl`].
+type EVar = u32;
+
+/// No variable: an argument that is not one (its value is `top`).
+const NO_EVAR: EVar = u32::MAX;
+
+/// A local function or join point `findFunDecl?` answers: its parameters (`evars`), its body,
+/// and the parameters of the functions nested in it (`resetNestedFunDeclParams`, `evars`).
+#[derive(Clone, Copy)]
+struct EFun {
+    params: (u32, u32),
+    body: u32,
+    nested: (u32, u32),
+}
+
+/// What a jump's `findFunDecl?` answered: the function, or none (`getFunDecl` asked when the jump
+/// runs, which throws as Lean's does).
+#[derive(Clone, Copy)]
+enum EJp {
+    Fun(u32),
+    Missing(u32),
+}
+
+/// A `let`'s value (`interpLetValue`), its objects by index (`lits`, `consts`).
+#[derive(Clone, Copy)]
+enum EVal {
+    Lit(u32),
+    Proj { idx: usize, s: EVar },
+    Const(u32),
+    Fvar,
+    Erased,
+}
+
+/// A step of `interpCode`; the last step of a body ends it. Argument lists are
+/// `args[start..start + len]`.
+#[derive(Clone, Copy)]
+enum EStep {
+    /// `let z := v`, then `interpFunCall` when `v` applies a local function.
+    Let {
+        z: EVar,
+        val: EVal,
+        call: Option<u32>,
+        args: (u32, u32),
+    },
+    /// A local function's or join point's declaration: its body interpreted in place.
+    Body(u32),
+    Jmp {
+        jp: EJp,
+        args: (u32, u32),
+    },
+    /// `cases`: its alternatives are `alts[start..start + len]`.
+    Cases {
+        discr: EVar,
+        alts: (u32, u32),
+    },
+    Return(EVar),
+    Unreach,
+}
+
+/// An alternative of a `cases`: a constructor's (its name in `names`, its parameters in `evars`)
+/// or the default one, and its body.
+#[derive(Clone, Copy)]
+struct EAlt {
+    ctor: Option<(u32, (u32, u32))>,
+    body: u32,
+}
+
+/// What a constant application's value is, found the first time it runs (`getDecl?`, the
+/// summary, the constructor): the environment and the SCC do not change while the pass runs.
+#[derive(Clone)]
+enum EConstKind {
+    Summary(Value),
+    SccFun(Option<usize>),
+    Top,
+    Ctor(usize),
+}
+
+struct EConst {
+    name: Name,
+    args: (u32, u32),
+    kind: Option<EConstKind>,
+}
+
+/// A declaration of the SCC compiled for the dead-branch pass's fixpoint (spec 023 FR75): its
+/// variables numbered, the local function each one names (`findFunDecl?`) resolved, each body a
+/// run of steps; its assignment a vector by variable (`None`: absent from Lean's map), with the
+/// order each variable entered the iteration's map.
+#[derive(Default)]
+struct EDecl {
+    vars: Vec<FVarId>,
+    var_ids: rustc_hash::FxHashMap<FVarId, EVar>,
+    var_fun: Vec<Option<u32>>,
+    assign: Vec<Option<Value>>,
+    order: Vec<EVar>,
+    funs: Vec<EFun>,
+    fun_ids: rustc_hash::FxHashMap<usize, u32>,
+    /// The functions' declarations (kept alive: they are recorded by address).
+    fun_objs: Vec<lean_types::lean::compiler::lcnf::basic::FunDecl>,
+    bodies: Vec<(u32, u32)>,
+    steps: Vec<EStep>,
+    alts: Vec<EAlt>,
+    args: Vec<EVar>,
+    evars: Vec<EVar>,
+    lits: Vec<LitValue>,
+    names: Vec<Name>,
+    consts: Vec<EConst>,
+    jps: Vec<FVarId>,
+    params: (u32, u32),
+    root: Option<u32>,
+}
+
+impl EDecl {
+    /// The number of variable `x`, given when first met, with the local function it names.
+    fn var(&mut self, m: &CompilerM<'_>, x: &FVarId) -> EVar {
+        if let Some(&v) = self.var_ids.get(x) {
+            return v;
+        }
+        let v = self.vars.len() as EVar;
+        self.vars.push(x.clone());
+        self.var_ids.insert(x.clone(), v);
+        self.var_fun.push(None);
+        self.assign.push(None);
+        if let Some(fd) = crate::compiler::lcnf::lctx_store::find_fun_decl(m, Purity::Pure, x) {
+            let f = self.fun(m, &fd);
+            self.var_fun[v as usize] = Some(f);
+        }
+        v
+    }
+
+    fn var_list<'a>(
+        &mut self,
+        m: &CompilerM<'_>,
+        xs: impl Iterator<Item = &'a FVarId>,
+    ) -> (u32, u32) {
+        let vs: Vec<EVar> = xs.map(|x| self.var(m, x)).collect();
+        let start = self.evars.len() as u32;
+        self.evars.extend(&vs);
+        (start, vs.len() as u32)
+    }
+
+    fn arg_list(&mut self, m: &CompilerM<'_>, args: &LArray<Arg>) -> (u32, u32) {
+        let vs: Vec<EVar> = args
+            .iter()
+            .map(|a| match a.view() {
+                ArgView::Fvar { fvar_id } => self.var(m, fvar_id),
+                _ => NO_EVAR,
+            })
+            .collect();
+        let start = self.args.len() as u32;
+        self.args.extend(&vs);
+        (start, vs.len() as u32)
+    }
+
+    /// The local function `fd`, compiled once (by its declaration object).
+    fn fun(
+        &mut self,
+        m: &CompilerM<'_>,
+        fd: &lean_types::lean::compiler::lcnf::basic::FunDecl,
+    ) -> u32 {
+        let addr = lean_obj::Value::as_obj(fd).addr();
+        if let Some(&f) = self.fun_ids.get(&addr) {
+            return f;
+        }
+        let f = self.funs.len() as u32;
+        self.fun_ids.insert(addr, f);
+        self.fun_objs.push(fd.clone());
+        self.funs.push(EFun {
+            params: (0, 0),
+            body: 0,
+            nested: (0, 0),
+        });
+        let params = self.var_list(m, fd.params().iter().map(|p| p.fvar_id()));
+        let mut nested = Vec::new();
+        Self::nested_params(fd.value(), &mut nested);
+        let nested = self.var_list(m, nested.iter().copied());
+        let body = self.body(m, fd.value());
+        self.funs[f as usize] = EFun {
+            params,
+            body,
+            nested,
+        };
+        f
+    }
+
+    /// `resetNestedFunDeclParams`' parameters, in its order.
+    fn nested_params<'a>(mut code: &'a Code, out: &mut Vec<&'a FVarId>) {
+        loop {
+            match code.view() {
+                CodeView::Let { k, .. } => code = k,
+                CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
+                    out.extend(decl.params().iter().map(|p| p.fvar_id()));
+                    code = k;
+                }
+                CodeView::Cases { cases } => {
+                    for alt in cases.alts().iter() {
+                        Self::nested_params(alt_code(alt), out);
+                    }
+                    return;
+                }
+                _ => return,
+            }
+        }
+    }
+
+    /// `code`'s steps, as a body.
+    fn body(&mut self, m: &CompilerM<'_>, code: &Code) -> u32 {
+        let mut local = Vec::new();
+        let mut code = code;
+        loop {
+            match code.view() {
+                CodeView::Let { decl, k } => {
+                    let z = self.var(m, decl.fvar_id());
+                    let (val, call, args) = match decl.value().view() {
+                        LetValueView::Lit { value } => {
+                            self.lits.push(value.clone());
+                            (EVal::Lit(self.lits.len() as u32 - 1), None, (0, 0))
+                        }
+                        LetValueView::Proj { idx, r#struct, .. } => {
+                            let s = self.var(m, r#struct);
+                            (EVal::Proj { idx: nat(idx), s }, None, (0, 0))
+                        }
+                        LetValueView::Const {
+                            decl_name, args, ..
+                        } => {
+                            let args = self.arg_list(m, args);
+                            self.consts.push(EConst {
+                                name: decl_name.clone(),
+                                args,
+                                kind: None,
+                            });
+                            (EVal::Const(self.consts.len() as u32 - 1), None, args)
+                        }
+                        LetValueView::Fvar { fvar_id, args } => {
+                            let args = self.arg_list(m, args);
+                            let call = crate::compiler::lcnf::lctx_store::find_fun_decl(
+                                m,
+                                Purity::Pure,
+                                fvar_id,
+                            )
+                            .map(|fd| self.fun(m, &fd));
+                            (EVal::Fvar, call, args)
+                        }
+                        LetValueView::Erased => (EVal::Erased, None, (0, 0)),
+                        _ => unreachable!("interpLetValue: an impure value"),
+                    };
+                    local.push(EStep::Let { z, val, call, args });
+                    code = k;
+                }
+                CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
+                    let b = self.body(m, decl.value());
+                    local.push(EStep::Body(b));
+                    code = k;
+                }
+                CodeView::Jmp { fvar_id, args } => {
+                    let jp = match crate::compiler::lcnf::lctx_store::find_fun_decl(
+                        m,
+                        Purity::Pure,
+                        fvar_id,
+                    ) {
+                        Some(fd) => EJp::Fun(self.fun(m, &fd)),
+                        None => {
+                            self.jps.push(fvar_id.clone());
+                            EJp::Missing(self.jps.len() as u32 - 1)
+                        }
+                    };
+                    let args = self.arg_list(m, args);
+                    local.push(EStep::Jmp { jp, args });
+                    break;
+                }
+                CodeView::Cases { cases } => {
+                    let discr = self.var(m, cases.discr());
+                    let mut alts = Vec::new();
+                    for alt in cases.alts().iter() {
+                        alts.push(match alt.view() {
+                            AltView::Alt {
+                                ctor_name,
+                                params,
+                                code: body,
+                            } => {
+                                let ps = self.var_list(m, params.iter().map(|p| p.fvar_id()));
+                                self.names.push(ctor_name.clone());
+                                let name = self.names.len() as u32 - 1;
+                                let body = self.body(m, body);
+                                EAlt {
+                                    ctor: Some((name, ps)),
+                                    body,
+                                }
+                            }
+                            AltView::Default { code: body } => EAlt {
+                                ctor: None,
+                                body: self.body(m, body),
+                            },
+                            _ => unreachable!("interpCode: an impure alternative"),
+                        });
+                    }
+                    let start = self.alts.len() as u32;
+                    self.alts.extend(&alts);
+                    local.push(EStep::Cases {
+                        discr,
+                        alts: (start, alts.len() as u32),
+                    });
+                    break;
+                }
+                CodeView::Return { fvar_id } => {
+                    let v = self.var(m, fvar_id);
+                    local.push(EStep::Return(v));
+                    break;
+                }
+                CodeView::Unreach { .. } => {
+                    local.push(EStep::Unreach);
+                    break;
+                }
+                _ => unreachable!("interpCode: impure code"),
+            }
+        }
+        let start = self.steps.len() as u32;
+        self.steps.extend(&local);
+        self.bodies.push((start, local.len() as u32));
+        self.bodies.len() as u32 - 1
+    }
+
+    /// `findVarValue`.
+    #[inline]
+    fn find_var_value(&self, v: EVar) -> Value {
+        self.assign[v as usize].clone().unwrap_or_else(bot)
+    }
+
+    #[inline]
+    fn is_var_top(&self, v: EVar) -> bool {
+        self.assign[v as usize].as_ref().is_some_and(is_top)
+    }
+
+    /// `modifyAssignment (·.insert var v)`.
+    #[inline]
+    fn insert(&mut self, v: EVar, val: Value) {
+        let slot = &mut self.assign[v as usize];
+        if slot.is_none() {
+            self.order.push(v);
+        }
+        *slot = Some(val);
+    }
+
+    /// `updateVarAssignment`.
+    fn update_var_assignment(&mut self, env: &LeanEnvironment, v: EVar, new_val: &Value) {
+        if let Some(cur) = &self.assign[v as usize] {
+            if is_top(cur) || is_bot(new_val) || cur.obj().ptr_eq(new_val.obj()) {
+                return;
+            }
+            let updated = if is_top(new_val) {
+                top()
+            } else {
+                widening(env, cur, new_val)
+            };
+            self.assign[v as usize] = Some(updated);
+            return;
+        }
+        let updated = if is_bot(new_val) {
+            bot()
+        } else if is_top(new_val) {
+            top()
+        } else {
+            widening(env, &bot(), new_val)
+        };
+        self.insert(v, updated);
+    }
+
+    /// `updateFunDeclParamsAssignment`.
+    fn update_fun_decl_params_assignment(
+        &mut self,
+        env: &LeanEnvironment,
+        f: u32,
+        (astart, alen): (u32, u32),
+    ) -> bool {
+        let (pstart, plen) = self.funs[f as usize].params;
+        let mut ret = false;
+        for i in 0..plen.min(alen) {
+            let pid = self.evars[(pstart + i) as usize];
+            if self.is_var_top(pid) {
+                continue;
+            }
+            let a = self.args[(astart + i) as usize];
+            if a == NO_EVAR {
+                // A value that is not a variable is `top`: `pid`, not `top`, widens to it.
+                self.insert(pid, top());
+                ret = true;
+                continue;
+            }
+            let Some(arg_val) = &self.assign[a as usize] else {
+                continue;
+            };
+            if is_bot(arg_val) {
+                continue;
+            }
+            if is_top(arg_val) {
+                self.insert(pid, top());
+                ret = true;
+                continue;
+            }
+            let arg_val = arg_val.clone();
+            let param_val = self.find_var_value(pid);
+            let new_val = widening(env, &param_val, &arg_val);
+            if !beq(&new_val, &param_val) {
+                self.insert(pid, new_val);
+                ret = true;
+            }
+        }
+        // A partial application: the parameters not applied may take anything.
+        if plen != alen {
+            for i in alen..plen {
+                let pid = self.evars[(pstart + i) as usize];
+                ret = self.assign[pid as usize].as_ref().is_none_or(is_bot);
+                self.update_var_assignment(env, pid, &top());
+            }
+        }
+        ret
+    }
+
+    /// `updateFunDeclParamsTop`.
+    fn update_fun_decl_params_top(&mut self, f: u32) -> bool {
+        let (start, len) = self.funs[f as usize].params;
+        let mut ret = false;
+        for i in start..start + len {
+            let pid = self.evars[i as usize];
+            if !self.is_var_top(pid) {
+                self.insert(pid, top());
+                ret = true;
+            }
+        }
+        ret
+    }
+
+    /// `resetNestedFunDeclParams`.
+    fn reset_nested_fun_decl_params(&mut self, f: u32) {
+        let (start, len) = self.funs[f as usize].nested;
+        for i in start..start + len {
+            self.insert(self.evars[i as usize], bot());
+        }
+    }
+}
+
+/// The dead-branch pass's abstract interpreter over its SCC compiled once (spec 023 FR75): each
+/// declaration an [`EDecl`]. It takes `interpCode`'s steps in Lean's order with Lean's values;
+/// what changes is where they read and write: a variable's value is a vector slot, the local
+/// function a variable names was found once, and a constant's summary once, where `interpCode`
+/// probed the assignment's hash map and the local context's for each variable each time it ran
+/// (a declaration's code runs again at each restart of the fixpoint and each local function's at
+/// each call that widens its parameters).
+struct EInterp<'d> {
+    env: LeanEnvironment,
+    decls: &'d [Decl],
+    fun_vals: Vec<Value>,
+    progs: Vec<EDecl>,
+}
+
+impl EInterp<'_> {
+    /// `updateCurrFnSummary` of the declaration `d`.
+    fn update_curr_fn_summary(&mut self, d: usize, v: &Value) {
+        if is_top(&self.fun_vals[d]) || is_bot(v) {
+            return;
+        }
+        self.fun_vals[d] = widening(&self.env, v, &self.fun_vals[d]);
+    }
+
+    /// `interpCode` of the body `b` of the declaration `d`.
+    fn interp_code(&mut self, m: &mut CompilerM<'_>, d: usize, b: u32) -> Res<()> {
+        let (start, len) = self.progs[d].bodies[b as usize];
+        for i in start..start + len {
+            match self.progs[d].steps[i as usize] {
+                EStep::Let { z, val, call, args } => {
+                    let v = self.interp_let_value(m, d, val, args)?;
+                    self.progs[d].update_var_assignment(&self.env, z, &v);
+                    if let Some(f) = call {
+                        self.interp_fun_call(m, d, f, args)?;
+                    }
+                }
+                EStep::Body(body) => self.interp_code(m, d, body)?,
+                EStep::Jmp { jp, args } => {
+                    let f = match jp {
+                        EJp::Fun(f) => f,
+                        EJp::Missing(j) => {
+                            let x = self.progs[d].jps[j as usize].clone();
+                            let fd =
+                                crate::compiler::lcnf::compiler_m_ports::entries::get_fun_decl(
+                                    m,
+                                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(
+                                        PURE,
+                                    ),
+                                    x,
+                                )?;
+                            self.progs[d].fun(m, &fd)
+                        }
+                    };
+                    for k in args.0..args.0 + args.1 {
+                        let a = self.progs[d].args[k as usize];
+                        self.handle_fun_arg(m, d, a)?;
+                    }
+                    return self.interp_fun_call(m, d, f, args);
+                }
+                EStep::Cases { discr, alts } => {
+                    let discr_val = self.progs[d].find_var_value(discr);
+                    for k in alts.0..alts.0 + alts.1 {
+                        let alt = self.progs[d].alts[k as usize];
+                        if let Some((name, (pstart, plen))) = alt.ctor {
+                            let env = &self.env;
+                            let p = &mut self.progs[d];
+                            match get_ctor_args(&discr_val, &p.names[name as usize]) {
+                                Some(vals) => {
+                                    for (j, val) in (0..plen).zip(vals.iter()) {
+                                        let pid = p.evars[(pstart + j) as usize];
+                                        p.update_var_assignment(env, pid, val);
+                                    }
+                                }
+                                None => {
+                                    for j in 0..plen {
+                                        let pid = p.evars[(pstart + j) as usize];
+                                        p.update_var_assignment(env, pid, &top());
+                                    }
+                                }
+                            }
+                        }
+                        self.interp_code(m, d, alt.body)?;
+                    }
+                    return Ok(());
+                }
+                EStep::Return(v) => {
+                    self.handle_fun_var(m, d, v)?;
+                    let val = self.progs[d].find_var_value(v);
+                    self.update_curr_fn_summary(d, &val);
+                    return Ok(());
+                }
+                EStep::Unreach => return Ok(()),
+            }
+        }
+        Ok(())
+    }
+
+    /// `interpCode.interpLetValue`.
+    fn interp_let_value(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        d: usize,
+        val: EVal,
+        args: (u32, u32),
+    ) -> Res<Value> {
+        Ok(match val {
+            EVal::Lit(l) => of_lcnf_lit(&self.progs[d].lits[l as usize]),
+            EVal::Proj { idx, s } => match &self.progs[d].assign[s as usize] {
+                None => bot(),
+                Some(v) if is_top(v) => top(),
+                Some(v) if is_bot(v) => bot(),
+                Some(v) => proj(&self.env, v, idx),
+            },
+            EVal::Const(c) => {
+                for k in args.0..args.0 + args.1 {
+                    let a = self.progs[d].args[k as usize];
+                    self.handle_fun_arg(m, d, a)?;
+                }
+                let kind = match &self.progs[d].consts[c as usize].kind {
+                    Some(kind) => kind.clone(),
+                    None => {
+                        let kind = self.const_kind(m, d, c)?;
+                        self.progs[d].consts[c as usize].kind = Some(kind.clone());
+                        kind
+                    }
+                };
+                match kind {
+                    EConstKind::Summary(v) => v,
+                    EConstKind::SccFun(i) => i.map_or_else(top, |i| self.fun_vals[i].clone()),
+                    EConstKind::Top => top(),
+                    EConstKind::Ctor(num_params) => {
+                        let p = &self.progs[d];
+                        let k = &p.consts[c as usize];
+                        let fields = (k.args.0 + num_params as u32..k.args.0 + k.args.1)
+                            .map(|j| match p.args[j as usize] {
+                                NO_EVAR => top(),
+                                a => p.find_var_value(a),
+                            })
+                            .collect();
+                        Value::ctor(k.name.clone(), fields)
+                    }
+                }
+            }
+            EVal::Fvar => {
+                for k in args.0..args.0 + args.1 {
+                    let a = self.progs[d].args[k as usize];
+                    self.handle_fun_arg(m, d, a)?;
+                }
+                // A partial application after the simplifier: nothing is known of its result.
+                top()
+            }
+            EVal::Erased => top(),
+        })
+    }
+
+    /// What the constant application `c` of the declaration `d` evaluates to (`interpLetValue`'s
+    /// `.const` case).
+    fn const_kind(&mut self, m: &mut CompilerM<'_>, d: usize, c: u32) -> Res<EConstKind> {
+        let (name, nargs) = {
+            let k = &self.progs[d].consts[c as usize];
+            (k.name.clone(), k.args.1 as usize)
+        };
+        Ok(
+            match crate::compiler::lcnf::phase_ext::get_decl_q(m, name.clone())?.get() {
+                Some(sig) => {
+                    // `⟨_, decl⟩`: the pair's second component is a `Decl` of its purity.
+                    let decl = <Decl as lean_obj::Value>::cast_ref(sig.snd());
+                    if decl.to_signature().params().len() == nargs {
+                        match crate::compiler::lcnf::elim_dead_branches::entries::get_function_summary_q(
+                            self.env.clone(),
+                            name.clone(),
+                        )
+                        .get()
+                        {
+                            Some(v) => EConstKind::Summary(v.clone()),
+                            None => EConstKind::SccFun(
+                                self.decls
+                                    .iter()
+                                    .position(|d| d.to_signature().name().key_eq(&name)),
+                            ),
+                        }
+                    } else {
+                        EConstKind::Top
+                    }
+                }
+                None => match find(&self.env, &name).as_ref().map(|c| c.view()) {
+                    Some(ConstantInfoView::CtorInfo { val: info }) => {
+                        let num_params = nat(info.num_params());
+                        if nat(info.num_fields()) == nargs.saturating_sub(num_params) {
+                            EConstKind::Ctor(num_params.min(nargs))
+                        } else {
+                            EConstKind::Top
+                        }
+                    }
+                    _ => EConstKind::Top,
+                },
+            },
+        )
+    }
+
+    /// `interpCode.handleFunArg`.
+    #[inline]
+    fn handle_fun_arg(&mut self, m: &mut CompilerM<'_>, d: usize, a: EVar) -> Res<()> {
+        if a != NO_EVAR {
+            self.handle_fun_var(m, d, a)?;
+        }
+        Ok(())
+    }
+
+    /// `interpCode.handleFunVar`: a function passed along may get any arguments.
+    #[inline]
+    fn handle_fun_var(&mut self, m: &mut CompilerM<'_>, d: usize, v: EVar) -> Res<()> {
+        if let Some(f) = self.progs[d].var_fun[v as usize] {
+            if self.progs[d].update_fun_decl_params_top(f) {
+                self.progs[d].reset_nested_fun_decl_params(f);
+                let body = self.progs[d].funs[f as usize].body;
+                self.interp_code(m, d, body)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `interpCode.interpFunCall`.
+    fn interp_fun_call(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        d: usize,
+        f: u32,
+        args: (u32, u32),
+    ) -> Res<()> {
+        if self.progs[d].update_fun_decl_params_assignment(&self.env, f, args) {
+            self.progs[d].reset_nested_fun_decl_params(f);
+            let body = self.progs[d].funs[f as usize].body;
+            self.interp_code(m, d, body)?;
+        }
+        Ok(())
+    }
+
+    /// `inferStep`: whether a function's value changed.
+    fn infer_step(&mut self, m: &mut CompilerM<'_>) -> Res<bool> {
+        let decls = self.decls;
+        for (idx, decl) in decls.iter().enumerate() {
+            if !decl.to_signature().safe() {
+                continue;
+            }
+            let current = self.fun_vals[idx].clone();
+            let (start, len) = self.progs[idx].params;
+            for i in start..start + len {
+                let p = self.progs[idx].evars[i as usize];
+                self.progs[idx].update_var_assignment(&self.env, p, &top());
+            }
+            match self.progs[idx].root {
+                Some(root) => {
+                    let name = decl.to_signature().name().clone();
+                    crate::core::rt::trace::with_trace_node(
+                        &mut CompilerTrace(m),
+                        &cls(),
+                        crate::core::rt::trace::default_trace_result,
+                        |_, _| Ok(crate::m!("Analyzing ", name)),
+                        |t| self.interp_code(t.0, idx, root),
+                        true,
+                        "",
+                    )?;
+                }
+                None => self.update_curr_fn_summary(idx, &top()),
+            }
+            if !beq(&current, &self.fun_vals[idx]) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// `inferMain`: each step from empty assignments, until no function's value changes.
+    fn infer_main(&mut self, m: &mut CompilerM<'_>) -> Res<()> {
+        let mut n = 0usize;
+        loop {
+            for p in &mut self.progs {
+                p.assign.iter_mut().for_each(|a| *a = None);
+                p.order.clear();
+            }
+            if !self.infer_step(m)? {
+                return crate::core::rt::trace::trace(&mut CompilerTrace(m), &cls(), || {
+                    crate::m!("Termination after ", n, " steps")
+                });
+            }
+            n += 1;
+        }
+    }
+
+    /// Each declaration's final assignment as FR73's mirror of the `Std.HashMap` Lean builds: the
+    /// last step's variables inserted in the order they entered it, with their final values (an
+    /// insert of a key already there keeps its place, so the buckets are Lean's).
+    fn mirrors(&self) -> Vec<MirrorMap> {
+        self.progs
+            .iter()
+            .map(|p| {
+                let mut mm = MirrorMap::empty();
+                for &v in &p.order {
+                    let val = p.assign[v as usize].clone().expect("an entered variable");
+                    mm.insert(p.vars[v as usize].clone(), val.into_obj());
+                }
+                mm
+            })
+            .collect()
+    }
+}
+
+/// The SCC `decls` compiled for [`EInterp`].
+fn compile_decls(m: &CompilerM<'_>, decls: &[Decl]) -> Vec<EDecl> {
+    decls
+        .iter()
+        .map(|d| {
+            let mut p = EDecl::default();
+            let sig = d.to_signature();
+            p.params = p.var_list(m, sig.params().iter().map(|x| x.fvar_id()));
+            if let DeclValueView::Code { code } = d.value().view() {
+                p.root = Some(p.body(m, code));
+            }
+            p
+        })
+        .collect()
 }
 
 /// `Compiler.elimDeadBranches`.
@@ -1172,12 +1889,11 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
     keyed.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
     let decls: Vec<Decl> = keyed.into_iter().map(|(_, _, d)| d).collect();
     let env = m.inner().env();
-    let mut interp = Interp {
+    let progs = compile_decls(m, &decls);
+    let mut interp = EInterp {
         env,
         decls: &decls,
-        curr_fn_idx: 0,
-        assignments: decls.iter().map(|_| HashMapExt::empty()).collect(),
-        fix: Some(decls.iter().map(|_| MirrorMap::empty()).collect()),
+        progs,
         fun_vals: decls
             .iter()
             .map(|d| {
@@ -1205,8 +1921,8 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
         true,
         "",
     )?;
-    let Interp { fun_vals, fix, .. } = interp;
-    let fix = fix.expect("decl_elim_dead_branches always runs with MirrorMap fixpoint");
+    let fix = interp.mirrors();
+    let EInterp { fun_vals, .. } = interp;
     m.inner_mut().modify_env(|mut env| {
         for (d, v) in decls.iter().zip(fun_vals.iter()) {
             env = crate::compiler::lcnf::elim_dead_branches::entries::add_function_summary(
@@ -1683,7 +2399,6 @@ pub mod interp_entries {
             decls: &decls,
             curr_fn_idx: nat(ctx.curr_fn_idx()),
             assignments: st.assignments().iter().cloned().collect(),
-            fix: None,
             fun_vals: st.fun_vals().iter().cloned().collect(),
         };
         let r = f(&mut it, i.inner_mut());
