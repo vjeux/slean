@@ -60,6 +60,8 @@ static KIND_ELLIPSIS: LeanLazy<Name> =
 static KIND_IDENT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
 static KIND_NUM: LeanLazy<Name> = LeanLazy::new(|| name_of(&["num"]));
 static KIND_STR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["str"]));
+static KIND_QUOTED_NAME: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "quotedName"]));
 
 const MAX_LOWER_DEPTH: u32 = 96;
 const MAX_MACRO_STEPS: u32 = 16;
@@ -94,6 +96,10 @@ enum LoweredTerm {
     },
     StrLit {
         val: LString,
+        info_idx: u32,
+    },
+    QuotedName {
+        name: Name,
         info_idx: u32,
     },
     Hole {
@@ -175,6 +181,10 @@ impl LoweredTerm {
             },
             LoweredTerm::StrLit { val, info_idx } => ElabTerm::StrLit {
                 val: st.intern_str(val.as_str()),
+                info_idx: *info_idx,
+            },
+            LoweredTerm::QuotedName { name, info_idx } => ElabTerm::QuotedName {
+                name: intern_name(st, name),
                 info_idx: *info_idx,
             },
             LoweredTerm::Hole { info_idx } => ElabTerm::Hole {
@@ -827,6 +837,18 @@ fn lower_syntax(
         };
         let info_idx = ctx.info_slot(&cur_stx);
         return Ok(Some(LoweredTerm::StrLit { val, info_idx }));
+    }
+
+    if cur_kind == *KIND_QUOTED_NAME.get() {
+        let Some(name) =
+            slean_init::core_data::init::meta::defs::syntax_is_name_lit_q(&arg_at(&cur_stx, 0))
+                .get()
+                .cloned()
+        else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::QuotedName { name, info_idx }));
     }
 
     if cur_kind == *KIND_IDENT.get() {

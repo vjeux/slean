@@ -72,6 +72,13 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
+    /// Quoted name literal (`` `foo.bar ``), elaborated identically to `Lean.Name.toExprAux`.
+    QuotedName {
+        /// Interned name value.
+        name: NameId,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
     /// Anonymous hole `_` (fresh natural metavariable).
     Hole {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
@@ -406,6 +413,12 @@ fn elab_term_go<C: ArenaCtx>(
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
+        ElabTerm::QuotedName { name, info_idx } => {
+            let e = name_to_expr(chk, *name)?;
+            ensure_has_type(chk, e, expected_ty)?;
+            es.record(*info_idx, e, expected_ty);
+            Ok(e)
+        }
         ElabTerm::Hole { info_idx } => {
             let ty = match expected_ty {
                 Some(et) => et,
@@ -601,6 +614,87 @@ fn elab_term_go<C: ArenaCtx>(
             Ok(e)
         }
     }
+}
+
+/// Builds `Lean.Name.toExprAux n` in the arena (`Lean.Name.mkStr1..8` for 1..=8 pure string
+/// components, else `Lean.Name.str`/`Lean.Name.num`/`Lean.Name.anonymous`), declining if the
+/// required `Lean.Name` constructors are not yet declared in the environment.
+fn name_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId) -> R<ExprId> {
+    use slean_term::{LevelsId, NameView};
+    // Check `isSimple n`: 1..=8 pure string components rooted at `Name.anonymous`.
+    let mut parts: smallvec::SmallVec<[StrId; 8]> = smallvec::SmallVec::new();
+    let mut cur = n;
+    let simple = loop {
+        match chk.st.name_view(cur) {
+            NameView::Anonymous => break !parts.is_empty() && parts.len() <= 8,
+            NameView::Str(pre, s) => {
+                if parts.len() == 8 {
+                    break false;
+                }
+                parts.push(s);
+                cur = pre;
+            }
+            NameView::Num(..) => break false,
+        }
+    };
+    if simple {
+        const MK_STR: [&str; 8] = [
+            "Lean.Name.mkStr1",
+            "Lean.Name.mkStr2",
+            "Lean.Name.mkStr3",
+            "Lean.Name.mkStr4",
+            "Lean.Name.mkStr5",
+            "Lean.Name.mkStr6",
+            "Lean.Name.mkStr7",
+            "Lean.Name.mkStr8",
+        ];
+        let ctor_name = chk.st.mk_name_from_dotted(MK_STR[parts.len() - 1]);
+        if chk.find_or_load_const(ctor_name).is_none() {
+            return decline("name_to_expr: Lean.Name.mkStrN not declared");
+        }
+        let mut e = chk.st.mk_const(ctor_name, LevelsId::EMPTY);
+        for &s in parts.iter().rev() {
+            let s_expr = chk.st.intern_expr(ExprView::Str(s));
+            e = chk.st.mk_app(e, s_expr);
+        }
+        return Ok(e);
+    }
+    let nm_anon = chk.st.mk_name_from_dotted("Lean.Name.anonymous");
+    let nm_str = chk.st.mk_name_from_dotted("Lean.Name.str");
+    let nm_num = chk.st.mk_name_from_dotted("Lean.Name.num");
+    if chk.find_or_load_const(nm_anon).is_none()
+        || chk.find_or_load_const(nm_str).is_none()
+        || chk.find_or_load_const(nm_num).is_none()
+    {
+        return decline("name_to_expr: Lean.Name constructors not declared");
+    }
+    let c_anon = chk.st.mk_const(nm_anon, LevelsId::EMPTY);
+    let c_str = chk.st.mk_const(nm_str, LevelsId::EMPTY);
+    let c_num = chk.st.mk_const(nm_num, LevelsId::EMPTY);
+    fn go<C: ArenaCtx>(
+        chk: &mut Checker<'_, C>,
+        n: NameId,
+        c_anon: ExprId,
+        c_str: ExprId,
+        c_num: ExprId,
+    ) -> ExprId {
+        match chk.st.name_view(n) {
+            NameView::Anonymous => c_anon,
+            NameView::Str(pre, s) => {
+                let p = go(chk, pre, c_anon, c_str, c_num);
+                let s_expr = chk.st.intern_expr(ExprView::Str(s));
+                let f = chk.st.mk_app(c_str, p);
+                chk.st.mk_app(f, s_expr)
+            }
+            NameView::Num(pre, k) => {
+                let p = go(chk, pre, c_anon, c_str, c_num);
+                let k_expr = chk.st.mk_nat_small(k);
+                let f = chk.st.mk_app(c_num, p);
+                chk.st.mk_app(f, k_expr)
+            }
+        }
+    }
+    Ok(go(chk, n, c_anon, c_str, c_num))
 }
 
 /// Builds `Expr.const name ls`, minting fresh universe metavariables when `levels` is `None`.

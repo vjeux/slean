@@ -24,30 +24,47 @@ fn strip_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
 /// The head and arguments of `e` as `match_expr` sees them: `Expr.cleanupAnnotations` of the
 /// term, then of each function part (`appFnCleanup`: a pattern's `succ` is a constant under
 /// metadata, applied).
-fn clean_spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, args: &mut Vec<ExprId>) -> ExprId {
-    let mut e = strip_mdata(chk, e);
-    while let ExprView::App(f, a) = chk.st.expr_view(e) {
-        args.push(a);
-        e = strip_mdata(chk, f);
+#[inline]
+fn clean_spine_small<C: ArenaCtx>(
+    chk: &Checker<'_, C>,
+    mut e: ExprId,
+) -> (ExprId, crate::SpineArgs) {
+    let mut args = crate::SpineArgs::new();
+    loop {
+        match chk.st.expr_view(e) {
+            ExprView::App(f, a) => {
+                args.push(a);
+                e = f;
+            }
+            ExprView::MData(_, x) => e = x,
+            _ => break,
+        }
     }
     args.reverse();
-    e
+    (e, args)
 }
 
-/// The head of `e` as `match_expr` sees it ([`clean_spine`]).
-fn clean_head<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> ExprId {
-    let mut e = strip_mdata(chk, e);
-    while let ExprView::App(f, _) = chk.st.expr_view(e) {
-        e = strip_mdata(chk, f);
+/// The head of `e` as `match_expr` sees it ([`clean_spine_small`]).
+#[inline]
+fn clean_head<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
+    loop {
+        match chk.st.expr_view(e) {
+            ExprView::App(f, _) => e = f,
+            ExprView::MData(_, x) => e = x,
+            _ => return e,
+        }
     }
-    e
 }
 
 /// What `match_expr`/`let_expr` look at (`meta := true`: assigned metavariables instantiated,
 /// metadata dropped): only the head matters to the match, so `e` is instantiated when its head
 /// is an assigned metavariable (the arguments are, when matched in turn).
+#[inline]
 fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let e = strip_mdata(chk, e);
+    if !chk.st.expr(e).has_expr_mvar() {
+        return e;
+    }
     let h = clean_head(chk, e);
     if matches!(chk.st.expr_view(h), ExprView::MVar(_)) && chk.ctx.mctx().value(h).is_some() {
         let e = inst(chk, e);
@@ -57,9 +74,9 @@ fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 }
 
 /// The head constant's name and the arguments when `e` is an application of a constant.
-fn const_app<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, Vec<ExprId>)> {
-    let mut args = Vec::new();
-    let f = clean_spine(chk, e, &mut args);
+#[inline]
+fn const_app<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, crate::SpineArgs)> {
+    let (f, args) = clean_spine_small(chk, e);
     match chk.st.expr_view(f) {
         ExprView::Const(c, _) => Some((c, args)),
         _ => None,
@@ -129,7 +146,7 @@ fn app_of<C: ArenaCtx>(
     e: ExprId,
     dotted: &'static str,
     arity: usize,
-) -> Option<Vec<ExprId>> {
+) -> Option<crate::SpineArgs> {
     let n = name(chk, dotted);
     let e = matched(chk, e);
     let (c, args) = const_app(chk, e)?;
