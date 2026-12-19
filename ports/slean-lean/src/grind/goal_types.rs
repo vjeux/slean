@@ -514,9 +514,7 @@ pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq
 /// `hasSameType a b`.
 #[lean_obj::lean_export("Lean.Meta.Grind.hasSameType", boxed)]
 pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    let ta = infer_type(m, a)?;
-    let tb = infer_type(m, b)?;
-    is_def_eq_d(m, ta, tb)
+    crate::grind::arena_bridge::has_same_type(m, a, b)
 }
 
 /// `pushPropagateUp e`.

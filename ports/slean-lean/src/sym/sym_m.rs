@@ -469,6 +469,9 @@ pub fn get_issues(s: &mut SymM<'_>) -> Res<lean_types::List<MessageData>> {
 /// `isDefEqI s t`: `Meta.isDefEqI`, cached by the terms' addresses.
 #[lean_obj::lean_export("Lean.Meta.Sym.isDefEqI", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn is_def_eq_i(s: &mut SymM<'_>, a: Expr, b: Expr) -> Res<bool> {
+    if a.as_obj().addr() == b.as_obj().addr() {
+        return Ok(true);
+    }
     type Key = lean_types::Prod<ExprPtr, ExprPtr>;
     type DefEqCache = PersistentHashMap<Key, lean_types::Boxed<bool>>;
     let key = Key::new(ExprPtr::mk(a.clone()), ExprPtr::mk(b.clone()));

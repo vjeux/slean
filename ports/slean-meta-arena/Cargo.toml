@@ -11,6 +11,7 @@ num-bigint = { workspace = true }
 num-integer = { workspace = true }
 num-traits = { workspace = true }
 rustc-hash = { workspace = true }
+smallvec = { workspace = true }
 slean-kernel = { path = "../../engines/slean-kernel" }
 slean-term = { path = "../../engines/slean-term" }
 # The Step 3 call corpus (`corpus.rs`, spec 014 FR25): the recorder's JSON lines, the export.
