@@ -1800,7 +1800,7 @@ pub fn main_core(
             let t0 = std::time::Instant::now();
             let r = st::simp(sm, e.clone())?;
             let obj_ns = t0.elapsed().as_nanos() as u64;
-            simp_native::shadow(sm, &e, before, &r, obj_ns);
+            simp_native::shadow(sm, &e, before, &r, obj_ns)?;
             Ok(r)
         })
     })?;
@@ -1845,7 +1845,7 @@ pub fn dsimp_main_core(
             let t0 = std::time::Instant::now();
             let r = st::dsimp(sm, e.clone())?;
             let obj_ns = t0.elapsed().as_nanos() as u64;
-            simp_native::shadow_dsimp(sm, &e, before, &r, obj_ns);
+            simp_native::shadow_dsimp(sm, &e, before, &r, obj_ns)?;
             Ok(r)
         })
     })?;

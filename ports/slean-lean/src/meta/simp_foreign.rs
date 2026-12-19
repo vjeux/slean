@@ -12,6 +12,57 @@ thread_local! {
     /// How many closures the engine is running: their own `Simp.main` calls and Meta questions
     /// are Meta's (the engine's session is in use).
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
+    /// The constant the run declined for, to realize before running the call again ([`want`]).
+    static WANTED: std::cell::RefCell<Option<Realize>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A constant the engine needs where Meta's call realizes it (`realizeConst`), which the
+/// environment does not have yet.
+pub(crate) enum Realize {
+    /// `mkCongrSimpForConst?`'s theorem (`f.congr_simp`), by its reserved name's action.
+    CongrSimp(Name),
+    /// `Match.getEquationsFor`'s equation theorems and splitter of the matcher.
+    MatchEqns(Name),
+}
+
+/// The run declines for `r`: realized by Lean outside the run, where its Meta questions are the
+/// native engines' (inside, the engine's session is in use, so a closure's are Meta's), and the
+/// call is run again ([`super::promote`]); Meta's call realizes it at the point where the engine
+/// met it.
+pub(super) fn want(r: Realize) {
+    WANTED.with(|w| *w.borrow_mut() = Some(r));
+}
+
+/// What the run declined for ([`want`]), taken.
+pub(super) fn take_wanted() -> Option<Realize> {
+    WANTED.with(|w| w.borrow_mut().take())
+}
+
+/// Realizes `r` in `sm`, as Meta's call does (`false`: it threw; Meta's run of the call meets
+/// that again). An interrupt passes on.
+pub(super) fn realize(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    r: &Realize,
+) -> crate::meta::imports::MetaResult<bool> {
+    use crate::simp::runtime::SimpOps as _;
+    lean_obj::except::try_catch_runtime(
+        sm.meta_m(),
+        |m| {
+            match r {
+                Realize::CongrSimp(thm) => {
+                    crate::meta::reserved_name_action::execute_reserved_name_action(
+                        m.inner_mut(),
+                        thm.clone(),
+                    )?
+                }
+                Realize::MatchEqns(matcher) => {
+                    crate::meta_match::match_::match_eqs::get_equations_for_impl(m, matcher)?;
+                }
+            }
+            Ok(true)
+        },
+        |_, _| Ok(false),
+    )
 }
 
 /// Whether a closure the engine handed a term to is running.

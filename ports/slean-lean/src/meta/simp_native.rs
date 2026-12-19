@@ -687,6 +687,8 @@ impl SimpHost for MetaCtx {
         let thm = Name::str(name, lean_obj::LString::new("congr_simp"));
         let env = chk.ctx.env.clone();
         if !crate::env::environment::contains_on_branch(&env, &thm) {
+            // `mkCongrSimpForConst?` realizes it here: the run declines for it.
+            foreign::want(foreign::Realize::CongrSimp(thm));
             return None;
         }
         let ext = crate::lean_globals::lean::meta::congr_theorems::CONGR_KINDS_EXT.get();
@@ -832,6 +834,8 @@ impl SimpHost for MetaCtx {
         let base = crate::core::modifiers::mk_private_name(&env, name.clone());
         let splitter = Name::str(base, lean_obj::LString::new("splitter"));
         if !crate::env::environment::contains_on_branch(&env, &splitter) {
+            // `Match.getEquationsFor` realizes them here: the run declines for them.
+            foreign::want(foreign::Realize::MatchEqns(name));
             return None;
         }
         let ext = crate::lean_globals::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
@@ -1168,8 +1172,8 @@ pub(crate) fn shadow(
     before: Before,
     r: &SimpResult,
     obj_ns: u64,
-) {
-    shadow_at(sm, e, before, r, obj_ns, Entry::Simp);
+) -> crate::meta::imports::MetaResult<()> {
+    shadow_at(sm, e, before, r, obj_ns, Entry::Simp)
 }
 
 /// [`shadow`] for a `Simp.dsimpMain` call: Meta's term `r`.
@@ -1179,9 +1183,9 @@ pub(crate) fn shadow_dsimp(
     before: Before,
     r: &Expr,
     obj_ns: u64,
-) {
+) -> crate::meta::imports::MetaResult<()> {
     let r = crate::simp::types::result_of(r.clone());
-    shadow_at(sm, e, before, &r, obj_ns, Entry::Dsimp);
+    shadow_at(sm, e, before, &r, obj_ns, Entry::Dsimp)
 }
 
 fn shadow_at(
@@ -1191,9 +1195,9 @@ fn shadow_at(
     r: &SimpResult,
     obj_ns: u64,
     entry: Entry,
-) {
+) -> crate::meta::imports::MetaResult<()> {
     if foreign::in_closure() {
-        return;
+        return Ok(());
     }
     // Meta's result read in the metavariable context its run left: what its closures assigned
     // there (a metavariable, a universe level) instantiated, as the engine's answers from them
@@ -1223,14 +1227,40 @@ fn shadow_at(
         Some(Ok(redo)) => Some(redo),
         Some(Err(slean_rt::refs::Leaky)) => {
             skip("a task Meta's run spawned");
-            return;
+            return Ok(());
         }
     };
-    // A leaky rollback is logged and counted by the run; Meta's answer stands.
-    let _ = run(sm, e, before, Mode::Shadow(&r, obj_ns), entry);
+    // A leaky rollback is logged and counted by the run; Meta's answer stands. A constant the
+    // run declined for is realized and the call runs again, as when promoting.
+    let mut before = Some(before);
+    for _ in 0..REALIZE_TRIES {
+        let b = before.take().unwrap_or_else(|| {
+            let mut b = Before::of(sm);
+            drop(b.journal.take());
+            b
+        });
+        match run(sm, e, b, Mode::Shadow(&r, obj_ns), entry) {
+            Ok(Ran::Realize(w)) => match foreign::realize(sm, &w) {
+                Ok(true) => {}
+                Ok(false) => {
+                    skip("a realization that threw");
+                    break;
+                }
+                // Meta's state is put forward before the interrupt passes on.
+                Err(interrupt) => {
+                    if let Some(redo) = redo {
+                        redo.apply();
+                    }
+                    return Err(interrupt);
+                }
+            },
+            _ => break,
+        }
+    }
     if let Some(redo) = redo {
         redo.apply();
     }
+    Ok(())
 }
 
 /// The call a native run answers: `Simp.main`'s `simp e` or `Simp.dsimpMain`'s `dsimp e`.
@@ -1299,19 +1329,40 @@ fn promote_at(
             return Ok(None);
         }
     }
-    let before = Before::of(sm);
-    match run(sm, e, before, Mode::Promote, entry) {
-        Ok(p) => Ok(p),
-        Err(slean_rt::refs::Leaky) => {
-            use crate::simp::runtime::SimpOps as _;
-            crate::meta::imports::throw_error_meta(
-                sm.meta_m(),
-                crate::m!(
-                    "internal error: a native `simp` run declined after a closure it called spawned a task, whose writes cannot be put back (spec 027 FR27)"
-                ),
-            )
+    // A constant the run declined for is realized, as Meta's call realizes it where the engine
+    // met it, and the call runs again.
+    for _ in 0..REALIZE_TRIES {
+        let before = Before::of(sm);
+        match run(sm, e, before, Mode::Promote, entry) {
+            Ok(Ran::Answer(p)) => return Ok(p),
+            Ok(Ran::Realize(w)) => {
+                if !foreign::realize(sm, &w)? {
+                    return Ok(None);
+                }
+            }
+            Err(slean_rt::refs::Leaky) => {
+                use crate::simp::runtime::SimpOps as _;
+                return crate::meta::imports::throw_error_meta(
+                    sm.meta_m(),
+                    crate::m!(
+                        "internal error: a native `simp` run declined after a closure it called spawned a task, whose writes cannot be put back (spec 027 FR27)"
+                    ),
+                );
+            }
         }
     }
+    Ok(None)
+}
+
+/// How many constants a native run of one call may decline for and have realized before Meta
+/// answers the call.
+const REALIZE_TRIES: usize = 32;
+
+/// What a native run gives: its answer (in a promotion, the engine's, if it gave one), or the
+/// constant it declined for, to realize before the call runs again ([`foreign::want`]).
+enum Ran {
+    Answer(Option<Box<Promoted>>),
+    Realize(foreign::Realize),
 }
 
 /// [`apply`] for a `Simp.dsimpMain` call: its term.
@@ -1370,16 +1421,19 @@ pub(crate) fn apply(
 }
 
 /// The native run of `simp e` from `before`, for `mode`: in a promotion, its answer if the engine
-/// gives one. `Leaky` when it declined after a closure it called spawned a task: what that task
-/// wrote could not be put back, so Meta cannot answer from the state it would see.
+/// gives one, or the constant it declined for, to realize. `Leaky` when it declined after a
+/// closure it called spawned a task: what that task wrote could not be put back, so Meta cannot
+/// answer from the state it would see.
 fn run(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
     before: Before,
     mode: Mode<'_>,
     entry: Entry,
-) -> Result<Option<Box<Promoted>>, slean_rt::refs::Leaky> {
+) -> Result<Ran, slean_rt::refs::Leaky> {
     use crate::simp::runtime::SimpOps as _;
+    // What an earlier run declined for and nobody took (a decline the engine went past).
+    let _ = foreign::take_wanted();
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     let methods = sm.methods().clone();
@@ -1412,11 +1466,11 @@ fn run(
     {
         use lean_types::lean::data::options::OptionsApi as _;
         if m.inner().options().has_trace() || m.inner().is_diagnostics_enabled() {
-            return Ok(skip("traces or diagnostics"));
+            return Ok(Ran::Answer(skip("traces or diagnostics")));
         }
     }
     if m.context().custom_can_unfold_predicate_q().get().is_some() {
-        return Ok(skip("a custom canUnfold"));
+        return Ok(Ran::Answer(skip("a custom canUnfold")));
     }
     let cfg = simp_config(ctx.config());
     let simprocs_on = {
@@ -1965,6 +2019,12 @@ fn run(
         }
         return Err(leaky);
     }
+    // A decline for a constant to realize: the caller realizes it and runs the call again.
+    if matches!(out, Out::Declined(_))
+        && let Some(w) = foreign::take_wanted()
+    {
+        return Ok(Ran::Realize(w));
+    }
     let obj_ns = match mode {
         Mode::Shadow(_, ns) => ns,
         Mode::Promote => {
@@ -1977,10 +2037,10 @@ fn run(
                 };
                 with_counts(|c| *c.decline_reasons.entry(why).or_insert(0) += 1);
             }
-            return Ok(match out {
+            return Ok(Ran::Answer(match out {
                 Out::Promoted(p) => Some(p),
                 _ => None,
-            });
+            }));
         }
     };
     if slean_base::debug("simp-shadow-calls") {
@@ -2015,7 +2075,7 @@ fn run(
         Out::Skipped(why) => *c.skipped.entry(why).or_insert(0) += 1,
         Out::Promoted(_) => unreachable!("a compared call"),
     });
-    Ok(None)
+    Ok(Ran::Answer(None))
 }
 
 /// A native answer's terms and effects as Lean's ([`Promoted`]): its result, the cache entries the

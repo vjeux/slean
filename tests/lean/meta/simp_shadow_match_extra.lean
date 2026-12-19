@@ -5,11 +5,10 @@ matcher's equation theorems on an application with more arguments than their lef
 equation theorem applying only under `backward.isDefEq.respectTransparency false` (as in Mathlib's
 Control.Functor.Multivariate). A file elaborated in a child process with `SLEAN_DEBUG=simp-shadow`
 reports no `Simp.main` call whose native result (the expression and the proof) differs from Meta's,
-and none the engine declines but the first, which realizes the matcher's equation theorems (the
-engine runs from the state Meta's call started from, without them, and declines rather than
-realize them): the retry's `mkCongrFun` takes the universe of the matcher's type (`getLevel`:
-`inferType` and `whnfD` at default transparency, under `simpMatchCore`'s `withReducible` too).
-(The reference prints no shadow count.)
+and none the engine declines (the first call's run declines for the matcher's equation theorems,
+which Lean then realizes, and runs again): the retry's `mkCongrFun` takes the universe of the
+matcher's type (`getLevel`: `inferType` and `whnfD` at default transparency, under
+`simpMatchCore`'s `withReducible` too). (The reference prints no shadow count.)
 -/
 
 def dir : System.FilePath := "simp_shadow_match_extra_dir"
@@ -39,13 +38,11 @@ example {n} (α : TV n) {β : Type} (pp : β → Prop) (i : Fin2 n) (x : append1
   simp only [PredLast]
 "
 
-/-- The simp shadow's lines on standard error that report a differing call, or a declined one for
-another reason than equation theorems to realize. -/
+/-- The simp shadow's count on standard error, when it reports a differing or declined call. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    ((l.splitOn "simp-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)) ||
-      ((l.splitOn "simp-shadow declined").length > 1 &&
-        !((l.splitOn "simpMatch's equation theorems").length > 1))
+    (l.splitOn "simp-shadow: ").length > 1 &&
+      !((l.splitOn "differ 0,").length > 1 && (l.splitOn "declined 0,").length > 1)
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir

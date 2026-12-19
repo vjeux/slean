@@ -890,7 +890,7 @@ fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option
 // bypasses the memo (correct, only slower), so `f` should read, not look up.
 
 /// `ConstantInfo.toConstantVal`, borrowed: every `…Val` begins with its `ConstantVal`.
-fn constant_val_ref(c: &ConstantInfo) -> &ConstantVal {
+pub(crate) fn constant_val_ref(c: &ConstantInfo) -> &ConstantVal {
     match c.view() {
         ConstantInfoView::AxiomInfo { val } => val.to_constant_val(),
         ConstantInfoView::DefnInfo { val } => val.to_constant_val(),

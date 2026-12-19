@@ -5502,9 +5502,16 @@ fn continue_session(
         // context starts without them (they come back with `put`), and rebuilding each name for
         // each constant was a fifth of this check.
         let same = prev.locals.iter().all(|(&n, o)| {
+            // The constant's own name, else the session's name for its id: an id of the
+            // session's overlay may be one this checker's overlay does not hold (a new session
+            // drops the overlay's ids).
             let name = match prev.names.get(&n) {
                 Some(name) => name.clone(),
-                None => chk.ctx.name_obj(&chk.st, n),
+                None => {
+                    use lean_types::lean::declaration::ConstantValApi as _;
+                    let c = <lean_types::lean::declaration::ConstantInfo as Value>::cast_ref(o);
+                    crate::env::environment::constant_val_ref(c).name().clone()
+                }
             };
             // `skipRealize`: a reserved name's predicate reads environment extensions, which a
             // realization's environment forbids reading unrecorded; Meta asks none here.
