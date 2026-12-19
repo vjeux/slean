@@ -224,41 +224,13 @@ fn is_supported_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> bool 
 fn is_supported_comm_ring_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> bool {
     is_const_of(chk, ty, "Int", false)
 }
-
-fn is_raw_nat_lit<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
-    matches!(
-        chk.st.expr_view(e),
-        ExprView::NatSmall(_) | ExprView::NatBig(_)
-    )
-}
-
-/// `isNumeral`
-fn is_numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    if is_raw_nat_lit(chk, e) {
-        return true;
-    }
-    if let Some(a) = match_app(chk, e, "OfNat.ofNat", 3, false) {
-        return is_raw_nat_lit(chk, a[1]);
-    }
-    if let Some(a) = match_app(chk, e, "Neg.neg", 3, false) {
-        return match match_app(chk, a[2], "OfNat.ofNat", 3, false) {
-            Some(b) => is_raw_nat_lit(chk, b[1]),
-            None => false,
-        };
-    }
-    false
-}
-
-/// `isLinearTerm? e`: the type of a linear term's operation.
+/// `HMul.hMul` has no `isNumeral` filter yet).
 fn is_linear_term<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
     if let Some(a) = match_app(chk, e, "HAdd.hAdd", 6, false) {
         return is_supported_type(chk, a[0]).then_some(a[0]);
     }
     if let Some(a) = match_app(chk, e, "HMul.hMul", 6, false) {
-        if is_numeral(chk, a[4]) || is_numeral(chk, a[5]) {
-            return is_supported_type(chk, a[0]).then_some(a[0]);
-        }
-        return None;
+        return is_supported_type(chk, a[0]).then_some(a[0]);
     }
     if let Some(a) = match_app(chk, e, "HSub.hSub", 6, false) {
         return is_supported_comm_ring_type(chk, a[0]).then_some(a[0]);

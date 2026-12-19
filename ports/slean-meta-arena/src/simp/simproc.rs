@@ -807,11 +807,13 @@ fn reduce_ite<C: SimpHost>(
         return Ok(Step::Continue(None));
     };
     let pr = get_proof(chk, r)?;
+    // Lean v4.33.1 (`BuiltinSimprocs/Core.lean:16-39`): `ite_eq_left_of_eq_true` was introduced in
+    // v4.34.1; v4.33.1 uses `ite_cond_eq_true` / `ite_cond_eq_false` / `dite_cond_eq_*`.
     let thm = match (dep, truth) {
-        (false, true) => "ite_eq_left_of_eq_true",
-        (false, false) => "ite_eq_right_of_eq_false",
-        (true, true) => "dite_eq_left_of_eq_true",
-        (true, false) => "dite_eq_right_of_eq_false",
+        (false, true) => "ite_cond_eq_true",
+        (false, false) => "ite_cond_eq_false",
+        (true, true) => "dite_cond_eq_true",
+        (true, false) => "dite_cond_eq_false",
     };
     let k = mk_const(chk, thm, &levels);
     let p = chk.st.mk_apps(k, &[alpha, c, i, tb, eb, pr]);
@@ -2369,7 +2371,7 @@ fn level_under<C: SimpHost>(
     r
 }
 
-/// `Grind.simpForall` (Lean v4.34.1 `ForallProp.lean`: `forall_imp_eq_or`, `imp_true_eq`
+/// `Grind.simpForall` (Lean v4.33.1 `ForallProp.lean`: `forall_imp_eq_or`, `imp_true_eq`
 /// guarded by `isProp d`, and `forall_and`; no `forallImpAnd?`).
 fn grind_simp_forall<C: SimpHost>(
     chk: &mut Checker<'_, C>,
