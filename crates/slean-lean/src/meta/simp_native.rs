@@ -125,6 +125,8 @@ pub(crate) struct SimpSeed {
     max_rec_depth: u64,
     /// `tactic.skipAssignedInstances`
     skip_assigned_instances: bool,
+    /// `backward.defeqAttrib.useBackward`
+    use_backward_defeq: bool,
     /// The trees' decoded nodes, by tree and side.
     memos: FxHashMap<(usize, bool), TreeMemo>,
 }
@@ -629,6 +631,10 @@ impl SimpHost for MetaCtx {
         seed(chk).skip_assigned_instances
     }
 
+    fn simp_use_backward_defeq(chk: &mut slean_kernel::Checker<'_, Self>) -> bool {
+        seed(chk).use_backward_defeq
+    }
+
     fn simp_record_decl(chk: &mut slean_kernel::Checker<'_, Self>, n: NameId) {
         use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
         let name = chk.ctx.name_obj(&chk.st, n);
@@ -842,8 +848,8 @@ pub(crate) struct Promoted {
     /// The entries the call added to `Simp.State.cache`, in Lean's order (those under a binder of
     /// the call left out: their variables are never made again, so no later call finds them).
     cache: Vec<(Expr, SimpResult)>,
-    /// The terms the call's `dsimp`s left as they are (`Simp.State.dsimpCache`), likewise.
-    dsimp: Vec<Expr>,
+    /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`, likewise.
+    dsimp: Vec<(Expr, Expr)>,
     /// The theorems and declarations used, in Lean's order (`recordSimpTheorem`).
     used: Vec<Origin>,
     num_steps: u64,
@@ -903,8 +909,8 @@ pub(crate) fn apply(
             c = c.insert(k, r);
         }
         let mut d = st.dsimp_cache().clone();
-        for k in &dsimp {
-            d = crate::simp::dsimp::dsimp_cache_insert(d, k, k);
+        for (k, v) in &dsimp {
+            d = crate::simp::dsimp::dsimp_cache_insert(d, k, v);
         }
         st.with_cache(c.into_obj())
             .with_dsimp_cache(d)
@@ -973,6 +979,11 @@ fn run(
         let opt = crate::lean_globals::lean::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get();
         crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
     };
+    let use_backward_defeq = {
+        use lean_types::lean::data::options::OptionApi as _;
+        let opt = crate::lean_globals::lean::def_eq_attrib::USE_BACKWARD.get();
+        crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
+    };
     let kenv = m.inner().with_state(|s| {
         let base = s
             .env()
@@ -1012,6 +1023,7 @@ fn run(
         congr_none: Vec::new(),
         max_rec_depth,
         skip_assigned_instances,
+        use_backward_defeq,
         memos: FxHashMap::default(),
     }));
     let menv = mctx_new.env.clone();
@@ -1441,11 +1453,13 @@ fn promoted(
         cache.push((ke, crate::simp::types::mk_result(re, rp, r.cache)));
     }
     let mut dsimp = Vec::new();
-    for x in s.dsimp_cached() {
-        if has_local_fvar(chk, x) {
+    for (k, v) in s.dsimp_cached() {
+        if has_local_fvar(chk, k) || has_local_fvar(chk, v) {
             continue;
         }
-        dsimp.push(enc(chk, x, "promotion: a dsimp cache entry")?);
+        let ke = enc(chk, k, "promotion: a dsimp cache entry")?;
+        let ve = enc(chk, v, "promotion: a dsimp cache result")?;
+        dsimp.push((ke, ve));
     }
     let used = {
         let seed = seed(chk);

@@ -71,40 +71,77 @@ pub(super) fn user_simprocs<C: SimpHost>(
     }))))
 }
 
-/// `userPreDSimprocs`/`userPostDSimprocs` (`dsimprocArrayCore`) at `e` in `dsimp`, which the engine
-/// models only where it leaves the term as it is: each array's dsimprocs (a `Simproc` is
-/// `.continue` there: `SimprocEntry.tryD`) run on `e` without their extra arguments, and one that
-/// changes it declines the call (`.done` of the term itself, a value's `isValue`, is no change).
-pub(super) fn dsimprocs_leave<C: SimpHost>(
+/// `userPreDSimprocs`/`userPostDSimprocs` (`dsimprocArrayCore`) at `e` in `dsimp`: each array's
+/// `dsimprocCore` in turn, `.visit`/`.done` answering at once, `.continue` with a term going on
+/// with it.
+pub(super) fn user_dsimprocs<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
     post: bool,
-) -> R<()> {
+) -> R<super::DStep> {
+    use super::DStep;
+    let mut found = false;
+    let mut cur = e;
     for j in 0..C::simproc_array_count(chk) {
         let index_cfg = s.index_cfg;
         let cands = with_cfg(chk, index_cfg, |chk| {
-            C::simproc_candidates(chk, j, !post, e)
+            C::simproc_candidates(chk, j, !post, cur)
         })?;
-        for c in &cands {
-            if c.erased || !c.dsimproc {
-                continue;
+        match dsimproc_core(chk, s, post, &cands, cur)? {
+            DStep::Continue(None) => {}
+            DStep::Continue(Some(e2)) => {
+                cur = e2;
+                found = true;
             }
-            let mut f = e;
-            for _ in 0..c.extra {
-                let ExprView::App(g, _) = chk.st.expr_view(f) else {
-                    return decline("simp: a dsimproc's extra arguments");
-                };
-                f = g;
-            }
-            match run(chk, s, c.name, f, true)? {
-                Step::Continue(None) => {}
-                Step::Done(r) if r.expr == f && r.proof.is_none() => return Ok(()),
-                _ => return decline("simp: dsimp with a dsimproc that rewrites"),
-            }
+            step => return Ok(step),
         }
     }
-    Ok(())
+    Ok(DStep::Continue(found.then_some(cur)))
+}
+
+/// `dsimprocCore post s erased e`: the first candidate (not erased) whose `tryD` does anything
+/// answers, recorded as used (`recordSimpTheorem (.decl declName post)`). A `Simproc` is
+/// `.continue` there (`SimprocEntry.tryD`); a `DSimproc` runs without the extra arguments, which
+/// its answer gets back (`DStep.addExtraArgs`).
+fn dsimproc_core<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    post: bool,
+    cands: &[SimprocCand],
+    e: ExprId,
+) -> R<super::DStep> {
+    use super::DStep;
+    for c in cands {
+        if c.erased || !c.dsimproc {
+            continue;
+        }
+        let mut f = e;
+        let mut extra = Vec::with_capacity(c.extra as usize);
+        for _ in 0..c.extra {
+            let ExprView::App(g, a) = chk.st.expr_view(f) else {
+                return decline("simp: a dsimproc's extra arguments");
+            };
+            extra.push(a);
+            f = g;
+        }
+        extra.reverse();
+        let of = |chk: &mut Checker<'_, C>, r: Res| -> R<ExprId> {
+            if r.proof.is_some() {
+                return decline("simp: a dsimproc with a proof");
+            }
+            Ok(chk.st.mk_apps(r.expr, &extra))
+        };
+        let step = match run(chk, s, c.name, f, true)? {
+            Step::Continue(None) => continue,
+            Step::Continue(Some(r)) => DStep::Continue(Some(of(chk, r)?)),
+            Step::Visit(r) => DStep::Visit(of(chk, r)?),
+            Step::Done(r) => DStep::Done(of(chk, r)?),
+        };
+        C::simp_record_simproc(chk, c.name, post);
+        return Ok(step);
+    }
+    Ok(DStep::Continue(None))
 }
 
 /// `simprocCore post s erased e`: the first candidate (not erased) that does anything answers,

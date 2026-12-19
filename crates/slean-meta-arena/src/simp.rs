@@ -15,7 +15,7 @@
 
 use crate::synth::SynthHost;
 use crate::{ArenaCtx, Config, Transparency, decline, inst};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use slean_kernel::{Checker, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 
@@ -137,6 +137,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     fn simp_synth_instance(chk: &mut Checker<'_, Self>, ty: ExprId) -> R<Option<ExprId>>;
     /// `tactic.skipAssignedInstances`
     fn simp_skip_assigned_instances(chk: &mut Checker<'_, Self>) -> bool;
+    /// `backward.defeqAttrib.useBackward`: `dsimp` rewrites with `[backward_defeq]` theorems too.
+    fn simp_use_backward_defeq(chk: &mut Checker<'_, Self>) -> bool;
 
     /// Whether tree `i`'s erased set holds `o`.
     fn simp_erased(chk: &mut Checker<'_, Self>, i: usize, o: OriginRef) -> bool;
@@ -252,8 +254,10 @@ pub struct Simp {
     pub cache_order: Vec<ExprId>,
     /// `numSteps`
     pub num_steps: u64,
-    /// The terms `dsimp` left as they are (`Simp.State.dsimpCache`, which maps them to themselves).
-    dsimp_cache: FxHashSet<ExprId>,
+    /// `Simp.State.dsimpCache`: each term the call's `dsimp`s visited, and its result.
+    dsimp_cache: FxHashMap<ExprId, ExprId>,
+    /// The caches the running `dsimp`s work on (`withInDSimpWithCache`), the innermost last.
+    dsimp_work: Vec<FxHashMap<ExprId, ExprId>>,
     /// [`eqv_key`]'s answers.
     eqv_keys: FxHashMap<ExprId, ExprId>,
     /// The methods' discharger is `dischargeDefault?` (another one is never run natively).
@@ -271,9 +275,9 @@ pub struct Simp {
 }
 
 impl Simp {
-    /// The terms the call's `dsimp`s left as they are (`Simp.State.dsimpCache`'s entries).
-    pub fn dsimp_cached(&self) -> Vec<ExprId> {
-        self.dsimp_cache.iter().copied().collect()
+    /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`.
+    pub fn dsimp_cached(&self) -> Vec<(ExprId, ExprId)> {
+        self.dsimp_cache.iter().map(|(&k, &v)| (k, v)).collect()
     }
 
     /// A call with `cfg`, its metavariable and index configurations, and the state's step count.
@@ -285,7 +289,8 @@ impl Simp {
             cache: FxHashMap::default(),
             cache_order: Vec::new(),
             num_steps,
-            dsimp_cache: FxHashSet::default(),
+            dsimp_cache: FxHashMap::default(),
+            dsimp_work: Vec::new(),
             eqv_keys: FxHashMap::default(),
             default_discharge: true,
             well_behaved_discharge: true,
@@ -1027,143 +1032,229 @@ fn is_proof<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
     }
 }
 
-/// `dsimp e` (`dsimpImpl`, Lean/Meta/Tactic/Simp/Main.lean) where it leaves `e` as it is: no
-/// `rfl` theorem or `dsimproc` candidate at any subterm it visits, which `dsimpReduce` leaves;
-/// declined otherwise, and under `let`.
+/// A `DSimproc`'s answer (`DStep`): done, visit the new term, or go on (with a new term).
+#[derive(Clone, Copy)]
+pub(crate) enum DStep {
+    Done(ExprId),
+    Visit(ExprId),
+    Continue(Option<ExprId>),
+}
+
+/// `dandThen f g` at `e`: `g` after `f`'s `.continue`, on its term.
+fn dand_then<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    first: DStep,
+    e: ExprId,
+    g: impl FnOnce(&mut Checker<'_, C>, &mut Simp, ExprId) -> R<DStep>,
+) -> R<DStep> {
+    match first {
+        DStep::Continue(None) => g(chk, s, e),
+        DStep::Continue(Some(e2)) => g(chk, s, e2),
+        other => Ok(other),
+    }
+}
+
+/// `dsimp e` (`dsimpImpl`, Lean/Meta/Tactic/Simp/Main.lean): `transformWithCache` over the
+/// state's `dsimpCache` with `dsimp`'s `pre` and `post`, in `dsimp` mode (`withInDSimp`).
 fn dsimp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
     if !s.cfg.dsimp {
         return Ok(e);
     }
-    dsimp_visit(chk, s, e)?;
-    Ok(e)
+    // `withInDSimpWithCache`: the transform works on the state's cache, which it takes (a `dsimp`
+    // nested in this one starts from an empty one), and the state gets its final cache back.
+    let work = std::mem::take(&mut s.dsimp_cache);
+    s.dsimp_work.push(work);
+    let r = dsimp_visit(chk, s, e);
+    s.dsimp_cache = s.dsimp_work.pop().unwrap_or_default();
+    r
 }
 
-/// `transformWithCache`'s `visit` (Lean/Meta/Transform.lean) with `dsimp`'s `pre`
-/// (`dpre >> doNotVisitOfNat >> doNotVisitOfScientific >> doNotVisitCharLit >> doNotVisitProofs`)
-/// and `post` (`dpost >> dsimpReduce`), on a term each leaves.
-fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<()> {
-    if s.dsimp_cache.contains(&e) {
-        return Ok(());
+/// `transformWithCache`'s `visit` (Lean/Meta/Transform.lean): the cache, `withIncRecDepth`,
+/// `checkSystem`, `pre`, the term's parts (`skipInstances := !cfg.instances`), `post`.
+fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
+    if let Some(&r) = s.dsimp_work.last().and_then(|c| c.get(&e)) {
+        return Ok(r);
     }
-    C::simp_check_system(chk)?;
-    dsimp_no_rewrite(chk, s, e, false)?;
-    // `doNotVisit isOfNatNatLit ``OfNat.ofNat` and the like: `dpost e`, then done.
-    let lit = if is_of_nat_nat_lit(chk, e) {
-        Some("OfNat.ofNat")
-    } else if is_of_scientific_lit(chk, e) {
-        Some("OfScientific.ofScientific")
-    } else if is_char_lit(chk, e) {
-        Some("Char.ofNat")
-    } else {
-        None
-    };
-    if let Some(n) = lit {
-        let n = name(chk, n);
-        if C::simp_decl_to_unfold(chk, n) {
-            return decline("simp: dsimp of a literal whose function unfolds");
-        }
-        dsimp_no_rewrite(chk, s, e, true)?;
-        s.dsimp_cache.insert(e);
-        return Ok(());
-    }
-    // `doNotVisitProofs` (`backward.dsimp.proofs` off).
-    if is_proof(chk, e)? {
-        s.dsimp_cache.insert(e);
-        return Ok(());
-    }
-    match chk.st.expr_view(e) {
-        ExprView::App(..) => {
-            let (f, args) = spine(chk, e);
-            dsimp_visit(chk, s, f)?;
-            // `skipInstances := !cfg.instances`: `getFunInfoNArgs f args.size`.
-            let skip = !s.cfg.instances;
-            let infos = if skip {
-                Some(crate::funinfo::fun_info(chk, f, args.len())?)
-            } else {
-                None
-            };
-            for (i, &a) in args.iter().enumerate() {
-                if infos
-                    .as_ref()
-                    .is_some_and(|p| p.get(i).is_some_and(|p| p.is_instance))
-                {
-                    continue;
+    let r = with_inc_rec_depth(chk, s, |chk, s| {
+        C::simp_check_system(chk)?;
+        match dsimp_pre(chk, s, e)? {
+            DStep::Done(e2) => Ok(e2),
+            DStep::Visit(e2) => dsimp_visit(chk, s, e2),
+            DStep::Continue(e2) => {
+                let e = e2.unwrap_or(e);
+                match chk.st.expr_view(e) {
+                    ExprView::Pi(..) | ExprView::Lam(..) => dsimp_visit_binders(chk, s, e),
+                    ExprView::Let(..) => decline("simp: dsimp under a let"),
+                    ExprView::App(..) => {
+                        let (f, args) = spine(chk, e);
+                        let f2 = dsimp_visit(chk, s, f)?;
+                        let infos = if s.cfg.instances {
+                            None
+                        } else {
+                            Some(crate::funinfo::fun_info(chk, f2, args.len())?)
+                        };
+                        let mut args2 = Vec::with_capacity(args.len());
+                        for (i, &a) in args.iter().enumerate() {
+                            let inst = infos
+                                .as_ref()
+                                .is_some_and(|p| p.get(i).is_some_and(|p| p.is_instance));
+                            args2.push(if inst { a } else { dsimp_visit(chk, s, a)? });
+                        }
+                        let e2 = chk.st.mk_apps(f2, &args2);
+                        dsimp_visit_post(chk, s, e2)
+                    }
+                    // `e.updateMData! (← visit b)`, `e.updateProj! (← visit b)`
+                    ExprView::MData(m, b) => {
+                        let b2 = dsimp_visit(chk, s, b)?;
+                        let e2 = if b2 == b { e } else { chk.st.mk_mdata(m, b2) };
+                        dsimp_visit_post(chk, s, e2)
+                    }
+                    ExprView::Proj(n, i, b) => {
+                        let b2 = dsimp_visit(chk, s, b)?;
+                        let e2 = if b2 == b { e } else { chk.st.mk_proj(n, i, b2) };
+                        dsimp_visit_post(chk, s, e2)
+                    }
+                    _ => dsimp_visit_post(chk, s, e),
                 }
-                dsimp_visit(chk, s, a)?;
             }
         }
-        // `visitForall`/`visitLambda`: each domain visited, then a variable for it
-        // (`withLocalDecl`: `mkFreshFVarId`, and `withNewFVar`'s `isClass?`), then the body.
-        ExprView::Pi(..) | ExprView::Lam(..) => {
-            let pi = matches!(chk.st.expr_view(e), ExprView::Pi(..));
-            let open = chk.ctx.mctx().open_locals.len();
-            let r = (|| {
-                let mut t = e;
-                loop {
-                    let (name, d, b, bi) = match chk.st.expr_view(t) {
-                        ExprView::Pi(n, d, b, bi) if pi => (n, d, b, bi),
-                        ExprView::Lam(n, d, b, bi) if !pi => (n, d, b, bi),
-                        _ => break,
-                    };
-                    dsimp_visit(chk, s, d)?;
-                    chk.ctx.mctx_mut().skip_name();
-                    let x = chk.mk_local_decl(name, d, bi);
-                    let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-                    chk.ctx.mctx_mut().open_locals.push(c);
-                    crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
-                    t = chk.instantiate_body(b, x);
-                }
-                dsimp_visit(chk, s, t)
-            })();
-            chk.ctx.mctx_mut().open_locals.truncate(open);
-            r?;
-        }
-        // `e.updateMData! (← visit b)`, `e.updateProj! (← visit b)`
-        ExprView::MData(_, b) | ExprView::Proj(_, _, b) => dsimp_visit(chk, s, b)?,
-        // A metavariable is a leaf too (`| _ => visitPost e`): `dsimpReduce` instantiates an
-        // assigned one.
-        ExprView::Sort(_)
-        | ExprView::Const(..)
-        | ExprView::FVar(_)
-        | ExprView::MVar(_)
-        | ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
-        | ExprView::Str(_) => {}
-        // `visitLet`, then `dsimpReduce`'s `zeta`: `dsimp` would change the term.
-        _ => return decline("simp: dsimp under a let"),
+    })?;
+    if let Some(c) = s.dsimp_work.last_mut() {
+        c.insert(e, r);
     }
-    dsimp_no_rewrite(chk, s, e, true)?;
-    // `dsimpReduce`
-    let r = reduce(chk, s, e)?;
-    if r != e {
-        return decline("simp: dsimp reduces");
-    }
-    if matches!(chk.st.expr_view(e), ExprView::FVar(_)) && reduce_fvar(chk, s, e)? != e {
-        return decline("simp: dsimp unfolds a variable");
-    }
-    s.dsimp_cache.insert(e);
-    Ok(())
+    Ok(r)
 }
 
-/// `drewritePre`/`drewritePost` and `userPreDSimprocs`/`userPostDSimprocs` (Rewrite.lean) at
-/// `e`: declined when an `rfl` theorem or a simproc could rewrite it.
-fn dsimp_no_rewrite<C: SimpHost>(
+/// `visitForall`/`visitLambda`: each domain visited, then a variable of it (`withLocalDecl`:
+/// `mkFreshFVarId`, and `withNewFVar`'s `isClass?`), then the body, abstracted again
+/// (`mkForallFVars`/`mkLambdaFVars`) for `post`.
+fn dsimp_visit_binders<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+) -> R<ExprId> {
+    let pi = matches!(chk.st.expr_view(e), ExprView::Pi(..));
+    let open = chk.ctx.mctx().open_locals.len();
+    let r = (|| {
+        let mut t = e;
+        let mut xs = Vec::new();
+        loop {
+            let (name, d, b, bi) = match chk.st.expr_view(t) {
+                ExprView::Pi(n, d, b, bi) if pi => (n, d, b, bi),
+                ExprView::Lam(n, d, b, bi) if !pi => (n, d, b, bi),
+                _ => break,
+            };
+            let d2 = dsimp_visit(chk, s, d)?;
+            chk.ctx.mctx_mut().skip_name();
+            let x = chk.mk_local_decl(name, d2, bi);
+            let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+            chk.ctx.mctx_mut().open_locals.push(c);
+            crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+            xs.push(x);
+            t = chk.instantiate_body(b, x);
+        }
+        let body = dsimp_visit(chk, s, t)?;
+        if pi {
+            crate::synth::mk_forall_fvars(chk, &xs, body)
+        } else {
+            crate::synth::mk_lambda_fvars(chk, &xs, body, false)
+        }
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    let e2 = r?;
+    dsimp_visit_post(chk, s, e2)
+}
+
+/// `visitPost e`
+fn dsimp_visit_post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
+    match dsimp_post(chk, s, e)? {
+        DStep::Done(e2) => Ok(e2),
+        DStep::Visit(e2) => dsimp_visit(chk, s, e2),
+        DStep::Continue(e2) => Ok(e2.unwrap_or(e)),
+    }
+}
+
+/// `dpreDefault s >> doNotVisitOfNat >> doNotVisitOfScientific >> doNotVisitCharLit >>
+/// doNotVisitProofs`
+fn dsimp_pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<DStep> {
+    let r = dsimp_dpre_post(chk, s, e, false)?;
+    let r = dand_then(chk, s, r, e, |chk, s, e| {
+        dsimp_do_not_visit(chk, s, e, is_of_nat_nat_lit, "OfNat.ofNat")
+    })?;
+    let r = dand_then(chk, s, r, e, |chk, s, e| {
+        dsimp_do_not_visit(chk, s, e, is_of_scientific_lit, "OfScientific.ofScientific")
+    })?;
+    let r = dand_then(chk, s, r, e, |chk, s, e| {
+        dsimp_do_not_visit(chk, s, e, is_char_lit, "Char.ofNat")
+    })?;
+    dand_then(chk, s, r, e, |chk, _s, e| {
+        // `doNotVisitProofs` (`backward.dsimp.proofs` off).
+        Ok(if is_proof(chk, e)? {
+            DStep::Done(e)
+        } else {
+            DStep::Continue(Some(e))
+        })
+    })
+}
+
+/// `dpostDefault s >> dsimpReduce`
+fn dsimp_post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<DStep> {
+    let r = dsimp_dpre_post(chk, s, e, true)?;
+    dand_then(chk, s, r, e, |chk, s, e| {
+        // `dsimpReduce`
+        let mut e2 = reduce(chk, s, e)?;
+        if matches!(chk.st.expr_view(e2), ExprView::FVar(_)) {
+            e2 = reduce_fvar(chk, s, e2)?;
+        }
+        Ok(if e2 != e {
+            DStep::Visit(e2)
+        } else {
+            DStep::Done(e)
+        })
+    })
+}
+
+/// `dpreDefault s` / `dpostDefault s`: `drewritePre`/`drewritePost` (an `rfl` theorem's rewrite,
+/// `.visit`), then `userPreDSimprocs`/`userPostDSimprocs`.
+fn dsimp_dpre_post<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
     post: bool,
-) -> R<()> {
-    let index_cfg = s.index_cfg;
+) -> R<DStep> {
+    let mut first = DStep::Continue(None);
     for i in 0..C::simp_tree_count(chk) {
-        let candidates = with_cfg(chk, index_cfg, |chk| C::simp_candidates(chk, i, post, e))?;
-        for (t, _) in candidates {
-            let thm = C::simp_thm(chk, t)?;
-            if thm.rfl && !C::simp_erased(chk, i, thm.origin) {
-                return decline("simp: dsimp with an rfl theorem");
-            }
+        if let Some(r) = rewrite(chk, s, e, i, post, true)? {
+            first = DStep::Visit(r.expr);
+            break;
         }
     }
-    simproc::dsimprocs_leave(chk, s, e, post)
+    dand_then(chk, s, first, e, |chk, s, e| {
+        simproc::user_dsimprocs(chk, s, e, post)
+    })
+}
+
+/// `doNotVisit pred declName`: a literal is not visited (`dpost e`, `.done` when it continues),
+/// unless its function is to unfold.
+fn dsimp_do_not_visit<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    pred: fn(&mut Checker<'_, C>, ExprId) -> bool,
+    decl: &'static str,
+) -> R<DStep> {
+    if !pred(chk, e) {
+        return Ok(DStep::Continue(Some(e)));
+    }
+    let n = name(chk, decl);
+    if C::simp_decl_to_unfold(chk, n) {
+        return Ok(DStep::Continue(Some(e)));
+    }
+    Ok(match dsimp_dpre_post(chk, s, e, true)? {
+        DStep::Continue(None) => DStep::Done(e),
+        r => r,
+    })
 }
 
 /// `cacheResult e cfg r`
@@ -2361,7 +2452,7 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
     // `rewritePre`
     let n = C::simp_tree_count(chk);
     for i in 0..n {
-        if let Some(r) = rewrite(chk, s, e, i, false)? {
+        if let Some(r) = rewrite(chk, s, e, i, false, false)? {
             return Ok(Step::Visit(r));
         }
     }
@@ -2377,7 +2468,7 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
 fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     let n = C::simp_tree_count(chk);
     for i in 0..n {
-        if let Some(r) = rewrite(chk, s, e, i, true)? {
+        if let Some(r) = rewrite(chk, s, e, i, true, false)? {
             return Ok(Step::Visit(r));
         }
     }
@@ -2433,6 +2524,7 @@ fn rewrite<C: SimpHost>(
     e: ExprId,
     i: usize,
     post: bool,
+    rfl_only: bool,
 ) -> R<Option<Res>> {
     let index_cfg = s.index_cfg;
     let candidates = with_cfg(chk, index_cfg, |chk| C::simp_candidates(chk, i, post, e))?;
@@ -2454,6 +2546,10 @@ fn rewrite<C: SimpHost>(
     for (thm, extra) in cands {
         C::simp_check_system(chk)?;
         if C::simp_erased(chk, i, thm.origin) {
+            continue;
+        }
+        // `rflOnly`: only `rfl` theorems (and `[backward_defeq]` ones under `useBackward`).
+        if rfl_only && !(thm.rfl || (thm.backward_rfl && C::simp_use_backward_defeq(chk))) {
             continue;
         }
         if let Some(r) = try_theorem_with_extra_args(chk, s, e, &thm, extra as usize)? {
