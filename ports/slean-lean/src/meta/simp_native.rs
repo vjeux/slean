@@ -123,6 +123,9 @@ pub(crate) struct SimpSeed {
     thm_index: FxHashMap<usize, u32>,
     /// [`SimpHost::simp_thm`]'s answers, by theorem.
     thm_data: FxHashMap<u32, SimpThm>,
+    /// [`SimpHost::simp_thm_proof`]'s answers, by theorem: a theorem the engine rewrites with
+    /// again and again is decoded once.
+    thm_proofs: FxHashMap<u32, ExprId>,
     /// The question's free variables (`MetaCtx::fvar_objs`, the first `fvar_indexed` of them) by
     /// their names' hashes, for [`decode_proof`].
     fvar_index: FxHashMap<u64, Vec<u32>>,
@@ -343,10 +346,27 @@ fn decode_level(
 
 /// A theorem's proof: a term over constants (at universe parameters), the question's free
 /// variables, sorts, literals, binders and projections; metavariables, `let` and metadata are
-/// declined.
+/// declined. Each object is decoded once (`memo`, by address: `p` keeps them alive), so a proof
+/// that shares its subterms costs its graph, not its tree (one of FLT's `AdeleRing` took
+/// 33,000 visits a decoding).
 fn decode_proof(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     p: &Expr,
+    memo: &mut FxHashMap<usize, ExprId>,
+) -> slean_kernel::R<ExprId> {
+    if let Some(&e) = memo.get(&p.as_obj().addr()) {
+        return Ok(e);
+    }
+    let e = decode_proof_node(chk, p, memo)?;
+    memo.insert(p.as_obj().addr(), e);
+    Ok(e)
+}
+
+/// [`decode_proof`] of `p`'s own node, its children through the memo.
+fn decode_proof_node(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    p: &Expr,
+    memo: &mut FxHashMap<usize, ExprId>,
 ) -> slean_kernel::R<ExprId> {
     use lean_types::lean::expr::BinderInfo as L;
     use slean_term::BinderInfo as B;
@@ -385,7 +405,10 @@ fn decode_proof(
             }
         }
         ExprView::App { r#fn, arg } => {
-            let (f, a) = (decode_proof(chk, r#fn)?, decode_proof(chk, arg)?);
+            let (f, a) = (
+                decode_proof(chk, r#fn, memo)?,
+                decode_proof(chk, arg, memo)?,
+            );
             chk.st.mk_app(f, a)
         }
         ExprView::Lam {
@@ -395,7 +418,10 @@ fn decode_proof(
             binder_info,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let (t, b) = (decode_proof(chk, binder_type)?, decode_proof(chk, body)?);
+            let (t, b) = (
+                decode_proof(chk, binder_type, memo)?,
+                decode_proof(chk, body, memo)?,
+            );
             chk.st.mk_lam(n, t, b, bi(&binder_info))
         }
         ExprView::ForallE {
@@ -405,7 +431,10 @@ fn decode_proof(
             binder_info,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let (t, b) = (decode_proof(chk, binder_type)?, decode_proof(chk, body)?);
+            let (t, b) = (
+                decode_proof(chk, binder_type, memo)?,
+                decode_proof(chk, body, memo)?,
+            );
             chk.st.mk_pi(n, t, b, bi(&binder_info))
         }
         ExprView::Lit { a0 } => match a0.view() {
@@ -425,7 +454,7 @@ fn decode_proof(
             let Some(i) = idx.to_u64() else {
                 return slean_meta_arena::decline("simp: a theorem's proof term");
             };
-            let b = decode_proof(chk, r#struct)?;
+            let b = decode_proof(chk, r#struct, memo)?;
             chk.st.mk_proj(n, i as u32, b)
         }
         _ => return slean_meta_arena::decline("simp: a theorem's proof term"),
@@ -559,8 +588,12 @@ impl SimpHost for MetaCtx {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         t: ThmRef,
     ) -> slean_kernel::R<ExprId> {
+        if let Some(&p) = seed(chk).thm_proofs.get(&t.0) {
+            return Ok(p);
+        }
         let thm = seed(chk).thms[t.0 as usize].clone();
-        if let Ok(p) = decode_proof(chk, thm.proof()) {
+        if let Ok(p) = decode_proof(chk, thm.proof(), &mut FxHashMap::default()) {
+            seed(chk).thm_proofs.insert(t.0, p);
             return Ok(p);
         }
         // Metavariables, universe metavariables or metadata: the question's decoder, lent to the
@@ -579,7 +612,10 @@ impl SimpHost for MetaCtx {
             l.dec = Some(dec);
         }
         match p {
-            Some(p) => Ok(p),
+            Some(p) => {
+                seed(chk).thm_proofs.insert(t.0, p);
+                Ok(p)
+            }
             None => slean_meta_arena::decline("simp: a theorem's proof term"),
         }
     }
@@ -1413,6 +1449,7 @@ fn run(
         thms: Vec::new(),
         thm_index: FxHashMap::default(),
         thm_data: FxHashMap::default(),
+        thm_proofs: FxHashMap::default(),
         fvar_index: FxHashMap::default(),
         fvar_indexed: 0,
         origins: Vec::new(),
