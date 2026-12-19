@@ -247,7 +247,13 @@ fn need<T>(p: &P<'_>, v: Option<T>, what: &str) -> JResult<T> {
 }
 
 fn u64_list(p: &mut P<'_>) -> JResult<Vec<u64>> {
-    let mut v = Vec::new();
+    // An empty list allocates nothing; the others (level parameters, a block's names: a few
+    // ids) get room for four at once rather than growing one id at a time.
+    let mut v = if p.peek_after(b'[') == Some(b']') {
+        Vec::new()
+    } else {
+        Vec::with_capacity(4)
+    };
     p.u64_array(&mut v)?;
     Ok(v)
 }

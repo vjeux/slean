@@ -257,7 +257,12 @@ fn run() {
         }
     }
     match report.result {
-        Ok(()) => println!("accepted {} declarations", export.decls.len()),
+        // The process ends here, without dropping the export and the report: freeing Mathlib's
+        // 722 K declarations and the store's blocks one by one took 0.4 G instructions.
+        Ok(()) => {
+            println!("accepted {} declarations", export.decls.len());
+            std::process::exit(0);
+        }
         Err(e) => match e.error.failure {
             crate::Failure::Reject => {
                 println!("rejected: declaration #{} {e}", e.decl);
