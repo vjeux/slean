@@ -3125,39 +3125,42 @@ pub fn start_loading_references(
                 );
             use lean_types::init::system::file_path::FilePathApi as _;
             let mut visited_paths = std::collections::HashSet::<std::path::PathBuf>::new();
-            for path in crate::data::util::path::find_all_with_ext(
+            let paths = crate::data::util::path::find_all_with_ext(
                 &olean_search_path,
                 LString::new("ilean"),
-            )?
-            .iter()
-            {
-                let loaded: Result<(), IoError> = (|| {
-                    if false {
-                        // `FS.realPath` failing is a load error like any other: skipped.
-                        let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
-                            return Ok(());
-                        };
-                        if !visited_paths.insert(real) {
-                            return Ok(());
+            )?;
+            // spec 042 FR5: each module's source looked up once for the whole load.
+            let src = crate::data::util::path::get_src_search_path()?;
+            crate::data::util::path::with_source_lookups(src, || {
+                for path in paths.iter() {
+                    let loaded: Result<(), IoError> = (|| {
+                        if false {
+                            // `FS.realPath` failing is a load error like any other: skipped.
+                            let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
+                                return Ok(());
+                            };
+                            if !visited_paths.insert(real) {
+                                return Ok(());
+                            }
                         }
-                    }
-                    let ilean = crate::server::server::references::ilean_load(path)?;
-                    atomically(rd_mutex.get(), |r| {
-                        let rd = r.get();
-                        let refs = rd.references().clone();
-                        let rd = rd.with_references(references_empty());
-                        let refs = crate::server::server::references::references_add_ilean(
-                            refs,
-                            path.clone(),
-                            ilean,
-                        )?;
-                        r.set(rd.with_references(refs));
-                        Ok(())
-                    })
-                })();
-                // A race with the build system, for example: not fatal.
-                let _ = loaded;
-            }
+                        let ilean = crate::server::server::references::ilean_load(path)?;
+                        atomically(rd_mutex.get(), |r| {
+                            let rd = r.get();
+                            let refs = rd.references().clone();
+                            let rd = rd.with_references(references_empty());
+                            let refs = crate::server::server::references::references_add_ilean(
+                                refs,
+                                path.clone(),
+                                ilean,
+                            )?;
+                            r.set(rd.with_references(refs));
+                            Ok(())
+                        })
+                    })();
+                    // A race with the build system, for example: not fatal.
+                    let _ = loaded;
+                }
+            });
             Ok(Obj::boxed(0))
         })();
         lean_obj::closure::est_out(r.map_err(Value::into_obj))
