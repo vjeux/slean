@@ -1946,13 +1946,26 @@ pub(crate) fn register_segment(seg: usize) {
 }
 
 /// slean-rt's heap as Rust's global allocator, for binaries whose runtime is slean-rt: blocks of
-/// up to `MEDIUM_MAX` bytes aligned to at most 8 come from the runtime's heap, without counting
+/// up to `MEDIUM_MAX` bytes aligned to at most 16 come from the runtime's heap, without counting
 /// heartbeats (Lean counts only its own objects); larger or more aligned ones from the C library.
 pub struct RustAlloc;
 
+/// spec 010 FR52: whether a block of `size` bytes aligned to `align` comes from the heap: up to
+/// `MEDIUM_MAX` bytes aligned to at most 16. Hash tables are 16-aligned (hashbrown's 16-byte
+/// control groups), as are 128-bit integers: sent to the C library, whose arenas are few
+/// (`glibc-arena-max`, spec 010 FR38), every thread's tables serialized on their locks.
 #[inline(always)]
 fn from_heap(size: usize, align: usize) -> bool {
-    align <= 8 && size <= MEDIUM_MAX
+    align <= 16 && size <= MEDIUM_MAX
+}
+
+/// The size class a heap block of `size` bytes aligned to `align` is taken from: a 16-aligned
+/// block's size rounded up to a multiple of 16, whose class's blocks are all 16-aligned (a page's
+/// blocks start at its start, 256-aligned, and lie a class size apart: the sizes of 16 to 1024
+/// bytes in steps of 8, then multiples of 128).
+#[inline(always)]
+fn heap_size(size: usize, align: usize) -> usize {
+    if align > 8 { (size + 15) & !15 } else { size }
 }
 
 #[cfg(windows)]
@@ -1979,7 +1992,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
         // SAFETY: as the impl states.
         unsafe {
             if from_heap(l.size(), l.align()) {
-                alloc_block(l.size())
+                alloc_block(heap_size(l.size(), l.align()))
             } else {
                 #[cfg(unix)]
                 let p = {
@@ -2085,6 +2098,70 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether `p` lies in one of this allocator's segments (the registry, walked under its lock;
+    /// `p` itself is not read).
+    fn in_segment(p: *mut u8) -> bool {
+        let head = SEGMENTS.lock();
+        let want = p as usize & !(SEG_SIZE - 1);
+        let mut seg = head.get() as *mut Segment;
+        while !seg.is_null() {
+            if seg as usize == want {
+                return true;
+            }
+            // SAFETY: I1: the registry, walked under its lock, links live segments only.
+            seg = unsafe { (*seg).registered_next };
+        }
+        false
+    }
+
+    /// spec 010 FR52: Rust's 16-aligned blocks (hash tables', 128-bit integers') of up to
+    /// `MEDIUM_MAX` bytes come from the heap, 16-aligned, in each size class; more aligned or larger
+    /// ones from the C library; a block that grows past `MEDIUM_MAX` and shrinks back keeps its bytes.
+    #[test]
+    fn sixteen_aligned_blocks_come_from_the_heap() {
+        use core::alloc::{GlobalAlloc, Layout};
+        let sizes = (1..=64).chain([100, 1000, 1024, 1025, 1100, 4000, 20000, MEDIUM_MAX]);
+        for size in sizes {
+            let l = Layout::from_size_align(size, 16).unwrap();
+            // SAFETY: blocks of `l`, written within their size and freed with `l`.
+            unsafe {
+                let ps: Vec<*mut u8> = (0..40).map(|_| RustAlloc.alloc(l)).collect();
+                for &p in &ps {
+                    assert_eq!(p as usize % 16, 0, "size {size}");
+                    assert!(in_segment(p), "size {size} from the heap");
+                    core::ptr::write_bytes(p, 0xab, size);
+                }
+                for p in ps {
+                    RustAlloc.dealloc(p, l);
+                }
+            }
+        }
+        for l in [
+            Layout::from_size_align(64, 32).unwrap(),
+            Layout::from_size_align(MEDIUM_MAX + 1, 16).unwrap(),
+        ] {
+            // SAFETY: a block of `l`, freed with `l`.
+            unsafe {
+                let p = RustAlloc.alloc(l);
+                assert_eq!(p as usize % l.align(), 0);
+                assert!(!in_segment(p), "{l:?} from the C library");
+                RustAlloc.dealloc(p, l);
+            }
+        }
+        // SAFETY: a 16-aligned block resized past `MEDIUM_MAX` and back, read within its size.
+        unsafe {
+            let l = Layout::from_size_align(48, 16).unwrap();
+            let p = RustAlloc.alloc(l);
+            core::ptr::write_bytes(p, 7, 48);
+            let q = RustAlloc.realloc(p, l, MEDIUM_MAX + 64);
+            assert!(!in_segment(q) && *q.add(47) == 7);
+            let big = Layout::from_size_align(MEDIUM_MAX + 64, 16).unwrap();
+            let r = RustAlloc.realloc(q, big, 32);
+            assert!(in_segment(r) && r as usize % 16 == 0 && *r.add(31) == 7);
+            RustAlloc.dealloc(r, Layout::from_size_align(32, 16).unwrap());
+        }
+    }
 
     /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
