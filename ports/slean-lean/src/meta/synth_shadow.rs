@@ -1118,7 +1118,7 @@ pub(crate) fn native_main(
                     }
                     Want::Promote => {
                         // The native answer, encoded while the free variables are lent.
-                        let Some(enc) = encode_result(chk, &r) else {
+                        let Some(enc) = encode_result(chk, Some(&*dec), &r) else {
                             return Out::Declined("encode: the answer".to_string());
                         };
                         promoted = Some(enc);
@@ -1386,9 +1386,24 @@ fn encode_expr(
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
+    encode_expr_from(chk, None, e, memo)
+}
+
+/// [`encode_expr`], a term the question's decoder `dec` decoded written back as the object it was
+/// decoded from, as Lean's answer holds the question's objects (spec 002 FR27: the `.olean` writer
+/// merges equal terms, not equal big numbers held by distinct objects).
+fn encode_expr_from(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    dec: Option<&Dec>,
+    e: ExprId,
+    memo: &mut FxHashMap<ExprId, Expr>,
+) -> Option<Expr> {
     use lean_types::lean::expr::{BinderInfo as LBI, ExprApi as _, Literal, LiteralApi as _};
     if let Some(x) = memo.get(&e) {
         return Some(x.clone());
+    }
+    if let Some(o) = dec.and_then(|d| d.original(e)) {
+        return Some(o);
     }
     let bi = |b: TBinderInfo| match b {
         TBinderInfo::Default => LBI::Default,
@@ -1400,24 +1415,27 @@ fn encode_expr(
         TExprView::BVar(i) => Expr::bvar(lean_obj::Nat::small(i as usize)),
         TExprView::FVar(_) | TExprView::MVar(_) | TExprView::Const(..) => encode_head(chk, e)?,
         TExprView::Sort(l) => Expr::sort(encode_level(chk, l)),
-        TExprView::App(f, a) => Expr::app(encode_expr(chk, f, memo)?, encode_expr(chk, a, memo)?),
+        TExprView::App(f, a) => Expr::app(
+            encode_expr_from(chk, dec, f, memo)?,
+            encode_expr_from(chk, dec, a, memo)?,
+        ),
         TExprView::Lam(n, d, b, i) => Expr::lam(
             chk.ctx.name_obj(&chk.st, n),
-            encode_expr(chk, d, memo)?,
-            encode_expr(chk, b, memo)?,
+            encode_expr_from(chk, dec, d, memo)?,
+            encode_expr_from(chk, dec, b, memo)?,
             bi(i),
         ),
         TExprView::Pi(n, d, b, i) => Expr::forall_e(
             chk.ctx.name_obj(&chk.st, n),
-            encode_expr(chk, d, memo)?,
-            encode_expr(chk, b, memo)?,
+            encode_expr_from(chk, dec, d, memo)?,
+            encode_expr_from(chk, dec, b, memo)?,
             bi(i),
         ),
         TExprView::Let(n, t, v, b, nondep) => Expr::let_e(
             chk.ctx.name_obj(&chk.st, n),
-            encode_expr(chk, t, memo)?,
-            encode_expr(chk, v, memo)?,
-            encode_expr(chk, b, memo)?,
+            encode_expr_from(chk, dec, t, memo)?,
+            encode_expr_from(chk, dec, v, memo)?,
+            encode_expr_from(chk, dec, b, memo)?,
             nondep,
         ),
         TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
@@ -1429,7 +1447,7 @@ fn encode_expr(
         TExprView::Proj(n, i, x) => Expr::proj(
             chk.ctx.name_obj(&chk.st, n),
             lean_obj::Nat::small(i as usize),
-            encode_expr(chk, x, memo)?,
+            encode_expr_from(chk, dec, x, memo)?,
         ),
         TExprView::MData(m, b) => {
             Expr::mdata(super::encode_mdata(chk, m)?, encode_expr(chk, b, memo)?)
@@ -1442,6 +1460,7 @@ fn encode_expr(
 /// The native answer as Lean's `AbstractMVarsResult` (`None` when a part cannot be encoded).
 fn encode_result(
     chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    dec: Option<&Dec>,
     r: &Option<AbstractResult>,
 ) -> Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> {
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
@@ -1456,9 +1475,9 @@ fn encode_result(
     let mut memo = FxHashMap::default();
     let mut mvars = Vec::with_capacity(a.mvars.len());
     for &mv in &a.mvars {
-        mvars.push(encode_expr(chk, mv, &mut memo)?);
+        mvars.push(encode_expr_from(chk, dec, mv, &mut memo)?);
     }
-    let expr = encode_expr(chk, a.expr, &mut memo)?;
+    let expr = encode_expr_from(chk, dec, a.expr, &mut memo)?;
     Some(Some(
         lean_types::lean::meta::basic::AbstractMVarsResult::mk(
             lean_obj::LArray::from_vec(params),
@@ -2147,14 +2166,19 @@ fn lean_cache_add(
             lean_types::Option::from_option(result),
         )
     };
-    let raw = raw_key.and_then(|k| Some((k, value(encode_result(chk, r)?))));
+    // The question's decoder, lent to the engine, writes back the terms it decoded as their objects.
+    let dec = state(chk).lean.as_mut().and_then(|l| l.dec.take());
+    let raw = raw_key.and_then(|k| Some((k, value(encode_result(chk, dec.as_ref(), r)?))));
     let norm = norm.and_then(|(k, xs)| {
         let abstracted = r.as_ref().map(|a| AbstractResult {
             expr: chk.abstract_fvars(a.expr, &xs),
             ..a.clone()
         });
-        Some((k, value(encode_result(chk, &abstracted)?)))
+        Some((k, value(encode_result(chk, dec.as_ref(), &abstracted)?)))
     });
+    if let (Some(d), Some(l)) = (dec, state(chk).lean.as_mut()) {
+        l.dec = Some(d);
+    }
     let Some(l) = state(chk).lean.as_mut() else {
         return;
     };

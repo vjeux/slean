@@ -3088,8 +3088,8 @@ fn encode(
     use lean_types::lean::expr::{
         BinderInfo as LBI, ExprApi as _, Literal, LiteralApi as _, MVarIdApi as _,
     };
-    if let Some(o) = dec.and_then(|d| d.rev.get(&e)) {
-        return Some(<Expr as Value>::from_obj(o.clone()));
+    if let Some(o) = dec.and_then(|d| d.original(e)) {
+        return Some(o);
     }
     if let Some(x) = memo.get(&e) {
         return Some(x.clone());
@@ -5402,6 +5402,10 @@ impl Dec {
                             self.fresh += 1;
                             let id = st.mk_nat_from_limbs(limbs);
                             self.exprs.insert(o.addr(), id);
+                            // Written back as the object it was decoded from: Lean's term holds
+                            // that literal object (spec 002 FR27: the `.olean` writer merges equal
+                            // terms, not equal big numbers held by distinct objects).
+                            self.rev.entry(id).or_insert_with(|| o.clone());
                             done.push(id);
                             continue;
                         }
@@ -5467,6 +5471,13 @@ impl Dec {
             done.push(id);
         }
         done.pop()
+    }
+
+    /// The object term `e` was first decoded from, if the decoder decoded it.
+    pub(crate) fn original(&self, e: ExprId) -> Option<Expr> {
+        self.rev
+            .get(&e)
+            .map(|o| <Expr as Value>::from_obj(o.clone()))
     }
 
     /// The number of the metadata map object `kv` ([`Dec::expr`]'s `_sleanKV` entries), the object
