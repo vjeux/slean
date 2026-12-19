@@ -1,6 +1,6 @@
 //! [`Local`]: a single-threaded overlay on a [`Frozen`] store.
 
-use crate::LParamsMemo;
+use crate::SubstMemo;
 use crate::hash::lean_string_hash;
 use crate::ids::*;
 use crate::mdata::{self, KVMap, SyntaxNode};
@@ -68,8 +68,8 @@ pub struct Local<'a> {
     mdata_idx: HashTable<u32>,
     syntaxes: Vec<BoxEntry<SyntaxNode>>,
     syntax_idx: HashTable<u32>,
-    /// The results of the substitutions of universe parameters in the overlay's terms.
-    lparams: LParamsMemo,
+    /// The results of the substitutions done in the overlay's terms.
+    substs: SubstMemo,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by this overlay.
@@ -101,7 +101,7 @@ impl<'a> Local<'a> {
             mdata_idx: HashTable::new(),
             syntaxes: Vec::new(),
             syntax_idx: HashTable::new(),
-            lparams: LParamsMemo::default(),
+            substs: SubstMemo::default(),
         }
     }
 
@@ -147,7 +147,7 @@ impl<'a> Local<'a> {
         self.mdata_idx.clear();
         self.syntaxes.clear();
         self.syntax_idx.clear();
-        self.lparams.clear();
+        self.substs.clear();
     }
 
     /// The number of levels added locally.
@@ -174,7 +174,7 @@ impl<'a> Local<'a> {
         self.mdata_idx.clear();
         self.syntaxes.clear();
         self.syntax_idx.clear();
-        self.lparams.clear();
+        self.substs.clear();
     }
 
     /// [`Local::clear`], then gives back the room a large overlay grew to (spec 014 FR19): a
@@ -211,8 +211,8 @@ impl<'a> Local<'a> {
         idx(&mut self.mdata_idx, keep);
         vec(&mut self.syntaxes, keep);
         idx(&mut self.syntax_idx, keep);
-        if self.lparams.len() > 4 * keep {
-            self.lparams = LParamsMemo::default();
+        if self.substs.len() > 4 * keep {
+            self.substs = SubstMemo::default();
         }
     }
 
@@ -272,7 +272,7 @@ pub struct LocalParts {
     mdata_idx: HashTable<u32>,
     syntaxes: Vec<BoxEntry<SyntaxNode>>,
     syntax_idx: HashTable<u32>,
-    lparams: LParamsMemo,
+    substs: SubstMemo,
 }
 
 impl Drop for LocalParts {
@@ -312,7 +312,7 @@ impl<'a> Local<'a> {
             mdata_idx: std::mem::take(&mut self.mdata_idx),
             syntaxes: std::mem::take(&mut self.syntaxes),
             syntax_idx: std::mem::take(&mut self.syntax_idx),
-            lparams: std::mem::take(&mut self.lparams),
+            substs: std::mem::take(&mut self.substs),
         }
     }
 
@@ -337,7 +337,7 @@ impl<'a> Local<'a> {
             mdata_idx: std::mem::take(&mut parts.mdata_idx),
             syntaxes: std::mem::take(&mut parts.syntaxes),
             syntax_idx: std::mem::take(&mut parts.syntax_idx),
-            lparams: std::mem::take(&mut parts.lparams),
+            substs: std::mem::take(&mut parts.substs),
         }
     }
 }
@@ -457,8 +457,8 @@ impl Terms for Local<'_> {
 }
 
 impl TermsMut for Local<'_> {
-    fn lparams_memo(&mut self) -> Option<&mut LParamsMemo> {
-        Some(&mut self.lparams)
+    fn subst_memo(&mut self) -> Option<&mut SubstMemo> {
+        Some(&mut self.substs)
     }
 
     fn intern_str(&mut self, s: &str) -> StrId {

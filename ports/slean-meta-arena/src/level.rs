@@ -320,13 +320,20 @@ pub(crate) fn instantiate_level_params<C: ArenaCtx>(
     if ps.is_empty() || ls.is_empty() || !chk.st.expr(e).has_level_param() {
         return e;
     }
-    // The store keeps the results (Meta's rules: 2; the kernel's take 0 and 1).
-    if let Some(r) = chk.st.lparams_memo().and_then(|m| m.get(e, ps, ls, 2)) {
+    // The store keeps the results.
+    let ps_raw: Vec<u32> = ps.iter().map(|p| p.raw()).collect();
+    let ls_raw: Vec<u32> = ls.iter().map(|l| l.raw()).collect();
+    let kind = slean_term::Subst::MetaLParams;
+    if let Some(r) = chk
+        .st
+        .subst_memo()
+        .and_then(|m| m.get(e, kind, &ps_raw, &ls_raw))
+    {
         return r;
     }
     let r = go(chk, e, ps, ls, &mut crate::LazyMemo::new());
-    if let Some(m) = chk.st.lparams_memo() {
-        m.insert(e, ps, ls, 2, r);
+    if let Some(m) = chk.st.subst_memo() {
+        m.insert(e, kind, &ps_raw, &ls_raw, r);
     }
     r
 }

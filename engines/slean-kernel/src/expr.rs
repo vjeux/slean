@@ -240,7 +240,16 @@ pub fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> 
     if n == 0 || st.expr(e).loose_bvar_range() == 0 {
         return e;
     }
-    replace(st, e, 0, &mut |st, m, off| {
+    // The store keeps the results: the same body is instantiated at the same terms again and
+    // again (three calls in four in Mathlib's `Module.FinitePresentation`).
+    let raw: smallvec::SmallVec<[u32; 8]> = subst.iter().map(|a| a.raw()).collect();
+    if let Some(r) = st
+        .subst_memo()
+        .and_then(|m| m.get(e, slean_term::Subst::Rev, &raw, &[]))
+    {
+        return r;
+    }
+    let r = replace(st, e, 0, &mut |st, m, off| {
         let node = st.expr(m);
         if off >= node.loose_bvar_range() {
             return Some(m);
@@ -256,7 +265,11 @@ pub fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> 
             });
         }
         None
-    })
+    });
+    if let Some(m) = st.subst_memo() {
+        m.insert(e, slean_term::Subst::Rev, &raw, &[], r);
+    }
+    r
 }
 
 /// Replaces the free variables `fvars[i]` by bound variables, the last one becoming
@@ -328,8 +341,13 @@ pub fn instantiate_lparams<T: TermsMut>(
     if ps.is_empty() || !st.expr(e).has_level_param() {
         return e;
     }
-    let rules = u32::from(meta);
-    if let Some(r) = st.lparams_memo().and_then(|m| m.get(e, ps, ls, rules)) {
+    let kind = slean_term::Subst::LParams(meta);
+    let ps_raw: smallvec::SmallVec<[u32; 8]> = ps.iter().map(|p| p.raw()).collect();
+    let ls_raw: smallvec::SmallVec<[u32; 8]> = ls.iter().map(|l| l.raw()).collect();
+    if let Some(r) = st
+        .subst_memo()
+        .and_then(|m| m.get(e, kind, &ps_raw, &ls_raw))
+    {
         return r;
     }
     let mut lcache: FxHashMap<u32, LevelsId> = FxHashMap::default();
@@ -361,8 +379,8 @@ pub fn instantiate_lparams<T: TermsMut>(
             _ => None,
         }
     });
-    if let Some(m) = st.lparams_memo() {
-        m.insert(e, ps, ls, rules, r);
+    if let Some(m) = st.subst_memo() {
+        m.insert(e, kind, &ps_raw, &ls_raw, r);
     }
     r
 }

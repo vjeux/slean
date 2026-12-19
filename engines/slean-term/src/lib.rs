@@ -51,18 +51,17 @@ pub mod decl;
 pub mod hash;
 mod ids;
 mod local;
-mod lparams_memo;
 mod mapped;
 mod mdata;
 mod node;
 mod store;
+mod subst_memo;
 mod terms;
 
 pub use bulk::{BulkExprs, BulkWriter, Held, RawExpr};
 pub use compact::compact_to_bytes;
 pub use ids::*;
 pub use local::{Local, LocalParts};
-pub use lparams_memo::LParamsMemo;
 pub use mapped::{Backing, TermCounts};
 pub use mdata::{
     ContentHashes, DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode,
@@ -75,6 +74,7 @@ pub use node::{
 };
 pub use num_bigint::BigUint;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
+pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};
 
 #[cfg(test)]
