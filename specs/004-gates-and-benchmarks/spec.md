@@ -142,3 +142,14 @@ vjeux, Dec 8: "the goal is to get a benchmark going, not to do major upgrading w
 ### DEC-11 — The published comparison
 
 vjeux, Dec 8: "I want a horizontal bar for each with % overlaid. Only compare lean vs slean fast (and just call it slean)." Published images compare the reference with slean's fast configuration, labelled "slean", with one horizontal bar per program and the percentage change shown on it. Dec 8, 2026.
+
+### DEC-12 — 15-second elaborator smoke check before pushing elaborator or meta-arena changes
+
+vjeux, Dec 19, 2026: "Add the small check" (after Stage 4c commits landed without shadow verification and broke stdlib `InternalLemmas`, `Std/Data/Internal/List/Associative`, `Mathlib.Order.Completion`, `grind_11545`, and `tcloop` while post-merge Cycle 328 was bisecting).
+
+**Rule.** The lander stays fast (under 30 seconds, `--check-only` per DEC-7) and we do NOT return to 30-minute pre-push suites. Instead, whenever an agent's commits touch `ports/slean-meta-arena/` or `ports/slean-lean/src/{elab,elab_decl,meta,simp,tactic,tactic_meta,grind}/`:
+1. **15-second local smoke check before `cargo xtask submit`** (wired into `xtask/src/prepush.rs` when not `--check-only` and a built toolchain exists, and run manually otherwise):
+   - `lean --root=stdlib/src stdlib/src/Std/Data/Internal/List/Associative.lean` (~6 s, catches binder-inference / `isDefEq` / `elabApp` breaks);
+   - `lean --root=stdlib/src stdlib/src/Init/Data/Slice/InternalLemmas.lean` (~1 s, catches stdlib `simp` breaks);
+   - `tests/elab/grind_11545.lean`, `tests/elab/grind_t1.lean`, `tests/elab/hmul2.lean`, `tests/elab/newfrontend5.lean`, plus `tests/elab_fail/tcloop.lean` with a 15 s timeout (catches native `isDefEq` write-back, `binop%`, and TC-loop hangs).
+2. **Shadow verification for new native hot paths:** any new native engine hook (`elabTerm`, `simp`, `rw`, `grind`, `isDefEq`, `SynthInstance`) MUST verify 0 shadow diffs against the `Obj` reference on a small Mathlib/stdlib sample before enabling by default on `main`. Dec 19, 2026.
