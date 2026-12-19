@@ -620,10 +620,19 @@ fn compiled_read(lean: &Path, dir: &Path) -> Result<(), String> {
              IO.println s!\"read {(System.FilePath.mk a).fileName.getD a}\"\n",
     )
     .map_err(|e| e.to_string())?;
+    // The toolchain's own runtime library: `leanc` links against `LEAN_SYSROOT`'s when it is set
+    // (a shell that built with the stock toolchain's left the program on stock Lean's runtime,
+    // which reads no pack: the check failed in such shells only).
+    let sysroot = lean
+        .parent()
+        .and_then(Path::parent)
+        .ok_or("the toolchain of lean")?
+        .to_path_buf();
     let run = |program: &Path, args: &[&Path]| -> Result<String, String> {
         let o = Command::new(program)
             .args(args)
             .current_dir(&own)
+            .env("LEAN_SYSROOT", &sysroot)
             .env_remove("SLEAN_OLEAN")
             .env_remove("SLEAN_TUNE")
             .output()
@@ -655,9 +664,24 @@ fn compiled_read(lean: &Path, dir: &Path) -> Result<(), String> {
         dir.join("pkg").join("P.olean"),
     ];
     let reads: Vec<&Path> = reads.iter().map(|p| p.as_path()).collect();
-    let out = run(&own.join("main"), &reads)?;
+    // A failed read is run again with the held parts' log (`SLEAN_LOG=held-parts`), which says
+    // which pack gave each file or why none did.
+    let logged = |e: String| -> String {
+        let log = own.join("held-parts.log");
+        let _ = Command::new(own.join("main"))
+            .args(&reads)
+            .current_dir(&own)
+            .env("LEAN_SYSROOT", &sysroot)
+            .env("SLEAN_LOG", format!("held-parts={}", log.display()))
+            .output();
+        format!(
+            "{e}\nheld parts:\n{}",
+            std::fs::read_to_string(&log).unwrap_or_default()
+        )
+    };
+    let out = run(&own.join("main"), &reads).map_err(logged)?;
     if out != "read M.olean\nread M.slean\nread P.olean\n" {
-        return Err(format!("a compiled program's reads: {out:?}"));
+        return Err(logged(format!("a compiled program's reads: {out:?}")));
     }
     println!(
         "ok: a compiled program reads M.olean and M.slean from M's module pack, P.olean from a package pack"

@@ -142,6 +142,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "The worker zygote and fork server: each worker's file whose imports it built ahead from their packs (spec 042 FR3), with the number of modules and the time; in a fork server run's `lean`, the CPU time and peak memory of the process forked for it (spec 042 FR4).",
     ),
     e(
+        "held-parts",
+        "Each module part file a pack holds that was read in its place (spec 017 FR57: a compiled program reading a pack-only build): the pack that gave it, or why none did.",
+    ),
+    e(
         "import-census",
         "When an import finishes: the resident memory by kind of mapping (module regions, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
     ),

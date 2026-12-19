@@ -1299,12 +1299,36 @@ fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> boo
 /// runtime reads with `readModuleDataParts` from a pack-only build (slean's own processes build a
 /// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
 pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
-    let (pack, row, level) = part_holder(path)?;
-    module_files_of(&pack, row)
-        .ok()?
-        .into_iter()
-        .find(|(p, _)| p.level == level)
-        .map(|(_, bytes)| bytes)
+    let Some((pack, row, level)) = part_holder(path) else {
+        slean_base::logln!("held-parts", "{}: no pack holds it", path.display());
+        return None;
+    };
+    let files = match module_files_of(&pack, row) {
+        Ok(f) => f,
+        Err(e) => {
+            slean_base::logln!(
+                "held-parts",
+                "{}: its pack's module row {row} gives no files: {e}",
+                path.display()
+            );
+            return None;
+        }
+    };
+    let found = files.into_iter().find(|(p, _)| p.level == level);
+    match &found {
+        Some((_, b)) => slean_base::logln!(
+            "held-parts",
+            "{}: from module row {row} of a pack ({} bytes)",
+            path.display(),
+            b.len()
+        ),
+        None => slean_base::logln!(
+            "held-parts",
+            "{}: its pack's module row {row} has no part of level {level}",
+            path.display()
+        ),
+    }
+    found.map(|(_, bytes)| bytes)
 }
 
 /// spec 015 FR4, spec 017 FR54: what identifies the module part file at `path` when a pack holds
