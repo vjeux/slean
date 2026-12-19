@@ -135,7 +135,8 @@ static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::Atom
 /// after the purge delay): this thread at once, each idle worker as it wakes, and each busy one
 /// between its tasks. For a long-lived process between requests (a build daemon
 /// after a reply): its workers collect by themselves only after 100 ms without tasks, which
-/// back-to-back requests may never give them.
+/// back-to-back requests may never give them. Each worker then gives its heap's segments up for
+/// the threads that allocate next (spec 010 FR54: `alloc::give_up_segments`).
 ///
 /// spec 010 FR19: then gives the C library's free heap memory back too ([`crate::alloc::trim_system_heap`]),
 /// once per call here rather than in each worker's collection, which would make every worker walk
@@ -522,8 +523,9 @@ impl TaskManager {
                     collect_epoch = epoch;
                     lock.unlock();
                     run_idle_hooks();
-                    // (`collect_all`: every free page's memory goes back now)
-                    let pending = crate::alloc::collect_all_free();
+                    // (`collect_all`: every free page's memory goes back now, and the heap's
+                    // segments are given up for the threads that allocate next, spec 010 FR54)
+                    let pending = crate::alloc::give_up_segments();
                     collected = std::time::Instant::now();
                     lock.lock();
                     collect_in = pending.then_some(purge_after);

@@ -774,27 +774,35 @@ unsafe fn alloc_slow(bin: usize) -> *mut u8 {
             drain_remote_pages(heap);
         }
         loop {
-            let pg = (*heap).direct[bin];
-            if pg == empty_page() {
+            loop {
+                let pg = (*heap).direct[bin];
+                if pg == empty_page() {
+                    break;
+                }
+                if !(*pg).free.is_null() {
+                    return pop(pg);
+                }
+                collect_thread_free(pg);
+                if (*pg).free.is_null() {
+                    extend_free(pg);
+                }
+                if !(*pg).free.is_null() {
+                    return pop(pg);
+                }
+                // The page is full: it leaves the queue until a block is freed into it.
+                queue_remove(heap, pg);
+                (*pg).in_full.store(true, Ordering::SeqCst);
+                if !(*pg).thread_free.load(Ordering::SeqCst).is_null() {
+                    // A remote free raced with marking the page full.
+                    (*pg).in_full.store(false, Ordering::Relaxed);
+                    queue_push_front(heap, pg);
+                }
+            }
+            // spec 010 FR54: a segment another thread's heap gave up with room for `bin` (a page
+            // of it with free blocks, or a free page), its pages with room back in this heap's
+            // queues, before a page is taken (from a new segment, if need be)
+            if !reclaim_segment(heap, bin) {
                 break;
-            }
-            if !(*pg).free.is_null() {
-                return pop(pg);
-            }
-            collect_thread_free(pg);
-            if (*pg).free.is_null() {
-                extend_free(pg);
-            }
-            if !(*pg).free.is_null() {
-                return pop(pg);
-            }
-            // The page is full: it leaves the queue until a block is freed into it.
-            queue_remove(heap, pg);
-            (*pg).in_full.store(true, Ordering::SeqCst);
-            if !(*pg).thread_free.load(Ordering::SeqCst).is_null() {
-                // A remote free raced with marking the page full.
-                (*pg).in_full.store(false, Ordering::Relaxed);
-                queue_push_front(heap, pg);
             }
         }
         let pg = alloc_page(heap, bin);
@@ -1564,6 +1572,193 @@ unsafe fn abandon_heap(heap: *mut Heap) {
     }
 }
 
+/// spec 010 FR54: the segments idle heaps gave up ([`give_up_segments`]), pages holding live
+/// blocks and all: a list through `Segment::next_free_seg`, from which a thread whose heap needs a
+/// page takes one ([`reclaim_segment`]) before taking a page of a new segment.
+static ORPHANS: WordLock = WordLock::new(0);
+
+/// How many segments [`ORPHANS`] holds: read without its lock by every thread about to take a page.
+static ORPHAN_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// spec 010 FR54: the calling thread's heap gives up its segments, live blocks and all, for any
+/// thread's heap to take ([`reclaim_segment`]) once it needs a page: a task manager worker's, when
+/// it collects between a long-lived process's requests (`task::collect_all`: a language server's
+/// file worker between document versions). Each version's heaviest work runs on one pool thread
+/// and the next version's on another, so the pages its long-lived results pin stayed with a heap
+/// whose thread did not allocate again: 10 MiB free in pages a version, 76 MiB over 16 edits of a
+/// Mathlib file (frontend's `heap_stats` census). The heap stays the thread's, empty. It is swept
+/// first, every free page's memory given back ([`collect_all_free`]); returns that sweep's answer.
+pub fn give_up_segments() -> bool {
+    let heap = TLS.with(|t| t.heap.get());
+    if heap == empty_heap() {
+        return false;
+    }
+    // SAFETY: I3: the calling thread's own live heap.
+    unsafe { orphan_segments(heap) }
+}
+
+unsafe fn orphan_segments(heap: *mut Heap) -> bool {
+    // SAFETY: I2: this thread owns `heap`, its queues, segments and pages' owner fields, until the
+    // segments go on `ORPHANS` (under its lock), after which it touches none of them. A page
+    // given up takes no remote page push (`in_remote` set: a thread freeing into it pushes only
+    // the block onto `thread_free`); the threads that won the push before, and may still read
+    // the segment's heap or link the page, are waited for (`remote_busy`), and the heap's remote
+    // page stack, which holds only its own segments' pages, is emptied after them.
+    unsafe {
+        // what other threads freed into the heap, its empty pages and segments
+        let pending = sweep_heap(heap, Purge::All);
+        let segs = (*heap).segments;
+        if segs.is_null() {
+            return pending;
+        }
+        let mut seg = segs;
+        while !seg.is_null() {
+            // the thread's own frees into it are remote ones from now on
+            (*seg).owner.store(0, Ordering::SeqCst);
+            for i in 0..PAGES_PER_SEG {
+                let pg = &raw mut (*seg).pages[i];
+                if !(*pg).assigned {
+                    continue;
+                }
+                if !(*pg).in_full.load(Ordering::Relaxed) {
+                    queue_remove(heap, pg);
+                }
+                // (in no queue)
+                (*pg).in_full.store(true, Ordering::SeqCst);
+                (*pg).in_remote.store(true, Ordering::SeqCst);
+            }
+            seg = (*seg).heap_next;
+        }
+        seg = segs;
+        while !seg.is_null() {
+            for i in 0..PAGES_PER_SEG {
+                let pg = &raw mut (*seg).pages[i];
+                while (*pg).assigned && remote_busy(pg) {
+                    core::hint::spin_loop();
+                }
+            }
+            seg = (*seg).heap_next;
+        }
+        // (the pages pushed before `in_remote` was set: given up with their segments)
+        (*heap).remote_pages.swap(null_mut(), Ordering::AcqRel);
+        {
+            let _registry = SEGMENTS.lock();
+            seg = segs;
+            while !seg.is_null() {
+                (*seg).heap = null_mut();
+                seg = (*seg).heap_next;
+            }
+        }
+        let mut n = 0;
+        let mut head = ORPHANS.lock();
+        seg = segs;
+        while !seg.is_null() {
+            let next = (*seg).heap_next;
+            (*seg).heap_next = null_mut();
+            (*seg).in_free_list = false;
+            (*seg).next_free_seg = head.get() as *mut Segment;
+            head.set(seg as usize);
+            n += 1;
+            seg = next;
+        }
+        ORPHAN_COUNT.fetch_add(n, Ordering::Release);
+        drop(head);
+        (*heap).segments = null_mut();
+        (*heap).segs_with_free = null_mut();
+        (*heap).seg_count = 0;
+        (*heap).grown_since_sweep = 0;
+        for bin in 0..NBINS {
+            (*heap).direct[bin] = empty_page();
+            (*heap).tail[bin] = null_mut();
+        }
+        pending
+    }
+}
+
+/// spec 010 FR54: takes a segment of [`ORPHANS`] with room for blocks of `bin` (a page of that
+/// bin with free blocks, never-used ones or blocks freed by other threads, or a free page) into
+/// `heap`, this thread's: its free pages for `alloc_page`, its pages with room back in the bin
+/// queues, its empty pages freed. Whether there was one. A segment without such room stays for
+/// another thread: taking every segment given up until one had room left one thread with most of
+/// them, their sparse pages of other sizes unused, while the others mapped new segments (on a
+/// language server's file worker, 315 segments where 127 sufficed).
+unsafe fn reclaim_segment(heap: *mut Heap, bin: usize) -> bool {
+    if ORPHAN_COUNT.load(Ordering::Relaxed) == 0 {
+        return false;
+    }
+    // SAFETY: I1, I2: a segment off `ORPHANS` (taken under its lock: no other thread holds it) is
+    // no heap's and none of its pages is on a remote page stack (`orphan_segments`); retagged with
+    // this thread's id and heap first (the heap under the registry's lock, as the census reads
+    // it), it is this thread's. Its pages take remote page pushes again once `in_remote` is
+    // cleared, onto this heap; the blocks freed into them meanwhile are collected after that.
+    unsafe {
+        let seg = {
+            let mut head = ORPHANS.lock();
+            // (the owner fields of a segment on the list change only under its lock)
+            let room = |seg: *mut Segment| {
+                !(*seg).free_pages.is_null()
+                    || (*seg).pages.iter().any(|pg| {
+                        pg.assigned
+                            && pg.bin as usize == bin
+                            && (!pg.free.is_null()
+                                || pg.bump < pg.end
+                                || !pg.thread_free.load(Ordering::Relaxed).is_null())
+                    })
+            };
+            let mut prev: *mut Segment = null_mut();
+            let mut seg = head.get() as *mut Segment;
+            while !seg.is_null() && !room(seg) {
+                prev = seg;
+                seg = (*seg).next_free_seg;
+            }
+            if !seg.is_null() {
+                if prev.is_null() {
+                    head.set((*seg).next_free_seg as usize);
+                } else {
+                    (*prev).next_free_seg = (*seg).next_free_seg;
+                }
+                ORPHAN_COUNT.fetch_sub(1, Ordering::Relaxed);
+            }
+            seg
+        };
+        if seg.is_null() {
+            return false;
+        }
+        (*seg).owner.store((*heap).tid, Ordering::SeqCst);
+        {
+            let _registry = SEGMENTS.lock();
+            (*seg).heap = heap;
+        }
+        (*seg).heap_next = (*heap).segments;
+        (*heap).segments = seg;
+        (*heap).seg_count += 1;
+        for i in 0..PAGES_PER_SEG {
+            let pg = &raw mut (*seg).pages[i];
+            if !(*pg).assigned {
+                continue;
+            }
+            (*pg).in_remote.store(false, Ordering::SeqCst);
+            collect_thread_free(pg);
+            if (*pg).used == 0 && !(*pg).in_remote.load(Ordering::SeqCst) && !remote_busy(pg) {
+                (*pg).in_full.store(false, Ordering::Relaxed);
+                free_page(heap, pg);
+            } else if (!(*pg).free.is_null() || (*pg).bump < (*pg).end)
+                && !(*pg).in_remote.load(Ordering::SeqCst)
+            {
+                (*pg).in_full.store(false, Ordering::Relaxed);
+                queue_push_back(heap, pg);
+            }
+            // else full (`in_full`), or on this heap's remote page stack, which requeues it
+        }
+        if !(*seg).free_pages.is_null() && !(*seg).in_free_list {
+            (*seg).in_free_list = true;
+            (*seg).next_free_seg = (*heap).segs_with_free;
+            (*heap).segs_with_free = seg;
+        }
+        true
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Fatal errors
 
@@ -1808,7 +2003,9 @@ pub struct HeapStats {
     pub heaps: Vec<HeapLine>,
     /// The empty segments no heap holds (`sweep_heap` pools them for any heap's next growth).
     pub pool: HeapUse,
-    /// Every heap's and the pool's.
+    /// spec 010 FR54: the segments idle heaps gave up ([`give_up_segments`]), no heap's yet.
+    pub orphaned: HeapUse,
+    /// Every heap's, the pool's and the given-up segments'.
     pub total: HeapUse,
     /// glibc's `mallinfo2`, where the C library has it.
     pub malloc: Option<MallocUse>,
@@ -1839,6 +2036,7 @@ impl core::fmt::Display for HeapStats {
             line(f, &who, &h.usage)?;
         }
         line(f, "  pool", &self.pool)?;
+        line(f, "  given up", &self.orphaned)?;
         if let Some(m) = &self.malloc {
             writeln!(
                 f,
@@ -1924,7 +2122,12 @@ pub fn heap_stats() -> HeapStats {
     for (heap, tid, u) in &per_seg {
         stats.total.add(u);
         if *heap == 0 {
-            stats.pool.add(u);
+            // a pooled segment has no page assigned; a given-up one has
+            if u.live + u.free_in_pages + u.untouched > 0 {
+                stats.orphaned.add(u);
+            } else {
+                stats.pool.add(u);
+            }
             continue;
         }
         let i = *index.entry(*heap).or_insert_with(|| {

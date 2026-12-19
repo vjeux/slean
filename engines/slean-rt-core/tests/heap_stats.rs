@@ -109,15 +109,21 @@ fn the_census_accounts_for_every_heap_and_segment() {
 
     // every byte of every segment, and every segment
     let mut sum = s.pool;
-    for h in &s.heaps {
-        sum.live += h.usage.live;
-        sum.free_in_pages += h.usage.free_in_pages;
-        sum.untouched += h.usage.untouched;
-        sum.free_pages += h.usage.free_pages;
-        sum.purged += h.usage.purged;
-        sum.segments += h.usage.segments;
+    for u in [&s.orphaned]
+        .into_iter()
+        .chain(s.heaps.iter().map(|h| &h.usage))
+    {
+        sum.live += u.live;
+        sum.free_in_pages += u.free_in_pages;
+        sum.untouched += u.untouched;
+        sum.free_pages += u.free_pages;
+        sum.purged += u.purged;
+        sum.segments += u.segments;
     }
-    assert_eq!(sum, s.total, "the heaps and the pool add up to the total");
+    assert_eq!(
+        sum, s.total,
+        "the heaps, the pool and the given-up segments add up to the total"
+    );
     assert_eq!(
         s.total.segments,
         segment_count(),
