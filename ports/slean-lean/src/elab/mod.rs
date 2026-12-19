@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
+pub mod arena_elab;
 pub mod arg;
 pub mod assert_exists;
 pub mod auto_bound;

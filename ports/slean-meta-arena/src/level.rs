@@ -109,7 +109,7 @@ fn dec_level_aux<C: ArenaCtx>(
 }
 
 /// `decLevel? v` (Lean/Meta/DecLevel.lean): rolls back `mctx` when `decAux?` returns `none`.
-fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
+pub(crate) fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
     let cp = chk.ctx.mctx().checkpoint();
     match dec_level_aux(chk, v, true)? {
         Some(u) => Ok(Some(u)),
