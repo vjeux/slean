@@ -16,7 +16,7 @@
 //! What the engine needs from whoever decoded the question beyond [`ArenaCtx`] is
 //! [`SynthHost`]: the instance index's candidates, the erased instances, the heartbeat budget.
 
-use crate::{ArenaCtx, MCtx, MVarKind, Snap, Transparency, decline, inst};
+use crate::{ArenaCtx, MCtx, MVarKind, Snap, Transparency, decline, eqv_key, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::ctx::FOREIGN_FVAR;
 use slean_kernel::{Checker, R};
@@ -1987,59 +1987,6 @@ pub struct NestedKey {
     pub synth_pending_depth: u32,
     /// `maxResultSize`
     pub max_result_size: usize,
-}
-
-/// The class of `e` under `Expr.eqv`, which compares binder names and binder infos alike (Lean's
-/// `BEq Expr` and `Hashable Expr`, with which type class resolution's tables, answers and cache
-/// compare their keys): `e` with every binder anonymous and default. A key or answer equal to an
-/// earlier one up to them finds the earlier one's entry, as in Lean (the binders of the answers
-/// it holds are the earlier question's).
-pub(crate) fn eqv_key<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    memo: &mut FxHashMap<ExprId, ExprId>,
-    e: ExprId,
-) -> ExprId {
-    if let Some(&r) = memo.get(&e) {
-        return r;
-    }
-    let r = match chk.st.expr_view(e) {
-        ExprView::App(f, a) => {
-            let (f2, a2) = (eqv_key(chk, memo, f), eqv_key(chk, memo, a));
-            if (f2, a2) == (f, a) {
-                e
-            } else {
-                chk.st.mk_app(f2, a2)
-            }
-        }
-        ExprView::Lam(_, t, b, _) => {
-            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
-            chk.st
-                .mk_lam(NameId::ANONYMOUS, t2, b2, BinderInfo::Default)
-        }
-        ExprView::Pi(_, t, b, _) => {
-            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
-            chk.st.mk_pi(NameId::ANONYMOUS, t2, b2, BinderInfo::Default)
-        }
-        ExprView::Let(_, t, v, b, nondep) => {
-            let (t2, v2, b2) = (
-                eqv_key(chk, memo, t),
-                eqv_key(chk, memo, v),
-                eqv_key(chk, memo, b),
-            );
-            chk.st.mk_let(NameId::ANONYMOUS, t2, v2, b2, nondep)
-        }
-        ExprView::MData(m, x) => {
-            let x2 = eqv_key(chk, memo, x);
-            if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
-        }
-        ExprView::Proj(s, i, x) => {
-            let x2 = eqv_key(chk, memo, x);
-            if x2 == x { e } else { chk.st.mk_proj(s, i, x2) }
-        }
-        _ => e,
-    };
-    memo.insert(e, r);
-    r
 }
 
 /// Whether `e` or the local instances `insts` mention a variable of the checker's own (a

@@ -532,7 +532,7 @@ pub struct MCtx {
     pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
     /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
     pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
-    /// [`eqv_key`]'s answers.
+    /// [`eqv_key`]'s answers for the `isDefEq` caches' keys.
     pub(crate) eqv_keys: FxHashMap<ExprId, ExprId>,
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
@@ -1555,16 +1555,22 @@ pub trait ArenaCtx: ReduceCtx {
     }
 }
 
-/// `e`'s key in Lean's `Expr`-keyed maps (`BEq Expr` is `Expr.eqv`, and `Expr.hash` reads no
-/// binder name or binder info): `e` with every binder anonymous and of default info, so a term
-/// met again under other binder names finds the entry, as in Lean (`DefEqCacheKey`).
-pub(crate) fn eqv_key<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    if let Some(&k) = chk.ctx.mctx().eqv_keys.get(&e) {
-        return k;
+/// The class of `e` under `Expr.eqv`, which compares binder names and binder infos alike (Lean's
+/// `BEq Expr` and `Hashable Expr`, with which type class resolution's tables, answers and cache
+/// compare their keys): `e` with every binder anonymous and default. A key or answer equal to an
+/// earlier one up to them finds the earlier one's entry, as in Lean (the binders of the answers
+/// it holds are the earlier question's).
+pub(crate) fn eqv_key<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    memo: &mut FxHashMap<ExprId, ExprId>,
+    e: ExprId,
+) -> ExprId {
+    if let Some(&r) = memo.get(&e) {
+        return r;
     }
-    let k = match chk.st.expr_view(e) {
+    let r = match chk.st.expr_view(e) {
         ExprView::App(f, a) => {
-            let (f2, a2) = (eqv_key(chk, f), eqv_key(chk, a));
+            let (f2, a2) = (eqv_key(chk, memo, f), eqv_key(chk, memo, a));
             if (f2, a2) == (f, a) {
                 e
             } else {
@@ -1572,31 +1578,35 @@ pub(crate) fn eqv_key<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprI
             }
         }
         ExprView::Lam(_, t, b, _) => {
-            let (t, b) = (eqv_key(chk, t), eqv_key(chk, b));
+            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
             chk.st
-                .mk_lam(NameId::ANONYMOUS, t, b, slean_term::BinderInfo::Default)
+                .mk_lam(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
         }
         ExprView::Pi(_, t, b, _) => {
-            let (t, b) = (eqv_key(chk, t), eqv_key(chk, b));
+            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
             chk.st
-                .mk_pi(NameId::ANONYMOUS, t, b, slean_term::BinderInfo::Default)
+                .mk_pi(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
         }
         ExprView::Let(_, t, v, b, nondep) => {
-            let (t, v, b) = (eqv_key(chk, t), eqv_key(chk, v), eqv_key(chk, b));
-            chk.st.mk_let(NameId::ANONYMOUS, t, v, b, nondep)
+            let (t2, v2, b2) = (
+                eqv_key(chk, memo, t),
+                eqv_key(chk, memo, v),
+                eqv_key(chk, memo, b),
+            );
+            chk.st.mk_let(NameId::ANONYMOUS, t2, v2, b2, nondep)
         }
         ExprView::MData(m, x) => {
-            let x2 = eqv_key(chk, x);
+            let x2 = eqv_key(chk, memo, x);
             if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
         }
-        ExprView::Proj(n, i, x) => {
-            let x2 = eqv_key(chk, x);
-            if x2 == x { e } else { chk.st.mk_proj(n, i, x2) }
+        ExprView::Proj(s, i, x) => {
+            let x2 = eqv_key(chk, memo, x);
+            if x2 == x { e } else { chk.st.mk_proj(s, i, x2) }
         }
         _ => e,
     };
-    chk.ctx.mctx_mut().eqv_keys.insert(e, k);
-    k
+    memo.insert(e, r);
+    r
 }
 
 /// `f.betaRev args.reverse (useZeta := zeta)` (`Expr.betaRev`, Lean/Expr.lean; metadata dropped):
