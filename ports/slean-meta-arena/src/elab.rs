@@ -1423,7 +1423,6 @@ fn elab_nat_lit<C: ArenaCtx>(
         lctx,
         0,
     );
-    chk.ctx.mctx_mut().mark_instance_typed(inst_mvar);
     es.inst_mvars.push(inst_mvar);
     if !chk.st.expr(inst_ty).has_mvar() {
         let _ = C::synth_pending(chk, inst_mvar)?;
@@ -1710,7 +1709,6 @@ fn elab_app_args_refs<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
-                chk.ctx.mctx_mut().mark_instance_typed(m);
                 es.inst_mvars.push(m);
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
@@ -1902,7 +1900,6 @@ fn elab_app_args_core<C: ArenaCtx>(
                             cur_lctx.clone(),
                             0,
                         );
-                        chk.ctx.mctx_mut().mark_instance_typed(m);
                         es.inst_mvars.push(m);
                         es.skipped_hole_scopes += 1;
                         es.record(*info_idx, m, Some(dom_inst));
@@ -1966,7 +1963,6 @@ fn elab_app_args_core<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
-                chk.ctx.mctx_mut().mark_instance_typed(m);
                 es.inst_mvars.push(m);
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
@@ -2032,7 +2028,6 @@ fn elab_app_args_core<C: ArenaCtx>(
                             cur_lctx.clone(),
                             0,
                         );
-                        chk.ctx.mctx_mut().mark_instance_typed(m);
                         es.inst_mvars.push(m);
                         es.skipped_hole_scopes += 1;
                         es.record(info_idx, m, Some(dom_inst));
@@ -2144,7 +2139,6 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
-                chk.ctx.mctx_mut().mark_instance_typed(m);
                 es.inst_mvars.push(m);
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
@@ -2313,11 +2307,8 @@ fn try_synthesize_inst_mvars<C: ArenaCtx>(
         let Some(target) = unassigned_target_mvar(chk, m) else {
             continue;
         };
-        // If `assign::check_mvar` redirected `m := ?n` at a smaller lctx, ensure `?n` is marked
-        // instance-typed and synthesize `?n` (not the already-assigned `m`).
-        if target != m {
-            chk.ctx.mctx_mut().mark_instance_typed(target);
-        }
+        // If `assign::check_mvar` redirected `m := ?n` at a smaller lctx, synthesize `?n` (not the
+        // already-assigned `m`).
         if C::synth_pending(chk, target)? && unassigned_target_mvar(chk, target).is_none() {
             progress = true;
         }
