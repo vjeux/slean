@@ -1439,7 +1439,28 @@ fn promoted(
     res: slean_meta_arena::simp::Res,
     cache_start: usize,
 ) -> Result<Box<Promoted>, &'static str> {
-    let write_back = write_back(chk, dec)?;
+    // What is written besides the metavariables: the result, the kept cache and dsimp entries.
+    let mut reach = vec![res.expr];
+    reach.extend(res.proof);
+    for i in cache_start..s.cache_order.len() {
+        let k = s.cache_order[i];
+        if has_local_fvar(chk, k) {
+            continue;
+        }
+        let key = slean_meta_arena::simp::eqv_key(chk, s, k);
+        if let Some(&r) = s.cache.get(&key) {
+            reach.push(k);
+            reach.push(r.expr);
+            reach.extend(r.proof);
+        }
+    }
+    for (k, v) in s.dsimp_cached() {
+        if !has_local_fvar(chk, k) && !has_local_fvar(chk, v) {
+            reach.push(k);
+            reach.push(v);
+        }
+    }
+    let write_back = write_back(chk, dec, Some(&reach))?;
     let mut memo = FxHashMap::default();
     let mut enc =
         |chk: &mut slean_kernel::Checker<'_, MetaCtx>,

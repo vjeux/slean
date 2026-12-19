@@ -2910,16 +2910,47 @@ thread_local! {
 /// What a native `true` writes into Meta's state ([`WriteBack`]), or why it cannot be written:
 /// a metavariable the engine made at another local context (under a binder, or a smaller
 /// context) or marked instance-typed, a term the encoding cannot express.
+///
+/// With `reach` (the terms the caller writes besides), a metavariable made at another local
+/// context is left out when nothing written reaches it: not those terms, not the types of the
+/// metavariables written, not the values of the assignments written, not the instance-typed
+/// set. Lean keeps its declaration, which nothing names (Step 4 keeps no exact `_uniq` parity);
+/// its name stays taken (the generator is written as it is).
 fn write_back(
     chk: &slean_kernel::Checker<'_, MetaCtx>,
     dec: &Dec,
+    reach: Option<&[ExprId]>,
 ) -> Result<WriteBack, &'static str> {
     use lean_types::lean::expr::MVarIdApi as _;
     use lean_types::lean::metavar_context::MetavarKind as K;
     let mut memo = FxHashMap::default();
     let a = &chk.ctx.arena;
+    let mut left_out: FxHashSet<ExprId> = FxHashSet::default();
+    if let Some(roots) = reach {
+        left_out = a
+            .created_mvars()
+            .filter(|d| *d.lctx != *a.base_lctx)
+            .map(|d| d.term)
+            .collect();
+        if !left_out.is_empty() {
+            let reached = roots.iter().any(|&e| mentions_any(chk, e, &left_out))
+                || a.created_mvars()
+                    .any(|d| !left_out.contains(&d.term) && mentions_any(chk, d.ty, &left_out))
+                || a.engine_assigned().iter().any(|&m| {
+                    !left_out.contains(&m)
+                        && a.value(m).is_some_and(|v| mentions_any(chk, v, &left_out))
+                })
+                || a.engine_instance_typed().any(|m| left_out.contains(&m));
+            if reached {
+                return Err("a metavariable at another local context");
+            }
+        }
+    }
     let mut mvars = Vec::new();
     for d in a.created_mvars() {
+        if left_out.contains(&d.term) {
+            continue;
+        }
         if *d.lctx != *a.base_lctx {
             return Err("a metavariable at another local context");
         }
@@ -2954,7 +2985,7 @@ fn write_back(
     // replaced by its instantiation, `MCtx::compress`).
     let mut written: slean_meta_arena::FxHashSet<ExprId> = Default::default();
     for &m in a.engine_assigned() {
-        if !written.insert(m) {
+        if left_out.contains(&m) || !written.insert(m) {
             continue;
         }
         let (Some(v), TExprView::MVar(n)) = (a.value(m), chk.st.expr_view(m)) else {
@@ -2998,6 +3029,44 @@ fn write_back(
         instance_typed,
         ngen: a.ngen.idx,
     })
+}
+
+/// Whether `e` has one of the metavariables `ms`.
+fn mentions_any(
+    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+    ms: &FxHashSet<ExprId>,
+) -> bool {
+    let mut seen: FxHashSet<ExprId> = FxHashSet::default();
+    let mut todo = vec![e];
+    while let Some(x) = todo.pop() {
+        if !chk.st.expr(x).has_expr_mvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            TExprView::MVar(_) => {
+                if ms.contains(&x) {
+                    return true;
+                }
+            }
+            TExprView::App(f, b) => {
+                todo.push(f);
+                todo.push(b);
+            }
+            TExprView::Pi(_, d, b, _) | TExprView::Lam(_, d, b, _) => {
+                todo.push(d);
+                todo.push(b);
+            }
+            TExprView::Let(_, t, v, b, _) => {
+                todo.push(t);
+                todo.push(v);
+                todo.push(b);
+            }
+            TExprView::MData(_, b) | TExprView::Proj(_, _, b) => todo.push(b),
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Lean's term for `e`: the object it was decoded from when it was ([`Dec::rev`]), else built
@@ -4014,7 +4083,7 @@ fn shadow_question_on(
         // not a Lean exception: the native engine's.
         let promotion = match res {
             Ok(false) => Promotion::Answer(false, None),
-            Ok(true) => match write_back(chk, dec) {
+            Ok(true) => match write_back(chk, dec, None) {
                 Ok(wb) => Promotion::Answer(true, Some(wb)),
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
