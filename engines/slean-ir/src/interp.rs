@@ -360,6 +360,13 @@ pub trait Env: Send + Sync {
     fn owned(&self) -> Option<Arc<dyn Env>> {
         None
     }
+
+    /// [`Env::owned`] with the objects it reads marked multi-threaded (atomic counts), for a copy
+    /// other threads use ([`session_env`]: compiled code's calls back into the interpreter on a
+    /// task's thread): `None` when this one keeps no object of the thread that made it.
+    fn shared(&self) -> Option<Arc<dyn Env>> {
+        None
+    }
 }
 
 /// Whether module `m` is one of the libraries stock Lean's `lean` links natively (its
@@ -854,7 +861,10 @@ fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     {
         return;
     }
-    session_envs().write().unwrap().insert(s, env.clone());
+    // Other threads of the session take references to its objects (spec 044 FR27): their counts
+    // must be atomic, or two threads updating one at once lose updates and free it early.
+    let shared = env.shared().unwrap_or_else(|| env.clone());
+    session_envs().write().unwrap().insert(s, shared);
 }
 
 /// spec 044 OQ1: the values of constants compiled code read in a process running sessions, by

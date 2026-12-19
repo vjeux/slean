@@ -1,10 +1,13 @@
 //! spec 044 FR27: code compiled just in time in a process running sessions reads each session's
 //! own value of a constant. Compiled code is shared by every session (it belongs to the
 //! declaration), and a constant may hold its session's `[init]` values (FR5), so the value it reads
-//! is the calling session's, which the interpreter computes the first time that session reads it.
+//! is the calling session's, which the interpreter computes the first time that session reads it;
+//! the environment a session records for compiled code's calls back into the interpreter on its
+//! other threads is the environment's shared copy.
 
 use std::cell::Cell;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Once};
 
 use slean_ir::abi::{self, Obj};
@@ -77,7 +80,17 @@ impl Env for Decls {
     fn closure_ctx(&self) -> (Obj, Obj) {
         (abi::lean_box(0), abi::lean_box(0))
     }
+    fn shared(&self) -> Option<Arc<dyn Env>> {
+        SHARED_COPIES.fetch_add(1, Ordering::Relaxed);
+        Some(Arc::new(Decls {
+            decls: self.decls.clone(),
+            codes: Mutex::new(HashMap::new()),
+        }))
+    }
 }
+
+/// The shared copies [`Decls`] made ([`Env::shared`]).
+static SHARED_COPIES: AtomicUsize = AtomicUsize::new(0);
 
 impl JitEnv for Decls {
     fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
@@ -156,24 +169,29 @@ fn decls() -> HashMap<Name, Arc<Decl>> {
 /// spec 044 FR27: one compiled function, run by two sessions in turn on one thread and again on
 /// another, returns each session's own value of the constant it reads, and the same value to a
 /// session reading it twice.
-#[test]
-fn compiled_code_reads_each_sessions_constants() {
+/// The runtime, the extern's boxed version and the session hooks, set once for the process (a
+/// process running sessions sets its hooks before any code is compiled).
+fn setup() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
         abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
             .expect("load libleanshared");
         // SAFETY: the runtime is loaded; initialized once.
         unsafe { abi::lean_initialize_runtime_module() };
+        abi::register_symbol(
+            "l_Test_tag___boxed",
+            session_tag_boxed as *const () as usize,
+        );
+        abi::set_session_hooks(abi::SessionHooks {
+            id: bound_session,
+            hold,
+        });
     });
-    abi::register_symbol(
-        "l_Test_tag___boxed",
-        session_tag_boxed as *const () as usize,
-    );
-    // A process running sessions sets its hooks before any code is compiled.
-    abi::set_session_hooks(abi::SessionHooks {
-        id: bound_session,
-        hold,
-    });
+}
+
+#[test]
+fn compiled_code_reads_each_sessions_constants() {
+    setup();
     let env = Arc::new(Decls {
         decls: decls(),
         codes: Mutex::new(HashMap::new()),
@@ -208,4 +226,33 @@ fn compiled_code_reads_each_sessions_constants() {
     .unwrap();
     assert_eq!(other, 20, "session 2's value on another thread");
     drop(jit);
+}
+
+/// spec 044 FR27: the environment a session records for compiled code's calls back into the
+/// interpreter on its other threads (`session_env`) is the environment's shared copy, whose
+/// objects' reference counts are atomic (`Env::shared`), not the copy the session's interpreter
+/// keeps for its own thread: those threads take and release references to its objects, and two
+/// threads updating a count that is not atomic lose updates and free the object early (a lake
+/// building Mathlib in one process crashed so within seconds).
+#[test]
+fn a_sessions_recorded_environment_is_its_shared_copy() {
+    setup();
+    let env: Arc<dyn Env> = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    let made = SHARED_COPIES.load(Ordering::Relaxed);
+    SESSION.with(|s| s.set(7));
+    slean_ir::interp::with_interpreter(env.clone(), None, |_| ());
+    let recorded = slean_ir::interp::session_env().expect("session 7's environment");
+    SESSION.with(|s| s.set(0));
+    assert_ne!(
+        Arc::as_ptr(&recorded) as *const (),
+        Arc::as_ptr(&env) as *const (),
+        "the session's interpreter's own copy was recorded"
+    );
+    assert!(
+        SHARED_COPIES.load(Ordering::Relaxed) > made,
+        "the recorded environment is the shared copy"
+    );
 }

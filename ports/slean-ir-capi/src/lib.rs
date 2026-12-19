@@ -740,6 +740,10 @@ impl Env for LeanEnv {
     fn owned(&self) -> Option<Arc<dyn Env>> {
         Some(Arc::new(self.owned_copy()))
     }
+
+    fn shared(&self) -> Option<Arc<dyn Env>> {
+        Some(Arc::new(self.shared_copy()))
+    }
 }
 
 impl slean_ir::jit::JitEnv for LeanEnv {
