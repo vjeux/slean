@@ -1,23 +1,15 @@
 //! `IO.FS.Handle.read` allocates as the bytes arrive (spec 010 FR22): this binary links
-//! slean-rt-core alone, with a handle made here around a C stream.
+//! slean-rt-core alone and reads through a handle the runtime opens.
 #![cfg(feature = "abi")]
 
-use core::ffi::c_void;
-use slean_rt_core::io::lean_io_prim_handle_read;
+use slean_rt_core::io::{
+    lean_io_prim_handle_mk, lean_io_prim_handle_read, lean_io_prim_handle_rewind,
+};
 use slean_rt_core::lean::*;
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
 // slean-rt-std's C entries those ports call (big-number arithmetic, float printing)
 use slean_rt as _;
-
-extern "C-unwind" fn close_stream(p: *mut c_void) {
-    // SAFETY: the stream this test's handle owns, closed once by the handle's finalizer.
-    unsafe {
-        libc::fclose(p as *mut libc::FILE);
-    }
-}
-
-extern "C-unwind" fn no_children(_: *mut c_void, _: b_lean_obj_arg) {}
 
 /// spec 010 FR22: a read of more bytes than the stream holds returns them all without allocating
 /// what was asked for (1 TiB here). An exact size returns exactly that many, the rest comes with
@@ -27,15 +19,19 @@ fn reads_grow_their_buffer_as_the_bytes_arrive() {
     let path = std::env::temp_dir().join(format!("slean-read-{}", std::process::id()));
     let data: Vec<u8> = (0..200_000u32).map(|i| (i * 7 % 251) as u8).collect();
     std::fs::write(&path, &data).unwrap();
-    let c = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
-    // SAFETY: a handle (an external object owning the stream, as the runtime's handles are) read
-    // through `lean_io_prim_handle_read`; each result is an owned IO result holding a byte array,
-    // read within its size and released; the handle's release closes the stream.
+    // SAFETY: once per process: the runtime's handle class registered.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    // SAFETY: a handle the runtime opens for reading, read through `lean_io_prim_handle_read`;
+    // each result is an owned IO result holding a byte array, read within its size and released;
+    // the handle's release closes its stream.
     unsafe {
-        let fp = libc::fopen(c.as_ptr(), c"rb".as_ptr());
-        assert!(!fp.is_null());
-        let class = lean_register_external_class(Some(close_stream), Some(no_children));
-        let h = lean_alloc_external(class, fp as *mut c_void);
+        let name = slean_rt_core::string::mk_string(&path.to_string_lossy());
+        let opened = lean_io_prim_handle_mk(name, 0);
+        assert!(lean_io_result_is_ok(opened));
+        let h = lean_io_result_get_value(opened);
+        lean_inc(h);
+        lean_dec(opened);
+        lean_dec(name);
         let read = |n: usize| -> (Vec<u8>, usize) {
             let r = lean_io_prim_handle_read(h, n);
             assert!(lean_io_result_is_ok(r));
@@ -49,7 +45,9 @@ fn reads_grow_their_buffer_as_the_bytes_arrive() {
         assert_eq!(all, data);
         assert!(cap < 1 << 20, "a capacity of {cap} bytes");
         assert!(read(1 << 40).0.is_empty());
-        libc::rewind(fp);
+        let r = lean_io_prim_handle_rewind(h);
+        assert!(lean_io_result_is_ok(r));
+        lean_dec(r);
         assert_eq!(read(100_000).0, &data[..100_000]);
         assert_eq!(read(150_000).0, &data[100_000..]);
         lean_dec(h);
