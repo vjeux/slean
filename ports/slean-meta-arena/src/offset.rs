@@ -136,7 +136,7 @@ fn app_of<C: ArenaCtx>(
 }
 
 /// The structural instance tests (`Structural.isInst*Nat`).
-fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: ExprId) -> bool {
+pub(crate) fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: ExprId) -> bool {
     match which {
         "OfNat" => app_of(chk, i, "instOfNatNat", 1).is_some(),
         "Add" => is_const(chk, i, "instAddNat"),
@@ -247,11 +247,30 @@ fn eval_nat_core<C: ArenaCtx>(
 }
 
 /// `matchesInstance i inst`: `isDefEq i inst` at `instances` transparency in a new metavariable
-/// context depth (nothing assigned). With metavariables in `i`: declined.
-fn matches_instance<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: ExprId, inst_e: ExprId) -> R<bool> {
+/// context depth (nothing assigned: `i`'s metavariables are read-only there).
+pub(crate) fn matches_instance<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    i: ExprId,
+    inst_e: ExprId,
+) -> R<bool> {
     let i = inst(chk, i);
     if chk.st.expr(i).has_mvar() {
-        return decline("isOffset?: matchesInstance on an instance with metavariables");
+        let mut cfg = chk.ctx.config();
+        cfg.transparency = Transparency::Instances;
+        let (depth, level_depth) = {
+            let m = chk.ctx.mctx();
+            (m.depth, m.level_assign_depth)
+        };
+        {
+            let m = chk.ctx.mctx_mut();
+            m.depth = depth + 1;
+            m.level_assign_depth = depth + 1;
+        }
+        let r = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e));
+        let m = chk.ctx.mctx_mut();
+        m.depth = depth;
+        m.level_assign_depth = level_depth;
+        return r;
     }
     // `withNewMCtxDepth (withTransparency .instances (isDefEq e inst))`: Meta's `isDefEq`, which
     // takes the generator's names as Meta's does (neither side has a metavariable to assign).
@@ -296,14 +315,14 @@ fn zero_levels(chk: &mut Checker<'_, impl ArenaCtx>, k: usize) -> slean_term::Le
 }
 
 /// `Nat.mkInstAdd`
-fn mk_inst_add(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
+pub(crate) fn mk_inst_add(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
     let n = name(chk, "instAddNat");
     let ls = chk.st.intern_levels(&[]);
     chk.st.mk_const(n, ls)
 }
 
 /// `Nat.mkInstHAdd`
-fn mk_inst_hadd(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
+pub(crate) fn mk_inst_hadd(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
     let n = name(chk, "instHAdd");
     let ls = zero_levels(chk, 1);
     let f = chk.st.mk_const(n, ls);
@@ -343,7 +362,10 @@ fn mk_nat_add(chk: &mut Checker<'_, impl ArenaCtx>, a: ExprId, b: ExprId) -> Exp
 }
 
 /// `isOffset? e`
-fn is_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(ExprId, BigUint)>> {
+pub(crate) fn is_offset<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+) -> R<Option<(ExprId, BigUint)>> {
     let e0 = matched(chk, e);
     let Some(s) = nat_head(chk, e0) else {
         return Ok(None);

@@ -353,7 +353,7 @@ fn eta_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
 /// Lean's `==` on terms: structural, binder names and infos aside (`Expr.eqv`). Like C++
 /// `expr_eq_fn`, pairs are recorded only once the comparison is past its first steps (most
 /// comparisons stop at once).
-fn eqv<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
+pub(crate) fn eqv<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
     fn go<C: ArenaCtx>(
         chk: &Checker<'_, C>,
         a: ExprId,

@@ -209,7 +209,11 @@ fn eta_expanded_strict<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
 
 /// `reduce e` (not at the root) and `reduceUntilBadKey e` (at the root): weak head normal form
 /// with reducible unfolding and strict eta.
-fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, root: bool) -> R<ExprId> {
+pub(crate) fn reduce_dt<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    mut e: ExprId,
+    root: bool,
+) -> R<ExprId> {
     loop {
         loop {
             e = chk.whnf_core(e, false, false)?;
@@ -475,6 +479,15 @@ pub fn get_match<C: ArenaCtx, S: TrieSource<C>>(
     d: &mut S,
     e: ExprId,
 ) -> R<Vec<S::Value>> {
+    Ok(get_match_core(chk, d, e)?.1)
+}
+
+/// `getMatchCore d e`: `e`'s root key and [`get_match`]'s values.
+fn get_match_core<C: ArenaCtx, S: TrieSource<C>>(
+    chk: &mut Checker<'_, C>,
+    d: &mut S,
+    e: ExprId,
+) -> R<(Key, Vec<S::Value>)> {
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     C::with_config(chk, cfg, |chk| {
@@ -487,14 +500,58 @@ pub fn get_match<C: ArenaCtx, S: TrieSource<C>>(
         }
         let (k, e) = get_key(chk, e, true, true)?;
         if k == Key::Star {
-            return Ok(result);
+            return Ok((k, result));
         }
         if let Some(c) = d.root_find(chk, &k) {
             let todo = Todo::default().with_key_args(chk, &k, e);
             match_loop(chk, d, todo, &c, &mut result)?;
         }
-        Ok(result)
+        Ok((k, result))
     })
+}
+
+/// `getMatchWithExtra d e`: [`get_match`]'s values for `e` (no extra argument), then for each
+/// prefix of its application (`e.appFn!` with one extra argument, ...) when the root may hold
+/// one (`mayMatchPrefix`).
+pub fn get_match_with_extra<C: ArenaCtx, S: TrieSource<C>>(
+    chk: &mut Checker<'_, C>,
+    d: &mut S,
+    e: ExprId,
+) -> R<Vec<(S::Value, u32)>> {
+    let (k, result) = get_match_core(chk, d, e)?;
+    let mut out: Vec<(S::Value, u32)> = result.into_iter().map(|v| (v, 0)).collect();
+    let ExprView::App(mut f, _) = chk.st.expr_view(e) else {
+        return Ok(out);
+    };
+    // `mayMatchPrefix k`
+    let mut k = k;
+    let may = loop {
+        let next = match k {
+            Key::Const(c, n) if n > 0 => Key::Const(c, n - 1),
+            Key::FVar(x, n) if n > 0 => Key::FVar(x, n - 1),
+            Key::Proj(s, i, n) if n > 0 => Key::Proj(s, i, n - 1),
+            _ => break false,
+        };
+        if d.root_find(chk, &next).is_some() {
+            break true;
+        }
+        k = next;
+    };
+    if !may {
+        return Ok(out);
+    }
+    let mut n = 1;
+    loop {
+        let (_, r) = get_match_core(chk, d, f)?;
+        out.extend(r.into_iter().map(|v| (v, n)));
+        match chk.st.expr_view(f) {
+            ExprView::App(g, _) => {
+                f = g;
+                n += 1;
+            }
+            _ => return Ok(out),
+        }
+    }
 }
 
 /// `getMatchLoop todo c result`

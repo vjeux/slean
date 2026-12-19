@@ -24,6 +24,8 @@ pub mod funinfo;
 pub mod infer;
 mod level;
 pub mod offset;
+pub mod simp;
+pub mod simp_arith;
 pub mod synth;
 
 pub use rustc_hash::{FxHashMap, FxHashSet};
@@ -284,8 +286,18 @@ pub(crate) fn trace(msg: impl FnOnce() -> String) {
     });
 }
 
-/// A question the engine cannot answer as Lean would (outside its subset): the caller answers it
-/// the Lean way.
+/// A question the engine cannot answer as Lean would (outside its subset), with a reason made at
+/// run time: the caller answers it the Lean way.
+pub fn decline_with<T>(why: String) -> R<T> {
+    trace(|| format!("DECLINE {why}"));
+    Err(Box::new(KernelError {
+        failure: Failure::Decline,
+        msg: why,
+        detail: None,
+    }))
+}
+
+/// [`decline_with`] with a fixed reason.
 pub fn decline<T>(why: &'static str) -> R<T> {
     trace(|| format!("DECLINE {why}"));
     Err(Box::new(KernelError {
@@ -524,6 +536,9 @@ pub struct MCtx {
     /// The question's `getFunInfoNArgs` results (transparency, function, arguments): they outlive
     /// rollbacks and snapshots.
     pub(crate) fun_info_done: FxHashMap<funinfo::FunInfoKey, std::rc::Rc<[funinfo::ParamInfo]>>,
+    /// The question's whole `FunInfo`s ([`funinfo::full_fun_info`]).
+    pub(crate) full_fun_info_done:
+        FxHashMap<funinfo::FunInfoKey, std::rc::Rc<funinfo::FullFunInfo>>,
     /// The question's `inferType` results for terms without metavariables (none in the type
     /// either).
     pub(crate) infer_done: FxHashMap<ExprId, ExprId>,
@@ -1126,7 +1141,7 @@ impl MCtx {
         self.mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, num_scope_args)
     }
 
-    fn mk_fresh_expr_mvar_in(
+    pub(crate) fn mk_fresh_expr_mvar_in(
         &mut self,
         st: &mut slean_term::Local<'_>,
         ty: ExprId,
@@ -1302,7 +1317,7 @@ impl MCtx {
         self.lprev.push(prev);
     }
 
-    fn level_assignable(&self, l: LevelId) -> bool {
+    pub(crate) fn level_assignable(&self, l: LevelId) -> bool {
         self.level_value(l).is_none() && !self.level_read_only(l)
     }
 
@@ -1389,6 +1404,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// A matcher's discriminants: `(getFirstDiscrPos, numDiscrs)` of its `MatcherInfo` (`None`
     /// when unknown).
     fn matcher_discrs(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(u32, u32)> {
+        None
+    }
+
+    /// A matcher's `MatcherInfo.arity` (`numParams + 1 + numDiscrs + numAlts`; `None` when
+    /// unknown).
+    fn matcher_arity(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<u32> {
         None
     }
 

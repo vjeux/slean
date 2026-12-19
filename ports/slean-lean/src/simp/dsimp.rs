@@ -32,6 +32,17 @@ impl KeyOps for ExprStructEqOps {
     }
 }
 
+/// `cache.insert e r` on a `dsimp` cache (`Simp.State.dsimpCache`, an `ExprStructMap Expr`).
+pub(crate) fn dsimp_cache_insert(cache: Obj, e: &Expr, r: &Expr) -> Obj {
+    slean_rt::containers::hash_map::raw::insert(
+        &ExprStructEqOps,
+        cache,
+        e.clone().into_obj(),
+        r.clone().into_obj(),
+        true,
+    )
+}
+
 /// The `pre`/`post` dsimprocs of [`transform_with_cache`].
 type SimpFn<'f> = dyn FnMut(&mut SimpM<'_>, &Expr) -> R<Step> + 'f;
 
