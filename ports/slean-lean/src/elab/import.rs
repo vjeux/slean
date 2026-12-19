@@ -213,8 +213,9 @@ fn import_modules_kept_core(
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 if let Some(env) = extended {
                     slean_base::logln!("env-loader", "extend {n} {modules} memory");
-                    std::mem::forget(s);
-                    std::mem::forget(st);
+                    // `Runtime.forget`: never freed, or freed with the session (spec 044 OQ2)
+                    let _ = lean_types::externs::init::system::io::forget(s);
+                    let _ = lean_types::externs::init::system::io::forget(st);
                     if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
                         hook(args);
                     }
@@ -243,8 +244,10 @@ fn import_modules_kept_core(
             );
             crate::env::keyed_decls_attribute::flush_all_pending();
             let env = env?;
-            std::mem::forget(s);
-            std::mem::forget(st);
+            // `Runtime.forget`: the import state is never freed, or freed with the session that
+            // imported (spec 044 OQ2)
+            let _ = lean_types::externs::init::system::io::forget(s);
+            let _ = lean_types::externs::init::system::io::forget(st);
             if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
                 hook(args);
             }

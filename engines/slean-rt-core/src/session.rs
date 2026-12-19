@@ -364,6 +364,12 @@ pub fn bound_session_id() -> u64 {
 /// # Safety
 /// `o` is an owned reference to a live object, or a scalar.
 pub unsafe fn hold(o: usize) {
+    take(o)
+}
+
+/// [`hold`] for the runtime's own callers, whose `o` is an owned reference by their ABI
+/// (`Runtime.forget`'s argument, [`crate::object::lean_runtime_forget`]).
+pub(crate) fn take(o: usize) {
     if let Some(s) = current() {
         lock(&s.held).push(o);
     }
@@ -625,5 +631,17 @@ mod tests {
         assert_eq!(r, Err(Ended::Panic("in the session".into())));
         assert_eq!(bound_session_id(), 0);
         assert_eq!(s.run(bound_session_id), Ok(s.id()));
+    }
+
+    /// spec 044 OQ2: a session's run is no batch elaboration, even in a process whose `lean_main`
+    /// said it is one: what a batch elaboration freezes (the speculative checks' declarations,
+    /// spec 014 FR41) lives as long as the process, and every session of a worker froze its own.
+    #[test]
+    fn a_session_is_no_batch_elaboration() {
+        crate::init::set_batch_elaboration(true);
+        let in_session = Session::new().run(crate::init::batch_elaboration);
+        let outside = crate::init::batch_elaboration();
+        crate::init::set_batch_elaboration(false);
+        assert_eq!((in_session, outside), (Ok(false), true));
     }
 }

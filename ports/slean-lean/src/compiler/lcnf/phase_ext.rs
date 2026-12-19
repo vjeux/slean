@@ -109,6 +109,19 @@ thread_local! {
         const { std::cell::RefCell::new(slean_rt::containers::regions::Kept::empty()) };
 }
 
+/// spec 010 FR24: releases this thread's [`IMPORTED`] cache, which holds the headers of the
+/// environments it answered for, as a task manager worker goes idle: a worker otherwise added the
+/// header of every import it looked entries up in, one per session of a `lake build` worker
+/// (spec 044 OQ2).
+fn release_imported_cache() {
+    let old = IMPORTED
+        .try_with(|c| c.try_borrow_mut().ok().map(|mut c| c.take()))
+        .ok()
+        .flatten();
+    // released outside the borrow (`take` forgot a stale cache)
+    drop(old);
+}
+
 /// `findExtEntry? env ext declName findAtSorted? (·.find?)` (Basic.lean) for a `DeclExt` or
 /// `SigExt`, natively: the imported entry from its module's IR entries, else its module's entries
 /// (sorted by name: `binSearch` with `Name.quickLt`), else the local state's `PersistentHashMap`,
@@ -162,6 +175,8 @@ fn find_entry_native<T: Value>(
                 }
             };
             let stale = IMPORTED.with(|c| {
+                static IDLE: std::sync::Once = std::sync::Once::new();
+                IDLE.call_once(|| slean_rt::task::on_worker_idle(release_imported_cache));
                 let mut c = c.borrow_mut();
                 let stale = c
                     .current()

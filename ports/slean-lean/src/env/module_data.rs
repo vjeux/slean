@@ -1648,6 +1648,10 @@ pub fn finalize_import(
     // implementations registered (`lake` defers the frontend's until an import; an empty
     // environment, Lake's TOML parser's, needs none).
     slean_leanobj::port::frontend_needed();
+    // spec 044 OQ2: a session's import is freed with the session, not leaked for the rest of the
+    // process: neither its constant maps built persistent nor its environment marked so (a worker
+    // kept every session's imported environment, 26 MiB a session, and its maps, 8.7 MiB)
+    let leak_env = leak_env && !lean_obj::session::bound();
 
     finalize_import_v436(
         s,
@@ -2226,9 +2230,6 @@ fn assemble_import(
     let mut env = crate::env::environment::of_kernel_env(private_base.clone())
         .with_base(VisibilityMap::mk(private_base, public_base))
         .with_server_base_exts(server_base_exts);
-    // spec 044 OQ2: a session's import is freed with the session, not leaked for the rest of the
-    // process (a worker kept every session's imported environment: 26 MiB a session)
-    let leak_env = leak_env && !lean_obj::session::bound();
     if leak_env {
         // Safety (the original's): nothing else holds `env` yet.
         env = lean_types::externs::init::system::io::mark_persistent(env);

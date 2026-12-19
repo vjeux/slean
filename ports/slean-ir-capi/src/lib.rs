@@ -778,6 +778,8 @@ pub fn install() {
         lean_obj::dynsym::has_table() && lean_obj::dynsym::lookup(name.as_bytes()).is_none()
     });
     slean_ir::code::set_regions_generation(slean_rt::containers::regions::generation);
+    // spec 010 FR24: an idle worker releases its cached interpreter and the environment it holds
+    slean_rt::task::on_worker_idle(slean_ir::interp::release_thread_interpreter);
 }
 
 /// `with_interpreter` on a Lean environment: reuse this thread's interpreter if it runs on the

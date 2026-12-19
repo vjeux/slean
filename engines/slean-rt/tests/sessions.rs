@@ -122,3 +122,35 @@ fn local_cells_take_the_plain_path() {
     // SAFETY: the reference `lean_st_mk_ref` returned.
     unsafe { lean_dec(local.0) };
 }
+
+/// spec 044 OQ2: `Runtime.forget` (`lean_runtime_forget`) in a session hands the reference to the
+/// session, which releases it when it ends, as a forked child's exit gave its memory back (Lean's
+/// `runFrontend` forgets its snapshot tree, which holds the module's environment: every session
+/// of a `lake build` worker kept its module's); outside any session the reference is kept for
+/// good.
+#[test]
+fn runtime_forget_in_a_session_is_released_when_it_ends() {
+    let o = Shared(boxed_count(7));
+    // SAFETY: `o` is live: the test keeps one reference to read its count, and hands the other to
+    // `Runtime.forget`.
+    unsafe {
+        lean_inc(o.0);
+        let s = Session::new();
+        s.run(|| slean_rt_core::object::lean_runtime_forget(o.0))
+            .expect("the session's run");
+        assert_eq!(lean_internal_get_rc(o.0), 2, "the session holds it");
+        drop(s);
+        assert_eq!(
+            lean_internal_get_rc(o.0),
+            1,
+            "the session's end released it"
+        );
+        lean_inc(o.0);
+        slean_rt_core::object::lean_runtime_forget(o.0);
+        assert_eq!(
+            lean_internal_get_rc(o.0),
+            2,
+            "kept for good with no session"
+        );
+    }
+}

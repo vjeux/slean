@@ -481,6 +481,26 @@ mod reuse_tests {
         assert_eq!(made.load(SeqCst), 4);
     }
 
+    /// spec 010 FR24 (spec 044 OQ2): releasing this thread's interpreter, as an idle worker does,
+    /// drops the cached one and the environment it holds: the next top-level call on that
+    /// environment makes a new interpreter.
+    #[test]
+    fn releasing_the_threads_interpreter_drops_its_environment() {
+        let made = Arc::new(AtomicUsize::new(0));
+        let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
+        let first = env(21);
+        let held = Arc::downgrade(&first);
+        with_interpreter(first, None, |_| ());
+        assert!(
+            held.upgrade().is_some(),
+            "the cached interpreter holds its environment"
+        );
+        release_thread_interpreter();
+        assert!(held.upgrade().is_none(), "released with it");
+        with_interpreter(env(21), None, |_| ());
+        assert_eq!(made.load(SeqCst), 2);
+    }
+
     /// spec 015 FR10: compiled code's calls back into the interpreter run on the interpreter
     /// active on the calling thread, whatever environment the code was compiled in (another
     /// session's, or an older one of this session): no interpreter of that environment is made,
@@ -894,6 +914,19 @@ thread_local! {
 extern "C" fn drop_cached(_: *mut c_void) {
     CACHED_FINALIZER.with(|r| r.set(false));
     let cached = CACHED.with(|c| c.borrow_mut().take());
+    drop(cached);
+}
+
+/// spec 010 FR24: drops this thread's cached interpreter, and the references to the environment and
+/// options it holds, as a task manager worker goes idle: an idle worker otherwise kept the
+/// environment of the last module it interpreted for (each session of a `lake build` worker left
+/// its module's, until that worker interpreted for another session, spec 044 OQ2). The thread's
+/// finalizer stays registered, for a later cache.
+pub fn release_thread_interpreter() {
+    let cached = CACHED
+        .try_with(|c| c.try_borrow_mut().ok().and_then(|mut c| c.take()))
+        .ok()
+        .flatten();
     drop(cached);
 }
 

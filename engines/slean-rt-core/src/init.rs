@@ -105,9 +105,10 @@ static BATCH_ELABORATION: AtomicBool = AtomicBool::new(false);
 /// script (`--run`, which may go on elaborating for as long as it runs). Such a process keeps what
 /// it elaborates to its end (the environment it writes), so values that live as long as it may be
 /// frozen (`object::freeze_shared`). False in every other program (the REPL, the daemon, Lake,
-/// slean's subcommands), which never call `lean_main`.
+/// slean's subcommands), which never call `lean_main`, and in a session (spec 044 OQ2): a
+/// worker's sessions elaborate file after file, and what one froze was never freed.
 pub fn batch_elaboration() -> bool {
-    BATCH_ELABORATION.load(Ordering::Relaxed)
+    BATCH_ELABORATION.load(Ordering::Relaxed) && crate::session::bound_session_id() == 0
 }
 
 // set by `lean_main` (the `lean-lib` feature)
@@ -224,7 +225,12 @@ where
             let _bound = session.map(crate::session::bind);
             // a refused spawn never runs its closure, so the one that runs finds the function
             let f = s.lock().unwrap_or_else(|e| e.into_inner()).take();
-            f.expect("the function of the thread")()
+            let r = f.expect("the function of the thread")();
+            // The thread's end (`thread_main` in thread.cpp): its finalizers release what it kept
+            // for itself over Lean objects (its identity memos, slean-ir's cached interpreter),
+            // which a session's threads otherwise left behind (spec 044 OQ2).
+            run_thread_finalizers();
+            r
         });
         match spawned {
             Ok(h) => return Ok(h),

@@ -1505,8 +1505,18 @@ pub unsafe extern "C-unwind" fn lean_runtime_mark_persistent(a: lean_obj_arg) ->
     a
 }
 
+/// `Runtime.forget a`: discards the owned reference `a`, so that `a` and what it reaches are never
+/// freed, the deallocation of a big object graph kept alive until the process ends anyway elided
+/// (Lean's `runFrontend` forgets its snapshot tree, which holds the module's environment). spec 044
+/// OQ2: a session's run ends long before the process: the session takes the reference instead,
+/// and releases it when it ends, as a forked child's exit gave its memory back (each session of a
+/// `lake build` worker kept its module's snapshot tree and environment, 17.4 MiB for an empty
+/// module).
 #[abi]
-pub extern "C-unwind" fn lean_runtime_forget(_o: lean_obj_arg) -> lean_obj_res {
+pub extern "C-unwind" fn lean_runtime_forget(o: lean_obj_arg) -> lean_obj_res {
+    // the caller's owned reference (`lean_obj_arg`), which the bound session (or, with none,
+    // nobody) takes
+    crate::session::take(o as usize);
     lean_box(0)
 }
 
