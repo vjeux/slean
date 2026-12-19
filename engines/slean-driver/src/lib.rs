@@ -35,6 +35,7 @@ mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
+mod replicas;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_decline;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]

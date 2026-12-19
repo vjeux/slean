@@ -1708,7 +1708,25 @@ fn keep_parts(path: &Path, id: [u8; 32], row: u32, ir: bool, parts: &Parts) {
 /// process's), then its modules built on scoped threads, all joined before this returns (the
 /// zygote forks only a single-threaded process).
 pub fn preload_file(file: &Path) -> Result<usize, IoError> {
-    BUILDS_AHEAD.store(true, std::sync::atomic::Ordering::Relaxed);
+    plan_file(file)?.build()
+}
+
+/// spec 042 FR3: the modules of a file's import closure whose parts [`preload_file`] builds, found
+/// (on this thread, nothing built) by [`plan_file`] and built by [`Preload::build`]: a fork
+/// server's pristine zygote answers a run between the two when they are few.
+pub struct Preload {
+    /// (pack, module row) of each module a pack holds, not built yet.
+    jobs: Vec<(PathBuf, u32)>,
+    /// The header's imports and search path, recorded once they are built (`None`: built already
+    /// in this process).
+    done_key: Option<Vec<String>>,
+}
+
+/// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
+static PRELOADED: std::sync::Mutex<Vec<Vec<String>>> = std::sync::Mutex::new(Vec::new());
+
+/// spec 042 FR3: [`preload_file`]'s closure of `file`'s imports, nothing built yet.
+pub fn plan_file(file: &Path) -> Result<Preload, IoError> {
     let text = std::fs::read_to_string(file).map_err(|e| fail(file, &e))?;
     let header = crate::elab::parse_imports_fast::parse_imports_prime(
         LString::new(&text),
@@ -1716,7 +1734,7 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
     )?;
     crate::data::util::path::init_search_path_internal()?;
     use lean_types::lean::setup::{ImportApi as _, ModuleHeaderApi as _};
-    preload_imports(
+    plan_imports(
         header
             .imports()
             .iter()
@@ -1729,6 +1747,11 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
 /// search path already set: the parts of their closure's modules a pack holds, built ahead (a
 /// large closure on threads sharing each pack's memo) and kept for the import that reads them.
 pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
+    plan_imports(imports)?.build()
+}
+
+/// spec 042 FR3: [`preload_imports`]'s closure of `imports` (and `Init`), nothing built yet.
+pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
     let mut todo = imports;
     // A header whose imports were built ahead already in this process (with the same search
     // path) needs no walk again: the parts are kept by pack content id, so a pack replaced since
@@ -1739,13 +1762,15 @@ pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
         .collect();
     done_key.sort();
     done_key.extend(crate::data::util::path::search_path_dirs());
-    static DONE: std::sync::Mutex<Vec<Vec<String>>> = std::sync::Mutex::new(Vec::new());
-    if DONE
+    if PRELOADED
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .contains(&done_key)
     {
-        return Ok(0);
+        return Ok(Preload {
+            jobs: Vec::new(),
+            done_key: None,
+        });
     }
     todo.push(c::name_str(c::name_anonymous(), LString::new("Init")));
     let mut seen = std::collections::HashSet::new();
@@ -1794,6 +1819,37 @@ pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
             jobs.push((walked.path, walked.row));
         }
     }
+    Ok(Preload {
+        jobs,
+        done_key: Some(done_key),
+    })
+}
+
+impl Preload {
+    /// The modules whose parts it builds.
+    pub fn len(&self) -> usize {
+        self.jobs.len()
+    }
+
+    /// Whether it builds none.
+    pub fn is_empty(&self) -> bool {
+        self.jobs.is_empty()
+    }
+
+    /// Builds the parts of its modules (a large closure on threads sharing each pack's memo) and
+    /// keeps them for the import that reads them: the number of modules built.
+    pub fn build(self) -> Result<usize, IoError> {
+        BUILDS_AHEAD.store(true, std::sync::atomic::Ordering::Relaxed);
+        let Preload { jobs, done_key } = self;
+        let Some(done_key) = done_key else {
+            return Ok(0);
+        };
+        build_jobs(jobs, done_key)
+    }
+}
+
+/// [`Preload::build`] of `jobs`, `done_key` recorded once they are built.
+fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize, IoError> {
     let n = jobs.len();
     // A few modules (a request adding a header's own after an earlier one's) are built here,
     // from the packs this thread keeps open across requests: their rows shared with the modules
@@ -1808,7 +1864,8 @@ pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
                 keep_parts(path, held.pack.content_id, *row, ir, &parts);
             }
         }
-        DONE.lock()
+        PRELOADED
+            .lock()
             .unwrap_or_else(|e| e.into_inner())
             .push(done_key);
         return Ok(n);
@@ -1877,7 +1934,8 @@ pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
     if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
         return Err(crate::env::module_data::user_error(&e));
     }
-    DONE.lock()
+    PRELOADED
+        .lock()
         .unwrap_or_else(|e| e.into_inner())
         .push(done_key);
     Ok(n)
@@ -1900,6 +1958,20 @@ pub fn header_key(file: &Path) -> Option<Vec<String>> {
         .collect();
     key.sort();
     Some(key)
+}
+
+/// spec 042 FR4: whether this process built the parts of every module `imports` names (a header's
+/// [`header_key`]) as a walk of [`preload_file`] found it in a pack: a closure is built whole, so
+/// a header whose direct imports were built lacks no part (but of a pack replaced since, which
+/// the next walk finds).
+pub fn imports_built(imports: &[String]) -> bool {
+    WALKED.with(|w| {
+        let w = w.borrow();
+        imports.iter().all(|m| {
+            w.get(m)
+                .is_some_and(|x| preloaded_parts(&x.path, x.row, false, 0).is_some())
+        })
+    })
 }
 
 /// The most modules [`preload_file`] builds on its own thread; more are built on threads of their

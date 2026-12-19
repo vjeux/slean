@@ -20,6 +20,7 @@
 //!
 //! The workers share the zygote's pages copy-on-write.
 
+use crate::replicas;
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::signal::SigSet;
 use nix::sys::signal::Signal;
@@ -104,10 +105,14 @@ struct Zygote {
     /// spec 042 FR4: a replica of a fork server's pristine zygote (forked from it, importing
     /// nothing), which forks the runs of headers asked for the first time.
     replica: bool,
-    /// spec 042 FR4: in a fork server's pristine zygote, its replicas ([`replica_count`] slots),
-    /// and the slot the next header asked for the first time goes to.
+    /// spec 042 FR4: in a fork server's pristine zygote, its replicas
+    /// ([`replicas::replica_count`] slots), and the slot the next header asked for the first time
+    /// goes to.
     replicas: Vec<Option<Parent>>,
     next_replica: usize,
+    /// spec 042 FR4: the modules whose parts this zygote built itself since it was forked (a
+    /// replica takes no more runs once they are [`replicas::REPLICA_LAG`]).
+    built: usize,
 }
 
 /// Serves workers on `socket` until the watchdog that started the zygote is gone, or, for a fork
@@ -118,24 +123,9 @@ struct Parent {
     sock: PathBuf,
     pid: nix::unistd::Pid,
     used: std::time::Instant,
-    /// The runs sent to it (a replica is replaced once it took [`REPLICA_RUNS`]).
+    /// The runs sent to it (a replica is replaced once it took [`replicas::REPLICA_RUNS`]).
     runs: usize,
 }
-
-/// spec 042 FR4: the replicas a fork server's pristine zygote keeps: a pristine zygote holding the
-/// parts of a Mathlib build forks in ~60-100 ms (the copy of its page tables), and forking every
-/// header's first run itself bounded a cold build of Mathlib on 62 lanes to one run every 96 ms
-/// (perf-daemon, Dec 18: 880 s, stock 548 s). Replicas fork those runs side by side: one for each
-/// 8 processors, from 1 to 8 (a build's lanes, one a processor, each start a run about every
-/// 1.3 s, and a fork takes up to 0.1 s).
-fn replica_count() -> usize {
-    std::thread::available_parallelism().map_or(1, |n| (n.get() / 8).clamp(1, 8))
-}
-
-/// spec 042 FR4: the runs a replica takes before the pristine zygote replaces it with a fresh one
-/// (forked from it then): a replica builds itself the parts its runs import that the pristine
-/// zygote built after forking it, and the pristine zygote's memo grows during a cold build.
-const REPLICA_RUNS: usize = 64;
 
 /// spec 042 FR4: the most import parents a fork server keeps (each holds its header's import: a
 /// Mathlib header's 0.3 GB of its own, the rest shared with the pristine zygote). leap-bench, Dec
@@ -192,11 +182,16 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
         retired: false,
         replica: false,
         replicas: if idle.is_some() {
-            (0..replica_count()).map(|_| None).collect()
+            (0..replicas::replica_count(
+                std::thread::available_parallelism().map_or(1, |n| n.get()),
+            ))
+                .map(|_| None)
+                .collect()
         } else {
             Vec::new()
         },
         next_replica: 0,
+        built: 0,
     };
     {
         let mut out = std::io::stdout().lock();
@@ -379,15 +374,34 @@ impl Zygote {
             .and_then(|v| v.as_str())
             .map(PathBuf::from);
         if self.parents.is_some() && !fresh {
-            let key = file
+            let header = file
                 .as_deref()
-                .and_then(slean_lean::env::pack_read::header_key)
-                .map(|mut k| {
-                    if let Some(n) = &natives {
-                        k.push(format!("\0native imports {}", n.display()));
-                    }
-                    k
-                });
+                .and_then(slean_lean::env::pack_read::header_key);
+            // spec 042 FR4: when the header's direct imports lack parts here, the modules whose
+            // parts its imports lack are found first, and when they are many
+            // (`replicas::builds_first`: a cold build's first runs, each importing much of
+            // Mathlib) built before the run is answered, so that the replica forking it shares
+            // them, rather than each replica building its own copy.
+            let mut plan = None;
+            let mut built_first = false;
+            if let (Some(f), Some(imports)) = (file.as_deref(), &header)
+                && !slean_lean::env::pack_read::imports_built(imports)
+            {
+                plan = plan_ahead(f);
+                if plan
+                    .as_ref()
+                    .is_some_and(|p| replicas::builds_first(p.len()))
+                {
+                    build_plan(plan.take(), Some(f));
+                    built_first = true;
+                }
+            }
+            let key = header.map(|mut k| {
+                if let Some(n) = &natives {
+                    k.push(format!("\0native imports {}", n.display()));
+                }
+                k
+            });
             match key {
                 // A header asked for the first time gets no import parent: a replica forks its
                 // run, which makes its import itself, which ends with it. A cold `lake build`'s
@@ -428,8 +442,11 @@ impl Zygote {
             // import parent or a replica builds what it lacks itself, and this zygote's memo is
             // kept up to date for the ones forked later (perf-daemon, Dec 18: 155 s of a cold
             // Mathlib build's 868 s were these builds, on this one thread).
-            if let Some(f) = &file {
-                build_ahead(f);
+            if !built_first {
+                match plan {
+                    Some(p) => build_plan(Some(p), file.as_deref()),
+                    None => file.as_deref().map_or(0, build_ahead),
+                };
             }
             return None;
         }
@@ -438,7 +455,8 @@ impl Zygote {
 
     /// spec 042 FR3: forks the worker of the run `conn` asked for (`args` in `cwd`, its streams
     /// on `sock`), the modules its `file` imports built ahead from their packs here first, where
-    /// every later worker shares them.
+    /// every later worker shares them (a replica that built the parts of
+    /// [`replicas::REPLICA_LAG`] modules takes no more runs).
     fn fork_worker(
         &mut self,
         conn: UnixStream,
@@ -449,7 +467,7 @@ impl Zygote {
         natives: Option<&Path>,
     ) -> Option<Worker> {
         if let Some(f) = file {
-            build_ahead(f);
+            self.built += build_ahead(f);
         }
         // spec 042 FR4: the worker waits until its instructions are counted (a counter opened on
         // it counts only the threads it starts afterwards).
@@ -520,6 +538,13 @@ impl Zygote {
                     let _ = nix::unistd::write(&w, &[1]);
                 }
                 answer(&conn, serde_json::json!({ "pid": pid }));
+                // spec 042 FR4: a replica that built the parts of `replicas::REPLICA_LAG` modules
+                // itself takes no more runs, and ends once its runs did: the pristine zygote
+                // forks a fresh one.
+                if self.replica && !replicas::takes_runs(self.built) {
+                    let _ = std::fs::remove_file(&self.socket);
+                    self.retired = true;
+                }
                 Some(Worker {
                     pid: nix::unistd::Pid::from_raw(pid),
                     conn,
@@ -531,8 +556,8 @@ impl Zygote {
 
     /// spec 042 FR4: sends the run `conn` asked for to the import parent of its header `key`, or
     /// (`None`, a header asked for the first time) to the next of the replicas, forked from this
-    /// pristine zygote first if none serves it (a replica that took [`REPLICA_RUNS`] runs ends
-    /// once its runs did, and a fresh one takes its place): `{"redirect": SOCKET}`.
+    /// pristine zygote first if none serves it (a replica that took [`replicas::REPLICA_RUNS`]
+    /// runs ends once its runs did, and a fresh one takes its place): `{"redirect": SOCKET}`.
     fn to_import_parent(
         &mut self,
         conn: UnixStream,
@@ -556,7 +581,7 @@ impl Zygote {
         };
         if let Some(p) = target
             && live(p)
-            && (key.is_some() || p.runs < REPLICA_RUNS)
+            && (key.is_some() || p.runs < replicas::REPLICA_RUNS)
         {
             p.used = std::time::Instant::now();
             p.runs += 1;
@@ -623,6 +648,7 @@ impl Zygote {
                 self.pristine = Some(std::mem::replace(&mut self.socket, sock));
                 self.parents = None;
                 self.replica = slot.is_some();
+                self.built = 0;
                 self.replicas = Vec::new();
                 // An import parent imports its header with its runs' native imports.
                 if slot.is_none() {
@@ -799,13 +825,17 @@ pub fn shim_with(zygote: &Path, args: &[String], fresh: bool) -> Option<i32> {
     let mut line = String::new();
     control.read_line(&mut line).ok()?;
     let mut first: serde_json::Value = serde_json::from_str(&line).ok()?;
-    // spec 042 FR4: a fork server's pristine zygote sends the run to its header's import parent,
-    // and an import parent that can fork no more runs sends it back (a few hops at most).
+    // spec 042 FR4: a fork server's pristine zygote sends the run to its header's import parent
+    // or a replica, and an import parent that can fork no more runs sends it back (a few hops at
+    // most); one that ended meanwhile (a replica that took its last run, its socket removed) sends
+    // the run back to the pristine zygote, which forks a fresh one.
     for _ in 0..4 {
         let Some(to) = first.get("redirect").and_then(|v| v.as_str()) else {
             break;
         };
-        let mut c = UnixStream::connect(to).ok()?;
+        let mut c = UnixStream::connect(to)
+            .or_else(|_| UnixStream::connect(zygote))
+            .ok()?;
         writeln!(c, "{req}").ok()?;
         control = BufReader::new(c);
         line.clear();
@@ -1086,22 +1116,53 @@ pub(crate) fn preload(file: &Path) {
 }
 
 /// spec 042 FR3: the modules `file` imports, built ahead from their packs in this zygote (pure
-/// data: no environment, no initializer), where every worker forked afterwards shares them.
-fn build_ahead(file: &Path) {
+/// data: no environment, no initializer), where every worker forked afterwards shares them: the
+/// number of modules built (none when they could not be).
+fn build_ahead(file: &Path) -> usize {
+    build_plan(plan_ahead(file), Some(file))
+}
+
+/// spec 042 FR3: the modules `file` imports whose parts this zygote lacks, found (nothing built):
+/// `None` when they cannot be.
+fn plan_ahead(file: &Path) -> Option<slean_lean::env::pack_read::Preload> {
+    slean_lean::env::pack_read::plan_file(file)
+        .map_err(|e| {
+            slean_base::logln!(
+                "zygote",
+                "preloading {}: {}",
+                file.display(),
+                slean_init::system::init::system::io_error::to_string(e).as_str()
+            )
+        })
+        .ok()
+}
+
+/// spec 042 FR3: builds the parts `plan` found of `file`'s imports here, where every worker
+/// forked afterwards shares them: the number of modules built.
+fn build_plan(plan: Option<slean_lean::env::pack_read::Preload>, file: Option<&Path>) -> usize {
+    let (Some(plan), Some(file)) = (plan, file) else {
+        return 0;
+    };
     let t = std::time::Instant::now();
-    match slean_lean::env::pack_read::preload_file(file) {
-        Ok(n) => slean_base::logln!(
-            "zygote",
-            "preloaded {n} modules of {} in {:.2} s",
-            file.display(),
-            t.elapsed().as_secs_f64()
-        ),
-        Err(e) => slean_base::logln!(
-            "zygote",
-            "preloading {}: {}",
-            file.display(),
-            slean_init::system::init::system::io_error::to_string(e).as_str()
-        ),
+    match plan.build() {
+        Ok(n) => {
+            slean_base::logln!(
+                "zygote",
+                "preloaded {n} modules of {} in {:.2} s",
+                file.display(),
+                t.elapsed().as_secs_f64()
+            );
+            n
+        }
+        Err(e) => {
+            slean_base::logln!(
+                "zygote",
+                "preloading {}: {}",
+                file.display(),
+                slean_init::system::init::system::io_error::to_string(e).as_str()
+            );
+            0
+        }
     }
 }
 
