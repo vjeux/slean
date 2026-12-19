@@ -100,6 +100,11 @@ pub fn rewrite(
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_REWRITE.get())?;
         let heq_in = heq.clone();
+        let skip = calls::options_get_bool(&calls::options(m), OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
+        // spec 027 FR21: the native engine rewrites in one question when it can.
+        if let Some(r) = crate::meta::whnf_shadow::rewrite(m, &heq, &e, symm, config, !skip)? {
+            return rewrite_result(m, mvar_id, &r.mvars, &r.binder_infos, heq_in, r.e_new, r.eq_proof);
+        }
         let heq_type = m.infer_type(heq.clone())?;
         let heq_type = m.instantiate_mvars(heq_type);
         let (new_mvars, binder_infos, heq_type) =
@@ -228,8 +233,6 @@ pub fn rewrite(
             List::cons(u1, List::cons(u2, List::nil())),
         );
         let eq_prf = mk_app_n(c, vec![alpha, e_type, lhs, rhs, motive, heq]);
-        let opts = calls::options(m);
-        let skip = calls::options_get_bool(&opts, OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
         postprocess_app_mvars(
             m,
             NAME_REWRITE.get(),
@@ -239,19 +242,40 @@ pub fn rewrite(
             !skip,
             false,
         )?;
-        let mut new_mvar_ids = Vec::new();
-        for x in &new_mvars {
-            let g = mvar_id_of(x);
-            if m.get_expr_mvar_assignment(&g).is_none() {
-                new_mvar_ids.push(g);
-            }
-        }
-        append_parent_tag(m, mvar_id, &new_mvars, &binder_infos)?;
-        let other = calls::get_mvars_no_delayed(m, heq_in)?;
-        let other: Vec<MVarId> = other.into_iter().filter(|g| !new_mvar_ids.contains(g)).collect();
-        new_mvar_ids.extend(other);
-        Ok(RewriteResult::mk(e_new, eq_prf, List::from_vec(new_mvar_ids)))
+        rewrite_result(m, mvar_id, &new_mvars, &binder_infos, heq_in, e_new, eq_prf)
     })
+}
+
+/// `MVarId.rewrite`'s result: the rule's metavariables left unassigned (tagged after the goal),
+/// then the other metavariables of the rule's proof `heq`.
+fn rewrite_result(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    new_mvars: &[Expr],
+    binder_infos: &[BinderInfo],
+    heq: Expr,
+    e_new: Expr,
+    eq_prf: Expr,
+) -> MetaResult<RewriteResult> {
+    let mut new_mvar_ids = Vec::new();
+    for x in new_mvars {
+        let g = mvar_id_of(x);
+        if m.get_expr_mvar_assignment(&g).is_none() {
+            new_mvar_ids.push(g);
+        }
+    }
+    append_parent_tag(m, mvar_id, new_mvars, binder_infos)?;
+    let other = calls::get_mvars_no_delayed(m, heq)?;
+    let other: Vec<MVarId> = other
+        .into_iter()
+        .filter(|g| !new_mvar_ids.contains(g))
+        .collect();
+    new_mvar_ids.extend(other);
+    Ok(RewriteResult::mk(
+        e_new,
+        eq_prf,
+        List::from_vec(new_mvar_ids),
+    ))
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.

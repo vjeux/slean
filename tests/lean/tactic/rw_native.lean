@@ -1,0 +1,50 @@
+/-!
+spec 027 FR21: `rw`'s core (`MVarId.rewrite`) runs as one native question: rewrites forward and
+backward, by an equation applied to arguments, by an iff, with instance arguments, at chosen
+occurrences, at a hypothesis and with a side goal, and rewrites that fail (no instance of the
+pattern, a motive that is not type correct, a metavariable pattern), each with the reference's
+goals, terms and messages.
+-/
+
+theorem fwd (a b : Nat) (h : a = b) : a + 0 = b := by
+  rw [Nat.add_zero]
+  exact h
+
+theorem bwd (a b : Nat) (h : b = a) : a = b := by
+  rw [← h]
+
+theorem args (a b c : Nat) : a + b + c = a + (b + c) := by
+  rw [Nat.add_assoc a b c]
+
+theorem inst (a b : Int) : a * b = b * a := by
+  rw [Int.mul_comm]
+
+theorem by_iff (p q : Prop) (h : p ↔ q) (hq : q) : p := by
+  rw [h]
+  exact hq
+
+theorem occs (a b : Nat) (h : a = b) : a + a = b + a := by
+  rw (occs := .pos [1]) [h]
+
+theorem at_hyp (a b : Nat) (h : a + 0 = b) : a = b := by
+  rw [Nat.add_zero] at h
+  exact h
+
+theorem side (n m : Nat) (h : n ≤ m) : m - n + n = m := by
+  rw [Nat.sub_add_cancel]
+  exact h
+
+theorem seq (xs ys : List Nat) : (xs ++ ys).length = ys.length + xs.length := by
+  rw [List.length_append, Nat.add_comm]
+
+example (a b : Nat) : a = b := by
+  rw [Nat.add_zero]
+
+example (a : Nat) (h : a = 1) (v : Fin a) : v = v := by
+  rw [h]
+
+example (a : Nat) (h : ∀ x : Nat, x = x) : a = a := by
+  rw [h]
+
+set_option pp.proofs true in
+#print side

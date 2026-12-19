@@ -28,6 +28,7 @@ pub mod funinfo;
 pub mod infer;
 mod level;
 pub mod offset;
+pub mod rewrite;
 pub mod synth;
 
 pub use checker::{Caches, Checker, CheckerSeed, Session};

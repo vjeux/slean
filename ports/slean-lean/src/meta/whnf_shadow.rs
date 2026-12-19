@@ -110,6 +110,9 @@ enum Want<'a> {
     Bool(&'a Expr, bool),
     /// The native engine answers `isDefEq input other` for Meta ([`is_def_eq`]).
     Native(&'a Expr),
+    /// The native engine runs `MVarId.rewrite`'s core for Meta ([`rewrite`]): the rule's proof
+    /// `input` rewriting `other` (right to left when the flag is set).
+    Rewrite(&'a Expr, &'a slean_meta_arena::rewrite::RewriteConfig, bool),
 }
 
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
@@ -126,6 +129,22 @@ enum Promotion {
     Stuck,
     /// The Obj engine answers instead: a decline, or effects the write-back cannot express.
     Fallback(String),
+    /// A native rewrite ([`Want::Rewrite`]): what it writes into Meta's state, and its result.
+    Rewritten(Box<(WriteBack, Rewritten)>),
+}
+
+/// A native rewrite's result as Lean's terms ([`rewrite`]).
+pub struct Rewritten {
+    /// `eNew`
+    pub e_new: Expr,
+    /// `eqProof`
+    pub eq_proof: Expr,
+    /// The rule's telescope's metavariables.
+    pub mvars: Vec<Expr>,
+    /// Their binders' infos.
+    pub binder_infos: Vec<lean_types::lean::expr::BinderInfo>,
+    /// Their binders' names (the metavariables' user names).
+    pub binder_names: Vec<Name>,
 }
 
 /// What a native `true` writes into Meta's state: the metavariables the engine made (at the
@@ -2784,7 +2803,8 @@ pub fn is_def_eq(
                 advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
                 return crate::meta::basic_misc::throw_is_def_eq_stuck();
             }
-            Some(Promotion::Fallback(_)) | None => {}
+            // An `isDefEq` question answers no rewrite.
+            Some(Promotion::Fallback(_) | Promotion::Rewritten(_)) | None => {}
         }
     }
     // Meta answers; the shadow compares only when asked.
@@ -2821,6 +2841,124 @@ pub fn is_def_eq(
         LEAN_TIERS_BEFORE.with(|x| x.borrow_mut().take());
     }
     r
+}
+
+/// A native rewrite's write-back ([`write_back`]) and result as Lean's terms.
+fn rewritten(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    dec: &Dec,
+    r: slean_meta_arena::rewrite::Rewritten,
+) -> Result<(WriteBack, Rewritten), &'static str> {
+    use lean_types::lean::expr::BinderInfo as LBI;
+    let wb = write_back(chk, dec)?;
+    let mut memo = FxHashMap::default();
+    let mut enc = |e: ExprId| {
+        encode(chk, Some(dec), e, &mut memo).ok_or("a term the encoding cannot express")
+    };
+    let e_new = enc(r.e_new)?;
+    let eq_proof = enc(r.eq_proof)?;
+    let mvars = r
+        .mvars
+        .iter()
+        .map(|&m| enc(m))
+        .collect::<Result<Vec<_>, _>>()?;
+    let binder_infos = r
+        .binder_infos
+        .iter()
+        .map(|b| match b {
+            TBinderInfo::Default => LBI::Default,
+            TBinderInfo::Implicit => LBI::Implicit,
+            TBinderInfo::StrictImplicit => LBI::StrictImplicit,
+            TBinderInfo::InstImplicit => LBI::InstImplicit,
+        })
+        .collect();
+    let binder_names = r
+        .binder_names
+        .iter()
+        .map(|&n| <Name as Value>::from_obj(chk.ctx.name_obj(&chk.st, n).into_obj()))
+        .collect();
+    Ok((
+        wb,
+        Rewritten {
+            e_new,
+            eq_proof,
+            mvars,
+            binder_infos,
+            binder_names,
+        },
+    ))
+}
+
+/// `MVarId.rewrite`'s core (spec 027 FR21): the native engine rewrites `e` by the rule's proof
+/// `heq` in one question, its effects written into Meta's state (the rule's metavariables
+/// declared and named as its binders, their assignments). `None`: Meta rewrites (a trace option
+/// or diagnostics, a question the engine declines, a rewrite Meta reports as failing).
+pub fn rewrite(
+    m: &mut MetaM<'_>,
+    heq: &Expr,
+    e: &Expr,
+    symm: bool,
+    config: &lean_types::init::meta::defs::Config,
+    synth_assigned_instances: bool,
+) -> crate::meta::imports::MetaResult<Option<Rewritten>> {
+    use lean_types::init::meta::defs::ConfigApi as _;
+    use lean_types::init::meta_types::OccurrencesView as O;
+    use slean_meta_arena::rewrite::Occs;
+    if DEPTH.with(|d| d.get()) > 0 || defeq_enabled() || obj_only(m) {
+        return Ok(None);
+    }
+    let nats = |v: &lean_types::List<lean_obj::Nat>| -> Option<Vec<u64>> {
+        v.iter().map(|n| n.to_u64()).collect()
+    };
+    let occs = match config.occs().view() {
+        O::All => Occs::All,
+        O::Pos { idxs } => match nats(idxs) {
+            Some(v) => Occs::Pos(v),
+            None => return Ok(None),
+        },
+        O::Neg { idxs } => match nats(idxs) {
+            Some(v) => Occs::Neg(v),
+            None => return Ok(None),
+        },
+        _ => unreachable!("Occurrences has three constructors"),
+    };
+    let cfg = slean_meta_arena::rewrite::RewriteConfig {
+        transparency: to_arena_transparency(config.transparency()),
+        offset_cnstrs: config.offset_cnstrs(),
+        occs,
+        synth_assigned_instances,
+    };
+    NATIVE_READS.with(|r| r.set(0));
+    let p = shadow_at(
+        m,
+        Class::DefEqMVars,
+        heq,
+        Want::Rewrite(e, &cfg, symm),
+        0,
+        Some(m.mctx()),
+        Some(current_ngen(m)),
+    );
+    let reads = NATIVE_READS.with(|r| r.replace(0));
+    let Some(Promotion::Rewritten(r)) = p else {
+        return Ok(None);
+    };
+    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+    synth_shadow::LeanTiers::flush_kept(m)?;
+    meta_tiers::MetaTiers::flush_kept(m);
+    let (wb, r) = *r;
+    apply_write_back(m, wb);
+    // `mkFreshExprMVar d kind n`: each metavariable named by its binder.
+    for (mv, n) in r.mvars.iter().zip(&r.binder_names) {
+        if let ExprView::Mvar { mvar_id } = mv.view()
+            && !matches!(n.view(), lean_types::init::prelude::NameView::Anonymous)
+        {
+            let (id, n) = (mvar_id.clone(), n.clone());
+            m.modify_mctx(|mctx| {
+                crate::data::vocab::metavar_context::set_mvar_user_name(mctx, id, n)
+            });
+        }
+    }
+    Ok(Some(r))
 }
 
 /// The depth (`Expr.approxDepth`) below which both sides of a question make it Meta's: on such
@@ -3429,7 +3567,7 @@ fn shadow_at(
     let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
     // A promoted question is counted and reported only when asked (`defeq-native-stats`): a
     // promoted run writes nothing of its own on standard error.
-    let quiet = matches!(want, Want::Native(_)) && !native_stats_on();
+    let quiet = matches!(want, Want::Native(_) | Want::Rewrite(..)) && !native_stats_on();
     if custom {
         if !quiet {
             with_stats(|s| s[class as usize].skipped_custom += 1);
@@ -3513,7 +3651,7 @@ fn shadow_at(
     let mut session_kept = false;
     // The arena's own costs: entering it (until the question starts) and leaving it (timed
     // only when counted: a promoted question is not, unless asked).
-    let timed = !matches!(want, Want::Native(_)) || native_stats_on();
+    let timed = !matches!(want, Want::Native(_) | Want::Rewrite(..)) || native_stats_on();
     let t_enter = timed.then(std::time::Instant::now);
     let mut enter_ns = 0;
     // What the question's resolutions leave in Meta's resolution cache.
@@ -3596,7 +3734,7 @@ fn shadow_at(
         && matches!(
             &outcome,
             Outcome::Native {
-                promotion: Promotion::Answer(..) | Promotion::Stuck,
+                promotion: Promotion::Answer(..) | Promotion::Stuck | Promotion::Rewritten(_),
                 ..
             }
         )
@@ -3608,7 +3746,7 @@ fn shadow_at(
         && matches!(
             &outcome,
             Outcome::Native {
-                promotion: Promotion::Answer(..) | Promotion::Stuck,
+                promotion: Promotion::Answer(..) | Promotion::Stuck | Promotion::Rewritten(_),
                 ..
             }
         )
@@ -3625,7 +3763,7 @@ fn shadow_at(
             promotion,
         } => {
             let kind = match &promotion {
-                Promotion::Answer(..) => 0,
+                Promotion::Answer(..) | Promotion::Rewritten(_) => 0,
                 Promotion::Stuck => 1,
                 Promotion::Fallback(why) => {
                     with_stats(|all| {
@@ -3943,7 +4081,7 @@ fn shadow_question_on(
         dec.fresh_limit = Some(NATIVE_FRESH_MAX);
     }
     let other = match &want {
-        Want::Term(out) | Want::Bool(out, _) | Want::Native(out) => out,
+        Want::Term(out) | Want::Bool(out, _) | Want::Native(out) | Want::Rewrite(out, ..) => out,
     };
     let sides = dec
         .expr(&mut chk.st, input.as_obj())
@@ -4064,6 +4202,44 @@ fn shadow_question_on(
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
     let t1 = std::time::Instant::now();
+    if let Want::Rewrite(_, cfg, symm) = want {
+        // The decoder is lent to the resolutions' lookups in Meta's cache, as for `isDefEq`.
+        if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+            l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        }
+        let res = slean_meta_arena::rewrite::rewrite(chk, id, rid, symm, cfg);
+        if let Some(d) = chk
+            .ctx
+            .synth_seed
+            .as_mut()
+            .and_then(|s| s.lean.as_mut())
+            .and_then(|l| l.dec.take())
+        {
+            *dec = d;
+        }
+        {
+            use slean_meta_arena::ArenaCtx as _;
+            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+        }
+        // not a Lean exception: the native engine's.
+        let promotion = match res {
+            Ok(r) => match rewritten(chk, dec, r) {
+                Ok(wr) => Promotion::Rewritten(Box::new(wr)),
+                Err(why) => Promotion::Fallback(why.to_string()),
+            },
+            Err(e) => Promotion::Fallback(e.msg.clone()),
+        };
+        return Outcome::Native {
+            decode_ns,
+            native_ns: if timed {
+                t1.elapsed().as_nanos() as u64
+            } else {
+                0
+            },
+            promotion,
+        };
+    }
     if let Want::Native(_) = want {
         // The native engine answers for Meta: its effects written back on `true`. The decoder is
         // lent to the resolutions' lookups in Meta's cache ([`synth_shadow::LeanTiers`]).
