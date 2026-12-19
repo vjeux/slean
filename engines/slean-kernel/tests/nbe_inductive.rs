@@ -14,12 +14,19 @@
 //!   and `inductive M | w : TT M → M | t : Array (TT M) → M`, whose nested occurrence
 //!   `Array (TT M)` the block checker meets twice: written in `M.t`, and made when it
 //!   instantiates `TT.append` for the auxiliary type of `TT M`.
+//! - `nested-after-a-later-block.ndjson`: `inductive G.H.L (α : Type u) | nil | cons (a : α) (t :
+//!   L α)`, `inductive G.H.Q (α : Type u) | some (a : α)`, the nested `inductive C.D.T | leaf |
+//!   node (xs : G.H.L (G.H.Q T))` and `inductive G.H.Uses : Prop | mk (h : C.D.T.node L.nil =
+//!   C.D.T.leaf)` (with `Eq`, the closure of `G.H.Uses`). The check groups declarations by
+//!   namespace: on one thread `G.H.Uses`, after `C.D.T` in the file but in the namespace of
+//!   the file's first declarations, is checked before `C.D.T`.
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
 
 const NAMES_OWN_CTOR: &str = include_str!("data/ctor-type-names-own-ctor.ndjson");
 const NAMES_A_FIELD: &str = include_str!("data/ctor-type-names-a-field.ndjson");
+const NESTED_AFTER_LATER: &str = include_str!("data/nested-after-a-later-block.ndjson");
 const NESTED: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/data/nested-twice.ndjson"
@@ -66,6 +73,25 @@ fn a_nested_block_is_accepted_over_the_deferred_index() {
             ..CheckOptions::default()
         };
         let r = check_export_nbe(&ex.store, &ex.decls, &check).result;
+        assert!(
+            r.is_ok(),
+            "{threads} threads: {:?}",
+            r.err().map(|e| e.to_string())
+        );
+    }
+}
+
+/// spec 014 FR9: a nested block's auxiliary block declares the block's types and constructors
+/// again, with the nested occurrences replaced, and what the block checker learnt about those
+/// names checking a later declaration (one that names a constructor as the export states it) is
+/// not about them: the block is accepted when that declaration is checked first, on one thread
+/// as on several. The block checker used the constructor's type it had learnt
+/// (`G.H.L (G.H.Q C.D.T) → C.D.T`) for the auxiliary constructor, whose field has the
+/// auxiliary type, and rejected the block ("application type mismatch").
+#[test]
+fn a_nested_block_after_a_later_declaration_naming_its_constructor_is_accepted() {
+    for threads in [1, 2, 4] {
+        let r = check(NESTED_AFTER_LATER, threads);
         assert!(
             r.is_ok(),
             "{threads} threads: {:?}",
