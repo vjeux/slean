@@ -673,7 +673,9 @@ pub fn get_module_ir_entries(
         Some(s) => s.clone(),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
     };
-    imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()))
+    let entries = imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()));
+    // spec 017 FR59: a pack-held module's IR declarations, built when first read.
+    crate::env::pack_read::deferred_entries(&entries).unwrap_or(entries)
 }
 /// `PersistentEnvExtension.getState ext env asyncMode asyncDecl genRecorded`: the state part of
 /// `EnvExtension.getState` (recorded there).

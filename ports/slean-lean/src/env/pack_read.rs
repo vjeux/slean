@@ -73,6 +73,20 @@ struct Memo {
 }
 
 impl Memo {
+    /// An empty memo of the same tables' sizes.
+    fn emptied(&self) -> Memo {
+        Memo {
+            strs: Table::Local(Lazy::new(self.strs.len())),
+            nats: Table::Local(Lazy::new(self.nats.len())),
+            names: Table::Local(Lazy::new(self.names.len())),
+            levels: Table::Local(Lazy::new(self.levels.len())),
+            exprs: Table::Local(Lazy::new(self.exprs.len())),
+            values: Table::Local(Lazy::new(self.values.len())),
+            consts: Table::Local(Lazy::new(self.consts.len())),
+            ..Default::default()
+        }
+    }
+
     /// Lets go of every reference the memo holds without releasing it, its tables freed.
     fn forget(self) {
         self.strs.forget();
@@ -93,13 +107,24 @@ impl Memo {
 /// signatures, declaration ranges and docstrings. A pack-held module's entries of them are built
 /// when first read, not at import (Mathlib's closure: 445 MB of its 677 MB of entries, core's
 /// 516 MB of 606 MB, that an import built and few runs read).
-const DEFERRED_EXTS: [&str; 5] = [
+const DEFERRED_EXTS: [&str; 6] = [
     "Lean.Compiler.LCNF.baseExt",
     "Lean.Compiler.LCNF.monoExt",
     "Lean.Compiler.LCNF.impureSigExt",
     "Lean.declRangeExt",
     "Lean.docStringExt",
+    IR_EXT,
 ];
+
+/// spec 017 FR59: the interpreter's IR declarations (`.ir` parts' `declMapExt` entries, read a
+/// module at a time by `findEnvDecl` through `getModuleIREntries`): deferred in a process that
+/// runs by itself (190 MB of an `import Lean`'s 971 MB of objects from the core's package pack),
+/// built ahead in one that forks the runs it serves ([`preload_file`]), whose forks share them.
+const IR_EXT: &str = "Lean.IR.declMapExt";
+
+/// Whether this process builds parts ahead for the runs it forks ([`preload_file`]): its IR
+/// declarations are built with the parts, not deferred.
+static BUILDS_AHEAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// [`DEFERRED_EXTS`] as names.
 fn deferred_ext_names() -> Vec<Name> {
@@ -165,18 +190,19 @@ pub fn deferred_entries(entries: &LArray<Obj>) -> Option<LArray<Obj>> {
     if !entries.is_empty() {
         return None;
     }
-    deferred_entries_at(entries.as_obj().addr())
+    deferred_entries_at(entries.as_obj().addr(), false)
 }
 
 /// [`deferred_entries`] of the empty array at `addr`, for a compactor writing it
 /// (`slean_olean_abi::live::set_empty_array_hook`): a snapshot of the environment holds the
 /// entries, not an empty array that no later process knows stands for them.
 fn deferred_for_compactor(addr: usize) -> Option<Obj> {
-    deferred_entries_at(addr).map(Value::into_obj)
+    deferred_entries_at(addr, true).map(Value::into_obj)
 }
 
-/// [`deferred_entries`] of the marker at address `key`.
-fn deferred_entries_at(key: usize) -> Option<LArray<Obj>> {
+/// [`deferred_entries`] of the marker at address `key`; with `sharing`, the rows built stay in the
+/// pack's memo for the next build (a compactor builds every module's in a row).
+fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
     if !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) {
         return None;
     }
@@ -192,15 +218,35 @@ fn deferred_entries_at(key: usize) -> Option<LArray<Obj>> {
     {
         return Some(b.to_owned());
     }
-    // A pack of its own for the build (its memo is this call's): a build of the importing
-    // thread's packs may be under way.
-    let held = PackMat::load(&path).ok()?;
-    if held.pack.content_id != id {
-        return None;
-    }
-    let built = held.with(|b| b.value(row)).ok()?;
+    // A pack of its own for these builds, not the importing thread's (a build of its packs may be
+    // under way), opened once a thread: a compactor writing every module's deferred entries (an
+    // `--incr-save` snapshot of `import Lean`: thousands of arrays) opened the pack for each.
+    let held = DEFERRED_OPEN.with(|o| {
+        if let Some(p) = o.borrow().get(&id) {
+            return Some(p.clone());
+        }
+        let p = Rc::new(PackMat::load(&path).ok()?);
+        if p.pack.content_id != id {
+            return None;
+        }
+        o.borrow_mut().insert(id, p.clone());
+        Some(p)
+    })?;
+    // Built as the import would have built them: outside the heartbeats of the elaboration that
+    // first reads them (a command's `maxHeartbeats` counts its own allocations, not the import's).
+    let heartbeats = slean_rt::alloc::get_num_heartbeats();
+    let built = held.with(|b| b.value(row));
+    slean_rt::alloc::set_heartbeats(heartbeats);
+    let built = built.ok()?;
     built.mark_persistent();
-    held.memo.into_inner().forget();
+    // The memo is the build's but for a compactor's: its objects are the entries' (persistent),
+    // its tables let go of (kept, they held 180 MB of slots after an `import Lean`'s first
+    // `#eval`; let go of after each of a compactor's thousands of builds, they made an
+    // `--incr-save` of `import Lean` time out).
+    if !sharing {
+        let fresh = held.memo.borrow().emptied();
+        held.memo.replace(fresh).forget();
+    }
     let arr = LArray::<Obj>::from_obj(built);
     let kept = lean_obj::Persistent::of(&arr)?;
     built_table()
@@ -436,6 +482,8 @@ impl<T> std::ops::IndexMut<usize> for Lazy<T> {
 thread_local! {
     /// The packs this thread opened and keeps, by content id ([`PackMat::open`]).
     static OPEN: std::cell::RefCell<HashMap<[u8; 32], Rc<PackMat>>> = Default::default();
+    /// The packs this thread builds deferred entries from ([`deferred_entries`]), by content id.
+    static DEFERRED_OPEN: std::cell::RefCell<HashMap<[u8; 32], Rc<PackMat>>> = Default::default();
 }
 
 /// A mapped pack file, as the pack's bytes.
@@ -1016,8 +1064,9 @@ impl Builder<'_> {
             return Ok(d);
         }
         let mut d = false;
-        for want in deferred_ext_names() {
-            if name_is(&self.tt, n, &want)? {
+        let ahead = BUILDS_AHEAD.load(std::sync::atomic::Ordering::Relaxed);
+        for (want, s) in deferred_ext_names().into_iter().zip(DEFERRED_EXTS) {
+            if !(ahead && s == IR_EXT) && name_is(&self.tt, n, &want)? {
                 d = true;
                 break;
             }
@@ -1659,6 +1708,7 @@ fn keep_parts(path: &Path, id: [u8; 32], row: u32, ir: bool, parts: &Parts) {
 /// process's), then its modules built on scoped threads, all joined before this returns (the
 /// zygote forks only a single-threaded process).
 pub fn preload_file(file: &Path) -> Result<usize, IoError> {
+    BUILDS_AHEAD.store(true, std::sync::atomic::Ordering::Relaxed);
     let text = std::fs::read_to_string(file).map_err(|e| fail(file, &e))?;
     let header = crate::elab::parse_imports_fast::parse_imports_prime(
         LString::new(&text),

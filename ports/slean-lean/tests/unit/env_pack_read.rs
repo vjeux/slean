@@ -124,3 +124,36 @@ fn a_by_itself_import_lets_go_of_its_packs() {
     assert_eq!(slean_lean::env::pack_read::open_packs(), 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 017 FR59: a pack-held module's IR declarations (`declMapExt`'s entries of its `.ir` part,
+/// which `findEnvDecl` reads a module at a time) are not built at import: the part holds a deferred
+/// marker in their place, from which `getModuleIREntries` builds them when first read.
+#[test]
+fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if core_pack(&dir).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
+        .expect("the pack holds it")
+        .expect("its IR parts");
+    let Some(last) = ir.iter().last() else {
+        eprintln!("skipped: no IR parts in the stock toolchain");
+        return;
+    };
+    let markers: Vec<_> = last
+        .fst()
+        .entries()
+        .iter()
+        .filter(|e| slean_lean::env::pack_read::is_deferred_marker(e.snd()))
+        .map(|e| e.snd().clone())
+        .collect();
+    assert_eq!(markers.len(), 1, "the IR declarations alone are deferred");
+    let built = slean_lean::env::pack_read::deferred_entries(&markers[0]).expect("built");
+    assert!(!built.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

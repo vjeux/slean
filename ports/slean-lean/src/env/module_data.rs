@@ -766,8 +766,10 @@ pub fn set_imported_ir_entries(
                 let entries = e.snd().clone();
                 let n = mods.len();
                 // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
-                // `set_imported_entries`); the module-sized array is made all the same.
-                let empty = entries.is_empty();
+                // `set_imported_entries`), but FR59's marker of deferred entries; the module-sized
+                // array is made all the same.
+                let empty =
+                    entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries);
                 states = crate::env::environment::modify_state_impl_port(
                     d.to_env_extension(),
                     states,
