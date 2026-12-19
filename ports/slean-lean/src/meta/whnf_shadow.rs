@@ -112,15 +112,32 @@ enum Promotion {
 
 /// A native rewrite's result as Lean's terms ([`rewrite`]).
 pub struct Rewritten {
-    /// `(eNew, eqProof)`, or the pattern and target of a rewrite that found no instance of the
-    /// pattern (`Err`), for which Meta throws.
-    pub result: Result<(Expr, Expr), (Expr, Expr)>,
+    /// The rewrite, or why Meta throws.
+    pub result: RewriteOutcome,
     /// The rule's telescope's metavariables.
     pub mvars: Vec<Expr>,
     /// Their binders' infos.
     pub binder_infos: Vec<lean_types::lean::expr::BinderInfo>,
     /// Their binders' names (the metavariables' user names).
     pub binder_names: Vec<Name>,
+}
+
+/// A native rewrite's outcome as Lean's terms
+/// ([`slean_meta_arena::rewrite::Outcome`]).
+pub enum RewriteOutcome {
+    /// `eNew` and `eqProof`, and whether the rule's right-hand side has binder name hints to
+    /// resolve in `eNew`.
+    Done(Expr, Expr, bool),
+    /// No instance of the pattern (the pattern, the target).
+    NoInstance(Expr, Expr),
+    /// Not an equality (the rule, its type).
+    NotEq(Expr, Expr),
+    /// A metavariable pattern (the pattern, the equality).
+    PatternMVar(Expr, Expr),
+    /// A motive that is not type correct.
+    MotiveNotTypeCorrect(Expr),
+    /// A dependent motive (the motive, the target, the pattern).
+    MotiveDependent(Expr, Expr, Expr),
 }
 
 /// What a native `true` writes into Meta's state: the metavariables the engine made (at the
@@ -3202,12 +3219,21 @@ fn encode_rewritten(
 ) -> Option<Rewritten> {
     use lean_types::lean::expr::BinderInfo as LBI;
     let mut enc = |e: ExprId| encode(chk, Some(dec), e, memo);
+    use slean_meta_arena::rewrite::Outcome as O;
     let result = match r.outcome {
-        slean_meta_arena::rewrite::Outcome::Done { e_new, eq_proof } => {
-            Ok((enc(e_new)?, enc(eq_proof)?))
+        O::Done {
+            e_new,
+            eq_proof,
+            binder_name_hint,
+        } => RewriteOutcome::Done(enc(e_new)?, enc(eq_proof)?, binder_name_hint),
+        O::NoInstance { pattern, target } => {
+            RewriteOutcome::NoInstance(enc(pattern)?, enc(target)?)
         }
-        slean_meta_arena::rewrite::Outcome::NoInstance { pattern, target } => {
-            Err((enc(pattern)?, enc(target)?))
+        O::NotEq { heq, ty } => RewriteOutcome::NotEq(enc(heq)?, enc(ty)?),
+        O::PatternMVar { lhs, ty } => RewriteOutcome::PatternMVar(enc(lhs)?, enc(ty)?),
+        O::MotiveNotTypeCorrect { motive } => RewriteOutcome::MotiveNotTypeCorrect(enc(motive)?),
+        O::MotiveDependent { motive, e, lhs } => {
+            RewriteOutcome::MotiveDependent(enc(motive)?, enc(e)?, enc(lhs)?)
         }
     };
     let mvars = r

@@ -241,7 +241,8 @@ pub struct Rewritten {
     pub outcome: Outcome,
 }
 
-/// A rewrite's result.
+/// A rewrite's result: Lean's `RewriteResult`, or why Meta throws (the caller throws Meta's
+/// error from the question's state).
 pub enum Outcome {
     /// Lean's `RewriteResult` fields: `eNew`, the expression rewritten, and `eqProof : e = eNew`.
     Done {
@@ -249,6 +250,41 @@ pub enum Outcome {
         e_new: ExprId,
         /// `eqProof`
         eq_proof: ExprId,
+        /// `rhs.hasBinderNameHint`: the caller resolves the hints in `e_new`
+        /// (`resolveBinderNameHint`).
+        binder_name_hint: bool,
+    },
+    /// `matchEq?` found no equality in the rule's type `ty`: Meta throws "Invalid rewrite
+    /// argument: Expected an equality or iff proof" for the rule `heq` (applied to the
+    /// telescope's metavariables).
+    NotEq {
+        /// The rule.
+        heq: ExprId,
+        /// Its type.
+        ty: ExprId,
+    },
+    /// The pattern `lhs` is headed by a metavariable: Meta throws "Invalid rewrite argument: The
+    /// pattern to be substituted is a metavariable" for it in the equality `ty`.
+    PatternMVar {
+        /// The pattern.
+        lhs: ExprId,
+        /// The equality (oriented as the rewrite reads it).
+        ty: ExprId,
+    },
+    /// `check motive` fails: Meta throws "motive is not type correct" with `check`'s error.
+    MotiveNotTypeCorrect {
+        /// The motive.
+        motive: ExprId,
+    },
+    /// The motive is dependent: Meta throws "Motive is dependent" for the target `e`, whose type
+    /// depends on the pattern `lhs`.
+    MotiveDependent {
+        /// The motive.
+        motive: ExprId,
+        /// The expression rewritten, its metavariables instantiated.
+        e: ExprId,
+        /// The pattern.
+        lhs: ExprId,
     },
     /// `kabstract` found no instance of the pattern (at the occurrences asked): Meta throws
     /// "Did not find an occurrence of the pattern" for `pattern` in `target` (instantiated).
@@ -340,9 +376,9 @@ fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
 }
 
 /// `mvarId.rewrite e heq symm config` from its `inferType heq` to its `RewriteResult`, the goal's
-/// own steps (its context, `checkNotAssigned`, the instance arguments' resolution, the new goals'
-/// tags, the rule's other metavariables) left to the caller. A pattern with no instance is answered ([`Outcome`]), for
-/// the caller to throw Meta's error; any other failure declines: Meta rewrites and reports it.
+/// own steps (its context, `checkNotAssigned`, the instance arguments' resolution, the binder name
+/// hints' resolution, the new goals' tags, the rule's other metavariables) left to the caller.
+/// A rewrite Meta fails is answered too ([`Outcome`]), for the caller to throw Meta's error.
 pub fn rewrite<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     heq: ExprId,
@@ -410,20 +446,32 @@ pub fn rewrite<C: ArenaCtx>(
             let w = chk.whnf(ty)?;
             match app_args(chk, w, eq, 3) {
                 Some(s) => s,
-                None => return decline("rewrite: not an equality or iff proof"),
+                None => {
+                    return Ok(Rewritten {
+                        mvars,
+                        binder_infos: bis,
+                        binder_names: names,
+                        outcome: Outcome::NotEq { heq, ty },
+                    });
+                }
             }
         }
     };
     let (alpha, lhs, rhs) = (sides[0], sides[1], sides[2]);
-    let (heq, lhs, rhs) = if symm {
+    let (heq, heq_ty, lhs, rhs) = if symm {
         let h = mk_eq_symm(chk, heq)?;
-        mk_eq(chk, rhs, lhs)?;
-        (h, rhs, lhs)
+        let t = mk_eq(chk, rhs, lhs)?;
+        (h, t, rhs, lhs)
     } else {
-        (heq, lhs, rhs)
+        (heq, ty, lhs, rhs)
     };
     if matches!(chk.st.expr_view(chk.st.app_head(lhs)), ExprView::MVar(_)) {
-        return decline("rewrite: the pattern is a metavariable");
+        return Ok(Rewritten {
+            mvars,
+            binder_infos: bis,
+            binder_names: names,
+            outcome: Outcome::PatternMVar { lhs, ty: heq_ty },
+        });
     }
     let e = crate::inst(chk, e);
     let mut rw_cfg = chk.ctx.config();
@@ -443,14 +491,18 @@ pub fn rewrite<C: ArenaCtx>(
     }
     let e_new = slean_kernel::expr::instantiate1(&mut chk.st, e_abst, rhs);
     let e_new = crate::inst(chk, e_new);
-    if has_binder_name_hint(chk, rhs) {
-        return decline("rewrite: a binder name hint");
-    }
+    let binder_name_hint = has_binder_name_hint(chk, rhs);
     let e_type = crate::infer::infer_type(chk, e)?;
     let a_name = C::static_name(chk, "_a");
     let motive = chk.st.mk_lam(a_name, alpha, e_abst, BinderInfo::Default);
+    let failed = |outcome| Rewritten {
+        mvars: mvars.clone(),
+        binder_infos: bis.clone(),
+        binder_names: names.clone(),
+        outcome,
+    };
     if !crate::check::is_type_correct(chk, motive)? {
-        return decline("rewrite: the motive is not type correct");
+        return Ok(failed(Outcome::MotiveNotTypeCorrect { motive }));
     }
     // The motive must not be dependent: `withLocalDecl `_a .default α fun a => isDefEq (←
     // inferType (eAbst.instantiate1 a)) eType`.
@@ -458,7 +510,7 @@ pub fn rewrite<C: ArenaCtx>(
     let body = chk.instantiate_body(e_abst, x);
     let body_ty = crate::infer::infer_type(chk, body)?;
     if !crate::defeq::is_def_eq(chk, body_ty, e_type)? {
-        return decline("rewrite: the motive is dependent");
+        return Ok(failed(Outcome::MotiveDependent { motive, e, lhs }));
     }
     let u1 = crate::infer::get_level(chk, alpha)?;
     let u2 = crate::infer::get_level(chk, e_type)?;
@@ -471,7 +523,11 @@ pub fn rewrite<C: ArenaCtx>(
         mvars,
         binder_infos: bis,
         binder_names: names,
-        outcome: Outcome::Done { e_new, eq_proof },
+        outcome: Outcome::Done {
+            e_new,
+            eq_proof,
+            binder_name_hint,
+        },
     })
 }
 

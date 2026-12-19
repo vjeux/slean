@@ -302,13 +302,12 @@ fn native_elab_rewrite(
     }
     let r = with_instances_type_check_note(meta(t), e, |m| {
         m.with_mvar_context(mvar_id, |m| {
-            crate::tactic::meta::tactic::rewrite::finish_native(
-                m,
-                mvar_id,
-                config,
-                heq.clone(),
-                rr.rewritten,
-            )
+            use crate::tactic::meta::tactic::rewrite as mrw;
+            match mrw::finish_native(m, mvar_id, config, heq.clone(), rr.rewritten)? {
+                Some(r) => Ok(r),
+                // Meta's `check` accepts the motive: Meta's steps rewrite.
+                None => mrw::rewrite(m, mvar_id, e.clone(), heq.clone(), symm, config),
+            }
         })
     })?;
     let mut kept = Vec::new();

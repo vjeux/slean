@@ -100,10 +100,13 @@ pub fn rewrite(
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_REWRITE.get())?;
         let heq_in = heq.clone();
-        let skip = calls::options_get_bool(&calls::options(m), OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
+        let skip =
+            calls::options_get_bool(&calls::options(m), OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
         // spec 027 FR21: the native engine rewrites in one question when it can.
-        if let Some(r) = crate::meta::whnf_shadow::rewrite(m, &heq, &e, symm, config)? {
-            return finish_native(m, mvar_id, config, heq_in, r);
+        if let Some(r) = crate::meta::whnf_shadow::rewrite(m, &heq, &e, symm, config)?
+            && let Some(res) = finish_native(m, mvar_id, config, heq_in.clone(), r)?
+        {
+            return Ok(res);
         }
         let heq_type = m.infer_type(heq.clone())?;
         let heq_type = m.instantiate_mvars(heq_type);
@@ -119,19 +122,7 @@ pub fn rewrite(
             None => (heq, heq_type),
         };
         let Some((alpha, lhs, rhs)) = calls::match_eq(m, heq_type.clone())? else {
-            let value_descr = if calls::is_prop(m, heq_type.clone())? {
-                "a proof of"
-            } else {
-                "a value of type"
-            };
-            let msg = m!(
-                "Invalid rewrite argument: Expected an equality or iff proof or definition name, but",
-                crate::data::vocab::message_inline::inline_expr(heq.clone(), Nat::small(30)),
-                "is ",
-                value_descr,
-                indent_expr(&heq_type)
-            );
-            return throw_error(m, msg);
+            return throw_not_eq(m, &heq, &heq_type);
         };
         let (heq, heq_type, lhs, rhs) = if symm {
             let heq = calls::mk_eq_symm(m, heq)?;
@@ -140,19 +131,21 @@ pub fn rewrite(
         } else {
             (heq, heq_type, lhs, rhs)
         };
-        if matches!(crate::tactic::expr_util::app_fn_args(&lhs).0.view(), ExprView::Mvar { .. }) {
-            let msg = m!(
-                "Invalid rewrite argument: The pattern to be substituted is a metavariable (`",
-                lhs.clone(),
-                "`) in this equality",
-                indent_expr(&heq_type)
-            );
-            return throw_error(m, msg);
+        if matches!(
+            crate::tactic::expr_util::app_fn_args(&lhs).0.view(),
+            ExprView::Mvar { .. }
+        ) {
+            return throw_pattern_mvar(m, &lhs, &heq_type);
         }
         let e = m.instantiate_mvars(e);
         let ctx = rewrite_ctx(m, config);
         let e_abst = m.with_ctx(&ctx, |m| {
-            crate::meta::kabstract::exports::kabstract(m, e.clone(), lhs.clone(), config.occs().clone())
+            crate::meta::kabstract::exports::kabstract(
+                m,
+                e.clone(),
+                lhs.clone(),
+                config.occs().clone(),
+            )
         })?;
         if e_abst.loose_bvar_range() == 0 {
             return throw_no_instance(m, mvar_id, config, &e, &lhs);
@@ -172,26 +165,9 @@ pub fn rewrite(
             e_abst.clone(),
             BinderInfo::Default,
         );
-        lean_obj::except::try_catch(
-            m,
-            |m| crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All).map(drop),
-            |m, ex| {
-                let msg = m!(
-                    "motive is not type correct:",
-                    indent_d(crate::core::rt::message::of_expr(&motive)),
-                    "\nError: ",
-                    calls::exception_to_message_data(&ex),
-                    "\n\nExplanation: The rewrite tactic rewrites an expression 'e' using an equality 'a = b' by the following process. First, it looks for all 'a' in 'e'. Second, it tries to abstract these occurrences of 'a' to create a function 'm := fun _a => ...', called the *motive*, with the property that 'm a' is definitionally equal to 'e'. Third, we observe that '",
-                    calls::of_const_name(NAME_CONGR_ARG.get()),
-                    "' implies that 'm a = m b', which can be used with lemmas such as '",
-                    calls::of_const_name(NAME_EQ_MPR.get()),
-                    "' to change the goal. However, if 'e' depends on specific properties of 'a', then the motive 'm' might not typecheck.\n\nPossible solutions: use rewrite's 'occs' configuration option to limit which occurrences are rewritten, or use 'simp' or 'conv' mode, which have strategies for certain kinds of dependencies (these tactics can handle proofs and '",
-                    calls::of_const_name(NAME_DECIDABLE.get()),
-                    "' instances whose types depend on the rewritten term, and 'simp' can apply user-defined '@[congr]' theorems as well)."
-                );
-                throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg))
-            },
-        )?;
+        if let Some(msg) = motive_check_error(m, &motive)? {
+            return throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg));
+        }
         let non_dep = m.with_local_decl(
             NAME_A.get().clone(),
             BinderInfo::Default,
@@ -202,17 +178,7 @@ pub fn rewrite(
             },
         )?;
         if !non_dep {
-            let note = crate::data::vocab::message::message_note(m!(
-                "The rewrite tactic cannot substitute terms on which the type of the target expression depends. The type of the expression",
-                indent_expr(&e),
-                "\ndepends on the value",
-                indent_expr(&lhs)
-            ));
-            let msg = calls::message_append(
-                m!("Motive is dependent:", indent_d(crate::core::rt::message::of_expr(&motive))),
-                note,
-            );
-            return throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg));
+            return throw_motive_dependent(m, mvar_id, &motive, &e, &lhs);
         }
         let u1 = calls::get_level(m, alpha.clone())?;
         let u2 = calls::get_level(m, e_type.clone())?;
@@ -235,18 +201,37 @@ pub fn rewrite(
 }
 
 /// `MVarId.rewrite`'s end after a native rewrite ([`crate::meta::whnf_shadow::Rewritten`]) by
-/// the rule `heq` in the goal `mvar_id`'s context: Meta's error for a pattern with no instance,
-/// else the instance arguments resolved (`postprocessAppMVars`) and the new goals.
+/// the rule `heq` in the goal `mvar_id`'s context: Meta's error for a rewrite it fails, else the
+/// binder name hints resolved, the instance arguments resolved (`postprocessAppMVars`) and the
+/// new goals. `None` where Meta's `check` accepts a motive the engine found not type correct:
+/// Meta's steps go on from there.
 pub(crate) fn finish_native(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
     config: &RewriteConfig,
     heq: Expr,
     r: crate::meta::whnf_shadow::Rewritten,
-) -> MetaResult<RewriteResult> {
-    let (e_new, eq_prf) = match r.result {
-        Ok(done) => done,
-        Err((lhs, e)) => return throw_no_instance(m, mvar_id, config, &e, &lhs),
+) -> MetaResult<Option<RewriteResult>> {
+    use crate::meta::whnf_shadow::RewriteOutcome as O;
+    let (e_new, eq_prf, hint) = match r.result {
+        O::Done(e_new, eq_prf, hint) => (e_new, eq_prf, hint),
+        O::NoInstance(lhs, e) => return throw_no_instance(m, mvar_id, config, &e, &lhs),
+        O::NotEq(heq, ty) => return throw_not_eq(m, &heq, &ty),
+        O::PatternMVar(lhs, ty) => return throw_pattern_mvar(m, &lhs, &ty),
+        O::MotiveNotTypeCorrect(motive) => {
+            return match motive_check_error(m, &motive)? {
+                Some(msg) => throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg)),
+                None => Ok(None),
+            };
+        }
+        O::MotiveDependent(motive, e, lhs) => {
+            return throw_motive_dependent(m, mvar_id, &motive, &e, &lhs);
+        }
+    };
+    let e_new = if hint {
+        crate::meta::binder_name_hint::exports::resolve_binder_name_hint(m.inner_mut(), e_new)?
+    } else {
+        e_new
     };
     let skip = calls::options_get_bool(&calls::options(m), OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
     postprocess_app_mvars(
@@ -258,11 +243,93 @@ pub(crate) fn finish_native(
         !skip,
         false,
     )?;
-    rewrite_result(m, mvar_id, &r.mvars, &r.binder_infos, heq, e_new, eq_prf)
+    rewrite_result(m, mvar_id, &r.mvars, &r.binder_infos, heq, e_new, eq_prf).map(Some)
 }
 
-/// `MVarId.rewrite`'s error for a pattern `lhs` with no instance in `e`, their difference exposed
-/// under the rewrite's configuration.
+/// `MVarId.rewrite`'s error for a rule `heq` whose type `heq_type` is not an equality.
+fn throw_not_eq<T>(m: &mut MetaM<'_>, heq: &Expr, heq_type: &Expr) -> MetaResult<T> {
+    let value_descr = if calls::is_prop(m, heq_type.clone())? {
+        "a proof of"
+    } else {
+        "a value of type"
+    };
+    let msg = m!(
+        "Invalid rewrite argument: Expected an equality or iff proof or definition name, but",
+        crate::data::vocab::message_inline::inline_expr(heq.clone(), Nat::small(30)),
+        "is ",
+        value_descr,
+        indent_expr(heq_type)
+    );
+    throw_error(m, msg)
+}
+
+/// `MVarId.rewrite`'s error for a pattern `lhs` headed by a metavariable, in the equality
+/// `heq_type`.
+fn throw_pattern_mvar<T>(m: &mut MetaM<'_>, lhs: &Expr, heq_type: &Expr) -> MetaResult<T> {
+    let msg = m!(
+        "Invalid rewrite argument: The pattern to be substituted is a metavariable (`",
+        lhs.clone(),
+        "`) in this equality",
+        indent_expr(heq_type)
+    );
+    throw_error(m, msg)
+}
+
+/// `MVarId.rewrite`'s `try check motive catch ex => ..`: the message of its error when Meta's
+/// `check` rejects `motive`.
+fn motive_check_error(
+    m: &mut MetaM<'_>,
+    motive: &Expr,
+) -> MetaResult<Option<lean_types::lean::message::MessageData>> {
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All)
+                .map(|_| None)
+        },
+        |_, ex| {
+            Ok(Some(m!(
+                "motive is not type correct:",
+                indent_d(crate::core::rt::message::of_expr(motive)),
+                "\nError: ",
+                calls::exception_to_message_data(&ex),
+                "\n\nExplanation: The rewrite tactic rewrites an expression 'e' using an equality 'a = b' by the following process. First, it looks for all 'a' in 'e'. Second, it tries to abstract these occurrences of 'a' to create a function 'm := fun _a => ...', called the *motive*, with the property that 'm a' is definitionally equal to 'e'. Third, we observe that '",
+                calls::of_const_name(NAME_CONGR_ARG.get()),
+                "' implies that 'm a = m b', which can be used with lemmas such as '",
+                calls::of_const_name(NAME_EQ_MPR.get()),
+                "' to change the goal. However, if 'e' depends on specific properties of 'a', then the motive 'm' might not typecheck.\n\nPossible solutions: use rewrite's 'occs' configuration option to limit which occurrences are rewritten, or use 'simp' or 'conv' mode, which have strategies for certain kinds of dependencies (these tactics can handle proofs and '",
+                calls::of_const_name(NAME_DECIDABLE.get()),
+                "' instances whose types depend on the rewritten term, and 'simp' can apply user-defined '@[congr]' theorems as well)."
+            )))
+        },
+    )
+}
+
+/// `MVarId.rewrite`'s error for a dependent `motive`: the type of the target `e` depends on the
+/// pattern `lhs`.
+fn throw_motive_dependent<T>(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    motive: &Expr,
+    e: &Expr,
+    lhs: &Expr,
+) -> MetaResult<T> {
+    let note = crate::data::vocab::message::message_note(m!(
+        "The rewrite tactic cannot substitute terms on which the type of the target expression depends. The type of the expression",
+        indent_expr(e),
+        "\ndepends on the value",
+        indent_expr(lhs)
+    ));
+    let msg = calls::message_append(
+        m!(
+            "Motive is dependent:",
+            indent_d(crate::core::rt::message::of_expr(motive))
+        ),
+        note,
+    );
+    throw_tactic_ex(m, NAME_REWRITE.get(), mvar_id, Some(&msg))
+}
+
 fn throw_no_instance<T>(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
