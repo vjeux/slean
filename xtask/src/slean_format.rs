@@ -158,11 +158,30 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
             "import parent cap: {parents} import parents live after two runs each of six headers"
         ));
     }
+    // A header's first run was forked by a replica of the pristine zygote, which forks none.
+    let replicas = std::fs::read_dir(&servers)
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| {
+                    let n = e.file_name().to_string_lossy().into_owned();
+                    n.strip_prefix("fork-")
+                        .and_then(|n| n.strip_suffix(".sock"))
+                        .and_then(|n| n.split_once("-r"))
+                        .is_some_and(|(h, _)| h.len() == 16)
+                        && std::os::unix::net::UnixStream::connect(e.path()).is_ok()
+                })
+                .count()
+        })
+        .unwrap_or(0);
+    if result.is_ok() && replicas == 0 {
+        result =
+            Err("replicas: no replica of the pristine zygote forked a header's first run".into());
+    }
     shut_down(&servers);
     let _ = std::fs::remove_dir_all(&runtime);
     result?;
     println!(
-        "ok: runs of 10 environments kept 2 fork servers live, every run answered; 6 headers kept 4 import parents"
+        "ok: runs of 10 environments kept 2 fork servers live, every run answered; 6 headers kept 4 import parents, their first runs forked by replicas"
     );
     Ok(())
 }

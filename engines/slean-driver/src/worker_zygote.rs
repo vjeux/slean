@@ -105,6 +105,13 @@ struct Zygote {
     /// An import parent that can fork no more runs: its socket removed, it ends once its runs
     /// did.
     retired: bool,
+    /// spec 042 FR4: a replica of a fork server's pristine zygote (forked from it, importing
+    /// nothing), which forks the runs of headers asked for the first time.
+    replica: bool,
+    /// spec 042 FR4: in a fork server's pristine zygote, its replicas ([`replica_count`] slots),
+    /// and the slot the next header asked for the first time goes to.
+    replicas: Vec<Option<Parent>>,
+    next_replica: usize,
 }
 
 /// Serves workers on `socket` until the watchdog that started the zygote is gone, or, for a fork
@@ -115,7 +122,24 @@ struct Parent {
     sock: PathBuf,
     pid: nix::unistd::Pid,
     used: std::time::Instant,
+    /// The runs sent to it (a replica is replaced once it took [`REPLICA_RUNS`]).
+    runs: usize,
 }
+
+/// spec 042 FR4: the replicas a fork server's pristine zygote keeps: a pristine zygote holding the
+/// parts of a Mathlib build forks in ~60-100 ms (the copy of its page tables), and forking every
+/// header's first run itself bounded a cold build of Mathlib on 62 lanes to one run every 96 ms
+/// (perf-daemon, Dec 18: 880 s, stock 548 s). Replicas fork those runs side by side: one for each
+/// 8 processors, from 1 to 8 (a build's lanes, one a processor, each start a run about every
+/// 1.3 s, and a fork takes up to 0.1 s).
+fn replica_count() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| (n.get() / 8).clamp(1, 8))
+}
+
+/// spec 042 FR4: the runs a replica takes before the pristine zygote replaces it with a fresh one
+/// (forked from it then): a replica builds itself the parts its runs import that the pristine
+/// zygote built after forking it, and the pristine zygote's memo grows during a cold build.
+const REPLICA_RUNS: usize = 64;
 
 /// spec 042 FR4: the most import parents a fork server keeps (each holds its header's import: a
 /// Mathlib header's 0.3 GB of its own, the rest shared with the pristine zygote). leap-bench, Dec
@@ -174,6 +198,13 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
         next_parent: 0,
         pristine: None,
         retired: false,
+        replica: false,
+        replicas: if idle.is_some() {
+            (0..replica_count()).map(|_| None).collect()
+        } else {
+            Vec::new()
+        },
+        next_replica: 0,
     };
     {
         let mut out = std::io::stdout().lock();
@@ -209,12 +240,14 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
                 Err(nix::errno::Errno::EINTR) => continue,
                 Err(e) => return Err(format!("poll: {e}")),
             }
-            // A pristine zygote ends after its import parents (the parent-death signal would end
-            // their runs).
-            let parents_gone = z.parents.as_ref().is_none_or(|ps| {
-                ps.values()
-                    .all(|p| nix::sys::signal::kill(p.pid, None).is_err())
-            });
+            // A pristine zygote ends after its import parents and its replicas (the parent-death
+            // signal would end their runs).
+            let parents_gone = z
+                .parents
+                .iter()
+                .flat_map(|ps| ps.values())
+                .chain(z.replicas.iter().flatten())
+                .all(|p| nix::sys::signal::kill(p.pid, None).is_err());
             // An import parent (its pristine zygote's socket known) for at most `PARENT_IDLE`.
             let idle = idle.map(|i| {
                 if z.pristine.is_some() {
@@ -235,7 +268,12 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
                 // Its own socket (an import parent's is not the one it was started with), and
                 // a pristine zygote's import parents' (they end with it).
                 let _ = std::fs::remove_file(&z.socket);
-                for p in z.parents.iter().flat_map(|p| p.values()) {
+                for p in z
+                    .parents
+                    .iter()
+                    .flat_map(|p| p.values())
+                    .chain(z.replicas.iter().flatten())
+                {
                     let _ = std::fs::remove_file(&p.sock);
                 }
                 return Ok(());
@@ -308,7 +346,12 @@ impl Zygote {
         if req.get("shutdown").is_some() {
             let _ = std::fs::remove_file(&self.socket);
             self.retired = true;
-            for p in self.parents.iter().flat_map(|ps| ps.values()) {
+            for p in self
+                .parents
+                .iter()
+                .flat_map(|ps| ps.values())
+                .chain(self.replicas.iter().flatten())
+            {
                 crate::fork_server::shut_down(&p.sock);
             }
             answer(&conn, serde_json::json!({ "ok": true }));
@@ -316,10 +359,10 @@ impl Zygote {
         }
         // spec 042 FR2: a worker's import, made here too for the workers forked afterwards.
         if let Some(path) = req.get("preload").and_then(|v| v.as_str()) {
-            // spec 042 FR4: a fork server's pristine zygote imports nothing: the run it forked for
-            // a header's first run makes its import itself, and the header's import parent, if it
-            // is asked again, makes it then.
-            if self.parents.is_none() {
+            // spec 042 FR4: a fork server's pristine zygote imports nothing, nor do its replicas:
+            // the run forked for a header's first run makes its import itself, and the header's
+            // import parent, if it is asked again, makes it then.
+            if self.parents.is_none() && !self.replica {
                 preload(Path::new(path));
             }
             return None;
@@ -388,7 +431,12 @@ impl Zygote {
                     if self.parents.as_ref().is_some_and(|p| p.contains_key(&key))
                         || !self.seen.insert(key.clone()) =>
                 {
-                    return self.to_import_parent(conn, key);
+                    return self.to_import_parent(conn, Some(key));
+                }
+                // A header's first run goes to a replica, which forks it: the pristine zygote,
+                // whose fork copies the page tables of every part it built, forks none.
+                Some(_) if !self.replicas.is_empty() => {
+                    return self.to_import_parent(conn, None);
                 }
                 Some(_) => {}
                 None => {
@@ -450,34 +498,66 @@ impl Zygote {
         }
     }
 
-    /// spec 042 FR4: sends the run `conn` asked for to the import parent of its header `key`,
-    /// forked from this pristine zygote first if none serves it: `{"redirect": SOCKET}`.
-    fn to_import_parent(&mut self, conn: UnixStream, key: Vec<String>) -> Option<Worker> {
+    /// spec 042 FR4: sends the run `conn` asked for to the import parent of its header `key`, or
+    /// (`None`, a header asked for the first time) to the next of the replicas, forked from this
+    /// pristine zygote first if none serves it (a replica that took [`REPLICA_RUNS`] runs ends
+    /// once its runs did, and a fresh one takes its place): `{"redirect": SOCKET}`.
+    fn to_import_parent(&mut self, conn: UnixStream, key: Option<Vec<String>>) -> Option<Worker> {
+        let slot = match &key {
+            None => {
+                let slot = self.next_replica % self.replicas.len();
+                self.next_replica += 1;
+                Some(slot)
+            }
+            Some(_) => None,
+        };
         let parents = self.parents.as_mut()?;
-        if let Some(p) = parents.get_mut(&key)
-            && UnixStream::connect(&p.sock).is_ok()
+        let live = |p: &Parent| nix::sys::signal::kill(p.pid, None).is_ok() && p.sock.exists();
+        let target = match (&key, slot) {
+            (Some(k), _) => parents.get_mut(k),
+            (None, Some(s)) => self.replicas[s].as_mut(),
+            (None, None) => None,
+        };
+        if let Some(p) = target
+            && live(p)
+            && (key.is_some() || p.runs < REPLICA_RUNS)
         {
             p.used = std::time::Instant::now();
+            p.runs += 1;
             answer(
                 &conn,
                 serde_json::json!({ "redirect": p.sock.to_string_lossy() }),
             );
             return None;
         }
-        // At most `MAX_PARENTS` import parents: the one sent a run longest ago takes no more
-        // and ends once its runs did.
-        parents.retain(|_, p| UnixStream::connect(&p.sock).is_ok());
-        if parents.len() >= MAX_PARENTS
-            && let Some(k) = parents
-                .iter()
-                .min_by_key(|(_, p)| p.used)
-                .map(|(k, _)| k.clone())
-            && let Some(p) = parents.remove(&k)
-        {
-            crate::fork_server::shut_down(&p.sock);
+        match slot {
+            // The replica it replaces takes no more runs and ends once its runs did.
+            Some(s) => {
+                if let Some(old) = self.replicas[s].take() {
+                    crate::fork_server::shut_down(&old.sock);
+                }
+            }
+            // At most `MAX_PARENTS` import parents: the one sent a run longest ago takes no
+            // more and ends once its runs did.
+            None => {
+                parents.retain(|_, p| live(p));
+                if parents.len() >= MAX_PARENTS
+                    && let Some(k) = parents
+                        .iter()
+                        .min_by_key(|(_, p)| p.used)
+                        .map(|(k, _)| k.clone())
+                    && let Some(p) = parents.remove(&k)
+                {
+                    crate::fork_server::shut_down(&p.sock);
+                }
+            }
         }
         let stem = self.socket.with_extension("");
-        let sock = PathBuf::from(format!("{}-{}.sock", stem.display(), self.next_parent));
+        // A replica's socket is named apart from the import parents' (`-r<slot>-<n>`).
+        let sock = match slot {
+            Some(s) => PathBuf::from(format!("{}-r{s}-{}.sock", stem.display(), self.next_parent)),
+            None => PathBuf::from(format!("{}-{}.sock", stem.display(), self.next_parent)),
+        };
         self.next_parent += 1;
         let _ = std::fs::remove_file(&sock);
         let listener = match UnixListener::bind(&sock) {
@@ -506,6 +586,8 @@ impl Zygote {
                 std::mem::forget(old);
                 self.pristine = Some(std::mem::replace(&mut self.socket, sock));
                 self.parents = None;
+                self.replica = slot.is_some();
+                self.replicas = Vec::new();
                 #[cfg(target_os = "linux")]
                 let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
                 #[cfg(not(target_os = "linux"))]
@@ -520,14 +602,21 @@ impl Zygote {
                     &conn,
                     serde_json::json!({ "redirect": sock.to_string_lossy() }),
                 );
-                parents.insert(
-                    key,
-                    Parent {
-                        sock,
-                        pid: nix::unistd::Pid::from_raw(pid),
-                        used: std::time::Instant::now(),
-                    },
-                );
+                let p = Parent {
+                    sock,
+                    pid: nix::unistd::Pid::from_raw(pid),
+                    used: std::time::Instant::now(),
+                    runs: 1,
+                };
+                match (key, slot) {
+                    (Some(k), _) => {
+                        if let Some(ps) = self.parents.as_mut() {
+                            ps.insert(k, p);
+                        }
+                    }
+                    (None, Some(s)) => self.replicas[s] = Some(p),
+                    (None, None) => {}
+                }
                 None
             }
         }
