@@ -1,17 +1,22 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/LevelDefEq.lean` (Copyright Microsoft Corporation,
-//! Apache 2.0) on SAFETY.md's safe API: universe level unification (`@[export
-//! lean_is_level_def_eq]`), with postponement of the constraints it cannot solve yet.
+//! Native-arena bridge for `Lean.Meta.isLevelDefEqAuxImpl` (`@[export lean_is_level_def_eq]`),
+//! delegating universe level unification to `slean_meta_arena::level::run_level_def_eq` (superseding
+//! the old Obj port of Lean v4.36.0's `src/Lean/Meta/LevelDefEq.lean`; Copyright Microsoft
+//! Corporation, Apache 2.0).
 
-use crate::core::rt::message::MessageData;
 use crate::core::rt::trace::{
-    add_trace, bool_trace_result, is_tracing_enabled_for, with_trace_node_before,
+    TraceM as _, add_trace, bool_trace_result, is_tracing_enabled_for, with_trace_node_before,
 };
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::{self as lean, MetaResult};
-use crate::meta::infer_type::LBool;
 use lean_types::lean::level::LevelMVarId;
+use slean_meta_arena::level::{LevelTraceEvent, is_level_def_eq_traced, new_level_checker};
+use slean_meta_arena::{FxHashMap, LMVarDecl, MCtx, NameGen};
+use slean_term::{
+    Frozen, LevelId, LevelView as TLevelView, Local, NameId, NameView as TNameView, Store,
+    Terms as _, TermsMut as _,
+};
 
 crate::static_name! {
     C_LEVEL = "Meta.isLevelDefEq";
@@ -20,462 +25,313 @@ crate::static_name! {
     N_PP_INSTANTIATE_MVARS = "pp.instantiateMVars";
 }
 
-fn trace(m: &mut MetaM<'_>, cls: &Name, msg: impl FnOnce() -> MessageData) -> MetaResult<()> {
-    if is_tracing_enabled_for(m.inner(), cls) {
-        add_trace(m, cls, msg())?;
-    }
-    Ok(())
+thread_local! {
+    static EMPTY_STORE: (std::rc::Rc<Frozen>, std::rc::Rc<slean_kernel::Env>) = (
+        std::rc::Rc::new(Store::new().freeze()),
+        std::rc::Rc::new(slean_kernel::Env::new()),
+    );
 }
 
-fn level_mvar_id(u: &Level) -> Option<&LevelMVarId> {
-    match u.view() {
-        LevelView::Mvar { a0 } => Some(a0),
-        _ => None,
-    }
-}
-
-fn is_max(u: &Level) -> bool {
-    matches!(u.view(), LevelView::Max { .. })
-}
-
-fn occurs(u: &Level, v: &Level) -> bool {
-    crate::data::vocab::level::occurs(u, v)
-}
-
-/// `strictOccursMax lvl v`.
-fn strict_occurs_max(lvl: &Level, v: &Level) -> bool {
-    match v.view() {
-        LevelView::Max { a0, a1 } => {
-            strict_occurs_max_visit(lvl, a0) || strict_occurs_max_visit(lvl, a1)
+fn dec_name(st: &mut Local<'_>, n: &Name) -> NameId {
+    match n.view() {
+        NameView::Anonymous => NameId::ANONYMOUS,
+        NameView::Str { pre, str } => {
+            let p = dec_name(st, pre);
+            st.mk_name_str(p, str.as_str())
         }
-        _ => false,
+        NameView::Num { pre, i } => {
+            let p = dec_name(st, pre);
+            st.mk_name_num(p, i.to_u64().unwrap_or(0))
+        }
     }
 }
 
-/// `strictOccursMax.visit lvl v`.
-fn strict_occurs_max_visit(lvl: &Level, v: &Level) -> bool {
-    match v.view() {
-        LevelView::Max { a0, a1 } => {
-            strict_occurs_max_visit(lvl, a0) || strict_occurs_max_visit(lvl, a1)
-        }
-        _ => v != lvl && occurs(lvl, v),
+fn enc_name(st: &Local<'_>, id: NameId) -> Name {
+    match st.name_view(id) {
+        TNameView::Anonymous => Name::anonymous(),
+        TNameView::Str(p, s) => Name::str(enc_name(st, p), lean_obj::LString::new(st.str(s))),
+        TNameView::Num(p, n) => Name::num(enc_name(st, p), lean_obj::Nat::from_u64(n)),
     }
 }
 
-/// `mkMaxArgsDiff mvarId v acc`.
-fn mk_max_args_diff(id: &LevelMVarId, v: &Level, acc: Level) -> Level {
-    match v.view() {
-        LevelView::Max { a0, a1 } => {
-            let acc = mk_max_args_diff(id, a0, acc);
-            mk_max_args_diff(id, a1, acc)
-        }
-        LevelView::Mvar { a0 } => {
-            if a0 != id {
-                crate::data::vocab::level::mk_level_max_prime(acc, v.clone())
-            } else {
-                acc
+struct LevelBridge {
+    ldecls: Vec<LMVarDecl>,
+    lassigned: Vec<(LevelId, LevelId)>,
+    seen: FxHashMap<LevelId, LevelMVarId>,
+}
+
+impl LevelBridge {
+    fn dec_level(
+        &mut self,
+        st: &mut Local<'_>,
+        mctx: &lean_types::lean::metavar_context::MetavarContext,
+        u: &Level,
+    ) -> LevelId {
+        use slean_rt::containers::PersistentHashMapExt as _;
+        match u.view() {
+            LevelView::Zero => LevelId::ZERO,
+            LevelView::Succ { a0 } => {
+                let a = self.dec_level(st, mctx, a0);
+                st.mk_succ(a)
+            }
+            LevelView::Max { a0, a1 } => {
+                let a = self.dec_level(st, mctx, a0);
+                let b = self.dec_level(st, mctx, a1);
+                st.mk_max(a, b)
+            }
+            LevelView::Imax { a0, a1 } => {
+                let a = self.dec_level(st, mctx, a0);
+                let b = self.dec_level(st, mctx, a1);
+                st.mk_imax(a, b)
+            }
+            LevelView::Param { a0 } => {
+                let n = dec_name(st, a0);
+                st.intern_level(TLevelView::Param(n))
+            }
+            LevelView::Mvar { a0 } => {
+                let n = dec_name(st, a0.name());
+                let lid = st.intern_level(TLevelView::MVar(n));
+                if !self.seen.contains_key(&lid) {
+                    self.seen.insert(lid, a0.clone());
+                    let decl = mctx
+                        .l_decls()
+                        .find(a0)
+                        .expect("getLevelDecl: unknown level metavariable");
+                    self.ldecls.push(LMVarDecl {
+                        level: lid,
+                        depth: decl.depth().to_u64().unwrap_or(0) as u32,
+                    });
+                    if let Some(val) = mctx.l_assignment().find(a0) {
+                        let v_id = self.dec_level(st, mctx, val);
+                        self.lassigned.push((lid, v_id));
+                    }
+                }
+                lid
             }
         }
-        _ => crate::data::vocab::level::mk_level_max_prime(acc, v.clone()),
     }
-}
 
-/// `solveSelfMax mvarId v`.
-fn solve_self_max(m: &mut MetaM<'_>, id: &LevelMVarId, v: &Level) -> MetaResult<()> {
-    let n = crate::meta::meta_basic::mk_fresh_level_mvar(m);
-    let v2 = mk_max_args_diff(id, v, n);
-    trace(m, C_STEP.get(), || {
-        m!(
-            "solveSelfMax: ",
-            Level::mvar(id.clone()),
-            " := ",
-            v2.clone()
-        )
-    })?;
-    lean::assign_level_mvar(m, id.clone(), v2);
-    Ok(())
-}
-
-/// `tryApproxSelfMax u v`.
-fn try_approx_self_max(m: &mut MetaM<'_>, u: &Level, v: &Level) -> MetaResult<bool> {
-    let LevelView::Max { a0, a1 } = v.view() else {
-        return Ok(false);
-    };
-    let (v2, id) = if let Some(id) = level_mvar_id(a1) {
-        (a0, id)
-    } else if let Some(id) = level_mvar_id(a0) {
-        (a1, id)
-    } else {
-        return Ok(false);
-    };
-    try_approx_self_max_solve(m, u, v2, id)
-}
-
-/// `tryApproxSelfMax.solve u v' mvarId`.
-fn try_approx_self_max_solve(
-    m: &mut MetaM<'_>,
-    u: &Level,
-    v2: &Level,
-    id: &LevelMVarId,
-) -> MetaResult<bool> {
-    if u == v2 {
-        trace(m, C_STEP.get(), || {
-            m!(
-                "tryApproxSelfMax ",
-                Level::mvar(id.clone()),
-                " := ",
-                u.clone()
-            )
-        })?;
-        lean::assign_level_mvar(m, id.clone(), u.clone());
-        Ok(true)
-    } else {
-        Ok(false)
-    }
-}
-
-/// `tryApproxMaxMax u v`.
-fn try_approx_max_max(m: &mut MetaM<'_>, u: &Level, v: &Level) -> MetaResult<bool> {
-    let (LevelView::Max { a0: u1, a1: u2 }, LevelView::Max { a0, a1 }) = (u.view(), v.view())
-    else {
-        return Ok(false);
-    };
-    let (v2, id) = if let Some(id) = level_mvar_id(a1) {
-        (a0, id)
-    } else if let Some(id) = level_mvar_id(a0) {
-        (a1, id)
-    } else {
-        return Ok(false);
-    };
-    try_approx_max_max_solve(m, u1, u2, v2, id)
-}
-
-/// `tryApproxMaxMax.solve u₁ u₂ v' mvarId`.
-fn try_approx_max_max_solve(
-    m: &mut MetaM<'_>,
-    u1: &Level,
-    u2: &Level,
-    v2: &Level,
-    id: &LevelMVarId,
-) -> MetaResult<bool> {
-    if u1 == v2 {
-        trace(m, C_STEP.get(), || {
-            m!(
-                "tryApproxMaxMax ",
-                Level::mvar(id.clone()),
-                " := ",
-                u2.clone()
-            )
-        })?;
-        lean::assign_level_mvar(m, id.clone(), u2.clone());
-        Ok(true)
-    } else if u2 == v2 {
-        trace(m, C_STEP.get(), || {
-            m!(
-                "tryApproxMaxMax ",
-                Level::mvar(id.clone()),
-                " := ",
-                u1.clone()
-            )
-        })?;
-        lean::assign_level_mvar(m, id.clone(), u1.clone());
-        Ok(true)
-    } else {
-        Ok(false)
-    }
-}
-
-/// `postponeIsLevelDefEq lhs rhs`.
-fn postpone_is_level_def_eq(m: &mut MetaM<'_>, lhs: &Level, rhs: &Level) -> MetaResult<()> {
-    use crate::core::rt::core_m::CoreOps;
-    let r = m.inner().ref_();
-    let ctx_q = m.context().def_eq_ctx_q().clone();
-    trace(m, C_STUCK.get(), || m!(lhs.clone(), " =?= ", rhs.clone()))?;
-    let entry =
-        lean_types::lean::meta::basic::PostponedEntry::mk(r, lhs.clone(), rhs.clone(), ctx_q);
-    m.state().update(|s| {
-        use slean_rt::containers::PersistentArrayExt;
-        let ps = s.postponed().clone();
-        let s = s.with_postponed(slean_rt::containers::PersistentArrayExt::empty());
-        s.with_postponed(ps.push(entry))
-    });
-    Ok(())
-}
-
-/// `isMVarWithGreaterDepth v mvarId`.
-fn is_mvar_with_greater_depth(m: &mut MetaM<'_>, v: &Level, id: &LevelMVarId) -> MetaResult<bool> {
-    match level_mvar_id(v) {
-        Some(id2) => {
-            let d2 = crate::meta::meta_basic::lmvar_id_get_level(m, id2)?;
-            let d = crate::meta::meta_basic::lmvar_id_get_level(m, id)?;
-            Ok(d2 > d)
-        }
-        None => Ok(false),
-    }
-}
-
-/// `solve u v`.
-fn solve(m: &mut MetaM<'_>, u: &Level, v: &Level) -> MetaResult<LBool> {
-    match u.view() {
-        LevelView::Mvar { a0: id } => {
-            if crate::meta::meta_basic::lmvar_id_is_read_only(m, id)? {
-                return Ok(LBool::Undef);
-            }
-            if is_mvar_with_greater_depth(m, v, id)? {
-                trace(m, C_STEP.get(), || m!(v.clone(), " := ", u.clone()))?;
-                lean::assign_level_mvar(
-                    m,
-                    level_mvar_id(v).expect("a level metavariable").clone(),
-                    u.clone(),
-                );
-                return Ok(LBool::True);
-            }
-            if !occurs(u, v) {
-                trace(m, C_STEP.get(), || m!(u.clone(), " := ", v.clone()))?;
-                lean::assign_level_mvar(m, id.clone(), v.clone());
-                return Ok(LBool::True);
-            }
-            if is_max(v) && !strict_occurs_max(u, v) {
-                solve_self_max(m, id, v)?;
-                return Ok(LBool::True);
-            }
-            return Ok(LBool::Undef);
-        }
-        _ => {}
-    }
-    if level_mvar_id(v).is_some() {
-        return Ok(LBool::Undef);
-    }
-    match (u.view(), v.view()) {
-        (LevelView::Zero, LevelView::Max { a0, a1 }) => Ok(
-            if is_level_def_eq_aux_impl(m, Level::zero(), a0.clone())?
-                && is_level_def_eq_aux_impl(m, Level::zero(), a1.clone())?
-            {
-                LBool::True
-            } else {
-                LBool::False
-            },
-        ),
-        (LevelView::Zero, LevelView::Imax { a1, .. }) => {
-            Ok(if is_level_def_eq_aux_impl(m, Level::zero(), a1.clone())? {
-                LBool::True
-            } else {
-                LBool::False
-            })
-        }
-        (LevelView::Zero, LevelView::Succ { .. }) => Ok(LBool::False),
-        (LevelView::Succ { a0: u2 }, _) => {
-            if matches!(v.view(), LevelView::Param { .. }) {
-                return Ok(LBool::False);
-            }
-            if level_mvar_id(u2).is_some() && occurs(u2, v) {
-                return Ok(LBool::Undef);
-            }
-            match crate::meta::dec_level::exports::dec_level_q(m, v.clone())?
-                .get()
-                .cloned()
-            {
-                Some(v2) => Ok(if is_level_def_eq_aux_impl(m, u2.clone(), v2)? {
-                    LBool::True
+    fn enc_level(&self, st: &Local<'_>, l: LevelId) -> Level {
+        match st.level_view(l) {
+            TLevelView::Zero => Level::zero(),
+            TLevelView::Succ(a) => Level::succ(self.enc_level(st, a)),
+            TLevelView::Max(a, b) => Level::max(self.enc_level(st, a), self.enc_level(st, b)),
+            TLevelView::IMax(a, b) => Level::imax(self.enc_level(st, a), self.enc_level(st, b)),
+            TLevelView::Param(n) => Level::param(enc_name(st, n)),
+            TLevelView::MVar(n) => {
+                if let Some(orig) = self.seen.get(&l) {
+                    Level::mvar(orig.clone())
                 } else {
-                    LBool::False
-                }),
-                None => Ok(LBool::Undef),
-            }
-        }
-        _ => {
-            if m.context().univ_approx() {
-                if try_approx_self_max(m, u, v)? {
-                    return Ok(LBool::True);
-                }
-                if try_approx_max_max(m, u, v)? {
-                    return Ok(LBool::True);
+                    Level::mvar(LevelMVarId::mk(enc_name(st, n)))
                 }
             }
-            Ok(LBool::Undef)
         }
     }
 }
 
-/// `hasAssignableLevelMVar u`.
-fn has_assignable_level_mvar(m: &MetaM<'_>, u: &Level) -> bool {
-    match u.view() {
-        LevelView::Succ { a0 } => a0.has_mvar() && has_assignable_level_mvar(m, a0),
-        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
-            (a0.has_mvar() && has_assignable_level_mvar(m, a0))
-                || (a1.has_mvar() && has_assignable_level_mvar(m, a1))
+fn replay_trace(
+    m: &mut MetaM<'_>,
+    bridge: &LevelBridge,
+    st: &Local<'_>,
+    events: &[LevelTraceEvent],
+    idx: &mut usize,
+) -> MetaResult<()> {
+    while *idx < events.len() {
+        match &events[*idx] {
+            LevelTraceEvent::Enter { lhs, rhs } => {
+                let lhs_l = bridge.enc_level(st, *lhs);
+                let rhs_l = bridge.enc_level(st, *rhs);
+                *idx += 1;
+                let mut outcome: Option<bool> = None;
+                let _: MetaResult<bool> = with_trace_node_before(
+                    m,
+                    C_LEVEL.get(),
+                    bool_trace_result,
+                    |m| {
+                        let msg = m!(lhs_l.clone(), " =?= ", rhs_l.clone());
+                        crate::meta::synth_instance::with_options_unrestricted_meta(
+                            m,
+                            |o| {
+                                crate::core::rt::imports::options_set_bool(
+                                    o,
+                                    N_PP_INSTANTIATE_MVARS.get().clone(),
+                                    false,
+                                )
+                            },
+                            &|m| m.add_message_context(msg.clone()),
+                        )
+                    },
+                    |m| {
+                        replay_trace(m, bridge, st, events, idx)?;
+                        if let Some(LevelTraceEvent::Exit { ok }) = events.get(*idx) {
+                            outcome = *ok;
+                            *idx += 1;
+                        }
+                        match outcome {
+                            Some(b) => Ok(b),
+                            None => crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m)
+                                .map(|_| false),
+                        }
+                    },
+                    true,
+                    "",
+                );
+            }
+            LevelTraceEvent::Exit { .. } => break,
+            LevelTraceEvent::Step { prefix, lhs, rhs } => {
+                let prefix = *prefix;
+                let lhs_l = bridge.enc_level(st, *lhs);
+                let rhs_l = bridge.enc_level(st, *rhs);
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), C_STEP.get()) {
+                    let msg = if prefix.is_empty() {
+                        m!(lhs_l, " := ", rhs_l)
+                    } else {
+                        m!(prefix, lhs_l, " := ", rhs_l)
+                    };
+                    add_trace(m, C_STEP.get(), msg)?;
+                }
+            }
+            LevelTraceEvent::Stuck { lhs, rhs } => {
+                let lhs_l = bridge.enc_level(st, *lhs);
+                let rhs_l = bridge.enc_level(st, *rhs);
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), C_STUCK.get()) {
+                    add_trace(m, C_STUCK.get(), m!(lhs_l, " =?= ", rhs_l))?;
+                }
+            }
         }
-        LevelView::Mvar { a0 } => m.with_mctx_ref(|mctx| {
-            use slean_rt::containers::PersistentHashMapExt;
-            let decl = mctx
-                .l_decls()
-                .find(a0)
-                .expect("getLevelDecl: unknown level metavariable");
-            decl.depth() >= mctx.level_assign_depth()
-        }),
-        _ => false,
     }
+    Ok(())
 }
 
 /// `isLevelDefEqAuxImpl lhs rhs` (`@[export lean_is_level_def_eq]`).
 pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<bool> {
-    let (mut lhs, mut rhs) = (lhs, rhs);
-    loop {
-        match (lhs.view(), rhs.view()) {
-            (LevelView::Succ { a0: l }, LevelView::Succ { a0: r }) => {
-                let (l, r) = (l.clone(), r.clone());
-                lhs = l;
-                rhs = r;
-            }
-            _ => break,
-        }
-    }
-    with_trace_node_before(
-        m,
-        C_LEVEL.get(),
-        bool_trace_result,
-        |m| {
-            // `withSetOptionByName `pp.instantiateMVars false do addMessageContext m!"{lhs} =?= {rhs}"`.
-            let msg = m!(lhs.clone(), " =?= ", rhs.clone());
-            crate::meta::synth_instance::with_options_unrestricted_meta(
-                m,
-                |o| {
-                    crate::core::rt::imports::options_set_bool(
-                        o,
-                        N_PP_INSTANTIATE_MVARS.get().clone(),
-                        false,
-                    )
-                },
-                &|m| {
-                    use crate::core::rt::trace::TraceM;
-                    m.add_message_context(msg.clone())
-                },
-            )
-        },
-        |m| level_def_eq_body(m, &lhs, &rhs),
-        true,
-        "",
-    )
-}
-
-fn level_def_eq_body(m: &mut MetaM<'_>, lhs: &Level, rhs: &Level) -> MetaResult<bool> {
-    if crate::data::vocab::level::get_level_offset(lhs)
-        == crate::data::vocab::level::get_level_offset(rhs)
-    {
-        return Ok(crate::data::vocab::level::get_offset(lhs)
-            == crate::data::vocab::level::get_offset(rhs));
-    }
-    let l2 = lean::instantiate_level_mvars(m, lhs.clone());
-    let l2 = crate::data::vocab::level::normalize(&l2);
-    let r2 = lean::instantiate_level_mvars(m, rhs.clone());
-    let r2 = crate::data::vocab::level::normalize(&r2);
-    if lhs != &l2 || rhs != &r2 {
-        return is_level_def_eq_aux_impl(m, l2, r2);
-    }
-    let r = solve(m, lhs, rhs)?;
-    if r != LBool::Undef {
-        return Ok(r == LBool::True);
-    }
-    let r = solve(m, rhs, lhs)?;
-    if r != LBool::Undef {
-        return Ok(r == LBool::True);
-    }
-    if !(has_assignable_level_mvar(m, lhs) || has_assignable_level_mvar(m, rhs)) {
-        if m.config_ref().is_def_eq_stuck_ex()
-            && (level_mvar_id(lhs).is_some() || level_mvar_id(rhs).is_some())
+    let tracing = {
+        use lean_types::lean::data::options::OptionsApi as _;
+        m.options().has_trace()
+            && (is_tracing_enabled_for(m.inner(), C_LEVEL.get())
+                || is_tracing_enabled_for(m.inner(), C_STEP.get())
+                || is_tracing_enabled_for(m.inner(), C_STUCK.get()))
+    };
+    if !tracing && !lhs.has_mvar() && !rhs.has_mvar() {
+        if crate::data::vocab::level::get_level_offset(&lhs)
+            == crate::data::vocab::level::get_level_offset(&rhs)
         {
-            trace(m, C_STUCK.get(), || m!(lhs.clone(), " =?= ", rhs.clone()))?;
-            return crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m).map(|_| false);
+            return Ok(crate::data::vocab::level::get_offset(&lhs)
+                == crate::data::vocab::level::get_offset(&rhs));
         }
-        return Ok(false);
     }
-    postpone_is_level_def_eq(m, lhs, rhs)?;
-    Ok(true)
+    let (store, env) = EMPTY_STORE.with(|s| (s.0.clone(), s.1.clone()));
+    let univ_approx = m.context().univ_approx();
+    let is_def_eq_stuck_ex = m.config_ref().is_def_eq_stuck_ex();
+    let mut chk = new_level_checker(&store, &env, univ_approx, is_def_eq_stuck_ex);
+    let mctx_obj = m.mctx();
+    let depth = mctx_obj.depth().to_u64().unwrap_or(0) as u32;
+    let level_assign_depth = mctx_obj.level_assign_depth().to_u64().unwrap_or(0) as u32;
+    let mut bridge = LevelBridge {
+        ldecls: Vec::new(),
+        lassigned: Vec::new(),
+        seen: FxHashMap::default(),
+    };
+    let lhs_id = bridge.dec_level(&mut chk.st, &mctx_obj, &lhs);
+    let rhs_id = bridge.dec_level(&mut chk.st, &mctx_obj, &rhs);
+    let ngen_before = m.inner().with_state(|s| s.ngen().clone());
+    let prefix = dec_name(&mut chk.st, ngen_before.name_prefix());
+    let ngen_start = ngen_before.idx().to_u64().unwrap_or(0);
+    chk.ctx.mctx = MCtx::new(
+        depth,
+        level_assign_depth,
+        Vec::new(),
+        bridge.ldecls.clone(),
+        std::iter::empty(),
+        bridge.lassigned.iter().copied(),
+    );
+    chk.ctx.mctx.ngen = NameGen {
+        prefix,
+        idx: ngen_start,
+    };
+    let mut trace_buf = tracing.then(Vec::new);
+    let res = is_level_def_eq_traced(&mut chk, lhs_id, rhs_id, trace_buf.as_mut());
+    // Write back newly created LMVar decls, level assignments, postponed constraints, and ngen.
+    if chk.ctx.mctx.ngen.idx > ngen_start {
+        let next_idx = lean_obj::Nat::from_u64(chk.ctx.mctx.ngen.idx);
+        m.inner_mut().state().update(|s| {
+            let ngen = s.ngen().clone().with_idx(next_idx);
+            s.with_ngen(ngen)
+        });
+    }
+    for d in chk.ctx.mctx.created_lmvars() {
+        let TLevelView::MVar(n) = chk.st.level_view(d.level) else {
+            continue;
+        };
+        let id = LevelMVarId::mk(enc_name(&chk.st, n));
+        m.modify_mctx(|mctx| crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id));
+    }
+    // Replay traces after declaring any newly created level metavariables (e.g. `solveSelfMax`)
+    // and before applying this call's assignments so `trace[Meta.isLevelDefEq.step]` formats the
+    // assigned metavariable as `?u.N := rhs` (exact parity with Lean's `LevelDefEq.lean`).
+    if let Some(events) = &trace_buf {
+        let mut idx = 0;
+        replay_trace(m, &bridge, &chk.st, events, &mut idx)?;
+    }
+    for &lid in chk.ctx.mctx.engine_assigned_levels() {
+        let Some(val_id) = chk.ctx.mctx.level_value(lid) else {
+            continue;
+        };
+        let id = if let Some(orig) = bridge.seen.get(&lid) {
+            orig.clone()
+        } else {
+            let TLevelView::MVar(n) = chk.st.level_view(lid) else {
+                continue;
+            };
+            LevelMVarId::mk(enc_name(&chk.st, n))
+        };
+        let val = bridge.enc_level(&chk.st, val_id);
+        lean::assign_level_mvar(m, id, val);
+    }
+    if !chk.ctx.mctx.engine_postponed().is_empty() {
+        use crate::core::rt::core_m::CoreOps as _;
+        use lean_types::lean::meta::basic::{
+            PostponedEntry, PostponedEntryApi as _, StateApi as _,
+        };
+        use slean_rt::containers::PersistentArrayExt as _;
+        let r = m.inner().ref_();
+        let ctx_q = m.context().def_eq_ctx_q().clone();
+        let entries: Vec<_> = chk
+            .ctx
+            .mctx
+            .engine_postponed()
+            .iter()
+            .map(|&(l, r_id)| {
+                PostponedEntry::mk(
+                    r.clone(),
+                    bridge.enc_level(&chk.st, l),
+                    bridge.enc_level(&chk.st, r_id),
+                    ctx_q.clone(),
+                )
+            })
+            .collect();
+        m.state().update(|s| {
+            let mut ps = s.postponed().clone();
+            let s = s.with_postponed(slean_rt::containers::PersistentArrayExt::empty());
+            for entry in entries {
+                ps = ps.push(entry);
+            }
+            s.with_postponed(ps)
+        });
+    }
+    match res {
+        Ok(b) => Ok(b),
+        Err(e) if slean_meta_arena::is_stuck(&e) => {
+            crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m).map(|_| false)
+        }
+        Err(_) => Ok(false),
+    }
 }
 
-/// The compiled entries (signatures as the IR has them).
+/// The compiled entry (`@[export lean_is_level_def_eq]`).
 pub mod exports {
-
-    use lean_types::lean::data::l_bool::LBool as LeanLBool;
-
-    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.strictOccursMax", boxed)]
-    pub fn strict_occurs_max(lvl: &Level, v: &Level) -> bool {
-        super::strict_occurs_max(lvl, v)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.strictOccursMax.visit",
-        boxed
-    )]
-    pub fn strict_occurs_max_visit(lvl: &Level, v: &Level) -> bool {
-        super::strict_occurs_max_visit(lvl, v)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.mkMaxArgsDiff", boxed)]
-    pub fn mk_max_args_diff(id: &LevelMVarId, v: Level, acc: Level) -> Level {
-        super::mk_max_args_diff(id, &v, acc)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solveSelfMax", boxed)]
-    pub fn solve_self_max(m: &mut MetaM<'_>, id: LevelMVarId, v: Level) -> MetaResult<()> {
-        super::solve_self_max(m, &id, &v)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxSelfMax", boxed)]
-    pub fn try_approx_self_max(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
-        super::try_approx_self_max(m, &u, &v)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxSelfMax.solve",
-        boxed
-    )]
-    pub fn try_approx_self_max_solve(
-        m: &mut MetaM<'_>,
-        u: Level,
-        v2: &Level,
-        id: LevelMVarId,
-    ) -> MetaResult<bool> {
-        super::try_approx_self_max_solve(m, &u, v2, &id)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxMaxMax", boxed)]
-    pub fn try_approx_max_max(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
-        super::try_approx_max_max(m, &u, &v)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxMaxMax.solve",
-        boxed
-    )]
-    pub fn try_approx_max_max_solve(
-        m: &mut MetaM<'_>,
-        u1: Level,
-        u2: Level,
-        v2: &Level,
-        id: LevelMVarId,
-    ) -> MetaResult<bool> {
-        super::try_approx_max_max_solve(m, &u1, &u2, v2, &id)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.postponeIsLevelDefEq",
-        boxed
-    )]
-    pub fn postpone_is_level_def_eq(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<()> {
-        super::postpone_is_level_def_eq(m, &lhs, &rhs)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.isMVarWithGreaterDepth",
-        boxed
-    )]
-    pub fn is_mvar_with_greater_depth(
-        m: &mut MetaM<'_>,
-        v: Level,
-        id: LevelMVarId,
-    ) -> MetaResult<bool> {
-        super::is_mvar_with_greater_depth(m, &v, &id)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solve", owned_slots = [0, 1, 2, 3], boxed, ret_repr = u8)]
-    pub fn solve(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<LeanLBool> {
-        Ok(match super::solve(m, &u, &v)? {
-            LBool::False => LeanLBool::False,
-            LBool::True => LeanLBool::True,
-            LBool::Undef => LeanLBool::Undef,
-        })
-    }
     use super::*;
 
     /// `isLevelDefEqAuxImpl lhs rhs` (`@[export lean_is_level_def_eq]`).

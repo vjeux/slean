@@ -900,6 +900,17 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.traverseLet" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.traverseChildren" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.isLevelDefEqAux" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.strictOccursMax" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.strictOccursMax.visit" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.mkMaxArgsDiff" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solveSelfMax" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxSelfMax" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxSelfMax.solve" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxMaxMax" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxMaxMax.solve" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.postponeIsLevelDefEq" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.isMVarWithGreaterDepth" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
+    unreferenced "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solve" = "Stage 5B: superseded by slean-meta-arena::level; private helper unreferenced outside LevelDefEq";
     unreferenced "Lean.Meta.synthPending" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.Basic.0.Lean.Meta.savingCacheImpl" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.Basic.0.Lean.Meta.approxDefEqImp" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";

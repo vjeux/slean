@@ -28,7 +28,7 @@ pub mod elab;
 pub mod funinfo;
 pub mod grind;
 pub mod infer;
-mod level;
+pub mod level;
 pub mod offset;
 pub mod rewrite;
 pub mod simp;
