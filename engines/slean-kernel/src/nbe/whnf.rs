@@ -737,11 +737,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if let Some(x) = self.nat_small(v) {
             return (x != 0).then(|| self.mk_nat_small(x - 1));
         }
-        let x = self.nat_value(v).expect("a natural number literal");
-        if x.is_zero() {
-            return None;
-        }
-        Some(self.mk_nat(&(x - 1u32)))
+        // A big literal is at least 2^64: its predecessor is made once, from the literal itself.
+        let p = self.nat_ref(v).as_ref() - 1u32;
+        Some(self.mk_nat_owned(p))
     }
 
     pub(super) fn nat_to_ctor(&mut self, v: V) -> R<V> {
@@ -757,11 +755,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let p = self.mk_nat_small(x - 1);
             return Ok(self.mk_app(self.w.nat_succ, p));
         }
-        let x = self.nat_value(v).expect("a natural number literal");
-        if x.is_zero() {
-            return Ok(self.w.nat_zero);
-        }
-        let p = self.mk_nat(&(x - 1u32));
+        let p = self.nat_ref(v).as_ref() - 1u32;
+        let p = self.mk_nat_owned(p);
         Ok(self.mk_app(self.w.nat_succ, p))
     }
 
@@ -887,9 +882,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
                 return Ok(Some(self.mk_nat_small(x + 1)));
             }
-            let x = self.nat_lit_ext_value(a) + 1u32;
+            let x = self.nat_ref(a).as_ref() + 1u32;
             self.check_nat_size(nat_bytes(&x))?;
-            return Ok(Some(self.mk_nat(&x)));
+            return Ok(Some(self.mk_nat_owned(x)));
         }
         if n.c != 2 {
             return Ok(None);
@@ -986,7 +981,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 r
             }
             2 => {
-                let r = v1 * v2;
+                let r = nat_mul(v1, v2);
                 self.check_nat_size(nat_bytes(&r))?;
                 r
             }
@@ -1130,4 +1125,91 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
         b = t;
     }
     a
+}
+
+/// spec 014 FR49: `Nat.mul` of literals, the product of `a` and `b`. When one operand is short
+/// (at most [`SPARSE_SHORT`] 64-bit digits) and the other mostly zero digits, the product is
+/// summed over the long operand's nonzero digits alone, each times the short operand: num-bigint
+/// multiplies the short operand into every digit of the long one, zeros included (the Lean
+/// Kernel Arena's `perf/gf3-matrix-product` multiplies 9,519-digit numbers with about 200
+/// nonzero digits by 13-digit ones, 2 s of its 3 s).
+fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
+    let (long, short) = if a.bits() >= b.bits() { (a, b) } else { (b, a) };
+    let (ll, sl) = (long.iter_u64_digits().len(), short.iter_u64_digits().len());
+    if sl == 0 || sl > SPARSE_SHORT || ll < 4 * sl {
+        return a * b;
+    }
+    // Worth it when at most one digit in eight is not zero: the products over those digits take
+    // 32-bit digits, num-bigint's over every digit 64-bit ones.
+    let nonzero = long.iter_u64_digits().filter(|&d| d != 0).count();
+    if 8 * nonzero >= ll {
+        return a * b;
+    }
+    let short: Vec<u32> = short.to_u32_digits();
+    let mut out = vec![0u32; 2 * ll + short.len() + 1];
+    let mut add_at = |out: &mut [u32], i: usize, d: u32| {
+        let d = u64::from(d);
+        let mut carry = 0u64;
+        for (j, &s) in short.iter().enumerate() {
+            let t = u64::from(out[i + j]) + d * u64::from(s) + carry;
+            out[i + j] = t as u32;
+            carry = t >> 32;
+        }
+        let mut k = i + short.len();
+        while carry != 0 {
+            let t = u64::from(out[k]) + carry;
+            out[k] = t as u32;
+            carry = t >> 32;
+            k += 1;
+        }
+    };
+    for (k, d) in long.iter_u64_digits().enumerate() {
+        if d == 0 {
+            continue;
+        }
+        let (lo, hi) = (d as u32, (d >> 32) as u32);
+        if lo != 0 {
+            add_at(&mut out, 2 * k, lo);
+        }
+        if hi != 0 {
+            add_at(&mut out, 2 * k + 1, hi);
+        }
+    }
+    BigUint::new(out)
+}
+
+/// The most 64-bit digits of the short operand of a sparse product ([`nat_mul`]).
+const SPARSE_SHORT: usize = 32;
+
+#[cfg(test)]
+mod nat_mul_tests {
+    use super::*;
+
+    /// spec 014 FR49: the product of a mostly-zero long number and a short one is num-bigint's,
+    /// either way round, carries through runs of all-ones digits included; operands that are
+    /// not that shape take num-bigint's multiplication itself.
+    #[test]
+    fn a_sparse_product_is_the_product() {
+        let digits = |n: usize, f: &dyn Fn(usize) -> u32| BigUint::new((0..n).map(f).collect());
+        let sparse = digits(4000, &|i| if i % 37 == 0 { 0xffff_ffff } else { 0 });
+        let sparse_low = digits(4000, &|i| {
+            if i % 53 == 1 {
+                (i as u32).wrapping_mul(2654435761)
+            } else {
+                0
+            }
+        });
+        let dense = digits(4000, &|i| (i as u32).wrapping_mul(2654435761) | 1);
+        let short = digits(26, &|_| 0xffff_ffff);
+        let short_mixed = digits(7, &|i| (i as u32).wrapping_mul(40503) + 3);
+        let one_digit = BigUint::from(0xdead_beef_u32);
+        for a in [&sparse, &sparse_low, &dense] {
+            for b in [&short, &short_mixed, &one_digit] {
+                assert_eq!(nat_mul(a, b), a * b);
+                assert_eq!(nat_mul(b, a), b * a);
+            }
+            assert_eq!(nat_mul(a, &BigUint::zero()), BigUint::zero());
+            assert_eq!(nat_mul(a, a), a * a);
+        }
+    }
 }
