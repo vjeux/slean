@@ -3,7 +3,7 @@
 //! slean-core's monad runtime (`rt::core_m`).
 
 use crate::data::data::options;
-use lean_obj::{LeanLazy, Nat};
+use lean_obj::{LeanLazy, Nat, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
 use lean_types::lean::data::kv_map::DataValueView;
@@ -82,7 +82,37 @@ pub fn get_diag(opts: &Options) -> bool {
     options::get_bool(opts, DIAGNOSTICS.get(), false)
 }
 /// `OptionFlags.ofOptions opts`: the definitional-equality flags and `diagnostics`, as bits.
+///
+/// Memoized per thread by the `Options` object's address (held in [`Kept`] so its address stays
+/// live until region teardown, spec 003 FR17): on `<= v4.35`, `Core.Context` lacks a cached
+/// `optionFlags` field, so `whnf` / `isDefEq` query this on every unfold/comparison (spec 036 FR4).
 pub fn option_flags_of_options(opts: &Options) -> u16 {
+    if opts.as_obj().is_scalar() {
+        return 0x0ff;
+    }
+    thread_local! {
+        static MEMO: std::cell::RefCell<
+            slean_rt::containers::regions::Kept<[(Option<lean_obj::Obj>, u16); 2]>,
+        > = const {
+            std::cell::RefCell::new(slean_rt::containers::regions::Kept::empty())
+        };
+    }
+    let addr = opts.as_obj().addr();
+    let hit = MEMO.with(|m| {
+        let mut kept = m.borrow_mut();
+        let slots = kept.get()?;
+        for (k, v) in slots {
+            if let Some(o) = k
+                && o.addr() == addr
+            {
+                return Some(*v);
+            }
+        }
+        None
+    });
+    if let Some(v) = hit {
+        return v;
+    }
     // `((opts.find? n).bind KVMap.Value.ofDataValue?).getD d` at `Bool`.
     let get_b = |n: &'static LeanLazy<Name>, d: bool| match options::find_q(opts, n.get())
         .get()
@@ -92,7 +122,7 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
         _ => d,
     };
     let flag = |b: bool, mask: u16| if b { mask } else { 0 };
-    flag(get_b(&RESPECT_TRANSPARENCY, true), 0x001)
+    let v = flag(get_b(&RESPECT_TRANSPARENCY, true), 0x001)
         | flag(get_b(&RESPECT_TRANSPARENCY_TYPES, true), 0x002)
         | flag(get_b(&RESPECT_TRANSPARENCY_INST, true), 0x004)
         | flag(get_b(&IMPLICIT_BUMP, true), 0x008)
@@ -101,7 +131,22 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
         | flag(get_b(&LAZY_WHNF_CORE, true), 0x040)
         | flag(get_b(&SMART_UNFOLDING, true), 0x080)
         | flag(get_b(&THROW_ON_STUCK, false), 0x100)
-        | flag(get_diag(opts), 0x200)
+        | flag(get_diag(opts), 0x200);
+    MEMO.with(|m| {
+        let mut kept = m.borrow_mut();
+        let prev0 = kept.get().and_then(|s| s[0].0.clone().map(|o| (o, s[0].1)));
+        let next = [
+            (Some(opts.as_obj().clone()), v),
+            match prev0 {
+                Some((o, pv)) => (Some(o), pv),
+                None => (None, 0),
+            },
+        ];
+        let old = kept.replace(next);
+        drop(kept);
+        drop(old);
+    });
+    v
 }
 fn is_max_heartbeat_u(ex: &Exception) -> bool {
     match ex.view() {
