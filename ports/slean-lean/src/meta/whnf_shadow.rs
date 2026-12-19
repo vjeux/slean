@@ -5278,6 +5278,9 @@ static SETUP_NS: [std::sync::atomic::AtomicU64; 7] =
 
 /// The overlay's size past which the arena starts over (its terms are never freed otherwise).
 const ARENA_EXPRS_MAX: usize = 4 << 20;
+/// The most declarations of one variable outside a question's local context kept
+/// ([`Dec::outside_decl`]): one past them is not compared.
+const OUTSIDE_DECLS_MAX: usize = 8;
 /// The number of decoded roots kept alive past which the arena starts over.
 const ARENA_ROOTS_MAX: usize = 1 << 20;
 
@@ -6151,10 +6154,10 @@ struct Dec {
     /// declaration can change under the same id (`changeLocalDecl`), and a name can name another
     /// variable later (pretty printing's `_pp_uniq` names): [`Dec::collect`] reads the question's.
     fvar_decl_objs: Vec<Option<Obj>>,
-    /// The declarations metavariables' local contexts give the variables they hold, for a
-    /// variable outside the question's local context (a binder of another goal's context): `None`
-    /// when two local contexts give it different declarations.
-    outside_decls: FxHashMap<u32, Option<Obj>>,
+    /// The declarations metavariables' local contexts give the variables they hold (each object
+    /// once, at most [`OUTSIDE_DECLS_MAX`]), for a variable outside the question's local context
+    /// (a binder of another goal's context: [`Dec::outside_decl`]).
+    outside_decls: FxHashMap<u32, Vec<Obj>>,
     /// The decoded metavariables (universe metavariables) by name: their ids in Meta.
     mvar_ids: FxHashMap<NameId, lean_types::lean::expr::MVarId>,
     lmvar_ids: FxHashMap<NameId, lean_types::lean::level::LevelMVarId>,
@@ -6744,15 +6747,9 @@ impl Dec {
                     }
                     LocalDeclView::_Phantom(..) => unreachable!(),
                 };
-                match self.outside_decls.entry(k) {
-                    std::collections::hash_map::Entry::Vacant(v) => {
-                        v.insert(Some(d.as_obj().clone()));
-                    }
-                    std::collections::hash_map::Entry::Occupied(mut o) => {
-                        if o.get().as_ref().is_some_and(|x| !x.ptr_eq(d.as_obj())) {
-                            o.insert(None);
-                        }
-                    }
+                let ds = self.outside_decls.entry(k).or_default();
+                if ds.len() < OUTSIDE_DECLS_MAX && !ds.iter().any(|x| x.ptr_eq(d.as_obj())) {
+                    ds.push(d.as_obj().clone());
                 }
                 k
             })
@@ -7115,10 +7112,11 @@ impl Dec {
                 if self.fvar_decls[k].is_some() {
                     return self.fvar_decls[k];
                 }
-                // A variable of a metavariable's local context only (another goal's binder):
-                // its declaration there, when every such context gives the same one.
-                let o = self.outside_decls.get(&(k as u32)).cloned().flatten()?;
-                <lean_types::lean::local_context::LocalDecl as Value>::cast_ref(&o).clone()
+                let (decl, o) = self.outside_decl(st, k as u32)?;
+                self.roots.push(o.clone());
+                self.fvar_decls[k] = Some(decl);
+                self.fvar_decl_objs[k] = Some(o);
+                return Some(decl);
             }
         };
         if let (Some(old), Some(o)) = (self.fvar_decls[k], &self.fvar_decl_objs[k])
@@ -7132,6 +7130,27 @@ impl Dec {
         self.fvar_decls[k] = Some(decl);
         self.fvar_decl_objs[k] = Some(d.as_obj().clone());
         Some(decl)
+    }
+
+    /// The declaration of the variable `k` the question's local context lacks (a binder of another
+    /// goal's context), from the question's metavariables' local contexts that declare it: when
+    /// they all decode to the same declaration (one declaration is often several objects, one per
+    /// local context built afresh).
+    fn outside_decl(&mut self, st: &mut Local<'_>, k: u32) -> Option<(LocalDecl, Obj)> {
+        let ds = self.outside_decls.get(&k).cloned().unwrap_or_default();
+        let mut found: Option<(LocalDecl, Obj)> = None;
+        for o in ds {
+            let d = <lean_types::lean::local_context::LocalDecl as Value>::cast_ref(&o).clone();
+            let decl = self.decode_local_decl(st, &d)?;
+            match &found {
+                Some((f, _)) if (f.ty, f.value, f.bi) != (decl.ty, decl.value, decl.bi) => {
+                    return None;
+                }
+                Some(_) => {}
+                None => found = Some((decl, o)),
+            }
+        }
+        found
     }
 
     /// The local declaration `d`, decoded.

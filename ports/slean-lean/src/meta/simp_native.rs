@@ -1543,6 +1543,10 @@ fn run(
                     }
                 }
                 dec.begin(lctx.clone(), Some(before.mctx.clone()));
+                // A variable no local context of the question declares (one a `let` value of the
+                // context names after the context lost it) is decoded without a declaration, as
+                // in the native questions: the engine fails where it needs one, as Meta throws.
+                dec.allow_foreign_fvars = true;
                 let Some(id) = dec.expr(&mut chk.st, e.as_obj()) else {
                     return Out::Skipped("decoding the term");
                 };
