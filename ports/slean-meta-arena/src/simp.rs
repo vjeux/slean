@@ -357,9 +357,6 @@ impl Simp {
     /// Whether the configuration is one the engine models.
     pub fn supported(&self) -> Result<(), &'static str> {
         let c = &self.cfg;
-        if c.decide {
-            return Err("simp: decide");
-        }
         if c.ground {
             return Err("simp: ground");
         }
@@ -368,9 +365,6 @@ impl Simp {
         }
         if !c.index {
             return Err("simp: index := false");
-        }
-        if c.instances {
-            return Err("simp: instances");
         }
         Ok(())
     }
@@ -2687,8 +2681,30 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
     if let Some(step) = simp_match(chk, s, e)? {
         return Ok(step);
     }
-    // `userPreSimprocs`, then `simpUsingDecide` (`decide := false`).
-    Ok(simproc::user_simprocs(chk, s, e, false)?.unwrap_or(Step::Continue(None)))
+    // `userPreSimprocs >> simpUsingDecide`
+    let step = simproc::user_simprocs(chk, s, e, false)?.unwrap_or(Step::Continue(None));
+    and_then(chk, s, e, step, |chk, s, e| {
+        simproc::simp_using_decide(chk, s, e)
+    })
+}
+
+/// `f >> g` (`Simproc.andThen`) after `f`'s step at `e`: `g` on a `.continue`'s term, composed
+/// with its result (`mkEqTransResultStep`); `f`'s `.done` or `.visit` stands.
+fn and_then<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    step: Step,
+    g: impl FnOnce(&mut Checker<'_, C>, &mut Simp, ExprId) -> R<Step>,
+) -> R<Step> {
+    match step {
+        Step::Continue(None) => g(chk, s, e),
+        Step::Continue(Some(r)) => {
+            let step = g(chk, s, r.expr)?;
+            mk_eq_trans_result_step(chk, r, step)
+        }
+        step => Ok(step),
+    }
 }
 
 /// `post e` with the default methods (`postDefault`): `rewritePost`, the simprocs, `simpGround`,
@@ -2700,17 +2716,12 @@ fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ste
             return Ok(Step::Visit(r));
         }
     }
-    // `userPostSimprocs >> simpGround >> simpArith >> simpUsingDecide` (`andThen`: a
-    // `.continue` with a result goes on with its term, and the rest's step is composed with it,
-    // `mkEqTransResultStep`); `ground` and `decide` are off.
-    match simproc::user_simprocs(chk, s, e, true)? {
-        None => simp_arith_step(chk, s, e),
-        Some(Step::Continue(Some(r))) => {
-            let step = simp_arith_step(chk, s, r.expr)?;
-            mk_eq_trans_result_step(chk, r, step)
-        }
-        Some(step) => Ok(step),
-    }
+    // `userPostSimprocs >> simpGround >> simpArith >> simpUsingDecide` (`ground` is off).
+    let step = simproc::user_simprocs(chk, s, e, true)?.unwrap_or(Step::Continue(None));
+    let step = and_then(chk, s, e, step, simp_arith_step)?;
+    and_then(chk, s, e, step, |chk, s, e| {
+        simproc::simp_using_decide(chk, s, e)
+    })
 }
 
 /// `simpArith e` as a step (`arith` off: `.continue`).

@@ -1101,10 +1101,20 @@ fn reduce_bin_pred<C: SimpHost, T>(
     eval_prop_step(chk, e, op(&n, &m))
 }
 
+/// `mkDecide p` where Lean's cannot fail (a decidable proposition): [`mk_decide_q`], declining
+/// otherwise.
+fn mk_decide<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
+    match mk_decide_q(chk, p)? {
+        Some(d) => Ok(d),
+        None => decline("mkDecide: not a decidable proposition"),
+    }
+}
+
 /// `mkDecide p` (`mkAppOptM ``Decidable.decide #[p, none]`, under `withNewMCtxDepth`): its
 /// instance argument a synthetic metavariable, resolved (`mkAppMFinal`'s `synthInstance`, by the
-/// native resolution) and assigned; the application instantiated.
-fn mk_decide<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
+/// native resolution) and assigned; the application instantiated. None where Lean's throws: `p`'s
+/// type is not `Prop` (`isDefEq`), or no instance.
+fn mk_decide_q<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<Option<ExprId>> {
     crate::with_new_mctx_depth(chk, |chk| {
         let f = mk_const(chk, "Decidable.decide", &[]);
         let fty = crate::infer::infer_type(chk, f)?;
@@ -1114,7 +1124,7 @@ fn mk_decide<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
         // `(p : Prop)`: `isDefEq d (← inferType p)`
         let pt = crate::infer::infer_type(chk, p)?;
         if !crate::defeq::is_def_eq(chk, d, pt)? {
-            return decline("mkDecide: an argument's type");
+            return Ok(None);
         }
         // `[h : Decidable p]`: `mkFreshExprMVar d .synthetic`
         let ExprView::Pi(_, d2, _, _) = chk.st.expr_view(b) else {
@@ -1130,7 +1140,7 @@ fn mk_decide<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
             0,
         );
         let Some(v) = C::simp_synth_instance(chk, d2)? else {
-            return decline("mkDecide: no instance");
+            return Ok(None);
         };
         chk.ctx.mctx_mut().assign(m, v);
         let e = chk.st.mk_apps(f, &[p, m]);
@@ -1138,8 +1148,62 @@ fn mk_decide<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
         if has_assignable_mvar(chk, e) {
             return decline("mkDecide: a metavariable left");
         }
-        Ok(e)
+        Ok(Some(e))
     })
+}
+
+/// `simpUsingDecide e` (Lean/Meta/Tactic/Simp/Rewrite.lean): under `decide`, a term without free
+/// variables or metavariables, not `True` or `False`, whose `mkDecide` reduces (`whnf` at default
+/// transparency) to `true` or `false` is done as `True` (`eq_true_of_decide`) or `False`
+/// (`eq_false_of_decide`); where `mkDecide` throws (not a proposition, no instance), continue.
+pub(super) fn simp_using_decide<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &Simp,
+    e: ExprId,
+) -> R<Step> {
+    if !s.cfg.decide {
+        return Ok(Step::Continue(None));
+    }
+    let x = chk.st.expr(e);
+    if x.has_fvar() || x.has_mvar() {
+        return Ok(Step::Continue(None));
+    }
+    // `e.isTrue || e.isFalse`: after `cleanupAnnotations`.
+    let (tru, fls) = (name(chk, "True"), name(chk, "False"));
+    let c = crate::simp_arith::cleanup_annotations(chk, e);
+    if matches!(chk.st.expr_view(c), ExprView::Const(k, _) if k == tru || k == fls) {
+        return Ok(Step::Continue(None));
+    }
+    let Some(d) = mk_decide_q(chk, e)? else {
+        return Ok(Step::Continue(None));
+    };
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = crate::Transparency::Default;
+    let r = C::with_config(chk, cfg, |chk| chk.whnf(d))?;
+    let (bt, bf) = (name(chk, "Bool.true"), name(chk, "Bool.false"));
+    let result = match chk.st.expr_view(r) {
+        ExprView::Const(k, _) if k == bt => true,
+        ExprView::Const(k, _) if k == bf => false,
+        _ => return Ok(Step::Continue(None)),
+    };
+    let ExprView::App(_, i) = chk.st.expr_view(d) else {
+        return decline("mkDecide: not an application");
+    };
+    let (thm, b) = if result {
+        ("eq_true_of_decide", "Bool.true")
+    } else {
+        ("eq_false_of_decide", "Bool.false")
+    };
+    let bc = mk_const(chk, b, &[]);
+    let refl = mk_eq_refl(chk, bc)?;
+    let k = mk_const(chk, thm, &[]);
+    let proof = chk.st.mk_apps(k, &[e, i, refl]);
+    let expr = mk_const(chk, if result { "True" } else { "False" }, &[]);
+    Ok(Step::Done(Res {
+        expr,
+        proof: Some(proof),
+        cache: true,
+    }))
 }
 
 /// `d.appArg!` of `mkDecide p`: the instance.
