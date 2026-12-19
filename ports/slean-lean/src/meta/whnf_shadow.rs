@@ -5625,6 +5625,10 @@ fn take_kept_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, kept: Opti
             if k.base.ptr_eq(chk.ctx.env.base().as_obj())
                 && k.async_consts_map
                     .ptr_eq(chk.ctx.env.async_consts_map().as_obj())
+                && k.local_realization_ctx_map
+                    .ptr_eq(chk.ctx.env.local_realization_ctx_map().as_obj())
+                && k.all_realizations
+                    .ptr_eq(chk.ctx.env.all_realizations().as_obj())
                 && k.options.addr() == chk.ctx.options.addr() =>
         {
             for (k2, mut c) in k.sets {
@@ -5668,6 +5672,8 @@ fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> KeptCaches {
     KeptCaches {
         base: chk.ctx.env.base().as_obj().clone(),
         async_consts_map: chk.ctx.env.async_consts_map().as_obj().clone(),
+        local_realization_ctx_map: chk.ctx.env.local_realization_ctx_map().as_obj().clone(),
+        all_realizations: chk.ctx.env.all_realizations().as_obj().clone(),
         options: chk.ctx.options.clone(),
         sets,
     }
@@ -5695,6 +5701,9 @@ struct GlueSession {
     env: Obj,
     base: Obj,
     async_consts_map: Obj,
+    local_realization_ctx_map: Obj,
+    all_realizations: Obj,
+    is_exporting: bool,
 }
 
 impl GlueSession {
@@ -5717,6 +5726,9 @@ impl GlueSession {
             env: chk.ctx.env.as_obj().clone(),
             base: chk.ctx.env.base().as_obj().clone(),
             async_consts_map: chk.ctx.env.async_consts_map().as_obj().clone(),
+            local_realization_ctx_map: chk.ctx.env.local_realization_ctx_map().as_obj().clone(),
+            all_realizations: chk.ctx.env.all_realizations().as_obj().clone(),
+            is_exporting: chk.ctx.env.is_exporting(),
         }
     }
 
@@ -5754,9 +5766,22 @@ fn continue_session(
         .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
     if !prev.env.ptr_eq(chk.ctx.env.as_obj()) {
         use lean_types::lean::environment::LeanEnvironmentApi as _;
+        // `Environment.setExporting` changes `find` / `can_unfold` visibility for both local and
+        // imported `module` constants while leaving `base` and `async_consts_map` `ptr_eq`: never
+        // reuse a session's decoded `ConstantInfo` / `unfold` tables across an exporting flip.
+        let cur_exporting = chk.ctx.env.is_exporting();
+        if prev.is_exporting != cur_exporting {
+            return false;
+        }
         let cur_base = chk.ctx.env.base().as_obj();
         let cur_ac = chk.ctx.env.async_consts_map().as_obj();
-        if prev.base.ptr_eq(cur_base) && prev.async_consts_map.ptr_eq(cur_ac) {
+        let cur_lrc = chk.ctx.env.local_realization_ctx_map().as_obj();
+        let cur_ar = chk.ctx.env.all_realizations().as_obj();
+        if prev.base.ptr_eq(cur_base)
+            && prev.async_consts_map.ptr_eq(cur_ac)
+            && prev.local_realization_ctx_map.ptr_eq(cur_lrc)
+            && prev.all_realizations.ptr_eq(cur_ar)
+        {
             prev.env = chk.ctx.env.as_obj().clone();
         } else {
             // Each constant's name from the session's own names when it has it: the question's
@@ -5788,6 +5813,9 @@ fn continue_session(
             prev.env = chk.ctx.env.as_obj().clone();
             prev.base = cur_base.clone();
             prev.async_consts_map = cur_ac.clone();
+            prev.local_realization_ctx_map = cur_lrc.clone();
+            prev.all_realizations = cur_ar.clone();
+            prev.is_exporting = cur_exporting;
         }
     }
     prev.put(chk);
@@ -5852,6 +5880,8 @@ pub(super) fn guard_persist_locals(slot: &mut Vec<(NameId, Obj)>) -> PersistLoca
 struct KeptCaches {
     base: Obj,
     async_consts_map: Obj,
+    local_realization_ctx_map: Obj,
+    all_realizations: Obj,
     options: Obj,
     sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
 }
@@ -7283,13 +7313,18 @@ impl Dec {
     fn ensure_fvar_closure(&mut self, st: &mut Local<'_>, k: usize) -> Option<u64> {
         let question = self.lctx_epoch;
         if let Some(Some(c)) = self.fvar_closures.get(k) {
-            if self.closure_checked[k] == question {
+            let expected_decl = c.decl;
+            let cached_decl_matches = self
+                .fvar_decl_objs
+                .get(k)
+                .and_then(|o| o.as_ref())
+                .is_some_and(|o| o.addr() == expected_decl);
+            if cached_decl_matches && self.closure_checked[k] == question {
                 return Some(c.version);
             }
-            let expected_decl = c.decl;
             let decl_index = c.decl_index;
             let version = c.version;
-            if self.decl_addr_matches(k, expected_decl, decl_index) {
+            if cached_decl_matches && self.decl_addr_matches(k, expected_decl, decl_index) {
                 let n_children = c.children.len();
                 if n_children == 0 {
                     self.closure_checked[k] = question;
@@ -7330,11 +7365,17 @@ impl Dec {
     fn fvar_closure(&mut self, st: &mut Local<'_>, k: usize) -> Option<std::rc::Rc<FVarClosure>> {
         let question = self.lctx_epoch;
         if let Some(Some(c)) = self.fvar_closures.get(k) {
-            if self.closure_checked[k] == question {
+            let cached_decl_matches = self
+                .fvar_decl_objs
+                .get(k)
+                .and_then(|o| o.as_ref())
+                .is_some_and(|o| o.addr() == c.decl);
+            if cached_decl_matches && self.closure_checked[k] == question {
                 return Some(c.clone());
             }
             let c = c.clone();
-            if self.decl_addr_matches(k, c.decl, c.decl_index)
+            if cached_decl_matches
+                && self.decl_addr_matches(k, c.decl, c.decl_index)
                 && c.children
                     .iter()
                     .all(|&(j, v)| self.ensure_fvar_closure(st, j as usize) == Some(v))
@@ -8087,6 +8128,10 @@ impl Dec {
                 self.roots.push(o.clone());
                 self.fvar_decls[k] = Some(decl);
                 self.fvar_decl_objs[k] = Some(o);
+                if k < self.fvar_closures.len() {
+                    self.fvar_closures[k] = None;
+                    self.closure_checked[k] = 0;
+                }
                 return Some(decl);
             }
         };
@@ -8100,6 +8145,10 @@ impl Dec {
         let decl = self.decode_local_decl(st, &d)?;
         self.fvar_decls[k] = Some(decl);
         self.fvar_decl_objs[k] = Some(d.as_obj().clone());
+        if k < self.fvar_closures.len() {
+            self.fvar_closures[k] = None;
+            self.closure_checked[k] = 0;
+        }
         Some(decl)
     }
 
