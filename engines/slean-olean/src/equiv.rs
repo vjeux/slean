@@ -11,6 +11,7 @@ use crate::module::ModuleData;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// `ConstantInfo.thmInfo`'s constructor index (src/Lean/Declaration.lean).
+const DEFN_INFO: u8 = 1;
 const THM_INFO: u8 = 2;
 
 /// The name of the extension whose entries are each theorem's axioms.
@@ -42,6 +43,14 @@ const MCTX_RENAMED: [&str; 2] = [
     "Mathlib.Meta.FunProp.morTheoremsExt",
 ];
 
+/// spec 001 DEC-9: the extensions whose entries are a set (their state is a `PHashSet`): a module
+/// exports them in the order it added them, which follows a hash map's traversal of keys that name
+/// Lean's name generator numbered (`recordSimpUses` visits a simp call's used theorems, a
+/// `PHashMap` of `Origin`s whose local hypotheses are `_uniq.<N>`), so a renumbering reorders them:
+/// compared as multisets (vjeux, Dec 18: Stage 4a's native simp may take another number of fresh
+/// names, and 8 Mathlib modules exported the same `ExtraModUse`s in another order).
+const UNORDERED: [&str; 1] = ["_private.Lean.ExtraModUses.0.Lean.extraModUses"];
+
 /// How an extension's entries compare up to a renaming of their generated names (spec 001 DEC-9).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Renamed {
@@ -70,6 +79,9 @@ pub struct Equivalence {
     /// the caller compares) whose entries are the reference's only up to a consistent renaming of
     /// their `_uniq.<N>` names.
     pub uniq_renamed: Vec<String>,
+    /// spec 001 DEC-9: the extensions ([`UNORDERED`]) whose entries are the reference's in another
+    /// order.
+    pub reordered: Vec<String>,
 }
 
 /// Whether the first image (the reference's module) and the second (slean's) hold the same
@@ -132,6 +144,13 @@ pub fn equivalent_with(
         name.rfind("._proof_")
             .is_some_and(|i| theorems.contains(&name[..i]))
     };
+    // spec 001 DEC-7: `<theorem>._f`, the functional a theorem's recursion compiles to, a definition
+    // whose value holds that theorem's proof (Stage 4a's native simp, Dec 18:
+    // Mathlib.Analysis.Real.Pi.Irrational's `cosPoly_natDegree_le._f`).
+    let functional = |name: &str| {
+        name.strip_suffix("._f")
+            .is_some_and(|t| theorems.contains(t))
+    };
     for ((&x, &y), &name) in a.constants.iter().zip(&b.constants).zip(&a.const_names) {
         let name = reference.name_string(name)?;
         let (cx, cy) = (
@@ -169,8 +188,35 @@ pub fn equivalent_with(
             if !cmp.same(tx.field(1)?, ty.field(1)?)? {
                 out.proofs_differ.push(name);
             }
+        } else if cx.tag() == DEFN_INFO
+            && cy.tag() == DEFN_INFO
+            && functional(&name)
+            && !cmp.same(x, y)?
+        {
+            // `DefinitionVal`: `toConstantVal`, `value`, `hints`, `all`, and the safety scalar:
+            // all but the value compared.
+            let (dx, dy) = (
+                reference.ctor(cx.field(0)?, "DefinitionVal")?,
+                slean.ctor(cy.field(0)?, "DefinitionVal")?,
+            );
+            if dx.num_objs() != 4
+                || dy.num_objs() != 4
+                || dx.scalars() != dy.scalars()
+                || ![0, 2, 3].iter().try_fold(true, |ok, &i| -> Result<bool> {
+                    Ok(ok && cmp.same(dx.field(i)?, dy.field(i)?)?)
+                })?
+            {
+                return Err(differ(format!(
+                    "declaration {name}{}",
+                    declaration_part(&mut cmp, cx.tag(), cy.tag(), x, y)
+                )));
+            }
+            out.proofs_differ.push(name);
         } else if !cmp.same(x, y)? {
-            return Err(differ(format!("declaration {name}")));
+            return Err(differ(format!(
+                "declaration {name}{}",
+                declaration_part(&mut cmp, cx.tag(), cy.tag(), x, y)
+            )));
         }
     }
     if a.entries.len() != b.entries.len() {
@@ -205,10 +251,20 @@ pub fn equivalent_with(
             _ => None,
         };
         if let Some(how) = renamed {
-            if !same_up_to_uniq(reference, slean, ex, ey, how)? {
-                return Err(differ(format!("the entries of {ext}")));
+            if let Some(i) = uniq_mismatch(reference, slean, ex, ey, how)? {
+                return Err(differ(format!(
+                    "the entries of {ext}{}",
+                    entry_at(reference, slean, ex, ey, i)
+                )));
             }
             out.uniq_renamed.push(ext);
+            continue;
+        }
+        if UNORDERED.contains(&ext.as_str()) {
+            if !same_as_multisets(reference, slean, ex, ey)? {
+                return Err(differ(format!("the entries of {ext}")));
+            }
+            out.reordered.push(ext);
             continue;
         }
         if ext == IR_DECLS && ir(reference, slean) {
@@ -220,11 +276,188 @@ pub fn equivalent_with(
             continue;
         }
         if !same_up_to_renaming(reference, slean, ex, ey)? {
-            return Err(differ(format!("the entries of {ext}")));
+            return Err(differ(format!(
+                "the entries of {ext}{}",
+                first_unequal(reference, slean, ex, ey)
+            )));
         }
         out.uniq_renamed.push(ext);
     }
     Ok(out)
+}
+
+/// What differs in two declarations, for a difference's message: their kinds, or the first of
+/// their type and their value (the declaration's `ConstantVal` and the field after it) that differs.
+fn declaration_part(cmp: &mut Cmp<'_>, kx: u8, ky: u8, x: Ptr, y: Ptr) -> String {
+    const KINDS: [&str; 8] = [
+        "axiom",
+        "definition",
+        "theorem",
+        "opaque",
+        "quotient",
+        "inductive",
+        "constructor",
+        "recursor",
+    ];
+    let kind = |k: u8| KINDS.get(k as usize).copied().unwrap_or("declaration");
+    if kx != ky {
+        return format!(": a {} in the reference, a {} here", kind(kx), kind(ky));
+    }
+    let mut part = || -> Result<(&'static str, String)> {
+        let (vx, vy) = (
+            cmp.a.obj(cmp.a.obj(x)?.field(0)?)?,
+            cmp.b.obj(cmp.b.obj(y)?.field(0)?)?,
+        );
+        let (cx, cy) = (cmp.a.obj(vx.field(0)?)?, cmp.b.obj(vy.field(0)?)?);
+        Ok(if !cmp.same(cx.field(2)?, cy.field(2)?)? {
+            (
+                "its type",
+                first_apart(cmp.a, cmp.b, cx.field(2)?, cy.field(2)?),
+            )
+        } else if vx.num_objs() > 1 && !cmp.same(vx.field(1)?, vy.field(1)?)? {
+            (
+                "its value",
+                first_apart(cmp.a, cmp.b, vx.field(1)?, vy.field(1)?),
+            )
+        } else {
+            ("its other fields", String::new())
+        })
+    };
+    let (what, apart) = part().unwrap_or(("unreadable", String::new()));
+    format!(" (a {}: {what}{apart})", kind(kx))
+}
+
+/// Where two extensions' entries part, for a difference's message: the first entry not the same
+/// byte for byte (its position and the first name found in it, which names a compiled declaration
+/// or a rule), or both counts when they differ.
+fn first_unequal(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> String {
+    let (Ok(xs), Ok(ys)) = (a.array(ex), b.array(ey)) else {
+        return String::new();
+    };
+    let (xs, ys): (Vec<Ptr>, Vec<Ptr>) = (xs.collect(), ys.collect());
+    if xs.len() != ys.len() {
+        return format!(": {} entries in the reference, {} here", xs.len(), ys.len());
+    }
+    let mut cmp = Cmp {
+        a,
+        b,
+        equal: FxHashSet::default(),
+        uniq: None,
+    };
+    for (i, (&x, &y)) in xs.iter().zip(&ys).enumerate() {
+        if !cmp.same(x, y).unwrap_or(false) {
+            return format!(
+                ": entry {i} of {} ({} in the reference, {} here)",
+                xs.len(),
+                entry_label(a, x),
+                entry_label(b, y)
+            ) + &first_apart(a, b, x, y);
+        }
+    }
+    String::new()
+}
+
+/// Entry `i` of two extensions' entries, for a difference's message (both counts when they differ).
+fn entry_at(a: &Image, b: &Image, ex: Ptr, ey: Ptr, i: usize) -> String {
+    let (Ok(xs), Ok(ys)) = (a.array(ex), b.array(ey)) else {
+        return String::new();
+    };
+    let (xs, ys): (Vec<Ptr>, Vec<Ptr>) = (xs.collect(), ys.collect());
+    match (xs.get(i), ys.get(i)) {
+        (Some(&x), Some(&y)) if xs.len() == ys.len() => {
+            format!(
+                ": entry {i} of {} ({} in the reference, {} here)",
+                xs.len(),
+                entry_label(a, x),
+                entry_label(b, y)
+            ) + &first_apart(a, b, x, y)
+        }
+        _ => format!(": {} entries in the reference, {} here", xs.len(), ys.len()),
+    }
+}
+
+/// Where two objects of the same shape first part, walked side by side children first (at most
+/// 100,000 objects, 400 deep), for a difference's message: `; first apart at <path>: <what>`, each
+/// step of the path a constructor's tag and the field taken; names compare as names and strings
+/// as strings, and an object's own scalars (a cached hash, flags) only once its children agree.
+fn first_apart(a: &Image, b: &Image, x: Ptr, y: Ptr) -> String {
+    struct Walk<'i> {
+        a: &'i Image,
+        b: &'i Image,
+        seen: FxHashSet<(Ptr, Ptr)>,
+    }
+    impl Walk<'_> {
+        fn apart(&mut self, p: Ptr, q: Ptr, path: &str, depth: usize) -> Option<String> {
+            if p.is_scalar() || q.is_scalar() {
+                return (p != q).then(|| format!("at {path}: boxed {} | {}", p.0 >> 1, q.0 >> 1));
+            }
+            if depth > 400 || self.seen.len() > 100_000 || !self.seen.insert((p, q)) {
+                return None;
+            }
+            if let (Ok(np), Ok(nq)) = (self.a.name_string(p), self.b.name_string(q)) {
+                return (np != nq).then(|| format!("at {path}: name {np} | {nq}"));
+            }
+            let (op, oq) = (self.a.obj(p).ok()?, self.b.obj(q).ok()?);
+            if let (Ok(sp), Ok(sq)) = (op.str(), oq.str()) {
+                return (sp != sq).then(|| format!("at {path}: string {sp:?} | {sq:?}"));
+            }
+            if op.tag() != oq.tag() || op.num_objs() != oq.num_objs() {
+                return Some(format!(
+                    "at {path}: constructor {} with {} fields | {} with {}",
+                    op.tag(),
+                    op.num_objs(),
+                    oq.tag(),
+                    oq.num_objs()
+                ));
+            }
+            let children: Vec<(Ptr, Ptr)> = op.children().into_iter().zip(oq.children()).collect();
+            for (i, (cp, cq)) in children.into_iter().enumerate() {
+                if let Some(r) = self.apart(cp, cq, &format!("{path}/{}.{i}", op.tag()), depth + 1)
+                {
+                    return Some(r);
+                }
+            }
+            (op.scalars() != oq.scalars()).then(|| {
+                format!(
+                    "at {path}: scalars {:02x?} | {:02x?}",
+                    op.scalars(),
+                    oq.scalars()
+                )
+            })
+        }
+    }
+    let mut w = Walk {
+        a,
+        b,
+        seen: FxHashSet::default(),
+    };
+    w.apart(x, y, "", 0)
+        .map(|r| format!("; first apart {r}"))
+        .unwrap_or_default()
+}
+
+/// The first `Name` among an entry's fields and theirs (two levels down), or its constructor.
+fn entry_label(img: &Image, p: Ptr) -> String {
+    let name = |q: Ptr| {
+        (!q.is_scalar())
+            .then(|| img.name_string(q).ok())
+            .flatten()
+            .filter(|s| s != "[anonymous]")
+    };
+    let Ok(o) = img.obj(p) else {
+        return "?".into();
+    };
+    for f in o.fields() {
+        if let Some(s) = name(f) {
+            return s;
+        }
+        if let Ok(g) = img.obj(f) {
+            if let Some(s) = g.fields().find_map(name) {
+                return s;
+            }
+        }
+    }
+    format!("a constructor {} with {} fields", o.tag(), o.num_objs())
 }
 
 /// spec 001 DEC-9: any other extension's entries, all of them up to one consistent renaming of
@@ -242,6 +475,34 @@ fn same_up_to_renaming(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
         }),
     }
     .same(ex, ey)
+}
+
+/// spec 001 DEC-9: [`UNORDERED`]'s entries, the reference's and slean's, as multisets: each entry of
+/// the reference's the same as one of slean's, each of slean's used once.
+fn same_as_multisets(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
+    let xs: Vec<Ptr> = a.array(ex)?.collect();
+    let mut ys: Vec<Option<Ptr>> = b.array(ey)?.map(Some).collect();
+    if xs.len() != ys.len() {
+        return Ok(false);
+    }
+    let mut cmp = Cmp {
+        a,
+        b,
+        equal: FxHashSet::default(),
+        uniq: None,
+    };
+    'x: for x in xs {
+        for slot in ys.iter_mut() {
+            if let Some(y) = *slot
+                && cmp.same(x, y)?
+            {
+                *slot = None;
+                continue 'x;
+            }
+        }
+        return Ok(false);
+    }
+    Ok(true)
 }
 
 /// `exportedAxiomsExt`'s entries, `(declaration, axioms)` pairs: the same declarations, each
@@ -275,14 +536,15 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
 
 /// spec 001 DEC-9: [`UNIQ_RENAMED`]'s and [`MCTX_RENAMED`]'s entries, the reference's and slean's,
 /// compared one by one, each up to its own consistent renaming of `_uniq.<N>` names (a renaming
-/// merging two names or splitting one is no renaming: the entries differ).
-fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Result<bool> {
+/// merging two names or splitting one is no renaming: the entries differ): the first entry that
+/// differs (the shorter count when the counts differ), `None` when every entry is the same.
+fn uniq_mismatch(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Result<Option<usize>> {
     let xs: Vec<Ptr> = a.array(ex)?.collect();
     let ys: Vec<Ptr> = b.array(ey)?.collect();
     if xs.len() != ys.len() {
-        return Ok(false);
+        return Ok(Some(xs.len().min(ys.len())));
     }
-    for (&x, &y) in xs.iter().zip(&ys) {
+    for (i, (&x, &y)) in xs.iter().zip(&ys).enumerate() {
         let mut cmp = Cmp {
             a,
             b,
@@ -304,10 +566,10 @@ fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Resu
             cmp.same(x, y)?
         };
         if !same {
-            return Ok(false);
+            return Ok(Some(i));
         }
     }
-    Ok(true)
+    Ok(None)
 }
 
 /// spec 001 DEC-9: two compiled declarations (`Lean.Compiler.LCNF.Decl`, Lean v4.36.0's object
@@ -1650,6 +1912,20 @@ mod tests {
         assert!(err.contains("declaration d"), "{err}");
     }
 
+    /// spec 001 DEC-7: a theorem's `_f` (the functional structural recursion compiles it to, a
+    /// definition holding the proof) is part of its proof: the same theorem proved otherwise is the
+    /// reference's module, `cosLe._f` among the proofs that differ; a recursive
+    /// definition's `_f` with another value is not (positive control).
+    #[test]
+    fn a_theorems_functional_is_part_of_its_proof() {
+        let e = equivalent(&open("functional.olean"), &open("functional2.olean")).unwrap();
+        assert!(e.proofs_differ.contains(&"cosLe._f".to_string()), "{e:?}");
+        let err = equivalent(&open("recdef.olean"), &open("recdef2.olean"))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("declaration dbl"), "{err}");
+    }
+
     /// spec 001 DEC-9: a text holds another up to the generated IDs' numbers (`#guard_msgs`'s
     /// substring mode): `?m.5 = ?m.6` is in `x ?m.12 = ?m.13 y`, while a renaming that merges two
     /// of its IDs, splits one, or crosses kinds is not one (positive controls).
@@ -1883,7 +2159,9 @@ mod tests {
     fn metavariable_contexts_compare_up_to_renaming() {
         let reference = mctx_entries(100, false, Change::Nothing);
         let same = |img: &Image, how: Renamed| {
-            same_up_to_uniq(&reference, img, reference.root(), img.root(), how).unwrap()
+            uniq_mismatch(&reference, img, reference.root(), img.root(), how)
+                .unwrap()
+                .is_none()
         };
         assert!(same(
             &mctx_entries(40, true, Change::Nothing),
@@ -1953,7 +2231,9 @@ mod tests {
         let base = jp_decl(&ps, &[20, 21, 22, 23]);
         let same = |params: [usize; 4], args: [u64; 4]| {
             let img = jp_decl(&params.map(|i| ps[i]), &args);
-            same_up_to_uniq(&base, &img, base.root(), img.root(), Renamed::Lcnf).unwrap()
+            uniq_mismatch(&base, &img, base.root(), img.root(), Renamed::Lcnf)
+                .unwrap()
+                .is_none()
         };
         assert!(same([0, 1, 2, 3], [20, 21, 22, 23]));
         assert!(same([3, 2, 1, 0], [23, 22, 21, 20]));
@@ -2007,5 +2287,76 @@ mod tests {
             "an unexplained hash"
         );
         assert!(!same(&[(40, h(40), 6), (40, h(40), 6)]), "two names merged");
+    }
+
+    /// `ExtraModUse` entries: `{module, isExported, isMeta}`.
+    fn mod_uses(uses: &[(&str, bool, bool)]) -> Image {
+        let mut g = Graph::default();
+        let mut es = vec![];
+        for &(m, exported, meta) in uses {
+            let name = g.name(m);
+            es.push(g.add(GNode::Ctor(
+                0,
+                vec![name],
+                vec![u8::from(exported), u8::from(meta), 0, 0, 0, 0, 0, 0],
+            )));
+        }
+        let root = g.add(GNode::Array(es));
+        g.write(root)
+    }
+
+    /// spec 001 DEC-9: `extraModUses`' entries compare as multisets: the same uses in another order
+    /// are the same (Stage 4a, Dec 18: Mathlib.MeasureTheory.Function.SimpleFunc); another use,
+    /// another flag, a use dropped or one counted twice where the reference has it once differ
+    /// (positive controls).
+    #[test]
+    fn extra_mod_uses_compare_as_multisets() {
+        let base = mod_uses(&[
+            ("Mathlib.A", false, false),
+            ("Mathlib.B", true, false),
+            ("Mathlib.A", false, false),
+        ]);
+        let same = |uses: &[(&str, bool, bool)]| {
+            let img = mod_uses(uses);
+            same_as_multisets(&base, &img, base.root(), img.root()).unwrap()
+        };
+        assert!(same(&[
+            ("Mathlib.A", false, false),
+            ("Mathlib.A", false, false),
+            ("Mathlib.B", true, false)
+        ]));
+        assert!(same(&[
+            ("Mathlib.B", true, false),
+            ("Mathlib.A", false, false),
+            ("Mathlib.A", false, false)
+        ]));
+        assert!(
+            !same(&[
+                ("Mathlib.C", false, false),
+                ("Mathlib.A", false, false),
+                ("Mathlib.B", true, false)
+            ]),
+            "another use"
+        );
+        assert!(
+            !same(&[
+                ("Mathlib.A", false, false),
+                ("Mathlib.A", false, false),
+                ("Mathlib.B", true, true)
+            ]),
+            "another flag"
+        );
+        assert!(
+            !same(&[("Mathlib.A", false, false), ("Mathlib.B", true, false)]),
+            "a use dropped"
+        );
+        assert!(
+            !same(&[
+                ("Mathlib.A", false, false),
+                ("Mathlib.B", true, false),
+                ("Mathlib.B", true, false)
+            ]),
+            "counted twice"
+        );
     }
 }
