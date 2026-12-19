@@ -429,7 +429,7 @@ impl TaskManager {
             // pages behind in a different worker's heap at each document version)
             let mut ran_task = false;
             let mut collected_for_all = false;
-            let mut place = |ran_task: &mut bool, collected_for_all: &mut bool| match (
+            let place = |ran_task: &mut bool, collected_for_all: &mut bool| match (
                 core::mem::take(ran_task),
                 core::mem::take(collected_for_all),
             ) {

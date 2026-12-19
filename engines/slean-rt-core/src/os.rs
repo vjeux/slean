@@ -167,6 +167,38 @@ pub(crate) fn zeroed<T: Zeroable>() -> T {
     unsafe { core::mem::zeroed() }
 }
 
+/// A new exclusive file named after `template` (a path ending in `XXXXXX` and a NUL, its X's
+/// replaced with the name made): close-on-exec (`mkostemp`); the `errno` of a failure.
+#[cfg(unix)]
+pub(crate) fn make_temp_file(template: &mut [u8]) -> Result<std::fs::File, c_int> {
+    assert_eq!(template.last(), Some(&0), "a NUL-terminated template");
+    // SAFETY: a NUL-terminated buffer `mkostemp` rewrites in place (its X's).
+    let fd = unsafe {
+        mkostemp(
+            template.as_mut_ptr() as *mut core::ffi::c_char,
+            libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        return Err(crate::io::errno());
+    }
+    // SAFETY: a fresh descriptor nothing else owns.
+    Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
+}
+
+/// A new directory named after `template` (as [`make_temp_file`]'s; `mkdtemp`): the `errno` of a
+/// failure.
+#[cfg(unix)]
+pub(crate) fn make_temp_dir(template: &mut [u8]) -> Result<(), c_int> {
+    assert_eq!(template.last(), Some(&0), "a NUL-terminated template");
+    // SAFETY: a NUL-terminated buffer `mkdtemp` rewrites in place (its X's).
+    if unsafe { libc::mkdtemp(template.as_mut_ptr() as *mut core::ffi::c_char) }.is_null() {
+        Err(crate::io::errno())
+    } else {
+        Ok(())
+    }
+}
+
 /// `buf` filled with random bytes from the system's source (`getrandom` on Linux, `getentropy` on
 /// Darwin, `BCryptGenRandom` on Windows, as Lean's io.cpp), an interrupted call retried: the
 /// `errno` of a failure.

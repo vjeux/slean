@@ -472,11 +472,6 @@ pub(crate) fn utf16_path(s: &[u8]) -> Vec<u16> {
     os.encode_wide().chain(core::iter::once(0)).collect()
 }
 
-pub(crate) unsafe fn io_error_errno(fname: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: as `lean_decode_io_error`; the error passes on owned into a fresh result.
-    unsafe { lean_io_result_mk_error(lean_decode_io_error(errno(), fname)) }
-}
-
 /// An `IO` error result with a user error message (`io_result_mk_error` of Lean's `io.cpp`).
 pub fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
     // SAFETY: a fresh message string, passed on owned.
@@ -523,12 +518,6 @@ pub(crate) unsafe fn stream_of_file(f: *mut libc::FILE) -> lean_obj_res {
 pub(crate) unsafe fn io_wrap_handle(f: *mut libc::FILE) -> lean_obj_res {
     // SAFETY: IO1, IO2: a fresh handle of the registered class taking ownership of the stream.
     unsafe { lean_alloc_external(IO_HANDLE_CLASS, f as *mut c_void) }
-}
-
-#[inline(always)]
-unsafe fn io_get_handle(h: b_lean_obj_arg) -> *mut libc::FILE {
-    // SAFETY: IO2: `h` is a borrowed handle (the caller's contract).
-    unsafe { lean_get_external_data(h) as *mut libc::FILE }
 }
 
 static mut STREAM_STDIN: *mut lean_object = core::ptr::null_mut();
@@ -730,124 +719,115 @@ pub(crate) unsafe fn c_path(s: b_lean_obj_arg) -> Option<*const c_char> {
     }
 }
 
-/// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
-    filename: b_lean_obj_arg,
-    mode: u8,
-) -> lean_obj_res {
-    // SAFETY: IO3: a checked path (its bytes, NUL-terminated, live with the borrow) and C string
-    // literal modes; the opened descriptor becomes a stream owned by a fresh handle (IO2).
-    unsafe {
-        let Some(fname) = c_path(filename) else {
-            return embedded_nul_error(filename);
-        };
-        // spec 031 FR105: a file read by a lake worker's run.
-        if mode == 0 || mode == 3 {
-            crate::observe::open_read(core::ffi::CStr::from_ptr(fname).to_bytes());
+/// `O_BINARY` (Windows' C library): a descriptor without newline translation.
+#[cfg(windows)]
+const O_BINARY: c_int = 0x8000;
+
+/// A fresh handle owning `file` as a C stream opened with `mode` (`fdopen`; on Windows
+/// `_open_osfhandle` with `win_oflags`, then `_fdopen`): the `errno` of a failure, which closes the
+/// file.
+fn handle_of(
+    file: std::fs::File,
+    mode: &core::ffi::CStr,
+    win_oflags: c_int,
+) -> Result<Owned, c_int> {
+    #[cfg(unix)]
+    {
+        let _ = win_oflags;
+        let fd = std::os::fd::IntoRawFd::into_raw_fd(file);
+        // SAFETY: IO2: a descriptor this call owns becomes a C stream with a literal mode, owned by a
+        // fresh handle; closed when that fails.
+        unsafe {
+            let fp = libc::fdopen(fd, mode.as_ptr());
+            if fp.is_null() {
+                let e = errno();
+                libc::close(fd);
+                return Err(e);
+            }
+            Ok(Owned::from_raw(io_wrap_handle(fp)))
         }
-        #[cfg(unix)]
-        let (fd, fp_mode) = {
-            let flags = libc::O_CLOEXEC
-                | match mode {
-                    0 => libc::O_RDONLY,
-                    1 => libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC,
-                    2 => libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC | libc::O_EXCL,
-                    3 => libc::O_RDWR,
-                    _ => libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND,
-                };
-            let fd = libc::open(fname, flags, 0o666);
-            if slean_base::observe::on() {
-                // The opened file's own metadata (`fstat`; the descriptor stays the stream's).
-                let md = (fd != -1)
-                    .then(|| {
-                        let f = std::mem::ManuallyDrop::new(
-                            <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd),
-                        );
-                        f.metadata().ok()
-                    })
-                    .flatten();
-                slean_base::observe::opened(
-                    lean_string_bytes(filename),
-                    mode,
-                    fd != -1,
-                    md.as_ref(),
-                );
-            }
-            let fp_mode: &core::ffi::CStr = match mode {
-                0 => c"r",
-                1 | 2 => c"w",
-                3 => c"r+",
-                _ => c"a",
-            };
-            (fd, fp_mode)
-        };
-        #[cfg(windows)]
-        let (fd, fp_mode) = {
-            let _ = fname;
-            use std::os::windows::io::IntoRawHandle;
-            let bytes = lean_string_bytes(filename);
-            let path_s = String::from_utf8_lossy(bytes);
-            let mut opts = std::fs::OpenOptions::new();
-            match mode {
-                0 => {
-                    opts.read(true);
-                }
-                1 => {
-                    opts.write(true).create(true).truncate(true);
-                }
-                2 => {
-                    opts.write(true).create_new(true);
-                }
-                3 => {
-                    opts.read(true).write(true);
-                }
-                _ => {
-                    opts.append(true).create(true);
-                }
-            }
-            let file = match opts.open(path_s.as_ref()) {
-                Ok(f) => f,
-                Err(e) => {
-                    let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
-                    return lean_io_result_mk_error(lean_decode_io_error(code, filename));
-                }
-            };
-            const O_BINARY: c_int = 0x8000;
-            const O_RDONLY_W: c_int = 0;
-            const O_APPEND_W: c_int = 0x0008;
-            let oflags = O_BINARY
-                | match mode {
-                    0 => O_RDONLY_W,
-                    4 => O_APPEND_W,
-                    _ => 0,
-                };
-            let raw = file.into_raw_handle();
-            let fd = _open_osfhandle(raw as isize, oflags);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::IntoRawHandle;
+        let raw = file.into_raw_handle();
+        // SAFETY: IO2: an OS handle this call owns becomes a descriptor, then a C stream with a
+        // literal mode, owned by a fresh handle; closed when either fails.
+        unsafe {
+            let fd = _open_osfhandle(raw as isize, win_oflags);
             if fd == -1 {
+                let e = errno();
                 windows_sys::Win32::Foundation::CloseHandle(raw);
-                return io_error_errno(filename);
+                return Err(e);
             }
-            let fp_mode: &core::ffi::CStr = match mode {
-                0 => c"rb",
-                1 | 2 => c"wb",
-                3 => c"r+b",
-                _ => c"ab",
-            };
-            (fd, fp_mode)
-        };
-        if fd == -1 {
-            return io_error_errno(filename);
+            let fp = _fdopen(fd, mode.as_ptr());
+            if fp.is_null() {
+                let e = errno();
+                libc::close(fd);
+                return Err(e);
+            }
+            Ok(Owned::from_raw(io_wrap_handle(fp)))
         }
-        #[cfg(unix)]
-        let fp = libc::fdopen(fd, fp_mode.as_ptr());
-        #[cfg(windows)]
-        let fp = _fdopen(fd, fp_mode.as_ptr());
-        if fp.is_null() {
-            io_error_errno(filename)
-        } else {
-            lean_io_result_mk_ok(io_wrap_handle(fp))
-        }
+    }
+}
+
+/// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
+#[abi(frame)]
+pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
+    let p = match fs_path(filename) {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    let name = filename.str_bytes().unwrap_or_default();
+    // spec 031 FR105: a file read by a lake worker's run.
+    if mode == 0 || mode == 3 {
+        crate::observe::open_read(name);
+    }
+    // `open` with `O_CLOEXEC` (std's), the flags of each mode: read; write, created or truncated;
+    // write, created new; read and write; append, created
+    let mut opts = std::fs::OpenOptions::new();
+    match mode {
+        0 => opts.read(true),
+        1 => opts.write(true).create(true).truncate(true),
+        2 => opts.write(true).create_new(true),
+        3 => opts.read(true).write(true),
+        _ => opts.append(true).create(true),
+    };
+    let opened = opts.open(p.as_ref());
+    #[cfg(unix)]
+    if slean_base::observe::on() {
+        // The opened file's own metadata (`fstat`).
+        let md = opened.as_ref().ok().and_then(|f| f.metadata().ok());
+        slean_base::observe::opened(name, mode, opened.is_ok(), md.as_ref());
+    }
+    let file = match opened {
+        Ok(f) => f,
+        Err(e) => return Owned::io_os_error(errno_of(&e), Some(&filename)),
+    };
+    #[cfg(unix)]
+    let (fp_mode, oflags) = (
+        match mode {
+            0 => c"r",
+            1 | 2 => c"w",
+            3 => c"r+",
+            _ => c"a",
+        },
+        0,
+    );
+    #[cfg(windows)]
+    let (fp_mode, oflags) = (
+        match mode {
+            0 => c"rb",
+            1 | 2 => c"wb",
+            3 => c"r+b",
+            _ => c"ab",
+        },
+        // `_O_RDONLY` (0) for reading, `_O_APPEND` (8) for appending
+        O_BINARY | if mode == 4 { 0x0008 } else { 0 },
+    );
+    match handle_of(file, fp_mode, oflags) {
+        Ok(h) => Owned::io_ok(h),
+        Err(e) => Owned::io_os_error(e, Some(&filename)),
     }
 }
 
@@ -1985,131 +1965,83 @@ pub fn is_env_var_name(name: &core::ffi::CStr) -> bool {
 }
 
 /// `createTempFile : IO (Handle × FilePath)`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
-    // SAFETY: IO3: creates a fresh exclusive temporary file, wraps its descriptor in a stream
-    // owned by a fresh handle (IO2), and returns a fresh pair with both fields set.
-    unsafe {
-        mutated("temp", b"", true);
-        #[cfg(unix)]
-        {
-            let mut path = match temp_template() {
-                Ok(p) => p,
-                Err(e) => {
-                    return lean_io_result_mk_error(lean_decode_uv_error(e, core::ptr::null_mut()));
-                }
-            };
-            let fd = crate::os::mkostemp(path.as_mut_ptr() as *mut c_char, libc::O_CLOEXEC);
-            if fd < 0 {
-                return lean_io_result_mk_error(lean_decode_uv_error(
-                    -errno(),
-                    core::ptr::null_mut(),
-                ));
+#[abi(frame)]
+pub fn lean_io_create_tempfile() -> Owned {
+    mutated("temp", b"", true);
+    #[cfg(unix)]
+    {
+        let mut path = match temp_template() {
+            Ok(p) => p,
+            Err(e) => return Owned::io_uv_error(e, None),
+        };
+        let file = match crate::os::make_temp_file(&mut path) {
+            Ok(f) => f,
+            Err(e) => return Owned::io_uv_error(-e, None),
+        };
+        match handle_of(file, c"r+", 0) {
+            Ok(h) => {
+                let name = Owned::string(&path[..path.len() - 1]);
+                Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))
             }
-            let fp = libc::fdopen(fd, c"r+".as_ptr());
-            let pair = lean_alloc_ctor(0, 2, 0);
-            lean_ctor_set(pair, 0, io_wrap_handle(fp));
-            lean_ctor_set(
-                pair,
-                1,
-                crate::string::mk_string_from_bytes(&path[..path.len() - 1]),
-            );
-            lean_io_result_mk_ok(pair)
+            Err(e) => Owned::io_os_error(e, None),
         }
-        #[cfg(windows)]
-        {
-            use std::os::windows::io::IntoRawHandle;
-            const O_BINARY: c_int = 0x8000;
-            for _ in 0..128 {
-                let path = win_temp_candidate();
-                match std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(true)
-                    .create_new(true)
-                    .open(&path)
-                {
-                    Ok(f) => {
-                        let raw = f.into_raw_handle();
-                        let fd = _open_osfhandle(raw as isize, O_BINARY);
-                        if fd < 0 {
-                            windows_sys::Win32::Foundation::CloseHandle(raw);
-                            let _ = std::fs::remove_file(&path);
-                            return io_error_errno(core::ptr::null_mut());
+    }
+    #[cfg(windows)]
+    {
+        for _ in 0..128 {
+            let path = win_temp_candidate();
+            match std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(f) => {
+                    return match handle_of(f, c"r+b", O_BINARY) {
+                        Ok(h) => {
+                            let name = Owned::string(path.to_string_lossy().as_bytes());
+                            Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))
                         }
-                        let fp = _fdopen(fd, c"r+b".as_ptr());
-                        if fp.is_null() {
-                            let e = errno();
-                            libc::close(fd);
+                        Err(e) => {
                             let _ = std::fs::remove_file(&path);
-                            return lean_io_result_mk_error(lean_decode_io_error(
-                                e,
-                                core::ptr::null_mut(),
-                            ));
+                            Owned::io_os_error(e, None)
                         }
-                        let pair = lean_alloc_ctor(0, 2, 0);
-                        lean_ctor_set(pair, 0, io_wrap_handle(fp));
-                        lean_ctor_set(pair, 1, crate::string::mk_string(&path.to_string_lossy()));
-                        return lean_io_result_mk_ok(pair);
-                    }
-                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                    Err(e) => {
-                        let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
-                        return lean_io_result_mk_error(lean_decode_uv_error(
-                            -code,
-                            core::ptr::null_mut(),
-                        ));
-                    }
+                    };
                 }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Owned::io_uv_error(-errno_of(&e), None),
             }
-            lean_io_result_mk_error(lean_decode_uv_error(-libc::EEXIST, core::ptr::null_mut()))
         }
+        Owned::io_uv_error(-libc::EEXIST, None)
     }
 }
 
 /// `createTempDir : IO FilePath`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_create_tempdir() -> lean_obj_res {
-    // SAFETY: IO3: creates a fresh unique temporary directory and returns its path.
-    unsafe {
-        mutated("temp", b"", true);
-        #[cfg(unix)]
-        {
-            let mut path = match temp_template() {
-                Ok(p) => p,
-                Err(e) => {
-                    return lean_io_result_mk_error(lean_decode_uv_error(e, core::ptr::null_mut()));
-                }
-            };
-            if libc::mkdtemp(path.as_mut_ptr() as *mut c_char).is_null() {
-                return lean_io_result_mk_error(lean_decode_uv_error(
-                    -errno(),
-                    core::ptr::null_mut(),
-                ));
-            }
-            lean_io_result_mk_ok(crate::string::mk_string_from_bytes(&path[..path.len() - 1]))
+#[abi(frame)]
+pub fn lean_io_create_tempdir() -> Owned {
+    mutated("temp", b"", true);
+    #[cfg(unix)]
+    {
+        let mut path = match temp_template() {
+            Ok(p) => p,
+            Err(e) => return Owned::io_uv_error(e, None),
+        };
+        match crate::os::make_temp_dir(&mut path) {
+            Ok(()) => Owned::io_ok(Owned::string(&path[..path.len() - 1])),
+            Err(e) => Owned::io_uv_error(-e, None),
         }
-        #[cfg(windows)]
-        {
-            for _ in 0..128 {
-                let path = win_temp_candidate();
-                match std::fs::create_dir(&path) {
-                    Ok(()) => {
-                        return lean_io_result_mk_ok(crate::string::mk_string(
-                            &path.to_string_lossy(),
-                        ));
-                    }
-                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                    Err(e) => {
-                        let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
-                        return lean_io_result_mk_error(lean_decode_uv_error(
-                            -code,
-                            core::ptr::null_mut(),
-                        ));
-                    }
-                }
+    }
+    #[cfg(windows)]
+    {
+        for _ in 0..128 {
+            let path = win_temp_candidate();
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Owned::io_ok(Owned::string(path.to_string_lossy().as_bytes())),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Owned::io_uv_error(-errno_of(&e), None),
             }
-            lean_io_result_mk_error(lean_decode_uv_error(-libc::EEXIST, core::ptr::null_mut()))
         }
+        Owned::io_uv_error(-libc::EEXIST, None)
     }
 }
 

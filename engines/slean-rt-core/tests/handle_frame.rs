@@ -146,3 +146,47 @@ fn standard_streams_are_read_and_set() {
         }
     }
 }
+
+/// spec 003 FR19: `Handle.mk`'s modes over the frame (a new file once, then refused; appending
+/// after what is there; reading a missing file or a path holding a NUL byte refused), and
+/// `createTempFile`/`createTempDir` (a handle on a new file whose writes land at its path, a new
+/// directory).
+#[test]
+fn files_open_in_each_mode_and_temporaries_are_made() {
+    init();
+    let path = std::env::temp_dir().join(format!("slean-io-frame-modes-{}", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    // SAFETY: the entries' Lean signatures: borrowed strings and handles, owned results.
+    unsafe {
+        let p = s(&path.to_string_lossy());
+        let h = value(lean_io_prim_handle_mk(p, 2));
+        assert!(!ok(lean_io_prim_handle_mk(p, 2)), "exists already");
+        let x = s("ab");
+        assert!(ok(lean_io_prim_handle_put_str(h, x)));
+        lean_dec(h);
+        let h = value(lean_io_prim_handle_mk(p, 4));
+        assert!(ok(lean_io_prim_handle_put_str(h, x)));
+        lean_dec(h);
+        assert_eq!(std::fs::read(&path).unwrap(), b"abab");
+        std::fs::remove_file(&path).unwrap();
+        assert!(!ok(lean_io_prim_handle_mk(p, 0)), "missing");
+        let nul = s("a\0b");
+        assert!(!ok(lean_io_prim_handle_mk(nul, 1)));
+        let pair = value(lean_io_create_tempfile());
+        let (th, tp) = (lean_ctor_get(pair, 0), lean_ctor_get(pair, 1));
+        let tpath =
+            std::path::PathBuf::from(String::from_utf8(lean_string_bytes(tp).to_vec()).unwrap());
+        assert!(ok(lean_io_prim_handle_put_str(th, x)));
+        assert!(ok(lean_io_prim_handle_flush(th)));
+        assert_eq!(std::fs::read(&tpath).unwrap(), b"ab");
+        std::fs::remove_file(&tpath).unwrap();
+        let d = value(lean_io_create_tempdir());
+        let dpath =
+            std::path::PathBuf::from(String::from_utf8(lean_string_bytes(d).to_vec()).unwrap());
+        assert!(dpath.is_dir());
+        std::fs::remove_dir(&dpath).unwrap();
+        for o in [p, x, nul, pair, d] {
+            lean_dec(o);
+        }
+    }
+}
