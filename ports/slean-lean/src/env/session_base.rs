@@ -276,6 +276,27 @@ fn expire_pins(bases: &mut Vec<Base>) {
     bases.retain(|b| b.pinned.is_none_or(|t| t.elapsed() < PIN_TTL));
 }
 
+/// spec 044 FR26: the pinned bases a process keeps at once (`SLEAN_TUNE=session-pins`, default 16):
+/// a process running every module of a build in sessions (Lake's in-process sessions, spec 044
+/// DEC-8) held a pin for each module whose last import was compiling, 200 and more, and their
+/// environments took it past its memory budget. The oldest goes first.
+fn max_pins() -> usize {
+    slean_base::env::tune::<usize>("session-pins").unwrap_or(16)
+}
+
+/// spec 044 FR26: the pinned base `p` was made for the import that found it, which declined to
+/// extend it: it goes now rather than [`PIN_TTL`] later.
+pub fn release_pin(p: &Prefix) {
+    use lean_obj::Value as _;
+    if !p.pinned {
+        return;
+    }
+    BASES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|b| !b.env.get().as_obj().ptr_eq(p.env.as_obj()));
+}
+
 /// A base's walk ([`facts`]), done by the first session that takes it.
 struct Lazy {
     registries: Registries,
@@ -610,6 +631,17 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
             match (0..bases.len())
                 .filter(|&i| bases[i].pinned.is_none())
                 .min_by_key(|&i| bases[i].used)
+            {
+                Some(i) => drop(bases.remove(i)),
+                None => break,
+            }
+        }
+    } else {
+        // the oldest pins go first past the process's bound
+        while bases.iter().filter(|b| b.pinned.is_some()).count() >= max_pins() {
+            match (0..bases.len())
+                .filter(|&i| bases[i].pinned.is_some())
+                .min_by_key(|&i| bases[i].pinned)
             {
                 Some(i) => drop(bases.remove(i)),
                 None => break,
