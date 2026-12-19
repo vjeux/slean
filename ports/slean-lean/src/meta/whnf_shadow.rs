@@ -3500,7 +3500,21 @@ fn rewritten(
     dec: &Dec,
     r: slean_meta_arena::rewrite::Rewritten,
 ) -> Result<(WriteBack, Rewritten), &'static str> {
-    let wb = write_back(chk, dec, None)?;
+    use slean_meta_arena::rewrite::Outcome as O;
+    // What the answer writes: a metavariable the engine made at another local context (under the
+    // binders `kabstract`'s `isDefEq`s entered) that none of it names is left out.
+    let mut reach = r.mvars.clone();
+    match &r.outcome {
+        O::Done {
+            e_new, eq_proof, ..
+        } => reach.extend([*e_new, *eq_proof]),
+        O::NoInstance { pattern, target } => reach.extend([*pattern, *target]),
+        O::NotEq { heq, ty } => reach.extend([*heq, *ty]),
+        O::PatternMVar { lhs, ty } => reach.extend([*lhs, *ty]),
+        O::MotiveNotTypeCorrect { motive } => reach.push(*motive),
+        O::MotiveDependent { motive, e, lhs } => reach.extend([*motive, *e, *lhs]),
+    }
+    let wb = write_back(chk, dec, Some(&reach))?;
     let mut memo = FxHashMap::default();
     let r = encode_rewritten(chk, dec, r, &mut memo).ok_or("a term the encoding cannot express")?;
     Ok((wb, r))
@@ -3560,27 +3574,29 @@ fn encode_rewritten(
     })
 }
 
-/// The rewrite's configuration for the native engine; `None` for occurrences it cannot read.
+/// The rewrite's configuration for the native engine.
 fn rewrite_config(
     config: &lean_types::init::meta::defs::Config,
-) -> Option<slean_meta_arena::rewrite::RewriteConfig> {
+) -> slean_meta_arena::rewrite::RewriteConfig {
     use lean_types::init::meta::defs::ConfigApi as _;
     use lean_types::init::meta_types::OccurrencesView as O;
     use slean_meta_arena::rewrite::Occs;
-    let nats = |v: &lean_types::List<lean_obj::Nat>| -> Option<Vec<u64>> {
-        v.iter().map(|n| n.to_u64()).collect()
+    // An index past a machine word names no instance (`kabstract` numbers them from 1): it selects
+    // and excludes nothing.
+    let nats = |v: &lean_types::List<lean_obj::Nat>| -> Vec<u64> {
+        v.iter().filter_map(|n| n.to_u64()).collect()
     };
     let occs = match config.occs().view() {
         O::All => Occs::All,
-        O::Pos { idxs } => Occs::Pos(nats(idxs)?),
-        O::Neg { idxs } => Occs::Neg(nats(idxs)?),
+        O::Pos { idxs } => Occs::Pos(nats(idxs)),
+        O::Neg { idxs } => Occs::Neg(nats(idxs)),
         _ => unreachable!("Occurrences has three constructors"),
     };
-    Some(slean_meta_arena::rewrite::RewriteConfig {
+    slean_meta_arena::rewrite::RewriteConfig {
         transparency: to_arena_transparency(config.transparency()),
         offset_cnstrs: config.offset_cnstrs(),
         occs,
-    })
+    }
 }
 
 /// `mkFreshExprMVar d kind n`: each of a native rewrite's telescope metavariables named by its
@@ -3601,22 +3617,17 @@ fn name_telescope(m: &mut MetaM<'_>, r: &Rewritten) {
 /// `MVarId.rewrite`'s core (spec 027 FR21): the native engine rewrites `e` by the rule's proof
 /// `heq` in one question, its effects written into Meta's state (the rule's metavariables
 /// declared and named as its binders, their assignments, the traces, diagnostics and zeta-delta
-/// variables of its `isDefEq`s and searches), a rewrite Meta fails included. `None`: Meta rewrites
-/// (a question the engine declines).
+/// variables of its `isDefEq`s and searches), a rewrite Meta fails included. `Err`: why the
+/// engine declines the question.
 pub fn rewrite(
     m: &mut MetaM<'_>,
     heq: &Expr,
     e: &Expr,
     symm: bool,
     config: &lean_types::init::meta::defs::Config,
-) -> crate::meta::imports::MetaResult<Option<Rewritten>> {
-    if DEPTH.with(|d| d.get()) > 0 {
-        return Ok(None);
-    }
-    let Some(cfg) = rewrite_config(config) else {
-        return Ok(None);
-    };
-    NATIVE_READS.with(|r| r.set(0));
+) -> crate::meta::imports::MetaResult<Result<Rewritten, String>> {
+    let cfg = rewrite_config(config);
+    let prev_reads = NATIVE_READS.with(|r| r.replace(0));
     let prev_eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
     let p = shadow_at(
         m,
@@ -3627,10 +3638,13 @@ pub fn rewrite(
         Some(m.mctx()),
         Some(current_ngen(m)),
     );
-    let reads = NATIVE_READS.with(|r| r.replace(0));
+    let reads = NATIVE_READS.with(|r| r.replace(prev_reads));
     let mut eff = NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), prev_eff));
-    let Some(Promotion::Rewritten(r)) = p else {
-        return Ok(None);
+    let r = match p {
+        Some(Promotion::Rewritten(r)) => r,
+        Some(Promotion::Fallback(why)) => return Ok(Err(why)),
+        Some(_) => return Ok(Err("an answer that is not a rewrite".into())),
+        None => return Ok(Err("a question the engine could not set up".into())),
     };
     synth_shadow::record_search_deps(m.inner_mut(), reads)?;
     synth_shadow::LeanTiers::flush_kept(m)?;
@@ -3652,7 +3666,7 @@ pub fn rewrite(
     flush_native_effects(m, eff)?;
     apply_write_back(m, None, wb);
     name_telescope(m, &r);
-    Ok(Some(r))
+    Ok(Ok(r))
 }
 
 /// `elabRewrite`'s rule elaborated and rewritten with in one native question
@@ -3695,9 +3709,7 @@ pub(crate) fn rewrite_rule(
     config: &lean_types::init::meta::defs::Config,
     aux_full_names: Vec<Name>,
 ) -> crate::meta::imports::MetaResult<Option<RuleRewritten>> {
-    let Some(cfg) = rewrite_config(config) else {
-        return Ok(None);
-    };
+    let cfg = rewrite_config(config);
     let r = run_arena_term(
         m,
         None,
