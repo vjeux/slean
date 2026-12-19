@@ -394,6 +394,16 @@ pub fn prepare_in_process_sessions() {
         hold: slean_rt::session::hold,
     });
     slean_olean_abi::reader::share_regions();
+    // spec 044 FR28: keep persistent import worker threads for the lifetime of the process (matching
+    // `lean --lake-worker`) instead of spawning and sweeping ephemeral thread heaps on every import.
+    slean_olean_abi::import::keep_threads();
+    // spec 044 FR3: register session-switch hooks before Lake's CLI session starts so both
+    // TaskManager workers and reused `lake-lean-*` pool threads always drop thread-local caches
+    // when moving between sessions.
+    slean_rt::session::on_session_switch(vec![
+        slean_lean::session::reset_thread,
+        slean_rt::task::run_idle_hooks,
+    ]);
     slean_frontend::set_up_shell();
     slean_lean::meta_match::shell::return_at_the_end();
 }
@@ -411,10 +421,6 @@ pub fn init_in_process_lean() {
 pub fn freeze_in_process_sessions() {
     slean_lean::env::keyed_decls_attribute::flush_all_pending();
     slean_lean::env::lazy_import::keep_pristine();
-    slean_rt::session::on_session_switch(vec![
-        slean_lean::session::reset_thread,
-        slean_rt::task::run_idle_hooks,
-    ]);
     let global = slean_rt::session::freeze();
     slean_lean::data::util::importing_flag::enable_initializers_execution();
     slean_base::logln!("lake-worker", "in-process sessions: {global} global cells");
@@ -561,6 +567,9 @@ pub fn run_in_process(
         slean_ir::interp::forget_session(session.id());
     }
     drop(session);
+    // spec 044 FR3: immediately flush session-scoped thread-local caches on this reused
+    // `lake-lean-*` runner thread before returning to `lake_session` or picking up the next module.
+    slean_rt::session::run_switch_hooks();
     let (exit, base) = match ended {
         Ok((code, base)) => (code, base),
         Err(slean_rt::session::Ended::Exit(code)) => (code, None),

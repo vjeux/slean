@@ -171,7 +171,7 @@ mod lean_runner {
             st.spawned += 1;
             let idx = st.spawned;
             let name = format!("lake-lean-{idx}");
-            match slean_rt::init::spawn_lean_thread(Some(&name), worker_loop) {
+            match slean_rt::init::spawn_lean_thread_unbound(Some(&name), worker_loop) {
                 Ok(h) => st.threads.push(h),
                 Err(_) => {
                     st.spawned -= 1;

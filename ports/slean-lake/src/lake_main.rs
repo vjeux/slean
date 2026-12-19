@@ -205,8 +205,7 @@ fn ensure_frontend_core(log_lakefile: bool) {
         slean_rt::io::slean_io_set_initializing(0);
     };
     if IN_PROCESS_ACTIVE.load(Ordering::Acquire) {
-        slean_rt::session::run_unbound(|| {
-            slean_rt::session::resume_tracking();
+        slean_rt::session::run_pristine_tracking(|| {
             run_inits();
             if let Some(&(_, _, freeze)) = IN_PROCESS_HOOKS.get() {
                 freeze();

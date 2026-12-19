@@ -76,6 +76,19 @@ pub fn enabled() -> bool {
 #[inline(always)]
 pub(crate) fn tracking() -> bool {
     TRACKING.load(Ordering::Relaxed)
+        || (TRACKING_THREADS.load(Ordering::Relaxed) > 0
+            && THREAD_TRACKING.with(core::cell::Cell::get))
+}
+
+/// Number of threads currently inside [`run_pristine_tracking`] (zero after lazy frontend init,
+/// keeping the common `tracking()` check one relaxed atomic load).
+static TRACKING_THREADS: AtomicUsize = AtomicUsize::new(0);
+static PRISTINE_TRACK_LOCK: Mutex<()> = Mutex::new(());
+
+thread_local! {
+    /// Whether this thread alone is tracking newly created cells into `PRISTINE`
+    /// ([`run_pristine_tracking`]), without affecting concurrent sessions on other threads.
+    static THREAD_TRACKING: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
 }
 
 /// The cell at `cell` was created while [`tracking`], a reference taken to it for good (so that no
@@ -85,15 +98,28 @@ pub(crate) fn note_pristine(cell: usize) {
     lock(&PRISTINE).push(cell);
 }
 
-/// spec 044 FR2: re-enables global-cell tracking for lazy deferred frontend initialization
-/// (`slean-lake`'s `ensure_frontend`, spec 031 FR85 + spec 044 DEC-8) before [`freeze`] seals the
-/// newly initialized frontend cells.
-pub fn resume_tracking() {
-    TRACKING.store(true, Ordering::Relaxed);
+/// spec 044 FR2: runs `f` unbound on this thread with thread-scoped global-cell tracking enabled,
+/// so lazy deferred frontend initialization (`slean-lake`'s `ensure_frontend`, spec 031 FR85 +
+/// spec 044 DEC-8) records ONLY cells allocated by this initializing thread into `PRISTINE` —
+/// never cells allocated concurrently by live sessions (`lake_session` or its tasks) on other
+/// threads. Call [`freeze`] inside `f` to seal the recorded cells.
+pub fn run_pristine_tracking<R>(f: impl FnOnce() -> R) -> R {
+    let _serial = lock(&PRISTINE_TRACK_LOCK);
+    let _unbound = Bound::new(None);
+    struct Guard(bool);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            THREAD_TRACKING.with(|t| t.set(self.0));
+            TRACKING_THREADS.fetch_sub(1, Ordering::Release);
+        }
+    }
+    TRACKING_THREADS.fetch_add(1, Ordering::Acquire);
+    let prev = THREAD_TRACKING.with(|t| t.replace(true));
+    let _guard = Guard(prev);
+    f()
 }
 
-/// Runs `f` with no session bound to the calling thread (used while running deferred pristine
-/// initialization so new global cells are recorded outside the calling session).
+/// Runs `f` with no session bound to the calling thread.
 pub fn run_unbound<R>(f: impl FnOnce() -> R) -> R {
     let _unbound = Bound::new(None);
     f()
@@ -312,8 +338,11 @@ impl Session {
 
     /// Runs `f` with this session bound to the calling thread (and to the tasks `f` creates):
     /// `Ok` with its result, or how it ended early, `IO.Process.exit` or a panic, which end only
-    /// the session (spec 044 FR10).
+    /// the session (spec 044 FR10). Fires [`on_session_switch`] hooks when this thread last ran
+    /// another session (spec 044 FR3, matching `task_enter` for reused pool threads such as
+    /// `lake-lean-*`).
     pub fn run<R>(self: &Arc<Session>, f: impl FnOnce() -> R) -> Result<R, Ended> {
+        switch_thread_to(self.id);
         let _bound = Bound::new(Some(self.clone()));
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
             Ok(r) => Ok(r),
@@ -519,14 +548,28 @@ pub(crate) fn task_enter(task: usize) -> Option<Bound> {
     // spec 044 FR3: a thread that last ran another session's work drops what it keeps for itself
     // (its caches, keyed by the objects of that session's run) before running this one's
     if let Some(s) = &s {
-        let last = LAST_SESSION.with(|l| l.replace(s.id));
-        if last != 0 && last != s.id {
-            for f in SWITCH_HOOKS.get().into_iter().flatten() {
-                f();
-            }
-        }
+        switch_thread_to(s.id);
     }
     Some(Bound::new(s))
+}
+
+fn switch_thread_to(id: u64) {
+    let last = LAST_SESSION.with(|l| l.replace(id));
+    if last != 0 && last != id {
+        for f in SWITCH_HOOKS.get().into_iter().flatten() {
+            f();
+        }
+    }
+}
+
+/// spec 044 FR3: immediately runs the registered [`on_session_switch`] hooks on the calling
+/// thread and clears `LAST_SESSION` (called when a reused runner thread finishes a session so no
+/// session-scoped thread-local caches outlive the session).
+pub fn run_switch_hooks() {
+    LAST_SESSION.with(|l| l.set(0));
+    for f in SWITCH_HOOKS.get().into_iter().flatten() {
+        f();
+    }
 }
 
 thread_local! {
@@ -801,5 +844,71 @@ mod tests {
         .unwrap();
         assert_eq!(b.run(&read_env), Ok(Some("beta".into())));
         assert_eq!(read_env(), None);
+    }
+
+    /// spec 044 FR2, FR3: `Session::run` fires `on_session_switch` hooks when a reused thread
+    /// moves from one session to another, and `run_pristine_tracking` enables `tracking()` ONLY
+    /// on the initializing thread (never on concurrent threads running live sessions).
+    #[test]
+    fn session_run_fires_switch_hooks_and_pristine_tracking_is_thread_scoped() {
+        thread_local! {
+            static LOCAL_SWITCHES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+        }
+        fn hook() {
+            LOCAL_SWITCHES.with(|c| c.set(c.get() + 1));
+        }
+        // Only assert count if no other test in this binary already registered `SWITCH_HOOKS`.
+        on_session_switch(vec![hook]);
+        let ours = SWITCH_HOOKS
+            .get()
+            .is_some_and(|hs| hs.iter().any(|&h| core::ptr::fn_addr_eq(h, hook as fn())));
+
+        let a = Session::new();
+        let b = Session::new();
+        // Run on a dedicated thread so `LAST_SESSION` and `LOCAL_SWITCHES` start at 0.
+        let count = std::thread::spawn(move || {
+            a.run(|| ()).unwrap();
+            assert_eq!(LOCAL_SWITCHES.with(core::cell::Cell::get), 0);
+            b.run(|| ()).unwrap();
+            let after_b = LOCAL_SWITCHES.with(core::cell::Cell::get);
+            run_switch_hooks();
+            let after_explicit = LOCAL_SWITCHES.with(core::cell::Cell::get);
+            (after_b, after_explicit)
+        })
+        .join()
+        .unwrap();
+        if ours {
+            assert_eq!(
+                count,
+                (1, 2),
+                "switching A -> B in Session::run fires hooks once, and run_switch_hooks() fires once more"
+            );
+        }
+
+        // Thread-scoped pristine tracking: a concurrent thread must NOT see `tracking() == true`
+        // while this thread is inside `run_pristine_tracking`.
+        let barrier_in = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let barrier_out = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let bi = barrier_in.clone();
+        let bo = barrier_out.clone();
+        let peer_saw = std::thread::spawn(move || {
+            bi.wait();
+            let seen = tracking();
+            bo.wait();
+            seen
+        });
+        let self_saw = run_pristine_tracking(|| {
+            assert!(!bound(), "run_pristine_tracking runs unbound");
+            barrier_in.wait();
+            let s = tracking();
+            barrier_out.wait();
+            s
+        });
+        assert!(self_saw, "initializing thread sees tracking() == true");
+        assert!(!tracking(), "tracking() resets after run_pristine_tracking");
+        assert!(
+            !peer_saw.join().unwrap(),
+            "concurrent threads must NOT see tracking() == true during run_pristine_tracking"
+        );
     }
 }

@@ -199,6 +199,19 @@ where
     spawn_lean_thread_in(name, crate::session::current(), f)
 }
 
+/// [`spawn_lean_thread`] running with no session bound (for long-lived runner pools such as
+/// `slean-lake`'s `lake-lean-*` workers, which explicitly bind each job's session).
+pub fn spawn_lean_thread_unbound<T, F>(
+    name: Option<&str>,
+    f: F,
+) -> std::io::Result<std::thread::JoinHandle<T>>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    spawn_lean_thread_in(name, None, f)
+}
+
 /// [`spawn_lean_thread`] running in `session`, or in none (the task manager's workers, which run
 /// each task in the task's own session, spec 044 FR4).
 pub(crate) fn spawn_lean_thread_in<T, F>(
