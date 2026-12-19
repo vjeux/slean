@@ -1,7 +1,7 @@
 //! The evaluation-based checker: normalization by evaluation over hash-consed values.
 //!
-//! The kernel's logic is Lean 4's (`src/kernel/type_checker.cpp`, `inductive.cpp`, v4.36.0,
-//! as ported in `slean-meta-arena`'s `checker.rs`); what changes is the representation. Terms are never built:
+//! The kernel's logic is Lean 4's (lean4 `src/kernel/type_checker.cpp`, `inductive.cpp`,
+//! v4.36.0); what changes is the representation. Terms are never built:
 //! a term is evaluated in an environment of values into a weak-head form (a value), with
 //! closures for binders, so beta reduction is an environment push and universe
 //! instantiation is a substitution carried by the closure. Values, environments and
@@ -57,7 +57,7 @@ mod value;
 mod whnf;
 
 pub use self::Buffers as WorkerBuffers;
-pub use decl::{NbeOptions, Worker, check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
+pub use decl::{Worker, check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 pub use terms::{Query, QueryAnswer, QueryTerms};
 
 use hashbrown::HashTable;

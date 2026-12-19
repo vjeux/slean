@@ -126,7 +126,7 @@ pub fn related(c: &ConstantInfo) -> Vec<NameId> {
     }
 }
 
-/// A [`Loading`] as the reference port's `Checker` keeps it (whatever the loader's type).
+/// A [`Loading`] as slean-meta-arena's `Checker` keeps it (whatever the loader's type).
 pub trait DynLoading {
     /// [`EnvLoader::load`].
     fn load_info(

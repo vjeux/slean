@@ -225,8 +225,8 @@ fn run() {
         theorem_values: cold_values,
         session_budget: None,
     };
-    // Only the reference port looks terms up in the store's expression index: it is built
-    // beside the workers, and a lookup before it is done waits for it.
+    // The store's expression index is built beside the workers: a lookup before it is done
+    // waits for it.
     let report = std::thread::scope(|s| {
         s.spawn(|| export.store.build_deferred_index());
         crate::nbe::check_export_nbe(&export.store, &export.decls, &opts)

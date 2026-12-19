@@ -13,9 +13,6 @@ use crate::env::Env;
 use crate::error::{Detail, Failure, KernelError, R, reject, reject_as};
 use crate::{CheckError, CheckOptions, CheckReport};
 
-/// Options of [`check_export_nbe`] (the same as the reference checker's).
-pub type NbeOptions = CheckOptions;
-
 /// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
 fn per_decl_stats() -> bool {
     static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -1164,7 +1161,7 @@ fn check_nbe_impl<
                                         .map_or_else(String::new, |n| store.name_to_string(n));
                                     slean_base::logln!(
                                         "nbe-heavy",
-                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), reference checker {} MiB, regions rolled back {} ({} values given back)",
+                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), block checker {} MiB, regions rolled back {} ({} values given back)",
                                         (v + e + o + c + r) >> 20,
                                         v >> 20,
                                         e >> 20,
