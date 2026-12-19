@@ -1,9 +1,10 @@
-//! spec 017 DEC-9's 24-byte expression rows, which packs keep until spec 017 DEC-11's split rows
-//! replace them (spec 014 DEC-20 changed the store's nodes, not the packs yet): `{kind u8,
+//! spec 017 DEC-9's 24-byte expression rows, those of the packs written before spec 017 DEC-11's
+//! split rows (`crate::rows`; the pk2.1 channel's, read until pk2.2 replaces it): `{kind u8,
 //! bits u8, lbr u16, a u32, b u32, c u32, d u32, hf u32}`, with a binder's name and info, a `let`'s
 //! body and a projection's structure in the row, and in `hf` the structural hash (28 bits:
 //! Lean's `Expr.hash` way, binder names and infos left out) and the `HAS_*` flags. A pack's
-//! readers turn rows into nodes and their cold fields; its writers turn nodes back into rows.
+//! readers turn rows into nodes and their cold fields; [`expr_rows`] writes them for the tests of
+//! those readers.
 
 use crate::hash;
 use crate::ids::*;

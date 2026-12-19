@@ -81,7 +81,9 @@ pub enum SectionKind {
     IrIndex = 9,
     /// Universe levels: slean-term's 24-byte `LevelNode` rows.
     Level = 12,
-    /// Expressions: slean-term's 24-byte `ExprNode` rows.
+    /// Expressions: slean-term's 16-byte `ExprNode` rows, then their cold fields' table (spec 017
+    /// DEC-11, `slean_term::rows`); the 24-byte rows of packs written before it, told apart by
+    /// the section's length, are still read.
     Expr = 13,
     /// Strings: offsets, then UTF-8 bytes.
     Str = 14,

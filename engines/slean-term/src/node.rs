@@ -1051,7 +1051,8 @@ impl LevelNode {
 }
 
 impl ExprNode {
-    /// `{kind u8, bits u8, lbr u16, a u32, b u32, sup u32}`.
+    /// `{kind u8, bits u8, lbr u16, a u32, b u32, sup u32}` (spec 017 DEC-11: a pack's expression
+    /// row).
     pub fn to_le_bytes(&self) -> [u8; 16] {
         let mut b = [0u8; 16];
         b[0] = self.kind as u8;
@@ -1061,5 +1062,36 @@ impl ExprNode {
         b[8..12].copy_from_slice(&self.b.to_le_bytes());
         b[12..].copy_from_slice(&self.sup.to_le_bytes());
         b
+    }
+
+    /// The node [`ExprNode::to_le_bytes`] wrote; `None` for an unused slot (all zeros), a kind
+    /// byte no node has, or bits no node sets. Its fields' ids and cached data are checked by
+    /// whoever reads it (a store builds its own from the fields: spec 003 FR14).
+    pub fn from_le_bytes(b: &[u8; 16]) -> Option<ExprNode> {
+        let kind = match b[0] {
+            1 => ExprKind::BVar,
+            2 => ExprKind::FVar,
+            3 => ExprKind::MVar,
+            4 => ExprKind::Sort,
+            5 => ExprKind::Const,
+            6 => ExprKind::App,
+            7 => ExprKind::Lam,
+            8 => ExprKind::Pi,
+            9 => ExprKind::Let,
+            10 => ExprKind::NatLit,
+            11 => ExprKind::StrLit,
+            12 => ExprKind::MData,
+            13 => ExprKind::Proj,
+            _ => return None,
+        };
+        let w = |o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+        (b[1] & !(0xF | BITS_EXTRA) == 0).then(|| ExprNode {
+            kind,
+            bits: b[1],
+            lbr: u16::from_le_bytes([b[2], b[3]]),
+            a: w(4),
+            b: w(8),
+            sup: w(12),
+        })
     }
 }

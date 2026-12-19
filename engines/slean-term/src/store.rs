@@ -559,13 +559,13 @@ impl Store {
 
     /// spec 017 DEC-9: this store (every name, level, string, level list, big natural, metadata
     /// map and syntax node of a pack, interned in id order, and no expression) frozen with the
-    /// expressions `0..n` of the rows `backing[exprs]` (a pack's EXPR section, 24-byte rows,
-    /// [`crate::rows_v2`]), each built from its row once its children are (rows refer to earlier
-    /// rows only: a row that does not, or of a kind no expression has, is refused), and every id
-    /// they hold checked by [`Frozen::validate`] before the store is handed out (spec 003 FR14);
-    /// their leaves are indexed when a lookup first needs it
-    /// ([`Store::freeze_deferring_expr_index`]). (Spec 017 DEC-11's split rows will be read in
-    /// place.)
+    /// expressions `0..n` of the rows `backing[exprs]` (a pack's EXPR section: 16-byte rows and
+    /// their cold table, [`crate::rows`], or the 24-byte rows of packs written before them,
+    /// [`crate::rows_v2`]), each built from its row's fields once its children are (rows refer to
+    /// earlier rows only: a row that does not, or of a kind no expression has, is refused; a
+    /// row's cached data is the build's, not the row's), and every id they hold checked by
+    /// [`Frozen::validate`] before the store is handed out (spec 003 FR14); their leaves are
+    /// indexed when a lookup first needs it ([`Store::freeze_deferring_expr_index`]).
     pub fn freeze_over_expr_rows(
         self,
         backing: crate::mapped::Backing,
@@ -583,22 +583,35 @@ impl Store {
             b.get(exprs)
                 .ok_or_else(|| err("past the end of the bytes"))?
         };
-        if rows.len() != n as usize * ROW_V2 {
-            return Err(err("not as many rows as expressions"));
-        }
         if n > LOCAL_BIT {
             return Err(err("too many expressions"));
         }
+        // spec 017 DEC-11: the 16-byte rows and their cold table, or the 24-byte rows of packs
+        // written before them, told apart by their length.
+        let section = if rows.len() == n as usize * ROW_V2 {
+            None
+        } else {
+            Some(crate::rows::ExprSection::parse(rows, n)?)
+        };
+        let row = |i: usize| -> &[u8] {
+            match section {
+                None => &rows[i * ROW_V2..(i + 1) * ROW_V2],
+                Some(_) => &rows[i * crate::rows::ROW..(i + 1) * crate::rows::ROW],
+            }
+        };
         self.reserve_exprs(n);
         let mut colds = Vec::new();
         {
             let env = Env(&self.data);
-            for (i, r) in rows.chunks_exact(ROW_V2).enumerate() {
-                let r: &[u8; ROW_V2] = r.try_into().expect("a row");
-                if r.iter().all(|&x| x == 0) {
+            for i in 0..n as usize {
+                if row(i).iter().all(|&x| x == 0) {
                     continue;
                 }
-                let v = row_view(r).ok_or_else(|| err("node kind out of range"))?;
+                let v = match &section {
+                    None => row_view(row(i).try_into().expect("a row")),
+                    Some(s) => s.view(i as u32),
+                }
+                .ok_or_else(|| err(&format!("expression {i}: a row no expression has")))?;
                 let later = |e: ExprId| e.0 as usize >= i;
                 let bad = match v {
                     ExprView::App(f, a) => later(f) || later(a),

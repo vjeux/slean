@@ -227,7 +227,7 @@ pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section>
             kind: SectionKind::Expr,
             level: 0,
             rows: exprs as u64,
-            bytes: slean_term::rows_v2::expr_rows(t, exprs).concat(),
+            bytes: slean_term::rows::expr_section(t, exprs),
         },
         offsets_section(
             SectionKind::Str,
@@ -356,12 +356,44 @@ impl Rec<'_> {
     }
 }
 
+/// A pack's expression rows (spec 017 DEC-11): the 16-byte rows and their cold table, or the
+/// 24-byte rows of packs written before them, told apart by their length.
+#[derive(Clone, Copy)]
+enum ExprRows<'a> {
+    Split(slean_term::rows::ExprSection<'a>),
+    V2(&'a [u8]),
+}
+
+impl<'a> ExprRows<'a> {
+    fn of(pack: &'a Pack) -> Result<(ExprRows<'a>, u32), Error> {
+        let (b, n) = pack.section(SectionKind::Expr)?;
+        let n32 = u32::try_from(n).map_err(|_| Error::Truncated("expression rows"))?;
+        let rows = if (n as usize).checked_mul(24) == Some(b.len()) {
+            ExprRows::V2(b)
+        } else {
+            ExprRows::Split(
+                slean_term::rows::ExprSection::parse(b, n32)
+                    .map_err(|_| Error::Truncated("expression rows"))?,
+            )
+        };
+        Ok((rows, n32))
+    }
+
+    /// Expression `i`'s view as its row says (`None` for a row no expression has).
+    fn view(&self, i: u32) -> Option<ExprView> {
+        match self {
+            ExprRows::Split(s) => s.view(i),
+            ExprRows::V2(b) => slean_term::rows_v2::row_view(row(b, i)),
+        }
+    }
+}
+
 /// A pack's term tables, read with every index checked.
 #[derive(Clone, Copy)]
 pub struct TermTables<'a> {
     names: &'a [u8],
     levels: &'a [u8],
-    exprs: &'a [u8],
+    exprs: ExprRows<'a>,
     strs: Offsets<'a>,
     lists: Offsets<'a>,
     nats: Offsets<'a>,
@@ -391,7 +423,7 @@ impl<'a> TermTables<'a> {
     pub fn of(pack: &'a Pack) -> Result<TermTables<'a>, Error> {
         let (names, n_names) = rows_of(pack, SectionKind::Name)?;
         let (levels, n_levels) = rows_of(pack, SectionKind::Level)?;
-        let (exprs, n_exprs) = rows_of(pack, SectionKind::Expr)?;
+        let (exprs, n_exprs) = ExprRows::of(pack)?;
         Ok(TermTables {
             names,
             levels,
@@ -491,7 +523,7 @@ impl<'a> TermTables<'a> {
     pub fn expr(&self, id: u32) -> Result<ExprView, Error> {
         let t = SectionKind::Expr;
         Self::check_row(t, id, self.n_exprs)?;
-        let v = slean_term::rows_v2::row_view(row(self.exprs, id)).ok_or(Self::bad(t, id, 0))?;
+        let v = self.exprs.view(id).ok_or(Self::bad(t, id, 0))?;
         let earlier = |e: ExprId| {
             if e.0 >= id {
                 Err(Self::bad(t, id, e.0 as u64))
