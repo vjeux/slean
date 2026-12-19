@@ -55,7 +55,6 @@
 pub mod derive_rt;
 
 pub mod arith;
-pub mod builtins;
 pub mod core_data;
 pub mod sat;
 pub mod system;
