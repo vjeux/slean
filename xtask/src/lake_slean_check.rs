@@ -5728,6 +5728,44 @@ pub fn run(args: &Args) -> Result<(), String> {
         inputs_wrong.is_empty(),
         inputs_wrong.join("\n"),
     );
+    // 87. A module's messages, as a session of a lake worker (spec 044 FR7), are the build's: a
+    // kernel error and an elaboration error, each command's output isolated
+    // (`withIsolatedStreams`) and the thread's stream set back after it. Red first: "Lean exited
+    // with code 1" and no message, the session's messages written to the worker's own standard
+    // output.
+    let msgs = scratch.join("session-messages");
+    let _ = std::fs::remove_dir_all(&msgs);
+    self::write(
+        &msgs.join("lakefile.toml"),
+        "name = \"m\"\ndefaultTargets = [\"E\"]\n[[lean_lib]]\nname = \"E\"\n",
+    )?;
+    self::write(&msgs.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(
+        &msgs.join("E.lean"),
+        "#eval 20 + 22\ntheorem x : 1 = 2 := rfl\n#check Nat\n",
+    )?;
+    let rm = run_in(&msgs, &lake, &["build"], &olean_env)?;
+    let printed = format!("{}{}", rm.out, rm.err);
+    let mut msgs_wrong = Vec::new();
+    for want in [
+        "42",
+        "Not a definitional equality",
+        "Type mismatch",
+        "Nat : Type",
+    ] {
+        if !printed.contains(want) {
+            msgs_wrong.push(format!("no {want:?} in the build's output:\n{printed}"));
+        }
+    }
+    if rm.code == 0 {
+        msgs_wrong.push("the build of a module with errors succeeded".to_string());
+    }
+    step(
+        87,
+        "a session's messages are the build's (spec 044 FR7)",
+        msgs_wrong.is_empty(),
+        msgs_wrong.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

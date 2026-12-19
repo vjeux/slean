@@ -53,7 +53,7 @@ This spec replaces the fork with a **session**. Every module's run is a session 
 | FR4 | TODO: `tasks_inherit_their_session`; `pool_threads_unbind_after_a_task` | unit |
 | FR5 | TODO: `an_initializer_runs_once_per_session`; `a_session_without_the_module_sees_no_initializer_effect`; `kept_imports_restore_initializer_effects_per_session` | unit, integration |
 | FR6 | TODO: `two_sessions_lock_one_global_mutex` | unit |
-| FR7 | TODO: `concurrent_sessions_streams_do_not_interleave` | unit |
+| FR7 | `xtask lake-slean-check` (its step 87: a module's messages, a kernel error's included, as a session of a lake worker, are the build's); TODO: `concurrent_sessions_streams_do_not_interleave` | unit, integration |
 | FR8 | TODO: `sessions_resolve_relative_paths_in_their_own_directory`; `sessions_read_their_own_environment` | unit |
 | FR9 | TODO: `heartbeats_and_cancellation_stay_in_their_session` | unit |
 | FR10 | `a_panic_ends_only_its_session`; TODO: `an_exit_ends_only_its_session` | unit |

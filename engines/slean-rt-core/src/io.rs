@@ -568,22 +568,34 @@ fn get_stream(i: usize) -> lean_obj_res {
 }
 
 unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: IO1, O2: the slot takes the owned `h`; the stream it held (its own reference, or a
-    // new reference to the default) goes to the caller.
+    // SAFETY: IO1, O2: the slot takes the owned `h` (released instead when it is the default); the
+    // stream it held (its own reference, or a new reference to the default) goes to the caller.
     unsafe {
-        let old = CUR_STREAMS.with(|c| c.borrow_mut()[i].replace(h as usize));
+        // spec 044 FR7: the thread's default is the bound session's stream, else the process's:
+        // what the call returns when the thread set none, and what setting back clears the slot
+        // to (`withIsolatedStreams` restores what it got: the process's stream once sent a
+        // session's messages to the worker's own standard output, and a task manager's thread
+        // then carried it into other work)
+        let default = match crate::session::current().and_then(|s| s.stream(i)) {
+            Some(o) => o,
+            None => match i {
+                0 => STREAM_STDIN,
+                1 => STREAM_STDOUT,
+                _ => STREAM_STDERR,
+            },
+        };
+        let new = (h != default).then_some(h as usize);
+        if new.is_none() && !h.is_null() {
+            lean_dec(h);
+        }
+        let old = CUR_STREAMS.with(|c| core::mem::replace(&mut c.borrow_mut()[i], new));
         match old {
             Some(p) => p as *mut lean_object,
             None => {
-                let d = match i {
-                    0 => STREAM_STDIN,
-                    1 => STREAM_STDOUT,
-                    _ => STREAM_STDERR,
-                };
-                if !d.is_null() {
-                    lean_inc(d);
+                if !default.is_null() {
+                    lean_inc(default);
                 }
-                d
+                default
             }
         }
     }
