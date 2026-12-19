@@ -15,7 +15,6 @@ pub mod native;
 pub mod proof;
 pub mod proofs;
 pub mod refcode;
-pub mod snapshot_client;
 pub mod values;
 
 pub use build::{BuildOptions, BuildStats, Built, ProofsMode, build, build_with, relayout};

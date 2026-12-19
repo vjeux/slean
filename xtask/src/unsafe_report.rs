@@ -434,6 +434,8 @@ pub(crate) const FORBID: &[&str] = &[
     // perf-kernel: the slean pack, the pointer-free storage format (spec 017 DEC-9): every
     // reference checked where it is read, no unsafe code.
     "slean-pack",
+    // The proof-state snapshot RPC's client (specs 032, 033), out of slean-db (Dec 18).
+    "slean-snapshot",
     // olean/db: the lean4export NDJSON codec and reader (Dec 15: its bulk expression writes go
     // through slean-term's `BulkWriter` and `Held`).
     // Init and Std in Rust (spec 002 FR29): ported code, on lean-types.

@@ -99,7 +99,7 @@ pub enum SectionKind {
     ProofCache = 20,
     /// spec 017 FR50: Lake's hashes of a module pack's part files (`computeBinFileHash` of each
     /// `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`), taken from the bytes
-    /// `lean -o` saved: slean-db's `part_hashes_record` layout.
+    /// `lean -o` saved: [`crate::records::part_hashes_record`]'s layout.
     PartHashes = 21,
 }
 

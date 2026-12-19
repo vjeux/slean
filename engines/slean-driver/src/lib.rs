@@ -236,7 +236,7 @@ pub fn main() {
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(slean_db::snapshot_client::cli::main(&rest));
+            std::process::exit(slean_snapshot::cli::main(&rest));
         }
         // leanprover-community/repl's protocol (spec 034).
         Some("repl") => {

@@ -1146,7 +1146,6 @@ dependencies = [
  "num-bigint",
  "rayon",
  "rustc-hash",
- "serde_json",
  "slean-base",
  "slean-olean",
  "slean-pack",
@@ -1180,6 +1179,7 @@ dependencies = [
  "slean-pack",
  "slean-record",
  "slean-rt",
+ "slean-snapshot",
  "slean-term",
 ]
 
@@ -1563,6 +1563,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-snapshot"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "slean-term"
 version = "0.0.0"
 dependencies = [
@@ -1868,6 +1875,7 @@ dependencies = [
  "slean-olean",
  "slean-oracle",
  "slean-pack",
+ "slean-snapshot",
  "slean-term",
  "syn",
  "tar",

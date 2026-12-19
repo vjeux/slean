@@ -1,7 +1,7 @@
 //! A snapshot session: one `lean --server` with one open document, and the snapshot methods
 //! (spec 032 FR1-FR4) as calls.
 
-use crate::snapshot_client::lsp::{LspClient, LspError};
+use crate::lsp::{LspClient, LspError};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

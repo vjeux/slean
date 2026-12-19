@@ -19,5 +19,3 @@ rustc-hash = { workspace = true }
 num-bigint = { workspace = true }
 # libzstd: every coded section (spec 017 FR38), the references' blocks (FR12) and proof blocks (FR8).
 zstd = { workspace = true }
-# the snapshot client's JSON.
-serde_json = { workspace = true }

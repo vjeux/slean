@@ -15,8 +15,8 @@
 //! or without its `$/slean/` prefix; the document is filled in) and each output line its result
 //! or `{"error": ...}`, for tree searches driven by another program.
 
-use crate::snapshot_client::holes::find_sorries;
-use crate::snapshot_client::session::{BranchArgs, SnapshotSession};
+use crate::holes::find_sorries;
+use crate::session::{BranchArgs, SnapshotSession};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 use std::path::PathBuf;

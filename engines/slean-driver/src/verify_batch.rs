@@ -20,7 +20,7 @@ use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
-use slean_db::snapshot_client::batch::header_key;
+use slean_snapshot::batch::header_key;
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -187,7 +187,7 @@ fn run(args: &[String]) -> Result<i32, String> {
     let snippets = read_snippets(input.as_deref().unwrap_or("-"))?;
     let n = snippets.len();
     let keys: Vec<String> = snippets.iter().map(|s| header_key(&s.code)).collect();
-    let groups = slean_db::snapshot_client::batch::group_by_key(&keys);
+    let groups = slean_snapshot::batch::group_by_key(&keys);
     let results: Vec<Json> = if n == 0 {
         vec![]
     } else if worker {
