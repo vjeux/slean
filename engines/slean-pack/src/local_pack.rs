@@ -27,9 +27,19 @@ pub const DEFAULT_MEM_BUDGET_BYTES: usize = 1024 * 1024 * 1024;
 
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
+/// Suffix shared by every local `<Pkg>.package.slean` and CDN `cdn.package.slean` package pack.
+pub const PACKAGE_PACK_SUFFIX: &str = ".package.slean";
+
+/// Returns `true` iff `name` is a package pack file name (`*.package.slean`, including both local
+/// `<Pkg>.package.slean` and CDN `cdn.package.slean`).
+pub fn is_package_pack_name(name: &std::ffi::OsStr) -> bool {
+    name.to_str()
+        .is_some_and(|s| s.ends_with(PACKAGE_PACK_SUFFIX))
+}
+
 /// Path of a local package's merged package pack: `<lib_dir>/<pkg_name>.package.slean`.
 pub fn package_pack_path(lib_dir: &Path, pkg_name: &str) -> PathBuf {
-    lib_dir.join(format!("{pkg_name}.package.slean"))
+    lib_dir.join(format!("{pkg_name}{PACKAGE_PACK_SUFFIX}"))
 }
 
 /// Extracts `(lib_dir, pkg_name)` from a module pack path `<pkg>/.lake/build/lib/lean/<Mod>.slean`.
@@ -241,6 +251,8 @@ pub fn compact_package(
     }
     prune_empty_subdirs(lib_dir);
     adapter::invalidate_dir(lib_dir);
+    crate::lake_traces::invalidate_dir(lib_dir);
+    crate::ilean::invalidate_dir(lib_dir);
 
     Ok(CompactStats {
         pack_path: dst,

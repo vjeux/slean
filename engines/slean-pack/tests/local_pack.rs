@@ -367,3 +367,124 @@ fn compact_skips_cdn_packages_and_unreadable_overlays() {
 
     let _ = std::fs::remove_dir_all(&lib);
 }
+
+/// spec 017 FR61, FR62, DEC-13: `compact_package` merges `SectionKind::Ilean` alongside
+/// `LakeTraces` in trailing `[Ilean, LakeTraces]` order, drops shadowed modules' `.ilean`s on
+/// re-compaction, and serves both `.ilean` and `.trace` reads directly from `<Pkg>.package.slean`
+/// (with loose `<Mod>.slean` overlays taking precedence over `<Pkg>.package.slean`).
+#[test]
+fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
+    let ws = tmp_dir("ilean-merge");
+    let pkg_root = ws.join("MyPkg");
+    let lib = pkg_root.join(".lake/build/lib/lean");
+    std::fs::create_dir_all(lib.join("MyPkg")).unwrap();
+
+    let write_mod_with_ilean_and_trace =
+        |dotted: &str, tag: u8, ilean_json: &[u8], trace_bytes: &[u8]| {
+            let githash = format!("{:040x}", tag as u64 + 1);
+            let bytes = Compactor::new(0x1000_0000)
+                .write_part(
+                    &EmptyModule,
+                    Child::Obj(0),
+                    "4.36.0",
+                    &githash,
+                    slean_olean::header::FLAG_GMP,
+                    2,
+                )
+                .unwrap();
+            let img = Image::from_parts(vec![
+                Part::from_vec(PathBuf::from(format!("{dotted}.olean")), bytes.clone()).unwrap(),
+            ])
+            .unwrap();
+            let extra = vec![
+                adapter::part_hashes_section(records::part_hashes_record(&[(
+                    ".olean".to_string(),
+                    bytes,
+                )])),
+                slean_pack::ilean::module_section(dotted, ilean_json),
+            ];
+            let raw = adapter::module_pack(dotted, &img, None, extra).unwrap();
+            let rel = dotted.replace('.', "/");
+            let dst = lib.join(format!("{rel}.slean"));
+            std::fs::create_dir_all(dst.parent().unwrap()).unwrap();
+            std::fs::write(&dst, &raw).unwrap();
+            let mut recs = Records::new();
+            recs.insert(
+                format!("lib/lean/{rel}.trace"),
+                Record {
+                    data: trace_bytes.to_vec(),
+                    mtime: (1_700_000_000 + i64::from(tag), 0),
+                },
+            );
+            lake_traces::fill_pack(&dst, &recs).unwrap();
+            let opened = Pack::open(Arc::new(std::fs::read(&dst).unwrap()));
+            assert!(
+                opened.is_ok(),
+                "Pack::open failed on {}: {:?}",
+                dst.display(),
+                opened.err()
+            );
+        };
+
+    let ilean_a_v1 = br#"{"version":4,"module":"MyPkg.A","references":{}}"#;
+    let ilean_b = br#"{"version":4,"module":"MyPkg.B","references":{}}"#;
+    write_mod_with_ilean_and_trace("MyPkg.A", 1, ilean_a_v1, b"trace-a-v1");
+    write_mod_with_ilean_and_trace("MyPkg.B", 2, ilean_b, b"trace-b");
+
+    // Compact into MyPkg.package.slean: loose overlays are deleted, both .ilean and .trace are
+    // served directly from MyPkg.package.slean!
+    let stats = local_pack::compact_package(&lib, "MyPkg", &[], &Records::new()).unwrap();
+    assert_eq!(stats.overlays_compacted, 2);
+    assert!(local_pack::list_loose_overlays(&lib).is_empty());
+
+    let path_a_ilean = lib.join("MyPkg/A.ilean");
+    let path_b_ilean = lib.join("MyPkg/B.ilean");
+    let path_a_trace = lib.join("MyPkg/A.trace");
+    let path_b_trace = lib.join("MyPkg/B.trace");
+
+    assert_eq!(
+        slean_pack::ilean::get(&path_a_ilean).as_deref(),
+        Some(ilean_a_v1.as_slice())
+    );
+    assert_eq!(
+        slean_pack::ilean::get(&path_b_ilean).as_deref(),
+        Some(ilean_b.as_slice())
+    );
+    assert_eq!(lake_traces::get(&path_a_trace).unwrap().data, b"trace-a-v1");
+    assert_eq!(lake_traces::get(&path_b_trace).unwrap().data, b"trace-b");
+
+    let listed_ileans = slean_pack::ilean::under(&lib);
+    assert!(listed_ileans.contains(&path_a_ilean));
+    assert!(listed_ileans.contains(&path_b_ilean));
+    let listed_recs = lake_traces::records_under(&lib);
+    assert_eq!(listed_recs[&path_a_trace].data, b"trace-a-v1");
+    assert_eq!(listed_recs[&path_b_trace].data, b"trace-b");
+
+    // Edit MyPkg.A -> tiny overlay takes precedence over MyPkg.package.slean, then re-compacts
+    // replacing A while preserving B byte for byte!
+    let ilean_a_v2 = br#"{"version":4,"module":"MyPkg.A","references":{"x":[]}}"#;
+    write_mod_with_ilean_and_trace("MyPkg.A", 3, ilean_a_v2, b"trace-a-v2");
+    assert_eq!(
+        slean_pack::ilean::get(&path_a_ilean).as_deref(),
+        Some(ilean_a_v2.as_slice())
+    );
+    assert_eq!(
+        slean_pack::ilean::get(&path_b_ilean).as_deref(),
+        Some(ilean_b.as_slice())
+    );
+
+    let stats2 = local_pack::compact_package(&lib, "MyPkg", &[], &Records::new()).unwrap();
+    assert_eq!(stats2.overlays_compacted, 1);
+    assert_eq!(
+        slean_pack::ilean::get(&path_a_ilean).as_deref(),
+        Some(ilean_a_v2.as_slice())
+    );
+    assert_eq!(
+        slean_pack::ilean::get(&path_b_ilean).as_deref(),
+        Some(ilean_b.as_slice())
+    );
+    assert_eq!(lake_traces::get(&path_a_trace).unwrap().data, b"trace-a-v2");
+    assert_eq!(lake_traces::get(&path_b_trace).unwrap().data, b"trace-b");
+
+    let _ = std::fs::remove_dir_all(&ws);
+}

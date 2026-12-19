@@ -48,6 +48,7 @@ pub fn flush_on_exit() {
     if let Err(e) = mem_store::global().flush_all() {
         eprintln!("slean: warning: flushing in-memory package packs failed: {e}");
     }
+    let _ = compact_touched_packages(local_pack::COMPACT_THRESHOLD);
 }
 
 /// Runs [`local_pack::maybe_auto_compact`] on every package recorded by [`note_module_built`]

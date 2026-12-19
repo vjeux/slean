@@ -400,44 +400,64 @@ pub(crate) fn module_of(rel: &str) -> Option<&str> {
     Some(&m[..dot])
 }
 
-/// spec 017 DEC-10: the packs that may hold the files of module `module` (`A/B`) of the build
-/// directory `build`, in the order they are asked (the records' [`holder`], the `.ilean` files'
-/// [`crate::ilean`]): the module's own `.slean`, which a build here wrote, then its package's
-/// CDN pack.
-pub(crate) fn packs_of(build: &Path, module: &str) -> [Holder; 2] {
+/// spec 017 DEC-10 / DEC-13: the packs that may hold the files of module `module` (`A/B`) of the
+/// build directory `build` for package `pkg`, in lookup precedence order (the records' [`holder`],
+/// the `.ilean` files' [`crate::ilean`]): the module's own `.slean` overlay, then the local
+/// `<pkg>.package.slean`, then the package's CDN pack `cdn.package.slean`.
+pub(crate) fn packs_of(build: &Path, pkg: &str, module: &str) -> [Holder; 3] {
     let lib = build.join("lib/lean");
     [
         Holder::Own(lib.join(format!("{module}.slean"))),
+        Holder::Package(crate::local_pack::package_pack_path(&lib, pkg)),
         Holder::Package(lib.join(crate::cdn::install::PACK_FILE)),
     ]
 }
 
+/// Drops cached trace cells and `own`-existence entries under `lib_dir` after local compaction
+/// replaces loose overlays with `<Pkg>.package.slean`.
+pub(crate) fn invalidate_dir(lib_dir: &Path) {
+    let mut packs = PACKS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(p) = packs.as_mut() {
+        p.by_path.retain(|path, _| !path.starts_with(lib_dir));
+        p.own.retain(|path, _| !path.starts_with(lib_dir));
+        p.by_file.clear();
+    }
+}
+
 /// The pack holding the record at `path`, and its key there: the module's own `.slean` when it has
-/// one (with a slot), else its package's CDN pack (with a slot).
+/// one (with a slot), else the local `<pkg>.package.slean` or CDN `cdn.package.slean` (with a slot).
 fn holder(path: &Path) -> Option<(Holder, String)> {
     let (build, pkg, rel) = split(path)?;
     let module = module_of(&rel)?;
-    let [Holder::Own(own), Holder::Package(pack)] = packs_of(&build, module) else {
-        return None;
-    };
-    let known = PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .and_then(|p| p.own.get(&own).copied());
-    let exists = known.unwrap_or_else(|| {
-        let exists = slean_base::observe::metadata(&own).is_ok();
-        let mut packs = PACKS.lock().unwrap_or_else(|e| e.into_inner());
-        packs
-            .get_or_insert_with(Packs::default)
-            .own
-            .insert(own.clone(), exists);
-        exists
-    });
-    if exists {
-        return records_of(&own, false).map(|_| (Holder::Own(own), rel));
+    for h in packs_of(&build, &pkg, module) {
+        match h {
+            Holder::Own(own) => {
+                let known = PACKS
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .as_ref()
+                    .and_then(|p| p.own.get(&own).copied());
+                let exists = known.unwrap_or_else(|| {
+                    let exists = slean_base::observe::metadata(&own).is_ok();
+                    let mut packs = PACKS.lock().unwrap_or_else(|e| e.into_inner());
+                    packs
+                        .get_or_insert_with(Packs::default)
+                        .own
+                        .insert(own.clone(), exists);
+                    exists
+                });
+                if exists {
+                    return records_of(&own, false).map(|_| (Holder::Own(own), rel));
+                }
+            }
+            Holder::Package(pack) => {
+                if records_of(&pack, true).is_some() {
+                    return Some((Holder::Package(pack), format!("{pkg}/{rel}")));
+                }
+            }
+        }
     }
-    records_of(&pack, true).map(|_| (Holder::Package(pack), format!("{pkg}/{rel}")))
+    None
 }
 
 /// The cell of a pack's records, read on first use (once for the links of one file when
@@ -592,7 +612,7 @@ pub fn records_under(dir: &Path) -> BTreeMap<PathBuf, Record> {
     // The package packs first: a module's own pack stands for all of its module's records.
     let (package, own): (Vec<_>, Vec<_>) = packs.into_iter().partition(|p| {
         p.file_name()
-            .is_some_and(|n| n == crate::cdn::install::PACK_FILE)
+            .is_some_and(crate::local_pack::is_package_pack_name)
     });
     for p in package {
         let Some((build, pkg, _)) = split(&p.with_file_name("x.trace")) else {

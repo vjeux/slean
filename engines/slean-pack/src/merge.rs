@@ -172,15 +172,17 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
     // Pass 1: resolve the winning `(src_idx, old_mod_row)` for each dotted module name (last wins).
     let mut winner: FxHashMap<String, (usize, u32)> = FxHashMap::default();
     let mut order: Vec<String> = Vec::new();
+    let mut names_by_src: Vec<Vec<String>> = Vec::with_capacity(sources.len());
     for (src_idx, src) in sources.iter().enumerate() {
         let p: &Pack = src.borrow();
         let names = adapter::module_names(p)?;
-        for (mod_row, name) in names.into_iter().enumerate() {
-            if !winner.contains_key(&name) {
+        for (mod_row, name) in names.iter().enumerate() {
+            if !winner.contains_key(name) {
                 order.push(name.clone());
             }
-            winner.insert(name, (src_idx, mod_row as u32));
+            winner.insert(name.clone(), (src_idx, mod_row as u32));
         }
+        names_by_src.push(names);
     }
     // Group surviving module rows per source pack.
     let mut keep_by_src: Vec<Vec<u32>> = vec![Vec::new(); sources.len()];
@@ -199,6 +201,8 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
     let mut all_have_part_hashes = opts.preserve_records;
     let mut proof_entries: FxHashMap<[u8; 32], Vec<u8>> = FxHashMap::default();
     let mut merged_traces: crate::lake_traces::Records = crate::lake_traces::Records::new();
+    let mut merged_ileans: std::collections::BTreeMap<String, Vec<u8>> =
+        std::collections::BTreeMap::new();
 
     let mut words: Vec<u64> = Vec::new();
     let mut list_buf: Vec<u32> = Vec::new();
@@ -312,6 +316,38 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
             }
         }
         if let Some(pkg) = opts.pkg_name
+            && let Ok((ib, _)) = p.section(SectionKind::Ilean)
+            && let Some(sec) = crate::ilean::open(ib)
+        {
+            let is_pkg_pack = p.profile == Profile::Package as u8;
+            let src_names = &names_by_src[src_idx];
+            if is_pkg_pack {
+                // Keep only surviving modules' `.ilean` entries from a base package pack so
+                // shadowed modules are replaced cleanly by later overlays.
+                let mut kept_keys: rustc_hash::FxHashSet<String> = rustc_hash::FxHashSet::default();
+                for &old_mod in keep {
+                    if let Some(name) = src_names.get(old_mod as usize) {
+                        let rel = name.replace('.', "/");
+                        kept_keys.insert(format!("{pkg}/lib/lean/{rel}.ilean"));
+                    }
+                }
+                for k in sec.keys() {
+                    if kept_keys.contains(k)
+                        && let Some(bytes) = sec.get(k)
+                    {
+                        merged_ileans.insert(k.to_owned(), bytes);
+                    }
+                }
+            } else if let Some(&old_mod) = keep.first()
+                && let Some(name) = src_names.get(old_mod as usize)
+                && let Some(first_key) = sec.keys().next()
+                && let Some(bytes) = sec.get(first_key)
+            {
+                let rel = name.replace('.', "/");
+                merged_ileans.insert(format!("{pkg}/lib/lean/{rel}.ilean"), bytes);
+            }
+        }
+        if let Some(pkg) = opts.pkg_name
             && let Ok((tb, _)) = p.section(SectionKind::LakeTraces)
             && let Some(recs) = crate::lake_traces::decode(tb)
         {
@@ -402,8 +438,17 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
             crate::records::proof_cache_record(entries),
         ));
     }
-    // spec 017 DEC-10 / DEC-13: `LakeTraces` is always the last section when present.
+    // spec 017 FR62 / DEC-10 / DEC-13: trailing sections outside `content_id` in exact
+    // `[Ilean, LakeTraces]` order (`LakeTraces` is always the last section when present).
     if opts.pkg_name.is_some() {
+        if !merged_ileans.is_empty() {
+            sections.push(write::Section {
+                kind: SectionKind::Ilean,
+                level: 0,
+                rows: merged_ileans.len() as u64,
+                bytes: crate::ilean::encode(&merged_ileans),
+            });
+        }
         let trace_bytes = if merged_traces.is_empty() {
             Vec::new()
         } else {
