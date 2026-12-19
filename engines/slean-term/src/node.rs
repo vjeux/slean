@@ -898,6 +898,33 @@ impl ExprNode {
         n
     }
 
+    /// [`ExprNode::build`] of a binder (a `Lam` or a `Pi`, one node in eight) from its raw node,
+    /// without a view in between.
+    #[inline(always)]
+    pub(crate) fn build_binder(raw: &ExprNode, env: &impl NodeEnv) -> ExprNode {
+        debug_assert!(matches!(raw.kind, ExprKind::Lam | ExprKind::Pi));
+        let (nt, nb) = (&env.e(ExprId(raw.b)), &env.e(ExprId(raw.c)));
+        let mut n = ExprNode {
+            kind: raw.kind,
+            bits: raw.binder_info() as u8,
+            a: raw.a,
+            b: raw.b,
+            c: raw.c,
+            lbr: nt.lbr.max(lbr_under(nb.lbr)),
+            ..ExprNode::default()
+        };
+        let flags = nt.flags() | nb.flags();
+        let sup = support_or(support_of(nt), support_under(support_of(nb)));
+        // As in `build`: the hash ignores binder names and binder infos.
+        let seed = if raw.kind == ExprKind::Lam {
+            SEED_LAM
+        } else {
+            SEED_PI
+        };
+        n.finish(hash::hash2(seed, nt.hash(), nb.hash()), flags, sup);
+        n
+    }
+
     /// [`ExprNode::build`] of an application (nine nodes in ten), without a view in between.
     #[inline(always)]
     pub(crate) fn build_app(f: ExprId, a: ExprId, env: &impl NodeEnv) -> ExprNode {

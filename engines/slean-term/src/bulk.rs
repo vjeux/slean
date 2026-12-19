@@ -464,6 +464,16 @@ impl Store {
                         continue;
                     }
                     ExprNode::build_app(ExprId(raw.a), ExprId(raw.b), &flat)
+                } else if matches!(raw.kind, ExprKind::Lam | ExprKind::Pi) {
+                    // A binder (one node in eight), the same way.
+                    if raw.b >= id || raw.c >= id {
+                        return Err(format!("expression {id} refers to a later expression"));
+                    }
+                    if READY && (left.waits_now(raw.b, ready) || left.waits_now(raw.c, ready)) {
+                        left.leave(id);
+                        continue;
+                    }
+                    ExprNode::build_binder(&raw, &flat)
                 } else {
                     let (kids, n) = kids_of(&raw, id)?;
                     if READY && kids[..n].iter().any(|&k| left.waits_now(k, ready)) {
