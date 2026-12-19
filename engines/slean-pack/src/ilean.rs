@@ -285,6 +285,78 @@ const ARR: u8 = 6;
 const OBJ: u8 = 7;
 /// An array of natural numbers only (the `.ilean` positions).
 const NATS: u8 = 8;
+/// An array of ranges only (a reference's usages): each four positions, and its parent
+/// declaration's name or none (`[l₁, c₁, l₂, c₂]`, `[l₁, c₁, l₂, c₂, "parent"]`). Each range: a flags
+/// byte ([`ONE_LINE`], [`PARENT`], [`SAME_PARENT`]), its first line as a difference from the range
+/// before's (zigzag), its first column, then its length when on one line, else its last line and
+/// column, and its parent's string when it has one other than the one before's.
+const RANGES: u8 = 9;
+/// A range on one line (`l₂ = l₁`, `c₂ ≥ c₁`).
+const ONE_LINE: u8 = 1;
+/// A range with its parent declaration's name.
+const PARENT: u8 = 2;
+/// Its parent is the last one an earlier range of the array had.
+const SAME_PARENT: u8 = 4;
+
+/// A range's four positions and its parent's string, when `n` is one ([`RANGES`]).
+fn range_of(n: &Node) -> Option<([u64; 4], Option<u32>)> {
+    let Node::Arr(a) = n else { return None };
+    let nat = |i: usize| match a.get(i)? {
+        Node::Nat(v) => Some(*v),
+        _ => None,
+    };
+    let four = [nat(0)?, nat(1)?, nat(2)?, nat(3)?];
+    match &a[4..] {
+        [] => Some((four, None)),
+        [Node::Str(p)] => Some((four, Some(*p))),
+        _ => None,
+    }
+}
+
+fn zigzag(d: u64) -> u64 {
+    let d = d as i64;
+    ((d << 1) ^ (d >> 63)) as u64
+}
+
+fn unzigzag(z: u64) -> u64 {
+    ((z >> 1) as i64 ^ -((z & 1) as i64)) as u64
+}
+
+/// The ranges of a [`RANGES`] array, each to `f` with its parent (string `i` of the section:
+/// `string(i)`).
+fn read_ranges<'a>(
+    r: &mut Reader<'_>,
+    string: impl Fn(usize) -> Option<&'a str>,
+    mut f: impl FnMut([u64; 4], Option<&'a str>) -> Option<()>,
+) -> Option<()> {
+    let n = r.varint()?;
+    let (mut line, mut parent) = (0u64, None);
+    for _ in 0..n {
+        let flags = r.byte()?;
+        if flags & !(ONE_LINE | PARENT | SAME_PARENT) != 0 {
+            return None;
+        }
+        let l1 = line.wrapping_add(unzigzag(r.varint()?));
+        let c1 = r.varint()?;
+        let (l2, c2) = if flags & ONE_LINE != 0 {
+            (l1, c1.checked_add(r.varint()?)?)
+        } else {
+            (r.varint()?, r.varint()?)
+        };
+        let p = match (flags & PARENT != 0, flags & SAME_PARENT != 0) {
+            (false, false) => None,
+            (true, false) => Some(string(usize::try_from(r.varint()?).ok()?)?),
+            (true, true) => Some(parent?),
+            (false, true) => return None,
+        };
+        if p.is_some() {
+            parent = p;
+        }
+        f([l1, c1, l2, c2], p)?;
+        line = l1;
+    }
+    Some(())
+}
 
 fn put_varint(out: &mut Vec<u8>, mut n: u64) {
     while n >= 0x80 {
@@ -503,6 +575,36 @@ fn encode_value(v: &Node, ids: &[u64], out: &mut Vec<u8>) {
                 }
             }
         }
+        Node::Arr(items) if !items.is_empty() && items.iter().all(|x| range_of(x).is_some()) => {
+            out.push(RANGES);
+            put_varint(out, items.len() as u64);
+            let (mut line, mut parent) = (0u64, None);
+            for x in items {
+                let (n, p) = range_of(x).expect("a range");
+                let one_line = n[2] == n[0] && n[3] >= n[1];
+                let same = p.is_some() && p == parent;
+                out.push(
+                    if one_line { ONE_LINE } else { 0 }
+                        | if p.is_some() { PARENT } else { 0 }
+                        | if same { SAME_PARENT } else { 0 },
+                );
+                put_varint(out, zigzag(n[0].wrapping_sub(line)));
+                put_varint(out, n[1]);
+                if one_line {
+                    put_varint(out, n[3] - n[1]);
+                } else {
+                    put_varint(out, n[2]);
+                    put_varint(out, n[3]);
+                }
+                if let Some(p) = p {
+                    if !same {
+                        put_varint(out, id(&p));
+                    }
+                    parent = Some(p);
+                }
+                line = n[0];
+            }
+        }
         Node::Arr(items) => {
             out.push(ARR);
             put_varint(out, items.len() as u64);
@@ -588,6 +690,34 @@ fn decode_value<S: Strings + ?Sized>(
             }
             out.push(b']');
         }
+        RANGES => {
+            out.push(b'[');
+            let mut first = true;
+            read_ranges(
+                r,
+                |i| strings.at(i),
+                |n, p| {
+                    if !first {
+                        out.push(b',');
+                    }
+                    first = false;
+                    out.push(b'[');
+                    for (i, v) in n.iter().enumerate() {
+                        if i > 0 {
+                            out.push(b',');
+                        }
+                        write_nat(*v, out);
+                    }
+                    if let Some(p) = p {
+                        out.push(b',');
+                        write_string(p, out);
+                    }
+                    out.push(b']');
+                    Some(())
+                },
+            )?;
+            out.push(b']');
+        }
         OBJ => {
             out.push(b'{');
             for i in 0..r.varint()? {
@@ -665,6 +795,27 @@ fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
             for _ in 0..n {
                 v.push(tree_value(r, strings)?);
             }
+            Tree::Arr(v)
+        }
+        RANGES => {
+            let mut v = Vec::new();
+            let at = |i: usize| {
+                let (at, len) = *strings.spans.get(i)?;
+                std::str::from_utf8(strings.bytes.get(at..at + len)?).ok()
+            };
+            read_ranges(r, at, |n, p| {
+                v.push(match p {
+                    None => Tree::Nats(n.to_vec()),
+                    Some(p) => Tree::Arr(vec![
+                        Tree::Nat(n[0]),
+                        Tree::Nat(n[1]),
+                        Tree::Nat(n[2]),
+                        Tree::Nat(n[3]),
+                        Tree::Str(p),
+                    ]),
+                });
+                Some(())
+            })?;
             Tree::Arr(v)
         }
         OBJ => {
@@ -1185,6 +1336,37 @@ mod tests {
     /// spec 017 FR62: every `.ilean` comes back from the section byte for byte: as a tree when its
     /// JSON is Lean's (the references' keys split into their two strings, every string kept once
     /// in the section), else as its bytes (a string escaped as Lean does not, bytes not JSON).
+    /// spec 017 FR62: a reference's usages are kept as ranges ([`RANGES`]): lines as differences
+    /// (down as well as up), one-line ranges as lengths, others with their last line and column,
+    /// a parent named once while the next ranges keep it, and ranges without one; each comes back
+    /// byte for byte, as a tree too.
+    #[test]
+    fn ranges_keep_lines_lengths_and_parents() {
+        let json = br#"{"references":{"{\"c\":{\"m\":\"M\",\"n\":\"x\"}}":{"definition":[9,0,9,1],"usages":[[12,4,12,9,"M.f"],[12,20,12,21,"M.f"],[3,0,5,2,"M.f"],[40,1,40,2],[41,0,41,7,"M.g"],[41,8,41,9,"M.f"]]}}}"#.to_vec();
+        let mut one = BTreeMap::new();
+        one.insert("lib/lean/M.ilean".to_string(), json.clone());
+        let bytes = encode(&one);
+        let s = open(&bytes).unwrap();
+        assert_eq!(s.entries["lib/lean/M.ilean"].0, 1, "its tree");
+        assert_eq!(s.get("lib/lean/M.ilean").unwrap(), json);
+        let (_, range) = &s.entries["lib/lean/M.ilean"];
+        assert!(s.bytes[range.clone()].contains(&RANGES));
+        let usages = match s.tree("lib/lean/M.ilean").unwrap() {
+            Tree::Obj(f) => match &f[0].1 {
+                Tree::Obj(refs) => match &refs[0].1 {
+                    Tree::Obj(info) => match &info[1].1 {
+                        Tree::Arr(u) => u.len(),
+                        _ => 0,
+                    },
+                    _ => 0,
+                },
+                _ => 0,
+            },
+            _ => 0,
+        };
+        assert_eq!(usages, 6);
+    }
+
     #[test]
     fn ileans_come_back_byte_for_byte() {
         let a = r#"{"decls":{"Lib.A.f":[1,4,1,5,1,0,1,25]},"directImports":[["Init",false,false,true]],"module":"Lib.A","references":{"{\"c\":{\"m\":\"Init.Prelude\",\"n\":\"Nat\"}}":{"definition":null,"usages":[[1,8,1,11],[2,3,2,6,"Lib.A.f"]]},"{\"f\":{\"i\":\"_uniq.12\",\"m\":\"Lib.A\"}}":{"definition":[3,1,3,2],"usages":[]},"{\"c\":{\"m\":\"Lib.A\",\"n\":\"we \\\"quote\\\"\"}}":{"definition":null,"usages":[[4,0,4,1]]}},"version":5}"#.as_bytes().to_vec();
