@@ -35,7 +35,7 @@ This spec replaces the fork with a **session**. Every module's run is a session 
 - **FR12 — Subprocesses only for what cannot be a session.** A module MUST run in a subprocess exactly when it needs subprocess-only state: a request that loads native code (`--load-dynlib`, `--plugin`, a `--setup` file naming plugins or dynamic libraries, a user module's native initializer that writes C globals, spec 011 FR32's foreign initializers), or that sets an option changing the process rather than the run (spec 031 FR66's declines). The conditions MUST be exactly FR13's and FR14's `subprocess-only` entries: no other request falls back.
 - **FR13 — Every global is classified, mechanically.** `cargo xtask global-state` MUST scan every Rust source file of `engines/` and `ports/` for every `static`, `static mut`, `OnceLock`, `LazyLock`, `OnceCell`, `thread_local!`, and global `Mutex`, `RwLock`, `Condvar`, `Atomic*` and `Cell`, and fail unless each one matches an entry of `specs/044-session-isolated-refs/global-state.tsv` classing it `immutable` (its value never changes after the pristine phase, or it is a cache whose every observable result is the same whatever ran before), `session-scoped` (it lives in the session: a `session_local!` item, or a Lean global cell under FR3) or `subprocess-only`, with a reason. An entry may class a family through one exact pattern (the IR-generated closed-term constants of a crate's `lean_globals.rs`), and an entry that matches nothing MUST fail too. `cargo xtask submit` MUST run it.
 - **FR14 — Every operating-system primitive is routed, mechanically.** The same gate MUST find every use of `std::env`, `std::io::{stdin, stdout, stderr}`, `std::process`, `std::fs` with a relative path, `libc::*`, `nix::*` and every non-Lean `extern "C"` declaration in `slean-rt-core`, `slean-rt` and `slean-init` (and any crate a session's run calls into for process state), and fail unless `specs/044-session-isolated-refs/os-surface.tsv` lists it as routed through the session (naming the session field it reads) or `subprocess-only`.
-- **FR15 — Shuffled sessions are byte-identical to fresh processes.** A gate MUST run Lean's test suite (`oracle lean-tests`, 4,557 tests) and Mathlib (8,713 modules) as sessions of one persistent multithreaded process, in at least two seeded shuffled orders with many sessions at once, and MUST find every output (standard output and error, diagnostics, `.olean`, `.ilean` and other build artifacts, exit codes) byte-identical to the same runs in fresh processes. Its focused tests MUST include two sessions writing one global cell and one global lock concurrently, each seeing only its own writes (Mathlib's `inLibraryRootMutex`, Aesop's `declaredRuleSetsRef`).
+- **FR15 — Shuffled sessions are byte-identical to fresh processes.** A gate MUST run Lean's test suite (`oracle lean-tests`, 4,557 tests) and Mathlib (8,713 modules) as sessions of one persistent multithreaded process, in at least two seeded shuffled orders with many sessions at once, and MUST find every output (standard output and error, diagnostics, `.olean`, `.ilean` and other build artifacts, exit codes) byte-identical to the same runs in fresh processes. The artifacts compared are the ones a build writes reproducibly: with `SLEAN_OLEAN=1`, `.olean`, `.olean.private`, `.olean.server`, `.ir`, `.ir.sig`, `.ilean` and `.c` (a `.slean` file differs between two fresh runs of one module), and each run gets an empty cache directory of its own (the proof-term cache a first run fills changes what a second one writes). Its focused tests MUST include two sessions writing one global cell and one global lock concurrently, each seeing only its own writes (Mathlib's `inLibraryRootMutex`, Aesop's `declaredRuleSetsRef`).
 - **FR16 — The win is measured end to end.** *(review)* The change that makes sessions the default MUST give before and after numbers from the same quiet machine for `lake build` of Batteries (`-j 16` and `-j 64`) and of Mathlib from source (`-j 64`): wall time, user CPU, system CPU, the whole process tree's `Pss_Anon`, and the number of live processes.
 
 ## Verification plan
@@ -43,15 +43,15 @@ This spec replaces the fork with a **session**. Every module's run is a session 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | TODO: `sessions_run_modules_without_forking`; `oracle lean-tests`; `oracle mathlib` | unit, corpus |
-| FR2 | TODO: `local_cells_take_the_plain_path`; `global_cells_carry_their_pristine_value` | unit |
-| FR3 | TODO: `two_sessions_write_one_global_cell` | unit |
+| FR2 | `local_cells_take_the_plain_path`; `global_cells_carry_their_pristine_value` | unit |
+| FR3 | `two_sessions_write_one_global_cell`; `session_locals_are_per_session` | unit |
 | FR4 | TODO: `tasks_inherit_their_session`; `pool_threads_unbind_after_a_task` | unit |
 | FR5 | TODO: `an_initializer_runs_once_per_session`; `a_session_without_the_module_sees_no_initializer_effect`; `kept_imports_restore_initializer_effects_per_session` | unit, integration |
 | FR6 | TODO: `two_sessions_lock_one_global_mutex` | unit |
 | FR7 | TODO: `concurrent_sessions_streams_do_not_interleave` | unit |
 | FR8 | TODO: `sessions_resolve_relative_paths_in_their_own_directory`; `sessions_read_their_own_environment` | unit |
 | FR9 | TODO: `heartbeats_and_cancellation_stay_in_their_session` | unit |
-| FR10 | TODO: `an_exit_ends_only_its_session`; `a_panic_ends_only_its_session` | unit |
+| FR10 | `a_panic_ends_only_its_session`; TODO: `an_exit_ends_only_its_session` | unit |
 | FR11 | TODO: `sessions_seed_their_own_generator` | unit |
 | FR12 | TODO: `native_plugins_run_in_a_subprocess`; `xtask global-state` | unit, CI |
 | FR13 | `xtask global-state`; `an_unclassified_static_fails_the_gate`; `a_stale_entry_fails_the_gate` | unit, CI |
@@ -90,6 +90,17 @@ vjeux, Dec 18, 2026, 13:11 PT (relayed by the coordinator) listed what belongs i
 - exits and panics (FR10);
 - the random generator (FR11);
 - a subprocess only for native plugins (FR12).
+
+### DEC-5 — What the fork hid
+
+The first prototype, which ran a worker's modules as sessions one after another (Dec 18), found each of these by a failing module of Mathlib's `Mathlib.Order` cone and fixed it:
+- the builtin keyed-declaration tables' parked entries, flushed into one session's copy only;
+- another session's kept import (spec 011 FR32), which holds that session's initializer registrations;
+- extension-index-keyed process bitsets (lazy and parallel import's marks), an extension index being each session's own;
+- threads a port spawns (parallel import's workers) running outside the session;
+- spec 011 FR30's registration positions (`DEFINED_BY`), which made a later session's own extensions "outside its closure", with empty states.
+
+Each was invisible while every module ran in a child forked from a process that had imported nothing. Then the cone's 2,162 modules built as sessions are byte-identical to fresh processes' (FR15's artifacts), with 298 s of system CPU against 1,085 s. The gates of FR13 to FR15 exist because a list of such state is never known to be complete.
 
 ## Open questions
 
