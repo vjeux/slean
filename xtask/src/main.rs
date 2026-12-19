@@ -21,6 +21,7 @@ mod env_check;
 mod export_diff;
 mod externs;
 mod fast_gate;
+mod global_state;
 mod glue_symbols;
 mod grammar_gen;
 mod grammar_gen_init;
@@ -127,6 +128,7 @@ fn usage() -> String {
         fast_gate::USAGE,
         post_merge::USAGE,
         perf_tests::USAGE,
+        global_state::USAGE,
         lake_archive_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
@@ -209,6 +211,7 @@ fn main() {
         Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
+        Some("global-state") => global_state::run(args),
         Some("core-modules") => core_modules::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
