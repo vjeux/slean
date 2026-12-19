@@ -390,6 +390,13 @@ pub fn app_line(buf: &[u8]) -> Option<(u64, u64, u64, usize)> {
 /// newline, with the position of that newline (so the line needs no separate scan).
 #[inline]
 pub fn fast_record(buf: &[u8], ar: &mut Arenas) -> Option<(FastRec, usize)> {
+    // Names (one line in 26) read in a window of bytes, as applications are.
+    if let Some(w) = buf.first_chunk::<NAME_WIN>()
+        && w[3] == b'n'
+        && let Some(r) = name_window(w, ar)
+    {
+        return Some(r);
+    }
     let mut c = C {
         s: buf,
         i: 0,
@@ -713,6 +720,59 @@ mod tests {
 /// digits each, with its newline, fits.
 const APP_WIN: usize = 96;
 
+/// Bytes [`name_window`] reads at once: a name line of two ids of up to 16 digits and a string
+/// of up to 25 bytes fits (with the eight bytes [`at`] reads at its end).
+const NAME_WIN: usize = 96;
+
+/// The name record at the start of `w`, `{"in":I,"str":{"pre":P,"str":"S"}}` or
+/// `{"in":I,"num":{"i":N,"pre":P}}` ending at a newline, read in a window as applications are:
+/// [`fast_record`]'s record and the position of the newline; `None` for anything else (a string
+/// with an escape, a longer one), which [`record`] then reads.
+#[inline(always)]
+fn name_window(w: &[u8; NAME_WIN], ar: &mut Arenas) -> Option<(FastRec, usize)> {
+    at(w, 0, lit(b"{\"in\":"))?;
+    let mut i = 6;
+    let id = window_num(w, &mut i)?;
+    if at(w, i, lit(b",\"str\":{")).is_some() {
+        at(w, i + 8, lit(b"\"pre\":"))?;
+        i += 14;
+        let pre = window_num(w, &mut i)?;
+        at(w, i, lit(b",\"str\":\""))?;
+        i += 8;
+        // The string up to its closing quote, without escapes or control characters.
+        let rest = &w[i..];
+        let q = memchr::memchr2(b'"', b'\\', rest)?;
+        if rest[q] != b'"' {
+            return None;
+        }
+        let body = &rest[..q];
+        if body.iter().any(|&c| c < 0x20) {
+            return None;
+        }
+        let s = std::str::from_utf8(body).ok()?;
+        i += q + 1;
+        at(w, i, lit(b"}}\n"))?;
+        let comp = Comp::Str(push_str(ar, s));
+        return Some((FastRec::Name { id, pre, comp }, i + 2));
+    }
+    at(w, i, lit(b",\"num\":{"))?;
+    at(w, i + 8, lit(b"\"i\":"))?;
+    i += 12;
+    let n = window_num(w, &mut i)?;
+    at(w, i, lit(b",\"pre\":"))?;
+    i += 7;
+    let pre = window_num(w, &mut i)?;
+    at(w, i, lit(b"}}\n"))?;
+    Some((
+        FastRec::Name {
+            id,
+            pre,
+            comp: Comp::Num(n),
+        },
+        i + 2,
+    ))
+}
+
 /// [`app_line`] on a window of [`APP_WIN`] bytes.
 #[inline(always)]
 fn app_window(w: &[u8; APP_WIN]) -> Option<(u64, u64, u64, usize)> {
@@ -946,6 +1006,65 @@ mod window_tests {
         assert_eq!(app_line(&padded(long)), None);
         let mut ar = Arenas::default();
         assert!(fast_record(&padded(long), &mut ar).is_some());
+    }
+}
+
+#[cfg(test)]
+mod name_window_tests {
+    use super::*;
+
+    /// spec 014 FR11: a name line read in a window of bytes gives the record the general fast
+    /// path gives (ids of each digit count, strings of each length, numeric components), and
+    /// nothing for a layout it does not read (an escape, a leading zero, a string too long for
+    /// the window), which the general fast path then reads alike.
+    #[test]
+    fn name_lines_read_in_a_window_agree() {
+        let mut lines = Vec::new();
+        for id in [1u64, 10, 4_273_914, 12_345_678, 123_456_789_012] {
+            for s in ["x", "Nat", "αβ", "_hyg", "a_very_long_component_name_x", ""] {
+                lines.push(format!(
+                    r#"{{"in":{id},"str":{{"pre":{},"str":"{s}"}}}}"#,
+                    id / 2
+                ));
+            }
+            for n in [0u64, 7, 123_456] {
+                lines.push(format!(
+                    r#"{{"in":{id},"num":{{"i":{n},"pre":{}}}}}"#,
+                    id / 3
+                ));
+            }
+        }
+        for line in [
+            r#"{"in":1,"str":{"pre":0,"str":"a"b"}}"#,
+            r#"{"in":01,"str":{"pre":0,"str":"x"}}"#,
+            r#"{"in":1,"num":{"pre":0,"i":1}}"#,
+            r#"{"in":1,"str":{"pre":0,"str":"x"}} "#,
+        ] {
+            lines.push(line.to_string());
+        }
+        for line in &lines {
+            let mut b = line.as_bytes().to_vec();
+            b.push(b'\n');
+            let mut padded = b.clone();
+            padded.resize(b.len() + NAME_WIN, b' ');
+            let (mut a1, mut a2) = (Arenas::default(), Arenas::default());
+            let window = name_window(padded.first_chunk().expect("window"), &mut a1);
+            let mut c = C {
+                s: &b,
+                i: 0,
+                nl: true,
+            };
+            let general = record(&mut c, &mut a2).map(|r| (r, c.i));
+            if window.is_some() {
+                assert_eq!(format!("{window:?}"), format!("{general:?}"), "{line}");
+                assert_eq!(a1.text, a2.text, "{line}");
+            }
+            assert_eq!(
+                format!("{:?}", fast_record(&padded, &mut Arenas::default())),
+                format!("{:?}", general),
+                "{line}"
+            );
+        }
     }
 }
 
