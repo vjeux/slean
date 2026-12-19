@@ -1786,7 +1786,22 @@ pub fn main_core(
     lean_types::lean::meta::tactic::simp::types::State,
 )> {
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
-        with_catching_runtime_ex(sm, |sm| st::simp(sm, e))
+        with_catching_runtime_ex(sm, |sm| {
+            use crate::meta::whnf_shadow::simp_native;
+            if !simp_native::shadow_enabled() {
+                // The native engine answers when it runs the call to the end (spec 027 FR21).
+                if let Some(p) = simp_native::promote(sm, &e) {
+                    return simp_native::apply(sm, p);
+                }
+                return st::simp(sm, e);
+            }
+            let before = simp_native::Before::of(sm);
+            let t0 = std::time::Instant::now();
+            let r = st::simp(sm, e.clone())?;
+            let obj_ns = t0.elapsed().as_nanos() as u64;
+            simp_native::shadow(sm, &e, before, &r, obj_ns);
+            Ok(r)
+        })
     })?;
     record_simp_uses(m, &s)?;
     Ok((r, s))
