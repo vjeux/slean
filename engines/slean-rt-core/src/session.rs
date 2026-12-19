@@ -31,11 +31,6 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 static TRACKING: AtomicBool = AtomicBool::new(false);
 /// The cells created while [`TRACKING`], one reference held to each ([`note_pristine`]).
 static PRISTINE: Mutex<Vec<usize>> = Mutex::new(Vec::new());
-/// How many bindings of a session exist (on threads, in running tasks): while there are none,
-/// tasks carry no session and their runs bind none ([`task_created`], [`task_enter`]).
-static LIVE: AtomicUsize = AtomicUsize::new(0);
-/// How many tasks carry a session ([`TASKS`]).
-static TASK_COUNT: AtomicUsize = AtomicUsize::new(0);
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// How many sessions were freed.
 static FREED: AtomicU64 = AtomicU64::new(0);
@@ -43,10 +38,14 @@ static FREED: AtomicU64 = AtomicU64::new(0);
 /// spec 044 OQ2: how many sessions were made and how many freed (a session's cells go with it),
 /// and how many tasks carry a session: what a long-lived process keeps of the sessions it ran.
 pub fn census() -> (u64, u64, usize) {
+    let tasks = TASKS
+        .iter()
+        .map(|m| lock(m).as_ref().map_or(0, HashMap::len))
+        .sum();
     (
         NEXT_ID.load(Ordering::Relaxed) - 1,
         FREED.load(Ordering::Relaxed),
-        TASK_COUNT.load(Ordering::Relaxed),
+        tasks,
     )
 }
 
@@ -320,19 +319,13 @@ pub(crate) struct Bound(Option<Arc<Session>>);
 
 impl Bound {
     fn new(s: Option<Arc<Session>>) -> Bound {
-        if s.is_some() {
-            LIVE.fetch_add(1, Ordering::Relaxed);
-        }
         Bound(CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s)))
     }
 }
 
 impl Drop for Bound {
     fn drop(&mut self) {
-        let mine = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), self.0.take()));
-        if mine.is_some() {
-            LIVE.fetch_sub(1, Ordering::Relaxed);
-        }
+        CURRENT.with(|c| *c.borrow_mut() = self.0.take());
     }
 }
 
@@ -405,13 +398,27 @@ pub(crate) fn exit_if_bound(code: i32) {
     }
 }
 
-/// spec 044 FR4: the sessions of the tasks created while one was bound, by the task's address.
-static TASKS: Mutex<Option<HashMap<usize, Arc<Session>>>> = Mutex::new(None);
+/// spec 044 FR4: the sessions of the tasks created while one was bound, by the task's address, in
+/// shards ([`shard`]), so that the task manager's threads creating, entering and finishing the
+/// tasks of a worker's many sessions at once seldom wait on one another (one lock was every task's,
+/// with a worker's 64 sessions running on its threads).
+static TASKS: [Mutex<Option<HashMap<usize, Arc<Session>>>>; SHARDS] =
+    [const { Mutex::new(None) }; SHARDS];
 
-/// A task was created on this thread: it carries the session bound here, if any.
+/// How many shards [`TASKS`] has.
+const SHARDS: usize = 64;
+
+/// The shard of [`TASKS`] that holds the task at address `task` (a small object, 8-byte aligned:
+/// the bits above spread the tasks).
+fn shard(task: usize) -> &'static Mutex<Option<HashMap<usize, Arc<Session>>>> {
+    &TASKS[(task >> 3) % SHARDS]
+}
+
+/// A task was created on this thread: it carries the session bound here, if any. Only a process
+/// that runs sessions looks (spec 044: no shared counter's cache line moves with each task).
 #[inline(always)]
 pub(crate) fn task_created(task: usize) {
-    if LIVE.load(Ordering::Relaxed) != 0 {
+    if ENABLED.load(Ordering::Relaxed) {
         task_created_slow(task);
     }
 }
@@ -420,15 +427,12 @@ pub(crate) fn task_created(task: usize) {
 fn task_created_slow(task: usize) {
     if let Some(s) = current() {
         *lock(&s.tasks) += 1;
-        let old = lock(&TASKS)
+        let old = lock(shard(task))
             .get_or_insert_with(HashMap::new)
             .insert(task, s);
-        match old {
-            // the leftover of a task freed without notice at the same address
-            Some(old) => old.task_done(),
-            None => {
-                TASK_COUNT.fetch_add(1, Ordering::Relaxed);
-            }
+        // the leftover of a task freed without notice at the same address
+        if let Some(old) = old {
+            old.task_done();
         }
     }
 }
@@ -445,13 +449,15 @@ impl Session {
 }
 
 /// The task's closure is about to run on this thread: binds the task's session, or none, until
-/// the returned binding is dropped; `None` (nothing to bind or undo) while no task carries a
-/// session and none is bound here.
+/// the returned binding is dropped; `None` (nothing to bind or undo) in a process that runs no
+/// sessions.
 pub(crate) fn task_enter(task: usize) -> Option<Bound> {
-    if TASK_COUNT.load(Ordering::Relaxed) == 0 && CURRENT.with(|c| c.borrow().is_none()) {
+    if !ENABLED.load(Ordering::Relaxed) {
         return None;
     }
-    let s = lock(&TASKS).as_ref().and_then(|m| m.get(&task).cloned());
+    let s = lock(shard(task))
+        .as_ref()
+        .and_then(|m| m.get(&task).cloned());
     // spec 044 FR3: a thread that last ran another session's work drops what it keeps for itself
     // (its caches, keyed by the objects of that session's run) before running this one's
     if let Some(s) = &s {
@@ -483,16 +489,15 @@ pub fn on_session_switch(hooks: Vec<fn()>) {
 /// The task is resolved or freed: it carries its session no more.
 #[inline(always)]
 pub(crate) fn task_finished(task: usize) {
-    if TASK_COUNT.load(Ordering::Relaxed) != 0 {
+    if ENABLED.load(Ordering::Relaxed) {
         task_finished_slow(task);
     }
 }
 
 #[cold]
 fn task_finished_slow(task: usize) {
-    let s = lock(&TASKS).as_mut().and_then(|m| m.remove(&task));
+    let s = lock(shard(task)).as_mut().and_then(|m| m.remove(&task));
     if let Some(s) = s {
-        TASK_COUNT.fetch_sub(1, Ordering::Relaxed);
         s.task_done();
     }
 }
