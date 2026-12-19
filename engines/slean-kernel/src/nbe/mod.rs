@@ -330,28 +330,40 @@ impl ConstOrders {
     /// Fills the table in id order (a node's children have lower ids): one sequential pass,
     /// run beside the workers, so that their lookups mostly find the entry.
     pub fn fill(&self, store: &Frozen, env: &crate::env::Env) {
+        // Read straight from the store's block when it has one.
+        let exprs = store.expr_table();
+        match exprs.flat() {
+            Some(flat) => self.fill_from(|e| flat.get(e), env),
+            None => self.fill_from(|e| exprs.get(e), env),
+        }
+    }
+
+    /// [`ConstOrders::fill`] with the nodes `node` reads. An entry a worker filled meanwhile
+    /// ([`ConstOrders::of`]) is written again with the same order.
+    #[inline(always)]
+    fn fill_from<'a>(&self, node: impl Fn(ExprId) -> &'a ExprNode, env: &crate::env::Env) {
         use std::sync::atomic::Ordering::Relaxed;
         let t = &self.table;
         let order = |c: NameId| env.get(c).map_or(u32::MAX, |c| c.order.saturating_add(1));
         let get = |x: ExprId| t.get(x.0 as usize).map_or(u32::MAX, |a| a.load(Relaxed));
-        // Read straight from the store's block when it has one. An entry a worker filled
-        // meanwhile ([`ConstOrders::of`]) is written again with the same order.
-        let exprs = store.expr_table();
         for (i, slot) in t.iter().enumerate() {
-            let node = exprs.get(ExprId(i as u32));
-            if node.is_hole() {
-                continue;
-            }
-            let m = match node.view() {
-                ExprView::Const(c, _) => order(c),
-                ExprView::App(f, a) => get(f).max(get(a)),
-                ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => get(ty).max(get(b)),
-                ExprView::Let(_, ty, v, b, _) => get(ty).max(get(v)).max(get(b)),
-                ExprView::Proj(s, _, y) => order(s).max(get(y)),
-                ExprView::MData(_, y) => get(y),
-                ExprView::NatSmall(_) | ExprView::NatBig(_) => order(self.nat),
-                ExprView::Str(_) => order(self.string),
-                _ => 1,
+            let node = node(ExprId(i as u32));
+            // Applications and binders (nine nodes in ten) read their children off the node.
+            let m = match node.kind() {
+                ExprKind::App => get(node.app_fn()).max(get(node.app_arg())),
+                ExprKind::Lam | ExprKind::Pi => {
+                    get(node.binder_type()).max(get(node.binder_body()))
+                }
+                _ if node.is_hole() => continue,
+                _ => match node.view() {
+                    ExprView::Const(c, _) => order(c),
+                    ExprView::Let(_, ty, v, b, _) => get(ty).max(get(v)).max(get(b)),
+                    ExprView::Proj(s, _, y) => order(s).max(get(y)),
+                    ExprView::MData(_, y) => get(y),
+                    ExprView::NatSmall(_) | ExprView::NatBig(_) => order(self.nat),
+                    ExprView::Str(_) => order(self.string),
+                    _ => 1,
+                },
             };
             // Children come first in id order, so none is unfilled (0) here.
             slot.store(m.max(1), Relaxed);
