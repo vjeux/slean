@@ -483,20 +483,20 @@ pub fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
     unsafe { lean_io_result_mk_error(lean_mk_io_user_error(crate::string::mk_string(msg))) }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_result_show_error(r: b_lean_obj_arg) {
-    // SAFETY: O1, O2: the borrowed error result's error gets the reference `IO.Error.toString`
-    // takes; its string result is read, then released.
-    unsafe {
-        let err = lean_io_result_get_error(r);
-        lean_inc(err);
-        let s = lean_io_error_to_string(err);
-        let mut msg = b"uncaught exception: ".to_vec();
-        msg.extend_from_slice(lean_string_bytes(s));
-        msg.push(b'\n');
-        crate::object::cerr(&msg);
-        lean_dec(s);
-    }
+#[abi(frame)]
+pub fn lean_io_result_show_error(r: Borrowed<'_>) {
+    // `EStateM.Result.error`'s error (field 0), shown by `IO.Error.toString`
+    let s = io_error_to_string(r.field(0).to_owned());
+    let mut msg = b"uncaught exception: ".to_vec();
+    msg.extend_from_slice(s.borrow().str_bytes().expect("a String"));
+    msg.push(b'\n');
+    crate::object::cerr(&msg);
+}
+
+/// `IO.Error.toString e` (Init's, exported).
+fn io_error_to_string(e: Owned) -> Owned {
+    // SAFETY: an owned `IO.Error` passed on owned; the string result is owned.
+    unsafe { Owned::from_raw(lean_io_error_to_string(e.into_raw())) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -540,7 +540,14 @@ thread_local! {
     static CUR_STREAMS: RefCell<[Option<usize>; 3]> = const { RefCell::new([None, None, None]) };
 }
 
-fn get_stream(i: usize) -> lean_obj_res {
+/// The current stream `i` (0 stdin, 1 stdout, 2 stderr) of this thread: the one it set, else its
+/// session's, else the process's (null before the runtime's initialization).
+fn get_stream(i: usize) -> Owned {
+    // SAFETY: the raw stream's reference is the caller's.
+    unsafe { Owned::from_raw(get_stream_raw(i)) }
+}
+
+fn get_stream_raw(i: usize) -> lean_obj_res {
     // SAFETY: IO1: the defaults are read-only after initialization (null before it: then the
     // result is null); a thread's own stream (set by `get_set_stream`) is kept alive by the
     // reference its slot owns; the caller gets a new one.
@@ -601,44 +608,47 @@ unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_get_stdin() -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_get_stdin() -> Owned {
     get_stream(0)
 }
-#[abi]
-pub unsafe extern "C-unwind" fn lean_get_stdout() -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_get_stdout() -> Owned {
     get_stream(1)
 }
-#[abi]
-pub unsafe extern "C-unwind" fn lean_get_stderr() -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_get_stderr() -> Owned {
     get_stream(2)
 }
-#[abi]
-pub unsafe extern "C-unwind" fn lean_get_set_stdin(h: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the owned stream passes on owned.
-    unsafe { get_set_stream(0, h) }
+#[abi(frame)]
+pub fn lean_get_set_stdin(h: Owned) -> Owned {
+    set_stream(0, h)
 }
-#[abi]
-pub unsafe extern "C-unwind" fn lean_get_set_stdout(h: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the owned stream passes on owned.
-    unsafe { get_set_stream(1, h) }
+#[abi(frame)]
+pub fn lean_get_set_stdout(h: Owned) -> Owned {
+    set_stream(1, h)
 }
-#[abi]
-pub unsafe extern "C-unwind" fn lean_get_set_stderr(h: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the owned stream passes on owned.
-    unsafe { get_set_stream(2, h) }
+#[abi(frame)]
+pub fn lean_get_set_stderr(h: Owned) -> Owned {
+    set_stream(2, h)
 }
 
-/// Prints `s` and a newline on Lean's current stderr stream (consumes `s`): `IO.eprintln s`
-/// (Init/System/IO.lean: `getStderr`, then its `putStr` of `s.push '\n'`), here rather than through
-/// Init's exported `eprintlnAux` so that the runtime needs no `Init` to print (spec 010 FR12). When
-/// the runtime's streams are not set up (a unit test linked without `Init`), the process's stderr.
+/// This thread's stream `i` set to `h` ([`get_set_stream`]): the one it replaces.
+fn set_stream(i: usize, h: Owned) -> Owned {
+    // SAFETY: the owned stream passes on owned; the replaced one's reference is the caller's.
+    unsafe { Owned::from_raw(get_set_stream(i, h.into_raw())) }
+}
+
 /// The string `s` and a newline written to the current standard error stream ([`io_eprintln`]).
 pub fn eprintln(s: Owned) {
     // SAFETY: an owned string, passed on owned.
     unsafe { io_eprintln(s.into_raw()) }
 }
 
+/// Prints `s` and a newline on Lean's current stderr stream (consumes `s`): `IO.eprintln s`
+/// (Init/System/IO.lean: `getStderr`, then its `putStr` of `s.push '\n'`), here rather than through
+/// Init's exported `eprintlnAux` so that the runtime needs no `Init` to print (spec 010 FR12). When
+/// the runtime's streams are not set up (a unit test linked without `Init`), the process's stderr.
 pub unsafe fn io_eprintln(s: lean_obj_arg) {
     // `IO.FS.Stream.putStr`'s field: flush, read, write, getLine, putStr, isTty.
     const PUT_STR: u32 = 4;
@@ -653,7 +663,7 @@ pub unsafe fn io_eprintln(s: lean_obj_arg) {
         line.extend_from_slice(std::slice::from_raw_parts(lean_string_cstr(s), n));
         line.push(b'\n');
         lean_dec(s);
-        let out = get_stream(2);
+        let out = get_stream_raw(2);
         if out.is_null() {
             crate::object::raw_stderr(&line);
             return;
@@ -1381,26 +1391,19 @@ pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
 }
 
 /// `timeit {α : Type} (msg : @& String) (fn : IO α) : IO α`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_timeit(
-    msg: b_lean_obj_arg,
-    f: lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: O2: the owned action is applied once; the borrowed message is only read; the
-    // printed line is a fresh string passed on owned.
-    unsafe {
-        let start = steady_now();
-        let r = lean_apply_1(f, lean_io_mk_world());
-        let diff = (steady_now() - start).as_secs_f64();
-        let m = String::from_utf8_lossy(lean_string_bytes(msg));
-        let s = if diff < 1.0 {
-            format!("{} {}ms", m, fmt_g3(diff * 1000.0))
-        } else {
-            format!("{} {}s", m, fmt_g3(diff))
-        };
-        io_eprintln(crate::string::mk_string(&s));
-        r
-    }
+#[abi(frame)]
+pub fn lean_io_timeit(msg: Borrowed<'_>, f: Owned) -> Owned {
+    let start = steady_now();
+    let r = f.apply_unit();
+    let diff = (steady_now() - start).as_secs_f64();
+    let m = String::from_utf8_lossy(msg.str_bytes().expect("a String"));
+    let line = if diff < 1.0 {
+        format!("{} {}ms", m, fmt_g3(diff * 1000.0))
+    } else {
+        format!("{} {}s", m, fmt_g3(diff))
+    };
+    eprintln(Owned::string(line.as_bytes()));
+    r
 }
 
 /// C++ `ostream << setprecision(3) << x` (`%.3g` without trailing zeros).
@@ -2280,50 +2283,27 @@ mod init_for_tests {
 
 /// `allocprof {α : Type} (msg : @& String) (fn : IO α) : IO α`: allocation statistics are not
 /// collected (as in Lean's release builds, without `LEAN_RUNTIME_STATS`).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_allocprof(
-    msg: b_lean_obj_arg,
-    f: lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: O2: the owned action is applied once; the borrowed message's bytes are copied into
-    // a fresh string passed on owned.
-    unsafe {
-        let res = lean_apply_1(f, lean_io_mk_world());
-        let mut out = lean_string_bytes(msg).to_vec();
-        out.extend_from_slice(b"\nAllocation profiling data is not available, compile lean using `-D RUNTIME_STATS=ON`\n");
-        io_eprintln(crate::string::mk_string_from_bytes(&out));
-        res
-    }
+#[abi(frame)]
+pub fn lean_io_allocprof(msg: Borrowed<'_>, f: Owned) -> Owned {
+    let res = f.apply_unit();
+    let mut out = msg.str_bytes().expect("a String").to_vec();
+    out.extend_from_slice(
+        b"\nAllocation profiling data is not available, compile lean using `-D RUNTIME_STATS=ON`\n",
+    );
+    eprintln(Owned::string(&out));
+    res
 }
 
 /// `ByteSlice` equality: `{ byteArray, start, stop }` views compared bytewise.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_byteslice_beq(a: b_lean_obj_arg, b: b_lean_obj_arg) -> u8 {
-    // SAFETY: O1: two borrowed `ByteSlice`s (a byte array and two small `Nat` bounds within it,
-    // the structure's invariant), compared over their `na` bytes.
-    unsafe {
-        if a == b {
-            return 1;
-        }
-        let view = |s: b_lean_obj_arg| {
-            let arr = lean_ctor_get(s, 0);
-            let (start, end) = (
-                lean_unbox(lean_ctor_get(s, 1)),
-                lean_unbox(lean_ctor_get(s, 2)),
-            );
-            (arr, start, end - start)
-        };
-        let ((xa, sa, na), (xb, sb, nb)) = (view(a), view(b));
-        if na != nb {
-            return 0;
-        }
-        if na == 0 {
-            return 1;
-        }
-        let pa = core::slice::from_raw_parts(lean_sarray_cptr(xa).add(sa), na);
-        let pb = core::slice::from_raw_parts(lean_sarray_cptr(xb).add(sb), na);
-        (pa == pb) as u8
-    }
+#[abi(frame)]
+pub fn lean_byteslice_beq(a: Borrowed<'_>, b: Borrowed<'_>) -> u8 {
+    (byte_slice(a) == byte_slice(b)) as u8
+}
+
+/// A `ByteSlice`'s bytes (its array's from `start` to `stop`).
+fn byte_slice(s: Borrowed<'_>) -> &[u8] {
+    let bytes = s.field(0).byte_array_bytes().expect("a ByteArray");
+    &bytes[s.field(1).unbox()..s.field(2).unbox()]
 }
 
 /// `IO.Runtime.deepCopy`'s copy of `o` (`lean_runtime_deep_copy`, Lean v4.37's io.cpp): a fresh

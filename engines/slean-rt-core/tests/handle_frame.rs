@@ -9,6 +9,14 @@ use slean_rt_core::lean::*;
 
 mod frame_stubs;
 
+/// The runtime initialized (its handle class and standard streams), once, the other tests waiting
+/// for it.
+fn init() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    // SAFETY: the runtime's initialization, once per process.
+    ONCE.call_once(|| unsafe { slean_rt_core::init::lean_initialize_runtime_module() });
+}
+
 /// A fresh Lean string of `s`.
 fn s(s: &str) -> *mut lean_object {
     slean_rt_core::string::mk_string(s)
@@ -52,8 +60,7 @@ unsafe fn value(r: *mut lean_object) -> *mut lean_object {
 /// too), the file cut at the position, and an exclusive lock held against another handle's try.
 #[test]
 fn handles_read_write_lock_and_truncate() {
-    // SAFETY: once per process (idempotent): the handle class registered.
-    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    init();
     let path = std::env::temp_dir().join(format!("slean-io-frame-handle-{}", std::process::id()));
     // SAFETY: the entries' Lean signatures: borrowed handles, strings and byte arrays, owned
     // results.
@@ -101,4 +108,41 @@ fn handles_read_write_lock_and_truncate() {
         }
     }
     std::fs::remove_file(&path).unwrap();
+}
+
+/// spec 003 FR19: the standard streams over the frame: each is set up, a thread's own replaces it
+/// (the replaced one returned) until set back.
+#[test]
+fn standard_streams_are_read_and_set() {
+    init();
+    // SAFETY: the entries' Lean signatures: owned streams in and out.
+    unsafe {
+        let out = lean_get_stdout();
+        assert!(!out.is_null());
+        let mine = lean_alloc_ctor(0, 0, 1);
+        lean_inc(mine);
+        let old = lean_get_set_stdout(mine);
+        assert_eq!(old, out, "the default replaced");
+        let now = lean_get_stdout();
+        assert_eq!(now, mine);
+        lean_dec(now);
+        let back = lean_get_set_stdout(old);
+        assert_eq!(back, mine, "this thread's own replaced");
+        let again = lean_get_stdout();
+        assert_eq!(again, out);
+        for o in [out, back, again, mine] {
+            lean_dec(o);
+        }
+        for (get, i) in [
+            (
+                lean_get_stdin as unsafe extern "C-unwind" fn() -> *mut lean_object,
+                0,
+            ),
+            (lean_get_stderr, 2),
+        ] {
+            let st = get();
+            assert!(!st.is_null(), "stream {i}");
+            lean_dec(st);
+        }
+    }
 }

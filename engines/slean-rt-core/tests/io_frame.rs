@@ -329,6 +329,43 @@ fn debugging_helpers_return_their_continuations_value() {
     }
 }
 
+/// A fresh `ByteSlice` of `b`'s bytes from `start` to `stop`.
+fn byte_slice(b: &[u8], start: usize, stop: usize) -> *mut lean_object {
+    // SAFETY: a fresh byte array of `b`'s bytes, and a fresh structure of it and two small `Nat`s.
+    unsafe {
+        let a = lean_alloc_sarray(1, b.len(), b.len());
+        core::ptr::copy_nonoverlapping(b.as_ptr(), lean_sarray_cptr(a), b.len());
+        let s = lean_alloc_ctor(0, 3, 0);
+        lean_ctor_set(s, 0, a);
+        lean_ctor_set(s, 1, lean_box(start));
+        lean_ctor_set(s, 2, lean_box(stop));
+        s
+    }
+}
+
+/// spec 003 FR19: `timeit` and `allocprof` return their action's result (printing their line),
+/// `ByteSlice`s compare by the bytes they view, and an uncaught error is shown.
+#[test]
+fn timing_byte_slices_and_errors_answer() {
+    // SAFETY: the entries' Lean signatures: borrowed strings and slices, owned actions and results.
+    unsafe {
+        let msg = s("took");
+        assert_eq!(lean_io_timeit(msg, forty_two()), lean_box(42));
+        assert_eq!(lean_io_allocprof(msg, forty_two()), lean_box(42));
+        let (a, b) = (byte_slice(b"xxabcx", 2, 5), byte_slice(b"abc", 0, 3));
+        assert_eq!(lean_byteslice_beq(a, b), 1);
+        let (c, d) = (byte_slice(b"abd", 0, 3), byte_slice(b"abc", 0, 2));
+        assert_eq!(lean_byteslice_beq(a, c), 0);
+        assert_eq!(lean_byteslice_beq(a, d), 0, "shorter");
+        assert_eq!(lean_byteslice_beq(d, d), 1);
+        let e = lean_io_result_mk_error(frame_stubs::lean_mk_io_user_error(s("boom")));
+        lean_io_result_show_error(e);
+        for o in [msg, a, b, c, d, e] {
+            lean_dec(o);
+        }
+    }
+}
+
 /// spec 003 FR19: libuv's system entries (`Std.Internal.UV.System`) over the frame: ids, CPUs, names,
 /// the environment, the current directory, random bytes in a resolved promise, resource usage.
 #[test]
