@@ -1241,7 +1241,6 @@ slean-lean	meta::whnf_memo::min_cost	MIN	once	TODO
 slean-lean	meta::whnf_shadow	DEPTH	thread-local	TODO	
 slean-lean	meta::whnf_shadow	STATS	lock	TODO	
 slean-lean	meta::whnf_shadow::core_enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("whnf-core-shadow""): read once from the process environment
-slean-lean	meta::whnf_shadow::defeq_enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("defeq-shadow""): read once from the process environment
 slean-lean	meta::whnf_shadow::enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("whnf-shadow""): read once from the process environment
 slean-lean	meta::whnf_shadow::samples_enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("whnf-shadow-samples""): read once from the process environment
 slean-lean	meta::whnf_shadow::with_stats	HOOKED	once	TODO	

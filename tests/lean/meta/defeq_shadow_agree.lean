@@ -225,7 +225,7 @@ def check (name : String) (text : String) (dbg : String) : IO Unit := do
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
-  check "Agree.lean" src "defeq-shadow"
-  check "AgreeMeta.lean" srcMeta "defeq-shadow,whnf-shadow"
-  check "AgreeNames.lean" srcNames "defeq-shadow,defeq-shadow-names"
-  check "AgreeNamesMeta.lean" srcNamesMeta "defeq-shadow,defeq-shadow-names"
+  check "Agree.lean" src "defeq-native-stats"
+  check "AgreeMeta.lean" srcMeta "defeq-native-stats,whnf-shadow"
+  check "AgreeNames.lean" srcNames "defeq-native-stats"
+  check "AgreeNamesMeta.lean" srcNamesMeta "defeq-native-stats"

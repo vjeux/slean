@@ -12,7 +12,7 @@ use crate::defeq::{
     is_expr_def_eq_aux,
 };
 use crate::{ArenaCtx, beta_rev, decline, inst};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
 
@@ -628,7 +628,8 @@ fn assign_to_const_fun<C: ArenaCtx>(
 }
 
 /// `mkLambdaFVarsWithLetDeps xs v`: `fun xs => v`, eta-reduced at each binder (`etaReduce :=
-/// true`), binder types head-beta reduced. `let` variables between the `xs` decline.
+/// true`, `usedLetOnly := true`), binder types head-beta reduced, including any transitive
+/// dependent `let` declarations between `xs[0]` and `xs[last]`.
 fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     xs: &[ExprId],
@@ -637,29 +638,100 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
     if xs.is_empty() {
         return Ok(v);
     }
-    if xs.len() > 1 && C::let_decls_between(chk, xs[0], xs[xs.len() - 1]) {
-        return decline("mkLambdaFVarsWithLetDeps: let declarations between the variables");
-    }
-    let mut decls = Vec::with_capacity(xs.len());
-    for &x in xs {
+    let owned: Vec<ExprId>;
+    let ys: &[ExprId] = if xs.len() > 1 && C::let_decls_between(chk, xs[0], xs[xs.len() - 1]) {
+        let Some(slice) = C::lctx_slice_between(chk, xs[0], xs[xs.len() - 1]) else {
+            return decline("mkLambdaFVarsWithLetDeps: let declarations between the variables");
+        };
+        let mut s: FxHashSet<ExprId> = xs.iter().copied().collect();
+        // `collectLetDepsAux`: walk backwards from `stop` down to `start + 1`.
+        let pos_of: FxHashMap<ExprId, usize> =
+            slice.iter().enumerate().map(|(i, &e)| (e, i)).collect();
+        for &cur in slice.iter().skip(1).rev() {
+            if !s.contains(&cur) {
+                continue;
+            }
+            let Some(d) = chk.local_decl(cur) else {
+                continue;
+            };
+            let walk_val = d.value.filter(|_| !C::is_nondep_let(chk, cur));
+            let mut walk = |root: ExprId| {
+                let root = inst(chk, root);
+                let mut seen = FxHashSet::default();
+                let mut st = vec![root];
+                while let Some(e) = st.pop() {
+                    if !chk.st.expr(e).has_fvar() || !seen.insert(e) {
+                        continue;
+                    }
+                    match chk.st.expr_view(e) {
+                        ExprView::FVar(_) => {
+                            if let Some(&p) = pos_of.get(&e)
+                                && p > 0
+                                && chk.local_decl(e).is_some_and(|ld| ld.value.is_some())
+                                && !C::is_nondep_let(chk, e)
+                            {
+                                s.insert(e);
+                            }
+                        }
+                        ExprView::App(f, a) => {
+                            st.push(a);
+                            st.push(f);
+                        }
+                        ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                            st.push(b);
+                            st.push(t);
+                        }
+                        ExprView::Let(_, t, val, b, _) => {
+                            st.push(b);
+                            st.push(val);
+                            st.push(t);
+                        }
+                        ExprView::MData(_, b) | ExprView::Proj(_, _, b) => st.push(b),
+                        _ => {}
+                    }
+                }
+            };
+            walk(d.ty);
+            if let Some(val) = walk_val {
+                walk(val);
+            }
+        }
+        owned = slice.into_iter().filter(|e| s.contains(e)).collect();
+        &owned
+    } else {
+        xs
+    };
+    let mut decls = Vec::with_capacity(ys.len());
+    for &x in ys {
         let Some(d) = chk.local_decl(x) else {
             return decline("mkLambdaFVars: an unknown free variable");
         };
-        if d.value.is_some() {
-            return decline("mkLambdaFVars: a let variable");
-        }
         decls.push(d);
     }
-    // `elimMVarDeps xs v`: instantiate assigned mvars and eliminate any unassigned mvar whose
-    // local context overlaps `xs` (MetavarContext.lean's `MkBinding.elimMVar`).
-    let v = elim_mvar_deps(chk, xs, v)?;
-    let mut e = chk.abstract_fvars(v, xs);
-    for i in (0..xs.len()).rev() {
+    // `elimMVarDeps ys v`: instantiate assigned mvars and eliminate any unassigned mvar whose
+    // local context overlaps `ys` (MetavarContext.lean's `MkBinding.elimMVar`).
+    let v = elim_mvar_deps(chk, ys, v)?;
+    let mut e = chk.abstract_fvars(v, ys);
+    for i in (0..ys.len()).rev() {
         let d = &decls[i];
         let ty = head_beta(chk, d.ty);
-        // `abstractRange xs i type` runs `elimMVarDeps` on the binder type too.
-        let ty = elim_mvar_deps(chk, &xs[..i], ty)?;
-        let ty = chk.abstract_fvars(ty, &xs[..i]);
+        // `abstractRange ys i type` runs `elimMVarDeps` on the binder type too.
+        let ty = elim_mvar_deps(chk, &ys[..i], ty)?;
+        let ty = chk.abstract_fvars(ty, &ys[..i]);
+        if let Some(val) = d.value
+            && !C::is_nondep_let(chk, ys[i])
+        {
+            // `usedLetOnly := true` (dependent `let` only; `have` / `nondep` abstracts as `lam`):
+            if !has_loose_bvar(chk, e, 0) {
+                e = lower_loose_bvars(chk, e);
+                continue;
+            }
+            let val = head_beta(chk, val);
+            let val = elim_mvar_deps(chk, &ys[..i], val)?;
+            let val = chk.abstract_fvars(val, &ys[..i]);
+            e = chk.st.mk_let(d.name, ty, val, e, false);
+            continue;
+        }
         // `mkLambda'`: `fun x => f x` with `x` not in `f` is `f`.
         if let ExprView::App(f, a) = chk.st.expr_view(e)
             && matches!(chk.st.expr_view(a), ExprView::BVar(0))

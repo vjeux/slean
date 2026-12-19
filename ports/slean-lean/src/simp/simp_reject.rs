@@ -103,8 +103,7 @@ pub fn rigid_mismatch(
     }
     // The failure's remaining effects.
     for (p, t) in std::mem::take(&mut ctx.irrel) {
-        let r =
-            crate::meta::expr_def_eq::exports::is_def_eq_proof_irrel_e(m, p.clone(), t.clone())?;
+        let r = crate::meta::expr_def_eq::is_def_eq_proof_irrel_lean(m, p.clone(), t.clone())?;
         if r != lean_types::lean::data::l_bool::LBool::Undef {
             slean_base::logln!(
                 "simp-arena",

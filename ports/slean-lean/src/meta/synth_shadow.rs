@@ -974,7 +974,7 @@ pub(crate) fn native_main(
     let mut diag_names: Vec<Name> = Vec::new();
     let mut axiom_names: Vec<Name> = Vec::new();
     let mut trace_out: Vec<EncodedArenaTrace> = Vec::new();
-    let mut trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64)> = Vec::new();
+    let mut trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)> = Vec::new();
     let mut trace_lmvars: Vec<lean_types::lean::level::LevelMVarId> = Vec::new();
     let mut reads = 0u8;
     // What the native answer leaves in Meta's resolution cache, and the options its entries read.
@@ -1188,19 +1188,7 @@ pub(crate) fn native_main(
                     chk.ctx.kv_objs = std::mem::take(&mut dec.kv_objs);
                 }
                 trace_out = encode_arena_trace(chk, Some(&*dec), &trace_evs);
-                trace_mvars = chk
-                    .ctx
-                    .arena
-                    .created_mvar_indices()
-                    .iter()
-                    .filter_map(|&(term, idx)| match chk.st.expr_view(term) {
-                        TExprView::MVar(n) => Some((
-                            lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
-                            idx,
-                        )),
-                        _ => None,
-                    })
-                    .collect();
+                trace_mvars = encode_trace_mvars(chk, Some(&*dec));
                 trace_lmvars = chk
                     .ctx
                     .arena
@@ -1263,29 +1251,7 @@ pub(crate) fn native_main(
             crate::meta::basic_state::record_unfold_axiom(m, name);
         }
         if !trace_out.is_empty() {
-            let mut trace_mctx = m.mctx();
-            let lctx_tr = m.lctx().clone();
-            let insts_tr = m.local_instances().clone();
-            let prop = Expr::sort(lean_types::lean::level::Level::zero());
-            for (id, idx) in trace_mvars {
-                trace_mctx = trace_mctx.with_mvar_counter(lean_obj::Nat::from_u64(idx));
-                trace_mctx = crate::data::vocab::metavar_context::add_expr_mvar_decl(
-                    trace_mctx,
-                    id,
-                    Name::anonymous(),
-                    lctx_tr.clone(),
-                    insts_tr.clone(),
-                    prop.clone(),
-                    lean_types::lean::metavar_context::MetavarKind::Natural,
-                    lean_obj::Nat::small(0),
-                );
-            }
-            for id in trace_lmvars {
-                trace_mctx =
-                    crate::data::vocab::metavar_context::add_level_mvar_decl(trace_mctx, id);
-            }
-            let mut idx = 0;
-            m.with_mctx(trace_mctx, |m| replay_arena_trace(m, &trace_out, &mut idx))?;
+            replay_arena_trace_with_mvars(m, &trace_out, trace_mvars, trace_lmvars)?;
         }
         if let Some(l) = lean_out {
             l.flush(m)?;
@@ -1856,31 +1822,48 @@ fn resolution_in<T>(
                         None => chk.ctx.arena.current_lctx(),
                     };
                     let base_lctx = chk.ctx.arena.base_lctx.clone();
-                    if *lctx != *base_lctx {
-                        if !lctx.starts_with(&base_lctx) {
-                            return slean_meta_arena::decline(
-                                "synthPending: a metavariable the engine made outside the question's context",
-                            );
-                        }
-                        for &code in &lctx[base_lctx.len()..] {
-                            if code & slean_meta_arena::LOCAL_FVAR == 0 {
-                                return slean_meta_arena::decline(
-                                    "synthPending: a metavariable the engine made outside the question's context",
-                                );
-                            }
-                            let x = chk.st.mk_fvar(FVarId(code & !slean_meta_arena::LOCAL_FVAR));
-                            let Some(decl) = chk.local_decl(x) else {
-                                return slean_meta_arena::decline(
-                                    "synthPending: an undeclared binder of the engine's",
-                                );
-                            };
-                            if let Some(cls) = slean_meta_arena::synth::is_class(chk, decl.ty)? {
-                                binder_insts.push((cls, x));
+                    let keep_base = if *lctx == *base_lctx {
+                        base.iter().cloned().collect()
+                    } else {
+                        for &code in lctx.iter() {
+                            if code & slean_meta_arena::LOCAL_FVAR != 0 {
+                                let x =
+                                    chk.st.mk_fvar(FVarId(code & !slean_meta_arena::LOCAL_FVAR));
+                                let Some(decl) = chk.local_decl(x) else {
+                                    return slean_meta_arena::decline(
+                                        "synthPending: an undeclared binder of the engine's",
+                                    );
+                                };
+                                if let Some(cls) = slean_meta_arena::synth::is_class(chk, decl.ty)?
+                                {
+                                    binder_insts.push((cls, x));
+                                }
                             }
                         }
-                    }
+                        if lctx.starts_with(&base_lctx) {
+                            base.iter().cloned().collect()
+                        } else {
+                            use lean_types::lean::expr::ExprView as EV;
+                            use lean_types::lean::metavar_context::LocalInstanceApi as _;
+                            base.iter()
+                                .filter(|li| match li.fvar().view() {
+                                    EV::Fvar { fvar_id } => chk
+                                        .ctx
+                                        .fvar_objs
+                                        .iter()
+                                        .position(|o| {
+                                            <lean_types::lean::expr::FVarId as Value>::cast_ref(o)
+                                                == fvar_id
+                                        })
+                                        .is_some_and(|k| lctx.contains(&(k as u32))),
+                                    _ => false,
+                                })
+                                .cloned()
+                                .collect()
+                        }
+                    };
+                    keep_base
                 }
-                base.iter().cloned().collect()
             }
         };
         let mut local_insts = Vec::new();
@@ -3106,10 +3089,43 @@ fn msg_exprs_list(es: &[Expr]) -> lean_types::lean::message::MessageData {
     crate::core::rt::message::of_list(l)
 }
 
+/// Encodes every expression metavariable created during a traced arena call along with its
+/// declared type (so Lean's delaborator knows its function arity and does not insert spurious `@`
+/// on `?m a b`; `tests/elab/815b.lean`).
+pub(super) fn encode_trace_mvars(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    dec: Option<&Dec>,
+) -> Vec<(lean_types::lean::expr::MVarId, u64, Expr)> {
+    use lean_types::lean::expr::MVarIdApi as _;
+    let mut memo = FxHashMap::default();
+    let prop = Expr::sort(lean_types::lean::level::Level::zero());
+    chk.ctx
+        .arena
+        .created_mvar_indices()
+        .iter()
+        .filter_map(|&(term, idx)| match chk.st.expr_view(term) {
+            TExprView::MVar(n) => {
+                let ty = chk
+                    .ctx
+                    .arena
+                    .decl(term)
+                    .map(|d| encode_trace_expr(chk, dec, d.ty, &mut memo))
+                    .unwrap_or_else(|| prop.clone());
+                Some((
+                    lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+                    idx,
+                    ty,
+                ))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 pub(super) fn replay_arena_trace_with_mvars(
     m: &mut MetaM<'_>,
     evs: &[EncodedArenaTrace],
-    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64)>,
+    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
     trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
 ) -> crate::meta::imports::MetaResult<()> {
     if evs.is_empty() {
@@ -3118,8 +3134,7 @@ pub(super) fn replay_arena_trace_with_mvars(
     let mut trace_mctx = m.mctx();
     let lctx_tr = m.lctx().clone();
     let insts_tr = m.local_instances().clone();
-    let prop = Expr::sort(lean_types::lean::level::Level::zero());
-    for (id, idx) in trace_mvars {
+    for (id, idx, ty) in trace_mvars {
         if crate::data::vocab::metavar_context::find_decl_q(&trace_mctx, &id)
             .get()
             .is_none()
@@ -3131,7 +3146,7 @@ pub(super) fn replay_arena_trace_with_mvars(
                 Name::anonymous(),
                 lctx_tr.clone(),
                 insts_tr.clone(),
-                prop.clone(),
+                ty,
                 lean_types::lean::metavar_context::MetavarKind::Natural,
                 lean_obj::Nat::small(0),
             );

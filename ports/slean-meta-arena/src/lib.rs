@@ -1869,6 +1869,18 @@ pub enum RecordedRead {
 
 /// A checker context with a native metavariable context and Meta's configuration: what the
 /// engine needs from whoever decoded the question.
+/// Runtime stop condition hit inside native `isDefEq` (throws Lean's exact runtime exception).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DefEqStop {
+    /// `maxRecDepth` exceeded (`throwMaxRecDepthAt`).
+    MaxRecDepth,
+    /// `maxHeartbeats` exceeded (`deterministic timeout`).
+    MaxHeartbeats,
+    /// `CancelToken` set (`interrupted`).
+    Interrupted,
+}
+
+/// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
 pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context.
     fn mctx(&self) -> &MCtx;
@@ -2101,9 +2113,23 @@ pub trait ArenaCtx: ReduceCtx {
     /// cache, which `restore` keeps, still holds them.
     fn env_rollback(_chk: &mut Checker<'_, Self>, _mark: usize) {}
 
+    /// Runtime stop condition hit inside native `isDefEq` (spec 023 FR39, spec 027 FR20).
+    fn record_defeq_stop(_chk: &mut Checker<'_, Self>, _stop: DefEqStop) {}
+
     /// Whether `let` declarations lie between the free variables `a` and `b` in the local
     /// context (`mkLambdaFVarsWithLetDeps.hasLetDeclsInBetween`).
     fn let_decls_between(chk: &mut Checker<'_, Self>, a: ExprId, b: ExprId) -> bool;
+
+    /// Ordered slice of free variables in `lctx` order between `xs[0]` and `xs[last]` (inclusive),
+    /// for `mkLambdaFVarsWithLetDeps.addLetDeps` when [`ArenaCtx::let_decls_between`] is true.
+    /// Each returned `ExprId` is a free variable with a local declaration in `chk`.
+    fn lctx_slice_between(
+        _chk: &mut Checker<'_, Self>,
+        _a: ExprId,
+        _b: ExprId,
+    ) -> Option<Vec<ExprId>> {
+        None
+    }
 
     /// The projection function of field `i` of structure `induct` (`mkProjFn`), if it has one.
     fn structure_field_projection(

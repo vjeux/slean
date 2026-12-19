@@ -232,6 +232,7 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
     }
     let _leave = Leave;
     if d > MAX_DEPTH {
+        C::record_defeq_stop(chk, crate::DefEqStop::MaxRecDepth);
         return decline("isDefEq: too deep");
     }
     let here = std::ptr::addr_of!(d) as usize;
@@ -242,6 +243,7 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
         b.get()
     });
     if base.abs_diff(here) > STACK_BUDGET {
+        C::record_defeq_stop(chk, crate::DefEqStop::MaxRecDepth);
         return decline("isDefEq: the engine's stack budget");
     }
     if crate::tracing() {

@@ -26,8 +26,6 @@ thread_local! {
     /// The caches' entries of a promoted question whose answer stands, until Meta's state is
     /// writable again ([`MetaTiers::flush_kept`]).
     static KEPT: RefCell<Option<Box<MetaTiers>>> = const { RefCell::new(None) };
-    /// The caches before Meta answered the question the shadow redoes ([`MetaTiers::redo`]).
-    static BEFORE: RefCell<Option<Box<MetaTiers>>> = const { RefCell::new(None) };
 }
 
 impl MetaTiers {
@@ -41,24 +39,6 @@ impl MetaTiers {
             pending_fun_info: Vec::new(),
             memo: FxHashMap::default(),
         })
-    }
-
-    /// Runs `f`, the shadow redoing a question, from `before`, Meta's caches before Meta answered
-    /// it ([`MetaTiers::question`]): the engine's names are compared with Meta's from there. The
-    /// questions Meta's answer asked have redone theirs by then.
-    pub(crate) fn redo<T>(before: Box<MetaTiers>, f: impl FnOnce() -> T) -> T {
-        BEFORE.with(|b| *b.borrow_mut() = Some(before));
-        let r = f();
-        BEFORE.with(|b| b.borrow_mut().take());
-        r
-    }
-
-    /// The caches a question starts from: as Meta's were before it answered a question the shadow
-    /// redoes, else as they are.
-    pub(crate) fn question(m: &MetaM<'_>) -> Box<MetaTiers> {
-        BEFORE
-            .with(|b| b.borrow_mut().take())
-            .unwrap_or_else(|| MetaTiers::of(m))
     }
 
     /// Keeps `self` for [`MetaTiers::flush_kept`].
