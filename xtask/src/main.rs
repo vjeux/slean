@@ -75,6 +75,7 @@ mod repl_diff;
 mod repl_serve_mem;
 mod rt;
 mod scoreboard;
+mod send_sync_check;
 mod sessions_shuffled;
 mod shared_lib;
 mod slean_format;

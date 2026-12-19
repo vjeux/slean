@@ -204,8 +204,8 @@ slean-ir	interp	CATCHES	thread-local	TODO
 slean-ir	interp	CURRENT	thread-local	TODO	
 slean-ir	interp	LEAN_ENV_FACTORY	once	TODO	
 slean-ir	interp	LEAN_ENV_FACTORY_INIT	once	TODO	
-slean-ir	interp	NOTED_ENV	thread-local	session-scoped	the session and environment identity this thread last recorded in session_envs (spec 044 FR27), keyed by session
-slean-ir	interp	SESSION_CONSTS	thread-local	session-scoped	this thread's copy of the bound session's compiled-code constants (spec 044 FR27), keyed by session and emptied when the thread binds another
+slean-ir	interp	NOTED_ENV	thread-local	TODO	spec 003 FR22: to move onto session_cache! (its session kept by hand): the session and environment identity this thread last recorded in session_envs (spec 044 FR27), keyed by session
+slean-ir	interp	SESSION_CONSTS	thread-local	TODO	spec 003 FR22: to move onto session_cache! (its session kept by hand): this thread's copy of the bound session's compiled-code constants (spec 044 FR27), keyed by session and emptied when the thread binds another
 slean-ir	interp	STACK_THRESHOLD	thread-local	TODO	
 slean-ir	interp::cxx::abi	ABI	once	TODO	
 slean-ir	interp::env_registry	R	lock	TODO	
@@ -692,7 +692,6 @@ slean-lake	dsl::targets	LEAN_LIB_DECL_TYPE_NAME	static	immutable	global! reader 
 slean-lake	dsl::targets	LEAN_LIB_KEYWORD	static	immutable	global! reader of l_Lake_LeanLib_keyword: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	lake_main	DEFERRED	atomic	TODO	
 slean-lake	lake_main::ensure_frontend	DONE	atomic	TODO	
-slean-lake	lake_main::ensure_frontend	INITIALIZING	thread-local	TODO	
 slean-lake	lake_main::ensure_frontend	LOCK	lock	TODO	
 slean-lake	load::lean::elab	CONFIG_MODULE_NAME	static	immutable	global! reader of l_Lake_configModuleName: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::lean::elab	DIR_EXT	static	immutable	global! reader of l_Lake_dirExt: a builtin global its module initializer stores once, in the pristine phase
@@ -845,9 +844,6 @@ slean-lean	data::data::html	NAMED_CHAR_REF_DATA	static	immutable	constant data, 
 slean-lean	data::data::name_trie	PART_CMP	thread-local	TODO	
 slean-lean	data::data::options	OPTION_TAGS	static	TODO	
 slean-lean	data::data::s_set::inst_inhabited	EMPTY	once	TODO	
-slean-lean	data::names::name	BY_ADDR	thread-local	TODO	
-slean-lean	data::names::name_by_content	CACHE	thread-local	TODO	
-slean-lean	data::names::name_dotted	BY_ADDR	thread-local	TODO	
 slean-lean	data::postprocess_traces::lean_consts	G_L_LEAN_MESSAGEDATA_NIL	static	immutable	global! reader of l_Lean_MessageData_nil: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	data::util::fold_consts	SUMMARY_MEMO	thread-local	TODO	
 slean-lean	data::util::path	STORE_MODULES_HOOK	once	TODO	
@@ -1034,8 +1030,6 @@ slean-lean	env::pack_read::built_table	T	lock	TODO
 slean-lean	env::pack_read::deferred_ext_names	NAMES	once	TODO	
 slean-lean	env::pack_read::deferred_table	T	lock	TODO	
 slean-lean	env::pack_read::mapping	MAPS	lock	TODO	
-slean-lean	env::pack_read::package_holds_root	ROOTS	thread-local	TODO	
-slean-lean	env::pack_read::package_packs	FOUND	thread-local	TODO	
 slean-lean	env::pack_read::preload_imports	DONE	lock	TODO	
 slean-lean	env::pack_read::preloaded	P	lock	TODO	
 slean-lean	env::parallel_import::mode	M	once	TODO	
@@ -1057,8 +1051,6 @@ slean-lean	grind::bv_decide::types	BV_EXT	static	immutable	global! reader of l_L
 slean-lean	grind::ematch_round	PROFILE_ACTIONS_GOAL	thread-local	TODO	
 slean-lean	grind::handles	PROFILE_BODIES	thread-local	TODO	
 slean-lean	grind::handles	PROFILE_BODIES_GRIND	thread-local	TODO	
-slean-lean	grind::parent_index	AT_THREAD_END	thread-local	TODO	
-slean-lean	grind::parent_index	INDEX	thread-local	TODO	
 slean-lean	grind::parent_index::record	IDLE	once	TODO	
 slean-lean	grind::simp_util::get_simprocs	LAST	thread-local	TODO	
 slean-lean	lean_globals::lean::attributes	ATTRIBUTE_IMPL_BUILDER_TABLE_REF	static	session-scoped	a Lean global cell (l_Lean_attributeImplBuilderTableRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
@@ -2569,10 +2561,8 @@ slean-rt-core	init	THREAD_STACK_SIZE	atomic	TODO
 slean-rt-core	init	slean_kernel_reset_heartbeat_hook	static	TODO	
 slean-rt-core	init_snapshot	EXEMPT	lock	TODO	
 slean-rt-core	init_snapshot	LOG	lock	TODO	
-slean-rt-core	init_snapshot	PRODUCER	thread-local	TODO	
 slean-rt-core	init_snapshot	RECORDER	atomic	TODO	
 slean-rt-core	init_snapshot	RECORDING	atomic	TODO	
-slean-rt-core	init_snapshot	WATCH	thread-local	TODO	
 slean-rt-core	init_snapshot	WATCHING	atomic	TODO	
 slean-rt-core	io	APP_NAME	once	TODO	
 slean-rt-core	io	CUR_STREAMS	thread-local	TODO	
@@ -2633,7 +2623,6 @@ slean-rt-core	time_task::report_task_get_blocked_time	TRACE	lazy	TODO
 slean-rt-core	uv::dns	COMPLETED	lock	TODO	
 slean-rt-core	uv::ev::now_ms	CLOCK	once	TODO	
 slean-rt-core	uv::event_loop	GLOBAL	once	TODO	
-slean-rt-core	uv::event_loop	ON_LOOP_THREAD	thread-local	TODO	
 slean-rt-core	uv::net_os::ensure_winsock	INIT	once	TODO	
 slean-rt-core	uv::signal	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-rt-core	uv::signal_ev::imp	LOOP_SIGNALS	static-mut	TODO	
@@ -2647,3 +2636,71 @@ slean-rt-core	uv::tcp	CLASS	once	immutable	an external class, registered once: t
 slean-rt-core	uv::timer	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-rt-core	uv::udp	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-term	store	HOLE	static	immutable	constant data, no interior mutability
+slean-base	fsgate	EXEMPT	thread-local	TODO	
+slean-kernel-lean	nbe_bridge	ACTIVE_META_KVT	thread-local	TODO	
+slean-kernel-lean	nbe_bridge	META_LOCALS	thread-local	TODO	
+slean-kernel-lean	nbe_bridge	SCRATCH_MEMO	thread-local	TODO	
+slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	TODO	
+slean-lake	build::lake_workers::schedule	CURRENT	thread-local	TODO	
+slean-lake	build::path_free	OBSERVING	thread-local	TODO	
+slean-lake	lake_main::ensure_frontend_core	INITIALIZING	thread-local	TODO	
+slean-lake	plan::jobs	CURRENT	thread-local	TODO	
+slean-lake	plan::record	UNOBSERVED	thread-local	TODO	
+slean-lean	data::names	AT_THREAD_END	thread-local	TODO	
+slean-lean	data::names	BY_ADDR	thread-local	TODO	
+slean-lean	data::names	CACHE	thread-local	TODO	
+slean-lean	data::names	DOTTED_BY_ADDR	thread-local	TODO	
+slean-lean	data::util::path	SOURCE_LOOKUPS	thread-local	TODO	
+slean-lean	data::vocab::mk_binding	EXPR_SET_POOL	thread-local	TODO	
+slean-lean	elab::arena_elab	DEPTH_SKIP	thread-local	TODO	
+slean-lean	elab::term::term_elab_m	TLS_DIRECT_TERM_ELABS	thread-local	TODO	
+slean-lean	env::pack_read	DEFERRED_OPEN	thread-local	TODO	
+slean-lean	env::pack_read	OPEN_AT	thread-local	TODO	
+slean-lean	env::resolve_name::direct	LCTX_NAME_CACHE	thread-local	TODO	
+slean-lean	grind::arena_bridge	AT_THREAD_END	thread-local	TODO	
+slean-lean	grind::arena_bridge	SYNTH_CACHE	thread-local	TODO	
+slean-lean	grind::egraph_store	AT_THREAD_END	thread-local	TODO	
+slean-lean	grind::egraph_store	POOL	thread-local	TODO	
+slean-lean	meta::level_def_eq	LEVEL_OVERLAY	thread-local	TODO	
+slean-lean	meta::synth_instance::cache	CLOSURE_MEMO	thread-local	TODO	
+slean-lean	meta::whnf_shadow	DECLINE_SAMPLES	thread-local	TODO	
+slean-lean	meta::whnf_shadow	NATIVE_EFFECTS	thread-local	TODO	
+slean-lean	meta::whnf_shadow	NATIVE_NGEN	thread-local	TODO	
+slean-lean	meta::whnf_shadow	NATIVE_READS	thread-local	TODO	
+slean-lean	meta::whnf_shadow	PERSIST	thread-local	TODO	
+slean-lean	meta::whnf_shadow::config_values	LAST	thread-local	TODO	
+slean-lean	meta::whnf_shadow::meta_tiers	KEPT	thread-local	TODO	
+slean-lean	meta::whnf_shadow::option_values	LAST	thread-local	TODO	
+slean-lean	meta::whnf_shadow::simp_native	METHODS	thread-local	TODO	
+slean-lean	meta::whnf_shadow::simp_native	SIMP_CALLS	thread-local	TODO	
+slean-lean	meta::whnf_shadow::simp_native::foreign	ADDED	thread-local	TODO	
+slean-lean	meta::whnf_shadow::simp_native::foreign	IN_CLOSURE	thread-local	TODO	
+slean-lean	meta::whnf_shadow::simp_native::foreign	WANTED	thread-local	TODO	
+slean-lean	meta::whnf_shadow::structural_rec_arg_pos	EXT	thread-local	TODO	
+slean-lean	meta::whnf_shadow::synth_shadow	KEPT_TIERS	thread-local	TODO	
+slean-lean	meta::whnf_shadow::synth_shadow	UNFOLD_LOG	thread-local	TODO	
+slean-lean	meta::whnf_shadow::synth_shadow::synth_options	LAST	thread-local	TODO	
+slean-lean	parser::safe::extension	PARSER_ENV_CACHE	thread-local	TODO	
+slean-lean	sym::sym_store	ALPHA_POOL	thread-local	TODO	
+slean-lean	sym::sym_store	AT_THREAD_END	thread-local	TODO	
+slean-lean	sym::sym_store	SYM_CACHE_POOL	thread-local	TODO	
+slean-leanobj	abstract_	ABSTRACT_TABLES	thread-local	TODO	
+slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	TODO	
+slean-meta-arena	crate	MEMO_POOL	thread-local	TODO	
+slean-meta-arena	crate	SEEN_PAIR_POOL	thread-local	TODO	
+slean-meta-arena	crate	SEEN_POOL	thread-local	TODO	
+slean-meta-arena	crate	TRACE	thread-local	TODO	
+slean-meta-arena	defeq	DEPTH	thread-local	TODO	
+slean-meta-arena	defeq	STACK_BASE	thread-local	TODO	
+slean-meta-arena	discr	FRESH	thread-local	TODO	
+slean-meta-arena	simp::aclt	LPO_STEPS	thread-local	TODO	
+slean-rt-core	init_watch	WATCH	thread-local	TODO	
+slean-rt-core	refs	ON	thread-local	TODO	
+slean-rt-core	refs	RECORDS	thread-local	TODO	
+slean-rt-core	refs	UNWATCHED	thread-local	TODO	
+slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
+slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
+slean-rt-core	session	CURRENT	thread-local	TODO	
+slean-rt-core	session	LAST_SESSION	thread-local	TODO	
+slean-rt-core	session	LOCALS	thread-local	TODO	
+slean-rt-core	session	THREAD_TRACKING	thread-local	TODO	

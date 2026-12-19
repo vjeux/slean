@@ -414,13 +414,19 @@ pub(crate) struct Bound(Option<Arc<Session>>);
 
 impl Bound {
     fn new(s: Option<Arc<Session>>) -> Bound {
-        Bound(CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s)))
+        let id = s.as_ref().map_or(0, |s| s.id);
+        let old = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s));
+        slean_base::session_cache::follow(id);
+        Bound(old)
     }
 }
 
 impl Drop for Bound {
     fn drop(&mut self) {
-        CURRENT.with(|c| *c.borrow_mut() = self.0.take());
+        let s = self.0.take();
+        let id = s.as_ref().map_or(0, |s| s.id);
+        CURRENT.with(|c| *c.borrow_mut() = s);
+        slean_base::session_cache::follow(id);
     }
 }
 
@@ -771,6 +777,79 @@ impl<T: Default + Send + Sync + 'static> Default for SessionLocal<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    slean_base::session_cache! {
+        /// A test cache: the numbers pushed on this thread for the bound session.
+        static PUSHED: RefCell<Vec<u64>> = RefCell::new(Vec::new());
+        static LAST: core::cell::Cell<u64> = core::cell::Cell::new(7);
+    }
+
+    fn pushed() -> Vec<u64> {
+        PUSHED.with(|c| c.fresh().borrow().clone())
+    }
+
+    fn push(n: u64) {
+        PUSHED.with(|c| c.fresh().borrow_mut().push(n));
+    }
+
+    /// spec 003 FR22: a session cache keeps its value while the thread runs one session's work,
+    /// and starts over when it runs another's: in `Session::run`, after it, and under `bind`.
+    #[test]
+    fn session_caches_start_over_in_each_session() {
+        push(1);
+        LAST.with(|c| c.fresh().set(1));
+        assert_eq!(pushed(), [1]);
+        let (a, b) = (Session::new(), Session::new());
+        assert_eq!(
+            a.run(|| {
+                let fresh = pushed();
+                push(2);
+                push(3);
+                (fresh, pushed(), LAST.with(|c| c.fresh().get()))
+            }),
+            Ok((vec![], vec![2, 3], 7))
+        );
+        // back to the process's work: what session `a` cached is gone
+        assert_eq!(pushed(), Vec::<u64>::new());
+        push(4);
+        // the same session again in a nested run keeps the thread's values
+        assert_eq!(
+            b.run(|| {
+                push(5);
+                b.run(pushed).unwrap()
+            }),
+            Ok(vec![5])
+        );
+        {
+            let _bound = bind(a.clone());
+            assert_eq!(pushed(), Vec::<u64>::new());
+            push(6);
+            assert_eq!(pushed(), [6]);
+        }
+        assert_eq!(pushed(), Vec::<u64>::new());
+    }
+
+    /// spec 003 FR22: a task carrying another session's work starts with fresh caches, and the
+    /// thread's own work after it too.
+    #[test]
+    fn a_task_of_another_session_starts_with_fresh_caches() {
+        ENABLED.store(true, Ordering::Relaxed);
+        let s = Session::new();
+        // an address standing for a task's: the sessions' task table only keys by it
+        let task = Box::into_raw(Box::new(0u64)) as usize;
+        s.run(|| task_created(task)).unwrap();
+        push(1);
+        {
+            let _entered = task_enter(task);
+            assert_eq!(pushed(), Vec::<u64>::new());
+            push(2);
+            assert_eq!(pushed(), [2]);
+        }
+        assert_eq!(pushed(), Vec::<u64>::new());
+        task_finished(task);
+        // SAFETY: the box made above, no longer named by the task table.
+        drop(unsafe { Box::from_raw(task as *mut u64) });
+    }
 
     /// spec 044 FR13: a session-local value is the bound session's own, and the process's outside
     /// any session.

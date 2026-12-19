@@ -16,7 +16,8 @@
 //!   static whose initializer holds it), `::`-separated; `crate` at the root, `main` and
 //!   `bin::<name>` in binaries;
 //! - `name`: its identifier;
-//! - `kind`: the first that applies of `static-mut`, `thread-local`, `lock` (its type names a
+//! - `kind`: the first that applies of `static-mut`, `thread-local`, `session-cache` (a
+//!   `session_cache!` entry), `lock` (its type names a
 //!   `Mutex`, `RwLock` or `Condvar`), `atomic` (`Atomic*`), `cell` (`Cell`, `RefCell`,
 //!   `UnsafeCell`), `once` (`OnceLock`, `OnceCell`, `Once`), `lazy` (`LazyLock`, `Lazy`,
 //!   `LeanLazy`), else `static`.
@@ -47,6 +48,12 @@
 //! reason. `TODO` is no class: `--write` appends each unclassified item as a `TODO` line, which the
 //! gate refuses, so the file says what remains.
 //!
+//! **Session caches (spec 003 FR22).** A `slean_rt::session_cache!` entry is an item of kind
+//! `session-cache`, session-scoped by construction (it starts over whenever its thread runs
+//! another session's work), and needs no line. A `thread_local!` entry may not be
+//! `session-scoped`: a thread's copy of a session's objects, or of values keyed by them, is a
+//! session cache. `--thread-locals` runs that check alone ([`thread_local_check`]), which CI runs.
+//!
 //! **Operating-system primitives (FR14).** In slean-rt-core, slean-rt and slean-init, a use is: a
 //! path under `std::env`, `std::process`, `std::fs`, `libc` or `nix` that is called or is a value
 //! with a lowercase name (a function or a static, `libc::environ`; not a constant or a type), or
@@ -70,13 +77,16 @@ use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 
-pub const USAGE: &str = "  global-state [--write]
+pub const USAGE: &str = "  global-state [--write | --thread-locals]
       spec 044 FR13/FR14: every global of engines/, ports/ and crates/ (static, static mut,
       thread_local!, once and lazy cells, locks, atomics, cells) must be classed by a line of
       specs/044-session-isolated-refs/global-state.tsv, and every operating-system primitive
       slean-rt-core, slean-rt and slean-init use by a line of os-surface.tsv; fails listing each
       unclassified item and each stale, malformed or TODO line. --write appends each unclassified
-      item as a TODO line, keeping the others.
+      item as a TODO line, keeping the others. A session_cache! entry (spec 003 FR22) needs no
+      line. --thread-locals: spec 003 FR22's gate alone (CI runs it): every thread_local! entry
+      classed (a TODO line passes), none session-scoped (that is a session_cache! entry), no
+      thread-local line stale.
 ";
 
 /// The allowlists, under the repository root.
@@ -123,8 +133,20 @@ const MAX_DEPTH: usize = 8;
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = crate::util::Args::parse(args, &[])?;
-    args.check(&["write"])?;
+    args.check(&["write", "thread-locals"])?;
     let root = crate::util::repo_root();
+    if args.has("thread-locals") {
+        let failures = thread_local_check(&root)?;
+        if failures.is_empty() {
+            eprintln!("global-state --thread-locals (spec 003 FR22): OK");
+            return Ok(());
+        }
+        return Err(format!(
+            "global-state --thread-locals (spec 003 FR22): {} failure(s):\n  {}",
+            failures.len(),
+            failures.join("\n  ")
+        ));
+    }
     if args.has("write") {
         let (globals, os) = write(&root)?;
         eprintln!(
@@ -161,18 +183,20 @@ enum Kind {
     Cell,
     Atomic,
     Lock,
+    SessionCache,
     ThreadLocal,
     StaticMut,
 }
 
 impl Kind {
-    const ALL: [Kind; 8] = [
+    const ALL: [Kind; 9] = [
         Kind::Static,
         Kind::Lazy,
         Kind::Once,
         Kind::Cell,
         Kind::Atomic,
         Kind::Lock,
+        Kind::SessionCache,
         Kind::ThreadLocal,
         Kind::StaticMut,
     ];
@@ -185,6 +209,7 @@ impl Kind {
             Kind::Cell => "cell",
             Kind::Atomic => "atomic",
             Kind::Lock => "lock",
+            Kind::SessionCache => "session-cache",
             Kind::ThreadLocal => "thread-local",
             Kind::StaticMut => "static-mut",
         }
@@ -840,6 +865,8 @@ struct Scanner<'a> {
     macro_crates: Vec<PathBuf>,
     /// Whether the statics visited are `thread_local!` entries.
     thread_local: bool,
+    /// Whether they are `session_cache!` entries (spec 003 FR22).
+    session_cache: bool,
     out: FileScan,
 }
 
@@ -856,6 +883,7 @@ impl<'a> Scanner<'a> {
             at: None,
             macro_crates: Vec::new(),
             thread_local: false,
+            session_cache: false,
             out: FileScan::default(),
         }
     }
@@ -1043,6 +1071,21 @@ impl<'a> Scanner<'a> {
         }
         if TEMPLATE_MACROS.contains(&name.as_str()) {
             self.template(m.tokens.clone());
+            return;
+        }
+        // spec 003 FR22: a session cache's entries, kind `session-cache` (not the `thread_local!`
+        // its expansion is).
+        if name == "session_cache" {
+            let sc = std::mem::replace(&mut self.session_cache, true);
+            if !self.visit_tokens(m.tokens.clone()) {
+                self.global(
+                    "session_cache!".into(),
+                    Kind::SessionCache,
+                    String::new(),
+                    span,
+                );
+            }
+            self.session_cache = sc;
             return;
         }
         if name == "thread_local" {
@@ -1280,7 +1323,9 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
     }
 
     fn visit_item_static(&mut self, st: &'ast syn::ItemStatic) {
-        let kind = if self.thread_local {
+        let kind = if self.session_cache {
+            Kind::SessionCache
+        } else if self.thread_local {
             Kind::ThreadLocal
         } else {
             Kind::of_static(
@@ -1292,8 +1337,10 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
         self.global(st.ident.to_string(), kind, ty, st.ident.span());
         // A static in an initializer is an ordinary one, in a thread-local's too.
         let tl = std::mem::replace(&mut self.thread_local, false);
+        let sc = std::mem::replace(&mut self.session_cache, false);
         self.within(st.ident.to_string(), false, |s| s.visit_expr(&st.expr));
         self.thread_local = tl;
+        self.session_cache = sc;
     }
 
     fn visit_item_foreign_mod(&mut self, m: &'ast syn::ItemForeignMod) {
@@ -1938,9 +1985,9 @@ fn judge(
 /// The items of each gate: key, the group its counts go to (the crate), where it is.
 type Items<'a> = Vec<(Vec<&'a str>, String, String)>;
 
-fn global_items(globals: &[Global]) -> Items<'_> {
+fn global_items<'a>(globals: impl IntoIterator<Item = &'a Global>) -> Items<'a> {
     globals
-        .iter()
+        .into_iter()
         .map(|g| {
             let at = if g.ty.is_empty() {
                 format!("{}:{}", g.file, g.line)
@@ -2006,7 +2053,14 @@ pub fn check(root: &Path) -> Result<Outcome, String> {
     let (globals, uses) = scan(root)?;
     let gt = read_table(root, &GLOBALS)?;
     let ot = read_table(root, &OS)?;
-    let (mut failures, gc) = judge(&GLOBALS, &gt, &global_items(&globals));
+    let (mut failures, mut gc) = judge(&GLOBALS, &gt, &global_items(lined(&globals)));
+    // spec 003 FR22: a session cache lives in the session by construction, with no line.
+    for g in globals.iter().filter(|g| g.kind == Kind::SessionCache) {
+        *gc.entry(g.krate.clone())
+            .or_default()
+            .entry("session-scoped".into())
+            .or_default() += 1;
+    }
     let (of, oc) = judge(&OS, &ot, &os_items(&uses));
     failures.extend(of);
     let summary = format!(
@@ -2029,11 +2083,75 @@ pub fn check(root: &Path) -> Result<Outcome, String> {
     Ok(Outcome { failures, summary })
 }
 
+/// The globals a line classes: all but the session caches (spec 003 FR22), session-scoped by
+/// construction.
+fn lined(globals: &[Global]) -> impl Iterator<Item = &Global> {
+    globals.iter().filter(|g| g.kind != Kind::SessionCache)
+}
+
+/// spec 003 FR22: the thread-locals' gate (`global-state --thread-locals`, which CI runs). Every
+/// `thread_local!` entry is classed by a line of global-state.tsv, and none is `session-scoped`: a
+/// thread's copy of what lives in a session, Lean objects or values keyed by them (their
+/// addresses, indices into a session's state), is a `slean_rt::session_cache!` entry (kind
+/// `session-cache`, which needs no line), which starts over whenever the thread runs another
+/// session's work. A thread-local's `TODO` line passes this gate: it is FR22's list of entries
+/// still to class or to move, which only shrinks (`global-state` itself refuses it). A
+/// thread-local line that classes nothing fails, as in `global-state`.
+pub fn thread_local_check(root: &Path) -> Result<Vec<String>, String> {
+    let (globals, _) = scan(root)?;
+    let table = read_table(root, &GLOBALS)?;
+    let items = global_items(globals.iter().filter(|g| g.kind == Kind::ThreadLocal));
+    let keys: Vec<Vec<&str>> = items.iter().map(|(k, _, _)| k.clone()).collect();
+    let hits = classify(&table, &keys);
+    let mut failures = table.failures.clone();
+    let mut used = vec![false; table.entries.len()];
+    for ((key, _, at), hit) in items.iter().zip(&hits) {
+        let key = key.join("\t");
+        match *hit {
+            Hit::Entry(i) => {
+                used[i] = true;
+                if table.entries[i].class == "session-scoped" {
+                    failures.push(format!(
+                        "session-scoped thread-local: {}:{}: {key} ({at}): declare it with \
+                         `slean_rt::session_cache!` instead of `thread_local!`",
+                        GLOBALS.file, table.entries[i].n
+                    ));
+                }
+            }
+            Hit::None => failures.push(format!(
+                "unclassified: {key} ({at}): a thread-local that keeps Lean objects, or values \
+                 keyed by them, past the call that made them is a `slean_rt::session_cache!` \
+                 entry; class any other by a line of {}",
+                GLOBALS.file
+            )),
+            Hit::Ambiguous(a, b) => {
+                used[a] = true;
+                used[b] = true;
+                failures.push(format!(
+                    "ambiguous: {key} ({at}): the patterns of {}:{} and :{} both class it",
+                    GLOBALS.file, table.entries[a].n, table.entries[b].n
+                ));
+            }
+        }
+    }
+    for (e, used) in table.entries.iter().zip(used) {
+        if !used && e.key.get(3).is_some_and(|k| k == Kind::ThreadLocal.name()) {
+            failures.push(format!(
+                "stale: {}:{}: classes nothing: {}",
+                GLOBALS.file,
+                e.n,
+                e.key.join("\t")
+            ));
+        }
+    }
+    Ok(failures)
+}
+
 /// `--write`: appends each item no line classes to its allowlist as a `TODO` line (the file is
 /// made, with its header, if missing), keeping every other line. Returns the lines appended.
 pub fn write(root: &Path) -> Result<(usize, usize), String> {
     let (globals, uses) = scan(root)?;
-    let g = append_todo(root, &GLOBALS, &global_items(&globals))?;
+    let g = append_todo(root, &GLOBALS, &global_items(lined(&globals)))?;
     let o = append_todo(root, &OS, &os_items(&uses))?;
     Ok((g, o))
 }
@@ -2184,6 +2302,84 @@ mod tests {
         assert_eq!(
             o.failures,
             vec!["unclassified: a\tsub\tCOUNTER\tstatic-mut (engines/a/src/sub.rs:2: u64)"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 003 FR22: the thread-locals' gate fails a `thread_local!` entry no line classes, one
+    /// classed `session-scoped` (a session's values are a `session_cache!` entry's) and a stale
+    /// thread-local line, and passes a `TODO` line (FR22's to-do); a `session_cache!` entry needs
+    /// no line, in this gate and in `global-state`'s, where it counts as session-scoped (positive
+    /// control: the session-scoped entry moved to `session_cache!` passes).
+    #[test]
+    fn a_session_scoped_thread_local_fails_the_thread_locals_gate() {
+        let lib = |kept: &str| {
+            format!(
+                "thread_local! {{\n    static RAW: std::cell::Cell<u32> = const {{ std::cell::Cell::new(0) }};\n}}\n\
+                 {kept} {{\n    static KEPT: std::cell::RefCell<Vec<u8>> = std::cell::RefCell::new(Vec::new());\n}}\n\
+                 slean_base::session_cache! {{\n    static FRESH: std::cell::RefCell<Vec<u8>> = std::cell::RefCell::new(Vec::new());\n}}\n"
+            )
+        };
+        let dir = tree(
+            "thread-locals",
+            &[("engines/a/src/lib.rs", &lib("thread_local!"))],
+        );
+        let f = thread_local_check(&dir).unwrap();
+        assert_eq!(f.len(), 2, "{f:?}");
+        assert!(
+            f[0].starts_with("unclassified: a\tcrate\tKEPT\tthread-local "),
+            "{f:?}"
+        );
+        assert!(
+            f[1].starts_with("unclassified: a\tcrate\tRAW\tthread-local "),
+            "{f:?}"
+        );
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "a\tcrate\tRAW\tthread-local\timmutable\ta depth, back to 0 after each call\n\
+             a\tcrate\tKEPT\tthread-local\tsession-scoped\ta session's bytes\n\
+             a\tcrate\tGONE\tthread-local\tTODO\t\n",
+        );
+        let f = thread_local_check(&dir).unwrap();
+        assert_eq!(f.len(), 2, "{f:?}");
+        assert!(f[0].starts_with("session-scoped thread-local: "), "{f:?}");
+        assert!(f[0].contains("a\tcrate\tKEPT\tthread-local"), "{f:?}");
+        assert!(
+            f[1].ends_with(":3: classes nothing: a\tcrate\tGONE\tthread-local"),
+            "{f:?}"
+        );
+        // A TODO line passes this gate (not `global-state`'s).
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "a\tcrate\tRAW\tthread-local\timmutable\ta depth, back to 0 after each call\n\
+             a\tcrate\tKEPT\tthread-local\tTODO\t\n",
+        );
+        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
+        let o = check(&dir).unwrap();
+        assert_eq!(o.failures.len(), 1, "{:?}", o.failures);
+        assert!(o.failures[0].starts_with("TODO: "), "{:?}", o.failures);
+        // Moved to a session cache, its line removed: both gates pass, the summary counting
+        // the two session caches as session-scoped.
+        set(
+            &dir,
+            "engines/a/src/lib.rs",
+            &lib("slean_base::session_cache!"),
+        );
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "a\tcrate\tRAW\tthread-local\timmutable\ta depth, back to 0 after each call\n",
+        );
+        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
+        let o = check(&dir).unwrap();
+        assert!(o.failures.is_empty(), "{:?}", o.failures);
+        assert!(
+            o.summary
+                .contains("global-state (spec 044 FR13): 3 globals"),
+            "{}",
+            o.summary
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
