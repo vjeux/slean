@@ -30,14 +30,16 @@ inequalities and equations between sums of variables associated differently
 (`x ≤ (a + b) + 1 =?= x ≤ a + (b + 1)`: `Nat.add`'s smart unfolding reduces the same matches over
 free variables again, whose `whnfCore` and `whnf` Meta does not cache, each `reduceMatcher?`
 taking its alternatives' telescope; the checker's cached reductions take those names again,
-`ReduceCtx::replay_names`). A fourth file, importing `Lean` and under the names check too,
-compares a metavariable assigned `Box ?n` with `Box ?n` once `?n` is assigned a variable `α` and
-its universe another universe metavariable (`isDefEqQuickOther`'s `instantiateMVars` saves
-`Box α` as its value, so the `whnfCore` after reads that and the applications are compared,
-`getFunInfoNArgs` taking a name on a miss of Meta's cache): the engine takes Meta's names.
-Positive controls: with the checker's cached reductions taking no names, the sums' questions
-differ; with instantiations saving nothing, the `Box` one does. (The reference prints no shadow
-counts.)
+`ReduceCtx::replay_names`), and a list's length against a literal list's (lazy delta reduction
+reaches `List.length l =?= Nat.succ …`, where a constructor at the head is no delta candidate,
+`getUnfoldableConst?`: only `List.length` is unfolded, once). A fourth file, importing `Lean` and
+under the names check too, compares a metavariable assigned `Box ?n` with `Box ?n` once `?n` is
+assigned a variable `α` and its universe another universe metavariable (`isDefEqQuickOther`'s
+`instantiateMVars` saves `Box α` as its value, so the `whnfCore` after reads that and the
+applications are compared, `getFunInfoNArgs` taking a name on a miss of Meta's cache): the engine
+takes Meta's names. Positive controls: with the checker's cached reductions taking no names, the
+sums' questions differ; with a constructor taken as a delta candidate, the length one does; with
+instantiations saving nothing, the `Box` one does. (The reference prints no shadow counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -169,6 +171,9 @@ example (x a b : Nat) (h : x ≤ (a + b) + 1) : x ≤ a + (b + 1) := h
 example (a b : Nat) : (a + b) + 1 = a + (b + 1) := rfl
 
 example (x a b c : Nat) (h : x ≤ ((a + b) + c) + 1) : x ≤ a + (b + (c + 1)) := h
+
+example (l : List Nat) (h : 2 ≤ l.length) : 2 ≤ [0, 1].length := by
+  first | exact h | decide
 
 example (h : ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ True) :
     ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ id True := h

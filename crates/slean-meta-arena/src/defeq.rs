@@ -1428,33 +1428,25 @@ fn is_def_eq_proj_delta<C: ArenaCtx>(
     }
 }
 
-/// `isDeltaCandidate? t`: the constant at `t`'s head, unless it is a definition that may not
-/// unfold (or a theorem, below `all`).
+/// `isDeltaCandidate? t`: the definition at `t`'s head, when it may unfold
+/// (`getUnfoldableConst?`: a theorem, a constructor, an inductive type, an axiom or any other
+/// kind of constant is none).
 fn delta_candidate<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     t: ExprId,
-) -> R<Option<(NameId, ReducibilityHints, bool)>> {
+) -> R<Option<(NameId, ReducibilityHints)>> {
     let Some((c, _)) = const_head(chk, t) else {
         return Ok(None);
     };
     let Some(info) = chk.find_or_load_const(c) else {
         return Ok(None);
     };
-    if matches!(&*info, ConstantInfo::Thm(_) | ConstantInfo::Defn(_)) {
-        C::check_unfoldable(chk, c)?;
-    }
-    Ok(match &*info {
-        ConstantInfo::Thm(_) => (chk.ctx.config().transparency == Transparency::All).then_some((
-            c,
-            ReducibilityHints::Opaque,
-            false,
-        )),
-        ConstantInfo::Defn(d) => {
-            let hints = d.hints;
-            C::unfold_ok(&chk.ctx, &chk.st, &info).then_some((c, hints, true))
-        }
-        _ => Some((c, ReducibilityHints::Opaque, false)),
-    })
+    let ConstantInfo::Defn(d) = &*info else {
+        return Ok(None);
+    };
+    C::check_unfoldable(chk, c)?;
+    let hints = d.hints;
+    Ok(C::unfold_ok(&chk.ctx, &chk.st, &info).then_some((c, hints)))
 }
 
 /// `ReducibilityHints.lt a b` (Lean/Declaration.lean): `a` unfolds first, an abbreviation before
@@ -1521,7 +1513,7 @@ fn is_def_eq_delta_step<C: ArenaCtx>(
             None => Ok(DeltaStep::Unknown),
             Some(s) => k(chk, t, s),
         },
-        (Some((tn, th, _)), Some((sn, sh, _))) => match hints_cmp(th, sh) {
+        (Some((tn, th)), Some((sn, sh))) => match hints_cmp(th, sh) {
             std::cmp::Ordering::Less => match unfold_definition(chk, t)? {
                 None => Ok(DeltaStep::Unknown),
                 Some(t) => k(chk, t, s),
@@ -1642,7 +1634,7 @@ fn is_def_eq_delta<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
             None => Ok(LB::Undef),
             Some(s) => Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
         },
-        (Some((tn, th, _)), Some((sn, sh, _))) => {
+        (Some((tn, th)), Some((sn, sh))) => {
             if tn == sn {
                 unfold_both_def_eq(chk, t, s)
             } else {
