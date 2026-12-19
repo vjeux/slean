@@ -178,22 +178,54 @@ fn import_modules_kept_core(
             for p in plugins.iter() {
                 crate::env::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
             }
-            // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`
-            let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(
-                lean_types::lean::environment::ImportState::mk(
-                    slean_rt::containers::HashMapExt::empty(),
-                    LArray::new(),
-                ),
-            );
-            crate::env::module_data::import_modules_core(
-                &imports,
-                lean_types::lean::environment::OLeanLevel::from_repr(level),
-                arts,
-                level < 2,
-                false,
-                &st,
-            )?;
-            let s = lean_types::externs::init::system::st::r_ref_get_(&st);
+            // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`, or, for
+            // the module a stubbed pinned base was made for, from where that base's walk ended
+            // (spec 044 FR26: its statements begin with the base's, the stubbed module and those
+            // after it read now)
+            let start = in_session
+                .then(|| crate::env::session_base::start_for(&imports, level))
+                .flatten();
+            let walk = |from: Option<&crate::env::session_base::Start>| {
+                let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(match from {
+                    Some(start) => lean_types::lean::environment::ImportState::from_obj(
+                        start.state.get().clone(),
+                    ),
+                    None => lean_types::lean::environment::ImportState::mk(
+                        slean_rt::containers::HashMapExt::empty(),
+                        LArray::new(),
+                    ),
+                });
+                crate::env::module_data::import_modules_core(
+                    &imports,
+                    lean_types::lean::environment::OLeanLevel::from_repr(level),
+                    arts.clone(),
+                    level < 2,
+                    false,
+                    &st,
+                )?;
+                let s = lean_types::externs::init::system::st::r_ref_get_(&st);
+                Ok::<_, IoError>((st, s))
+            };
+            let (mut st, mut s) = walk(start.as_ref())?;
+            if let Some(start) = &start {
+                match start.holds(&s, &arts) {
+                    Ok(()) => slean_base::logln!(
+                        "env-loader",
+                        "read from pinned base {}'s walk",
+                        start.modules
+                    ),
+                    Err(why) => {
+                        slean_base::logln!(
+                            "env-loader",
+                            "pinned base {}'s walk does not start this import ({why})",
+                            start.modules
+                        );
+                        (st, s) = walk(None)?;
+                    }
+                }
+            }
+            // spec 044 FR26: a prepare request's walk, where the module it is for begins
+            crate::env::session_base::note_start(&s, &imports, level, &arts);
             let t_read = t0.elapsed();
             let modules = {
                 use lean_types::lean::environment::ImportStateApi as _;

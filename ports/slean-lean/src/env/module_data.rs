@@ -1116,6 +1116,35 @@ pub fn import_artifacts_olean_parts(in_server: bool, arts: &Obj) -> LArray<FileP
     fnames
 }
 /// `ImportArtifacts.irParts arts`.
+/// spec 044 FR26: whether the artifact maps `a` and `b` (`--setup`'s `importArts`) name the same
+/// files for the module `m` (neither naming any: both find it on the search path).
+pub(crate) fn same_arts(a: &Obj, b: &Obj, m: &Name) -> bool {
+    let find = |arts: &Obj| {
+        crate::data::data::name_map::basic::name_map_find_q(arts, m)
+            .get()
+            .cloned()
+    };
+    // the two lists of lists of paths, compared in place
+    let same = |x: &Obj, y: &Obj| {
+        let (x, y) = (
+            LArray::<LArray<FilePath>>::cast_ref(x),
+            LArray::<LArray<FilePath>>::cast_ref(y),
+        );
+        x.len() == y.len()
+            && x.iter().zip(y.iter()).all(|(a, b)| {
+                a.len() == b.len()
+                    && a.iter()
+                        .zip(b.iter())
+                        .all(|(p, q)| p.to_string().as_str() == q.to_string().as_str())
+            })
+    };
+    match (find(a), find(b)) {
+        (None, None) => true,
+        (Some(x), Some(y)) => x.ptr_eq(&y) || same(&x, &y),
+        _ => false,
+    }
+}
+
 pub fn import_artifacts_ir_parts(arts: &Obj) -> LArray<FilePath> {
     LArray::<LArray<FilePath>>::cast_ref(arts)
         .get(1)
