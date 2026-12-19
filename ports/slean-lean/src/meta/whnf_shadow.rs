@@ -146,6 +146,11 @@ struct WriteBack {
     )>,
     /// The metavariables the engine marked instance-typed (`markAsInstanceTyped`).
     instance_typed: Vec<lean_types::lean::expr::MVarId>,
+    /// Postponed universe level constraints (`Meta.State.postponed`).
+    postponed: Vec<(
+        lean_types::lean::level::Level,
+        lean_types::lean::level::Level,
+    )>,
     ngen: u64,
 }
 
@@ -355,6 +360,8 @@ struct MetaCtx {
     mvar_ids: Vec<(ExprId, lean_types::lean::expr::MVarId)>,
     /// The decoded free variables' `FVarId`s, by index.
     fvar_objs: Vec<Obj>,
+    /// The decoded `MData` `KVMap` objects, by `_sleanKV` slot index.
+    kv_objs: Vec<Obj>,
     /// Meta's configuration and option flags as the native engine reads them.
     acfg: slean_meta_arena::Config,
     aflags: slean_meta_arena::Flags,
@@ -2873,6 +2880,23 @@ fn apply_write_back(m: &mut MetaM<'_>, wb: WriteBack) {
     for (id, v) in wb.lassigned {
         crate::meta::imports::assign_level_mvar(m, id, v);
     }
+    if !wb.postponed.is_empty() {
+        use crate::core::rt::core_m::CoreOps as _;
+        use lean_types::lean::meta::basic::{
+            ContextApi as _, PostponedEntry, PostponedEntryApi as _, StateApi as _,
+        };
+        use slean_rt::containers::PersistentArrayExt as _;
+        let r = m.inner().ref_();
+        let ctx_q = m.context().def_eq_ctx_q().clone();
+        m.state().update(|s| {
+            let mut ps = s.postponed().clone();
+            let s = s.with_postponed(slean_rt::containers::PersistentArrayExt::empty());
+            for (lhs, rhs) in wb.postponed {
+                ps = ps.push(PostponedEntry::mk(r.clone(), lhs, rhs, ctx_q.clone()));
+            }
+            s.with_postponed(ps)
+        });
+    }
     advance_ngen(m, wb.ngen);
     // The context the write-back produced: the next question may start from the engine's
     // context when Meta's is still this one.
@@ -2985,14 +3009,59 @@ fn write_back(
             chk.ctx.name_obj(&chk.st, n),
         ));
     }
+    let postponed: Vec<_> = a
+        .engine_postponed()
+        .iter()
+        .map(|&(lhs, rhs)| (encode_level(chk, lhs), encode_level(chk, rhs)))
+        .collect();
     Ok(WriteBack {
         mvars,
         lmvars,
         assigned,
         lassigned,
         instance_typed,
+        postponed,
         ngen: a.ngen.idx,
     })
+}
+
+/// Lean's `KVMap` for an arena `MData` id (`_sleanKV` slot or explicit entries).
+pub(super) fn encode_mdata(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    m: slean_term::MDataId,
+) -> Option<lean_types::lean::data::kv_map::KVMap> {
+    use lean_types::lean::data::kv_map::{
+        DataValue as LDV, DataValueApi as _, KVMap as LKV, KVMapApi as _,
+    };
+    let kv = chk.st.mdata(m);
+    for &(n, ref dv) in &kv.0 {
+        if let slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)) = dv
+            && chk.ctx.name_obj(&chk.st, n) == *N_SLEAN_KV.get()
+        {
+            let o = chk.ctx.kv_objs.get(*slot as usize)?;
+            return Some(<LKV as Value>::cast_ref(o).clone());
+        }
+    }
+    let mut entries = Vec::with_capacity(kv.0.len());
+    for &(n, ref dv) in &kv.0 {
+        let ldv = match dv {
+            slean_term::DataValue::String(s) => {
+                LDV::of_string(lean_obj::LString::new(chk.st.str(*s)))
+            }
+            slean_term::DataValue::Bool(b) => LDV::of_bool(*b),
+            slean_term::DataValue::Name(nm) => LDV::of_name(chk.ctx.name_obj(&chk.st, *nm)),
+            slean_term::DataValue::Nat(slean_term::NatValue::Small(v)) => {
+                LDV::of_nat(lean_obj::Nat::from_u64(*v))
+            }
+            slean_term::DataValue::Nat(slean_term::NatValue::Big(id)) => {
+                let limbs = chk.st.nat(*id).to_u64_digits();
+                LDV::of_nat(lean_obj::Nat::from_limbs(&limbs))
+            }
+            slean_term::DataValue::Int { .. } | slean_term::DataValue::Syntax(_) => return None,
+        };
+        entries.push(lean_types::Prod::new(chk.ctx.name_obj(&chk.st, n), ldv));
+    }
+    Some(LKV::mk(lean_types::List::from_vec(entries)))
 }
 
 /// Lean's term for `e`: the object it was decoded from when it was ([`Dec::rev`]), else built
@@ -3033,7 +3102,8 @@ fn encode(
             let o = chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
             Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
         }
-        TExprView::FVar(_) | TExprView::MData(..) => return None,
+        TExprView::FVar(_) => return None,
+        TExprView::MData(m, b) => Expr::mdata(encode_mdata(chk, m)?, encode(chk, dec, b, memo)?),
         TExprView::MVar(n) => Expr::mvar(lean_types::lean::expr::MVarId::mk(name(n))),
         TExprView::Sort(l) => Expr::sort(encode_level(chk, l)),
         TExprView::Const(c, ls) => {
@@ -3276,6 +3346,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         arena: slean_meta_arena::MCtx::default(),
         mvar_ids: Vec::new(),
         fvar_objs: Vec::new(),
+        kv_objs: Vec::new(),
         acfg,
         aflags: ov.flags,
         hints: None,
@@ -3799,7 +3870,7 @@ fn shadow_question(
     let out = shadow_question_on(
         chk, dec, session, class, input, want, lctx, mctx, after, ngen, samples, obj_ns, timed,
     );
-    if !chk.ctx.fvar_objs.is_empty() {
+    if !chk.ctx.fvar_objs.is_empty() || !chk.ctx.kv_objs.is_empty() {
         give_back_fvars(chk, dec);
     }
     *session = Some(GlueSession::take(chk));
@@ -4170,6 +4241,7 @@ fn lend_fvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, dec: &mut Dec) {
     dec.fvar_decls.resize(dec.fvar_objs.len(), None);
     chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
     chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
+    chk.ctx.kv_objs = std::mem::take(&mut dec.kv_objs);
     chk.ctx.collected_fvars = std::mem::take(&mut dec.collected_fvars);
     chk.ctx.delayed_mvars = std::mem::take(&mut dec.delayed);
 }
@@ -4178,6 +4250,7 @@ fn lend_fvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, dec: &mut Dec) {
 /// own variables dropped).
 fn give_back_fvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, dec: &mut Dec) {
     dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
+    dec.kv_objs = std::mem::take(&mut chk.ctx.kv_objs);
     dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
     dec.fvar_decls.truncate(dec.fvar_objs.len());
 }
@@ -4616,8 +4689,9 @@ struct Dec {
     /// maps answer the same.
     ldepths: (Option<Obj>, FxHashMap<NameId, u32>),
     lvalues: (Option<Obj>, FxHashMap<NameId, Option<LevelId>>),
-    /// The metadata map objects numbered by [`Dec::kv_slot`], by address.
+    /// The metadata map objects numbered by [`Dec::kv_slot`], by address and in slot order.
     kv_slots: FxHashMap<usize, u64>,
+    kv_objs: Vec<Obj>,
 }
 
 /// The terms [`Dec::collect`] visited for one question: the overlay's terms by index, each marked
@@ -4768,6 +4842,7 @@ impl Dec {
             ldepths: (None, FxHashMap::default()),
             lvalues: (None, FxHashMap::default()),
             kv_slots: FxHashMap::default(),
+            kv_objs: Vec::new(),
         }
     }
 
@@ -5365,7 +5440,8 @@ impl Dec {
             return s;
         }
         self.roots.push(kv.clone());
-        let s = self.kv_slots.len() as u64;
+        let s = self.kv_objs.len() as u64;
+        self.kv_objs.push(kv.clone());
         self.kv_slots.insert(kv.addr(), s);
         s
     }

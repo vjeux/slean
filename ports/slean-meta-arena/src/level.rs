@@ -4,7 +4,7 @@
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
 use crate::Checker;
-use crate::{ArenaCtx, decline, inst_level};
+use crate::{ArenaCtx, inst_level};
 use slean_kernel::R;
 use slean_term::{
     ExprId, ExprView, LevelId, LevelView, NameId, NameView, Terms as _, TermsMut as _,
@@ -73,8 +73,8 @@ fn has_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
     }
 }
 
-/// `decLevel? v`: `v` minus one, when that is a level. A metavariable would be assigned
-/// `succ ?n` for a fresh `?n`: declined.
+/// `decLevel? v`: `v` minus one, when that is a level. For an assignable universe metavariable,
+/// allocates a fresh `?u` and assigns `v := succ ?u` (Lean/Meta/DecLevel.lean).
 fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
     let v = inst_level(chk, v);
     match chk.st.level_view(v) {
@@ -82,7 +82,10 @@ fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<Leve
         LevelView::Succ(a) => Ok(Some(a)),
         LevelView::MVar(_) => {
             if chk.ctx.mctx().level_assignable(v) {
-                decline("decLevel? would assign a fresh universe metavariable")
+                let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+                let succ_u = chk.st.intern_level(LevelView::Succ(u));
+                chk.ctx.mctx_mut().assign_level(v, succ_u);
+                Ok(Some(u))
             } else {
                 Ok(None)
             }
@@ -364,6 +367,77 @@ enum LB {
     Undef,
 }
 
+/// `mkMaxArgsDiff mvar (max u_1 ... mvar ... u_n) acc` => `max acc u_1 ... u_n`
+/// (Lean/Meta/LevelDefEq.lean).
+fn mk_max_args_diff<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    mvar: LevelId,
+    v: LevelId,
+    acc: LevelId,
+) -> LevelId {
+    match chk.st.level_view(v) {
+        LevelView::Max(a, b) => {
+            let acc = mk_max_args_diff(chk, mvar, a, acc);
+            mk_max_args_diff(chk, mvar, b, acc)
+        }
+        LevelView::MVar(_) if v == mvar => acc,
+        _ => mk_level_max_prime(chk, acc, v),
+    }
+}
+
+/// `solveSelfMax mvar v`: solves `?m =?= max ?m v` by assigning `?m := max ?n (v \ {?m})`
+/// (Lean/Meta/LevelDefEq.lean).
+fn solve_self_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: LevelId, v: LevelId) {
+    let n = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+    let v_prime = mk_max_args_diff(chk, mvar, v, n);
+    chk.ctx.mctx_mut().assign_level(mvar, v_prime);
+}
+
+/// `tryApproxSelfMax u v`: solves `u =?= max u ?m` as `?m := u` (Lean/Meta/LevelDefEq.lean).
+fn try_approx_self_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> bool {
+    let LevelView::Max(a, b) = chk.st.level_view(v) else {
+        return false;
+    };
+    let (v_other, mvar) = if is_mvar(chk, b) {
+        (a, b)
+    } else if is_mvar(chk, a) {
+        (b, a)
+    } else {
+        return false;
+    };
+    if u == v_other {
+        chk.ctx.mctx_mut().assign_level(mvar, u);
+        true
+    } else {
+        false
+    }
+}
+
+/// `tryApproxMaxMax u v`: solves `max u1 u2 =?= max u1 ?m` as `?m := u2` (Lean/Meta/LevelDefEq.lean).
+fn try_approx_max_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> bool {
+    let (LevelView::Max(u1, u2), LevelView::Max(a, b)) =
+        (chk.st.level_view(u), chk.st.level_view(v))
+    else {
+        return false;
+    };
+    let (v_other, mvar) = if is_mvar(chk, b) {
+        (a, b)
+    } else if is_mvar(chk, a) {
+        (b, a)
+    } else {
+        return false;
+    };
+    if u1 == v_other {
+        chk.ctx.mctx_mut().assign_level(mvar, u2);
+        true
+    } else if u2 == v_other {
+        chk.ctx.mctx_mut().assign_level(mvar, u1);
+        true
+    } else {
+        false
+    }
+}
+
 /// `solve u v`
 fn solve<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> R<LB> {
     match (chk.st.level_view(u), chk.st.level_view(v)) {
@@ -380,7 +454,8 @@ fn solve<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> R<LB>
                 return Ok(LB::True);
             }
             if matches!(chk.st.level_view(v), LevelView::Max(..)) && !strict_occurs_max(chk, u, v) {
-                return decline("solveSelfMax makes a fresh universe metavariable");
+                solve_self_max(chk, u, v);
+                return Ok(LB::True);
             }
             Ok(LB::Undef)
         }
@@ -422,7 +497,9 @@ fn solve<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> R<LB>
         }
         _ => {
             if chk.ctx.config().univ_approx() {
-                return decline("univApprox: tryApproxSelfMax/tryApproxMaxMax");
+                if try_approx_self_max(chk, u, v) || try_approx_max_max(chk, u, v) {
+                    return Ok(LB::True);
+                }
             }
             Ok(LB::Undef)
         }
@@ -466,7 +543,8 @@ pub(crate) fn is_level_def_eq<C: ArenaCtx>(
         }
         return Ok(false);
     }
-    decline("isLevelDefEq: postponed")
+    chk.ctx.mctx_mut().postpone_level(lhs, rhs);
+    Ok(true)
 }
 
 /// `isListLevelDefEqAux us vs`

@@ -1840,9 +1840,11 @@ fn apply_abstract_result<C: SynthHost>(
         return Ok(None);
     }
     let r = inst(chk, r);
-    if check_may_have_side_effects(chk, r) {
-        // `check result` (universe constraints the answer implies): not on the arena yet.
-        return decline("synthInstance?: check of an answer with metavariables");
+    if check_may_have_side_effects(chk, r)
+        && !crate::check::check(chk, r, Transparency::All, Some(C::local_instances))?
+    {
+        // A type error in `check result` throws a Lean exception in `applyAbstractResult?`.
+        return decline("synthInstance?: check of an answer with metavariables failed");
     }
     Ok(Some(r))
 }

@@ -18,6 +18,7 @@
 #![warn(missing_docs)]
 
 mod assign;
+mod check;
 pub mod checker;
 pub mod corpus;
 pub mod ctx;
@@ -512,6 +513,8 @@ pub struct MCtx {
     /// What the engine assigned.
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
+    /// Postponed universe level constraints (`Meta.State.postponed`) added by the engine, in order.
+    postponed: Vec<(LevelId, LevelId)>,
     /// The metavariables the engine assigned, in order, and those whose values its
     /// `instantiateMVars` replaced by their instantiation ([`MCtx::compress`], a base one's
     /// included): [`MCtx::rollback`] undoes a suffix, each entry putting back the value it
@@ -664,6 +667,7 @@ pub struct Snap {
     mvar_counter: u64,
     instance_typed: FxHashSet<ExprId>,
     itrail: Vec<ITrail>,
+    postponed: Vec<(LevelId, LevelId)>,
     created: Created,
     layers: u32,
 }
@@ -689,6 +693,7 @@ struct Layer {
     lprev: Vec<Option<LevelId>>,
     instance_typed: FxHashSet<ExprId>,
     itrail: Vec<ITrail>,
+    postponed: Vec<(LevelId, LevelId)>,
     /// Whether this layer or one below has an expression (a universe) assignment.
     any_expr: bool,
     any_level: bool,
@@ -733,6 +738,7 @@ pub struct Checkpoint {
     etrail: usize,
     ltrail: usize,
     itrail: usize,
+    postponed: usize,
     mvar_counter: u64,
     created: Created,
 }
@@ -777,6 +783,17 @@ impl MCtx {
     pub fn engine_assigned_levels(&self) -> &[LevelId] {
         debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         &self.ltrail
+    }
+
+    /// The universe level constraints the engine postponed (`postponeIsLevelDefEq`), in order.
+    pub fn engine_postponed(&self) -> &[(LevelId, LevelId)] {
+        debug_assert!(self.frozen.is_none(), "read at a frozen depth");
+        &self.postponed
+    }
+
+    /// Records a postponed universe level constraint (`postponeIsLevelDefEq lhs rhs`).
+    pub fn postpone_level(&mut self, lhs: LevelId, rhs: LevelId) {
+        self.postponed.push((lhs, rhs));
     }
 
     /// The metavariables the engine made, in order.
@@ -978,6 +995,7 @@ impl MCtx {
             mvar_counter: self.mvar_counter,
             instance_typed: self.instance_typed.clone(),
             itrail: self.itrail.clone(),
+            postponed: self.postponed.clone(),
             created: self.created_mark(),
             layers: self.layers,
         }
@@ -1011,6 +1029,7 @@ impl MCtx {
         self.mvar_counter = snap.mvar_counter;
         self.instance_typed = snap.instance_typed.clone();
         self.itrail = snap.itrail.clone();
+        self.postponed = snap.postponed.clone();
         self.forget_created(snap.created);
     }
 
@@ -1029,6 +1048,7 @@ impl MCtx {
             mvar_counter: std::mem::replace(&mut self.mvar_counter, snap.mvar_counter),
             instance_typed: std::mem::replace(&mut self.instance_typed, snap.instance_typed),
             itrail: std::mem::replace(&mut self.itrail, snap.itrail),
+            postponed: std::mem::replace(&mut self.postponed, snap.postponed),
             // The search's nodes go back and forth between contexts: what was made is
             // forgotten where the search ends ([`MCtx::forget_created`]).
             created: self.created_mark(),
@@ -1044,7 +1064,9 @@ impl MCtx {
     /// [`FREEZE_MIN`] assignments and marks is copied instead.
     pub fn freeze(&mut self) -> Frozen {
         let (mvar_counter, created) = (self.mvar_counter, self.created_mark());
-        if self.etrail.len() + self.ltrail.len() + self.itrail.len() < FREEZE_MIN {
+        if self.etrail.len() + self.ltrail.len() + self.itrail.len() + self.postponed.len()
+            < FREEZE_MIN
+        {
             return Frozen {
                 mvar_counter,
                 created,
@@ -1066,6 +1088,7 @@ impl MCtx {
             lprev: std::mem::take(&mut self.lprev),
             instance_typed: std::mem::take(&mut self.instance_typed),
             itrail: std::mem::take(&mut self.itrail),
+            postponed: std::mem::take(&mut self.postponed),
             below,
         };
         self.frozen = Some(Box::new(layer));
@@ -1096,6 +1119,7 @@ impl MCtx {
                 self.lprev = layer.lprev;
                 self.instance_typed = layer.instance_typed;
                 self.itrail = layer.itrail;
+                self.postponed = layer.postponed;
                 self.frozen = layer.below;
                 self.layers -= 1;
             }
@@ -1277,13 +1301,14 @@ impl MCtx {
             etrail: self.etrail.len(),
             ltrail: self.ltrail.len(),
             itrail: self.itrail.len(),
+            postponed: self.postponed.len(),
             mvar_counter: self.mvar_counter,
             created: self.created_mark(),
         }
     }
 
     /// Goes back to `cp`: what was assigned since unassigned, what was marked instance-typed since
-    /// unmarked, what was made since forgotten.
+    /// unmarked, what was postponed since dropped, what was made since forgotten.
     pub fn rollback(&mut self, cp: Checkpoint) {
         if self.etrail.len() > cp.etrail || self.ltrail.len() > cp.ltrail {
             self.assign_gen += 1;
@@ -1317,6 +1342,7 @@ impl MCtx {
                 self.mvars[i].instance_typed = false;
             }
         }
+        self.postponed.truncate(cp.postponed);
         self.mvar_counter = cp.mvar_counter;
         self.forget_created(cp.created);
     }

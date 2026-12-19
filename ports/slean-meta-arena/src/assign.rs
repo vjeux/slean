@@ -961,10 +961,12 @@ fn process_const_approx<C: ArenaCtx>(
     loop {
         if let Checked::Ok(w_new) = check_assignment(chk, idx, mvar, &prefix, w)? {
             let w_new = mk_lambda_fvars_with_let_deps(chk, &prefix, w_new)?;
-            if prefix.iter().any(|&a| in_mvar_lctx(chk, idx, a)) {
-                return decline("processConstApprox: isTypeCorrect");
-            }
-            if check_types_and_assign(chk, mvar, w_new)? {
+            let ok = if prefix.iter().any(|&a| in_mvar_lctx(chk, idx, a)) {
+                crate::check::is_type_correct(chk, w_new)?
+            } else {
+                true
+            };
+            if ok && check_types_and_assign(chk, mvar, w_new)? {
                 return Ok(true);
             }
         }
@@ -987,6 +989,7 @@ pub(crate) fn process_assignment<C: ArenaCtx>(
         return decline("processAssignment: a metavariable the question did not decode");
     };
     let quasi = chk.ctx.config().quasi_pattern_approx;
+    let mut use_quasi = false;
     let mut i = 0;
     while i < args.len() {
         let arg = simp_assignment_arg(chk, args[i]);
@@ -1000,7 +1003,7 @@ pub(crate) fn process_assignment<C: ArenaCtx>(
                     if !quasi {
                         return use_fo_approx(chk, idx, mvar, &args, i, v);
                     }
-                    return decline("processAssignment: quasiPatternApprox");
+                    use_quasi = true;
                 }
                 i += 1;
             }
@@ -1017,6 +1020,9 @@ pub(crate) fn process_assignment<C: ArenaCtx>(
         Checked::Fail => use_fo_approx(chk, idx, mvar, &args, args.len(), v0),
         Checked::Ok(v) => {
             let v = mk_lambda_fvars_with_let_deps(chk, &args, v)?;
+            if use_quasi && !crate::check::is_type_correct(chk, v)? {
+                return use_fo_approx(chk, idx, mvar, &args, args.len(), v0);
+            }
             check_types_and_assign(chk, mvar, v)
         }
     }

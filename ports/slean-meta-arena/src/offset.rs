@@ -248,16 +248,32 @@ fn eval_nat_core<C: ArenaCtx>(
 }
 
 /// `matchesInstance i inst`: `isDefEq i inst` at `instances` transparency in a new metavariable
-/// context depth (nothing assigned). With metavariables in `i`: declined.
+/// context depth (`withNewMCtxDepth (allowLevelAssignments := false)`, nothing outside assigned).
 fn matches_instance<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: ExprId, inst_e: ExprId) -> R<bool> {
     let i = inst(chk, i);
-    if chk.st.expr(i).has_mvar() {
-        return decline("isOffset?: matchesInstance on an instance with metavariables");
-    }
     // `withNewMCtxDepth (withTransparency .instances (isDefEq e inst))`: Meta's `isDefEq`, which
-    // takes the generator's names as Meta's does (neither side has a metavariable to assign).
+    // takes the generator's names as Meta's does.
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Instances;
+    if chk.st.expr(i).has_mvar() {
+        let frozen = chk.ctx.mctx_mut().freeze();
+        let (depth, la) = {
+            let m = chk.ctx.mctx_mut();
+            let prev = (m.depth, m.level_assign_depth);
+            m.depth = prev.0 + 1;
+            m.level_assign_depth = prev.0 + 1;
+            prev
+        };
+        let r = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e));
+        {
+            let m = chk.ctx.mctx_mut();
+            m.thaw(frozen);
+            m.depth = depth;
+            m.level_assign_depth = la;
+            m.def_eq_trans.clear();
+        }
+        return r;
+    }
     // The same check again in the question: the answer is the same (no metavariable, the same
     // environment), and so are the names Meta's would take, those of its binders and telescopes;
     // the computations it made on misses of Meta's caches hit there now, taking none. Its

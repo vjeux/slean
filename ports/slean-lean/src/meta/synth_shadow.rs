@@ -1016,6 +1016,7 @@ pub(crate) fn native_main(
                 dec.fvar_decls.resize(dec.fvar_objs.len(), None);
                 chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
                 chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
+                chk.ctx.kv_objs = std::mem::take(&mut dec.kv_objs);
                 chk.ctx.collected_fvars = std::mem::take(&mut dec.collected_fvars);
                 moved = true;
                 ran = true;
@@ -1125,6 +1126,7 @@ pub(crate) fn native_main(
                 if moved {
                     // The decoder's tables back before decoding Lean's answer.
                     dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
+                    dec.kv_objs = std::mem::take(&mut chk.ctx.kv_objs);
                     dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
                     dec.fvar_decls.truncate(dec.fvar_objs.len());
                     moved = false;
@@ -1190,6 +1192,7 @@ pub(crate) fn native_main(
             if moved {
                 // The decoder's tables back from the checker (which may have added variables).
                 dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
+                dec.kv_objs = std::mem::take(&mut chk.ctx.kv_objs);
                 dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
                 dec.fvar_decls.truncate(dec.fvar_objs.len());
             }
@@ -1425,7 +1428,9 @@ fn encode_expr(
             lean_obj::Nat::small(i as usize),
             encode_expr(chk, x, memo)?,
         ),
-        TExprView::MData(..) => return None,
+        TExprView::MData(m, b) => {
+            Expr::mdata(super::encode_mdata(chk, m)?, encode_expr(chk, b, memo)?)
+        }
     };
     memo.insert(e, r.clone());
     Some(r)
