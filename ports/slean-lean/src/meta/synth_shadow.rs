@@ -1275,7 +1275,7 @@ pub(crate) fn native_main(
             crate::meta::basic_state::record_unfold_axiom(m, name);
         }
         if !trace_out.is_empty() {
-            replay_arena_trace_with_mvars(m, &trace_out, trace_mvars, trace_lmvars)?;
+            replay_arena_trace_with_mvars(m, &trace_out, trace_mvars, trace_lmvars, &[])?;
         }
         if let Some(l) = lean_out {
             l.flush(m)?;
@@ -3145,6 +3145,7 @@ pub(super) fn replay_arena_trace_with_mvars(
     evs: &[EncodedArenaTrace],
     trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
     trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    user_names: &[(lean_types::lean::expr::MVarId, Name)],
 ) -> crate::meta::imports::MetaResult<()> {
     if evs.is_empty() {
         return Ok(());
@@ -3158,10 +3159,15 @@ pub(super) fn replay_arena_trace_with_mvars(
             .is_none()
         {
             trace_mctx = trace_mctx.with_mvar_counter(lean_obj::Nat::from_u64(idx));
+            // A telescope's metavariable is named by its binder (`forallMetaTelescope`).
+            let user_name = user_names
+                .iter()
+                .find(|(u, _)| *u == id)
+                .map_or_else(Name::anonymous, |(_, n)| n.clone());
             trace_mctx = crate::data::vocab::metavar_context::add_expr_mvar_decl(
                 trace_mctx,
                 id,
-                Name::anonymous(),
+                user_name,
                 lctx_tr.clone(),
                 insts_tr.clone(),
                 ty,
