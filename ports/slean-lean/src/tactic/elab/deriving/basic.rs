@@ -93,6 +93,10 @@ fn handler_tags() -> std::sync::MutexGuard<'static, Option<HandlerTags>> {
 
 /// Notes a handler of `class_name` registered now, tagged with the module whose initializers run.
 fn note_handler(class_name: &Name) {
+    // spec 044 FR3: a session's handler lists are its own (a global cell's value): its imports'
+    if lean_obj::session::bound() {
+        return;
+    }
     handler_tags()
         .get_or_insert_with(Default::default)
         .entry(crate::env::environment::name_hash(class_name))
@@ -108,6 +112,10 @@ fn visible_handlers(
     handlers: &lean_types::List<lean_obj::Obj>,
 ) -> Vec<lean_obj::Obj> {
     let hs: Vec<lean_obj::Obj> = handlers.iter().cloned().collect();
+    // spec 044 FR3: a session sees its whole list, as a fresh process importing its modules does
+    if lean_obj::session::bound() {
+        return hs;
+    }
     let tags = handler_tags()
         .as_ref()
         .and_then(|m| {
