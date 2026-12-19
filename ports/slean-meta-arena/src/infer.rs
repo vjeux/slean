@@ -220,7 +220,15 @@ pub(crate) fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<
     let tt = chk.whnf(tt)?;
     match chk.st.expr_view(tt) {
         ExprView::Sort(l) => Ok(l),
-        ExprView::MVar(_) => decline("getLevel: would make a universe metavariable"),
+        ExprView::MVar(_) => {
+            let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+            let sort_u = chk.st.mk_sort(u);
+            if crate::defeq::is_def_eq(chk, tt, sort_u)? {
+                Ok(u)
+            } else {
+                decline("getLevel: type expected")
+            }
+        }
         _ => decline("getLevel: type expected"),
     }
 }

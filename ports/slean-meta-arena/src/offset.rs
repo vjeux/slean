@@ -429,11 +429,26 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
     let if_nat = |chk: &mut Checker<'_, C>| -> R<bool> {
         let ty = crate::infer::infer_type(chk, s)?;
         let ty = inst(chk, ty);
-        if chk.st.expr(ty).has_mvar() {
-            return decline("isDefEqOffset: the type of the offset has metavariables");
-        }
         let nat = nat_ty(chk);
         // `withNewMCtxDepth <| Meta.isExprDefEqAux type (mkConst ``Nat)`
+        if chk.st.expr(ty).has_mvar() {
+            let frozen = chk.ctx.mctx_mut().freeze();
+            let (depth, la) = {
+                let m = chk.ctx.mctx_mut();
+                let prev = (m.depth, m.level_assign_depth);
+                m.depth = prev.0 + 1;
+                m.level_assign_depth = prev.0 + 1;
+                prev
+            };
+            let r = is_expr_def_eq_aux(chk, ty, nat);
+            {
+                let m = chk.ctx.mctx_mut();
+                m.thaw(frozen);
+                m.depth = depth;
+                m.level_assign_depth = la;
+            }
+            return r;
+        }
         is_expr_def_eq_aux(chk, ty, nat)
     };
     let def_eq = |chk: &mut Checker<'_, C>, a: ExprId, b: ExprId| -> R<LB> {

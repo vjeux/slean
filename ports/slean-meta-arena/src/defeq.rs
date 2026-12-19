@@ -1262,8 +1262,39 @@ fn try_hint_candidate<C: ArenaCtx>(
                 return Ok(false);
             }
         }
-        if bis.contains(&BinderInfo::InstImplicit) {
-            return decline("tryUnificationHints: an instance binder (trySynthInstance)");
+        for (&x, &bi) in xs.iter().zip(bis.iter()) {
+            if bi == BinderInfo::InstImplicit {
+                let synth_cfg = {
+                    let mut c = chk.ctx.config();
+                    if c.synth_pending_depth >= c.max_synth_pending_depth {
+                        c.synth_pending_depth = 0;
+                    }
+                    c
+                };
+                if chk.ctx.mctx().value(x).is_none() {
+                    let ok = C::with_config(chk, synth_cfg, |chk| C::synth_pending(chk, x))?;
+                    if !ok || chk.ctx.mctx().value(x).is_none() {
+                        return Ok(false);
+                    }
+                } else {
+                    let ty = crate::infer::infer_type(chk, x)?;
+                    let lctx = chk.ctx.mctx().current_lctx();
+                    let tmp = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                        &mut chk.st,
+                        ty,
+                        MVarKind::Natural,
+                        lctx,
+                        0,
+                    );
+                    let ok = C::with_config(chk, synth_cfg, |chk| C::synth_pending(chk, tmp))?;
+                    if !ok || chk.ctx.mctx().value(tmp).is_none() {
+                        return Ok(false);
+                    }
+                    if !is_expr_def_eq_aux(chk, x, tmp)? {
+                        return Ok(false);
+                    }
+                }
+            }
         }
         Ok(true)
     })

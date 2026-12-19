@@ -814,14 +814,6 @@ pub(crate) fn native_main(
     } || m.inner().is_diagnostics_enabled()
         || (core_max != 0 && core_max < LEAN_MAX_HEARTBEATS * 1000)
         || opts.max_heartbeats.is_none()
-        // The engine reduces `Nat.pow` up to the default threshold only.
-        || crate::data::data::options::get_nat(
-            &m.inner().options(),
-            N_EXPONENTIATION_THRESHOLD.get(),
-            u64::MAX,
-        )
-        .to_u64()
-            != Some(u64::MAX)
     {
         with_counts(|c| c.skipped += 1);
         return Ok(None);
