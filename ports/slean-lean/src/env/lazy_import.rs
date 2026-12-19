@@ -74,15 +74,80 @@ pub static LAZY: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
 pub static EXPORT_LOCAL: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
 
 pub fn bit(bits: &[AtomicU64; WORDS], idx: usize) -> bool {
+    if let Some(marks) = session_marks(bits, idx) {
+        return marks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&idx);
+    }
     idx < WORDS * 64 && bits[idx / 64].load(Ordering::Relaxed) & (1 << (idx % 64)) != 0
 }
 
 pub fn set_bit(bits: &[AtomicU64; WORDS], idx: usize) -> bool {
+    if let Some(marks) = session_marks(bits, idx) {
+        marks.lock().unwrap_or_else(|e| e.into_inner()).insert(idx);
+        return true;
+    }
     if idx >= WORDS * 64 {
         return false;
     }
     bits[idx / 64].fetch_or(1 << (idx % 64), Ordering::Relaxed);
     true
+}
+
+/// spec 044 FR3: the number of environment extensions when the pristine phase ended
+/// ([`keep_pristine`]); `usize::MAX` in a process that runs no sessions.
+static PRISTINE_EXTS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(usize::MAX);
+
+/// spec 044 FR3: the end of the pristine phase: the marks of the extensions registered so far
+/// are every session's, the later ones each session's own (an extension index past them is the
+/// session's own, its registry being a global cell).
+pub fn keep_pristine() {
+    PRISTINE_EXTS.store(
+        crate::env::environment::env_extension_count(),
+        Ordering::Relaxed,
+    );
+}
+
+/// Whether the extension index `idx` is one a session registered: past the pristine phase's, a
+/// session being bound.
+pub fn session_index(idx: usize) -> bool {
+    idx >= PRISTINE_EXTS.load(Ordering::Relaxed) && lean_obj::session::bound()
+}
+
+/// The marks a session keeps of the extensions it registered, one set per bitset.
+#[derive(Default)]
+struct SessionMarks {
+    sets: [std::sync::Mutex<std::collections::HashSet<usize>>; 3],
+}
+
+static SESSION_MARKS: lean_obj::session::SessionLocal<SessionMarks> =
+    lean_obj::session::SessionLocal::new();
+
+/// The bound session's set standing for `bits` at `idx`, when `idx` is one it registered.
+fn session_marks(
+    bits: &[AtomicU64; WORDS],
+    idx: usize,
+) -> Option<impl std::ops::Deref<Target = std::sync::Mutex<std::collections::HashSet<usize>>>> {
+    if !session_index(idx) {
+        return None;
+    }
+    let i = if std::ptr::eq(bits, &LAZY) {
+        0
+    } else if std::ptr::eq(bits, &EXPORT_LOCAL) {
+        1
+    } else {
+        2
+    };
+    struct Set(std::sync::Arc<SessionMarks>, usize);
+    impl std::ops::Deref for Set {
+        type Target = std::sync::Mutex<std::collections::HashSet<usize>>;
+        fn deref(&self) -> &Self::Target {
+            &self.0.sets[self.1]
+        }
+    }
+    Some(Set(SESSION_MARKS.get(), i))
 }
 
 /// Whether the extension with index `idx` may hold a lazy state in some environment.
@@ -112,38 +177,6 @@ pub fn note_export_local(idx: Option<u64>) {
     if let Some(i) = idx {
         set_bit(&EXPORT_LOCAL, i as usize);
     }
-}
-
-/// spec 044 (prototype, sessions one at a time): the bitsets and names the builtin initialization
-/// left ([`keep_pristine`]), put back at each session's start ([`back_to_pristine`]): an extension
-/// index is a session's own (its registry is a global cell, spec 044 FR3), so the marks another
-/// session's extensions set at an index are not this session's (an export-local mark kept from
-/// another session's extension at the index of one whose `exportEntriesFn` is its own dropped
-/// entries from the module's `.slean` file).
-static PRISTINE: OnceLock<(Vec<u64>, std::collections::HashSet<String>)> = OnceLock::new();
-
-/// Keeps the bitsets and names as they are now: the end of the pristine phase (spec 044 FR2).
-pub fn keep_pristine() {
-    let words = [&LAZY, &EXPORT_LOCAL, &LAZY_SCOPED]
-        .iter()
-        .flat_map(|b| b.iter().map(|w| w.load(Ordering::Relaxed)))
-        .collect();
-    let names = lazy_descrs()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
-    let _ = PRISTINE.set((words, names));
-}
-
-/// Puts back what [`keep_pristine`] kept: a session's start.
-pub fn back_to_pristine() {
-    let Some((words, names)) = PRISTINE.get() else {
-        return;
-    };
-    for (i, w) in words.iter().enumerate() {
-        [&LAZY, &EXPORT_LOCAL, &LAZY_SCOPED][i / WORDS][i % WORDS].store(*w, Ordering::Relaxed);
-    }
-    *lazy_descrs().lock().unwrap_or_else(|e| e.into_inner()) = names.clone();
 }
 
 /// The kind tag of a runtime thunk object (`LeanThunk`).

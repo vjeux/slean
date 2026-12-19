@@ -2609,6 +2609,11 @@ fn run_io_closure(x: &Obj) -> Result<Obj, ExtIoError> {
         .map_err(ExtIoError::from_obj)
 }
 
+/// The number of environment extensions registered (the bound session's, spec 044 FR3).
+pub fn env_extension_count() -> usize {
+    LArray::<Obj>::from_obj(env_extensions_ref().get()).len()
+}
+
 fn registered_extensions() -> Vec<EnvExtension<Obj>> {
     LArray::<EnvExtension<Obj>>::from_obj(env_extensions_ref().get())
         .iter()

@@ -89,6 +89,12 @@ impl ElabSession {
     }
 }
 
+/// spec 044 FR3: resets this thread's session and releases its identity memos, on a thread that
+/// starts running another session's work (a task manager's worker).
+pub fn reset_thread() {
+    reset();
+}
+
 /// Resets this thread's session and releases its identity memos.
 fn reset() {
     SESSION.with(ElabSession::reset);
