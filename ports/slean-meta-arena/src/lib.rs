@@ -627,10 +627,9 @@ pub struct MCtx {
 #[derive(Default, Debug)]
 pub(crate) struct InstMemo {
     generation: u64,
-    /// Each term's instantiation, its generation, and the nodes with metavariables Lean's walk of
-    /// it visits (spec 001 FR5's charge).
-    map: FxHashMap<ExprId, (ExprId, u64, u64)>,
-    /// The nodes Lean's walk visits in the current call (each call walks afresh in Lean).
+    map: FxHashMap<ExprId, (ExprId, u64)>,
+    /// The nodes with metavariables the current call visits, a term the memo holds counting one
+    /// (spec 001 FR5's charge).
     visits: u64,
 }
 
@@ -638,24 +637,23 @@ impl InstMemo {
     /// The most entries the memo keeps before it starts over (stale generations' included).
     const ROOM: usize = 1 << 16;
 
-    /// `e`'s instantiation in this generation, its walk's visits counted.
+    /// `e`'s instantiation in this generation, the visit counted.
     #[inline]
     fn get(&mut self, e: ExprId) -> Option<ExprId> {
         match self.map.get(&e) {
-            Some(&(r, g, v)) if g == self.generation => {
-                self.visits += v;
+            Some(&(r, g)) if g == self.generation => {
+                self.visits += 1;
                 Some(r)
             }
             _ => None,
         }
     }
 
-    /// Records `r` as `e`'s instantiation, its walk having visited `visits` nodes.
     #[inline]
-    fn insert(&mut self, e: ExprId, r: ExprId, visits: u64) {
-        self.map.insert(e, (r, self.generation, visits));
+    fn insert(&mut self, e: ExprId, r: ExprId) {
+        self.map.insert(e, (r, self.generation));
         if r != e {
-            self.map.insert(r, (r, self.generation, visits));
+            self.map.insert(r, (r, self.generation));
         }
     }
 }
@@ -1644,6 +1642,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// visits, allocating per node, which the engine's walk does not allocate for.
     fn charge_heartbeats(&self, n: u64);
 
+    /// spec 001 FR5: `checkSystem` at an `isExprDefEqAux` step: charges the step and the terms the
+    /// question made since the last one, and declines past the elaboration's `maxHeartbeats` (Meta
+    /// then answers, and meets the limit with Lean's own message), so that a runaway comparison
+    /// stops where Lean's does.
+    fn check_heartbeats(chk: &mut Checker<'_, Self>) -> R<()>;
+
     /// Notes a read Lean records as a dependency of a type class resolution's cache entry
     /// (`getRecordedOption`, `getRecordedHints`), where Lean reads it: a host answering resolutions
     /// records them for its answers (spec 023 FR38, FR10). Nothing by default.
@@ -2013,10 +2017,12 @@ pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     memo.visits = 0;
     let r = inst_rec(chk, e, &mut memo);
     // spec 001 FR5: C++ `instantiateMVars` records each node with metavariables it visits in its
-    // cache, which this walk does not allocate for: one heartbeat per node of Lean's walk (a node
-    // the memo holds counts the nodes under it), which keeps a type class search over a deep term
-    // (about 45 per node of `Inhabited (Fin (succⁿ ?x))`) under Lean's count (about 54) and over
-    // the bound runaway searches need.
+    // cache, which this walk does not allocate for: one heartbeat per node visited, a term the
+    // generation's memo holds counting one (counting the nodes under it again overcharged shared
+    // terms, past the limits lean4's tests/elab/linearCategory_perf_issue.lean and
+    // 4595_slowdown.lean set), which keeps a type class search over a deep term (about 28 per node
+    // of `Inhabited (Fin (succⁿ ?x))`) under Lean's count (about 54) and over the bound runaway
+    // searches need.
     chk.ctx.charge_heartbeats(memo.visits);
     chk.ctx.mctx_mut().inst_memo = memo;
     r
@@ -2031,7 +2037,6 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
     if let Some(r) = memo.get(e) {
         return r;
     }
-    let before = memo.visits;
     memo.visits += 1;
     let r = match chk.st.expr_view(e) {
         ExprView::MVar(_) => match chk.ctx.mctx().value(e) {
@@ -2183,7 +2188,7 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
         }
         _ => e,
     };
-    memo.insert(e, r, memo.visits - before);
+    memo.insert(e, r);
     r
 }
 
@@ -2451,10 +2456,10 @@ mod tests {
             generation: a.assign_gen,
             ..Default::default()
         };
-        memo.insert(m, ty, 3);
+        memo.insert(m, ty);
         assert_eq!((memo.get(m), memo.get(ty)), (Some(ty), Some(ty)));
-        // spec 001 FR5: a hit charges the visits of Lean's walk of the term it stands for.
-        assert_eq!(memo.visits, 6);
+        // spec 001 FR5: a hit counts one visit.
+        assert_eq!(memo.visits, 2);
         memo.generation += 1;
         assert_eq!((memo.get(m), memo.get(ty)), (None, None));
     }

@@ -1277,6 +1277,10 @@ mod tests {
             None
         }
         fn charge_heartbeats(&self, _n: u64) {}
+
+        fn check_heartbeats(_chk: &mut Checker<'_, Self>) -> R<()> {
+            Ok(())
+        }
         fn synth_pending(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
             if let Some(val) = chk.ctx.mock_inst {
                 let ok = defeq::is_def_eq(chk, m, val)?;

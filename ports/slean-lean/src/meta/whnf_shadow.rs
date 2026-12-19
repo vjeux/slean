@@ -365,6 +365,11 @@ fn report(s: &Stats) {
 /// The Meta context the checker reduces under: the free variables of the shadowed term (foreign
 /// to the checker, [`FOREIGN_FVAR`]) with their declarations, and Meta's `zeta` switches.
 struct MetaCtx {
+    /// The heartbeat count past which the question declines: the elaboration's
+    /// `initHeartbeats + maxHeartbeats` (`None`: no limit), and the overlay's terms at the last
+    /// check ([`ArenaCtx::check_heartbeats`]).
+    heartbeat_limit: Option<u64>,
+    heartbeat_terms: Cell<Option<usize>>,
     fvars: Vec<Option<LocalDecl>>,
     /// The variables among them whose declarations the question registered ([`Dec::collect`]):
     /// a declaration decoded for an earlier question may mention metavariables this one did
@@ -760,6 +765,20 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         slean_leanobj::abi::add_heartbeats(n);
     }
 
+    fn check_heartbeats(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
+        let terms = chk.st.num_local_exprs();
+        let last = chk
+            .ctx
+            .heartbeat_terms
+            .replace(Some(terms))
+            .unwrap_or(terms);
+        lean_obj::charge(1 + synth_shadow::HEARTBEATS_PER_TERM * terms.saturating_sub(last) as u64);
+        if chk.ctx.past_heartbeat_limit() {
+            return slean_meta_arena::decline("isDefEq: maxHeartbeats");
+        }
+        Ok(())
+    }
+
     fn note_recorded_read(&self, read: slean_meta_arena::RecordedRead) {
         self.recorded_reads
             .set(self.recorded_reads.get() | read as u8);
@@ -1062,6 +1081,13 @@ enum ProjMode {
 }
 
 impl MetaCtx {
+    /// Whether the elaboration's heartbeats are past its `maxHeartbeats`
+    /// ([`MetaCtx::heartbeat_limit`]).
+    pub(crate) fn past_heartbeat_limit(&self) -> bool {
+        self.heartbeat_limit
+            .is_some_and(|l| slean_leanobj::abi::heartbeats() > l)
+    }
+
     /// Runs `f` at transparency `t` (and `canUnfold` predicate `at_matcher`), the caches the
     /// answers of [`ReduceCtx::unfold_ok`] fed cleared before and after.
     fn with_transparency<T>(
@@ -3891,7 +3917,20 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         .unwrap_or(u64::MAX)
         .min(u32::MAX as u64) as u32;
     acfg.max_synth_pending_depth = ov.max_synth_pending_depth;
+    let heartbeat_limit = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let cold = m.inner().ctx().to_cold();
+        let max = cold.max_heartbeats().to_u64().unwrap_or(u64::MAX);
+        (max != 0).then(|| {
+            cold.init_heartbeats()
+                .to_u64()
+                .unwrap_or(u64::MAX)
+                .saturating_add(max)
+        })
+    };
     MetaCtx {
+        heartbeat_limit,
+        heartbeat_terms: Cell::new(None),
         fvars: Vec::new(),
         collected_fvars: FxHashSet::default(),
         delayed_mvars: FxHashSet::default(),

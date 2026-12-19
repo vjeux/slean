@@ -34,7 +34,7 @@ fn steps_enabled() -> bool {
 /// allocates about 9 heartbeats per term the native one makes (Mathlib's Order/Field/Basic: 6.1M
 /// heartbeats, 690K terms), and charging less than half of it keeps a search's count below Lean's
 /// while a runaway one, whose terms grow, still meets `synthInstance.maxHeartbeats` in step.
-const HEARTBEATS_PER_TERM: u64 = 4;
+pub(crate) const HEARTBEATS_PER_TERM: u64 = 4;
 
 /// The native search's step budget: past it, Lean's search answers (and meets its own limits). A
 /// search keeps one metavariable context per node, which a long search copies at every step, while
@@ -473,6 +473,13 @@ impl SynthHost for MetaCtx {
         {
             return slean_meta_arena::decline("synthInstance: maxHeartbeats");
         }
+
+        // The elaboration's own limit (`Core.checkMaxHeartbeats`), which a resolution nested in a
+        // long comparison meets too.
+        if chk.ctx.past_heartbeat_limit() {
+            return slean_meta_arena::decline("synthInstance: the elaboration's maxHeartbeats");
+        }
+        let s = state(chk);
         if s.steps % 64 == 0
             && s.cancel
                 .as_ref()

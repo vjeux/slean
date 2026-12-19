@@ -872,6 +872,10 @@ mod tests {
             f(chk)
         }
         fn charge_heartbeats(&self, _n: u64) {}
+
+        fn check_heartbeats(_chk: &mut Checker<'_, Self>) -> R<()> {
+            Ok(())
+        }
         fn flags(&self) -> Flags {
             Flags::default()
         }

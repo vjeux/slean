@@ -197,6 +197,7 @@ pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
 
 /// `Meta.isExprDefEqAux t s`
 pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    C::check_heartbeats(chk)?;
     let d = DEPTH.with(|d| {
         let v = d.get();
         d.set(v + 1);
