@@ -1327,15 +1327,15 @@ fn root_dir_of(opts: &Obj) -> std::path::PathBuf {
 /// spec 031 FR84, spec 035 FR16: before a build (not under `--no-build`), the prebuilt
 /// dependencies the CDN serves (`SLEAN_CDN`, unless `--no-cdn`) installed into the loaded
 /// workspace's dependency packages that were never built here; any failure leaves the build to
-/// build them, as stock Lean does.
-fn cdn_fill(opts: &Obj, ws: &Obj) {
+/// build them, as stock Lean does. The install runs while the build goes on (spec 035 FR21):
+/// dropping what this returns waits for it.
+fn cdn_fill(opts: &Obj, ws: &Obj) -> Option<crate::cdn::Filling> {
     if byte(opts, lob::NO_BUILD) != 0 {
-        return;
+        return None;
     }
     let root = std::path::PathBuf::from(crate::config::workspace::dir(ws).to_string().as_str());
-    if let Ok(toolchain) = crate::toolchain::Toolchain::detect(&root) {
-        crate::cdn::fill_root(&root, &toolchain);
-    }
+    let toolchain = crate::toolchain::Toolchain::detect(&root).ok()?;
+    Some(crate::cdn::fill_root(&root, &toolchain))
 }
 
 /// `Lake.lake.build` (private): the targets built, the results on standard output.
@@ -1349,10 +1349,11 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     ));
     let config = c.load_config()?;
     let ws = c.load_workspace(config)?;
-    cdn_fill(&opts, &ws);
+    let filling = cdn_fill(&opts, &ws);
     // spec 031 FR112: a reused plan's changed sources' headers checked, now that Lean runs.
     crate::plan::jobs::verify(&ws);
     lake_build_loaded(c, &opts, &ws)?;
+    drop(filling);
     aot_update(&workspace_dir(&ws));
     Ok(())
 }
@@ -1602,7 +1603,7 @@ fn lake_test_cmd(c: &mut Cli) -> R<()> {
     let opts = c.opts().clone();
     let cfg = c.load_config()?;
     let ws = c.load_workspace(cfg)?;
-    cdn_fill(&opts, &ws);
+    let _filling = cdn_fill(&opts, &ws);
     no_args_rem(c, |_| {
         let root = crate::config::workspace::root(&ws);
         let ctx = mk_lake_context(&ws);
@@ -1841,8 +1842,10 @@ fn lake_exe_cmd(c: &mut Cli) -> R<()> {
     let config = c.load_config()?;
     let ws = c.load_workspace(config)?;
     let exe = cli_ex(parse_exe_target_spec(&ws, exe_spec))?;
-    cdn_fill(&opts, &ws);
+    let filling = cdn_fill(&opts, &ws);
     let exe_file = run_build(&ws, lean_exe_fetch_pap(exe), build_config(&opts))?;
+    // The executable runs on the packages installed.
+    drop(filling);
     let ctx = mk_lake_context(&ws);
     let cmd = FilePath::cast_ref(&exe_file).to_string().clone();
     let rc = io(lake_env(cmd, args.into_obj(), &ctx))?;

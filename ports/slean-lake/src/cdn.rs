@@ -16,21 +16,113 @@ use std::path::Path;
 /// their workspace is loaded: installs the channel's object when `SLEAN_CDN` names a channel and
 /// some dependency package of the workspace at `root` (as its manifest lists them,
 /// `slean_pack::cdn::install::packages`) was never built here (no build directory: a fresh clone, which
-/// Lake would otherwise build, or fetch from Reservoir first), with `toolchain`'s Lean. Returns
-/// whether anything was installed.
-pub fn fill_root(root: &Path, toolchain: &Toolchain) -> bool {
+/// Lake would otherwise build, or fetch from Reservoir first), with `toolchain`'s Lean.
+///
+/// spec 035 FR21: the install (the prefetch joined, the index read, the staged install committed)
+/// runs on a thread of its own while the build goes on: until it is in place or failed, whatever
+/// this process reads under a dependency package's build directory waits for it
+/// ([`slean_base::fsgate`]), so that Lake describes the build (its jobs, its modules' headers)
+/// meanwhile and nothing sees the packages half installed. Dropping the [`Filling`] waits for it.
+pub fn fill_root(root: &Path, toolchain: &Toolchain) -> Filling {
     let Ok(packages) = slean_pack::cdn::install::packages(root) else {
-        return false;
+        return Filling(None);
     };
     let unbuilt = packages
         .iter()
         .skip(1)
         .filter(|(_, build)| !crate::plan::obs::exists(build))
         .count();
-    if unbuilt > 0 && checked_already(root, &toolchain_key(toolchain)) {
-        return false;
+    if unbuilt == 0 || checked_already(root, &toolchain_key(toolchain)) {
+        return Filling(None);
     }
-    fill_if(unbuilt, "dependency packages never built", root, toolchain)
+    // Without a prefetch that found the channel's object for these revisions, the install runs
+    // here, before the build.
+    let Some(names) = prefetch_installs() else {
+        fill_if(unbuilt, "dependency packages never built", root, toolchain);
+        return Filling(None);
+    };
+    // The build directories of the packages the object goes into, made empty now: the build sees
+    // the packages as having one (Lake fetches no other build cache for them), and waits for
+    // anything inside until the install is in place. Those still empty afterwards (a failed
+    // install) are removed before the gate opens.
+    let canonical = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let (mut made, mut dirs) = (Vec::new(), Vec::new());
+    for (name, build) in packages.iter().skip(1) {
+        if !names.contains(name) || crate::plan::obs::exists(build) {
+            continue;
+        }
+        if std::fs::create_dir_all(build).is_ok() {
+            made.push(build.clone());
+        }
+        // As `packages` names it (from the canonical workspace directory) and as Lake does.
+        if let Ok(rel) = build.strip_prefix(&canonical) {
+            dirs.push(root.join(rel));
+        }
+        dirs.push(build.clone());
+    }
+    let gate = slean_base::fsgate::close(dirs);
+    let (root, toolchain) = (root.to_path_buf(), toolchain.clone());
+    Filling(Some(std::thread::spawn(move || {
+        let _gate = gate;
+        // The install's own reads never wait for it.
+        let installed = slean_base::fsgate::exempt(|| {
+            fill_if(
+                unbuilt,
+                "dependency packages never built",
+                &root,
+                &toolchain,
+            )
+        });
+        for d in &made {
+            let _ = std::fs::remove_dir(d);
+        }
+        installed
+    })))
+}
+
+/// spec 035 FR21: what the build's prefetch decided, once it has (it reads the channel's index
+/// first): the names of the packages the channel's object for the workspace's revisions goes into,
+/// or `None` (no prefetch, nothing served, or a failure).
+fn prefetch_installs() -> Option<Vec<String>> {
+    let mut d = DECIDED.lock().unwrap_or_else(|e| e.into_inner());
+    while matches!(*d, Decision::Pending) {
+        d = DECIDED_CV.wait(d).unwrap_or_else(|e| e.into_inner());
+    }
+    match &*d {
+        Decision::Packages(names) => Some(names.clone()),
+        _ => None,
+    }
+}
+
+/// [`prefetch_installs`]'s answer, which the prefetch thread gives.
+enum Decision {
+    /// No prefetch, or it decided nothing would be installed.
+    None,
+    /// The prefetch runs and has not read the channel's index yet.
+    Pending,
+    /// The packages its object goes into.
+    Packages(Vec<String>),
+}
+
+static DECIDED: std::sync::Mutex<Decision> = std::sync::Mutex::new(Decision::None);
+static DECIDED_CV: std::sync::Condvar = std::sync::Condvar::new();
+
+/// The prefetch's decision given ([`prefetch_installs`]).
+fn decide(d: Decision) {
+    *DECIDED.lock().unwrap_or_else(|e| e.into_inner()) = d;
+    DECIDED_CV.notify_all();
+}
+
+/// spec 035 FR21: an install [`fill_root`] runs while the build goes on; dropping it waits for
+/// the install.
+pub struct Filling(Option<std::thread::JoinHandle<bool>>);
+
+impl Drop for Filling {
+    fn drop(&mut self) {
+        if let Some(h) = self.0.take() {
+            let _ = h.join();
+        }
+    }
 }
 
 /// Where a workspace records the revisions whose object was installed into it.
@@ -194,8 +286,24 @@ pub fn prefetch(dir: &Path) -> Prefetching {
     // spec 031 FR106: a download is in no plan.
     crate::plan::unrecordable("the CDN prefetch");
     let ws = dir.to_path_buf();
+    decide(Decision::Pending);
     let h = std::thread::spawn(move || {
-        if let Err(e) = prefetch_from(&base, &ws, &toolchain) {
+        // Nothing decided when the prefetch ends (nothing served, or a failure, a panic included,
+        // before the decision): nothing installed behind the build.
+        struct Undecided;
+        impl Drop for Undecided {
+            fn drop(&mut self) {
+                let mut d = DECIDED.lock().unwrap_or_else(|e| e.into_inner());
+                if matches!(*d, Decision::Pending) {
+                    *d = Decision::None;
+                    DECIDED_CV.notify_all();
+                }
+            }
+        }
+        let _undecided = Undecided;
+        // spec 035 FR21: the install's own work, which the build's readers wait for.
+        let r = slean_base::fsgate::exempt(|| prefetch_from(&base, &ws, &toolchain));
+        if let Err(e) = r {
             slean_pack::cdn::log(&format!("slean-cdn: {}: prefetch: {e}", ws.display()));
         }
     });
@@ -254,6 +362,9 @@ fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), Str
     let Some(entry) = index.for_pins(&pins).cloned() else {
         return Ok(());
     };
+    decide(Decision::Packages(
+        entry.packages.iter().map(|p| p.name.clone()).collect(),
+    ));
     notice_fetch(base, &fetcher, &entry);
     let packages = slean_pack::cdn::install::packages(ws)?;
     let staged =

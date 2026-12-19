@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod env;
+pub mod fsgate;
 pub mod hash;
 pub mod lru;
 pub mod mem;

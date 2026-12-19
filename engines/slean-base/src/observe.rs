@@ -147,6 +147,7 @@ fn bytes(p: &Path) -> &[u8] {
 /// `std::fs::read`, observed (the stamp from the open file: no other `stat`).
 pub fn read(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
     let path = path.as_ref();
+    crate::fsgate::wait(path);
     if !on() {
         return std::fs::read(path);
     }
@@ -159,6 +160,7 @@ pub fn read(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
 /// `std::fs::read_to_string`, observed (the stamp from the open file: no other `stat`).
 pub fn read_to_string(path: impl AsRef<Path>) -> std::io::Result<String> {
     let path = path.as_ref();
+    crate::fsgate::wait(path);
     if !on() {
         return std::fs::read_to_string(path);
     }
@@ -171,6 +173,7 @@ pub fn read_to_string(path: impl AsRef<Path>) -> std::io::Result<String> {
 /// `std::fs::File::open`, observed (as a read of the whole file: its stamp as opened).
 pub fn open(path: impl AsRef<Path>) -> std::io::Result<std::fs::File> {
     let path = path.as_ref();
+    crate::fsgate::wait(path);
     let r = std::fs::File::open(path);
     if on() {
         let stamp = r
@@ -189,6 +192,7 @@ pub fn open(path: impl AsRef<Path>) -> std::io::Result<std::fs::File> {
 /// `std::fs::metadata`, observed.
 pub fn metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Metadata> {
     let path = path.as_ref();
+    crate::fsgate::wait(path);
     let r = std::fs::metadata(path);
     if on() {
         emit(&Event::Stat {
@@ -203,6 +207,7 @@ pub fn metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Metadata> {
 /// `std::fs::symlink_metadata`, observed.
 pub fn symlink_metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Metadata> {
     let path = path.as_ref();
+    crate::fsgate::wait(path);
     let r = std::fs::symlink_metadata(path);
     if on() {
         emit(&Event::Stat {
@@ -232,6 +237,7 @@ pub fn is_dir(path: impl AsRef<Path>) -> bool {
 /// The names of a directory's entries (`std::fs::read_dir`), observed.
 pub fn read_dir_names(path: impl AsRef<Path>) -> std::io::Result<Vec<OsString>> {
     let path = path.as_ref();
+    crate::fsgate::wait(path);
     let r: std::io::Result<Vec<OsString>> = std::fs::read_dir(path).map(|rd| {
         rd.filter_map(Result::ok)
             .map(|e| e.file_name())
@@ -253,6 +259,7 @@ pub fn read_dir_names(path: impl AsRef<Path>) -> std::io::Result<Vec<OsString>> 
 /// `std::fs::canonicalize`, observed.
 pub fn canonicalize(path: impl AsRef<Path>) -> std::io::Result<PathBuf> {
     let path = path.as_ref();
+    crate::fsgate::wait(path);
     let r = std::fs::canonicalize(path);
     if on() {
         emit(&Event::RealPath {
@@ -291,6 +298,7 @@ pub fn mutate(what: &'static str, path: &Path) {
 /// `std::fs::create_dir_all`, observed: a change only when the directory was missing.
 pub fn create_dir_all(path: impl AsRef<Path>) -> std::io::Result<()> {
     let path = path.as_ref();
+    crate::fsgate::wait(path);
     if on() {
         let existing = std::fs::metadata(path).is_ok_and(|m| m.is_dir());
         emit(&Event::Mutate {

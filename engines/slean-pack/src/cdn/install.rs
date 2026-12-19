@@ -376,7 +376,10 @@ impl Staged {
             if !d.staging.exists() {
                 continue;
             }
-            if !d.build.exists()
+            // A build directory missing, or empty (made first so that a build going on sees the
+            // package as having one): the staging renamed over it.
+            let empty = std::fs::read_dir(&d.build).map_or(true, |mut rd| rd.next().is_none());
+            if empty
                 && d.build
                     .parent()
                     .is_some_and(|p| std::fs::create_dir_all(p).is_ok())
@@ -969,8 +972,8 @@ mod tests {
 
     /// spec 035 FR21: a staged install changes nothing Lake reads until it is committed (nothing
     /// in a package Lake has yet to clone), and dropped it leaves nothing; committed into a
-    /// package with no build directory its staging directory becomes it, into one with a build
-    /// directory each file moves in unless one is there (a local build's kept) and the pack
+    /// package with no build directory, or an empty one, its staging directory becomes it, into
+    /// one with files each file moves in unless one is there (a local build's kept) and the pack
     /// replaces the one there; a staging directory another process left over an hour ago is
     /// removed by the next install in the workspace.
     #[test]
@@ -1026,6 +1029,8 @@ mod tests {
                 .builds()
                 .eq(packages.iter().map(|(_, b)| b.as_path()))
         );
+        // An empty build directory (made first while a build goes on) is renamed over whole.
+        std::fs::create_dir_all(&build).unwrap();
         let done = staged.commit().unwrap();
         assert_eq!((done.modules, done.written, done.kept), (1, 2, 0));
         assert_eq!(done.pack.as_deref(), Some(lib.join(PACK_FILE).as_path()));

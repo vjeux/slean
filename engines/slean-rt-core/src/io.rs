@@ -695,6 +695,8 @@ pub(crate) unsafe fn c_path(s: b_lean_obj_arg) -> Option<*const c_char> {
         if libc::strlen(p) != lean_string_size(s) - 1 {
             None
         } else {
+            // spec 035 FR21: a file under a build directory being installed waits for it.
+            slean_base::fsgate::wait_bytes(core::ffi::CStr::from_ptr(p).to_bytes());
             Some(p)
         }
     }
@@ -1568,6 +1570,8 @@ pub fn path_exists(path: &[u8]) -> bool {
     if path.contains(&0) {
         return false;
     }
+    // spec 035 FR21: a file under a build directory being installed waits for it.
+    slean_base::fsgate::wait_bytes(path);
     let md = std::fs::metadata(path_str(path).as_ref());
     if slean_base::observe::on() {
         slean_base::observe::emit(&slean_base::observe::Event::Stat {
@@ -2568,5 +2572,7 @@ fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, str>, Owned> {
     if bytes.contains(&0) {
         return Err(Owned::io_embedded_nul(p));
     }
+    // spec 035 FR21: a file under a build directory being installed waits for it.
+    slean_base::fsgate::wait_bytes(bytes);
     Ok(path_str(bytes))
 }
