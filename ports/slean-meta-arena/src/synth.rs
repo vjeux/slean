@@ -189,6 +189,13 @@ pub trait SynthHost: ArenaCtx {
     /// `synthInstance.maxSize`: a nested resolution's `maxResultSize`.
     fn max_result_size(chk: &mut Checker<'_, Self>) -> usize;
 
+    /// Whether a nested resolution may run now: `false` while the instance index is held by the
+    /// lookup it is nested in (`getUnify`'s reduction, through smart unfolding's `synthPending`),
+    /// whose question then declines.
+    fn nested_ready(_chk: &mut Checker<'_, Self>) -> bool {
+        true
+    }
+
     /// The nested resolutions' cache (`Meta.Cache.synthInstance` for the queries `synthPending`
     /// runs): their raw key ([`NestedKey`]) to the search's answer.
     fn nested_cache<'c>(
@@ -1841,6 +1848,9 @@ fn apply_abstract_result<C: SynthHost>(
 
 /// `synthInstance? type` for a nested resolution.
 pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
+    if !C::nested_ready(chk) {
+        return decline("synthInstance?: nested in a lookup of the instance index");
+    }
     let ty = inst(chk, ty);
     let (ty, key, kind) = preprocess(chk, ty)?;
     // `getRecordedOption synthInstance.maxSize`, by the enclosing search.

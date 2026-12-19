@@ -492,7 +492,9 @@ impl SynthHost for MetaCtx {
         ty: ExprId,
         key: Option<ExprId>,
     ) -> slean_kernel::R<Vec<InstanceEntry>> {
-        let mut tree = state(chk).tree.take().expect("the instance tree");
+        let Some(mut tree) = state(chk).tree.take() else {
+            return slean_meta_arena::decline("getInstances: the instance index is in use");
+        };
         let r = if let Some(k) = key
             && unify_holds(chk, &mut tree.memo, k)
         {
@@ -637,6 +639,10 @@ impl SynthHost for MetaCtx {
         if let Some(t) = s.tree.as_mut() {
             t.memo.instances.insert(key, (v, env));
         }
+    }
+
+    fn nested_ready(chk: &mut slean_kernel::Checker<'_, Self>) -> bool {
+        state(chk).tree.is_some()
     }
 
     fn nested_insert(
