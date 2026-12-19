@@ -541,6 +541,56 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     r
 }
 
+/// `simpForall e`'s dependent `∀` over a proposition `p₁` that simplifies to `p₂` (`h₁`):
+/// `forall_prop_domain_congr p₁ p₂ q₁ q₂ h₁ h₂`, the body simplified at `h₁.substr a` for a new
+/// `a : p₂` (`withLocalDecl`, `withNewLemmas`).
+fn simp_forall_prop_domain<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    h1: ExprId,
+    p2: ExprId,
+) -> R<Res> {
+    let ExprView::Pi(n, p1, b, bi) = chk.st.expr_view(e) else {
+        unreachable!("a forall")
+    };
+    let q1 = chk.st.mk_lam(n, p1, b, bi);
+    let open = chk.ctx.mctx().open_locals.len();
+    let r = (|| {
+        chk.ctx.mctx_mut().skip_name();
+        let a = chk.mk_local_decl(n, p2, bi);
+        let c = crate::assign::lctx_code(chk, a).expect("a binder's variable");
+        chk.ctx.mctx_mut().open_locals.push(c);
+        crate::synth::with_new_local_instances(chk, &[a], 0, None)?;
+        with_new_lemmas(chk, s, |chk, s| {
+            let prop = chk.st.mk_sort(LevelId::ZERO);
+            let bv0 = chk.st.mk_bvar(0);
+            let xn = name(chk, "x");
+            let motive = chk
+                .st
+                .mk_lam(xn, prop, bv0, slean_term::BinderInfo::Default);
+            let one = chk.st.mk_succ(LevelId::ZERO);
+            let substr = mk_const(chk, "Eq.substr", &[one]);
+            let h1_substr_a = chk.st.mk_apps(substr, &[prop, motive, p2, p1, h1, a]);
+            let body = chk.instantiate_body(b, h1_substr_a);
+            let rb = simp(chk, s, body)?;
+            let pr = get_proof(chk, rb)?;
+            let h2 = crate::synth::mk_lambda_fvars(chk, &[a], pr, false)?;
+            let q2 = crate::synth::mk_lambda_fvars(chk, &[a], rb.expr, false)?;
+            let result = crate::synth::mk_forall_fvars(chk, &[a], rb.expr)?;
+            let k = mk_const(chk, "forall_prop_domain_congr", &[]);
+            let proof = chk.st.mk_apps(k, &[p1, p2, q1, q2, h1, h2]);
+            Ok(Res {
+                expr: result,
+                proof: Some(proof),
+                cache: true,
+            })
+        })
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
 /// `simpForall e` (Lean/Meta/Tactic/Simp/Main.lean), without `contextual`.
 fn simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
     // `withParent e`
@@ -566,8 +616,8 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
     }
     if crate::infer::is_prop(chk, d)? {
         let rd = simp(chk, s, d)?;
-        if rd.proof.is_some() {
-            return decline("simp: forall_prop_domain_congr");
+        if let Some(h1) = rd.proof {
+            return simp_forall_prop_domain(chk, s, e, h1, rd.expr);
         }
     }
     let d = dsimp(chk, s, d)?;
