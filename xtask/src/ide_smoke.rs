@@ -332,7 +332,7 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
         }
     });
     step(&mut steps, "lsp: worker memory", || {
-        let (_, peak_kib) = lsp.worker_memory();
+        let (_, peak_kib, _) = lsp.worker_memory();
         let mib = peak_kib / 1024;
         if mib == 0 {
             return Err("no file worker found".into());
