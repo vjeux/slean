@@ -34,14 +34,20 @@ use slean_kernel::names::Names;
 pub struct Session {
     loaded: FxHashMap<NameId, ExprId>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
-    related_done: FxHashSet<NameId>,
+    ensured: crate::IdBits,
     unfold: FxHashMap<u32, ExprId>,
 }
 
 impl Session {
     /// Forgets the names it found no constant for: another environment may declare them.
     pub fn forget_missing(&mut self) {
-        self.loaded_consts.retain(|_, c| c.is_some());
+        let ensured = &mut self.ensured;
+        self.loaded_consts.retain(|&n, c| {
+            if c.is_none() {
+                ensured.remove(n);
+            }
+            c.is_some()
+        });
     }
 }
 
@@ -233,8 +239,10 @@ pub struct Checker<'a, C = Kernel> {
     /// this session loaded (`None`: no such constant).
     pub(crate) loader: Option<&'a dyn slean_kernel::loader::DynLoading>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
-    /// Constants held (by `env` or the block) whose related constants this session made sure of.
-    related_done: FxHashSet<NameId>,
+    /// The names [`Checker::ensure`] is done with this session: the constants held (by `env` or
+    /// the block) whose related constants it made sure of, and those the loader was asked for
+    /// (`loaded_consts`'s names): one bit each, its fast path a load.
+    ensured: crate::IdBits,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
     builtins: Option<slean_kernel::builtins::Builtins>,
     /// The declarations decoded into this session's overlay for a check
@@ -379,7 +387,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             loaded: FxHashMap::default(),
             loader: None,
             loaded_consts: FxHashMap::default(),
-            related_done: FxHashSet::default(),
+            ensured: crate::IdBits::default(),
             builtins: None,
             own_consts: FxHashMap::default(),
             epoch: 0,
@@ -485,7 +493,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.overlay.clear();
         self.loaded.clear();
         self.loaded_consts.clear();
-        self.related_done.clear();
+        self.ensured.clear();
         self.own_consts.clear();
         self.epoch += 1;
         match shrink {
@@ -534,7 +542,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Session {
             loaded: std::mem::take(&mut self.loaded),
             loaded_consts: std::mem::take(&mut self.loaded_consts),
-            related_done: std::mem::take(&mut self.related_done),
+            ensured: std::mem::take(&mut self.ensured),
             unfold: std::mem::take(&mut self.unfold_cache),
         }
     }
@@ -543,7 +551,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     pub fn put_session(&mut self, s: Session) {
         self.loaded = s.loaded;
         self.loaded_consts = s.loaded_consts;
-        self.related_done = s.related_done;
+        self.ensured = s.ensured;
         self.unfold_cache = s.unfold;
     }
 
@@ -613,10 +621,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// constructors).
     #[inline]
     pub(crate) fn ensure(&mut self, n: NameId) -> R<()> {
-        if self.loader.is_none()
-            || self.loaded_consts.contains_key(&n)
-            || self.related_done.contains(&n)
-        {
+        if self.loader.is_none() || self.ensured.contains(n) {
             return Ok(());
         }
         let env: &'a Env = self.env;
@@ -631,7 +636,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         match held {
             // Held, but perhaps without what its record names.
             Some(related) => {
-                self.related_done.insert(n);
+                self.ensured.insert(n);
                 for m in related {
                     self.ensure(m)?;
                 }
@@ -650,6 +655,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         // The anonymous name never resolves (spec 014 FR20, [`slean_kernel::Env::add`]).
         if n == NameId::ANONYMOUS {
             self.loaded_consts.insert(n, None);
+            self.ensured.insert(n);
             return Ok(());
         }
         let c = match loader.load_info(n, &mut self.st) {
@@ -662,6 +668,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
         };
         self.loaded_consts.insert(n, c.clone());
+        self.ensured.insert(n);
         let Some(c) = c else {
             return Ok(());
         };

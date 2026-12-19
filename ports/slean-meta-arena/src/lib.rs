@@ -406,6 +406,78 @@ impl Pooled for (ExprId, ExprId) {
 /// arguments, covering >99% of Lean terms in `defeq`, `checker`, and `discr`).
 pub(crate) type SpineArgs = smallvec::SmallVec<[ExprId; 12]>;
 
+/// A set of names, one bit each by id (the base store's ids and an overlay's apart): membership is
+/// one load, where a hash set probes. Emptied by clearing only the words it set.
+#[derive(Default)]
+pub(crate) struct IdBits {
+    base: Vec<u64>,
+    local: Vec<u64>,
+    /// The words set since the last [`IdBits::clear`] (local ones with the top bit).
+    touched: Vec<u32>,
+}
+
+impl IdBits {
+    #[inline]
+    fn word(n: NameId) -> (bool, usize, u64) {
+        let i = n.index();
+        (n.is_local(), i >> 6, 1u64 << (i & 63))
+    }
+
+    /// Whether `n` is in the set.
+    #[inline]
+    pub(crate) fn contains(&self, n: NameId) -> bool {
+        let (local, w, bit) = Self::word(n);
+        let v = if local { &self.local } else { &self.base };
+        v.get(w).is_some_and(|x| x & bit != 0)
+    }
+
+    /// Adds `n`.
+    pub(crate) fn insert(&mut self, n: NameId) {
+        let (local, w, bit) = Self::word(n);
+        let v = if local {
+            &mut self.local
+        } else {
+            &mut self.base
+        };
+        if v.len() <= w {
+            v.resize(w + 1, 0);
+        }
+        if v[w] == 0 {
+            self.touched
+                .push(w as u32 | if local { 1 << 31 } else { 0 });
+        }
+        v[w] |= bit;
+    }
+
+    /// Removes `n`.
+    pub(crate) fn remove(&mut self, n: NameId) {
+        let (local, w, bit) = Self::word(n);
+        let v = if local {
+            &mut self.local
+        } else {
+            &mut self.base
+        };
+        if let Some(x) = v.get_mut(w) {
+            *x &= !bit;
+        }
+    }
+
+    /// Empties the set, its room kept.
+    pub(crate) fn clear(&mut self) {
+        for t in self.touched.drain(..) {
+            let w = (t & !(1 << 31)) as usize;
+            let v = if t >> 31 != 0 {
+                &mut self.local
+            } else {
+                &mut self.base
+            };
+            if let Some(x) = v.get_mut(w) {
+                *x = 0;
+            }
+        }
+    }
+}
+
 /// Splits an application spine into `(head, args)` in a single pass directly into [`SpineArgs`].
 #[inline]
 pub(crate) fn app_spine_small<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (ExprId, SpineArgs) {
@@ -2518,6 +2590,28 @@ mod tests {
         assert_eq!(lazy.level_depth(l), 2);
         assert!(lazy.level_assignable(l));
         assert_eq!(lazy.created_lmvars().count(), 1);
+    }
+
+    /// spec 027 FR22: the names `Checker::ensure` is done with are a set of bits by id, the base
+    /// store's and an overlay's apart, emptied by clearing only the words it set.
+    #[test]
+    fn ensured_names_are_bits_by_id() {
+        let mut s = IdBits::default();
+        let (a, b) = (NameId(3), NameId(64 * 1000 + 5));
+        let l = NameId(slean_term::LOCAL_BIT | 3);
+        assert!(!s.contains(a) && !s.contains(l));
+        s.insert(a);
+        s.insert(b);
+        assert!(s.contains(a) && s.contains(b) && !s.contains(l) && !s.contains(NameId(4)));
+        s.insert(l);
+        assert!(s.contains(l));
+        s.remove(a);
+        assert!(!s.contains(a) && s.contains(b) && s.contains(l));
+        s.clear();
+        assert!(!s.contains(b) && !s.contains(l));
+        assert!(s.base.iter().chain(&s.local).all(|&w| w == 0));
+        s.insert(a);
+        assert!(s.contains(a));
     }
 
     /// spec 027 FR20: a term's key for the `isDefEq` caches is its `Expr.eqv` class (every binder
