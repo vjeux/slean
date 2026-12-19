@@ -502,6 +502,11 @@ impl TaskManager {
             // FR18: what was freed too recently to go back to the system then goes back after the
             // purge delay, if the worker is still idle.
             const COLLECT_AFTER: std::time::Duration = std::time::Duration::from_millis(100);
+            // and at most once a second: a worker of a busy process (sessions' tasks in bursts)
+            // went idle for 100 ms many times a second, and each collect swept its whole heap
+            // (`sweep_heap`: 0.9% of a cold Mathlib cone's cycles in a lake worker of 8 sessions)
+            const COLLECT_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+            let mut collected = std::time::Instant::now();
             let purge_after =
                 std::time::Duration::from_millis(crate::alloc::purge_delay_ms() as u64 + 50);
             // how long to stay idle before collecting (none: nothing to collect)
@@ -517,6 +522,7 @@ impl TaskManager {
                     lock.unlock();
                     run_idle_hooks();
                     let pending = crate::alloc::collect();
+                    collected = std::time::Instant::now();
                     lock.lock();
                     collect_in = pending.then_some(purge_after);
                     continue;
@@ -527,6 +533,7 @@ impl TaskManager {
                         break;
                     }
                     if let Some(after) = collect_in {
+                        let after = after.max(COLLECT_EVERY.saturating_sub(collected.elapsed()));
                         let warm = core::mem::take(&mut ran_task);
                         if self.park_idle(&mut lock, &park, Some(after), warm)
                             && self.st().queues_size == 0
@@ -534,6 +541,7 @@ impl TaskManager {
                             lock.unlock();
                             run_idle_hooks();
                             let pending = crate::alloc::collect();
+                            collected = std::time::Instant::now();
                             lock.lock();
                             collect_in = pending.then_some(purge_after);
                         }
@@ -1556,21 +1564,39 @@ pub unsafe extern "C-unwind" fn lean_io_wait_any(task_list: b_lean_obj_arg) -> l
 /// as it goes idle, before it collects its heap, and by `collect_all`. A long-lived process (the
 /// language server's file worker) otherwise kept, in every idle worker, the environment of the
 /// document version that worker last elaborated, after an edit replaced it.
-static IDLE_HOOKS: std::sync::Mutex<Vec<fn()>> = std::sync::Mutex::new(Vec::new());
+static IDLE_HOOKS: [std::sync::OnceLock<fn()>; MAX_IDLE_HOOKS] =
+    [const { std::sync::OnceLock::new() }; MAX_IDLE_HOOKS];
+
+/// The idle hooks a process can register ([`on_worker_idle`]; a dozen today).
+const MAX_IDLE_HOOKS: usize = 64;
+
+/// Serializes [`on_worker_idle`]'s registrations, which fill [`IDLE_HOOKS`] in order.
+static IDLE_HOOKS_ADDED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Registers `f` to run on each task manager worker as it goes idle (see [`IDLE_HOOKS`]); a
 /// function registered twice runs once.
 pub fn on_worker_idle(f: fn()) {
-    let mut hooks = IDLE_HOOKS.lock().unwrap_or_else(|e| e.into_inner());
-    if !hooks.iter().any(|g| std::ptr::fn_addr_eq(*g, f)) {
-        hooks.push(f);
+    let _added = IDLE_HOOKS_ADDED.lock().unwrap_or_else(|e| e.into_inner());
+    for slot in &IDLE_HOOKS {
+        match slot.get() {
+            Some(g) if std::ptr::fn_addr_eq(*g, f) => return,
+            Some(_) => {}
+            None => {
+                let _ = slot.set(f);
+                return;
+            }
+        }
     }
+    panic!("more than {MAX_IDLE_HOOKS} idle hooks");
 }
 
-/// Runs the idle hooks on the calling thread.
+/// Runs the idle hooks on the calling thread. spec 044 FR3: a lake worker runs them at every
+/// session switch of a thread, so this takes no lock and allocates nothing: one load per hook.
 pub fn run_idle_hooks() {
-    let hooks: Vec<fn()> = IDLE_HOOKS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    for f in hooks {
-        f();
+    for slot in &IDLE_HOOKS {
+        match slot.get() {
+            Some(f) => f(),
+            None => break,
+        }
     }
 }
