@@ -376,7 +376,12 @@ impl slean_meta_arena::simp_arith::ArithHost for MetaCtx {
         use lean_types::lean::expr::FVarIdApi as _;
         let FVarId(i) = x;
         if i & FOREIGN_FVAR == 0 {
-            return None;
+            // A variable the engine opened for a binder: the name Meta's `mkFreshFVarId` gives it.
+            use slean_meta_arena::ArenaCtx as _;
+            let idx = *chk.ctx.mctx().fvar_ngen.get(&i)?;
+            let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
+            let n = Name::num(prefix, lean_obj::Nat::from_u64(idx));
+            return Some(chk.ctx.name_id(&mut chk.st, &n));
         }
         let o = chk
             .ctx

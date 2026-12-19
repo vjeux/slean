@@ -26,7 +26,11 @@ pub(super) fn add_theorems<C: SimpHost>(
         return decline("simp: contextual without simp theorems");
     }
     let origin = OriginRef(LOCAL_ORIGIN | s.local_origins.len() as u32);
-    s.local_origins.push(s.fvar_ngen.get(&x).copied());
+    let ngen = match chk.st.expr_view(x) {
+        ExprView::FVar(slean_term::FVarId(k)) => chk.ctx.mctx().fvar_ngen.get(&k).copied(),
+        _ => None,
+    };
+    s.local_origins.push(ngen);
     // `withConfigWithKey config <| withReducible`
     let mut cfg = s.index_cfg;
     cfg.transparency = Transparency::Reducible;

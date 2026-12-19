@@ -350,7 +350,7 @@ pub fn unimplemented_everywhere<C: SimpHost>(
 /// `lambdaBoundedTelescope p 1` (a variable `a` for the predicate's binder), and no equation
 /// `findEqPath` finds for `a`. One it finds declines (the rewrite's proof runs `substCore`), as
 /// does a term with metavariables (`abstractMVars`).
-fn exists_and_eq<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+fn exists_and_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let e = crate::inst(chk, e);
     if chk.st.expr(e).has_mvar() {
         return decline("simp: existsAndEq on a term with metavariables");
@@ -368,7 +368,7 @@ fn exists_and_eq<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId)
     };
     let open = chk.ctx.mctx().open_locals.len();
     let r = (|| {
-        let a = super::open_binder(chk, s, n, d, bi)?;
+        let a = super::open_binder(chk, n, d, bi)?;
         let body = chk.instantiate_body(b, a);
         if find_eq_path(chk, a, body) {
             return decline("simp: existsAndEq rewrites");
@@ -416,12 +416,11 @@ fn run<C: SimpHost>(
     let n_str = chk.st.name_to_string(n);
     let r = match n_str.as_str() {
         // `inDSimp`: these reduce the condition's `Decidable` instance (not modeled).
-        "dreduceIte" | "dreduceDIte" if in_dsimp => {
-            return decline("simp: dsimp's dreduceIte");
-        }
+        "dreduceIte" if in_dsimp => dreduce_ite(chk, s, e, false)?,
+        "dreduceDIte" if in_dsimp => dreduce_ite(chk, s, e, true)?,
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
-        "ExistsAndEq.existsAndEq" => exists_and_eq(chk, s, e)?,
+        "ExistsAndEq.existsAndEq" => exists_and_eq(chk, e)?,
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
         "reduceCtorEq" => reduce_ctor_eq(chk, e)?,
@@ -585,6 +584,54 @@ fn is_const_named<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, dotted: &'st
     let e = crate::simp_arith::cleanup_annotations(chk, e);
     let n = name(chk, dotted);
     matches!(chk.st.expr_view(e), ExprView::Const(c, _) if c == n)
+}
+
+/// `dreduceIte` / `dreduceDIte` (BuiltinSimprocs/Core.lean) in `dsimp`: the condition simplified
+/// (`simp c`); at `True` or `False`, `whnfD` of the instance's `decide` (`.proj Decidable 0 i`) at
+/// a boolean literal chooses the branch (`.visit`; `dite`'s applied to its condition's proof
+/// `.proj Decidable 1 i` under `mkExpectedPropHint`, head-beta reduced).
+fn dreduce_ite<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    dep: bool,
+) -> R<Step> {
+    let head = if dep { "dite" } else { "ite" };
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, head, 5) else {
+        return Ok(Step::Continue(None));
+    };
+    let (c, i, tb, eb) = (a[1], a[2], a[3], a[4]);
+    let r = super::simp(chk, s, c)?;
+    let tru = name(chk, "True");
+    let fls = name(chk, "False");
+    if !matches!(chk.st.expr_view(r.expr), ExprView::Const(k, _) if k == tru || k == fls) {
+        return Ok(Step::Continue(None));
+    }
+    let dec_n = name(chk, "Decidable");
+    let dec = chk.st.mk_proj(dec_n, 0, i);
+    let d = crate::funinfo::default_whnf(chk, dec)?;
+    let bt = name(chk, "Bool.true");
+    let bf = name(chk, "Bool.false");
+    let branch = match chk.st.expr_view(d) {
+        ExprView::Const(k, _) if k == bt => true,
+        ExprView::Const(k, _) if k == bf => false,
+        _ => return Ok(Step::Continue(None)),
+    };
+    if !dep {
+        return Ok(Step::Visit(Res::of(if branch { tb } else { eb })));
+    }
+    // `mkExpectedPropHint (.proj Decidable 1 i) c` (`mkNot c` for the else branch): `@id.{0} p h`.
+    let h = chk.st.mk_proj(dec_n, 1, i);
+    let p = if branch {
+        c
+    } else {
+        let not = mk_const(chk, "Not", &[]);
+        chk.st.mk_app(not, c)
+    };
+    let id = mk_const(chk, "id", &[LevelId::ZERO]);
+    let hint = chk.st.mk_apps(id, &[p, h]);
+    let app = chk.st.mk_app(if branch { tb } else { eb }, hint);
+    Ok(Step::Visit(Res::of(crate::assign::head_beta(chk, app))))
 }
 
 /// `reduceIte` / `reduceDIte`: the condition simplified to `True` or `False` picks a branch.
@@ -2909,7 +2956,7 @@ fn fin_reduce_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, k: FinCast)
     let (_, args) = spine(chk, e);
     // Lean reads the natural literal before the numeral where it comes first.
     let mut m = BigUint::ZERO;
-    let mut read_nat = |chk: &mut Checker<'_, C>, m: &mut BigUint| -> R<bool> {
+    let read_nat = |chk: &mut Checker<'_, C>, m: &mut BigUint| -> R<bool> {
         let Some(i) = nat_at else {
             return Ok(true);
         };

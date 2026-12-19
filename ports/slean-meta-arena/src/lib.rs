@@ -589,6 +589,10 @@ pub struct MCtx {
     /// configuration key): the answer and the names it took outside Meta's cache misses
     /// ([`offset::matches_instance`]).
     pub(crate) match_memo: FxHashMap<(ExprId, ExprId, u64), MatchMemo>,
+    /// The index in Meta's name generator of the name of each variable the engine opened for a
+    /// binder through `simp`'s `withLocalDecl`, by its number: Meta's `FVarId` is the generator's
+    /// prefix with it.
+    pub fvar_ngen: FxHashMap<u32, u64>,
 }
 
 /// A `matchesInstance` answer of the question ([`MCtx::match_memo`]): the answer, the names its

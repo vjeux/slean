@@ -299,8 +299,7 @@ pub struct Simp {
     /// The index of each local origin's variable's name in Meta's generator (none for a variable
     /// that takes none).
     local_origins: Vec<Option<u64>>,
-    /// The index of the name of each variable the engine opened for a binder, in Meta's generator.
-    fvar_ngen: FxHashMap<ExprId, u64>,
+
     /// [`eqv_key`]'s answers.
     eqv_keys: FxHashMap<ExprId, ExprId>,
     /// The methods' discharger is `dischargeDefault?` (another one is never run natively).
@@ -344,7 +343,7 @@ impl Simp {
             local_thms: Vec::new(),
             overlay: crate::discr::Overlay::default(),
             local_origins: Vec::new(),
-            fvar_ngen: FxHashMap::default(),
+
             eqv_keys: FxHashMap::default(),
             default_discharge: true,
             well_behaved_discharge: true,
@@ -585,7 +584,7 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         let mut t = e;
         while let ExprView::Lam(n, d, b, bi) = chk.st.expr_view(t) {
             let d = dsimp(chk, s, d)?;
-            let x = open_binder(chk, s, n, d, bi)?;
+            let x = open_binder(chk, n, d, bi)?;
             xs.push(x);
             t = chk.instantiate_body(b, x);
         }
@@ -613,7 +612,7 @@ fn simp_forall_prop_domain<C: SimpHost>(
     let q1 = chk.st.mk_lam(n, p1, b, bi);
     let open = chk.ctx.mctx().open_locals.len();
     let r = (|| {
-        let a = open_binder(chk, s, n, p2, bi)?;
+        let a = open_binder(chk, n, p2, bi)?;
         with_new_lemmas(chk, s, &[a], |chk, s| {
             let prop = chk.st.mk_sort(LevelId::ZERO);
             let bv0 = chk.st.mk_bvar(0);
@@ -679,7 +678,7 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
     // `withLocalDecl n bi domain fun x => withNewLemmas #[x] do …`
     let open = chk.ctx.mctx().open_locals.len();
     let r = (|| {
-        let x = open_binder(chk, s, n, d, bi)?;
+        let x = open_binder(chk, n, d, bi)?;
         with_new_lemmas(chk, s, &[x], |chk, s| {
             let body = chk.instantiate_body(b, x);
             let rb = simp(chk, s, body)?;
@@ -718,7 +717,7 @@ fn simp_arrow_contextual<C: SimpHost>(
     };
     let open = chk.ctx.mctx().open_locals.len();
     let r = (|| {
-        let h = open_binder(chk, s, n, rp.expr, slean_term::BinderInfo::Default)?;
+        let h = open_binder(chk, n, rp.expr, slean_term::BinderInfo::Default)?;
         with_new_lemmas(chk, s, &[h], |chk, s| {
             let rq = simp(chk, s, q)?;
             let Some(hq) = rq.proof else {
@@ -835,7 +834,6 @@ fn add_local_theorems<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, xs: &
 /// local hypothesis's origin).
 fn open_binder<C: SimpHost>(
     chk: &mut Checker<'_, C>,
-    s: &mut Simp,
     n: NameId,
     d: ExprId,
     bi: slean_term::BinderInfo,
@@ -846,8 +844,8 @@ fn open_binder<C: SimpHost>(
     let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
     chk.ctx.mctx_mut().open_locals.push(c);
     crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
-    if let Some(i) = idx {
-        s.fvar_ngen.insert(x, i);
+    if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
+        chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
     }
     Ok(x)
 }
@@ -1545,7 +1543,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
     let open = chk.ctx.mctx().open_locals.len();
     let motive = (|| {
         let n = name(chk, "s");
-        let x = open_binder(chk, s, n, sty, slean_term::BinderInfo::Default)?;
+        let x = open_binder(chk, n, sty, slean_term::BinderInfo::Default)?;
         let p = chk.st.mk_proj(sn, i, x);
         let pty = crate::infer::infer_type(chk, p)?;
         let pty = inst(chk, pty);
@@ -3143,7 +3141,7 @@ fn discharge_rfl<C: SimpHost>(
         let mut xs = Vec::new();
         let mut body = e;
         while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(body) {
-            let x = open_binder(chk, s, n, d, bi)?;
+            let x = open_binder(chk, n, d, bi)?;
             xs.push(x);
             body = chk.instantiate_body(b, x);
         }
