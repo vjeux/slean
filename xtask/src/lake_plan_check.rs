@@ -128,6 +128,22 @@ impl Run {
     fn saved(&self) -> bool {
         self.plan.iter().any(|l| l.starts_with("saved"))
     }
+    /// A plan saved with a replay (spec 031 FR106), not only jobs (FR112).
+    fn saved_replay(&self) -> bool {
+        self.plan
+            .iter()
+            .any(|l| l.starts_with("saved") && l.contains("a replay"))
+    }
+    /// A plan saved with its jobs (spec 031 FR112).
+    fn saved_jobs(&self) -> bool {
+        self.plan
+            .iter()
+            .any(|l| l.starts_with("saved") && l.contains("its jobs"))
+    }
+    /// The run reused a plan's jobs (spec 031 FR112).
+    fn reused(&self) -> bool {
+        self.plan.iter().any(|l| l.starts_with("reusing jobs"))
+    }
 }
 
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
@@ -156,6 +172,13 @@ fn lake(ctx: &Ctx, slean: bool, env: &[(&str, &str)]) -> Run {
     if slean {
         c.env("SLEAN_LOG", format!("lake-plan={}", ctx.log.display()));
     }
+    // slean shares a module's outputs across checkouts through Lake's artifact cache (spec 031
+    // FR105) where stock Lake, its cache off by default, builds them: off on both sides, so that
+    // an edit this check made before is built again, as stock builds it.
+    c.env("LAKE_ARTIFACT_CACHE", "false");
+    // Elaboration snapshots off (spec 043 FR8: none in a CI job): a module slean builds from a
+    // snapshot is not what this check compares, and stock has none.
+    c.env("CI", "1");
     for (k, v) in env {
         c.env(k, v);
     }
@@ -281,6 +304,9 @@ struct Step {
     miss: bool,
     /// Run right after the change, without letting stamps age (the same-second edit).
     hurried: bool,
+    /// spec 031 FR112: whether the run must reuse the plan's jobs (when the plan kept them), or
+    /// must not; `None`: either.
+    reuse: Option<bool>,
 }
 
 fn matrix(ctx: &Ctx) -> Vec<String> {
@@ -303,6 +329,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: false,
             hurried: false,
+            reuse: None,
         },
         Step {
             name: "lakefile edit",
@@ -318,6 +345,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
+            reuse: Some(false),
         },
         Step {
             name: "manifest edit",
@@ -325,6 +353,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
+            reuse: Some(false),
         },
         Step {
             name: "body edit",
@@ -332,6 +361,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
+            reuse: Some(true),
         },
         Step {
             name: "import edit",
@@ -339,6 +369,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
+            reuse: Some(false),
         },
         Step {
             name: "new module",
@@ -349,6 +380,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: false,
             hurried: false,
+            reuse: None,
         },
         Step {
             name: "new module deleted",
@@ -356,6 +388,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: false,
             hurried: false,
+            reuse: None,
         },
         Step {
             name: "edited module deleted",
@@ -366,6 +399,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
+            reuse: Some(false),
         },
         Step {
             name: "edited module restored",
@@ -376,6 +410,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
+            reuse: None,
         },
         Step {
             name: "LEAN_PATH set",
@@ -383,6 +418,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![("LEAN_PATH", "/nonexistent-plan-check")],
             miss: true,
             hurried: false,
+            reuse: Some(false),
         },
         Step {
             name: "CC set",
@@ -390,6 +426,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![("CC", "cc-plan-check")],
             miss: true,
             hurried: false,
+            reuse: Some(false),
         },
         // A change that makes Lake write nothing (a dependency's tracked file, else a TOML
         // lakefile, else the edited module), recorded in the same second: no plan may be saved
@@ -411,6 +448,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: true,
+            reuse: Some(false),
         },
     ];
     if dependency_file(&ctx.s).is_some() {
@@ -423,6 +461,7 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             env: vec![],
             miss: true,
             hurried: false,
+            reuse: Some(false),
         });
     }
     // The starting state: built, then recorded once its stamps aged.
@@ -431,7 +470,9 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
     settle();
     let mut saved: Option<Run> = None;
     let r = lake(ctx, true, &[]);
-    if r.saved() {
+    // Whether the latest plan saved kept its jobs (spec 031 FR112).
+    let mut jobs = r.saved_jobs();
+    if r.saved_replay() {
         saved = Some(r);
     }
     for step in &steps {
@@ -452,6 +493,16 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
         );
         if step.miss && s.taken() {
             fails.push(format!("{}: the plan was taken", step.name));
+        }
+        match step.reuse {
+            Some(true) if jobs && !s.reused() => fails.push(format!(
+                "{}: the plan's jobs were not reused ({decision})",
+                step.name
+            )),
+            Some(false) if s.reused() => {
+                fails.push(format!("{}: the plan's jobs were reused", step.name))
+            }
+            _ => {}
         }
         if step.hurried && s.saved() {
             fails.push(format!(
@@ -493,6 +544,9 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
             ));
         }
         if s.saved() {
+            jobs = s.saved_jobs();
+        }
+        if s.saved_replay() {
             saved = Some(s.clone());
         }
         // Settled: the next run, nothing changed, takes the plan its predecessor saved (when it
@@ -503,6 +557,9 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
                 fails.push(format!("{}: a plan of a racy run was taken", step.name));
             }
             if again.saved() {
+                jobs = again.saved_jobs();
+            }
+            if again.saved_replay() {
                 saved = Some(again);
             }
         }
@@ -510,6 +567,12 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
         let rec = lake(ctx, true, &step.env);
         let rep = lake(ctx, true, &step.env);
         if rec.saved() {
+            jobs = rec.saved_jobs();
+        }
+        if rep.saved() {
+            jobs = rep.saved_jobs();
+        }
+        if rec.saved_replay() {
             if !rep.taken() {
                 fails.push(format!(
                     "{}: a saved plan was not taken by the next run ({})",
@@ -562,6 +625,8 @@ fn audit(ctx: &Ctx) -> Vec<String> {
         .arg("build")
         .current_dir(&ctx.s)
         .env("SLEAN_LOG", format!("lake-plan={}", ctx.log.display()))
+        .env("LAKE_ARTIFACT_CACHE", "false")
+        .env("CI", "1")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status();

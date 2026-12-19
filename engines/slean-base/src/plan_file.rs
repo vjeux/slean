@@ -52,6 +52,15 @@ pub struct Plan {
     pub realpaths: Vec<(Vec<u8>, Option<Vec<u8>>)>,
     /// What it printed, in order: standard output (1) or error (2), and the bytes.
     pub output: Vec<(u8, Vec<u8>)>,
+    /// Whether the run can be replayed (its output, exit code and ahead-of-time update): it
+    /// changed nothing and built nothing (spec 031 FR106).
+    pub replay: bool,
+    /// The root package's module sources a later build may find changed and still reuse the
+    /// run's jobs (spec 031 FR112), when their headers did not change.
+    pub sources: Vec<Vec<u8>>,
+    /// The run's jobs a later build reuses (spec 031 FR112): the length and checksum of the
+    /// plan's jobs file ([`jobs_path`], encoded by slean-lake), read only to reuse them.
+    pub jobs: Option<(u64, u64)>,
 }
 
 impl Plan {
@@ -78,20 +87,34 @@ impl Plan {
     }
 }
 
-/// spec 031 FR108: a stamp younger than this when the run started is not trusted: a file written
-/// in the same tick as an observation could change again without its stamp changing.
+/// spec 031 FR108: a stamp younger than this when the run started is not trusted, on a file system
+/// that keeps whole seconds (or coarser): a file written in the same tick as an observation could
+/// change again without its stamp changing.
 pub const RACY_SECS: i64 = 2;
 
+/// spec 031 FR108: the same, in nanoseconds, on a file system that keeps sub-second times (a stamp
+/// with nanoseconds): the kernel's clock moves every few milliseconds at most.
+pub const RACY_NANOS: i64 = 50_000_000;
+
 /// spec 031 FR108: whether `s` was modified or changed (`max(mtime, ctime)`: a change keeps an old
-/// modification time with `touch -d` or `cp -p`) less than [`RACY_SECS`] before `start`, or after.
+/// modification time with `touch -d` or `cp -p`) too shortly before `start` to be trusted, or
+/// after: [`RACY_NANOS`] when either time has nanoseconds, else [`RACY_SECS`].
 pub fn racy(s: &Stamp, start: (i64, u32)) -> bool {
     let latest = std::cmp::max((s.mtime, s.mtime_nsec), (s.ctime, s.ctime_nsec));
-    latest >= (start.0 - RACY_SECS, start.1)
+    let fine = s.mtime_nsec != 0 || s.ctime_nsec != 0;
+    let window = if fine {
+        RACY_NANOS
+    } else {
+        RACY_SECS * 1_000_000_000
+    };
+    let start_ns = i128::from(start.0) * 1_000_000_000 + i128::from(start.1);
+    let latest_ns = i128::from(latest.0) * 1_000_000_000 + i128::from(latest.1);
+    latest_ns >= start_ns - i128::from(window)
 }
 
 const MAGIC: &[u8; 8] = b"SLEANPLN";
 /// The format's version: a plan of another version is not read (Lake runs and records again).
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// A checksum of `bytes`, eight at a time (a Mathlib workspace's plan is about 10 MB, checked on
 /// every `lake build`): a plan whose bytes do not match is not read.
@@ -127,6 +150,33 @@ pub fn write(path: &Path, plan: &Plan) -> std::io::Result<()> {
     std::fs::rename(&tmp, path).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
     })
+}
+
+/// spec 031 FR112: the jobs file beside the plan at `plan`.
+pub fn jobs_path(plan: &Path) -> std::path::PathBuf {
+    plan.with_extension("jobs")
+}
+
+/// spec 031 FR112: `bytes` written as the jobs file of the plan at `plan` (aside, then renamed);
+/// their length and checksum, which the plan keeps.
+pub fn write_jobs(plan: &Path, bytes: &[u8]) -> std::io::Result<(u64, u64)> {
+    let path = jobs_path(plan);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(format!(".tmp.{}", std::process::id()));
+    std::fs::write(&tmp, bytes)?;
+    std::fs::rename(&tmp, &path).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })?;
+    Ok((bytes.len() as u64, checksum(bytes)))
+}
+
+/// spec 031 FR112: the jobs file of the plan at `plan`, when its length and checksum are `want`.
+pub fn read_jobs(plan: &Path, want: (u64, u64)) -> Option<Vec<u8>> {
+    let bytes = std::fs::read(jobs_path(plan)).ok()?;
+    (bytes.len() as u64 == want.0 && checksum(&bytes) == want.1).then_some(bytes)
 }
 
 /// The plan at `path`, or `None` when there is none, or it is of another version or damaged.
@@ -265,6 +315,19 @@ impl Writer {
             self.u8(*fd);
             self.bytes(bytes);
         }
+        self.u8(u8::from(p.replay));
+        self.len(p.sources.len());
+        for s in &p.sources {
+            self.bytes(s);
+        }
+        match p.jobs {
+            None => self.u8(0),
+            Some((len, sum)) => {
+                self.u8(1);
+                self.u64(len);
+                self.u64(sum);
+            }
+        }
     }
 }
 
@@ -392,6 +455,19 @@ impl<'a> Reader<'a> {
             let fd = self.u8()?;
             p.output.push((fd, self.bytes()?.to_vec()));
         }
+        p.replay = match self.u8()? {
+            0 => false,
+            1 => true,
+            _ => return None,
+        };
+        for _ in 0..self.len()? {
+            p.sources.push(self.bytes()?.to_vec());
+        }
+        p.jobs = match self.u8()? {
+            0 => None,
+            1 => Some((self.u64()?, self.u64()?)),
+            _ => return None,
+        };
         Some(p)
     }
 }
@@ -433,6 +509,9 @@ mod tests {
                 (1, b"Build completed successfully.\n".to_vec()),
                 (2, b"x".to_vec()),
             ],
+            replay: true,
+            sources: vec![b"/ws/A.lean".to_vec()],
+            jobs: Some((4, 0x1234)),
         };
         p.push_file(b"/ws/A.lean", Some(Some(s)), None);
         p.push_file(b"/ws/A.olean", Some(None), Some(Some(s)));
@@ -452,17 +531,32 @@ mod tests {
         }
     }
 
-    /// spec 031 FR108: a stamp modified or changed less than two seconds before the run started
-    /// (or after) is not trusted; an older one is.
+    /// spec 031 FR108: on a file system of whole seconds, a stamp modified or changed less than two
+    /// seconds before the run started (or after) is not trusted, an older one is; with sub-second
+    /// times, less than 50 ms.
     #[test]
     fn a_stamp_from_the_two_seconds_before_the_run_is_not_trusted() {
         let start = (1_000_000, 500);
         assert!(!racy(&stamp((999_990, 0), (999_990, 0)), start));
-        assert!(!racy(&stamp((999_998, 499), (999_998, 499)), start));
-        assert!(racy(&stamp((999_998, 500), (999_990, 0)), start));
+        assert!(!racy(&stamp((999_998, 0), (999_998, 0)), start));
+        assert!(racy(&stamp((999_999, 0), (999_990, 0)), start));
         // A change (its time `ctime`) with an old modification time: `touch -d`, `cp -p`.
         assert!(racy(&stamp((999_000, 0), (999_999, 0)), start));
         assert!(racy(&stamp((1_000_001, 0), (1_000_001, 0)), start));
+        // Sub-second times: 60 ms before the start is old enough, 40 ms is not.
+        let start = (1_000_000, 100_000_000);
+        assert!(!racy(
+            &stamp((1_000_000, 40_000_000), (1_000_000, 40_000_000)),
+            start
+        ));
+        assert!(racy(
+            &stamp((1_000_000, 60_000_000), (1_000_000, 60_000_000)),
+            start
+        ));
+        assert!(racy(
+            &stamp((999_999, 999_000_000), (1_000_000, 70_000_000)),
+            start
+        ));
     }
 
     /// spec 031 FR106: a plan reads back as it was written; a damaged or other-version plan reads
@@ -479,7 +573,7 @@ mod tests {
         bytes[last] ^= 1;
         assert_eq!(decode(&bytes), None, "a flipped byte");
         bytes[last] ^= 1;
-        bytes[8] = 2;
+        bytes[8] = 0xff;
         assert_eq!(decode(&bytes), None, "another version");
         assert_eq!(decode(&bytes[..bytes.len() / 2]), None, "cut short");
         let _ = std::fs::remove_dir_all(&dir);

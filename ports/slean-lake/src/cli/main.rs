@@ -1350,6 +1350,8 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let config = c.load_config()?;
     let ws = c.load_workspace(config)?;
     cdn_fill(&opts, &ws);
+    // spec 031 FR112: a reused plan's changed sources' headers checked, now that Lean runs.
+    crate::plan::jobs::verify(&ws);
     lake_build_loaded(c, &opts, &ws)?;
     aot_update(&workspace_dir(&ws));
     Ok(())

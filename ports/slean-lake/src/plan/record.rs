@@ -26,6 +26,8 @@ struct Recorder {
     cache_root: Option<PathBuf>,
     /// The watched environment as the run started ([`super::watched_env`]).
     watched: Vec<(Vec<u8>, Option<Vec<u8>>)>,
+    /// The toolchain's `lean` (beside this `lake`), which Lake starts to build a module.
+    lean: Option<Vec<u8>>,
     files: Vec<Mutex<FxHashMap<Vec<u8>, Seen>>>,
     rest: Mutex<Rest>,
 }
@@ -38,14 +40,27 @@ struct Rest {
     /// The directories the allowed read-only git queries ran in (FR107).
     git: Vec<PathBuf>,
     output: Vec<(u8, Vec<u8>)>,
-    /// Why the run cannot be replayed (the first reason).
+    /// Why the run cannot be recorded at all (the first reason).
     unrecordable: Option<String>,
+    /// Why the run cannot be replayed (it wrote in the root package, or built): its jobs may
+    /// still be kept (spec 031 FR112).
+    unreplayable: Option<String>,
+    /// The root package's files the run wrote: outputs, not inputs.
+    written: std::collections::HashSet<Vec<u8>>,
+    /// Paths observed with two stamps: written by the run, else the run is unrecordable.
+    conflicts: Vec<Vec<u8>>,
+    /// Lake's cache directory (`Workspace.lakeCache`): its artifact cache is content-addressed
+    /// (an output under its inputs' hash), so a module saved there is no input of the run.
+    lake_cache: Option<Vec<u8>>,
     /// The earliest time an observed answer stops holding.
     expires: Option<u64>,
     aot: Option<Vec<u8>>,
 }
 
 static REC: OnceLock<Recorder> = OnceLock::new();
+
+/// spec 031 FR112: the plan whose jobs this run reuses, whose other observations carry over.
+pub(super) static PREV: Mutex<Option<Plan>> = Mutex::new(None);
 
 thread_local! {
     /// This thread runs what a replay runs again itself (the ahead-of-time update's decision):
@@ -89,12 +104,17 @@ pub(super) fn begin(cmd: Command) {
     let ttys = u8::from(std::io::stdout().is_terminal())
         | (u8::from(std::io::stderr().is_terminal()) << 1);
     let watched = watched_now();
+    super::jobs::start_recording();
     let rec = Recorder {
         cmd,
         start: std::time::SystemTime::now(),
         ttys,
         cache_root: slean_base::cache_root(),
         watched,
+        lean: std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(|d| d.join("lean")))
+            .map(|p| p.into_os_string().into_encoded_bytes()),
         files: (0..SHARDS)
             .map(|_| Mutex::new(FxHashMap::default()))
             .collect(),
@@ -152,6 +172,55 @@ impl Recorder {
         }
     }
 
+    /// Whether `path` is in the root package's build directory (`.lake/build`).
+    fn in_root_build(&self, path: &[u8]) -> bool {
+        let root = self.cmd.root.as_os_str().as_encoded_bytes();
+        let rel = if path.first() == Some(&b'/') {
+            match path.strip_prefix(root) {
+                Some(rest) if rest.first() == Some(&b'/') => &rest[1..],
+                _ => return false,
+            }
+        } else {
+            path.strip_prefix(b"./").unwrap_or(path)
+        };
+        rel == b".lake/build" || rel.starts_with(b".lake/build/")
+    }
+
+    /// Whether `argv` is the toolchain's `lean` building a root module: the program is the `lean`
+    /// beside this `lake`, its source (the first argument) and every file it writes (`-o`, `-i`,
+    /// `-c`, `-b`) are the root package's.
+    fn builds_root_module(&self, argv: &[&[u8]]) -> bool {
+        let Some(lean) = &self.lean else {
+            return false;
+        };
+        if argv.first().is_none_or(|p| *p != lean.as_slice()) {
+            return false;
+        }
+        let Some(source) = argv.get(1) else {
+            return false;
+        };
+        if !self.in_root(source) {
+            return false;
+        }
+        argv.windows(2)
+            .all(|w| !matches!(w[0], b"-o" | b"-i" | b"-c" | b"-b") || self.in_root(w[1]))
+    }
+
+    /// Whether `path` is the root package's own (below the workspace's directory, not below its
+    /// dependencies' `.lake/packages`).
+    fn in_root(&self, path: &[u8]) -> bool {
+        let root = self.cmd.root.as_os_str().as_encoded_bytes();
+        let rel = if path.first() == Some(&b'/') {
+            match path.strip_prefix(root) {
+                Some(rest) if rest.first() == Some(&b'/') => &rest[1..],
+                _ => return false,
+            }
+        } else {
+            path.strip_prefix(b"./").unwrap_or(path)
+        };
+        !rel.starts_with(b".lake/packages/") && !rel.starts_with(b"..")
+    }
+
     /// Whether `path` is not an input: slean's caches, and the kernel's own files.
     fn ignored(&self, path: &[u8]) -> bool {
         if [&b"/proc/"[..], b"/sys/", b"/dev/"]
@@ -187,11 +256,10 @@ impl Recorder {
             None => *slot = Some(stamp),
             Some(old) if *old == stamp => {}
             Some(_) => {
+                // The latest stamp kept; the run wrote the file, else it changed under the run.
+                *slot = Some(stamp);
                 drop(map);
-                self.unrecordable(format!(
-                    "{} changed while the build ran",
-                    String::from_utf8_lossy(path)
-                ));
+                self.lock().conflicts.push(path.to_vec());
             }
         }
     }
@@ -268,23 +336,55 @@ fn hook(e: &Event<'_>) {
         }
         // The executable's path and stamp are the plan's own key.
         Event::AppPath { .. } => {}
-        Event::Spawn { argv, cwd } => match super::git::allowed(argv, cwd, &r.cmd.root) {
-            Some(dir) => r.lock().git.push(dir),
-            None => r.unrecordable(format!(
-                "started `{}`",
+        Event::Spawn { argv, cwd } => {
+            let shown = || {
                 argv.iter()
                     .map(|a| String::from_utf8_lossy(a))
                     .collect::<Vec<_>>()
                     .join(" ")
-            )),
-        },
+            };
+            if let Some(dir) = super::git::allowed(argv, cwd, &r.cmd.root) {
+                r.lock().git.push(dir);
+            } else if r.builds_root_module(argv) {
+                // spec 031 FR112: a root module built by the toolchain's `lean` (its source and
+                // outputs the root package's): no replay, its jobs still kept.
+                let mut rest = r.lock();
+                if rest.unreplayable.is_none() {
+                    rest.unreplayable = Some(format!("started `{}`", shown()));
+                }
+            } else {
+                r.unrecordable(format!("started `{}`", shown()));
+            }
+        }
         Event::Mutate {
             what,
             path,
             changed,
         } => {
             if changed && !r.ignored(path) {
-                r.unrecordable(format!("{what} {}", String::from_utf8_lossy(path)));
+                let in_cache = r
+                    .lock()
+                    .lake_cache
+                    .as_ref()
+                    .is_some_and(|c| path.starts_with(c) && path.get(c.len()) == Some(&b'/'));
+                if in_cache {
+                    // spec 031 FR112: a module saved in Lake's artifact cache: no replay.
+                    let mut rest = r.lock();
+                    if rest.unreplayable.is_none() {
+                        rest.unreplayable =
+                            Some(format!("{what} {}", String::from_utf8_lossy(path)));
+                    }
+                } else if r.in_root(path) {
+                    // An output of the root package: no replay, its jobs still kept.
+                    let mut rest = r.lock();
+                    if rest.unreplayable.is_none() {
+                        rest.unreplayable =
+                            Some(format!("{what} {}", String::from_utf8_lossy(path)));
+                    }
+                    rest.written.insert(path.to_vec());
+                } else {
+                    r.unrecordable(format!("{what} {}", String::from_utf8_lossy(path)));
+                }
             } else if !changed && what == "create-dir" && !r.ignored(path) {
                 // A directory found existing: an observation of it.
                 let stamp = Stamp::at(Path::new(&*String::from_utf8_lossy(path)), true);
@@ -321,10 +421,16 @@ pub(super) fn finish(code: i32) {
     match r.plan(code) {
         Ok(plan) => match slean_base::plan_file::write(&path, &plan) {
             Ok(()) => log(&format!(
-                "saved ({} files, {} listings, {} variables; {} ms)",
+                "saved ({} files, {} listings, {} variables{}{}; {} ms)",
                 plan.files.len(),
                 plan.lists.len(),
                 plan.env.len(),
+                if plan.replay { ", a replay" } else { "" },
+                if plan.jobs.is_some() {
+                    ", its jobs"
+                } else {
+                    ""
+                },
                 t0.elapsed().as_millis()
             )),
             Err(e) => log(&format!("not saved: {e}")),
@@ -336,7 +442,7 @@ pub(super) fn finish(code: i32) {
     }
 }
 
-fn log(msg: &str) {
+pub(super) fn log(msg: &str) {
     if let Some(t) = slean_base::log("lake-plan") {
         t.write(&format!("slean: lake plan: {msg}\n"));
     }
@@ -349,8 +455,50 @@ impl Recorder {
         if let Some(why) = rest.unrecordable.take() {
             return Err(why);
         }
-        if MAX_ACTION.load(Ordering::Relaxed) > REPLAY || BUILT.load(Ordering::Relaxed) {
-            return Err("a job fetched, unpacked or built something".into());
+        // A path seen with two stamps is one the run wrote, or a directory it wrote in; both are
+        // outputs, not inputs.
+        let wrote_in = |p: &[u8]| {
+            rest.written
+                .iter()
+                .any(|w| w.len() > p.len() && w.starts_with(p) && w[p.len()] == b'/')
+        };
+        let lake_cache = rest.lake_cache.clone();
+        let in_lake_cache = |p: &[u8]| {
+            lake_cache
+                .as_ref()
+                .is_some_and(|c| p.starts_with(c) && p.get(c.len()) == Some(&b'/'))
+        };
+        let mut outputs = Vec::new();
+        for p in &rest.conflicts {
+            if rest.written.contains(p) || in_lake_cache(p) {
+                continue;
+            }
+            if !wrote_in(p) {
+                return Err(format!(
+                    "{} changed while the build ran",
+                    String::from_utf8_lossy(p)
+                ));
+            }
+            outputs.push(p.clone());
+        }
+        rest.written.extend(outputs);
+        // spec 031 FR106: a replay only of a run that changed and built nothing.
+        let replay = rest.unreplayable.is_none()
+            && MAX_ACTION.load(Ordering::Relaxed) <= REPLAY
+            && !BUILT.load(Ordering::Relaxed);
+        // spec 031 FR112: the jobs of a run that ended well.
+        let jobs = if code == 0 || super::jobs::active() {
+            super::jobs::capture(code == 0)
+        } else {
+            Err(format!("exit code {code}"))
+        };
+        if !replay && let Err(why) = &jobs {
+            return Err(format!(
+                "{}; its jobs not kept: {why}",
+                rest.unreplayable
+                    .clone()
+                    .unwrap_or_else(|| "a job fetched, unpacked or built something".into())
+            ));
         }
         let t0 = std::time::Instant::now();
         // FR107: the git queries, through their inputs, into the shards (an observation the run
@@ -377,15 +525,22 @@ impl Recorder {
         let start = (start.as_secs() as i64, start.subsec_nanos());
         // Each shard sorted on its own, in parallel; FR108: no stamp from the two seconds before
         // the run.
+        let written = &rest.written;
+        // spec 031 FR112: a plan of jobs alone (the run built) keeps nothing of the root
+        // package's build directory: its outputs, which a reusing run's root jobs check again.
+        // Nor of Lake's cache, where it saved modules (content-addressed).
+        let outputs = |p: &[u8]| !replay && (self.in_root_build(p) || in_lake_cache(p));
         let sorted: Vec<Result<Vec<(Vec<u8>, Seen)>, String>> = std::thread::scope(|s| {
             let handles: Vec<_> = self
                 .files
                 .iter()
                 .map(|shard| {
                     s.spawn(move || {
+                        // The root package's outputs the run wrote are not inputs.
                         let mut files: Vec<(Vec<u8>, Seen)> =
                             std::mem::take(&mut *shard.lock().unwrap_or_else(|e| e.into_inner()))
                                 .into_iter()
+                                .filter(|(p, _)| !written.contains(p) && !outputs(p))
                                 .collect();
                         files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
                         for (path, (follow, nofollow)) in &files {
@@ -419,11 +574,59 @@ impl Recorder {
         for (k, v) in rest.env {
             env.entry(k).or_insert(v);
         }
+        // spec 031 FR112: a run that reused a plan's jobs observed only the root package: the
+        // plan's other observations, which held as it started, carry over (and its jobs file,
+        // when the run's jobs are the same).
+        let prev_jobs = PREV
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|p| p.jobs);
+        if super::jobs::active()
+            && let Some(prev) = PREV.lock().unwrap_or_else(|e| e.into_inner()).take()
+        {
+            let changed: std::collections::HashSet<Vec<u8>> =
+                super::jobs::changed_sources().into_iter().collect();
+            let have: rustc_hash::FxHashSet<&[u8]> =
+                files.iter().map(|(p, _)| p.as_slice()).collect();
+            // In the plan's order: a directory's paths stay together (its front coding).
+            let carried: Vec<(Vec<u8>, Seen)> = prev
+                .files
+                .iter()
+                .filter_map(|f| {
+                    let p = prev.path(f);
+                    (!have.contains(p)
+                        && !changed.contains(p)
+                        && !rest.written.contains(p)
+                        && !outputs(p))
+                    .then(|| (p.to_vec(), (f.follow, f.nofollow)))
+                })
+                .collect();
+            drop(have);
+            files.extend(carried);
+            for (k, v) in prev.env {
+                env.entry(k).or_insert(v);
+            }
+            for (k, v) in prev.lists {
+                rest.lists.entry(k).or_insert(v);
+            }
+            for (k, v) in prev.realpaths {
+                rest.realpaths.entry(k).or_insert(v);
+            }
+        }
         let mut env: Vec<_> = env.into_iter().collect();
         env.sort();
-        let mut lists: Vec<_> = rest.lists.into_iter().collect();
+        let mut lists: Vec<_> = rest
+            .lists
+            .into_iter()
+            .filter(|(p, _)| !outputs(p))
+            .collect();
         lists.sort();
-        let mut realpaths: Vec<_> = rest.realpaths.into_iter().collect();
+        let mut realpaths: Vec<_> = rest
+            .realpaths
+            .into_iter()
+            .filter(|(p, _)| !outputs(p))
+            .collect();
         realpaths.sort();
         let exe = std::env::current_exe().map_err(|e| format!("the executable: {e}"))?;
         let mut plan = Plan {
@@ -442,7 +645,26 @@ impl Recorder {
             lists,
             realpaths,
             output: rest.output,
+            replay,
+            sources: Vec::new(),
+            jobs: None,
         };
+        match jobs {
+            Ok((super::jobs::Captured::New(bytes), sources)) => {
+                match slean_base::plan_file::write_jobs(&super::plan_path(&self.cmd.root), &bytes) {
+                    Ok(r) => {
+                        plan.sources = sources;
+                        plan.jobs = Some(r);
+                    }
+                    Err(e) => log(&format!("jobs not saved: {e}")),
+                }
+            }
+            Ok((super::jobs::Captured::Same, sources)) => {
+                plan.sources = sources;
+                plan.jobs = prev_jobs;
+            }
+            Err(_) => {}
+        }
         for (path, (follow, nofollow)) in &files {
             plan.push_file(path, *follow, *nofollow);
         }
@@ -453,6 +675,13 @@ impl Recorder {
             (t0.elapsed() - t_sort).as_millis()
         ));
         Ok(plan)
+    }
+}
+
+/// spec 031 FR112: Lake's cache directory for this run's workspace (its artifact cache).
+pub(super) fn lake_cache(dir: &[u8]) {
+    if let Some(r) = REC.get() {
+        r.lock().lake_cache = Some(dir.strip_suffix(b"/").unwrap_or(dir).to_vec());
     }
 }
 

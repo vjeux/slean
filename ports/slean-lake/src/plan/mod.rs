@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 
 mod check;
 mod git;
+pub mod jobs;
 pub mod obs;
 mod record;
 
@@ -85,7 +86,17 @@ pub fn try_replay(args: &[CString]) -> Option<i32> {
     let t0 = std::time::Instant::now();
     let plan = slean_base::plan_file::read(&plan_path(&cmd.root))?;
     let read = t0.elapsed();
-    let checked = check::holds(&plan, &cmd);
+    // spec 031 FR106: a replay when every observation holds; FR112: else the plan's jobs reused
+    // when only root sources changed (their headers checked once Lean runs).
+    let checked = check::holds(&plan, &cmd).and_then(|changed| {
+        if changed.is_empty() && plan.replay {
+            Ok(None)
+        } else if plan.jobs.is_some() {
+            Ok(Some(changed))
+        } else {
+            Err("not a replay, and no jobs kept".to_string())
+        }
+    });
     if let Some(t) = slean_base::log("lake-plan") {
         let times = format!(
             "read {} ms, checked {} ms",
@@ -93,15 +104,34 @@ pub fn try_replay(args: &[CString]) -> Option<i32> {
             (t0.elapsed() - read).as_millis()
         );
         t.write(&match &checked {
-            Ok(()) => format!("slean: lake plan: taken ({times})\n"),
+            Ok(None) => format!("slean: lake plan: taken ({times})\n"),
+            Ok(Some(changed)) => format!(
+                "slean: lake plan: jobs reusable ({times}; {} sources changed)\n",
+                changed.len()
+            ),
             Err(why) => format!("slean: lake plan: not taken ({times}): {why}\n"),
         });
     }
-    if checked.is_err() {
-        return None;
+    match checked {
+        Ok(None) => {
+            replay(&plan);
+            Some(plan.code)
+        }
+        Ok(Some(changed)) => {
+            let path = plan_path(&cmd.root);
+            let bytes = plan
+                .jobs
+                .and_then(|want| slean_base::plan_file::read_jobs(&path, want));
+            match bytes {
+                Some(bytes) if jobs::install(&bytes, changed) => {
+                    *record::PREV.lock().unwrap_or_else(|e| e.into_inner()) = Some(plan);
+                }
+                _ => record::log("not reusing jobs: the jobs file is missing or damaged"),
+            }
+            None
+        }
+        Err(_) => None,
     }
-    replay(&plan);
-    Some(plan.code)
 }
 
 /// Prints what the plan's run printed and starts the ahead-of-time update it started.

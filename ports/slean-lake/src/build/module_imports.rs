@@ -4783,6 +4783,7 @@ pub fn module_rec_fetch_input(
 ) -> Obj {
     let path = crate::config::module::lean_file(m.clone());
     let ps = lean_obj::Shared::new(path.into_obj());
+    let ms = lean_obj::Shared::new(m.clone());
     let act = Closure::from_fn(7, move |args| {
         let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
         let store = Store::cast_ref(&args[3]);
@@ -4812,6 +4813,8 @@ pub fn module_rec_fetch_input(
                     contents,
                     path.to_string().clone(),
                 ))?;
+            // spec 031 FR112: a root module's header, kept with the plan.
+            crate::plan::jobs::saw_header(ms.get(), path.to_string().as_str(), header.as_obj());
             let ws = field(jm.ctx, 1).clone();
             let mut imports = Vec::new();
             for imp in LArray::<Obj>::cast_ref(field(header.as_obj(), 0)).iter() {
