@@ -33,19 +33,27 @@ use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::key::Key as _;
 use std::cell::RefCell;
 
-/// One cell of a bucket: the key's hash (`hash k`, kept to index and to skip unequal keys), the
-/// key and the value.
+/// Sentinel for the end of a bucket chain in [`MirrorMap`].
+const EMPTY: u32 = u32::MAX;
+
+/// One cell of a bucket: the next (older) cell in its bucket chain (`EMPTY` at the tail), the
+/// key's hash (`hash k`, kept to index and to skip unequal keys), the key and the value.
 struct Cell {
+    next: u32,
     hash: u64,
     key: FVarId,
     val: Obj,
 }
 
-/// A `Std.HashMap FVarId V` as Rust vectors: its size, and each bucket's cells from its tail to
-/// its head (Lean conses a new key at the head of its bucket; here it is pushed last).
+/// A `Std.HashMap FVarId V` in flat Rust storage: its size, a compact bucket-head table (`u32`
+/// indices into `cells`, head-of-`AssocList` first), and one contiguous cell arena with O(1) slot
+/// reuse. Every `insert`, `erase`, and `expand` preserves the exact bucket count and per-bucket
+/// cell order of Lean's `Std.HashMap`.
 pub struct MirrorMap {
     size: usize,
-    buckets: Vec<Vec<Cell>>,
+    heads: Vec<u32>,
+    cells: Vec<Cell>,
+    free: Vec<u32>,
 }
 
 /// `mkIdx sz hash`: `scrambleHash hash`, then its low bits (lean-containers' `mk_idx`).
@@ -71,7 +79,9 @@ impl MirrorMap {
         );
         MirrorMap {
             size: 0,
-            buckets: (0..n).map(|_| Vec::new()).collect(),
+            heads: vec![EMPTY; n],
+            cells: Vec::new(),
+            free: Vec::new(),
         }
     }
 
@@ -87,10 +97,11 @@ impl MirrorMap {
             .to_small()
             .expect("a hash map's size fits a scalar");
         let buckets = LArray::<Obj>::cast_ref(buckets);
-        let mut out = Vec::with_capacity(buckets.len());
-        for b in buckets.iter() {
-            let mut cells = Vec::new();
+        let mut heads = vec![EMPTY; buckets.len()];
+        let mut cells = Vec::with_capacity(size);
+        for (bi, b) in buckets.iter().enumerate() {
             let mut l = b;
+            let mut prev: u32 = EMPTY;
             while l.unbox() != Some(0) {
                 let Some(c) = l.ctor().filter(|c| c.tag() == 1) else {
                     not_a_map(m)
@@ -99,17 +110,28 @@ impl MirrorMap {
                     not_a_map(m)
                 };
                 let key = FVarId::cast_ref(k).clone();
+                let idx = cells.len() as u32;
                 cells.push(Cell {
+                    next: EMPTY,
                     hash: key.key_hash(),
                     key,
                     val: v.clone(),
                 });
+                if prev == EMPTY {
+                    heads[bi] = idx;
+                } else {
+                    cells[prev as usize].next = idx;
+                }
+                prev = idx;
                 l = tail;
             }
-            cells.reverse();
-            out.push(cells);
         }
-        MirrorMap { size, buckets: out }
+        MirrorMap {
+            size,
+            heads,
+            cells,
+            free: Vec::new(),
+        }
     }
 
     /// The Lean map: `{ size, buckets }`, each bucket's cells consed from its tail. An untouched
@@ -118,14 +140,25 @@ impl MirrorMap {
         let default = slean_rt::containers::hash_map::bucket_count(
             slean_rt::containers::hash_map::DEFAULT_CAPACITY,
         );
-        if self.size == 0 && self.buckets.len() == default {
+        if self.size == 0 && self.heads.len() == default {
             return HashMap::<FVarId, Obj>::empty().into_obj();
         }
+        let mut chain = Vec::new();
         let buckets: Vec<Obj> = self
-            .buckets
+            .heads
             .iter()
-            .map(|cells| {
-                cells.iter().fold(Obj::boxed(0), |tail, c| {
+            .map(|&head| {
+                if head == EMPTY {
+                    return Obj::boxed(0);
+                }
+                chain.clear();
+                let mut i = head;
+                while i != EMPTY {
+                    chain.push(i);
+                    i = self.cells[i as usize].next;
+                }
+                chain.iter().rev().fold(Obj::boxed(0), |tail, &idx| {
+                    let c = &self.cells[idx as usize];
                     Obj::new_ctor(1, [c.key.clone().into_obj(), c.val.clone(), tail], 0).finish()
                 })
             })
@@ -145,30 +178,67 @@ impl MirrorMap {
     #[inline]
     pub fn get(&self, k: &FVarId) -> Option<&Obj> {
         let hash = k.key_hash();
-        self.buckets[mk_idx(hash, self.buckets.len())]
-            .iter()
-            .rev()
-            .find(|c| c.hash == hash && c.key.key_eq(k))
-            .map(|c| &c.val)
+        let mut i = self.heads[mk_idx(hash, self.heads.len())];
+        while i != EMPTY {
+            let c = &self.cells[i as usize];
+            if c.hash == hash && c.key.key_eq(k) {
+                return Some(&c.val);
+            }
+            i = c.next;
+        }
+        None
+    }
+
+    /// Mutable reference to an existing entry's value, for in-place updates without re-probing or
+    /// cloning the key.
+    #[inline]
+    pub fn get_mut(&mut self, k: &FVarId) -> Option<&mut Obj> {
+        let hash = k.key_hash();
+        let mut i = self.heads[mk_idx(hash, self.heads.len())];
+        while i != EMPTY {
+            let c = &self.cells[i as usize];
+            if c.hash == hash && c.key.key_eq(k) {
+                return Some(&mut self.cells[i as usize].val);
+            }
+            i = c.next;
+        }
+        None
     }
 
     /// `m.insert k v`: an existing key's cell gets the new key and value in place; a new key goes
     /// at the head of its bucket, and the buckets double once the size passes three quarters of
     /// their count (`expandIfNecessary`).
+    #[inline]
     pub fn insert(&mut self, key: FVarId, val: Obj) {
         let hash = key.key_hash();
-        let n = self.buckets.len();
-        let bucket = &mut self.buckets[mk_idx(hash, n)];
-        if let Some(c) = bucket
-            .iter_mut()
-            .rev()
-            .find(|c| c.hash == hash && c.key.key_eq(&key))
-        {
-            c.key = key;
-            c.val = val;
-            return;
+        let n = self.heads.len();
+        let b = mk_idx(hash, n);
+        let mut i = self.heads[b];
+        while i != EMPTY {
+            let c = &mut self.cells[i as usize];
+            if c.hash == hash && c.key.key_eq(&key) {
+                c.key = key;
+                c.val = val;
+                return;
+            }
+            i = c.next;
         }
-        bucket.push(Cell { hash, key, val });
+        let next = self.heads[b];
+        let cell = Cell {
+            next,
+            hash,
+            key,
+            val,
+        };
+        let slot = if let Some(idx) = self.free.pop() {
+            self.cells[idx as usize] = cell;
+            idx
+        } else {
+            let idx = self.cells.len() as u32;
+            self.cells.push(cell);
+            idx
+        };
+        self.heads[b] = slot;
         self.size += 1;
         if self.size * 4 / 3 > n {
             self.expand();
@@ -176,14 +246,18 @@ impl MirrorMap {
     }
 
     /// `expand`: twice the buckets, each cell moved to the head of its new bucket, the old buckets
-    /// in order and each from its head (`reinsertAux`).
+    /// in order and each from its head (`reinsertAux`). Relinks indices in place with no cell move.
     fn expand(&mut self) {
-        let n2 = self.buckets.len() * 2;
-        let old = std::mem::replace(&mut self.buckets, (0..n2).map(|_| Vec::new()).collect());
-        for cells in old {
-            for c in cells.into_iter().rev() {
+        let n2 = self.heads.len() * 2;
+        let old = std::mem::replace(&mut self.heads, vec![EMPTY; n2]);
+        for mut idx in old {
+            while idx != EMPTY {
+                let c = &mut self.cells[idx as usize];
+                let next = c.next;
                 let j = mk_idx(c.hash, n2);
-                self.buckets[j].push(c);
+                c.next = self.heads[j];
+                self.heads[j] = idx;
+                idx = next;
             }
         }
     }
@@ -191,14 +265,30 @@ impl MirrorMap {
     /// `m.erase k`.
     pub fn erase(&mut self, k: &FVarId) {
         let hash = k.key_hash();
-        let n = self.buckets.len();
-        let bucket = &mut self.buckets[mk_idx(hash, n)];
-        if let Some(i) = bucket
-            .iter()
-            .rposition(|c| c.hash == hash && c.key.key_eq(k))
-        {
-            bucket.remove(i);
-            self.size -= 1;
+        let b = mk_idx(hash, self.heads.len());
+        let mut prev = EMPTY;
+        let mut i = self.heads[b];
+        while i != EMPTY {
+            let c = &self.cells[i as usize];
+            if c.hash == hash && c.key.key_eq(k) {
+                let next = c.next;
+                if prev == EMPTY {
+                    self.heads[b] = next;
+                } else {
+                    self.cells[prev as usize].next = next;
+                }
+                self.cells[i as usize] = Cell {
+                    next: EMPTY,
+                    hash: 0,
+                    key: FVarId::from_obj(Obj::boxed(0)),
+                    val: Obj::boxed(0),
+                };
+                self.free.push(i);
+                self.size -= 1;
+                return;
+            }
+            prev = i;
+            i = c.next;
         }
     }
 }
@@ -315,13 +405,30 @@ thread_local! {
     static STORES: RefCell<Vec<Store>> = const { RefCell::new(Vec::new()) };
 }
 
+/// `f` on the maps of `m`'s run, read-only, when it has an active store.
+#[inline]
+fn with_maps_ref<R>(m: &CompilerM<'_>, f: impl FnOnce(&Maps) -> R) -> Option<R> {
+    let cell = m.state_addr();
+    STORES.with(|s| {
+        let s = s.borrow();
+        let st = match s.last() {
+            Some(st) if st.cell == cell => st,
+            _ => s.iter().rev().find(|st| st.cell == cell)?,
+        };
+        st.maps.as_ref().map(f)
+    })
+}
+
 /// `f` on the maps of `m`'s run, when it has an active store.
 #[inline]
 fn with_maps<R>(m: &CompilerM<'_>, f: impl FnOnce(&mut Maps) -> R) -> Option<R> {
     let cell = m.state_addr();
     STORES.with(|s| {
         let mut s = s.borrow_mut();
-        let st = s.iter_mut().rev().find(|st| st.cell == cell)?;
+        let st = match s.last_mut() {
+            Some(st) if st.cell == cell => st,
+            _ => s.iter_mut().rev().find(|st| st.cell == cell)?,
+        };
         st.maps.as_mut().map(f)
     })
 }
@@ -412,18 +519,19 @@ pub(crate) fn suspend<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_
 
 /// The local context as a Lean `LCtx` (built from the store's mirrors when the run has one).
 pub(crate) fn lctx(m: &CompilerM<'_>) -> LCtx {
-    with_maps(m, |maps| maps.to_lean()).unwrap_or_else(|| m.with_state(|s| s.lctx().clone()))
+    with_maps_ref(m, |maps| maps.to_lean()).unwrap_or_else(|| m.with_state(|s| s.lctx().clone()))
 }
 
 /// The local context of the run whose `ST.Ref` is at `cell`, built from its store, when it has an
 /// active one (an export handed the state's reference itself).
 pub(crate) fn lctx_of_cell(cell: usize) -> Option<LCtx> {
     STORES.with(|s| {
-        s.borrow()
-            .iter()
-            .rev()
-            .find(|st| st.cell == cell)
-            .and_then(|st| st.maps.as_ref().map(Maps::to_lean))
+        let s = s.borrow();
+        let st = match s.last() {
+            Some(st) if st.cell == cell => st,
+            _ => s.iter().rev().find(|st| st.cell == cell)?,
+        };
+        st.maps.as_ref().map(Maps::to_lean)
     })
 }
 
@@ -436,7 +544,7 @@ pub(crate) fn modify(m: &mut CompilerM<'_>, f: impl FnOnce(LCtx) -> LCtx) {
 /// `findParam?`, `findLetDecl?`, `findFunDecl?` (CompilerM.lean): the map of `kind` and `pu`.
 #[inline]
 pub(crate) fn find(m: &CompilerM<'_>, kind: Kind, pu: Purity, f: &FVarId) -> Option<Obj> {
-    match with_maps(m, |maps| maps.0[slot(kind, pu)].get(f).cloned()) {
+    match with_maps_ref(m, |maps| maps.0[slot(kind, pu)].get(f).cloned()) {
         Some(r) => r,
         None => m.with_state(|s| {
             HashMap::<FVarId, Obj>::cast_ref(&lctx_fields(s.lctx())[slot(kind, pu)])
@@ -465,33 +573,47 @@ pub(crate) fn find_fun_decl(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> Option
 }
 
 /// Simp's `findFunDecl'?` (`findFunDecl?`, else through a `let` whose value is a variable with no
-/// arguments, again): every hop's two lookups in one visit of the store.
+/// arguments, again): every hop's two lookups in one visit of the store, borrowing intermediate
+/// `LetDecl`s without refcount churn.
 pub(crate) fn follow_fun_decl(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> Option<FunDecl> {
     use lean_types::lean::compiler::lcnf::basic::LetValueView;
-    let follow = |find: &dyn Fn(Kind, &FVarId) -> Option<Obj>| {
-        let mut f = f.clone();
+    if let Some(r) = with_maps_ref(m, |maps| {
+        let funs = &maps.0[slot(Kind::Fun, pu)];
+        let lets = &maps.0[slot(Kind::Let, pu)];
+        let mut cur: &FVarId = f;
         loop {
-            if let Some(d) = find(Kind::Fun, &f) {
-                return Some(FunDecl::from_obj(d));
+            if let Some(d) = funs.get(cur) {
+                return Some(FunDecl::cast_ref(d).clone());
             }
-            let d = LetDecl::from_obj(find(Kind::Let, &f)?);
+            let d = LetDecl::cast_ref(lets.get(cur)?);
             match d.value().view() {
-                LetValueView::Fvar { fvar_id, args } if args.is_empty() => f = fvar_id.clone(),
+                LetValueView::Fvar { fvar_id, args } if args.is_empty() => cur = fvar_id,
                 _ => return None,
             }
         }
-    };
-    match with_maps(m, |maps| {
-        follow(&|k, f| maps.0[slot(k, pu)].get(f).cloned())
     }) {
-        Some(r) => r,
-        None => follow(&|k, f| find(m, k, pu, f)),
+        return r;
+    }
+    let mut owned_f;
+    let mut cur: &FVarId = f;
+    loop {
+        if let Some(d) = find(m, Kind::Fun, pu, cur) {
+            return Some(FunDecl::from_obj(d));
+        }
+        let d = LetDecl::from_obj(find(m, Kind::Let, pu, cur)?);
+        match d.value().view() {
+            LetValueView::Fvar { fvar_id, args } if args.is_empty() => {
+                owned_f = fvar_id.clone();
+                cur = &owned_f;
+            }
+            _ => return None,
+        }
     }
 }
 
 /// Whether `m`'s run has an active store.
 pub(crate) fn active(m: &CompilerM<'_>) -> bool {
-    with_maps(m, |_| ()).is_some()
+    with_maps_ref(m, |_| ()).is_some()
 }
 
 /// `(lctx.<kind> pu).contains f` in the active store of the run whose `ST.Ref` is at `cell`, for a

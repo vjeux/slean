@@ -48,20 +48,31 @@ pub fn max_value_depth() -> Nat {
 
 type Assignment = HashMap<FVarId, Value>;
 
+#[inline]
 fn bot() -> Value {
     Value::bot()
 }
 
+#[inline]
 fn top() -> Value {
     Value::top()
 }
 
+#[inline]
+fn is_bot(v: &Value) -> bool {
+    v.obj().unbox() == Some(0)
+}
+
+#[inline]
 fn is_top(v: &Value) -> bool {
-    matches!(v.view(), ValueView::Top)
+    v.obj().unbox() == Some(1)
 }
 
 /// `Value.beq`.
 fn beq(a: &Value, b: &Value) -> bool {
+    if a.obj().ptr_eq(b.obj()) {
+        return true;
+    }
     match (a.view(), b.view()) {
         (ValueView::Bot, ValueView::Bot) | (ValueView::Top, ValueView::Top) => true,
         (ValueView::Ctor { i: i1, vs: vs1 }, ValueView::Ctor { i: i2, vs: vs2 }) => {
@@ -310,7 +321,14 @@ impl std::hash::Hash for FKeyName {
 }
 
 /// `widening`.
+#[inline]
 fn widening(env: &LeanEnvironment, v1: &Value, v2: &Value) -> Value {
+    if is_top(v1) || is_top(v2) {
+        return top();
+    }
+    if is_bot(v1) && is_bot(v2) {
+        return bot();
+    }
     truncate(env, &merge(env, v1, v2))
 }
 
@@ -483,21 +501,30 @@ struct Interp<'d> {
 }
 
 impl Interp<'_> {
-    /// `findVarValue`.
-    fn find_var_value(&self, var: &FVarId) -> Value {
+    /// Borrowed lookup in the current declaration's assignment (`None` means `bot`).
+    #[inline]
+    fn find_var_value_ref(&self, var: &FVarId) -> Option<&Value> {
         if let Some(fix) = &self.fix {
             return fix[self.curr_fn_idx]
                 .get(var)
-                .map(|v| <Value as lean_obj::Value>::cast_ref(v).clone())
-                .unwrap_or_else(bot);
+                .map(<Value as lean_obj::Value>::cast_ref);
         }
-        self.assignments[self.curr_fn_idx]
-            .get(var)
-            .cloned()
-            .unwrap_or_else(bot)
+        self.assignments[self.curr_fn_idx].get(var)
+    }
+
+    #[inline]
+    fn is_var_top(&self, var: &FVarId) -> bool {
+        self.find_var_value_ref(var).is_some_and(is_top)
+    }
+
+    /// `findVarValue`.
+    #[inline]
+    fn find_var_value(&self, var: &FVarId) -> Value {
+        self.find_var_value_ref(var).cloned().unwrap_or_else(bot)
     }
 
     /// `findArgValue`.
+    #[inline]
     fn find_arg_value(&self, arg: &Arg) -> Value {
         match arg.view() {
             ArgView::Fvar { fvar_id } => self.find_var_value(fvar_id),
@@ -506,6 +533,7 @@ impl Interp<'_> {
     }
 
     /// `modifyAssignment (·.insert var v)`: in place, as Lean's `modify`.
+    #[inline]
     fn insert(&mut self, var: &FVarId, v: Value) {
         if let Some(fix) = &mut self.fix {
             fix[self.curr_fn_idx].insert(var.clone(), v.into_obj());
@@ -517,7 +545,33 @@ impl Interp<'_> {
     }
 
     /// `updateVarAssignment`.
+    #[inline]
     fn update_var_assignment(&mut self, var: &FVarId, new_val: &Value) {
+        if let Some(fix) = &mut self.fix {
+            let map = &mut fix[self.curr_fn_idx];
+            if let Some(slot) = map.get_mut(var) {
+                let cur = <Value as lean_obj::Value>::cast_ref(slot);
+                if is_top(cur) || is_bot(new_val) || cur.obj().ptr_eq(new_val.obj()) {
+                    return;
+                }
+                let updated = if is_top(new_val) {
+                    top()
+                } else {
+                    widening(&self.env, cur, new_val)
+                };
+                *slot = updated.into_obj();
+                return;
+            }
+            let updated = if is_bot(new_val) {
+                bot()
+            } else if is_top(new_val) {
+                top()
+            } else {
+                widening(&self.env, &bot(), new_val)
+            };
+            map.insert(var.clone(), updated.into_obj());
+            return;
+        }
         let val = self.find_var_value(var);
         let updated = widening(&self.env, &val, new_val);
         self.insert(var, updated);
@@ -526,6 +580,9 @@ impl Interp<'_> {
     /// `updateCurrFnSummary`.
     fn update_curr_fn_summary(&mut self, v: &Value) {
         let i = self.curr_fn_idx;
+        if is_top(&self.fun_vals[i]) || is_bot(v) {
+            return;
+        }
         self.fun_vals[i] = widening(&self.env, v, &self.fun_vals[i]);
     }
 
@@ -545,19 +602,45 @@ impl Interp<'_> {
     ) -> bool {
         let mut ret = false;
         for (param, arg) in params.iter().zip(args.iter()) {
-            let param_val = self.find_var_value(param.fvar_id());
-            let arg_val = self.find_arg_value(arg);
-            let new_val = widening(&self.env, &param_val, &arg_val);
-            if !beq(&new_val, &param_val) {
-                self.insert(param.fvar_id(), new_val);
-                ret = true;
+            let pid = param.fvar_id();
+            if self.is_var_top(pid) {
+                continue;
+            }
+            match arg.view() {
+                ArgView::Fvar { fvar_id } => {
+                    let Some(arg_val_ref) = self.find_var_value_ref(fvar_id) else {
+                        // arg_val is `bot`: `widening(param_val, bot) == param_val` (no change).
+                        continue;
+                    };
+                    if is_bot(arg_val_ref) {
+                        continue;
+                    }
+                    if is_top(arg_val_ref) {
+                        self.insert(pid, top());
+                        ret = true;
+                        continue;
+                    }
+                    let arg_val = arg_val_ref.clone();
+                    let param_val = self.find_var_value(pid);
+                    let new_val = widening(&self.env, &param_val, &arg_val);
+                    if !beq(&new_val, &param_val) {
+                        self.insert(pid, new_val);
+                        ret = true;
+                    }
+                }
+                _ => {
+                    // Non-fvar arg has value `top`; `pid` is not `top`, so it always widens to `top`.
+                    self.insert(pid, top());
+                    ret = true;
+                }
             }
         }
         // A partial application: the parameters not applied may take anything.
         if params.len() != args.len() {
             for param in params.iter().skip(args.len()) {
-                ret = beq(&self.find_var_value(param.fvar_id()), &bot());
-                self.update_var_assignment(param.fvar_id(), &top());
+                let pid = param.fvar_id();
+                ret = self.find_var_value_ref(pid).is_none_or(is_bot);
+                self.update_var_assignment(pid, &top());
             }
         }
         ret
@@ -567,9 +650,9 @@ impl Interp<'_> {
     fn update_fun_decl_params_top(&mut self, params: &LArray<Param>) -> bool {
         let mut ret = false;
         for param in params.iter() {
-            let param_val = self.find_var_value(param.fvar_id());
-            if !beq(&top(), &param_val) {
-                self.insert(param.fvar_id(), top());
+            let pid = param.fvar_id();
+            if !self.is_var_top(pid) {
+                self.insert(pid, top());
                 ret = true;
             }
         }
@@ -606,15 +689,12 @@ impl Interp<'_> {
                     let val = self.interp_let_value(m, decl.value())?;
                     self.update_var_assignment(decl.fvar_id(), &val);
                     if let LetValueView::Fvar { fvar_id, args } = decl.value().view()
-                        && let Some(fun_decl) =
-                            crate::compiler::lcnf::compiler_m_ports::entries::find_fun_decl_q(
-                                m,
-                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                                fvar_id,
-                            )?
-                            .get()
+                        && let Some(fun_decl) = crate::compiler::lcnf::lctx_store::find_fun_decl(
+                            m,
+                            Purity::Pure,
+                            fvar_id,
+                        )
                     {
-                        let fun_decl = fun_decl.clone();
                         self.interp_fun_call(m, &fun_decl, args)?;
                     }
                     code = k;
@@ -624,11 +704,18 @@ impl Interp<'_> {
                     code = k;
                 }
                 CodeView::Jmp { fvar_id, args } => {
-                    let jp = crate::compiler::lcnf::compiler_m_ports::entries::get_fun_decl(
+                    let jp = match crate::compiler::lcnf::lctx_store::find_fun_decl(
                         m,
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                        fvar_id.clone(),
-                    )?;
+                        Purity::Pure,
+                        fvar_id,
+                    ) {
+                        Some(jp) => jp,
+                        None => crate::compiler::lcnf::compiler_m_ports::entries::get_fun_decl(
+                            m,
+                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                            fvar_id.clone(),
+                        )?,
+                    };
                     for a in args.iter() {
                         self.handle_fun_arg(m, a)?;
                     }
@@ -676,9 +763,12 @@ impl Interp<'_> {
     fn interp_let_value(&mut self, m: &mut CompilerM<'_>, let_val: &LetValue) -> Res<Value> {
         Ok(match let_val.view() {
             LetValueView::Lit { value } => of_lcnf_lit(value),
-            LetValueView::Proj { idx, r#struct, .. } => {
-                proj(&self.env, &self.find_var_value(r#struct), nat(idx))
-            }
+            LetValueView::Proj { idx, r#struct, .. } => match self.find_var_value_ref(r#struct) {
+                None => bot(),
+                Some(v) if is_top(v) => top(),
+                Some(v) if is_bot(v) => bot(),
+                Some(v) => proj(&self.env, v, nat(idx)),
+            },
             LetValueView::Const {
                 decl_name, args, ..
             } => {
@@ -735,6 +825,7 @@ impl Interp<'_> {
     }
 
     /// `interpCode.handleFunArg`.
+    #[inline]
     fn handle_fun_arg(&mut self, m: &mut CompilerM<'_>, arg: &Arg) -> Res<()> {
         if let ArgView::Fvar { fvar_id } = arg.view() {
             self.handle_fun_var(m, fvar_id)?;
@@ -743,15 +834,11 @@ impl Interp<'_> {
     }
 
     /// `interpCode.handleFunVar`: a function passed along may get any arguments.
+    #[inline]
     fn handle_fun_var(&mut self, m: &mut CompilerM<'_>, var: &FVarId) -> Res<()> {
-        if let Some(fun_decl) = crate::compiler::lcnf::compiler_m_ports::entries::find_fun_decl_q(
-            m,
-            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-            var,
-        )?
-        .get()
+        if let Some(fun_decl) =
+            crate::compiler::lcnf::lctx_store::find_fun_decl(m, Purity::Pure, var)
         {
-            let fun_decl = fun_decl.clone();
             if self.update_fun_decl_params_top(fun_decl.params()) {
                 self.reset_nested_fun_decl_params(fun_decl.value());
                 self.interp_code(m, fun_decl.value())?;
@@ -901,8 +988,25 @@ fn assignment_repr(m: &mut CompilerM<'_>, assignment: &Assignment) -> Res<String
     .to_string())
 }
 
+/// Borrowed assignment lookup: avoids converting `MirrorMap` to a Lean `Std.HashMap` unless
+/// `Compiler.elimDeadBranches` tracing is enabled (spec 023 FR75).
+enum AssignmentRef<'a> {
+    Mirror(&'a MirrorMap),
+    Lean(&'a Assignment),
+}
+
+impl<'a> AssignmentRef<'a> {
+    #[inline]
+    fn get(&self, k: &FVarId) -> Option<&'a Value> {
+        match self {
+            AssignmentRef::Mirror(m) => m.get(k).map(<Value as lean_obj::Value>::cast_ref),
+            AssignmentRef::Lean(m) => m.get(k),
+        }
+    }
+}
+
 /// `elimDead.go`.
-fn elim_dead_go(m: &mut CompilerM<'_>, assignment: &Assignment, code: &Code) -> Res<Code> {
+fn elim_dead_go(m: &mut CompilerM<'_>, assignment: &AssignmentRef<'_>, code: &Code) -> Res<Code> {
     let mut pending: Vec<(Code, lean_types::lean::compiler::lcnf::basic::LetDecl)> = Vec::new();
     let mut c = code.clone();
     let mut k = loop {
@@ -944,7 +1048,7 @@ fn elim_dead_go(m: &mut CompilerM<'_>, assignment: &Assignment, code: &Code) -> 
 /// `elimDead.go`'s `processAlt`.
 fn process_alt(
     m: &mut CompilerM<'_>,
-    assignment: &Assignment,
+    assignment: &AssignmentRef<'_>,
     discr_fvar: &FVarId,
     discr_val: &Value,
     typ: &Expr,
@@ -1015,13 +1119,21 @@ fn process_alt(
     }
 }
 
-/// `elimDead`: its trace prints the assignment's entries (binder name, value) with Lean's `repr`.
-fn elim_dead(m: &mut CompilerM<'_>, assignment: &Assignment, decl: Decl) -> Res<Decl> {
+/// `elimDead`: its trace prints the assignment's entries (binder name, value) with Lean's `repr`
+/// built from `MirrorMap::to_lean` when backed by a mirror (spec 023 FR75).
+fn elim_dead(m: &mut CompilerM<'_>, assignment: &AssignmentRef<'_>, decl: Decl) -> Res<Decl> {
     if crate::core::rt::trace::is_tracing_enabled_for(m.inner(), &cls()) {
+        let repr = match assignment {
+            AssignmentRef::Mirror(mm) => {
+                let lean_assignment = Assignment::from_obj(mm.to_lean());
+                assignment_repr(m, &lean_assignment)?
+            }
+            AssignmentRef::Lean(a) => assignment_repr(m, a)?,
+        };
         let msg = format!(
             "Eliminating {} with {}",
             name_to_string(decl.to_signature().name()),
-            assignment_repr(m, assignment)?
+            repr
         );
         crate::core::rt::trace::add_trace(
             &mut CompilerTrace(m),
@@ -1093,19 +1205,8 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
         true,
         "",
     )?;
-    let Interp {
-        fun_vals,
-        assignments,
-        fix,
-        ..
-    } = interp;
-    let assignments: Vec<Assignment> = match fix {
-        Some(fix) => fix
-            .iter()
-            .map(|a| Assignment::from_obj(a.to_lean()))
-            .collect(),
-        None => assignments,
-    };
+    let Interp { fun_vals, fix, .. } = interp;
+    let fix = fix.expect("decl_elim_dead_branches always runs with MirrorMap fixpoint");
     m.inner_mut().modify_env(|mut env| {
         for (d, v) in decls.iter().zip(fun_vals.iter()) {
             env = crate::compiler::lcnf::elim_dead_branches::entries::add_function_summary(
@@ -1117,9 +1218,9 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
         env
     });
     let mut out = Vec::with_capacity(decls.len());
-    for (d, a) in decls.iter().zip(assignments.iter()) {
+    for (d, a) in decls.iter().zip(fix.iter()) {
         out.push(if d.to_signature().safe() {
-            elim_dead(m, a, d.clone())?
+            elim_dead(m, &AssignmentRef::Mirror(a), d.clone())?
         } else {
             d.clone()
         });
@@ -1182,7 +1283,7 @@ pub mod entries {
     /// `UnreachableBranches.elimDead assignment decl`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.elimDead", boxed)]
     pub fn elim_dead_entry(m: &mut CompilerM<'_>, assignment: Assignment, decl: Decl) -> Res<Decl> {
-        super::elim_dead(m, &assignment, decl)
+        super::elim_dead(m, &super::AssignmentRef::Lean(&assignment), decl)
     }
 
     /// `elimDead.go assignment code`.
@@ -1195,7 +1296,7 @@ pub mod entries {
         assignment: &Assignment,
         code: Code,
     ) -> Res<Code> {
-        super::elim_dead_go(m, assignment, &code)
+        super::elim_dead_go(m, &super::AssignmentRef::Lean(assignment), &code)
     }
 
     /// `Value.instBEq`: `⟨Value.beq⟩` (a closed term; a one-method class).
