@@ -48,11 +48,13 @@ fn measure(p: &Path) -> (u64, SystemTime) {
 /// and a second toolchain's core, so that the bound bites across toolchains and projects, never
 /// within one closure; proof terms most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two
 /// `import Mathlib` index sets with their slices (about 4 GB each: elaborator core). The 8 parts
-/// import images had are no cache's since their deletion (spec 011 DEC-4).
+/// import images had (spec 011 DEC-4 deleted them) are Lake's snapshots of elaborations' (spec
+/// 043 FR8, `incr/`: 2 GiB, about fifteen Mathlib modules' snapshots).
 pub const SHARES: &[(&str, u64)] = &[
     ("regions", 51),
     ("exact-index", 20),
     ("proofs", 12),
+    ("incr", 8),
     ("unpacked-db", 4),
     ("cdn", 2),
     ("plugin-shims", 2),
@@ -237,16 +239,17 @@ mod tests {
         assert_eq!(names(over_budget(&all, 100, at(4), &[kept])), ["b", "c"]);
     }
 
-    /// spec 007 FR9: the shares split the total budget, within it: 25 GiB gives regions 12.75,
-    /// indexes 5, proof terms 3, unpacked databases 1, CDN objects and shims 0.5 GiB each (the 2 GiB
-    /// import images had, unused since their deletion); an unknown cache gets none.
+    /// spec 007 FR9: the shares split the total budget: 25 GiB gives regions 12.75, indexes 5,
+    /// proof terms 3, Lake's snapshots of elaborations 2 (the import images' share, spec 043 FR8),
+    /// unpacked databases 1, CDN objects and shims 0.5 GiB each; an unknown cache gets none.
     #[test]
     fn the_default_budgets_add_up_to_the_total() {
         let total = 25u64 << 30;
         let sum: u64 = SHARES.iter().map(|(n, _)| budget_of(n, total)).sum();
-        assert_eq!(sum, total - (2 << 30));
+        assert_eq!(sum, total);
         assert_eq!(budget_of("regions", total), 51 << 28);
         assert_eq!(budget_of("images", total), 0);
+        assert_eq!(budget_of("incr", total), 2 << 30);
         assert_eq!(budget_of("proofs", total), 3 << 30);
         assert_eq!(budget_of("exact-index", total), 5 << 30);
         assert_eq!(budget_of("unpacked-db", total), 1 << 30);

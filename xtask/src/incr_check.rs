@@ -126,10 +126,66 @@ fn lean(bin: &Path, dir: &Path, args: &[String], log: bool) -> Result<(String, S
     let out = cmd
         .output()
         .map_err(|e| format!("{}: {e}", bin.display()))?;
+    // The messages with the exit code: a run with a snapshot fails or succeeds as one without.
     Ok((
-        String::from_utf8_lossy(&out.stdout).to_string(),
+        format!(
+            "{}exit {}\n",
+            String::from_utf8_lossy(&out.stdout),
+            out.status.code().unwrap_or(-1)
+        ),
         String::from_utf8_lossy(&out.stderr).to_string(),
     ))
+}
+
+/// spec 043 FR8, FR10: snapshots that cannot be read, made from `snap`: one whose `.deps` is gone
+/// (another build's trim removing the entry under a reader), one whose bytes changed after it was
+/// sealed. Each must be no snapshot: the run's messages, exit code and files a run's without one.
+fn check_unreadable(
+    bin: &Path,
+    dir: &Path,
+    snap: &Path,
+    outs: &dyn Fn(&str) -> Vec<String>,
+    clean_msgs: &str,
+) -> Result<(), String> {
+    let copy = |from: &Path, to: &Path| {
+        std::fs::copy(from, to)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    };
+    let with = |p: &Path, ext: &str| PathBuf::from(format!("{}{ext}", p.display()));
+    for tag in ["no-deps", "damaged"] {
+        let broken = dir.join(format!("{tag}.incr"));
+        copy(snap, &broken)?;
+        copy(&with(snap, ".seal"), &with(&broken, ".seal"))?;
+        if tag == "damaged" {
+            copy(&with(snap, ".deps"), &with(&broken, ".deps"))?;
+            let mut bytes = std::fs::read(&broken).map_err(|e| e.to_string())?;
+            let mid = bytes.len() / 2;
+            bytes[mid] ^= 0x5a;
+            std::fs::write(&broken, &bytes).map_err(|e| e.to_string())?;
+        } else {
+            let _ = std::fs::remove_file(with(&broken, ".deps"));
+        }
+        let mut args = vec![format!("--incr-load={}", broken.display())];
+        args.extend(outs(tag));
+        let (msgs, log) = lean(bin, dir, &args, true)?;
+        if !log.contains("the snapshot was not read") {
+            return Err(format!("{tag} snapshot: read, or no reason given:\n{log}"));
+        }
+        if msgs != clean_msgs {
+            return Err(format!(
+                "{tag} snapshot: messages differ\n--- with it\n{msgs}--- without\n{clean_msgs}"
+            ));
+        }
+        for ext in [".olean", ".olean.server", ".olean.private", ".ilean"] {
+            let a = std::fs::read(dir.join(format!("{tag}{ext}"))).ok();
+            let b = std::fs::read(dir.join(format!("clean{ext}"))).ok();
+            if a != b {
+                return Err(format!("{tag} snapshot: {ext} differs"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Runs one scenario in `dir`; the number of versions checked.
@@ -194,6 +250,10 @@ fn scenario(bin: &Path, dir: &Path, text: &str) -> Result<usize, String> {
             if a != b {
                 return Err(format!("version {v}: {ext} differs"));
             }
+        }
+        if k == 0 {
+            check_unreadable(bin, dir, &snap, &outs, &clean_msgs)
+                .map_err(|e| format!("version {v}: {e}"))?;
         }
         save(t)?;
     }

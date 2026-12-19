@@ -8,6 +8,7 @@ use std::path::Path;
 const CACHES: &[&str] = &[
     "regions",
     "proofs",
+    "incr",
     "exact-index",
     "unpacked-db",
     "cdn",
@@ -80,6 +81,12 @@ pub fn main(args: &[String]) -> i32 {
     slean_base::evict_lru(
         &root.join("unpacked-db"),
         slean_base::lru::budget("unpacked-db"),
+        &[],
+    );
+    // Lake's snapshots of elaborations (spec 043 FR8): a module's directory as a whole.
+    slean_base::evict_lru(
+        &root.join("incr"),
+        slean_base::tune("incr-max-bytes").unwrap_or_else(|| slean_base::lru::budget("incr")),
         &[],
     );
     slean_base::evict_lru(

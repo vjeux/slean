@@ -888,7 +888,7 @@ unsafe fn finish(
                 return fail("truncated library table".into());
             };
             p += 4;
-            let current = loaded_libs();
+            let mut table: Vec<(u64, String, Option<String>)> = Vec::new();
             for _ in 0..nl {
                 let (Some(old), Some(len)) = (u64_at(p), u32_at(p + 8)) else {
                     return fail("truncated library table".into());
@@ -899,12 +899,41 @@ unsafe fn finish(
                 };
                 let id = String::from_utf8_lossy(id).into_owned();
                 p += len as usize;
-                let Some(lib) = current.iter().find(|l| l.id == id) else {
+                let (path, identity) = crate::libs::split_library_id(&id);
+                table.push((old, path.to_string(), identity.map(str::to_string)));
+            }
+            // spec 043 FR10: a library linked again since the save refuses the region (its code
+            // moved by the base address alone would land elsewhere), before anything is loaded.
+            for (_, path, identity) in &table {
+                if let Some(identity) = identity
+                    && crate::libs::library_identity(path).as_deref() != Some(identity.as_str())
+                {
                     return fail(format!(
-                        "library required for closure relocation is not loaded in this process: '{id}'"
+                        "library changed since the region was saved: '{path}'"
+                    ));
+                }
+            }
+            // The ones this process has not loaded: the packages' ahead-of-time libraries load as
+            // for an import of their modules (`externs::set_region_library_hook`).
+            let mut current = loaded_libs();
+            let missing: Vec<&std::path::Path> = table
+                .iter()
+                .filter(|(_, path, _)| !current.iter().any(|l| l.id == *path))
+                .map(|(_, path, _)| std::path::Path::new(path.as_str()))
+                .collect();
+            if !missing.is_empty()
+                && let Some(hook) = crate::externs::region_library_hook()
+            {
+                hook(&missing);
+                current = loaded_libs();
+            }
+            for (old, path, _) in &table {
+                let Some(lib) = current.iter().find(|l| l.id == *path) else {
+                    return fail(format!(
+                        "library required for closure relocation is not loaded in this process: '{path}'"
                     ));
                 };
-                lib_relocs.push((old as usize, lib.base_addr as isize - old as isize));
+                lib_relocs.push((*old as usize, lib.base_addr as isize - *old as isize));
             }
             lib_relocs.sort();
         }

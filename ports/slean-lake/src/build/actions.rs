@@ -752,19 +752,14 @@ fn incr_snapshot_dir(
 }
 
 /// The snapshots' cache under its budget, least recently used first, `keep` (the one just saved)
-/// spared: `SLEAN_TUNE=incr-max-bytes`, else its share of the caches' budget (spec 007 FR9), else
-/// 2 GiB until it has one (it is to take the import images' share when they go, spec 011).
+/// spared: `SLEAN_TUNE=incr-max-bytes`, else its share of the caches' budget (spec 007 FR9: the
+/// import images' 8 parts, 2 GiB of the default 25).
 fn trim_incr_snapshots(keep: &std::path::Path) {
     let Some(root) = slean_base::cache_dir("incr") else {
         return;
     };
-    let budget =
-        slean_base::tune::<u64>("incr-max-bytes").unwrap_or_else(|| match slean_base::lru::budget(
-            "incr",
-        ) {
-            0 => 2 << 30,
-            b => b,
-        });
+    let budget = slean_base::tune::<u64>("incr-max-bytes")
+        .unwrap_or_else(|| slean_base::lru::budget("incr"));
     let entries = slean_base::lru::entries(&root);
     let young = std::time::SystemTime::now() - slean_base::lru::YOUNG;
     for e in slean_base::lru::over_budget(&entries, budget, young, &[keep]) {

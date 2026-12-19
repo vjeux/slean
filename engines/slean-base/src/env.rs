@@ -282,7 +282,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "incr-max-bytes",
-        "The size the elaboration snapshots' directory (`incr/`, the workspace modules' snapshots Lake keeps) is kept under (default 2 GiB; spec 043 FR8).",
+        "The size the elaboration snapshots' directory (`incr/`, the workspace modules' snapshots Lake keeps) is kept under (default: its share of the caches' budget, 2 GiB of 25; spec 043 FR8).",
     ),
     e(
         "memcheck-quarantine-mib",

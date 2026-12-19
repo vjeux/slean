@@ -176,9 +176,14 @@ pub unsafe fn save_part_as(
         .collect();
     let mut table = (libs.len() as u32).to_le_bytes().to_vec();
     for l in &libs {
+        // spec 043 FR10: each library's name with its file's identity.
+        let id = match crate::libs::library_identity(&l.id) {
+            Some(identity) => format!("{}\0{identity}", l.id),
+            None => l.id.clone(),
+        };
         table.extend_from_slice(&(l.base_addr as u64).to_le_bytes());
-        table.extend_from_slice(&(l.id.len() as u32).to_le_bytes());
-        table.extend_from_slice(l.id.as_bytes());
+        table.extend_from_slice(&(id.len() as u32).to_le_bytes());
+        table.extend_from_slice(id.as_bytes());
     }
     Ok(c.end_part(p, &header, &[&count, &offs, &table]))
 }
@@ -325,6 +330,24 @@ pub fn note_olean_read(olean: &std::path::Path) {
     if let Some(hook) = OLEAN_READ_HOOK.get() {
         hook(olean);
     }
+}
+
+/// spec 043 FR10: called with the libraries a region's closures sit in that this process has not
+/// loaded, before the region is read: slean loads the packages' ahead-of-time libraries among them
+/// as an import of their modules would (slean-driver's `aot::set_up`: the library's compiler and
+/// seal checked). A snapshot (`--incr-load`) is read instead of importing, so nothing else loads
+/// the libraries the process that saved it had loaded for its import. Set once at startup.
+static REGION_LIBRARY_HOOK: std::sync::OnceLock<fn(&[&std::path::Path])> =
+    std::sync::OnceLock::new();
+
+/// Sets the hook called with the libraries a region read needs and this process has not loaded.
+pub fn set_region_library_hook(hook: fn(&[&std::path::Path])) {
+    let _ = REGION_LIBRARY_HOOK.set(hook);
+}
+
+/// The hook of [`set_region_library_hook`], once set.
+pub(crate) fn region_library_hook() -> Option<fn(&[&std::path::Path])> {
+    REGION_LIBRARY_HOOK.get().copied()
 }
 
 thread_local! {

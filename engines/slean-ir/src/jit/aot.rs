@@ -2273,6 +2273,47 @@ pub fn note_import(olean: &Path) {
     }
 }
 
+/// spec 043 FR10: a snapshot read with `--incr-load` stands for its run's import, so no module is
+/// read and [`note_import`] decides nothing. The libraries among `files` (the snapshot's library
+/// table: what the process that saved it had loaded, each the same file since, its identity
+/// checked) that [`register`]'s directories name are taken as decided as that process decided
+/// them, and load at the next [`ensure_loaded`] (overlays first), still checked for their compiler
+/// and seal: the table vouches that the imported modules are the files that process found
+/// current, and the snapshot's users key it by those modules (Lake's key: each import's trace).
+pub fn note_libraries(files: &[&Path]) {
+    if !REGISTERED.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
+    let mut g = LAZY.lock().unwrap();
+    let Some(Lazy { dirs, libs }) = g.as_mut() else {
+        return;
+    };
+    for d in dirs.iter_mut() {
+        let index = d
+            .index
+            .get_or_insert_with(|| LibraryIndex::read(&d.slean_dir.join(LIBRARY_FILE)));
+        let overlay = d
+            .overlay
+            .get_or_insert_with(|| LibraryIndex::read(&d.slean_dir.join(OVERLAY_FILE)));
+        for (ix, overlay) in [(index.as_ref(), false), (overlay.as_ref(), true)] {
+            let Some(ix) = ix else {
+                continue;
+            };
+            if !files.contains(&ix.lib.as_path()) || libs.iter().any(|l| l.lib == ix.lib) {
+                continue;
+            }
+            libs.push(LazyLib {
+                lib: ix.lib.clone(),
+                compiler: ix.compiler.clone(),
+                fresh: Ok(()),
+                loaded: None,
+                overlay,
+            });
+            PENDING.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
+}
+
 /// Loads (`dlopen`, globally) the ahead-of-time library `lib` if its seal holds under this user's
 /// key (spec 003 FR14), after the shim its note names (spec 015 FR18: the functions of Lean's own
 /// libraries it calls that this slean lacks natively).

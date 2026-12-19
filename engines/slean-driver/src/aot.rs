@@ -210,6 +210,17 @@ pub fn note_import(olean: &Path) {
 pub fn set_up() {
     load_from_env();
     slean_olean_abi::externs::set_olean_read_hook(note_import);
+    slean_olean_abi::externs::set_region_library_hook(load_region_libraries);
+}
+
+/// spec 043 FR10: the libraries a snapshot's closures sit in (`--incr-load`, read instead of
+/// importing), loaded as the import that saved it loaded them: those of [`load_from_env`]'s
+/// directories, taken as decided ([`aot::note_libraries`], as import images were: the snapshot's
+/// library table names the files of the import that saved it, and its users key it by those
+/// modules) and loaded now, still checked for their compiler and seal ([`aot::ensure_loaded`]).
+fn load_region_libraries(files: &[&Path]) {
+    aot::note_libraries(files);
+    let _ = aot::ensure_loaded();
 }
 
 /// The base library and the overlay (spec 015 FR7): the base holds every object as of its last

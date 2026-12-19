@@ -138,6 +138,40 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
 }
 
 /// The libraries (of `libs`, sorted) containing the code pointers `funs` (`used_libs`).
+/// spec 043 FR10: what a region's library table records beside a library's name, its file's
+/// identity: length, modification time and (on Unix) inode. A library linked again at the same
+/// path, such as a package's ahead-of-time library after an edit (spec 015), then refuses a region
+/// saved against the one before: its closures' code moved by the base address alone would land
+/// elsewhere in the new code. None for the program itself (an empty name, whose identity a
+/// snapshot's users key it by: Lake's key names the `lean` binary) and for a file that cannot be
+/// read.
+pub fn library_identity(id: &str) -> Option<String> {
+    if id.is_empty() {
+        return None;
+    }
+    let m = std::fs::metadata(id).ok()?;
+    let mtime = m
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    #[cfg(unix)]
+    let ino = std::os::unix::fs::MetadataExt::ino(&m);
+    #[cfg(not(unix))]
+    let ino = 0u64;
+    Some(format!("{}:{mtime}:{ino}", m.len()))
+}
+
+/// A library table's name ([`library_identity`]): the library's path, then, for a region saved
+/// since spec 043 FR10, a NUL and its identity.
+pub fn split_library_id(id: &str) -> (&str, Option<&str>) {
+    match id.split_once('\0') {
+        Some((path, identity)) => (path, Some(identity)),
+        None => (id, None),
+    }
+}
+
 pub fn used_libs(
     libs: &[LibInfo],
     funs: impl Iterator<Item = usize>,
