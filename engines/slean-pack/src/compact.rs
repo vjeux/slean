@@ -1790,7 +1790,7 @@ pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
 
 /// [`decode`] of compact bytes it owns (no copy of them).
 pub fn decode_owned(b: Vec<u8>) -> Result<Vec<u8>> {
-    decode_cut(b, Cut::THREADS)
+    decode_cut(b, Cut::threads())
 }
 
 /// How [`derive`] cuts the expression rows for its threads: the rows of each chunk read on its
@@ -1800,15 +1800,23 @@ pub fn decode_owned(b: Vec<u8>) -> Result<Vec<u8>> {
 struct Cut {
     rows: usize,
     depth: usize,
+    /// The rows of each run whose depths a thread takes ([`depths`]).
+    depth_run: usize,
 }
 
 impl Cut {
-    /// The cut every decode uses (Mathlib's package pack: 100 chunks, 140 depths of its 1221 built
-    /// on many threads).
-    const THREADS: Cut = Cut {
-        rows: 1 << 20,
-        depth: 1 << 14,
-    };
+    /// The cut every decode uses (Mathlib's package pack: 95 chunks, 140 depths of its 1221 built
+    /// on many threads). Its depths are taken in runs of 2^20 rows on 8 threads or more, where
+    /// [`depths`]'s rounds (8 for Mathlib, most of them taking most runs again) beat one thread
+    /// taking every row in order (1.1 s), and in one run on fewer.
+    fn threads() -> Cut {
+        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        Cut {
+            rows: 1 << 20,
+            depth: 1 << 14,
+            depth_run: if threads >= 8 { 1 << 20 } else { usize::MAX },
+        }
+    }
 }
 
 /// [`decode_owned`] with the expression rows cut by `cut`.
@@ -1857,40 +1865,17 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
     let find = |k: K| pack.sections.iter().position(|s| s.kind == k);
     {
         let mut parts = split_sections(&mut out, &offsets, &lens);
-        // The value table first: its references are decoded by owner.
-        if let Some(vi) = find(K::Value) {
-            let ri =
-                find(K::ValueRefs).ok_or_else(|| corrupt("values without their references"))?;
-            let (counts, nrefs, nscal) = decode_values(
-                &streams[vi],
-                pack.sections[vi].rows,
-                parts[vi].take().expect("a part"),
-            )?;
-            if pack.sections[ri].rows != nrefs {
-                return Err(corrupt("value counts are not the references' rows"));
-            }
-            if let Some(si) = find(K::ValueScalars) {
-                if pack.sections[si].logical != nscal {
-                    return Err(corrupt("value scalar lengths are not the scalars'"));
-                }
-            }
-            decode_value_refs(
-                &streams[ri],
-                nrefs,
-                &counts,
-                parts[ri].take().expect("a part"),
-            )?;
-            // Each section's streams go once it is written (the unpack's peak holds less).
-            streams[vi] = Vec::new();
-            streams[ri] = Vec::new();
-        } else if find(K::ValueRefs).is_some() {
+        if find(K::ValueRefs).is_some() && find(K::Value).is_none() {
             return Err(corrupt("value references without their values"));
         }
         for (i, s) in pack.sections.iter().enumerate() {
             let Some(o) = parts[i].take() else { continue };
             let st = &streams[i];
             match s.kind {
-                K::Name | K::Level | K::Expr | K::Index | K::IrIndex => parts[i] = Some(o),
+                // Decoded below.
+                K::Name | K::Level | K::Expr | K::Index | K::IrIndex | K::Value | K::ValueRefs => {
+                    parts[i] = Some(o)
+                }
                 K::Str => decode_offsets(st, s.rows, 1, "strings", o)?,
                 K::Levels => decode_offsets(st, s.rows, 1, "level lists", o)?,
                 K::Nat => decode_offsets(st, s.rows, 1, "naturals", o)?,
@@ -1898,40 +1883,89 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
                 K::Syntax => decode_offsets(st, s.rows, 1, "syntax", o)?,
                 K::List => decode_offsets(st, s.rows, 4, "lists", o)?,
                 K::Const => decode_consts(st, s.rows, o)?,
-                K::ValueRefs => return Err(corrupt("value references without their values")),
                 _ => {
                     let mut w = Out::new(o, "a section");
                     w.put(&st[0])?;
                     w.done()?;
                 }
             }
-            if !matches!(s.kind, K::Name | K::Level | K::Expr) {
+            if !matches!(
+                s.kind,
+                K::Name | K::Level | K::Expr | K::Value | K::ValueRefs
+            ) {
                 streams[i] = Vec::new();
             }
         }
     }
     let terms = (find(K::Name), find(K::Level), find(K::Expr));
-    if let (Some(ni), Some(li), Some(ei)) = terms {
-        // The side tables through the raw reader (the term tables are still zero, of their
-        // final sizes), then the term rows in place.
-        let shared = Arc::new(out);
-        let side = {
-            let tmp = Pack::open(shared.clone())?;
-            Side::read(&TermTables::of(&tmp)?)?
-        };
-        out = Arc::try_unwrap(shared).map_err(|_| corrupt("the pack is still read"))?;
-        let mut parts = split_sections(&mut out, &offsets, &lens);
-        derive(
-            cut,
-            &pack,
-            &mut streams,
-            side,
-            (ni, parts[ni].take().expect("a part")),
-            (li, parts[li].take().expect("a part")),
-            (ei, parts[ei].take().expect("a part")),
-        )?;
-    } else if terms.0.is_some() || terms.1.is_some() || terms.2.is_some() {
+    if terms.0.is_some() != terms.1.is_some() || terms.1.is_some() != terms.2.is_some() {
         return Err(corrupt("a term table without the others"));
+    }
+    // The side tables through the raw reader (the term tables and the values still zero, of their
+    // final sizes).
+    let side = match terms {
+        (Some(_), Some(_), Some(_)) => {
+            let shared = Arc::new(out);
+            let side = {
+                let tmp = Pack::open(shared.clone())?;
+                Side::read(&TermTables::of(&tmp)?)?
+            };
+            out = Arc::try_unwrap(shared).map_err(|_| corrupt("the pack is still read"))?;
+            Some(side)
+        }
+        _ => None,
+    };
+    {
+        // The value table (its references decoded by owner) on a thread of its own while the
+        // term rows are derived: neither reads what the other writes.
+        let mut parts = split_sections(&mut out, &offsets, &lens);
+        let values = find(K::Value).map(|vi| {
+            let ri = find(K::ValueRefs);
+            let streams = (
+                std::mem::take(&mut streams[vi]),
+                ri.map(|ri| std::mem::take(&mut streams[ri])),
+            );
+            let outs = (
+                parts[vi].take().expect("a part"),
+                ri.map(|ri| parts[ri].take().expect("a part")),
+            );
+            (vi, ri, streams, outs)
+        });
+        let scalars = find(K::ValueScalars).map(|si| pack.sections[si].logical);
+        let sections = &pack.sections;
+        std::thread::scope(|s| -> Result<()> {
+            let values = values.map(|(vi, ri, (vs, rs), (vo, ro))| {
+                s.spawn(move || -> Result<()> {
+                    let ri = ri.ok_or_else(|| corrupt("values without their references"))?;
+                    let (counts, nrefs, nscal) = decode_values(&vs, sections[vi].rows, vo)?;
+                    if sections[ri].rows != nrefs {
+                        return Err(corrupt("value counts are not the references' rows"));
+                    }
+                    if scalars.is_some_and(|l| l != nscal) {
+                        return Err(corrupt("value scalar lengths are not the scalars'"));
+                    }
+                    let (rs, ro) = (rs.expect("references"), ro.expect("references"));
+                    decode_value_refs(&rs, nrefs, &counts, ro)
+                })
+            });
+            let derived = match (terms, side) {
+                ((Some(ni), Some(li), Some(ei)), Some(side)) => derive(
+                    cut,
+                    &pack,
+                    &mut streams,
+                    side,
+                    (ni, parts[ni].take().expect("a part")),
+                    (li, parts[li].take().expect("a part")),
+                    (ei, parts[ei].take().expect("a part")),
+                ),
+                _ => Ok(()),
+            };
+            let valued = values.map_or(Ok(()), |h| {
+                h.join()
+                    .unwrap_or_else(|_| Err(corrupt("the values' thread panicked")))
+            });
+            derived.and(valued)
+        })?;
     }
     if let Some(xi) = find(K::Index) {
         let of = |k: K| find(k).map_or(&[][..], |i| &out[offsets[i]..offsets[i] + lens[i]]);
@@ -2118,8 +2152,8 @@ fn derive(
     // The rows are built by depth on many threads (spec 017 FR52): a row's children all have a
     // lower depth, so they are built before it. First each row's view is read and checked, in
     // chunks of rows on many threads (each chunk placed in every stream by the tags before it), and
-    // kept in its own row until it is built; then, in order, each row's depth is taken: 0 for a
-    // hole, else one more than its deepest child's.
+    // kept in its own row until it is built; then each row's depth is taken ([`depths`]): 0 for
+    // a hole, else one more than its deepest child's.
     let (chunks, scal_at, holes_at) = exprs.chunks(cut.rows)?;
     {
         let mut parts: Vec<std::sync::Mutex<Option<&mut [u8]>>> = Vec::new();
@@ -2167,19 +2201,8 @@ fn derive(
             return Err(corrupt("expr holes stream: bytes left over"));
         }
     }
-    let mut depth: Vec<u32> = vec![0; n];
-    let mut deepest = 0u32;
-    for (i, row) in exprs_out.chunks_exact(ROW).enumerate() {
-        if exprs.tags[i] == 0xff {
-            continue;
-        }
-        let mut dep = 1;
-        for c in row_children(row).into_iter().flatten() {
-            dep = dep.max(depth[c as usize] + 1);
-        }
-        depth[i] = dep;
-        deepest = deepest.max(dep);
-    }
+    let depth = depths(exprs_out, exprs.tags, cut.depth_run);
+    let deepest = depth.iter().copied().max().unwrap_or(0);
     drop(exprs);
     // The rows of each depth, in row order (a counting sort).
     let mut starts = vec![0usize; deepest as usize + 2];
@@ -2283,6 +2306,68 @@ fn touch_pages(b: &mut [u8]) {
 
 /// The most threads [`derive`] builds one depth's rows on.
 const DEPTH_THREADS: usize = 32;
+
+/// Each row's depth (0 for a hole, else one more than its deepest child's), from the views
+/// [`view_row`] wrote in `rows`, the rows cut into runs of `run` rows taken on many threads: each
+/// run takes its rows' depths in order from their children's as they stand (a child in an earlier
+/// run perhaps not final yet), and takes them again while a run it has children in changed one.
+/// A depth only grows toward the row's own (it starts at 0 and is taken from lower bounds), so a
+/// round that changes none ends with every depth its row's, and the runs before the `k`th are
+/// final after `k` rounds (Mathlib's package pack: 8 rounds of 95 runs).
+fn depths(rows: &[u8], tags: &[u8], run: usize) -> Vec<u32> {
+    use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+    let n = tags.len();
+    let run = run.max(1);
+    let parts = n.div_ceil(run).max(1);
+    let depth: Vec<AtomicU32> = (0..n).map(|_| AtomicU32::new(0)).collect();
+    let words = parts.div_ceil(64);
+    // Run `k`'s depths taken once; with `refs`, the runs before it its children are in noted.
+    let take = |k: usize, mut refs: Option<&mut Vec<u64>>| -> bool {
+        let lo = k * run;
+        let mut any = false;
+        for i in lo..n.min(lo.saturating_add(run)) {
+            if tags[i] == 0xff {
+                continue;
+            }
+            let mut dep = 1;
+            for ch in row_children(&rows[i * ROW..(i + 1) * ROW])
+                .into_iter()
+                .flatten()
+            {
+                let ch = ch as usize;
+                dep = dep.max(depth[ch].load(Relaxed) + 1);
+                if ch < lo
+                    && let Some(r) = refs.as_deref_mut()
+                {
+                    let b = ch / run;
+                    r[b / 64] |= 1 << (b % 64);
+                }
+            }
+            if depth[i].load(Relaxed) != dep {
+                depth[i].store(dep, Relaxed);
+                any = true;
+            }
+        }
+        any
+    };
+    let (mut changed, refs): (Vec<bool>, Vec<Vec<u64>>) = parallel(parts, usize::MAX, |k| {
+        let mut refs = vec![0u64; words];
+        (take(k, Some(&mut refs)), refs)
+    })
+    .into_iter()
+    .unzip();
+    loop {
+        let dirty: Vec<bool> = refs
+            .iter()
+            .map(|r| (0..parts).any(|b| changed[b] && r[b / 64] >> (b % 64) & 1 == 1))
+            .collect();
+        if !dirty.contains(&true) {
+            break;
+        }
+        changed = parallel(parts, usize::MAX, |k| dirty[k] && take(k, None));
+    }
+    depth.into_iter().map(AtomicU32::into_inner).collect()
+}
 
 /// The child expressions of a row [`view_row`] wrote.
 fn row_children(r: &[u8]) -> [Option<u32>; 3] {
@@ -2518,8 +2603,15 @@ mod tests {
         let c = encode(&Pack::open(Arc::new(raw.clone())).unwrap(), 3).unwrap();
         for rows in [1, 2, 3, 5, 8, 1 << 20] {
             for depth in [1, 2, 4, 1 << 14] {
-                let cut = Cut { rows, depth };
-                assert_eq!(decode_cut(c.clone(), cut).unwrap(), raw, "{rows} {depth}");
+                for depth_run in [1, 2, 3, 7, usize::MAX] {
+                    let cut = Cut {
+                        rows,
+                        depth,
+                        depth_run,
+                    };
+                    let out = decode_cut(c.clone(), cut).unwrap();
+                    assert_eq!(out, raw, "{rows} {depth} {depth_run}");
+                }
             }
         }
     }
