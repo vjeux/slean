@@ -1155,6 +1155,8 @@ pub fn collect() -> bool {
 /// import: 19.2M minor faults and 47.7 s for 124 Mathlib modules; untrimmed, 9.1M and 35.9 s, and
 /// a lower peak).
 pub fn trim_system_heap() {
+    // (a heap-only build runs no session)
+    #[cfg(feature = "runtime")]
     if crate::session::running() {
         return;
     }
