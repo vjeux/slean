@@ -203,6 +203,7 @@ fn done(e: ExprId) -> Step {
 
 /// The simprocs [`run`] implements.
 const IMPLEMENTED: &[&str] = &[
+    "ExistsAndEq.existsAndEq",
     "dreduceIte",
     "dreduceDIte",
     "reduceIte",
@@ -315,6 +316,66 @@ pub fn unimplemented_everywhere<C: SimpHost>(
     Ok(None)
 }
 
+/// Mathlib's `existsAndEq` (Mathlib/Tactic/Simproc/ExistsAndEq.lean) where it continues:
+/// `withAbstractMVars` on a term without metavariables, `existsAndEqCore`'s
+/// `lambdaBoundedTelescope p 1` (a variable `a` for the predicate's binder), and no equation
+/// `findEqPath` finds for `a`. One it finds declines (the rewrite's proof runs `substCore`), as
+/// does a term with metavariables (`abstractMVars`).
+fn exists_and_eq<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    let e = crate::inst(chk, e);
+    if chk.st.expr(e).has_mvar() {
+        return decline("simp: existsAndEq on a term with metavariables");
+    }
+    // `let_expr f@Exists α p := e`
+    let e = crate::simp_arith::cleanup_annotations(chk, e);
+    let Some(args) = crate::simp_arith::match_app_pure(chk, e, "Exists", 2) else {
+        return Ok(Step::Continue(None));
+    };
+    let p = args[1];
+    let (n, d, b, bi) = match chk.st.expr_view(p) {
+        ExprView::Lam(n, d, b, bi) => (n, d, b, bi),
+        ExprView::Let(..) => return decline("simp: existsAndEq on a let"),
+        _ => return Ok(Step::Continue(None)),
+    };
+    let open = chk.ctx.mctx().open_locals.len();
+    let r = (|| {
+        let a = super::open_binder(chk, s, n, d, bi)?;
+        let body = chk.instantiate_body(b, a);
+        if find_eq_path(chk, a, body) {
+            return decline("simp: existsAndEq rewrites");
+        }
+        Ok(Step::Continue(None))
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
+/// `findEqPath a P` found a path: an equation `a = a'` or `a' = a` with `a'` free of `a`
+/// (`eqDetermines`), through `∧`s and `∃`s (into the body of one whose type is free of `a`, else
+/// into its type), each node seen through `match_expr`'s `cleanupAnnotations`.
+fn find_eq_path<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, p: ExprId) -> bool {
+    let p = crate::simp_arith::cleanup_annotations(chk, p);
+    let determines = |chk: &Checker<'_, C>, x: ExprId, y: ExprId| {
+        x == a && !super::contextual::contains_fvar(chk, y, a)
+    };
+    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "Eq", 3) {
+        return determines(chk, args[1], args[2]) || determines(chk, args[2], args[1]);
+    }
+    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "And", 2) {
+        return find_eq_path(chk, a, args[0]) || find_eq_path(chk, a, args[1]);
+    }
+    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "Exists", 2) {
+        if !super::contextual::contains_fvar(chk, args[0], a) {
+            return match chk.st.expr_view(args[1]) {
+                ExprView::Lam(_, _, body, _) => find_eq_path(chk, a, body),
+                _ => false,
+            };
+        }
+        return find_eq_path(chk, a, args[0]);
+    }
+    false
+}
+
 /// The simproc `n` on `e`, if the engine implements it ([`IMPLEMENTED`]).
 fn run<C: SimpHost>(
     chk: &mut Checker<'_, C>,
@@ -331,6 +392,7 @@ fn run<C: SimpHost>(
         }
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
+        "ExistsAndEq.existsAndEq" => exists_and_eq(chk, s, e)?,
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
         "reduceCtorEq" => reduce_ctor_eq(chk, e)?,

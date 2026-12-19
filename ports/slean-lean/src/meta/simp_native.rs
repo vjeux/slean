@@ -468,7 +468,28 @@ impl SimpHost for MetaCtx {
         t: ThmRef,
     ) -> slean_kernel::R<ExprId> {
         let thm = seed(chk).thms[t.0 as usize].clone();
-        decode_proof(chk, thm.proof())
+        if let Ok(p) = decode_proof(chk, thm.proof()) {
+            return Ok(p);
+        }
+        // Metavariables, universe metavariables or metadata: the question's decoder, lent to the
+        // native call, decodes the proof as it decoded the input (its metavariables registered).
+        let Some(mut dec) = chk
+            .ctx
+            .synth_seed
+            .as_mut()
+            .and_then(|s| s.lean.as_mut())
+            .and_then(|l| l.dec.take())
+        else {
+            return slean_meta_arena::decline("simp: a theorem's proof term");
+        };
+        let p = dec.expr(&mut chk.st, thm.proof().as_obj());
+        if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+            l.dec = Some(dec);
+        }
+        match p {
+            Some(p) => Ok(p),
+            None => slean_meta_arena::decline("simp: a theorem's proof term"),
+        }
     }
 
     fn with_ignore_transparency<T>(
