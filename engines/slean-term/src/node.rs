@@ -396,14 +396,11 @@ fn support_of(n: &ExprNode) -> u32 {
     }
 }
 
-/// The union of two supports (none if either is none).
+/// The union of two supports (none if either is none: [`SUPPORT_NONE`] has every bit set, so
+/// the union of bits gives it).
 #[inline(always)]
 fn support_or(x: u32, y: u32) -> u32 {
-    if x == SUPPORT_NONE || y == SUPPORT_NONE {
-        SUPPORT_NONE
-    } else {
-        x | y
-    }
+    x | y
 }
 
 /// The support of a binder's body seen from outside the binder.
