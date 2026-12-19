@@ -1193,6 +1193,7 @@ dependencies = [
  "cranelift-module",
  "cranelift-native",
  "cranelift-object",
+ "hashbrown 0.17.2",
  "object",
  "slean-base",
  "slean-olean",

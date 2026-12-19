@@ -1458,10 +1458,37 @@ pub fn forget_region(start: usize) {
     if r.events.is_empty() {
         if let Ok(i) = r.regions.binary_search_by_key(&start, |x| x.0) {
             r.regions.remove(i);
+            r.compact_paths();
         }
     } else {
         r.events.push((start, None));
     }
+}
+
+impl IrRegions {
+    /// The paths of the regions forgotten dropped, once they take more room than the regions'
+    /// own: a worker importing again and again maps tens of thousands of regions each time.
+    fn compact_paths(&mut self) {
+        let live: usize = self.regions.iter().map(|x| x.3 as usize).sum();
+        if self.paths.len() <= 2 * live + 4096 {
+            return;
+        }
+        let mut paths = Vec::with_capacity(live);
+        for x in &mut self.regions {
+            let off = paths.len() as u32;
+            paths.extend_from_slice(&self.paths[x.2 as usize..x.2 as usize + x.3 as usize]);
+            x.2 = off;
+        }
+        self.paths = paths;
+    }
+}
+
+/// What the IR regions' map holds, in bytes (`SLEAN_LOG=import-census`).
+pub fn ir_regions_footprint() -> usize {
+    let r = ir_regions().lock().unwrap();
+    r.events.capacity() * std::mem::size_of::<(usize, Option<(usize, u32, u32, FileId)>)>()
+        + r.regions.capacity() * std::mem::size_of::<(usize, usize, u32, u32, FileId)>()
+        + r.paths.capacity()
 }
 
 /// The path and identity of the IR region file whose mapping holds `addr`.
@@ -1489,6 +1516,11 @@ pub fn ir_region_of(addr: usize) -> Option<(Box<[u8]>, FileId)> {
             }
         }
         regions.sort_unstable_by_key(|x| x.0);
+        // The events' room given back (an import notes its tens of thousands at once), the
+        // regions' to their number.
+        *events = Vec::new();
+        regions.shrink_to_fit();
+        r.compact_paths();
     }
     let i = r.regions.partition_point(|x| x.0 <= addr).checked_sub(1)?;
     let (_, end, off, len, id) = r.regions[i];
@@ -1541,5 +1573,55 @@ mod ir_region_tests {
         forget_region(base + 0x2_0000);
         assert_eq!(ir_region_of(base + 0x2_0010), None, "B forgotten");
         forget_region(base);
+    }
+
+    /// spec 017 FR27: the regions a worker's imports noted and forgot give back their room: the
+    /// events once applied, and the paths of the forgotten ones once they outweigh the others'
+    /// (a worker importing again maps tens of thousands of regions each time); the regions kept are
+    /// found as before.
+    #[test]
+    fn forgotten_regions_give_back_their_room() {
+        let id = |ino: u64| FileId {
+            ino,
+            ..FileId::default()
+        };
+        let base = 0x7ac0_0000_0000usize;
+        let path = |k: usize| format!("/a/long/package/directory/Module{k}.ir").into_bytes();
+        // Two imports' worth of regions noted, looked up and forgotten, then a smaller third's.
+        for round in 0..2 {
+            let at = |k: usize| base + (round * 2000 + k) * 0x1000;
+            for k in 0..2000 {
+                note_ir_region(at(k), 0x1000, &path(k), id(k as u64));
+            }
+            assert!(ir_region_of(at(0)).is_some());
+            for k in 0..2000 {
+                forget_region(at(k));
+            }
+        }
+        for k in 0..500 {
+            note_ir_region(base + (4000 + k) * 0x1000, 0x1000, &path(k), id(k as u64));
+        }
+        assert_eq!(
+            ir_region_of(base + 4005 * 0x1000 + 1),
+            Some((path(5).into_boxed_slice(), id(5)))
+        );
+        assert_eq!(ir_region_of(base + 5 * 0x1000), None, "forgotten");
+        {
+            let r = ir_regions().lock().unwrap();
+            assert_eq!(
+                r.events.capacity(),
+                0,
+                "the events applied give back their room"
+            );
+            let live: usize = r.regions.iter().map(|x| x.3 as usize).sum();
+            assert!(
+                r.paths.len() <= 2 * live + 4096,
+                "{} > 2 * {live}",
+                r.paths.len()
+            );
+        }
+        for k in 0..500 {
+            forget_region(base + (4000 + k) * 0x1000);
+        }
     }
 }

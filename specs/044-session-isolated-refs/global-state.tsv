@@ -2688,6 +2688,7 @@ slean-rt-core	init_watch	WATCH	thread-local	thread	the state of the call running
 slean-rt-core	refs	ON	thread-local	thread	a flag of this thread, set and cleared around its own work: some journal of reference writes is open
 slean-rt-core	refs	RECORDS	thread-local	thread	this thread's reference-write records and open journals, each closed by its scope
 slean-rt-core	refs	UNWATCHED	thread-local	thread	how many spawns_unwatched scopes this thread is in
+slean-base	mem::footprints_registry	R	lock	immutable	the import census's registry of process-wide structures' footprints: their names and functions (function pointers, each registered once), no value of any session
 slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
 slean-rt-core	session	CURRENT	thread-local	thread	the session bound to this thread: the binding itself (spec 044)

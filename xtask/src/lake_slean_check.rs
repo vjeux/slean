@@ -2916,8 +2916,15 @@ pub fn run(args: &Args) -> Result<(), String> {
                 o.to_string_lossy().to_string(),
                 n.to_string_lossy().to_string(),
             );
-            let same = |s: &str| s.replace(&os, &ns);
-            if (rn.code, &rn.out, &rn.err) != (ro.code, &same(&ro.out), &same(&ro.err)) {
+            // (A job's `[k/N]` aside: Lake numbers jobs as they finish, so a failing job's
+            // number depends on how many finished before it.)
+            let same = |s: &str| {
+                s.replace(&os, &ns)
+                    .lines()
+                    .map(without_job_number)
+                    .collect::<Vec<_>>()
+            };
+            if (rn.code, same(&rn.out), same(&rn.err)) != (ro.code, same(&ro.out), same(&ro.err)) {
                 shk_wrong.push(format!(
                     "{label}: natively exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
                     rn.code, rn.out, rn.err, ro.code, ro.out, ro.err
