@@ -1326,12 +1326,30 @@ fn synth_instance_search(
             })
         };
         let raw_entry = cache::find_cached_result_q(m, raw_key.clone())?;
-        let norm: lean_types::Option<SynthNormContext> =
-            if raw_entry.get().is_some() || kind != PreprocessKind::NoMVars {
-                lean_types::Option::none()
-            } else {
-                cache::normalize_context_q(m, cache_key_type.clone(), local_insts.clone())?
-            };
+        // spec 023 FR84: a query with metavariables is normalized without them, unless a trace
+        // option or diagnostics are on (what they print counts Lean's searches, and the names they
+        // take; the native engine answers none then either); `mkey` reads an answer back and keys
+        // one.
+        let lean_only = {
+            use lean_types::lean::data::options::OptionsApi as _;
+            m.inner().options().has_trace() || m.inner().is_diagnostics_enabled()
+        };
+        let mut mkey: Option<cache::MVarKey> = None;
+        let norm: lean_types::Option<SynthNormContext> = if raw_entry.get().is_some() {
+            lean_types::Option::none()
+        } else if kind == PreprocessKind::NoMVars {
+            cache::normalize_context_q(m, cache_key_type.clone(), local_insts.clone())?
+        } else if kind == PreprocessKind::MvarsNoOutputParams && !lean_only {
+            match cache::normalize_mvars_q(m, &cache_key_type, &local_insts)? {
+                Some((c, k)) => {
+                    mkey = Some(k);
+                    lean_types::Option::some(c)
+                }
+                None => lean_types::Option::none(),
+            }
+        } else {
+            lean_types::Option::none()
+        };
         let cache_key = match norm.get() {
             None => raw_key.clone(),
             Some(c) => raw_key
@@ -1348,7 +1366,10 @@ fn synth_instance_search(
                     let res2 = match e.result_q().get() {
                         None => lean_types::Option::none(),
                         Some(r) => {
-                            let ex = lean::expr_instantiate_rev(r.expr(), c.idx2fvar());
+                            let ex = match &mkey {
+                                Some(k) => k.read(r.expr()),
+                                None => lean::expr_instantiate_rev(r.expr(), c.idx2fvar()),
+                            };
                             lean_types::Option::some(r.clone().with_expr(ex))
                         }
                     };
@@ -1367,6 +1388,10 @@ fn synth_instance_search(
                     s.with_recorded_deps(merged)
                 });
             }
+            // spec 023 FR84: a search that ended stuck ends stuck again.
+            if entry.result_q().get().is_some_and(cache::is_stuck_value) {
+                return crate::meta::basic_misc::throw_is_def_eq_stuck();
+            }
             check_hit(m, &ty, kind, entry.result_q(), &run_search)?;
             let result =
                 cache::apply_cached_abstract_result_q(m, ty.clone(), entry.result_q().clone())?;
@@ -1377,14 +1402,43 @@ fn synth_instance_search(
             return Ok(result);
         }
         trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
-        let abst = lean_types::Option::from_option(run_search(m)?);
+        let searched = run_search(m);
+        // spec 023 FR84: a search that ended stuck, kept under the query's key without its
+        // metavariables (persisted with the answers: it holds nothing of the query's).
+        if let (Err(e), Some(_)) = (&searched, &mkey)
+            && norm.get().is_some()
+            && crate::meta::whnf_shadow::synth_shadow::is_lean_stuck(e)
+        {
+            let log = m.inner().with_state(|s| s.recorded_deps().clone());
+            let value = lean_types::Option::some(cache::stuck_value());
+            for (key, entry, persist) in
+                cache::cache_entries_of(log, None, Some((cache_key.clone(), value)), kind as u8)
+            {
+                cache::insert_cache_entry(m, key, entry, persist)?;
+            }
+        }
+        let abst = lean_types::Option::from_option(searched?);
         let result = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
         let result_opt: Option<Expr> = result.get().cloned();
         trace_m(m, C_SYNTH.get(), |_| {
             m!("result ", opt_expr_message(&result_opt))
         })?;
         let log = m.inner().with_state(|s| s.recorded_deps().clone());
-        cache::cache_result(m, cache_key, raw_key, &norm, log, kind as u8, &abst, result)?;
+        let mctx = m.mctx();
+        let keyer = mkey
+            .as_ref()
+            .map(|k| move |v: &Expr| k.key(mctx.clone(), v));
+        cache::cache_result(
+            m,
+            cache_key,
+            raw_key,
+            &norm,
+            keyer.as_ref().map(|f| f as &dyn Fn(&Expr) -> Option<Expr>),
+            log,
+            kind as u8,
+            &abst,
+            result,
+        )?;
         Ok(result_opt)
     }
 }
@@ -1744,6 +1798,7 @@ pub mod cache {
 
     crate::static_name! {
         N_WILD = "__wild__";
+        N_SLEAN_STUCK = "_slean_stuck";
     }
 
     /// `i ∈ positions`.
@@ -2252,6 +2307,193 @@ pub mod cache {
         bail: bool,
         stuck_type: Option<Expr>,
         decls: Vec<LocalDecl>,
+        /// spec 023 FR84: the metavariables of the current depth as `mkTableKey` names them, in
+        /// the free variables' types too (`None`: a type with a metavariable bails, as Lean's
+        /// `SynthNorm` does).
+        lvl: Option<MVarNorm>,
+    }
+
+    /// spec 023 FR84: a query's metavariables of the current depth as `mkTableKey` names them,
+    /// numbered in order of appearance across the terms it normalizes: universe ones as `_tc.<i>`
+    /// parameters, expression ones as `_tc.<i>` free variables (holes).
+    struct MVarNorm {
+        mctx: MetavarContext,
+        lmap: HashMap<LevelMVarId, Level>,
+        emap: HashMap<MVarId, Expr>,
+        next_idx: usize,
+    }
+
+    impl MVarNorm {
+        fn new(mctx: MetavarContext) -> Self {
+            MVarNorm {
+                mctx,
+                lmap: HashMap::new(),
+                emap: HashMap::new(),
+                next_idx: 0,
+            }
+        }
+
+        /// `e` with its metavariables of the current depth as parameters and holes; one of an
+        /// outer depth stays.
+        fn norm(&mut self, e: &Expr) -> Expr {
+            let mut k = super::TableKey {
+                next_idx: self.next_idx,
+                visits: 0,
+                lmap: std::mem::take(&mut self.lmap),
+                emap: std::mem::take(&mut self.emap),
+                mctx: &self.mctx,
+            };
+            let r = k.norm_expr(e);
+            self.next_idx = k.next_idx;
+            self.lmap = k.lmap;
+            self.emap = k.emap;
+            r
+        }
+
+        /// The parameters' names and the universe metavariables they stand for, by number.
+        fn params(&self) -> (Vec<Name>, Vec<Level>) {
+            (0..self.next_idx)
+                .filter_map(|i| {
+                    let p = Level::param(super::tc_name(i));
+                    let (id, _) = self.lmap.iter().find(|(_, q)| **q == p)?;
+                    Some((super::tc_name(i), Level::mvar(id.clone())))
+                })
+                .unzip()
+        }
+
+        /// The holes and the expression metavariables they stand for, by number.
+        fn holes(&self) -> Vec<(Expr, MVarId)> {
+            (0..self.next_idx)
+                .filter_map(|i| {
+                    let h = Expr::fvar(FVarId::mk(super::tc_name(i)));
+                    let (id, _) = self.emap.iter().find(|(_, x)| **x == h)?;
+                    Some((h, id.clone()))
+                })
+                .collect()
+        }
+    }
+
+    /// spec 023 FR84: what a query keyed without its metavariables ([`normalize_mvars_q`]) needs
+    /// to read an answer back and to key one: the parameters' names and the universe
+    /// metavariables they stand for, the holes and the expression metavariables, and the closure's
+    /// variables with each hole as its metavariable.
+    pub struct MVarKey {
+        names: Vec<Name>,
+        lmvars: Vec<Level>,
+        holes: Vec<(Expr, MVarId)>,
+        subst: LArray<Expr>,
+    }
+
+    impl MVarKey {
+        /// A kept answer, its closure's variables, parameters and holes as the query's.
+        pub fn read(&self, e: &Expr) -> Expr {
+            let e = lean::expr_instantiate_rev(e, &self.subst);
+            if self.names.is_empty() {
+                return e;
+            }
+            lean::expr_instantiate_level_params(
+                &e,
+                &List::from_vec(self.names.clone()),
+                &List::from_vec(self.lmvars.clone()),
+            )
+        }
+
+        /// An answer with the query's metavariables as the key's parameters and holes, if it
+        /// holds no other metavariable (`mctx`: the context after the search).
+        pub fn key(&self, mctx: MetavarContext, value: &Expr) -> Option<Expr> {
+            let mut n = MVarNorm::new(mctx);
+            for (name, u) in self.names.iter().zip(&self.lmvars) {
+                if let LevelView::Mvar { a0 } = u.view() {
+                    n.lmap.insert(a0.clone(), Level::param(name.clone()));
+                }
+            }
+            for (h, id) in &self.holes {
+                n.emap.insert(id.clone(), h.clone());
+            }
+            n.next_idx = self.names.len() + self.holes.len();
+            let start = n.next_idx;
+            let r = n.norm(value);
+            (!r.has_mvar() && n.next_idx == start).then_some(r)
+        }
+    }
+
+    /// spec 023 FR84: the local instances' closure as [`normalize_mvars_q`] last normalized it
+    /// on the thread (the declarations it read, its variables and types, and the universe
+    /// metavariables it named), which holds while the instances, those declarations and the
+    /// metavariables' being unassigned do: a command's queries share their local instances, whose
+    /// closure each normalization walked again (as `getClosure?` keeps Lean's in the context).
+    struct ClosureMemo {
+        local_insts: LArray<LocalInstance>,
+        decls: Vec<LocalDecl>,
+        fvar_set: lean_types::lean::data::persistent_hash_set::PersistentHashSet<FVarId>,
+        idx2fvar: Vec<Expr>,
+        types: Vec<Expr>,
+        lmap: HashMap<LevelMVarId, Level>,
+        next_idx: usize,
+    }
+
+    thread_local! {
+        static CLOSURE_MEMO: std::cell::RefCell<Option<ClosureMemo>> =
+            const { std::cell::RefCell::new(None) };
+    }
+
+    fn closure_memo_get(
+        m: &MetaM<'_>,
+        mctx: &MetavarContext,
+        local_insts: &LArray<LocalInstance>,
+    ) -> Option<NormState> {
+        let lctx = m.lctx().clone();
+        CLOSURE_MEMO.with(|c| {
+            let c = c.borrow();
+            let x = c.as_ref()?;
+            let same_decl =
+                |d: &LocalDecl| match crate::meta::meta_basic::lctx_find(&lctx, d.fvar_id()) {
+                    Some(d2) => {
+                        d2.type_() == d.type_()
+                            && decl_value(d2).is_some() == decl_value(d).is_some()
+                    }
+                    None => false,
+                };
+            let holds = x.local_insts.len() == local_insts.len()
+                && x.local_insts
+                    .iter()
+                    .zip(local_insts.iter())
+                    .all(|(a, b)| a == b)
+                && x.decls.iter().all(same_decl)
+                && x.lmap
+                    .keys()
+                    .all(|id| mctx.l_assignment().find(id).is_none());
+            holds.then(|| NormState {
+                fvar_set: x.fvar_set.clone(),
+                idx2fvar: x.idx2fvar.clone(),
+                types: x.types.clone(),
+                decls: x.decls.clone(),
+                lvl: Some(MVarNorm {
+                    mctx: mctx.clone(),
+                    lmap: x.lmap.clone(),
+                    emap: HashMap::new(),
+                    next_idx: x.next_idx,
+                }),
+                ..Default::default()
+            })
+        })
+    }
+
+    fn closure_memo_set(local_insts: &LArray<LocalInstance>, st: &NormState) {
+        let Some(n) = &st.lvl else {
+            return;
+        };
+        CLOSURE_MEMO.with(|c| {
+            *c.borrow_mut() = Some(ClosureMemo {
+                local_insts: local_insts.clone(),
+                decls: st.decls.clone(),
+                fvar_set: st.fvar_set.clone(),
+                idx2fvar: st.idx2fvar.clone(),
+                types: st.types.clone(),
+                lmap: n.lmap.clone(),
+                next_idx: n.next_idx,
+            })
+        });
     }
 
     impl Default for NormState {
@@ -2263,6 +2505,7 @@ pub mod cache {
                 bail: false,
                 stuck_type: None,
                 decls: Vec::new(),
+                lvl: None,
             }
         }
     }
@@ -2296,6 +2539,9 @@ pub mod cache {
             let mut ty = decl.type_().clone();
             if ty.has_mvar() {
                 ty = m.instantiate_mvars(ty);
+                if let Some(l) = st.lvl.as_mut().filter(|_| !ty.has_expr_mvar()) {
+                    ty = l.norm(&ty);
+                }
                 if ty.has_mvar() {
                     st.bail = true;
                     st.stuck_type = Some(ty);
@@ -2412,6 +2658,136 @@ pub mod cache {
         )))
     }
 
+    /// spec 023 FR84: the normalized context of a query whose metavariables are all of the
+    /// current depth (`Module.{?u, ?v} R M` while a declaration's header, `R : Type ?u`, is
+    /// elaborated; `AddCommMonoid (Shrink α ?h)`): its type with them as `mkTableKey` names them
+    /// (universe ones `_tc.<i>` parameters, in the free variables' types too, expression ones
+    /// `_tc.<i>` holes), each hole then a variable of the closure typed as its metavariable, and
+    /// the whole normalized as a query without metavariables is (`normalizeContext?`). Its answer,
+    /// kept under that key, outlives the command as a query without metavariables' does, where Lean
+    /// keeps it in the command's transient tier only and searches again in every declaration. The
+    /// search cannot assign them (they are outside its depth), so a query the same up to them gets
+    /// the same answer, the metavariables it holds its own.
+    pub fn normalize_mvars_q(
+        m: &mut MetaM<'_>,
+        cache_key_type: &Expr,
+        local_insts: &LArray<LocalInstance>,
+    ) -> MetaResult<Option<(SynthNormContext, MVarKey)>> {
+        if !cache_key_type.has_mvar() {
+            return Ok(None);
+        }
+        let mctx = m.mctx();
+        let mut st = match closure_memo_get(m, &mctx, local_insts) {
+            Some(st) => st,
+            None => {
+                let mut st = NormState {
+                    lvl: Some(MVarNorm::new(mctx.clone())),
+                    ..Default::default()
+                };
+                for li in local_insts.iter() {
+                    add_fvars(m, &mut st, li.fvar())?;
+                }
+                if st.bail {
+                    return Ok(None);
+                }
+                closure_memo_set(local_insts, &st);
+                st
+            }
+        };
+        let Some(n) = st.lvl.as_mut() else {
+            return Ok(None);
+        };
+        let k = n.norm(cache_key_type);
+        if k.has_mvar() {
+            return Ok(None);
+        }
+        // Each hole a variable of the closure, after the variables its type mentions.
+        let holes = n.holes();
+        for (h, id) in &holes {
+            let decl = lean::metavar_context_get_decl(&mctx, id.clone());
+            let ty = m.instantiate_mvars(decl.r#type().clone());
+            if ty.has_expr_mvar() {
+                return Ok(None);
+            }
+            let Some(n) = st.lvl.as_mut() else {
+                return Ok(None);
+            };
+            let ty = n.norm(&ty);
+            if ty.has_mvar() {
+                return Ok(None);
+            }
+            add_fvars(m, &mut st, &ty)?;
+            if st.bail {
+                return Ok(None);
+            }
+            let abstracted =
+                slean_leanobj::abstract_::abstract_(&ty, &LArray::from_vec(st.idx2fvar.clone()));
+            let ExprView::Fvar { fvar_id } = h.view() else {
+                return Ok(None);
+            };
+            st.fvar_set = std::mem::replace(&mut st.fvar_set, PersistentHashSetExt::empty())
+                .insert(fvar_id.clone());
+            st.types.push(abstracted);
+            st.idx2fvar.push(h.clone());
+        }
+        add_fvars(m, &mut st, &k)?;
+        let Some(n) = st.lvl.as_ref().filter(|_| !st.bail) else {
+            return Ok(None);
+        };
+        // A hole numbered after the closure took its holes has no variable of its own.
+        if n.holes().len() != holes.len() {
+            return Ok(None);
+        }
+        let (names, lmvars) = n.params();
+        let idx2fvar = LArray::from_vec(st.idx2fvar);
+        let subst: Vec<Expr> = idx2fvar
+            .iter()
+            .map(|x| match holes.iter().find(|(h, _)| h == x) {
+                Some((_, id)) => Expr::mvar(id.clone()),
+                None => x.clone(),
+            })
+            .collect();
+        let canon: Vec<LocalInstance> = local_insts
+            .iter()
+            .map(|li| {
+                li.clone()
+                    .with_fvar(slean_leanobj::abstract_::abstract_(li.fvar(), &idx2fvar))
+            })
+            .collect();
+        Ok(Some((
+            SynthNormContext::mk(
+                slean_leanobj::abstract_::abstract_(&k, &idx2fvar),
+                LArray::from_vec(canon),
+                LArray::from_vec(st.types),
+                idx2fvar,
+            ),
+            MVarKey {
+                names,
+                lmvars,
+                holes,
+                subst: LArray::from_vec(subst),
+            },
+        )))
+    }
+
+    /// spec 023 FR84: the value a query keyed without its metavariables keeps for a search that
+    /// ended stuck (`isDefEqStuck`: it would assign one of them, outside its depth): the same query
+    /// up to its metavariables ends stuck again (the search sees no more of them than the key
+    /// holds), so a hit throws `isDefEqStuck` at once, where Lean searches again each time.
+    pub fn stuck_value() -> AbstractMVarsResult {
+        AbstractMVarsResult::mk(
+            LArray::new(),
+            LArray::new(),
+            Expr::r#const(N_SLEAN_STUCK.get().clone(), List::from_vec(Vec::new())),
+        )
+    }
+
+    /// Whether `r` is [`stuck_value`].
+    pub fn is_stuck_value(r: &AbstractMVarsResult) -> bool {
+        r.mvars().len() == 0
+            && matches!(r.expr().view(), ExprView::Const { decl_name, .. } if decl_name == N_SLEAN_STUCK.get())
+    }
+
     fn closed_abst(r: &AbstractMVarsResult) -> bool {
         r.mvars().len() == 0 && r.param_names().len() == 0
     }
@@ -2442,26 +2818,40 @@ pub mod cache {
 
     /// `cacheResult cacheKey rawKey norm? log kind abstResult? result?`.
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments)]
     pub fn cache_result(
         m: &mut MetaM<'_>,
         cache_key: SynthInstanceCacheKey,
         raw_key: SynthInstanceCacheKey,
         norm: &lean_types::Option<SynthNormContext>,
+        mkey: Option<&dyn Fn(&Expr) -> Option<Expr>>,
         log: RecordedDeps,
         kind: u8,
         abst: &lean_types::Option<AbstractMVarsResult>,
         result: lean_types::Option<Expr>,
     ) -> MetaResult<()> {
         let value = cache_value_q(kind, abst, result);
-        let entries = match norm.get() {
-            Some(c) => {
-                let nvalue = lean_types::Option::from_option(value.get().map(|r| {
-                    r.clone()
-                        .with_expr(slean_leanobj::abstract_::abstract_(r.expr(), c.idx2fvar()))
-                }));
+        // The value under the normalized key: for a query keyed without its metavariables (spec
+        // 023 FR84), with them as the key's parameters and holes (no entry if it holds another
+        // metavariable or abstracts some), then abstracted over the closure's variables, the holes
+        // among them.
+        let nvalue = norm.get().and_then(|c| match value.get() {
+            None => Some(lean_types::Option::none()),
+            Some(r) => {
+                let e = match mkey {
+                    None => r.expr().clone(),
+                    Some(f) => f(r.expr()).filter(|_| closed_abst(r))?,
+                };
+                let e = slean_leanobj::abstract_::abstract_(&e, c.idx2fvar());
+                Some(lean_types::Option::some(r.clone().with_expr(e)))
+            }
+        });
+        let entries = match nvalue {
+            Some(nvalue) => {
                 cache_entries_of(log, Some((raw_key, value)), Some((cache_key, nvalue)), kind)
             }
-            None => cache_entries_of(log, Some((cache_key, value)), None, kind),
+            // Without a normalized entry, the raw key's (the two keys are one without `norm`).
+            None => cache_entries_of(log, Some((raw_key, value)), None, kind),
         };
         for (key, entry, persist) in entries {
             insert_cache_entry(m, key, entry, persist)?;
