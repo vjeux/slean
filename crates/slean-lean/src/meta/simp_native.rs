@@ -596,6 +596,14 @@ impl SimpHost for MetaCtx {
         s.used.push(OriginRef(i));
     }
 
+    fn simp_fvar_index(chk: &mut slean_kernel::Checker<'_, Self>, x: FVarId) -> Option<u64> {
+        let FVarId(i) = x;
+        if i & FOREIGN_FVAR == 0 {
+            return None;
+        }
+        chk.ctx.fvar_index((i & !FOREIGN_FVAR) as usize)
+    }
+
     fn simp_used_mark(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
         seed(chk).used.len()
     }

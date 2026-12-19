@@ -209,7 +209,11 @@ fn eta_expanded_strict<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
 
 /// `reduce e` (not at the root) and `reduceUntilBadKey e` (at the root): weak head normal form
 /// with reducible unfolding and strict eta.
-fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, root: bool) -> R<ExprId> {
+pub(crate) fn reduce_dt<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    mut e: ExprId,
+    root: bool,
+) -> R<ExprId> {
     loop {
         loop {
             e = chk.whnf_core(e, false, false)?;

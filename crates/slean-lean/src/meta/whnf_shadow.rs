@@ -1023,6 +1023,19 @@ enum ProjMode {
 }
 
 impl MetaCtx {
+    /// The index (`LocalDecl.index`) of free variable `k`'s declaration in the question's local
+    /// context.
+    pub(crate) fn fvar_index(&self, k: usize) -> Option<u64> {
+        let fv = self.fvar_objs.get(k)?;
+        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
+        let d = self.lctx.fvar_id_to_decl().find(id)?;
+        match d.view() {
+            LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => {
+                index.to_u64()
+            }
+        }
+    }
+
     /// Runs `f` at transparency `t` (and `canUnfold` predicate `at_matcher`), the caches the
     /// answers of [`ReduceCtx::unfold_ok`] fed cleared before and after.
     fn with_transparency<T>(

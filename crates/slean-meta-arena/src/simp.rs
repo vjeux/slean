@@ -97,6 +97,7 @@ pub struct SimpThm {
     pub origin: OriginRef,
 }
 
+mod aclt;
 pub mod simproc;
 
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
@@ -171,6 +172,9 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
 
     /// `recordSimpTheorem o`
     fn simp_record(chk: &mut Checker<'_, Self>, o: OriginRef);
+
+    /// The question's declaration index (`LocalDecl.index`) of the foreign free variable `x`.
+    fn simp_fvar_index(chk: &mut Checker<'_, Self>, x: slean_term::FVarId) -> Option<u64>;
 
     /// The state's `usedTheorems`, to be put back with [`SimpHost::simp_used_rollback`].
     fn simp_used_mark(chk: &mut Checker<'_, Self>) -> usize;
@@ -1025,7 +1029,7 @@ fn is_proof<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
 
 /// `dsimp e` (`dsimpImpl`, Lean/Meta/Tactic/Simp/Main.lean) where it leaves `e` as it is: no
 /// `rfl` theorem or `dsimproc` candidate at any subterm it visits, which `dsimpReduce` leaves;
-/// declined otherwise, and under binders, `let`, projections, metadata and metavariables.
+/// declined otherwise, and under `let`.
 fn dsimp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
     if !s.cfg.dsimp {
         return Ok(e);
@@ -1116,13 +1120,17 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         }
         // `e.updateMData! (← visit b)`, `e.updateProj! (← visit b)`
         ExprView::MData(_, b) | ExprView::Proj(_, _, b) => dsimp_visit(chk, s, b)?,
+        // A metavariable is a leaf too (`| _ => visitPost e`): `dsimpReduce` instantiates an
+        // assigned one.
         ExprView::Sort(_)
         | ExprView::Const(..)
         | ExprView::FVar(_)
+        | ExprView::MVar(_)
         | ExprView::NatSmall(_)
         | ExprView::NatBig(_)
         | ExprView::Str(_) => {}
-        _ => return decline("simp: dsimp under a let or a metavariable"),
+        // `visitLet`, then `dsimpReduce`'s `zeta`: `dsimp` would change the term.
+        _ => return decline("simp: dsimp under a let"),
     }
     dsimp_no_rewrite(chk, s, e, true)?;
     // `dsimpReduce`
@@ -2620,8 +2628,9 @@ fn try_theorem_core<C: SimpHost>(
     if e_inst == rhs {
         return Ok(None);
     }
-    if thm.perm {
-        return decline("simp: a permutation theorem");
+    // `acLt rhs e .reduceSimpleOnly`: a permutation theorem rewrites only to a smaller term.
+    if thm.perm && !aclt::ac_lt(chk, rhs, e)? {
+        return Ok(None);
     }
     if has_binder_name_hint(chk, ty) {
         return decline("simp: a binder name hint");
