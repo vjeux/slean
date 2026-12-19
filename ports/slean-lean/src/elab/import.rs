@@ -130,9 +130,12 @@ fn import_modules_kept_core(
         &arts,
         &crate::data::util::path::search_path_dirs(),
     );
-    // spec 044 FR5 (prototype): a session imports cold, running its imports' initializers itself;
-    // another session's kept import holds what that session's initializers registered
+    // spec 044 FR17: a session takes the base an earlier session's same import left, running its
+    // modules' initializers itself (FR5); else it imports cold
     let in_session = lean_obj::session::bound();
+    if in_session && let Some(env) = crate::env::session_base::take(key, &opts)? {
+        return Ok(env);
+    }
     if !in_session && let Some(env) = frozen_get(key) {
         slean_base::logln!("env-loader", "kept {}", modules_of(&env));
         return Ok(env);
@@ -195,21 +198,49 @@ fn import_modules_kept_core(
             // regions: unchanged files are read once per process), extended with the others; not in
             // a session (spec 044 OQ4: another session's import holds what its initializers
             // registered)
-            let kept = if in_session { None } else { in_memory_base(&s) };
+            // spec 044 FR21: in a session, a base of an earlier session's import, its modules'
+            // initializers run in this session first (FR18)
+            let session_prefix = if in_session {
+                crate::env::session_base::prefix(&s)
+            } else {
+                None
+            };
+            let kept = match &session_prefix {
+                Some(p) => Some((p.env.clone(), p.modules)),
+                None if in_session => None,
+                None => in_memory_base(&s),
+            };
             let why = if let Some((base_env, n)) = kept {
                 crate::env::keyed_decls_attribute::flush_all_pending();
-                let extended = crate::env::module_data::extend_import(
-                    &base_env,
-                    &s,
-                    imports.clone(),
-                    opts.clone(),
-                    trust_level,
-                    true,
-                    true,
-                    lean_types::lean::environment::OLeanLevel::from_repr(level),
-                    level != 2,
-                    false,
-                )?;
+                let plan = crate::env::module_data::plan_extend(&base_env, &s, level != 2, false)?;
+                let extended = match plan {
+                    Some(plan) => {
+                        let ready = match &session_prefix {
+                            Some(p) => crate::env::session_base::run_base_initializers(p, &opts)?,
+                            None => true,
+                        };
+                        if ready {
+                            // spec 044 OQ2: a session's environment is freed with the session
+                            let env = crate::env::module_data::extend_planned(
+                                plan,
+                                imports.clone(),
+                                opts.clone(),
+                                trust_level,
+                                !in_session,
+                                true,
+                                lean_types::lean::environment::OLeanLevel::from_repr(level),
+                                level != 2,
+                            )?;
+                            Some(match &session_prefix {
+                                Some(p) => crate::env::session_base::refresh_extended(env, p)?,
+                                None => env,
+                            })
+                        } else {
+                            None
+                        }
+                    }
+                    None => None,
+                };
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 if let Some(env) = extended {
                     slean_base::logln!("env-loader", "extend {n} {modules} memory");
@@ -259,10 +290,11 @@ fn import_modules_kept_core(
         r
     };
     let keep = |r: Result<LeanEnvironment, IoError>| {
-        // spec 044 OQ4: a session's import is not kept for later ones
-        if let Ok(env) = &r
-            && !lean_obj::session::bound()
-        {
+        // spec 044 FR17: a session's import is a base for the later sessions' same import
+        if lean_obj::session::bound() {
+            return r.map(|env| crate::env::session_base::offer(key, env));
+        }
+        if let Ok(env) = &r {
             frozen_put(key, env);
         }
         r
@@ -1114,7 +1146,9 @@ fn hash_value(o: &Obj, h: &mut impl std::hash::Hasher, depth: usize) {
 }
 
 /// The region files of `env`, each with the identity it had when this process read it.
-fn module_files(env: &LeanEnvironment) -> Vec<(Box<[u8]>, Option<slean_olean::archive::FileId>)> {
+pub(crate) fn module_files(
+    env: &LeanEnvironment,
+) -> Vec<(Box<[u8]>, Option<slean_olean::archive::FileId>)> {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     // the identity each region's file had when this process read it (no `stat`: a one-shot
@@ -1129,13 +1163,28 @@ fn module_files(env: &LeanEnvironment) -> Vec<(Box<[u8]>, Option<slean_olean::ar
             let p: Box<[u8]> = r.file_path().to_string().as_str().as_bytes().into();
             // A part built from a pack's rows (spec 017 FR54) has a region named after the pack,
             // which no region read recorded: the pack's identity now, just after it was read.
-            let id = ids
-                .get(&p)
-                .copied()
-                .or_else(|| slean_olean::archive::FileId::of_path(&p));
+            let id = ids.get(&p).copied().or_else(|| file_identity(&p));
             (p, id)
         })
         .collect()
+}
+
+/// The identity of the file a region named `p` was read from: `p`'s, else, for a module's part
+/// that its own `.slean` holds (spec 017 FR45: native mode writes no `.olean`, `.ir` or `.ir.sig`
+/// file), that `.slean`'s.
+pub(crate) fn file_identity(p: &[u8]) -> Option<slean_olean::archive::FileId> {
+    slean_olean::archive::FileId::of_path(p).or_else(|| {
+        let stem = [
+            &b".olean.private"[..],
+            b".olean.server",
+            b".olean",
+            b".ir.sig",
+            b".ir",
+        ]
+        .iter()
+        .find_map(|ext| p.strip_suffix(*ext))?;
+        slean_olean::archive::FileId::of_path(&[stem, b".slean"].concat())
+    })
 }
 
 /// The frozen import of these arguments, unless a module's file changed since (then dropped):
@@ -1147,7 +1196,7 @@ pub fn frozen_get(key: u64) -> Option<LeanEnvironment> {
     let fresh = frozen[k]
         .files
         .iter()
-        .all(|(p, id)| id.is_some() && slean_olean::archive::FileId::of_path(p) == *id);
+        .all(|(p, id)| id.is_some() && file_identity(p) == *id);
     if !fresh {
         frozen.remove(k);
         return None;
@@ -1187,7 +1236,7 @@ fn frozen_put(key: u64, env: &LeanEnvironment) {
 
 /// The regions of the first `n` modules of the import `s`, in its order: their data parts', then
 /// their IR parts'.
-fn first_regions(
+pub(crate) fn first_regions(
     s: &lean_types::lean::environment::ImportState,
     n: usize,
 ) -> LArray<lean_types::lean::compacted_region::CompactedRegion> {

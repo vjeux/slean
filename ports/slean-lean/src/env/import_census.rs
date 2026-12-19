@@ -46,6 +46,12 @@ fn kind(path: &str) -> &'static str {
 }
 
 /// `/proc/self/smaps` summed by [`kind`], and the address ranges mapped from files.
+/// The address ranges of the process's file mappings (module regions, code): objects in them are
+/// not the heap's (spec 044's shared import bases walk only the heap).
+pub(crate) fn mapped_file_ranges() -> Vec<(usize, usize)> {
+    mappings().1
+}
+
 fn mappings() -> (Vec<(&'static str, Resident)>, Vec<(usize, usize)>) {
     let text = std::fs::read_to_string("/proc/self/smaps").unwrap_or_default();
     let mut by_kind: Vec<(&'static str, Resident)> = Vec::new();

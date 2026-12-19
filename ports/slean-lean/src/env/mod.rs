@@ -53,6 +53,7 @@ pub mod replay;
 pub mod resolve_name;
 pub mod safe_exponentiation;
 pub mod scoped_env_extension;
+pub mod session_base;
 pub mod setup;
 pub mod setup_hygiene_instances;
 pub mod structure;

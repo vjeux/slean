@@ -285,6 +285,14 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The largest JIT batch (IR instructions) that counts references inline rather than through helpers (default 64; 0: always helpers).",
     ),
     e(
+        "session-bases",
+        "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default 4; each is never freed; spec 044 FR17).",
+    ),
+    e(
+        "session-base-min-modules",
+        "The fewest modules an import needs to be kept as such a base (default 500; spec 044 FR17).",
+    ),
+    e(
         "incr-max-bytes",
         "The size the elaboration snapshots' directory (`incr/`, the workspace modules' snapshots Lake keeps) is kept under (default: its share of the caches' budget, 2 GiB of 25; spec 043 FR8).",
     ),

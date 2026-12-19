@@ -2674,7 +2674,7 @@ fn ext_io_user_error(msg: &str) -> ExtIoError {
 }
 
 /// Runs an `IO σ` closure (`ext.mkInitial`).
-fn run_io_closure(x: &Obj) -> Result<Obj, ExtIoError> {
+pub(crate) fn run_io_closure(x: &Obj) -> Result<Obj, ExtIoError> {
     lean_obj::closure::decode_est_out(Closure::cast_ref(x).apply1(Obj::boxed(0)))
         .map_err(ExtIoError::from_obj)
 }
@@ -2684,7 +2684,8 @@ pub fn env_extension_count() -> usize {
     LArray::<Obj>::from_obj(env_extensions_ref().get()).len()
 }
 
-fn registered_extensions() -> Vec<EnvExtension<Obj>> {
+/// The environment extensions registered (the bound session's, spec 044 FR3), by index.
+pub(crate) fn registered_extensions() -> Vec<EnvExtension<Obj>> {
     LArray::<EnvExtension<Obj>>::from_obj(env_extensions_ref().get())
         .iter()
         .cloned()

@@ -883,6 +883,8 @@ slean-lean	elab::html_syntax	TAG_NAME	static	immutable	global! reader of l_Lean_
 slean-lean	elab::html_syntax	TEXT	static	immutable	global! reader of l_Lean_Html_Syntax_text: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::html_syntax::lean_consts	G_L_LEAN_PARSER_STRLIT	static	immutable	global! reader of l_Lean_Parser_strLit: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::identifier_suggestion	IDENTIFIER_SUGGESTIONS_IMPL	static	immutable	global! reader of l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::session_base	BASES	lock	immutable	spec 044 FR17-FR21: the process's shared import bases, a cache whose every observable result is the same whatever ran before: a session taking or extending one runs its initializers itself (FR18), gets its mutable slots fresh (FR19) and answers as importing cold (FR20)
+slean-lean	env::session_base	TICK	atomic	immutable	spec 044 FR17: the clock of the bases' recency (which one goes first past the bound), never observed by a module
 slean-lean	elab::import	FROZEN	lock	TODO	
 slean-lean	elab::import	IMPORT_BODY	thread-local	TODO	
 slean-lean	elab::import	IMPORT_HOOK	lock	TODO	

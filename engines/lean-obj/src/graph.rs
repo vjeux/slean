@@ -48,6 +48,27 @@ pub enum Node<'a> {
     Opaque(u8),
 }
 
+/// spec 044 FR2: whether `o` is a global cell (a reference cell made during the pristine phase,
+/// which every session reads and writes through its own copy), not a cell a session made.
+pub fn is_global_cell(o: &Obj) -> bool {
+    o.tag() == Some(LeanRef) && ref_parts(o).1 & slean_rt::session::GLOBAL_CELL != 0
+}
+
+/// A reference cell's value and its header's `m_other` byte (spec 044's global-cell mark).
+fn ref_parts(o: &Obj) -> (&Obj, u8) {
+    let p: *mut lean_object = o.as_raw();
+    // SAFETY: `o` is a live reference cell (its callers check the tag): its header is readable,
+    // and it holds a valid object in `m_value`, which it owns; the walk reads it within one call,
+    // as Lean code holding the reference would.
+    unsafe {
+        let r = p as *const lean_ref_object;
+        (
+            &*(std::ptr::addr_of!((*r).m_value) as *const Obj),
+            (*p).m_other,
+        )
+    }
+}
+
 /// Reads `o`'s layout by its tag (lean.h, v4.36.0, whose names the tag constants keep). A thunk
 /// not computed yet reads as `Thunk(None)` (nothing is forced).
 pub fn node(o: &Obj) -> Node<'_> {
@@ -142,15 +163,7 @@ fn node_in(o: &Obj, force: bool) -> Node<'_> {
             };
             Node::Thunk(value)
         }
-        LeanRef => {
-            // SAFETY: a reference holds a valid object in `m_value`, which it owns; the walk
-            // reads it within one call, as Lean code holding the reference would.
-            let value = unsafe {
-                let r = p as *const lean_ref_object;
-                &*(std::ptr::addr_of!((*r).m_value) as *const Obj)
-            };
-            Node::Ref(value)
-        }
+        LeanRef => Node::Ref(ref_parts(o).0),
         t => Node::Opaque(t),
     }
 }

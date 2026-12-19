@@ -424,11 +424,20 @@ fn sessions_run(
         if pending.is_empty() {
             break;
         }
+        // the trace's tuning, then the caller's (`SLEAN_TUNE=session-bases=N`: spec 044 FR17's
+        // bases)
+        let tune: Vec<String> = env
+            .iter()
+            .filter(|(k, _)| k == "SLEAN_TUNE")
+            .map(|(_, v)| v.clone())
+            .chain(std::env::var("SLEAN_TUNE").ok().filter(|v| !v.is_empty()))
+            .collect();
         let mut child = Command::new(lean)
             .arg("--lake-worker")
             .arg(a.budget_mib.to_string())
             .arg(a.at_once.to_string())
             .envs(env.iter().cloned())
+            .env("SLEAN_TUNE", tune.join(","))
             .current_dir(&a.project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -545,6 +554,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         fresh.iter().filter(|o| o.exit != 0).count(),
         t.elapsed().as_secs_f64()
     );
+    // the first failure's output, so that a run that fails everywhere says why
+    if let Some((c, o)) = cs.iter().zip(&fresh).find(|(_, o)| o.exit != 0) {
+        let text = String::from_utf8_lossy(if o.stderr.is_empty() {
+            &o.stdout
+        } else {
+            &o.stderr
+        })
+        .lines()
+        .take(5)
+        .collect::<Vec<_>>()
+        .join("\n    ");
+        println!(
+            "  first failure: {} (exit {}):\n    {text}",
+            c.args.first().map_or("?", String::as_str),
+            o.exit
+        );
+    }
     let mut differences = Vec::new();
     for &seed in &a.seeds {
         let t = std::time::Instant::now();
