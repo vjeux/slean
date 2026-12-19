@@ -170,10 +170,9 @@ pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::Path
         return Ok(file);
     }
     crate::plan::obs::mutate("write", &file);
-    // Written beside it and renamed into place: a run reading it meanwhile reads it whole.
-    let part = file.with_extension(format!("{}.part", std::process::id()));
-    std::fs::write(&part, text)?;
-    std::fs::rename(&part, &file)?;
+    // A run reading it meanwhile reads it whole; the modules a build runs at once write it from as
+    // many threads.
+    slean_base::replace::replace_file(&file, text.as_bytes())?;
     Ok(file)
 }
 

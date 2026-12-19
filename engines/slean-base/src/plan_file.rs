@@ -141,15 +141,7 @@ pub fn write(path: &Path, plan: &Plan) -> std::io::Result<()> {
     out.extend_from_slice(&VERSION.to_le_bytes());
     out.extend_from_slice(&checksum(&body).to_le_bytes());
     out.extend_from_slice(&body);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(format!(".tmp.{}", std::process::id()));
-    std::fs::write(&tmp, &out)?;
-    std::fs::rename(&tmp, path).inspect_err(|_| {
-        let _ = std::fs::remove_file(&tmp);
-    })
+    crate::replace::replace_file(path, &out)
 }
 
 /// spec 031 FR112: the jobs file beside the plan at `plan`.
@@ -160,16 +152,7 @@ pub fn jobs_path(plan: &Path) -> std::path::PathBuf {
 /// spec 031 FR112: `bytes` written as the jobs file of the plan at `plan` (aside, then renamed);
 /// their length and checksum, which the plan keeps.
 pub fn write_jobs(plan: &Path, bytes: &[u8]) -> std::io::Result<(u64, u64)> {
-    let path = jobs_path(plan);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(format!(".tmp.{}", std::process::id()));
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, &path).inspect_err(|_| {
-        let _ = std::fs::remove_file(&tmp);
-    })?;
+    crate::replace::replace_file(&jobs_path(plan), bytes)?;
     Ok((bytes.len() as u64, checksum(bytes)))
 }
 

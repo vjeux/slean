@@ -19,6 +19,7 @@ pub mod observe;
 pub mod panic;
 /// spec 031 FR106: slean-lake's `lake build` plans and their file.
 pub mod plan_file;
+pub mod replace;
 /// spec 031 FR106: file stamps.
 pub mod stamp;
 pub use env::{LogTarget, debug, log, off, tune};
