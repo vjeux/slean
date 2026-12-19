@@ -78,6 +78,31 @@ impl Owned {
         Borrowed(self.0, PhantomData)
     }
 
+    /// The closure applied to `()` (`f ()`, the closure consumed): what it returns.
+    pub fn apply_unit(self) -> Owned {
+        // SAFETY: an owned closure (the frame's contract for an argument the Lean signature
+        // declares `Unit → α`), applied once to the unit value; the result is owned.
+        Owned(unsafe { lean_apply_1(self.into_raw(), lean_box(0)) })
+    }
+
+    /// Whether another reference to the object exists (a scalar has none).
+    pub fn is_shared(&self) -> bool {
+        // SAFETY: a live heap object's header read.
+        !lean_is_scalar(self.0) && unsafe { !lean_is_exclusive(self.0) }
+    }
+
+    /// The object and everything it reaches marked multi-threaded (`lean_mark_mt`).
+    pub fn mark_mt(&self) {
+        // SAFETY: a live object, marked with the graph it reaches.
+        unsafe { lean_mark_mt(self.0) }
+    }
+
+    /// The object and everything it reaches marked persistent (`lean_mark_persistent`): never freed.
+    pub fn mark_persistent(&self) {
+        // SAFETY: a live object, marked with the graph it reaches.
+        unsafe { lean_mark_persistent(self.0) }
+    }
+
     /// The reference, as a raw pointer the caller now owns.
     pub fn into_raw(self) -> *mut lean_object {
         let p = self.0;

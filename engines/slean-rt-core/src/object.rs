@@ -3,6 +3,7 @@
 //! `src/runtime/io.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
+use crate::frame::{Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::{c_char, c_void};
 use core::sync::atomic::{AtomicPtr, Ordering};
@@ -1158,57 +1159,45 @@ pub unsafe extern "C-unwind" fn lean_name_eq(mut n1: b_lean_obj_arg, mut n2: b_l
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_closure_max_args(_: lean_obj_arg) -> lean_obj_res {
-    lean_unsigned_to_nat(LEAN_CLOSURE_MAX_ARGS)
+#[abi(frame)]
+pub fn lean_closure_max_args(_unit: Owned) -> Owned {
+    Owned::nat(LEAN_CLOSURE_MAX_ARGS as u64)
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_max_small_nat(_: lean_obj_arg) -> lean_obj_res {
-    lean_usize_to_nat(LEAN_MAX_SMALL_NAT)
+#[abi(frame)]
+pub fn lean_max_small_nat(_unit: Owned) -> Owned {
+    Owned::nat(LEAN_MAX_SMALL_NAT as u64)
 }
 
 // ---------------------------------------------------------------------------------------------
 // Debugging helpers
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_dbg_trace(s: lean_obj_arg, f: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: the owned string goes to the printer, the owned closure is applied once.
-    unsafe {
-        crate::io::io_eprintln(s);
-        lean_apply_1(f, lean_box(0))
-    }
+#[abi(frame)]
+pub fn lean_dbg_trace(s: Owned, f: Owned) -> Owned {
+    crate::io::eprintln(s);
+    f.apply_unit()
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_dbg_sleep(ms: u32, f: lean_obj_arg) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_dbg_sleep(ms: u32, f: Owned) -> Owned {
     std::thread::sleep(std::time::Duration::from_millis(ms as u64));
-    // SAFETY: O2: the owned closure is applied once.
-    unsafe { lean_apply_1(f, lean_box(0)) }
+    f.apply_unit()
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_dbg_trace_if_shared(
-    s: b_lean_obj_arg,
-    a: lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: O1, O2: the borrowed string's bytes are copied into a fresh message; `a` is only
-    // inspected and returned owned.
-    unsafe {
-        if !lean_is_scalar(a) && !lean_is_exclusive(a) {
-            let mut msg = b"shared RC ".to_vec();
-            msg.extend_from_slice(lean_string_bytes(s));
-            crate::io::io_eprintln(crate::string::mk_string_from_bytes(&msg));
-        }
+#[abi(frame)]
+pub fn lean_dbg_trace_if_shared(s: Borrowed<'_>, a: Owned) -> Owned {
+    if a.is_shared() {
+        let mut msg = b"shared RC ".to_vec();
+        msg.extend_from_slice(s.str_bytes().expect("a String"));
+        crate::io::eprintln(Owned::string(&msg));
     }
     a
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_dbg_stack_trace(f: lean_obj_arg) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_dbg_stack_trace(f: Owned) -> Owned {
     print_backtrace(false);
-    // SAFETY: O2: the owned closure is applied once.
-    unsafe { lean_apply_1(f, lean_box(0)) }
+    f.apply_unit()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1499,17 +1488,15 @@ pub extern "C-unwind" fn lean_st_ref_ptr_eq(r1: b_lean_obj_arg, r2: b_lean_obj_a
     (r1 == r2) as u8
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_runtime_mark_multi_threaded(a: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: the owned `a` is marked, then returned owned.
-    unsafe { lean_mark_mt(a) };
+#[abi(frame)]
+pub fn lean_runtime_mark_multi_threaded(a: Owned) -> Owned {
+    a.mark_mt();
     a
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_runtime_mark_persistent(a: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: the owned `a` is marked, then returned owned.
-    unsafe { lean_mark_persistent(a) };
+#[abi(frame)]
+pub fn lean_runtime_mark_persistent(a: Owned) -> Owned {
+    a.mark_persistent();
     a
 }
 

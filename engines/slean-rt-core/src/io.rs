@@ -633,6 +633,12 @@ pub unsafe extern "C-unwind" fn lean_get_set_stderr(h: lean_obj_arg) -> lean_obj
 /// (Init/System/IO.lean: `getStderr`, then its `putStr` of `s.push '\n'`), here rather than through
 /// Init's exported `eprintlnAux` so that the runtime needs no `Init` to print (spec 010 FR12). When
 /// the runtime's streams are not set up (a unit test linked without `Init`), the process's stderr.
+/// The string `s` and a newline written to the current standard error stream ([`io_eprintln`]).
+pub fn eprintln(s: Owned) {
+    // SAFETY: an owned string, passed on owned.
+    unsafe { io_eprintln(s.into_raw()) }
+}
+
 pub unsafe fn io_eprintln(s: lean_obj_arg) {
     // `IO.FS.Stream.putStr`'s field: flush, read, write, getLine, putStr, isTty.
     const PUT_STR: u32 = 4;

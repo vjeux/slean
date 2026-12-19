@@ -283,6 +283,50 @@ fn access_rights_are_set() {
     std::fs::remove_file(&path).unwrap();
 }
 
+/// `fun _ => 42`, a closure of one argument.
+fn forty_two() -> *mut lean_object {
+    extern "C-unwind" fn f(_: *mut lean_object) -> *mut lean_object {
+        lean_box(42)
+    }
+    // SAFETY: a fresh closure of a one-argument function, no fixed arguments.
+    unsafe { lean_alloc_closure(f as *mut core::ffi::c_void, 1, 0) }
+}
+
+/// spec 003 FR19: the runtime's debugging helpers and limits over the frame (`dbgTrace`,
+/// `dbgSleep`, `dbgTraceIfShared`, `dbgStackTrace`, `Runtime.markMultiThreaded`/`markPersistent`,
+/// `closureMaxArgs`, `maxSmallNat`): each helper returns what its continuation does, or its
+/// argument; a marked object is multi-threaded or persistent.
+#[test]
+fn debugging_helpers_return_their_continuations_value() {
+    use slean_rt_core::object::*;
+    // SAFETY: the entries' Lean signatures: owned strings and closures, owned results.
+    unsafe {
+        assert_eq!(lean_dbg_trace(s("trace"), forty_two()), lean_box(42));
+        assert_eq!(lean_dbg_sleep(1, forty_two()), lean_box(42));
+        assert_eq!(lean_dbg_stack_trace(forty_two()), lean_box(42));
+        let msg = s("x");
+        let a = lean_alloc_ctor(0, 0, 1);
+        assert_eq!(lean_dbg_trace_if_shared(msg, a), a, "alone");
+        lean_inc(a);
+        assert_eq!(lean_dbg_trace_if_shared(msg, a), a, "shared");
+        lean_dec(a);
+        let a = lean_runtime_mark_multi_threaded(a);
+        assert!(lean_is_mt(a));
+        lean_dec(a);
+        let p = lean_runtime_mark_persistent(lean_alloc_ctor(0, 0, 1));
+        assert!(lean_is_persistent(p));
+        assert_eq!(
+            lean_closure_max_args(lean_box(0)),
+            lean_box(LEAN_CLOSURE_MAX_ARGS as usize)
+        );
+        assert_eq!(
+            lean_max_small_nat(lean_box(0)),
+            lean_box(LEAN_MAX_SMALL_NAT)
+        );
+        lean_dec(msg);
+    }
+}
+
 /// spec 003 FR19: libuv's system entries (`Std.Internal.UV.System`) over the frame: ids, CPUs, names,
 /// the environment, the current directory, random bytes in a resolved promise, resource usage.
 #[test]
