@@ -1754,7 +1754,7 @@ fn elab_app_args_refs<C: ArenaCtx>(
                 }
                 f = chk.st.mk_app(f, arg_expr);
                 note_arg(chk, es, arg_expr, bname);
-                f_type = chk.instantiate_body(body, arg_expr);
+                f_type = crate::infer::instantiate_beta_rev_range(chk, body, 0, 1, &[arg_expr]);
                 arg_idx += 1;
             }
         }
@@ -1910,7 +1910,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                 }
                 f = chk.st.mk_app(f, arg_expr);
                 note_arg(chk, es, arg_expr, bname);
-                f_type = chk.instantiate_body(body, arg_expr);
+                f_type = crate::infer::instantiate_beta_rev_range(chk, body, 0, 1, &[arg_expr]);
                 continue;
             }
         }
@@ -2041,7 +2041,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                 }
                 f = chk.st.mk_app(f, arg_expr);
                 note_arg(chk, es, arg_expr, bname);
-                f_type = chk.instantiate_body(body, arg_expr);
+                f_type = crate::infer::instantiate_beta_rev_range(chk, body, 0, 1, &[arg_expr]);
                 arg_idx += 1;
             }
         }
@@ -2172,7 +2172,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                 }
                 f = chk.st.mk_app(f, arg_expr);
                 note_arg(chk, es, arg_expr, bname);
-                f_type = chk.instantiate_body(body, arg_expr);
+                f_type = crate::infer::instantiate_beta_rev_range(chk, body, 0, 1, &[arg_expr]);
                 arg_idx += 1;
             }
         }
@@ -3198,6 +3198,34 @@ mod tests {
             let before = chk.ctx.mctx().created_mark();
             assert!(elab_term(chk, &binop, None, false).is_err());
             assert_eq!(chk.ctx.mctx().created_mark(), before);
+        });
+    }
+
+    /// spec 027 FR28: `elab_app_args` instantiates `f_type`'s binder body with
+    /// `instantiate_beta_rev_range` (`State.getFType`, `src/Lean/Elab/App.lean`) so applying a
+    /// higher-order function like `congrArg` to a lambda beta-reduces `(fun x => ...) a` in the
+    /// resulting type instead of leaving unreduced beta redexes (regression on
+    /// `Init.Grind.Ring.CommSolver:2059:8`).
+    #[test]
+    fn arena_elab_app_beta_reduces_lambda_arg_in_result_type() {
+        with_test_checker(|chk| {
+            // `applyT : (fn : T → T) → (x : T) → P (fn x)` (built in-place via `instantiate_beta_rev_range`):
+            let x_nm = chk.st.mk_name_from_dotted("x");
+            let t_nm = chk.st.mk_name_from_dotted("T");
+            let f_nm = chk.st.mk_name_from_dotted("f");
+            let c_nm = chk.st.mk_name_from_dotted("t");
+            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
+            let f_c = chk.st.mk_const(f_nm, LevelsId::EMPTY);
+            let t_c = chk.st.mk_const(c_nm, LevelsId::EMPTY);
+            let b0 = chk.st.mk_bvar(0);
+            let f_b0 = chk.st.mk_app(f_c, b0);
+            // `lam = fun (x : T) => f x`
+            let lam = chk.st.mk_lam(x_nm, t_ty, f_b0, BinderInfo::Default);
+            // `body = (#0 t)` where `#0` is the function binder
+            let body = chk.st.mk_app(b0, t_c);
+            let reduced = crate::infer::instantiate_beta_rev_range(chk, body, 0, 1, &[lam]);
+            let expected = chk.st.mk_app(f_c, t_c);
+            assert_eq!(reduced, expected);
         });
     }
 
