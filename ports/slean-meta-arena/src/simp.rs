@@ -117,6 +117,7 @@ pub struct SimpThm {
 }
 
 mod aclt;
+mod congr_core;
 mod contextual;
 pub mod simproc;
 
@@ -315,6 +316,8 @@ pub struct Simp {
     /// `parent?`: the term whose arguments (`simpAppUsingCongr`) or body (`simpLambda`) are
     /// being simplified (`withParent`), which `simpArith` reads.
     parent: Option<ExprId>,
+    /// `congrCache`'s theorems `mkCongrSimpCore?` made, per function.
+    auto_congr: FxHashMap<ExprId, Option<std::rc::Rc<congr_core::AutoCongr>>>,
 }
 
 impl Simp {
@@ -351,6 +354,7 @@ impl Simp {
             max_depth: u64::MAX,
             discharge_depth: 0,
             parent: None,
+            auto_congr: FxHashMap::default(),
         }
     }
 
@@ -857,6 +861,14 @@ fn add_lambdas<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, xs: &[ExprId]) -> 
 /// `getLevel ty`
 fn get_level<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
     crate::infer::get_level(chk, ty)
+}
+
+/// `mkEq a b`: at the level of `a`'s type.
+fn mk_eq<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
+    let ty = crate::infer::infer_type(chk, a)?;
+    let u = get_level(chk, ty)?;
+    let c = mk_const(chk, "Eq", &[u]);
+    Ok(chk.st.mk_apps(c, &[ty, a, b]))
 }
 
 /// `mkEqRefl a`
@@ -1534,11 +1546,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         if contextual::contains_fvar(chk, pty, x) {
             return Ok(None);
         }
-        // `mkEq e p`
-        let ety = crate::infer::infer_type(chk, e)?;
-        let u = get_level(chk, ety)?;
-        let eq = mk_const(chk, "Eq", &[u]);
-        let eq = chk.st.mk_apps(eq, &[ety, e, p]);
+        let eq = mk_eq(chk, e, p)?;
         crate::synth::mk_lambda_fvars(chk, &[x], eq, false).map(Some)
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
@@ -1555,30 +1563,8 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
     let Some(h) = r.proof else {
         return Ok(Res::of(e_new));
     };
-    // `mkEqNDRec motive (← mkEqRefl e) h`
     let h1 = mk_eq_refl(chk, e)?;
-    if is_app_of(chk, h, "Eq.refl") {
-        return Ok(Res {
-            expr: e_new,
-            proof: Some(h1),
-            cache: true,
-        });
-    }
-    // `infer`: `inferType` then `whnfD`.
-    let hty = infer_whnf_d(chk, h)?;
-    let Some((alpha, a, b)) = eq_q(chk, hty) else {
-        return decline("simp: mkEqNDRec of a proof that is not an equation");
-    };
-    let u2 = get_level(chk, alpha)?;
-    let mty = infer_whnf_d(chk, motive)?;
-    let ExprView::Pi(_, _, mb, _) = chk.st.expr_view(mty) else {
-        return decline("simp: mkEqNDRec's motive");
-    };
-    let ExprView::Sort(u1) = chk.st.expr_view(mb) else {
-        return decline("simp: mkEqNDRec's motive");
-    };
-    let ndrec = mk_const(chk, "Eq.ndrec", &[u1, u2]);
-    let proof = chk.st.mk_apps(ndrec, &[alpha, a, motive, h1, b, h]);
+    let proof = congr_core::mk_eq_ndrec(chk, motive, h1, h)?;
     Ok(Res {
         expr: e_new,
         proof: Some(proof),
@@ -1985,9 +1971,8 @@ fn congr_simp_kinds<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<Optio
     }
 }
 
-/// `tryAutoCongrTheorem? e` (Lean/Meta/Tactic/Simp/Types.lean), with `mkCongrSimp?`'s theorem
-/// for a constant the environment already has (`congrConsts`; making one, or
-/// `mkCongrSimpCore?`, declines).
+/// `tryAutoCongrTheorem? e` (Lean/Meta/Tactic/Simp/Types.lean), with `mkCongrSimp?`'s theorem:
+/// a constant's `congr_simp` the environment already has, or `mkCongrSimpCore?`'s.
 fn try_auto_congr_theorem<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
@@ -1997,20 +1982,40 @@ fn try_auto_congr_theorem<C: SimpHost>(
     let Some(kinds) = congr_simp_kinds(chk, f)? else {
         return Ok(None);
     };
-    if !s.cfg.congr_consts {
-        return decline("simp: an automatically generated congruence theorem (mkCongrSimpCore?)");
-    }
-    let ExprView::Const(c, us) = chk.st.expr_view(f) else {
-        return decline("simp: an automatically generated congruence theorem (mkCongrSimpCore?)");
+    // `go?`: with `congrConsts`, a constant's `congr_simp` theorem when its kinds are these (one
+    // the environment does not have yet, `mkCongrSimpForConst?` would make: declines); otherwise
+    // `mkCongrSimpCore?`, cached per function (`congrCache`).
+    let global = match chk.st.expr_view(f) {
+        ExprView::Const(c, us) if s.cfg.congr_consts => match C::simp_congr_simp_const(chk, c) {
+            None => {
+                return decline("simp: an automatically generated congruence theorem to make");
+            }
+            Some((thm_name, thm_kinds))
+                if thm_kinds == kinds.iter().map(|k| k.index()).collect::<Vec<_>>() =>
+            {
+                Some(chk.st.mk_const(thm_name, us))
+            }
+            Some(_) => None,
+        },
+        _ => None,
     };
-    let Some((thm_name, thm_kinds)) = C::simp_congr_simp_const(chk, c) else {
-        return decline("simp: an automatically generated congruence theorem to make");
+    let (proof0, mut ty, kinds) = match global {
+        Some(p) => (p, crate::infer::infer_type(chk, p)?, kinds),
+        None => {
+            let thm = match s.auto_congr.get(&f) {
+                Some(t) => t.clone(),
+                None => {
+                    let t = congr_core::mk_congr_simp_core(chk, f, &kinds)?.map(std::rc::Rc::new);
+                    s.auto_congr.insert(f, t.clone());
+                    t
+                }
+            };
+            let Some(thm) = thm else {
+                return Ok(None);
+            };
+            (thm.proof, thm.ty, thm.kinds.clone())
+        }
     };
-    if thm_kinds != kinds.iter().map(|k| k.index()).collect::<Vec<_>>() {
-        return decline("simp: an automatically generated congruence theorem (mkCongrSimpCore?)");
-    }
-    let proof0 = chk.st.mk_const(thm_name, us);
-    let mut ty = crate::infer::infer_type(chk, proof0)?;
     if kinds.len() != args.len() {
         return Ok(None);
     }
@@ -2133,13 +2138,7 @@ fn get_proof_prime<C: SimpHost>(chk: &mut Checker<'_, C>, source: ExprId, r: Res
         return mk_eq_refl(chk, r.expr);
     }
     let refl = mk_eq_refl(chk, r.expr)?;
-    // `mkEq source r.expr`
-    let ty = crate::infer::infer_type(chk, source)?;
-    let u = get_level(chk, ty)?;
-    let eqn = name(chk, "Eq");
-    let ls = chk.st.intern_levels(&[u]);
-    let eqc = chk.st.mk_const(eqn, ls);
-    let eq = chk.st.mk_apps(eqc, &[ty, source, r.expr]);
+    let eq = mk_eq(chk, source, r.expr)?;
     // `mkExpectedTypeHint refl eq`: `@id eq refl`
     let v = get_level(chk, eq)?;
     let idn = name(chk, "id");

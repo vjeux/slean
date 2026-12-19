@@ -27,7 +27,7 @@ pub(crate) fn lctx_code<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<
 }
 
 /// The free variable of the local-context code `c` ([`lctx_code`]).
-fn of_lctx_code<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: u32) -> ExprId {
+pub(crate) fn of_lctx_code<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: u32) -> ExprId {
     if c & crate::LOCAL_FVAR != 0 {
         chk.st.mk_fvar(FVarId(c & !crate::LOCAL_FVAR))
     } else {
