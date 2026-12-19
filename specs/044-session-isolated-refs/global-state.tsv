@@ -213,6 +213,7 @@ slean-ir	interp::jit_enabled	E	once	immutable	slean's own debug, log or tuning s
 slean-ir	interp::jit_threshold	T	once	TODO	
 slean-ir	interp::native_cache	C	lock	TODO	
 slean-ir	interp::session_consts	C	lock	session-scoped	compiled code's constants by session (spec 044 FR27), each held by its session and forgotten when it ends
+slean-ir	interp::last_session_env	C	lock	immutable	a cache whose results are the same whatever ran before: the environment a session recorded last, which compiled code a session that recorded none runs looks up its own callees and constants in (declarations the same in every environment holding them; `[init]` values stay keyed by the running session; spec 044 FR27)
 slean-ir	interp::session_envs	C	lock	session-scoped	each session's last top-level interpreter environment (spec 044 FR27), forgotten when it ends
 slean-ir	jit::aot	LAZY	lock	TODO	
 slean-ir	jit::aot	PENDING	atomic	TODO	
