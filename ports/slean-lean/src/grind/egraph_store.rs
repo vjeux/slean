@@ -21,7 +21,7 @@
 use crate::grind::goal_types::{gs_field, modify_goal_state};
 use crate::name;
 use crate::sym::expr_match::safe::app_args;
-use lean_obj::external::{ExternalClass, ExternalValue};
+use lean_obj::external::{ManagedClass, ManagedValue};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
 use lean_types::lean::head_index::HeadIndex;
@@ -35,13 +35,9 @@ use lean_types::{List, Option as LOption};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{CongrArg, CongrKind, EGraphCore, ENodeData, node_flag};
-use slean_rt::containers::regions::Kept;
 use smallvec::SmallVec;
-use std::cell::{Cell, RefCell};
 use std::hash::{Hash, Hasher};
-use std::mem::ManuallyDrop;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::OnceLock;
 
 /// `HeadIndex` wrapper hashed with Lean's `HeadIndex.hash` and compared with `HeadIndex.beq`.
 #[derive(Clone)]
@@ -99,31 +95,9 @@ name! {
     AUTO_PARAM = "autoParam",
 }
 
-static NEXT_POOL_ID: AtomicU64 = AtomicU64::new(1);
-
-/// External token stored in `GoalState.enode_map` (`Send + Sync + 'static`, zero `Obj`).
-/// Carries its owning pool's `pending_frees` queue so even a cross-thread drop routes slot
-/// reclamation safely back to the owning thread without touching non-MT `Obj`s on the wrong thread.
-struct EGraphToken {
-    slot: u32,
-    pool_id: u64,
-    pending_frees: Arc<Mutex<Vec<u32>>>,
-}
-
-impl ExternalValue for EGraphToken {}
-
-impl Drop for EGraphToken {
-    fn drop(&mut self) {
-        // Never drop `Obj`s or panic inside Lean's finalizer (spec 003 FR15).
-        if let Ok(mut q) = self.pending_frees.lock() {
-            q.push(self.slot);
-        }
-    }
-}
-
-fn token_class() -> ExternalClass<EGraphToken> {
-    static CLASS: OnceLock<ExternalClass<EGraphToken>> = OnceLock::new();
-    *CLASS.get_or_init(ExternalClass::<EGraphToken>::of)
+fn egraph_class() -> ManagedClass<EGraphSlot> {
+    static CLASS: OnceLock<ManagedClass<EGraphSlot>> = OnceLock::new();
+    *CLASS.get_or_init(ManagedClass::<EGraphSlot>::of)
 }
 
 /// Complete flat-arena E-graph state for one `Goal` (pure Rust `EGraphCore` + parallel `Obj`
@@ -348,217 +322,115 @@ impl EGraphSlot {
     }
 }
 
-struct EGraphPool {
-    pool_id: u64,
-    slots: Vec<Option<EGraphSlot>>,
-    free_slots: Vec<u32>,
-    live_count: usize,
-    pending_frees: Arc<Mutex<Vec<u32>>>,
-}
-
-impl EGraphPool {
-    fn new() -> Self {
-        Self {
-            pool_id: NEXT_POOL_ID.fetch_add(1, Ordering::Relaxed),
-            slots: Vec::new(),
-            free_slots: Vec::new(),
-            live_count: 0,
-            pending_frees: Arc::new(Mutex::new(Vec::new())),
+impl ManagedValue for EGraphSlot {
+    fn visit_objs(&self, f: &mut dyn FnMut(&Obj)) {
+        for e in &self.exprs {
+            f(e.as_obj());
+        }
+        for p in self.proofs.iter().flatten() {
+            f(p.as_obj());
+        }
+        for st in &self.solver_terms {
+            f(st.as_obj());
+        }
+        for d in &self.diags {
+            f(d.as_obj());
+        }
+        for k in &self.indices_found {
+            f(k.key.as_obj());
+        }
+        for (k, entries) in &self.app_map {
+            f(k.key.as_obj());
+            for entry in entries {
+                if let AppEntry::Unint(e) = entry {
+                    f(e.as_obj());
+                }
+            }
+        }
+        for o in &self.kept_pre_objs {
+            f(o);
         }
     }
-
-    fn alloc(&mut self, slot_val: EGraphSlot) -> (u32, u64, Arc<Mutex<Vec<u32>>>) {
-        let idx = if let Some(free) = self.free_slots.pop() {
-            self.slots[free as usize] = Some(slot_val);
-            free
-        } else {
-            let idx = self.slots.len() as u32;
-            self.slots.push(Some(slot_val));
-            idx
-        };
-        self.live_count += 1;
-        (idx, self.pool_id, Arc::clone(&self.pending_frees))
-    }
 }
 
-thread_local! {
-    static POOL: ManuallyDrop<RefCell<Kept<EGraphPool>>> =
-        const { ManuallyDrop::new(RefCell::new(Kept::empty())) };
-    static AT_THREAD_END: Cell<bool> = const { Cell::new(false) };
-}
-
-/// spec 010 FR24, spec 044 FR3: drains dropped E-graph slots on worker idle / session switch, and
-/// releases this thread's pool only when zero live tokens remain (`live_count == 0`). Never drops
-/// live slots while an outer `grind` call on this thread is suspended across a stolen task.
-pub fn release() {
-    drain_deferred_frees();
-    let taken = POOL
-        .try_with(|cell| {
-            let Ok(mut k) = cell.try_borrow_mut() else {
-                return Kept::empty();
-            };
-            let can_drop = k.get_mut().is_none_or(|pool| pool.live_count == 0);
-            if can_drop {
-                std::mem::take(&mut *k)
-            } else {
-                Kept::empty()
-            }
-        })
-        .unwrap_or_default();
-    drop(taken);
-}
-
-extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
-    drain_deferred_frees();
-    let taken = POOL
-        .try_with(|cell| {
-            cell.try_borrow_mut()
-                .map(|mut k| std::mem::take(&mut *k))
-                .unwrap_or_default()
-        })
-        .unwrap_or_default();
-    drop(taken);
-}
-
-fn ensure_cleanup_registered() {
-    static IDLE: std::sync::Once = std::sync::Once::new();
-    IDLE.call_once(|| slean_rt::task::on_worker_idle(release));
-    if let Ok(false) = AT_THREAD_END.try_with(|c| c.replace(true)) {
-        slean_rt::init::register_thread_finalizer(release_at_thread_end, std::ptr::null_mut());
-    }
-}
-
-/// Drains slots whose `EGraphToken`s were dropped, dropping their `EGraphSlot`s OUTSIDE any
-/// `POOL` borrow so Lean RC decrements cannot re-enter `POOL`.
-fn drain_deferred_frees() {
-    let freed: Vec<EGraphSlot> = POOL
-        .try_with(|cell| {
-            let Ok(mut k) = cell.try_borrow_mut() else {
-                return Vec::new();
-            };
-            let Some(pool) = k.get_mut() else {
-                return Vec::new();
-            };
-            let pending = {
-                let Ok(mut q) = pool.pending_frees.lock() else {
-                    return Vec::new();
-                };
-                if q.is_empty() {
-                    return Vec::new();
-                }
-                std::mem::take(&mut *q)
-            };
-            let mut out = Vec::with_capacity(pending.len());
-            for idx in pending {
-                if let Some(slot_opt) = pool.slots.get_mut(idx as usize)
-                    && let Some(s) = slot_opt.take()
-                {
-                    pool.live_count -= 1;
-                    pool.free_slots.push(idx);
-                    out.push(s);
-                }
-            }
-            out
-        })
-        .unwrap_or_default();
-    drop(freed);
-}
-
-/// Test probe verifying `release()` never wipes live slots across `on_session_switch` and that
-/// cross-thread token drops reclaim slots on the owning thread (`spec 027 FR26`, `spec 044 FR3`).
+/// Test probe verifying `EGraphSlot` owned directly by `ManagedClass` marks every held `Obj`
+/// multi-threaded through `m_foreach`, survives `on_session_switch` / `run_idle_hooks`, COW-clones
+/// cleanly on another thread without mutating the original, and drops safely across threads
+/// (`spec 003 FR22`, `spec 027 FR26`, `spec 044 FR3`).
 #[doc(hidden)]
-pub fn assert_pool_survives_idle_and_cross_thread_drop() {
-    release();
-    let tok_a = new_egraph_token();
-    let (slot_a, pid_a) = {
-        let t = token_class().get(&tok_a).expect("EGraphToken A");
-        (t.slot, t.pool_id)
-    };
-    // Simulate `on_session_switch` -> `run_idle_hooks()` while `tok_a` is live on the stack.
-    release();
-    POOL.with(|cell| {
-        let mut k = cell.borrow_mut();
-        let pool = k.get_mut().expect("pool must survive release while live");
-        assert_eq!(pool.pool_id, pid_a);
-        assert_eq!(pool.live_count, 1);
-        assert!(pool.slots[slot_a as usize].is_some());
-    });
-    // Interleaved session allocates a distinct slot without touching `slot_a`.
-    let tok_b = new_egraph_token();
-    let (slot_b, pid_b) = {
-        let t = token_class().get(&tok_b).expect("EGraphToken B");
-        (t.slot, t.pool_id)
-    };
-    assert_eq!(pid_b, pid_a);
-    assert_ne!(slot_b, slot_a);
-    drop(tok_b);
-    release();
-    POOL.with(|cell| {
-        let mut k = cell.borrow_mut();
-        let pool = k.get_mut().expect("pool must survive while tok_a lives");
-        assert_eq!(pool.pool_id, pid_a);
-        assert_eq!(pool.live_count, 1);
-        assert!(pool.slots[slot_a as usize].is_some());
-        assert!(pool.slots[slot_b as usize].is_none());
-    });
-    // Drop `tok_a` on another OS thread; owning thread reclaims it and drops the empty pool.
-    let shared_a = lean_obj::Shared::new(tok_a);
-    std::thread::spawn(move || drop(shared_a)).join().unwrap();
-    release();
-    POOL.with(|cell| {
-        let k = cell.borrow();
-        assert!(
-            k.current().is_none(),
-            "empty pool must be released once all tokens drop"
+pub fn assert_managed_egraph_marks_mt_and_cows_across_threads() {
+    let mut ext = new_egraph_token();
+    let e1 = Expr::lit(lean_types::lean::expr::Literal::str_val(
+        lean_obj::LString::new("egraph-node-1"),
+    ));
+    let k1 = lean_obj::LString::new("pre-obj-1").into_obj();
+    assert!(e1.as_obj().rc() > 0 && k1.rc() > 0);
+    {
+        let eg = egraph_class().make_mut(&mut ext).expect("EGraphSlot");
+        let _ = eg.mk_node(
+            e1.clone(),
+            false,
+            false,
+            0,
+            0,
+            true,
+            EMatchDiagSource::other(),
         );
-    });
-}
-/// Allocates a fresh empty flat-arena E-graph and returns its external token object to store in
-/// `GoalState.enode_map` (`mk_goal_core`).
-pub(crate) fn new_egraph_token() -> Obj {
-    ensure_cleanup_registered();
-    drain_deferred_frees();
-    let (slot, pool_id, pending_frees, stale) = POOL.with(|cell| {
-        let mut k = cell.borrow_mut();
-        let stale = k.get_mut().is_none().then(|| k.replace(EGraphPool::new()));
-        let pool = k.get_mut().expect("just initialized");
-        let (slot, pid, pf) = pool.alloc(EGraphSlot::new());
-        (slot, pid, pf, stale)
-    });
-    drop(stale);
-    token_class().wrap(EGraphToken {
-        slot,
-        pool_id,
-        pending_frees,
+        eg.kept_pre_objs.push(k1.clone());
+    }
+    // Session switch / worker idle hooks have no pool to wipe: `ext` remains live and intact.
+    slean_rt::task::run_idle_hooks();
+    assert_eq!(egraph_class().get(&ext).unwrap().exprs.len(), 1);
+    // Crossing threads via `Shared::new` runs `lean_mark_mt` -> `m_foreach` -> marks every held Obj.
+    let shared = lean_obj::Shared::new(ext);
+    assert!(shared.get().rc() < 0, "external is MT");
+    assert!(e1.as_obj().rc() < 0, "EGraphSlot.exprs[0] marked MT");
+    assert!(k1.rc() < 0, "EGraphSlot.kept_pre_objs[0] marked MT");
+    let remote = shared.clone();
+    std::thread::spawn(move || {
+        let mut local = remote.into_inner();
+        let orig = local.addr();
+        assert_eq!(egraph_class().get(&local).unwrap().exprs.len(), 1);
+        let e2 = Expr::lit(lean_types::lean::expr::Literal::str_val(
+            lean_obj::LString::new("egraph-node-2"),
+        ));
+        egraph_class().make_mut(&mut local).unwrap().mk_node(
+            e2,
+            false,
+            false,
+            0,
+            0,
+            true,
+            EMatchDiagSource::other(),
+        );
+        assert_ne!(local.addr(), orig, "MT EGraphSlot COW-clones on make_mut");
+        assert_eq!(egraph_class().get(&local).unwrap().exprs.len(), 2);
+        drop(local);
     })
+    .join()
+    .unwrap();
+    assert_eq!(egraph_class().get(shared.get()).unwrap().exprs.len(), 1);
+    drop(shared);
+}
+
+/// Allocates a fresh empty flat-arena E-graph external object to store in `GoalState.enode_map`
+/// (`mk_goal_core`).
+pub(crate) fn new_egraph_token() -> Obj {
+    egraph_class().wrap(EGraphSlot::new())
 }
 
 /// Runs `f` with a shared borrow of `goal`'s `EGraphSlot`, returning `None` if `goal` does not
-/// carry an `EGraphToken` (legacy fallback).
+/// carry an `EGraphSlot` external (legacy fallback).
 #[inline]
 pub(crate) fn with_egraph_ref<R>(goal: &Goal, f: impl FnOnce(&EGraphSlot) -> R) -> Option<R> {
     let gs = goal.to_goal_state();
-    // Fast path: `EGraphToken` sits in `enode_map`. While a user-registered `SolverExtension`
+    // Fast path: `EGraphSlot` sits in `enode_map`. While a user-registered `SolverExtension`
     // (`slean-ir` bytecode) is executing, `enode_map` temporarily holds a materialized Lean
-    // `PersistentHashMap<ExprPtr, ENode>` and the token is parked in `congr_table`.
-    let tok = token_class()
+    // `PersistentHashMap<ExprPtr, ENode>` and the external is parked in `congr_table`.
+    let eg = egraph_class()
         .get(gs.enode_map())
-        .or_else(|| token_class().get(gs.congr_table()))?;
-    let slot = tok.slot as usize;
-    let pid = tok.pool_id;
-    POOL.with(|cell| {
-        let mut k = cell.borrow_mut();
-        let pool = k.get_mut()?;
-        debug_assert_eq!(
-            pool.pool_id, pid,
-            "EGraphToken used after pool reset / across threads"
-        );
-        if pool.pool_id != pid {
-            return None;
-        }
-        let eg = pool.slots.get(slot)?.as_ref()?;
-        Some(f(eg))
-    })
+        .or_else(|| egraph_class().get(gs.congr_table()))?;
+    Some(f(eg))
 }
 
 /// Runs `f` with a shared borrow of the current `GoalM`'s `EGraphSlot`.
@@ -593,7 +465,7 @@ fn materialize_enode_map(eg: &EGraphSlot) -> Obj {
 pub(crate) fn materialize_goal_for_user_solver(goal: Goal) -> Goal {
     use lean_types::lean::meta::tactic::grind::types::GoalApi as _;
     let gs = goal.to_goal_state();
-    if token_class().get(gs.enode_map()).is_none() {
+    if egraph_class().get(gs.enode_map()).is_none() {
         return goal;
     }
     let Some(phm) = with_egraph_ref(&goal, materialize_enode_map) else {
@@ -605,13 +477,14 @@ pub(crate) fn materialize_goal_for_user_solver(goal: Goal) -> Goal {
 }
 
 /// Prepares `g` for invoking a user-registered `SolverExtension` (`slean-ir` bytecode): parks
-/// `EGraphToken` in `GoalState.congr_table` and installs a materialized Lean
+/// the `EGraphSlot` external in `GoalState.congr_table` and installs a materialized Lean
 /// `PersistentHashMap<ExprPtr, ENode>` in `GoalState.enode_map`. Returns `true` if `g` was already
 /// in user-solver mode (nested call), so only the outermost caller runs [`leave_user_solver`].
 pub(crate) fn enter_user_solver(g: &mut GoalM<'_>) -> bool {
     let already_materialized = g.with_state(|goal| {
         let gs = goal.to_goal_state();
-        token_class().get(gs.enode_map()).is_none() && token_class().get(gs.congr_table()).is_some()
+        egraph_class().get(gs.enode_map()).is_none()
+            && egraph_class().get(gs.congr_table()).is_some()
     });
     if already_materialized {
         return true;
@@ -651,7 +524,7 @@ pub(crate) fn enter_user_solver(g: &mut GoalM<'_>) -> bool {
 pub(crate) fn leave_user_solver(g: &mut GoalM<'_>) {
     use slean_rt::containers::PersistentHashSetExt as _;
     let has_parked = g.with_state(|goal| {
-        token_class()
+        egraph_class()
             .get(goal.to_goal_state().congr_table())
             .is_some()
     });
@@ -687,97 +560,39 @@ pub(crate) fn leave_user_solver(g: &mut GoalM<'_>) {
     drop(dropped);
 }
 
-/// Mutates an `EGraphToken` object in place when uniquely owned, or COW-clones its slot when
-/// shared, returning `(new_token_obj, Option<old_token_to_drop>, Option<result>, Option<mirrored_phm>)`.
+/// Mutates an `EGraphSlot` managed external in place when ST-exclusive, COW-clones when shared or
+/// MT, or lazily wraps a fresh empty `EGraphSlot`, returning
+/// `(new_obj, Option<old_obj_to_drop>, Option<result>, Option<mirrored_phm>)`.
 fn mutate_token_obj<R>(
-    v: Obj,
+    mut v: Obj,
     mirror_enode_map: bool,
     f: impl FnOnce(&mut EGraphSlot) -> R,
 ) -> (Obj, Option<Obj>, Option<R>, Option<Obj>) {
-    if let Some(tok) = token_class().get(&v) {
-        let (slot, pid) = (tok.slot as usize, tok.pool_id);
-        if v.is_exclusive() {
-            // Fast path (99.9% of calls): mutate in place with ZERO cloning!
-            let (res, phm) = POOL.with(|cell| {
-                let mut k = cell.borrow_mut();
-                let pool = k.get_mut().expect("live EGraphToken pool");
-                assert_eq!(
-                    pool.pool_id, pid,
-                    "EGraphToken used on wrong thread or after pool reset"
-                );
-                let eg = pool.slots[slot].as_mut().expect("live EGraphSlot");
-                let r = f(eg);
-                let phm = mirror_enode_map.then(|| materialize_enode_map(eg));
-                (r, phm)
-            });
-            (v, None, Some(res), phm)
-        } else {
-            // Copy-on-write split: drain any freed slots, clone flat `EGraphSlot`, mutate.
-            drain_deferred_frees();
-            let (new_slot, new_pid, pf, res, phm) = POOL.with(|cell| {
-                let mut k = cell.borrow_mut();
-                let pool = k.get_mut().expect("live EGraphToken pool");
-                assert_eq!(
-                    pool.pool_id, pid,
-                    "EGraphToken used on wrong thread or after pool reset"
-                );
-                let mut cloned = pool.slots[slot].as_ref().expect("live EGraphSlot").clone();
-                let r = f(&mut cloned);
-                let phm = mirror_enode_map.then(|| materialize_enode_map(&cloned));
-                let (ns, np, pf) = pool.alloc(cloned);
-                (ns, np, pf, r, phm)
-            });
-            (
-                token_class().wrap(EGraphToken {
-                    slot: new_slot,
-                    pool_id: new_pid,
-                    pending_frees: pf,
-                }),
-                Some(v),
-                Some(res),
-                phm,
-            )
-        }
+    let old = if egraph_class().get(&v).is_none() {
+        Some(std::mem::replace(&mut v, new_egraph_token()))
     } else {
-        ensure_cleanup_registered();
-        drain_deferred_frees();
-        let (new_slot, new_pid, pf, stale, res, phm) = POOL.with(|cell| {
-            let mut k = cell.borrow_mut();
-            let stale = k.get_mut().is_none().then(|| k.replace(EGraphPool::new()));
-            let pool = k.get_mut().expect("just initialized");
-            let mut fresh = EGraphSlot::new();
-            let r = f(&mut fresh);
-            let phm = mirror_enode_map.then(|| materialize_enode_map(&fresh));
-            let (s, p, pf) = pool.alloc(fresh);
-            (s, p, pf, stale, r, phm)
-        });
-        drop(stale);
-        (
-            token_class().wrap(EGraphToken {
-                slot: new_slot,
-                pool_id: new_pid,
-                pending_frees: pf,
-            }),
-            Some(v),
-            Some(res),
-            phm,
-        )
-    }
+        None
+    };
+    let eg = egraph_class().make_mut(&mut v).expect("live EGraphSlot");
+    let res = f(eg);
+    let phm = mirror_enode_map.then(|| materialize_enode_map(eg));
+    (v, old, Some(res), phm)
 }
 
 /// Runs `f` with an exclusive mutable borrow of `GoalM`'s `EGraphSlot`, performing O(1) in-place
-/// mutation when the `Goal` is uniquely owned and copy-on-write slot cloning on the first mutation
-/// after a branch/split (`!enode_map.is_exclusive()`). Lazily installs a fresh `EGraphToken` if
-/// `Goal` was created from `GoalState::default()`. While a user-registered `SolverExtension` is
-/// active (`EGraphToken` parked in `congr_table`), updates both the parked token and the
-/// materialized `enode_map`.
+/// mutation when the `Goal` is single-threaded and uniquely owned and copy-on-write cloning on the
+/// first mutation after a branch/split or cross-thread handoff. Lazily installs a fresh
+/// `EGraphSlot` if `Goal` was created from `GoalState::default()`. While a user-registered
+/// `SolverExtension` is active (`EGraphSlot` parked in `congr_table`), updates both the parked
+/// external and the materialized `enode_map`.
 pub(crate) fn with_egraph_mut<R>(
     g: &mut GoalM<'_>,
     f: impl FnOnce(&mut EGraphSlot) -> R,
 ) -> Option<R> {
     let parked_in_congr = g.with_state(|goal| {
         let gs = goal.to_goal_state();
-        token_class().get(gs.enode_map()).is_none() && token_class().get(gs.congr_table()).is_some()
+        egraph_class().get(gs.enode_map()).is_none()
+            && egraph_class().get(gs.congr_table()).is_some()
     });
     let mut dropped_old: Option<Obj> = None;
     let mut dropped_phm: Option<Obj> = None;
