@@ -12,7 +12,7 @@ pub(crate) fn number<const N: usize>(w: &[u8; N], i: usize) -> Option<(u64, usiz
     let (lo, hi) = words(w, i)?;
     // SAFETY: this build targets SSE4.1 (the `cfg` above), so the processor running it has it.
     let (v, n) = unsafe { digits16(lo, hi) };
-    accept(w, i, lo, v, n)
+    accept(w, i, v, n)
 }
 
 /// The sixteen bytes at `w[i..]` as two words, the first byte in the low byte of the first.
@@ -24,19 +24,24 @@ fn words<const N: usize>(w: &[u8; N], i: usize) -> Option<(u64, u64)> {
     Some((lo, hi))
 }
 
-/// `(v, n)` when the `n` digits at `w[i..]` (the first in the low byte of `lo`) are a JSON
-/// number [`number`] reads.
+/// `(v, n)` when the `n` digits at `w[i..]`, which write `v`, are a JSON number [`number`]
+/// reads: some digits, no leading zero, no 17th digit.
 #[cfg(all(target_arch = "x86_64", any(test, target_feature = "sse4.1")))]
 #[inline(always)]
-fn accept<const N: usize>(
-    w: &[u8; N],
-    i: usize,
-    lo: u64,
-    v: u64,
-    n: usize,
-) -> Option<(u64, usize)> {
-    let leading_zero = n > 1 && lo as u8 == b'0';
-    if n == 0 || leading_zero || (n == 16 && w.get(i + 16)?.is_ascii_digit()) {
+fn accept<const N: usize>(w: &[u8; N], i: usize, v: u64, n: usize) -> Option<(u64, usize)> {
+    // The least value `n` digits without a leading zero write: below it, the first digit is a
+    // zero (no digits at all reads as zero, below every bound).
+    const LEAST: [u64; 17] = {
+        let mut t = [0u64; 17];
+        t[0] = 1;
+        let mut k = 2;
+        while k <= 16 {
+            t[k] = 10u64.pow(k as u32 - 1);
+            k += 1;
+        }
+        t
+    };
+    if v < LEAST[n] || (n == 16 && w.get(i + 16)?.is_ascii_digit()) {
         return None;
     }
     Some((v, n))
@@ -99,7 +104,7 @@ mod tests {
         let (lo, hi) = super::words(w, i)?;
         // SAFETY: the processor has SSE4.1 (checked above).
         let (v, n) = unsafe { super::digits16(lo, hi) };
-        super::accept(w, i, lo, v, n)
+        super::accept(w, i, v, n)
     }
 
     /// spec 014 FR11: the SIMD read gives every number of 1 to 16 digits (each digit count, each
