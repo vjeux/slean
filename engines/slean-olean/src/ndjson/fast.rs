@@ -251,6 +251,33 @@ pub fn decl_line(line: &[u8]) -> Option<DRec> {
     })
 }
 
+/// Up to eight literal bytes as the word they make (the first in the low byte) and the mask of
+/// their bytes, for [`at`].
+const fn lit(b: &[u8]) -> (u64, u64) {
+    assert!(b.len() <= 8, "a word holds eight bytes");
+    let mut v = 0u64;
+    let mut k = 0;
+    while k < b.len() {
+        v |= (b[k] as u64) << (8 * k);
+        k += 1;
+    }
+    let mask = if b.len() == 8 {
+        u64::MAX
+    } else {
+        (1 << (8 * b.len())) - 1
+    };
+    (v, mask)
+}
+
+/// Whether the literal `l` ([`lit`]) is at `w[i..]`, compared a word at a time (a line read in a
+/// window keeps eight bytes after each of its literals' starts inside the window: a number has
+/// at most 16 digits).
+#[inline(always)]
+fn at<const N: usize>(w: &[u8; N], i: usize, l: (u64, u64)) -> Option<()> {
+    let x = u64::from_le_bytes(*w.get(i..)?.first_chunk::<8>()?);
+    (x & l.1 == l.0).then_some(())
+}
+
 /// Bytes [`binder_line`] reads at once: a binder line of four ids of up to 16 digits fits.
 const BINDER_WIN: usize = 160;
 
@@ -689,24 +716,18 @@ const APP_WIN: usize = 96;
 /// [`app_line`] on a window of [`APP_WIN`] bytes.
 #[inline(always)]
 fn app_window(w: &[u8; APP_WIN]) -> Option<(u64, u64, u64, usize)> {
-    if w[..14] != *b"{\"app\":{\"arg\":" {
-        return None;
-    }
+    // The 14-byte prefix as two overlapping words.
+    at(w, 0, lit(b"{\"app\":{"))?;
+    at(w, 6, lit(b":{\"arg\":"))?;
     let mut i = 14;
     let a = window_num(w, &mut i)?;
-    if w[i..i + 6] != *b",\"fn\":" {
-        return None;
-    }
+    at(w, i, lit(b",\"fn\":"))?;
     i += 6;
     let f = window_num(w, &mut i)?;
-    if w[i..i + 7] != *b"},\"ie\":" {
-        return None;
-    }
+    at(w, i, lit(b"},\"ie\":"))?;
     i += 7;
     let id = window_num(w, &mut i)?;
-    if w[i] != b'}' || w[i + 1] != b'\n' {
-        return None;
-    }
+    at(w, i, lit(b"}\n"))?;
     Some((id, f, a, i + 1))
 }
 
