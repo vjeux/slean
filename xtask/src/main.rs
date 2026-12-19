@@ -18,6 +18,7 @@ mod coverage;
 mod dead_code;
 mod edit_replay;
 mod elab_prof;
+mod elab_smoke;
 mod env_check;
 mod export_diff;
 mod externs;
@@ -148,6 +149,7 @@ fn usage() -> String {
         lake_precompile_check::USAGE,
         coverage::USAGE,
         dead_code::USAGE,
+        elab_smoke::USAGE,
         nightly::USAGE,
         specs::USAGE,
         sync_engines::USAGE,
@@ -234,6 +236,7 @@ fn main() {
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("coverage") => coverage::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
+        Some("elab-smoke") => elab_smoke::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("spec-check") => specs::run(args),
         Some("sync-engines") => sync_engines::run(args),

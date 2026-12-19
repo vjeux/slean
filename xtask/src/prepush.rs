@@ -602,11 +602,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     phases.start("build");
     // The lander type-checks (SLEAN_CHECK_ONLY, spec 004 FR19): agents' gates build and run the
     // tests, CI builds main; a union needs no code generation or linking.
-    let built = if incoming.is_some()
-        || sides.is_some()
-        || args.has("check-only")
-        || std::env::var_os("SLEAN_CHECK_ONLY").is_some()
-    {
+    let check_only = args.has("check-only") || std::env::var_os("SLEAN_CHECK_ONLY").is_some();
+    let built = if incoming.is_some() || sides.is_some() || check_only {
         cargo(&["check", "--workspace", "--all-targets"])
     } else {
         cargo(&["build", "--workspace", "--all-targets"])
@@ -615,6 +612,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .join()
         .map_err(|_| "pre-push: the checks beside the build panicked".to_string())??;
     built?;
+    // spec 004 DEC-12: the elaborator's fifteen-second smoke check when the commits touch its
+    // sources, not on the lander's type-check (which stays under 30 seconds) nor its retries.
+    phases.start("elab-smoke");
+    if !check_only && incoming.is_none() && sides.is_none() {
+        let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")])?;
+        let files: Vec<&str> = changed.lines().collect();
+        crate::elab_smoke::pre_push(&repo_root(), &files)?;
+    }
     phases.start("tests");
     if args.has("tests") && incoming.is_none() && sides.is_none() {
         let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
