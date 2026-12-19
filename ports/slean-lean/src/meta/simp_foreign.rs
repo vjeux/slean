@@ -171,12 +171,12 @@ impl Reentry {
 }
 
 /// The simproc `n`'s `proc` run by Lean on `e` (`SimprocEntry.try` without extra arguments: a
-/// `DSimproc`'s step as a `Step`, `DStep.toStep`), by [`call`] in the call's own context.
+/// `DSimproc`'s step as a `Step`, `DStep.toStep`), by [`call`] in the context `ctx`.
 pub(super) fn simproc(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     n: NameId,
     e: ExprId,
-    ctx: Option<slean_meta_arena::simp::CallCtx>,
+    ctx: slean_meta_arena::simp::CallCtx,
 ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
     let Some(proc) = seed(chk).procs.get(&n).cloned() else {
         return Ok(None);
@@ -186,7 +186,7 @@ pub(super) fn simproc(
     let Some(f) = proc.ctor().map(|c| c.field(0).clone()) else {
         return Ok(None);
     };
-    call(chk, &f, e, ctx, |chk, mctx, names, o| {
+    call(chk, &f, e, Some(ctx), |chk, mctx, names, o| {
         if dsimproc {
             decode_dstep(chk, mctx, names, o).map(dstep_to_step)
         } else {
@@ -376,7 +376,8 @@ fn call_with<T>(
         return Ok(None);
     };
     let e = slean_meta_arena::inst(chk, e);
-    if !leans_mvars_only(chk, e) {
+    let lean_mctx = re.meta_st.get().mctx().clone();
+    if !leans_mvars_only(chk, e, &lean_mctx) {
         return Ok(None);
     }
     let Some(mut locals) = Locals::of(chk, &re) else {
@@ -388,6 +389,14 @@ fn call_with<T>(
     let Some(eo) = encode(chk, Some(dec), e, &mut locals.memo) else {
         return Ok(None);
     };
+    // The proofs `withNewLemmas` added, as the closure's context names them.
+    let mut new_lemmas = Vec::new();
+    for &x in ctx.as_ref().map_or(&[][..], |c| &c.new_lemmas[..]) {
+        match encode(chk, Some(dec), x, &mut locals.memo) {
+            Some(x) => new_lemmas.push(x),
+            None => return Ok(None),
+        }
+    }
     let simp_ctx = match ctx {
         None => re.simp_ctx.clone(),
         Some(c) => {
@@ -416,7 +425,34 @@ fn call_with<T>(
     // whose own run throws it again. An interrupt, which it passes on, is kept for the code after:
     // the call is Meta's as well, and Meta's run meets it again (the cancellation token stays set).
     let out = re.run(&locals.meta_ctx, &simp_ctx, |sm| {
-        lean_obj::except::try_catch_runtime(sm, |sm| run(sm, eo).map(Some), |_, _| Ok(None))
+        lean_obj::except::try_catch_runtime(
+            sm,
+            |sm| {
+                if new_lemmas.is_empty() {
+                    return run(sm, eo).map(Some);
+                }
+                // `withNewLemmas xs`: each proof added to the theorems (`addTheorem (.fvar x) x`
+                // at the context's index configuration), `withSimpTheorems`.
+                use crate::simp::runtime::SimpOps as _;
+                let ctx = crate::core::rt::core_m::copy_of(sm.simp_ctx());
+                let mut s = ctx.simp_theorems().clone();
+                for x in &new_lemmas {
+                    let origin = lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(
+                        x.fvar_id().clone(),
+                    );
+                    s = crate::simp::simp_theorems::simp_theorems_array_add_theorem(
+                        sm.meta_m(),
+                        s,
+                        origin,
+                        x.clone(),
+                        ctx.index_config().clone(),
+                    )?;
+                }
+                let ctx = ctx.with_simp_theorems(s);
+                sm.with_simp_ctx(&ctx, |sm| run(sm, eo)).map(Some)
+            },
+            |_, _| Ok(None),
+        )
     });
     DEPTH.with(|d| d.set(d.get() - 1));
     IN_CLOSURE.with(|c| c.set(c.get() - 1));
@@ -586,12 +622,32 @@ fn known_mvars_unassigned(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
 ) -> bool {
-    chk.ctx.mvar_ids.clone().into_iter().all(|(m, id)| {
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    use slean_meta_arena::ArenaCtx as _;
+    let exprs = chk.ctx.mvar_ids.clone().into_iter().all(|(m, id)| {
         chk.ctx.arena.value(m).is_some()
             || crate::meta::imports::metavar_context_get_expr_assignment_core_q(mctx, &id)
                 .get()
                 .is_none()
-    })
+    });
+    // The question's universe metavariables the engine has not assigned, unassigned in Lean too.
+    let levels: Vec<slean_term::LevelId> = chk
+        .ctx
+        .mctx()
+        .all_lmvars()
+        .iter()
+        .map(|d| d.level)
+        .collect();
+    exprs
+        && levels.into_iter().all(|l| {
+            let TLevelView::MVar(n) = chk.st.level_view(l) else {
+                return true;
+            };
+            chk.ctx.arena.level_value(l).is_some() || {
+                let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
+                mctx.l_assignment().find(&id).is_none()
+            }
+        })
 }
 
 /// A closure's `Step`, its terms read in `mctx` with the engine's variables by their names.
@@ -780,19 +836,33 @@ fn with_locals(
 }
 
 /// Whether each metavariable of `e` is one Lean has, so that a closure may be handed it: one of
-/// the question's or one a closure made ([`import_mvars`]); none the engine made, and no universe
-/// metavariable. (Those the engine assigned are instantiated before.)
-fn leans_mvars_only(chk: &slean_meta_arena::Checker<'_, MetaCtx>, e: ExprId) -> bool {
-    mvars_all(chk, e, |chk, x| {
-        chk.ctx.mvar_ids.iter().any(|(t, _)| *t == x)
-    })
+/// the question's or one a closure made ([`import_mvars`]), and each universe metavariable one
+/// Lean's context `lean` declares; none the engine made. (Those the engine assigned are
+/// instantiated before.)
+fn leans_mvars_only(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    e: ExprId,
+    lean: &lean_types::lean::metavar_context::MetavarContext,
+) -> bool {
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    mvars_all(
+        chk,
+        e,
+        |chk, x| chk.ctx.mvar_ids.iter().any(|(t, _)| *t == x),
+        |chk, n| {
+            let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
+            lean.l_decls().find(&id).is_some()
+        },
+    )
 }
 
-/// Whether `ok` holds of each metavariable of `e`, `e` naming no universe metavariable.
+/// Whether `ok` holds of each metavariable of `e`, and `ok_level` of each universe metavariable
+/// (by name) of its sorts and constants' levels.
 fn mvars_all(
     chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
     mut ok: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx>, ExprId) -> bool,
+    mut ok_level: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx>, NameId) -> bool,
 ) -> bool {
     if !chk.st.expr(e).has_mvar() {
         return true;
@@ -815,11 +885,37 @@ fn mvars_all(
             }
             slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
             slean_term::ExprView::MData(_, y) | slean_term::ExprView::Proj(_, _, y) => todo.push(y),
-            // A universe metavariable (in a sort or a constant's levels).
+            slean_term::ExprView::Sort(l) => {
+                if !levels_all(chk, l, &mut ok_level) {
+                    return false;
+                }
+            }
+            slean_term::ExprView::Const(_, us) => {
+                let us = chk.st.levels(us).to_vec();
+                if !us.into_iter().all(|l| levels_all(chk, l, &mut ok_level)) {
+                    return false;
+                }
+            }
             _ => return false,
         }
     }
     true
+}
+
+/// Whether `ok` holds of each universe metavariable (by name) of `l`.
+fn levels_all(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    l: slean_term::LevelId,
+    ok: &mut impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx>, NameId) -> bool,
+) -> bool {
+    match chk.st.level_view(l) {
+        TLevelView::Zero | TLevelView::Param(_) => true,
+        TLevelView::Succ(a) => levels_all(chk, a, ok),
+        TLevelView::Max(a, b) | TLevelView::IMax(a, b) => {
+            levels_all(chk, a, ok) && levels_all(chk, b, ok)
+        }
+        TLevelView::MVar(n) => ok(chk, n),
+    }
 }
 
 /// Whether each metavariable of `e` (decoded from a closure's answer) is one the engine knows,
@@ -835,18 +931,51 @@ fn import_mvars(
     names: &FxHashMap<NameId, ExprId>,
     e: ExprId,
 ) -> bool {
+    use lean_types::lean::metavar_context::{LevelMetavarDeclApi as _, MetavarContextApi as _};
     use slean_meta_arena::ArenaCtx as _;
     let mut todo = vec![e];
     while let Some(x) = todo.pop() {
         let mut new = Vec::new();
-        let known = mvars_all(chk, x, |chk, m| {
-            if chk.ctx.mctx().decl(m).is_none() {
-                new.push(m);
-            }
-            true
-        });
+        let mut new_levels = Vec::new();
+        let known = mvars_all(
+            chk,
+            x,
+            |chk, m| {
+                if chk.ctx.mctx().decl(m).is_none() {
+                    new.push(m);
+                }
+                true
+            },
+            |_, n| {
+                new_levels.push(n);
+                true
+            },
+        );
         if !known {
             return false;
+        }
+        // A universe metavariable the closure made: declared to the engine as Lean's, at its
+        // depth in Lean's context.
+        for n in new_levels {
+            let level = chk.st.mk_level_mvar(n);
+            if chk.ctx.mctx().all_lmvars().iter().any(|d| d.level == level) {
+                continue;
+            }
+            let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
+            let Some(depth) = mctx
+                .l_decls()
+                .find(&id)
+                .map(|d| d.depth().to_u64().unwrap_or(0))
+            else {
+                return false;
+            };
+            chk.ctx.arena.add_level_decl(
+                slean_meta_arena::LMVarDecl {
+                    level,
+                    depth: depth as u32,
+                },
+                None,
+            );
         }
         for m in new {
             if chk.ctx.mctx().decl(m).is_some() {

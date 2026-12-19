@@ -946,7 +946,7 @@ impl SimpHost for MetaCtx {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
         e: ExprId,
-        ctx: Option<slean_meta_arena::simp::CallCtx>,
+        ctx: slean_meta_arena::simp::CallCtx,
     ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
         foreign::simproc(chk, n, e, ctx)
     }

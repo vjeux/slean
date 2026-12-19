@@ -232,14 +232,13 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     fn simp_is_irreducible(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
 
     /// The simproc `n`, one the engine does not implement, run by Lean on `e` (`SimprocEntry.try`
-    /// with its extra arguments removed) in the context `ctx` (`None`: the call's own, under
-    /// contextual hypotheses): its step, its effects left in Lean's state. `None`: the term or the
-    /// step cannot be handed over (the call declines).
+    /// with its extra arguments removed) in the context `ctx`: its step, its effects left in
+    /// Lean's state. `None`: the term or the step cannot be handed over (the call declines).
     fn simp_foreign_simproc(
         chk: &mut Checker<'_, Self>,
         n: NameId,
         e: ExprId,
-        ctx: Option<CallCtx>,
+        ctx: CallCtx,
     ) -> R<Option<Step>>;
 
     /// `ctx.simpTheorems.isErased (.decl n)`: whether a theorem set of the call erases `n`.
@@ -329,8 +328,9 @@ impl Res {
 }
 
 /// The `Simp.Context` a call into Lean sees where the engine has moved it: `parent?`
-/// (`withParent`), `dischargeDepth` (`withIncDischargeDepth`) and `inDSimp` (`withInDSimp`).
-#[derive(Clone, Copy, Debug)]
+/// (`withParent`), `dischargeDepth` (`withIncDischargeDepth`), `inDSimp` (`withInDSimp`) and the
+/// hypotheses `withNewLemmas` added to its theorems.
+#[derive(Clone, Debug)]
 pub struct CallCtx {
     /// `parent?`
     pub parent: Option<ExprId>,
@@ -338,6 +338,8 @@ pub struct CallCtx {
     pub discharge_depth: u32,
     /// `inDSimp`
     pub in_dsimp: bool,
+    /// The proofs `withNewLemmas` added (`addTheorem (.fvar x) x`), outermost first.
+    pub new_lemmas: std::rc::Rc<[ExprId]>,
 }
 
 /// `Simp.Step`: a pre or post step's answer (`.done` comes from simprocs and `simpUsingDecide`).
@@ -382,6 +384,8 @@ pub struct Simp {
     /// The theorems of the local hypotheses `simp +contextual` added (`withNewLemmas`) and their
     /// keys, in the order they were added; those of the binders the engine is under.
     local_thms: Vec<(Vec<crate::discr::Key>, SimpThm)>,
+    /// The proofs whose theorems are among [`Simp::local_thms`] (`withNewLemmas`' `xs`), in order.
+    local_hyps: Vec<ExprId>,
     /// Those theorems' paths in the first tree's `post` side.
     overlay: crate::discr::Overlay,
     /// The index of each local origin's variable's name in Meta's generator (none for a variable
@@ -411,15 +415,13 @@ pub struct Simp {
 impl Simp {
     /// The context a call of the methods sees ([`CallCtx`]). Under hypotheses `withNewLemmas`
     /// added it declines: the context's simp theorems would carry them.
-    fn call_ctx(&self, in_dsimp: bool) -> R<CallCtx> {
-        if !self.local_thms.is_empty() {
-            return decline("simp: the methods under contextual hypotheses");
-        }
-        Ok(CallCtx {
+    fn call_ctx(&self, in_dsimp: bool) -> CallCtx {
+        CallCtx {
             parent: self.parent,
             discharge_depth: self.discharge_depth,
             in_dsimp,
-        })
+            new_lemmas: self.local_hyps.as_slice().into(),
+        }
     }
 
     /// The index in Meta's name generator of the name of the variable whose theorem has the local
@@ -446,6 +448,7 @@ impl Simp {
             dsimp_cache: FxHashMap::default(),
             dsimp_work: Vec::new(),
             local_thms: Vec::new(),
+            local_hyps: Vec::new(),
             overlay: crate::discr::Overlay::default(),
             local_origins: Vec::new(),
 
@@ -878,7 +881,9 @@ fn with_new_lemmas<C: SimpHost, T>(
         let cache = std::mem::take(&mut s.cache);
         let order = std::mem::take(&mut s.cache_order);
         let saved = s.local_thms.len();
+        let saved_hyps = s.local_hyps.len();
         let r = add_local_theorems(chk, s, xs).and_then(|()| f(chk, s));
+        s.local_hyps.truncate(saved_hyps);
         if s.local_thms.len() != saved {
             s.local_thms.truncate(saved);
             s.overlay = crate::discr::Overlay::default();
@@ -906,6 +911,7 @@ fn add_local_theorems<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, xs: &
     for &x in xs {
         if is_proof(chk, x)? {
             contextual::add_theorems(chk, s, x)?;
+            s.local_hyps.push(x);
         }
     }
     Ok(())
@@ -1540,7 +1546,7 @@ fn dsimp_dpre_post<C: SimpHost>(
     post: bool,
 ) -> R<DStep> {
     if s.custom_methods {
-        let ctx = s.call_ctx(true)?;
+        let ctx = s.call_ctx(true);
         return handed(
             C::simp_methods_dstep(chk, post, e, ctx)?,
             "simp: the methods' dpre or dpost",
@@ -2974,7 +2980,7 @@ fn handed<T>(r: Option<T>, why: &'static str) -> R<T> {
 /// `simpUsingDecide`), other methods' `pre` run by Lean.
 fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     if s.custom_methods {
-        let ctx = s.call_ctx(false)?;
+        let ctx = s.call_ctx(false);
         return handed(
             C::simp_methods_step(chk, false, e, ctx)?,
             "simp: the methods' pre",
@@ -3020,7 +3026,7 @@ fn and_then<C: SimpHost>(
 /// `simpArith` and `simpUsingDecide`), other methods' `post` run by Lean.
 fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     if s.custom_methods {
-        let ctx = s.call_ctx(false)?;
+        let ctx = s.call_ctx(false);
         return handed(
             C::simp_methods_step(chk, true, e, ctx)?,
             "simp: the methods' post",
@@ -3414,12 +3420,8 @@ fn discharge_prime<C: SimpHost>(
     let r = if s.default_discharge {
         discharge_default(chk, s, ty)
     } else {
-        s.call_ctx(false).and_then(|ctx| {
-            handed(
-                C::simp_methods_discharge(chk, ty, ctx)?,
-                "simp: a custom discharger",
-            )
-        })
+        let ctx = s.call_ctx(false);
+        C::simp_methods_discharge(chk, ty, ctx).and_then(|r| handed(r, "simp: a custom discharger"))
     };
     s.discharge_depth -= 1;
     // `withPreservedCache`: the entries the discharger added go (an entry is inserted once: the
@@ -3469,7 +3471,7 @@ fn discharge_default<C: SimpHost>(
 ) -> R<Option<ExprId>> {
     let e = crate::simp_arith::cleanup_annotations(chk, e);
     if is_eqn_thm_hypothesis(chk, e) {
-        let ctx = s.call_ctx(false)?;
+        let ctx = s.call_ctx(false);
         match C::simp_discharge_eqn_thm_hypothesis(chk, e, ctx)? {
             Some(Some(p)) => return Ok(Some(p)),
             Some(None) => {}

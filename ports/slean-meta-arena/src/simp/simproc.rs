@@ -322,12 +322,24 @@ const IMPLEMENTED: &[&str] = &[
 /// Mathlib's `existsAndEq` (Mathlib/Tactic/Simproc/ExistsAndEq.lean) where it continues:
 /// `withAbstractMVars` on a term without metavariables, `existsAndEqCore`'s
 /// `lambdaBoundedTelescope p 1` (a variable `a` for the predicate's binder), and no equation
-/// `findEqPath` finds for `a`. One it finds declines (the rewrite's proof runs `substCore`), as
-/// does a term with metavariables (`abstractMVars`).
-fn exists_and_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let e = crate::inst(chk, e);
+/// `findEqPath` finds for `a`. Where it finds one (the rewrite's proof runs `substCore`), and on a
+/// term with metavariables (`abstractMVars`) or a `let` predicate, Lean's simproc runs, in the
+/// context `ctx`.
+fn exists_and_eq<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e0: ExprId,
+    ctx: super::CallCtx,
+) -> R<Step> {
+    const N: &str = "ExistsAndEq.existsAndEq";
+    let e = crate::inst(chk, e0);
     if chk.st.expr(e).has_mvar() {
-        return decline("simp: existsAndEq on a term with metavariables");
+        return lean_or_decline(
+            chk,
+            N,
+            e0,
+            ctx,
+            "simp: existsAndEq on a term with metavariables",
+        );
     }
     // `let_expr f@Exists α p := e`
     let e = crate::simp_arith::cleanup_annotations(chk, e);
@@ -337,31 +349,27 @@ fn exists_and_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let p = args[1];
     let (n, d, b, bi) = match chk.st.expr_view(p) {
         ExprView::Lam(n, d, b, bi) => (n, d, b, bi),
-        ExprView::Let(..) => return decline("simp: existsAndEq on a let"),
+        ExprView::Let(..) => return lean_or_decline(chk, N, e0, ctx, "simp: existsAndEq on a let"),
         _ => return Ok(Step::Continue(None)),
     };
     let open = chk.ctx.mctx().open_locals.len();
-    let r = (|| {
+    let found = (|| -> R<bool> {
         let a = super::open_binder(chk, n, d, bi)?;
         let body = chk.instantiate_body(b, a);
-        if find_eq_path(chk, a, body) {
-            return decline("simp: existsAndEq rewrites");
-        }
-        Ok(Step::Continue(None))
+        Ok(find_eq_path(chk, a, body))
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
-    r
+    if found? {
+        return lean_or_decline(chk, N, e0, ctx, "simp: existsAndEq rewrites");
+    }
+    Ok(Step::Continue(None))
 }
 
 /// Mathlib's `cancelIso` (Mathlib/Tactic/CategoryTheory/CancelIso.lean) on `f ≫ g` (`g`'s own
 /// `h ≫ k` taken apart): `tryCancelPair`'s first test, `withNewMCtxDepth (isDefEq z x)` on the
 /// objects, failing continues; where they match, Lean's simproc runs (its `push inv` normal
 /// forms, `Push.pushCore`).
-fn cancel_iso<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    ctx: Option<super::CallCtx>,
-) -> R<Step> {
+fn cancel_iso<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ctx: super::CallCtx) -> R<Step> {
     // `let_expr CategoryStruct.comp C instCat x y t f g := e`
     let Some(a) =
         crate::simp_arith::match_app_pure(chk, e, "CategoryTheory.CategoryStruct.comp", 7)
@@ -387,7 +395,7 @@ fn lean_or_decline<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     n: &'static str,
     e: ExprId,
-    ctx: Option<super::CallCtx>,
+    ctx: super::CallCtx,
     why: &'static str,
 ) -> R<Step> {
     let n = name(chk, n);
@@ -405,7 +413,7 @@ fn lean_or_decline<C: SimpHost>(
 fn norm_field_inv<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    ctx: Option<super::CallCtx>,
+    ctx: super::CallCtx,
 ) -> R<Step> {
     // `let_expr Inv.inv α _ a ← e`
     let Some(args) = crate::simp_arith::match_app_meta(chk, e, "Inv.inv", 3) else {
@@ -506,9 +514,9 @@ fn run<C: SimpHost>(
         "dreduceDIte" if in_dsimp => dreduce_ite(chk, s, e, true)?,
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
-        "ExistsAndEq.existsAndEq" => exists_and_eq(chk, e)?,
-        "cancelIso" => cancel_iso(chk, e, s.call_ctx(false).ok())?,
-        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e, s.call_ctx(false).ok())?,
+        "ExistsAndEq.existsAndEq" => exists_and_eq(chk, e, s.call_ctx(false))?,
+        "cancelIso" => cancel_iso(chk, e, s.call_ctx(false))?,
+        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e, s.call_ctx(false))?,
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
         "reduceCtorEq" => reduce_ctor_eq(chk, e)?,
@@ -641,7 +649,7 @@ fn run<C: SimpHost>(
         "Fin.reducePred" => fin_reduce_cast(chk, e, FinCast::Pred)?,
         "Lean.Meta.Grind.Arith.normNatCastNum" => norm_cast_num(chk, e, false)?,
         "Lean.Meta.Grind.Arith.normIntCastNum" => norm_cast_num(chk, e, true)?,
-        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e)?,
+        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e, s.call_ctx(false))?,
         "Lean.Meta.Grind.simpExists" => grind_simp_exists(chk, e)?,
         "Lean.Meta.Grind.pushNot" => grind_push_not(chk, e)?,
         "Lean.Meta.Grind.simpEq" => grind_simp_eq(chk, e)?,
@@ -655,7 +663,7 @@ fn run<C: SimpHost>(
             );
             // Lean runs it, in the context where the engine moved it (`dsimprocCore` runs only
             // a `DSimproc`, whose step has no proof).
-            let ctx = s.call_ctx(in_dsimp).ok();
+            let ctx = s.call_ctx(in_dsimp);
             if let Some(step) = C::simp_foreign_simproc(chk, n, e, ctx)? {
                 return Ok(step);
             }
@@ -2348,8 +2356,12 @@ fn forall_imp_and_candidate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) ->
     any && dep && is_app_of_arity(chk, body, "And", 2)
 }
 
-/// `Grind.simpForall` (`forallImpAnd?`'s splitting declined).
-fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+/// `Grind.simpForall` (`forallImpAnd?`'s splitting by Lean's simproc, in the context `ctx`).
+fn grind_simp_forall<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    ctx: super::CallCtx,
+) -> R<Step> {
     let ExprView::Pi(var, d, b, info) = chk.st.expr_view(e) else {
         return Ok(Step::Continue(None));
     };
@@ -2457,8 +2469,15 @@ fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
             }
         }
     }
+    // `forallImpAnd?`'s split, by Lean's simproc.
     if forall_imp_and_candidate(chk, e) {
-        return decline("simp: grind's forallImpAnd?");
+        return lean_or_decline(
+            chk,
+            "Lean.Meta.Grind.simpForall",
+            e,
+            ctx,
+            "simp: grind's forallImpAnd?",
+        );
     }
     Ok(Step::Continue(None))
 }
