@@ -35,6 +35,11 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// How many sessions were freed.
 static FREED: AtomicU64 = AtomicU64::new(0);
 
+/// Whether a session of this process is alive (made and not freed yet).
+pub fn running() -> bool {
+    NEXT_ID.load(Ordering::Relaxed) - 1 > FREED.load(Ordering::Relaxed)
+}
+
 /// spec 044 OQ2: how many sessions were made and how many freed (a session's cells go with it),
 /// and how many tasks carry a session: what a long-lived process keeps of the sessions it ran.
 pub fn census() -> (u64, u64, usize) {
@@ -695,6 +700,15 @@ mod tests {
         assert_eq!(r, Err(Ended::Panic("in the session".into())));
         assert_eq!(bound_session_id(), 0);
         assert_eq!(s.run(bound_session_id), Ok(s.id()));
+    }
+
+    /// spec 010 FR19, spec 044: a session alive is running, so the C library's heap is not trimmed
+    /// under the process's other sessions.
+    #[test]
+    fn a_live_session_is_running() {
+        let s = Session::new();
+        assert!(running());
+        drop(s);
     }
 
     /// spec 044 OQ2: a session's run is no batch elaboration, even in a process whose `lean_main`

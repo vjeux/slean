@@ -1148,8 +1148,16 @@ pub fn collect() -> bool {
 /// large blocks come from glibc, whose per-thread arenas keep what is freed into them. A warm Lake
 /// daemon on 166 CPUs held 870 MiB for 7 MiB live, in 191 arenas (perf-sat's census), after this
 /// heap had stayed flat. Called once per `task::collect_all` (a long-lived process between
-/// requests); a no-op without glibc.
+/// requests); a no-op without glibc. Not while a session of the process is alive (spec 010 FR19,
+/// spec 044): a trim walks every arena under its lock and gives the pages back with `madvise`,
+/// which interrupts every processor running another of the process's threads, and the next
+/// sessions fault the same pages in again (a worker running 48 sessions trimmed after each one's
+/// import: 19.2M minor faults and 47.7 s for 124 Mathlib modules; untrimmed, 9.1M and 35.9 s, and
+/// a lower peak).
 pub fn trim_system_heap() {
+    if crate::session::running() {
+        return;
+    }
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: `malloc_trim` takes each arena's lock itself and gives back only free memory: any
     // thread may call it at any time, as glibc documents.
