@@ -595,10 +595,26 @@ pub fn save_impure_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironmen
 /// `Decl.saveBase`, `Decl.saveMono` or `Decl.saveImpure` by `phase`: `modifyEnv (save*DeclCore ·
 /// decl)`.
 fn decl_save_at(m: &mut CoreM<'_>, phase: Phase, decl: Decl) -> CoreResult<Obj> {
-    use crate::core::rt::core_m::CoreOps as _;
-    record_save(phase, &decl);
-    m.modify_env(|env| save_core(phase, env, decl));
+    save_normalized(m, phase, decl)?;
     Ok(Obj::boxed(0))
+}
+
+/// spec 001 DEC-9: `decl` saved in `phase`'s extension with its free variables numbered from the
+/// start (`normalizeFVarIds`), whatever the name generator's state: the saved declaration, as
+/// `Pass.saveBase`/`saveMono`/`saveImpure` save theirs. Lean saves the declarations of
+/// `extractClosed`, `reduceArity`, `toMono` and `specialize` with the fresh ids they were made
+/// with, which follow everything the module's elaboration drew from the generator before: slean
+/// draws a different number of them from run to run (caches, parallel realizations), and two
+/// cold builds of Mathlib.Data.Matrix.Basic wrote `.olean.private` files differing in those ids
+/// alone (`Lean.Compiler.LCNF.monoExt`'s `_uniq.1018139.373` against `_uniq.1018135.373`): 13
+/// of 40 modules' pack content ids differed between two cold builds of one toolchain.
+pub(crate) fn save_normalized(m: &mut CoreM<'_>, phase: Phase, decl: Decl) -> CoreResult<Decl> {
+    use crate::core::rt::core_m::CoreOps as _;
+    let pu = crate::compiler::lcnf::compiler_m_ports::phase_to_purity(phase);
+    let decl = crate::compiler::lcnf::internalize::normalize_fvar_ids(m, pu, decl)?;
+    record_save(phase, &decl);
+    m.modify_env(|env| save_core(phase, env, decl.clone()));
+    Ok(decl)
 }
 
 /// `Decl.saveBase decl`
