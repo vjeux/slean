@@ -131,8 +131,9 @@ static TASK_MANAGER: AtomicPtr<TaskManager> = AtomicPtr::new(null_mut());
 static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
 /// spec 010 FR16: gives back what the heaps of the calling thread and of every standard task manager
-/// worker no longer use (`alloc::collect`): this thread at once, each idle worker as it wakes, and
-/// each busy one between its tasks. For a long-lived process between requests (a build daemon
+/// worker no longer use (`alloc::collect_all_free`: with FR18, every free page's memory now, not
+/// after the purge delay): this thread at once, each idle worker as it wakes, and each busy one
+/// between its tasks. For a long-lived process between requests (a build daemon
 /// after a reply): its workers collect by themselves only after 100 ms without tasks, which
 /// back-to-back requests may never give them.
 ///
@@ -141,7 +142,7 @@ static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::Atom
 /// every arena under its lock.
 pub fn collect_all() {
     run_idle_hooks();
-    crate::alloc::collect();
+    crate::alloc::collect_all_free();
     COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
     if let Some(m) = tm() {
         let mut lock = Lock::new(&m.mutex);
@@ -521,7 +522,8 @@ impl TaskManager {
                     collect_epoch = epoch;
                     lock.unlock();
                     run_idle_hooks();
-                    let pending = crate::alloc::collect();
+                    // (`collect_all`: every free page's memory goes back now)
+                    let pending = crate::alloc::collect_all_free();
                     collected = std::time::Instant::now();
                     lock.lock();
                     collect_in = pending.then_some(purge_after);
