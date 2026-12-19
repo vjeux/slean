@@ -23,8 +23,8 @@ engines/slean-ir/src/interp.rs	Abi	Send	no-lean-object	the runtime's entry point
 engines/slean-ir/src/interp.rs	Abi	Sync	no-lean-object	the runtime's entry points: code addresses
 engines/slean-ir/src/interp.rs	Native	Send	no-lean-object	a native function's code address
 engines/slean-ir/src/interp.rs	Native	Sync	no-lean-object	a native function's code address
-engines/slean-ir/src/jit/mod.rs	Jit	Send	TODO	
-engines/slean-ir/src/jit/mod.rs	Backend	Send	TODO	
+engines/slean-ir/src/jit/mod.rs	Jit	Send	no-lean-object	the Cranelift compiler's state, used by one thread at a time, and a pointer to its immutable handle (a SharedEnv and the values of constants, persistent or marked multi-threaded)
+engines/slean-ir/src/jit/mod.rs	Backend	Send	no-lean-object	a kept Cranelift module (code memory) and a pointer to its immutable handle (a SharedEnv and the values of constants, persistent or marked multi-threaded)
 engines/slean-rt-core/src/alloc.rs	SyncCell	Sync	no-lean-object	the allocator's own state, each field's access documented at its use
 engines/slean-rt-core/src/init.rs	SendPtr	Send	runtime	lean_run_main's function, argv and result, handed to the one thread that runs main and joined
 engines/slean-rt-core/src/startup.rs	SendPtr	Send	runtime	lean_main's argv pointers and shell options, handed to the one thread that runs the shell
@@ -39,10 +39,6 @@ engines/slean-term/src/chunked.rs	Chunked	Sync	no-lean-object	arena rows of Copy
 engines/slean-term/src/local.rs	Local	Send	no-lean-object	an arena overlay: rows of plain data
 engines/slean-term/src/store.rs	Data	Send	no-lean-object	an arena's frozen rows: plain data
 engines/slean-term/src/store.rs	Data	Sync	no-lean-object	an arena's frozen rows: plain data, read only
-ports/slean-ir-capi/src/lib.rs	Held	Send	TODO	
-ports/slean-ir-capi/src/lib.rs	Held	Sync	TODO	
-ports/slean-ir-capi/src/lib.rs	LeanEnv	Send	TODO	
-ports/slean-ir-capi/src/lib.rs	LeanEnv	Sync	TODO	
 ports/slean-leanobj/src/statics.rs	SyncPtr	Sync	static-object	a pointer to a persistent object in static memory, or a scalar
 ports/slean-leanobj/src/statics.rs	StaticClosure	Sync	static-object	a closure object in static memory, laid out as Lean's compiled C: count 0, never written
 ports/slean-leanobj/src/statics.rs	ObjOnce	Sync	static-object	a closed term computed once (lean_obj_once serializes it), then persistent

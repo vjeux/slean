@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, Once};
 
 use slean_ir::abi::{self, Obj};
 use slean_ir::code::{Code, FnId, intern, name_of};
-use slean_ir::interp::Env;
+use slean_ir::interp::{Env, SharedEnv};
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
 use slean_ir::types::{
@@ -80,7 +80,7 @@ impl Env for Decls {
     fn closure_ctx(&self) -> (Obj, Obj) {
         (abi::lean_box(0), abi::lean_box(0))
     }
-    fn shared(&self) -> Option<Arc<dyn Env>> {
+    fn shared(&self) -> Option<Arc<SharedEnv>> {
         SHARED_COPIES.fetch_add(1, Ordering::Relaxed);
         Some(Arc::new(Decls {
             decls: self.decls.clone(),

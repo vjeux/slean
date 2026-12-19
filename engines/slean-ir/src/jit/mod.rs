@@ -27,7 +27,7 @@ use cranelift_module::{FuncId, Linkage, Module, default_libcall_names};
 
 use crate::abi::{self, Obj};
 use crate::code::{FnId, intern, name_of};
-use crate::interp::{self, Env};
+use crate::interp::{self, Env, SharedEnv};
 use crate::name::{Name, mangled_boxed_name};
 use crate::types::*;
 
@@ -41,7 +41,9 @@ pub mod shim;
 mod stack_alloc;
 
 /// What the compiler needs to know about the declarations it compiles and calls.
-pub trait JitEnv: Env {
+/// spec 003 FR21: `Send + Sync`: compiled batches and their compile threads keep it, so an
+/// environment over a thread's objects is no `JitEnv` (a shared copy of it is: [`Env::shared`]).
+pub trait JitEnv: Env + Send + Sync {
     /// The IR declaration of `f`.
     fn decl(&self, f: &Name) -> Option<Arc<Decl>>;
 
@@ -550,13 +552,13 @@ mod rt {
     /// the process and runs in every session, so it keeps no session's environment alive, and its
     /// calls back into the interpreter use the calling session's ([`interp::session_env`]).
     pub enum HandleEnv {
-        Held(Arc<dyn Env>),
-        Referenced(std::sync::Weak<dyn Env>),
+        Held(Arc<SharedEnv>),
+        Referenced(std::sync::Weak<SharedEnv>),
     }
 
     impl HandleEnv {
         /// The handle's environment for `env`, compiled code's in this process.
-        pub fn of(env: Arc<dyn Env>) -> HandleEnv {
+        pub fn of(env: Arc<SharedEnv>) -> HandleEnv {
             if abi::session_hooks().is_some() {
                 HandleEnv::Referenced(Arc::downgrade(&env))
             } else {
@@ -567,7 +569,7 @@ mod rt {
 
     /// The environment compiled code with handle `h` calls back into the interpreter with, when
     /// no interpreter is active on the thread: the bound session's, else the compiling one's.
-    unsafe fn env(h: *const Handle) -> Arc<dyn Env> {
+    unsafe fn env(h: *const Handle) -> Arc<SharedEnv> {
         // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
         match unsafe { &(*h).env } {
             HandleEnv::Held(env) => env.clone(),
@@ -1129,7 +1131,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
 }
 
 impl Jit {
-    pub fn new(env: Arc<dyn JitEnv>, interp_env: Arc<dyn Env>) -> Result<Jit, String> {
+    pub fn new(env: Arc<dyn JitEnv>, interp_env: Arc<SharedEnv>) -> Result<Jit, String> {
         Jit::new_tier(env, interp_env, false)
     }
 
@@ -1138,7 +1140,7 @@ impl Jit {
     /// thoroughly once one ran [`tier2_runs`] times.
     pub fn new_tier(
         env: Arc<dyn JitEnv>,
-        interp_env: Arc<dyn Env>,
+        interp_env: Arc<SharedEnv>,
         quick: bool,
     ) -> Result<Jit, String> {
         let isa = jit_isa(quick)?;

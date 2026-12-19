@@ -249,7 +249,12 @@ pub type KnownCodes = crate::code::FxMap<FnId, (Arc<Code>, bool)>;
 /// functions through `@[export]`s). For heartbeat parity with Lean, an environment over Lean
 /// objects answers each query by calling Lean exactly when `ir_interpreter.cpp` does: what Lean
 /// allocates counts in heartbeats.
-pub trait Env: Send + Sync {
+///
+/// spec 003 FR21: an environment is not `Send` or `Sync` as such: one over the objects of the
+/// thread that made it (borrowed for a call, or held with counts that are not atomic) stays on
+/// that thread. What another thread may use is a [`SharedEnv`] ([`Env::shared`]), which the
+/// compiler checks: handing a thread's environment to another one does not compile.
+pub trait Env {
     /// The code of `f` (`findInterpDecl`); `None` if `f` is unknown. Called once per
     /// interpreter and function, as `get_decl` in `lookup_symbol`.
     fn code(&self, f: FnId) -> Option<Arc<Code>>;
@@ -355,19 +360,24 @@ pub trait Env: Send + Sync {
     }
 
     /// A copy of this environment holding references to the objects it reads, for an
-    /// interpreter kept past the call that made it ([`with_interpreter`]); `None` when this one
-    /// already keeps them alive (a registered environment).
+    /// interpreter kept past the call that made it ([`with_interpreter`]) on the same thread;
+    /// `None` when this one already keeps them alive (a registered environment).
     fn owned(&self) -> Option<Arc<dyn Env>> {
         None
     }
 
-    /// [`Env::owned`] with the objects it reads marked multi-threaded (atomic counts), for a copy
-    /// other threads use ([`session_env`]: compiled code's calls back into the interpreter on a
-    /// task's thread): `None` when this one keeps no object of the thread that made it.
-    fn shared(&self) -> Option<Arc<dyn Env>> {
+    /// This environment for any thread: [`Env::owned`] with the objects it reads marked
+    /// multi-threaded (atomic counts), for compiled code (which any thread runs) and the copy
+    /// other threads of a session use ([`session_env`]: compiled code's calls back into the
+    /// interpreter on a task's thread). `None` when it cannot be shared.
+    fn shared(&self) -> Option<Arc<SharedEnv>> {
         None
     }
 }
+
+/// spec 003 FR21: an environment any thread may use: one holding no object of a thread, or holding
+/// them marked multi-threaded (lean-obj's `Shared`).
+pub type SharedEnv = dyn Env + Send + Sync;
 
 /// Whether module `m` is one of the libraries stock Lean's `lean` links natively (its
 /// libleanshared): Init, Std or Lean.
@@ -827,14 +837,14 @@ pub fn forget_session(session: u64) {
 /// compiled code calling back into the interpreter on a thread with none active (a task's): the
 /// calling session's, not the environment of the session that compiled the code (which may be in
 /// use on another thread, or gone).
-fn session_envs() -> &'static RwLock<FxMap<u64, Arc<dyn Env>>> {
-    static C: OnceLock<RwLock<FxMap<u64, Arc<dyn Env>>>> = OnceLock::new();
+fn session_envs() -> &'static RwLock<FxMap<u64, Arc<SharedEnv>>> {
+    static C: OnceLock<RwLock<FxMap<u64, Arc<SharedEnv>>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
 /// The environment the bound session's interpreter last ran on at top level ([`session_envs`]),
 /// `None` outside any session.
-pub fn session_env() -> Option<Arc<dyn Env>> {
+pub fn session_env() -> Option<Arc<SharedEnv>> {
     let s = abi::session_id();
     if s == 0 {
         return None;
@@ -863,9 +873,11 @@ fn note_session_env(s: u64, env: &Arc<dyn Env>) {
         return;
     }
     // Other threads of the session take references to its objects (spec 044 FR27): their counts
-    // must be atomic, or two threads updating one at once lose updates and free it early.
-    let shared = env.shared().unwrap_or_else(|| env.clone());
-    session_envs().write().unwrap().insert(s, shared);
+    // must be atomic, or two threads updating one at once lose updates and free it early (spec 003
+    // FR21: only a `SharedEnv` goes in the map).
+    if let Some(shared) = env.shared() {
+        session_envs().write().unwrap().insert(s, shared);
+    }
 }
 
 /// spec 044 OQ1: the values of constants compiled code read in a process running sessions, by
@@ -2375,14 +2387,14 @@ pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
 // --- Finding the environment of a stub closure ---
 
 /// Environments whose stub closures refer to them by index (environments loaded from files).
-fn env_registry() -> &'static RwLock<Vec<Arc<dyn Env>>> {
-    static R: OnceLock<RwLock<Vec<Arc<dyn Env>>>> = OnceLock::new();
+fn env_registry() -> &'static RwLock<Vec<Arc<SharedEnv>>> {
+    static R: OnceLock<RwLock<Vec<Arc<SharedEnv>>>> = OnceLock::new();
     R.get_or_init(Default::default)
 }
 
 /// Registers an environment for the rest of the process; its closure context is
 /// `(box(i), box(0))` with the returned `i`.
-pub fn register_env(env: Arc<dyn Env>) -> usize {
+pub fn register_env(env: Arc<SharedEnv>) -> usize {
     let mut r = env_registry().write().unwrap();
     r.push(env);
     r.len() - 1

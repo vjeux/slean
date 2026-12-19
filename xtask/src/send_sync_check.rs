@@ -7,8 +7,9 @@
 //! - `core`: `lean-obj`'s `Shared`/`Persistent`, the types every other one uses;
 //! - `static-object`: a persistent object in static memory, laid out as Lean's compiled C lays
 //!   its closed terms (count 0, never written), or a pointer to one;
-//! - `no-lean-object`: holds no Lean object (code addresses, the allocator's own memory, a C
-//!   library's handles, arena rows);
+//! - `no-lean-object`: holds no Lean object of one thread's (code addresses, the allocator's own
+//!   memory, a C library's handles, arena rows, or Lean values already typed `Shared`,
+//!   `Persistent` or `SharedEnv`);
 //! - `runtime`: the runtime's own task and thread machinery, below the object API;
 //! - `TODO`: holds counted Lean objects, still to move onto `Shared`/`Persistent` (FR21's list,
 //!   which only shrinks).
