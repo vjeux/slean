@@ -318,7 +318,7 @@ fn smart_unfolding_match_alt_q(e: &Expr) -> Option<Expr> {
 fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
     // the environment and the name borrowed (kernel-perf's borrowed `isAuxRecursor`)
     m.with_env_ref(|env| {
-        let header = env_header(env);
+        let header = crate::env::environment::header_ref(env).as_obj();
         let slot = ((n.as_obj().addr() >> 4) as usize) & (AUX_DEF_SLOTS - 1);
         let known = AUX_DEF.with(|c| {
             let mut c = c.borrow_mut();
@@ -363,14 +363,6 @@ impl Default for AuxDefMemo {
 
 const AUX_DEF: crate::session::Field<std::cell::RefCell<AuxDefMemo>> =
     crate::session::Field(|s| &s.whnf.aux_def);
-
-/// The environment's header (the imports it was built from), as an object.
-fn env_header(env: &lean_types::lean::environment::LeanEnvironment) -> lean_obj::Obj {
-    use lean_types::lean::environment::{
-        KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
-    };
-    env.base().private().header().as_obj().clone()
-}
 
 /// `getConstInfo? declName ignoreTransparency`.
 fn get_const_info_q(m: &mut MetaM<'_>, n: &Name, ignore: bool) -> MetaResult<Option<ConstantInfo>> {
