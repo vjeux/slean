@@ -344,8 +344,44 @@ pub fn decline<T>(why: &'static str) -> R<T> {
     }))
 }
 
-/// The constants the `Nat` offset and literal reductions look at, by name ([`ArenaCtx::nat_heads`]).
-pub type NatHeads = std::rc::Rc<FxHashMap<NameId, &'static str>>;
+/// The constants the `Nat` offset and literal reductions look at, by name ([`ArenaCtx::nat_heads`]),
+/// fronted by a 128-bit Bloom filter so non-`Nat` constants reject in 2 instructions without
+/// touching the hash table.
+#[derive(Clone)]
+pub struct NatHeads {
+    bloom: u128,
+    map: std::rc::Rc<FxHashMap<NameId, &'static str>>,
+}
+
+impl NatHeads {
+    /// Builds a Bloom-filtered lookup table from `(NameId, &'static str)` entries.
+    pub fn from_entries(entries: impl IntoIterator<Item = (NameId, &'static str)>) -> Self {
+        let mut bloom = 0u128;
+        let mut map = FxHashMap::default();
+        for (id, name) in entries {
+            bloom |= Self::bit(id);
+            map.insert(id, name);
+        }
+        Self {
+            bloom,
+            map: std::rc::Rc::new(map),
+        }
+    }
+
+    #[inline]
+    fn bit(id: NameId) -> u128 {
+        1u128 << ((id.0.wrapping_mul(0x9e37_79b9) >> 25) & 127)
+    }
+
+    /// Looks up `id` in the `Nat` head table (`None` for 80%+ of non-`Nat` names without hashing).
+    #[inline]
+    pub fn get(&self, id: NameId) -> Option<&'static str> {
+        if (self.bloom & Self::bit(id)) == 0 {
+            return None;
+        }
+        self.map.get(&id).copied()
+    }
+}
 
 /// The bit of a checker's own free variable's code in a local context ([`MVarDecl::lctx`]).
 pub const LOCAL_FVAR: u32 = 1 << 30;
@@ -1961,8 +1997,24 @@ pub trait ArenaCtx: ReduceCtx {
         None
     }
 
+    /// Direct in-place lookup into [`ArenaCtx::nat_heads`] without cloning the table: returns
+    /// `Some(hit)` when the table is already populated on this overlay, `None` if uninitialized.
+    fn lookup_nat_head(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Option<&'static str>> {
+        Self::nat_heads(chk).map(|h| h.get(c))
+    }
+
     /// Keeps [`ArenaCtx::nat_heads`] for the questions after this one.
     fn set_nat_heads(_chk: &mut Checker<'_, Self>, _heads: NatHeads) {}
+
+    /// Direct constructor and field names (in constructor parameter order) for a flat,
+    /// non-inherited structure with a non-private constructor (`ElabTerm::StructInst`). Returns
+    /// `None` if `struct_name` is not such a structure so the elaborator declines cleanly.
+    fn struct_direct_fields(
+        _chk: &mut Checker<'_, Self>,
+        _struct_name: NameId,
+    ) -> Option<(NameId, Vec<NameId>)> {
+        None
+    }
 
     /// Records a `getFunInfoNArgs` result for a closed function ([`ArenaCtx::fun_info_memo`]).
     fn fun_info_memo_insert(

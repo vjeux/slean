@@ -143,6 +143,15 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
+    /// Flat structure instance `{ f₁ := e₁, …, fₙ := eₙ [: T] }` without `with` sources or `..`.
+    StructInst {
+        /// Supplied `(field_name, value_term)` pairs (unique field names).
+        fields: Vec<(NameId, ElabTerm)>,
+        /// Optional trailing `: T` type annotation inside the braces.
+        explicit_ty: Option<Box<ElabTerm>>,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
     /// Binary operator `binop% f lhs rhs` (homogeneous fast path; heterogeneous coercions decline).
     BinOp {
         /// Operator function (e.g., `HAdd.hAdd`, `HMul.hMul`).
@@ -508,6 +517,7 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
         | ElabTerm::TypeAscription { info_idx, .. }
         | ElabTerm::Arrow { info_idx, .. }
         | ElabTerm::AnonymousCtor { info_idx, .. }
+        | ElabTerm::StructInst { info_idx, .. }
         | ElabTerm::BinOp { info_idx, .. }
         | ElabTerm::BinRel { info_idx, .. }
         | ElabTerm::UnOp { info_idx, .. } => *info_idx,
@@ -666,6 +676,50 @@ fn elab_term_inner<C: ArenaCtx>(
             };
             let ctor = elab_const_head(chk, ctor_name, None)?;
             elab_app_args(chk, es, ctor, args, Some(et), false, *info_idx)
+        }
+        ElabTerm::StructInst {
+            fields,
+            explicit_ty,
+            info_idx,
+        } => {
+            let et = if let Some(ty_term) = explicit_ty {
+                let ty_expr = elab_term_go(chk, es, ty_term, None)?;
+                if let Some(outer_et) = expected_ty {
+                    let outer_inst = inst(chk, outer_et);
+                    let ty_inst = inst(chk, ty_expr);
+                    if !defeq::is_def_eq(chk, outer_inst, ty_inst)? {
+                        return decline("elab_struct_inst: explicit type annotation mismatch");
+                    }
+                }
+                ty_expr
+            } else {
+                let Some(et) = expected_ty else {
+                    return decline("elab_struct_inst: no expected type");
+                };
+                et
+            };
+            let et_i = inst(chk, et);
+            let et_whnf = chk.whnf(et_i)?;
+            let head = app_head(chk, et_whnf);
+            let ExprView::Const(struct_name, _) = chk.st.expr_view(head) else {
+                return decline("elab_struct_inst: expected type head is not a constant");
+            };
+            let Some((ctor_name, direct_fields)) = C::struct_direct_fields(chk, struct_name) else {
+                return decline("elab_struct_inst: not a flat non-inherited structure");
+            };
+            if fields.len() != direct_fields.len() {
+                return decline("elab_struct_inst: missing or extra fields");
+            }
+            // Reorder supplied fields to match the constructor's exact parameter order.
+            let mut order: Vec<usize> = Vec::with_capacity(direct_fields.len());
+            for &fname in &direct_fields {
+                let Some(pos) = fields.iter().position(|(n, _)| *n == fname) else {
+                    return decline("elab_struct_inst: required field not supplied");
+                };
+                order.push(pos);
+            }
+            let ctor = elab_const_head(chk, ctor_name, None)?;
+            elab_struct_ctor_args(chk, es, ctor, fields, &order, et, *info_idx)
         }
         ElabTerm::BinOp {
             f,
@@ -1144,6 +1198,157 @@ fn elab_app_head<C: ArenaCtx>(
         }
         other => elab_term_go(chk, es, other, None),
     }
+}
+
+fn elab_struct_ctor_args<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    ctor: ExprId,
+    fields: &[(NameId, ElabTerm)],
+    order: &[usize],
+    expected_ty: ExprId,
+    ref_slot: u32,
+) -> R<ExprId> {
+    // Pass ordered field arguments by reference using `elab_app_args_ordered` (zero cloning of
+    // `ElabTerm` trees): reuse `elab_app_args_core` directly when already in constructor order.
+    let in_order = order.iter().enumerate().all(|(i, &p)| i == p);
+    if in_order && order.is_empty() {
+        return elab_app_args(chk, es, ctor, &[], Some(expected_ty), false, ref_slot);
+    }
+    let ordered: Vec<&ElabTerm> = order.iter().map(|&p| &fields[p].1).collect();
+    elab_app_args_refs(chk, es, ctor, &ordered, expected_ty, ref_slot)
+}
+
+/// Elaborates a constructor application against `expected_ty` from borrowed argument references
+/// (used by `ElabTerm::StructInst` so field terms can be reordered without cloning).
+fn elab_app_args_refs<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    mut f: ExprId,
+    args: &[&ElabTerm],
+    expected_ty: ExprId,
+    ref_slot: u32,
+) -> R<ExprId> {
+    let ft = infer::infer_type(chk, f)?;
+    let mut f_type = inst(chk, ft);
+    let inst_mark = es.inst_mvars.len();
+    let mut arg_idx = 0usize;
+    let mut propagated = false;
+    let cur_lctx = chk.ctx.mctx().current_lctx();
+    let mut implicits = Vec::new();
+
+    loop {
+        f_type = inst(chk, f_type);
+        if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
+            if arg_idx < args.len() {
+                try_synthesize_inst_mvars(chk, es, inst_mark)?;
+                let ft_i = inst(chk, f_type);
+                f_type = chk.whnf(ft_i)?;
+                if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
+                    return decline("elab_struct_inst: non-function constructor type");
+                }
+            } else {
+                break;
+            }
+        }
+        let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type) else {
+            unreachable!("checked Pi above");
+        };
+        let (dom_unwrapped, is_opt_or_auto) = unwrap_opt_or_auto_param(chk, &es.names, dom);
+        match bi {
+            BinderInfo::Implicit => {
+                if is_opt_or_auto {
+                    return decline("elab_struct_inst: implicit autoParam/optParam");
+                }
+                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                    &mut chk.st,
+                    dom,
+                    MVarKind::Natural,
+                    cur_lctx.clone(),
+                    0,
+                );
+                implicits.push(m);
+                f = chk.st.mk_app(f, m);
+                note_arg(chk, es, m, bname);
+                f_type = chk.instantiate_body(body, m);
+            }
+            BinderInfo::InstImplicit => {
+                if is_opt_or_auto {
+                    return decline("elab_struct_inst: inst-implicit autoParam/optParam");
+                }
+                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                    &mut chk.st,
+                    dom,
+                    MVarKind::Synthetic,
+                    cur_lctx.clone(),
+                    0,
+                );
+                chk.ctx.mctx_mut().mark_instance_typed(m);
+                es.inst_mvars.push(m);
+                f = chk.st.mk_app(f, m);
+                note_arg(chk, es, m, bname);
+                f_type = chk.instantiate_body(body, m);
+            }
+            BinderInfo::StrictImplicit => {
+                if arg_idx >= args.len() {
+                    break;
+                }
+                if is_opt_or_auto {
+                    return decline("elab_struct_inst: strict-implicit autoParam/optParam");
+                }
+                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                    &mut chk.st,
+                    dom,
+                    MVarKind::Natural,
+                    cur_lctx.clone(),
+                    0,
+                );
+                implicits.push(m);
+                f = chk.st.mk_app(f, m);
+                note_arg(chk, es, m, bname);
+                f_type = chk.instantiate_body(body, m);
+            }
+            BinderInfo::Default => {
+                if arg_idx >= args.len() {
+                    if is_opt_or_auto || f_type_has_opt_auto_params(chk, &es.names, f_type) {
+                        return decline("elab_struct_inst: omitted autoParam/optParam");
+                    }
+                    break;
+                }
+                if !propagated {
+                    if propagate_expected_type(
+                        chk,
+                        f_type,
+                        args.len() - arg_idx,
+                        &[],
+                        0,
+                        false,
+                        expected_ty,
+                    )? {
+                        propagated = true;
+                    }
+                }
+                let dom_inst = inst(chk, dom_unwrapped);
+                let arg_expr = elab_term_go(chk, es, args[arg_idx], Some(dom_inst))?;
+                let arg_ty = infer::infer_type(chk, arg_expr)?;
+                if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
+                    return decline("elab_struct_inst: field type mismatch or coercion");
+                }
+                f = chk.st.mk_app(f, arg_expr);
+                note_arg(chk, es, arg_expr, bname);
+                f_type = chk.instantiate_body(body, arg_expr);
+                arg_idx += 1;
+            }
+        }
+    }
+    register_implicits(es, implicits, ref_slot, f);
+    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+    let f_ty = inst(chk, f_type);
+    let et_inst = inst(chk, expected_ty);
+    if !defeq::is_def_eq(chk, et_inst, f_ty)? {
+        return decline("elab_struct_inst: resulting type mismatch");
+    }
+    Ok(f)
 }
 
 pub(crate) fn elab_app_args<C: ArenaCtx>(
@@ -2325,6 +2530,51 @@ mod tests {
                 info_idx: NO_INFO,
             };
             assert!(elab_term(chk, &bad, Some(t_ty), false).is_err());
+            assert_eq!(chk.ctx.mctx().created_mvars().count(), created_before);
+        });
+    }
+
+    /// spec 027 DEC-2: `NatHeads` Bloom filter matches every `Nat` head and rejects non-`Nat`
+    /// names without false negatives.
+    #[test]
+    fn nat_heads_bloom_filter_matches_all_entries() {
+        let entries = [
+            (NameId(1), "Nat.succ"),
+            (NameId(17), "Nat.add"),
+            (NameId(999), "OfNat.ofNat"),
+            (NameId(123_456), "HAdd.hAdd"),
+        ];
+        let table = crate::NatHeads::from_entries(entries);
+        for (id, nm) in entries {
+            assert_eq!(table.get(id), Some(nm));
+        }
+        assert_eq!(table.get(NameId(2)), None);
+        assert_eq!(table.get(NameId(543_210)), None);
+    }
+
+    /// spec 027 DEC-2: `ElabTerm::StructInst` declines cleanly with 0 leaked metavariables when
+    /// the target type is not a flat non-inherited structure (`struct_direct_fields` returns None).
+    #[test]
+    fn arena_elab_struct_inst_declines_cleanly_when_unsupported() {
+        with_test_checker(|chk| {
+            let t_nm = chk.st.mk_name_from_dotted("T");
+            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
+            let f_nm = chk.st.mk_name_from_dotted("x");
+            let t_val = chk.st.mk_name_from_dotted("t");
+            let created_before = chk.ctx.mctx().created_mvars().count();
+            let term = ElabTerm::StructInst {
+                fields: vec![(
+                    f_nm,
+                    ElabTerm::Const {
+                        name: t_val,
+                        levels: None,
+                        info_idx: NO_INFO,
+                    },
+                )],
+                explicit_ty: None,
+                info_idx: NO_INFO,
+            };
+            assert!(elab_term(chk, &term, Some(t_ty), false).is_err());
             assert_eq!(chk.ctx.mctx().created_mvars().count(), created_before);
         });
     }

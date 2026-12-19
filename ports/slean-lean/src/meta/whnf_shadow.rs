@@ -689,11 +689,76 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk.ctx.imported.borrow().nat_heads.clone()
     }
 
+    fn lookup_nat_head(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        c: NameId,
+    ) -> Option<Option<&'static str>> {
+        chk.ctx
+            .imported
+            .borrow()
+            .nat_heads
+            .as_ref()
+            .map(|h| h.get(c))
+    }
+
     fn set_nat_heads(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         heads: slean_meta_arena::NatHeads,
     ) {
         chk.ctx.imported.borrow_mut().nat_heads = Some(heads);
+    }
+
+    fn struct_direct_fields(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        struct_name: NameId,
+    ) -> Option<(NameId, Vec<NameId>)> {
+        if let Some(cached) = chk.ctx.imported.borrow().struct_fields.get(&struct_name) {
+            return cached.clone();
+        }
+        let s_obj = chk.ctx.name_obj(&chk.st, struct_name);
+        let res = (|| {
+            use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
+            use lean_types::lean::structure::{StructureFieldInfoApi as _, StructureInfoApi as _};
+            let info =
+                crate::env::structure::get_structure_info_q(chk.ctx.env.clone(), s_obj.clone())
+                    .get()
+                    .cloned()?;
+            if !info.parent_info().is_empty() {
+                return None;
+            }
+            if info
+                .field_info()
+                .iter()
+                .any(|fi| fi.subobject_q().get().is_some())
+            {
+                return None;
+            }
+            let ci = crate::env::environment::find(&chk.ctx.env, &s_obj, false)?;
+            let ConstantInfoView::InductInfo { val } = ci.view() else {
+                return None;
+            };
+            let mut ctors = val.ctors().iter();
+            let ctor_obj = ctors.next()?.clone();
+            if ctors.next().is_some() {
+                return None;
+            }
+            if crate::core::private_name::is_private_name(&ctor_obj) {
+                return None;
+            }
+            let ctor_id = chk.ctx.name_id(&mut chk.st, &ctor_obj);
+            let field_ids: Vec<NameId> = info
+                .field_names()
+                .iter()
+                .map(|fnm| chk.ctx.name_id(&mut chk.st, fnm))
+                .collect();
+            Some((ctor_id, field_ids))
+        })();
+        chk.ctx
+            .imported
+            .borrow_mut()
+            .struct_fields
+            .insert(struct_name, res.clone());
+        res
     }
 
     fn check_unfoldable(
@@ -2186,6 +2251,7 @@ impl ConstFacts {
 pub(crate) struct ImportedMemo {
     nat_heads: Option<slean_meta_arena::NatHeads>,
     elab_names: Option<slean_meta_arena::elab::ElabNames>,
+    struct_fields: FxHashMap<NameId, Option<(NameId, Vec<NameId>)>>,
     /// By the literal's address and length (a word's hash, not its text's).
     names: FxHashMap<(usize, usize), NameId>,
     /// Matchers' values with their alternatives in place, by value ([`MatcherBody`]), the

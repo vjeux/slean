@@ -118,20 +118,26 @@ const NAT_HEADS: [&str; 29] = [
 
 /// Whether `e`'s head is one of [`NAT_HEADS`]: no other head is looked at (its name is not
 /// spelled out).
+#[inline]
 fn nat_head<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<&'static str> {
+    // Every entry in `NAT_HEADS` has arity >= 1 (`Nat.succ`, `Nat.add`, ..., `OfNat.ofNat`):
+    // bare constants, fvars, mvars, sorts, binders, and literals can never match.
+    if !matches!(
+        chk.st.expr_view(e),
+        ExprView::App(_, _) | ExprView::MData(_, _)
+    ) {
+        return None;
+    }
     let ExprView::Const(c, _) = chk.st.expr_view(clean_head(chk, e)) else {
         return None;
     };
-    let heads = match C::nat_heads(chk) {
-        Some(h) => h,
-        None => {
-            let h: crate::NatHeads =
-                std::rc::Rc::new(NAT_HEADS.iter().map(|&d| (name(chk, d), d)).collect());
-            C::set_nat_heads(chk, h.clone());
-            h
-        }
-    };
-    heads.get(&c).copied()
+    if let Some(hit) = C::lookup_nat_head(chk, c) {
+        return hit;
+    }
+    let h = crate::NatHeads::from_entries(NAT_HEADS.iter().map(|&d| (name(chk, d), d)));
+    let hit = h.get(c);
+    C::set_nat_heads(chk, h);
+    hit
 }
 
 fn is_const<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, dotted: &'static str) -> bool {

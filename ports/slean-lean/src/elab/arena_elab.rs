@@ -47,6 +47,14 @@ static KIND_HYGIENIC_LPAREN: LeanLazy<Name> =
 static KIND_HYGIENE_INFO: LeanLazy<Name> = LeanLazy::new(|| name_of(&["hygieneInfo"]));
 static KIND_ANONYMOUS_CTOR: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "anonymousCtor"]));
+static KIND_STRUCT_INST: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInst"]));
+static KIND_STRUCT_INST_FIELD: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstField"]));
+static KIND_STRUCT_INST_LVAL: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstLVal"]));
+static KIND_STRUCT_INST_FIELD_DEF: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstFieldDef"]));
 static KIND_BINOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "binop"]));
 static KIND_BINREL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "binrel"]));
@@ -169,6 +177,11 @@ enum LoweredTerm {
         args: Vec<LoweredTerm>,
         info_idx: u32,
     },
+    StructInst {
+        fields: Vec<(Name, LoweredTerm)>,
+        explicit_ty: Option<Box<LoweredTerm>>,
+        info_idx: u32,
+    },
 }
 
 impl LoweredTerm {
@@ -275,6 +288,20 @@ impl LoweredTerm {
                     .collect(),
                 info_idx: *info_idx,
             },
+            LoweredTerm::StructInst {
+                fields,
+                explicit_ty,
+                info_idx,
+            } => ElabTerm::StructInst {
+                fields: fields
+                    .iter()
+                    .map(|(nm, v)| (intern_name(st, nm), v.to_arena(st, intern_name, fvars)))
+                    .collect(),
+                explicit_ty: explicit_ty
+                    .as_ref()
+                    .map(|t| Box::new(t.to_arena(st, intern_name, fvars))),
+                info_idx: *info_idx,
+            },
             LoweredTerm::BinOp {
                 f,
                 lhs,
@@ -359,6 +386,20 @@ impl LowerCtx {
         slot
     }
 
+    fn flush_pending_scopes(&mut self, m: &mut TermM<'_>) {
+        if self.pending_scope_bumps > 0 {
+            let st = m.inner().inner().with_state(|s| s.clone());
+            let next = st
+                .next_macro_scope()
+                .add(&Nat::from_u64(self.pending_scope_bumps));
+            m.inner_mut()
+                .inner_mut()
+                .state()
+                .set(st.with_next_macro_scope(next));
+            self.pending_scope_bumps = 0;
+        }
+    }
+
     #[inline]
     fn has_no_custom_term_elab(&self, kind: &Name) -> bool {
         let attr = crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
@@ -383,6 +424,7 @@ fn is_eligible_root_kind(kind: &Name) -> bool {
         || kind == KIND_BINREL.get()
         || kind == KIND_UNOP.get()
         || kind == KIND_ANONYMOUS_CTOR.get()
+        || kind == KIND_STRUCT_INST.get()
         || kind == KIND_TYPE_ASCRIPTION.get()
         || kind == KIND_EXPLICIT.get()
         || kind == KIND_PAREN.get()
@@ -650,6 +692,7 @@ fn lower_syntax(
             if entries.is_nil() {
                 break;
             }
+            ctx.flush_pending_scopes(m);
             let expanded = lean_obj::except::try_catch(
                 m,
                 |m| {
@@ -772,6 +815,7 @@ fn lower_op_operand(
         if entries.is_nil() {
             break;
         }
+        ctx.flush_pending_scopes(m);
         let expanded = lean_obj::except::try_catch(
             m,
             |m| {
@@ -1057,6 +1101,112 @@ fn lower_syntax_expanded(
         return Ok(Some(LoweredTerm::UnOp {
             f: Box::new(f),
             arg: Box::new(arg),
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_STRUCT_INST.get() {
+        // Keep `FieldInfo` emission for LSP / `.ilean` runs (`info_enabled == true`) on `struct_inst.rs`.
+        if ctx.info_enabled {
+            return Ok(None);
+        }
+        // `{` [sources `with`] structInstFields [optEllipsis] [`:` term] `}`
+        let sources_opt = arg_at(&cur_stx, 1);
+        if !get_args(&sources_opt).is_empty() {
+            return Ok(None);
+        }
+        let ellipsis_opt = arg_at(&cur_stx, 3);
+        if !get_args(&ellipsis_opt).is_empty() {
+            return Ok(None);
+        }
+        let ty_opt = arg_at(&cur_stx, 4);
+        let ty_args = get_args(&ty_opt);
+        let explicit_ty = if ty_args.is_empty() {
+            None
+        } else if ty_args.len() == 2 {
+            let Some(ty_stx) = ty_args.get(1) else {
+                return Ok(None);
+            };
+            let Some(ty_l) = lower_syntax(m, ctx, ty_stx, None, depth + 1, true)? else {
+                return Ok(None);
+            };
+            Some(Box::new(ty_l))
+        } else {
+            return Ok(None);
+        };
+        let fields_node = arg_at(&cur_stx, 2);
+        let sep_node = arg_at(&fields_node, 0);
+        let sep_args = get_args(&sep_node);
+        let mut fields: Vec<(Name, LoweredTerm)> = Vec::with_capacity((sep_args.len() + 1) / 2);
+        let mut idx = 0usize;
+        while idx < sep_args.len() {
+            let Some(f_stx) = sep_args.get(idx) else {
+                return Ok(None);
+            };
+            idx += 2; // skip `,` separator
+            if get_kind(f_stx.clone()) != *KIND_STRUCT_INST_FIELD.get() {
+                return Ok(None);
+            }
+            let lval_stx = arg_at(f_stx, 0);
+            if get_kind(lval_stx.clone()) != *KIND_STRUCT_INST_LVAL.get() {
+                return Ok(None);
+            }
+            // Reject nested sub-lvals (`.sub` / `[i]`).
+            if !get_args(&arg_at(&lval_stx, 1)).is_empty() {
+                return Ok(None);
+            }
+            let field_id_stx = arg_at(&lval_stx, 0);
+            let SyntaxView::Ident { val, .. } = field_id_stx.view() else {
+                return Ok(None);
+            };
+            let is_atomic = matches!(
+                val.view(),
+                lean_types::init::prelude::NameView::Str { pre, .. }
+                    if matches!(pre.view(), lean_types::init::prelude::NameView::Anonymous)
+            );
+            if !is_atomic
+                || fields.iter().any(|(n, _)| {
+                    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(
+                        n.as_obj(),
+                        val.as_obj(),
+                    )
+                })
+            {
+                return Ok(None);
+            }
+            let decl_opt = arg_at(f_stx, 1);
+            let decl_args = get_args(&decl_opt);
+            let val_term = if decl_args.is_empty() {
+                // Field punning `{ x }` -> `{ x := x }`.
+                let Some(v) = lower_syntax(m, ctx, &field_id_stx, None, depth + 1, true)? else {
+                    return Ok(None);
+                };
+                v
+            } else if decl_args.len() == 1 {
+                let Some(decl0) = decl_args.get(0) else {
+                    return Ok(None);
+                };
+                if get_kind(decl0.clone()) != *KIND_STRUCT_INST_FIELD_DEF.get() {
+                    return Ok(None);
+                }
+                // `:= [private] term`
+                if !get_args(&arg_at(decl0, 1)).is_empty() {
+                    return Ok(None);
+                }
+                let rhs = arg_at(decl0, 2);
+                let Some(v) = lower_syntax(m, ctx, &rhs, None, depth + 1, true)? else {
+                    return Ok(None);
+                };
+                v
+            } else {
+                return Ok(None);
+            };
+            fields.push((val.clone(), val_term));
+        }
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::StructInst {
+            fields,
+            explicit_ty,
             info_idx,
         }));
     }
