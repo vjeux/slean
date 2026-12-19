@@ -50,6 +50,158 @@ struct Base {
     /// import may take it whole for its key (the prepare's header can name the same imports as
     /// the module it is for), only extend it.
     stubbed: bool,
+    /// spec 044 FR26: where a stubbed base's import ended, for the import of the module it was
+    /// made for to begin there ([`start_for`]).
+    start: Option<Start>,
+}
+
+/// spec 044 FR26: where a stubbed pinned base's import ended: its walk's state (the closure up to
+/// the stub, `ImportState`), the header's import statements (the stub's last), the stub's own
+/// statements, the import's level and artifacts (`importArts`). The import of the module the base
+/// was made for, whose statements begin with the header's, walks on from that state: only the
+/// stubbed module and those after it are read (a 2,801-module closure read again was 55 of an
+/// extension's 132 ms).
+#[derive(Clone)]
+pub(crate) struct Start {
+    pub(crate) state: lean_obj::Shared<Obj>,
+    header: lean_obj::Shared<LArray<lean_types::lean::setup::Import>>,
+    stub_imports: lean_obj::Shared<LArray<lean_types::lean::setup::Import>>,
+    level: u8,
+    arts: lean_obj::Shared<Obj>,
+    /// The base's modules (the state's).
+    pub(crate) modules: usize,
+}
+
+/// Import statements `a` and `b` are the same statement: the module and its flags.
+fn same_import(a: &lean_types::lean::setup::Import, b: &lean_types::lean::setup::Import) -> bool {
+    use lean_types::lean::setup::ImportApi as _;
+    lean_types::externs::init::prelude::name_beq(a.module(), b.module())
+        && a.import_all() == b.import_all()
+        && a.is_exported() == b.is_exported()
+        && a.is_meta() == b.is_meta()
+}
+
+impl Start {
+    /// Whether the import `s`, walked from this start with the artifacts `arts`, is the cold
+    /// import's: the stubbed module's own statements (read now) are the stub's, and `arts` names
+    /// the files the start's modules were read from. Otherwise why not.
+    pub(crate) fn holds(
+        &self,
+        s: &lean_types::lean::environment::ImportState,
+        arts: &Obj,
+    ) -> Result<(), String> {
+        use lean_types::OptionApi as _;
+        use lean_types::lean::environment::{ImportStateApi as _, ModuleDataApi as _};
+        use lean_types::lean::setup::ImportApi as _;
+        use slean_rt::containers::HashMapExt as _;
+        let header = self.header.get();
+        let stub = header
+            .iter()
+            .last()
+            .ok_or("an empty header")?
+            .module()
+            .clone();
+        let m = s
+            .module_name_map()
+            .get(&stub)
+            .cloned()
+            .ok_or("the stubbed module is not imported")?;
+        let recorded = crate::env::module_data::main_module_q(&m)
+            .get()
+            .cloned()
+            .ok_or("the stubbed module has no data")?;
+        let (have, want) = (recorded.imports(), self.stub_imports.get());
+        if have.len() != want.len() || !have.iter().zip(want.iter()).all(|(a, b)| same_import(a, b))
+        {
+            let show = |i: &lean_types::lean::setup::Import| {
+                format!(
+                    "{}{}{}{}",
+                    if i.is_exported() { "public " } else { "" },
+                    if i.is_meta() { "meta " } else { "" },
+                    if i.import_all() { "all " } else { "" },
+                    crate::env::module_data::name_string(i.module())
+                )
+            };
+            let list = |l: &LArray<lean_types::lean::setup::Import>| {
+                l.iter().map(show).collect::<Vec<_>>().join(", ")
+            };
+            return Err(format!(
+                "{}'s import statements [{}] are not the stub's [{}]",
+                crate::env::module_data::name_string(&stub),
+                list(have),
+                list(want)
+            ));
+        }
+        let start = lean_types::lean::environment::ImportState::from_obj(self.state.get().clone());
+        if let Some(n) = start
+            .module_names()
+            .iter()
+            .find(|n| !crate::env::module_data::same_arts(arts, self.arts.get(), n))
+        {
+            return Err(format!(
+                "{}'s artifacts are other files",
+                crate::env::module_data::name_string(n)
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// spec 044 FR26: the start of a stubbed pinned base for an import of `imports` at `level`: one
+/// whose header's statements begin `imports`, its files unchanged.
+pub(crate) fn start_for(
+    imports: &LArray<lean_types::lean::setup::Import>,
+    level: u8,
+) -> Option<Start> {
+    if !lean_obj::session::bound() {
+        return None;
+    }
+    let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
+    expire_pins(&mut bases);
+    bases.iter().find_map(|b| {
+        let start = b.start.as_ref()?;
+        let header = start.header.get();
+        let begins = start.level == level
+            && header.len() <= imports.len()
+            && header
+                .iter()
+                .zip(imports.iter())
+                .all(|(a, b)| same_import(a, b));
+        let fresh = || {
+            b.files
+                .iter()
+                .all(|(p, id)| id.is_some() && crate::elab::import::file_identity(p) == *id)
+        };
+        (begins && fresh()).then(|| start.clone())
+    })
+}
+
+/// spec 044 FR26: the bound session's import (a `prepare` request's with a stub) ended with the
+/// state `s`, walked from `header` at `level` with the artifacts `arts`: the start its pinned
+/// base keeps ([`Start`]).
+pub(crate) fn note_start(
+    s: &lean_types::lean::environment::ImportState,
+    header: &LArray<lean_types::lean::setup::Import>,
+    level: u8,
+    arts: &Obj,
+) {
+    use lean_types::lean::environment::ImportStateApi as _;
+    if !lean_obj::session::bound() || !PIN.with(|p| p.on.load(std::sync::atomic::Ordering::Relaxed))
+    {
+        return;
+    }
+    let Some((_, stub_imports)) = prepare_stub() else {
+        return;
+    };
+    let start = Start {
+        state: lean_obj::Shared::new(s.clone().into_obj()),
+        header: lean_obj::Shared::new(header.clone()),
+        stub_imports: lean_obj::Shared::new(stub_imports),
+        level,
+        arts: lean_obj::Shared::new(arts.clone()),
+        modules: s.module_names().len(),
+    };
+    PIN.with(|p| *p.start.lock().unwrap_or_else(|e| e.into_inner()) = Some(start));
 }
 
 /// spec 044 FR26: how long a pinned base waits for the session it was made for.
@@ -64,6 +216,8 @@ struct Pin {
     /// The module the import takes as a stub ([`set_prepare_stub`]): its name and its own
     /// imports (module, `public`, `all`, `meta`).
     stub: std::sync::Mutex<Option<(String, Vec<(String, bool, bool, bool)>)>>,
+    /// Where its import ended ([`note_start`]), for its base.
+    start: std::sync::Mutex<Option<Start>>,
 }
 
 static PIN: lean_obj::session::SessionLocal<Pin> = lean_obj::session::SessionLocal::new();
@@ -482,6 +636,9 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         used: tick(),
         pinned: pinned.then(std::time::Instant::now),
         stubbed,
+        start: stubbed
+            .then(|| PIN.with(|p| p.start.lock().unwrap_or_else(|e| e.into_inner()).take()))
+            .flatten(),
     });
     drop(bases);
     // A pinned base's walk is done now, before the session it is made for asks for it.
