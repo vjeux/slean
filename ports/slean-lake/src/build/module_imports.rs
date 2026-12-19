@@ -952,6 +952,11 @@ pub fn fetch_import_info(
                         public: i.is_exported(),
                         meta: i.is_meta(),
                         all: i.import_all(),
+                        workspace: !crate::config::config_target::workspace_find_modules(
+                            i.module().clone(),
+                            &ws,
+                        )
+                        .is_empty(),
                     }
                 })
                 .collect(),

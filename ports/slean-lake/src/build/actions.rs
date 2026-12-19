@@ -525,7 +525,7 @@ pub fn compile_lean_module(
             let priority = crate::build::lake_workers::schedule::priority(&me);
             crate::build::lake_workers::experiment_log("start", &me, "");
             // spec 045 FR6: the modules left waiting on this one alone import ahead.
-            for p in crate::build::lake_workers::schedule::note_started(&me) {
+            for p in crate::build::lake_workers::schedule::note_started(&me, text.as_str()) {
                 crate::build::lake_workers::pre_import(p);
             }
             let out = crate::build::lake_workers::schedule::with_priority(priority, || {

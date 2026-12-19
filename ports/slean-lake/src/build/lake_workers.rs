@@ -55,7 +55,10 @@ pub fn pre_import(p: schedule::PreImport) {
             let dir = pre_import_dir();
             let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let file = dir.join(format!("PreImport{n}.lean"));
-            if std::fs::create_dir_all(&dir).is_err() || std::fs::write(&file, p.source()).is_err()
+            let setup = dir.join(format!("PreImport{n}.setup.json"));
+            if std::fs::create_dir_all(&dir).is_err()
+                || std::fs::write(&file, p.source()).is_err()
+                || std::fs::write(&setup, &p.setup).is_err()
             {
                 return;
             }
@@ -63,11 +66,19 @@ pub fn pre_import(p: schedule::PreImport) {
                 with_slot(Kind::Lean, || {
                     // A module that started while the pre-import waited for its slot imports alone.
                     if !schedule::started(&p.module) {
-                        muxed::prepare(&p.module, &file.to_string_lossy(), count(), AT_ONCE);
+                        let args: Vec<String> =
+                            [file.as_os_str(), "--setup".as_ref(), setup.as_os_str()]
+                                .iter()
+                                .map(|a| a.to_string_lossy().into_owned())
+                                .collect();
+                        muxed::prepare(&p.module, &args, count(), AT_ONCE);
+                    } else {
+                        experiment_log("prepare-late", &p.module, "");
                     }
                 })
             });
             let _ = std::fs::remove_file(&file);
+            let _ = std::fs::remove_file(&setup);
         });
 }
 
@@ -403,14 +414,26 @@ mod muxed {
         at_once: usize,
     ) -> Option<Ran> {
         let prepared = lock(&PREPARED).as_mut().and_then(|m| m.remove(module));
+        let had = prepared.clone();
         let (w, id) = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once, prepared)?;
+        if let Some(h) = had {
+            super::experiment_log(
+                if Arc::ptr_eq(&h, &w) {
+                    "routed"
+                } else {
+                    "unrouted"
+                },
+                module,
+                &format!("{}", h.in_flight.load(Ordering::Acquire)),
+            );
+        }
         exchange(&w, id, args, env, false).map(|(ran, _)| ran)
     }
 
-    /// spec 045 FR6: `file` (a module's pre-import, spec 044 FR26) run as a `prepare` request in a
-    /// worker with the workers' `lean` and environment, which then runs `module` when it has room
-    /// ([`run`]) if it kept the import as a base.
-    pub(super) fn prepare(module: &str, file: &str, slots: usize, at_once: usize) {
+    /// spec 045 FR6: `args` (a module's pre-import and its setup, spec 044 FR26) run as a `prepare`
+    /// request in a worker with the workers' `lean` and environment, which then runs `module` when
+    /// it has room ([`run`]) if it kept the import as a base.
+    pub(super) fn prepare(module: &str, args: &[String], slots: usize, at_once: usize) {
         let Some((lean, env)) = lock(&POOL).as_ref().and_then(|p| p.with.clone()) else {
             return;
         };
@@ -418,7 +441,18 @@ mod muxed {
         else {
             return;
         };
-        if let Some((_, Some(_))) = exchange(&w, id, &[file.to_string()], &env, true) {
+        super::experiment_log("prepare-sent", module, "");
+        let r = exchange(&w, id, args, &env, true);
+        super::experiment_log(
+            "prepare-answer",
+            module,
+            &format!(
+                "{:?} exit={:?}",
+                r.as_ref().and_then(|x| x.1),
+                r.as_ref().map(|x| x.0.exit)
+            ),
+        );
+        if let Some((_, Some(_))) = r {
             lock(&PREPARED)
                 .get_or_insert_with(HashMap::new)
                 .insert(module.to_string(), w);

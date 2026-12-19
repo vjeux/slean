@@ -46,25 +46,58 @@ fn the_pre_import_is_the_statements_before_the_last_import_then_its_own() {
         public,
         meta: false,
         all: false,
+        workspace: !m.starts_with("Init"),
+    };
+    // A setup as Lake writes it, with the import artifacts of the modules named.
+    let setup = |name: &str, arts: &[&str]| {
+        let arts: serde_json::Map<String, serde_json::Value> = arts
+            .iter()
+            .map(|m| {
+                (
+                    m.to_string(),
+                    serde_json::json!([[format!("/b/{m}.olean")]]),
+                )
+            })
+            .collect();
+        serde_json::json!({"name": name, "isModule": true, "importArts": arts, "options": {}})
+            .to_string()
+    };
+    let field = |p: &lake_workers::schedule::PreImport, k: &str| {
+        serde_json::from_str::<serde_json::Value>(&p.setup).unwrap()[k].clone()
     };
     // Names of their own: the schedule is the process's.
     let u = vec![st("Fr6.P", true), st("Fr6.Q", true)];
     assert_eq!(note_header("Fr6.U", true, u), None);
-    let a = vec![st("Fr6.X", false), st("Fr6.U", true), st("Fr6.Y", true)];
+    // `Init` (the toolchain's, not in Lake's artifacts) heads the statements as Lake reads them,
+    // imported and imported `meta`.
+    let a = vec![
+        st("Init", true),
+        Statement {
+            meta: true,
+            ..st("Init", true)
+        },
+        st("Fr6.X", false),
+        st("Fr6.U", true),
+        st("Fr6.Y", true),
+    ];
     assert_eq!(note_header("Fr6.A", true, a), None);
+    assert_eq!(import_finished("Fr6.A", "Init"), None);
     assert_eq!(import_finished("Fr6.A", "Fr6.X"), None);
     // One import left, not started: nothing yet (the module may be up to date).
     assert_eq!(import_finished("Fr6.A", "Fr6.Y"), None);
-    let asked = note_started("Fr6.U");
+    let asked = note_started("Fr6.U", &setup("Fr6.U", &["Fr6.P", "Fr6.Q", "Fr6.X"]));
     assert_eq!(asked.len(), 1);
     let a = &asked[0];
     assert_eq!((a.module.as_str(), a.last.as_str()), ("Fr6.A", "Fr6.U"));
     assert_eq!(
         a.source(),
-        "module\nimport Fr6.X\npublic import Fr6.P\npublic import Fr6.Q\n"
+        "module\npublic import Init\npublic meta import Init\nimport Fr6.X\npublic import Fr6.P\npublic import Fr6.Q\n"
     );
+    // The last import's setup, as the module's: its artifacts, the module's name.
+    assert_eq!(field(a, "name"), "Fr6.A");
+    assert_eq!(field(a, "importArts")["Fr6.X"][0][0], "/b/Fr6.X.olean");
     // Asked for once.
-    assert_eq!(note_started("Fr6.U"), vec![]);
+    assert_eq!(note_started("Fr6.U", &setup("Fr6.U", &[])), vec![]);
     assert_eq!(import_finished("Fr6.A", "Fr6.U"), None);
     // The last import started before the others finished; its own statements alone when it is the
     // first statement.
@@ -75,19 +108,30 @@ fn the_pre_import_is_the_statements_before_the_last_import_then_its_own() {
         b.source(),
         "module\npublic import Fr6.P\npublic import Fr6.Q\n"
     );
+    // A statement before the last import naming a module outside its artifacts: no pre-import.
+    let c = vec![st("Fr6.Far", true), st("Fr6.U", true)];
+    assert_eq!(note_header("Fr6.C", true, c), None);
+    assert_eq!(import_finished("Fr6.C", "Fr6.Far"), None);
     // A last import that imports a module other than publicly: no pre-import for a module file.
     let v = vec![st("Fr6.P", true), st("Fr6.Q", false)];
     assert_eq!(note_header("Fr6.V", true, v), None);
-    assert_eq!(note_header("Fr6.C", true, vec![st("Fr6.V", true)]), None);
-    assert_eq!(note_started("Fr6.V"), vec![]);
+    assert_eq!(note_header("Fr6.E", true, vec![st("Fr6.V", true)]), None);
+    assert_eq!(
+        note_started("Fr6.V", &setup("Fr6.V", &["Fr6.P", "Fr6.Q"])),
+        vec![]
+    );
     // A file that is no module file reads them all: its pre-import names them plainly, asked for
     // as its header is recorded, its one import having started already.
     let d = note_header("Fr6.D", false, vec![st("Fr6.V", true)]).unwrap();
     assert_eq!(d.source(), "import Fr6.P\nimport Fr6.Q\n");
+    assert_eq!(field(&d, "isModule"), false);
     // A last import whose header is not known: no pre-import.
     let f = vec![st("Fr6.R", true), st("Fr6.Unknown", true)];
     assert_eq!(note_header("Fr6.F", true, f), None);
-    assert_eq!(note_started("Fr6.Unknown"), vec![]);
+    assert_eq!(
+        note_started("Fr6.Unknown", &setup("Fr6.Unknown", &["Fr6.R"])),
+        vec![]
+    );
     assert_eq!(import_finished("Fr6.F", "Fr6.R"), None);
 }
 

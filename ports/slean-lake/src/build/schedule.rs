@@ -112,6 +112,8 @@ pub struct Statement {
     pub meta: bool,
     /// `import all`.
     pub all: bool,
+    /// The module is one of the workspace's (Lake finds its artifacts), not the toolchain's.
+    pub workspace: bool,
 }
 
 /// spec 045 FR6: a module's pre-import, asked for once exactly one of its imports is left to finish
@@ -121,10 +123,14 @@ pub struct Statement {
 /// module's cold one up to that import (an import's ancestors are all built before it: the module's
 /// post-order over its statements reaches them first), so the module's own import extends it with
 /// that import and the statements after it (spec 011 FR31, spec 044 FR21 and FR26; spec 045 DEC-3:
-/// 99.8% of the closure, the median on Mathlib's longest chain). None for a module file whose last
-/// import, a module file, imports a module other than `public`ly: a module it reaches through that
-/// import is read with other parts than when the pre-import names it, so the module's import could
-/// not extend it.
+/// 99.8% of the closure, the median on Mathlib's longest chain), read with Lake's import artifacts
+/// for them: the last import's setup (its `importArts` those of every module its statements reach),
+/// named and flagged as the module (a pre-import found on the search path reads other part files
+/// than the module's own import, which then cannot extend it). None for a module file whose last
+/// import, a module file, imports a module other than `public`ly (a module reached through that
+/// import is read with other parts than when the pre-import names it), and for a module one of
+/// whose statements before its last import names a module outside the last import's artifacts, or
+/// under `import all` or `meta`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PreImport {
     /// The module the pre-import is for.
@@ -135,6 +141,8 @@ pub struct PreImport {
     pub is_module: bool,
     /// The statements to import now, in order.
     pub header: Vec<Statement>,
+    /// Their setup (Lake's `--setup` file, as JSON).
+    pub setup: String,
 }
 
 impl PreImport {
@@ -169,6 +177,8 @@ impl PreImport {
 #[derive(Default)]
 struct Waits {
     headers: HashMap<String, (bool, Vec<Statement>)>,
+    /// The setups of the modules whose `lean` started.
+    setups: HashMap<String, String>,
     pending: HashMap<String, std::collections::HashSet<String>>,
     importers: HashMap<String, Vec<String>>,
     started: std::collections::HashSet<String>,
@@ -196,6 +206,10 @@ impl Waits {
                 header.extend(own.iter().cloned());
                 header
             });
+        let setup = self
+            .setups
+            .get(&last)
+            .and_then(|u| pre_import_setup(module, *is_module, &statements[..at], u));
         let is_module = *is_module;
         self.asked.insert(module.to_string());
         Some(PreImport {
@@ -203,8 +217,33 @@ impl Waits {
             last,
             is_module,
             header: header?,
+            setup: setup?,
         })
     }
+}
+
+/// The setup of `module`'s pre-import, from the setup of its last import (`last_setup`, as JSON):
+/// those import artifacts, the module's name and `isModule`; None when one of the statements
+/// `before` the last import names a workspace module outside them, or under `import all` or
+/// `meta` (the toolchain's modules, `Init`'s implicit `import` and `meta import` included, are
+/// found on the search path, as the module's own import finds them).
+fn pre_import_setup(
+    module: &str,
+    is_module: bool,
+    before: &[Statement],
+    last_setup: &str,
+) -> Option<String> {
+    let mut v: serde_json::Value = serde_json::from_str(last_setup).ok()?;
+    let arts = v.get("importArts")?.as_object()?;
+    if before
+        .iter()
+        .any(|s| s.workspace && (s.all || s.meta || !arts.contains_key(&s.module)))
+    {
+        return None;
+    }
+    v["name"] = serde_json::json!(module);
+    v["isModule"] = serde_json::json!(is_module);
+    Some(v.to_string())
 }
 
 static WAITS: Mutex<Option<Waits>> = Mutex::new(None);
@@ -252,11 +291,12 @@ pub fn started(module: &str) -> bool {
     with_waits(|w| w.started.contains(module))
 }
 
-/// Records that `module`'s `lean` started; the pre-imports of the modules left waiting on it alone
-/// ([`PreImport`]).
-pub fn note_started(module: &str) -> Vec<PreImport> {
+/// Records that `module`'s `lean` started, with its setup (Lake's `--setup` file, as JSON); the
+/// pre-imports of the modules left waiting on it alone ([`PreImport`]).
+pub fn note_started(module: &str, setup: &str) -> Vec<PreImport> {
     with_waits(|w| {
         w.started.insert(module.to_string());
+        w.setups.insert(module.to_string(), setup.to_string());
         let users = w.importers.get(module).cloned().unwrap_or_default();
         users.iter().filter_map(|u| w.pre_import(u)).collect()
     })
