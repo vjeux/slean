@@ -845,7 +845,7 @@ slean-lean	data::data::name_trie	PART_CMP	thread-local	TODO
 slean-lean	data::data::options	OPTION_TAGS	static	TODO	
 slean-lean	data::data::s_set::inst_inhabited	EMPTY	once	TODO	
 slean-lean	data::postprocess_traces::lean_consts	G_L_LEAN_MESSAGEDATA_NIL	static	immutable	global! reader of l_Lean_MessageData_nil: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	data::util::fold_consts	SUMMARY_MEMO	thread-local	TODO	
+slean-lean	data::util::fold_consts	SUMMARY_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	data::util::path	STORE_MODULES_HOOK	once	TODO	
 slean-lean	data::util::path	STORE_ROOT_HOOK	once	TODO	
 slean-lean	data::vocab::message_inline::derived	G_L_LEAN_INSTINHABITEDPOSITION_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedPosition_default: a builtin global its module initializer stores once, in the pristine phase
@@ -982,21 +982,21 @@ slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDSYNTHNORMMEMOSLOT_DEFA
 slean-lean	env::collect_axioms::generic	EXPORTED_AXIOMS_EXT	static	immutable	global! reader of l___private_Lean_Util_CollectAxioms_0__Lean_exportedAxiomsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::collect_axioms::generic	INST_INHABITED_STATE	static	immutable	global! reader of l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::environment	ASYNC_CONSTS_TYPE_NAME	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_instTypeNameAsyncConsts: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	env::environment	ASYNC_FIND_MEMO	thread-local	TODO	
+slean-lean	env::environment	ASYNC_FIND_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::environment	DEFINED_BY	lock	TODO	
 slean-lean	env::environment	ENTRY_WRITE	thread-local	TODO	
-slean-lean	env::environment	ENV_ASYNC_FIND_MEMO	thread-local	TODO	
-slean-lean	env::environment	ENV_MAP1_FIND_MEMO	thread-local	TODO	
-slean-lean	env::environment	ENV_STAGE_MEMO	thread-local	TODO	
+slean-lean	env::environment	ENV_ASYNC_FIND_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
+slean-lean	env::environment	ENV_MAP1_FIND_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
+slean-lean	env::environment	ENV_STAGE_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::environment	INIT_MODULE	thread-local	TODO	
 slean-lean	env::environment	INST_BEQ_REALIZE_CONST_KEY	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::environment	INST_HASHABLE_REALIZE_CONST_KEY	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	env::environment	MAP1_FIND_MEMO	thread-local	TODO	
+slean-lean	env::environment	MAP1_FIND_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::environment	PROCESS_SCOPE	atomic	TODO	
 slean-lean	env::environment	RAN_INITS	atomic	TODO	
-slean-lean	env::environment	REALIZE_PARTS	thread-local	TODO	
+slean-lean	env::environment	REALIZE_PARTS	thread-local	immutable	spec 003 FR22: the last realization context with parts, its reference and parts object held (neither address reused while the entry lives) and compared by identity: the same result whatever ran before
 slean-lean	env::environment	STATE_FN	once	TODO	
-slean-lean	env::environment	SUNFOLD_FIND_MEMO	thread-local	TODO	
+slean-lean	env::environment	SUNFOLD_FIND_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::environment	TN_REALIZE_CONST_KEY	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::environment	TN_REALIZE_CONST_RESULT	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstResult: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::environment::ext_key	KEYS	thread-local	TODO	
@@ -1035,8 +1035,8 @@ slean-lean	env::pack_read::preloaded	P	lock	TODO
 slean-lean	env::parallel_import::mode	M	once	TODO	
 slean-lean	env::parallel_import::participate	ONCE	once	TODO	
 slean-lean	env::parallel_import::pure_exts	P	lock	TODO	
-slean-lean	env::reducibility_attrs::get_reducibility_status_core	STATUS_MEMO	thread-local	TODO	
-slean-lean	env::resolve_name	BUILTIN_ONLY	thread-local	TODO	
+slean-lean	env::reducibility_attrs::get_reducibility_status_core	STATUS_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
+slean-lean	env::resolve_name	BUILTIN_ONLY	thread-local	immutable	spec 003 FR22: the decoded values of the last object seen, held (its address stays its own) and compared by identity: the same result whatever ran before (the reserved-name predicate array)
 slean-lean	env::resolve_name	BUILTIN_PREDICATES	lock	TODO	
 slean-lean	env::resolve_name	GLOBAL_NAME_MEMO	thread-local	TODO	
 slean-lean	env::resolve_name::global	INST_VALUE_BOOL	static	immutable	global! reader of l_Lean_KVMap_instValueBool: a builtin global its module initializer stores once, in the pristine phase
@@ -1052,7 +1052,7 @@ slean-lean	grind::ematch_round	PROFILE_ACTIONS_GOAL	thread-local	TODO
 slean-lean	grind::handles	PROFILE_BODIES	thread-local	TODO	
 slean-lean	grind::handles	PROFILE_BODIES_GRIND	thread-local	TODO	
 slean-lean	grind::parent_index::record	IDLE	once	TODO	
-slean-lean	grind::simp_util::get_simprocs	LAST	thread-local	TODO	
+slean-lean	grind::simp_util::get_simprocs	LAST	thread-local	immutable	spec 003 FR22: the decoded values of the last object seen, held (its address stays its own) and compared by identity: the same result whatever ran before (the seval simprocs object, and the simprocs built from it)
 slean-lean	lean_globals::lean::attributes	ATTRIBUTE_IMPL_BUILDER_TABLE_REF	static	session-scoped	a Lean global cell (l_Lean_attributeImplBuilderTableRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::attributes	ATTRIBUTE_MAP_REF	static	session-scoped	a Lean global cell (l_Lean_attributeMapRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::core_m	COMPILE_DECLS_REF	static	session-scoped	a Lean global cell (l_Lean_compileDeclsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
@@ -1223,7 +1223,7 @@ slean-lean	meta::meta_tactic::subst	TRACE_SUBST	static	immutable	LeanStatic: set
 slean-lean	meta::meta_tactic::unify_eq	ELIM_OFFSET	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	meta::realize	DEPTH	thread-local	TODO	
 slean-lean	meta::realize	REALIZED	thread-local	TODO	
-slean-lean	meta::unification_hint	NO_HINT_MATCH	thread-local	TODO	
+slean-lean	meta::unification_hint	NO_HINT_MATCH	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24); each entry carries the options it holds for
 slean-lean	meta::whnf::nat_op_hashes	H	once	TODO	
 slean-lean	meta::whnf_memo	FRAMES	atomic	TODO	
 slean-lean	meta::whnf_memo::dump	TO	once	immutable	slean's own debug, log or tuning switch (slean_base::log("whnf-memo""): read once from the process environment
@@ -1253,9 +1253,9 @@ slean-lean	parser::safe::tactic_doc	TACTIC_NAME_EXT	static	immutable	global! rea
 slean-lean	parser::safe::term_doc	RECOMMENDED_SPELLING_BY_NAME_EXT	static	immutable	global! reader of l_Lean_Parser_Term_Doc_recommendedSpellingByNameExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	pp::delab_analyze	ANALYZE_FAILURE_ID	static	immutable	global! reader of l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeFailureId: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	pp::delab_builtins::unresolve_check	CHECK	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("pp-unresolve-check""): read once from the process environment
-slean-lean	pp::direct::formatter	SEEN	thread-local	TODO	
+slean-lean	pp::direct::formatter	SEEN	thread-local	immutable	spec 003 FR22: this thread's copy of the process-wide registry of direct formatters, keyed by persistent closures' addresses (registered persistent, never freed): the same result whatever ran before
 slean-lean	pp::direct::formatters	M	lock	TODO	
-slean-lean	pp::direct::parenthesizer	SEEN	thread-local	TODO	
+slean-lean	pp::direct::parenthesizer	SEEN	thread-local	immutable	spec 003 FR22: this thread's copy of the process-wide registry of direct parenthesizers, keyed by persistent closures' addresses (registered persistent, never freed): the same result whatever ran before
 slean-lean	pp::direct::parenthesizers	M	lock	TODO	
 slean-lean	pp::parser_compiler::lean_consts	G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedAttributeImpl_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	pp::unresolve	GLOBALS	thread-local	TODO	
@@ -1359,8 +1359,8 @@ slean-lean	simp::builtin_simprocs::uint	UINT16	static	immutable	constant data, n
 slean-lean	simp::builtin_simprocs::uint	UINT32	static	immutable	constant data, no interior mutability
 slean-lean	simp::builtin_simprocs::uint	UINT64	static	immutable	constant data, no interior mutability
 slean-lean	simp::builtin_simprocs::uint	UINT8	static	immutable	constant data, no interior mutability
-slean-lean	simp::simp_reject	CONST_CLASSES	thread-local	TODO	
-slean-lean	simp::simp_reject	FVAR_CLASSES	thread-local	TODO	
+slean-lean	simp::simp_reject	CONST_CLASSES	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
+slean-lean	simp::simp_reject	FVAR_CLASSES	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	simp::types	PROFILE_ACTIONS_SIMP	thread-local	TODO	
 slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM	static	immutable	global! reader of l_Lean_Core_instMonadQuotationCoreM: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	sym::arith::norm::lean_consts	G_L_LEAN_INSTINHABITEDEXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
@@ -2451,7 +2451,7 @@ slean-leanobj	expr_eq	SEEN	thread-local	TODO
 slean-leanobj	expr_eq::memo_insert	IDLE	once	TODO	
 slean-leanobj	for_each	VISITED	thread-local	TODO	
 slean-leanobj	for_each	VISITED_OFFSET	thread-local	TODO	
-slean-leanobj	instantiate_mvars	INSTANTIATED	thread-local	TODO	
+slean-leanobj	instantiate_mvars	INSTANTIATED	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-leanobj	obj::zero_data	ZERO	once	TODO	
 slean-leanobj	port	CONSTANT_EVALUATOR	once	TODO	
 slean-leanobj	port	DEFERRAL	once	TODO	
@@ -2653,10 +2653,10 @@ slean-lean	data::names	DOTTED_BY_ADDR	thread-local	TODO
 slean-lean	data::util::path	SOURCE_LOOKUPS	thread-local	TODO	
 slean-lean	data::vocab::mk_binding	EXPR_SET_POOL	thread-local	TODO	
 slean-lean	elab::arena_elab	DEPTH_SKIP	thread-local	TODO	
-slean-lean	elab::term::term_elab_m	TLS_DIRECT_TERM_ELABS	thread-local	TODO	
+slean-lean	elab::term::term_elab_m	TLS_DIRECT_TERM_ELABS	thread-local	immutable	spec 003 FR22: this thread's copy of the process-wide registry of builtin term elaborators (refreshed when its generation moves), keyed by the closure objects' addresses, which the builtin attribute holds for the process's life: the same result whatever ran before
 slean-lean	env::pack_read	DEFERRED_OPEN	thread-local	TODO	
 slean-lean	env::pack_read	OPEN_AT	thread-local	TODO	
-slean-lean	env::resolve_name::direct	LCTX_NAME_CACHE	thread-local	TODO	
+slean-lean	env::resolve_name::direct	LCTX_NAME_CACHE	thread-local	immutable	spec 003 FR22: a 4-entry cache of local-context name indexes, each holding the declaration arrays it indexes (pointer equality is ABA-safe): the same result whatever ran before
 slean-lean	grind::arena_bridge	AT_THREAD_END	thread-local	TODO	
 slean-lean	grind::arena_bridge	SYNTH_CACHE	thread-local	TODO	
 slean-lean	grind::egraph_store	AT_THREAD_END	thread-local	TODO	
@@ -2667,19 +2667,19 @@ slean-lean	meta::whnf_shadow	DECLINE_SAMPLES	thread-local	TODO
 slean-lean	meta::whnf_shadow	NATIVE_EFFECTS	thread-local	TODO	
 slean-lean	meta::whnf_shadow	NATIVE_NGEN	thread-local	TODO	
 slean-lean	meta::whnf_shadow	NATIVE_READS	thread-local	TODO	
-slean-lean	meta::whnf_shadow	PERSIST	thread-local	TODO	
-slean-lean	meta::whnf_shadow::config_values	LAST	thread-local	TODO	
+slean-lean	meta::whnf_shadow	PERSIST	thread-local	immutable	spec 003 FR22: up to two warm checker arenas; a question continues the previous one's only when the environment, its base and async constants and each loaded constant are the same objects (continue_session), and kept caches only under the same base, constants and options objects, all held: the same answers whatever ran before
+slean-lean	meta::whnf_shadow::config_values	LAST	thread-local	immutable	spec 003 FR22: the decoded values of the last object seen, held (its address stays its own) and compared by identity: the same result whatever ran before (Meta's configuration object)
 slean-lean	meta::whnf_shadow::meta_tiers	KEPT	thread-local	TODO	
-slean-lean	meta::whnf_shadow::option_values	LAST	thread-local	TODO	
+slean-lean	meta::whnf_shadow::option_values	LAST	thread-local	immutable	spec 003 FR22: the decoded values of the last object seen, held (its address stays its own) and compared by identity: the same result whatever ran before (Meta's options object)
 slean-lean	meta::whnf_shadow::simp_native	METHODS	thread-local	TODO	
 slean-lean	meta::whnf_shadow::simp_native	SIMP_CALLS	thread-local	TODO	
 slean-lean	meta::whnf_shadow::simp_native::foreign	ADDED	thread-local	TODO	
 slean-lean	meta::whnf_shadow::simp_native::foreign	IN_CLOSURE	thread-local	TODO	
 slean-lean	meta::whnf_shadow::simp_native::foreign	WANTED	thread-local	TODO	
-slean-lean	meta::whnf_shadow::structural_rec_arg_pos	EXT	thread-local	TODO	
+slean-lean	meta::whnf_shadow::structural_rec_arg_pos	EXT	thread-local	immutable	spec 003 FR22: eqnInfoExt's extension object, registered at initialization (the same object for every session)
 slean-lean	meta::whnf_shadow::synth_shadow	KEPT_TIERS	thread-local	TODO	
 slean-lean	meta::whnf_shadow::synth_shadow	UNFOLD_LOG	thread-local	TODO	
-slean-lean	meta::whnf_shadow::synth_shadow::synth_options	LAST	thread-local	TODO	
+slean-lean	meta::whnf_shadow::synth_shadow::synth_options	LAST	thread-local	immutable	spec 003 FR22: the decoded values of the last object seen, held (its address stays its own) and compared by identity: the same result whatever ran before (the options object)
 slean-lean	parser::safe::extension	PARSER_ENV_CACHE	thread-local	TODO	
 slean-lean	sym::sym_store	ALPHA_POOL	thread-local	TODO	
 slean-lean	sym::sym_store	AT_THREAD_END	thread-local	TODO	

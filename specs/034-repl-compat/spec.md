@@ -58,7 +58,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 | FR3 | `xtask repl diff --suites pickles` (each side reads both sides' .olean pickles; the candidate pickles to paths not ending in .olean, checks that they are .slean files, reads them back and answers as the reference does on its own .olean pickles) | integration |
 | FR4 | `xtask repl diff` (no reference input carries slean; the extension requests in --suites extensions) | integration |
 | FR5 | `repl_diff_generated_inputs_cover_the_edge_cases`, `repl_diff_reports_differing_outputs`; `xtask repl diff` | unit, integration, corpus |
-| FR6 | `xtask repl diff --suites generated` (pipelined-mixed, header-repeat, and every suite written at once); --suites served (the generated inputs through clients of one slean repl --serve) | integration |
+| FR6 | `xtask repl diff --suites generated` (pipelined-mixed, header-repeat, and every suite written at once); --suites served (the generated inputs through clients of one slean repl --serve); `a_client_session_does_not_inherit_an_earlier_clients_directory` | integration, unit |
 | FR7 | `xtask repl diff --suites extensions` (each batch result against its tactic sent alone to the reference, and the ids after the batch) | integration |
 | FR8 | `xtask repl diff --suites extensions` (each batch result against its command sent alone to the reference, an item on an environment of the batch, and the ids after the batch) | integration |
 | FR9 | `xtask repl diff --suites extensions` (a tactic and a command of seconds given 300 ms, alone and in a batch, the ids after them, the session time) | integration |
