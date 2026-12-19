@@ -63,6 +63,7 @@ pub fn shutdown() {
     for w in idle {
         w.finish();
     }
+    muxed::shutdown();
 }
 
 #[derive(Default)]
@@ -242,6 +243,10 @@ fn run_in_slot(
         .iter()
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect();
+    // spec 044 FR1: workers that run several modules at once, as sessions of their process
+    if let Some(at_once) = slean_base::tune::<usize>("lake-worker-sessions").filter(|&k| k > 1) {
+        return muxed::run(lean, args, &env, n, at_once);
+    }
     let (mut worker, id) = checkout(lean, &env, n, closure)?;
     let cwd = std::env::current_dir().ok()?;
     let req = request(id, args, &cwd.to_string_lossy(), &env);
@@ -479,4 +484,246 @@ pub fn answer(line: &str, id: u64) -> Option<Answer> {
             })
             .unwrap_or_default(),
     })
+}
+
+/// spec 044 FR1: workers that run up to `at_once` modules at a time each (`SLEAN_TUNE=
+/// lake-worker-sessions=N`, N > 1), every module a session of the worker's process: a request goes
+/// to a worker with room (a new one while fewer than the build's slots allow), and its answer comes
+/// back by its id, read by the worker's reader thread, in the order the sessions end. A worker that
+/// says it retires (its memory budget spent) takes no more requests and ends once it answered its
+/// last.
+mod muxed {
+    use super::{Exchange, Ran, answer, request};
+    use std::collections::HashMap;
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::process::{Child, ChildStdin, Command, Stdio};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::{Arc, Condvar, Mutex, mpsc};
+
+    struct Muxed {
+        child: Mutex<Child>,
+        stdin: Mutex<Option<ChildStdin>>,
+        /// The requests sent and not answered yet, each with where its answer goes.
+        pending: Mutex<HashMap<u64, mpsc::Sender<Exchange>>>,
+        in_flight: AtomicUsize,
+        /// It retires or broke: no more requests.
+        draining: AtomicBool,
+    }
+
+    #[derive(Default)]
+    struct Pool {
+        with: Option<(String, Vec<(String, String)>)>,
+        workers: Vec<Arc<Muxed>>,
+        next_id: u64,
+        unavailable: bool,
+    }
+
+    static POOL: Mutex<Option<Pool>> = Mutex::new(None);
+    static ROOM: Condvar = Condvar::new();
+
+    fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+        m.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The module's `lean` run in a worker (`None`: declined, or no worker, and the build runs
+    /// `lean` itself); `slots` the build's, `at_once` each worker's.
+    pub(super) fn run(
+        lean: &str,
+        args: &[String],
+        env: &[(String, String)],
+        slots: usize,
+        at_once: usize,
+    ) -> Option<Ran> {
+        let (w, id) = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once)?;
+        let (tx, rx) = mpsc::channel();
+        lock(&w.pending).insert(id, tx);
+        let cwd = std::env::current_dir().ok()?;
+        let req = request(id, args, &cwd.to_string_lossy(), env);
+        let sent = lock(&w.stdin)
+            .as_mut()
+            .is_some_and(|s| writeln!(s, "{req}").and_then(|()| s.flush()).is_ok());
+        let exchange = if sent {
+            rx.recv().unwrap_or(Exchange::Broken)
+        } else {
+            lock(&w.pending).remove(&id);
+            Exchange::Broken
+        };
+        let ran = match exchange {
+            Exchange::Ran(ran, retire) => {
+                if retire {
+                    w.draining.store(true, Ordering::Release);
+                }
+                Some(ran)
+            }
+            Exchange::Declined => None,
+            Exchange::Broken => {
+                w.draining.store(true, Ordering::Release);
+                None
+            }
+        };
+        checkin(&w);
+        ran
+    }
+
+    /// A worker with room for one more request, and the request's id.
+    fn checkout(
+        lean: &str,
+        env: &[(String, String)],
+        max_workers: usize,
+        at_once: usize,
+    ) -> Option<(Arc<Muxed>, u64)> {
+        let mut g = lock(&POOL);
+        loop {
+            let pool = g.get_or_insert_with(Pool::default);
+            if pool.unavailable {
+                return None;
+            }
+            match &pool.with {
+                Some((l, e)) if l != lean || e != env => return None,
+                Some(_) => {}
+                None => pool.with = Some((lean.to_string(), env.to_vec())),
+            }
+            pool.next_id += 1;
+            let id = pool.next_id;
+            pool.workers.retain(|w| {
+                !(w.draining.load(Ordering::Acquire) && w.in_flight.load(Ordering::Acquire) == 0)
+            });
+            if let Some(w) = pool.workers.iter().find(|w| {
+                !w.draining.load(Ordering::Acquire) && w.in_flight.load(Ordering::Acquire) < at_once
+            }) {
+                w.in_flight.fetch_add(1, Ordering::AcqRel);
+                return Some((w.clone(), id));
+            }
+            let live = pool
+                .workers
+                .iter()
+                .filter(|w| !w.draining.load(Ordering::Acquire))
+                .count();
+            if live < max_workers {
+                let budget = super::rss_budget_mib(max_workers).saturating_mul(at_once as u64);
+                match start(lean, env, budget) {
+                    Some(w) => {
+                        w.in_flight.fetch_add(1, Ordering::AcqRel);
+                        pool.workers.push(w.clone());
+                        return Some((w, id));
+                    }
+                    None => {
+                        pool.unavailable = true;
+                        ROOM.notify_all();
+                        return None;
+                    }
+                }
+            }
+            g = ROOM.wait(g).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    /// A request of `w` answered: room for another, and a retired worker with none left ends.
+    fn checkin(w: &Arc<Muxed>) {
+        let left = w.in_flight.fetch_sub(1, Ordering::AcqRel) - 1;
+        if left == 0 && w.draining.load(Ordering::Acquire) {
+            // its input closed, it ends at the end of it
+            drop(lock(&w.stdin).take());
+            let _ = lock(&w.child).wait();
+        }
+        let _g = lock(&POOL);
+        ROOM.notify_all();
+    }
+
+    /// The build's end: no more workers, each one's input closed and the worker waited for.
+    pub(super) fn shutdown() {
+        let workers = {
+            let mut g = lock(&POOL);
+            let pool = g.get_or_insert_with(Pool::default);
+            pool.unavailable = true;
+            std::mem::take(&mut pool.workers)
+        };
+        for w in workers {
+            drop(lock(&w.stdin).take());
+            let _ = lock(&w.child).wait();
+        }
+    }
+
+    /// A new worker, once it said it is ready, with its reader thread.
+    fn start(lean: &str, env: &[(String, String)], rss_budget_mib: u64) -> Option<Arc<Muxed>> {
+        let mut child = Command::new(lean)
+            .arg("--lake-worker")
+            .arg(rss_budget_mib.to_string())
+            .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .ok()?;
+        let stdin = child.stdin.take()?;
+        let mut stdout = BufReader::new(child.stdout.take()?);
+        let mut ready = String::new();
+        if stdout.read_line(&mut ready).ok()? == 0 || ready.trim_end() != "ready" {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        let w = Arc::new(Muxed {
+            child: Mutex::new(child),
+            stdin: Mutex::new(Some(stdin)),
+            pending: Mutex::new(HashMap::new()),
+            in_flight: AtomicUsize::new(0),
+            draining: AtomicBool::new(false),
+        });
+        let r = w.clone();
+        std::thread::spawn(move || read_answers(&r, stdout));
+        Some(w)
+    }
+
+    /// The worker's answers, each handed to its request; at the end of its output, every request
+    /// still waiting is broken.
+    fn read_answers(w: &Muxed, mut stdout: BufReader<std::process::ChildStdout>) {
+        loop {
+            let mut line = String::new();
+            if !matches!(stdout.read_line(&mut line), Ok(n) if n > 0) {
+                break;
+            }
+            let Some(id) = serde_json::from_str::<serde_json::Value>(&line)
+                .ok()
+                .and_then(|v| v.get("id")?.as_u64())
+            else {
+                break;
+            };
+            let exchange = match answer(&line, id) {
+                Some(super::Answer::Declined) => Exchange::Declined,
+                Some(super::Answer::Ran {
+                    exit,
+                    stdout: out_len,
+                    stderr: err_len,
+                    retire,
+                    ..
+                }) => {
+                    let mut read = |len: usize| -> Option<Vec<u8>> {
+                        let mut b = vec![0u8; len];
+                        stdout.read_exact(&mut b).ok()?;
+                        Some(b)
+                    };
+                    match (read(out_len), read(err_len)) {
+                        (Some(stdout), Some(stderr)) => Exchange::Ran(
+                            Ran {
+                                exit,
+                                stdout,
+                                stderr,
+                            },
+                            retire,
+                        ),
+                        _ => break,
+                    }
+                }
+                None => Exchange::Broken,
+            };
+            if let Some(tx) = lock(&w.pending).remove(&id) {
+                let _ = tx.send(exchange);
+            }
+        }
+        w.draining.store(true, Ordering::Release);
+        for (_, tx) in lock(&w.pending).drain() {
+            let _ = tx.send(Exchange::Broken);
+        }
+    }
 }
