@@ -1832,7 +1832,22 @@ pub fn dsimp_main_core(
     methods: lean_types::lean::meta::tactic::simp::types::Methods,
 ) -> R<(Expr, lean_types::lean::meta::tactic::simp::types::State)> {
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
-        with_catching_runtime_ex(sm, |sm| st::dsimp(sm, e))
+        with_catching_runtime_ex(sm, |sm| {
+            use crate::meta::whnf_shadow::simp_native;
+            if !simp_native::shadow_enabled() {
+                // The native engine answers when it runs the call to the end (spec 027 FR27).
+                if let Some(p) = simp_native::promote_dsimp(sm, &e) {
+                    return simp_native::apply_dsimp(sm, p);
+                }
+                return st::dsimp(sm, e);
+            }
+            let before = simp_native::Before::of(sm);
+            let t0 = std::time::Instant::now();
+            let r = st::dsimp(sm, e.clone())?;
+            let obj_ns = t0.elapsed().as_nanos() as u64;
+            simp_native::shadow_dsimp(sm, &e, before, &r, obj_ns);
+            Ok(r)
+        })
     })?;
     record_simp_uses(m, &s)?;
     Ok((r, s))

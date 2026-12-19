@@ -1091,10 +1091,40 @@ pub(crate) fn shadow(
     r: &SimpResult,
     obj_ns: u64,
 ) {
+    shadow_at(sm, e, before, r, obj_ns, Entry::Simp);
+}
+
+/// [`shadow`] for a `Simp.dsimpMain` call: Meta's term `r`.
+pub(crate) fn shadow_dsimp(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    e: &Expr,
+    before: Before,
+    r: &Expr,
+    obj_ns: u64,
+) {
+    let r = crate::simp::types::result_of(r.clone());
+    shadow_at(sm, e, before, &r, obj_ns, Entry::Dsimp);
+}
+
+fn shadow_at(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    e: &Expr,
+    before: Before,
+    r: &SimpResult,
+    obj_ns: u64,
+    entry: Entry,
+) {
     if foreign::in_closure() {
         return;
     }
-    run(sm, e, before, Mode::Shadow(r, obj_ns));
+    run(sm, e, before, Mode::Shadow(r, obj_ns), entry);
+}
+
+/// The call a native run answers: `Simp.main`'s `simp e` or `Simp.dsimpMain`'s `dsimp e`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Entry {
+    Simp,
+    Dsimp,
 }
 
 /// What a native run of a `Simp.main` call is for.
@@ -1124,6 +1154,22 @@ pub(crate) struct Promoted {
 /// The engine's answer to the `Simp.main` call `simp e` of `sm`, from the state as it is; `None`:
 /// Meta answers (the engine declined, or its result or effects cannot be written).
 pub(crate) fn promote(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr) -> Option<Box<Promoted>> {
+    promote_at(sm, e, Entry::Simp)
+}
+
+/// [`promote`] for a `Simp.dsimpMain` call.
+pub(crate) fn promote_dsimp(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    e: &Expr,
+) -> Option<Box<Promoted>> {
+    promote_at(sm, e, Entry::Dsimp)
+}
+
+fn promote_at(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    e: &Expr,
+    entry: Entry,
+) -> Option<Box<Promoted>> {
     // A call a closure the engine runs makes: the engine's session is in use.
     if foreign::in_closure() {
         return None;
@@ -1138,7 +1184,16 @@ pub(crate) fn promote(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr) -> Opt
         }
     }
     let before = Before::of(sm);
-    run(sm, e, before, Mode::Promote)
+    run(sm, e, before, Mode::Promote, entry)
+}
+
+/// [`apply`] for a `Simp.dsimpMain` call: its term.
+pub(crate) fn apply_dsimp(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    p: Box<Promoted>,
+) -> crate::meta::imports::MetaResult<Expr> {
+    use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
+    Ok(apply(sm, p)?.expr().clone())
 }
 
 /// `p`'s effects written into Lean's state (Meta's caches, metavariables and name generator; the
@@ -1193,6 +1248,7 @@ fn run(
     e: &Expr,
     before: Before,
     mode: Mode<'_>,
+    entry: Entry,
 ) -> Option<Box<Promoted>> {
     use crate::simp::runtime::SimpOps as _;
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
@@ -1555,7 +1611,10 @@ fn run(
                     reentry.set_states(before.states.clone());
                     a
                 });
-                let res = slean_meta_arena::simp::simp(chk, &mut s, id);
+                let res = match entry {
+                    Entry::Simp => slean_meta_arena::simp::simp(chk, &mut s, id),
+                    Entry::Dsimp => slean_meta_arena::simp::dsimp_main(chk, &mut s, id),
+                };
                 if let Some(a) = after {
                     reentry.set_states(a);
                 }
