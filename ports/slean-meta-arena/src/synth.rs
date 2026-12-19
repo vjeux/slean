@@ -1222,7 +1222,7 @@ impl Synth {
             crate::trace(|| format!("new goal {}", chk.pp(key)));
             if let Some(node) = Self::mk_generator_node(chk, key, mvar)? {
                 self.generator_stack.push(node);
-                let k = eqv_key(chk, &mut self.eqv, key);
+                let k = eqv_key(&mut chk.st, &mut self.eqv, key);
                 self.table.insert(
                     k,
                     TableEntry {
@@ -1307,8 +1307,8 @@ impl Synth {
         with_mctx(chk, &c.mctx, |chk| {
             let answer = Self::mk_answer(chk, c)?;
             // `isNewAnswer`: answers compare by their types' `Expr.eqv` too.
-            let k = eqv_key(chk, &mut self.eqv, c.key);
-            let ty = eqv_key(chk, &mut self.eqv, answer.result_type);
+            let k = eqv_key(&mut chk.st, &mut self.eqv, c.key);
+            let ty = eqv_key(&mut chk.st, &mut self.eqv, answer.result_type);
             let old_types: Vec<ExprId> = self
                 .table
                 .get(&k)
@@ -1319,7 +1319,7 @@ impl Synth {
                 .collect();
             let mut is_new = true;
             for t in old_types {
-                if eqv_key(chk, &mut self.eqv, t) == ty {
+                if eqv_key(&mut chk.st, &mut self.eqv, t) == ty {
                     is_new = false;
                     break;
                 }
@@ -1402,7 +1402,7 @@ impl Synth {
         };
         let waiter = Waiter::ConsumerNode(c.clone());
         let key = Self::mk_table_key_for(chk, &c.mctx, mvar)?;
-        let k = eqv_key(chk, &mut self.eqv, key);
+        let k = eqv_key(&mut chk.st, &mut self.eqv, key);
         if let Some(entry) = self.table.get_mut(&k) {
             for a in &entry.answers {
                 self.resume_stack.push((c.clone(), a.clone()));
@@ -1416,7 +1416,7 @@ impl Synth {
             return self.new_subgoal(chk, &mctx, key, mvar, waiter);
         };
         let key2 = with_mctx(chk, &c.mctx, |chk| Ok(mk_table_key(chk, mvar_type2)))?;
-        let k2 = eqv_key(chk, &mut self.eqv, key2);
+        let k2 = eqv_key(&mut chk.st, &mut self.eqv, key2);
         if let Some(entry2) = self.table.get(&k2) {
             let answers = entry2.answers.clone();
             let mut answers2 = Vec::with_capacity(answers.len());
@@ -1478,7 +1478,7 @@ impl Synth {
         // `getRecordedOption backward.synthInstance.canonInstances`
         chk.ctx
             .note_recorded_read(crate::RecordedRead::CanonInstances);
-        let k = eqv_key(chk, &mut self.eqv, key);
+        let k = eqv_key(&mut chk.st, &mut self.eqv, key);
         if C::canon_instances(chk)
             && !type_has_mvars
             && let Some(entry) = self.table.get(&k)
@@ -1627,7 +1627,7 @@ pub fn main_cached<C: SynthHost>(
     }
     let nkey = NestedKey {
         local_insts: insts,
-        ty: eqv_key(chk, &mut FxHashMap::default(), key),
+        ty: eqv_key(&mut chk.st, &mut FxHashMap::default(), key),
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size,
     };
@@ -1877,7 +1877,7 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     let nkey = NestedKey {
         local_insts: insts,
         // The cache's keys compare their types with `Expr.eqv`.
-        ty: eqv_key(chk, &mut FxHashMap::default(), key),
+        ty: eqv_key(&mut chk.st, &mut FxHashMap::default(), key),
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size: max,
     };

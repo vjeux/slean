@@ -539,8 +539,9 @@ pub struct MCtx {
     pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
     /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
     pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
-    /// [`eqv_key`]'s answers for the `isDefEq` caches' keys.
-    pub(crate) eqv_keys: FxHashMap<ExprId, ExprId>,
+    /// This context's number for the `isDefEq` caches' keys' memo ([`MCtx::eqv_id`]), 0 until
+    /// it has one.
+    eqv_id: u64,
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: std::rc::Rc<[u32]>,
@@ -753,6 +754,17 @@ pub struct Checkpoint {
 }
 
 impl MCtx {
+    /// The number, unique in the process, under which the `isDefEq` caches' keys made for this
+    /// context are remembered (`defeq`'s memo of [`eqv_key`]'s answers, whose room the next
+    /// context reuses).
+    pub(crate) fn eqv_id(&mut self) -> u64 {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        if self.eqv_id == 0 {
+            self.eqv_id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+        self.eqv_id
+    }
+
     /// A context at `depth` and `level_assign_depth` of the given metavariables and their base
     /// assignments (what was assigned before the engine ran: never rolled back).
     pub fn new(
@@ -1651,50 +1663,63 @@ pub trait ArenaCtx: ReduceCtx {
 /// compare their keys): `e` with every binder anonymous and default. A key or answer equal to an
 /// earlier one up to them finds the earlier one's entry, as in Lean (the binders of the answers
 /// it holds are the earlier question's).
-pub(crate) fn eqv_key<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
+pub(crate) fn eqv_key<T: slean_term::TermsMut>(
+    st: &mut T,
     memo: &mut FxHashMap<ExprId, ExprId>,
     e: ExprId,
 ) -> ExprId {
     if let Some(&r) = memo.get(&e) {
         return r;
     }
-    let r = match chk.st.expr_view(e) {
+    // A binder already anonymous and default over keys is its own key.
+    let plain = |n: NameId, bi| n == NameId::ANONYMOUS && bi == slean_term::BinderInfo::Default;
+    let r = match st.expr_view(e) {
         ExprView::App(f, a) => {
-            let (f2, a2) = (eqv_key(chk, memo, f), eqv_key(chk, memo, a));
+            let (f2, a2) = (eqv_key(st, memo, f), eqv_key(st, memo, a));
             if (f2, a2) == (f, a) {
                 e
             } else {
-                chk.st.mk_app(f2, a2)
+                st.mk_app(f2, a2)
             }
         }
-        ExprView::Lam(_, t, b, _) => {
-            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
-            chk.st
-                .mk_lam(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
+        ExprView::Lam(n, t, b, bi) => {
+            let (t2, b2) = (eqv_key(st, memo, t), eqv_key(st, memo, b));
+            if plain(n, bi) && (t2, b2) == (t, b) {
+                e
+            } else {
+                st.mk_lam(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
+            }
         }
-        ExprView::Pi(_, t, b, _) => {
-            let (t2, b2) = (eqv_key(chk, memo, t), eqv_key(chk, memo, b));
-            chk.st
-                .mk_pi(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
+        ExprView::Pi(n, t, b, bi) => {
+            let (t2, b2) = (eqv_key(st, memo, t), eqv_key(st, memo, b));
+            if plain(n, bi) && (t2, b2) == (t, b) {
+                e
+            } else {
+                st.mk_pi(NameId::ANONYMOUS, t2, b2, slean_term::BinderInfo::Default)
+            }
         }
-        ExprView::Let(_, t, v, b, nondep) => {
+        ExprView::Let(n, t, v, b, nondep) => {
             let (t2, v2, b2) = (
-                eqv_key(chk, memo, t),
-                eqv_key(chk, memo, v),
-                eqv_key(chk, memo, b),
+                eqv_key(st, memo, t),
+                eqv_key(st, memo, v),
+                eqv_key(st, memo, b),
             );
-            chk.st.mk_let(NameId::ANONYMOUS, t2, v2, b2, nondep)
+            if n == NameId::ANONYMOUS && (t2, v2, b2) == (t, v, b) {
+                e
+            } else {
+                st.mk_let(NameId::ANONYMOUS, t2, v2, b2, nondep)
+            }
         }
         ExprView::MData(m, x) => {
-            let x2 = eqv_key(chk, memo, x);
-            if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
+            let x2 = eqv_key(st, memo, x);
+            if x2 == x { e } else { st.mk_mdata(m, x2) }
         }
         ExprView::Proj(s, i, x) => {
-            let x2 = eqv_key(chk, memo, x);
-            if x2 == x { e } else { chk.st.mk_proj(s, i, x2) }
+            let x2 = eqv_key(st, memo, x);
+            if x2 == x { e } else { st.mk_proj(s, i, x2) }
         }
-        _ => e,
+        // a leaf is its own key, found again without the memo
+        _ => return e,
     };
     memo.insert(e, r);
     r
@@ -2112,6 +2137,32 @@ mod tests {
         assert_eq!(lazy.level_depth(l), 2);
         assert!(lazy.level_assignable(l));
         assert_eq!(lazy.created_lmvars().count(), 1);
+    }
+
+    /// spec 027 FR20: a term's key for the `isDefEq` caches is its `Expr.eqv` class (every binder
+    /// anonymous and default), a term already in that form its own; the memo of keys keeps only
+    /// the terms with children.
+    #[test]
+    fn eqv_keys_are_the_terms_with_plain_binders() {
+        let base = slean_term::Store::new().freeze();
+        let mut st = base.local();
+        let x = st.mk_name_from_dotted("x");
+        let ty = st.mk_sort(LevelId::ZERO);
+        let b0 = st.mk_bvar(0);
+        let named = st.mk_lam(x, ty, b0, slean_term::BinderInfo::Implicit);
+        let plain = st.mk_lam(NameId::ANONYMOUS, ty, b0, slean_term::BinderInfo::Default);
+        let app = st.mk_app(named, ty);
+        let plain_app = st.mk_app(plain, ty);
+        let pi = st.mk_pi(x, ty, ty, slean_term::BinderInfo::Default);
+        let plain_pi = st.mk_pi(NameId::ANONYMOUS, ty, ty, slean_term::BinderInfo::Default);
+        let mut memo = FxHashMap::default();
+        assert_eq!(eqv_key(&mut st, &mut memo, named), plain);
+        assert_eq!(eqv_key(&mut st, &mut memo, plain), plain);
+        assert_eq!(eqv_key(&mut st, &mut memo, app), plain_app);
+        assert_eq!(eqv_key(&mut st, &mut memo, pi), plain_pi);
+        assert_eq!(eqv_key(&mut st, &mut memo, ty), ty);
+        assert_eq!(memo.len(), 4);
+        assert!(!memo.contains_key(&ty) && !memo.contains_key(&b0));
     }
 
     /// spec 027 FR20: a failed `checkpointDefEq` restores the metavariable context it saved,
