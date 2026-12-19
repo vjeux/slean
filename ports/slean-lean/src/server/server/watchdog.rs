@@ -3150,11 +3150,10 @@ pub fn start_loading_references(
                 .cloned()
                 .collect();
             // spec 031 FR118: and the `.ilean` files the search path's packs hold.
-            let mut seen: std::collections::HashSet<String> = paths
-                .iter()
-                .map(|p| p.to_string().as_str().to_owned())
-                .collect();
-            let mut held = Vec::new();
+            // Each once: a search path naming a directory twice (the toolchain's) lists its
+            // `.ilean` files twice, and a second load replaces the first with the same data.
+            let mut seen = std::collections::HashSet::new();
+            paths.retain(|p| seen.insert(p.to_string().as_str().to_owned()));
             for dir in olean_search_path.iter() {
                 for p in slean_pack::ilean::under(std::path::Path::new(dir.to_string().as_str())) {
                     let s = p.to_string_lossy().into_owned();
@@ -3162,11 +3161,9 @@ pub fn start_loading_references(
                         paths.push(lean_types::init::system::file_path::FilePath::mk(
                             LString::new(&s),
                         ));
-                        held.push(p);
                     }
                 }
             }
-            slean_pack::ilean::prefetch(&held);
             // spec 042 FR5: each module's source looked up once for the whole load.
             let src = crate::data::util::path::get_src_search_path()?;
             crate::data::util::path::with_source_lookups(src, || {

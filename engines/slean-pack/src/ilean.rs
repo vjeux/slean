@@ -343,15 +343,15 @@ enum Node {
     Obj(Vec<(Key, Node)>),
 }
 
-/// One `.ilean`'s tree, and its strings (each once) with how often it holds each.
-struct Tree {
+/// One `.ilean` parsed, and its strings (each once) with how often it holds each.
+struct Parsed {
     root: Node,
     strings: Vec<String>,
     counts: Vec<u64>,
 }
 
 /// An `.ilean` parsed for [`encode_prepared`] (none: not JSON), on any thread.
-pub struct Prepared(Option<Tree>);
+pub struct Prepared(Option<Parsed>);
 
 /// `json` parsed for [`encode_prepared`]: straight into its tree, each string kept once.
 pub fn prepare(json: &[u8]) -> Prepared {
@@ -365,7 +365,7 @@ pub fn prepare(json: &[u8]) -> Prepared {
         counts: Vec::new(),
     };
     let root = p.value().filter(|_| p.p.at == s.len());
-    Prepared(root.map(|root| Tree {
+    Prepared(root.map(|root| Parsed {
         root,
         strings: p.strings.into_iter().map(|x| x.into_owned()).collect(),
         counts: p.counts,
@@ -615,6 +615,82 @@ fn decode_value<S: Strings + ?Sized>(
     Some(())
 }
 
+/// spec 031 FR118: a held `.ilean` as its tree, for a reader that builds its own objects from it
+/// without JSON text (the language server's `Ilean`: `Json.parse` and `fromJson?` were 8.9 s of
+/// its 11.2 s references load on a Mathlib workspace). Objects keep their fields in their order.
+pub enum Tree<'a> {
+    Null,
+    Bool(bool),
+    Nat(u64),
+    /// Any other number, as written.
+    Num(&'a str),
+    Str(&'a str),
+    /// An array of natural numbers only (the positions).
+    Nats(Vec<u64>),
+    Arr(Vec<Tree<'a>>),
+    Obj(Vec<(TreeKey<'a>, Tree<'a>)>),
+}
+
+/// An object's key in a [`Tree`]: a string, or a reference identifier (`{"c":{"m":…,"n":…}}`,
+/// `{"f":{"i":…,"m":…}}` as `lean` writes it) as its two strings.
+pub enum TreeKey<'a> {
+    Str(&'a str),
+    Const { module: &'a str, name: &'a str },
+    Fvar { id: &'a str, module: &'a str },
+}
+
+fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
+    let s = |r: &mut Reader<'a>| -> Option<&'a str> {
+        let (at, len) = *strings.spans.get(usize::try_from(r.varint()?).ok()?)?;
+        std::str::from_utf8(strings.bytes.get(at..at + len)?).ok()
+    };
+    Some(match r.byte()? {
+        NULL => Tree::Null,
+        FALSE => Tree::Bool(false),
+        TRUE => Tree::Bool(true),
+        NAT => Tree::Nat(r.varint()?),
+        NUM => Tree::Num(s(r)?),
+        STR => Tree::Str(s(r)?),
+        NATS => {
+            let n = r.varint()?;
+            let mut v = Vec::with_capacity(usize::try_from(n.min(1 << 20)).ok()?);
+            for _ in 0..n {
+                v.push(r.varint()?);
+            }
+            Tree::Nats(v)
+        }
+        ARR => {
+            let n = r.varint()?;
+            let mut v = Vec::with_capacity(usize::try_from(n.min(1 << 20)).ok()?);
+            for _ in 0..n {
+                v.push(tree_value(r, strings)?);
+            }
+            Tree::Arr(v)
+        }
+        OBJ => {
+            let n = r.varint()?;
+            let mut v = Vec::with_capacity(usize::try_from(n.min(1 << 20)).ok()?);
+            for _ in 0..n {
+                let k = match r.byte()? {
+                    KEY => TreeKey::Str(s(r)?),
+                    KEY_CONST => TreeKey::Const {
+                        module: s(r)?,
+                        name: s(r)?,
+                    },
+                    KEY_FVAR => TreeKey::Fvar {
+                        id: s(r)?,
+                        module: s(r)?,
+                    },
+                    _ => return None,
+                };
+                v.push((k, tree_value(r, strings)?));
+            }
+            Tree::Obj(v)
+        }
+        _ => return None,
+    })
+}
+
 /// `f` over `items` on the machine's threads, the results in order (each item dropped on the
 /// thread that took it).
 fn par_map<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R> {
@@ -658,7 +734,7 @@ pub fn encode(ileans: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
 pub fn encode_prepared(mut items: Vec<(String, Vec<u8>, Prepared)>) -> Vec<u8> {
     items.sort_unstable_by(|a, b| a.0.cmp(&b.0));
     items.dedup_by(|a, b| a.0 == b.0);
-    let trees: Vec<Option<Tree>> = items.iter_mut().map(|(_, _, p)| p.0.take()).collect();
+    let trees: Vec<Option<Parsed>> = items.iter_mut().map(|(_, _, p)| p.0.take()).collect();
     let items: Vec<(&String, &Vec<u8>)> = items.iter().map(|(k, j, _)| (k, j)).collect();
     // The table: the most used strings first (the shortest numbers), then by their bytes.
     let mut counts: HashMap<&str, u64> = HashMap::new();
@@ -809,6 +885,82 @@ impl Section {
     }
 }
 
+impl Section {
+    /// The tree of the `.ilean` at `key` (none for one kept as its bytes: [`Section::get`]).
+    pub fn tree(&self, key: &str) -> Option<Tree<'_>> {
+        let (mode, range) = self.entries.get(key)?;
+        if *mode != 1 {
+            return None;
+        }
+        let mut r = Reader {
+            b: self.bytes.get(range.clone())?,
+            at: 0,
+        };
+        let strings = Spans {
+            bytes: &self.bytes,
+            spans: &self.spans,
+        };
+        let t = tree_value(&mut r, &strings)?;
+        (r.at == range.len()).then_some(t)
+    }
+}
+
+/// `f` of the tree of the `.ilean` text `json` (a file of its own), parsed by [`prepare`]'s parser
+/// for a reader that builds its own objects from it ([`Tree`]); none when it is not JSON.
+pub fn with_text_tree<R>(json: &[u8], f: impl FnOnce(Tree<'_>) -> R) -> Option<R> {
+    let parsed = prepare(json).0?;
+    fn tree<'a>(n: &Node, strings: &'a [String]) -> Option<Tree<'a>> {
+        let s = |i: &u32| strings.get(*i as usize).map(String::as_str);
+        Some(match n {
+            Node::Null => Tree::Null,
+            Node::Bool(b) => Tree::Bool(*b),
+            Node::Nat(n) => Tree::Nat(*n),
+            Node::Num(i) => Tree::Num(s(i)?),
+            Node::Str(i) => Tree::Str(s(i)?),
+            // As the section keeps it: an array of naturals only, as its numbers.
+            Node::Arr(items)
+                if !items.is_empty() && items.iter().all(|x| matches!(x, Node::Nat(_))) =>
+            {
+                Tree::Nats(
+                    items
+                        .iter()
+                        .filter_map(|x| match x {
+                            Node::Nat(n) => Some(*n),
+                            _ => None,
+                        })
+                        .collect(),
+                )
+            }
+            Node::Arr(items) => Tree::Arr(
+                items
+                    .iter()
+                    .map(|x| tree(x, strings))
+                    .collect::<Option<_>>()?,
+            ),
+            Node::Obj(entries) => Tree::Obj(
+                entries
+                    .iter()
+                    .map(|(k, v)| {
+                        let k = match k {
+                            Key::Plain(i) => TreeKey::Str(s(i)?),
+                            Key::Ref(KEY_CONST, a, b) => TreeKey::Const {
+                                module: s(a)?,
+                                name: s(b)?,
+                            },
+                            Key::Ref(_, a, b) => TreeKey::Fvar {
+                                id: s(a)?,
+                                module: s(b)?,
+                            },
+                        };
+                        Some((k, tree(v, strings)?))
+                    })
+                    .collect::<Option<_>>()?,
+            ),
+        })
+    }
+    tree(&parsed.root, &parsed.strings).map(f)
+}
+
 /// The bytes of the `.ilean` at `key` in the section bytes `b`.
 pub fn decode_one(b: &[u8], key: &str) -> Option<Vec<u8>> {
     open(b)?.get(key)
@@ -874,17 +1026,10 @@ fn held_of(pack: &std::path::Path) -> HeldCell {
     cell
 }
 
-/// Drops cached `Ilean` sections and prefetched bytes under `lib_dir` after local compaction
-/// replaces loose overlays with `<Pkg>.package.slean`.
+/// Drops cached `Ilean` sections under `lib_dir` after local compaction replaces loose overlays
+/// with `<Pkg>.package.slean`.
 pub(crate) fn invalidate_dir(lib_dir: &std::path::Path) {
     if let Some(m) = HELD.write().unwrap_or_else(|e| e.into_inner()).as_mut() {
-        m.retain(|path, _| !path.starts_with(lib_dir));
-    }
-    if let Some(m) = PREFETCHED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_mut()
-    {
         m.retain(|path, _| !path.starts_with(lib_dir));
     }
 }
@@ -926,40 +1071,9 @@ fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)>
     None
 }
 
-/// `.ilean` files decoded ahead for the reader that asks for them next ([`prefetch`]), by path.
-static PREFETCHED: std::sync::Mutex<Option<HashMap<std::path::PathBuf, Vec<u8>>>> =
-    std::sync::Mutex::new(None);
-
-/// spec 031 FR118: the `.ilean` files at `paths` that packs hold, decoded ahead on the machine's
-/// threads for the reader that asks for each next ([`get`]): the language server's references
-/// load reads them one at a time (Mathlib's 9,117: 1.1 s of decoding on one thread).
-pub fn prefetch(paths: &[std::path::PathBuf]) {
-    let decoded = par_map(paths.to_vec(), |p| {
-        let b = read(&p);
-        (p, b)
-    });
-    let mut pre = PREFETCHED.lock().unwrap_or_else(|e| e.into_inner());
-    let pre = pre.get_or_insert_with(HashMap::new);
-    for (p, b) in decoded {
-        if let Some(b) = b {
-            pre.insert(p, b);
-        }
-    }
-}
-
 /// The bytes of the `.ilean` at `path` when a pack holds its module's (spec 031 FR118): as `lean`
 /// wrote them.
 pub fn get(path: &std::path::Path) -> Option<Vec<u8>> {
-    let ahead = PREFETCHED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_mut()
-        .and_then(|m| m.remove(path));
-    ahead.or_else(|| read(path))
-}
-
-/// [`get`]'s read of the pack holding the `.ilean` at `path`.
-fn read(path: &std::path::Path) -> Option<Vec<u8>> {
     let (pack, key) = place(path)?;
     let section = held_of(&pack)?;
     match key {
@@ -969,6 +1083,19 @@ fn read(path: &std::path::Path) -> Option<Vec<u8>> {
             section.get(&first)
         }
     }
+}
+
+/// `f` of the tree of the `.ilean` at `path` when a pack holds its module's (spec 031 FR118), for a
+/// reader that builds its own objects from it ([`Tree`]); none when no pack holds it or it is kept
+/// as its bytes.
+pub fn with_tree<R>(path: &std::path::Path, f: impl FnOnce(Tree<'_>) -> R) -> Option<R> {
+    let (pack, key) = place(path)?;
+    let section = held_of(&pack)?;
+    let key = match key {
+        Some(k) => k,
+        None => section.keys().next()?.to_owned(),
+    };
+    section.tree(&key).map(f)
 }
 
 /// Whether a pack holds the `.ilean` at `path`.
@@ -1049,7 +1176,6 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
 #[cfg(test)]
 fn forget() {
     *HELD.write().unwrap_or_else(|e| e.into_inner()) = None;
-    *PREFETCHED.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 #[cfg(test)]
@@ -1163,11 +1289,16 @@ mod tests {
             under(&d.join("ws")),
             [lib.join("A/B.ilean"), lib.join("A/C.ilean")]
         );
-        // Decoded ahead, then read once by the next reader.
-        prefetch(&under(&d.join("ws")));
-        assert!(PREFETCHED.lock().unwrap().as_ref().unwrap().len() == 2);
         assert_eq!(get(&lib.join("A/C.ilean")), Some(c));
-        assert!(PREFETCHED.lock().unwrap().as_ref().unwrap().len() == 1);
+        // Its tree, for a reader that builds its own objects (the language server's `Ilean`).
+        let module = with_tree(&lib.join("A/C.ilean"), |t| match t {
+            Tree::Obj(fields) => fields.iter().find_map(|(k, v)| match (k, v) {
+                (TreeKey::Str("module"), Tree::Str(m)) => Some(m.to_string()),
+                _ => None,
+            }),
+            _ => None,
+        });
+        assert_eq!(module, Some(Some("A.C".to_string())));
         // A build directory of another name (Lean's library built from source: `build`): the
         // module's own `.slean` beside its `.ilean` holds it.
         let other = d.join("library/build/lib/lean/Init");

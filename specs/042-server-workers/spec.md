@@ -16,6 +16,7 @@ Lean's language server (`lean --server`, the watchdog) runs one process per open
 
 - **FR5 — The language server's references load looks each source up once.** The watchdog's load of the `.ilean` files of the search path (each one's module and direct imports mapped to their sources' URIs, `Lean.Server.documentUriFromModule?`) MUST look each module's source up once for the whole load, the source search path entry of each root package once, and each directory's real path once, with the answers `findLean` and `IO.FS.realPath` give (the first entry holding the module's root package; symlinks resolved, a linked file's whole path again); a lookup outside the load looks again. Mathlib's 9,117 `.ilean` files asked about 100,000 times, each probing every package's directory for the root and resolving every component of the path: a million file-system calls.
 - **FR6 — No transparent huge pages in the language server's workers.** On Linux, the language server (`lean --server`, the watchdog) MUST ask the kernel for no transparent huge page (`PR_SET_THP_DISABLE`) when it starts, so that it, its session server (spec 044 FR23: the workers are its sessions) and the workers' shims (the flag is inherited) fault 4 KiB pages: with 2 MiB pages, the pages around the blocks a worker uses, never touched or given back (spec 010 FR18), are resident too (DEC-5). The session server of `lean FILE.lean` runs keeps the system's setting.
+- **FR7 — The language server's references load builds each `.ilean` without JSON text.** The watchdog's load of an `.ilean` (`Lean.Server.Ilean.load`) MUST build its `Ilean` from the `.ilean`'s tree: the tree the pack holding it keeps (spec 017 FR62), or an `.ilean` file's text parsed into the same tree by slean-pack's parser, giving the objects `Json.parse` then `fromJson? : Ilean` give (the maps filled in the same order). Only a shape that path would refuse or read otherwise goes through Lean's JSON. The load MUST also take each path once: a search path naming a directory twice lists its `.ilean` files twice, and a second load replaces the first with the same data. On a CDN-installed Mathlib workspace, Lean's `Json.parse` and `fromJson?` were 8.9 s of the 11.2 s until `$/lean/waitForILeans` answered.
 
 ## Verification plan
 
@@ -23,6 +24,7 @@ Lean's language server (`lean --server`, the watchdog) runs one process per open
 |---|---|---|
 | FR5 | slean-lean tests/unit `a_run_looks_up_each_module_s_source_once` (a run's sources: the first entry holding the root, linked directories and files resolved, none for a missing module; found once a run, looked up again by the next; nothing outside a run) | unit |
 | FR6 | `xtask ide-smoke` (its editor session's step "lsp: worker memory": the session server's and the shims' THP_enabled is 0) | integration |
+| FR7 | slean-lean tests/unit `a_held_ilean_loads_from_its_tree` (an .ilean its pack holds and the same .ilean as a file, each loaded without Lean's JSON: version, module, imports, references and declarations); slean-pack `ileans_are_read_from_the_pack_holding_their_module` (a held .ilean's tree) | unit |
 
 ## Decision log
 

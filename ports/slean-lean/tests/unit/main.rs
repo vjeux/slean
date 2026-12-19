@@ -38,6 +38,7 @@ mod meta_whnf_memo;
 mod parser_safe_units;
 mod reuse_fast;
 mod reuse_lean;
+mod server_references;
 mod server_snapshot_rpc_protocol;
 mod server_snapshot_rpc_store;
 mod session;

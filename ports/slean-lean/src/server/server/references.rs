@@ -280,10 +280,22 @@ use slean_rt::containers::persistent_array::PersistentArrayExt;
 /// `Lean.Server.Ilean.load path` (IO): the parsed .ilean file.
 #[lean_obj::lean_export("Lean.Server.Ilean.load", io, boxed)]
 pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Result<Ilean, IoError> {
-    // spec 031 FR118: a module's `.ilean` its pack holds is read there.
+    // spec 031 FR118: a module's `.ilean` its pack holds is read there, built from its tree
+    // without JSON text when it can be.
     use lean_types::init::system::file_path::FilePathApi as _;
-    let held = slean_pack::ilean::get(std::path::Path::new(path.to_string().as_str()))
-        .and_then(|b| String::from_utf8(b).ok());
+    let at = std::path::Path::new(path.to_string().as_str()).to_path_buf();
+    let of_tree =
+        |t: slean_pack::ilean::Tree<'_>| crate::data::data::lsp::ilean_json::ilean_of_tree(&t);
+    if let Some(Some(ilean)) = slean_pack::ilean::with_tree(&at, of_tree) {
+        return Ok(ilean);
+    }
+    // A file of its own (the toolchain's, `SLEAN_PACK=0`'s): its text parsed into the same tree.
+    if let Ok(bytes) = std::fs::read(&at)
+        && let Some(Some(ilean)) = slean_pack::ilean::with_text_tree(&bytes, of_tree)
+    {
+        return Ok(ilean);
+    }
+    let held = slean_pack::ilean::get(&at).and_then(|b| String::from_utf8(b).ok());
     let content = match held {
         Some(text) => LString::new(&text),
         None => slean_init::system::init::system::io::read_file(path)?,
