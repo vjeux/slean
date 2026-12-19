@@ -10,10 +10,9 @@ use crate::grind::handles::{Res, get_goal, meta, sym, trace};
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::head_index::HeadIndex;
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::types::InjectiveInfo;
@@ -21,7 +20,6 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{BoxedApi, List, Option as LOption, Prod};
 use slean_rt::containers::PersistentHashMapExt;
-use slean_rt::containers::key::KeyOps;
 
 name! {
     NONEMPTY_INTRO = "Nonempty.intro",
@@ -137,21 +135,6 @@ pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     Ok(())
 }
 
-/// `HeadIndex` keys of `appMap`, hashed and compared by Lean's compiled instances.
-struct HeadIndexOps;
-
-impl KeyOps for HeadIndexOps {
-    fn hash(&self, k: &Obj) -> u64 {
-        crate::core::head_index::hash(HeadIndex::cast_ref(k))
-    }
-    fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        ::lean_types::lean::head_index::lean_inst_beq_head_index_beq::<crate::data::derive_rt::Rt>(
-            HeadIndex::cast_ref(a),
-            HeadIndex::cast_ref(b),
-        )
-    }
-}
-
 /// `initInjFn us α β f h` (private): records `f` as injective and adds the left-inverse
 /// equation of each `f a` already in the E-graph.
 #[lean_obj::lean_export(
@@ -169,21 +152,7 @@ pub fn init_inj_fn(
     let info = InjectiveInfo::mk(us, alpha, beta, h, LOption::none());
     insert_inj_fn(g, ExprPtr::mk(f.clone()), info);
     let hidx = crate::core::head_index::to_head_index(f.clone());
-    let es: Vec<Expr> = match crate::grind::egraph_store::app_map_exprs(g, &hidx) {
-        Some(v) => v,
-        None => {
-            let goal = get_goal(g);
-            let app_map = goal.to_goal_state().app_map().clone();
-            slean_rt::containers::phash_map::raw::find_entry_aux(
-                &HeadIndexOps,
-                &app_map,
-                HeadIndexOps.hash(hidx.obj()),
-                hidx.obj(),
-            )
-            .map(|(_, v)| List::<Expr>::cast_ref(v).iter().cloned().collect())
-            .unwrap_or_default()
-        }
-    };
+    let es: Vec<Expr> = crate::grind::egraph_store::app_map_exprs(g, &hidx).unwrap_or_default();
     for e in es {
         if let ExprView::App { r#fn, .. } = e.view()
             && r#fn.ptr_eq(&f)

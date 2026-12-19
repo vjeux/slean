@@ -308,15 +308,11 @@ pub fn structural_is_inst_h_mod_nat(m: &mut lean_types::monad::MetaM<'_>, e: &Ex
 use crate::m;
 use lean_obj::{Obj, Value};
 use lean_types::init::grind::config::ConfigApi;
-use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::homomorphism::{State, StateApi};
-use lean_types::lean::meta::tactic::grind::types::{
-    EMatchDiagSource, GoalApi, GoalStateApi, SplitSource,
-};
+use lean_types::lean::meta::tactic::grind::types::{EMatchDiagSource, SplitSource};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
-use slean_rt::containers::phash_set::PersistentHashSetExt;
 use slean_rt::containers::tree_set::TreeSetExt;
 
 crate::name! {
@@ -463,22 +459,8 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
     if is_forbidden(&e) {
         return Ok(());
     }
-    match crate::grind::egraph_store::hom_mark_internalized(g, &e) {
-        Some(false) => return Ok(()),
-        Some(true) => {}
-        None => {
-            let key = ExprPtr::mk(e.clone());
-            let internalized =
-                PersistentHashSet::<ExprPtr>::from_obj(get_state(g)?.internalized().clone());
-            if internalized.contains(&key) {
-                return Ok(());
-            }
-            modify_with(g, |s| {
-                let set = PersistentHashSet::<ExprPtr>::from_obj(s.internalized().clone());
-                let s = s.with_internalized(Obj::boxed(0));
-                s.with_internalized(set.insert(key).into_obj())
-            });
-        }
+    if crate::grind::egraph_store::hom_mark_internalized(g, &e) == Some(false) {
+        return Ok(());
     }
     mark_source_term(g, &e)?;
     let generation = crate::grind::goal_types::get_generation(g, &e)?;
@@ -1161,8 +1143,6 @@ pub fn mk_rewriter_lam_0(
     use lean_types::lean::meta::sym::simp::eval_ground::EvalStepConfig;
     use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
     use lean_types::lean::meta::sym::simp::theorems::Theorems;
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi as _, GoalStateApi as _};
-    use slean_rt::containers::PersistentHashMapExt as _;
     let r = rw_homo_step(
         d,
         EvalStepConfig::cast_ref(config),
@@ -1173,12 +1153,7 @@ pub fn mk_rewriter_lam_0(
         return Ok(r.into_obj());
     }
     let goal = lean_types::lean::meta::tactic::grind::types::Goal::cast_ref(goal);
-    let contains = crate::grind::egraph_store::goal_contains_expr(goal, &e).unwrap_or_else(|| {
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<ExprPtr, Obj>::cast_ref(
-            goal.to_goal_state().enode_map(),
-        )
-        .contains(&ExprPtr::mk(e))
-    });
+    let contains = crate::grind::egraph_store::goal_contains_expr(goal, &e).unwrap_or(false);
     Ok(SResult::rfl(contains, false).into_obj())
 }
 

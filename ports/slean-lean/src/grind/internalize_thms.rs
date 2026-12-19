@@ -8,7 +8,6 @@
 
 use crate::grind::goal_limits::add_new_raw_fact;
 use crate::grind::handles::{Res, config, grind, meta, sym, trace_goal};
-use crate::grind::internalize::HeadIndexOps;
 use crate::grind::theorems::{
     array_insert, array_is_erased, array_retrieve_finds, array_retrieve_q, key as origin_key,
     pp as origin_pp,
@@ -32,7 +31,6 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-use slean_rt::containers::key::KeyOps;
 
 name! {
     CLS_THEOREM_ACTIVATE = "grind.debug.theorem.activate",
@@ -40,15 +38,7 @@ name! {
 }
 
 fn indices_found_contains(g: &mut GoalM<'_>, sym: &HeadIndex) -> bool {
-    if let Some(found) = crate::grind::egraph_store::indices_found_contains(g, sym) {
-        return found;
-    }
-    g.with_state(|goal| {
-        let set = goal.to_goal_state().indices_found();
-        let h = HeadIndexOps.hash(sym.obj());
-        slean_rt::containers::phash_map::raw::find_entry_aux(&HeadIndexOps, set, h, sym.obj())
-            .is_some()
-    })
+    crate::grind::egraph_store::indices_found_contains(g, sym).unwrap_or(false)
 }
 
 /// `internalizePattern pattern generation origin` (private): the ground subterms of a pattern

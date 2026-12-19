@@ -42,10 +42,6 @@ name! {
 pub(crate) mod gs_field {
     pub const ENODE_MAP: usize = 1;
     pub const EXPRS: usize = 2;
-    pub const PARENTS: usize = 3;
-    pub const CONGR_TABLE: usize = 4;
-    pub const APP_MAP: usize = 5;
-    pub const INDICES_FOUND: usize = 6;
     pub const TO_PROCESS: usize = 7;
 
     pub const INTERNALIZING: usize = 8;
@@ -137,7 +133,6 @@ pub(crate) fn modify_goal_state<R>(g: &mut GoalM<'_>, f: impl FnOnce(&mut GoalSt
 pub(crate) mod em_field {
     pub const THM_MAP: usize = 0;
     pub const NEW_THMS: usize = 3;
-    pub const PRE_INSTANCES: usize = 7;
 }
 
 /// `f` over the goal's E-matching state taken out of the goal state (in place when exclusive; see
@@ -733,29 +728,6 @@ pub fn push_eq_bool_false(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
     push_eq_core(g, a, f, proof, false)
 }
 
-fn parents_map(goal: &Goal) -> &PersistentHashMap<ExprPtr, ParentSet> {
-    PersistentHashMap::cast_ref(goal.to_goal_state().parents())
-}
-
-fn set_parents_map(
-    g: &mut GoalM<'_>,
-    f: impl FnOnce(PersistentHashMap<ExprPtr, ParentSet>) -> PersistentHashMap<ExprPtr, ParentSet>,
-) {
-    modify_goal_state(g, |gs| {
-        gs.modify_field(
-            gs_field::PARENTS,
-            <GoalState as GoalStateApi>::parents,
-            |m| f(PersistentHashMap::<ExprPtr, ParentSet>::from_obj(m)).into_obj(),
-        )
-    });
-}
-
-/// `ParentSet.insert ps p`: `List.insert`, by structural equality (with the hash index of long
-/// lists, [`crate::grind::parent_index`]).
-fn parent_set_insert(ps: &ParentSet, p: Expr) -> ParentSet {
-    crate::grind::parent_index::insert(ps, p)
-}
-
 fn empty_parents() -> ParentSet {
     ParentSet::mk(List::nil())
 }
@@ -764,22 +736,10 @@ fn empty_parents() -> ParentSet {
 pub fn register_parent(g: &mut GoalM<'_>, parent: Expr, child: &Expr) -> Res<()> {
     let p_addr = parent.as_obj().addr();
     let c_addr = child.as_obj().addr();
-    if crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+    let _ = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
         if let Some(pid) = eg.core.find(p_addr) {
             eg.register_parent(pid, c_addr);
         }
-    })
-    .is_some()
-    {
-        return Ok(());
-    }
-    let child_root = find_enode(g, child)
-        .map(|n| n.root().clone())
-        .unwrap_or_else(|| child.clone());
-    let key = ExprPtr::mk(child_root);
-    set_parents_map(g, move |map| {
-        let ps = map.find(&key).cloned().unwrap_or_else(empty_parents);
-        map.insert(key, parent_set_insert(&ps, parent))
     });
     Ok(())
 }
@@ -787,41 +747,30 @@ pub fn register_parent(g: &mut GoalM<'_>, parent: Expr, child: &Expr) -> Res<()>
 /// `getParents e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.getParents", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<ParentSet> {
-    if let Some(ps) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+    Ok(crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
         eg.materialize_parents(e.as_obj().addr())
-    }) {
-        return Ok(ps);
-    }
-    Ok(
-        g.with_state(|goal| parents_map(goal).find(&ExprPtr::mk(e.clone())).cloned())
-            .unwrap_or_else(empty_parents),
-    )
+    })
+    .unwrap_or_else(empty_parents))
 }
 
 /// `resetParentsOf e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.resetParentsOf", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn reset_parents_of(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let addr = e.as_obj().addr();
-    if crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+    let _ = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
         if let Some(id) = eg.core.find(addr) {
             eg.core.reset_parents_of(id);
         } else {
             eg.core.unint_parents.remove(&addr);
         }
-    })
-    .is_some()
-    {
-        return Ok(());
-    }
-    let key = ExprPtr::mk(e.clone());
-    set_parents_map(g, move |map| map.erase(&key));
+    });
     Ok(())
 }
 
 /// `copyParentsTo parents root`.
 pub fn copy_parents_to(g: &mut GoalM<'_>, parents: &ParentSet, root: &Expr) -> Res<()> {
     let root_addr = root.as_obj().addr();
-    if crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+    let _ = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
         if let Some(dst) = eg.core.find(root_addr) {
             let mut ids: Vec<slean_meta_arena::grind::NodeId> = Vec::new();
             for p in parents.parents().iter() {
@@ -831,19 +780,6 @@ pub fn copy_parents_to(g: &mut GoalM<'_>, parents: &ParentSet, root: &Expr) -> R
             }
             eg.copy_parents_to(&ids, dst);
         }
-    })
-    .is_some()
-    {
-        return Ok(());
-    }
-    let key = ExprPtr::mk(root.clone());
-    let parents = parents.clone();
-    set_parents_map(g, move |map| {
-        let mut curr = map.find(&key).cloned().unwrap_or_else(empty_parents);
-        for p in parents.parents().iter() {
-            curr = parent_set_insert(&curr, p.clone());
-        }
-        map.insert(key, curr)
     });
     Ok(())
 }

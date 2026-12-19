@@ -506,9 +506,8 @@ pub(crate) fn with_goal_egraph_ref<R>(
 
 /// Runs `f` with an exclusive mutable borrow of `GoalM`'s `EGraphSlot`, performing O(1) in-place
 /// mutation when the `Goal` is uniquely owned and copy-on-write slot cloning on the first mutation
-/// after a branch/split (`!enode_map.is_exclusive()`).
-///
-/// Returns `None` if `Goal` does not carry an `EGraphToken` (legacy fallback).
+/// after a branch/split (`!enode_map.is_exclusive()`). Lazily installs a fresh `EGraphToken` if
+/// `Goal` was created from `GoalState::default()`.
 pub(crate) fn with_egraph_mut<R>(
     g: &mut GoalM<'_>,
     f: impl FnOnce(&mut EGraphSlot) -> R,
@@ -516,40 +515,53 @@ pub(crate) fn with_egraph_mut<R>(
     let mut dropped_old_tok: Option<Obj> = None;
     let mut out: Option<R> = None;
     modify_goal_state(g, |gs| {
-        let is_tok = token_class().get(gs.get().enode_map()).is_some();
-        if !is_tok {
-            return;
-        }
         gs.modify_field(
             gs_field::ENODE_MAP,
             <GoalState as GoalStateApi>::enode_map,
             |v| {
-                let (slot, pid) = {
-                    let tok = token_class().get(&v).expect("checked above");
-                    (tok.slot as usize, tok.pool_id)
-                };
-                if v.is_exclusive() {
-                    // Fast path (99.9% of calls): mutate in place with ZERO cloning!
-                    POOL.with(|cell| {
-                        let mut k = cell.borrow_mut();
-                        let pool = k.get_mut().expect("live EGraphToken pool");
-                        debug_assert_eq!(pool.pool_id, pid);
-                        let eg = pool.slots[slot].as_mut().expect("live EGraphSlot");
-                        out = Some(f(eg));
-                    });
-                    v
+                if let Some(tok) = token_class().get(&v) {
+                    let (slot, pid) = (tok.slot as usize, tok.pool_id);
+                    if v.is_exclusive() {
+                        // Fast path (99.9% of calls): mutate in place with ZERO cloning!
+                        POOL.with(|cell| {
+                            let mut k = cell.borrow_mut();
+                            let pool = k.get_mut().expect("live EGraphToken pool");
+                            debug_assert_eq!(pool.pool_id, pid);
+                            let eg = pool.slots[slot].as_mut().expect("live EGraphSlot");
+                            out = Some(f(eg));
+                        });
+                        v
+                    } else {
+                        // Copy-on-write split: drain any freed slots, clone flat `EGraphSlot`, mutate.
+                        drain_deferred_frees();
+                        let (new_slot, new_pid) = POOL.with(|cell| {
+                            let mut k = cell.borrow_mut();
+                            let pool = k.get_mut().expect("live EGraphToken pool");
+                            debug_assert_eq!(pool.pool_id, pid);
+                            let mut cloned =
+                                pool.slots[slot].as_ref().expect("live EGraphSlot").clone();
+                            out = Some(f(&mut cloned));
+                            pool.alloc(cloned)
+                        });
+                        dropped_old_tok = Some(v);
+                        token_class().wrap(EGraphToken {
+                            slot: new_slot,
+                            pool_id: new_pid,
+                        })
+                    }
                 } else {
-                    // Copy-on-write split: drain any freed slots, clone flat `EGraphSlot`, mutate.
+                    ensure_cleanup_registered();
                     drain_deferred_frees();
-                    let (new_slot, new_pid) = POOL.with(|cell| {
+                    let (new_slot, new_pid, stale) = POOL.with(|cell| {
                         let mut k = cell.borrow_mut();
-                        let pool = k.get_mut().expect("live EGraphToken pool");
-                        debug_assert_eq!(pool.pool_id, pid);
-                        let mut cloned =
-                            pool.slots[slot].as_ref().expect("live EGraphSlot").clone();
-                        out = Some(f(&mut cloned));
-                        pool.alloc(cloned)
+                        let stale = k.get_mut().is_none().then(|| k.replace(EGraphPool::new()));
+                        let pool = k.get_mut().expect("just initialized");
+                        let mut fresh = EGraphSlot::new();
+                        out = Some(f(&mut fresh));
+                        let (s, p) = pool.alloc(fresh);
+                        (s, p, stale)
                     });
+                    drop(stale);
                     dropped_old_tok = Some(v);
                     token_class().wrap(EGraphToken {
                         slot: new_slot,

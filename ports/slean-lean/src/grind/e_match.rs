@@ -677,21 +677,9 @@ pub fn get_apps_of(g: &mut GoalM<'_>, p: &Expr) -> Res<LOption<List<Expr>>> {
         return Ok(LOption::none());
     }
     let key = crate::core::head_index::to_head_index(p.clone());
-    if let Some(opt) = crate::grind::egraph_store::app_map_list(g, &key) {
-        return Ok(opt.map_or_else(LOption::none, LOption::some));
-    }
-    Ok(g.with_state(|goal| {
-        let map = goal.to_goal_state().app_map();
-        let h = crate::core::head_index::hash(&key);
-        slean_rt::containers::phash_map::raw::find_entry_aux(
-            &crate::grind::internalize::HeadIndexOps,
-            map,
-            h,
-            key.obj(),
-        )
-        .map(|(_, v)| LOption::some(List::<Expr>::cast_ref(v).clone()))
-        .unwrap_or_else(LOption::none)
-    }))
+    Ok(crate::grind::egraph_store::app_map_list(g, &key)
+        .flatten()
+        .map_or_else(LOption::none, LOption::some))
 }
 
 /// `processContinue c p` (private): a multi-pattern's next pattern matched against each

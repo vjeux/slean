@@ -16,7 +16,7 @@ use crate::grind::handles::{Res, meta, throw_error, trace_goal};
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{Nat, Obj};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi};
 use lean_types::monad::GoalM;
@@ -302,20 +302,7 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
 /// lookup with its own key.
 pub fn check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
     const D: &str = "Lean.Meta.Grind.checkCongrTable";
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi};
-    let keys: Vec<Expr> = if let Some(ks) = crate::grind::egraph_store::goal_congr_table_exprs(g) {
-        ks
-    } else {
-        let table = g.with_state(|goal| goal.to_goal_state().congr_table().clone());
-        // `table.toList`: the keys consed in `foldl` order, so reversed.
-        slean_rt::containers::phash_map::raw::foldl(&table, Vec::new(), |mut v, k, _| {
-            v.push(Expr::cast_ref(k).clone());
-            v
-        })
-        .into_iter()
-        .rev()
-        .collect()
-    };
+    let keys: Vec<Expr> = crate::grind::egraph_store::goal_congr_table_exprs(g).unwrap_or_default();
     for e in keys {
         let c = is_congr_root(g, &e)?;
         check(c, D, 131, 4, "(← isCongrRoot e)\n    ");

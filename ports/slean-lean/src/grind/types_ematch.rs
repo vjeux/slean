@@ -71,44 +71,7 @@ pub fn mark_theorem_instance(
     proof: Expr,
     assignment: LArray<Expr>,
 ) -> Res<bool> {
-    if let Some(is_new) =
-        crate::grind::egraph_store::mark_theorem_instance(g, proof.clone(), assignment.clone())
-    {
-        return Ok(is_new);
-    }
-    let k = PreInstance::mk(proof, assignment);
-    let h = PreInstanceOps.hash(k.obj());
-    let found = g.with_state(|goal| {
-        slean_rt::containers::phash_map::raw::find_entry_aux(
-            &PreInstanceOps,
-            goal.to_goal_state().ematch().pre_instances(),
-            h,
-            k.obj(),
-        )
-        .is_some()
-    });
-    if found {
-        return Ok(false);
-    }
-    // The set taken out of the E-matching state, itself taken out of the goal state, so the
-    // insertion updates it in place.
-    crate::grind::goal_types::modify_ematch_field(
-        g,
-        crate::grind::goal_types::em_field::PRE_INSTANCES,
-        |em| em.pre_instances(),
-        |set| {
-            let set = slean_rt::containers::phash_map::raw::insert_aux(
-                &PreInstanceOps,
-                set,
-                h,
-                1,
-                k.into_obj(),
-                Obj::boxed(0),
-            );
-            (set, ())
-        },
-    );
-    Ok(true)
+    Ok(crate::grind::egraph_store::mark_theorem_instance(g, proof, assignment).unwrap_or(true))
 }
 
 /// `activateNextGuard thm guards generation`: the guards internalized in turn until one is not
