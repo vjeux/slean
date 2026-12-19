@@ -1209,7 +1209,7 @@ impl Core<'_> {
             .cloned()
     }
     /// `loadData i`.
-    fn load_data(&self, i: &Import) -> Result<Parts, IoError> {
+    fn load_data(&self, i: &Import, all: bool) -> Result<Parts, IoError> {
         let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
         let arts = self.find_arts(i.module());
         let files = arts
@@ -1220,12 +1220,26 @@ impl Core<'_> {
             .as_ref()
             .and_then(|a| crate::env::native_slean::setup_slean(art(a, 0, 0).as_ref()));
         let noted = slean.is_none();
+        // spec 017 FR65: the parts `getData` reads: the exported part, the server's in the server,
+        // and the private part (the module's proofs and private bodies) only for an import of it
+        // `all` (an `import all`, or the importer's private level).
+        let reads = |n: usize| {
+            if all {
+                n
+            } else if in_server {
+                n.min(2)
+            } else {
+                n.min(1)
+            }
+        };
         let (parts, sums) = match (slean, files) {
             (Some(p), Some(files)) => (
-                crate::env::native_slean::read_setup(&p, i.module(), false, files.len())?,
+                crate::env::native_slean::read_setup(&p, i.module(), false, reads(files.len()))?,
                 Vec::new(),
             ),
             (_, Some(files)) => {
+                let files =
+                    LArray::from_vec(files.iter().take(reads(files.len())).cloned().collect());
                 let parts = read_module_data_parts(&files)?;
                 let sums = files
                     .iter()
@@ -1440,8 +1454,11 @@ impl Core<'_> {
                 } else {
                     IRPhases::All
                 };
-                let parts = if needs_data && m.parts().is_empty() {
-                    self.timed(0, || self.load_data(i))?
+                // spec 017 FR65: a module now imported `all` reads the parts it lacked.
+                let parts = if needs_data
+                    && (m.parts().is_empty() || (import_all && !mi.to_import().import_all()))
+                {
+                    self.timed(0, || self.load_data(i, import_all))?
                 } else {
                     m.parts().clone()
                 };
@@ -1500,7 +1517,7 @@ impl Core<'_> {
                 continue;
             }
             let parts = if needs_data {
-                self.timed(0, || self.load_data(i))?
+                self.timed(0, || self.load_data(i, import_all))?
             } else {
                 LArray::new()
             };

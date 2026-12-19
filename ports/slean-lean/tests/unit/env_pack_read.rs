@@ -258,6 +258,44 @@ fn a_package_pack_s_parts_are_found_through_any_link() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR65: an import builds a module's data chain only up to the part it reads: the
+/// exported part alone is one part built, and a later read of the whole chain (an `import all`)
+/// builds the server's and private parts, keeping the exported part it built first.
+#[test]
+fn a_module_s_private_part_is_built_only_when_read() {
+    use lean_obj::Value as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-parts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if core_pack(&dir).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let read = |n: usize| {
+        slean_lean::env::pack_read::read_package(&dir, &name("Init.Coe"), false, n)
+            .expect("the pack holds it")
+            .expect("its parts")
+    };
+    let exported = read(1);
+    assert_eq!(exported.len(), 1, "the exported part alone");
+    let all = read(3);
+    assert_eq!(
+        all.len(),
+        3,
+        "Init.Coe's exported, server and private parts"
+    );
+    assert!(
+        exported
+            .get(0)
+            .unwrap()
+            .as_obj()
+            .ptr_eq(all.get(0).unwrap().as_obj()),
+        "the exported part built once"
+    );
+    slean_lean::env::pack_read::release_open();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR59: a pack-held module's IR declarations (`declMapExt`'s entries of its `.ir` part,
 /// which `findEnvDecl` reads a module at a time) are not built at import: the part holds a deferred
 /// marker in their place, from which `getModuleIREntries` builds them when first read.

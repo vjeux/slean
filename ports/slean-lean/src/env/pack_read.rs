@@ -723,6 +723,26 @@ impl PackMat {
     /// The parts of module `module` of the pack (its data parts, or with `ir` its IR parts, the
     /// first `limit`), each region named after the pack's file.
     pub fn parts_of(&self, module: u32, ir: bool, limit: usize) -> Result<Parts, Error> {
+        self.parts_of_range(module, ir, 0, limit)
+    }
+
+    /// The number of parts of module `module`'s data chain (or with `ir` its IR chain).
+    pub fn part_count(&self, module: u32, ir: bool) -> usize {
+        self.part_infos()
+            .iter()
+            .filter(|p| p.module == module && (p.level >= 3) == ir)
+            .count()
+    }
+
+    /// [`PackMat::parts_of`] of the parts `from..limit` of the chain alone (spec 017 FR65: an
+    /// import builds the parts it reads, the later ones when a later import reads them).
+    pub fn parts_of_range(
+        &self,
+        module: u32,
+        ir: bool,
+        from: usize,
+        limit: usize,
+    ) -> Result<Parts, Error> {
         if self.parts.get().is_none() {
             let infos =
                 slean_pack::adapter::part_infos(&self.pack).map_err(|e| bad(e.to_string()))?;
@@ -736,6 +756,7 @@ impl PackMat {
             .iter()
             .filter(|p| p.module == module && (p.level >= 3) == ir)
             .take(limit)
+            .skip(from)
             .collect();
         self.with(|b| {
             let lists = b.pack.lists()?;
@@ -1051,16 +1072,17 @@ pub fn read_package(
         match pack.module_row(m) {
             Ok(Some(row)) => {
                 let id = pack.pack.content_id;
-                let _flight = match claim_or_wait_part((id, row, ir), limit) {
+                let total = pack.part_count(row, ir);
+                let need = limit.min(total);
+                let _flight = match claim_or_wait_part((id, row, ir), need) {
                     Ok(p) => return Some(Ok(p)),
                     Err(g) => g,
                 };
-                let parts = match pack.parts_of(row, ir, usize::MAX) {
+                let parts = match parts_to(&pack, &path, row, ir, need, total) {
                     Ok(p) => p,
-                    Err(e) => return Some(Err(fail(&path, &e))),
+                    Err(e) => return Some(Err(e)),
                 };
-                keep_parts(id, row, ir, &parts);
-                return Some(Ok(preloaded_parts(id, row, ir, limit).unwrap_or(parts)));
+                return Some(Ok(preloaded_parts(id, row, ir, need).unwrap_or(parts)));
             }
             Ok(None) => {}
             Err(e) => return Some(Err(fail(&path, &e))),
@@ -1082,13 +1104,14 @@ pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError>
     };
     let p = PackMat::load(path)?;
     let p_id = p.pack.content_id;
-    let parts = p.parts_of(0, ir, usize::MAX).map_err(|e| fail(path, &e));
+    let total = p.part_count(0, ir);
+    let need = limit.min(total);
+    let parts = parts_to(&p, path, 0, ir, need, total);
     // Every object built is the parts' (only the rows they reach were built), kept persistent:
     // the memo's references are let go of without releasing each (its tables themselves freed).
     p.memo.into_inner().forget();
     let parts = parts?;
-    keep_parts(p_id, 0, ir, &parts);
-    Ok(preloaded_parts(p_id, 0, ir, limit).unwrap_or(parts))
+    Ok(preloaded_parts(p_id, 0, ir, need).unwrap_or(parts))
 }
 
 /// Builds the objects of a pack's rows into its memo, each once, children first.
@@ -1773,7 +1796,7 @@ impl Builder<'_> {
 /// ([`preload_imports`]), whose walk finds a module through the first search-path directory
 /// holding it where Lake's `--setup` names its package's link (keyed by path, every part
 /// `lake build` read missed: 18 s of a 24 s file importing Mathlib).
-type Preloaded = HashMap<([u8; 32], u32, bool), lean_obj::Persistent<Parts>>;
+type Preloaded = HashMap<([u8; 32], u32, bool), (lean_obj::Persistent<Parts>, bool)>;
 
 fn preloaded() -> &'static std::sync::Mutex<Preloaded> {
     static P: std::sync::OnceLock<std::sync::Mutex<Preloaded>> = std::sync::OnceLock::new();
@@ -1790,25 +1813,60 @@ fn pack_id(path: &Path) -> Option<[u8; 32]> {
 /// The first `limit` of the parts built ahead for module `row` of the pack whose content id is
 /// `id`, if any.
 fn preloaded_parts(id: [u8; 32], row: u32, ir: bool, limit: usize) -> Option<Parts> {
-    let p = preloaded()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&(id, row, ir))
-        .map(|p| p.to_owned())?;
+    let (p, complete) = kept_parts(id, row, ir)?;
     if limit >= p.len() {
-        return Some(p);
+        // A chain built only in part (spec 017 FR65) answers only for what it holds.
+        return (complete || limit == p.len()).then_some(p);
     }
     Some(LArray::from_vec(p.iter().take(limit).cloned().collect()))
 }
 
-/// Keeps `parts` (all of the module's chain) for later imports, persistent.
-fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts) {
+/// The parts kept for module `row` of the pack `id` ([`keep_parts`]) and whether they are its
+/// whole chain.
+fn kept_parts(id: [u8; 32], row: u32, ir: bool) -> Option<(Parts, bool)> {
+    preloaded()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&(id, row, ir))
+        .map(|(p, complete)| (p.to_owned(), *complete))
+}
+
+/// spec 017 FR65: the first `need` parts of module `row`'s chain of `pack` (at `path`): those
+/// kept, and the others built now and kept with them; `total` is the chain's length.
+fn parts_to(
+    pack: &PackMat,
+    path: &Path,
+    row: u32,
+    ir: bool,
+    need: usize,
+    total: usize,
+) -> Result<Parts, IoError> {
+    let id = pack.pack.content_id;
+    let have = kept_parts(id, row, ir).map(|(p, _)| p);
+    let from = have.as_ref().map_or(0, |p| p.len());
+    let mut all: Vec<_> = have
+        .map(|p| p.iter().cloned().collect())
+        .unwrap_or_default();
+    if from < need {
+        let more = pack
+            .parts_of_range(row, ir, from, need)
+            .map_err(|e| fail(path, &e))?;
+        all.extend(more.iter().cloned());
+    }
+    let parts = LArray::from_vec(all);
+    keep_parts(id, row, ir, &parts, parts.len() >= total);
+    Ok(parts)
+}
+
+/// Keeps `parts` (the module's chain, `complete` when it is all of it) for later imports,
+/// persistent.
+fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts, complete: bool) {
     parts.as_obj().mark_persistent();
     if let Some(p) = lean_obj::Persistent::of(parts) {
         preloaded()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .insert((id, row, ir), p);
+            .insert((id, row, ir), (p, complete));
     }
 }
 
@@ -2062,10 +2120,13 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
                 let Some(_flight) = try_claim_part((id, *row, ir)) else {
                     continue;
                 };
-                let parts = held
-                    .parts_of(*row, ir, usize::MAX)
-                    .map_err(|e| fail(path, &e))?;
-                keep_parts(id, *row, ir, &parts);
+                // spec 017 FR65: a module's data chain ahead up to its exported part, which an
+                // import reads unless it imports the module `all` (the private part, with the
+                // module's proofs) or serves the editor (the server's part).
+                let total = held.part_count(*row, ir);
+                let ahead = if ir { total } else { total.min(1) };
+                let parts = held.parts_of(*row, ir, ahead).map_err(|e| fail(path, &e))?;
+                keep_parts(id, *row, ir, &parts, ahead >= total);
             }
         }
         PRELOADED
@@ -2097,8 +2158,11 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
                     let Some(_flight) = try_claim_part((id, *row, ir)) else {
                         continue;
                     };
-                    let parts = held.parts_of(*row, ir, usize::MAX)?;
-                    keep_parts(id, *row, ir, &parts);
+                    // spec 017 FR65: up to the exported part, as above.
+                    let total = held.part_count(*row, ir);
+                    let ahead = if ir { total } else { total.min(1) };
+                    let parts = held.parts_of(*row, ir, ahead)?;
+                    keep_parts(id, *row, ir, &parts, ahead >= total);
                 }
                 Ok(())
             })();
