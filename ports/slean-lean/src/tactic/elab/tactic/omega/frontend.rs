@@ -47,6 +47,9 @@ names! {
     N_HADD = ["HAdd", "hAdd"];
     N_NAT = ["Nat"];
     N_INT = ["Int"];
+    N_INT_INST_DECIDABLE_EQ = ["Int", "instDecidableEq"];
+    N_LIST_DECIDABLE_BALL = ["List", "decidableBAll"];
+    N_INST_DECIDABLE_OR = ["instDecidableOr"];
     N_NAT_CAST_NAT_CAST = ["NatCast", "natCast"];
     N_INT_OF_NAT = ["Int", "ofNat"];
     N_INT_CAST = ["IntCast", "intCast"];
@@ -1202,6 +1205,57 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
     Ok((lc, prf2, facts))
 }
 
+/// The instance of `Decidable (Coeffs.isZero x ∨ Coeffs.isZero y)` that instance synthesis finds:
+/// `instDecidableOr` of `List.decidableBAll (fun x => x = 0) (fun a => Int.instDecidableEq a 0) x`
+/// and of the same over `y` (spec 027 FR18: the proof of each product's linear combination
+/// decides that one factor is a constant).
+fn is_zero_or_instance(x: &Expr, y: &Expr) -> Expr {
+    let ball = |c: &Expr| {
+        [
+            N_INT.expr(vec![]),
+            closed!(is_zero_lambda(false)),
+            closed!(is_zero_lambda(true)),
+            c.clone(),
+        ]
+        .into_iter()
+        .fold(cnst(&N_LIST_DECIDABLE_BALL, vec![Level::zero()]), Expr::app)
+    };
+    let is_zero = |c: &Expr| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), c.clone());
+    [is_zero(x), is_zero(y), ball(x), ball(y)]
+        .into_iter()
+        .fold(cnst(&N_INST_DECIDABLE_OR, vec![]), Expr::app)
+}
+
+/// `fun x => x = 0` (`decidable`: `fun a => Int.instDecidableEq a 0`), as `Coeffs.isZero`'s
+/// instance names them.
+fn is_zero_lambda(decidable: bool) -> Expr {
+    let int = || N_INT.expr(vec![]);
+    let args = [Expr::bvar(Nat::small(0)), int_to_expr(&Int::from_i64(0))];
+    let (name, body) = if decidable {
+        (
+            "a",
+            args.into_iter()
+                .fold(cnst(&N_INT_INST_DECIDABLE_EQ, vec![]), Expr::app),
+        )
+    } else {
+        (
+            "x",
+            std::iter::once(int())
+                .chain(args)
+                .fold(cnst(&N_EQ, vec![Level::succ(Level::zero())]), Expr::app),
+        )
+    };
+    Expr::lam(
+        lean_types::init::prelude::Name::str(
+            crate::tactic::names::anonymous(),
+            lean_obj::LString::new(name),
+        ),
+        int(),
+        body,
+        lean_types::lean::expr::BinderInfo::Default,
+    )
+}
+
 /// The sides `(a, b)` of the equation `p` proves, as its type is inferred (`Expr.eq?`, without
 /// reducing it); `None` when the type is not one, or has metavariables.
 fn eq_sides(m: &mut MetaM<'_>, p: &Expr) -> MetaResult<Option<(Expr, Expr)>> {
@@ -1370,6 +1424,7 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
             let (cx, cy) = (coeffs_to_expr(xl.coeffs()), coeffs_to_expr(yl.coeffs()));
             let is_zero = |c: &Expr| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), c.clone());
             let or = app(&N_OR, vec![is_zero(&cx), is_zero(&cy)]);
+            let inst = is_zero_or_instance(&cx, &cy);
             let caps = vec![
                 xl.clone().into_obj(),
                 yl.clone().into_obj(),
@@ -1378,14 +1433,15 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
                 or.into_obj(),
                 cx.into_obj(),
                 cy.into_obj(),
+                inst.into_obj(),
             ];
             let prf = proof_fn_with(caps, |m, c| {
                 let (a, b) = (Lc::cast_ref(&c[0]), Lc::cast_ref(&c[1]));
                 let (xp, yp) = (&c[2], &c[3]);
-                let h = meta_err(crate::meta::app_builder::exports::mk_decide_proof(
-                    meta(m),
+                let h = super::core::decide_proof(
                     Expr::cast_ref(&c[4]).clone(),
-                ))?;
+                    Expr::cast_ref(&c[7]).clone(),
+                );
                 let xe = super::core::linear_combo_to_expr_with(
                     a.r#const(),
                     Expr::cast_ref(&c[5]).clone(),

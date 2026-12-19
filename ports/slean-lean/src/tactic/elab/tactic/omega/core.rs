@@ -310,7 +310,7 @@ pub fn combo_proof(
 /// `of_decide_eq_true (id (Eq.refl true) : decide p = true)`, Lean's term, built without the
 /// application builder's metavariables and instance synthesis (spec 027 FR18: each leaf of an
 /// `omega` proof decides that its constraint is impossible).
-fn decide_proof(
+pub(super) fn decide_proof(
     p: lean_types::lean::expr::Expr,
     inst: lean_types::lean::expr::Expr,
 ) -> lean_types::lean::expr::Expr {
