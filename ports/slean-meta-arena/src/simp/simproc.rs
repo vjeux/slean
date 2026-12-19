@@ -277,6 +277,35 @@ const IMPLEMENTED: &[&str] = &[
     "Lean.Meta.Grind.Arith.expandDiv",
     "Fin.reduceFinMk",
     "Fin.isValue",
+    "Fin.reduceSucc",
+    "Fin.reduceRev",
+    "Fin.reduceLast",
+    "Fin.reduceAdd",
+    "Fin.reduceMul",
+    "Fin.reduceSub",
+    "Fin.reduceDiv",
+    "Fin.reduceMod",
+    "Fin.reduceAnd",
+    "Fin.reduceOr",
+    "Fin.reduceXor",
+    "Fin.reducePow",
+    "Fin.reduceLT",
+    "Fin.reduceLE",
+    "Fin.reduceGT",
+    "Fin.reduceGE",
+    "Fin.reduceEq",
+    "Fin.reduceNe",
+    "Fin.reduceBEq",
+    "Fin.reduceBNe",
+    "Fin.reduceOfNat",
+    "Fin.reduceCastSucc",
+    "Fin.reduceCastAdd",
+    "Fin.reduceAddNat",
+    "Fin.reduceNatAdd",
+    "Fin.reduceCastLT",
+    "Fin.reduceCastLE",
+    "Fin.reduceSubNat",
+    "Fin.reducePred",
     "Nat.reduceDvd",
     "Int.reduceDvd",
     "Int.reduceNegSucc",
@@ -420,10 +449,10 @@ fn run<C: SimpHost>(
         "Nat.reduceXor" => reduce_bin(chk, e, "HXor.hXor", 6, |a, b| Some(a ^ b))?,
         "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| Some(gcd(a, b)))?,
         "Nat.reducePow" => reduce_pow(chk, e)?,
-        "Nat.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", |a, b| a == b)?,
-        "Nat.reduceBNe" => reduce_bool_pred(chk, e, "bne", |a, b| a != b)?,
-        "Nat.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", |a, b| a < b)?,
-        "Nat.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", |a, b| a > b)?,
+        "Nat.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", from_expr, |a, b| a == b)?,
+        "Nat.reduceBNe" => reduce_bool_pred(chk, e, "bne", from_expr, |a, b| a != b)?,
+        "Nat.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, from_expr, |a, b| a < b)?,
+        "Nat.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", 4, from_expr, |a, b| a > b)?,
         "Nat.reduceEqDiff" => reduce_eq_diff(chk, e, "Eq", 3)?,
         "Nat.reduceBeqDiff" => reduce_eq_diff(chk, e, "BEq.beq", 4)?,
         "Nat.reduceBneDiff" => reduce_eq_diff(chk, e, "bne", 4)?,
@@ -438,14 +467,14 @@ fn run<C: SimpHost>(
         "Int.reduceDiv" => int_reduce_bin(chk, e, "HDiv.hDiv", |a, b| int_ediv_emod(a, b).0)?,
         "Int.reduceMod" => int_reduce_bin(chk, e, "HMod.hMod", |a, b| int_ediv_emod(a, b).1)?,
         "Int.reducePow" => int_reduce_pow(chk, e)?,
-        "Int.reduceLT" => int_reduce_bin_pred(chk, e, "LT.lt", 4, |a, b| a < b)?,
-        "Int.reduceLE" => int_reduce_bin_pred(chk, e, "LE.le", 4, |a, b| a <= b)?,
-        "Int.reduceGT" => int_reduce_bin_pred(chk, e, "GT.gt", 4, |a, b| a > b)?,
-        "Int.reduceGE" => int_reduce_bin_pred(chk, e, "GE.ge", 4, |a, b| a >= b)?,
-        "Int.reduceEq" => int_reduce_bin_pred(chk, e, "Eq", 3, |a, b| a == b)?,
-        "Int.reduceNe" => int_reduce_bin_pred(chk, e, "Ne", 3, |a, b| a != b)?,
-        "Int.reduceBEq" => int_reduce_bool_pred(chk, e, "BEq.beq", |a, b| a == b)?,
-        "Int.reduceBNe" => int_reduce_bool_pred(chk, e, "bne", |a, b| a != b)?,
+        "Int.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, int_from_expr, |a, b| a < b)?,
+        "Int.reduceLE" => reduce_bin_pred(chk, e, "LE.le", 4, int_from_expr, |a, b| a <= b)?,
+        "Int.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", 4, int_from_expr, |a, b| a > b)?,
+        "Int.reduceGE" => reduce_bin_pred(chk, e, "GE.ge", 4, int_from_expr, |a, b| a >= b)?,
+        "Int.reduceEq" => reduce_bin_pred(chk, e, "Eq", 3, int_from_expr, |a, b| a == b)?,
+        "Int.reduceNe" => reduce_bin_pred(chk, e, "Ne", 3, int_from_expr, |a, b| a != b)?,
+        "Int.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", int_from_expr, |a, b| a == b)?,
+        "Int.reduceBNe" => reduce_bool_pred(chk, e, "bne", int_from_expr, |a, b| a != b)?,
         "Lean.Meta.Grind.unfoldReducibleSimproc" => grind_unfold_reducible(chk, e)?,
         "Lean.Meta.Grind.Arith.normNatAddInst" => norm_inst(chk, s, e, 3, NormInst::NatHAdd)?,
         "Lean.Meta.Grind.Arith.normNatMulInst" => norm_inst(chk, s, e, 3, NormInst::NatHMul)?,
@@ -482,6 +511,47 @@ fn run<C: SimpHost>(
         "Lean.Meta.Grind.Arith.expandDiv" => expand_div(chk, e)?,
         "Fin.reduceFinMk" => fin_reduce_mk(chk, e)?,
         "Fin.isValue" => fin_is_value(chk, e)?,
+        "Fin.reduceSucc" => fin_reduce_op(chk, e, "Fin.succ", |n, v| (n + 1u32, v + 1u32))?,
+        "Fin.reduceRev" => fin_reduce_op(chk, e, "Fin.rev", |n, v| (n.clone(), n - 1u32 - v))?,
+        "Fin.reduceLast" => fin_reduce_last(chk, e)?,
+        "Fin.reduceAdd" => fin_reduce_bin(chk, e, "HAdd.hAdd", |n, a, b| (a + b) % n)?,
+        "Fin.reduceMul" => fin_reduce_bin(chk, e, "HMul.hMul", |n, a, b| (a * b) % n)?,
+        "Fin.reduceSub" => fin_reduce_bin(chk, e, "HSub.hSub", |n, a, b| ((n - b) + a) % n)?,
+        "Fin.reduceDiv" => fin_reduce_bin(chk, e, "HDiv.hDiv", |_, a, b| {
+            if *b == BigUint::ZERO {
+                BigUint::ZERO
+            } else {
+                a / b
+            }
+        })?,
+        "Fin.reduceMod" => fin_reduce_bin(chk, e, "HMod.hMod", |_, a, b| {
+            if *b == BigUint::ZERO {
+                a.clone()
+            } else {
+                a % b
+            }
+        })?,
+        "Fin.reduceAnd" => fin_reduce_bin(chk, e, "HAnd.hAnd", |n, a, b| (a & b) % n)?,
+        "Fin.reduceOr" => fin_reduce_bin(chk, e, "HOr.hOr", |n, a, b| (a | b) % n)?,
+        "Fin.reduceXor" => fin_reduce_bin(chk, e, "HXor.hXor", |n, a, b| (a ^ b) % n)?,
+        "Fin.reducePow" => fin_reduce_pow(chk, e)?,
+        "Fin.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, fin_val, |a, b| a < b)?,
+        "Fin.reduceLE" => reduce_bin_pred(chk, e, "LE.le", 4, fin_val, |a, b| a <= b)?,
+        "Fin.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", 4, fin_val, |a, b| a > b)?,
+        "Fin.reduceGE" => reduce_bin_pred(chk, e, "GE.ge", 4, fin_val, |a, b| a >= b)?,
+        "Fin.reduceEq" => reduce_bin_pred(chk, e, "Eq", 3, fin_val, |a, b| a == b)?,
+        "Fin.reduceNe" => reduce_bin_pred(chk, e, "Ne", 3, fin_val, |a, b| a != b)?,
+        "Fin.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", fin_val, |a, b| a == b)?,
+        "Fin.reduceBNe" => reduce_bool_pred(chk, e, "bne", fin_val, |a, b| a != b)?,
+        "Fin.reduceOfNat" => fin_reduce_of_nat(chk, e)?,
+        "Fin.reduceCastSucc" => fin_reduce_cast(chk, e, FinCast::CastSucc)?,
+        "Fin.reduceCastAdd" => fin_reduce_cast(chk, e, FinCast::CastAdd)?,
+        "Fin.reduceAddNat" => fin_reduce_cast(chk, e, FinCast::AddNat)?,
+        "Fin.reduceNatAdd" => fin_reduce_cast(chk, e, FinCast::NatAdd)?,
+        "Fin.reduceCastLT" => fin_reduce_cast(chk, e, FinCast::CastLT)?,
+        "Fin.reduceCastLE" => fin_reduce_cast(chk, e, FinCast::CastLE)?,
+        "Fin.reduceSubNat" => fin_reduce_cast(chk, e, FinCast::SubNat)?,
+        "Fin.reducePred" => fin_reduce_cast(chk, e, FinCast::Pred)?,
         "Lean.Meta.Grind.Arith.normNatCastNum" => norm_cast_num(chk, e, false)?,
         "Lean.Meta.Grind.Arith.normIntCastNum" => norm_cast_num(chk, e, true)?,
         "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e)?,
@@ -846,20 +916,22 @@ fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     Ok(done(nat_lit(chk, &v)))
 }
 
-/// `reduceBoolPred declName 4 op`: `.done (toExpr (op n m))`.
-fn reduce_bool_pred<C: SimpHost>(
+/// `reduceBoolPred declName 4 op` (Nat.lean, Int.lean, Fin.lean): `head` applied to four arguments
+/// whose last two `val` reads as literals, `op`'s `Bool` literal.
+fn reduce_bool_pred<C: SimpHost, T>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     head: &'static str,
-    op: impl Fn(&BigUint, &BigUint) -> bool,
+    val: impl Fn(&mut Checker<'_, C>, ExprId) -> R<Option<T>>,
+    op: impl Fn(&T, &T) -> bool,
 ) -> R<Step> {
     let Some((x, y)) = last_two(chk, e, head, 4) else {
         return Ok(Step::Continue(None));
     };
-    let Some(n) = from_expr(chk, x)? else {
+    let Some(n) = val(chk, x)? else {
         return Ok(Step::Continue(None));
     };
-    let Some(m) = from_expr(chk, y)? else {
+    let Some(m) = val(chk, y)? else {
         return Ok(Step::Continue(None));
     };
     let b = mk_const(
@@ -874,20 +946,23 @@ fn reduce_bool_pred<C: SimpHost>(
     Ok(done(b))
 }
 
-/// `reduceBinPred declName 4 op`: two literals decide (`evalPropStep`).
-fn reduce_bin_pred<C: SimpHost>(
+/// `reduceBinPred declName arity op` (Nat.lean, Int.lean, Fin.lean): `head` applied to `arity`
+/// arguments whose last two `val` reads as literals, decided by `op` (`evalPropStep`).
+fn reduce_bin_pred<C: SimpHost, T>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     head: &'static str,
-    op: impl Fn(&BigUint, &BigUint) -> bool,
+    arity: usize,
+    val: impl Fn(&mut Checker<'_, C>, ExprId) -> R<Option<T>>,
+    op: impl Fn(&T, &T) -> bool,
 ) -> R<Step> {
-    let Some((x, y)) = last_two(chk, e, head, 4) else {
+    let Some((x, y)) = last_two(chk, e, head, arity) else {
         return Ok(Step::Continue(None));
     };
-    let Some(n) = from_expr(chk, x)? else {
+    let Some(n) = val(chk, x)? else {
         return Ok(Step::Continue(None));
     };
-    let Some(m) = from_expr(chk, y)? else {
+    let Some(m) = val(chk, y)? else {
         return Ok(Step::Continue(None));
     };
     eval_prop_step(chk, e, op(&n, &m))
@@ -1898,54 +1973,6 @@ fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     Ok(done(int_to_expr(chk, &v1.pow(m as u32))))
 }
 
-/// `Int.reduceBinPred declName arity op`: two literals decide (`evalPropStep`).
-fn int_reduce_bin_pred<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    head: &'static str,
-    arity: usize,
-    op: impl Fn(&BigInt, &BigInt) -> bool,
-) -> R<Step> {
-    let Some((x, y)) = last_two(chk, e, head, arity) else {
-        return Ok(Step::Continue(None));
-    };
-    let Some(a) = int_from_expr(chk, x)? else {
-        return Ok(Step::Continue(None));
-    };
-    let Some(b) = int_from_expr(chk, y)? else {
-        return Ok(Step::Continue(None));
-    };
-    eval_prop_step(chk, e, op(&a, &b))
-}
-
-/// `Int.reduceBoolPred declName 4 op`
-fn int_reduce_bool_pred<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    head: &'static str,
-    op: impl Fn(&BigInt, &BigInt) -> bool,
-) -> R<Step> {
-    let Some((x, y)) = last_two(chk, e, head, 4) else {
-        return Ok(Step::Continue(None));
-    };
-    let Some(a) = int_from_expr(chk, x)? else {
-        return Ok(Step::Continue(None));
-    };
-    let Some(b) = int_from_expr(chk, y)? else {
-        return Ok(Step::Continue(None));
-    };
-    let r = mk_const(
-        chk,
-        if op(&a, &b) {
-            "Bool.true"
-        } else {
-            "Bool.false"
-        },
-        &[],
-    );
-    Ok(done(r))
-}
-
 // ---------------------------------------------------------------------------------------------
 // `grind`'s arithmetic instance normalizers (Grind/Arith/Simproc.lean, Copyright (c) 2025
 // Amazon.com, Inc. or its affiliates, Apache 2.0) and its `∀`/`∃` simprocs (Grind/ForallProp.lean,
@@ -2709,19 +2736,9 @@ fn fin_is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         return Ok(Step::Continue(None));
     };
     let m = a[1];
-    let Some((v, ty)) = of_nat_value(chk, e, "Fin")? else {
+    let Some((n, v)) = fin_value(chk, e)? else {
         return Ok(Step::Continue(None));
     };
-    let ExprView::App(_, bound) = chk.st.expr_view(ty) else {
-        return Ok(Step::Continue(None));
-    };
-    let bound = crate::funinfo::default_whnf(chk, bound)?;
-    let Some(n) = from_expr(chk, bound)? else {
-        return Ok(Step::Continue(None));
-    };
-    if n == BigUint::ZERO {
-        return Ok(Step::Continue(None));
-    }
     let Some(m) = from_expr(chk, m)? else {
         return Ok(Step::Continue(None));
     };
@@ -2729,4 +2746,220 @@ fn fin_is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         return Ok(done(e));
     }
     Ok(done(fin_to_expr(chk, &n, &v)))
+}
+
+/// `getFinValue? e` (Lean/Meta/LitValues.lean): a `Fin n` numeral (`getOfNatValue? e ``Fin`)
+/// whose bound's `whnfD` is a non-zero literal: the bound, and the value modulo it
+/// (`Fin.ofNat`).
+fn fin_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(BigUint, BigUint)>> {
+    let Some((v, ty)) = of_nat_value(chk, e, "Fin")? else {
+        return Ok(None);
+    };
+    let ExprView::App(_, bound) = chk.st.expr_view(ty) else {
+        return Ok(None);
+    };
+    let bound = crate::funinfo::default_whnf(chk, bound)?;
+    let Some(n) = from_expr(chk, bound)? else {
+        return Ok(None);
+    };
+    if n == BigUint::ZERO {
+        return Ok(None);
+    }
+    let v = v % &n;
+    Ok(Some((n, v)))
+}
+
+/// [`fin_value`]'s value.
+fn fin_val<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigUint>> {
+    Ok(fin_value(chk, e)?.map(|(_, v)| v))
+}
+
+/// `Fin.reduceOp declName 2 f op` (`reduceSucc`, `reduceRev`): `head` of a `Fin n` numeral, the
+/// result's bound and value by `op`, `toExpr`ed.
+fn fin_reduce_op<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    head: &'static str,
+    op: impl Fn(&BigUint, &BigUint) -> (BigUint, BigUint),
+) -> R<Step> {
+    if !is_app_of_arity(chk, e, head, 2) {
+        return Ok(Step::Continue(None));
+    }
+    let ExprView::App(_, a) = chk.st.expr_view(e) else {
+        return Ok(Step::Continue(None));
+    };
+    let Some((n, v)) = fin_value(chk, a)? else {
+        return Ok(Step::Continue(None));
+    };
+    let (n2, v2) = op(&n, &v);
+    Ok(done(fin_to_expr(chk, &n2, &v2)))
+}
+
+/// `Fin.reduceLast`: `Fin.last m` of a literal, `m : Fin (m + 1)`.
+fn fin_reduce_last<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+    if !is_app_of_arity(chk, e, "Fin.last", 1) {
+        return Ok(Step::Continue(None));
+    }
+    let ExprView::App(_, a) = chk.st.expr_view(e) else {
+        return Ok(Step::Continue(None));
+    };
+    let Some(m) = from_expr(chk, a)? else {
+        return Ok(Step::Continue(None));
+    };
+    Ok(done(fin_to_expr(chk, &(&m + 1u32), &m)))
+}
+
+/// `Fin.reduceBin declName 6 op`: two `Fin n` numerals of one bound, `op`'s value (the bound, the
+/// values) `toExpr`ed.
+fn fin_reduce_bin<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    head: &'static str,
+    op: impl Fn(&BigUint, &BigUint, &BigUint) -> BigUint,
+) -> R<Step> {
+    let Some((x, y)) = last_two(chk, e, head, 6) else {
+        return Ok(Step::Continue(None));
+    };
+    let Some((n1, a)) = fin_value(chk, x)? else {
+        return Ok(Step::Continue(None));
+    };
+    let Some((n2, b)) = fin_value(chk, y)? else {
+        return Ok(Step::Continue(None));
+    };
+    if n1 != n2 {
+        return Ok(Step::Continue(None));
+    }
+    let v = op(&n1, &a, &b);
+    Ok(done(fin_to_expr(chk, &n1, &v)))
+}
+
+/// `Fin.reducePow`: `HPow.hPow` of a `Fin n` numeral and a natural literal, `Fin.npow`'s value
+/// (`Nat.powMod`).
+fn fin_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
+        return Ok(Step::Continue(None));
+    };
+    let Some((n, v)) = fin_value(chk, a[4])? else {
+        return Ok(Step::Continue(None));
+    };
+    let Some(k) = from_expr(chk, a[5])? else {
+        return Ok(Step::Continue(None));
+    };
+    let r = v.modpow(&k, &n);
+    Ok(done(fin_to_expr(chk, &n, &r)))
+}
+
+/// `Fin.reduceOfNat`: `Fin.ofNat (n + 1) k` of literals, `k` modulo `n + 1`.
+fn fin_reduce_of_nat<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+    if !is_app_of_arity(chk, e, "Fin.ofNat", 3) {
+        return Ok(Step::Continue(None));
+    }
+    let (_, args) = spine(chk, e);
+    let Some(n) = from_expr(chk, args[0])? else {
+        return Ok(Step::Continue(None));
+    };
+    if n == BigUint::ZERO {
+        return Ok(Step::Continue(None));
+    }
+    let Some(k) = from_expr(chk, args[2])? else {
+        return Ok(Step::Continue(None));
+    };
+    Ok(done(fin_to_expr(chk, &n, &k)))
+}
+
+/// The casts and offsets of `Fin` the simprocs reduce on literals.
+#[derive(Clone, Copy)]
+enum FinCast {
+    /// `Fin.castSucc i : Fin (n + 1)`
+    CastSucc,
+    /// `Fin.castAdd m i : Fin (n + m)`
+    CastAdd,
+    /// `Fin.addNat i m : Fin (n + m)`, `i + m`
+    AddNat,
+    /// `Fin.natAdd m i : Fin (m + n)`, `m + i`
+    NatAdd,
+    /// `Fin.castLT i h : Fin n` when `i < n`
+    CastLT,
+    /// `Fin.castLE h i : Fin m` when `n ≤ m`
+    CastLE,
+    /// `Fin.subNat m i h : Fin (n - m)`, `i - m`, when `m ≤ i`
+    SubNat,
+    /// `Fin.pred i h : Fin (n - 1)`, `i - 1`, when `i ≠ 0`
+    Pred,
+}
+
+/// `Fin.reduceCastSucc`, `reduceCastAdd`, `reduceAddNat`, `reduceNatAdd`, `reduceCastLT`,
+/// `reduceCastLE`, `reduceSubNat`, `reducePred`: the `Fin` numeral argument (`fromExpr?`) and the
+/// natural literal one, at Lean's argument positions; the result `toExpr`ed, or `.continue` where
+/// its condition fails.
+fn fin_reduce_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, k: FinCast) -> R<Step> {
+    let (head, arity, fin_at, nat_at) = match k {
+        FinCast::CastSucc => ("Fin.castSucc", 2, 1, None),
+        FinCast::CastAdd => ("Fin.castAdd", 3, 2, Some(1)),
+        FinCast::AddNat => ("Fin.addNat", 3, 1, Some(2)),
+        FinCast::NatAdd => ("Fin.natAdd", 3, 2, Some(1)),
+        FinCast::CastLT => ("Fin.castLT", 4, 2, Some(0)),
+        FinCast::CastLE => ("Fin.castLE", 4, 3, Some(1)),
+        FinCast::SubNat => ("Fin.subNat", 4, 2, Some(1)),
+        FinCast::Pred => ("Fin.pred", 3, 1, None),
+    };
+    if !is_app_of_arity(chk, e, head, arity) {
+        return Ok(Step::Continue(None));
+    }
+    let (_, args) = spine(chk, e);
+    // Lean reads the natural literal before the numeral where it comes first.
+    let mut m = BigUint::ZERO;
+    let mut read_nat = |chk: &mut Checker<'_, C>, m: &mut BigUint| -> R<bool> {
+        let Some(i) = nat_at else {
+            return Ok(true);
+        };
+        match from_expr(chk, args[i])? {
+            Some(v) => {
+                *m = v;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    };
+    let nat_first = nat_at.is_some_and(|i| i < fin_at);
+    if nat_first && !read_nat(chk, &mut m)? {
+        return Ok(Step::Continue(None));
+    }
+    let Some((n, v)) = fin_value(chk, args[fin_at])? else {
+        return Ok(Step::Continue(None));
+    };
+    if !nat_first && !read_nat(chk, &mut m)? {
+        return Ok(Step::Continue(None));
+    }
+    let (n2, v2) = match k {
+        FinCast::CastSucc => (&n + 1u32, v),
+        FinCast::CastAdd => (&n + &m, v),
+        FinCast::AddNat => (&n + &m, &v + &m),
+        FinCast::NatAdd => (&m + &n, &m + &v),
+        FinCast::CastLT => {
+            if v >= m {
+                return Ok(Step::Continue(None));
+            }
+            (m, v)
+        }
+        FinCast::CastLE => {
+            if n > m {
+                return Ok(Step::Continue(None));
+            }
+            (m, v)
+        }
+        FinCast::SubNat => {
+            if m > v {
+                return Ok(Step::Continue(None));
+            }
+            (&n - &m, &v - &m)
+        }
+        FinCast::Pred => {
+            if v == BigUint::ZERO {
+                return Ok(Step::Continue(None));
+            }
+            (&n - 1u32, &v - 1u32)
+        }
+    };
+    Ok(done(fin_to_expr(chk, &n2, &v2)))
 }
