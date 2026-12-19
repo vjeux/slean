@@ -3517,6 +3517,8 @@ pub fn gh_argv(a: &Action, repo: &str, tag: &Tag) -> Vec<String> {
                 .collect();
         }
         Action::SetNotes { notes } => vec!["release", "edit", &t, "--repo", repo, "--notes", notes],
+        // spec 035 FR2, spec 036 FR6: only a release of main's Lean version is GitHub's latest
+        // (the one an installer finds by default); another version's leaves it as it is.
         Action::Publish => vec![
             "release",
             "edit",
@@ -3524,7 +3526,11 @@ pub fn gh_argv(a: &Action, repo: &str, tag: &Tag) -> Vec<String> {
             "--repo",
             repo,
             "--draft=false",
-            "--latest",
+            if tag.lean == LEAN_VERSION {
+                "--latest"
+            } else {
+                "--latest=false"
+            },
         ],
     };
     v.into_iter().map(String::from).collect()
@@ -5160,6 +5166,18 @@ mod tests {
 
     /// spec 035 FR1, FR2: publish's GitHub writes are exactly the planned `gh release` calls, none
     /// deleting, and none replacing (`--clobber`) but `--attach-late`'s SHA256SUMS.
+    /// spec 035 FR2, spec 036 FR6: publishing a release of main's Lean version makes it GitHub's
+    /// latest; another version's (the 1.6.0 releases of Lean v4.33.1 to v4.37.0, Dec 18) does not
+    /// take it, whatever order they are published in.
+    #[test]
+    fn only_main_s_lean_version_becomes_the_latest_release() {
+        let main = Tag::parse(&format!("v{LEAN_VERSION}-slean.1.6.0")).unwrap();
+        let other = Tag::parse("v4.34.1-slean.1.6.0").unwrap();
+        let last = |t: &Tag| gh_argv(&Action::Publish, DEFAULT_REPO, t).pop().unwrap();
+        assert_eq!(last(&main), "--latest");
+        assert_eq!(last(&other), "--latest=false");
+    }
+
     #[test]
     fn publish_plans_its_github_calls() {
         let t = tag1();
