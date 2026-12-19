@@ -591,6 +591,7 @@ fn arg_at(stx: &Syntax, i: u64) -> Syntax {
 fn is_eligible_root_kind(kind: &Name) -> bool {
     kind == KIND_APP.get()
         || lval::is_proj(kind)
+        || lval::is_pipe_proj(kind)
         || kind == KIND_BINOP.get()
         || kind == KIND_BINREL.get()
         || kind == KIND_UNOP.get()
@@ -1754,6 +1755,10 @@ fn lower_syntax_expanded(
 
     if lval::is_proj(&cur_kind) {
         return lval::lower_proj(m, ctx, &cur_stx, depth);
+    }
+
+    if lval::is_pipe_proj(&cur_kind) {
+        return lval::lower_pipe_proj(m, ctx, &cur_stx, depth);
     }
 
     if binders::is_fun(&cur_kind) {

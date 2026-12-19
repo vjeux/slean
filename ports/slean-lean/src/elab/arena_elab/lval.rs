@@ -11,6 +11,8 @@ use lean_types::lean::declaration::ConstantInfoView;
 use slean_rt::containers::tree_map::TreeMapExt as _;
 
 static KIND_PROJ: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "proj"]));
+static KIND_PIPE_PROJ: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "pipeProj"]));
 static KIND_FIELD_IDX: LeanLazy<Name> = LeanLazy::new(|| name_of(&["fieldIdx"]));
 static KIND_IDENT_PROJ: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "identProj"]));
@@ -18,6 +20,11 @@ static KIND_IDENT_PROJ: LeanLazy<Name> =
 /// Whether `kind` is `Term.proj` (`e.f`, `e.i`).
 pub(super) fn is_proj(kind: &Name) -> bool {
     kind == KIND_PROJ.get()
+}
+
+/// Whether `kind` is `Term.pipeProj` (`e |>.f`, `e |>.i`, `e |>.f a b`).
+pub(super) fn is_pipe_proj(kind: &Name) -> bool {
+    kind == KIND_PIPE_PROJ.get()
 }
 
 /// One access as lowered: its simple field name or its index, and the syntax slot of the
@@ -90,6 +97,49 @@ pub(super) fn lower_proj(
     }))
 }
 
+/// `e |>.f`, `e |>.i`, and `e |>.f a₁ … aₙ` (`elabPipeProj`, `src/Lean/Elab/App.lean`).
+pub(super) fn lower_pipe_proj(
+    m: &mut TermM<'_>,
+    ctx: &mut LowerCtx,
+    stx: &Syntax,
+    depth: u32,
+) -> TermResult<Option<LoweredTerm>> {
+    if !dot_completions_elided(ctx) {
+        return Ok(None);
+    }
+    // Explicit `.{u}` on `|>.f` stays on `app.rs`.
+    if !get_args(&arg_at(stx, 3)).is_empty() {
+        return Ok(None);
+    }
+    let raw_args = get_args(&arg_at(stx, 4));
+    for a in raw_args.iter() {
+        let ak = get_kind(a.clone());
+        if ak == *KIND_ELLIPSIS.get() || ak == *KIND_NAMED_ARG.get() {
+            return Ok(None);
+        }
+    }
+    let Some(lvals) = field_lvals(ctx, &arg_at(stx, 2)) else {
+        return Ok(None);
+    };
+    let Some((base, lvals)) = lower_head(m, ctx, &arg_at(stx, 0), depth + 1, lvals)? else {
+        return Ok(None);
+    };
+    let mut args = Vec::with_capacity(raw_args.len());
+    for a in raw_args.iter() {
+        let Some(la) = lower_syntax(m, ctx, a, None, depth + 1, true)? else {
+            return Ok(None);
+        };
+        args.push(la);
+    }
+    let info_idx = ctx.info_slot(stx);
+    Ok(Some(LoweredTerm::LVals {
+        base: Box::new(base),
+        lvals,
+        args,
+        info_idx,
+    }))
+}
+
 /// `elabAppFn f lvals` for a dot-notation head `f`: its field cases flattened in front of
 /// `suffix`, then an identifier (`elabAppFnId`: its own fields first) or a term elaborated without
 /// expected type. `None` outside the native subset.
@@ -105,6 +155,16 @@ fn lower_head(
     }
     let kind = get_kind(f.clone());
     if kind == *KIND_PROJ.get() {
+        let Some(mut lvals) = field_lvals(ctx, &arg_at(f, 2)) else {
+            return Ok(None);
+        };
+        lvals.extend(suffix);
+        return lower_head(m, ctx, &arg_at(f, 0), depth + 1, lvals);
+    }
+    if kind == *KIND_PIPE_PROJ.get()
+        && get_args(&arg_at(f, 3)).is_empty()
+        && get_args(&arg_at(f, 4)).is_empty()
+    {
         let Some(mut lvals) = field_lvals(ctx, &arg_at(f, 2)) else {
             return Ok(None);
         };

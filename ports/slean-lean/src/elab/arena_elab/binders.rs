@@ -19,6 +19,8 @@ static KIND_LET_CONFIG: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letConfig"]));
 static KIND_LET_ID_DECL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letIdDecl"]));
+static KIND_LET_PAT_DECL: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letPatDecl"]));
 static KIND_BASIC_FUN: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "basicFun"]));
 static KIND_EXPLICIT_BINDER: LeanLazy<Name> =
@@ -69,13 +71,32 @@ impl LoweredBinder {
     }
 }
 
+/// Pure counterpart of `term_mk_fresh_binder_name`: computes `x._@.<quot>._hyg.<scope>` using
+/// `next_macro_scope + ctx.pending_scope_bumps` and increments `ctx.pending_scope_bumps` without
+/// mutating `Core.State` until commit.
+fn fresh_binder_name(m: &TermM<'_>, ctx: &mut LowerCtx) -> Name {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    let quot = m.inner().inner().ctx().to_cold().quot_context().clone();
+    let base = m
+        .inner()
+        .inner()
+        .with_state(|s| s.next_macro_scope().clone());
+    let scope = base.add(&lean_obj::Nat::from_u64(ctx.pending_scope_bumps));
+    ctx.pending_scope_bumps += 1;
+    slean_init::core_data::init::prelude::add_macro_scope(
+        quot,
+        slean_init::core_data::init::prelude::name_mk_simple(LString::new("x")),
+        scope,
+    )
+}
+
 /// A binder's syntax as `toBinderViews` reads it (`ref`, `id`, `type`, `bi`), after
-/// `expandFunBinders`: an identifier, `(x y : A)`, `{x : A}`, `⦃x : A⦄`, or `(x : A)` (a type
-/// ascription). Holes, patterns and instance binders are not lowered.
+/// `expandFunBinders`: an identifier or hole `_`, `(x _ : A)`, `{x _ : A}`, `⦃x _ : A⦄`, or
+/// `(x : A)` / `(_ : A)` (a type ascription). Patterns and instance binders are not lowered.
 fn binder_views(binder: &Syntax) -> Option<Vec<(Syntax, Syntax, slean_term::BinderInfo)>> {
     use slean_term::BinderInfo as BI;
     let kind = get_kind(binder.clone());
-    if kind == *KIND_IDENT.get() {
+    if kind == *KIND_IDENT.get() || kind == *KIND_HOLE.get() {
         let hole = slean_init::core_data::init::meta::defs::mk_hole(binder, false)
             .raw()
             .clone();
@@ -92,9 +113,10 @@ fn binder_views(binder: &Syntax) -> Option<Vec<(Syntax, Syntax, slean_term::Bind
     } else if kind == *KIND_STRICT_IMPLICIT_BINDER.get() {
         BI::StrictImplicit
     } else if kind == *KIND_TYPE_ASCRIPTION.get() {
-        // `getFunBinderIds?` of a single identifier; `(x : A)` ~> `(x : A)` explicit.
+        // `getFunBinderIds?` of a single identifier or hole; `(x : A)` / `(_ : A)` explicit.
         let id = arg_at(binder, 1);
-        if get_kind(id.clone()) != *KIND_IDENT.get() {
+        let ik = get_kind(id.clone());
+        if ik != *KIND_IDENT.get() && ik != *KIND_HOLE.get() {
             return None;
         }
         let ty = get_args(&arg_at(binder, 3)).iter().next().cloned();
@@ -111,7 +133,8 @@ fn binder_views(binder: &Syntax) -> Option<Vec<(Syntax, Syntax, slean_term::Bind
     let ty_node = arg_at(binder, 2);
     let mut views = Vec::new();
     for id in get_args(&arg_at(binder, 1)).iter() {
-        if get_kind(id.clone()) != *KIND_IDENT.get() {
+        let ik = get_kind(id.clone());
+        if ik != *KIND_IDENT.get() && ik != *KIND_HOLE.get() {
             return None;
         }
         let ty = crate::elab::binders::expand_binder_type(id, &ty_node);
@@ -228,29 +251,46 @@ pub(super) fn lower_let(
         1
     };
     let let_decl = arg_at(&arg_at(stx, decl_idx), 0);
-    if get_kind(let_decl.clone()) != *KIND_LET_ID_DECL.get() {
-        return Ok(None);
-    }
-    let view = crate::elab::binders::mk_let_id_decl_view(&let_decl);
-    if !view.binders().is_empty() {
-        return Ok(None);
-    }
-    let id = view.id().clone();
-    let SyntaxView::Ident { val: id_name, .. } = id.view() else {
+    let decl_kind = get_kind(let_decl.clone());
+    let (id_stx, id_name, ty_stx, val_stx) = if decl_kind == *KIND_LET_ID_DECL.get() {
+        let view = crate::elab::binders::mk_let_id_decl_view(&let_decl);
+        if !view.binders().is_empty() {
+            return Ok(None);
+        }
+        let id = view.id().clone();
+        let id_name = if let SyntaxView::Ident { val, .. } = id.view() {
+            let erased = crate::meta_match::util::erase_macro_scopes(val);
+            if !crate::data::data::name::is_atomic(&erased) {
+                return Ok(None);
+            }
+            val.clone()
+        } else if get_kind(id.clone()) == *KIND_HOLE.get() {
+            fresh_binder_name(m, ctx)
+        } else {
+            return Ok(None);
+        };
+        (id, id_name, view.r#type().clone(), view.value().clone())
+    } else if decl_kind == *KIND_LET_PAT_DECL.get() {
+        let pat = arg_at(&let_decl, 0);
+        if get_kind(pat.clone()) != *KIND_HOLE.get() {
+            return Ok(None);
+        }
+        let opt_type = arg_at(&let_decl, 2);
+        let val = arg_at(&let_decl, 4);
+        let id_name = fresh_binder_name(m, ctx);
+        let ty = crate::elab::binders_util::expand_opt_type(&pat, &opt_type);
+        (pat, id_name, ty, val)
+    } else {
         return Ok(None);
     };
-    let erased = crate::meta_match::util::erase_macro_scopes(id_name);
-    if !crate::data::data::name::is_atomic(&erased) {
-        return Ok(None);
-    }
     // `type` and `value` are lowered outside the binding's scope.
-    let Some(ty) = lower_syntax(m, ctx, view.r#type(), None, depth + 1, true)? else {
+    let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
         return Ok(None);
     };
-    let Some(val) = lower_syntax(m, ctx, view.value(), None, depth + 1, true)? else {
+    let Some(val) = lower_syntax(m, ctx, &val_stx, None, depth + 1, true)? else {
         return Ok(None);
     };
-    let ref_idx = ctx.info_slot(&id);
+    let ref_idx = ctx.info_slot(&id_stx);
     let open = ctx.binders.len();
     ctx.binders.push(id_name.clone());
     ctx.binder_scopes.push(ctx.binders_opened);
@@ -289,14 +329,18 @@ fn lower_binders(
             return Ok(None);
         };
         for (id, ty_stx, bi) in views {
-            let SyntaxView::Ident { val, .. } = id.view() else {
+            let val = if let SyntaxView::Ident { val, .. } = id.view() {
+                // `ensureAtomicBinderName`.
+                let erased = crate::meta_match::util::erase_macro_scopes(val);
+                if !crate::data::data::name::is_atomic(&erased) {
+                    return Ok(None);
+                }
+                val.clone()
+            } else if get_kind(id.clone()) == *KIND_HOLE.get() {
+                fresh_binder_name(m, ctx)
+            } else {
                 return Ok(None);
             };
-            // `ensureAtomicBinderName`.
-            let erased = crate::meta_match::util::erase_macro_scopes(&val);
-            if !crate::data::data::name::is_atomic(&erased) {
-                return Ok(None);
-            }
             // `elabType binderView.type`.
             let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
                 return Ok(None);
@@ -306,7 +350,7 @@ fn lower_binders(
             ctx.binder_scopes.push(ctx.binders_opened);
             ctx.binders_opened += 1;
             binders.push(LoweredBinder {
-                name: val.clone(),
+                name: val,
                 ty: Box::new(ty),
                 bi,
                 ref_idx,
