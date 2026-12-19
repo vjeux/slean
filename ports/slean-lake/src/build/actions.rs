@@ -47,12 +47,13 @@ fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
 /// output is not UTF-8 (which `IO.Process.output` reports as an error, which the spawned `lean` then
 /// gives).
 fn worker_output(
+    module: &str,
     lean: &str,
     args: &[String],
     env: &[(&str, String)],
 ) -> Option<lean_types::init::system::io::Output> {
     use lean_types::init::system::io::OutputApi as _;
-    let ran = crate::build::lake_workers::run(lean, args, env)?;
+    let ran = crate::build::lake_workers::run(module, lean, args, env)?;
     let stdout = String::from_utf8(ran.stdout).ok()?;
     let stderr = String::from_utf8(ran.stderr).ok()?;
     Some(lean_types::init::system::io::Output::mk(
@@ -516,16 +517,12 @@ pub fn compile_lean_module(
             // spec 043 FR8: a run that loads a snapshot takes its imports from it, not from a
             // worker's (a worker's would be loaded again beside them).
             let loads = args.iter().any(|a| a.starts_with("--incr-load="));
-            // spec 031 FR115: its process slot goes first to the module the longest chain of
-            // the build's modules waits on.
-            let priority = crate::build::lake_workers::schedule::priority(&module_key(
-                lean_types::init::prelude::Name::cast_ref(
-                    setup.as_obj().ctor().expect("a ModuleSetup").field(0),
-                ),
-            ));
             let me = module_key(lean_types::init::prelude::Name::cast_ref(
                 setup.as_obj().ctor().expect("a ModuleSetup").field(0),
             ));
+            // spec 031 FR115: its process slot goes first to the module the longest chain of
+            // the build's modules waits on.
+            let priority = crate::build::lake_workers::schedule::priority(&me);
             crate::build::lake_workers::experiment_log("start", &me, "");
             // spec 045 FR6: the modules left waiting on this one alone import ahead.
             for p in crate::build::lake_workers::schedule::note_started(&me) {
@@ -535,7 +532,7 @@ pub fn compile_lean_module(
                 let worker = if loads {
                     None
                 } else {
-                    worker_output(&s(&lean), &args, &env)
+                    worker_output(&me, &s(&lean), &args, &env)
                 };
                 match worker {
                     Some(out) => {

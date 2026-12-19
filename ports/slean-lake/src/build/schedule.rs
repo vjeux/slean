@@ -102,29 +102,73 @@ pub fn current() -> u32 {
     CURRENT.with(|c| c.get())
 }
 
+/// One statement of a module's header: the module it imports, and its flags.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Statement {
+    pub module: String,
+    /// `public` (in a module file: the import is re-exported).
+    pub public: bool,
+    /// `meta`.
+    pub meta: bool,
+    /// `import all`.
+    pub all: bool,
+}
+
 /// spec 045 FR6: a module's pre-import, asked for once exactly one of its imports is left to finish
 /// and that import's `lean` has started (so the module will be built after it: spec 045 DEC-3, the
-/// window a pre-import then has before the module starts, a median 1.67 s): the module's import
+/// window a pre-import then has before the module starts, a median 2.06 s): the module's import
 /// statements before that import, then that import's own statements. Their import order is the
 /// module's cold one up to that import (an import's ancestors are all built before it: the module's
 /// post-order over its statements reaches them first), so the module's own import extends it with
-/// that import and the statements after it (spec 011 FR31, spec 044 FR21; spec 045 DEC-3: 99.8% of
-/// the closure, the median on Mathlib's longest chain).
+/// that import and the statements after it (spec 011 FR31, spec 044 FR21 and FR26; spec 045 DEC-3:
+/// 99.8% of the closure, the median on Mathlib's longest chain). None for a module file whose last
+/// import, a module file, imports a module other than `public`ly: a module it reaches through that
+/// import is read with other parts than when the pre-import names it, so the module's import could
+/// not extend it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PreImport {
     /// The module the pre-import is for.
     pub module: String,
     /// Its import left to finish.
     pub last: String,
+    /// Whether the module is a module file (its header starts with `module`).
+    pub is_module: bool,
     /// The statements to import now, in order.
-    pub header: Vec<String>,
+    pub header: Vec<Statement>,
 }
 
-/// Each module's import statements (in its header's order), the ones not finished yet, the modules
-/// importing each, the modules whose `lean` started, and the modules whose pre-import was asked for.
+impl PreImport {
+    /// The pre-import as the source of a file of its own, which a worker imports ahead of the
+    /// module: `module` when the module is a module file, then the statements with their flags.
+    pub fn source(&self) -> String {
+        let mut text = String::new();
+        if self.is_module {
+            text.push_str("module\n");
+        }
+        for st in &self.header {
+            if self.is_module && st.public {
+                text.push_str("public ");
+            }
+            if self.is_module && st.meta {
+                text.push_str("meta ");
+            }
+            text.push_str("import ");
+            if st.all {
+                text.push_str("all ");
+            }
+            text.push_str(&st.module);
+            text.push('\n');
+        }
+        text
+    }
+}
+
+/// Each module's header (whether it is a module file, and its statements in order), the imports
+/// not finished yet, the modules importing each, the modules whose `lean` started, and the modules
+/// whose pre-import was decided.
 #[derive(Default)]
 struct Waits {
-    headers: HashMap<String, Vec<String>>,
+    headers: HashMap<String, (bool, Vec<Statement>)>,
     pending: HashMap<String, std::collections::HashSet<String>>,
     importers: HashMap<String, Vec<String>>,
     started: std::collections::HashSet<String>,
@@ -132,8 +176,8 @@ struct Waits {
 }
 
 impl Waits {
-    /// `module`'s pre-import, when exactly one of its imports is left to finish, that import's
-    /// `lean` has started and its header is known, once.
+    /// `module`'s pre-import ([`PreImport`]), once: when exactly one of its imports is left to
+    /// finish, that import's `lean` has started and its header is known.
     fn pre_import(&mut self, module: &str) -> Option<PreImport> {
         let left = self.pending.get(module)?;
         if left.len() != 1 || self.asked.contains(module) {
@@ -143,15 +187,22 @@ impl Waits {
         if !self.started.contains(&last) {
             return None;
         }
-        let statements = self.headers.get(module)?;
-        let at = statements.iter().position(|s| *s == last)?;
-        let mut header = statements[..at].to_vec();
-        header.extend(self.headers.get(&last)?.iter().cloned());
+        let (is_module, statements) = self.headers.get(module)?;
+        let at = statements.iter().position(|s| s.module == last)?;
+        let (last_is_module, own) = self.headers.get(&last)?;
+        let header =
+            (!(*is_module && *last_is_module && own.iter().any(|s| !s.public))).then(|| {
+                let mut header = statements[..at].to_vec();
+                header.extend(own.iter().cloned());
+                header
+            });
+        let is_module = *is_module;
         self.asked.insert(module.to_string());
         Some(PreImport {
             module: module.to_string(),
             last,
-            header,
+            is_module,
+            header: header?,
         })
     }
 }
@@ -163,21 +214,27 @@ fn with_waits<R>(f: impl FnOnce(&mut Waits) -> R) -> R {
     f(w.get_or_insert_with(Waits::default))
 }
 
-/// Records `module`'s header: its import statements, in order, none of them finished yet.
-pub fn note_header(module: &str, imports: Vec<String>) {
+/// Records `module`'s header: whether it is a module file, and its statements, in order, none of
+/// them finished yet; `module`'s pre-import when its one import has started already
+/// ([`PreImport`]).
+pub fn note_header(module: &str, is_module: bool, statements: Vec<Statement>) -> Option<PreImport> {
     with_waits(|w| {
         if w.headers.contains_key(module) {
-            return;
+            return None;
         }
-        for i in &imports {
+        for s in &statements {
             w.importers
-                .entry(i.clone())
+                .entry(s.module.clone())
                 .or_default()
                 .push(module.to_string());
         }
-        w.pending
-            .insert(module.to_string(), imports.iter().cloned().collect());
-        w.headers.insert(module.to_string(), imports);
+        w.pending.insert(
+            module.to_string(),
+            statements.iter().map(|s| s.module.clone()).collect(),
+        );
+        w.headers
+            .insert(module.to_string(), (is_module, statements));
+        w.pre_import(module)
     })
 }
 

@@ -938,13 +938,28 @@ pub fn fetch_import_info(
     let ws = field(ctx, 1).clone();
     // spec 045 FR6: the module's import statements, in order, each one's finishing recorded.
     let me = crate::build::actions::module_key(&mod_name);
-    crate::build::lake_workers::schedule::note_header(
-        &me,
-        LArray::<Obj>::cast_ref(hc.field(0))
-            .iter()
-            .map(|imp| crate::build::actions::module_key(Name::cast_ref(field(imp, 0))))
-            .collect(),
-    );
+    {
+        use lean_types::lean::setup::{Import, ImportApi as _};
+        let asked = crate::build::lake_workers::schedule::note_header(
+            &me,
+            !non_module,
+            LArray::<Obj>::cast_ref(hc.field(0))
+                .iter()
+                .map(|imp| {
+                    let i = Import::cast_ref(imp);
+                    crate::build::lake_workers::schedule::Statement {
+                        module: crate::build::actions::module_key(i.module()),
+                        public: i.is_exported(),
+                        meta: i.is_meta(),
+                        all: i.import_all(),
+                    }
+                })
+                .collect(),
+        );
+        if let Some(p) = asked {
+            crate::build::lake_workers::pre_import(p);
+        }
+    }
     for imp in LArray::<Obj>::cast_ref(hc.field(0)).iter() {
         let imp_mod = Name::cast_ref(field(imp, 0)).clone();
         if lean_types::externs::init::prelude::name_beq(&mod_name, &imp_mod) {
