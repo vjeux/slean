@@ -2347,7 +2347,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     w(elab.join("ImportLean.lean"), "import Lean\n")?;
     w(proj.join("lakefile.toml"), SMOKE_LAKEFILE)?;
     w(proj.join("Smoke.lean"), "def Smoke.answer : Nat := 6 * 7\n")?;
-    // spec 017 FR44: the `.olean` opt-out, `SLEAN_OLEAN=1` (`lake build --olean`), in a project of its own.
+    // spec 017 FR44: the `.olean` opt-out, `SLEAN_PACK=0` (`lake build --olean`), in a project of its own.
     w(projo.join("lakefile.toml"), SMOKE_LAKEFILE)?;
     w(
         projo.join("Main.lean"),
@@ -2540,23 +2540,23 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         ),
         // spec 017 FR44: the `.olean` opt-out on a toolchain whose core is a store: `lean` still reads
         // the core from it, and `lake build` writes `.olean` files (a store-only core once broke
-        // `SLEAN_OLEAN=1` altogether, Dec 14).
+        // `SLEAN_PACK=0` altogether, Dec 14).
         (
-            "SLEAN_OLEAN=1 lean Smoke.lean",
+            "SLEAN_PACK=0 lean Smoke.lean",
             bin_tool("lean"),
             vec!["Smoke.lean"],
             elab.as_path(),
             vec!["slean smoke: true".into(), "slean smoke 45".into()],
-            vec![("SLEAN_OLEAN", "1")],
+            vec![("SLEAN_PACK", "0")],
             None,
         ),
         (
-            "SLEAN_OLEAN=1 lake build",
+            "SLEAN_PACK=0 lake build",
             bin_tool("lake"),
             vec!["build"],
             projo.as_path(),
             vec![],
-            vec![("SLEAN_OLEAN", "1")],
+            vec![("SLEAN_PACK", "0")],
             None,
         ),
     ]);
@@ -2657,11 +2657,11 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let olean = projo.join(".lake/build/lib/lean/Smoke.olean");
     if !olean.is_file() {
         return Err(format!(
-            "`SLEAN_OLEAN=1 lake build` wrote no {} (spec 017 FR44)",
+            "`SLEAN_PACK=0 lake build` wrote no {} (spec 017 FR44)",
             olean.display()
         ));
     }
-    out.push("ok: `SLEAN_OLEAN=1 lake build` wrote .olean files".into());
+    out.push("ok: `SLEAN_PACK=0 lake build` wrote .olean files".into());
     Ok(out)
 }
 

@@ -223,7 +223,7 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
 }
 
 /// `writeModule env fname writeIR`. spec 017 FR44: a `.slean` file name (`lean -o M.slean`) writes the
-/// module's parts as one module pack instead ([`write_module_slean`]); `SLEAN_OLEAN=1` writes the
+/// module's parts as one module pack instead ([`write_module_slean`]); `SLEAN_PACK=0` writes the
 /// `.olean` files beside it as before.
 #[lean_obj::lean_export("Lean.writeModule", io, boxed, types(ret = "()"))]
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
@@ -238,9 +238,9 @@ pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Re
     write_module_parts(env, fname, write_ir)
 }
 
-/// spec 017 (`--olean`, `SLEAN_OLEAN=1`): `.olean` files are read and written as stock Lean's.
+/// spec 017 (`--olean`, `SLEAN_PACK=0`): `.olean` files are read and written as stock Lean's.
 pub fn olean_forced() -> bool {
-    std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1")
+    slean_base::packs_off(std::env::var_os("SLEAN_PACK").as_deref())
 }
 
 /// spec 017 FR44, FR50: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`,

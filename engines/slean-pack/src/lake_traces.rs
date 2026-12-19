@@ -9,7 +9,7 @@
 //! slean-lake reads and writes a record ([`get`], [`put`], [`clear`]) through the pack holding its
 //! module: the module's own `.slean` when it was built here, else its package's CDN pack. A
 //! module whose own `.slean` has no slot (written before it) and a module of no pack (`.olean`
-//! files: `SLEAN_OLEAN=1`, DEC-10 item 5) keep Lake's files.
+//! files: `SLEAN_PACK=0`, DEC-10 item 5) keep Lake's files.
 //!
 //! The section's bytes: [`MAGIC`], the number of records, then each record (its key, its
 //! modification time and its bytes) in key order, then the BLAKE3 hash of everything before it

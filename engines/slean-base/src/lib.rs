@@ -51,11 +51,18 @@ fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -
     base.map(|d| d.join("slean"))
 }
 
-/// spec 017 FR44: `SLEAN_OLEAN=1` (`--olean`): modules are read from `.olean` files only, never
-/// from a pack.
+/// spec 017 FR44, spec 007 DEC-3: `SLEAN_PACK=0` (`--olean`): modules are read from `.olean` files
+/// only, never from a pack.
 pub fn olean_only() -> bool {
     static O: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *O.get_or_init(|| std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1"))
+    *O.get_or_init(|| packs_off(std::env::var_os("SLEAN_PACK").as_deref()))
+}
+
+/// spec 007 DEC-3: whether `SLEAN_PACK`'s value `v` turns slean's packs off (`0`, `off` or
+/// `false`): Lean's and Lake's loose files, as stock Lean writes them.
+pub fn packs_off(v: Option<&std::ffi::OsStr>) -> bool {
+    v.and_then(|v| v.to_str())
+        .is_some_and(|v| matches!(v, "0" | "off" | "false"))
 }
 
 /// spec 007 FR1: the root of slean's caches: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`
@@ -288,5 +295,22 @@ mod tests {
         });
         assert!(keys.windows(2).all(|w| w[0] == w[1]));
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod pack_tests {
+    /// spec 007 DEC-3: `SLEAN_PACK` turns slean's packs off with `0`, `off` or `false`; unset or
+    /// any other value keeps them on (the default).
+    #[test]
+    fn slean_pack_turns_packs_off_with_0_off_or_false() {
+        use std::ffi::OsStr;
+        for v in ["0", "off", "false"] {
+            assert!(super::packs_off(Some(OsStr::new(v))), "{v}");
+        }
+        for v in ["1", "on", "true", ""] {
+            assert!(!super::packs_off(Some(OsStr::new(v))), "{v}");
+        }
+        assert!(!super::packs_off(None));
     }
 }

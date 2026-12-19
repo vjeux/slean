@@ -639,7 +639,7 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
     let ext = LString::new("olean");
     // spec 017 FR44: a package whose root module is only a `.slean` file or in a store (with
-    // `SLEAN_OLEAN=1` too: a module's `.olean` is preferred, one held only natively still found).
+    // `SLEAN_PACK=0` too: a module's `.olean` is preferred, one held only natively still found).
     let slean = || find_root(&sp, "slean", &m);
 
     {

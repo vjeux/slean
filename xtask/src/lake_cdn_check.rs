@@ -15,7 +15,7 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       Checks spec 035 FR16 and FR17 in generated workspaces: a git dependency of two modules,
       published to a local mirror (`cdn build`'s object and Lake files, `cdn publish --mirror`),
       and a workspace requiring it, and a second git dependency no object holds, at those
-      revisions, cloned unbuilt (`lake update`). With SLEAN_CDN naming the mirror and SLEAN_OLEAN=1, slean's
+      revisions, cloned unbuilt (`lake update`). With SLEAN_CDN naming the mirror and SLEAN_PACK=0, slean's
       `lake build` must install the published dependency's modules (SLEAN_LOG=cdn) and build only
       the other dependency's and the workspace's own, and Lean's `lake build -v` must then replay
       the published one; a second build must fetch nothing (FR4: no network once built). With
@@ -51,7 +51,7 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .env("LAKE_ARTIFACT_CACHE", "false")
         .env_remove("SLEAN_LOG")
         .env_remove("SLEAN_OFF")
-        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_PACK")
         .envs(env.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -247,7 +247,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let cache_s = cache.display().to_string();
     let mut failures = Vec::new();
     // FR4: installed from the mirror, only the workspace's own module built: with `.olean` files
-    // (SLEAN_OLEAN=1), the install writes them back from the pack (FR22), which Lean's Lake then
+    // (SLEAN_PACK=0), the install writes them back from the pack (FR22), which Lean's Lake then
     // replays.
     let ws = copy("cdn")?;
     let log = scratch.join("cdn.log");
@@ -256,7 +256,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("SLEAN_CDN", channel.as_str()),
         ("SLEAN_LOG", log_s.as_str()),
         ("XDG_CACHE_HOME", cache_s.as_str()),
-        ("SLEAN_OLEAN", "1"),
+        ("SLEAN_PACK", "0"),
     ];
     let first = run_in(&ws, &lake, &["build"], &env)?;
     let installed = std::fs::read_to_string(&log).unwrap_or_default();

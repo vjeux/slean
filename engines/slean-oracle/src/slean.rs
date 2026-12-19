@@ -340,14 +340,14 @@ mod tests {
         assert!(
             crate::corpus::item_slean_env("tests/lean/simp/simp_arena_rejects.lean").is_empty()
         );
-        // spec 040 FR53: the items asserting `.olean` files also get SLEAN_OLEAN=1.
+        // spec 040 FR53: the items asserting `.olean` files also get SLEAN_PACK=0.
         assert_eq!(
             crate::corpus::item_slean_env("tests/lake/tests/copyDep"),
-            &[("SLEAN_TUNE", "precompile=clang"), ("SLEAN_OLEAN", "1")]
+            &[("SLEAN_TUNE", "precompile=clang"), ("SLEAN_PACK", "0")]
         );
         assert_eq!(
             crate::corpus::item_slean_env("tests/pkg/rebuild"),
-            &[("SLEAN_OLEAN", "1")]
+            &[("SLEAN_PACK", "0")]
         );
         let spec = sl.apply_with(crate::process::Spec::new(&bin, &dir), extra);
         let own: Vec<_> = spec

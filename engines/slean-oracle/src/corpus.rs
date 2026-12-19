@@ -1573,7 +1573,7 @@ pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
 /// Dec 13).
 pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
     const CLANG: (&str, &str) = ("SLEAN_TUNE", "precompile=clang");
-    const OLEAN: (&str, &str) = ("SLEAN_OLEAN", "1");
+    const OLEAN: (&str, &str) = ("SLEAN_PACK", "0");
     match (id.starts_with("tests/lake/"), OLEAN_ITEMS.contains(&id)) {
         (true, true) => &[CLANG, OLEAN],
         (true, false) => &[CLANG],
@@ -1586,7 +1586,7 @@ pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
 /// files, or a module's `.trace`, by name (they `test -f`, `rm` or `cp` `M.olean`, grep
 /// `olean.private` in setup files, check Lake's `.olean`-named cache entries, read or rewrite
 /// `M.trace`, or link a program reading `.olean` files at run time):
-/// slean's side writes `.olean` files for them (`SLEAN_OLEAN=1`), whatever the mode (perf-daemon,
+/// slean's side writes `.olean` files for them (`SLEAN_PACK=0`), whatever the mode (perf-daemon,
 /// Dec 13).
 const OLEAN_ITEMS: &[&str] = &[
     "tests/pkg/rebuild",
@@ -3331,11 +3331,11 @@ mod tests {
             .unwrap()
             .id
         };
-        let a = with(&[("SLEAN_OLEAN", "0")]);
-        assert_ne!(a, with(&[("SLEAN_OLEAN", "1")]));
+        let a = with(&[("SLEAN_PACK", "1")]);
+        assert_ne!(a, with(&[("SLEAN_PACK", "0")]));
         assert_ne!(a, with(&[]));
         assert_ne!(a, with(&[("SLEAN_JIT", "0")]));
-        assert_eq!(a, with(&[("SLEAN_OLEAN", "0")]));
+        assert_eq!(a, with(&[("SLEAN_PACK", "1")]));
         for (kind, v) in [("script", SCRIPT_KEY_VERSION), ("cmd", CMD_KEY_VERSION)] {
             assert_ne!(
                 harness_key(kind, v, a).finish(),

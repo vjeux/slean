@@ -7,7 +7,7 @@
 //! - (c) its `.olean` files, as before.
 //!
 //! A module read from a pack is built from its rows ([`crate::env::pack_read`]): nothing is mapped
-//! from a region file and nothing is written beside the project's files. `SLEAN_OLEAN=1`
+//! from a region file and nothing is written beside the project's files. `SLEAN_PACK=0`
 //! (`--olean`) reads `.olean` files only. `--setup` may name a module's `.slean` or a package pack
 //! as its import artifacts' first path.
 
@@ -60,7 +60,7 @@ pub fn read_package_held(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result
         return None;
     }
     let olean = m_file.to_string();
-    // `SLEAN_OLEAN=1`: the module's `.olean`, when it exists, wins over the pack.
+    // `SLEAN_PACK=0`: the module's `.olean`, when it exists, wins over the pack.
     if crate::env::module_data::olean_forced()
         && crate::env::fs_view::exists(Path::new(olean.as_str()))
     {

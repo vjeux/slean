@@ -92,11 +92,11 @@ pub fn main() -> ! {
         .map(|a| a.into_string().ok())
         .collect();
     let mut relayed = None;
-    // spec 017 FR45: `lake --olean` is `SLEAN_OLEAN=1 lake`: `.olean` files, for Lean's own tools and
+    // spec 017 FR45: `lake --olean` is `SLEAN_PACK=0 lake`: `.olean` files, for Lean's own tools and
     // stock Lean interop, in this run and the `lean` runs it starts (run again with the variable).
     if let Some(utf8) = &utf8
         && utf8.iter().any(|a| a == "--olean")
-        && std::env::var_os("SLEAN_OLEAN").is_none_or(|v| v != "1")
+        && !slean_base::packs_off(std::env::var_os("SLEAN_PACK").as_deref())
     {
         let rest: Vec<&String> = utf8.iter().filter(|a| *a != "--olean").collect();
         let arg0 = std::env::args_os().next().unwrap_or_default();
@@ -112,11 +112,11 @@ pub fn main() -> ! {
             use std::os::unix::process::CommandExt;
             cmd.arg0(&arg0);
         }
-        let status = cmd.args(rest).env("SLEAN_OLEAN", "1").status();
+        let status = cmd.args(rest).env("SLEAN_PACK", "0").status();
         std::process::exit(status.ok().and_then(|s| s.code()).unwrap_or(1));
     }
     if let Some(mut utf8) = utf8 {
-        // `--olean` with `SLEAN_OLEAN=1` already set: nothing more to do.
+        // `--olean` with `SLEAN_PACK=0` already set: nothing more to do.
         let given = utf8.len();
         utf8.retain(|a| a != "--olean");
         // spec 035 FR16: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.

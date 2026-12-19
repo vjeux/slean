@@ -1236,7 +1236,7 @@ pub fn run_frontend(
     } else {
         None
     };
-    // spec 017 FR62: a module written as a `.slean` (not under `SLEAN_OLEAN=1`) keeps its
+    // spec 017 FR62: a module written as a `.slean` (not under `SLEAN_PACK=0`) keeps its
     // `.ilean` there, not in a file of its own.
     let ilean_in_pack = ilean_json.is_some()
         && olean_file_name_q.get().is_some_and(|f| {

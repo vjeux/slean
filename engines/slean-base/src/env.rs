@@ -46,8 +46,8 @@ pub const USER_VARS: &[Entry] = &[
         "Lake's sharing of the modules it builds with a package's other checkouts (spec 031 FR105): `0` saves and restores none.",
     ),
     e(
-        "SLEAN_OLEAN",
-        "`1`: read and write `.olean` files as Lean does, rather than slean's native stores.",
+        "SLEAN_PACK",
+        "`0` (or `off`, `false`): read and write Lean's and Lake's loose files (`.olean`, `.ilean`, `.c`, traces) as stock Lean does, rather than slean's packs.",
     ),
     e(
         "SLEAN_JIT",

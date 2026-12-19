@@ -14,7 +14,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       Checks slean's `lake` (ports/slean-lake, the one Lake: spec 031 FR84) against stock Lake
       v4.36.0 (FR46) on generated workspaces: `.slean` module files built as `.olean` ones are
-      (spec 017 FR45: the same reports, traces, replays and rebuilds; `SLEAN_OLEAN=1` and
+      (spec 017 FR45: the same reports, traces, replays and rebuilds; `SLEAN_PACK=0` and
       `--olean` writing `.olean` files; module archives), and, each with stock Lake's output,
       exit code and files: failing and warning builds, ANSI mode, log levels, a root without
       default targets, `-K`/`-R`, executables, static libraries, a dependency's release and build
@@ -97,7 +97,7 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
         .env("SLEAN_LAKE_SHARE", "0")
-        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
         .output()
@@ -394,7 +394,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let olean_ws = fixture(&scratch.join("olean"))?;
     // Native mode is the default (spec 017 FR45, DEC-6); the `.olean` build asks for its files.
     let native_env = [("LEAN_SYSROOT", sysroot.as_str())];
-    let olean_env = [("SLEAN_OLEAN", "1"), ("LEAN_SYSROOT", sysroot.as_str())];
+    let olean_env = [("SLEAN_PACK", "0"), ("LEAN_SYSROOT", sysroot.as_str())];
     // The manifests first, the dependency's too (a workspace missing one goes to Lake's own build,
     // which writes `.olean` files).
     let update = |ws: &Path| -> Result<(), String> {
@@ -477,14 +477,14 @@ pub fn run(args: &Args) -> Result<(), String> {
             n3.out, n3.err, o3.out, o3.err
         ),
     );
-    // 6. SLEAN_OLEAN=1 overrides the native default.
+    // 6. SLEAN_PACK=0 overrides the native default.
     let compat_ws = fixture(&scratch.join("compat"))?;
     update(&compat_ws)?;
     let c1 = run_in(
         &compat_ws,
         &lake,
         &["build"],
-        &[("SLEAN_OLEAN", "1"), ("LEAN_SYSROOT", sysroot.as_str())],
+        &[("SLEAN_PACK", "0"), ("LEAN_SYSROOT", sysroot.as_str())],
     )?;
     let (mut cs, mut co) = (Vec::new(), Vec::new());
     files_with(&compat_ws.join(".lake"), "slean", &mut cs);
@@ -498,7 +498,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     files_with(&flag_ws.join(".lake"), "olean", &mut fo);
     step(
         6,
-        "SLEAN_OLEAN=1, --olean: .olean files",
+        "SLEAN_PACK=0, --olean: .olean files",
         c1.code == 0
             && cs.is_empty()
             && co.len() == 4
@@ -506,7 +506,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             && fs.is_empty()
             && fo.len() == 4,
         format!(
-            "SLEAN_OLEAN=1:\n{}{}\n.slean: {cs:?}\n.olean: {co:?}\n--olean:\n{}{}\n.slean: {fs:?}\n.olean: {fo:?}",
+            "SLEAN_PACK=0:\n{}{}\n.slean: {cs:?}\n.olean: {co:?}\n--olean:\n{}{}\n.slean: {fs:?}\n.olean: {fo:?}",
             c1.out, c1.err, f1.out, f1.err
         ),
     );
@@ -3656,7 +3656,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // cache get --mappings-only` records them); a build without the build directory downloads
     // each artifact (`Fetched`, the downloads logged), and an artifact whose bytes do not match
     // its hash, or one the service does not have, leaves Lake's note on the mapping and the module
-    // built (or failing under `--no-build`). Each natively (`.olean` artifacts, `SLEAN_OLEAN=1`,
+    // built (or failing under `--no-build`). Each natively (`.olean` artifacts, `SLEAN_PACK=0`,
     // whose names are Lake hashes) and with stock Lake's output and exit code, hashes and
     // directories aside.
     let dl = scratch.join("cache-download");
@@ -3702,7 +3702,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             self::write(&ws.join("Dl/B.lean"), "def b := 1\n")?;
             let seed = root.join("seed-cache");
             let seed_s = seed.to_string_lossy().into_owned();
-            let mut env: Vec<(&str, &str)> = vec![native_env[0], ("SLEAN_OLEAN", "1")];
+            let mut env: Vec<(&str, &str)> = vec![native_env[0], ("SLEAN_PACK", "0")];
             if side == "own" {
                 env.push(REFERENCE);
             }
@@ -4270,7 +4270,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                 .current_dir(dir)
                 .env("SLEAN_CDN", "0")
                 .env("SLEAN_PROOF_CACHE", "0")
-                .env_remove("SLEAN_OLEAN")
+                .env_remove("SLEAN_PACK")
                 .env_remove("SLEAN_OFF")
                 .env_remove("LAKE_INVALID_CONFIG")
                 .envs(env.iter().copied())
@@ -4914,7 +4914,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         // (A module whose name has a component with a dot is not held in a `.slean` yet, Lake's own
         // build included: `.olean` files, for the name's resolution alone.)
         if label.contains("escaping") {
-            env.push(("SLEAN_OLEAN", "1"));
+            env.push(("SLEAN_PACK", "0"));
         }
         let rn = run_in(&dn, &lake, args, &env)?;
         let ro = run_in(&d_o, &lake, args, &[native_env[0], REFERENCE])?;
@@ -5076,7 +5076,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // under `compiler.postponeCompile`, `lean` runs without `-c` and each module's `irArts` job runs
     // `leanir` on its `.irsetup.json`, replayed from its `.ir.trace` while up to date and rebuilt
     // when its `.ir` is gone; a module's `c` facet; an executable linking the IR's C; setup-file;
-    // `--no-build`. With `.olean` files (`SLEAN_OLEAN=1`, as the oracle runs Lean's test): stock
+    // `--no-build`. With `.olean` files (`SLEAN_PACK=0`, as the oracle runs Lean's test): stock
     // Lake's output, exit code, `.ir.trace` and files; in native mode, the IR is `leanir`'s files
     // beside the `.slean`. Each as stock Lake.
     let pp = scratch.join("postponed-native");
@@ -5141,7 +5141,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             }
             continue;
         }
-        let rn = run_in(&ppn, &lake, args, &[native_env[0], ("SLEAN_OLEAN", "1")])?;
+        let rn = run_in(&ppn, &lake, args, &[native_env[0], ("SLEAN_PACK", "0")])?;
         let ro = run_in(&ppo, &lake, args, &[native_env[0], REFERENCE])?;
         let (rn, ro) = (without_durations(&rn, &ppn), without_durations(&ro, &ppo));
         let trace = |d: &Path| {
@@ -5824,7 +5824,7 @@ fn lake_worker_session(
         .current_dir(dir)
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
-        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
         .stdin(std::process::Stdio::piped())

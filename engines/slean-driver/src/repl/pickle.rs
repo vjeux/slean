@@ -464,7 +464,7 @@ pub fn unpickle_proof(
     })
 }
 
-/// spec 017 FR46: a pickle's file. A path ending in `.olean`, or `SLEAN_OLEAN=1` (`.olean`
+/// spec 017 FR46: a pickle's file. A path ending in `.olean`, or `SLEAN_PACK=0` (`.olean`
 /// compatibility mode), gets `saveModuleData`'s stock `.olean`, byte for byte the reference
 /// REPL's; any other path gets a `.slean`, a module pack of the one part
 /// (`native_slean::save_object`).

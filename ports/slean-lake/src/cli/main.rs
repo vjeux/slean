@@ -1403,7 +1403,7 @@ fn lake_build_loaded(c: &mut Cli, opts: &Obj, ws: &Obj) -> R<()> {
     Ok(())
 }
 
-/// spec 017 FR49: after a build that writes region files (`lake --olean`, `SLEAN_OLEAN=1`, or Lean's
+/// spec 017 FR49: after a build that writes region files (`lake --olean`, `SLEAN_PACK=0`, or Lean's
 /// own toolchain; a native build writes `.slean` files and no region file), the library directory
 /// of each workspace package whose region files the build wrote (modified since `start`) gets its
 /// region archive brought up to date when that is cheap (`slean_olean::archive::refresh`,

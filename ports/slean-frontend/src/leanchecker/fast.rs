@@ -729,7 +729,7 @@ fn record_name(store: &Frozen, d: &ExportDecl) -> String {
 /// (`SearchPath.findWithExt sp "olean"`, lean4 `src/Lean/Util/Path.lean`, as slean-data's
 /// `find_olean`): the first that holds the package (`<dir>/<pkg>` a directory or
 /// `<dir>/<pkg>.olean` a file), whether or not it holds the module; else (spec 017 FR44, unless
-/// `SLEAN_OLEAN=1`) the first with `<dir>/<pkg>.slean` or a package pack holding the package.
+/// `SLEAN_PACK=0`) the first with `<dir>/<pkg>.slean` or a package pack holding the package.
 fn package_dir<'a>(search: &'a [PathBuf], pkg: &str) -> Option<&'a PathBuf> {
     let olean = search
         .iter()

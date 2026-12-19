@@ -147,7 +147,7 @@ pub fn pins(ws: &Path) -> Result<Vec<PackageRev>, String> {
 }
 
 /// The directory of `object`'s modules as `.olean` files (`<module path>.<part>`), under `cache`
-/// by its content id, made once (FR16 with `SLEAN_OLEAN=1`: what stock Lake replays): the pack
+/// by its content id, made once (FR16 with `SLEAN_PACK=0`: what stock Lake replays): the pack
 /// decoded in memory (the compact object in the cache stays as it is), its modules' files written
 /// back by the stock adapter, under a temporary name, then renamed into place. The pack's content
 /// id is checked against `entry`'s.
@@ -214,7 +214,7 @@ pub struct Installed {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     /// Each module's `.olean` files written back beside its trace, for a build that reads them
-    /// (stock Lake, `SLEAN_OLEAN=1`).
+    /// (stock Lake, `SLEAN_PACK=0`).
     Hydrate,
     /// The object, a compact package pack, as a package pack of every package it holds modules
     /// of, `<lib dir>/cdn.package.slean` ([`PACK_FILE`]), raw: made raw once (spec 017 FR52), the
@@ -227,15 +227,15 @@ pub enum Mode {
 pub const PACK_FILE: &str = "cdn.package.slean";
 
 /// spec 017 FR45: the mode a fetch installs in unless its caller says otherwise: [`Mode::Pack`] when
-/// Lake builds natively (the default), else [`Mode::Hydrate`] (`SLEAN_OLEAN=1`: slean-lake's native
+/// Lake builds natively (the default), else [`Mode::Hydrate`] (`SLEAN_PACK=0`: slean-lake's native
 /// rule, without its check that the toolchain writes `.slean` files).
 pub fn mode_from_env() -> Mode {
-    mode_in(std::env::var_os("SLEAN_OLEAN").as_deref())
+    mode_in(std::env::var_os("SLEAN_PACK").as_deref())
 }
 
-/// [`mode_from_env`] with `SLEAN_OLEAN`'s value.
-fn mode_in(olean: Option<&std::ffi::OsStr>) -> Mode {
-    if olean.is_some_and(|v| v == "1") {
+/// [`mode_from_env`] with `SLEAN_PACK`'s value.
+fn mode_in(pack: Option<&std::ffi::OsStr>) -> Mode {
+    if slean_base::packs_off(pack) {
         Mode::Hydrate
     } else {
         Mode::Pack
@@ -890,14 +890,15 @@ mod tests {
             && !dir.join(rel).exists()
     }
 
-    /// spec 017 FR45: a fetch installs a package pack unless `SLEAN_OLEAN=1` (perf-daemon:
+    /// spec 017 FR45: a fetch installs a package pack unless `SLEAN_PACK=0` (perf-daemon:
     /// slean-lake's rule; the old opt-in variable is gone).
     #[test]
     fn install_mode_follows_native_slean() {
         use std::ffi::OsStr;
         assert_eq!(mode_in(None), Mode::Pack);
-        assert_eq!(mode_in(Some(OsStr::new("1"))), Mode::Hydrate);
-        assert_eq!(mode_in(Some(OsStr::new("0"))), Mode::Pack);
+        assert_eq!(mode_in(Some(OsStr::new("0"))), Mode::Hydrate);
+        assert_eq!(mode_in(Some(OsStr::new("off"))), Mode::Hydrate);
+        assert_eq!(mode_in(Some(OsStr::new("1"))), Mode::Pack);
     }
 
     /// A compact package pack (no modules) and its content id, standing for an object.

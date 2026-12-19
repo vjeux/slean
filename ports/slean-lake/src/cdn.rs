@@ -380,7 +380,7 @@ fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), Str
 
 /// spec 035 FR22, spec 017 FR45: a native build (slean-lake's rule, `slean_files::from_env_for`)
 /// gets the object as the package pack of the packages it holds, nothing hydrated; otherwise
-/// (`SLEAN_OLEAN=1`) its modules' `.olean` files.
+/// (`SLEAN_PACK=0`) its modules' `.olean` files.
 fn mode_of(toolchain: &Toolchain) -> slean_pack::cdn::install::Mode {
     if crate::slean_files::from_env_for(&toolchain.sysroot) {
         slean_pack::cdn::install::Mode::Pack

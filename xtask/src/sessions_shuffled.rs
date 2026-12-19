@@ -6,7 +6,7 @@
 //! The modules and their command lines come from the project's build traces: Lake logs each
 //! module's `lean` command line (`.> ENV=… lean <file> -o … --setup … --json`) in the module's
 //! trace (its `.trace` file, or the record its pack holds: spec 031 FR117). Every module's imports are built already, so any order is a valid one. Each
-//! run writes its artifacts (`-o`, `-i`, `-c`) under a directory of its own, with `SLEAN_OLEAN=1`
+//! run writes its artifacts (`-o`, `-i`, `-c`) under a directory of its own, with `SLEAN_PACK=0`
 //! (a `.slean` file is not reproducible from one fresh run to the next) and an empty cache
 //! directory of its own (the proof-term cache a run fills changes what a later one writes).
 
@@ -23,7 +23,7 @@ pub const USAGE: &str =
       at once, default the CPUs), then as sessions of one `lean --lake-worker` process running
       --at-once of them at a time (default 8), in the order each --seed shuffles (default 1 and
       2); a worker past --budget-mib (default 65536) is replaced. Exit codes, standard output
-      and error, and the artifacts (`SLEAN_OLEAN=1`: .olean, .olean.private, .olean.server,
+      and error, and the artifacts (`SLEAN_PACK=0`: .olean, .olean.private, .olean.server,
       .ir, .ir.sig, .ilean, .c) must be byte-identical; fails listing each difference. --lean
       defaults to the `lean` of the traces' command lines; --filter keeps the modules whose
       source path contains S; the runs go under --work (default target/sessions-shuffled).
@@ -323,10 +323,10 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
     Ok(a)
 }
 
-/// The environment of a run: the compile's own, `SLEAN_OLEAN=1` and the run's cache directory.
+/// The environment of a run: the compile's own, `SLEAN_PACK=0` and the run's cache directory.
 fn run_env(c: &Compile, cache: &Path) -> Vec<(String, String)> {
     let mut env = c.env.clone();
-    env.push(("SLEAN_OLEAN".into(), "1".into()));
+    env.push(("SLEAN_PACK".into(), "0".into()));
     env.push((
         "XDG_CACHE_HOME".into(),
         cache.to_string_lossy().into_owned(),

@@ -7,7 +7,7 @@ pub use slean_pack::held::Held;
 use std::path::{Path, PathBuf};
 
 /// Whether a build keeps modules as `.slean` files (spec 017 FR45, DEC-6: the default): unless
-/// `.olean` files are asked for (`SLEAN_OLEAN=1`, `--olean`).
+/// `.olean` files are asked for (`SLEAN_PACK=0`, `--olean`).
 pub fn wanted(olean_only: bool) -> bool {
     !olean_only
 }
@@ -86,7 +86,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 017 FR45: native mode is the default (DEC-1), and `SLEAN_OLEAN=1` turns it off.
+    /// spec 017 FR45: native mode is the default (DEC-1), and `SLEAN_PACK=0` turns it off.
     #[test]
     fn native_mode_is_the_default_and_yields_to_olean() {
         assert!(wanted(false));

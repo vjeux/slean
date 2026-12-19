@@ -26,14 +26,14 @@ pub const USAGE: &str =
   cdn build --workspace DIR --toolchain DIR --project PROJECT --out DIR
       Builds PROJECT's object and Lake files from the Lake workspace DIR with the slean toolchain
       DIR (spec 035 FR18, FR22: a release's, or any whose Lean core is a package pack): `lake
-      build` there first, its modules built for stock Lean (SLEAN_OLEAN=1), then each `.olean`'s
+      build` there first, its modules built for stock Lean (SLEAN_PACK=0), then each `.olean`'s
       module pack merged into one package pack in compact encoding, OUT/PROJECT.slean, and their
       Lake files as OUT/PROJECT.lake.tar.zst; prints the `cdn publish` call that publishes both.
   cdn get --base URL [--project PROJECT] --workspace DIR
       Fetches PROJECT's object and Lake files from the CDN release at URL (https or file), or,
       without --project, the object for the package revisions DIR's lake-manifest.json pins,
       checked (FR1, FR4), and puts them in the Lake workspace DIR without overwriting a file
-      (DEC-4): the object as the package pack of the packages it holds (with SLEAN_OLEAN=1, each
+      (DEC-4): the object as the package pack of the packages it holds (with SLEAN_PACK=0, each
       module's `.olean` files instead) and each module's Lake files in its package's
       `.lake/build`, so that `lake build` replays it. The reference for lake's own use of the CDN.
   cdn entry FILE --project PROJECT
@@ -147,7 +147,7 @@ fn build(args: &Args) -> Result<(), String> {
 }
 
 /// The object and Lake files of `project` (FR6, FR22) from the Lake workspace `ws`, after
-/// `toolchain`'s `lake build` there (its modules built for stock Lean, `SLEAN_OLEAN=1`: their
+/// `toolchain`'s `lake build` there (its modules built for stock Lean, `SLEAN_PACK=0`: their
 /// `.olean` files, `.hash` files and traces): the module pack of every module the workspace's
 /// packages built, merged into one compact package pack ([`pack_object`]), and its Lake files,
 /// written to `out`, with the revisions it was built from beside the object (DEC-5). Returns the
@@ -163,7 +163,7 @@ pub(crate) fn build_project(
     let st = std::process::Command::new(toolchain.join("bin/lake"))
         .arg("build")
         .current_dir(ws)
-        .env("SLEAN_OLEAN", "1")
+        .env("SLEAN_PACK", "0")
         .status()
         .map_err(|e| format!("lake build: {e}"))?;
     if !st.success() {
@@ -337,7 +337,7 @@ fn get(args: &Args) -> Result<(), String> {
     let lake = fetcher
         .fetch_lake_files(&entry)?
         .ok_or_else(|| format!("{project}: no Lake files in the index"))?;
-    // spec 035 FR22, spec 017 FR45: the object as a package pack, or with `SLEAN_OLEAN=1` its
+    // spec 035 FR22, spec 017 FR45: the object as a package pack, or with `SLEAN_PACK=0` its
     // modules' `.olean` files.
     let mode = slean_pack::cdn::install::mode_from_env();
     let done = slean_pack::cdn::install::install(&object, &entry, &lake, &packages, mode)?;

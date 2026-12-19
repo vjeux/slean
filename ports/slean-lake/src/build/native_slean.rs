@@ -1,4 +1,4 @@
-//! spec 017 FR45: Lake's own module build in native mode (the default: not `SLEAN_OLEAN=1`), on
+//! spec 017 FR45: Lake's own module build in native mode (the default: not `SLEAN_PACK=0`), on
 //! [`crate::slean_files`]: a module is built as its
 //! own `.slean` and found where `lean` finds it (its library directory's store or its own
 //! `.slean`, or a store of another of the workspace's library directories, as a CDN install
