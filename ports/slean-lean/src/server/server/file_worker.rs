@@ -1531,6 +1531,25 @@ pub(crate) fn report_snapshots_fast(
         // spec 031 FR102: the version is reported; what its elaboration freed goes back to the
         // system, the C library's heap included (spec 010 FR16, FR19).
         slean_rt::task::collect_all();
+        if let Some(path) = std::env::var_os("SLEAN_EXP_HEAP") {
+            use std::io::Write as _;
+            let anon = std::fs::read_to_string("/proc/self/status")
+                .ok()
+                .and_then(|s| {
+                    s.lines()
+                        .find(|l| l.starts_with("RssAnon:"))
+                        .map(|l| l.trim_start_matches("RssAnon:").trim().to_string())
+                })
+                .unwrap_or_default();
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                let _ = writeln!(
+                    f,
+                    "=== version reported: RssAnon {anon}\n{}{}",
+                    slean_rt::alloc::heap_stats(),
+                    slean_rt::alloc::exp_bin_stats()
+                );
+            }
+        }
         Obj::boxed(0)
     });
     ServerTask::from_obj(

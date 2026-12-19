@@ -1826,6 +1826,60 @@ impl core::fmt::Display for HeapStats {
 /// diagnostics: the segments are walked under the registry's lock (the pool's held too), but the
 /// counts of the pages other threads own are read as they are (a busy heap reads as a mix of
 /// before and after). It allocates nothing while it holds the locks.
+/// EXPERIMENT (not for landing): live and free bytes of the assigned pages, by block size.
+pub fn exp_bin_stats() -> String {
+    let mut bins: std::collections::BTreeMap<usize, (usize, usize, usize, usize)> = std::collections::BTreeMap::new();
+    let mut rows: Vec<(usize, usize, usize)> = Vec::new();
+    loop {
+        rows.clear();
+        rows.reserve((segment_count() + 16) * PAGES_PER_SEG);
+        let head = SEGMENTS.lock();
+        let _pool = SEGMENT_POOL.lock();
+        if (segment_count() + 1) * PAGES_PER_SEG > rows.capacity() {
+            continue;
+        }
+        let mut seg = head.get() as *mut Segment;
+        while !seg.is_null() {
+            unsafe {
+                for i in 0..PAGES_PER_SEG {
+                    let pg = &raw const (*seg).pages[i];
+                    let span = if i == 0 { PAGE_SIZE - SEG_HEADER } else { PAGE_SIZE };
+                    if (&raw const (*pg).assigned).read_volatile() {
+                        let used = (&raw const (*pg).used).read_volatile() as usize;
+                        let bsize = (&raw const (*pg).block_size).read_volatile() as usize;
+                        let start = (&raw const (*pg).start).read_volatile() as usize;
+                        let bump = (&raw const (*pg).bump).read_volatile() as usize;
+                        let carved = bump.saturating_sub(start).min(span);
+                        let live = used.saturating_mul(bsize).min(carved);
+                        if rows.len() < rows.capacity() {
+                            rows.push((bsize, live, carved - live));
+                        }
+                    }
+                }
+                seg = (*seg).registered_next;
+            }
+        }
+        break;
+    }
+    for (b, l, f) in &rows {
+        let e = bins.entry(*b).or_default();
+        e.0 += 1;
+        e.1 += l;
+        e.2 += f;
+        if l * 4 < l + f {
+            e.3 += 1;
+        }
+    }
+    let mut v: Vec<_> = bins.into_iter().collect();
+    v.sort_by_key(|(_, (_, _, f, _))| std::cmp::Reverse(*f));
+    let mib = |b: usize| b as f64 / 1048576.0;
+    let mut out = String::from("bins (block size: pages, live MiB, free in pages MiB, pages under 25% live):\n");
+    for (b, (p, l, f, sp)) in v.iter().take(15) {
+        out.push_str(&format!("  {b:>6} B: {p} pages, live {:.1}, free {:.1}, sparse {sp}\n", mib(*l), mib(*f)));
+    }
+    out
+}
+
 pub fn heap_stats() -> HeapStats {
     let me = TLS.with(|t| t.heap.get()) as usize;
     // One entry per segment, gathered under the locks into storage reserved before them (an
