@@ -9,7 +9,23 @@ use crate::local_pack::{self, COMPACT_THRESHOLD, DEFAULT_MEM_BUDGET_BYTES};
 use crate::raw::Pack;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+
+static IN_MEMORY_MODE: AtomicBool = AtomicBool::new(false);
+
+/// Enables or disables process-local in-memory module buffering (spec 017 DEC-13, paired with
+/// spec 044 DEC-8 single-process builds).
+pub fn set_enabled(on: bool) {
+    IN_MEMORY_MODE.store(on, Ordering::Relaxed);
+}
+
+/// Returns `true` iff this process is buffering compiled `.slean` modules in [`global()`] instead
+/// of writing loose module packs to disk per module.
+#[inline]
+pub fn is_enabled() -> bool {
+    IN_MEMORY_MODE.load(Ordering::Relaxed)
+}
 
 /// Outcome of flushing one buffered package to disk.
 #[derive(Clone, Debug, PartialEq, Eq)]

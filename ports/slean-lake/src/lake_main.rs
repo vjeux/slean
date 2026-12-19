@@ -181,10 +181,13 @@ pub fn run(args: Vec<std::ffi::CString>) -> i32 {
         return code;
     }
     crate::plan::begin(&args);
-    // spec 031 FR66: the build's module workers end with it, whichever way it ends.
+    // spec 031 FR66 & spec 017 DEC-13: workers stop and in-memory packs flush on exit/error/signal.
+    crate::build::local_pack::install_signal_flush(crate::build::lake_workers::shutdown);
+    slean_rt::io::at_exit(crate::build::local_pack::flush_on_exit);
     slean_rt::io::at_exit(crate::build::lake_workers::shutdown);
     let code = lean_obj::lean_main::run_lean_main_with_args(args, initialize, main);
     crate::build::lake_workers::shutdown();
+    crate::build::local_pack::flush_on_exit();
     crate::plan::finish(code);
     code
 }

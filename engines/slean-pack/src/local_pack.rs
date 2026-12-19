@@ -32,6 +32,38 @@ pub fn package_pack_path(lib_dir: &Path, pkg_name: &str) -> PathBuf {
     lib_dir.join(format!("{pkg_name}.package.slean"))
 }
 
+/// Extracts `(lib_dir, pkg_name)` from a module pack path `<pkg>/.lake/build/lib/lean/<Mod>.slean`.
+pub fn package_of_slean(out: &Path) -> Option<(PathBuf, String)> {
+    let s = out.to_str()?;
+    let marker = ["/.lake/build/lib/lean/", "\\.lake\\build\\lib\\lean\\"]
+        .iter()
+        .filter_map(|m| s.rfind(m).map(|at| (at, m.len())))
+        .max()?;
+    let pkg_dir = &s[..marker.0];
+    let pkg_name = pkg_dir.rsplit(['/', '\\']).next()?.to_owned();
+    if pkg_name.is_empty() {
+        return None;
+    }
+    let lib_dir = PathBuf::from(&s[..marker.0 + marker.1 - 1]);
+    Some((lib_dir, pkg_name))
+}
+
+/// spec 017 FR50, FR61, DEC-13: reads Lake's `PartHashes` for module `dotted` whether it lives in
+/// its own module pack (`Held::Own`) or inside a compacted local package pack (`Held::Package`).
+pub fn part_hashes_of_held(
+    held: &crate::held::Held,
+    dotted: &str,
+) -> Option<Vec<(&'static str, u64)>> {
+    match held {
+        crate::held::Held::Own(_) => crate::held::part_hashes(held),
+        crate::held::Held::Package(p) => {
+            let pack = adapter::open_mapped(p)?;
+            let row = adapter::module_row_in(&pack, dotted)?;
+            adapter::part_hashes_of(&pack, row)
+        }
+    }
+}
+
 /// Summary of one [`compact_package`] run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompactStats {

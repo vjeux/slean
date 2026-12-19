@@ -46,6 +46,10 @@ slean-ir = { path = "../../engines/slean-ir" }
 # LeanExport's ports: `lake` links LeanExport's modules (libLake_shared), whose ported originals are renamed.
 slean-leanexport = { path = "../slean-leanexport" }
 
+[target.'cfg(unix)'.dependencies]
+# spec 017 DEC-13: flush in-memory build packs on SIGINT/SIGTERM so partial progress is never lost.
+signal-hook = { workspace = true }
+
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.
 slean-runtime = ["slean-rt/lean-lib"]

@@ -426,6 +426,7 @@ pub fn compile_lean_module(
                     let _ = std::fs::remove_file(f);
                 }
                 let out = crate::build::native_slean::output_file(&o);
+                crate::build::local_pack::note_module_built(std::path::Path::new(&s(&out)));
                 create_parent_dirs(log, &out)?;
                 args.push("-o".to_string());
                 args.push(s(&out));
