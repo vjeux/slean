@@ -96,6 +96,13 @@ enum LoweredTerm {
         explicit: bool,
         info_idx: u32,
     },
+    AppNamed {
+        f: Box<LoweredTerm>,
+        named_args: Vec<(Name, LoweredTerm)>,
+        args: Vec<LoweredTerm>,
+        explicit: bool,
+        info_idx: u32,
+    },
     NatLit {
         val: u64,
         info_idx: u32,
@@ -188,6 +195,25 @@ impl LoweredTerm {
                 info_idx,
             } => ElabTerm::App {
                 f: Box::new(f.to_arena(st, intern_name, fvars)),
+                args: args
+                    .iter()
+                    .map(|a| a.to_arena(st, intern_name, fvars))
+                    .collect(),
+                explicit: *explicit,
+                info_idx: *info_idx,
+            },
+            LoweredTerm::AppNamed {
+                f,
+                named_args,
+                args,
+                explicit,
+                info_idx,
+            } => ElabTerm::AppNamed {
+                f: Box::new(f.to_arena(st, intern_name, fvars)),
+                named_args: named_args
+                    .iter()
+                    .map(|(nm, a)| (intern_name(st, nm), a.to_arena(st, intern_name, fvars)))
+                    .collect(),
                 args: args
                     .iter()
                     .map(|a| a.to_arena(st, intern_name, fvars))
@@ -679,6 +705,91 @@ fn lower_syntax(
     Ok(Some(term))
 }
 
+/// Lowers an operand inside `binop%` / `binrel%` / `unop%`, matching Lean's `Op.toTree`:
+/// expands operand macros in the current macro scope (`expand_macro_r`, no `withFreshMacroScope`),
+/// stays scope-neutral for nested operator nodes (`binop%`/`binrel%`/`unop%`), and charges one
+/// `elabTerm` macro scope bump only at a real leaf.
+fn lower_op_operand(
+    m: &mut TermM<'_>,
+    ctx: &mut LowerCtx,
+    stx: &Syntax,
+    depth: u32,
+) -> TermResult<Option<LoweredTerm>> {
+    if depth >= MAX_LOWER_DEPTH || ctx.node_count >= MAX_LOWER_NODES {
+        DEPTH_SKIP.with(|c| c.set(MAX_LOWER_DEPTH));
+        return Ok(None);
+    }
+    let mut cur_stx = stx.clone();
+    let mut cur_kind = get_kind(cur_stx.clone());
+    let mut macro_outer_slots: Vec<u32> = Vec::new();
+    for _ in 0..MAX_MACRO_STEPS {
+        if cur_kind == *KIND_BINOP.get()
+            || cur_kind == *KIND_BINREL.get()
+            || cur_kind == *KIND_UNOP.get()
+        {
+            break;
+        }
+        if ctx.check_deprecated
+            && crate::elab::deprecated_syntax::deprecation_entry(ctx.env.clone(), &cur_kind)
+                .is_some()
+        {
+            return Ok(None);
+        }
+        let entries = crate::env::keyed_decls_attribute::get_entries(
+            crate::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
+            ctx.env.clone(),
+            &cur_kind,
+        );
+        if entries.is_nil() {
+            break;
+        }
+        let expanded = lean_obj::except::try_catch(
+            m,
+            |m| {
+                crate::elab::util::expand_macro_r(m, ctx.env.clone(), &cur_stx, &cur_kind).map(Some)
+            },
+            // Non-runtime macro exception -> decline lowering so `elab_term_aux` reports it.
+            |_, _ex| Ok(None),
+        )?;
+        match expanded {
+            Some(Some((_decl, next_stx))) => {
+                if ctx.info_enabled {
+                    macro_outer_slots.push(ctx.info_slot(&cur_stx));
+                    ctx.macro_infos.push((cur_stx.clone(), next_stx.clone()));
+                }
+                cur_stx = next_stx;
+                if matches!(cur_stx.view(), SyntaxView::Missing) {
+                    return Ok(None);
+                }
+                cur_kind = get_kind(cur_stx.clone());
+            }
+            Some(None) => break,
+            None => return Ok(None),
+        }
+    }
+    if !ctx.has_no_custom_term_elab(&cur_kind) {
+        return Ok(None);
+    }
+    let is_nested_op = cur_kind == *KIND_BINOP.get()
+        || cur_kind == *KIND_BINREL.get()
+        || cur_kind == *KIND_UNOP.get()
+        || cur_kind == *KIND_PAREN.get();
+    if !is_nested_op {
+        // Real leaf (`processLeaf` -> `elabTerm`): exactly one macro scope bump.
+        ctx.pending_scope_bumps += 1;
+    }
+    let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
+        return Ok(None);
+    };
+    for slot in macro_outer_slots.into_iter().rev() {
+        term = LoweredTerm::Paren {
+            inner: Box::new(term),
+            info_idx: slot,
+        };
+    }
+    Ok(Some(term))
+}
+
 fn lower_syntax_expanded(
     m: &mut TermM<'_>,
     ctx: &mut LowerCtx,
@@ -724,10 +835,14 @@ fn lower_syntax_expanded(
         let fn_stx = arg_at(&cur_stx, 0);
         let args_node = arg_at(&cur_stx, 1);
         let raw_args = get_args(&args_node);
+        let mut has_named = false;
         for a in raw_args.iter() {
             let ak = get_kind(a.clone());
-            if ak == *KIND_NAMED_ARG.get() || ak == *KIND_ELLIPSIS.get() {
+            if ak == *KIND_ELLIPSIS.get() {
                 return Ok(None);
+            }
+            if ak == *KIND_NAMED_ARG.get() {
+                has_named = true;
             }
         }
         // Check if head is `@f` (`Lean.Parser.Term.explicit`). `elab_app` does not call
@@ -767,14 +882,55 @@ fn lower_syntax_expanded(
             }
             (false, f)
         };
+        if has_named && matches!(f_lowered, LoweredTerm::LVals { .. }) {
+            return Ok(None);
+        }
+        let mut named_args: Vec<(Name, LoweredTerm)> = Vec::new();
         let mut args = Vec::with_capacity(raw_args.len());
         for a in raw_args.iter() {
-            let Some(la) = lower_syntax(m, ctx, a, None, depth + 1, true)? else {
-                return Ok(None);
-            };
-            args.push(la);
+            if has_named && get_kind(a.clone()) == *KIND_NAMED_ARG.get() {
+                // `(` ident `:=` term `)`
+                let id_stx = arg_at(a, 1);
+                let SyntaxView::Ident { val, .. } = id_stx.view() else {
+                    return Ok(None);
+                };
+                let is_atomic = matches!(
+                    val.view(),
+                    lean_types::init::prelude::NameView::Str { pre, .. }
+                        if matches!(pre.view(), lean_types::init::prelude::NameView::Anonymous)
+                );
+                if !is_atomic
+                    || named_args.iter().any(|(n, _)| {
+                        <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(
+                            n.as_obj(),
+                            val.as_obj(),
+                        )
+                    })
+                {
+                    return Ok(None);
+                }
+                let val_stx = arg_at(a, 3);
+                let Some(la) = lower_syntax(m, ctx, &val_stx, None, depth + 1, true)? else {
+                    return Ok(None);
+                };
+                named_args.push((val.clone(), la));
+            } else {
+                let Some(la) = lower_syntax(m, ctx, a, None, depth + 1, true)? else {
+                    return Ok(None);
+                };
+                args.push(la);
+            }
         }
         let info_idx = ctx.info_slot(&cur_stx);
+        if !named_args.is_empty() {
+            return Ok(Some(LoweredTerm::AppNamed {
+                f: Box::new(f_lowered),
+                named_args,
+                args,
+                explicit,
+                info_idx,
+            }));
+        }
         if let LoweredTerm::LVals {
             base,
             lvals,
@@ -820,16 +976,10 @@ fn lower_syntax_expanded(
         let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
             return Ok(None);
         };
-        let lhs_kind = get_kind(lhs_stx.clone());
-        let lhs_bump = lhs_kind != *KIND_BINOP.get() && lhs_kind != *KIND_UNOP.get();
-        let Some(lhs) = lower_syntax(m, ctx, &lhs_stx, Some(&lhs_kind), depth + 1, lhs_bump)?
-        else {
+        let Some(lhs) = lower_op_operand(m, ctx, &lhs_stx, depth + 1)? else {
             return Ok(None);
         };
-        let rhs_kind = get_kind(rhs_stx.clone());
-        let rhs_bump = rhs_kind != *KIND_BINOP.get() && rhs_kind != *KIND_UNOP.get();
-        let Some(rhs) = lower_syntax(m, ctx, &rhs_stx, Some(&rhs_kind), depth + 1, rhs_bump)?
-        else {
+        let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
             return Ok(None);
         };
         let info_idx = ctx.info_slot(&cur_stx);
@@ -849,16 +999,10 @@ fn lower_syntax_expanded(
         let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
             return Ok(None);
         };
-        let lhs_kind = get_kind(lhs_stx.clone());
-        let lhs_bump = lhs_kind != *KIND_BINOP.get() && lhs_kind != *KIND_UNOP.get();
-        let Some(lhs) = lower_syntax(m, ctx, &lhs_stx, Some(&lhs_kind), depth + 1, lhs_bump)?
-        else {
+        let Some(lhs) = lower_op_operand(m, ctx, &lhs_stx, depth + 1)? else {
             return Ok(None);
         };
-        let rhs_kind = get_kind(rhs_stx.clone());
-        let rhs_bump = rhs_kind != *KIND_BINOP.get() && rhs_kind != *KIND_UNOP.get();
-        let Some(rhs) = lower_syntax(m, ctx, &rhs_stx, Some(&rhs_kind), depth + 1, rhs_bump)?
-        else {
+        let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
             return Ok(None);
         };
         let info_idx = ctx.info_slot(&cur_stx);
@@ -877,10 +1021,7 @@ fn lower_syntax_expanded(
         let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
             return Ok(None);
         };
-        let arg_kind = get_kind(arg_stx.clone());
-        let arg_bump = arg_kind != *KIND_BINOP.get() && arg_kind != *KIND_UNOP.get();
-        let Some(arg) = lower_syntax(m, ctx, &arg_stx, Some(&arg_kind), depth + 1, arg_bump)?
-        else {
+        let Some(arg) = lower_op_operand(m, ctx, &arg_stx, depth + 1)? else {
             return Ok(None);
         };
         let info_idx = ctx.info_slot(&cur_stx);

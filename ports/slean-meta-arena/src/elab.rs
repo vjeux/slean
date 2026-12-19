@@ -58,6 +58,19 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
+    /// Application with named arguments `f (x := e) … a₁ … aₙ`.
+    AppNamed {
+        /// Head expression.
+        f: Box<ElabTerm>,
+        /// Named arguments `(binder_name, arg_term)` in source order (unique binder names).
+        named_args: Vec<(NameId, ElabTerm)>,
+        /// Positional explicit arguments, left to right.
+        args: Vec<ElabTerm>,
+        /// Whether `@` (explicit mode) is active on this application.
+        explicit: bool,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
     /// Natural number literal elaborated via `@OfNat.ofNat.{u} ty (nat_lit val) inst`.
     NatLit {
         /// Literal value (< 2^64).
@@ -400,7 +413,17 @@ pub fn elab_app_args_with_state<C: ArenaCtx>(
     explicit: bool,
     ref_slot: u32,
 ) -> R<ExprId> {
-    elab_app_args_core(chk, es, f, f_type, args, expected_ty, explicit, ref_slot)
+    elab_app_args_core(
+        chk,
+        es,
+        f,
+        f_type,
+        &[],
+        args,
+        expected_ty,
+        explicit,
+        ref_slot,
+    )
 }
 
 /// Synthesizes all pending instance metavariables accumulated in `es` directly via
@@ -469,6 +492,7 @@ pub fn elab_term<C: ArenaCtx>(
 fn compound_info_idx(term: &ElabTerm) -> u32 {
     match term {
         ElabTerm::App { info_idx, .. }
+        | ElabTerm::AppNamed { info_idx, .. }
         | ElabTerm::Paren { info_idx, .. }
         | ElabTerm::TypeAscription { info_idx, .. }
         | ElabTerm::Arrow { info_idx, .. }
@@ -526,26 +550,28 @@ fn elab_term_inner<C: ArenaCtx>(
             explicit,
             info_idx,
         } => {
-            let f_expr = match &**f {
-                ElabTerm::FVar {
-                    id,
-                    info_idx: f_info,
-                } => {
-                    es.record(*f_info, *id, None);
-                    *id
-                }
-                ElabTerm::Const {
-                    name,
-                    levels,
-                    info_idx: f_info,
-                } => {
-                    let c = elab_const_head(chk, *name, levels.as_deref())?;
-                    es.record(*f_info, c, None);
-                    c
-                }
-                other => elab_term_go(chk, es, other, None)?,
-            };
+            let f_expr = elab_app_head(chk, es, f)?;
             elab_app_args(chk, es, f_expr, args, expected_ty, *explicit, *info_idx)
+        }
+        ElabTerm::AppNamed {
+            f,
+            named_args,
+            args,
+            explicit,
+            info_idx,
+        } => {
+            let f_expr = elab_app_head(chk, es, f)?;
+            elab_app_args_core(
+                chk,
+                es,
+                f_expr,
+                None,
+                named_args,
+                args,
+                expected_ty,
+                *explicit,
+                *info_idx,
+            )
         }
         ElabTerm::NatLit { val, info_idx } => {
             let e = elab_nat_lit(chk, es, *val, expected_ty)?;
@@ -1083,6 +1109,32 @@ fn unwrap_opt_or_auto_param<C: ArenaCtx>(
 /// propagates `expected_ty` before the first explicit argument, recursively elaborates every
 /// explicit argument inside the same arena session, synthesizes queued instance metavariables
 /// for this application, and checks `expected_ty`.
+fn elab_app_head<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    f: &ElabTerm,
+) -> R<ExprId> {
+    match f {
+        ElabTerm::FVar {
+            id,
+            info_idx: f_info,
+        } => {
+            es.record(*f_info, *id, None);
+            Ok(*id)
+        }
+        ElabTerm::Const {
+            name,
+            levels,
+            info_idx: f_info,
+        } => {
+            let c = elab_const_head(chk, *name, levels.as_deref())?;
+            es.record(*f_info, c, None);
+            Ok(c)
+        }
+        other => elab_term_go(chk, es, other, None),
+    }
+}
+
 pub(crate) fn elab_app_args<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -1092,7 +1144,7 @@ pub(crate) fn elab_app_args<C: ArenaCtx>(
     explicit: bool,
     ref_slot: u32,
 ) -> R<ExprId> {
-    elab_app_args_core(chk, es, f, None, args, expected_ty, explicit, ref_slot)
+    elab_app_args_core(chk, es, f, None, &[], args, expected_ty, explicit, ref_slot)
 }
 
 /// `addNewArg argName arg`'s `registerMVarArgName` when `arg` is a metavariable.
@@ -1120,22 +1172,30 @@ fn elab_app_args_core<C: ArenaCtx>(
     es: &mut ElabState,
     mut f: ExprId,
     known_f_type: Option<ExprId>,
+    named_args: &[(NameId, ElabTerm)],
     args: &[ElabTerm],
     expected_ty: Option<ExprId>,
     explicit: bool,
     ref_slot: u32,
 ) -> R<ExprId> {
+    if named_args.len() > 64 {
+        return decline("elab_app_args: > 64 named arguments");
+    }
     let mut f_type = match known_f_type {
         Some(ft) => ft,
         None => infer::infer_type(chk, f)?,
     };
     f_type = inst(chk, f_type);
-    if !args.is_empty() && matches!(chk.st.expr_view(f_type), ExprView::MVar(_)) {
+    if (!args.is_empty() || !named_args.is_empty())
+        && matches!(chk.st.expr_view(f_type), ExprView::MVar(_))
+    {
         return decline("elab_app_args: function type is unassigned metavariable");
     }
 
     let inst_mark = es.inst_mvars.len();
     let mut arg_idx = 0usize;
+    let mut used_named: u64 = 0;
+    let mut remaining_named = named_args.len();
     let mut propagated = false;
     let cur_lctx = chk.ctx.mctx().current_lctx();
     let mut implicits = Vec::new();
@@ -1143,7 +1203,7 @@ fn elab_app_args_core<C: ArenaCtx>(
     loop {
         f_type = inst(chk, f_type);
         if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-            if arg_idx < args.len() {
+            if arg_idx < args.len() || remaining_named > 0 {
                 // Normalize function type (synthesizing any pending instance mvars first so
                 // polymorphic heads like `HAdd.hAdd` / `CoeFun` expose their `Pi`).
                 try_synthesize_inst_mvars(chk, es, inst_mark)?;
@@ -1162,6 +1222,64 @@ fn elab_app_args_core<C: ArenaCtx>(
         };
 
         let (dom_unwrapped, is_opt_or_auto) = unwrap_opt_or_auto_param(chk, &es.names, dom);
+
+        // Match Lean's `elabAppArgs.main` (`app.rs:1102`): check named arguments by binder name
+        // before dispatching on `BinderInfo`.
+        if remaining_named > 0 {
+            if let Some(nidx) = named_args
+                .iter()
+                .enumerate()
+                .position(|(i, (nm, _))| (used_named & (1u64 << i)) == 0 && *nm == bname)
+            {
+                let named_val = &named_args[nidx].1;
+                if !propagated && !matches!(named_val, ElabTerm::Expr { .. }) {
+                    if let Some(et) = expected_ty {
+                        if propagate_expected_type(
+                            chk,
+                            f_type,
+                            args.len() - arg_idx,
+                            named_args,
+                            used_named,
+                            explicit,
+                            et,
+                        )? {
+                            propagated = true;
+                        }
+                    }
+                }
+                used_named |= 1u64 << nidx;
+                remaining_named -= 1;
+                let dom_inst = inst(chk, dom_unwrapped);
+                if bi == BinderInfo::InstImplicit {
+                    if let ElabTerm::Hole { info_idx } = named_val {
+                        let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                            &mut chk.st,
+                            dom_inst,
+                            MVarKind::Synthetic,
+                            cur_lctx.clone(),
+                            0,
+                        );
+                        chk.ctx.mctx_mut().mark_instance_typed(m);
+                        es.inst_mvars.push(m);
+                        es.record(*info_idx, m, Some(dom_inst));
+                        f = chk.st.mk_app(f, m);
+                        note_arg(chk, es, m, bname);
+                        f_type = chk.instantiate_body(body, m);
+                        continue;
+                    }
+                }
+                let arg_expr = elab_term_go(chk, es, named_val, Some(dom_inst))?;
+                let arg_ty = infer::infer_type(chk, arg_expr)?;
+                if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
+                    return decline("elab_app_args: named argument type mismatch or coercion");
+                }
+                f = chk.st.mk_app(f, arg_expr);
+                note_arg(chk, es, arg_expr, bname);
+                f_type = chk.instantiate_body(body, arg_expr);
+                continue;
+            }
+        }
+
         let effective_bi = if explicit { BinderInfo::Default } else { bi };
 
         match effective_bi {
@@ -1169,7 +1287,10 @@ fn elab_app_args_core<C: ArenaCtx>(
                 if is_opt_or_auto {
                     return decline("elab_app_args: implicit autoParam/optParam");
                 }
-                if arg_idx == args.len() && expected_type_has_implicit_pi(chk, expected_ty)? {
+                if arg_idx == args.len()
+                    && remaining_named == 0
+                    && expected_type_has_implicit_pi(chk, expected_ty)?
+                {
                     return decline("elab_app_args: higher-order implicit expected type");
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
@@ -1188,7 +1309,10 @@ fn elab_app_args_core<C: ArenaCtx>(
                 if is_opt_or_auto {
                     return decline("elab_app_args: inst-implicit autoParam/optParam");
                 }
-                if arg_idx == args.len() && expected_type_has_implicit_pi(chk, expected_ty)? {
+                if arg_idx == args.len()
+                    && remaining_named == 0
+                    && expected_type_has_implicit_pi(chk, expected_ty)?
+                {
                     return decline("elab_app_args: higher-order inst-implicit expected type");
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
@@ -1205,7 +1329,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                 f_type = chk.instantiate_body(body, m);
             }
             BinderInfo::StrictImplicit => {
-                if arg_idx >= args.len() {
+                if arg_idx >= args.len() && remaining_named == 0 {
                     break;
                 }
                 if is_opt_or_auto {
@@ -1225,6 +1349,9 @@ fn elab_app_args_core<C: ArenaCtx>(
             }
             BinderInfo::Default => {
                 if arg_idx >= args.len() {
+                    if remaining_named > 0 {
+                        return decline("elab_app_args: named argument needs eta-expansion");
+                    }
                     if is_opt_or_auto
                         || (!explicit && f_type_has_opt_auto_params(chk, &es.names, f_type))
                     {
@@ -1234,9 +1361,18 @@ fn elab_app_args_core<C: ArenaCtx>(
                 }
                 // `shouldPropagateExpectedTypeFor`: never at an already elaborated argument.
                 if !propagated && !matches!(args[arg_idx], ElabTerm::Expr { .. }) {
-                    propagated = true;
                     if let Some(et) = expected_ty {
-                        propagate_expected_type(chk, f_type, args.len() - arg_idx, explicit, et)?;
+                        if propagate_expected_type(
+                            chk,
+                            f_type,
+                            args.len() - arg_idx,
+                            named_args,
+                            used_named,
+                            explicit,
+                            et,
+                        )? {
+                            propagated = true;
+                        }
                     }
                 }
                 let dom_inst = inst(chk, dom_unwrapped);
@@ -1276,6 +1412,9 @@ fn elab_app_args_core<C: ArenaCtx>(
     }
 
     register_implicits(es, implicits, ref_slot, f);
+    if remaining_named > 0 {
+        return decline("elab_app_args: unused named argument");
+    }
     // Match Lean's `elabAppArgs.finalize` (`app.rs:1407`): synthesize ready instance metavariables
     // first, then check `isDefEq expectedType eType`.
     try_synthesize_inst_mvars(chk, es, inst_mark)?;
@@ -1440,18 +1579,34 @@ fn propagate_expected_type<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     mut f_type: ExprId,
     mut remaining_explicit: usize,
+    named_args: &[(NameId, ElabTerm)],
+    mut used_named: u64,
     explicit: bool,
     expected_ty: ExprId,
-) -> R<()> {
+) -> R<bool> {
     let et = inst(chk, expected_ty);
     if is_prop_sort(chk, et) {
-        return Ok(());
+        return Ok(false);
     }
     let mut binders_crossed = 0u32;
+    let mut remaining_named = named_args.len() - used_named.count_ones() as usize;
     loop {
-        let ExprView::Pi(_, _, body, bi) = chk.st.expr_view(f_type) else {
+        let ExprView::Pi(bname, _, body, bi) = chk.st.expr_view(f_type) else {
             break;
         };
+        if remaining_named > 0 {
+            if let Some(nidx) = named_args
+                .iter()
+                .enumerate()
+                .position(|(i, (nm, _))| (used_named & (1u64 << i)) == 0 && *nm == bname)
+            {
+                used_named |= 1u64 << nidx;
+                remaining_named -= 1;
+                f_type = body;
+                binders_crossed += 1;
+                continue;
+            }
+        }
         let is_exp = explicit || bi == BinderInfo::Default;
         if is_exp {
             if remaining_explicit == 0 {
@@ -1462,26 +1617,26 @@ fn propagate_expected_type<C: ArenaCtx>(
             binders_crossed += 1;
         } else {
             // Trailing implicit/inst-implicit after all explicit args or between explicit args.
-            if remaining_explicit == 0 && bi == BinderInfo::StrictImplicit {
+            if remaining_explicit == 0 && remaining_named == 0 && bi == BinderInfo::StrictImplicit {
                 break;
             }
             f_type = body;
             binders_crossed += 1;
         }
     }
-    if remaining_explicit != 0 {
-        return Ok(());
+    if remaining_explicit != 0 || remaining_named != 0 {
+        return Ok(false);
     }
     // Only propagate if `f_type` has no loose bound variables referring to the skipped binders.
     if binders_crossed > 0 && chk.st.expr(f_type).loose_bvar_range() > 0 {
-        return Ok(());
+        return Ok(false);
     }
     let cp = chk.ctx.mctx().checkpoint();
     match defeq::is_def_eq(chk, et, f_type) {
-        Ok(true) => Ok(()),
+        Ok(true) => Ok(true),
         _ => {
             chk.ctx.mctx_mut().rollback(cp);
-            Ok(())
+            Ok(false)
         }
     }
 }
@@ -2073,6 +2228,90 @@ mod tests {
             assert_eq!((out.infos[1].info_idx, out.infos[1].parent), (1, 0));
             assert_eq!((out.infos[2].info_idx, out.infos[2].parent), (2, 1));
             assert_eq!((out.infos[3].info_idx, out.infos[3].parent), (3, 1));
+        });
+    }
+
+    /// spec 027 DEC-2: named arguments bind implicit and explicit parameters by binder name and
+    /// decline cleanly with 0 leaked metavariables when an unknown argument name is supplied.
+    #[test]
+    fn arena_elab_named_arguments_bind_and_decline_unknown() {
+        with_test_checker(|chk| {
+            let id_nm = chk.st.mk_name_from_dotted("myId");
+            let t_nm = chk.st.mk_name_from_dotted("T");
+            let t_val = chk.st.mk_name_from_dotted("t");
+            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
+            // Inspect `myId`'s exact implicit & explicit binder names from the test export.
+            let id_ty = chk.find_or_load_const(id_nm).expect("myId").cval().ty;
+            let ExprView::Pi(b_alpha, _, body1, BinderInfo::Implicit) = chk.st.expr_view(id_ty)
+            else {
+                panic!("expected implicit first binder on myId");
+            };
+            let ExprView::Pi(b_x, _, _, BinderInfo::Default) = chk.st.expr_view(body1) else {
+                panic!("expected explicit second binder on myId");
+            };
+
+            // `myId (x := t) (α := T)` (reversed source order vs telescope order!).
+            let term = ElabTerm::AppNamed {
+                f: Box::new(ElabTerm::Const {
+                    name: id_nm,
+                    levels: None,
+                    info_idx: 1,
+                }),
+                named_args: vec![
+                    (
+                        b_x,
+                        ElabTerm::Const {
+                            name: t_val,
+                            levels: None,
+                            info_idx: 2,
+                        },
+                    ),
+                    (
+                        b_alpha,
+                        ElabTerm::Const {
+                            name: t_nm,
+                            levels: None,
+                            info_idx: 3,
+                        },
+                    ),
+                ],
+                args: Vec::new(),
+                explicit: false,
+                info_idx: 0,
+            };
+            let out = elab_term(chk, &term, Some(t_ty), true).expect("named myId");
+            let e = inst(chk, out.expr);
+            assert!(!chk.st.expr(e).has_mvar());
+            assert_eq!(out.infos.len(), 4);
+            assert_eq!((out.infos[0].info_idx, out.infos[0].parent), (0, u32::MAX));
+
+            // Negative: unknown named argument declines cleanly with 0 leaked metavariables.
+            let nope = chk.st.mk_name_from_dotted("nope");
+            let created_before = chk.ctx.mctx().created_mvars().count();
+            let bad = ElabTerm::AppNamed {
+                f: Box::new(ElabTerm::Const {
+                    name: id_nm,
+                    levels: None,
+                    info_idx: NO_INFO,
+                }),
+                named_args: vec![(
+                    nope,
+                    ElabTerm::Const {
+                        name: t_nm,
+                        levels: None,
+                        info_idx: NO_INFO,
+                    },
+                )],
+                args: vec![ElabTerm::Const {
+                    name: t_val,
+                    levels: None,
+                    info_idx: NO_INFO,
+                }],
+                explicit: false,
+                info_idx: NO_INFO,
+            };
+            assert!(elab_term(chk, &bad, Some(t_ty), false).is_err());
+            assert_eq!(chk.ctx.mctx().created_mvars().count(), created_before);
         });
     }
 }
