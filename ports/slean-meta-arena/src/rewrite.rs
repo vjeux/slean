@@ -258,8 +258,7 @@ pub enum Outcome {
     },
 }
 
-/// The rewrite's configuration (`Rewrite.Config`), and the `tactic.skipAssignedInstances`
-/// option's negation.
+/// The rewrite's configuration (`Rewrite.Config`).
 pub struct RewriteConfig {
     /// `transparency`, under which `kabstract` unifies.
     pub transparency: Transparency,
@@ -267,8 +266,6 @@ pub struct RewriteConfig {
     pub offset_cnstrs: bool,
     /// `occs`
     pub occs: Occs,
-    /// `synthAssignedInstances`: the instance arguments `isDefEq` assigned synthesized again.
-    pub synth_assigned_instances: bool,
 }
 
 fn app_args<C: ArenaCtx>(
@@ -341,8 +338,8 @@ fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
 }
 
 /// `mvarId.rewrite e heq symm config` from its `inferType heq` to its `RewriteResult`, the goal's
-/// own steps (its context, `checkNotAssigned`, the new goals' tags, the rule's other
-/// metavariables) left to the caller. A pattern with no instance is answered ([`Outcome`]), for
+/// own steps (its context, `checkNotAssigned`, the instance arguments' resolution, the new goals'
+/// tags, the rule's other metavariables) left to the caller. A pattern with no instance is answered ([`Outcome`]), for
 /// the caller to throw Meta's error; any other failure declines: Meta rewrites and reports it.
 pub fn rewrite<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
@@ -467,14 +464,7 @@ pub fn rewrite<C: ArenaCtx>(
     let ls = chk.st.intern_levels(&[u1, u2]);
     let c = chk.st.mk_const(congr_arg, ls);
     let eq_proof = chk.st.mk_apps(c, &[alpha, e_type, lhs, rhs, motive, heq]);
-    // `postprocessAppMVars`' `synthAppInstances`: an instance argument left to synthesize declines.
-    for (&m, &bi) in mvars.iter().zip(&bis) {
-        if bi == BinderInfo::InstImplicit
-            && (cfg.synth_assigned_instances || chk.ctx.mctx().value(m).is_none())
-        {
-            return decline("rewrite: an instance argument to synthesize");
-        }
-    }
+    // `postprocessAppMVars` (the instance arguments `synthAppInstances` resolves) is the caller's.
     Ok(Rewritten {
         mvars,
         binder_infos: bis,

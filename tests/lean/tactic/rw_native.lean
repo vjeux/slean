@@ -1,9 +1,9 @@
 /-!
 spec 027 FR21: `rw`'s core (`MVarId.rewrite`) runs as one native question: rewrites forward and
-backward, by an equation applied to arguments, by an iff, with instance arguments, at chosen
-occurrences, at a hypothesis and with a side goal, and rewrites that fail (no instance of the
-pattern, a motive that is not type correct, a metavariable pattern), each with the reference's
-goals, terms and messages.
+backward, by an equation applied to arguments, by an iff, with instance arguments (one resolved
+after unification), at chosen occurrences, at a hypothesis and with a side goal, and rewrites
+that fail (no instance of the pattern, a motive that is not type correct, a metavariable
+pattern), each with the reference's goals, terms and messages.
 -/
 
 theorem fwd (a b : Nat) (h : a = b) : a + 0 = b := by
@@ -37,6 +37,16 @@ theorem side (n m : Nat) (h : n ≤ m) : m - n + n = m := by
 theorem seq (xs ys : List Nat) : (xs ++ ys).length = ys.length + xs.length := by
   rw [List.length_append, Nat.add_comm]
 
+class IsGood (n : Nat) : Prop where
+  ok : True
+
+instance : IsGood 3 := ⟨trivial⟩
+
+theorem good_add (n : Nat) [IsGood n] (m : Nat) : m + n = n + m := Nat.add_comm m n
+
+theorem resolved (m : Nat) : m + 3 = 3 + m := by
+  rw [good_add]
+
 example (a b : Nat) : a = b := by
   rw [Nat.add_zero]
 
@@ -48,3 +58,6 @@ example (a : Nat) (h : ∀ x : Nat, x = x) : a = a := by
 
 set_option pp.proofs true in
 #print side
+
+set_option pp.proofs true in
+#print resolved

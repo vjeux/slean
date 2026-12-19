@@ -2941,7 +2941,6 @@ pub fn rewrite(
     e: &Expr,
     symm: bool,
     config: &lean_types::init::meta::defs::Config,
-    synth_assigned_instances: bool,
 ) -> crate::meta::imports::MetaResult<Option<Rewritten>> {
     use lean_types::init::meta::defs::ConfigApi as _;
     use lean_types::init::meta_types::OccurrencesView as O;
@@ -2968,7 +2967,6 @@ pub fn rewrite(
         transparency: to_arena_transparency(config.transparency()),
         offset_cnstrs: config.offset_cnstrs(),
         occs,
-        synth_assigned_instances,
     };
     NATIVE_READS.with(|r| r.set(0));
     let p = shadow_at(

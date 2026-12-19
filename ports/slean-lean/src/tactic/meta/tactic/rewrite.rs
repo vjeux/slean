@@ -102,13 +102,21 @@ pub fn rewrite(
         let heq_in = heq.clone();
         let skip = calls::options_get_bool(&calls::options(m), OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
         // spec 027 FR21: the native engine rewrites in one question when it can.
-        if let Some(r) = crate::meta::whnf_shadow::rewrite(m, &heq, &e, symm, config, !skip)? {
-            return match r.result {
-                Ok((e_new, eq_prf)) => {
-                    rewrite_result(m, mvar_id, &r.mvars, &r.binder_infos, heq_in, e_new, eq_prf)
-                }
-                Err((lhs, e)) => throw_no_instance(m, mvar_id, config, &e, &lhs),
+        if let Some(r) = crate::meta::whnf_shadow::rewrite(m, &heq, &e, symm, config)? {
+            let (e_new, eq_prf) = match r.result {
+                Ok(done) => done,
+                Err((lhs, e)) => return throw_no_instance(m, mvar_id, config, &e, &lhs),
             };
+            postprocess_app_mvars(
+                m,
+                NAME_REWRITE.get(),
+                mvar_id,
+                &r.mvars,
+                &r.binder_infos,
+                !skip,
+                false,
+            )?;
+            return rewrite_result(m, mvar_id, &r.mvars, &r.binder_infos, heq_in, e_new, eq_prf);
         }
         let heq_type = m.infer_type(heq.clone())?;
         let heq_type = m.instantiate_mvars(heq_type);
