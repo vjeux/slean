@@ -377,7 +377,11 @@ struct MetaCtx {
     /// The heartbeat count past which the question declines ([`ArenaCtx::check_heartbeats`]): the
     /// elaboration's `initHeartbeats + maxHeartbeats` (`None`: no limit).
     heartbeat_limit: Option<u64>,
+    /// Foreign free variables' declarations by index (one per `fvar_objs` entry).
     fvars: Vec<Option<LocalDecl>>,
+    /// Synthetic alternative variables opened by `reduce_matcher` (indexed by `MATCHER_ALT_FVAR | i`,
+    /// kept disjoint from `fvars` so lazy `FVar` decoding can extend `fvars`/`fvar_objs` freely).
+    matcher_fvars: Vec<LocalDecl>,
     /// The variables among them whose declarations the question registered ([`Dec::collect`]):
     /// a declaration decoded for an earlier question may mention metavariables this one did
     /// not read (a local instance's universe metavariable, assigned in Meta's context).
@@ -1691,6 +1695,12 @@ impl ReduceCtx for MetaCtx {
         if k >= PLACEHOLDER_FVAR {
             return self.imported.borrow().placeholder_decl;
         }
+        if k >= MATCHER_ALT_FVAR {
+            return self
+                .matcher_fvars
+                .get((k - MATCHER_ALT_FVAR) as usize)
+                .copied();
+        }
         if self.collected_fvars.contains(k) {
             return self.fvars.get(k as usize).copied().flatten();
         }
@@ -1778,6 +1788,12 @@ impl ReduceCtx for MetaCtx {
                 .placeholder_decl
                 .is_some_and(|d| d.value.is_some());
         }
+        if k >= MATCHER_ALT_FVAR {
+            return self
+                .matcher_fvars
+                .get((k - MATCHER_ALT_FVAR) as usize)
+                .is_some_and(|d| d.value.is_some());
+        }
         if self.collected_fvars.contains(k) {
             return self
                 .fvars
@@ -1830,7 +1846,9 @@ impl ReduceCtx for MetaCtx {
             self.at_matcher,
             n,
         );
-        if let Some(&cached) = self.unfold.borrow().get(&key) {
+        if self.custom_can_unfold.is_none()
+            && let Some(&cached) = self.unfold.borrow().get(&key)
+        {
             let b = cached == UnfoldCached::Yes;
             synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
             return b;
@@ -3225,14 +3243,14 @@ fn reduce_matcher_core(
             return Ok(Matched::Not);
         };
         let dom = chk.instantiate_rev(dom, &hs);
-        let k = chk.ctx.fvars.len() as u32;
-        chk.ctx.fvars.push(Some(LocalDecl {
+        let k = chk.ctx.matcher_fvars.len() as u32;
+        chk.ctx.matcher_fvars.push(LocalDecl {
             name: n,
             ty: dom,
             value: None,
             bi,
-        }));
-        hs.push(chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k)));
+        });
+        hs.push(chk.st.mk_fvar(FVarId(FOREIGN_FVAR | MATCHER_ALT_FVAR | k)));
         rest = body;
     }
     let app = chk.st.mk_apps(aux, &hs);
@@ -3352,6 +3370,10 @@ pub(crate) struct MatcherBody {
     lam: ExprId,
     alts: Vec<ExprId>,
 }
+
+/// First index of `reduce_matcher` alternative variables (disjoint from `Dec::fvar_objs` and
+/// [`PLACEHOLDER_FVAR`]).
+const MATCHER_ALT_FVAR: u32 = 1 << 28;
 
 /// The first index of the placeholder variables ([`MatcherBody`]) among the foreign ones: far
 /// past any question's own.
@@ -5418,6 +5440,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
     MetaCtx {
         heartbeat_limit,
         fvars: Vec::new(),
+        matcher_fvars: Vec::new(),
         collected_fvars: CollectedFVars::default(),
         delayed_mvars: FxHashSet::default(),
         zeta: acfg.zeta,
@@ -5606,10 +5629,13 @@ fn shadow_at(
     let mctx = mctx.unwrap_or_else(|| after.clone());
     meta_tiers::MetaTiers::drop_kept();
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
-    // Mvar-free `whnf` / `whnfCore` calls skip `Box<SynthSeed>` + `LeanTiers` + `synth_options`
-    // (they use `MetaCtx::lazy_dec` directly for on-demand `foreign_local_decl`).
-    let mvar_free_whnf =
-        matches!(want, Want::NativeTerm(_)) && !input.has_expr_mvar() && !input.has_level_mvar();
+    // Closed, mvar-free `whnf` / `whnfCore` calls (no `MVar`, no `FVar`, no custom `canUnfold?`)
+    // skip `Box<SynthSeed>` + `LeanTiers` + `synth_options`.
+    let mvar_free_whnf = matches!(want, Want::NativeTerm(_))
+        && !custom
+        && !input.has_expr_mvar()
+        && !input.has_level_mvar()
+        && !input.has_fvar();
     if !mvar_free_whnf {
         ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
             mctx: mctx.clone(),
@@ -6229,7 +6255,10 @@ fn shadow_question_on(
     };
     let mut t = t0;
     dec.begin(lctx.clone(), Some(mctx.clone()));
-    if matches!(want, Want::Native(_) | Want::Rewrite(..)) {
+    if matches!(
+        want,
+        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..)
+    ) {
         dec.allow_foreign_fvars = true;
     }
     // A check whose term is mostly new to the arena costs more to decode than Meta takes to check
@@ -6266,7 +6295,10 @@ fn shadow_question_on(
             promotion: Promotion::Answer(true, None),
         };
     }
-    let mvar_free_whnf = matches!(want, Want::NativeTerm(_)) && !chk.st.expr(id).has_mvar();
+    let mvar_free_whnf = matches!(want, Want::NativeTerm(_))
+        && chk.ctx.custom_can_unfold.is_none()
+        && !chk.st.expr(id).has_mvar()
+        && !chk.st.expr(id).has_fvar();
     if !mvar_free_whnf {
         let mut roots = if matches!(want, Want::NativeTerm(_)) {
             vec![id]
