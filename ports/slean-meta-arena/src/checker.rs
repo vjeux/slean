@@ -212,11 +212,11 @@ pub struct Checker<'a, C = Kernel> {
     /// (`record_unfold`: a definition unfolded, a recursor or the quotient package reduced).
     pub unfolds: Option<FxHashMap<NameId, u64>>,
     eager_reduce: bool,
-    infer_cache: [FxHashMap<u32, ExprId>; 2],
-    /// `whnf_core` and `whnf` results, each with the names its computation took
-    /// ([`ReduceCtx::name_counter`]).
-    whnf_core_cache: FxHashMap<u32, (ExprId, u32)>,
-    whnf_cache: FxHashMap<u32, (ExprId, u32)>,
+    /// The reduction facts of the context's current rule set: inferred types, `whnf_core` and
+    /// `whnf` results (each with the names its computation took, [`ReduceCtx::name_counter`]),
+    /// and the definitional equalities found and refuted. Behind one pointer, so a context that
+    /// switches rule sets exchanges them in constant time ([`Checker::swap_caches`]).
+    caches: Box<Caches>,
     unfold_cache: FxHashMap<u32, ExprId>,
     /// Where theorem values left out of the store come from, and those loaded into `st` this
     /// session (spec 014 FR12).
@@ -238,8 +238,6 @@ pub struct Checker<'a, C = Kernel> {
     /// A lookup found no constant where the loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
-    success: FxHashSet<u64>,
-    failure: FxHashSet<u64>,
     depth: u32,
     stack_base: usize,
     stack_limit: usize,
@@ -368,9 +366,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             max_ticks: 0,
             unfolds: None,
             eager_reduce: false,
-            infer_cache: [FxHashMap::default(), FxHashMap::default()],
-            whnf_core_cache: FxHashMap::default(),
-            whnf_cache: FxHashMap::default(),
+            caches: Box::default(),
             unfold_cache: FxHashMap::default(),
             theorem_values: None,
             loaded: FxHashMap::default(),
@@ -381,8 +377,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             own_consts: FxHashMap::default(),
             epoch: 0,
             missed: std::cell::Cell::new(false),
-            success: FxHashSet::default(),
-            failure: FxHashSet::default(),
             depth: 0,
             stack_base: 0,
             stack_limit: 0,
@@ -515,15 +509,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 *v = Vec::new();
             }
         }
-        for m in &mut self.infer_cache {
+        for m in &mut self.caches.infer {
             map(m, keep);
         }
-        map(&mut self.whnf_core_cache, keep);
-        map(&mut self.whnf_cache, keep);
+        map(&mut self.caches.whnf_core, keep);
+        map(&mut self.caches.whnf, keep);
         map(&mut self.unfold_cache, keep);
         map(&mut self.fvar_cache, keep);
-        set(&mut self.success, keep);
-        set(&mut self.failure, keep);
+        set(&mut self.caches.success, keep);
+        set(&mut self.caches.failure, keep);
         vec(&mut self.lctx, keep);
         vec(&mut self.fvar_exprs, keep);
     }
@@ -550,23 +544,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// change (Meta's transparency, its configuration) keeps a set per rule set instead of
     /// clearing them. The constants' values at universe levels do not depend on the rules: they
     /// stay.
-    pub fn swap_caches(&mut self, c: &mut Caches) {
-        std::mem::swap(&mut self.infer_cache, &mut c.infer);
-        std::mem::swap(&mut self.whnf_core_cache, &mut c.whnf_core);
-        std::mem::swap(&mut self.whnf_cache, &mut c.whnf);
-        std::mem::swap(&mut self.success, &mut c.success);
-        std::mem::swap(&mut self.failure, &mut c.failure);
+    pub fn swap_caches(&mut self, c: &mut Box<Caches>) {
+        std::mem::swap(&mut self.caches, c);
     }
 
     /// Clears the caches (but keeps local terms).
     pub fn clear_caches(&mut self) {
-        self.infer_cache[0].clear();
-        self.infer_cache[1].clear();
-        self.whnf_core_cache.clear();
-        self.whnf_cache.clear();
+        self.caches.clear();
         self.unfold_cache.clear();
-        self.success.clear();
-        self.failure.clear();
     }
 
     // -----------------------------------------------------------------------------
@@ -1315,7 +1300,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn infer_core_entered(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
         let cacheable = self.cacheable(e);
-        if cacheable && let Some(&r) = self.infer_cache[infer_only as usize].get(&e.raw()) {
+        if cacheable && let Some(&r) = self.caches.infer[infer_only as usize].get(&e.raw()) {
             return Ok(r);
         }
         self.enter()?;
@@ -1323,7 +1308,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.depth -= 1;
         let r = r?;
         if cacheable && self.ctx.caches_reliable() {
-            self.infer_cache[infer_only as usize].insert(e.raw(), r);
+            self.caches.infer[infer_only as usize].insert(e.raw(), r);
         }
         Ok(r)
     }
@@ -1688,7 +1673,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::App(..) | ExprView::Let(..) | ExprView::Proj(..) => {}
         }
         let cacheable = self.cacheable(e);
-        if cacheable && let Some(&(r, names)) = self.whnf_core_cache.get(&e.raw()) {
+        if cacheable && let Some(&(r, names)) = self.caches.whnf_core.get(&e.raw()) {
             // Meta never caches `whnfCore`: it takes its names again.
             if names != 0 {
                 self.ctx.replay_names(names);
@@ -1707,7 +1692,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && self.ctx.caches_reliable()
             && let Some(names) = self.names_since(before)
         {
-            self.whnf_core_cache.insert(e.raw(), (r, names));
+            self.caches.whnf_core.insert(e.raw(), (r, names));
         }
         Ok(r)
     }
@@ -1839,7 +1824,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             _ => {}
         }
         let cacheable = self.cacheable(e);
-        if cacheable && let Some(&(r, names)) = self.whnf_cache.get(&e.raw()) {
+        if cacheable && let Some(&(r, names)) = self.caches.whnf.get(&e.raw()) {
             // Meta caches `whnf` only for terms without free variables: it takes the names of
             // another's computation again (`useWHNFCache`).
             if names != 0 && self.st.expr(e).has_fvar() {
@@ -1857,7 +1842,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && self.ctx.caches_reliable()
             && let Some(names) = names
         {
-            self.whnf_cache.insert(e.raw(), (r, names));
+            self.caches.whnf.insert(e.raw(), (r, names));
         }
         // Meta keeps this result in its own cache (a term without free variables or expression
         // metavariables, `useWHNFCache`): a computation around it that Meta makes again finds it
@@ -2614,7 +2599,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn quick_is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
-        if t == s || self.success.contains(&pair_key(t, s)) || self.alpha_eqv(t, s) {
+        if t == s || self.caches.success.contains(&pair_key(t, s)) || self.alpha_eqv(t, s) {
             return Ok(Some(true));
         }
         let (kt, ks) = (self.kind(t), self.kind(s));
@@ -2853,7 +2838,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         && self.kind(*s_n) == ExprKind::App
                         && dt.name() == ds.name()
                         && matches!(hints_of(&dt), ReducibilityHints::Regular(_))
-                        && !self.failure.contains(&pair_key(*t_n, *s_n))
+                        && !self.caches.failure.contains(&pair_key(*t_n, *s_n))
                     {
                         let ft = self.st.app_head(*t_n);
                         let fs = self.st.app_head(*s_n);
@@ -2866,7 +2851,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                             return Ok(Status::Equal);
                         }
                         if self.cacheable_pair(*t_n, *s_n) && self.ctx.caches_reliable() {
-                            self.failure.insert(pair_key(*t_n, *s_n));
+                            self.caches.failure.insert(pair_key(*t_n, *s_n));
                         }
                     }
                     let ut = self.unfold_definition(*t_n).expect("delta");
@@ -3008,7 +2993,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.depth -= 1;
         let r = r?;
         if r && self.cacheable_pair(t, s) && self.ctx.caches_reliable() {
-            self.success.insert(pair_key(t, s));
+            self.caches.success.insert(pair_key(t, s));
         }
         Ok(r)
     }

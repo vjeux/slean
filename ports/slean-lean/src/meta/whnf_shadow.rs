@@ -427,10 +427,10 @@ struct MetaCtx {
     /// The caches of the other reduction settings the engine switched away from, by
     /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
     /// `unfold`), swapped back in when it returns to one.
-    cache_sets: Vec<(u32, slean_meta_arena::Caches)>,
+    cache_sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
     /// Emptied cache sets of earlier questions, for the settings this one meets
     /// ([`recycle_caches`]).
-    spare_caches: Vec<slean_meta_arena::Caches>,
+    spare_caches: Vec<Box<slean_meta_arena::Caches>>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
     /// What a question other than a resolution keeps to run `synthPending` natively
@@ -3630,7 +3630,7 @@ fn take_kept_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, kept: Opti
 /// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped.
 fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> KeptCaches {
     let key = cache_key(&chk.ctx);
-    let mut current = slean_meta_arena::Caches::default();
+    let mut current = Box::<slean_meta_arena::Caches>::default();
     chk.swap_caches(&mut current);
     let mut sets = vec![(key, current)];
     sets.extend(std::mem::take(&mut chk.ctx.cache_sets));
@@ -3756,7 +3756,7 @@ struct Persist {
     session: Option<GlueSession>,
     imported: ImportedMemo,
     /// Emptied cache sets ([`recycle_caches`]).
-    spare: Vec<slean_meta_arena::Caches>,
+    spare: Vec<Box<slean_meta_arena::Caches>>,
     /// The last question's facts about closed terms ([`KeptCaches`]).
     kept: Option<KeptCaches>,
 }
@@ -3768,7 +3768,7 @@ struct Persist {
 struct KeptCaches {
     env: Obj,
     options: Obj,
-    sets: Vec<(u32, slean_meta_arena::Caches)>,
+    sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
 }
 
 /// The largest room a kept cache set may have (keeping it costs its room at every question).
