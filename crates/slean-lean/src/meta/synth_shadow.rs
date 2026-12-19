@@ -1649,6 +1649,9 @@ fn resolution_in<T>(
                 .find(|(t, _)| *t == m)
                 .map(|(_, id)| id.clone())
         });
+        // The local instances of the engine's own binders in the metavariable's context, after
+        // the question's.
+        let mut binder_insts: Vec<(NameId, ExprId)> = Vec::new();
         let lean_insts: Vec<lean_types::lean::metavar_context::LocalInstance> = match lean_id {
             Some(id) => {
                 let Some(d) = crate::meta::meta_basic::mctx_find_decl(&seed.mctx, &id) else {
@@ -1664,16 +1667,39 @@ fn resolution_in<T>(
                         "synthPending: a metavariable the engine made",
                     );
                 };
-                let at_base = m.is_none_or(|m| {
-                    chk.ctx
-                        .arena
-                        .decl(m)
-                        .is_some_and(|d| *d.lctx == *chk.ctx.arena.base_lctx)
-                });
-                if !at_base {
-                    return slean_meta_arena::decline(
-                        "synthPending: a metavariable the engine made under its binders",
-                    );
+                // Made under the engine's binders (`withLocalDecl`): its declaration also has the
+                // binders whose types are classes (`withNewLocalInstances`), in order.
+                if let Some(m) = m {
+                    let Some(d) = chk.ctx.arena.decl(m) else {
+                        return slean_meta_arena::decline(
+                            "synthPending: an undeclared metavariable",
+                        );
+                    };
+                    let lctx = d.lctx.clone();
+                    let base_lctx = chk.ctx.arena.base_lctx.clone();
+                    if *lctx != *base_lctx {
+                        if !lctx.starts_with(&base_lctx) {
+                            return slean_meta_arena::decline(
+                                "synthPending: a metavariable the engine made outside the question's context",
+                            );
+                        }
+                        for &code in &lctx[base_lctx.len()..] {
+                            if code & slean_meta_arena::LOCAL_FVAR == 0 {
+                                return slean_meta_arena::decline(
+                                    "synthPending: a metavariable the engine made outside the question's context",
+                                );
+                            }
+                            let x = chk.st.mk_fvar(FVarId(code & !slean_meta_arena::LOCAL_FVAR));
+                            let Some(decl) = chk.local_decl(x) else {
+                                return slean_meta_arena::decline(
+                                    "synthPending: an undeclared binder of the engine's",
+                                );
+                            };
+                            if let Some(cls) = slean_meta_arena::synth::is_class(chk, decl.ty)? {
+                                binder_insts.push((cls, x));
+                            }
+                        }
+                    }
                 }
                 base.iter().cloned().collect()
             }
@@ -1702,6 +1728,7 @@ fn resolution_in<T>(
             let cls = chk.ctx.name_id(&mut chk.st, li.class_name());
             local_insts.push((cls, chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k))));
         }
+        local_insts.extend(binder_insts);
         let scope = match m {
             Some(m) => match chk.ctx.arena.decl(m) {
                 Some(d) => d.lctx.clone(),

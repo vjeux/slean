@@ -1,0 +1,43 @@
+/-!
+spec 027 FR18, spec 020 FR10: the native `simp` (Step 4a) gives Meta's result when a theorem's
+instance argument, made under one of the engine's own binders (`simpLambda`, `simpForall`), is
+synthesized (`synthPending`) by the native resolution in that metavariable's local context, with
+the question's local instances and those binders' whose types are classes. A file elaborated in
+a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose native result
+(the expression and the proof) differs from Meta's. (The reference prints no shadow count.)
+-/
+
+def dir : System.FilePath := "simp_shadow_binders_dir"
+
+def src : String := "
+example : (fun (x : Nat) => (x : Int) + 0) = fun (x : Nat) => (x : Int) := by simp
+
+example (f : Nat → Nat) : (fun x => f (x + 0) * 1) = f := by simp
+
+example : (fun (x : Int) => x * 1 + 0 - 0) = id := by simp; rfl
+
+example (s : List Nat) : (fun n => s.map (· + 0) ++ [n] |>.length) = fun _ => s.length + 1 := by simp
+
+example : ∀ x : Nat, (x : Int) * 2 = 2 * x := by intro x; simp [Int.mul_comm]
+
+example (p : Nat → Prop) [DecidablePred p] : (fun x => if p x then x + 0 else x) = fun x => x := by simp
+"
+
+/-- The simp shadow's count on standard error, when it reports a differing call. -/
+def differing (err : String) : List String :=
+  (err.splitOn "\n").filter fun l =>
+    (l.splitOn "simp-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)
+
+#eval show IO Unit from do
+  IO.FS.createDirAll dir
+  let file := dir / "Binders.lean"
+  IO.FS.writeFile file src
+  let out ← IO.Process.output {
+    cmd := (← IO.appPath).toString
+    args := #[file.toString]
+    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+  }
+  IO.print s!"exit {out.exitCode}\n{out.stdout}"
+  match differing out.stderr with
+  | [] => IO.println "no differing simp"
+  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
