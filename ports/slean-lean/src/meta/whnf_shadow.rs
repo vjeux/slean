@@ -448,6 +448,9 @@ struct MetaCtx {
     /// This file's constants the session loaded, with the objects they were decoded from
     /// ([`continue_session`]).
     session_locals: RefCell<FxHashMap<NameId, Obj>>,
+    /// The simp theorems' discrimination trees the session decoded nodes of, by object (kept
+    /// alive: the address is the key).
+    simp_trees: RefCell<FxHashMap<usize, (Obj, simp_native::TreeMemo)>>,
     /// Whether a constant is a class (`isClass`), for the session.
     classes: RefCell<FxHashMap<NameId, bool>>,
     /// Matchers' types and values at universe levels ([`reduce_matcher`]).
@@ -4124,6 +4127,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         zeta_fvars: RefCell::new(FxHashMap::default()),
         mvar_lets: Cell::new(false),
         session_locals: RefCell::new(FxHashMap::default()),
+        simp_trees: RefCell::new(FxHashMap::default()),
         cache_sets: Vec::new(),
         spare_caches: Vec::new(),
         synth: None,
@@ -4493,6 +4497,7 @@ struct GlueSession {
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
     locals: FxHashMap<NameId, Obj>,
     name_ids: FxHashMap<usize, (Obj, NameId)>,
+    simp_trees: FxHashMap<usize, (Obj, simp_native::TreeMemo)>,
     /// The environment it is for (kept: its address is the session's identity).
     env: Obj,
 }
@@ -4512,6 +4517,7 @@ impl GlueSession {
             sunfold_values: std::mem::take(&mut *chk.ctx.sunfold_values.borrow_mut()),
             locals: std::mem::take(&mut *chk.ctx.session_locals.borrow_mut()),
             name_ids: std::mem::take(&mut *chk.ctx.name_ids.borrow_mut()),
+            simp_trees: std::mem::take(&mut *chk.ctx.simp_trees.borrow_mut()),
             env: chk.ctx.env.as_obj().clone(),
         }
     }
@@ -4529,6 +4535,7 @@ impl GlueSession {
         *chk.ctx.sunfold_values.borrow_mut() = self.sunfold_values;
         *chk.ctx.session_locals.borrow_mut() = self.locals;
         *chk.ctx.name_ids.borrow_mut() = self.name_ids;
+        *chk.ctx.simp_trees.borrow_mut() = self.simp_trees;
     }
 }
 

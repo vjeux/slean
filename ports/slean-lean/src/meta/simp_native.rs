@@ -133,14 +133,29 @@ pub(crate) struct SimpSeed {
     use_backward_defeq: bool,
     /// `backward.dsimp.useDefEqAttr`: `isRflTheorem` reads the `[defeq]` attributes.
     use_def_eq_attr: bool,
-    /// The trees' decoded nodes, by tree and side.
-    memos: FxHashMap<(usize, bool), TreeMemo>,
+    /// This call's number ([`TreeMemo::call`]).
+    call: u64,
 }
 
+/// A discrimination tree's decoded nodes and root lookups, kept in the session from call to call
+/// (`MetaCtx::simp_trees`, by the tree's object) but for those naming a free variable: the
+/// question's variables are numbered call by call, so those are the call's.
 #[derive(Default)]
-struct TreeMemo {
+pub(super) struct TreeMemo {
     nodes: FxHashMap<usize, (Obj, std::rc::Rc<TrieView<Obj, Obj>>)>,
     roots: FxHashMap<Key, Option<Obj>>,
+    /// The call the entries below are for ([`SimpSeed::call`]).
+    call: u64,
+    call_nodes: FxHashMap<usize, (Obj, std::rc::Rc<TrieView<Obj, Obj>>)>,
+    call_roots: FxHashMap<Key, Option<Obj>>,
+}
+
+/// The most trees the session keeps decoded nodes of (a theorem set changed is another tree).
+const SIMP_TREES: usize = 32;
+
+thread_local! {
+    /// The calls numbered so far ([`SimpSeed::call`]).
+    static SIMP_CALLS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// One of Lean's discrimination trees (`DiscrTree α`), its values as objects.
@@ -159,7 +174,12 @@ impl TrieSource<MetaCtx> for LeanTree<'_> {
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
         k: &Key,
     ) -> Option<Obj> {
-        if let Some(r) = self.memo.roots.get(k) {
+        let roots = if matches!(k, Key::FVar(..)) {
+            &mut self.memo.call_roots
+        } else {
+            &mut self.memo.roots
+        };
+        if let Some(r) = roots.get(k) {
             return r.clone();
         }
         let d = <DiscrTree<Obj> as Value>::cast_ref(&self.d);
@@ -168,7 +188,7 @@ impl TrieSource<MetaCtx> for LeanTree<'_> {
             use slean_rt::containers::PersistentHashMapExt as _;
             d.root().find(&ok).map(|c| c.as_obj().clone())
         });
-        self.memo.roots.insert(k.clone(), r.clone());
+        roots.insert(k.clone(), r.clone());
         r
     }
 
@@ -197,7 +217,12 @@ impl TrieSource<MetaCtx> for LeanTree<'_> {
     ) -> std::rc::Rc<TrieView<Obj, Obj>> {
         use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
         type T = lean_types::lean::meta::discr_tree::types::Trie<Obj>;
-        if let Some((_, v)) = self.memo.nodes.get(&n.addr()) {
+        if let Some((_, v)) = self
+            .memo
+            .nodes
+            .get(&n.addr())
+            .or_else(|| self.memo.call_nodes.get(&n.addr()))
+        {
             return v.clone();
         }
         let t = discr_trie_force(<T as Value>::cast_ref(n));
@@ -220,8 +245,17 @@ impl TrieSource<MetaCtx> for LeanTree<'_> {
                 TrieView::Node(vs, cs)
             }
         };
+        let names_fvar = match &v {
+            TrieView::Chain(k, _) => matches!(k, Key::FVar(..)),
+            TrieView::Node(_, cs) => cs.iter().any(|(k, _)| matches!(k, Key::FVar(..))),
+        };
         let v = std::rc::Rc::new(v);
-        self.memo.nodes.insert(n.addr(), (n.clone(), v.clone()));
+        let nodes = if names_fvar {
+            &mut self.memo.call_nodes
+        } else {
+            &mut self.memo.nodes
+        };
+        nodes.insert(n.addr(), (n.clone(), v.clone()));
         v
     }
 }
@@ -230,23 +264,39 @@ fn seed<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx>) -> &'c mut Simp
     chk.ctx.simp.as_mut().expect("a simp question's seed")
 }
 
-/// Runs `f` on the tree `d` (tree `key` of the seed's memos).
+/// Runs `f` on the tree `d`, with what the session decoded of it before.
 fn with_tree<T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
-    key: (usize, bool),
     d: Obj,
     f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx>, &mut LeanTree<'_>) -> T,
 ) -> T {
-    let mut memo = seed(chk).memos.remove(&key).unwrap_or_default();
+    let call = seed(chk).call;
+    let addr = d.addr();
+    let mut memo = chk
+        .ctx
+        .simp_trees
+        .borrow_mut()
+        .remove(&addr)
+        .map(|(_, m)| m)
+        .unwrap_or_default();
+    if memo.call != call {
+        memo.call = call;
+        memo.call_nodes.clear();
+        memo.call_roots.clear();
+    }
     let r = {
         let mut t = LeanTree {
-            d,
+            d: d.clone(),
             memo: &mut memo,
             unknown_fvars: 0,
         };
         f(chk, &mut t)
     };
-    seed(chk).memos.insert(key, memo);
+    let mut trees = chk.ctx.simp_trees.borrow_mut();
+    if trees.len() >= SIMP_TREES {
+        trees.clear();
+    }
+    trees.insert(addr, (d, memo));
     r
 }
 
@@ -437,7 +487,7 @@ impl SimpHost for MetaCtx {
         use slean_meta_arena::discr::MergedValue;
         let t = seed(chk).trees[i].clone();
         let d = if post { t.post() } else { t.pre() };
-        let cands = with_tree(chk, (i, post), d.as_obj().clone(), |chk, t| match overlay {
+        let cands = with_tree(chk, d.as_obj().clone(), |chk, t| match overlay {
             Some(overlay) => {
                 let mut m = slean_meta_arena::discr::Merged { base: t, overlay };
                 slean_meta_arena::discr::get_match_with_extra(chk, &mut m, e)
@@ -654,7 +704,7 @@ impl SimpHost for MetaCtx {
             return Ok(Vec::new());
         };
         let d = if pre { s.pre() } else { s.post() };
-        let cands = with_tree(chk, (1_000_000 + j, !pre), d.as_obj().clone(), |chk, t| {
+        let cands = with_tree(chk, d.as_obj().clone(), |chk, t| {
             slean_meta_arena::discr::get_match_with_extra(chk, t, e)
         })?;
         use slean_rt::containers::PersistentHashSetExt as _;
@@ -1220,7 +1270,10 @@ fn run(
         skip_assigned_instances,
         use_backward_defeq,
         use_def_eq_attr,
-        memos: FxHashMap::default(),
+        call: SIMP_CALLS.with(|c| {
+            c.set(c.get() + 1);
+            c.get()
+        }),
     }));
     let menv = mctx_new.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
