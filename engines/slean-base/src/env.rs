@@ -469,6 +469,18 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Counts and times of the native type class resolution's answers on standard error (spec 023 FR83).",
     ),
     e(
+        "simp-shadow",
+        "Step 4a: Meta answers each outermost `Simp.main` call the native simp engine would, and the engine's answer is compared with it; counts, times and differing calls on standard error (spec 027 FR27).",
+    ),
+    e(
+        "simp-shadow-calls",
+        "The `simp-shadow` report names each call with its outcome (spec 027 FR27).",
+    ),
+    e(
+        "simp-native-stats",
+        "Counts of the native simp engine's answers, declines and their reasons on standard error (spec 027 FR27).",
+    ),
+    e(
         "whnf-shadow",
         "Step 3 Phase 3.1.a: each outermost `whnf` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
     ),

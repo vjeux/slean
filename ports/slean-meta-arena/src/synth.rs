@@ -18,7 +18,7 @@
 
 use crate::Checker;
 use crate::ctx::FOREIGN_FVAR;
-use crate::{ArenaCtx, MCtx, MVarKind, Snap, Transparency, decline, eqv_key_of, inst};
+use crate::{ArenaCtx, Config, MCtx, MVarKind, Snap, Transparency, decline, eqv_key_of, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _};
@@ -1930,6 +1930,20 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
 }
 
 /// `synthPendingImp m`: a resolution of the metavariable's class type, assigned to it.
+/// `synthInstance?`'s configuration from `outer`: `synthInstanceConfig` (the whole configuration
+/// replaced) and `withInTypeClassResolution`.
+pub fn synth_instance_config(outer: Config) -> Config {
+    let mut cfg = outer.with_meta_defaults();
+    cfg.is_def_eq_stuck_ex = true;
+    cfg.transparency = Transparency::Instances;
+    cfg.fo_approx = true;
+    cfg.ctx_approx = true;
+    cfg.const_approx = false;
+    cfg.config_univ_approx = false;
+    cfg.in_type_class_resolution = true;
+    cfg
+}
+
 pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
     crate::trace(|| format!("synthPending {}", chk.pp(m)));
     if chk.ctx.mctx().decl(m).is_none() {
@@ -1953,16 +1967,8 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
         // `recordSynthPendingFailure`: only an error message's detail.
         return Ok(false);
     }
-    // `withIncSynthPending`, then `synthInstance?` under `synthInstanceConfig` (the whole
-    // configuration replaced) and `withInTypeClassResolution`.
-    let mut cfg = outer.with_meta_defaults();
-    cfg.is_def_eq_stuck_ex = true;
-    cfg.transparency = Transparency::Instances;
-    cfg.fo_approx = true;
-    cfg.ctx_approx = true;
-    cfg.const_approx = false;
-    cfg.config_univ_approx = false;
-    cfg.in_type_class_resolution = true;
+    // `withIncSynthPending`, then `synthInstance?`.
+    let mut cfg = synth_instance_config(outer);
     cfg.synth_pending_depth += 1;
     // `mvarId.withContext`: the metavariable's local instances, the ones of the context's whose
     // variables its local context has (in order).

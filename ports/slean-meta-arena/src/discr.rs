@@ -96,6 +96,151 @@ pub trait TrieSource<C: ArenaCtx> {
     }
 }
 
+/// Paths inserted over another tree (`insertCore`): the theorems `simp +contextual` adds for its
+/// local hypotheses (`withNewLemmas`), each value a handle of the caller's.
+#[derive(Clone, Debug, Default)]
+pub struct Overlay {
+    /// The root's children.
+    root: Vec<(Key, usize)>,
+    /// Each node's values and children.
+    nodes: Vec<(Vec<u32>, Vec<(Key, usize)>)>,
+}
+
+impl Overlay {
+    /// Whether it holds no path.
+    pub fn is_empty(&self) -> bool {
+        self.root.is_empty()
+    }
+
+    /// `insertCore keys v`: the path's nodes, made where missing, and `v` at its end
+    /// (`insertVal`: not again when there).
+    pub fn insert(&mut self, keys: &[Key], v: u32) {
+        let Some((k0, rest)) = keys.split_first() else {
+            return;
+        };
+        let mut n = match self.root.iter().find(|(k, _)| k == k0) {
+            Some(&(_, n)) => n,
+            None => {
+                let n = self.new_node();
+                self.root.push((k0.clone(), n));
+                n
+            }
+        };
+        for k in rest {
+            n = match self.nodes[n].1.iter().find(|(ck, _)| ck == k) {
+                Some(&(_, c)) => c,
+                None => {
+                    let c = self.new_node();
+                    self.nodes[n].1.push((k.clone(), c));
+                    c
+                }
+            };
+        }
+        if !self.nodes[n].0.contains(&v) {
+            self.nodes[n].0.push(v);
+        }
+    }
+
+    fn new_node(&mut self) -> usize {
+        self.nodes.push((Vec::new(), Vec::new()));
+        self.nodes.len() - 1
+    }
+}
+
+/// A value of a [`Merged`] tree: the base tree's, or an overlay handle.
+#[derive(Clone, Debug)]
+pub enum MergedValue<V> {
+    /// The base tree's value.
+    Base(V),
+    /// The overlay's value.
+    Overlay(u32),
+}
+
+/// The tree `base` with `overlay`'s paths inserted into it, as `insertCore` makes it: a node's
+/// values are the base's then the overlay's (`insertVal` appends), its children the union by
+/// key, a new star child first (`Key.lt` orders it first).
+pub struct Merged<'a, S> {
+    /// The tree.
+    pub base: &'a mut S,
+    /// The paths inserted.
+    pub overlay: &'a Overlay,
+}
+
+impl<C: ArenaCtx, S: TrieSource<C>> TrieSource<C> for Merged<'_, S> {
+    type Node = (Option<S::Node>, Option<usize>);
+    type Value = MergedValue<S::Value>;
+
+    fn root_find(&mut self, chk: &mut Checker<'_, C>, k: &Key) -> Option<Self::Node> {
+        let b = self.base.root_find(chk, k);
+        let o = self
+            .overlay
+            .root
+            .iter()
+            .find(|(ok, _)| ok == k)
+            .map(|&(_, n)| n);
+        (b.is_some() || o.is_some()).then_some((b, o))
+    }
+
+    /// The base's children in its fold order, then the overlay's new keys: the root map's fold
+    /// order for those is not modeled (only `getUnify`'s star query reads it, which `simp`'s
+    /// `getMatchWithExtra` never runs).
+    fn root_all(&mut self, chk: &mut Checker<'_, C>) -> Vec<(Key, Self::Node)> {
+        let mut out: Vec<(Key, Self::Node)> = Vec::new();
+        for (k, n) in self.base.root_all(chk) {
+            let o = self
+                .overlay
+                .root
+                .iter()
+                .find(|(ok, _)| *ok == k)
+                .map(|&(_, x)| x);
+            out.push((k, (Some(n), o)));
+        }
+        for (k, n) in &self.overlay.root {
+            if !out.iter().any(|(ok, _)| ok == k) {
+                out.push((k.clone(), (None, Some(*n))));
+            }
+        }
+        out
+    }
+
+    fn view(
+        &mut self,
+        chk: &mut Checker<'_, C>,
+        n: &Self::Node,
+    ) -> std::rc::Rc<TrieView<Self::Node, Self::Value>> {
+        let (bvals, bchildren) = match &n.0 {
+            Some(b) => match &*self.base.view(chk, b) {
+                TrieView::Node(vs, cs) => (vs.clone(), cs.clone()),
+                TrieView::Chain(k, c) => (Vec::new(), vec![(k.clone(), c.clone())]),
+            },
+            None => (Vec::new(), Vec::new()),
+        };
+        let (ovals, ochildren) = match n.1 {
+            Some(o) => self.overlay.nodes[o].clone(),
+            None => (Vec::new(), Vec::new()),
+        };
+        let mut vals: Vec<Self::Value> = bvals.into_iter().map(MergedValue::Base).collect();
+        vals.extend(ovals.into_iter().map(MergedValue::Overlay));
+        let mut children: Vec<(Key, Self::Node)> = bchildren
+            .into_iter()
+            .map(|(k, c)| {
+                let o = ochildren.iter().find(|(ok, _)| *ok == k).map(|&(_, x)| x);
+                (k, (Some(c), o))
+            })
+            .collect();
+        for (k, o) in ochildren {
+            if !children.iter().any(|(ck, _)| *ck == k) {
+                if k == Key::Star {
+                    children.insert(0, (k, (None, Some(o))));
+                } else {
+                    children.push((k, (None, Some(o))));
+                }
+            }
+        }
+        std::rc::Rc::new(TrieView::Node(vals, children))
+    }
+}
+
 const N_NAT_SUCC: &str = "Nat.succ";
 const N_NAT_ZERO: &str = "Nat.zero";
 const N_OF_NAT_OF_NAT: &str = "OfNat.ofNat";
@@ -209,7 +354,11 @@ fn eta_expanded_strict<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
 
 /// `reduce e` (not at the root) and `reduceUntilBadKey e` (at the root): weak head normal form
 /// with reducible unfolding and strict eta.
-fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, root: bool) -> R<ExprId> {
+pub(crate) fn reduce_dt<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    mut e: ExprId,
+    root: bool,
+) -> R<ExprId> {
     loop {
         loop {
             e = chk.whnf_core(e, false, false)?;
@@ -475,6 +624,15 @@ pub fn get_match<C: ArenaCtx, S: TrieSource<C>>(
     d: &mut S,
     e: ExprId,
 ) -> R<Vec<S::Value>> {
+    Ok(get_match_core(chk, d, e)?.1)
+}
+
+/// `getMatchCore d e`: `e`'s root key and [`get_match`]'s values.
+fn get_match_core<C: ArenaCtx, S: TrieSource<C>>(
+    chk: &mut Checker<'_, C>,
+    d: &mut S,
+    e: ExprId,
+) -> R<(Key, Vec<S::Value>)> {
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     C::with_config(chk, cfg, |chk| {
@@ -487,14 +645,58 @@ pub fn get_match<C: ArenaCtx, S: TrieSource<C>>(
         }
         let (k, e) = get_key(chk, e, true, true)?;
         if k == Key::Star {
-            return Ok(result);
+            return Ok((k, result));
         }
         if let Some(c) = d.root_find(chk, &k) {
             let todo = Todo::default().with_key_args(chk, &k, e);
             match_loop(chk, d, todo, &c, &mut result)?;
         }
-        Ok(result)
+        Ok((k, result))
     })
+}
+
+/// `getMatchWithExtra d e`: [`get_match`]'s values for `e` (no extra argument), then for each
+/// prefix of its application (`e.appFn!` with one extra argument, ...) when the root may hold
+/// one (`mayMatchPrefix`).
+pub fn get_match_with_extra<C: ArenaCtx, S: TrieSource<C>>(
+    chk: &mut Checker<'_, C>,
+    d: &mut S,
+    e: ExprId,
+) -> R<Vec<(S::Value, u32)>> {
+    let (k, result) = get_match_core(chk, d, e)?;
+    let mut out: Vec<(S::Value, u32)> = result.into_iter().map(|v| (v, 0)).collect();
+    let ExprView::App(mut f, _) = chk.st.expr_view(e) else {
+        return Ok(out);
+    };
+    // `mayMatchPrefix k`
+    let mut k = k;
+    let may = loop {
+        let next = match k {
+            Key::Const(c, n) if n > 0 => Key::Const(c, n - 1),
+            Key::FVar(x, n) if n > 0 => Key::FVar(x, n - 1),
+            Key::Proj(s, i, n) if n > 0 => Key::Proj(s, i, n - 1),
+            _ => break false,
+        };
+        if d.root_find(chk, &next).is_some() {
+            break true;
+        }
+        k = next;
+    };
+    if !may {
+        return Ok(out);
+    }
+    let mut n = 1;
+    loop {
+        let (_, r) = get_match_core(chk, d, f)?;
+        out.extend(r.into_iter().map(|v| (v, n)));
+        match chk.st.expr_view(f) {
+            ExprView::App(g, _) => {
+                f = g;
+                n += 1;
+            }
+            _ => return Ok(out),
+        }
+    }
 }
 
 /// `getMatchLoop todo c result`

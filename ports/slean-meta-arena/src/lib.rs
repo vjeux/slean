@@ -31,6 +31,8 @@ pub mod infer;
 mod level;
 pub mod offset;
 pub mod rewrite;
+pub mod simp;
+pub mod simp_arith;
 pub mod synth;
 
 pub use checker::{Caches, Checker, CheckerSeed, Session};
@@ -281,6 +283,33 @@ pub(crate) fn is_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId) -> boo
         .is_some_and(|d| !mctx.read_only_or_synthetic_opaque(d, aso))
 }
 
+/// `withNewMCtxDepth k` (Lean/Meta/Basic.lean, `allowLevelAssignments := false`): `k` one depth
+/// deeper (`incDepth`: the outer depths' metavariables, universe ones too, read-only), then the
+/// metavariable context put back as it was saved (`finally` restores `mctx`): what `k` assigned
+/// or made is gone, even an outer metavariable `checkAssignment`'s `assignToConstFun` assigned;
+/// its answer, instantiated before, stays.
+pub(crate) fn with_new_mctx_depth<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    let cp = chk.ctx.mctx().checkpoint();
+    let (depth, level_depth) = {
+        let m = chk.ctx.mctx();
+        (m.depth, m.level_assign_depth)
+    };
+    {
+        let m = chk.ctx.mctx_mut();
+        m.depth = depth + 1;
+        m.level_assign_depth = depth + 1;
+    }
+    let r = k(chk);
+    let m = chk.ctx.mctx_mut();
+    m.rollback(cp);
+    m.depth = depth;
+    m.level_assign_depth = level_depth;
+    r
+}
+
 /// Records a step (when tracing).
 pub(crate) fn trace(msg: impl FnOnce() -> String) {
     TRACE.with(|t| {
@@ -292,8 +321,18 @@ pub(crate) fn trace(msg: impl FnOnce() -> String) {
     });
 }
 
-/// A question the engine cannot answer as Lean would (outside its subset): the caller answers it
-/// the Lean way.
+/// A question the engine cannot answer as Lean would (outside its subset), with a reason made at
+/// run time: the caller answers it the Lean way.
+pub fn decline_with<T>(why: String) -> R<T> {
+    trace(|| format!("DECLINE {why}"));
+    Err(Box::new(KernelError {
+        failure: Failure::Decline,
+        msg: why,
+        detail: None,
+    }))
+}
+
+/// [`decline_with`] with a fixed reason.
 pub fn decline<T>(why: &'static str) -> R<T> {
     trace(|| format!("DECLINE {why}"));
     Err(Box::new(KernelError {
@@ -567,6 +606,9 @@ pub struct MCtx {
     /// The question's `getFunInfoNArgs` results (transparency, function, arguments): they outlive
     /// rollbacks and snapshots.
     pub(crate) fun_info_done: FxHashMap<funinfo::FunInfoKey, std::rc::Rc<[funinfo::ParamInfo]>>,
+    /// The question's whole `FunInfo`s ([`funinfo::full_fun_info`]).
+    pub(crate) full_fun_info_done:
+        FxHashMap<funinfo::FunInfoKey, std::rc::Rc<funinfo::FullFunInfo>>,
     /// The question's `inferType` results for terms without metavariables (none in the type
     /// either).
     pub(crate) infer_done: FxHashMap<ExprId, ExprId>,
@@ -617,6 +659,10 @@ pub struct MCtx {
     assign_gen: u64,
     /// [`inst`]'s results, kept from call to call within a generation ([`InstMemo`]).
     inst_memo: InstMemo,
+    /// The index in Meta's name generator of the name of each variable the engine opened for a
+    /// binder through `simp`'s `withLocalDecl`, by its number: Meta's `FVarId` is the generator's
+    /// prefix with it.
+    pub fvar_ngen: FxHashMap<u32, u64>,
 }
 
 /// [`inst`]'s memo: each term's instantiation with the generation it holds for
@@ -1243,6 +1289,12 @@ impl MCtx {
         }
     }
 
+    /// The index of the name [`MCtx::skip_name`] takes next (Meta's name is the generator's
+    /// prefix with it), none when names are not taken (`silent`).
+    pub fn next_name_idx(&self) -> Option<u64> {
+        (self.silent == 0).then_some(self.ngen.idx)
+    }
+
     /// The name `mkFreshFVarId` takes from the generator for a free variable the checker numbers
     /// itself: the names after it are Meta's.
     pub fn skip_name(&mut self) {
@@ -1460,7 +1512,7 @@ impl MCtx {
         self.lprev.push(prev);
     }
 
-    fn level_assignable(&self, l: LevelId) -> bool {
+    pub(crate) fn level_assignable(&self, l: LevelId) -> bool {
         self.level_value(l).is_none() && !self.level_read_only(l)
     }
 
@@ -1553,6 +1605,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// A matcher's discriminants: `(getFirstDiscrPos, numDiscrs)` of its `MatcherInfo` (`None`
     /// when unknown).
     fn matcher_discrs(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(u32, u32)> {
+        None
+    }
+
+    /// A matcher's `MatcherInfo.arity` (`numParams + 1 + numDiscrs + numAlts`; `None` when
+    /// unknown).
+    fn matcher_arity(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<u32> {
         None
     }
 
