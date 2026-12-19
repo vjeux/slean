@@ -1,6 +1,7 @@
-//! The hash-consing indexes of a worker's values and environments.
+//! [`IdTable`]: a hash-consing index of ids by 32-bit hash.
 
-/// The ids of a worker's values (or environments) by their 32-bit hash: an open-addressing
+/// Ids by their 32-bit hash (an overlay's terms, a kernel worker's values and environments): an
+/// open-addressing
 /// table with linear probing, sized to be half full and grown at three quarters (a session
 /// overshoots its value count by up to a declaration's values). A slot holds an id plus one (0: empty)
 /// and the id's hash, so a probe compares hashes before it reads a node, and growing rehashes
@@ -8,7 +9,7 @@
 ///
 /// A probe costs a load, two compares and a branch, against hashbrown's group load, tag match
 /// and match loop, on 700 M lookups of a Mathlib check.
-pub(crate) struct IdTable {
+pub struct IdTable {
     slots: Vec<[u32; 2]>,
     mask: usize,
     len: usize,
@@ -22,9 +23,15 @@ fn size_for(n: usize) -> usize {
     (n.max(8) * 2).next_power_of_two()
 }
 
+impl Default for IdTable {
+    fn default() -> Self {
+        IdTable::with_capacity(0)
+    }
+}
+
 impl IdTable {
     /// An empty table with room for `n` entries.
-    pub(crate) fn with_capacity(n: usize) -> Self {
+    pub fn with_capacity(n: usize) -> Self {
         let size = size_for(n);
         IdTable {
             slots: vec![[0, 0]; size],
@@ -58,11 +65,7 @@ impl IdTable {
     /// The id under `h32` for which `eq` holds, or else the empty slot where its probe ended,
     /// where [`IdTable::insert_at`] puts a new entry under `h32` without probing again.
     #[inline(always)]
-    pub(crate) fn find_or_vacant(
-        &self,
-        h32: u32,
-        mut eq: impl FnMut(u32) -> bool,
-    ) -> Result<u32, usize> {
+    pub fn find_or_vacant(&self, h32: u32, mut eq: impl FnMut(u32) -> bool) -> Result<u32, usize> {
         let mut i = self.home(h32);
         loop {
             let [id1, h] = self.slots[i];
@@ -79,7 +82,7 @@ impl IdTable {
     /// Adds `id`, which the table does not hold, under `h32` at `slot`: the empty slot
     /// [`IdTable::find_or_vacant`] gave for `h32`, with nothing added since.
     #[inline(always)]
-    pub(crate) fn insert_at(&mut self, slot: usize, h32: u32, id: u32) {
+    pub fn insert_at(&mut self, slot: usize, h32: u32, id: u32) {
         if (self.len + 1) * 4 > self.slots.len() * 3 {
             self.grow();
             self.insert(h32, id);
@@ -92,7 +95,7 @@ impl IdTable {
 
     /// Adds `id`, which the table does not hold, under `h32`.
     #[inline(always)]
-    pub(crate) fn insert(&mut self, h32: u32, id: u32) {
+    pub fn insert(&mut self, h32: u32, id: u32) {
         if (self.len + 1) * 4 > self.slots.len() * 3 {
             self.grow();
         }
@@ -107,7 +110,7 @@ impl IdTable {
     /// Removes `id`, held with hash `h32` (spec 014 FR30: a region's values go when it is rolled
     /// back): the entries after it in its run move back over the hole, so that every entry
     /// stays reachable from its home slot.
-    pub(crate) fn remove(&mut self, h32: u32, id: u32) {
+    pub fn remove(&mut self, h32: u32, id: u32) {
         let mut i = self.home(h32);
         loop {
             let [id1, _] = self.slots[i];
@@ -170,7 +173,7 @@ impl IdTable {
     /// Only the slots written since it was last empty are emptied while they are few: a session
     /// for a small declaration writes a few hundred slots of a table of many thousands, and a
     /// table emptied twice in a row (a check's end, then the next session's start) writes none.
-    pub(crate) fn reset(&mut self, keep: usize) {
+    pub fn reset(&mut self, keep: usize) {
         let size = size_for(keep);
         if self.slots.len() > size {
             self.slots = vec![[0, 0]; size];
@@ -196,7 +199,7 @@ impl IdTable {
 
     /// Gives back what the table grew to past room for `keep` entries. What it holds is left for
     /// the next session, which empties the table before its first insert ([`IdTable::reset`]).
-    pub(crate) fn shrink_to(&mut self, keep: usize) {
+    pub fn shrink_to(&mut self, keep: usize) {
         let size = size_for(keep);
         if self.slots.len() > size {
             self.slots = vec![[0, 0]; size];
@@ -207,19 +210,27 @@ impl IdTable {
     }
 
     /// The number of entries.
-    #[cfg(test)]
-    pub(crate) fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.len
     }
 
+    /// Whether it holds no entry.
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Empties the table, keeping its room.
+    pub fn clear(&mut self) {
+        self.reset(self.slots.len() / 2);
+    }
+
     /// The heap bytes of its slots.
-    pub(crate) fn bytes(&self) -> usize {
+    pub fn bytes(&self) -> usize {
         self.slots.capacity() * 8
     }
 
     /// The ids it holds (spec 014 FR30's check after a rollback).
-    #[cfg(debug_assertions)]
-    pub(crate) fn ids(&self) -> impl Iterator<Item = u32> + '_ {
+    pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
         self.slots.iter().filter(|s| s[0] != 0).map(|s| s[0] - 1)
     }
 }

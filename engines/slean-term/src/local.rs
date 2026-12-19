@@ -6,38 +6,15 @@ use crate::mdata::{self, KVMap, SyntaxNode};
 use crate::node::*;
 use crate::store::{BoxEntry, Frozen, ListEntry, StrEntry};
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
-use crate::{EqvMemo, SubstMemo};
+use crate::{EqvMemo, IdTable, SubstMemo};
 use hashbrown::HashTable;
-use hashbrown::hash_table::Entry;
 use num_bigint::BigUint;
 
-/// An entry of the name, level, level list and expression indexes: the local id (low half) and
-/// 32 bits of its object's hash (high half). A table grows by reading its entries alone, where it
-/// read every object again for its hash (a cache miss each: the four tables' growth was 2.1% of
-/// Mathlib's Data/Matrix/Basic), and a lookup reads an object only when the hash bits match.
-type IdxEntry = u64;
-
-#[inline(always)]
-fn idx_entry(id: u32, h: u32) -> IdxEntry {
-    u64::from(id) | (u64::from(h) << 32)
-}
-
-#[inline(always)]
-fn idx_id(x: IdxEntry) -> u32 {
-    x as u32
-}
-
-#[inline(always)]
-fn idx_hash(x: IdxEntry) -> u32 {
-    (x >> 32) as u32
-}
-
-/// The table hash of an entry's hash bits: spread over 64 bits, as [`ExprNode::hash`] spreads
-/// an expression's (a table takes its buckets from the low bits and its tags from the high ones).
-#[inline(always)]
-fn idx_spread(h: u32) -> u64 {
-    u64::from(h).wrapping_mul(0x9e37_79b9_7f4a_7c15)
-}
+// The name, level, level list and expression indexes are [`IdTable`]s of local indexes under
+// 32 bits of their object's hash: a table grows by reading its slots alone, where it read every
+// object again for its hash (a cache miss each: the four tables' growth was 2.1% of Mathlib's
+// Data/Matrix/Basic), a lookup reads an object only when the hash bits match, and a clear
+// empties only the slots written since the last one while they are few.
 
 /// The 32 hash bits an entry keeps of a 64-bit hash.
 #[inline(always)]
@@ -53,17 +30,17 @@ fn idx_fold(h: u64) -> u32 {
 pub struct Local<'a> {
     base: &'a Frozen,
     names: Vec<NameNode>,
-    name_idx: HashTable<IdxEntry>,
+    name_idx: IdTable,
     strs: Vec<StrEntry>,
     str_idx: HashTable<u32>,
     levels: Vec<LevelNode>,
-    level_idx: HashTable<IdxEntry>,
+    level_idx: IdTable,
     lists: Vec<ListEntry>,
-    list_idx: HashTable<IdxEntry>,
+    list_idx: IdTable,
     exprs: Vec<ExprNode>,
     /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
     colds: Vec<Cold>,
-    expr_idx: HashTable<IdxEntry>,
+    expr_idx: IdTable,
     nats: Vec<BoxEntry<BigUint>>,
     nat_idx: HashTable<u32>,
     mdatas: Vec<BoxEntry<KVMap>>,
@@ -90,16 +67,16 @@ impl<'a> Local<'a> {
         Local {
             base,
             names: Vec::new(),
-            name_idx: HashTable::new(),
+            name_idx: IdTable::default(),
             strs: Vec::new(),
             str_idx: HashTable::new(),
             levels: Vec::new(),
-            level_idx: HashTable::new(),
+            level_idx: IdTable::default(),
             lists: Vec::new(),
-            list_idx: HashTable::new(),
+            list_idx: IdTable::default(),
             exprs: Vec::new(),
             colds: Vec::new(),
-            expr_idx: HashTable::new(),
+            expr_idx: IdTable::default(),
             nats: Vec::new(),
             nat_idx: HashTable::new(),
             mdatas: Vec::new(),
@@ -142,7 +119,7 @@ impl<'a> Local<'a> {
     pub fn local_bytes(&self) -> usize {
         self.exprs.capacity() * std::mem::size_of::<ExprNode>()
             + self.colds.capacity() * std::mem::size_of::<Cold>()
-            + self.expr_idx.capacity() * (1 + std::mem::size_of::<IdxEntry>())
+            + self.expr_idx.bytes()
             + self.levels.capacity() * std::mem::size_of::<LevelNode>()
             + self.names.capacity() * std::mem::size_of::<NameNode>()
     }
@@ -212,16 +189,16 @@ impl<'a> Local<'a> {
         }
         let keep = keep.max(1);
         vec(&mut self.names, keep);
-        idx(&mut self.name_idx, keep);
+        self.name_idx.reset(keep);
         vec(&mut self.strs, keep);
         idx(&mut self.str_idx, keep);
         vec(&mut self.levels, keep);
-        idx(&mut self.level_idx, keep);
+        self.level_idx.reset(keep);
         vec(&mut self.lists, keep);
-        idx(&mut self.list_idx, keep);
+        self.list_idx.reset(keep);
         vec(&mut self.exprs, keep);
         vec(&mut self.colds, keep);
-        idx(&mut self.expr_idx, keep);
+        self.expr_idx.reset(keep);
         vec(&mut self.nats, keep);
         idx(&mut self.nat_idx, keep);
         vec(&mut self.mdatas, keep);
@@ -277,17 +254,17 @@ impl<'a> Local<'a> {
 #[derive(Default)]
 pub struct LocalParts {
     names: Vec<NameNode>,
-    name_idx: HashTable<IdxEntry>,
+    name_idx: IdTable,
     strs: Vec<StrEntry>,
     str_idx: HashTable<u32>,
     levels: Vec<LevelNode>,
-    level_idx: HashTable<IdxEntry>,
+    level_idx: IdTable,
     lists: Vec<ListEntry>,
-    list_idx: HashTable<IdxEntry>,
+    list_idx: IdTable,
     exprs: Vec<ExprNode>,
     /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
     colds: Vec<Cold>,
-    expr_idx: HashTable<IdxEntry>,
+    expr_idx: IdTable,
     nats: Vec<BoxEntry<BigUint>>,
     nat_idx: HashTable<u32>,
     mdatas: Vec<BoxEntry<KVMap>>,
@@ -538,15 +515,14 @@ impl TermsMut for Local<'_> {
         }
         let h = idx_fold(node.hash);
         let names = &self.names;
-        match self.name_idx.entry(
-            idx_spread(h),
-            |&x| idx_hash(x) == h && names[local_index(idx_id(x))].same(&node),
-            |&x| idx_spread(idx_hash(x)),
-        ) {
-            Entry::Occupied(o) => NameId(idx_id(*o.get())),
-            Entry::Vacant(v) => {
+        match self
+            .name_idx
+            .find_or_vacant(h, |i| names[i as usize].same(&node))
+        {
+            Ok(i) => NameId(i | LOCAL_BIT),
+            Err(slot) => {
                 let id = Self::push(&mut self.names, node);
-                v.insert(idx_entry(id, h));
+                self.name_idx.insert_at(slot, h, id & !LOCAL_BIT);
                 NameId(id)
             }
         }
@@ -570,15 +546,14 @@ impl TermsMut for Local<'_> {
         }
         let h = idx_fold(node.hash);
         let levels = &self.levels;
-        match self.level_idx.entry(
-            idx_spread(h),
-            |&x| idx_hash(x) == h && levels[local_index(idx_id(x))].same(&node),
-            |&x| idx_spread(idx_hash(x)),
-        ) {
-            Entry::Occupied(o) => LevelId(idx_id(*o.get())),
-            Entry::Vacant(v) => {
+        match self
+            .level_idx
+            .find_or_vacant(h, |i| levels[i as usize].same(&node))
+        {
+            Ok(i) => LevelId(i | LOCAL_BIT),
+            Err(slot) => {
                 let id = Self::push(&mut self.levels, node);
-                v.insert(idx_entry(id, h));
+                self.level_idx.insert_at(slot, h, id & !LOCAL_BIT);
                 LevelId(id)
             }
         }
@@ -593,15 +568,14 @@ impl TermsMut for Local<'_> {
         }
         let h = idx_fold(hash);
         let lists = &self.lists;
-        match self.list_idx.entry(
-            idx_spread(h),
-            |&x| idx_hash(x) == h && lists[local_index(idx_id(x))].as_slice() == ls,
-            |&x| idx_spread(idx_hash(x)),
-        ) {
-            Entry::Occupied(o) => LevelsId(idx_id(*o.get())),
-            Entry::Vacant(v) => {
+        match self
+            .list_idx
+            .find_or_vacant(h, |i| lists[i as usize].as_slice() == ls)
+        {
+            Ok(i) => LevelsId(i | LOCAL_BIT),
+            Err(slot) => {
                 let id = Self::push(&mut self.lists, ListEntry::new(ls, hash, flags));
-                v.insert(idx_entry(id, h));
+                self.list_idx.insert_at(slot, h, id & !LOCAL_BIT);
                 LevelsId(id)
             }
         }
@@ -617,19 +591,14 @@ impl TermsMut for Local<'_> {
         }
         let h = idx_fold(node.hash());
         let (exprs, colds) = (&self.exprs, &self.colds);
-        match self.expr_idx.entry(
-            idx_spread(h),
-            |&x| {
-                let i = local_index(idx_id(x));
-                idx_hash(x) == h && exprs[i].same(|| colds[i], &node, cold)
-            },
-            |&x| idx_spread(idx_hash(x)),
-        ) {
-            Entry::Occupied(o) => ExprId(idx_id(*o.get())),
-            Entry::Vacant(v) => {
+        match self.expr_idx.find_or_vacant(h, |i| {
+            exprs[i as usize].same(|| colds[i as usize], &node, cold)
+        }) {
+            Ok(i) => ExprId(i | LOCAL_BIT),
+            Err(slot) => {
                 let id = Self::push(&mut self.exprs, node);
                 self.colds.push(cold);
-                v.insert(idx_entry(id, h));
+                self.expr_idx.insert_at(slot, h, id & !LOCAL_BIT);
                 ExprId(id)
             }
         }

@@ -46,7 +46,6 @@ mod block;
 mod derive;
 mod eval;
 mod heavy;
-mod idtable;
 pub mod inductive;
 mod infer;
 mod memomap;
@@ -69,8 +68,8 @@ use smallvec::SmallVec;
 use crate::env::Env;
 use crate::error::{R, decline, reject};
 use crate::names::Names;
-use idtable::IdTable;
 use memomap::MemoMap;
+use slean_term::IdTable;
 use value::*;
 
 /// Runs `$e` with `$label` on the diagnostic context stack (`SLEAN_DEBUG=unfold`).

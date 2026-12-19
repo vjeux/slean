@@ -51,6 +51,7 @@ pub mod decl;
 mod eqv_memo;
 pub mod hash;
 mod ids;
+mod idtable;
 mod local;
 mod mapped;
 mod mdata;
@@ -63,6 +64,7 @@ mod terms;
 pub use bulk::{BulkExprs, BulkWriter, Held, RawExpr};
 pub use eqv_memo::EqvMemo;
 pub use ids::*;
+pub use idtable::IdTable;
 pub use local::{Local, LocalParts};
 pub use mapped::{Backing, TermCounts};
 pub use mdata::{
