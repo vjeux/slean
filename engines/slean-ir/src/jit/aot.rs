@@ -140,23 +140,30 @@ impl Jit {
                     if crate::abi::lookup_native(sym).is_null() {
                         let stem = self.env.symbol_stem(f);
                         let bsym = crate::name::mangled_boxed_name(&stem);
-                        if crate::abi::lookup_native(&bsym).is_null() {
+                        // An executable's linker binds a C function the program links (an
+                        // `extern_lib`'s), as it binds Lean's C backend's call to it (spec 017
+                        // DEC-10); one named as `lean.h`'s (`lean_`), which may be a static inline
+                        // function with no symbol, is left to the C compiler.
+                        let linked = self.unit().executable && !sym.starts_with("lean_");
+                        if !crate::abi::lookup_native(&bsym).is_null() {
+                            let n = decl.params().len();
+                            let mut sig = self.m().make_signature();
+                            if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
+                                sig.params.push(AbiParam::new(types::I64));
+                            } else {
+                                sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
+                            }
+                            sig.returns.push(AbiParam::new(types::I64));
+                            let func = self.declare_import(&bsym, &sig)?;
+                            return Ok(Callee::Boxed { func, decl });
+                        }
+                        if !linked {
                             // Lean's C backend could not link this; the interpreter raises an
                             // error when it is called (`call` in ir_interpreter.cpp).
                             return Ok(Callee::Missing(format!(
                                 "Could not find native implementation of external declaration '{f}' (symbols '{bsym}' or '{stem}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`."
                             )));
                         }
-                        let n = decl.params().len();
-                        let mut sig = self.m().make_signature();
-                        if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
-                            sig.params.push(AbiParam::new(types::I64));
-                        } else {
-                            sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
-                        }
-                        sig.returns.push(AbiParam::new(types::I64));
-                        let func = self.declare_import(&bsym, &sig)?;
-                        return Ok(Callee::Boxed { func, decl });
                     }
                     let sig = self.signature(&decl, true);
                     let func = self.declare_import(sym, &sig)?;
