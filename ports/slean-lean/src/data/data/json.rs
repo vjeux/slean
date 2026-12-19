@@ -887,15 +887,214 @@ fn render_u(j: &Json) -> Format {
 pub fn render(j: Json) -> Format {
     render_u(&j)
 }
-/// `Json.pretty j lineWidth`.
+/// `Json.pretty j lineWidth`: `Format.pretty (render j) lineWidth`, laid out from the value's
+/// tokens rather than through the `Format` (spec 031 FR116).
 #[lean_obj::lean_export("Lean.Json.pretty", boxed)]
 pub fn pretty(j: Json, line_width: &Nat) -> LString {
-    slean_init::core_data::init::data::format::basic::pretty(
-        render_u(&j),
-        line_width,
-        Nat::small(0),
-        Nat::small(0),
-    )
+    let mut d = Doc {
+        toks: Vec::new(),
+        buf: String::new(),
+    };
+    d.json(&j);
+    LString::new(&d.pretty(line_width.to_u64().unwrap_or(u64::MAX)))
+}
+
+/// spec 031 FR116: `Json.pretty`'s layout computed without its `Format`. The document
+/// [`render`] builds is a sequence of tokens: texts (adjacent ones merged), line breaks, and the
+/// groups and nests of `Format.bracket` and of each object field's `Format.group`.
+enum Tok {
+    /// `buf[start..end]`, `width` characters wide (`String.length`, as `Format.pretty` counts).
+    Text {
+        start: u32,
+        end: u32,
+        width: u32,
+    },
+    Line,
+    /// A group's start, with the index of its [`Tok::Close`].
+    Open {
+        close: u32,
+    },
+    Close,
+    /// `Format.nest n` over what follows, until its [`Tok::Unnest`].
+    Nest(u32),
+    Unnest,
+}
+
+/// The tokens of `render j` and the bytes of their texts.
+struct Doc {
+    toks: Vec<Tok>,
+    buf: String,
+}
+
+impl Doc {
+    /// What `push` appends to the text, as a text token (merged into one just before).
+    fn append(&mut self, push: impl FnOnce(&mut String)) {
+        let start = self.buf.len();
+        push(&mut self.buf);
+        let width = self.buf[start..].chars().count() as u32;
+        let end = self.buf.len() as u32;
+        if let Some(Tok::Text {
+            end: e, width: w, ..
+        }) = self.toks.last_mut()
+        {
+            *e = end;
+            *w += width;
+        } else {
+            self.toks.push(Tok::Text {
+                start: start as u32,
+                end,
+                width,
+            });
+        }
+    }
+    fn text(&mut self, s: &str) {
+        self.append(|b| b.push_str(s));
+    }
+    /// `renderString s`.
+    fn quoted(&mut self, s: &LString) {
+        self.append(|b| {
+            b.push('"');
+            escape_into(b, s.as_str());
+            b.push('"');
+        });
+    }
+    fn open(&mut self) -> usize {
+        self.toks.push(Tok::Open { close: 0 });
+        self.toks.len() - 1
+    }
+    fn close(&mut self, open: usize) {
+        let close = self.toks.len() as u32;
+        self.toks.push(Tok::Close);
+        self.toks[open] = Tok::Open { close };
+    }
+    /// `Format.bracket l (Format.joinSep items ("," ++ Format.line)) r`.
+    fn bracket(&mut self, l: &str, n: usize, r: &str, mut item: impl FnMut(&mut Doc, usize)) {
+        let open = self.open();
+        self.toks.push(Tok::Nest(l.chars().count() as u32));
+        self.text(l);
+        for i in 0..n {
+            if i > 0 {
+                self.text(",");
+                self.toks.push(Tok::Line);
+            }
+            item(self, i);
+        }
+        self.text(r);
+        self.toks.push(Tok::Unnest);
+        self.close(open);
+    }
+    /// The tokens of `render j`.
+    fn json(&mut self, j: &Json) {
+        match j.view() {
+            JsonView::Null => self.text("null"),
+            JsonView::Bool { b: true } => self.text("true"),
+            JsonView::Bool { b: false } => self.text("false"),
+            JsonView::Num { n } => self.text(to_string(n.clone()).as_str()),
+            JsonView::Str { s } => self.quoted(s),
+            JsonView::Arr { elems } => {
+                let elems: Vec<&Json> = elems.iter().collect();
+                self.bracket("[", elems.len(), "]", |d, i| d.json(elems[i]));
+            }
+            JsonView::Obj { kv_pairs } => {
+                // `kvs.foldl (fun acc k j => renderKV k j :: acc) []`: the keys in reverse order.
+                let mut kvs = map(kv_pairs).foldl(Vec::new(), |mut acc, k, v| {
+                    acc.push((k.clone(), v.clone()));
+                    acc
+                });
+                kvs.reverse();
+                self.bracket("{", kvs.len(), "}", |d, i| {
+                    // `Format.group (renderString k ++ ":" ++ Format.line ++ render v)`
+                    let open = d.open();
+                    d.quoted(&kvs[i].0);
+                    d.text(":");
+                    d.toks.push(Tok::Line);
+                    d.json(&kvs[i].1);
+                    d.close(open);
+                });
+            }
+            _ => unreachable!("Json has six constructors"),
+        }
+    }
+
+    /// `Format.pretty` of the document at width `w`: a group in a broken group (or at the top) is
+    /// flattened when its flattened width and what follows it up to the next line break of a
+    /// broken group (a later group measured flattened) fit in what is left of the line
+    /// (`pushGroup`'s `spaceUptoLine`); a group in a flattened group is flattened. The texts hold
+    /// no line break and no group is `fill`'s, which simplifies `Format.pretty`'s cases.
+    fn pretty(&self, w: u64) -> String {
+        let mut out = String::with_capacity(self.buf.len() + self.buf.len() / 4);
+        let mut col: u64 = 0;
+        let mut indent: Vec<u64> = vec![0];
+        let mut flat: Vec<bool> = vec![false];
+        for (i, t) in self.toks.iter().enumerate() {
+            match *t {
+                Tok::Text { start, end, width } => {
+                    out.push_str(&self.buf[start as usize..end as usize]);
+                    col += u64::from(width);
+                }
+                Tok::Line => {
+                    if *flat.last().expect("the top level") {
+                        out.push(' ');
+                        col += 1;
+                    } else {
+                        let n = *indent.last().expect("the top level");
+                        out.push('\n');
+                        out.extend(std::iter::repeat_n(' ', n as usize));
+                        col = n;
+                    }
+                }
+                Tok::Nest(n) => {
+                    let base = *indent.last().expect("the top level");
+                    indent.push(base + u64::from(n));
+                }
+                Tok::Unnest => {
+                    indent.pop();
+                }
+                Tok::Open { close } => {
+                    let f = *flat.last().expect("the top level")
+                        || self.fits(i, close as usize, w.saturating_sub(col));
+                    flat.push(f);
+                }
+                Tok::Close => {
+                    flat.pop();
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether the group opened at `open` (closed at `close`), flattened, and what follows it up
+    /// to the next line break of a broken group take at most `room` characters.
+    fn fits(&self, open: usize, close: usize, room: u64) -> bool {
+        let mut space: u64 = 0;
+        for t in &self.toks[open + 1..close] {
+            match *t {
+                Tok::Text { width, .. } => space += u64::from(width),
+                Tok::Line => space += 1,
+                _ => {}
+            }
+            if space > room {
+                return false;
+            }
+        }
+        // What follows: in the broken groups around, up to their next line break; a group opened
+        // there is measured flattened.
+        let mut depth = 0usize;
+        for t in &self.toks[close + 1..] {
+            match *t {
+                Tok::Text { width, .. } => space += u64::from(width),
+                Tok::Line if depth > 0 => space += 1,
+                Tok::Line => break,
+                Tok::Open { .. } => depth += 1,
+                Tok::Close => depth = depth.saturating_sub(1),
+                Tok::Nest(_) | Tok::Unnest => {}
+            }
+            if space > room {
+                return false;
+            }
+        }
+        true
+    }
 }
 
 // The rest of Lean/Data/Json/Printer.lean: the escape table, the work-queue helpers of
