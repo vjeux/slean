@@ -5216,7 +5216,9 @@ fn continue_session(
                 Some(name) => name.clone(),
                 None => chk.ctx.name_obj(&chk.st, n),
             };
-            crate::env::environment::find(&chk.ctx.env, &name, false)
+            // `skipRealize`: a reserved name's predicate reads environment extensions, which a
+            // realization's environment forbids reading unrecorded; Meta asks none here.
+            crate::env::environment::find(&chk.ctx.env, &name, true)
                 .is_some_and(|c| c.as_obj().ptr_eq(o))
         });
         if !same {
