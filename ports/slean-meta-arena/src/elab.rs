@@ -1165,24 +1165,39 @@ fn ensure_has_type<C: ArenaCtx>(
     Ok(())
 }
 
-/// Unwraps `optParam α _` / `autoParam α _` to `α`, returning `(inner_dom, is_opt_or_auto)`.
+/// Matches `Lean.Expr.consumeTypeAnnotations` (`app.rs:582`, `expr2.rs:482`): strips outer
+/// `outParam α`, `semiOutParam α`, `optParam α default`, and `autoParam α tac` wrappers; returns
+/// `(inner_dom, had_opt_or_auto)` so `outParam`/`semiOutParam` never leak into auto-implicit or
+/// metavariable types (fixing `Init.Data.Iterators.Consumers.Monadic.Loop` ->
+/// `Init.Data.Slice.InternalLemmas`).
 fn unwrap_opt_or_auto_param<C: ArenaCtx>(
     chk: &Checker<'_, C>,
     names: &ElabNames,
-    dom: ExprId,
+    mut dom: ExprId,
 ) -> (ExprId, bool) {
-    // Both `optParam α default` and `autoParam α tac` are 2-arg applications whose first arg is `α`.
-    if let ExprView::App(f1, _second) = chk.st.expr_view(dom) {
-        if let ExprView::App(head, ty_arg) = chk.st.expr_view(f1) {
-            if matches!(
-                chk.st.expr_view(head),
-                ExprView::Const(c, _) if c == names.opt_param || c == names.auto_param
-            ) {
-                return (ty_arg, true);
+    let mut had_opt_or_auto = false;
+    loop {
+        let ExprView::App(f, a) = chk.st.expr_view(dom) else {
+            return (dom, had_opt_or_auto);
+        };
+        match chk.st.expr_view(f) {
+            ExprView::Const(c, _) if c == names.out_param || c == names.semi_out_param => {
+                dom = a;
             }
+            ExprView::App(head, ty_arg) => {
+                if matches!(
+                    chk.st.expr_view(head),
+                    ExprView::Const(c, _) if c == names.opt_param || c == names.auto_param
+                ) {
+                    had_opt_or_auto = true;
+                    dom = ty_arg;
+                } else {
+                    return (dom, had_opt_or_auto);
+                }
+            }
+            _ => return (dom, had_opt_or_auto),
         }
     }
-    (dom, false)
 }
 
 /// Native `ElabAppArgs`: inserts implicit / instance-implicit / strict-implicit metavariables,
@@ -1277,7 +1292,7 @@ fn elab_app_args_refs<C: ArenaCtx>(
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
-                    dom,
+                    dom_unwrapped,
                     MVarKind::Natural,
                     cur_lctx.clone(),
                     0,
@@ -1293,7 +1308,7 @@ fn elab_app_args_refs<C: ArenaCtx>(
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
-                    dom,
+                    dom_unwrapped,
                     MVarKind::Synthetic,
                     cur_lctx.clone(),
                     0,
@@ -1313,7 +1328,7 @@ fn elab_app_args_refs<C: ArenaCtx>(
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
-                    dom,
+                    dom_unwrapped,
                     MVarKind::Natural,
                     cur_lctx.clone(),
                     0,
@@ -1527,7 +1542,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
-                    dom,
+                    dom_unwrapped,
                     MVarKind::Natural,
                     cur_lctx.clone(),
                     0,
@@ -1549,7 +1564,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
-                    dom,
+                    dom_unwrapped,
                     MVarKind::Synthetic,
                     cur_lctx.clone(),
                     0,
@@ -1569,7 +1584,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
-                    dom,
+                    dom_unwrapped,
                     MVarKind::Natural,
                     cur_lctx.clone(),
                     0,
@@ -1711,7 +1726,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
-                    dom,
+                    dom_unwrapped,
                     MVarKind::Natural,
                     cur_lctx.clone(),
                     0,
@@ -1727,7 +1742,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
-                    dom,
+                    dom_unwrapped,
                     MVarKind::Synthetic,
                     cur_lctx.clone(),
                     0,
@@ -1744,7 +1759,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                 }
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     &mut chk.st,
-                    dom,
+                    dom_unwrapped,
                     MVarKind::Natural,
                     cur_lctx.clone(),
                     0,
@@ -2591,6 +2606,34 @@ mod tests {
             };
             assert!(elab_term(chk, &term, Some(t_ty), false).is_err());
             assert_eq!(chk.ctx.mctx().created_mvars().count(), created_before);
+        });
+    }
+
+    /// spec 027 DEC-2: `unwrap_opt_or_auto_param` matches `Lean.Expr.consumeTypeAnnotations`,
+    /// stripping `outParam` and `semiOutParam` (as well as `optParam`/`autoParam`) so class output
+    /// parameter annotations never leak into auto-implicit or metavariable types
+    /// (`Init.Data.Iterators.Consumers.Monadic.Loop` -> `Init.Data.Slice.InternalLemmas`).
+    #[test]
+    fn arena_elab_consume_type_annotations_strips_out_param_and_semi_out_param() {
+        with_test_checker(|chk| {
+            let names = ElabNames::intern(&mut chk.st);
+            let t_nm = chk.st.mk_name_from_dotted("T");
+            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
+            let out_c = chk.st.mk_const(names.out_param, LevelsId::EMPTY);
+            let semi_c = chk.st.mk_const(names.semi_out_param, LevelsId::EMPTY);
+            let opt_c = chk.st.mk_const(names.opt_param, LevelsId::EMPTY);
+            let out_t = chk.st.mk_app(out_c, t_ty);
+            let semi_out_t = chk.st.mk_app(semi_c, out_t);
+            assert_eq!(unwrap_opt_or_auto_param(chk, &names, out_t), (t_ty, false));
+            assert_eq!(
+                unwrap_opt_or_auto_param(chk, &names, semi_out_t),
+                (t_ty, false)
+            );
+            let opt_out_t = chk.st.mk_apps(opt_c, &[out_t, t_ty]);
+            assert_eq!(
+                unwrap_opt_or_auto_param(chk, &names, opt_out_t),
+                (t_ty, true)
+            );
         });
     }
 }
