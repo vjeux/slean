@@ -227,6 +227,11 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `isIrreducible n`: whether `n`'s reducibility status is `@[irreducible]`.
     fn simp_is_irreducible(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
 
+    /// The simproc `n`, one the engine does not implement, run by Lean on `e` (`SimprocEntry.try`
+    /// with its extra arguments removed): its step, its effects left in Lean's state. `None`: the
+    /// term or the step cannot be handed over (the call declines).
+    fn simp_foreign_simproc(chk: &mut Checker<'_, Self>, n: NameId, e: ExprId) -> R<Option<Step>>;
+
     /// The `maxRecDepth` option.
     fn simp_max_rec_depth(chk: &mut Checker<'_, Self>) -> u64;
 
@@ -258,12 +263,14 @@ impl Res {
     }
 }
 
-/// `Simp.Step` from the default methods (`.done` comes from simprocs, and from `decide`, which
-/// the engine declines).
+/// `Simp.Step`: a pre or post step's answer (`.done` comes from simprocs and `simpUsingDecide`).
 #[derive(Clone, Copy, Debug)]
-enum Step {
+pub enum Step {
+    /// `.visit r`: `r`'s term simplified again.
     Visit(Res),
+    /// `.done r`
     Done(Res),
+    /// `.continue r?`: the next step on `r?`'s term.
     Continue(Option<Res>),
 }
 

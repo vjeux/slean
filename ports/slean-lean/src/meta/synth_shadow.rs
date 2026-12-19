@@ -840,7 +840,8 @@ pub(crate) fn native_main(
         return Ok(None);
     }
     let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
-    if custom {
+    // A resolution a closure the native simp runs asks for: the engine's session is in use.
+    if custom || simp_native::foreign::in_closure() {
         with_counts(|c| c.skipped += 1);
         return Ok(None);
     }

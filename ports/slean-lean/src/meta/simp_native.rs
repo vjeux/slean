@@ -13,6 +13,9 @@ use lean_types::lean::meta::tactic::simp::types::{
 use slean_meta_arena::discr::{Key, TrieSource, TrieView};
 use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm, ThmRef};
 
+#[path = "simp_foreign.rs"]
+pub(crate) mod foreign;
+
 /// Whether Meta's simp answers and the native engine's result is compared with it.
 pub(crate) fn shadow_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -60,6 +63,9 @@ fn registered_methods(methods: &Methods) -> Option<(lean_obj::LArray<Simprocs>, 
 
 /// The state a `Simp.main` call started from.
 pub(crate) struct Before {
+    /// The call's whole state (what the closures the engine hands terms to run from in the
+    /// shadow).
+    states: foreign::States,
     mctx: lean_types::lean::metavar_context::MetavarContext,
     ngen: lean_types::init::meta_types::NameGenerator,
     tiers: Box<meta_tiers::MetaTiers>,
@@ -75,6 +81,7 @@ impl Before {
     pub(crate) fn of(sm: &mut crate::simp::runtime::SimpM<'_>) -> Before {
         use crate::simp::runtime::SimpOps as _;
         use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+        let states = foreign::Reentry::of(sm).states();
         let m = sm.meta_m();
         let mctx = m.mctx();
         let ngen = m.inner().with_state(|s| s.ngen().clone());
@@ -95,6 +102,7 @@ impl Before {
             )
         });
         Before {
+            states,
             mctx,
             ngen,
             tiers,
@@ -135,6 +143,10 @@ pub(crate) struct SimpSeed {
     use_def_eq_attr: bool,
     /// This call's number ([`TreeMemo::call`]).
     call: u64,
+    /// The `SimpM` the call answers for, which the closures the engine hands terms to run in.
+    reentry: Option<std::rc::Rc<foreign::Reentry>>,
+    /// The `proc` of each simproc a candidate search found, by name.
+    procs: FxHashMap<NameId, Obj>,
 }
 
 /// A discrimination tree's decoded nodes and root lookups, kept in the session from call to call
@@ -720,6 +732,10 @@ impl SimpHost for MetaCtx {
             // `proc : Simproc ⊕ DSimproc`: `.inr` (tag 1) is a `DSimproc`.
             let dsimproc = entry.proc().as_obj().tag() == Some(1);
             let name = chk.ctx.name_id(&mut chk.st, &n);
+            seed(chk)
+                .procs
+                .entry(name)
+                .or_insert_with(|| entry.proc().as_obj().clone());
             out.push(slean_meta_arena::simp::simproc::SimprocCand {
                 name,
                 extra,
@@ -880,6 +896,14 @@ impl SimpHost for MetaCtx {
             crate::env::reducibility_attrs::get_reducibility_status_core(&chk.ctx.env, &name),
             lean_types::lean::reducibility_attrs::ReducibilityStatus::Irreducible
         )
+    }
+
+    fn simp_foreign_simproc(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        n: NameId,
+        e: ExprId,
+    ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+        foreign::simproc(chk, n, e)
     }
 
     fn simp_smart_unfolding(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) -> bool {
@@ -1067,6 +1091,9 @@ pub(crate) fn shadow(
     r: &SimpResult,
     obj_ns: u64,
 ) {
+    if foreign::in_closure() {
+        return;
+    }
     run(sm, e, before, Mode::Shadow(r, obj_ns));
 }
 
@@ -1097,6 +1124,10 @@ pub(crate) struct Promoted {
 /// The engine's answer to the `Simp.main` call `simp e` of `sm`, from the state as it is; `None`:
 /// Meta answers (the engine declined, or its result or effects cannot be written).
 pub(crate) fn promote(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr) -> Option<Box<Promoted>> {
+    // A call a closure the engine runs makes: the engine's session is in use.
+    if foreign::in_closure() {
+        return None;
+    }
     {
         use crate::simp::runtime::SimpOps as _;
         use lean_types::lean::meta::basic::ContextApi as _;
@@ -1169,6 +1200,7 @@ fn run(
     let methods = sm.methods().clone();
     let ctx: SimpContext = sm.simp_ctx().clone();
     let promoting = matches!(mode, Mode::Promote);
+    let reentry = std::rc::Rc::new(foreign::Reentry::of(sm));
     let skip = |why: &'static str| -> Option<Box<Promoted>> {
         if !promoting {
             skip(why);
@@ -1274,6 +1306,8 @@ fn run(
             c.set(c.get() + 1);
             c.get()
         }),
+        reentry: Some(reentry.clone()),
+        procs: FxHashMap::default(),
     }));
     let menv = mctx_new.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -1515,7 +1549,16 @@ fn run(
                     l.dec = Some(std::mem::replace(dec, Dec::new(lctx.clone())));
                 }
                 let t0 = std::time::Instant::now();
+                // The shadow's closures run from the state Meta's call started from.
+                let after = (!promoting).then(|| {
+                    let a = reentry.states();
+                    reentry.set_states(before.states.clone());
+                    a
+                });
                 let res = slean_meta_arena::simp::simp(chk, &mut s, id);
+                if let Some(a) = after {
+                    reentry.set_states(a);
+                }
                 let native_ns = t0.elapsed().as_nanos() as u64;
                 if let Some(d) = chk
                     .ctx
@@ -1568,6 +1611,22 @@ fn run(
                                     (Some(p), Some(q)) => up_to_mdata(chk, p, q),
                                     _ => false,
                                 });
+                        // A closure the engine handed a term to answers instantiated, where Meta's
+                        // keeps the metavariables it assigned (the same terms once instantiated).
+                        let same = same || {
+                            let a = slean_meta_arena::inst(chk, res.expr);
+                            let b = slean_meta_arena::inst(chk, rid);
+                            up_to_mdata(chk, a, b)
+                                && match (res.proof, pid) {
+                                    (None, None) => true,
+                                    (Some(p), Some(q)) => {
+                                        let p = slean_meta_arena::inst(chk, p);
+                                        let q = slean_meta_arena::inst(chk, q);
+                                        up_to_mdata(chk, p, q)
+                                    }
+                                    _ => false,
+                                }
+                        };
                         if same {
                             Out::Agree(native_ns)
                         } else {
