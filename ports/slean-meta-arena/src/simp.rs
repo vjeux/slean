@@ -1734,6 +1734,41 @@ fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
     Ok(Res::of(dsimp(chk, s, e)?))
 }
 
+/// `dependsOn e x` (Lean/MetavarContext.lean, on an instantiated `e`): `x` occurs in `e`, or in
+/// the local context of an unassigned metavariable of `e` (a "may dependency").
+fn depends_on<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
+    let Some(code) = crate::assign::lctx_code(chk, x) else {
+        return contextual::contains_fvar(chk, e, x);
+    };
+    let mut seen = rustc_hash::FxHashSet::default();
+    let mut todo = vec![e];
+    while let Some(y) = todo.pop() {
+        let d = chk.st.expr(y);
+        if (!d.has_fvar() && !d.has_mvar()) || !seen.insert(y) {
+            continue;
+        }
+        match chk.st.expr_view(y) {
+            ExprView::FVar(_) if y == x => return true,
+            ExprView::MVar(_) => {
+                if chk
+                    .ctx
+                    .mctx()
+                    .decl(y)
+                    .is_some_and(|m| m.lctx.contains(&code))
+                {
+                    return true;
+                }
+            }
+            ExprView::App(f, a) => todo.extend([f, a]),
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => todo.extend([t, b]),
+            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
+            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => todo.push(b),
+            _ => {}
+        }
+    }
+    false
+}
+
 /// `simpProj e`: `reduceProj?`; else, when the projection's type is free of the structure
 /// (`withLocalDeclD `s`, `dependsOn`), the structure simplified with the proof through
 /// `Eq.ndrec` at the motive `fun s => e = s.i` (`mkEqNDRec`); else `dsimp e`. The motive is
@@ -1755,10 +1790,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         let p = chk.st.mk_proj(sn, i, x);
         let pty = crate::infer::infer_type(chk, p)?;
         let pty = inst(chk, pty);
-        if chk.st.expr(pty).has_mvar() {
-            return decline("simp: dependsOn through a metavariable");
-        }
-        if contextual::contains_fvar(chk, pty, x) {
+        if depends_on(chk, pty, x) {
             return Ok(None);
         }
         let eq = mk_eq(chk, e, p)?;
@@ -2487,15 +2519,39 @@ fn fn_type_is_arrow<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<bool>
 }
 
 /// `project? c i` (Lean/Meta/WHNF.lean): field `i` of `c`'s `whnf` when it is a constructor
-/// application (a literal is declined).
+/// application, a literal first its constructor's (`projectCore?`'s `toCtorIfLit`).
 fn project<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: ExprId, i: u32) -> R<Option<ExprId>> {
     let w = chk.whnf(c)?;
-    if matches!(
-        chk.st.expr_view(w),
-        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_)
-    ) {
-        return decline("simp: a projection of a literal");
-    }
+    let w = match chk.st.expr_view(w) {
+        // `Nat.zero`, which has no field, or `Nat.succ (n - 1)`.
+        ExprView::NatSmall(_) | ExprView::NatBig(_) => {
+            let Some(n) = crate::simp_arith::raw_nat(chk, w) else {
+                return Ok(None);
+            };
+            if n == slean_term::BigUint::ZERO || i != 0 {
+                return Ok(None);
+            }
+            return Ok(Some(chk.st.mk_nat_lit(&(n - 1u32))));
+        }
+        // `whnf (String.ofList (toExpr s.toList))`
+        ExprView::Str(s) => {
+            let chars: Vec<char> = chk.st.str(s).chars().collect();
+            let ch = mk_const(chk, "Char", &[]);
+            let of_nat = mk_const(chk, "Char.ofNat", &[]);
+            let cons = mk_const(chk, "List.cons", &[LevelId::ZERO]);
+            let nil = mk_const(chk, "List.nil", &[LevelId::ZERO]);
+            let mut l = chk.st.mk_app(nil, ch);
+            for c in chars.into_iter().rev() {
+                let code = chk.st.mk_nat_small(u64::from(u32::from(c)));
+                let c = chk.st.mk_app(of_nat, code);
+                l = chk.st.mk_apps(cons, &[ch, c, l]);
+            }
+            let of_list = mk_const(chk, "String.ofList", &[]);
+            let s = chk.st.mk_app(of_list, l);
+            chk.whnf(s)?
+        }
+        _ => w,
+    };
     let (h, args) = spine(chk, w);
     let ExprView::Const(k, _) = chk.st.expr_view(h) else {
         return Ok(None);

@@ -229,7 +229,9 @@ fn lex_same_ctor<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) ->
             let iy = fvar_index(chk, y)?;
             Ok(ix < iy)
         }
-        (ExprView::MVar(_), ExprView::MVar(_)) => decline("simp: acLt of metavariables"),
+        // `Name.lt` of their ids: the engine names the metavariables it makes from Meta's
+        // generator, after the question's, in the order Meta makes them.
+        (ExprView::MVar(n), ExprView::MVar(m)) => Ok(name_cmp_lean(chk, n, m) == Ordering::Less),
         (ExprView::Sort(u), ExprView::Sort(v)) => level_norm_lt_aux(chk, u, 0, v, 0),
         (ExprView::Const(n, _), ExprView::Const(m, _)) => {
             Ok(name_cmp_lean(chk, n, m) == Ordering::Less)

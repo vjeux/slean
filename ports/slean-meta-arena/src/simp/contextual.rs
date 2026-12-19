@@ -158,8 +158,8 @@ fn keys_and_perm<C: SimpHost>(chk: &mut Checker<'_, C>, val: ExprId) -> R<(Vec<K
 
 /// `mkPath lhs (noIndexAtArgs := true)` (at reducible transparency, `mkPathAux`): each term of
 /// the work list keyed (`pushArgs`: `reduceDT`, the head's key; the root's with `root := true`),
-/// a star for each of its arguments (`pushWildcards`), and for a projection its structure keyed
-/// next (no-indexed, a star, when the structure is a class: an instance).
+/// a star for each of its arguments (`pushWildcards`), for a projection its structure keyed next
+/// (no-indexed, a star, when the structure is a class: an instance), and for an arrow its domain.
 fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
     // The work list: a term, whether it is the root, whether it is no-indexed.
     let mut todo = vec![(lhs, true, false)];
@@ -176,6 +176,18 @@ fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
         let e = crate::discr::reduce_dt(chk, x, root)?;
         let (f, args) = spine(chk, e);
         let nargs = args.len() as u32;
+        // Below the root, a constant's application that is a numeral is its literal, and an
+        // offset a star (`toNatLit?`, `shouldAddAsStar`).
+        if !root && let ExprView::Const(c, _) = chk.st.expr_view(f) {
+            if let Some(v) = crate::discr::to_nat_lit(chk, e) {
+                keys.push(Key::Lit(LitKey::Nat(v)));
+                continue;
+            }
+            if crate::discr::should_add_as_star(chk, c, e)? {
+                keys.push(Key::Star);
+                continue;
+            }
+        }
         let key = match chk.st.expr_view(f) {
             ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
             ExprView::NatBig(n) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
@@ -195,7 +207,11 @@ fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
                 todo.push((a, false, C::is_class(chk, s)));
                 Key::Proj(s, i, nargs)
             }
-            ExprView::Pi(..) => return decline("simp: a contextual hypothesis about an arrow"),
+            // `.arrow`, its domain keyed next.
+            ExprView::Pi(_, d, _, _) => {
+                todo.push((d, false, false));
+                Key::Arrow
+            }
             _ => Key::Other,
         };
         // A literal's key has no arguments; the others' arguments are stars.

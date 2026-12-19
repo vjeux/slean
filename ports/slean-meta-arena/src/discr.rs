@@ -283,7 +283,7 @@ fn is_numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
 }
 
 /// `toNatLit? e`.
-fn to_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
+pub(crate) fn to_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
     if !is_numeral(chk, e) {
         return None;
     }
@@ -306,6 +306,30 @@ fn to_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUin
         }
     }
     go(chk, e)
+}
+
+/// `shouldAddAsStar fName e` (`isOffset`, Lean/Meta/DiscrTree/Main.lean) of `e`, an application of
+/// the constant `c`: `Nat.add _ k`, `Add.add Nat _ _ k` or `HAdd.hAdd _ Nat _ _ k` with `isNumeral
+/// k` (`Nat` after `whnf`), or `Nat.succ _`.
+pub(crate) fn should_add_as_star<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    c: NameId,
+    e: ExprId,
+) -> R<bool> {
+    let (_, args) = spine(chk, e);
+    let is_nat = |chk: &mut Checker<'_, C>, t: ExprId| -> R<bool> {
+        let w = chk.whnf(t)?;
+        Ok(matches!(chk.st.expr_view(w), ExprView::Const(n, _) if is_name(chk, n, "Nat")))
+    };
+    Ok(if args.len() == 2 && is_name(chk, c, "Nat.add") {
+        is_numeral(chk, args[1])
+    } else if args.len() == 4 && is_name(chk, c, "Add.add") {
+        is_nat(chk, args[0])? && is_numeral(chk, args[3])
+    } else if args.len() == 6 && is_name(chk, c, "HAdd.hAdd") {
+        is_nat(chk, args[1])? && is_numeral(chk, args[5])
+    } else {
+        args.len() == 1 && is_name(chk, c, N_NAT_SUCC)
+    })
 }
 
 /// `isBadKey fn`.
