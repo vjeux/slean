@@ -111,7 +111,8 @@ pub struct SimpThm {
     pub backward_rfl: bool,
     /// `origin`
     pub origin: OriginRef,
-    /// A local hypothesis's theorem: its `proof` (`thm` is then the engine's index).
+    /// The `proof` of a theorem made outside the context's sets (a local hypothesis's, a
+    /// matcher's equation theorem): `thm` is then not the host's handle.
     pub proof: Option<ExprId>,
 }
 
@@ -199,6 +200,13 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
 
     /// `recordSimpTheorem (.fvar x)` for a `let` variable of the question's the call unfolds.
     fn simp_record_fvar(chk: &mut Checker<'_, Self>, x: ExprId);
+
+    /// `(← Match.getEquationsFor n).eqnNames` when the environment has them (the splitter
+    /// realized on this branch), each as `simpMatchCore` makes its theorem: `.decl eqn`, the
+    /// constant as its proof, `rfl`/`backwardRfl` by `isRflTheorem`/`isBackwardRflTheorem`.
+    /// `None`: `getEquationsFor` would make them (an environment change), or those read no
+    /// `[defeq]` attribute (`backward.dsimp.useDefEqAttr` off).
+    fn simp_match_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> Option<Vec<SimpThm>>;
 
     /// The question's declaration index (`LocalDecl.index`) of the foreign free variable `x`.
     fn simp_fvar_index(chk: &mut Checker<'_, Self>, x: slean_term::FVarId) -> Option<u64>;
@@ -1512,12 +1520,91 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
                 ..r
             })
         }
-        ExprView::Proj(..) => decline("simp: projection"),
+        ExprView::Proj(..) => simp_proj(chk, s, e),
         ExprView::Lam(..) => simp_lambda(chk, s, e),
         ExprView::Pi(..) => simp_forall(chk, s, e),
         ExprView::Let(..) => decline("simp: let"),
         ExprView::BVar(_) => decline("simp: loose bound variable"),
     }
+}
+
+/// `simpProj e`: `reduceProj?`; else, when the projection's type is free of the structure
+/// (`withLocalDeclD `s`, `dependsOn`), the structure simplified with the proof through
+/// `Eq.ndrec` at the motive `fun s => e = s.i` (`mkEqNDRec`); else `dsimp e`. The motive is
+/// type correct there (`isTypeCorrect`): both sides have the field's type, which mentions no
+/// structure.
+fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    let ExprView::Proj(sn, i, st) = chk.st.expr_view(e) else {
+        unreachable!("a projection")
+    };
+    let meta_cfg = s.meta_cfg;
+    if let Some(r) = with_cfg(chk, meta_cfg, |chk| reduce_proj(chk, e))? {
+        return Ok(Res::of(r));
+    }
+    let sty = crate::infer::infer_type(chk, st)?;
+    let open = chk.ctx.mctx().open_locals.len();
+    let motive = (|| {
+        let n = name(chk, "s");
+        let x = open_binder(chk, s, n, sty, slean_term::BinderInfo::Default)?;
+        let p = chk.st.mk_proj(sn, i, x);
+        let pty = crate::infer::infer_type(chk, p)?;
+        let pty = inst(chk, pty);
+        if chk.st.expr(pty).has_mvar() {
+            return decline("simp: dependsOn through a metavariable");
+        }
+        if contextual::contains_fvar(chk, pty, x) {
+            return Ok(None);
+        }
+        // `mkEq e p`
+        let ety = crate::infer::infer_type(chk, e)?;
+        let u = get_level(chk, ety)?;
+        let eq = mk_const(chk, "Eq", &[u]);
+        let eq = chk.st.mk_apps(eq, &[ety, e, p]);
+        crate::synth::mk_lambda_fvars(chk, &[x], eq, false).map(Some)
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    let Some(motive) = motive? else {
+        return Ok(Res::of(dsimp(chk, s, e)?));
+    };
+    let r = simp(chk, s, st)?;
+    // `e.updateProj! r.expr`
+    let e_new = if r.expr == st {
+        e
+    } else {
+        chk.st.mk_proj(sn, i, r.expr)
+    };
+    let Some(h) = r.proof else {
+        return Ok(Res::of(e_new));
+    };
+    // `mkEqNDRec motive (← mkEqRefl e) h`
+    let h1 = mk_eq_refl(chk, e)?;
+    if is_app_of(chk, h, "Eq.refl") {
+        return Ok(Res {
+            expr: e_new,
+            proof: Some(h1),
+            cache: true,
+        });
+    }
+    // `infer`: `inferType` then `whnfD`.
+    let hty = infer_whnf_d(chk, h)?;
+    let Some((alpha, a, b)) = eq_q(chk, hty) else {
+        return decline("simp: mkEqNDRec of a proof that is not an equation");
+    };
+    let u2 = get_level(chk, alpha)?;
+    let mty = infer_whnf_d(chk, motive)?;
+    let ExprView::Pi(_, _, mb, _) = chk.st.expr_view(mty) else {
+        return decline("simp: mkEqNDRec's motive");
+    };
+    let ExprView::Sort(u1) = chk.st.expr_view(mb) else {
+        return decline("simp: mkEqNDRec's motive");
+    };
+    let ndrec = mk_const(chk, "Eq.ndrec", &[u1, u2]);
+    let proof = chk.st.mk_apps(ndrec, &[alpha, a, motive, h1, b, h]);
+    Ok(Res {
+        expr: e_new,
+        proof: Some(proof),
+        cache: true,
+    })
 }
 
 /// `reduceFVar cfg thms e`
@@ -2513,8 +2600,9 @@ fn mk_congr_meta<C: SimpHost>(chk: &mut Checker<'_, C>, h1: ExprId, h2: ExprId) 
 }
 
 /// `simpMatch e` (Rewrite.lean): with `iota`, `reduceRecMatcher?` at the meta configuration,
-/// then a matcher's discriminants (`simpMatchDiscrs?`); its equation theorems (`simpMatchCore`,
-/// whose `Match.getEquationsFor` may make them) are declined.
+/// then a matcher's discriminants (`simpMatchDiscrs?`), then its equation theorems
+/// (`simpMatchCore`) when the environment has them (`Match.getEquationsFor` would make them
+/// otherwise: declined).
 fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Option<Step>> {
     if !s.cfg.iota {
         return Ok(None);
@@ -2543,7 +2631,20 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     {
         return Ok(Some(Step::Visit(r)));
     }
-    decline("simp: simpMatch's equation theorems")
+    // `simpMatchCore`: each equation theorem by `withReducible <| tryTheorem? e thm`.
+    let Some(eqns) = C::simp_match_eqns(chk, c) else {
+        return decline("simp: simpMatch's equation theorems");
+    };
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = Transparency::Reducible;
+    for thm in eqns {
+        if let Some(r) = with_cfg(chk, cfg, |chk| {
+            try_theorem_with_extra_args(chk, s, e, &thm, 0)
+        })? {
+            return Ok(Some(Step::Visit(r)));
+        }
+    }
+    Ok(None)
 }
 
 /// `simpMatchDiscrs? info e`: the discriminants simplified (`simp` where no later argument
@@ -2720,11 +2821,10 @@ fn rewrite<C: SimpHost>(
 
 /// `SimpTheorem.getValue`
 fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> {
-    // A local hypothesis's theorem: no universe parameters.
-    if let Some(p) = thm.proof {
-        return Ok(p);
-    }
-    let proof = C::simp_thm_proof(chk, thm.thm)?;
+    let proof = match thm.proof {
+        Some(p) => p,
+        None => C::simp_thm_proof(chk, thm.thm)?,
+    };
     if let ExprView::Const(c, ls) = chk.st.expr_view(proof)
         && thm.level_params.is_empty()
     {

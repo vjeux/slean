@@ -127,6 +127,8 @@ pub(crate) struct SimpSeed {
     skip_assigned_instances: bool,
     /// `backward.defeqAttrib.useBackward`
     use_backward_defeq: bool,
+    /// `backward.dsimp.useDefEqAttr`: `isRflTheorem` reads the `[defeq]` attributes.
+    use_def_eq_attr: bool,
     /// The trees' decoded nodes, by tree and side.
     memos: FxHashMap<(usize, bool), TreeMemo>,
 }
@@ -679,6 +681,76 @@ impl SimpHost for MetaCtx {
         seed(chk).used.push(o);
     }
 
+    fn simp_match_eqns(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        n: NameId,
+    ) -> Option<Vec<SimpThm>> {
+        use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
+        use lean_types::lean::meta::r#match::match_eqs_ext::{
+            MatchEqns, MatchEqnsApi as _, MatchEqnsExtState, MatchEqnsExtStateApi as _,
+        };
+        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+        if !seed(chk).use_def_eq_attr {
+            return None;
+        }
+        let name = chk.ctx.name_obj(&chk.st, n);
+        let env = chk.ctx.env.clone();
+        let base = crate::core::modifiers::mk_private_name(&env, name.clone());
+        let splitter = Name::str(base, lean_obj::LString::new("splitter"));
+        if !crate::env::environment::contains_on_branch(&env, &splitter) {
+            return None;
+        }
+        let ext = crate::lean_globals::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
+        let inst = crate::lean_globals::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE
+            .get();
+        let mode = AsyncMode::r#async(AsyncBranch::AsyncEnv);
+        let st: MatchEqnsExtState = crate::core::rt::compat::env_ext_get_state_unsafe(
+            inst,
+            ext,
+            env.clone(),
+            &mode,
+            splitter,
+            false,
+        );
+        let map: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, MatchEqns> =
+            Value::from_obj(st.map().clone());
+        let found = crate::data::data::persistent_hash_map::find_q(
+            slean_init::lean_globals::init::prelude::INST_B_EQ
+                .get()
+                .clone(),
+            slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+                .get()
+                .clone(),
+            &map,
+            name,
+        );
+        let eqns = found.get()?.clone();
+        let mut out = Vec::new();
+        for eqn in eqns.eqn_names().iter() {
+            let defeq = |attr| crate::env::attributes::has_tag(attr, env.clone(), eqn.clone());
+            let rfl = defeq(crate::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR.get());
+            let backward_rfl =
+                rfl || defeq(crate::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR.get());
+            let origin = Origin::decl(eqn.clone(), true, false);
+            let o = origin_ref(seed(chk), &origin);
+            let c = chk.ctx.name_id(&mut chk.st, eqn);
+            let ls = chk.st.intern_levels(&[]);
+            let proof = chk.st.mk_const(c, ls);
+            out.push(SimpThm {
+                thm: ThmRef(u32::MAX),
+                level_params: Vec::new(),
+                // `eval_prio default`
+                priority: 1000,
+                perm: false,
+                rfl,
+                backward_rfl,
+                origin: OriginRef(o),
+                proof: Some(proof),
+            });
+        }
+        Some(out)
+    }
+
     fn simp_record_fvar(chk: &mut slean_meta_arena::Checker<'_, Self>, x: ExprId) {
         use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
         let slean_term::ExprView::FVar(FVarId(i)) = chk.st.expr_view(x) else {
@@ -1063,6 +1135,12 @@ fn run(
         let opt = crate::lean_globals::lean::def_eq_attrib::USE_BACKWARD.get();
         crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
     };
+    let use_def_eq_attr = {
+        use lean_types::lean::data::options::OptionApi as _;
+        let opt =
+            crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
+        crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
+    };
     let kenv = m.inner().with_state(|s| {
         let base = s
             .env()
@@ -1103,6 +1181,7 @@ fn run(
         max_rec_depth,
         skip_assigned_instances,
         use_backward_defeq,
+        use_def_eq_attr,
         memos: FxHashMap::default(),
     }));
     let menv = mctx_new.env.clone();
