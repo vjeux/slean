@@ -2324,7 +2324,7 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
 fn try_synth_instance<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
-    scope: Option<&std::rc::Rc<FxHashSet<u32>>>,
+    scope: Option<&crate::ScopeSet>,
     inc_pending: bool,
 ) -> R<Option<Option<ExprId>>> {
     let mut cfg = synth_instance_config(chk.ctx.config());

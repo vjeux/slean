@@ -1045,11 +1045,7 @@ pub(crate) fn native_main(
                 let mut user_names = FxHashMap::default();
                 for i in std::mem::take(&mut dec.mvars) {
                     let (mlctx, mscope) = dec.lctx_scope(&mut chk.st, &i.lctx);
-                    if let Some(d) = crate::meta::meta_basic::mctx_find_decl(&before, &i.id) {
-                        use lean_types::lean::metavar_context::MetavarDeclApi as _;
-                        let un = chk.ctx.name_id(&mut chk.st, d.user_name());
-                        user_names.insert(i.term, un);
-                    }
+                    user_names.insert(i.term, i.user_name);
                     mdecls.push(slean_meta_arena::MVarDecl {
                         term: i.term,
                         ty: i.ty,

@@ -653,6 +653,35 @@ impl Drop for LazyMemo {
     }
 }
 
+/// Lazy membership set for a metavariable's local context (`MVarDecl.scope`):
+/// small contexts (`<= 24` locals) scan `lctx` inline with zero heap allocation;
+/// larger contexts share a `OnceCell<FxHashSet<u32>>` materialized only if `contains` is called.
+#[derive(Clone, Debug)]
+pub struct ScopeSet {
+    lctx: std::rc::Rc<[u32]>,
+    set: Option<std::rc::Rc<std::cell::OnceCell<FxHashSet<u32>>>>,
+}
+
+impl ScopeSet {
+    /// Creates a lazy `ScopeSet` for `lctx` without building any hash set up front.
+    #[inline]
+    pub fn new(lctx: std::rc::Rc<[u32]>) -> Self {
+        let set = (lctx.len() > 24).then(|| std::rc::Rc::new(std::cell::OnceCell::new()));
+        Self { lctx, set }
+    }
+
+    /// Whether `k` is in this local context.
+    #[inline]
+    pub fn contains(&self, k: &u32) -> bool {
+        match &self.set {
+            None => self.lctx.contains(k),
+            Some(cell) => cell
+                .get_or_init(|| self.lctx.iter().copied().collect())
+                .contains(k),
+        }
+    }
+}
+
 /// An unassigned expression metavariable of a question.
 #[derive(Clone, Debug)]
 pub struct MVarDecl {
@@ -664,9 +693,8 @@ pub struct MVarDecl {
     /// `isSubPrefixOf` compares), by code: a foreign variable's index (without
     /// [`FOREIGN_FVAR`]), a variable of the checker's with [`LOCAL_FVAR`].
     pub lctx: std::rc::Rc<[u32]>,
-    /// The same as a set: the ones a value may mention (shared by the metavariables of one local
-    /// context).
-    pub scope: std::rc::Rc<FxHashSet<u32>>,
+    /// Lazy membership set for `lctx` (materialized on demand for contexts with >24 locals).
+    pub scope: ScopeSet,
     /// Its kind.
     pub kind: MVarKind,
     /// Its depth (`MetavarDecl.depth`): read-only unless the context's ([`MCtx::depth`]).
@@ -779,7 +807,7 @@ pub struct MCtx {
     current: std::cell::RefCell<Option<(Vec<u32>, std::rc::Rc<[u32]>)>>,
     /// The scope sets of the engine's metavariables' local contexts, by list (the same list
     /// object, the same set).
-    scopes: Vec<(std::rc::Rc<[u32]>, std::rc::Rc<FxHashSet<u32>>)>,
+    scopes: Vec<(std::rc::Rc<[u32]>, ScopeSet)>,
     instance_typed: FxHashSet<ExprId>,
     /// The engine's instance-typed marks, in order ([`MCtx::rollback`] undoes a suffix, as
     /// `checkpointDefEq` restores `instanceTypedMVars` with the rest of the context).
@@ -1218,8 +1246,9 @@ impl MCtx {
         l
     }
 
-    /// The scope set of the local context `lctx` (made once per list object).
-    fn scope_of(&mut self, lctx: &std::rc::Rc<[u32]>) -> std::rc::Rc<FxHashSet<u32>> {
+    /// The lazy scope set of the local context `lctx` (made once per list object, zero hash-set
+    /// allocation unless `contains` is queried on a >24-local context).
+    fn scope_of(&mut self, lctx: &std::rc::Rc<[u32]>) -> ScopeSet {
         if let Some((_, s)) = self
             .scopes
             .iter()
@@ -1227,7 +1256,7 @@ impl MCtx {
         {
             return s.clone();
         }
-        let s = std::rc::Rc::new(lctx.iter().copied().collect::<FxHashSet<u32>>());
+        let s = ScopeSet::new(lctx.clone());
         if self.scopes.len() >= 8 {
             self.scopes.remove(0);
         }

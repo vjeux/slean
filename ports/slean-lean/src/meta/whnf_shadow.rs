@@ -1368,15 +1368,39 @@ fn lctx_has_let_between(
     })
 }
 
-/// The declarations of `lctx` in order (`None` for erased ones).
+/// The declarations of `lctx` in order (`None` for erased ones), walked directly over the
+/// `PersistentArray` tree in a single O(n) pass.
 fn lctx_decls(
     lctx: &lean_types::lean::local_context::LocalContext,
 ) -> Vec<Option<lean_types::lean::local_context::LocalDecl>> {
-    use slean_rt::containers::PersistentArrayExt;
+    use lean_types::lean::data::persistent_array::{
+        PersistentArrayApi as _, PersistentArrayNode, PersistentArrayNodeView,
+    };
+    fn walk_node(
+        node: &PersistentArrayNode<lean_types::Option<lean_types::lean::local_context::LocalDecl>>,
+        out: &mut Vec<Option<lean_types::lean::local_context::LocalDecl>>,
+    ) {
+        match node.view() {
+            PersistentArrayNodeView::Node { cs } => {
+                for c in cs.iter() {
+                    walk_node(c, out);
+                }
+            }
+            PersistentArrayNodeView::Leaf { vs } => {
+                for v in vs.iter() {
+                    out.push(v.get().cloned());
+                }
+            }
+            PersistentArrayNodeView::_Phantom(..) => unreachable!(),
+        }
+    }
     let ds = lctx.decls();
-    (0..PersistentArrayExt::size(ds))
-        .map(|i| PersistentArrayExt::get(ds, i).and_then(|d| d.get().cloned()))
-        .collect()
+    let mut out = Vec::with_capacity(ds.size().to_u64().unwrap_or(0) as usize);
+    walk_node(ds.root(), &mut out);
+    for v in ds.tail().iter() {
+        out.push(v.get().cloned());
+    }
+    out
 }
 
 /// Meta's `ProjReductionKind`: `no`, `yes` (`whnfCore`), `yesWithDelta` (`whnf`),
@@ -6767,10 +6791,14 @@ struct Dec {
     /// The decoded metavariables (universe metavariables) by name: their ids in Meta.
     mvar_ids: FxHashMap<NameId, lean_types::lean::expr::MVarId>,
     lmvar_ids: FxHashMap<NameId, lean_types::lean::level::LevelMVarId>,
-    /// Local contexts (by address): their free variables in order.
-    lctx_lists: FxHashMap<usize, (Obj, std::rc::Rc<[u32]>)>,
-    /// The same as sets ([`slean_meta_arena::MVarDecl::scope`]), by the lists' addresses.
-    lctx_scopes: FxHashMap<usize, std::rc::Rc<slean_meta_arena::FxHashSet<u32>>>,
+    /// Local contexts (by address): their free variables in order and lazy scope set.
+    lctx_lists: FxHashMap<usize, (Obj, std::rc::Rc<[u32]>, slean_meta_arena::ScopeSet)>,
+    /// Memoized `PersistentArrayNode` subtrees of `LocalContext.decls` (by node address): turns
+    /// sequential `do`-block `LocalContext` extensions from O(n) per statement into O(log_32 n).
+    lctx_nodes: FxHashMap<usize, (Obj, std::rc::Rc<[u32]>)>,
+    /// Memoized `LocalDecl` object address -> decoded fvar ordinal (avoids `fvar_ordinal` +
+    /// `outside_decls` work on unchanged `tail` elements across `do`-block statements).
+    decl_ordinals: FxHashMap<usize, (Obj, u32)>,
     /// The objects decoded, kept alive: the records above are by address.
     roots: Vec<Obj>,
     /// Universe parameters replaced while decoding (a definition's value at its levels).
@@ -6833,9 +6861,9 @@ struct Dec {
     e_assign_empty: (Option<Obj>, bool),
     inst_typed_empty: (Option<Obj>, bool),
     /// Decoded `MetavarDecl` fields keyed by the immutable Lean `MetavarDecl` object address
-    /// (kept alive in the entry): avoids repeated `lctx_list`, `expr(d.type)`, and `Nat::to_u64`
-    /// across questions even when `mctx.decls()` adds new metavariables.
-    decoded_mvar_decls: FxHashMap<usize, (Obj, ExprId, u8, u32, u32)>,
+    /// (kept alive in the entry): avoids repeated `lctx_list`, `expr(d.type)`, `name(d.user_name)`,
+    /// and `Nat::to_u64` across questions even when `mctx.decls()` adds new metavariables.
+    decoded_mvar_decls: FxHashMap<usize, (Obj, ExprId, NameId, u8, u32, u32)>,
     /// Skip eager `fvar_closure` inside [`Dec::collect`] (`MetaCtx::foreign_local_decl` decodes
     /// demanded free variables lazily on demand).
     pub(super) lazy_fvars: bool,
@@ -7004,6 +7032,7 @@ struct FVarClosure {
 struct MVarInfo {
     term: ExprId,
     ty: ExprId,
+    user_name: NameId,
     lctx: lean_types::lean::local_context::LocalContext,
     id: lean_types::lean::expr::MVarId,
     /// `MetavarKind` (0 natural, 1 synthetic, 2 syntheticOpaque), `depth`, `numScopeArgs`,
@@ -7040,7 +7069,8 @@ impl Dec {
             mvar_ids: FxHashMap::default(),
             lmvar_ids: FxHashMap::default(),
             lctx_lists: FxHashMap::default(),
-            lctx_scopes: FxHashMap::default(),
+            lctx_nodes: FxHashMap::default(),
+            decl_ordinals: FxHashMap::default(),
             roots: Vec::new(),
             lsubst: Vec::new(),
             mctx: None,
@@ -7500,27 +7530,29 @@ impl Dec {
         use lean_types::lean::metavar_context::MetavarContextApi as _;
         use lean_types::lean::metavar_context::MetavarDeclApi as _;
         let d_addr = d.as_obj().addr();
-        let (ty, kind, depth, num_scope_args) =
-            if let Some(&(_, ty, kind, depth, nsa)) = self.decoded_mvar_decls.get(&d_addr) {
-                (ty, kind, depth, nsa)
+        let (ty, user_name, kind, depth, num_scope_args) =
+            if let Some(&(_, ty, un, kind, depth, nsa)) = self.decoded_mvar_decls.get(&d_addr) {
+                (ty, un, kind, depth, nsa)
             } else {
                 // Register free variables in `d.lctx()` once per distinct `MetavarDecl` object.
                 if !d.lctx().as_obj().ptr_eq(self.lctx.as_obj()) {
                     let _ = self.lctx_list(st, d.lctx());
                 }
                 let ty = self.expr(st, d.r#type().as_obj())?;
+                let un = self.name(st, d.user_name().as_obj());
                 let kind = d.kind() as u8;
                 let depth = d.depth().to_u64().unwrap_or(0) as u32;
                 let nsa = d.num_scope_args().to_u64().unwrap_or(0) as u32;
                 self.decoded_mvar_decls
-                    .insert(d_addr, (d.as_obj().clone(), ty, kind, depth, nsa));
-                (ty, kind, depth, nsa)
+                    .insert(d_addr, (d.as_obj().clone(), ty, un, kind, depth, nsa));
+                (ty, un, kind, depth, nsa)
             };
         stack.push(ty);
         let instance_typed = !self.inst_typed_empty.1 && mctx.instance_typed_m_vars().contains(&id);
         self.mvars.push(MVarInfo {
             term: e,
             ty,
+            user_name,
             lctx: d.lctx().clone(),
             id: id.clone(),
             kind,
@@ -7604,54 +7636,117 @@ impl Dec {
         self.level_stack = stack;
     }
 
-    /// The free variables of the local context `lctx` in order (numbered as decoded ones).
+    /// Decodes one `LocalDecl` to its fvar ordinal and registers it in `outside_decls` once per
+    /// immutable `LocalDecl` object address.
+    #[inline]
+    fn decl_ordinal(
+        &mut self,
+        st: &mut Local<'_>,
+        d: &lean_types::lean::local_context::LocalDecl,
+    ) -> u32 {
+        let addr = d.as_obj().addr();
+        if let Some(&(_, k)) = self.decl_ordinals.get(&addr) {
+            return k;
+        }
+        let k = match d.view() {
+            LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                self.fvar_ordinal(st, fvar_id.as_obj())
+            }
+            LocalDeclView::_Phantom(..) => unreachable!(),
+        };
+        let ds = self.outside_decls.entry(k).or_default();
+        if ds.len() < OUTSIDE_DECLS_MAX && !ds.iter().any(|x| x.ptr_eq(d.as_obj())) {
+            ds.push(d.as_obj().clone());
+        }
+        self.decl_ordinals.insert(addr, (d.as_obj().clone(), k));
+        k
+    }
+
+    /// Memoized ordinal list of an immutable `PersistentArrayNode<Option<LocalDecl>>`.
+    fn lctx_node_ordinals(
+        &mut self,
+        st: &mut Local<'_>,
+        node: &lean_types::lean::data::persistent_array::PersistentArrayNode<
+            lean_types::Option<lean_types::lean::local_context::LocalDecl>,
+        >,
+    ) -> std::rc::Rc<[u32]> {
+        use lean_types::lean::data::persistent_array::PersistentArrayNodeView;
+        let addr = node.as_obj().addr();
+        if let Some((_, l)) = self.lctx_nodes.get(&addr) {
+            return l.clone();
+        }
+        let mut out = Vec::new();
+        match node.view() {
+            PersistentArrayNodeView::Node { cs } => {
+                for c in cs.iter() {
+                    let sub = self.lctx_node_ordinals(st, c);
+                    out.extend_from_slice(&sub);
+                }
+            }
+            PersistentArrayNodeView::Leaf { vs } => {
+                out.reserve(vs.len());
+                for v in vs.iter() {
+                    if let Some(d) = v.get() {
+                        out.push(self.decl_ordinal(st, d));
+                    }
+                }
+            }
+            PersistentArrayNodeView::_Phantom(..) => unreachable!(),
+        }
+        let rc: std::rc::Rc<[u32]> = out.into();
+        self.lctx_nodes
+            .insert(addr, (node.as_obj().clone(), rc.clone()));
+        rc
+    }
+
+    /// The free variables of the local context `lctx` in order (numbered as decoded ones), using
+    /// structural `PersistentArrayNode` sharing so sequential `do`-block extensions are O(log_32 n).
     fn lctx_list(
         &mut self,
         st: &mut Local<'_>,
         lctx: &lean_types::lean::local_context::LocalContext,
     ) -> std::rc::Rc<[u32]> {
-        if let Some((_, l)) = self.lctx_lists.get(&lctx.as_obj().addr()) {
+        if let Some((_, l, _)) = self.lctx_lists.get(&lctx.as_obj().addr()) {
             return l.clone();
         }
-        let l: std::rc::Rc<[u32]> = lctx_decls(lctx)
-            .into_iter()
-            .flatten()
-            .map(|d| {
-                let k = match d.view() {
-                    LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                        self.fvar_ordinal(st, fvar_id.as_obj())
-                    }
-                    LocalDeclView::_Phantom(..) => unreachable!(),
-                };
-                let ds = self.outside_decls.entry(k).or_default();
-                if ds.len() < OUTSIDE_DECLS_MAX && !ds.iter().any(|x| x.ptr_eq(d.as_obj())) {
-                    ds.push(d.as_obj().clone());
+        use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
+        let ds = lctx.decls();
+        let root_ords = self.lctx_node_ordinals(st, ds.root());
+        let tail = ds.tail();
+        let l: std::rc::Rc<[u32]> = if tail.is_empty() {
+            root_ords
+        } else {
+            let mut out = Vec::with_capacity(root_ords.len() + tail.len());
+            out.extend_from_slice(&root_ords);
+            for v in tail.iter() {
+                if let Some(d) = v.get() {
+                    out.push(self.decl_ordinal(st, d));
                 }
-                k
-            })
-            .collect();
-        self.lctx_lists
-            .insert(lctx.as_obj().addr(), (lctx.as_obj().clone(), l.clone()));
+            }
+            out.into()
+        };
+        let scope = slean_meta_arena::ScopeSet::new(l.clone());
+        self.lctx_lists.insert(
+            lctx.as_obj().addr(),
+            (lctx.as_obj().clone(), l.clone(), scope),
+        );
         l
     }
 
-    /// [`Dec::lctx_list`] and the same as a set, made once per local context.
+    /// [`Dec::lctx_list`] and its lazy [`ScopeSet`], made once per local context with zero eager
+    /// hash-set allocation.
     pub(crate) fn lctx_scope(
         &mut self,
         st: &mut Local<'_>,
         lctx: &lean_types::lean::local_context::LocalContext,
-    ) -> (
-        std::rc::Rc<[u32]>,
-        std::rc::Rc<slean_meta_arena::FxHashSet<u32>>,
-    ) {
-        let l = self.lctx_list(st, lctx);
-        let key = l.as_ptr() as usize;
-        let s = self
-            .lctx_scopes
-            .entry(key)
-            .or_insert_with(|| std::rc::Rc::new(l.iter().copied().collect()))
-            .clone();
-        (l, s)
+    ) -> (std::rc::Rc<[u32]>, slean_meta_arena::ScopeSet) {
+        let addr = lctx.as_obj().addr();
+        if let Some((_, l, s)) = self.lctx_lists.get(&addr) {
+            return (l.clone(), s.clone());
+        }
+        let _ = self.lctx_list(st, lctx);
+        let (_, l, s) = self.lctx_lists.get(&addr).expect("just inserted");
+        (l.clone(), s.clone())
     }
 
     /// [`Dec::name`] of a name no decoded term holds: the object is kept, so that its address
