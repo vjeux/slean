@@ -482,6 +482,12 @@ impl<T> std::ops::IndexMut<usize> for Lazy<T> {
 thread_local! {
     /// The packs this thread opened and keeps, by content id ([`PackMat::open`]).
     static OPEN: std::cell::RefCell<HashMap<[u8; 32], Rc<PackMat>>> = Default::default();
+    /// The same packs by the path they were opened at, with that file's identity ([`file_identity`]):
+    /// an import asks for one package pack once per module part, and a look at the file's metadata
+    /// answers it, where reading the pack's header (its content id) opened the file each time
+    /// (`lake build` of a file importing Mathlib: 202,000 opens of the CDN pack, 21.5 s of 33).
+    static OPEN_AT: std::cell::RefCell<HashMap<PathBuf, (FileIdentity, Rc<PackMat>)>> =
+        Default::default();
     /// The packs this thread builds deferred entries from ([`deferred_entries`]), by content id.
     static DEFERRED_OPEN: std::cell::RefCell<HashMap<[u8; 32], Rc<PackMat>>> = Default::default();
 }
@@ -522,9 +528,9 @@ fn mapping(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
 
 /// What tells a file replaced since it was mapped: its device, inode, size and modification time
 /// on Unix, its size and modification time elsewhere.
-type FileIdentity = (u64, u64, u64, Option<std::time::SystemTime>);
+pub(crate) type FileIdentity = (u64, u64, u64, Option<std::time::SystemTime>);
 
-fn file_identity(meta: &std::fs::Metadata) -> FileIdentity {
+pub(crate) fn file_identity(meta: &std::fs::Metadata) -> FileIdentity {
     #[cfg(unix)]
     let (dev, ino) = {
         use std::os::unix::fs::MetadataExt as _;
@@ -547,14 +553,31 @@ impl PackMat {
     /// The pack at `path`, opened once a thread and kept (a package pack: its modules share the
     /// rows they reach; an import runs on one thread).
     pub fn open(path: &Path) -> Result<Rc<PackMat>, IoError> {
+        let identity = file_identity(&std::fs::metadata(path).map_err(|e| fail(path, &e))?);
+        let at = OPEN_AT.with(|o| {
+            o.borrow()
+                .get(path)
+                .filter(|(held, _)| *held == identity)
+                .map(|(_, p)| p.clone())
+        });
+        if let Some(p) = at {
+            return Ok(p);
+        }
         // By content id: the same pack linked into several directories (a CDN install's one
         // object for a workspace) is one memo, and a pack replaced at the same path is read again.
         let id = pack_id(path).ok_or_else(|| fail(path, &"not a pack"))?;
-        if let Some(p) = OPEN.with(|o| o.borrow().get(&id).cloned()) {
-            return Ok(p);
-        }
-        let p = Rc::new(PackMat::load(path)?);
-        OPEN.with(|o| o.borrow_mut().insert(p.pack.content_id, p.clone()));
+        let p = match OPEN.with(|o| o.borrow().get(&id).cloned()) {
+            Some(p) => p,
+            None => {
+                let p = Rc::new(PackMat::load(path)?);
+                OPEN.with(|o| o.borrow_mut().insert(p.pack.content_id, p.clone()));
+                p
+            }
+        };
+        OPEN_AT.with(|o| {
+            o.borrow_mut()
+                .insert(path.to_path_buf(), (identity, p.clone()))
+        });
         Ok(p)
     }
 
@@ -942,15 +965,16 @@ pub fn read_package(
         };
         match pack.module_row(m) {
             Ok(Some(row)) => {
-                if let Some(p) = preloaded_parts(&path, row, ir, limit) {
+                let id = pack.pack.content_id;
+                if let Some(p) = preloaded_parts(id, row, ir, limit) {
                     return Some(Ok(p));
                 }
                 let parts = match pack.parts_of(row, ir, usize::MAX) {
                     Ok(p) => p,
                     Err(e) => return Some(Err(fail(&path, &e))),
                 };
-                keep_parts(&path, pack.pack.content_id, row, ir, &parts);
-                return Some(Ok(preloaded_parts(&path, row, ir, limit).unwrap_or(parts)));
+                keep_parts(id, row, ir, &parts);
+                return Some(Ok(preloaded_parts(id, row, ir, limit).unwrap_or(parts)));
             }
             Ok(None) => {}
             Err(e) => return Some(Err(fail(&path, &e))),
@@ -962,7 +986,7 @@ pub fn read_package(
 /// The parts of the module pack at `path` ([`PackMat::parts_of`] of its one module), the pack
 /// unmapped afterwards (a module pack shares nothing with another).
 pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
-    if let Some(p) = preloaded_parts(path, 0, ir, limit) {
+    if let Some(p) = pack_id(path).and_then(|id| preloaded_parts(id, 0, ir, limit)) {
         return Ok(p);
     }
     let p = PackMat::load(path)?;
@@ -972,8 +996,8 @@ pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError>
     // the memo's references are let go of without releasing each (its tables themselves freed).
     p.memo.into_inner().forget();
     let parts = parts?;
-    keep_parts(path, p_id, 0, ir, &parts);
-    Ok(preloaded_parts(path, 0, ir, limit).unwrap_or(parts))
+    keep_parts(p_id, 0, ir, &parts);
+    Ok(preloaded_parts(p_id, 0, ir, limit).unwrap_or(parts))
 }
 
 /// Builds the objects of a pack's rows into its memo, each once, children first.
@@ -1651,11 +1675,15 @@ impl Builder<'_> {
     }
 }
 
-/// spec 017 FR54, spec 042 FR3: the parts built from packs in this process, persistent, by pack,
-/// module row and chain (data or IR): a later import in the process (a Lake worker's next
-/// module, a REPL's next command) reads them instead of building them again, and so do the
-/// workers the zygote forks after building them ahead ([`preload_file`]).
-type Preloaded = HashMap<(PathBuf, [u8; 32], u32, bool), lean_obj::Persistent<Parts>>;
+/// spec 017 FR54, spec 042 FR3: the parts built from packs in this process, persistent, by pack
+/// (its content id, as [`PackMat::open`] keeps packs: the one pack a CDN install links into each
+/// package's directory is found through whichever link a reader names), module row and chain
+/// (data or IR): a later import in the process (a Lake worker's next module, a REPL's next
+/// command) reads them instead of building them again, and so do the workers the zygote forks
+/// after building them ahead ([`preload_file`]), whose walk finds a module through the first
+/// search-path directory holding it where Lake's `--setup` names its package's link (keyed by
+/// path, every part `lake build` read missed: 18 s of a 24 s file importing Mathlib).
+type Preloaded = HashMap<([u8; 32], u32, bool), lean_obj::Persistent<Parts>>;
 
 fn preloaded() -> &'static std::sync::Mutex<Preloaded> {
     static P: std::sync::OnceLock<std::sync::Mutex<Preloaded>> = std::sync::OnceLock::new();
@@ -1675,13 +1703,13 @@ fn pack_id(path: &Path) -> Option<[u8; 32]> {
     head[48..80].try_into().ok()
 }
 
-/// The first `limit` of the parts built ahead for module `row` of the pack at `path`, if any.
-fn preloaded_parts(path: &Path, row: u32, ir: bool, limit: usize) -> Option<Parts> {
-    let id = pack_id(path)?;
+/// The first `limit` of the parts built ahead for module `row` of the pack whose content id is
+/// `id`, if any.
+fn preloaded_parts(id: [u8; 32], row: u32, ir: bool, limit: usize) -> Option<Parts> {
     let p = preloaded()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .get(&(path.to_path_buf(), id, row, ir))
+        .get(&(id, row, ir))
         .map(|p| p.to_owned())?;
     if limit >= p.len() {
         return Some(p);
@@ -1690,13 +1718,13 @@ fn preloaded_parts(path: &Path, row: u32, ir: bool, limit: usize) -> Option<Part
 }
 
 /// Keeps `parts` (all of the module's chain) for later workers, persistent.
-fn keep_parts(path: &Path, id: [u8; 32], row: u32, ir: bool, parts: &Parts) {
+fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts) {
     parts.as_obj().mark_persistent();
     if let Some(p) = lean_obj::Persistent::of(parts) {
         preloaded()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .insert((path.to_path_buf(), id, row, ir), p);
+            .insert((id, row, ir), p);
     }
 }
 
@@ -1815,7 +1843,7 @@ pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
             }
         };
         todo.extend(walked.imports.iter().cloned());
-        if preloaded_parts(&walked.path, walked.row, false, 0).is_none() {
+        if preloaded_parts(walked.id, walked.row, false, 0).is_none() {
             jobs.push((walked.path, walked.row));
         }
     }
@@ -1861,7 +1889,7 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
                 let parts = held
                     .parts_of(*row, ir, usize::MAX)
                     .map_err(|e| fail(path, &e))?;
-                keep_parts(path, held.pack.content_id, *row, ir, &parts);
+                keep_parts(held.pack.content_id, *row, ir, &parts);
             }
         }
         PRELOADED
@@ -1908,7 +1936,7 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
                         }
                         for ir in [false, true] {
                             let parts = held.parts_of(*row, ir, usize::MAX)?;
-                            keep_parts(path, held.pack.content_id, *row, ir, &parts);
+                            keep_parts(held.pack.content_id, *row, ir, &parts);
                         }
                         Ok(())
                     })();
@@ -1968,8 +1996,11 @@ pub fn imports_built(imports: &[String]) -> bool {
     WALKED.with(|w| {
         let w = w.borrow();
         imports.iter().all(|m| {
-            w.get(m)
-                .is_some_and(|x| preloaded_parts(&x.path, x.row, false, 0).is_some())
+            w.get(m).is_some_and(|x| {
+                pack_id(&x.path)
+                    .and_then(|id| preloaded_parts(id, x.row, false, 0))
+                    .is_some()
+            })
         })
     })
 }
@@ -2057,6 +2088,7 @@ pub fn open_packs() -> usize {
 /// zygote's build thread at its end): their memos, whose objects stay alive through the parts
 /// that hold them (kept for the process's later imports), and their mappings.
 pub fn release_open() {
+    OPEN_AT.with(|o| o.borrow_mut().clear());
     OPEN.with(|o| {
         for (_, p) in o.borrow_mut().drain() {
             if let Ok(p) = Rc::try_unwrap(p) {

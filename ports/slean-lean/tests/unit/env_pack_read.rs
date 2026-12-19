@@ -24,11 +24,19 @@ fn name(dotted: &str) -> Name {
 /// A package pack of two of stock Lean's core modules (`LEAN_SYSROOT`'s), written as `dir`'s
 /// `core.slean`; `None` without a stock Lean.
 fn core_pack(dir: &Path) -> Option<PathBuf> {
+    core_pack_of(
+        dir,
+        &[("Init.Prelude", "Init/Prelude"), ("Init.Coe", "Init/Coe")],
+    )
+}
+
+/// [`core_pack`] of the core modules `modules` (dotted name, path).
+fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
     let lib = std::env::var_os("LEAN_SYSROOT")
         .map(|p| PathBuf::from(p).join("lib/lean"))
         .filter(|l| l.join("Init/Prelude.olean").is_file())?;
     let mut packs = Vec::new();
-    for (m, rel) in [("Init.Prelude", "Init/Prelude"), ("Init.Coe", "Init/Coe")] {
+    for &(m, rel) in modules {
         let olean = lib.join(format!("{rel}.olean"));
         let img = slean_olean::image::Image::open_module(&olean).ok()?;
         let sig = olean.with_extension("ir.sig");
@@ -122,6 +130,77 @@ fn a_by_itself_import_lets_go_of_its_packs() {
     assert_eq!(slean_lean::env::pack_read::open_packs(), 1);
     slean_lean::elab::import::release_packs();
     assert_eq!(slean_lean::env::pack_read::open_packs(), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR54: a thread opens a package pack once and finds it again by its path while the file
+/// is the one it opened (a header's import asks for its package's pack once per part of each module
+/// it holds: reading the pack's header each time opened the CDN pack 202,000 times for one file
+/// importing Mathlib), through a link of it in another directory too (a CDN install links its one
+/// pack into each package's), and opens a file replaced at the path again.
+#[test]
+fn a_package_pack_is_opened_once_per_file() {
+    use slean_lean::env::pack_read::PackMat;
+    let dir = std::env::temp_dir().join(format!("slean-pack-open-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("other")).unwrap();
+    let Some(core) = core_pack(&dir) else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    slean_lean::env::pack_read::release_open();
+    let a = PackMat::open(&core).unwrap();
+    assert!(std::rc::Rc::ptr_eq(&a, &PackMat::open(&core).unwrap()));
+    let link = dir.join("other").join(slean_pack::install::CORE);
+    std::fs::hard_link(&core, &link).unwrap();
+    assert!(std::rc::Rc::ptr_eq(&a, &PackMat::open(&link).unwrap()));
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 1);
+    // Replaced at the path (another pack renamed over it, as packs are written): opened again.
+    let fresh = dir.join("fresh");
+    std::fs::create_dir_all(&fresh).unwrap();
+    let other = core_pack_of(&fresh, &[("Init.Prelude", "Init/Prelude")]).unwrap();
+    std::fs::rename(&other, &core).unwrap();
+    let b = PackMat::open(&core).unwrap();
+    assert!(!std::rc::Rc::ptr_eq(&a, &b), "the new file's pack");
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 2);
+    slean_lean::env::pack_read::release_open();
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR54, spec 042 FR3: the parts a process built from a package pack are found again
+/// through any link of it: Lake's `--setup` names each package's link of a CDN install's one pack,
+/// where the import's walk found the module through the first search-path directory holding it
+/// (kept by path, every part `lake build` read was built again: 18 s of a 24 s file importing
+/// Mathlib).
+#[test]
+fn a_package_pack_s_parts_are_found_through_any_link() {
+    use lean_obj::Value as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-links-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("other")).unwrap();
+    let Some(core) = core_pack(&dir) else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    std::fs::hard_link(&core, dir.join("other").join(slean_pack::install::CORE)).unwrap();
+    let read = |d: &Path| {
+        slean_lean::env::pack_read::read_package(d, &name("Init.Prelude"), false, 3)
+            .expect("the pack holds it")
+            .expect("its parts")
+    };
+    let first = read(&dir);
+    let again = read(&dir.join("other"));
+    assert!(first.len() > 0);
+    assert!(
+        first
+            .get(0)
+            .unwrap()
+            .as_obj()
+            .ptr_eq(again.get(0).unwrap().as_obj()),
+        "the parts built through the first link"
+    );
+    slean_lean::env::pack_read::release_open();
     let _ = std::fs::remove_dir_all(&dir);
 }
 

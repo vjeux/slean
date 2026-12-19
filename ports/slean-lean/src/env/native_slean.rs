@@ -137,7 +137,7 @@ pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Part
     let name = dotted(m).unwrap_or_default();
     // spec 035 FR22: a package pack (a CDN install's) holding the module, which Lake names as the
     // artifact of a module it holds.
-    if crate::env::pack_read::is_package_pack(slean) {
+    if setup_names_package_pack(slean) {
         let dir = slean.parent().unwrap_or(Path::new(""));
         return crate::env::pack_read::read_package(dir, m, ir, limit).unwrap_or_else(|| {
             Err(crate::env::module_data::user_error(&format!(
@@ -154,6 +154,32 @@ pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Part
     }
     note_held(slean);
     crate::env::pack_read::read_parts(slean, ir, limit)
+}
+
+/// Whether the `.slean` at `slean` is a package pack, by its header, read once a file: a header
+/// names its package's pack for each part of each import it holds (Mathlib's 9,117 modules, twice
+/// each), so a look at the file's metadata answers it again (spec 035 FR22).
+fn setup_names_package_pack(slean: &Path) -> bool {
+    thread_local! {
+        static KNOWN: std::cell::RefCell<
+            std::collections::HashMap<PathBuf, (crate::env::pack_read::FileIdentity, bool)>,
+        > = Default::default();
+    }
+    let Ok(meta) = std::fs::metadata(slean) else {
+        return false;
+    };
+    let identity = crate::env::pack_read::file_identity(&meta);
+    let known = KNOWN.with(|k| {
+        k.borrow()
+            .get(slean)
+            .filter(|(held, _)| *held == identity)
+            .map(|(_, is)| *is)
+    });
+    known.unwrap_or_else(|| {
+        let is = crate::env::pack_read::is_package_pack(slean);
+        KNOWN.with(|k| k.borrow_mut().insert(slean.to_path_buf(), (identity, is)));
+        is
+    })
 }
 
 /// spec 017 FR46: saves `data` (`saveModuleData path key data`'s region) in a `.slean` at `path`, a
