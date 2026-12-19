@@ -238,7 +238,6 @@ fn consume_implicits<C: ArenaCtx>(
                     lctx,
                     0,
                 );
-                chk.ctx.mctx_mut().mark_instance_typed(m);
                 es.push_inst_mvar(m);
                 C::synth_pending(chk, m)?;
                 // `registerMVarErrorImplicitArgInfo`, with the application it makes.
