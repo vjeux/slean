@@ -1,0 +1,6 @@
+lander status at 2026-12-19 21:46 UTC (unix 1797716796), main 7ddeba71507f
+ready (5): multi-version, perf-daemon, perf-db, grh-perf, perf-corpus-lake
+attempting (4): multi-version, perf-db, grh-perf, perf-corpus-lake
+phase: push for 0 min 15 s (budget 90 min)
+pre-push phase: end for 1 min 43 s (budget 60 min)
+last: lander-summary: 1 branch(es) (frontend); compose 0 s; pre-push setup=0 fmt=2 spec=0 build=287 lake-smoke=0 elab-smoke=0 tests=0; push 345 s; landed; gates: frontend none
