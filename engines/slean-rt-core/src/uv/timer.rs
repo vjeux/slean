@@ -9,6 +9,7 @@ use super::ev::{Handle, Timer};
 use super::event_loop::Guard;
 use super::{mk_mt_promise, promise_resolve};
 use crate::abi;
+use crate::frame::{AsObj, Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::c_void;
 use core::ptr::null_mut;
@@ -136,109 +137,124 @@ unsafe fn handle_timer_event(t: *mut Timer) {
     }
 }
 
-/// `Std.Internal.UV.Timer.mk (timeout : UInt64) (repeating : Bool) : IO Timer`
-///
-/// # Safety
-/// None beyond the runtime's (Lean's `IO` ABI).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_timer_mk(timeout: u64, repeating: u8) -> lean_obj_res {
-    unsafe {
-        let repeating = repeating != 0;
-        let t = Box::into_raw(Box::new(TimerObj {
-            uv: Timer::new(),
-            promise: null_mut(),
-            // a repeat period of 0 would make a one-shot timer
-            timeout: if repeating && timeout == 0 {
-                1
-            } else {
-                timeout
-            },
-            repeating,
-            state: State::Initial,
-        }));
-        let obj = lean_alloc_external(class(), t as *mut c_void);
-        lean_mark_mt(obj);
-        (*t).uv.handle.data = obj as *mut c_void;
-        lean_io_result_mk_ok(obj)
-    }
+/// spec 003 FR19: a borrowed timer object (an external object of this module's class) and its
+/// `TimerObj`, whose operations each run under the loop's lock; the event loop holds a reference to
+/// the object exactly while it runs with a pending promise (the module's invariant).
+#[derive(Clone, Copy)]
+struct TimerRef<'a> {
+    obj: Borrowed<'a>,
+    t: *mut TimerObj,
 }
 
-/// `Std.Internal.UV.Timer.next (timer : @& Timer) : IO (IO.Promise Unit)`
-///
-/// # Safety
-/// `obj` is a live timer object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_timer_next(obj: b_lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let timer = obj_of(obj);
-        // Stays null when `stop` dropped this timer's promise.
-        let mut promise = null_mut();
-        {
-            let g = Guard::new();
-            let setup = |promise: &mut *mut lean_object| {
-                let p = mk_mt_promise();
-                (*timer).promise = p;
-                (*timer).state = State::Running;
-                // The event loop keeps the timer alive while it runs.
-                lean_inc(obj);
-                lean_inc(p);
-                let (timeout, repeat) = if (*timer).repeating {
-                    (0, (*timer).timeout)
+impl<'a> TimerRef<'a> {
+    /// The timer `obj` names.
+    fn of(obj: Borrowed<'a>) -> TimerRef<'a> {
+        let t = obj.external_data(class()).expect("a Std.Internal.UV.Timer") as *mut TimerObj;
+        TimerRef { obj, t }
+    }
+
+    /// A new timer object of `timeout` milliseconds, repeating or not, not started.
+    fn make(timeout: u64, repeating: bool) -> Owned {
+        // SAFETY: a fresh boxed `TimerObj` owned by a fresh external object of this module's class
+        // (its finalizer closes the handle and frees the box), marked multi-threaded since the loop
+        // thread reaches it, its handle naming it.
+        unsafe {
+            let t = Box::into_raw(Box::new(TimerObj {
+                uv: Timer::new(),
+                promise: null_mut(),
+                // a repeat period of 0 would make a one-shot timer
+                timeout: if repeating && timeout == 0 {
+                    1
                 } else {
-                    ((*timer).timeout, 0)
+                    timeout
+                },
+                repeating,
+                state: State::Initial,
+            }));
+            let obj = lean_alloc_external(class(), t as *mut c_void);
+            lean_mark_mt(obj);
+            (*t).uv.handle.data = obj as *mut c_void;
+            Owned::from_raw(obj)
+        }
+    }
+
+    /// The object, its reference count moved for the loop.
+    fn raw(self) -> *mut lean_object {
+        self.obj.obj()
+    }
+
+    /// `next`: the promise of the next tick, the timer started if it was not.
+    fn next(self) -> Owned {
+        let (timer, obj) = (self.t, self.raw());
+        // SAFETY: the live timer's fields, read and written under the loop's lock; the loop takes a
+        // reference to the object when it starts holding the pending promise (module invariant);
+        // the promise returned is a new reference.
+        unsafe {
+            // Stays null when `stop` dropped this timer's promise.
+            let mut promise = null_mut();
+            {
+                let g = Guard::new();
+                let setup = |promise: &mut *mut lean_object| {
+                    let p = mk_mt_promise();
+                    (*timer).promise = p;
+                    (*timer).state = State::Running;
+                    // The event loop keeps the timer alive while it runs.
+                    lean_inc(obj);
+                    lean_inc(p);
+                    let (timeout, repeat) = if (*timer).repeating {
+                        (0, (*timer).timeout)
+                    } else {
+                        ((*timer).timeout, 0)
+                    };
+                    g.lp()
+                        .timer_start(timer as *mut Timer, handle_timer_event, timeout, repeat);
+                    *promise = p;
                 };
-                g.lp()
-                    .timer_start(timer as *mut Timer, handle_timer_event, timeout, repeat);
-                *promise = p;
-            };
-            if (*timer).repeating {
-                match (*timer).state {
-                    State::Initial => setup(&mut promise),
-                    State::Running => {
-                        if (*timer).promise.is_null() || promise_is_resolved((*timer).promise) {
-                            if !(*timer).promise.is_null() {
-                                lean_dec((*timer).promise);
-                            } else {
-                                // A tick or `cancel` released the loop's reference with the promise.
-                                lean_inc(obj);
+                if (*timer).repeating {
+                    match (*timer).state {
+                        State::Initial => setup(&mut promise),
+                        State::Running => {
+                            if (*timer).promise.is_null() || promise_is_resolved((*timer).promise) {
+                                if !(*timer).promise.is_null() {
+                                    lean_dec((*timer).promise);
+                                } else {
+                                    // A tick or `cancel` released the loop's reference with the
+                                    // promise.
+                                    lean_inc(obj);
+                                }
+                                (*timer).promise = mk_mt_promise();
                             }
-                            (*timer).promise = mk_mt_promise();
-                        }
-                        promise = (*timer).promise;
-                        lean_inc(promise);
-                    }
-                    State::Finished => {
-                        if !(*timer).promise.is_null() {
                             promise = (*timer).promise;
                             lean_inc(promise);
                         }
+                        State::Finished => {
+                            if !(*timer).promise.is_null() {
+                                promise = (*timer).promise;
+                                lean_inc(promise);
+                            }
+                        }
                     }
+                } else if (*timer).state == State::Initial {
+                    setup(&mut promise);
+                } else if !(*timer).promise.is_null() {
+                    promise = (*timer).promise;
+                    lean_inc(promise);
                 }
-            } else if (*timer).state == State::Initial {
-                setup(&mut promise);
-            } else if !(*timer).promise.is_null() {
-                promise = (*timer).promise;
-                lean_inc(promise);
             }
+            if promise.is_null() {
+                // `stop` dropped this timer's promise: the fresh one is never resolved, as documented
+                // on `next`.
+                promise = mk_mt_promise();
+            }
+            Owned::from_raw(promise)
         }
-        if promise.is_null() {
-            // `stop` dropped this timer's promise: the fresh one is never resolved, as documented on
-            // `next`.
-            promise = mk_mt_promise();
-        }
-        lean_io_result_mk_ok(promise)
     }
-}
 
-/// `Std.Internal.UV.Timer.reset (timer : @& Timer) : IO Unit`
-///
-/// # Safety
-/// `obj` is a live timer object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_timer_reset(obj: b_lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let timer = obj_of(obj);
-        {
+    /// `reset`: a running timer started over from now.
+    fn reset(self) {
+        let timer = self.t;
+        // SAFETY: the live timer's fields and handle, under the loop's lock.
+        unsafe {
             let g = Guard::new();
             if (*timer).state == State::Running {
                 let t = timer as *mut Timer;
@@ -252,64 +268,90 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_reset(obj: b_lean_obj_arg) -> lean
                     .timer_start(t, handle_timer_event, (*timer).timeout, repeat);
             }
         }
-        lean_io_result_mk_ok(lean_box(0))
     }
+
+    /// `stop`: a running timer stopped, its promise dropped (never resolved).
+    fn stop(self) {
+        let (timer, obj) = (self.t, self.raw());
+        // SAFETY: the live timer's fields and handle, under the loop's lock; the promise and the
+        // loop's reference to the object, released after the state change and outside the lock,
+        // since dropping the last reference runs continuations inline, which may re-enter this
+        // handle.
+        unsafe {
+            let mut promise = null_mut();
+            {
+                let g = Guard::new();
+                if (*timer).state == State::Running {
+                    g.lp().timer_stop(timer as *mut Timer);
+                    promise = (*timer).promise;
+                    (*timer).promise = null_mut();
+                    (*timer).state = State::Finished;
+                }
+            }
+            if !promise.is_null() {
+                lean_dec(promise);
+                // The loop holds a reference only while a promise is pending.
+                lean_dec(obj);
+            }
+        }
+    }
+
+    /// `cancel`: a pending promise dropped; a one-shot timer stopped (back to its initial state), a
+    /// repeating one left running without it.
+    fn cancel(self) {
+        let (timer, obj) = (self.t, self.raw());
+        // SAFETY: as `stop`.
+        unsafe {
+            let mut promise = null_mut();
+            {
+                let g = Guard::new();
+                if (*timer).state == State::Running && !(*timer).promise.is_null() {
+                    promise = (*timer).promise;
+                    (*timer).promise = null_mut();
+                    // A repeating timer keeps running, but the loop stops keeping it alive.
+                    if !(*timer).repeating {
+                        g.lp().timer_stop(timer as *mut Timer);
+                        (*timer).state = State::Initial;
+                    }
+                }
+            }
+            if !promise.is_null() {
+                lean_dec(promise);
+                lean_dec(obj);
+            }
+        }
+    }
+}
+
+/// `Std.Internal.UV.Timer.mk (timeout : UInt64) (repeating : Bool) : IO Timer`
+#[abi(frame)]
+pub fn lean_uv_timer_mk(timeout: u64, repeating: u8) -> Owned {
+    Owned::io_ok(TimerRef::make(timeout, repeating != 0))
+}
+
+/// `Std.Internal.UV.Timer.next (timer : @& Timer) : IO (IO.Promise Unit)`
+#[abi(frame)]
+pub fn lean_uv_timer_next(obj: Borrowed<'_>) -> Owned {
+    Owned::io_ok(TimerRef::of(obj).next())
+}
+
+/// `Std.Internal.UV.Timer.reset (timer : @& Timer) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_timer_reset(obj: Borrowed<'_>) -> Owned {
+    TimerRef::of(obj).reset();
+    Owned::io_unit()
 }
 
 /// `Std.Internal.UV.Timer.stop (timer : @& Timer) : IO Unit`
-///
-/// # Safety
-/// `obj` is a live timer object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_timer_stop(obj: b_lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let timer = obj_of(obj);
-        let mut promise = null_mut();
-        {
-            let g = Guard::new();
-            if (*timer).state == State::Running {
-                g.lp().timer_stop(timer as *mut Timer);
-                promise = (*timer).promise;
-                (*timer).promise = null_mut();
-                (*timer).state = State::Finished;
-            }
-        }
-        // Released after the state change and outside the lock, since dropping the last reference
-        // runs continuations inline, which may re-enter this handle.
-        if !promise.is_null() {
-            lean_dec(promise);
-            // The loop holds a reference only while a promise is pending.
-            lean_dec(obj);
-        }
-        lean_io_result_mk_ok(lean_box(0))
-    }
+#[abi(frame)]
+pub fn lean_uv_timer_stop(obj: Borrowed<'_>) -> Owned {
+    TimerRef::of(obj).stop();
+    Owned::io_unit()
 }
 
 /// `Std.Internal.UV.Timer.cancel (timer : @& Timer) : IO Unit`
-///
-/// # Safety
-/// `obj` is a live timer object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_timer_cancel(obj: b_lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let timer = obj_of(obj);
-        let mut promise = null_mut();
-        {
-            let g = Guard::new();
-            if (*timer).state == State::Running && !(*timer).promise.is_null() {
-                promise = (*timer).promise;
-                (*timer).promise = null_mut();
-                // A repeating timer keeps running, but the loop stops keeping it alive.
-                if !(*timer).repeating {
-                    g.lp().timer_stop(timer as *mut Timer);
-                    (*timer).state = State::Initial;
-                }
-            }
-        }
-        if !promise.is_null() {
-            lean_dec(promise);
-            lean_dec(obj);
-        }
-        lean_io_result_mk_ok(lean_box(0))
-    }
+#[abi(frame)]
+pub fn lean_uv_timer_cancel(obj: Borrowed<'_>) -> Owned {
+    TimerRef::of(obj).cancel();
+    Owned::io_unit()
 }
