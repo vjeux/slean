@@ -204,6 +204,8 @@ slean-ir	interp	CATCHES	thread-local	TODO
 slean-ir	interp	CURRENT	thread-local	TODO	
 slean-ir	interp	LEAN_ENV_FACTORY	once	TODO	
 slean-ir	interp	LEAN_ENV_FACTORY_INIT	once	TODO	
+slean-ir	interp	NOTED_ENV	thread-local	session-scoped	the session and environment identity this thread last recorded in session_envs (spec 044 FR27), keyed by session
+slean-ir	interp	SESSION_CONSTS	thread-local	session-scoped	this thread's copy of the bound session's compiled-code constants (spec 044 FR27), keyed by session and emptied when the thread binds another
 slean-ir	interp	STACK_THRESHOLD	thread-local	TODO	
 slean-ir	interp::cxx::abi	ABI	once	TODO	
 slean-ir	interp::env_registry	R	lock	TODO	
@@ -212,6 +214,8 @@ slean-ir	interp::init_globals	C	lock	TODO
 slean-ir	interp::jit_enabled	E	once	immutable	slean's own debug, log or tuning switch (env::var_os("SLEAN_JIT""): read once from the process environment
 slean-ir	interp::jit_threshold	T	once	TODO	
 slean-ir	interp::native_cache	C	lock	TODO	
+slean-ir	interp::session_consts	C	lock	session-scoped	compiled code's constants by session (spec 044 FR27), each held by its session and forgotten when it ends
+slean-ir	interp::session_envs	C	lock	session-scoped	each session's last top-level interpreter environment (spec 044 FR27), forgotten when it ends
 slean-ir	jit::aot	LAZY	lock	TODO	
 slean-ir	jit::aot	PENDING	atomic	TODO	
 slean-ir	jit::aot	REGISTERED	atomic	TODO	

@@ -372,7 +372,7 @@ fn hot_batch(
     }
     if quick {
         let batch = Arc::new(QuickBatch {
-            env: env.clone(),
+            env: BatchEnv::of(&env),
             names: names.clone(),
             size,
             started: std::sync::atomic::AtomicBool::new(false),
@@ -388,8 +388,10 @@ fn hot_batch(
 
 /// Keeps `jit`, and so the code it compiled, as long as the process.
 fn keep(jit: Jit) {
-    static LIVE: std::sync::Mutex<Vec<Jit>> = std::sync::Mutex::new(Vec::new());
-    LIVE.lock().unwrap().push(jit);
+    // Only the code and its handle: the compiler's environment is not kept (spec 044 OQ2: in a
+    // process running sessions it is a session's, which ends).
+    static LIVE: std::sync::Mutex<Vec<Backend>> = std::sync::Mutex::new(Vec::new());
+    LIVE.lock().unwrap().push(jit.backend);
 }
 
 /// The boxed version of `extern` declaration `code` (`X._boxed`, which Lean's `ExplicitBoxing`
@@ -440,11 +442,37 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
 /// A batch compiled with the quick register allocator (spec 015 FR12's first tier): what
 /// compiling it again thoroughly needs.
 struct QuickBatch {
-    env: Arc<dyn JitEnv>,
+    env: BatchEnv,
     names: Vec<Name>,
     size: usize,
     /// Whether it is being or was compiled again (once, by the first of its functions to get hot).
     started: std::sync::atomic::AtomicBool,
+}
+
+/// The environment a quick batch was compiled in, to compile it again: held outside sessions; in
+/// a process running sessions only referenced (spec 044 OQ2: the batch lives as long as the
+/// process and keeps no session's environment alive), the batch left as it is once that session
+/// ended.
+enum BatchEnv {
+    Held(Arc<dyn JitEnv>),
+    Referenced(std::sync::Weak<dyn JitEnv>),
+}
+
+impl BatchEnv {
+    fn of(env: &Arc<dyn JitEnv>) -> BatchEnv {
+        if abi::session_hooks().is_some() {
+            BatchEnv::Referenced(Arc::downgrade(env))
+        } else {
+            BatchEnv::Held(env.clone())
+        }
+    }
+
+    fn get(&self) -> Option<Arc<dyn JitEnv>> {
+        match self {
+            BatchEnv::Held(env) => Some(env.clone()),
+            BatchEnv::Referenced(weak) => weak.upgrade(),
+        }
+    }
 }
 
 /// The batches compiled quickly, by each of their functions.
@@ -464,15 +492,18 @@ fn tier_up(f: FnId) -> bool {
     let Some(batch) = quick_batches().lock().unwrap().get(&f).cloned() else {
         return false;
     };
-    let thorough = |b: &QuickBatch| b.env.code(f).is_some_and(|c| c.tier2.get().is_some());
+    let Some(env) = batch.env.get() else {
+        return false;
+    };
+    let thorough = || env.code(f).is_some_and(|c| c.tier2.get().is_some());
     if batch
         .started
         .swap(true, std::sync::atomic::Ordering::AcqRel)
     {
-        return thorough(&batch);
+        return thorough();
     }
     let start = std::time::Instant::now();
-    let env = &batch.env;
+    let env = &env;
     let r = compile_batch(env, &batch.names, batch.size, false);
     let line = match r {
         Ok((jit, compiled)) => {
@@ -500,7 +531,7 @@ fn tier_up(f: FnId) -> bool {
         Err(e) => format!("slean-ir jit: tier 2: {}: {e}", name_of(f)),
     };
     jit_log(&line);
-    thorough(&batch)
+    thorough()
 }
 
 /// Runtime entry points of compiled code that slean-ir implements.
@@ -510,13 +541,42 @@ mod rt {
     /// The interpreter environment of the code compiled by a [`Jit`](super::Jit), and the values
     /// of the constants that code loaded (persistent).
     pub struct Handle {
-        pub env: Arc<dyn Env>,
+        pub env: HandleEnv,
         pub consts: std::sync::RwLock<crate::code::FxMap<u32, u64>>,
     }
 
+    /// The environment of the session that compiled the code: held outside sessions; in a
+    /// process running sessions only referenced (spec 044 OQ1, OQ2): the code lives as long as
+    /// the process and runs in every session, so it keeps no session's environment alive, and its
+    /// calls back into the interpreter use the calling session's ([`interp::session_env`]).
+    pub enum HandleEnv {
+        Held(Arc<dyn Env>),
+        Referenced(std::sync::Weak<dyn Env>),
+    }
+
+    impl HandleEnv {
+        /// The handle's environment for `env`, compiled code's in this process.
+        pub fn of(env: Arc<dyn Env>) -> HandleEnv {
+            if abi::session_hooks().is_some() {
+                HandleEnv::Referenced(Arc::downgrade(&env))
+            } else {
+                HandleEnv::Held(env)
+            }
+        }
+    }
+
+    /// The environment compiled code with handle `h` calls back into the interpreter with, when
+    /// no interpreter is active on the thread: the bound session's, else the compiling one's.
     unsafe fn env(h: *const Handle) -> Arc<dyn Env> {
         // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
-        unsafe { (*h).env.clone() }
+        match unsafe { &(*h).env } {
+            HandleEnv::Held(env) => env.clone(),
+            HandleEnv::Referenced(weak) => interp::session_env()
+                .or_else(|| weak.upgrade())
+                .unwrap_or_else(|| {
+                    interp::throw("compiled code called the interpreter after its session ended")
+                }),
+        }
     }
 
     /// Calls `f`, which has no native code, with its arguments as slot values.
@@ -565,6 +625,36 @@ mod rt {
         }
     }
 
+    /// The value of the nullary function `f`, which has no native code, for the bound session
+    /// (spec 044 OQ1: in a process running sessions, where compiled code reads its constants
+    /// through this rather than through a cell of its own): computed by the interpreter the first
+    /// time each session reads it ([`interp::session_const`]), borrowed as [`load`]'s, marked
+    /// multi-threaded, and held by the session, which releases it when it ends.
+    pub unsafe extern "C-unwind" fn session_load(h: *const Handle, f: u32) -> u64 {
+        interp::session_const(f, || {
+            // SAFETY: called by compiled code with its handle.
+            let env = unsafe { env(h) };
+            interp::with_active_interpreter(env, Some(f), |i| {
+                let v = i.load_const(f);
+                if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
+                    // SAFETY: the interpreter's borrowed constant: a reference of the session's
+                    // own, which the session releases when it ends (none outside any session:
+                    // the value then lives as long as the process).
+                    unsafe {
+                        abi::lean_inc(v as Obj);
+                        abi::lean_mark_mt(v as Obj);
+                        if abi::session_id() != 0
+                            && let Some(hooks) = abi::session_hooks()
+                        {
+                            (hooks.hold)(v as usize);
+                        }
+                    }
+                }
+                v
+            })
+        })
+    }
+
     /// A partial application of `f`, which has no native code, to `n` (owned) arguments.
     pub unsafe extern "C-unwind" fn pap(h: *const Handle, f: u32, args: *mut Obj, n: u32) -> Obj {
         // SAFETY: called by compiled code with its handle and `n` owned arguments.
@@ -600,6 +690,7 @@ mod rt {
         vec![
             ("slean_ir_rt_call", call as *const u8),
             ("slean_ir_rt_load", load as *const u8),
+            ("slean_ir_rt_session_load", session_load as *const u8),
             ("slean_ir_rt_pap", pap as *const u8),
             ("slean_ir_rt_unreachable", unreachable as *const u8),
             ("slean_ir_rt_incomplete_case", incomplete_case as *const u8),
@@ -759,6 +850,10 @@ pub struct Jit {
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
 unsafe impl Send for Jit {}
+
+// SAFETY: a kept backend is never used again but to stay alive (its code runs on any thread and
+// reads only its immutable handle).
+unsafe impl Send for Backend {}
 
 /// Whether Cranelift's IR verifier checks each function compiled: in debug builds (so `cargo
 /// test` checks every function the tests compile) and with `SLEAN_DEBUG=cranelift-verify`. It checks
@@ -1057,7 +1152,7 @@ impl Jit {
         }));
         let module = JITModule::new(builder);
         let handle = Box::into_raw(Box::new(rt::Handle {
-            env: interp_env,
+            env: rt::HandleEnv::of(interp_env),
             consts: Default::default(),
         }));
         let mut jit = Jit {
@@ -1108,6 +1203,7 @@ impl Jit {
         let sigs: &[(&'static str, &[ir::Type], &[ir::Type])] = &[
             ("slean_ir_rt_call", &[I64, I32, I64], &[I64]),
             ("slean_ir_rt_load", &[I64, I32, I64], &[I64]),
+            ("slean_ir_rt_session_load", &[I64, I32], &[I64]),
             ("slean_ir_rt_pap", &[I64, I32, I64, I32], &[I64]),
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
@@ -2662,6 +2758,14 @@ impl Translator<'_, '_> {
                 return Ok(self.b.ins().load(ty, NOTRAP, addr, 0));
             }
         }
+        // In a process running sessions, its value is the calling session's (spec 044 OQ1: it may
+        // hold that session's `[init]` values), which the runtime keeps by session.
+        if abi::session_hooks().is_some() {
+            let h = self.handle();
+            let fid = self.b.ins().iconst(types::I32, intern(f) as i64);
+            let v = self.call_rt("slean_ir_rt_session_load", &[h, fid]).unwrap();
+            return Ok(self.of_slot_bits(v, ty));
+        }
         // Otherwise its value is computed once, by the interpreter, into a cell of this code:
         // `[initialized, value]`.
         let cell = Box::into_raw(Box::new([0u64; 2])) as i64;
@@ -2975,6 +3079,7 @@ mod runtime_import_tests {
         "slean_ir_rt_incomplete_case",
         "slean_ir_rt_load",
         "slean_ir_rt_pap",
+        "slean_ir_rt_session_load",
         "slean_ir_rt_throw",
         "slean_ir_rt_tier_up",
         "slean_ir_rt_unreachable",

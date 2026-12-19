@@ -46,8 +46,8 @@ pub const FLAG: &str = "--lake-worker";
 pub fn main() -> i32 {
     // spec 044 FR2: cells created from here to `freeze` are global ones
     slean_rt::session::enable();
-    // spec 044 OQ1: the JIT's code cells cache constants process-wide
-    slean_ir::interp::disable_jit();
+    // spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads
+    // each session's constants
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
         id: slean_rt::session::bound_session_id,
         hold: slean_rt::session::hold,
@@ -57,8 +57,8 @@ pub fn main() -> i32 {
     // What `lean` sets up before its shell (the kernel's speculative checks among it). Not the
     // packages' native code (spec 015 FR4): its `[init]` values and module initialization flags are
     // process-wide globals, which a later session would find set by an earlier one (spec 044 OQ1:
-    // a package's attributes and options then missing); sessions run it interpreted, as the JIT
-    // stays off
+    // a package's attributes and options then missing); sessions run it interpreted, or compiled
+    // just in time (FR27)
     slean_frontend::set_up_shell();
     // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
     // its shell without collecting its garbage).

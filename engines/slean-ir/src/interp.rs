@@ -377,13 +377,6 @@ pub fn jit_enabled() -> bool {
 
 static JIT: OnceLock<bool> = OnceLock::new();
 
-/// spec 044 OQ1: no code is compiled just in time in this process (a process running sessions:
-/// compiled code caches the values of `[init]` declarations, which are per session). Called before
-/// anything is interpreted.
-pub fn disable_jit() {
-    let _ = JIT.set(false);
-}
-
 /// spec 015 FR3: the JIT switch for a value of `SLEAN_JIT`: off only when it is `0`.
 fn jit_enabled_by(v: Option<&std::ffi::OsStr>) -> bool {
     !v.is_some_and(|v| v == "0")
@@ -776,14 +769,106 @@ fn init_global(f: FnId) -> Option<usize> {
 }
 
 /// spec 044 OQ2: forgets the values [`run_init`] stored for the session `session`, which has
-/// ended (it held their references, `SessionHooks::hold`).
+/// ended (it held their references, `SessionHooks::hold`), the constants compiled code read in it
+/// ([`session_const`]) and its environment ([`session_env`]).
 pub fn forget_session(session: u64) {
     if session != 0 {
         init_globals()
             .write()
             .unwrap()
             .retain(|k, _| k.0 != session);
+        session_consts()
+            .write()
+            .unwrap()
+            .retain(|k, _| k.0 != session);
+        session_envs().write().unwrap().remove(&session);
     }
+}
+
+/// spec 044 OQ1: the environment each session's interpreter last ran on at top level, for
+/// compiled code calling back into the interpreter on a thread with none active (a task's): the
+/// calling session's, not the environment of the session that compiled the code (which may be in
+/// use on another thread, or gone).
+fn session_envs() -> &'static RwLock<FxMap<u64, Arc<dyn Env>>> {
+    static C: OnceLock<RwLock<FxMap<u64, Arc<dyn Env>>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// The environment the bound session's interpreter last ran on at top level ([`session_envs`]),
+/// `None` outside any session.
+pub fn session_env() -> Option<Arc<dyn Env>> {
+    let s = abi::session_id();
+    if s == 0 {
+        return None;
+    }
+    session_envs().read().unwrap().get(&s).cloned()
+}
+
+thread_local! {
+    /// The session and environment identity this thread last recorded ([`note_session_env`]).
+    static NOTED_ENV: Cell<(u64, (usize, usize))> = const { Cell::new((0, (0, 0))) };
+}
+
+/// Records `env` as session `s`'s environment ([`session_envs`]), unless it is already.
+fn note_session_env(s: u64, env: &Arc<dyn Env>) {
+    let id = env.identity();
+    if NOTED_ENV.with(|n| n.replace((s, id))) == (s, id) {
+        return;
+    }
+    if session_envs()
+        .read()
+        .unwrap()
+        .get(&s)
+        .is_some_and(|e| e.identity() == id)
+    {
+        return;
+    }
+    session_envs().write().unwrap().insert(s, env.clone());
+}
+
+/// spec 044 OQ1: the values of constants compiled code read in a process running sessions, by
+/// session (0 for none bound) and declaration: a session's constants are its own, since they may
+/// hold its `[init]` values (FR5), and code compiled in one session runs in every other.
+fn session_consts() -> &'static RwLock<FxMap<(u64, FnId), u64>> {
+    static C: OnceLock<RwLock<FxMap<(u64, FnId), u64>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+thread_local! {
+    /// This thread's copy of the bound session's [`session_consts`]: the session and its values.
+    static SESSION_CONSTS: RefCell<(u64, FxMap<FnId, u64>)> = RefCell::new((0, FxMap::default()));
+}
+
+/// The value (borrowed) of the constant `f` for the bound session ([`session_consts`]), computed
+/// by `compute` the first time: an owned slot value the session takes (`SessionHooks::hold`: it
+/// is released when the session ends), or which lives as long as the process outside any session.
+/// A value two threads of a session compute at once is the first one's; the other's stays held.
+pub fn session_const(f: FnId, compute: impl FnOnce() -> u64) -> u64 {
+    let s = abi::session_id();
+    let cached = SESSION_CONSTS.with(|c| {
+        let c = c.borrow();
+        if c.0 == s { c.1.get(&f).copied() } else { None }
+    });
+    if let Some(v) = cached {
+        return v;
+    }
+    let shared = session_consts().read().unwrap().get(&(s, f)).copied();
+    let v = match shared {
+        Some(v) => v,
+        None => {
+            let v = compute();
+            *session_consts().write().unwrap().entry((s, f)).or_insert(v)
+        }
+    };
+    SESSION_CONSTS.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.0 != s {
+            c.0 = s;
+            c.1.clear();
+        }
+        c.1.insert(f, v);
+    });
+    v
 }
 
 /// spec 015 FR30: the values [`run_init`] stored for `[init]` declarations without native code, by
@@ -997,6 +1082,9 @@ fn enter<R>(
             .with(|c| c.borrow_mut().take())
             .filter(|i| i.env.identity() == id && i.session == session)
             .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
+        if session != 0 {
+            note_session_env(session, &cached.env);
+        }
         let r = {
             let _restore = Restore(CURRENT.with(|c| c.replace(&*cached)));
             f(&cached)
