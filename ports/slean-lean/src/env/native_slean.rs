@@ -47,7 +47,12 @@ fn virtual_file(path: &[u8], _need_size: bool) -> Option<slean_rt::io::VirtualFi
 
 /// spec 017 FR54: the parts of module `m`, whose `.olean` `findOLean` resolved to `m_file`, from a
 /// package pack of its directory ((a) above); `None` when none holds it.
-pub fn read_package_held(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
+pub fn read_package_held(
+    m: &Name,
+    m_file: &FilePath,
+    ir: bool,
+    limit: usize,
+) -> Option<Result<Parts, IoError>> {
     // Nothing to do (no string built, no lookup) when no search-path directory has a package pack,
     // as with a toolchain of `.olean` files: every module of every import comes here.
     static ANY_PACK: OnceLock<bool> = OnceLock::new();
@@ -77,7 +82,7 @@ pub fn read_package_held(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result
     let dir = olean
         .as_str()
         .get(..olean.as_str().len().checked_sub(rel + 1)?)?;
-    let parts = crate::env::pack_read::read_package(Path::new(dir), m, ir, usize::MAX)?;
+    let parts = crate::env::pack_read::read_package(Path::new(dir), m, ir, limit)?;
     if !ir {
         slean_olean_abi::externs::note_olean_read(Path::new(olean.as_str()));
     }
@@ -88,7 +93,7 @@ pub fn read_package_held(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result
 /// with `ir` its IR parts) from its own `.slean` when that is a module pack (no `.olean` file is
 /// beside it, which the caller asked): built from the pack's rows ([`crate::env::pack_read`]), no
 /// region mapped. `None` otherwise.
-pub fn read_own_pack(m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
+pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result<Parts, IoError>> {
     // The callers asked the file system that no `.olean` is there (`module_data::on_disk`).
     let olean = PathBuf::from(m_file.to_string().as_str());
     let own = olean.with_extension("slean");
@@ -100,7 +105,7 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoErro
     if !ir {
         slean_olean_abi::externs::note_olean_read(&olean);
     }
-    Some(crate::env::pack_read::read_parts(&own, ir, usize::MAX))
+    Some(crate::env::pack_read::read_parts(&own, ir, limit))
 }
 
 /// spec 017 FR44: the file `lean --deps` names for module `m`, whose `.olean` `findOLean` resolved
