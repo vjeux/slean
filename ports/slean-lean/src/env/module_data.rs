@@ -955,15 +955,18 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
         return parts;
     }
     let ir_sig_file = crate::data::util::path::file_path_with_extension(&m_file, "ir.sig");
+    // (from its directory's names, once an import: spec 044 FR22; `pathExists` was a `statx` per
+    // module and import)
+    let sig_on_disk = on_disk(&ir_sig_file);
     // spec 017 DEC-9: a module held in its own `.slean`, a module pack (its `.olean` missing too),
     // the file system itself asked ([`on_disk`]).
-    if !on_disk(&ir_sig_file)
+    if !sig_on_disk
         && !on_disk(&m_file)
         && let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true)
     {
         return parts;
     }
-    if !slean_init::system::init::system::io::path_exists(&ir_sig_file) {
+    if !sig_on_disk {
         return Ok(LArray::new());
     }
     let ir_sig = region::read(&ir_sig_file, &LArray::new())?;
