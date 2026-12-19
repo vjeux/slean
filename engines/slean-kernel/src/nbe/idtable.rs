@@ -12,6 +12,9 @@ pub(crate) struct IdTable {
     slots: Vec<[u32; 2]>,
     mask: usize,
     len: usize,
+    /// The slots written since the table was last empty, while they are few ([`IdTable::reset`]
+    /// empties only them); `None` once they are many (it empties the whole table).
+    written: Option<Vec<u32>>,
 }
 
 /// Slots for `n` entries: twice as many, a power of two.
@@ -27,6 +30,21 @@ impl IdTable {
             slots: vec![[0, 0]; size],
             mask: size - 1,
             len: 0,
+            written: Some(Vec::new()),
+        }
+    }
+
+    /// Writes slot `i` ([`IdTable::written`]).
+    #[inline(always)]
+    fn write(&mut self, i: usize, s: [u32; 2]) {
+        self.slots[i] = s;
+        if let Some(w) = &mut self.written {
+            // Past an eighth of the table, emptying it whole is as cheap.
+            if w.len() * 8 < self.slots.len() {
+                w.push(i as u32);
+            } else {
+                self.written = None;
+            }
         }
     }
 
@@ -68,7 +86,7 @@ impl IdTable {
             return;
         }
         debug_assert_eq!(self.slots[slot][0], 0);
-        self.slots[slot] = [id + 1, h32];
+        self.write(slot, [id + 1, h32]);
         self.len += 1;
     }
 
@@ -82,7 +100,7 @@ impl IdTable {
         while self.slots[i][0] != 0 {
             i = (i + 1) & self.mask;
         }
-        self.slots[i] = [id + 1, h32];
+        self.write(i, [id + 1, h32]);
         self.len += 1;
     }
 
@@ -118,7 +136,7 @@ impl IdTable {
                 k <= i && k > j
             };
             if movable {
-                self.slots[i] = s;
+                self.write(i, s);
                 i = j;
             }
         }
@@ -133,6 +151,8 @@ impl IdTable {
         let size = old.len() * 2;
         self.slots = vec![[0, 0]; size];
         self.mask = size - 1;
+        // Most of the new table is written below: [`IdTable::reset`] empties it whole.
+        self.written = None;
         for s in old {
             if s[0] != 0 {
                 let mut i = self.home(s[1]);
@@ -146,13 +166,30 @@ impl IdTable {
 
     /// Empties the table, back to room for `keep` entries if it grew past that: a probe into
     /// a sparse table of many megabytes misses the caches however few its entries.
+    ///
+    /// Only the slots written since it was last empty are emptied while they are few: a session
+    /// for a small declaration writes a few hundred slots of a table of many thousands, and a
+    /// table emptied twice in a row (a check's end, then the next session's start) writes none.
     pub(crate) fn reset(&mut self, keep: usize) {
         let size = size_for(keep);
         if self.slots.len() > size {
             self.slots = vec![[0, 0]; size];
             self.mask = size - 1;
         } else {
-            self.slots.fill([0, 0]);
+            match self.written.take() {
+                Some(w) => {
+                    for &i in &w {
+                        self.slots[i as usize] = [0, 0];
+                    }
+                    let mut w = w;
+                    w.clear();
+                    self.written = Some(w);
+                }
+                None => self.slots.fill([0, 0]),
+            }
+        }
+        if self.written.is_none() {
+            self.written = Some(Vec::new());
         }
         self.len = 0;
     }
@@ -165,6 +202,7 @@ impl IdTable {
             self.slots = vec![[0, 0]; size];
             self.mask = size - 1;
             self.len = 0;
+            self.written = Some(Vec::new());
         }
     }
 
@@ -213,6 +251,50 @@ mod tests {
         assert!(t.find_or_vacant(5, |_| true).is_err());
         t.insert(5, 7);
         assert_eq!(t.find_or_vacant(5, |x| x == 7), Ok(7));
+    }
+
+    /// spec 014 FR1: a reset empties every slot whatever wrote it since the last one (a few
+    /// inserts, an insert past an eighth of the table, the moves of a removal, a growth), so
+    /// that nothing it held is found after it, and an empty table resets to empty.
+    #[test]
+    fn a_reset_empties_whatever_was_written() {
+        let mut t = IdTable::with_capacity(64);
+        let empty = |t: &IdTable| t.slots.iter().all(|s| *s == [0, 0]);
+        t.reset(64);
+        assert!(empty(&t));
+        // A few entries, some removed (their runs' entries move back).
+        for id in 0..6u32 {
+            t.insert(id % 2, id);
+        }
+        t.remove(0, 0);
+        t.remove(1, 3);
+        t.reset(64);
+        assert!(empty(&t) && t.len() == 0);
+        assert!(t.find_or_vacant(0, |_| true).is_err());
+        // More than an eighth of the table, then a growth.
+        for id in 0..40u32 {
+            t.insert(id, id);
+        }
+        t.reset(64);
+        assert!(empty(&t));
+        for id in 0..500u32 {
+            t.insert(id % 37, id);
+        }
+        t.reset(500);
+        assert!(empty(&t) && t.len() == 0);
+        for id in 0..500u32 {
+            assert!(t.find_or_vacant(id % 37, |x| x == id).is_err());
+        }
+        t.insert(5, 7);
+        assert_eq!(t.find_or_vacant(5, |x| x == 7), Ok(7));
+        // A few slots written in a big table, then the table shrunk: the next reset empties
+        // the new table (the record of the old one's slots goes with it).
+        let mut t = IdTable::with_capacity(4096);
+        t.insert(1, 1);
+        t.insert(2, 2);
+        t.shrink_to(8);
+        t.reset(8);
+        assert!(empty(&t) && t.len() == 0);
     }
 
     /// spec 014 FR30: entries removed from the id table, in any order and across a growth, are
