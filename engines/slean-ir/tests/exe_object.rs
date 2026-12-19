@@ -1,8 +1,8 @@
 //! spec 017 DEC-10: an executable's modules compiled from their IR to native objects by the
 //! Cranelift AOT compiler (`slean_ir::exe_object::module_object`), linked into a program that
-//! behaves as the one Lean's C backend and cc build: a package of three modules (one of the module
-//! system, whose initializer has phases) built by the reference Lake, its executables rebuilt from
-//! the objects alone and linked by the toolchain's `leanc`.
+//! behaves as the one Lean's C backend and cc build: a package of four modules (two of the module
+//! system, whose initializers have phases, one importing the other) built by the reference Lake,
+//! its executables rebuilt from the objects alone and linked by the toolchain's `leanc`.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -51,9 +51,15 @@ fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
         "lakefile.toml",
         "name = \"tpkg\"\ndefaultTargets = [\"tmain\", \"terr\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n\n[[lean_exe]]\nname = \"tmain\"\nroot = \"Main\"\n\n[[lean_exe]]\nname = \"terr\"\nroot = \"Err\"\n",
     );
+    // A module-system file importing another of the package: its initializer calls the
+    // import's, which the linker binds.
+    write(
+        "Tpkg/Base.lean",
+        "module\n\npublic def Tpkg.base : Nat := 1\n",
+    );
     write(
         "Tpkg/A.lean",
-        "module\n\n@[noinline] public def Tpkg.f (n : Nat) : Nat := n + 1\npublic def Tpkg.c : String := String.join (List.replicate 3 \"ab\")\n",
+        "module\n\npublic import Tpkg.Base\n@[noinline] public def Tpkg.f (n : Nat) : Nat := n + Tpkg.base\npublic def Tpkg.c : String := String.join (List.replicate 3 \"ab\")\n",
     );
     write(
         "Tpkg/B.lean",
@@ -90,7 +96,7 @@ fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
             .unwrap_or_else(|e| panic!("{m}: {e}"));
         out
     };
-    let shared = [object("Tpkg.A"), object("Tpkg.B")];
+    let shared = [object("Tpkg.Base"), object("Tpkg.A"), object("Tpkg.B")];
     let link = |root: &str, exe: &str| -> PathBuf {
         let out = dir.join(exe);
         run(Command::new(sysroot.join("bin").join("leanc"))

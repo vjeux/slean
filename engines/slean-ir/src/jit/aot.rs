@@ -1082,9 +1082,10 @@ impl InitFn<'_, '_> {
 
     /// Calls the module initializer `sym(builtin)`, returning its error if it fails: through a
     /// lazy slot when the module is a package's (`lazy`: another module of the library, spec 015
-    /// FR13), so that an overlay library's initializer of that module runs, not the base's (FR8).
+    /// FR13), so that an overlay library's initializer of that module runs, not the base's (FR8);
+    /// directly in an executable's object, whose linker binds it (spec 017 DEC-10).
     fn call_init(&mut self, sym: &str, lazy: bool) -> Result<(), String> {
-        let res = if lazy {
+        let res = if lazy && !self.t.jit.executable() {
             let p = self.t.lazy_addr(sym)?;
             let mut sig = self.t.jit.m().make_signature();
             sig.params.push(AbiParam::new(types::I8).uext());
@@ -1352,9 +1353,7 @@ fn init_fn(
         .declare_function(&sym, Linkage::Export, &sig)
         .map_err(|e| format!("{sym}: {e}"))?;
     // Imports of this phase, by their initializers' names, and whether they are a package's
-    // (in the library: called through lazy slots, spec 015 FR13; an executable's linker binds
-    // them, spec 017 DEC-10).
-    let library = !jit.unit().executable;
+    // (in the library: called through lazy slots, spec 015 FR13).
     let imports: Vec<(String, bool)> = info
         .imports
         .iter()
@@ -1367,10 +1366,7 @@ fn init_fn(
             } else {
                 phases
             };
-            (
-                module_init_fn_name(m, pkg.as_deref(), p),
-                library && pkg.is_some(),
-            )
+            (module_init_fn_name(m, pkg.as_deref(), p), pkg.is_some())
         })
         .collect();
     let in_phase = |d: &Name| {

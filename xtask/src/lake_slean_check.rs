@@ -49,7 +49,7 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
                 Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => {
                     l[..i].to_string()
                 }
-                _ => without_c_arg(l),
+                _ => object_built(l).unwrap_or_else(|| without_c_arg(l)),
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -61,6 +61,24 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
 /// native mode a module's build writes no C, which its `:c` compiles on its own).
 fn c_only_run(l: &str) -> bool {
     l.contains("trace: .> ") && l.contains("/lean ") && l.contains(" -c ") && !l.contains(" -o ")
+}
+
+/// A verbose log line `l` of a module's object file built as one line: stock Lake's C compiler run
+/// (`.> cc -c -o M.c.o.export M.c ...`) and slean's compile of the module's IR (`M: compiled from
+/// its IR to M.c.o.export`, spec 017 FR64) both `trace: built <object>`.
+fn object_built(l: &str) -> Option<String> {
+    const IR: &str = ": compiled from its IR to ";
+    if l.starts_with("trace: ")
+        && let Some(i) = l.find(IR)
+    {
+        return Some(format!("trace: built {}", &l[i + IR.len()..]));
+    }
+    let after = &l[l.find("trace: .> ")?..];
+    let object = after[after.find(" -c -o ")? + " -c -o ".len()..]
+        .split(' ')
+        .next()?;
+    (object.ends_with(".c.o.export") || object.ends_with(".c.o.noexport"))
+        .then(|| format!("trace: built {object}"))
 }
 
 /// A verbose log line `l` without its `lean` run's `-c FILE`, or its `leantar` run's `-i N FILE.c`
@@ -371,19 +389,35 @@ fn comparable(o: &Outcome, ws: &Path) -> (i32, Vec<String>) {
                 Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => &l[..i],
                 _ => l,
             };
-            // A job's `[k/N]`: Lake numbers jobs as they finish.
-            match (l.find('['), l.find('/'), l.find(']')) {
-                (Some(a), Some(s), Some(b))
-                    if a < s && s < b && l[a + 1..s].bytes().all(|c| c.is_ascii_digit()) =>
-                {
-                    format!("{}[_{}", &l[..a], &l[s..])
-                }
-                _ => l.to_string(),
-            }
+            without_job_number(l)
         })
         .collect();
     lines.sort();
     (o.code, lines)
+}
+
+/// A monitor line `l` without its job's `[k/N]`: Lake numbers jobs as they finish.
+fn without_job_number(l: &str) -> String {
+    match (l.find('['), l.find('/'), l.find(']')) {
+        (Some(a), Some(s), Some(b))
+            if a < s && s < b && l[a + 1..s].bytes().all(|c| c.is_ascii_digit()) =>
+        {
+            format!("{}[_{}", &l[..a], &l[s..])
+        }
+        _ => l.to_string(),
+    }
+}
+
+/// An outcome as [`without_durations`] gives it, its jobs' finishing order aside (their numbers
+/// and the order of their lines), as [`comparable`] compares builds.
+fn finishing_order_aside(o: &(i32, String, String)) -> (i32, Vec<String>) {
+    let mut lines: Vec<String> =
+        o.1.lines()
+            .chain(o.2.lines())
+            .map(without_job_number)
+            .collect();
+    lines.sort();
+    (o.0, lines)
 }
 
 /// [`comparable`]'s lines with each job's total blanked too (`[_/_]`): Lake's monitor prints a
@@ -5131,7 +5165,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     // when its `.ir` is gone; a module's `c` facet; an executable linking the IR's C; setup-file;
     // `--no-build`. With `.olean` files (`SLEAN_PACK=0`, as the oracle runs Lean's test): stock
     // Lake's output, exit code, `.ir.trace` and files; in native mode, the IR is `leanir`'s files
-    // beside the `.slean`. Each as stock Lake.
+    // beside the `.slean`, its output stock Lake's but for its jobs' finishing order. Each as stock
+    // Lake.
     let pp = scratch.join("postponed-native");
     let _ = std::fs::remove_dir_all(&pp);
     let mut pp_wrong = Vec::new();
@@ -5233,9 +5268,10 @@ pub fn run(args: &Args) -> Result<(), String> {
                 out: rd.out.replace(".slean", ".olean"),
                 err: rd.err.replace(".slean", ".olean"),
             };
-            // (Both name their workspace `<ws>`.)
+            // (Both name their workspace `<ws>`; the native build's objects come from the
+            // modules' IR, spec 017 FR64, so its jobs finish in another order.)
             let rd = without_durations(&rd, &ppd);
-            if rd != ro {
+            if finishing_order_aside(&rd) != finishing_order_aside(&ro) {
                 pp_wrong.push(format!(
                     "lake {} in native mode: {rd:?}, stock Lake {ro:?}",
                     args.join(" ")
