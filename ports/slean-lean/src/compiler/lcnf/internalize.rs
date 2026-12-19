@@ -80,9 +80,18 @@ enum Frame {
     Del(FVarId),
 }
 
+thread_local! {
+    /// spec 001 DEC-9: binder names are kept as they are ([`renumber_fvar_ids`]), only the free
+    /// variables numbered from the start.
+    static KEEP_BINDER_NAMES: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
 impl Internalize<'_, '_> {
     /// `refreshBinderName` (private).
     fn refresh_binder_name(&mut self, binder_name: &Name) -> Name {
+        if KEEP_BINDER_NAMES.with(|k| k.get()) {
+            return binder_name.clone();
+        }
         match binder_name.view() {
             NameView::Num { pre, .. } => Name::num(pre.clone(), next_idx(self.m)),
             _ if self.unique_idents => Name::num(binder_name.clone(), next_idx(self.m)),
@@ -610,6 +619,9 @@ impl Internalize<'_, '_> {
 
     /// `refreshBinderName`'s count: an index for a numbered name (or any, with `uniqueIdents`).
     fn skip_binder_name(&self, n: &Name, skip: &mut Skip) {
+        if KEEP_BINDER_NAMES.with(|k| k.get()) {
+            return;
+        }
         if self.unique_idents || matches!(n.view(), NameView::Num { .. }) {
             skip.name_idxs += 1;
         }
@@ -783,6 +795,33 @@ pub fn normalize_fvar_ids(
     pu: Purity,
     decl: Decl,
 ) -> Res<Decl> {
+    normalize(m, pu, decl)
+}
+
+/// spec 001 DEC-9: `decl`'s free variables numbered from the start, as [`normalize_fvar_ids`]
+/// numbers them, its binder names (`_x.<N>`) kept: what slean saves where Lean saves a declaration
+/// with the fresh ids it was made with (`Decl.saveBase`/`saveMono`/`saveImpure` from
+/// `extractClosed`, `reduceArity`, `toMono`, `specialize`). Those ids follow everything the
+/// module's elaboration drew from the name generator, which differs from run to run in slean;
+/// the binder names follow the compiler's own count and are Lean's: renumbering them too made 303
+/// slean-tests' `monoExt` entries differ from the reference's (`_x.1` for Lean's `_x.3`).
+pub(crate) fn renumber_fvar_ids(
+    m: &mut lean_types::monad::CoreM<'_>,
+    pu: Purity,
+    decl: Decl,
+) -> Res<Decl> {
+    struct Keep(bool);
+    impl Drop for Keep {
+        fn drop(&mut self) {
+            KEEP_BINDER_NAMES.with(|k| k.set(self.0));
+        }
+    }
+    let _keep = Keep(KEEP_BINDER_NAMES.with(|k| k.replace(true)));
+    normalize(m, pu, decl)
+}
+
+/// `normalizeFVarIds`' body.
+fn normalize(m: &mut lean_types::monad::CoreM<'_>, pu: Purity, decl: Decl) -> Res<Decl> {
     use lean_obj::Value;
     use lean_obj::closure::Closure;
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
