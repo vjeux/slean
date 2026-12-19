@@ -24,8 +24,8 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       build must be Lean's, exit code, stdout and stderr (the workspace's directory as `<ws>`,
       durations and job numbers aside, lines in any order) (FR5). In native mode, the default
       (spec 017 FR45), the object must be installed as the dependency's package pack,
-      `cdn.package.slean` (FR22), nothing hydrated, only the other dependency and the workspace
-      built, and a second build must fetch and build nothing; its first build prefetches the
+      `cdn.package.slean` (FR22), its Lake files not fetched (FR23: the pack holds them), nothing
+      hydrated, only the other dependency and the workspace built, and a second build must fetch and build nothing; its first build prefetches the
       object while the workspace is described (FR9), and after `lake clean` a build installs it
       again rather than building it (FR4).
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
@@ -410,7 +410,23 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("XDG_CACHE_HOME", cache_s.as_str()),
         ("LEAN_SYSROOT", sysroot_s.as_str()),
     ];
+    // spec 035 FR23: the object holds its Lake files, so a native install never fetches them (the
+    // builds above with SLEAN_PACK=0 did: their copy is dropped from the cache first).
+    let lake_assets = || -> Vec<PathBuf> {
+        let dir = cache.join("slean/cdn");
+        std::fs::read_dir(&dir)
+            .map(|rd| {
+                rd.filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| p.to_string_lossy().ends_with(".lake.tar.zst"))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    for a in lake_assets() {
+        let _ = std::fs::remove_file(a);
+    }
     let n1 = run_in(&native_ws, &lake, &["build"], &native_env)?;
+    let in_pack = lake_assets().is_empty();
     let dep_lib = native_ws.join(".lake/packages/dep/.lake/build/lib/lean");
     let store = dep_lib.join(slean_pack::cdn::install::PACK_FILE);
     let hydrated = dep_lib.join("Dep/Basic.olean").exists() || dep_lib.join("Dep.olean").exists();
@@ -421,6 +437,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         && !n1.out.contains("Built Dep")
         && store.is_file()
         && !hydrated
+        && in_pack
         && nlog.contains("installed")
         // spec 035 FR21: its assets fetched while the workspace was described.
         && nlog.contains("prefetched");
@@ -428,14 +445,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         " 7. native, SLEAN_CDN           exit {}  {}",
         n1.code,
         if stored {
-            "the dependency's package pack prefetched and installed, nothing hydrated, only Extra and Consumer built"
+            "the dependency's package pack prefetched and installed without its Lake files, nothing hydrated, only Extra and Consumer built"
         } else {
             "WRONG"
         }
     );
     if !stored {
         failures.push(format!(
-            "native build with SLEAN_CDN (store {}, hydrated {hydrated}):\n{}{}\nSLEAN_LOG=cdn:\n{nlog}",
+            "native build with SLEAN_CDN (store {}, hydrated {hydrated}, Lake files not fetched {in_pack}):\n{}{}\nSLEAN_LOG=cdn:\n{nlog}",
             store.is_file(),
             n1.out,
             n1.err

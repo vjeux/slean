@@ -94,6 +94,12 @@ pub struct Entry {
     /// when the project was built for publishing, `<digest>.lake.tar.zst` (spec 035 DEC-13).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lake_files: Option<Asset>,
+    /// spec 035 FR23: whether the object's package pack holds its modules' Lake files in sections
+    /// of its own (spec 017 DEC-10: each `.ilean` in `Ilean`, every other file but their C in
+    /// `LakeTraces`), so that an install as a package pack fetches the object alone; the Lake files
+    /// asset stays, for an install with `SLEAN_PACK=0`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lake_files_in_pack: bool,
     /// The Lake packages the object holds, each at the git revision it was built from (DEC-5): a
     /// workspace whose `lake-manifest.json` pins every one of them at that revision can use it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -613,6 +619,7 @@ mod tests {
             modules: modules.iter().map(|s| s.to_string()).collect(),
             modules_asset: None,
             lake_files: None,
+            lake_files_in_pack: false,
             packages: vec![],
         }
     }
@@ -745,6 +752,7 @@ mod tests {
             modules: vec!["Lean".into(), "Init".into()],
             modules_asset: None,
             lake_files: None,
+            lake_files_in_pack: false,
             packages: vec![],
         };
         let index = Index {
@@ -853,6 +861,7 @@ mod tests {
             modules: vec![],
             modules_asset: None,
             lake_files: None,
+            lake_files_in_pack: false,
             packages,
         };
         let index = Index {

@@ -365,7 +365,7 @@ fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), Str
     decide(Decision::Packages(
         entry.packages.iter().map(|p| p.name.clone()).collect(),
     ));
-    notice_fetch(base, &fetcher, &entry);
+    notice_fetch(base, &fetcher, &entry, mode_of(toolchain));
     let packages = slean_pack::cdn::install::packages(ws)?;
     let staged =
         slean_pack::cdn::install::fetch_stage(&fetcher, &entry, &packages, mode_of(toolchain))?;
@@ -390,10 +390,22 @@ fn mode_of(toolchain: &Toolchain) -> slean_pack::cdn::install::Mode {
 }
 
 /// The one line a terminal gets when the prebuilt object is downloaded (DEC-8), unless it is in
-/// the cache already.
-fn notice_fetch(base: &str, fetcher: &slean_pack::cdn::Fetcher, entry: &slean_pack::cdn::Entry) {
+/// the cache already: its size and its Lake files', but those an object holding them installs
+/// without (spec 035 FR23).
+fn notice_fetch(
+    base: &str,
+    fetcher: &slean_pack::cdn::Fetcher,
+    entry: &slean_pack::cdn::Entry,
+    mode: slean_pack::cdn::install::Mode,
+) {
     if !fetcher.object_path(entry).exists() {
-        let bytes = entry.object().size + entry.lake_files.as_ref().map_or(0, |a| a.size);
+        let alone = mode == slean_pack::cdn::install::Mode::Pack && entry.lake_files_in_pack;
+        let lake = if alone {
+            0
+        } else {
+            entry.lake_files.as_ref().map_or(0, |a| a.size)
+        };
+        let bytes = entry.object().size + lake;
         slean_pack::cdn::notice(&format!(
             "slean: fetching the prebuilt {} ({} MiB) from {base} (`lake build --no-cdn` or SLEAN_CDN=0 builds it instead)",
             entry.project,
@@ -523,7 +535,7 @@ fn fill_from(
     {
         return Ok(staged.commit()?);
     }
-    notice_fetch(base, &fetcher, &entry);
+    notice_fetch(base, &fetcher, &entry, mode_of(toolchain));
     // spec 035 FR21: both downloads at once, then the Lake files unpacked while the pack is made
     // raw, then put in place.
     Ok(slean_pack::cdn::install::fetch_install(

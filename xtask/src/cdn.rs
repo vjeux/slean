@@ -27,8 +27,9 @@ pub const USAGE: &str =
       Builds PROJECT's object and Lake files from the Lake workspace DIR with the slean toolchain
       DIR (spec 035 FR18, FR22: a release's, or any whose Lean core is a package pack): `lake
       build` there first, its modules built for stock Lean (SLEAN_PACK=0), then each `.olean`'s
-      module pack merged into one package pack in compact encoding, OUT/PROJECT.slean, and their
-      Lake files as OUT/PROJECT.lake.tar.zst; prints the `cdn publish` call that publishes both.
+      module pack merged into one package pack holding their Lake files (FR23) in compact
+      encoding, OUT/PROJECT.slean, and their Lake files as OUT/PROJECT.lake.tar.zst (for an
+      install with SLEAN_PACK=0); prints the `cdn publish` call that publishes both.
   cdn get --base URL [--project PROJECT] --workspace DIR
       Fetches PROJECT's object and Lake files from the CDN release at URL (https or file), or,
       without --project, the object for the package revisions DIR's lake-manifest.json pins,
@@ -174,9 +175,7 @@ pub(crate) fn build_project(
         t.elapsed().as_secs_f64()
     );
     let libs = package_libs(ws)?;
-    let object = pack_object(ws, toolchain, project, out, &libs)?;
-    let (_, entry) = entry_of(&object, project)?;
-    let files = lake_files(ws, &entry.modules)?;
+    let (object, files) = pack_object(ws, toolchain, project, out, &libs)?;
     let lake = out.join(format!("{project}.lake.tar.zst"));
     write_lake_files(&files, &lake)?;
     // DEC-5: the revisions it was built from, which `cdn publish` records in its entry.
@@ -197,15 +196,17 @@ pub(crate) fn build_project(
 const PACK_SIDECAR: &str = "channel.json";
 
 /// spec 035 FR22: the object `OUT/PROJECT.slean`: the module pack of every module the workspace's
-/// packages built (`libs`, their `.olean` files), merged into one package pack (spec 017 FR53) in
-/// compact encoding (FR52), and beside it the Lean it was built with.
+/// packages built (`libs`, their `.olean` files), merged into one package pack (spec 017 FR53)
+/// holding its modules' Lake files (FR23), in compact encoding (FR52), and beside it the Lean it
+/// was built with. Returns it and its modules' Lake files ([`lake_files`]).
+#[allow(clippy::type_complexity)]
 fn pack_object(
     ws: &Path,
     toolchain: &Path,
     project: &str,
     out: &Path,
     libs: &[PathBuf],
-) -> Result<PathBuf, String> {
+) -> Result<(PathBuf, Vec<(String, PathBuf)>), String> {
     use rayon::prelude::*;
     let t = std::time::Instant::now();
     let mut oleans: Vec<(PathBuf, PathBuf)> = Vec::new();
@@ -235,6 +236,26 @@ fn pack_object(
     let raw = slean_pack::merge::package(&refs).map_err(|e| format!("{project}: {e}"))?;
     drop(refs);
     drop(opened);
+    // FR23: its modules' Lake files in its own sections, so that an install as a package pack
+    // fetches it alone.
+    let raw = std::sync::Arc::new(raw);
+    let pack = slean_pack::raw::Pack::open(raw.clone()).map_err(|e| format!("{project}: {e}"))?;
+    let mut modules =
+        slean_pack::adapter::module_names(&pack).map_err(|e| format!("{project}: {e}"))?;
+    drop(pack);
+    modules.sort();
+    modules.dedup();
+    let files = lake_files(ws, &modules)?;
+    let contents = files
+        .iter()
+        .map(|(name, path)| {
+            std::fs::read(path)
+                .map(|b| (name.clone(), b))
+                .map_err(|e| format!("{}: {e}", path.display()))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let raw = slean_pack::cdn::install::with_lake_files(&raw, contents)
+        .map_err(|e| format!("{project}: {e}"))?;
     let raw_len = raw.len();
     let raw = slean_pack::raw::Pack::open(std::sync::Arc::new(raw))
         .map_err(|e| format!("{project}: {e}"))?;
@@ -266,7 +287,7 @@ fn pack_object(
         channel.tag(),
         t.elapsed().as_secs_f64()
     );
-    Ok(object)
+    Ok((object, files))
 }
 
 /// An object's channel and index entry (FR1, FR2, FR22): its digest and size (of the compact
@@ -293,6 +314,11 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
     let mut modules = slean_pack::adapter::module_names(&pack).map_err(|e| at(&e))?;
     modules.sort();
     modules.dedup();
+    // FR23: whether it holds its modules' Lake files (`cdn build` puts them in).
+    let lake_files_in_pack = pack
+        .sections
+        .iter()
+        .any(|s| s.kind == slean_pack::format::SectionKind::LakeTraces && s.rows > 0);
     let (size, digest) = slean_pack::cdn::digest_file(path)?;
     let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
     let entry = Entry {
@@ -304,6 +330,7 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
         modules,
         modules_asset: None,
         lake_files: None,
+        lake_files_in_pack,
         packages: vec![],
     };
     Ok((channel, entry))
@@ -334,13 +361,21 @@ fn get(args: &Args) -> Result<(), String> {
     .clone();
     let project = entry.project.as_str();
     let object = fetcher.fetch(&entry)?;
-    let lake = fetcher
-        .fetch_lake_files(&entry)?
-        .ok_or_else(|| format!("{project}: no Lake files in the index"))?;
     // spec 035 FR22, spec 017 FR45: the object as a package pack, or with `SLEAN_PACK=0` its
-    // modules' `.olean` files.
+    // modules' `.olean` files; FR23: an object holding its Lake files installs as a package pack
+    // without them.
     let mode = slean_pack::cdn::install::mode_from_env();
-    let done = slean_pack::cdn::install::install(&object, &entry, &lake, &packages, mode)?;
+    let lake = if mode == slean_pack::cdn::install::Mode::Pack && entry.lake_files_in_pack {
+        None
+    } else {
+        Some(
+            fetcher
+                .fetch_lake_files(&entry)?
+                .ok_or_else(|| format!("{project}: no Lake files in the index"))?,
+        )
+    };
+    let done =
+        slean_pack::cdn::install::install(&object, &entry, lake.as_deref(), &packages, mode)?;
     if let Some(p) = &done.pack {
         eprintln!("cdn get: {project}: the object is {}", p.display());
     }
@@ -784,6 +819,7 @@ mod tests {
             modules: vec!["Init".into()],
             modules_asset: None,
             lake_files: None,
+            lake_files_in_pack: false,
             packages: vec![],
         }
     }
