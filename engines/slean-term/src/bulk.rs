@@ -621,7 +621,7 @@ impl Store {
                                         && let node = exprs.get(id)
                                         && let cold = data.cold(id)
                                         && let Some(&other) = table.find(hash, |&o| {
-                                            exprs.get(o).same(data.cold(o), node, cold)
+                                            exprs.get(o).same(|| data.cold(o), node, cold)
                                         })
                                     {
                                         return Some(format!(

@@ -227,12 +227,12 @@ pub(crate) struct Data {
     pub(crate) lists: Chunked<ListEntry>,
     pub(crate) exprs: Chunked<ExprNode>,
     /// The cold fields of the expressions interned one by one (spec 014 DEC-20), beside their
-    /// nodes; a frozen store keeps them by rank instead (`cold_table`).
+    /// nodes, frozen and thawed as they are.
     pub(crate) colds: Chunked<Cold>,
-    /// The cold fields of the bulk load's expressions (`let`s and projections: it keeps no
-    /// binder name or info), by id.
+    /// The cold fields of the bulk load's expressions, by id, until the store is frozen.
     pub(crate) bulk_colds: std::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
-    /// A frozen store's cold fields.
+    /// The cold fields of the bulk load's (or a pack's) expressions once frozen, by rank: kept
+    /// through thaws, beside the cold fields of what is interned after.
     pub(crate) cold_table: Option<crate::cold::ColdTable>,
     pub(crate) nats: Chunked<BoxEntry<BigUint>>,
     pub(crate) mdatas: Chunked<BoxEntry<KVMap>>,
@@ -281,7 +281,22 @@ impl Data {
     /// The cold fields of expression `e` (none for a kind without them, and for a binder of the
     /// bulk load, which keeps no binder name or info).
     #[inline]
+    #[inline]
     pub(crate) fn cold(&self, e: u32) -> Cold {
+        // An interned expression's (no expression with cold fields has them all zero: a binder
+        // whose name is anonymous and info the default is the one exception, read again below).
+        if let Some(&c) = self.colds.try_get(e)
+            && c != Cold::default()
+        {
+            return c;
+        }
+        self.bulk_cold(e)
+    }
+
+    /// [`Data::cold`] of an expression of the bulk load (or of a pack), out of line: a view of a
+    /// term reads cold fields at every binder, and stays small enough to be inlined.
+    #[inline(never)]
+    fn bulk_cold(&self, e: u32) -> Cold {
         match &self.cold_table {
             Some(t)
                 if !t.binders
@@ -290,61 +305,34 @@ impl Data {
                 Cold::default()
             }
             Some(t) => t.get(e),
-            None => match self.colds.try_get(e) {
-                Some(&c) => c,
-                None => self
-                    .bulk_colds
-                    .read()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .get(&e)
-                    .copied()
-                    .unwrap_or_default(),
-            },
+            None => self
+                .bulk_colds
+                .read()
+                .unwrap_or_else(|p| p.into_inner())
+                .get(&e)
+                .copied()
+                .unwrap_or_default(),
         }
     }
 
-    /// Moves the cold fields of expressions `0..n` into a table by rank, as a frozen store keeps
-    /// them.
+    /// Moves the bulk load's cold fields into a table by rank (ids below `n`), as a frozen store
+    /// keeps them. The cold fields of interned expressions stay beside their nodes: a store frozen
+    /// and thawed again and again (one declaration at a time) never walks them.
     fn freeze_colds(&mut self, n: u32) {
-        if self.cold_table.is_some() {
+        let bulk = std::mem::take(&mut *self.bulk_colds.write().unwrap_or_else(|p| p.into_inner()));
+        if bulk.is_empty() {
             return;
         }
-        let mut bulk: Vec<(u32, Cold)> =
-            std::mem::take(&mut *self.bulk_colds.write().unwrap_or_else(|p| p.into_inner()))
-                .into_iter()
-                .collect();
-        bulk.sort_unstable_by_key(|&(id, _)| id);
-        let (exprs, colds) = (&self.exprs, &self.colds);
-        let mut dense = Vec::new();
-        let mut binders = false;
-        // (A bulk load writes none: its expressions are not walked.)
-        let walk = if colds.is_empty() { 0 } else { n };
-        exprs.for_each_slot(walk, |id, node| {
-            if node.has_cold()
-                && let Some(&c) = colds.try_get(id)
-                && c != Cold::default()
-            {
-                binders |= matches!(node.kind(), ExprKind::Lam | ExprKind::Pi);
-                dense.push((id, c));
-            }
-        });
-        // The two lists hold different expressions (one built by the bulk load, one interned).
-        binders |= bulk
+        let mut all: Vec<(u32, Cold)> = bulk.into_iter().collect();
+        if let Some(t) = self.cold_table.take() {
+            all.extend(t.iter());
+        }
+        all.sort_unstable_by_key(|&(id, _)| id);
+        let exprs = &self.exprs;
+        let binders = all
             .iter()
             .any(|&(id, _)| matches!(exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
-        let mut all = Vec::with_capacity(bulk.len() + dense.len());
-        let (mut i, mut j) = (0, 0);
-        while i < bulk.len() || j < dense.len() {
-            if j == dense.len() || (i < bulk.len() && bulk[i].0 < dense[j].0) {
-                all.push(bulk[i]);
-                i += 1;
-            } else {
-                all.push(dense[j]);
-                j += 1;
-            }
-        }
         self.cold_table = Some(crate::cold::ColdTable::from_sorted(n, binders, all));
-        self.colds = Chunked::new();
     }
 }
 
@@ -932,7 +920,7 @@ impl TermsMut for Builder<'_> {
         let (node, cold) = ExprNode::build(v, &Env(d));
         let hash = node.hash();
         let mut t = self.store.index[K_EXPR][shard_of(hash)].lock();
-        if let Some(&id) = t.find(hash, |&id| d.exprs.get(id).same(d.cold(id), &node, cold)) {
+        if let Some(&id) = t.find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), &node, cold)) {
             return ExprId(id);
         }
         let id = self.blocks[K_EXPR].alloc(&d.next[K_EXPR], BLOCK[K_EXPR]);
@@ -1105,15 +1093,7 @@ impl Frozen {
         if self.deferred_exprs.is_some() {
             return Err(self);
         }
-        let Frozen {
-            mut data, index, ..
-        } = self;
-        // Back beside their nodes, where interning more terms writes them.
-        if let Some(t) = data.cold_table.take() {
-            for (id, c) in t.iter() {
-                data.colds.write(id, c);
-            }
-        }
+        let Frozen { data, index, .. } = self;
         Ok(Store {
             data,
             index: index.map(|tables| {
@@ -1215,7 +1195,7 @@ impl Frozen {
                 .get_or_init(|| crate::bulk::build_leaf_index(self, d));
             return leaves
                 .find(node.hash(), |&id| {
-                    exprs.get(id).same(Cold::default(), node, cold)
+                    exprs.get(id).same(Cold::default, node, cold)
                 })
                 .copied()
                 .map(ExprId);
@@ -1223,7 +1203,7 @@ impl Frozen {
         let d = &self.data;
         self.index[K_EXPR][shard_of(node.hash())]
             .find(node.hash(), |&id| {
-                d.exprs.get(id).same(d.cold(id), node, cold)
+                d.exprs.get(id).same(|| d.cold(id), node, cold)
             })
             .copied()
             .map(ExprId)

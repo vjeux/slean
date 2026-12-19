@@ -69,11 +69,6 @@ impl<T: Copy> Chunked<T> {
         }
     }
 
-    /// Whether no entry was ever written (no chunk is allocated).
-    pub(crate) fn is_empty(&self) -> bool {
-        self.used.load(Ordering::Acquire) == 0
-    }
-
     fn layout() -> Layout {
         Layout::array::<T>(CHUNK).expect("chunk layout")
     }

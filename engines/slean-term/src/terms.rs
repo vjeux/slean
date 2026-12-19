@@ -44,7 +44,7 @@ pub trait Terms {
     /// Decodes the expression `e`, its cold fields included (a binder's name and info, a
     /// `let`'s name, body and flag, a projection's structure); [`ExprNode::shape`] gives the
     /// rest from the node alone.
-    #[inline]
+    #[inline(always)]
     fn expr_view(&self, e: ExprId) -> ExprView {
         let n = self.expr(e);
         n.view(if n.has_cold() {

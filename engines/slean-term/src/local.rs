@@ -621,7 +621,7 @@ impl TermsMut for Local<'_> {
             idx_spread(h),
             |&x| {
                 let i = local_index(idx_id(x));
-                idx_hash(x) == h && exprs[i].same(colds[i], &node, cold)
+                idx_hash(x) == h && exprs[i].same(|| colds[i], &node, cold)
             },
             |&x| idx_spread(idx_hash(x)),
         ) {

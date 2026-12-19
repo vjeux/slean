@@ -124,6 +124,62 @@ fn cold_fields_are_kept_beside_the_nodes() {
     }
 }
 
+/// spec 014 FR55: a store frozen and thawed again and again (one declaration at a time, as
+/// `lean` checks a file) keeps the cold fields of what it interned in each round, beside the
+/// nodes, and those of a bulk load in its table.
+#[test]
+fn cold_fields_survive_freezes_and_thaws() {
+    let store = Store::new();
+    let mut store = {
+        let bulk = store.bulk_exprs(4, false);
+        let w = bulk.writer();
+        let raw = |kind, a, b, c, d| RawExpr {
+            kind,
+            bits: 0,
+            a,
+            b,
+            c,
+            d,
+        };
+        assert!(w.claim_write(0, raw(ExprKind::Sort, 0, 0, 0, 0)));
+        assert!(w.claim_write(1, raw(ExprKind::BVar, 0, 0, 0, 0)));
+        assert!(w.claim_write(2, raw(ExprKind::Let, 0, 0, 1, 1)));
+        assert!(w.claim_write(3, raw(ExprKind::Lam, 0, 0, 1, 0)));
+        let held = w.finish().expect("one range").expect("ids claimed");
+        assert!(bulk.publish(held));
+        drop(bulk);
+        store.bulk_finish_exprs(4, 1).expect("built");
+        store
+    };
+    let mut made: Vec<(ExprId, ExprView)> = Vec::new();
+    for round in 0..4u32 {
+        let mut b = store.builder();
+        let x = b.mk_name_str(NameId::ANONYMOUS, &format!("x{round}"));
+        let ty = b.mk_sort(LevelId::ZERO);
+        let v0 = b.mk_bvar(0);
+        let lam = b.mk_lam(x, ty, v0, BinderInfo::Implicit);
+        let inner = b.mk_pi(x, ty, lam, BinderInfo::InstImplicit);
+        for e in [lam, inner] {
+            made.push((e, b.expr_view(e)));
+        }
+        b.give_back();
+        drop(b);
+        let frozen = store.freeze();
+        // The bulk load's `let` keeps its body, its binder no name.
+        assert_eq!(frozen.let_body(ExprId(2)), ExprId(1));
+        assert_eq!(frozen.binder_name(ExprId(3)), NameId::ANONYMOUS);
+        for (e, v) in &made {
+            assert_eq!(&frozen.expr_view(*e), v, "round {round}, frozen");
+        }
+        store = frozen
+            .thaw()
+            .unwrap_or_else(|_| panic!("a store built in memory thaws"));
+        for (e, v) in &made {
+            assert_eq!(&store.expr_view(*e), v, "round {round}, thawed");
+        }
+    }
+}
+
 #[test]
 fn concurrent_interning_agrees() {
     let store = Arc::new(Store::new());

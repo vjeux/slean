@@ -823,14 +823,15 @@ impl ExprNode {
         )
     }
 
-    /// Whether this node, with cold fields `c`, is the node `o` with cold fields `oc`.
+    /// Whether this node, with cold fields `c()` (read only for a kind that has them), is the
+    /// node `o` with cold fields `oc`.
     #[inline(always)]
-    pub(crate) fn same(&self, c: Cold, o: &ExprNode, oc: Cold) -> bool {
+    pub(crate) fn same(&self, c: impl FnOnce() -> Cold, o: &ExprNode, oc: Cold) -> bool {
         self.a == o.a
             && self.b == o.b
             && self.kind == o.kind
             && self.extra() == o.extra()
-            && (!self.has_cold() || c == oc)
+            && (!self.has_cold() || c() == oc)
     }
 
     /// Whether every id this node holds (its cold fields `cold` included) is a base
