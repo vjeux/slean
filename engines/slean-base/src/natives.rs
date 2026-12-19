@@ -17,3 +17,50 @@ pub fn initializers_generation() -> u64 {
 pub fn note_initializers_changed() {
     GENERATION.fetch_add(1, Ordering::AcqRel);
 }
+
+/// Keys known to hold while a generation stays the same (spec 044 FR18: the modules found
+/// without initializers, by the address of their data, while no library was loaded and no region
+/// unmapped): all forgotten once it moves.
+#[derive(Default)]
+pub struct Generational<K> {
+    generation: (u64, u64),
+    keys: std::collections::HashSet<K>,
+}
+
+impl<K: std::hash::Hash + Eq> Generational<K> {
+    /// Whether `key` is known at the generation `now`.
+    pub fn contains(&self, now: (u64, u64), key: &K) -> bool {
+        self.generation == now && self.keys.contains(key)
+    }
+
+    /// `key` is known at the generation `now` (what was known at another one is forgotten).
+    pub fn insert(&mut self, now: (u64, u64), key: K) {
+        if self.generation != now {
+            self.keys.clear();
+            self.generation = now;
+        }
+        self.keys.insert(key);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Generational;
+
+    /// spec 044 FR18: what is known of a module's initializers is forgotten once a library was
+    /// loaded or regions unmapped since (another module's data can then be at the same address).
+    #[test]
+    fn keys_are_forgotten_when_the_generation_moves() {
+        let mut g = Generational::default();
+        g.insert((0, 0), 0x1000usize);
+        assert!(g.contains((0, 0), &0x1000));
+        assert!(!g.contains((0, 1), &0x1000), "regions were unmapped since");
+        assert!(!g.contains((1, 0), &0x1000), "a library was loaded since");
+        g.insert((1, 0), 0x2000);
+        assert!(
+            !g.contains((1, 0), &0x1000),
+            "forgotten at the new generation"
+        );
+        assert!(g.contains((1, 0), &0x2000));
+    }
+}

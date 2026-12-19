@@ -650,29 +650,31 @@ fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
 /// module initializer for the phases it runs and no `[init]` or `[builtin_init]` entries in its
 /// data, by the address of its module data (a mapped region's, kept for the process), whether its
 /// runtime initializers run and whether the importer is a module; cleared once a library was
-/// loaded or a module initializer registered (`slean_base::natives`). A
+/// loaded or a module initializer registered (`slean_base::natives`), or regions were unmapped
+/// (`Environment.freeRegions`: another module's data can then be mapped at the same address). A
 /// session taking a base runs its modules' initializers again (FR18): 2,681 of a 2,802-module
 /// Mathlib base's modules have none, and asking each for its native initializer (its symbol
 /// name mangled and looked up) and its entries took 9.6 of the 28 ms.
 #[derive(Default)]
 struct Idle {
-    generation: u64,
-    modules: std::collections::HashSet<(usize, bool, bool)>,
+    modules: slean_base::natives::Generational<(usize, bool, bool)>,
 }
 
 impl Idle {
+    /// What the facts kept hold for: the libraries and initializers loaded, the regions mapped.
+    fn now() -> (u64, u64) {
+        (
+            slean_base::natives::initializers_generation(),
+            slean_rt::containers::regions::generation(),
+        )
+    }
+
     fn is_idle(&self, key: (usize, bool, bool)) -> bool {
-        self.generation == slean_base::natives::initializers_generation()
-            && self.modules.contains(&key)
+        self.modules.contains(Idle::now(), &key)
     }
 
     fn note(&mut self, key: (usize, bool, bool)) {
-        let generation = slean_base::natives::initializers_generation();
-        if self.generation != generation {
-            self.modules.clear();
-            self.generation = generation;
-        }
-        self.modules.insert(key);
+        self.modules.insert(Idle::now(), key);
     }
 }
 
@@ -1027,11 +1029,11 @@ pub fn run_init_attrs(
     let mut work = Vec::new();
     {
         let idle = IDLE.read().unwrap_or_else(|e| e.into_inner());
-        let generation = slean_base::natives::initializers_generation();
+        let generation = Idle::now();
         for (i, m) in mods.iter().enumerate() {
             let init_runtime = in_server || m.ir_phases() != IRPhases::Runtime;
             match idle_key_in(&header, i, init_runtime) {
-                Some(key) if idle.generation == generation && idle.modules.contains(&key) => {
+                Some(key) if idle.modules.contains(generation, &key) => {
                     note_module_inits(m.to_import().module(), init_runtime);
                 }
                 _ => work.push(i),
