@@ -767,7 +767,20 @@ impl<'a> TermTables<'a> {
                 len: v.len() as u64,
             })
         }
-        let mut m = TermMap::default();
+        let mut m = TermMap {
+            strs: Vec::with_capacity(self.strs.len as usize),
+            names: Vec::with_capacity(self.n_names as usize),
+            levels: Vec::with_capacity(self.n_levels as usize),
+            lists: Vec::with_capacity(self.lists.len as usize),
+            nats: Vec::with_capacity(self.nats.len as usize),
+            syntaxes: Vec::with_capacity(self.syntaxes.len as usize),
+            mdatas: Vec::with_capacity(self.mdatas.len as usize),
+            exprs: if exprs {
+                Vec::with_capacity(self.n_exprs as usize)
+            } else {
+                Vec::new()
+            },
+        };
         for i in 0..self.strs.len {
             m.strs.push(b.intern_str(self.str(i)?));
         }
@@ -798,13 +811,13 @@ impl<'a> TermTables<'a> {
             let id = b.intern_level(v);
             m.levels.push(id);
         }
+        let mut lvl_buf = Vec::new();
         for i in 0..self.lists.len {
-            let ls = self
-                .levels(i)?
-                .into_iter()
-                .map(|x| at(&m.levels, SectionKind::Level, x.0))
-                .collect::<Result<Vec<_>, _>>()?;
-            m.lists.push(b.intern_levels(&ls));
+            lvl_buf.clear();
+            for x in self.levels(i)? {
+                lvl_buf.push(at(&m.levels, SectionKind::Level, x.0)?);
+            }
+            m.lists.push(b.intern_levels(&lvl_buf));
         }
         for i in 0..self.nats.len {
             m.nats.push(b.intern_big_nat(self.nat(i)?));

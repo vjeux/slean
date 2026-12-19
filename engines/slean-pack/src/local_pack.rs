@@ -192,11 +192,22 @@ pub fn compact_package(
         });
     }
 
+    let mut compacted_overlays: Vec<PathBuf> = Vec::with_capacity(overlays.len());
     let mut overlay_packs: Vec<Pack> = Vec::with_capacity(overlays.len());
     for p in &overlays {
-        let pack = adapter::open_mapped(p)
-            .ok_or_else(|| format!("{}: unreadable overlay module pack", p.display()))?;
-        overlay_packs.push(pack);
+        if let Some(pack) = adapter::open_mapped(p) {
+            compacted_overlays.push(p.clone());
+            overlay_packs.push(pack);
+        }
+    }
+
+    if base_pack.is_none() && overlay_packs.is_empty() && in_mem_modules.is_empty() {
+        return Ok(CompactStats {
+            pack_path: dst,
+            overlays_compacted: 0,
+            in_memory_merged: 0,
+            bytes_written: 0,
+        });
     }
 
     let mut sources: Vec<&Pack> = Vec::with_capacity(
@@ -225,7 +236,7 @@ pub fn compact_package(
     let bytes_written = merged.len();
     atomic_write(&dst, &merged)?;
 
-    for p in &overlays {
+    for p in &compacted_overlays {
         let _ = std::fs::remove_file(p);
     }
     prune_empty_subdirs(lib_dir);
@@ -233,7 +244,7 @@ pub fn compact_package(
 
     Ok(CompactStats {
         pack_path: dst,
-        overlays_compacted: overlays.len(),
+        overlays_compacted: compacted_overlays.len(),
         in_memory_merged: in_mem_modules.len(),
         bytes_written,
     })
@@ -241,11 +252,16 @@ pub fn compact_package(
 
 /// spec 017 DEC-13 item 2: auto-compacts loose `<Mod>.slean` overlays under `lib_dir` back into
 /// `<Pkg>.package.slean` once loose overlays exceed `threshold` (normally [`COMPACT_THRESHOLD`]).
+/// Packages backed by a CDN-managed `cdn.package.slean` keep their overlays separate so the CDN
+/// pack is never shadowed or modified.
 pub fn maybe_auto_compact(
     lib_dir: &Path,
     pkg_name: &str,
     threshold: usize,
 ) -> Result<Option<CompactStats>, String> {
+    if lib_dir.join("cdn.package.slean").is_file() {
+        return Ok(None);
+    }
     let overlays = list_loose_overlays(lib_dir);
     if overlays.len() <= threshold {
         return Ok(None);

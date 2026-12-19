@@ -96,6 +96,71 @@ impl Default for MergeOptions<'static> {
     }
 }
 
+/// Thaws `p`'s terms, values, and lists into `b`, `values`, and `lists`, reusing caller scratch
+/// buffers (`words`, `list_buf`) so merging hundreds of modules does zero per-row heap allocation.
+fn thaw_pack_tables(
+    p: &Pack,
+    b: &mut impl slean_term::TermsMut,
+    values: &mut ValueTable,
+    lists: &mut ListTable,
+    consts_start: u32,
+    modules_start: u32,
+    words: &mut Vec<u64>,
+    list_buf: &mut Vec<u32>,
+) -> Result<Map> {
+    let terms = TermTables::of(p)?.thaw_into(b)?;
+    let mut m = Map {
+        terms,
+        values: Vec::new(),
+        lists: Vec::new(),
+        consts: consts_start,
+        modules: modules_start,
+    };
+    let vs = p.values()?;
+    m.values.reserve(vs.len() as usize);
+    for v in 0..vs.len() {
+        let row = vs.get(v)?;
+        words.clear();
+        for r in row.fields() {
+            let t = &m.terms;
+            let mapped = match r? {
+                Ref::Scalar(x) => Ref::Scalar(x),
+                Ref::Value(x) => Ref::Value(at(&m.values, SectionKind::Value, x)?),
+                Ref::Nat(x) => Ref::Nat(at(&m.values, SectionKind::Value, x)?),
+                Ref::Name(x) => Ref::Name(t.names.get(x as usize).map(|n| n.0).ok_or(bad(
+                    SectionKind::Name,
+                    x,
+                    t.names.len(),
+                ))?),
+                Ref::Level(x) => Ref::Level(t.levels.get(x as usize).map(|l| l.0).ok_or(bad(
+                    SectionKind::Level,
+                    x,
+                    t.levels.len(),
+                ))?),
+                Ref::Expr(x) => Ref::Expr(m.expr(x)?),
+                Ref::Str(x) => Ref::Str(t.strs.get(x as usize).map(|s| s.0).ok_or(bad(
+                    SectionKind::Str,
+                    x,
+                    t.strs.len(),
+                ))?),
+            };
+            words.push(mapped.encode());
+        }
+        let id = values.intern_encoded(row.kind, row.tag, words, row.scalars);
+        m.values.push(id);
+    }
+    let ls = p.lists()?;
+    m.lists.reserve(ls.len() as usize);
+    for l in 0..ls.len() {
+        list_buf.clear();
+        for n in ls.get(l)? {
+            list_buf.push(m.name(n)?);
+        }
+        m.lists.push(lists.intern(list_buf));
+    }
+    Ok(m)
+}
+
 /// spec 017 DEC-13: merges `sources` (each a `Module` or `Package` pack, ordered oldest-to-newest)
 /// into one `Profile::Package` pack. When two sources hold a module of the same dotted name, the
 /// later source wins and the shadowed module's rows, parts, and constants are dropped.
@@ -135,62 +200,25 @@ pub fn package_with_overrides<P: std::borrow::Borrow<Pack>>(
     let mut proof_entries: FxHashMap<[u8; 32], Vec<u8>> = FxHashMap::default();
     let mut merged_traces: crate::lake_traces::Records = crate::lake_traces::Records::new();
 
+    let mut words: Vec<u64> = Vec::new();
+    let mut list_buf: Vec<u32> = Vec::new();
+
     for (src_idx, src) in sources.iter().enumerate() {
         let p: &Pack = src.borrow();
         let keep = &keep_by_src[src_idx];
         if keep.is_empty() {
             continue;
         }
-        let terms = TermTables::of(p)?.thaw_into(&mut b)?;
-        let mut m = Map {
-            terms,
-            values: Vec::new(),
-            lists: Vec::new(),
-            consts: decls.consts.len() as u32,
-            modules: decls.modules.len() as u32,
-        };
-        let vs = p.values()?;
-        m.values.reserve(vs.len() as usize);
-        let mut refs = Vec::new();
-        for v in 0..vs.len() {
-            let row = vs.get(v)?;
-            refs.clear();
-            for r in row.fields() {
-                let t = &m.terms;
-                let id = |v: &[slean_term::NameId], k, x| {
-                    v.get(x as usize).map(|n| n.0).ok_or(bad(k, x, v.len()))
-                };
-                refs.push(match r? {
-                    Ref::Scalar(x) => Ref::Scalar(x),
-                    Ref::Value(x) => Ref::Value(at(&m.values, SectionKind::Value, x)?),
-                    Ref::Nat(x) => Ref::Nat(at(&m.values, SectionKind::Value, x)?),
-                    Ref::Name(x) => Ref::Name(id(&t.names, SectionKind::Name, x)?),
-                    Ref::Level(x) => {
-                        Ref::Level(t.levels.get(x as usize).map(|l| l.0).ok_or(bad(
-                            SectionKind::Level,
-                            x,
-                            t.levels.len(),
-                        ))?)
-                    }
-                    Ref::Expr(x) => Ref::Expr(m.expr(x)?),
-                    Ref::Str(x) => Ref::Str(t.strs.get(x as usize).map(|s| s.0).ok_or(bad(
-                        SectionKind::Str,
-                        x,
-                        t.strs.len(),
-                    ))?),
-                });
-            }
-            let id = values.intern(row.kind, row.tag, &refs, row.scalars);
-            m.values.push(id);
-        }
-        let ls = p.lists()?;
-        for l in 0..ls.len() {
-            let ids = ls
-                .get(l)?
-                .map(|n| m.name(n))
-                .collect::<Result<Vec<u32>>>()?;
-            m.lists.push(lists.intern(&ids));
-        }
+        let m = thaw_pack_tables(
+            p,
+            &mut b,
+            &mut values,
+            &mut lists,
+            decls.consts.len() as u32,
+            decls.modules.len() as u32,
+            &mut words,
+            &mut list_buf,
+        )?;
 
         let cs = p.consts()?;
         let ms = p.modules()?;
@@ -408,59 +436,20 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
     let mut lists = ListTable::new();
     let mut decls = DeclTables::default();
     let mut parts: Vec<PartInfo> = Vec::new();
+    let mut words: Vec<u64> = Vec::new();
+    let mut list_buf: Vec<u32> = Vec::new();
     for p in modules {
         let p: &Pack = p.borrow();
-        let terms = TermTables::of(p)?.thaw_into(&mut b)?;
-        let mut m = Map {
-            terms,
-            values: Vec::new(),
-            lists: Vec::new(),
-            consts: decls.consts.len() as u32,
-            modules: decls.modules.len() as u32,
-        };
-        let vs = p.values()?;
-        m.values.reserve(vs.len() as usize);
-        let mut refs = Vec::new();
-        for v in 0..vs.len() {
-            let row = vs.get(v)?;
-            refs.clear();
-            for r in row.fields() {
-                let t = &m.terms;
-                let id = |v: &[slean_term::NameId], k, x| {
-                    v.get(x as usize).map(|n| n.0).ok_or(bad(k, x, v.len()))
-                };
-                refs.push(match r? {
-                    Ref::Scalar(x) => Ref::Scalar(x),
-                    Ref::Value(x) => Ref::Value(at(&m.values, SectionKind::Value, x)?),
-                    Ref::Nat(x) => Ref::Nat(at(&m.values, SectionKind::Value, x)?),
-                    Ref::Name(x) => Ref::Name(id(&t.names, SectionKind::Name, x)?),
-                    Ref::Level(x) => {
-                        Ref::Level(t.levels.get(x as usize).map(|l| l.0).ok_or(bad(
-                            SectionKind::Level,
-                            x,
-                            t.levels.len(),
-                        ))?)
-                    }
-                    Ref::Expr(x) => Ref::Expr(m.expr(x)?),
-                    Ref::Str(x) => Ref::Str(t.strs.get(x as usize).map(|s| s.0).ok_or(bad(
-                        SectionKind::Str,
-                        x,
-                        t.strs.len(),
-                    ))?),
-                });
-            }
-            let id = values.intern(row.kind, row.tag, &refs, row.scalars);
-            m.values.push(id);
-        }
-        // Lists hold names (level parameters, extra constant names).
-        let ls = p.lists()?;
-        for l in 0..ls.len() {
-            let ids = ls
-                .get(l)?
-                .map(|n| m.name(n))
-                .collect::<Result<Vec<u32>>>()?;
-            m.lists.push(lists.intern(&ids));
-        }
+        let m = thaw_pack_tables(
+            p,
+            &mut b,
+            &mut values,
+            &mut lists,
+            decls.consts.len() as u32,
+            decls.modules.len() as u32,
+            &mut words,
+            &mut list_buf,
+        )?;
         let cs = p.consts()?;
         for c in 0..cs.len() {
             let r = cs.get(c)?;

@@ -334,3 +334,36 @@ fn mem_store_spills_largest_package_above_memory_cap() {
 
     let _ = std::fs::remove_dir_all(&lib);
 }
+
+/// spec 017 FR61, DEC-13: auto-compaction leaves CDN-backed `cdn.package.slean` packages untouched,
+/// and `compact_package` tolerates an unreadable/truncated loose overlay without losing healthy
+/// modules.
+#[test]
+fn compact_skips_cdn_packages_and_unreadable_overlays() {
+    let lib = tmp_dir("cdn-and-corrupt");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    let (raw, _) = make_module_pack("P.Good", 1, None, None);
+    std::fs::write(lib.join("P/Good.slean"), &raw).unwrap();
+    std::fs::write(lib.join("P/Truncated.slean"), b"not a valid pack").unwrap();
+
+    // CDN-backed package must never be auto-compacted into a competing `<Pkg>.package.slean`.
+    let cdn = lib.join("cdn.package.slean");
+    std::fs::write(&cdn, b"cdn").unwrap();
+    assert!(
+        local_pack::maybe_auto_compact(&lib, "P", 0)
+            .unwrap()
+            .is_none()
+    );
+    assert!(!local_pack::package_pack_path(&lib, "P").exists());
+    std::fs::remove_file(&cdn).unwrap();
+
+    // Direct compaction merges the healthy module and skips (without deleting) the corrupt overlay.
+    let stats = local_pack::compact_package(&lib, "P", &[], &Records::new()).unwrap();
+    assert_eq!(stats.overlays_compacted, 1);
+    assert!(!lib.join("P/Good.slean").exists());
+    assert!(lib.join("P/Truncated.slean").is_file());
+    let pkg = adapter::open_mapped(&stats.pack_path).unwrap();
+    assert_eq!(adapter::module_names(&pkg).unwrap(), vec!["P.Good"]);
+
+    let _ = std::fs::remove_dir_all(&lib);
+}
