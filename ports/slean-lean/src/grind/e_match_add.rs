@@ -403,14 +403,21 @@ pub fn assign_unassigned_level_mvars(
                 ),
             )),
         };
-        let apps = g.with_state(|goal| {
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-                lean_types::lean::head_index::HeadIndex,
-                lean_types::List<Expr>,
-            >::cast_ref(goal.to_goal_state().app_map())
-            .find(&lean_types::lean::head_index::HeadIndex::r#const(decl_name))
-            .cloned()
-        });
+        let apps_vec = crate::grind::egraph_store::app_map_exprs(
+            g,
+            &lean_types::lean::head_index::HeadIndex::r#const(decl_name.clone()),
+        );
+        let apps: Option<Vec<Expr>> = match apps_vec {
+            Some(v) => (!v.is_empty()).then_some(v),
+            None => g.with_state(|goal| {
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+                    lean_types::lean::head_index::HeadIndex,
+                    lean_types::List<Expr>,
+                >::cast_ref(goal.to_goal_state().app_map())
+                .find(&lean_types::lean::head_index::HeadIndex::r#const(decl_name))
+                .map(|l| l.iter().cloned().collect())
+            }),
+        };
         if let Some(apps) = apps {
             let mut set = lean_types::lean_std::data::hash_set::basic::HashSet::<Expr>::empty();
             for a in apps.iter() {

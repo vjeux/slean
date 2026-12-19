@@ -169,16 +169,21 @@ pub fn init_inj_fn(
     let info = InjectiveInfo::mk(us, alpha, beta, h, LOption::none());
     insert_inj_fn(g, ExprPtr::mk(f.clone()), info);
     let hidx = crate::core::head_index::to_head_index(f.clone());
-    let goal = get_goal(g);
-    let app_map = goal.to_goal_state().app_map().clone();
-    let es: Vec<Expr> = slean_rt::containers::phash_map::raw::find_entry_aux(
-        &HeadIndexOps,
-        &app_map,
-        HeadIndexOps.hash(hidx.obj()),
-        hidx.obj(),
-    )
-    .map(|(_, v)| List::<Expr>::cast_ref(v).iter().cloned().collect())
-    .unwrap_or_default();
+    let es: Vec<Expr> = match crate::grind::egraph_store::app_map_exprs(g, &hidx) {
+        Some(v) => v,
+        None => {
+            let goal = get_goal(g);
+            let app_map = goal.to_goal_state().app_map().clone();
+            slean_rt::containers::phash_map::raw::find_entry_aux(
+                &HeadIndexOps,
+                &app_map,
+                HeadIndexOps.hash(hidx.obj()),
+                hidx.obj(),
+            )
+            .map(|(_, v)| List::<Expr>::cast_ref(v).iter().cloned().collect())
+            .unwrap_or_default()
+        }
+    };
     for e in es {
         if let ExprView::App { r#fn, .. } = e.view()
             && r#fn.ptr_eq(&f)

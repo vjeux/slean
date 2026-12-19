@@ -71,6 +71,11 @@ pub fn mark_theorem_instance(
     proof: Expr,
     assignment: LArray<Expr>,
 ) -> Res<bool> {
+    if let Some(is_new) =
+        crate::grind::egraph_store::mark_theorem_instance(g, proof.clone(), assignment.clone())
+    {
+        return Ok(is_new);
+    }
     let k = PreInstance::mk(proof, assignment);
     let h = PreInstanceOps.hash(k.obj());
     let found = g.with_state(|goal| {

@@ -40,6 +40,9 @@ name! {
 }
 
 fn indices_found_contains(g: &mut GoalM<'_>, sym: &HeadIndex) -> bool {
+    if let Some(found) = crate::grind::egraph_store::indices_found_contains(g, sym) {
+        return found;
+    }
     g.with_state(|goal| {
         let set = goal.to_goal_state().indices_found();
         let h = HeadIndexOps.hash(sym.obj());

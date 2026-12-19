@@ -22,8 +22,9 @@ use crate::grind::goal_types::{gs_field, modify_goal_state};
 use crate::name;
 use crate::sym::expr_match::safe::app_args;
 use lean_obj::external::{ExternalClass, ExternalValue};
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
+use lean_types::lean::head_index::HeadIndex;
 use lean_types::lean::meta::tactic::grind::types::{
     EMatchDiagSource, ENode, ENodeApi as _, Goal, GoalApi as _, GoalState, GoalStateApi, ParentSet,
     ParentSetApi as _, SolverTerms, SolverTermsApi as _,
@@ -31,14 +32,63 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+use rustc_hash::{FxHashMap, FxHashSet};
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{CongrArg, CongrKind, EGraphCore, ENodeData, node_flag};
 use slean_rt::containers::regions::Kept;
 use smallvec::SmallVec;
 use std::cell::{Cell, RefCell};
+use std::hash::{Hash, Hasher};
 use std::mem::ManuallyDrop;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+
+/// `HeadIndex` wrapper hashed with Lean's `HeadIndex.hash` and compared with `HeadIndex.beq`.
+#[derive(Clone)]
+pub(crate) struct HeadIndexKey {
+    pub(crate) key: HeadIndex,
+    hash: u64,
+}
+
+impl HeadIndexKey {
+    #[inline(always)]
+    pub(crate) fn new(key: HeadIndex) -> Self {
+        let hash = crate::core::head_index::hash(&key);
+        Self { key, hash }
+    }
+}
+
+impl PartialEq for HeadIndexKey {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.key.as_obj().addr() == other.key.as_obj().addr()
+            || (self.hash == other.hash && crate::core::head_index::beq(&self.key, &other.key))
+    }
+}
+
+impl Eq for HeadIndexKey {}
+
+impl Hash for HeadIndexKey {
+    #[inline(always)]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.hash.hash(state);
+    }
+}
+
+/// Compact pointer-keyed `PreInstance` key (`proof_addr`, `[arg_addr, ...]`), eliminating
+/// `PreInstance` `Obj` boxing and 32-way `PersistentHashSet` tries in `markTheoremInstance`.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct PreInstanceKey {
+    proof_addr: usize,
+    args: SmallVec<[usize; 4]>,
+}
+
+/// App entry in `EGraphSlot::app_map`: dense `NodeId` when internalized, fallback `Expr` otherwise.
+#[derive(Clone)]
+enum AppEntry {
+    Node(NodeId),
+    Unint(Expr),
+}
 
 name! {
     NESTED_PROOF = "Lean.Grind.nestedProof",
@@ -86,6 +136,10 @@ pub(crate) struct EGraphSlot {
     pub(crate) proofs: Vec<Option<Expr>>,
     pub(crate) solver_terms: Vec<SolverTerms>,
     pub(crate) diags: Vec<EMatchDiagSource>,
+    pub(crate) indices_found: FxHashSet<HeadIndexKey>,
+    app_map: FxHashMap<HeadIndexKey, SmallVec<[AppEntry; 8]>>,
+    pre_instances: FxHashSet<PreInstanceKey>,
+    kept_pre_objs: Vec<Obj>,
 }
 
 impl EGraphSlot {
@@ -96,6 +150,10 @@ impl EGraphSlot {
             proofs: Vec::new(),
             solver_terms: Vec::new(),
             diags: Vec::new(),
+            indices_found: FxHashSet::default(),
+            app_map: FxHashMap::default(),
+            pre_instances: FxHashSet::default(),
+            kept_pre_objs: Vec::new(),
         }
     }
 
@@ -803,5 +861,318 @@ pub(crate) fn proof_step(
             .then(|| eg.exprs[d.target.0 as usize].clone());
         let proof = eg.proofs[id.0 as usize].clone();
         Some((target, proof, d.has_flag(node_flag::FLIPPED)))
+    })
+}
+
+// -----------------------------------------------------------------------------
+// Flat-arena `indices_found`, `app_map`, `pre_instances`, and zero-ENode E-matching
+// (Slice 4, spec 027 FR26)
+// -----------------------------------------------------------------------------
+
+#[inline(always)]
+fn app_fn_ref(e: &Expr) -> &Expr {
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    f
+}
+
+#[inline(always)]
+fn app_num_args_ref(e: &Expr) -> usize {
+    let mut f = e;
+    let mut k = 0;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+        k += 1;
+    }
+    k
+}
+
+/// Inserts `k` into `indices_found` in the flat arena (no-op if already present).
+#[inline]
+pub(crate) fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) -> Option<()> {
+    let hk = HeadIndexKey::new(k);
+    if with_goal_egraph_ref(g, |eg| eg.indices_found.contains(&hk))? {
+        return Some(());
+    }
+    with_egraph_mut(g, |eg| {
+        eg.indices_found.insert(hk);
+    })
+}
+
+/// Checks whether `sym` is in `indices_found` in the flat arena.
+#[inline]
+pub(crate) fn indices_found_contains(g: &mut GoalM<'_>, sym: &HeadIndex) -> Option<bool> {
+    let hk = HeadIndexKey::new(sym.clone());
+    with_goal_egraph_ref(g, |eg| eg.indices_found.contains(&hk))
+}
+
+/// Records `e` under `key` in the flat-arena `app_map` (stores dense `NodeId` when internalized).
+#[inline]
+pub(crate) fn update_app_map(g: &mut GoalM<'_>, key: HeadIndex, e: Expr) -> Option<()> {
+    let hk = HeadIndexKey::new(key);
+    let addr = e.as_obj().addr();
+    with_egraph_mut(g, |eg| {
+        let entry = match eg.core.find(addr) {
+            Some(id) => AppEntry::Node(id),
+            None => AppEntry::Unint(e),
+        };
+        eg.app_map.entry(hk).or_default().push(entry);
+    })
+}
+
+/// Returns all `Expr`s recorded under `key` in `app_map`, newest-first (matching Lean `List::cons`
+/// order).
+pub(crate) fn app_map_exprs(g: &mut GoalM<'_>, key: &HeadIndex) -> Option<Vec<Expr>> {
+    let hk = HeadIndexKey::new(key.clone());
+    with_goal_egraph_ref(g, |eg| {
+        let Some(entries) = eg.app_map.get(&hk) else {
+            return Vec::new();
+        };
+        entries
+            .iter()
+            .rev()
+            .map(|ent| match ent {
+                AppEntry::Node(id) => eg.exprs[id.0 as usize].clone(),
+                AppEntry::Unint(e) => e.clone(),
+            })
+            .collect()
+    })
+}
+
+/// Returns `Some(List<Expr>)` of apps under `key` in `app_map` (newest-first), or `None` if absent.
+pub(crate) fn app_map_list(g: &mut GoalM<'_>, key: &HeadIndex) -> Option<Option<List<Expr>>> {
+    let hk = HeadIndexKey::new(key.clone());
+    with_goal_egraph_ref(g, |eg| {
+        let entries = eg.app_map.get(&hk)?;
+        if entries.is_empty() {
+            return None;
+        }
+        let mut list = List::nil();
+        for ent in entries.iter() {
+            let e = match ent {
+                AppEntry::Node(id) => eg.exprs[id.0 as usize].clone(),
+                AppEntry::Unint(e) => e.clone(),
+            };
+            list = List::cons(e, list);
+        }
+        Some(list)
+    })
+}
+
+/// Flat-arena `markTheoremInstance`: O(1) pointer-keyed `FxHashSet` lookup/insert with zero
+/// `PreInstance` boxing and zero 32-way `PersistentHashSet` path-copies.
+#[inline]
+pub(crate) fn mark_theorem_instance(
+    g: &mut GoalM<'_>,
+    proof: Expr,
+    assignment: LArray<Expr>,
+) -> Option<bool> {
+    let mut args: SmallVec<[usize; 4]> = SmallVec::with_capacity(assignment.len());
+    for a in assignment.iter() {
+        args.push(a.as_obj().addr());
+    }
+    let key = PreInstanceKey {
+        proof_addr: proof.as_obj().addr(),
+        args,
+    };
+    if with_goal_egraph_ref(g, |eg| eg.pre_instances.contains(&key))? {
+        return Some(false);
+    }
+    with_egraph_mut(g, |eg| {
+        if eg.pre_instances.insert(key) {
+            eg.kept_pre_objs.push(proof.into_obj());
+            eg.kept_pre_objs.push(assignment.into_obj());
+            true
+        } else {
+            false
+        }
+    })
+}
+
+/// Zero-`ENode`, zero-`List` candidate filter for `EMatch.main`: returns `(app, generation)` for
+/// every app matching `p`'s head with `(heqProofs || self == congr) && (!useMT || mt == gmt)` in
+/// newest-first order.
+pub(crate) fn ematch_main_candidates(
+    g: &mut GoalM<'_>,
+    p: &Expr,
+    use_mt: bool,
+    gmt: u32,
+) -> Option<Vec<(Expr, u32)>> {
+    if matches!(p.view(), ExprView::Const { .. }) {
+        let addr = p.as_obj().addr();
+        return with_goal_egraph_ref(g, |eg| {
+            let Some(id) = eg.core.find(addr) else {
+                return Vec::new();
+            };
+            let d = eg.core.node(id);
+            if (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) && (!use_mt || d.mt == gmt) {
+                vec![(eg.exprs[id.0 as usize].clone(), d.generation)]
+            } else {
+                Vec::new()
+            }
+        });
+    }
+    let hk = HeadIndexKey::new(crate::core::head_index::to_head_index(p.clone()));
+    with_goal_egraph_ref(g, |eg| {
+        let Some(entries) = eg.app_map.get(&hk) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for ent in entries.iter().rev() {
+            let id = match ent {
+                AppEntry::Node(id) => *id,
+                AppEntry::Unint(e) => match eg.core.find(e.as_obj().addr()) {
+                    Some(id) => id,
+                    None => continue,
+                },
+            };
+            let d = eg.core.node(id);
+            if (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) && (!use_mt || d.mt == gmt) {
+                out.push((eg.exprs[id.0 as usize].clone(), d.generation));
+            }
+        }
+        out
+    })
+}
+
+/// Zero-`ENode`, zero-`List` candidate filter for `EMatch.processContinue`: returns
+/// `(app, generation)` for apps matching `p`'s head with `generation < max_gen` and
+/// `(heqProofs || self == congr)` in newest-first order.
+pub(crate) fn ematch_continue_candidates(
+    g: &mut GoalM<'_>,
+    p: &Expr,
+    max_gen: u32,
+) -> Option<Vec<(Expr, u32)>> {
+    if matches!(p.view(), ExprView::Const { .. }) {
+        let addr = p.as_obj().addr();
+        return with_goal_egraph_ref(g, |eg| {
+            let Some(id) = eg.core.find(addr) else {
+                return Vec::new();
+            };
+            let d = eg.core.node(id);
+            if d.generation < max_gen && (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) {
+                vec![(eg.exprs[id.0 as usize].clone(), d.generation)]
+            } else {
+                Vec::new()
+            }
+        });
+    }
+    let hk = HeadIndexKey::new(crate::core::head_index::to_head_index(p.clone()));
+    with_goal_egraph_ref(g, |eg| {
+        let Some(entries) = eg.app_map.get(&hk) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for ent in entries.iter().rev() {
+            let id = match ent {
+                AppEntry::Node(id) => *id,
+                AppEntry::Unint(e) => match eg.core.find(e.as_obj().addr()) {
+                    Some(id) => id,
+                    None => continue,
+                },
+            };
+            let d = eg.core.node(id);
+            if d.generation < max_gen && (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) {
+                out.push((eg.exprs[id.0 as usize].clone(), d.generation));
+            }
+        }
+        out
+    })
+}
+
+/// Zero-`ENode` equivalence-class candidate scan for `EMatch.processMatch`: walks `e`'s circular
+/// `next` ring in pure `u32`s and returns only nodes matching `isCandidate(n, p_fn, num_args, max_gen)`.
+pub(crate) fn ematch_eqc_candidates(
+    g: &mut GoalM<'_>,
+    e: &Expr,
+    p_fn: &Expr,
+    num_args: usize,
+    max_gen: u32,
+) -> Option<SmallVec<[(Expr, u32); 4]>> {
+    let addr = e.as_obj().addr();
+    with_goal_egraph_ref(g, |eg| {
+        let mut out = SmallVec::new();
+        let Some(start) = eg.core.find(addr) else {
+            return out;
+        };
+        let mut cur = start;
+        loop {
+            let d = eg.core.node(cur);
+            if d.generation < max_gen && (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == cur) {
+                let expr = &eg.exprs[cur.0 as usize];
+                if app_num_args_ref(expr) == num_args
+                    && crate::grind::e_match::eqv_functions(p_fn, app_fn_ref(expr))
+                {
+                    out.push((expr.clone(), d.generation));
+                }
+            }
+            cur = d.next;
+            if cur == start {
+                break;
+            }
+        }
+        out
+    })
+}
+
+/// Zero-`ENode` equivalence-class scan for `EMatch.processOffset`: walks `e`'s circular `next` ring
+/// and returns `(expr, generation)` for every node with `generation < max_gen`.
+pub(crate) fn ematch_offset_candidates(
+    g: &mut GoalM<'_>,
+    e: &Expr,
+    max_gen: u32,
+) -> Option<SmallVec<[(Expr, u32); 8]>> {
+    let addr = e.as_obj().addr();
+    with_goal_egraph_ref(g, |eg| {
+        let mut out = SmallVec::new();
+        let Some(start) = eg.core.find(addr) else {
+            return out;
+        };
+        let mut cur = start;
+        loop {
+            let d = eg.core.node(cur);
+            if d.generation < max_gen {
+                out.push((eg.exprs[cur.0 as usize].clone(), d.generation));
+            }
+            cur = d.next;
+            if cur == start {
+                break;
+            }
+        }
+        out
+    })
+}
+
+/// Zero-`ENode` scan of `false`'s equivalence class for `EMatch.matchEqBwdPat`: returns
+/// `(expr, generation)` for every node with `(heqProofs || self == congr) && (!useMT || mt == gmt)`.
+pub(crate) fn ematch_bwd_eq_candidates(
+    g: &mut GoalM<'_>,
+    false_e: &Expr,
+    use_mt: bool,
+    gmt: u32,
+) -> Option<Vec<(Expr, u32)>> {
+    let addr = false_e.as_obj().addr();
+    with_goal_egraph_ref(g, |eg| {
+        let mut out = Vec::new();
+        let Some(start) = eg.core.find(addr) else {
+            return out;
+        };
+        let mut cur = start;
+        loop {
+            let d = eg.core.node(cur);
+            if (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == cur) && (!use_mt || d.mt == gmt) {
+                let expr = &eg.exprs[cur.0 as usize];
+                if app_num_args_ref(expr) == 3 {
+                    out.push((expr.clone(), d.generation));
+                }
+            }
+            cur = d.next;
+            if cur == start {
+                break;
+            }
+        }
+        out
     })
 }

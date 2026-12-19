@@ -124,6 +124,9 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 /// `updateIndicesFound k`.
 #[lean_obj::lean_export("Lean.Meta.Grind.updateIndicesFound", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) -> Res<()> {
+    if crate::grind::egraph_store::update_indices_found(g, k.clone()).is_some() {
+        return Ok(());
+    }
     let h = HeadIndexOps.hash(k.obj());
     let found = g.with_state(|goal| {
         slean_rt::containers::phash_map::raw::find_entry_aux(
@@ -182,6 +185,10 @@ pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 crate::core::rt::message::of_format(r.clone())
             ))
         })?;
+    }
+    if crate::grind::egraph_store::update_app_map(g, key.clone(), e.clone()).is_some() {
+        crate::grind::types_misc2::entry_save_app_of(grind(g), key)?;
+        return Ok(());
     }
     let h = HeadIndexOps.hash(key.obj());
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
