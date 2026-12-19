@@ -1225,13 +1225,13 @@ pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
 }
 
 /// The proof-term cache section of a pack, if it has one (spec 017 FR48 tier 2: entries sorted by
-/// key, slean-db's `proof_cache_section` layout).
+/// key, [`crate::records::proof_cache_record`]'s layout).
 pub fn proof_cache(pack: &Pack) -> Option<&[u8]> {
     pack.section(SectionKind::ProofCache).ok().map(|(b, _)| b)
 }
 
 /// The part hashes section of a pack, if it has one (spec 017 FR50: Lake's hashes of its module's
-/// part files, slean-db's `part_hashes_record` layout).
+/// part files, [`crate::records::part_hashes_record`]'s layout).
 pub fn part_hashes(pack: &Pack) -> Option<&[u8]> {
     pack.section(SectionKind::PartHashes).ok().map(|(b, _)| b)
 }

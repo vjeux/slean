@@ -18,6 +18,7 @@ pub mod index;
 pub mod install;
 pub mod merge;
 pub mod raw;
+pub mod records;
 pub mod tables;
 pub mod terms;
 pub mod write;

@@ -463,11 +463,7 @@ impl Objects for Flat<'_> {
     }
 }
 
-/// The files of a module's data chain, in order (`saveModuleDataParts`: the `.olean.server` and
-/// `.olean.private` parts only for a module of the module system).
-pub const DATA_SUFFIXES: [&str; 3] = [".olean", ".olean.server", ".olean.private"];
-/// The files of a module's IR chain, in order.
-pub const IR_SUFFIXES: [&str; 2] = [".ir.sig", ".ir"];
+pub use slean_pack::records::{DATA_SUFFIXES, IR_SUFFIXES};
 
 /// The IR chain next to the `.olean` file `olean` (`X.ir.sig`, `X.ir`), if the module has one.
 fn ir_chain(olean: &std::path::Path) -> Result<Option<Image>> {
@@ -740,47 +736,10 @@ pub fn encode_parts(modules: Vec<PartsModule>) -> Result<Encoded> {
     with_parts(modules, |s| encode_impl(s, None, SEGMENT, None))
 }
 
-/// spec 017 FR48 tier 2: the [`Encoded::proof_cache`] section of proof-term cache `entries` (a key,
-/// the hash of a theorem's statement and proof syntax, and its blob, opaque here): the entries
-/// sorted by key, one per key (the first given), as a count (`u32`), a table of (key, offset,
-/// length: 32 + 8 + 8 bytes) and the blobs, offsets counted from the section's start.
-pub fn proof_cache_section(mut entries: Vec<([u8; 32], Vec<u8>)>) -> Vec<u8> {
-    entries.sort_by_key(|a| a.0);
-    entries.dedup_by(|b, a| a.0 == b.0);
-    let mut out = (entries.len() as u32).to_le_bytes().to_vec();
-    let mut off = (4 + 48 * entries.len()) as u64;
-    for (k, blob) in &entries {
-        out.extend_from_slice(k);
-        out.extend_from_slice(&off.to_le_bytes());
-        out.extend_from_slice(&(blob.len() as u64).to_le_bytes());
-        off += blob.len() as u64;
-    }
-    for (_, blob) in &entries {
-        out.extend_from_slice(blob);
-    }
-    out
-}
-
-/// The blob of `key` in a [`proof_cache_section`] (binary search in place), if it holds one.
-pub fn proof_cache_find<'a>(section: &'a [u8], key: &[u8; 32]) -> Option<&'a [u8]> {
-    let n = u32::from_le_bytes(section.get(..4)?.try_into().ok()?) as usize;
-    let row = |i: usize| section.get(4 + 48 * i..4 + 48 * (i + 1));
-    let (mut lo, mut hi) = (0, n);
-    while lo < hi {
-        let mid = (lo + hi) / 2;
-        let r = row(mid)?;
-        match r[..32].cmp(key) {
-            std::cmp::Ordering::Less => lo = mid + 1,
-            std::cmp::Ordering::Greater => hi = mid,
-            std::cmp::Ordering::Equal => {
-                let off = u64::from_le_bytes(r[32..40].try_into().ok()?) as usize;
-                let len = u64::from_le_bytes(r[40..48].try_into().ok()?) as usize;
-                return section.get(off..off.checked_add(len)?);
-            }
-        }
-    }
-    None
-}
+pub use slean_pack::records::proof_cache_find;
+/// spec 017 FR48 tier 2: the [`Encoded::proof_cache`] section of proof-term cache entries, a
+/// module pack's record (slean-pack's).
+pub use slean_pack::records::proof_cache_record as proof_cache_section;
 
 /// spec 017 FR48 tier 2: the proof-term cache stored in a `.slean` file (a module's own, or a store),
 /// mapped, its entries looked up in place (nothing decoded).
@@ -828,11 +787,7 @@ impl ProofCache {
 
     /// The keys it stores, in order.
     pub fn keys(&self) -> impl Iterator<Item = [u8; 32]> + '_ {
-        let s = &self.bytes.as_ref()[self.range.clone()];
-        let n = s
-            .get(..4)
-            .map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
-        (0..n).filter_map(move |i| s.get(4 + 48 * i..4 + 48 * i + 32)?.try_into().ok())
+        slean_pack::records::proof_cache_keys(&self.bytes.as_ref()[self.range.clone()])
     }
 }
 
@@ -3411,75 +3366,15 @@ fn fill_pool() -> &'static rayon::ThreadPool {
     })
 }
 
-/// Lake's hash of a file's bytes (`computeBinFileHash`, `Hash.ofByteArray`: MurmurHash64A, seed 11,
-/// mixed into `Hash.nil`, 1723).
-pub fn lake_hash(bytes: &[u8]) -> u64 {
-    slean_term::hash::lean_mix_hash(1723, slean_term::hash::murmur64a(bytes, 11))
-}
-
-/// The parts' suffixes as [`crate::format::sec::VALUES_PART_HASHES`] numbers them.
-const PART_SUFFIXES: [&str; 5] = [
-    ".olean",
-    ".olean.server",
-    ".olean.private",
-    ".ir.sig",
-    ".ir",
-];
+pub use slean_pack::records::lake_hash;
 
 /// Each module's part hashes from a [`crate::format::sec::VALUES_PART_HASHES`] section, in module
 /// table order.
 fn parse_part_hashes(b: &[u8]) -> Result<Vec<Vec<(&'static str, u64)>>> {
-    let mut out = Vec::new();
-    let mut pos = 0;
-    while pos < b.len() {
-        let n = b[pos] as usize;
-        pos += 1;
-        let mut m = Vec::with_capacity(n);
-        for _ in 0..n {
-            let e = b
-                .get(pos..pos + 9)
-                .ok_or_else(|| corrupt("a part hash past its section"))?;
-            let s = *PART_SUFFIXES
-                .get(e[0] as usize)
-                .ok_or_else(|| corrupt("a part hash of no part"))?;
-            m.push((s, u64::from_le_bytes(e[1..9].try_into().unwrap())));
-            pos += 9;
-        }
-        out.push(m);
-    }
-    Ok(out)
+    slean_pack::records::parse_part_hashes(b).map_err(|e| corrupt(&e))
 }
 
-/// spec 017 FR50: one module's part hashes as a module pack records them (`PartHashes`): the
-/// number of parts, then each part's suffix (its index in [`VALUES_PART_HASHES`]'s order) and
-/// Lake's hash of its bytes ([`lake_hash`]), as a store records each module's.
-///
-/// [`VALUES_PART_HASHES`]: crate::format::sec::VALUES_PART_HASHES
-pub fn part_hashes_record(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
-    let known: Vec<(u8, u64)> = PART_SUFFIXES
-        .iter()
-        .enumerate()
-        .filter_map(|(i, s)| {
-            let (_, b) = parts.iter().find(|(x, _)| x == s)?;
-            Some((i as u8, lake_hash(b)))
-        })
-        .collect();
-    let mut out = vec![known.len() as u8];
-    for (i, h) in known {
-        out.push(i);
-        out.extend_from_slice(&h.to_le_bytes());
-    }
-    out
-}
-
-/// spec 017 FR50: the part hashes a module pack records ([`part_hashes_record`]).
-pub fn parse_part_hashes_record(b: &[u8]) -> Result<Vec<(&'static str, u64)>> {
-    let mut all = parse_part_hashes(b)?;
-    if all.len() != 1 {
-        return Err(corrupt("part hashes of more than one module"));
-    }
-    Ok(all.remove(0))
-}
+pub use slean_pack::records::{parse_part_hashes_record, part_hashes_record};
 
 /// Each module's part hashes, by dotted name: `(suffix, hash)` per part ([`part_hashes_of_path`]).
 pub type PartHashes = Vec<(String, Vec<(&'static str, u64)>)>;
