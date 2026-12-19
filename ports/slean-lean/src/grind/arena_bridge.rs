@@ -144,10 +144,11 @@ struct SymSynthCache {
     last_env_obj: Option<Obj>,
     opts_addr: usize,
     opts_obj: Option<Obj>,
+    config_key: u64,
     is_exporting: bool,
     synth_pending_depth: u64,
-    /// L1 by address: `(lctx_key, li_key, eassign_key, lassign_key, ty_addr)`.
-    by_addr: FxHashMap<(usize, usize, usize, usize, usize), Option<Expr>>,
+    /// L1 by address: `(lctx_key, li_key, eassign_key, lassign_key, dassign_key, ty_addr)`.
+    by_addr: FxHashMap<(usize, usize, usize, usize, usize, usize), Option<Expr>>,
     /// L2 by structural equality for closed types with empty `localInstances`.
     by_closed: FxHashMap<EqvExprKey, Option<Expr>>,
     /// L2 by alpha-normalized `(ty, cdecl telescope, localInstances)` -> `Option<abstracted inst>`.
@@ -168,6 +169,7 @@ impl Default for SymSynthCache {
             last_env_obj: None,
             opts_addr: 0,
             opts_obj: None,
+            config_key: 0,
             is_exporting: false,
             synth_pending_depth: 0,
             by_addr: FxHashMap::default(),
@@ -183,6 +185,7 @@ impl SymSynthCache {
         &mut self,
         env: &LeanEnvironment,
         opts: &Obj,
+        config_key: u64,
         is_exporting: bool,
         synth_pending_depth: u64,
     ) {
@@ -202,6 +205,7 @@ impl SymSynthCache {
         self.last_env_obj = Some(env.as_obj().clone());
         self.opts_addr = opts.addr();
         self.opts_obj = Some(opts.clone());
+        self.config_key = config_key;
         self.is_exporting = is_exporting;
         self.synth_pending_depth = synth_pending_depth;
     }
@@ -210,6 +214,7 @@ impl SymSynthCache {
         &mut self,
         env: &LeanEnvironment,
         opts: &Obj,
+        config_key: u64,
         is_exporting: bool,
         synth_pending_depth: u64,
     ) {
@@ -217,6 +222,7 @@ impl SymSynthCache {
         let opts_addr = opts.addr();
         if self.last_env_addr == env_addr
             && self.opts_addr == opts_addr
+            && self.config_key == config_key
             && self.is_exporting == is_exporting
             && self.synth_pending_depth == synth_pending_depth
         {
@@ -229,6 +235,7 @@ impl SymSynthCache {
         let log_ok = self.header_addr == header_addr
             && self.tracked_gen == tracked_gen
             && self.opts_addr == opts_addr
+            && self.config_key == config_key
             && self.is_exporting == is_exporting
             && self.synth_pending_depth == synth_pending_depth
             && (env.decl_change_log().size() == &self.base_change_log_pos
@@ -241,7 +248,7 @@ impl SymSynthCache {
             self.last_env_addr = env_addr;
             self.last_env_obj = Some(env.as_obj().clone());
         } else {
-            self.reset_for(env, opts, is_exporting, synth_pending_depth);
+            self.reset_for(env, opts, config_key, is_exporting, synth_pending_depth);
         }
     }
 }
@@ -505,22 +512,24 @@ pub fn synth_instance_cached(
 
     let env = m.inner().env();
     let opts = m.options().clone();
+    let config_key = lean_types::lean::meta::basic::ConfigWithKeyApi::key(m.ctx().keyed_config());
     let is_exporting = env.is_exporting();
     let synth_pending_depth = m.ctx().synth_pending_depth().to_u64().unwrap_or(u64::MAX);
     let local_insts = m.local_instances();
     let has_fvar = ty.has_fvar();
     let empty_li = local_insts.is_empty();
     let needs_ctx = has_fvar || !empty_li;
-    let (lctx_key, li_key, eassign_key, lassign_key) = if needs_ctx {
+    let (lctx_key, li_key, eassign_key, lassign_key, dassign_key) = if needs_ctx {
         let mctx = m.mctx();
         (
             m.lctx().as_obj().addr(),
             local_insts.as_obj().addr(),
             mctx.e_assignment().as_obj().addr(),
             mctx.l_assignment().as_obj().addr(),
+            mctx.d_assignment().as_obj().addr(),
         )
     } else {
-        (0, 0, 0, 0)
+        (0, 0, 0, 0, 0)
     };
     let ty_addr = ty.as_obj().addr();
 
@@ -535,17 +544,32 @@ pub fn synth_instance_cached(
                 Some(c) => c,
                 None => {
                     let mut c = SymSynthCache::default();
-                    c.reset_for(&env, opts.as_obj(), is_exporting, synth_pending_depth);
+                    c.reset_for(
+                        &env,
+                        opts.as_obj(),
+                        config_key,
+                        is_exporting,
+                        synth_pending_depth,
+                    );
                     let _ = k.replace(c);
                     k.get_mut().expect("just set")
                 }
             };
-            cache.validate_or_reset(&env, opts.as_obj(), is_exporting, synth_pending_depth);
-            if let Some(hit) =
-                cache
-                    .by_addr
-                    .get(&(lctx_key, li_key, eassign_key, lassign_key, ty_addr))
-            {
+            cache.validate_or_reset(
+                &env,
+                opts.as_obj(),
+                config_key,
+                is_exporting,
+                synth_pending_depth,
+            );
+            if let Some(hit) = cache.by_addr.get(&(
+                lctx_key,
+                li_key,
+                eassign_key,
+                lassign_key,
+                dassign_key,
+                ty_addr,
+            )) {
                 return Some(hit.clone());
             }
             if !needs_ctx {
@@ -553,7 +577,7 @@ pub fn synth_instance_cached(
                 if let Some(hit) = cache.by_closed.get(&ckey).cloned() {
                     if cache.by_addr.len() < MAX_SYNTH_ENTRIES {
                         cache.kept_objs.push(ty.as_obj().clone());
-                        cache.by_addr.insert((0, 0, 0, 0, ty_addr), hit.clone());
+                        cache.by_addr.insert((0, 0, 0, 0, 0, ty_addr), hit.clone());
                     }
                     return Some(hit);
                 }
@@ -635,6 +659,7 @@ pub fn synth_instance_cached(
             cache.validate_or_reset(
                 &env_after,
                 opts_after.as_obj(),
+                config_key,
                 env_after.is_exporting(),
                 synth_pending_depth,
             );
@@ -647,6 +672,7 @@ pub fn synth_instance_cached(
                 fresh.reset_for(
                     &env_after,
                     opts_after.as_obj(),
+                    config_key,
                     env_after.is_exporting(),
                     synth_pending_depth,
                 );
@@ -658,9 +684,17 @@ pub fn synth_instance_cached(
                 cache.kept_objs.push(li);
                 cache.kept_objs.push(mc.e_assignment().as_obj().clone());
                 cache.kept_objs.push(mc.l_assignment().as_obj().clone());
+                cache.kept_objs.push(mc.d_assignment().as_obj().clone());
             }
             cache.by_addr.insert(
-                (lctx_key, li_key, eassign_key, lassign_key, ty_addr),
+                (
+                    lctx_key,
+                    li_key,
+                    eassign_key,
+                    lassign_key,
+                    dassign_key,
+                    ty_addr,
+                ),
                 result.clone(),
             );
             if !needs_ctx {
@@ -680,17 +714,19 @@ pub fn synth_instance_cached(
 /// Fast `Lean.Meta.Grind.hasSameType a b`: O(1) pointer equality on inputs and inferred types
 /// before calling `isDefEqD` (spec 027 FR26).
 pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    if a.as_obj().addr() == b.as_obj().addr() {
+    let tracing = m.inner().options().has_trace();
+    if !tracing && a.as_obj().addr() == b.as_obj().addr() {
         return Ok(true);
     }
     let ta = crate::grind::meta_calls::infer_type(m, a)?;
     let tb = crate::grind::meta_calls::infer_type(m, b)?;
-    if ta.as_obj().addr() == tb.as_obj().addr()
-        || (!ta.has_expr_mvar()
-            && !ta.has_level_mvar()
-            && !tb.has_expr_mvar()
-            && !tb.has_level_mvar()
-            && slean_leanobj::expr_eq::expr_eqv(&ta, &tb))
+    if !tracing
+        && (ta.as_obj().addr() == tb.as_obj().addr()
+            || (!ta.has_expr_mvar()
+                && !ta.has_level_mvar()
+                && !tb.has_expr_mvar()
+                && !tb.has_level_mvar()
+                && slean_leanobj::expr_eq::expr_eqv(&ta, &tb)))
     {
         return Ok(true);
     }

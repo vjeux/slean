@@ -477,7 +477,13 @@ pub(crate) fn new_egraph_token() -> Obj {
 /// carry an `EGraphToken` (legacy fallback).
 #[inline]
 pub(crate) fn with_egraph_ref<R>(goal: &Goal, f: impl FnOnce(&EGraphSlot) -> R) -> Option<R> {
-    let tok = token_class().get(goal.to_goal_state().enode_map())?;
+    let gs = goal.to_goal_state();
+    // Fast path: `EGraphToken` sits in `enode_map`. While a user-registered `SolverExtension`
+    // (`slean-ir` bytecode) is executing, `enode_map` temporarily holds a materialized Lean
+    // `PersistentHashMap<ExprPtr, ENode>` and the token is parked in `congr_table`.
+    let tok = token_class()
+        .get(gs.enode_map())
+        .or_else(|| token_class().get(gs.congr_table()))?;
     let slot = tok.slot as usize;
     let pid = tok.pool_id;
     POOL.with(|cell| {
@@ -504,74 +510,251 @@ pub(crate) fn with_goal_egraph_ref<R>(
     g.with_state(|goal| with_egraph_ref(goal, f))
 }
 
-/// Runs `f` with an exclusive mutable borrow of `GoalM`'s `EGraphSlot`, performing O(1) in-place
-/// mutation when the `Goal` is uniquely owned and copy-on-write slot cloning on the first mutation
-/// after a branch/split (`!enode_map.is_exclusive()`). Lazily installs a fresh `EGraphToken` if
-/// `Goal` was created from `GoalState::default()`.
-pub(crate) fn with_egraph_mut<R>(
-    g: &mut GoalM<'_>,
-    f: impl FnOnce(&mut EGraphSlot) -> R,
-) -> Option<R> {
-    let mut dropped_old_tok: Option<Obj> = None;
-    let mut out: Option<R> = None;
+/// Materializes every node of `eg` into a genuine Lean `PersistentHashMap<ExprPtr, ENode>` so
+/// user-compiled `.ir` (`SolverExtension` callbacks executing in `slean-ir`) can inspect
+/// `goal.enodeMap` (e.g. `s.enodeMap.contains { expr := e }`) with exact Lean ABI compatibility.
+fn materialize_enode_map(eg: &EGraphSlot) -> Obj {
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi as _};
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let mut map = PersistentHashMap::<ExprPtr, ENode>::empty();
+    for i in 0..eg.exprs.len() {
+        let id = NodeId(i as u32);
+        let enode = eg.materialize_enode(id);
+        map = map.insert(ExprPtr::mk(eg.exprs[i].clone()), enode);
+    }
+    map.into_obj()
+}
+
+/// Non-monadic variant of [`enter_user_solver`] for `Action` chains when any user-registered
+/// `SolverExtension` is present: returns `goal` with a materialized Lean
+/// `PersistentHashMap<ExprPtr, ENode>` in `GoalState.enode_map` and its `EGraphToken` parked in
+/// `GoalState.congr_table`.
+pub(crate) fn materialize_goal_for_user_solver(goal: Goal) -> Goal {
+    use lean_types::lean::meta::tactic::grind::types::GoalApi as _;
+    let gs = goal.to_goal_state();
+    if token_class().get(gs.enode_map()).is_none() {
+        return goal;
+    }
+    let Some(phm) = with_egraph_ref(&goal, materialize_enode_map) else {
+        return goal;
+    };
+    let tok = gs.enode_map().clone();
+    let new_gs = gs.clone().with_enode_map(phm).with_congr_table(tok);
+    goal.with_to_goal_state(new_gs)
+}
+
+/// Prepares `g` for invoking a user-registered `SolverExtension` (`slean-ir` bytecode): parks
+/// `EGraphToken` in `GoalState.congr_table` and installs a materialized Lean
+/// `PersistentHashMap<ExprPtr, ENode>` in `GoalState.enode_map`. Returns `true` if `g` was already
+/// in user-solver mode (nested call), so only the outermost caller runs [`leave_user_solver`].
+pub(crate) fn enter_user_solver(g: &mut GoalM<'_>) -> bool {
+    let already_materialized = g.with_state(|goal| {
+        let gs = goal.to_goal_state();
+        token_class().get(gs.enode_map()).is_none() && token_class().get(gs.congr_table()).is_some()
+    });
+    if already_materialized {
+        return true;
+    }
+    let Some(phm) = with_goal_egraph_ref(g, materialize_enode_map) else {
+        return true;
+    };
+    let mut tok_obj: Option<Obj> = None;
+    let mut dropped: Option<Obj> = None;
     modify_goal_state(g, |gs| {
         gs.modify_field(
             gs_field::ENODE_MAP,
             <GoalState as GoalStateApi>::enode_map,
             |v| {
-                if let Some(tok) = token_class().get(&v) {
-                    let (slot, pid) = (tok.slot as usize, tok.pool_id);
-                    if v.is_exclusive() {
-                        // Fast path (99.9% of calls): mutate in place with ZERO cloning!
-                        POOL.with(|cell| {
-                            let mut k = cell.borrow_mut();
-                            let pool = k.get_mut().expect("live EGraphToken pool");
-                            debug_assert_eq!(pool.pool_id, pid);
-                            let eg = pool.slots[slot].as_mut().expect("live EGraphSlot");
-                            out = Some(f(eg));
-                        });
-                        v
-                    } else {
-                        // Copy-on-write split: drain any freed slots, clone flat `EGraphSlot`, mutate.
-                        drain_deferred_frees();
-                        let (new_slot, new_pid) = POOL.with(|cell| {
-                            let mut k = cell.borrow_mut();
-                            let pool = k.get_mut().expect("live EGraphToken pool");
-                            debug_assert_eq!(pool.pool_id, pid);
-                            let mut cloned =
-                                pool.slots[slot].as_ref().expect("live EGraphSlot").clone();
-                            out = Some(f(&mut cloned));
-                            pool.alloc(cloned)
-                        });
-                        dropped_old_tok = Some(v);
-                        token_class().wrap(EGraphToken {
-                            slot: new_slot,
-                            pool_id: new_pid,
-                        })
-                    }
-                } else {
-                    ensure_cleanup_registered();
-                    drain_deferred_frees();
-                    let (new_slot, new_pid, stale) = POOL.with(|cell| {
-                        let mut k = cell.borrow_mut();
-                        let stale = k.get_mut().is_none().then(|| k.replace(EGraphPool::new()));
-                        let pool = k.get_mut().expect("just initialized");
-                        let mut fresh = EGraphSlot::new();
-                        out = Some(f(&mut fresh));
-                        let (s, p) = pool.alloc(fresh);
-                        (s, p, stale)
-                    });
-                    drop(stale);
-                    dropped_old_tok = Some(v);
-                    token_class().wrap(EGraphToken {
-                        slot: new_slot,
-                        pool_id: new_pid,
-                    })
-                }
+                tok_obj = Some(v);
+                phm
             },
         );
+        if let Some(tok) = tok_obj.take() {
+            gs.modify_field(
+                gs_field::CONGR_TABLE,
+                <GoalState as GoalStateApi>::congr_table,
+                |old| {
+                    dropped = Some(old);
+                    tok
+                },
+            );
+        }
     });
-    drop(dropped_old_tok);
+    drop(dropped);
+    false
+}
+
+/// Restores `EGraphToken` from `GoalState.congr_table` back to `GoalState.enode_map` after a
+/// user-registered `SolverExtension` callback finishes. Any `Goal` snapshot captured inside the user
+/// callback keeps its immutable `PersistentHashMap<ExprPtr, ENode>` untouched.
+pub(crate) fn leave_user_solver(g: &mut GoalM<'_>) {
+    use slean_rt::containers::PersistentHashSetExt as _;
+    let has_parked = g.with_state(|goal| {
+        token_class()
+            .get(goal.to_goal_state().congr_table())
+            .is_some()
+    });
+    if !has_parked {
+        return;
+    }
+    let empty_congr = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+        lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+    >::empty()
+    .into_obj();
+    let mut tok_obj: Option<Obj> = None;
+    let mut dropped: Option<Obj> = None;
+    modify_goal_state(g, |gs| {
+        gs.modify_field(
+            gs_field::CONGR_TABLE,
+            <GoalState as GoalStateApi>::congr_table,
+            |v| {
+                tok_obj = Some(v);
+                empty_congr
+            },
+        );
+        if let Some(tok) = tok_obj.take() {
+            gs.modify_field(
+                gs_field::ENODE_MAP,
+                <GoalState as GoalStateApi>::enode_map,
+                |old| {
+                    dropped = Some(old);
+                    tok
+                },
+            );
+        }
+    });
+    drop(dropped);
+}
+
+/// Mutates an `EGraphToken` object in place when uniquely owned, or COW-clones its slot when
+/// shared, returning `(new_token_obj, Option<old_token_to_drop>, Option<result>, Option<mirrored_phm>)`.
+fn mutate_token_obj<R>(
+    v: Obj,
+    mirror_enode_map: bool,
+    f: impl FnOnce(&mut EGraphSlot) -> R,
+) -> (Obj, Option<Obj>, Option<R>, Option<Obj>) {
+    if let Some(tok) = token_class().get(&v) {
+        let (slot, pid) = (tok.slot as usize, tok.pool_id);
+        if v.is_exclusive() {
+            // Fast path (99.9% of calls): mutate in place with ZERO cloning!
+            let (res, phm) = POOL.with(|cell| {
+                let mut k = cell.borrow_mut();
+                let pool = k.get_mut().expect("live EGraphToken pool");
+                debug_assert_eq!(pool.pool_id, pid);
+                let eg = pool.slots[slot].as_mut().expect("live EGraphSlot");
+                let r = f(eg);
+                let phm = mirror_enode_map.then(|| materialize_enode_map(eg));
+                (r, phm)
+            });
+            (v, None, Some(res), phm)
+        } else {
+            // Copy-on-write split: drain any freed slots, clone flat `EGraphSlot`, mutate.
+            drain_deferred_frees();
+            let (new_slot, new_pid, res, phm) = POOL.with(|cell| {
+                let mut k = cell.borrow_mut();
+                let pool = k.get_mut().expect("live EGraphToken pool");
+                debug_assert_eq!(pool.pool_id, pid);
+                let mut cloned = pool.slots[slot].as_ref().expect("live EGraphSlot").clone();
+                let r = f(&mut cloned);
+                let phm = mirror_enode_map.then(|| materialize_enode_map(&cloned));
+                let (ns, np) = pool.alloc(cloned);
+                (ns, np, r, phm)
+            });
+            (
+                token_class().wrap(EGraphToken {
+                    slot: new_slot,
+                    pool_id: new_pid,
+                }),
+                Some(v),
+                Some(res),
+                phm,
+            )
+        }
+    } else {
+        ensure_cleanup_registered();
+        drain_deferred_frees();
+        let (new_slot, new_pid, stale, res, phm) = POOL.with(|cell| {
+            let mut k = cell.borrow_mut();
+            let stale = k.get_mut().is_none().then(|| k.replace(EGraphPool::new()));
+            let pool = k.get_mut().expect("just initialized");
+            let mut fresh = EGraphSlot::new();
+            let r = f(&mut fresh);
+            let phm = mirror_enode_map.then(|| materialize_enode_map(&fresh));
+            let (s, p) = pool.alloc(fresh);
+            (s, p, stale, r, phm)
+        });
+        drop(stale);
+        (
+            token_class().wrap(EGraphToken {
+                slot: new_slot,
+                pool_id: new_pid,
+            }),
+            Some(v),
+            Some(res),
+            phm,
+        )
+    }
+}
+
+/// Runs `f` with an exclusive mutable borrow of `GoalM`'s `EGraphSlot`, performing O(1) in-place
+/// mutation when the `Goal` is uniquely owned and copy-on-write slot cloning on the first mutation
+/// after a branch/split (`!enode_map.is_exclusive()`). Lazily installs a fresh `EGraphToken` if
+/// `Goal` was created from `GoalState::default()`. While a user-registered `SolverExtension` is
+/// active (`EGraphToken` parked in `congr_table`), updates both the parked token and the
+/// materialized `enode_map`.
+pub(crate) fn with_egraph_mut<R>(
+    g: &mut GoalM<'_>,
+    f: impl FnOnce(&mut EGraphSlot) -> R,
+) -> Option<R> {
+    let parked_in_congr = g.with_state(|goal| {
+        let gs = goal.to_goal_state();
+        token_class().get(gs.enode_map()).is_none() && token_class().get(gs.congr_table()).is_some()
+    });
+    let mut dropped_old: Option<Obj> = None;
+    let mut dropped_phm: Option<Obj> = None;
+    let mut out: Option<R> = None;
+    if !parked_in_congr {
+        modify_goal_state(g, |gs| {
+            gs.modify_field(
+                gs_field::ENODE_MAP,
+                <GoalState as GoalStateApi>::enode_map,
+                |v| {
+                    let (nv, old, r, _) = mutate_token_obj(v, false, f);
+                    dropped_old = old;
+                    out = r;
+                    nv
+                },
+            );
+        });
+    } else {
+        let mut new_phm: Option<Obj> = None;
+        modify_goal_state(g, |gs| {
+            gs.modify_field(
+                gs_field::CONGR_TABLE,
+                <GoalState as GoalStateApi>::congr_table,
+                |v| {
+                    let (nv, old, r, phm) = mutate_token_obj(v, true, f);
+                    dropped_old = old;
+                    out = r;
+                    new_phm = phm;
+                    nv
+                },
+            );
+            if let Some(phm) = new_phm.take() {
+                gs.modify_field(
+                    gs_field::ENODE_MAP,
+                    <GoalState as GoalStateApi>::enode_map,
+                    |old| {
+                        dropped_phm = Some(old);
+                        phm
+                    },
+                );
+            }
+        });
+    }
+    drop(dropped_old);
+    drop(dropped_phm);
     out
 }
 

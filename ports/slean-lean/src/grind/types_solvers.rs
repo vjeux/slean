@@ -69,14 +69,41 @@ fn extension(id: &Nat) -> SolverExtension<Obj> {
     }
 }
 
+/// Bitmask of solver extension IDs registered by builtin Rust solvers (`solver_ext_startup`,
+/// `homomorphism_startup`, `ac_types_startup`, `grind_ac_order_startup`). Any solver extension
+/// registered at runtime by user code (e.g. a custom `@[grind]` solver running in `slean-ir`) has
+/// its bit unset, so `call_ext` materializes `GoalState.enode_map` to a real Lean
+/// `PersistentHashMap<ExprPtr, ENode>` across its callbacks.
+static BUILTIN_SOLVER_IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[inline(always)]
+fn is_builtin_solver(id: &Nat) -> bool {
+    let Some(i) = id.to_u64() else {
+        return false;
+    };
+    i < 64 && (BUILTIN_SOLVER_IDS.load(std::sync::atomic::Ordering::Relaxed) & (1u64 << i)) != 0
+}
+
 fn call(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
     Closure::cast_ref(f)
         .call(g, args)
         .map_err(Exception::from_obj)
 }
 
-fn call_bool(g: &mut GoalM<'_>, f: &Obj) -> Res<bool> {
-    Ok(call(g, f, Vec::new())?.unbox() == Some(1))
+fn call_ext(g: &mut GoalM<'_>, ext: &SolverExtension<Obj>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
+    if is_builtin_solver(ext.id()) {
+        return call(g, f, args);
+    }
+    let nested = crate::grind::egraph_store::enter_user_solver(g);
+    let r = call(g, f, args);
+    if !nested {
+        crate::grind::egraph_store::leave_user_solver(g);
+    }
+    r
+}
+
+fn call_ext_bool(g: &mut GoalM<'_>, ext: &SolverExtension<Obj>, f: &Obj) -> Res<bool> {
+    Ok(call_ext(g, ext, f, Vec::new())?.unbox() == Some(1))
 }
 
 /// `Solvers.internalize e parent?`: every solver's `internalize`.
@@ -86,8 +113,9 @@ pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) ->
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
 
     for ext in extensions().iter() {
-        call(
+        call_ext(
             g,
+            ext,
             ext.internalize(),
             vec![e.clone().into_obj(), parent.clone().into_obj()],
         )?;
@@ -102,7 +130,7 @@ pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
 
     for ext in extensions().iter() {
-        call(g, ext.check_inv(), Vec::new())?;
+        call_ext(g, ext, ext.check_inv(), Vec::new())?;
     }
     Ok(())
 }
@@ -118,7 +146,7 @@ pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
         if is_inconsistent(g)? {
             return Ok(LOption::some(LArray::from_vec(result)));
         }
-        if call_bool(g, ext.check())? {
+        if call_ext_bool(g, ext, ext.check())? {
             result.push(ext.id().clone());
         }
     }
@@ -144,7 +172,7 @@ pub fn solvers_mbtc(g: &mut GoalM<'_>) -> Res<bool> {
 
     let mut result = false;
     for ext in extensions().iter() {
-        if call_bool(g, ext.mbtc())? {
+        if call_ext_bool(g, ext, ext.mbtc())? {
             result = true;
         }
     }
@@ -188,7 +216,7 @@ pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<
         );
         if id1 == id2 {
             let ext = extension(&id1);
-            call(g, ext.new_diseq(), vec![lt.into_obj(), rt.into_obj()])?;
+            call_ext(g, &ext, ext.new_diseq(), vec![lt.into_obj(), rt.into_obj()])?;
             l = lrest;
             r = rrest;
         } else if id1 < id2 {
@@ -206,7 +234,7 @@ pub fn propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -
 
     crate::grind::solver_ext::with_solver_terms_of(g, id, lhs, rhs, |g, a, b| {
         let ext = extension(id);
-        call(g, ext.new_diseq(), vec![a.into_obj(), b.into_obj()]).map(|_| ())
+        call_ext(g, &ext, ext.new_diseq(), vec![a.into_obj(), b.into_obj()]).map(|_| ())
     })
 }
 
@@ -214,14 +242,20 @@ pub fn propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.newEq", boxed)]
 pub fn solvers_new_eq(g: &mut GoalM<'_>, solver_id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
     let ext = extension(solver_id);
-    call(g, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
+    call_ext(g, &ext, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
 }
 
 /// `Solvers.newDiseq solverId lhs rhs`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.newDiseq", boxed)]
 pub fn solvers_new_diseq(g: &mut GoalM<'_>, solver_id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
     let ext = extension(solver_id);
-    call(g, ext.new_diseq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
+    call_ext(
+        g,
+        &ext,
+        ext.new_diseq(),
+        vec![lhs.into_obj(), rhs.into_obj()],
+    )
+    .map(|_| ())
 }
 
 /// `forEachDiseq parents k`: `k b c` for each parent `b = c` known false (stopping at a
@@ -382,7 +416,7 @@ pub fn pending_solver_propagations_propagate(
                 let ok = !root.heq_proofs() || has_same_type(meta(g), lhs.clone(), rhs.clone())?;
                 if ok {
                     let ext = extension(&solver_id);
-                    call(g, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()])?;
+                    call_ext(g, &ext, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()])?;
                 }
                 d = rest;
             }
@@ -469,10 +503,19 @@ pub fn entry_mk_action_core_go(
 ) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
     let mut acc = acc;
     let mut i = i.to_u64().map_or(usize::MAX, |v| v as usize);
+    let mut has_user = false;
     while let Some(ext) = exts.get(i) {
+        if !is_builtin_solver(ext.id()) {
+            has_user = true;
+        }
         acc = and_also(acc, ext.action().clone()).into_obj();
         i += 1;
     }
+    let goal = if has_user {
+        crate::grind::egraph_store::materialize_goal_for_user_solver(goal)
+    } else {
+        goal
+    };
     let r = Closure::cast_ref(&acc)
         .call(m, vec![goal.into_obj(), kna, kp])
         .map_err(Exception::from_obj)?;
@@ -561,6 +604,20 @@ fn solver_extensions_ref() -> LeanRef<LArray<SolverExtension<Obj>>> {
             .clone(),
     )
     .expect("solverExtensionsRef: an IO.Ref")
+}
+
+/// Registers a builtin Rust solver extension (marking its id in [`BUILTIN_SOLVER_IDS`] so its
+/// callbacks stay on the zero-overhead flat-arena `EGraphToken` fast path).
+pub(crate) fn register_builtin_solver_extension(
+    mk_initial: Obj,
+) -> Result<SolverExtension<Obj>, lean_types::init::system::io_error::Error> {
+    let ext = register_solver_extension(mk_initial)?;
+    if let Some(i) = ext.id().to_u64()
+        && i < 64
+    {
+        BUILTIN_SOLVER_IDS.fetch_or(1u64 << i, std::sync::atomic::Ordering::Relaxed);
+    }
+    Ok(ext)
 }
 
 /// `registerSolverExtension mkInitial`: a new solver with Lean's default handlers, appended to the

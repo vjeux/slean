@@ -42,6 +42,7 @@ name! {
 pub(crate) mod gs_field {
     pub const ENODE_MAP: usize = 1;
     pub const EXPRS: usize = 2;
+    pub const CONGR_TABLE: usize = 4;
     pub const TO_PROCESS: usize = 7;
 
     pub const INTERNALIZING: usize = 8;

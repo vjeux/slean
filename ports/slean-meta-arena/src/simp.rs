@@ -1666,6 +1666,12 @@ fn reduce_fvar<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         if !s.cfg.zeta_delta && to_unfold {
             C::simp_record_fvar(chk, e);
         }
+        // `LocalDecl.value? (allowNondep := false)` returns `none` for `have` bindings
+        // (`nondep = true`): the kernel does not unfold `have`s, so reducing one with `rfl`
+        // produces a kernel type mismatch.
+        if C::is_nondep_let(chk, e) {
+            return Ok(e);
+        }
         match decl.and_then(|d| d.value) {
             Some(v) => Ok(v),
             None => Ok(e),

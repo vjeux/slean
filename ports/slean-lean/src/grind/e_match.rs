@@ -265,7 +265,11 @@ pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<
     if crate::grind::goal_types::is_eqv(g, &p_arg, &e_arg)? {
         return Ok(true);
     }
-    if !p_arg.has_expr_mvar() && !e_arg.has_expr_mvar() && !e_arg.has_level_mvar() {
+    if !p_arg.has_expr_mvar()
+        && !p_arg.has_level_mvar()
+        && !e_arg.has_expr_mvar()
+        && !e_arg.has_level_mvar()
+    {
         return crate::sym::sym_m::is_def_eq_i(crate::grind::handles::sym(g), p_arg, e_arg);
     }
     crate::grind::handles::meta(g).with_transparency(TransparencyMode::Instances, |m| {

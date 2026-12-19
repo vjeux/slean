@@ -90,7 +90,11 @@ pub fn reduce_zeta_delta_q(
         let decl =
             crate::meta::meta_basic::exports::fvar_id_get_decl(s.inner_mut(), fvar_id.clone())?;
         match decl.view() {
-            LocalDeclView::Ldecl { value, .. } => value.clone(),
+            LocalDeclView::Ldecl {
+                value,
+                nondep: false,
+                ..
+            } => value.clone(),
             _ => return Ok(LOption::none()),
         }
     };
