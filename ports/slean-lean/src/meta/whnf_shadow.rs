@@ -2813,6 +2813,14 @@ const NATIVE_MIN_DEPTH: u8 = 4;
 /// answers 1.34 s.
 const NATIVE_FRESH_MAX: usize = 4096;
 
+/// The most terms, closure entries and universe levels [`Dec::collect`] may visit for one question
+/// before Meta answers it instead ([`Dec::collect_limit`]). Registering is eager: a question
+/// that names the last `let` of a long `do` block registers the closure of every `let` before it
+/// (lean-bench codegen: 394 of its 15,418 questions visited 16k to 1M entries each, 99% of the
+/// collecting, while the native engine then answered each in microseconds). Elsewhere a question
+/// visits a few hundred at most (Structures under 512, Grind under 1024).
+const COLLECT_MAX: usize = 8192;
+
 /// Whether Meta answers `t =?= s` itself, both sides being small ([`NATIVE_MIN_DEPTH`]).
 fn small_question(t: &Expr, s: &Expr) -> bool {
     use lean_types::expr_data::ExprDataApi as _;
@@ -3929,7 +3937,10 @@ fn shadow_question_on(
             .iter()
             .filter_map(|li| dec.expr(&mut chk.st, li.as_obj())),
     );
-    if dec.collect(&mut chk.st, &roots).is_none() {
+    dec.collect_limit = Some(COLLECT_MAX);
+    let collected = dec.collect(&mut chk.st, &roots);
+    dec.collect_limit = None;
+    if collected.is_none() {
         return Outcome::Skipped;
     }
     lap(2, &mut t);
@@ -4621,6 +4632,9 @@ struct Dec {
     /// is left to Meta (a big input built afresh can cost as much to decode as Meta's answer).
     pub(crate) fresh: usize,
     pub(crate) fresh_limit: Option<usize>,
+    /// The most entries [`Dec::collect`] visits before it gives up ([`COLLECT_MAX`]); `None`
+    /// without limit (the shadow's comparison after a call).
+    pub(crate) collect_limit: Option<usize>,
     names: FxHashMap<usize, NameId>,
     levels: FxHashMap<usize, LevelId>,
     exprs: FxHashMap<usize, ExprId>,
@@ -4669,6 +4683,8 @@ struct Dec {
     seen_levels: Seen<LevelId>,
     /// [`Dec::collect_level`]'s stack, kept for the next call.
     level_stack: Vec<LevelId>,
+    /// The universe levels [`Dec::collect_level`] has walked (counted for [`Dec::collect_limit`]).
+    level_visits: usize,
     /// What each free variable's declaration reaches, transitively through the declarations of
     /// the variables it names: its metavariables and universe-metavariable levels, by the
     /// variable's ordinal ([`Dec::fvar_closure`]). Kept across questions and local contexts:
@@ -4810,6 +4826,7 @@ impl Dec {
             lctx,
             fresh: 0,
             fresh_limit: None,
+            collect_limit: None,
             names: FxHashMap::default(),
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
@@ -4835,6 +4852,7 @@ impl Dec {
             delayed: FxHashSet::default(),
             seen_levels: Seen::default(),
             level_stack: Vec::new(),
+            level_visits: 0,
             fvar_closures: Vec::new(),
             closure_checked: Vec::new(),
             lctx_epoch: 1,
@@ -4878,7 +4896,16 @@ impl Dec {
     /// missing from the local context.
     fn collect(&mut self, st: &mut Local<'_>, roots: &[ExprId]) -> Option<()> {
         let mut stack: Vec<ExprId> = roots.to_vec();
+        // What it visits, against `collect_limit`: each term taken off the stack, each closure's
+        // entries, each universe level `collect_level` walks.
+        let limit = self.collect_limit.unwrap_or(usize::MAX);
+        let mut visits = 0usize;
+        let levels_before = self.level_visits;
         while let Some(e) = stack.pop() {
+            visits += 1;
+            if visits.saturating_add(self.level_visits - levels_before) > limit {
+                return None;
+            }
             let n = st.expr(e);
             if !(n.has_mvar() || n.has_fvar()) || !self.seen.insert(e) {
                 continue;
@@ -4889,6 +4916,10 @@ impl Dec {
                     // Its declaration in the question's local context (decoded again when that
                     // is another object), whose metavariables the question reads too.
                     let c = self.fvar_closure(st, (k & !FOREIGN_FVAR) as usize)?;
+                    visits = visits.saturating_add(c.mvars.len() + c.levels.len() + c.fvars.len());
+                    if visits.saturating_add(self.level_visits - levels_before) > limit {
+                        return None;
+                    }
                     stack.extend(c.mvars.iter().copied());
                     for &l in &c.levels {
                         self.collect_level(st, l);
@@ -5077,6 +5108,7 @@ impl Dec {
         stack.clear();
         stack.push(l);
         while let Some(l) = stack.pop() {
+            self.level_visits += 1;
             if !st.level(l).has_mvar() || !self.seen_levels.insert(l) {
                 continue;
             }

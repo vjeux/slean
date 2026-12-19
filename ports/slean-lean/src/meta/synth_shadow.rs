@@ -965,7 +965,10 @@ pub(crate) fn native_main(
                 }
                 let mut roots = vec![tid];
                 roots.extend(li.iter().map(|&(_, f)| f));
-                if dec.collect(&mut chk.st, &roots).is_none() {
+                dec.collect_limit = Some(COLLECT_MAX);
+                let collected = dec.collect(&mut chk.st, &roots);
+                dec.collect_limit = None;
+                if collected.is_none() {
                     return Out::Skipped;
                 }
                 // The unification hints' tree.
