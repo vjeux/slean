@@ -21,6 +21,8 @@ lean-obj = { path = "../lean-obj" }
 slean-rt = { path = "../slean-rt" }
 libc = { workspace = true }
 rustc-hash = { workspace = true }
+# spec 044 FR28: the threads a worker's imports build their maps on, kept for the process.
+rayon = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [

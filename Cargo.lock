@@ -1432,6 +1432,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "libc",
+ "rayon",
  "rustc-hash",
  "slean-base",
  "slean-init",

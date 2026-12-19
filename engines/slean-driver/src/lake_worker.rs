@@ -54,6 +54,8 @@ pub fn main() -> i32 {
     });
     // spec 011 FR32: the requests' imports share the regions of the files they read
     slean_olean_abi::reader::share_regions();
+    // spec 044 FR28: the imports' maps are built on threads kept for the process, which never forks
+    slean_olean_abi::import::keep_threads();
     // What `lean` sets up before its shell (the kernel's speculative checks among it). Not the
     // packages' native code (spec 015 FR4): its `[init]` values and module initialization flags are
     // process-wide globals, which a later session would find set by an earlier one (spec 044 OQ1:

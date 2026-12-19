@@ -664,6 +664,62 @@ impl ConstMaps {
     }
 }
 
+/// spec 044 FR28: the threads that build finalizeImport's maps, kept for the rest of the process
+/// once [`keep_threads`] is called (a lake worker running modules as sessions: it imports many
+/// times and never forks). Otherwise each import starts and ends threads of its own (up to 80:
+/// hashing names, scattering and filling buckets), each paying a fresh allocator heap and its
+/// sweep, and a stack whose unmapping interrupts every core the process runs on; a process that
+/// forks keeps none (a fork server refuses to fork while another thread lives).
+static KEPT: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
+
+/// Keeps the threads that build imports' maps for the rest of the process ([`KEPT`]), for a
+/// process that never forks.
+pub fn keep_threads() {
+    KEPT.get_or_init(|| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(import_threads())
+            .thread_name(|i| format!("slean-import-{i}"))
+            .build()
+            .expect("the import threads")
+    });
+}
+
+/// How many threads an import's maps are built on, at most.
+fn import_threads() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(16)
+}
+
+/// `f(i)` for each `i` below `n`, each on a thread of its own: the kept ones ([`KEPT`]), else
+/// threads started for this call.
+fn on_threads<R: Send>(n: usize, f: impl Fn(usize) -> R + Sync) -> Vec<R> {
+    if let Some(pool) = KEPT.get() {
+        let mut out: Vec<Option<R>> = (0..n).map(|_| None).collect();
+        pool.scope(|s| {
+            for (i, o) in out.iter_mut().enumerate() {
+                let f = &f;
+                s.spawn(move |_| *o = Some(f(i)));
+            }
+        });
+        return out
+            .into_iter()
+            .map(|o| o.expect("an import thread's part"))
+            .collect();
+    }
+    std::thread::scope(|s| {
+        let hs: Vec<_> = (0..n)
+            .map(|i| {
+                let f = &f;
+                s.spawn(move || f(i))
+            })
+            .collect();
+        hs.into_iter()
+            .map(|h| h.join().expect("an import thread's part"))
+            .collect()
+    })
+}
+
 /// Build the maps from the modules' data in import order: `module_data[i]` is module `i`'s
 /// `ModuleData` (its `mainModule?`), `extra_const_names[i]` its IR data's `extraConstNames`
 /// (`Array Name`, or null), and `public_data[i]`, for an importing `module`, the exported part of
@@ -712,34 +768,26 @@ pub unsafe fn build_maps(
                 .map(|&d| lean_array_size(consts(d as Obj)))
                 .sum()
         });
-        let threads = std::thread::available_parallelism()
-            .map_or(1, |n| n.get())
-            .min(16);
+        let threads = import_threads();
         // The hashes of an array of names, stored in each name (reading it touches the name: page
         // faults on mapped regions), for each array in parallel: a module's constants (the
         // constants' count: `constNames` and `constants` agree), or its extra names.
         let all_hashes = |arrays: Vec<(usize, usize)>| -> Vec<Vec<u64>> {
             let chunk = arrays.len().div_ceil(threads).max(1);
-            std::thread::scope(|s| {
-                let parts: Vec<_> = arrays
-                    .chunks(chunk)
-                    .map(|c| {
-                        s.spawn(move || {
-                            c.iter()
-                                .map(|&(ns, n)| {
-                                    (0..n)
-                                        .map(|i| name_hash(lean_array_get_core(ns as Obj, i)))
-                                        .collect()
-                                })
-                                .collect::<Vec<Vec<u64>>>()
-                        })
+            let chunks: Vec<&[(usize, usize)]> = arrays.chunks(chunk).collect();
+            on_threads(chunks.len(), |c| {
+                chunks[c]
+                    .iter()
+                    .map(|&(ns, n)| {
+                        (0..n)
+                            .map(|i| name_hash(lean_array_get_core(ns as Obj, i)))
+                            .collect()
                     })
-                    .collect();
-                parts
-                    .into_iter()
-                    .flat_map(|p| p.join().expect("hashing names"))
-                    .collect()
+                    .collect::<Vec<Vec<u64>>>()
             })
+            .into_iter()
+            .flatten()
+            .collect()
         };
         let module_names = |ds: &[usize]| -> Vec<(usize, usize)> {
             ds.iter()
@@ -873,22 +921,13 @@ pub unsafe fn build_maps(
             let (private_src, module_src, public_src) = (&private_src, &module_src, &public_src);
             let (private_base, module_base, public_base) =
                 (&private_base, &module_base, &public_base);
-            let parts: Vec<_> = std::thread::scope(|s| {
-                let hs: Vec<_> = (0..n)
-                    .map(|r| {
-                        let (p, m, u) = (pr[r].clone(), mr[r].clone(), ur[r].clone());
-                        s.spawn(move || {
-                            (
-                                scatter(private, private_src, private_base, p, tbits),
-                                scatter(module, module_src, module_base, m, tbits),
-                                scatter(public, public_src, public_base, u, tbits),
-                            )
-                        })
-                    })
-                    .collect();
-                hs.into_iter()
-                    .map(|h| h.join().expect("scattering entries"))
-                    .collect()
+            let parts: Vec<_> = on_threads(n, |r| {
+                let (p, m, u) = (pr[r].clone(), mr[r].clone(), ur[r].clone());
+                (
+                    scatter(private, private_src, private_base, p, tbits),
+                    scatter(module, module_src, module_base, m, tbits),
+                    scatter(public, public_src, public_base, u, tbits),
+                )
             });
             let mut lists: (Vec<_>, Vec<_>, Vec<_>) = Default::default();
             for (p, m, u) in parts {
@@ -932,14 +971,7 @@ pub unsafe fn build_maps(
         let parts = if tbits == 0 {
             vec![build(0)]
         } else {
-            std::thread::scope(|s| {
-                let hs: Vec<_> = (0..1usize << tbits)
-                    .map(|t| s.spawn(move || build(t)))
-                    .collect();
-                hs.into_iter()
-                    .map(|h| h.join().expect("a map's buckets"))
-                    .collect()
-            })
+            on_threads(1usize << tbits, build)
         };
         let (mut sizes, mut private_dups, mut public_dups) = ([0usize; 3], Vec::new(), Vec::new());
         for (p, m, u, pd, ud) in parts {
