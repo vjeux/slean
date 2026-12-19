@@ -2215,7 +2215,7 @@ const WORKER_USED: &str = "worker used ";
 /// only path, and any `lean` no server serves), the first under the cold bar, on Unix
 /// (`unix`) under a shell's open-file limit (256, launchd's default on macOS: a fill once kept a
 /// file open per module and failed with "Too many open files", olean/db, Dec 14), the second under
-/// the by-itself bar; with a fork server (`served`: Unix's, on by default there), two more through
+/// the by-itself bar; with a fork server (`served`: Linux's, on by default there), two more through
 /// it, each expecting its worker's usage (`SLEAN_LOG=zygote`): the first starts the server, the
 /// second is served, under the warm bar, its worker's user time counted. `lean` is the
 /// toolchain's, `lean_path` its path for the shell.
@@ -2417,7 +2417,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     }
     steps.extend(import_runs(
         cfg!(unix),
-        cfg!(unix),
+        cfg!(target_os = "linux"),
         bin_tool("lean"),
         &lean_path,
         elab.as_path(),

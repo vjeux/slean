@@ -43,7 +43,7 @@ fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
 
 /// spec 031 FR66: `lean args` with `env` run by a worker, as `IO.Process.output` reports it; `None`
 /// when the module's `lean` must be spawned: no worker ran it, or its output is not UTF-8 (which
-/// `IO.Process.output` reports as an error, which the spawned `lean` then gives). On Unix no
+/// `IO.Process.output` reports as an error, which the spawned `lean` then gives). On Linux no
 /// worker runs it: the spawned `lean` runs forked from the per-user fork server of the build's
 /// environment (spec 042 FR4), which outlives the build, so a later build's modules import what
 /// an earlier build's froze.
@@ -54,7 +54,7 @@ fn worker_output(
     closure: Option<&std::collections::BTreeSet<String>>,
 ) -> Option<lean_types::init::system::io::Output> {
     use lean_types::init::system::io::OutputApi as _;
-    if cfg!(unix) && std::env::var_os("SLEAN_INTERNAL_NO_FORK_SERVER").is_none() {
+    if cfg!(target_os = "linux") && std::env::var_os("SLEAN_INTERNAL_NO_FORK_SERVER").is_none() {
         return None;
     }
     let ran = crate::build::lake_workers::run(lean, args, env, closure)?;

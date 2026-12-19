@@ -1,5 +1,5 @@
-//! spec 042 FR4: the per-user fork server of `lean FILE.lean` runs (on Unix with slean's runtime:
-//! Linux and macOS; a platform without `fork` runs every `lean` by itself).
+//! spec 042 FR4: the per-user fork server of `lean FILE.lean` runs (on Linux with slean's runtime;
+//! elsewhere every `lean` runs by itself).
 //!
 //! A `lean` whose command line runs a file (one of its arguments a `.lean` file, no option that
 //! changes the process but plugins and dynamic libraries: `worker_decline::served`) asks the fork
