@@ -70,6 +70,27 @@ pub fn parse_part_hashes(b: &[u8]) -> Result<Vec<Vec<(&'static str, u64)>>, Stri
     Ok(out)
 }
 
+/// Slices each module's raw [`part_hashes_record`] out of a concatenated `PartHashes` section,
+/// in module order.
+pub fn split_part_hashes_records(b: &[u8]) -> Result<Vec<&[u8]>, String> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while pos < b.len() {
+        let start = pos;
+        let n = b[pos] as usize;
+        pos += 1;
+        let next = pos
+            .checked_add(n.checked_mul(9).ok_or("part hashes overflow")?)
+            .ok_or("part hashes overflow")?;
+        if next > b.len() {
+            return Err("a part hash past its section".into());
+        }
+        out.push(&b[start..next]);
+        pos = next;
+    }
+    Ok(out)
+}
+
 /// spec 017 FR50: the part hashes a module pack records ([`part_hashes_record`]).
 pub fn parse_part_hashes_record(b: &[u8]) -> Result<Vec<(&'static str, u64)>, String> {
     let mut all = parse_part_hashes(b)?;
@@ -127,6 +148,23 @@ pub fn proof_cache_find<'a>(record: &'a [u8], key: &[u8; 32]) -> Option<&'a [u8]
         }
     }
     None
+}
+
+/// All `(key, blob)` entries stored in a [`proof_cache_record`], in order.
+pub fn proof_cache_entries(record: &[u8]) -> impl Iterator<Item = ([u8; 32], &[u8])> {
+    let n = record.get(..4).map_or(0, |b| {
+        let mut a = [0u8; 4];
+        a.copy_from_slice(b);
+        u32::from_le_bytes(a) as usize
+    });
+    (0..n).filter_map(move |i| {
+        let r = record.get(4 + 48 * i..4 + 48 * (i + 1))?;
+        let key: [u8; 32] = r[..32].try_into().ok()?;
+        let off = le_u64(&r[32..40])? as usize;
+        let len = le_u64(&r[40..48])? as usize;
+        let blob = record.get(off..off.checked_add(len)?)?;
+        Some((key, blob))
+    })
 }
 
 /// The keys of a [`proof_cache_record`], in order.

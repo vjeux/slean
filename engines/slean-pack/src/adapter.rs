@@ -1234,8 +1234,19 @@ pub fn proof_cache(pack: &Pack) -> Option<&[u8]> {
 
 /// The part hashes section of a pack, if it has one (spec 017 FR50: Lake's hashes of its module's
 /// part files, [`crate::records::part_hashes_record`]'s layout).
+/// The `PartHashes` section bytes of `pack`, if present.
 pub fn part_hashes(pack: &Pack) -> Option<&[u8]> {
     pack.section(SectionKind::PartHashes).ok().map(|(b, _)| b)
+}
+
+/// spec 017 FR50, DEC-13: Lake's hashes of module `module`'s part files from a pack's
+/// `PartHashes` section (works for both single-module `Profile::Module` packs with `module == 0`
+/// and multi-module `Profile::Package` packs carrying per-module records in row order).
+pub fn part_hashes_of(pack: &Pack, module: u32) -> Option<Vec<(&'static str, u64)>> {
+    let raw = part_hashes(pack)?;
+    let slices = crate::records::split_part_hashes_records(raw).ok()?;
+    let entry = slices.get(module as usize)?;
+    crate::records::parse_part_hashes_record(entry).ok()
 }
 
 /// A section of opaque bytes (Lake's hashes of the module's part files) to add to a module pack.
@@ -1397,7 +1408,7 @@ fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)
 }
 
 /// The row of the module named `dotted` in the package pack `pack`, through its INDEX.
-pub(crate) fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
+pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
     let hash = dotted.split('.').fold(1723u64, |h, c| {
         slean_base::hash::mix_hash(h, slean_base::hash::string_hash(c.as_bytes()))
     });
@@ -1408,20 +1419,34 @@ pub(crate) fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
         .find(|&row| module_named(pack, &tt, row, dotted))
 }
 
+type DirListing = (
+    std::time::Instant,
+    Vec<(std::path::PathBuf, std::sync::Arc<Pack>)>,
+);
+
+static DIR_PACKS_CACHE: std::sync::Mutex<Option<FxHashMap<std::path::PathBuf, DirListing>>> =
+    std::sync::Mutex::new(None);
+
+/// Drops the cached package-pack listing for `dir` (spec 017 DEC-13: called right after flushing
+/// or compacting `<Pkg>.package.slean` so subsequent lookups see the new pack immediately).
+pub fn invalidate_dir(dir: &std::path::Path) {
+    if let Some(d) = DIR_PACKS_CACHE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+    {
+        d.remove(dir);
+    }
+}
+
 /// The package packs of the directory `dir` (its top-level `*.slean` files whose header says
 /// package pack; a compact one through its raw copy), mapped, by path order: listed once a process
 /// for a while (a directory's listing is looked at again after a few seconds, a CDN install having
 /// added a pack since), each file mapped while its identity holds.
 fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<Pack>)> {
-    type Listing = (
-        std::time::Instant,
-        Vec<(std::path::PathBuf, std::sync::Arc<Pack>)>,
-    );
-    static DIRS: std::sync::Mutex<Option<FxHashMap<std::path::PathBuf, Listing>>> =
-        std::sync::Mutex::new(None);
     const RECHECK: std::time::Duration = std::time::Duration::from_secs(5);
     {
-        let dirs = DIRS.lock().unwrap_or_else(|e| e.into_inner());
+        let dirs = DIR_PACKS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((at, v)) = dirs.as_ref().and_then(|d| d.get(dir))
             && at.elapsed() < RECHECK
         {
@@ -1448,7 +1473,8 @@ fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<P
             }
         }
     }
-    DIRS.lock()
+    DIR_PACKS_CACHE
+        .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(FxHashMap::default)
         .insert(dir.to_path_buf(), (std::time::Instant::now(), out.clone()));
