@@ -589,8 +589,13 @@ fn telescope<C: ArenaCtx, T>(
         if let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
             let d = chk.instantiate_rev(d, &fvars[j..]);
             let x = mk_local_decl(chk, n, d, bi);
-            // `mkFreshFVarId`
+            // `mkFreshFVarId`, its name's index noted (a local hypothesis's origin: `simp`'s
+            // congruence hypotheses).
+            let idx = mctx(chk).next_name_idx();
             mctx(chk).skip_name();
+            if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
+                mctx(chk).fvar_ngen.insert(k, i);
+            }
             fvars.push(x);
             t = b;
             continue;
