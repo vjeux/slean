@@ -252,12 +252,14 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         })
     }
 
-    pub(crate) fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
+    /// Lean's `check e lparams` where its type is not read: `e` is checked, and its type is not read
+    /// back as a term (every caller of the inductive module drops it; reading it back was half of
+    /// these checks on Mathlib's first types).
+    pub(crate) fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<()> {
         self.run(|s| {
             let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
             s.begin(lparams);
-            let t = s.vk.infer(ab, s.env, Sub::ID, false)?;
-            s.term(t)
+            s.vk.infer(ab, s.env, Sub::ID, false).map(|_| ())
         })
     }
 
