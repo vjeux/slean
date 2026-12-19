@@ -5695,6 +5695,7 @@ struct GlueSession {
     env: Obj,
     base: Obj,
     async_consts_map: Obj,
+    is_exporting: bool,
 }
 
 impl GlueSession {
@@ -5717,6 +5718,7 @@ impl GlueSession {
             env: chk.ctx.env.as_obj().clone(),
             base: chk.ctx.env.base().as_obj().clone(),
             async_consts_map: chk.ctx.env.async_consts_map().as_obj().clone(),
+            is_exporting: chk.ctx.env.is_exporting(),
         }
     }
 
@@ -5756,7 +5758,11 @@ fn continue_session(
         use lean_types::lean::environment::LeanEnvironmentApi as _;
         let cur_base = chk.ctx.env.base().as_obj();
         let cur_ac = chk.ctx.env.async_consts_map().as_obj();
-        if prev.base.ptr_eq(cur_base) && prev.async_consts_map.ptr_eq(cur_ac) {
+        let cur_exp = chk.ctx.env.is_exporting();
+        if prev.base.ptr_eq(cur_base)
+            && prev.async_consts_map.ptr_eq(cur_ac)
+            && prev.is_exporting == cur_exp
+        {
             prev.env = chk.ctx.env.as_obj().clone();
         } else {
             // Each constant's name from the session's own names when it has it: the question's
@@ -5788,6 +5794,7 @@ fn continue_session(
             prev.env = chk.ctx.env.as_obj().clone();
             prev.base = cur_base.clone();
             prev.async_consts_map = cur_ac.clone();
+            prev.is_exporting = cur_exp;
         }
     }
     prev.put(chk);
@@ -7543,6 +7550,9 @@ impl Dec {
                 let kind = d.kind() as u8;
                 let depth = d.depth().to_u64().unwrap_or(0) as u32;
                 let nsa = d.num_scope_args().to_u64().unwrap_or(0) as u32;
+                if self.decoded_mvar_decls.len() >= 4096 {
+                    self.decoded_mvar_decls.clear();
+                }
                 self.decoded_mvar_decls
                     .insert(d_addr, (d.as_obj().clone(), ty, un, kind, depth, nsa));
                 (ty, un, kind, depth, nsa)
@@ -7658,6 +7668,9 @@ impl Dec {
         if ds.len() < OUTSIDE_DECLS_MAX && !ds.iter().any(|x| x.ptr_eq(d.as_obj())) {
             ds.push(d.as_obj().clone());
         }
+        if self.decl_ordinals.len() >= 4096 {
+            self.decl_ordinals.clear();
+        }
         self.decl_ordinals.insert(addr, (d.as_obj().clone(), k));
         k
     }
@@ -7694,6 +7707,9 @@ impl Dec {
             PersistentArrayNodeView::_Phantom(..) => unreachable!(),
         }
         let rc: std::rc::Rc<[u32]> = out.into();
+        if self.lctx_nodes.len() >= 2048 {
+            self.lctx_nodes.clear();
+        }
         self.lctx_nodes
             .insert(addr, (node.as_obj().clone(), rc.clone()));
         rc
@@ -7726,6 +7742,9 @@ impl Dec {
             out.into()
         };
         let scope = slean_meta_arena::ScopeSet::new(l.clone());
+        if self.lctx_lists.len() >= 2048 {
+            self.lctx_lists.clear();
+        }
         self.lctx_lists.insert(
             lctx.as_obj().addr(),
             (lctx.as_obj().clone(), l.clone(), scope),
