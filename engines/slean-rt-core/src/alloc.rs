@@ -74,6 +74,11 @@ struct Page {
     in_full: AtomicBool,
     /// The page is on its heap's `remote_pages` list.
     in_remote: AtomicBool,
+    /// Threads inside [`free_remote`] for a block of this page: from before the block is on
+    /// `thread_free` until they are done with the page. The owner frees the page only when none
+    /// is (spec 010 FR4): it can collect a block, and find the page empty, while the thread that
+    /// freed it is still about to read `in_full` and push the page on its heap's list.
+    remote_busy: core::sync::atomic::AtomicU32,
     assigned: bool,
     /// The page's memory was given back to the system (`MADV_DONTNEED`) while it was free; it
     /// faults back in, zeroed, when the page is assigned again (owner thread only).
@@ -161,6 +166,7 @@ static EMPTY_PAGE: SyncCell<Page> = SyncCell(Page {
     bin: 0,
     in_full: AtomicBool::new(false),
     in_remote: AtomicBool::new(false),
+    remote_busy: core::sync::atomic::AtomicU32::new(0),
     assigned: false,
     purged: false,
     free_since: 0,
@@ -690,6 +696,15 @@ unsafe fn collect_thread_free(pg: *mut Page) {
     }
 }
 
+/// Whether a thread freeing a block of `pg` may still touch the page ([`Page::remote_busy`]): the
+/// owner frees a page only when not, after collecting its remote frees.
+#[inline]
+unsafe fn remote_busy(pg: *mut Page) -> bool {
+    // SAFETY: I2: the owner reads its page's atomic counter; its SeqCst load pairs with the
+    // freeing threads' Release decrement, so their reads and writes of the page come before.
+    unsafe { (*pg).remote_busy.load(Ordering::SeqCst) != 0 }
+}
+
 /// Carves up to a batch of never-used blocks into the free list.
 #[inline(always)]
 unsafe fn extend_free(pg: *mut Page) -> bool {
@@ -893,7 +908,7 @@ unsafe fn free_local_slow(seg: *mut Segment, pg: *mut Page) {
             && !(*pg).in_remote.load(Ordering::SeqCst)
         {
             collect_thread_free(pg);
-            if (*pg).used == 0 {
+            if (*pg).used == 0 && !remote_busy(pg) {
                 queue_remove(heap, pg);
                 free_page(heap, pg);
             }
@@ -907,6 +922,8 @@ unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
     // `in_remote` swap admits one thread), its `remote_next` link, published by the
     // `remote_pages` CAS; I3: the segment's heap stays live.
     unsafe {
+        // announced before the block is visible: the owner, collecting the block, sees this
+        (*pg).remote_busy.fetch_add(1, Ordering::SeqCst);
         let mut head = (*pg).thread_free.load(Ordering::Relaxed);
         loop {
             (*b).next = head;
@@ -936,6 +953,8 @@ unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
                 }
             }
         }
+        // done with the page: its owner may free it once it has collected the block
+        (*pg).remote_busy.fetch_sub(1, Ordering::Release);
     }
 }
 
@@ -1368,7 +1387,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                     continue;
                 }
                 collect_thread_free(pg);
-                if (*pg).used == 0 && !(*pg).in_remote.load(Ordering::SeqCst) {
+                if (*pg).used == 0 && !(*pg).in_remote.load(Ordering::SeqCst) && !remote_busy(pg) {
                     if (*pg).in_full.load(Ordering::Relaxed) {
                         // a full page is in no queue
                         (*pg).in_full.store(false, Ordering::Relaxed);
@@ -2069,6 +2088,61 @@ mod tests {
             }
         }
         assert_eq!(bin_size(NBINS - 1), MEDIUM_MAX);
+    }
+
+    /// spec 010 FR4: a page whose last blocks another thread freed is not freed by its owner's
+    /// sweep while that thread may still touch it: between putting a block on the page's remote
+    /// list and reading `in_full` (to push the page on its heap's list), the owner can collect
+    /// the block and find the page empty. Freed then, the page could be reassigned, even to
+    /// another heap, before that thread pushed it: two threads then carved one page (blocks
+    /// handed out twice, corrupt remote lists: segmentation faults in `sweep_heap` and
+    /// `collect_thread_free` with 192 sessions in one process). The remote free is staged here
+    /// at that point, on this thread.
+    #[test]
+    fn a_page_outlives_the_remote_free_of_its_last_block() {
+        // SAFETY: blocks of this thread's heap, each freed once (the first two through the remote
+        // list, as `free_remote` puts them there, the rest by `free_small`); the page header is
+        // read and its atomic fields written as `free_remote` does.
+        unsafe {
+            let size = MEDIUM_MAX;
+            let blocks: Vec<*mut u8> = (0..8).map(|_| alloc_small(size) as *mut u8).collect();
+            // two blocks of one page that is full: the allocations moved on to another page
+            let page = |p: *mut u8| page_of(segment_of(p), p);
+            let k = (0..blocks.len() - 2)
+                .find(|&i| {
+                    page(blocks[i]) == page(blocks[i + 1])
+                        && (*page(blocks[i])).in_full.load(Ordering::SeqCst)
+                })
+                .expect("a full page of two blocks");
+            let (a, b) = (blocks[k], blocks[k + 1]);
+            let pg = page(a);
+            assert_eq!((*pg).used, 2);
+            // another thread's `free_remote`, at the point of having put both blocks on the list
+            (*pg).remote_busy.fetch_add(1, Ordering::SeqCst);
+            for blk in [a, b] {
+                let blk = blk as *mut Block;
+                (*blk).next = (*pg).thread_free.load(Ordering::Relaxed);
+                (*pg).thread_free.store(blk, Ordering::SeqCst);
+            }
+            collect();
+            assert!(
+                (*pg).assigned,
+                "a page freed under a remote free still at work"
+            );
+            assert_eq!((*pg).used, 0);
+            // that thread done with the page: the next sweep frees it
+            (*pg).remote_busy.fetch_sub(1, Ordering::Release);
+            collect();
+            assert!(
+                !(*pg).assigned,
+                "an empty page no remote free touches is freed"
+            );
+            for (i, p) in blocks.into_iter().enumerate() {
+                if i != k && i != k + 1 {
+                    free_small(p as *mut lean_object);
+                }
+            }
+        }
     }
 
     /// spec 010 FR29: a thread's identity (the thread pointer on Linux) is never 0, the same
