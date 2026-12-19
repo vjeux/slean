@@ -6,11 +6,12 @@
 //! proof), with `Lean.sortExprs` (`src/Lean/Util/SortExprs.lean`: `Array.qsort` over `Expr.lt`,
 //! `src/library/expr_lt.cpp`), `KExprMap` (`src/Lean/Meta/KExprMap.lean`, `HeadIndex.lean`) and
 //! `RArray.ofArray`/`RArray.toExpr` (`src/Lean/Data/RArray.lean`). Copyright (c) 2022 Microsoft
-//! Corporation, Apache 2.0. Integer constraints, terms and divisibility are declined (Meta's
-//! answer stands).
+//! Corporation, Apache 2.0. Integers (constraints, terms, divisibility) are in [`int`].
 
 use crate::{ArenaCtx, decline};
-use num_bigint::BigUint;
+use num_bigint::{BigInt, BigUint};
+
+mod int;
 use rustc_hash::FxHashMap;
 use slean_kernel::{Checker, R};
 use slean_term::{
@@ -326,9 +327,9 @@ fn parent_is_target<C: ArenaCtx>(chk: &mut Checker<'_, C>, parent: Option<ExprId
     }
 }
 
-/// `simpArith e` (Lean/Meta/Tactic/Simp/Rewrite.lean), `arith` on: natural number constraints
-/// and terms rewritten to their normal forms; an integer one, or a divisibility constraint, is
-/// declined.
+/// `simpArith e` (Lean/Meta/Tactic/Simp/Rewrite.lean), `arith` on: linear constraints and terms
+/// over natural numbers and integers, and integer divisibility constraints, rewritten to their
+/// normal forms.
 pub(crate) fn simp_arith<C: ArithHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -338,26 +339,11 @@ pub(crate) fn simp_arith<C: ArithHost>(
         if let Some((e2, h)) = nat_simp_cnstr(chk, e)? {
             return Ok(Arith::Visit(e2, h));
         }
-        if is_int_cnstr(chk, e) {
-            return decline("simp: arith on an integer constraint");
+        if let Some((e2, h)) = int::simp_rel(chk, e)? {
+            return Ok(Arith::Visit(e2, h));
         }
-        // `Int.simpRel? e` on a natural number relation: `simpLe?`'s `leCnstr?` tests its
-        // instance against `Int`'s (`DefEq.isInstLEInt`, `isInstLTInt`) and gives up;
-        // `Int.simpEq?`'s `let_expr Int ← α` gives up before any work.
-        if !is_syntactic_not(chk, e) {
-            for (rel, which) in [
-                ("LE.le", "LE"),
-                ("LT.lt", "LT"),
-                ("GE.ge", "LE"),
-                ("GT.gt", "LT"),
-            ] {
-                if let Some(a) = match_app(chk, e, rel, 4, true) {
-                    if is_inst_int(chk, which, a[1])? {
-                        return decline("simp: arith: an integer instance on a relation");
-                    }
-                    break;
-                }
-            }
+        if let Some((e2, h)) = int::simp_eq(chk, e)? {
+            return Ok(Arith::Visit(e2, h));
         }
         return Ok(Arith::None);
     }
@@ -372,12 +358,18 @@ pub(crate) fn simp_arith<C: ArithHost>(
             return Ok(Arith::None);
         }
         if is_const_of(chk, alpha, "Int", true) {
-            return decline("simp: arith on an integer term");
+            if let Some((e2, h)) = int::simp_expr(chk, e)? {
+                return Ok(Arith::Visit(e2, h));
+            }
+            return Ok(Arith::None);
         }
         return Ok(Arith::None);
     }
     if is_dvd_cnstr(chk, e) {
-        return decline("simp: arith on a divisibility constraint");
+        if let Some((e2, h)) = int::simp_dvd(chk, e)? {
+            return Ok(Arith::Visit(e2, h));
+        }
+        return Ok(Arith::None);
     }
     Ok(Arith::None)
 }
@@ -387,41 +379,6 @@ fn is_syntactic_not<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     let not = name(chk, "Not");
     matches!(chk.st.expr_view(e), ExprView::App(f, _)
         if matches!(chk.st.expr_view(f), ExprView::Const(c, _) if c == not))
-}
-
-/// `DefEq.isInstLEInt i` / `isInstLTInt i`: the structural test (`let_expr Int.instLEInt ← i`),
-/// then `isDefEqI` with Lean's instance.
-fn is_inst_int<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &'static str, i: ExprId) -> R<bool> {
-    let inst = if which == "LE" {
-        "Int.instLEInt"
-    } else {
-        "Int.instLTInt"
-    };
-    if is_const_of(chk, i, inst, true) {
-        return Ok(true);
-    }
-    let c = cnst(chk, inst, &[]);
-    is_def_eq_i(chk, i, c)
-}
-
-/// Whether `Int.simpRel?`/`Int.simpEq?` would look at `e`: an `Int` relation (or its negation).
-fn is_int_cnstr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let p = match match_app(chk, e, "Not", 1, true) {
-        Some(a) => a[0],
-        None => e,
-    };
-    if let Some(a) = match_app(chk, p, "Eq", 3, true) {
-        return is_const_of(chk, a[0], "Int", true);
-    }
-    if let Some(a) = match_app(chk, p, "Ne", 3, true) {
-        return is_const_of(chk, a[0], "Int", true);
-    }
-    for c in ["LE.le", "LT.lt", "GT.gt", "GE.ge"] {
-        if let Some(a) = match_app(chk, p, c, 4, true) {
-            return is_const_of(chk, a[0], "Int", true);
-        }
-    }
-    false
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -665,11 +622,16 @@ struct Atoms {
 /// `ToLinear.addAsVar e`: the atom `isDefEq` to `e` (`KExprMap.find?`), else a new one
 /// (`KExprMap.insert`, whose `updateList` compares `e` with the bucket again).
 fn add_as_var<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) -> R<LExpr> {
+    Ok(LExpr::Var(add_atom(chk, st, e)?))
+}
+
+/// `addAsVar e`'s variable index.
+fn add_atom<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) -> R<usize> {
     let k = head_index(chk, e)?;
     let bucket = st.map.get(&k).cloned().unwrap_or_default();
     for &(e2, x) in &bucket {
         if crate::defeq::is_def_eq(chk, e, e2)? {
-            return Ok(LExpr::Var(x));
+            return Ok(x);
         }
     }
     let x = st.vars.len();
@@ -686,7 +648,99 @@ fn add_as_var<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) 
         None => entry.push((e, x)),
     }
     st.vars.push(e);
-    Ok(LExpr::Var(x))
+    Ok(x)
+}
+
+/// `getNatValue? e` (`Nat.fromExpr?`, Lean/Meta/LitValues.lean): a raw literal, or
+/// `OfNat.ofNat` of one at `Nat`.
+pub(crate) fn from_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigUint>> {
+    let e = consume_mdata(chk, e);
+    if let Some(v) = raw_nat(chk, e) {
+        return Ok(Some(v));
+    }
+    Ok(of_nat_value(chk, e, "Nat")?.map(|(n, _)| n))
+}
+
+/// `getOfNatValue? e typeDeclName`: `OfNat.ofNat type n _` with `whnfD type` headed by the type
+/// and `n` a literal: the value and that type.
+pub(crate) fn of_nat_value<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    ty_name: &'static str,
+) -> R<Option<(BigUint, ExprId)>> {
+    let Some(a) = match_app_meta(chk, e, "OfNat.ofNat", 3) else {
+        return Ok(None);
+    };
+    let ty = crate::funinfo::default_whnf(chk, a[0])?;
+    let h = chk.st.app_head(ty);
+    let c = name(chk, ty_name);
+    if !matches!(chk.st.expr_view(h), ExprView::Const(k, _) if k == c) {
+        return Ok(None);
+    }
+    let n = consume_mdata(chk, a[1]);
+    Ok(raw_nat(chk, n).map(|v| (v, ty)))
+}
+
+/// A raw natural number literal's value.
+pub(crate) fn raw_nat<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<BigUint> {
+    match chk.st.expr_view(e) {
+        ExprView::NatSmall(v) => Some(BigUint::from(v)),
+        ExprView::NatBig(n) => Some(chk.st.nat(n).clone()),
+        _ => None,
+    }
+}
+
+/// `getIntValue? e` (Lean/Meta/LitValues.lean): an `Int` numeral, or `Neg.neg` of one.
+pub(crate) fn int_from_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigInt>> {
+    if let Some((n, _)) = of_nat_value(chk, e, "Int")? {
+        return Ok(Some(BigInt::from(n)));
+    }
+    let Some(a) = match_app_meta(chk, e, "Neg.neg", 3) else {
+        return Ok(None);
+    };
+    Ok(of_nat_value(chk, a[2], "Int")?.map(|(n, _)| -BigInt::from(n)))
+}
+
+/// `toExpr (i : Int)` and `mkIntLit i` (Lean/Expr.lean): `OfNat.ofNat Int n (instOfNat n)`, under
+/// `Neg.neg` at `Int.instNegInt` when negative.
+pub(crate) fn int_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: &BigInt) -> ExprId {
+    let r = chk.st.mk_nat_lit(i.magnitude());
+    let f = cnst(chk, "OfNat.ofNat", &[LevelId::ZERO]);
+    let int = cnst(chk, "Int", &[]);
+    let k = cnst(chk, "instOfNat", &[]);
+    let inst = chk.st.mk_app(k, r);
+    let n = chk.st.mk_apps(f, &[int, r, inst]);
+    if i.sign() != num_bigint::Sign::Minus {
+        return n;
+    }
+    let neg = cnst(chk, "Neg.neg", &[LevelId::ZERO]);
+    let ni = cnst(chk, "Int.instNegInt", &[]);
+    chk.st.mk_apps(neg, &[int, ni, n])
+}
+
+/// `Nat.gcd a b`
+pub(crate) fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
+    while b != BigUint::ZERO {
+        let r = &a % &b;
+        a = b;
+        b = r;
+    }
+    a
+}
+
+/// `Int.ediv`/`Int.emod` (`/` and `%` on `Int`): the remainder in `[0, |b|)`; by zero, `0` and
+/// `a`.
+pub(crate) fn int_ediv_emod(a: BigInt, b: BigInt) -> (BigInt, BigInt) {
+    if b.sign() == num_bigint::Sign::NoSign {
+        return (BigInt::ZERO, a);
+    }
+    let babs = BigInt::from(b.magnitude().clone());
+    let mut r = &a % &babs;
+    if r.sign() == num_bigint::Sign::Minus {
+        r += &babs;
+    }
+    let q = (&a - &r) / &b;
+    (q, r)
 }
 
 /// `isDefEqI t s`: at transparency `implicit`.
@@ -1114,11 +1168,12 @@ fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bo
     })
 }
 
-/// `Lean.sortExprs es`: the terms sorted by `Expr.lt` (`Array.qsort`, not stable), and the new
-/// position of each term (`Perm`).
+/// `Lean.sortExprs es lt`: the terms sorted by `Expr.lt` (`Array.qsort`, not stable; with
+/// `lt := false`, by its converse), and the new position of each term (`Perm`).
 fn sort_exprs<C: ArithHost>(
     chk: &mut Checker<'_, C>,
     es: &[ExprId],
+    lt: bool,
 ) -> R<(Vec<ExprId>, FxHashMap<usize, usize>)> {
     let mut v: Vec<(ExprId, usize)> = es
         .iter()
@@ -1128,7 +1183,7 @@ fn sort_exprs<C: ArithHost>(
         .collect();
     if !v.is_empty() {
         let hi = v.len() - 1;
-        qsort(chk, &mut v, 0, hi)?;
+        qsort(chk, &mut v, 0, hi, lt)?;
     }
     let mut perm = FxHashMap::default();
     for (i, &(_, j)) in v.iter().enumerate() {
@@ -1143,16 +1198,26 @@ fn qsort<C: ArithHost>(
     v: &mut [(ExprId, usize)],
     lo: usize,
     hi: usize,
+    lt: bool,
 ) -> R<()> {
     if lo < hi {
-        let mid = qpartition(chk, v, lo, hi)?;
+        let mid = qpartition(chk, v, lo, hi, lt)?;
         if mid >= hi {
             return Ok(());
         }
-        qsort(chk, v, lo, mid)?;
-        qsort(chk, v, mid + 1, hi)?;
+        qsort(chk, v, lo, mid, lt)?;
+        qsort(chk, v, mid + 1, hi, lt)?;
     }
     Ok(())
+}
+
+/// The order `sortExprs` sorts by: `e₁.lt e₂`, or `e₂.lt e₁` with `lt := false`.
+fn sort_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId, lt: bool) -> R<bool> {
+    if lt {
+        expr_lt(chk, a, b)
+    } else {
+        expr_lt(chk, b, a)
+    }
 }
 
 /// `Array.qpartition as lt lo hi`: the pivot (the median of `lo`, `(lo + hi) / 2` and `hi`) at
@@ -1162,21 +1227,22 @@ fn qpartition<C: ArithHost>(
     v: &mut [(ExprId, usize)],
     lo: usize,
     hi: usize,
+    lt: bool,
 ) -> R<usize> {
     let mid = (lo + hi) / 2;
-    if expr_lt(chk, v[mid].0, v[lo].0)? {
+    if sort_lt(chk, v[mid].0, v[lo].0, lt)? {
         v.swap(lo, mid);
     }
-    if expr_lt(chk, v[hi].0, v[lo].0)? {
+    if sort_lt(chk, v[hi].0, v[lo].0, lt)? {
         v.swap(lo, hi);
     }
-    if expr_lt(chk, v[mid].0, v[hi].0)? {
+    if sort_lt(chk, v[mid].0, v[hi].0, lt)? {
         v.swap(mid, hi);
     }
     let pivot = v[hi].0;
     let mut i = lo;
     for k in lo..hi {
-        if expr_lt(chk, v[k].0, pivot)? {
+        if sort_lt(chk, v[k].0, pivot, lt)? {
             v.swap(i, k);
             i += 1;
         }
@@ -1346,8 +1412,20 @@ fn lcnstr_to_arith<C: ArenaCtx>(
 /// `toContextExpr ctx`: `RArray.toExpr Nat id (RArray.ofArray ctx)` (a leaf `0` when empty),
 /// at universe `getDecLevel Nat` = `0`.
 fn context_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, atoms: &[ExprId]) -> ExprId {
-    fn go<C: ArenaCtx>(chk: &mut Checker<'_, C>, atoms: &[ExprId], lb: usize, ub: usize) -> ExprId {
-        let n = nat(chk);
+    context_expr_of(chk, atoms, false)
+}
+
+/// `toContextExpr atoms` over `Nat` or, for `int`, over `Int` (`RArray.leaf (mkIntLit 0)` when
+/// there is no atom).
+fn context_expr_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, atoms: &[ExprId], int: bool) -> ExprId {
+    fn go<C: ArenaCtx>(
+        chk: &mut Checker<'_, C>,
+        atoms: &[ExprId],
+        lb: usize,
+        ub: usize,
+        int: bool,
+    ) -> ExprId {
+        let n = if int { cnst(chk, "Int", &[]) } else { nat(chk) };
         if lb + 1 == ub {
             let leaf = cnst(chk, "Lean.RArray.leaf", &[LevelId::ZERO]);
             return chk.st.mk_apps(leaf, &[n, atoms[lb]]);
@@ -1355,17 +1433,22 @@ fn context_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, atoms: &[ExprId]) -> Expr
         let mid = (lb + ub) / 2;
         let branch = cnst(chk, "Lean.RArray.branch", &[LevelId::ZERO]);
         let p = chk.st.mk_nat_small(mid as u64);
-        let l = go(chk, atoms, lb, mid);
-        let r = go(chk, atoms, mid, ub);
+        let l = go(chk, atoms, lb, mid, int);
+        let r = go(chk, atoms, mid, ub, int);
         chk.st.mk_apps(branch, &[n, p, l, r])
     }
     if atoms.is_empty() {
-        let n = nat(chk);
         let leaf = cnst(chk, "Lean.RArray.leaf", &[LevelId::ZERO]);
+        if int {
+            let n = cnst(chk, "Int", &[]);
+            let z = int_to_expr(chk, &BigInt::ZERO);
+            return chk.st.mk_apps(leaf, &[n, z]);
+        }
+        let n = nat(chk);
         let z = mk_nat_lit(chk, &BigUint::ZERO);
         return chk.st.mk_apps(leaf, &[n, z]);
     }
-    go(chk, atoms, 0, atoms.len())
+    go(chk, atoms, 0, atoms.len(), int)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1384,7 +1467,7 @@ fn nat_to_linear_cnstr<C: ArithHost>(
     if st.vars.len() <= 1 {
         return Ok(Some((c, st.vars)));
     }
-    let (atoms, perm) = sort_exprs(chk, &st.vars)?;
+    let (atoms, perm) = sort_exprs(chk, &st.vars, true)?;
     let c = LCnstr {
         eq: c.eq,
         lhs: c.lhs.apply_perm(&perm),
@@ -1528,7 +1611,7 @@ fn nat_simp_expr<C: ArithHost>(
     let (e, atoms) = if st.vars.len() == 1 {
         (e, st.vars)
     } else {
-        let (atoms, perm) = sort_exprs(chk, &st.vars)?;
+        let (atoms, perm) = sort_exprs(chk, &st.vars, true)?;
         (e.apply_perm(&perm), atoms)
     };
     let e2 = poly_to_expr(&poly_norm(&e.to_poly()));

@@ -9,6 +9,9 @@
 //! Apache 2.0. Any other candidate, and any `decide` proof, is declined (Meta's answer stands).
 
 use super::*;
+use crate::simp_arith::{
+    consume_mdata, from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value,
+};
 use num_bigint::{BigInt, BigUint};
 
 /// A simproc of the context's arrays that may run on a term (`getMatchWithExtra` on its
@@ -230,6 +233,8 @@ const IMPLEMENTED: &[&str] = &[
     "Lean.Meta.Grind.Arith.normIntOfNatInst",
     "Lean.Meta.Grind.simpForall",
     "Lean.Meta.Grind.simpExists",
+    "Lean.Meta.Grind.Arith.normNatCastNum",
+    "Lean.Meta.Grind.Arith.normIntCastNum",
     "Nat.reduceDvd",
     "Int.reduceDvd",
     "Int.reduceNegSucc",
@@ -370,6 +375,8 @@ fn run<C: SimpHost>(
             }
         })?,
         "List.reduceReplicate" => list_reduce_replicate(chk, e)?,
+        "Lean.Meta.Grind.Arith.normNatCastNum" => norm_cast_num(chk, e, false)?,
+        "Lean.Meta.Grind.Arith.normIntCastNum" => norm_cast_num(chk, e, true)?,
         "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e)?,
         "Lean.Meta.Grind.simpExists" => grind_simp_exists(chk, e)?,
         "Lean.Meta.Grind.pushNot" => grind_push_not(chk, e)?,
@@ -560,62 +567,9 @@ fn constructor_app<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option
 // ---------------------------------------------------------------------------------------------
 // BuiltinSimprocs/Nat.lean
 
-/// `Nat.fromExpr? e` (`getNatValue?`): a raw literal, or `OfNat.ofNat` of one at `Nat`.
-fn from_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigUint>> {
-    let e = consume_mdata(chk, e);
-    if let Some(v) = raw_nat(chk, e) {
-        return Ok(Some(v));
-    }
-    Ok(of_nat_value(chk, e, "Nat")?.map(|(n, _)| n))
-}
-
-/// `getOfNatValue? e typeDeclName`: `OfNat.ofNat type n _` with `whnfD type` headed by the type
-/// and `n` a literal: the value and that type.
-fn of_nat_value<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    ty_name: &'static str,
-) -> R<Option<(BigUint, ExprId)>> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "OfNat.ofNat", 3) else {
-        return Ok(None);
-    };
-    let ty = crate::funinfo::default_whnf(chk, a[0])?;
-    let h = chk.st.app_head(ty);
-    let c = name(chk, ty_name);
-    if !matches!(chk.st.expr_view(h), ExprView::Const(k, _) if k == c) {
-        return Ok(None);
-    }
-    let n = consume_mdata(chk, a[1]);
-    Ok(raw_nat(chk, n).map(|v| (v, ty)))
-}
-
-fn consume_mdata<C: SimpHost>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
-    while let ExprView::MData(_, x) = chk.st.expr_view(e) {
-        e = x;
-    }
-    e
-}
-
-fn raw_nat<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId) -> Option<BigUint> {
-    match chk.st.expr_view(e) {
-        ExprView::NatSmall(v) => Some(BigUint::from(v)),
-        ExprView::NatBig(n) => Some(chk.st.nat(n).clone()),
-        _ => None,
-    }
-}
-
 /// `toExpr (n : Nat)`: `mkNatLit n`.
 fn nat_lit<C: SimpHost>(chk: &mut Checker<'_, C>, n: &BigUint) -> ExprId {
     crate::offset::mk_nat_lit(chk, n)
-}
-
-fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
-    while b != BigUint::ZERO {
-        let r = &a % &b;
-        a = b;
-        b = r;
-    }
-    a
 }
 
 /// `reduceUnary declName 1 op`
@@ -1696,52 +1650,6 @@ fn is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> Step {
     }
 }
 
-/// `getIntValue? e`
-fn int_from_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigInt>> {
-    if let Some((n, _)) = of_nat_value(chk, e, "Int")? {
-        return Ok(Some(BigInt::from(n)));
-    }
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Neg.neg", 3) else {
-        return Ok(None);
-    };
-    Ok(of_nat_value(chk, a[2], "Int")?.map(|(n, _)| -BigInt::from(n)))
-}
-
-/// `toExpr (i : Int)`
-fn int_to_expr<C: SimpHost>(chk: &mut Checker<'_, C>, i: &BigInt) -> ExprId {
-    let mk_nat = |chk: &mut Checker<'_, C>, n: &BigUint| {
-        let r = chk.st.mk_nat_lit(n);
-        let f = mk_const(chk, "OfNat.ofNat", &[LevelId::ZERO]);
-        let int = mk_const(chk, "Int", &[]);
-        let k = mk_const(chk, "instOfNat", &[]);
-        let inst = chk.st.mk_app(k, r);
-        chk.st.mk_apps(f, &[int, r, inst])
-    };
-    let mag = i.magnitude().clone();
-    if i.sign() != num_bigint::Sign::Minus {
-        return mk_nat(chk, &mag);
-    }
-    let n = mk_nat(chk, &mag);
-    let neg = mk_const(chk, "Neg.neg", &[LevelId::ZERO]);
-    let int = mk_const(chk, "Int", &[]);
-    let inst = mk_const(chk, "Int.instNegInt", &[]);
-    chk.st.mk_apps(neg, &[int, inst, n])
-}
-
-/// `Int.ediv`/`Int.emod`: the remainder in `[0, |b|)`; by zero, `0` and `a`.
-fn int_ediv_emod(a: BigInt, b: BigInt) -> (BigInt, BigInt) {
-    if b.sign() == num_bigint::Sign::NoSign {
-        return (BigInt::ZERO, a);
-    }
-    let babs = BigInt::from(b.magnitude().clone());
-    let mut r = &a % &babs;
-    if r.sign() == num_bigint::Sign::Minus {
-        r += &babs;
-    }
-    let q = (&a - &r) / &b;
-    (q, r)
-}
-
 /// `Int.reduceNeg`: `-0` is `0`, the negation of a literal is done, another value's negation
 /// is computed.
 fn int_reduce_neg<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
@@ -2338,4 +2246,102 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
         list = chk.st.mk_apps(cons, &[x, list]);
     }
     Ok(done(list))
+}
+
+// ---------------------------------------------------------------------------------------------
+// `grind`'s numeral casts (Grind/Arith/Simproc.lean): `normNatCastNum`, `normIntCastNum`.
+
+/// `Sym.synthInstanceMeta? type` (Lean/Meta/Sym/SynthInstance.lean) for a class outside its
+/// builtin table (`Grind.Semiring`, `Grind.Ring`, `Neg` of a type other than `Int`): the native
+/// resolution, `none` on a failure or a stuck search.
+fn synth_instance_meta<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
+    C::simp_synth_instance(chk, ty)
+}
+
+/// `mkNumeral type n` (Lean/Meta/AppBuilder.lean): `OfNat.ofNat` at `getDecLevel type` with the
+/// synthesized `OfNat` instance. Its errors (no predecessor level, no instance) decline.
+fn mk_numeral<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, n: &BigUint) -> R<ExprId> {
+    let l = get_level(chk, ty)?;
+    let l = crate::level::normalize(chk, l);
+    let LevelView::Succ(u) = chk.st.level_view(l) else {
+        return decline("simp: mkNumeral's getDecLevel");
+    };
+    let lit = chk.st.mk_nat_lit(n);
+    let ofnat = mk_const(chk, "OfNat", &[u]);
+    let cls = chk.st.mk_apps(ofnat, &[ty, lit]);
+    let Some(inst) = C::simp_synth_instance(chk, cls)? else {
+        return decline("simp: mkNumeral without an OfNat instance");
+    };
+    let k = mk_const(chk, "OfNat.ofNat", &[u]);
+    Ok(chk.st.mk_apps(k, &[ty, lit, inst]))
+}
+
+/// `normNatCastNum` / `normIntCastNum`: the cast of a literal into a (`Grind.`)semiring (ring) is
+/// its numeral there (`Grind.Semiring.natCast_eq_ofNat`; `Grind.Ring.intCast_eq_ofNat_of_nonneg`
+/// / `_of_nonpos` with `Neg.neg` of the absolute value, `eagerReflBoolTrue`).
+fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) -> R<Step> {
+    let head = if int {
+        "IntCast.intCast"
+    } else {
+        "NatCast.natCast"
+    };
+    let Some((f, a)) = crate::simp_arith::match_app_head_pure(chk, e, head, 3) else {
+        return Ok(Step::Continue(None));
+    };
+    let (alpha, x) = (a[0], a[2]);
+    let ExprView::Const(_, ls) = chk.st.expr_view(f) else {
+        return Ok(Step::Continue(None));
+    };
+    let us = chk.st.levels(ls).to_vec();
+    if !int {
+        let Some(k) = from_expr(chk, x)? else {
+            return Ok(Step::Continue(None));
+        };
+        let sr = mk_const(chk, "Lean.Grind.Semiring", &us);
+        let semiring = chk.st.mk_app(sr, alpha);
+        let Some(inst) = synth_instance_meta(chk, semiring)? else {
+            return Ok(Step::Continue(None));
+        };
+        let n = mk_numeral(chk, alpha, &k)?;
+        let thm = mk_const(chk, "Lean.Grind.Semiring.natCast_eq_ofNat", &us);
+        let h = chk.st.mk_apps(thm, &[alpha, inst, x]);
+        return Ok(Step::Done(Res {
+            expr: n,
+            proof: Some(h),
+            cache: true,
+        }));
+    }
+    let Some(k) = int_from_expr(chk, x)? else {
+        return Ok(Step::Continue(None));
+    };
+    let rg = mk_const(chk, "Lean.Grind.Ring", &us);
+    let ring = chk.st.mk_app(rg, alpha);
+    let Some(ring_inst) = synth_instance_meta(chk, ring)? else {
+        return Ok(Step::Continue(None));
+    };
+    let n = mk_numeral(chk, alpha, k.magnitude())?;
+    let refl = crate::simp_arith::eager_refl_bool_true(chk);
+    if k.sign() == num_bigint::Sign::Minus {
+        let ng = mk_const(chk, "Neg", &us);
+        let neg_cls = chk.st.mk_app(ng, alpha);
+        let Some(neg_inst) = synth_instance_meta(chk, neg_cls)? else {
+            return Ok(Step::Continue(None));
+        };
+        let nn = mk_const(chk, "Neg.neg", &us);
+        let n = chk.st.mk_apps(nn, &[alpha, neg_inst, n]);
+        let thm = mk_const(chk, "Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos", &us);
+        let h = chk.st.mk_apps(thm, &[alpha, ring_inst, x, refl]);
+        return Ok(Step::Done(Res {
+            expr: n,
+            proof: Some(h),
+            cache: true,
+        }));
+    }
+    let thm = mk_const(chk, "Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg", &us);
+    let h = chk.st.mk_apps(thm, &[alpha, ring_inst, x, refl]);
+    Ok(Step::Done(Res {
+        expr: n,
+        proof: Some(h),
+        cache: true,
+    }))
 }
