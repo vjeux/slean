@@ -1,0 +1,277 @@
+//! Development tasks: `cargo xtask <task>`. All slean tooling lives here, in Rust.
+
+mod abi;
+mod abi_gen;
+mod batch_check;
+mod builtin_attrs;
+mod byname;
+mod c_scan;
+mod canary;
+mod catch_check;
+mod cdn;
+mod ci_watch;
+mod compiler_diff;
+mod core_modules;
+mod core_selftest;
+mod corpus;
+mod coverage;
+mod dead_code;
+mod edit_replay;
+mod elab_prof;
+mod elab_smoke;
+mod env_check;
+mod export_diff;
+mod externs;
+mod fast_gate;
+mod global_state;
+mod glue_symbols;
+mod grammar_gen;
+mod grammar_gen_init;
+mod grammar_gen_pp;
+mod ide_smoke;
+mod incr_check;
+mod ir;
+mod ir_skeleton;
+mod kbench;
+mod lake_archive_check;
+mod lake_catalog_check;
+mod lake_cdn_check;
+mod lake_custom_check;
+mod lake_plan_check;
+mod lake_precompile_check;
+mod lake_slean_check;
+mod lander;
+mod lean_export;
+mod lean_scan;
+mod lean_src;
+mod lean_types_check;
+mod library_src;
+mod lsp_replay;
+mod mbe;
+mod merge_lines;
+mod module_ab;
+mod module_init;
+mod nightly;
+mod oracle;
+mod owners;
+mod pack;
+mod pack_package;
+mod pack_stats;
+mod pack_toolchain;
+mod pantograph;
+#[cfg(test)]
+mod pap_check;
+mod perf;
+mod perf_tests;
+mod post_merge;
+mod prepush;
+mod push;
+mod record_report;
+mod relay;
+mod release;
+mod release_src;
+mod repl_diff;
+mod repl_serve_mem;
+mod rt;
+mod scoreboard;
+mod sessions_shuffled;
+mod shared_lib;
+mod slean_format;
+mod snapshot;
+mod specs;
+mod startup;
+mod stdlib;
+mod stock_lean;
+mod symbols;
+mod sync_engines;
+mod tactic_prof;
+mod unsafe_report;
+mod upstream_audit;
+mod util;
+mod verify_batch;
+mod win_dll;
+
+/// Each task's own usage text, concatenated: a list rather than a format string with one
+/// placeholder per task, so that tasks added concurrently cannot leave the two out of step.
+const EXTERNS_USAGE: &str =
+    "  externs --lean-src <lean4 checkout> [--lean-lib DIR] [--out FILE] [--check]
+      Regenerate ports/slean-frontend/EXTERNS.md: every C/C++ function Lean's Lean code
+      relies on, with its owner track. --lean-lib defaults to the checkout's
+      build/release/stage1/lib/lean.
+";
+
+fn usage() -> String {
+    let tasks = [
+        lean_src::USAGE,
+        compiler_diff::USAGE,
+        export_diff::USAGE,
+        stdlib::USAGE,
+        EXTERNS_USAGE,
+        oracle::USAGE,
+        corpus::USAGE,
+        perf::USAGE,
+        lean_export::VERIFY_USAGE,
+        prepush::USAGE,
+        push::USAGE,
+        merge_lines::USAGE,
+        release::USAGE,
+        cdn::USAGE,
+        pack::USAGE,
+        pack_package::USAGE,
+        pack_package::UNPACK_USAGE,
+        pack_stats::USAGE,
+        slean_format::USAGE,
+        pack_toolchain::PACK_TOOLCHAIN_USAGE,
+        upstream_audit::USAGE,
+        startup::USAGE,
+        byname::USAGE,
+        core_modules::USAGE,
+        fast_gate::USAGE,
+        post_merge::USAGE,
+        perf_tests::USAGE,
+        global_state::USAGE,
+        sessions_shuffled::USAGE,
+        lake_archive_check::USAGE,
+        grammar_gen::USAGE,
+        batch_check::USAGE,
+        ci_watch::USAGE,
+        lake_custom_check::USAGE,
+        lsp_replay::USAGE,
+        incr_check::USAGE,
+        ide_smoke::USAGE,
+        module_ab::USAGE,
+        lsp_replay::OPEN_USAGE,
+        record_report::USAGE,
+        pantograph::USAGE,
+        lake_cdn_check::USAGE,
+        lake_slean_check::USAGE,
+        lake_plan_check::USAGE,
+        lake_catalog_check::USAGE,
+        lake_precompile_check::USAGE,
+        coverage::USAGE,
+        dead_code::USAGE,
+        elab_smoke::USAGE,
+        nightly::USAGE,
+        specs::USAGE,
+        sync_engines::USAGE,
+        snapshot::USAGE,
+        verify_batch::USAGE,
+        repl_diff::USAGE,
+        abi_gen::USAGE,
+        kbench::USAGE,
+        kbench::BUILD_USAGE,
+        core_selftest::USAGE,
+        core_selftest::ABI_USAGE,
+        core_selftest::TACTIC_USAGE,
+        core_selftest::ELAB_DECL_USAGE,
+        ir::USAGE,
+        elab_prof::USAGE,
+        tactic_prof::USAGE,
+        rt::USAGE,
+        rt::BENCH_USAGE,
+        rt::REGIONS_USAGE,
+    ];
+    format!(
+        "usage: cargo xtask <task> [args]\n\ntasks:\n{}",
+        tasks.concat()
+    )
+}
+
+fn main() {
+    // spec 035 FR10: started as rustc's linker for the multi-call binary (`slean-cc`, a link to
+    // this binary), it links the binary and slean's shared library.
+    if shared_lib::invoked_as_wrapper() {
+        shared_lib::wrapper_main();
+    }
+    // The oracle's exec helper (a child applying a stack limit or a private /etc/hosts before
+    // running its program): first, while this process has one thread.
+    slean_oracle::process::exec_helper_if_requested();
+    // spec 016: the generators read an attributed crate's port list from its attributes.
+    let mut args = std::env::args().skip(1);
+    let task = args.next();
+    let result = match task.as_deref() {
+        None | Some("help" | "--help" | "-h") => {
+            print!("{}", usage());
+            Ok(())
+        }
+        Some("lean-src") => lean_src::run(args),
+        Some("compiler-diff") => compiler_diff::run(args),
+        Some("export-diff") => export_diff::run_cmd(args),
+        Some("slean") => stdlib::build_slean(args),
+        Some("externs") => externs::run(args),
+        Some("oracle") => oracle::run(args),
+        Some("corpus") => corpus::run(args),
+        Some("perf") => perf::run(args),
+        Some("canary") => canary::run(args),
+        Some("pre-push") => prepush::run(args),
+        Some("push") => push::run(args),
+        Some("merge-lines") => merge_lines::run(args),
+        Some("upstream-audit") => upstream_audit::run(args),
+        Some("startup") => startup::run(args),
+        Some("byname-check") => byname::run(args),
+        Some("submit") => lander::submit(args),
+        Some("lander") => lander::lander(args),
+        Some("fast-gate") => fast_gate::run(args),
+        Some("post-merge") => post_merge::run(args),
+        Some("perf-tests") => perf_tests::run(args),
+        Some("env-check") => env_check::run(args),
+        Some("global-state") => global_state::run(args),
+        Some("sessions-shuffled") => sessions_shuffled::run(args),
+        Some("core-modules") => core_modules::run(args),
+        Some("lake-archive-check") => lake_archive_check::run(args),
+        Some("grammar-gen") => grammar_gen::run(args),
+        Some("batch-check") => batch_check::run(args),
+        Some("ci-watch") => ci_watch::run(args),
+        Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("incr-check") => incr_check::run_cmd(args),
+        Some("module-ab") => module_ab::run_cmd(args),
+        Some("lsp-open") => lsp_replay::open_cmd(args),
+        Some("ide-smoke") => ide_smoke::run_cmd(args),
+        Some("record-report") => record_report::run_cmd(args),
+        Some("pantograph") => pantograph::run_cmd(args),
+        Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
+        Some("lake-custom-check") => lake_custom_check::run_cmd(args),
+        Some("lake-plan-check") => lake_plan_check::run_cmd(args),
+        Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
+        Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
+        Some("lake-slean-check") => lake_slean_check::run_cmd(args),
+        Some("coverage") => coverage::run(args),
+        Some("dead-code") => dead_code::run_cmd(args),
+        Some("elab-smoke") => elab_smoke::run_cmd(args),
+        Some("nightly") => nightly::run(args),
+        Some("spec-check") => specs::run(args),
+        Some("sync-engines") => sync_engines::run(args),
+        Some("snapshot") => snapshot::run_cmd(args),
+        Some("verify-batch") => verify_batch::run_cmd(args),
+        Some("repl") => repl_diff::run_cmd(args),
+        Some("abi-gen") => abi_gen::run(args),
+        Some("abi-verify") => lean_export::verify_cmd(args),
+        Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
+        Some("core-selftest") => core_selftest::run(args),
+        Some("abi-selftest") => core_selftest::run_abi(args),
+        Some("tactic-selftest") => core_selftest::run_tactic(args),
+        Some("elab-decl-selftest") => core_selftest::run_elab_decl(args),
+        Some("elab-prof") => elab_prof::run(args),
+        Some("tactic-prof") => tactic_prof::run(args),
+        Some("kbench") => kbench::run(args),
+        Some("kbench-build") => kbench::build(args),
+        Some("ir-tests") => ir::run(args),
+        Some("ir-heartbeats") => ir::heartbeats(args),
+        Some("rt-tests") => rt::run(args),
+        Some("rt-bench") => rt::bench(args),
+        Some("regions-archive") => rt::regions_archive(args),
+        Some("release") => release::run(args),
+        Some("cdn") => cdn::run(args),
+        Some("pack-convert") => pack::convert(args),
+        Some("pack-package") => pack_package::run(args),
+        Some("pack-unpack") => pack_package::unpack(args),
+        Some("pack-stats") => pack_stats::run(args),
+        Some("slean-format-check") => slean_format::run(args),
+        Some("slean-pack-toolchain") => pack_toolchain::pack_toolchain(args),
+        Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
+    };
+    if let Err(e) = result {
+        eprintln!("error: {e}");
+        std::process::exit(1);
+    }
+}

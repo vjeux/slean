@@ -1,0 +1,14 @@
+{
+  "description": "Lean v4.35.0 flagship verification and compiler corpus (spec 036 FR5 Layer 4, Milestone 1).",
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "packages": [
+    {
+      "name": "google/anneal",
+      "url": "https://github.com/google/anneal",
+      "rev": "56aad5bb53ffd6bca927294d75f6df9f9c8f0486",
+      "category": "verification",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0",
+      "notes": "Trusted Lean 4 MIR verification foundation at trusted/lean/ (36 prelude modules; 36/36 compile, 33/36 byte-identical on slean v4.35.0)"
+    }
+  ]
+}

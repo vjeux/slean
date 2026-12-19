@@ -1,0 +1,142 @@
+//! The evaluation-based checker type-checks an inductive block's own terms for the reference
+//! port, in the environment Lean's kernel checks each in (spec 014 FR9).
+//!
+//! The exports are lean4export's for `inductive T | a : T | b (x : T) (h : (fun _ : T => Nat) x)
+//! : T` (Lean v4.36.0), with the type of `h` written out unreduced (Lean's elaborator had
+//! reduced it to `Nat`) in the constructor's type, the recursor's minor premise and the rule:
+//! - `ctor-type-names-a-field.ndjson`: `h : (fun _ : T => Nat) x`, a valid block;
+//! - `ctor-type-names-own-ctor.ndjson`: `h : (fun _ : T => Nat) T.a`, which names the block's
+//!   own constructor `T.a`. Lean's kernel checks constructor types before it declares the
+//!   constructors, so it rejects the block (`unknown constant`). Every other check of the
+//!   block passes: the field's type reduces to `Nat` (positive, small enough), and the
+//!   export's recursor is the one the kernel generates for this constructor type.
+//! - `nested-twice.ndjson`: `inductive TT (α : Type) | text : TT α | append : Array (TT α) → TT α`
+//!   and `inductive M | w : TT M → M | t : Array (TT M) → M`, whose nested occurrence
+//!   `Array (TT M)` the block checker meets twice: written in `M.t`, and made when it
+//!   instantiates `TT.append` for the auxiliary type of `TT M`.
+//! - `nested-after-a-later-block.ndjson`: `inductive G.H.L (α : Type u) | nil | cons (a : α) (t :
+//!   L α)`, `inductive G.H.Q (α : Type u) | some (a : α)`, the nested `inductive C.D.T | leaf |
+//!   node (xs : G.H.L (G.H.Q T))` and `inductive G.H.Uses : Prop | mk (h : C.D.T.node L.nil =
+//!   C.D.T.leaf)` (with `Eq`, the closure of `G.H.Uses`). The check groups declarations by
+//!   namespace: on one thread `G.H.Uses`, after `C.D.T` in the file but in the namespace of
+//!   the file's first declarations, is checked before `C.D.T`.
+//! - `many-fields.ndjson.zst` (zstd): `inductive Tree | leaf | node …` whose `node` has 32
+//!   fields, the recursive ones (`t : Tree`, `g : Nat → Tree`) between others and fields whose
+//!   types name earlier ones (`v : Fin (a + 1)`), and `structure Wide` of 40 fields each naming
+//!   the first (`w_i : Fin (w0 + i + 1)`), with their recursors.
+
+use slean_kernel::nbe::check_export_nbe;
+use slean_kernel::{CheckOptions, Failure};
+
+const NAMES_OWN_CTOR: &str = include_str!("data/ctor-type-names-own-ctor.ndjson");
+const NAMES_A_FIELD: &str = include_str!("data/ctor-type-names-a-field.ndjson");
+const NESTED_AFTER_LATER: &str = include_str!("data/nested-after-a-later-block.ndjson");
+const MANY_FIELDS: &[u8] = include_bytes!("data/many-fields.ndjson.zst");
+const NESTED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/data/nested-twice.ndjson"
+);
+
+fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
+    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), threads).expect("read the export");
+    let opts = CheckOptions {
+        threads,
+        ..CheckOptions::default()
+    };
+    check_export_nbe(&ex.store, &ex.decls, &opts).result
+}
+
+/// spec 014 FR9: a constructor's type is checked with the block's inductive types visible
+/// but not its constructors: one that names a constructor of its own block is rejected (a
+/// checker that saw the constructors there would accept it), and the same block with a
+/// variable in that place is accepted, at any number of threads.
+#[test]
+fn nbe_rejects_a_constructor_type_naming_its_own_constructor() {
+    for threads in [1, 2, 4] {
+        let err = check(NAMES_OWN_CTOR, threads).expect_err("the block must be rejected");
+        assert_eq!(err.error.failure, Failure::Reject, "{err}");
+        assert!(err.error.msg.contains("T.a"), "{err}");
+        check(NAMES_A_FIELD, threads).expect("the valid block must be accepted");
+    }
+}
+
+/// spec 014 FR9, DEC-15: read as `slean check` reads (the deferred index, which holds only the
+/// store's leaves), a block with a nested occurrence is accepted: the block checker finds its
+/// auxiliary types by comparing terms structurally, as Lean's `==` does, since an overlay's
+/// compound terms keep their own ids where the store has the same term.
+#[test]
+fn a_nested_block_is_accepted_over_the_deferred_index() {
+    for threads in [1, 3] {
+        let opts = slean_olean::ndjson::ReadOptions {
+            defer_index: true,
+            ..Default::default()
+        };
+        let ex = slean_olean::ndjson::read_file_with(std::path::Path::new(NESTED), threads, opts)
+            .expect("read the export");
+        let check = CheckOptions {
+            threads,
+            ..CheckOptions::default()
+        };
+        let r = check_export_nbe(&ex.store, &ex.decls, &check).result;
+        assert!(
+            r.is_ok(),
+            "{threads} threads: {:?}",
+            r.err().map(|e| e.to_string())
+        );
+    }
+}
+
+/// spec 014 FR9: a nested block's auxiliary block declares the block's types and constructors
+/// again, with the nested occurrences replaced, and what the block checker learnt about those
+/// names checking a later declaration (one that names a constructor as the export states it) is
+/// not about them: the block is accepted when that declaration is checked first, on one thread
+/// as on several. The block checker used the constructor's type it had learnt
+/// (`G.H.L (G.H.Q C.D.T) → C.D.T`) for the auxiliary constructor, whose field has the
+/// auxiliary type, and rejected the block ("application type mismatch").
+#[test]
+fn a_nested_block_after_a_later_declaration_naming_its_constructor_is_accepted() {
+    for threads in [1, 2, 4] {
+        let r = check(NESTED_AFTER_LATER, threads);
+        assert!(
+            r.is_ok(),
+            "{threads} threads: {:?}",
+            r.err().map(|e| e.to_string())
+        );
+    }
+}
+
+/// spec 014 FR50: constructors of many fields, recursive ones among others and fields whose
+/// types name earlier fields, get the recursors Lean's kernel generates (the export's), at any
+/// number of threads: their fields are opened each with its domain instantiated once, and
+/// which are recursive is found once per constructor.
+#[test]
+fn constructors_of_many_fields_get_lean_s_recursors() {
+    let text = String::from_utf8(zstd::decode_all(MANY_FIELDS).expect("decompress the export"))
+        .expect("an export is UTF-8");
+    for threads in [1, 2, 4] {
+        let r = check(&text, threads);
+        assert!(r.is_ok(), "{threads} threads: {r:?}");
+    }
+}
+
+/// spec 014 FR54: the recursive fields of a block are found by reducing only the fields' types
+/// that name one of its types (`many-fields`: `t : Tree` and `g : Nat → Tree` among fields of
+/// other types; `ctor-type-names-a-field`: `h : (fun _ : T => Nat) x`, which names `T` and
+/// reduces to `Nat`, no recursive field), and the constructors' fields are opened with each
+/// domain instantiated once: the export's recursors, nested blocks included, at 1 and 4 threads.
+#[test]
+fn recursive_fields_are_found_reducing_only_types_that_name_the_block() {
+    let many = String::from_utf8(zstd::decode_all(MANY_FIELDS).expect("decompress the export"))
+        .expect("an export is UTF-8");
+    let nested = std::fs::read_to_string(NESTED).expect("read the nested export");
+    for threads in [1, 4] {
+        for (name, text) in [
+            ("many-fields", many.as_str()),
+            ("ctor-type-names-a-field", NAMES_A_FIELD),
+            ("nested-twice", nested.as_str()),
+        ] {
+            let r = check(text, threads);
+            assert!(r.is_ok(), "{name}, {threads} threads: {r:?}");
+        }
+    }
+}

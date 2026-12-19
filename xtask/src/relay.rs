@@ -1,0 +1,266 @@
+//! spec 004 FR51: the lander and `cargo xtask push` reach GitHub through a relay from a box that
+//! cannot (the post-merge OD, where github.com is refused). With `SLEAN_GIT_RELAY` naming a
+//! WhiteStick client (`whitestick '<command>'` runs one command on the relay machine, its stdin
+//! and stdout forwarded both ways), the repository's `origin` is the relay's bare mirror of GitHub
+//! (`SLEAN_GIT_RELAY_REPO`, by default `~/slean-relay/slean.git`), reached over git's `ext::`
+//! transport (`git remote set-url origin` to [`ext_url`], with `protocol.ext.allow=always`), and
+//! the network commands to `origin` keep GitHub's meaning:
+//! - `ls-remote` runs on the relay, against GitHub;
+//! - `fetch` first has the mirror take every branch GitHub has, then fetches from the mirror;
+//! - `push` sends the commits to the mirror (under `refs/relay/`), then the relay pushes them to
+//!   GitHub with the same options, so leases and fast-forward checks are GitHub's, and the scratch
+//!   refs are deleted.
+
+use std::io::Write as _;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// The mirror's path on the relay machine when `SLEAN_GIT_RELAY_REPO` does not name one.
+const DEFAULT_REPO: &str = "~/slean-relay/slean.git";
+
+/// How long one command on the relay may take, in seconds.
+const TIMEOUT: &str = "600";
+
+/// The relay client and the mirror's path on the relay machine, when `SLEAN_GIT_RELAY` is set.
+fn relay() -> Option<(String, String)> {
+    let bin = std::env::var("SLEAN_GIT_RELAY")
+        .ok()
+        .filter(|b| !b.is_empty())?;
+    let repo = std::env::var("SLEAN_GIT_RELAY_REPO")
+        .ok()
+        .filter(|r| !r.is_empty())
+        .unwrap_or_else(|| DEFAULT_REPO.to_string());
+    Some((bin, repo))
+}
+
+/// `origin`'s URL through the relay: git's `ext::` transport runs the relay client with the
+/// service (`git-upload-pack` or `git-receive-pack`) and the mirror as its one command (`% ` is a
+/// space inside an argument).
+pub fn ext_url(bin: &str, repo: &str) -> String {
+    format!("ext::{bin} --timeout {TIMEOUT} -- %S% {repo}")
+}
+
+/// A git command's outcome: whether it succeeded, its stdout, its stderr.
+pub(crate) type Outcome = (bool, String, String);
+
+/// `args` (a git command line, after any `-c` options) through the relay when it is set and the
+/// command is a `fetch`, `ls-remote` or `push` to `origin`; `None` runs git as usual.
+pub(crate) fn intercept(dir: &Path, args: &[&str]) -> Option<Result<Outcome, String>> {
+    let (bin, repo) = relay()?;
+    let (sub, opts, specs) = network_to_origin(args)?;
+    Some(match sub {
+        "ls-remote" => on_relay(
+            &bin,
+            &format!(
+                "git -C {repo} ls-remote {} origin {}",
+                quoted(opts),
+                quoted(specs)
+            ),
+            None,
+        ),
+        "fetch" => sync(&bin, &repo).and_then(|s| if s.0 { local(dir, args) } else { Ok(s) }),
+        _ => push(dir, &bin, &repo, opts, specs),
+    })
+}
+
+/// A network command to `origin` in `args` (after any `-c` options): the command, its options
+/// and its refspecs or patterns.
+fn network_to_origin<'a>(args: &'a [&'a str]) -> Option<(&'a str, &'a [&'a str], &'a [&'a str])> {
+    let mut i = 0;
+    while i + 1 < args.len() && args[i] == "-c" {
+        i += 2;
+    }
+    let sub = *args.get(i)?;
+    let rest = &args[i + 1..];
+    let r = rest.iter().position(|a| !a.starts_with('-'))?;
+    if rest[r] != "origin" || !matches!(sub, "fetch" | "ls-remote" | "push") {
+        return None;
+    }
+    Some((sub, &rest[..r], &rest[r + 1..]))
+}
+
+/// The mirror takes every branch GitHub has now (each slean ref is a branch).
+fn sync(bin: &str, repo: &str) -> Result<Outcome, String> {
+    on_relay(
+        bin,
+        &format!("git -C {repo} fetch -q --prune origin '+refs/heads/*:refs/heads/*'"),
+        None,
+    )
+}
+
+/// A push to GitHub through the mirror: each refspec's commit goes to the mirror under a scratch
+/// ref, the relay pushes the commits to their destinations with the same options, and the scratch
+/// refs go, whatever the push's outcome.
+fn push(
+    dir: &Path,
+    bin: &str,
+    repo: &str,
+    opts: &[&str],
+    specs: &[&str],
+) -> Result<Outcome, String> {
+    let mut forward = vec![];
+    let mut scratch = vec![];
+    let mut outcome = Ok((true, String::new(), String::new()));
+    for (n, spec) in specs.iter().enumerate() {
+        let (plus, spec) = match spec.strip_prefix('+') {
+            Some(s) => ("+", s),
+            None => ("", *spec),
+        };
+        let (src, dst) = spec.split_once(':').unwrap_or((spec, spec));
+        let dst = if dst.starts_with("refs/") {
+            dst.to_string()
+        } else {
+            format!("refs/heads/{dst}")
+        };
+        if src.is_empty() {
+            forward.push(format!(":{dst}"));
+            continue;
+        }
+        let commit = local(
+            dir,
+            &["rev-parse", "--verify", &format!("{src}^{{commit}}")],
+        )?;
+        if !commit.0 {
+            outcome = Ok(commit);
+            break;
+        }
+        let commit = commit.1.trim().to_string();
+        let tmp = format!("refs/relay/{}-{n}", std::process::id());
+        let sent = local(
+            dir,
+            &["push", "-q", "-f", "origin", &format!("{commit}:{tmp}")],
+        )?;
+        scratch.push(tmp);
+        if !sent.0 {
+            outcome = Ok(sent);
+            break;
+        }
+        forward.push(format!("{plus}{commit}:{dst}"));
+    }
+    if matches!(outcome, Ok((true, _, _))) {
+        outcome = on_relay(
+            bin,
+            &format!(
+                "git -C {repo} push {} origin {}",
+                quoted(opts),
+                quoted(&forward.iter().map(String::as_str).collect::<Vec<_>>())
+            ),
+            None,
+        );
+    }
+    if !scratch.is_empty() {
+        let deletes: String = scratch.iter().map(|t| format!("delete {t}\n")).collect();
+        let _ = on_relay(
+            bin,
+            &format!("git -C {repo} update-ref --stdin"),
+            Some(&deletes),
+        );
+    }
+    outcome
+}
+
+/// One command on the relay machine, `input` as its stdin.
+fn on_relay(bin: &str, command: &str, input: Option<&str>) -> Result<Outcome, String> {
+    let mut c = Command::new(bin);
+    c.args(["--timeout", TIMEOUT]);
+    if input.is_none() {
+        c.arg("--no-stdin");
+    }
+    let mut child = c
+        .arg(command)
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("relay {bin}: {e}"))?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|e| format!("relay {bin}: {e}"))?;
+    }
+    let o = child
+        .wait_with_output()
+        .map_err(|e| format!("relay {bin}: {e}"))?;
+    Ok((
+        o.status.success(),
+        String::from_utf8_lossy(&o.stdout).to_string(),
+        String::from_utf8_lossy(&o.stderr).to_string(),
+    ))
+}
+
+/// A git command in `dir` on this box (`origin` the mirror, over `ext::`).
+fn local(dir: &Path, args: &[&str]) -> Result<Outcome, String> {
+    let o = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+    Ok((
+        o.status.success(),
+        String::from_utf8_lossy(&o.stdout).to_string(),
+        String::from_utf8_lossy(&o.stderr).to_string(),
+    ))
+}
+
+/// Arguments for the relay's shell, each in single quotes.
+fn quoted(args: &[&str]) -> String {
+    args.iter()
+        .map(|a| format!("'{}'", a.replace('\'', r"'\''")))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 004 FR51: `origin`'s URL through the relay names the service and the mirror as one
+    /// command, and a relay command's arguments reach its shell as they are (a refspec's `*`
+    /// unexpanded, a quote kept).
+    #[test]
+    fn relay_commands_keep_their_arguments() {
+        assert_eq!(
+            ext_url("/w/whitestick", "~/m.git"),
+            "ext::/w/whitestick --timeout 600 -- %S% ~/m.git"
+        );
+        assert_eq!(
+            quoted(&["-q", "+refs/heads/*:refs/heads/*", "it's"]),
+            r"'-q' '+refs/heads/*:refs/heads/*' 'it'\''s'"
+        );
+    }
+
+    /// spec 004 FR51: only `fetch`, `ls-remote` and `push` to `origin` go through the relay, their
+    /// options and refspecs apart; a fetch from a path, a remote-tracking read or `-c` options
+    /// alone do not (positive controls).
+    #[test]
+    fn only_network_commands_to_origin_are_relayed() {
+        let push = [
+            "-c",
+            "a=b",
+            "push",
+            "-q",
+            "--force-with-lease=r:x",
+            "origin",
+            "HEAD:main",
+        ];
+        assert_eq!(
+            network_to_origin(&push),
+            Some((
+                "push",
+                &["-q", "--force-with-lease=r:x"][..],
+                &["HEAD:main"][..]
+            ))
+        );
+        assert_eq!(
+            network_to_origin(&["ls-remote", "origin", "refs/heads/push-lock"]),
+            Some(("ls-remote", &[][..], &["refs/heads/push-lock"][..]))
+        );
+        assert_eq!(network_to_origin(&["fetch", "/tmp/repo", "main"]), None);
+        assert_eq!(network_to_origin(&["log", "origin/main"]), None);
+        assert_eq!(network_to_origin(&["-c", "a=b"]), None);
+    }
+}

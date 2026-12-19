@@ -1,0 +1,43 @@
+//! slean-lean's unit tests: its library has no unit-test target, so `cargo check
+//! --all-targets` type-checks the crate once (spec 004 FR34). One module per source file
+//! whose tests moved here.
+
+use slean_cadical as _;
+use slean_frontend as _;
+use slean_init as _;
+use slean_rt as _;
+
+mod compiler_ir_compiler_init_attr;
+mod compiler_ir_compiler_ir_compiler_m;
+mod compiler_ir_compiler_ir_emit_util;
+mod compiler_ir_compiler_ir_llvm_natives;
+mod compiler_ir_compiler_name_mangling;
+mod compiler_lcnf_lctx_store;
+mod core_rt_compat;
+mod data_data_json_parse;
+mod data_data_json_pretty;
+mod data_names;
+mod data_specializations;
+mod data_util_path;
+mod data_util_profiler_server;
+mod elab_error_utils;
+mod elab_guard_msgs;
+mod elab_import;
+mod elab_info_tree_batch;
+mod elab_linter_info_summary;
+mod elab_linter_registries;
+mod elab_parse_imports_fast;
+mod elab_scoped;
+mod env_fs_view;
+mod env_lazy_import;
+mod env_native_slean;
+mod env_pack_read;
+mod meta_exact_index;
+mod meta_whnf_memo;
+mod parser_safe_units;
+mod reuse_fast;
+mod reuse_lean;
+mod server_snapshot_rpc_protocol;
+mod server_snapshot_rpc_store;
+mod session;
+mod sym_bv_decide_external_in_process;

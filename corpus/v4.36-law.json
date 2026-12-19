@@ -1,0 +1,1795 @@
+{
+  "description": "Law tier: the Lean formalizations of law that the Lean law map (lszoszk.github.io/lean-law-map) links, each pinned at its default branch head on Dec 12 2026 with the toolchain and Mathlib it declares; both sides build every one with Lean v4.36.0 (and Mathlib v4.36.0 when it depends on Mathlib).",
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "packages": [
+    {
+      "name": "lexifina/lean-us-law",
+      "url": "https://github.com/lexifina/lean-us-law",
+      "rev": "07d1dc154aefdea4e156a0fdb794ed8ac71d43cc",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "lexifina/global-law",
+      "url": "https://github.com/lexifina/global-law",
+      "rev": "8c1be35bd2bb04e9851913fdf084f14c2adf525c",
+      "category": "law",
+      "subdir": "lean-proofs",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "lexifina/lean-africa-law",
+      "url": "https://github.com/lexifina/lean-africa-law",
+      "rev": "b12ef0d73c930ba12a040fea9f6d7a2a02d3d234",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "lexifina/lean-brazil-law",
+      "url": "https://github.com/lexifina/lean-brazil-law",
+      "rev": "57f2f53d10cfc1cf49638a69ab0d2e475cbd4a10",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "lexifina/lean-romania-law",
+      "url": "https://github.com/lexifina/lean-romania-law",
+      "rev": "70dd4698d006a97598e999341efdbb92a7556b05",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "lexifina/lean-tax-models",
+      "url": "https://github.com/lexifina/lean-tax-models",
+      "rev": "f74a18be9db5b81abcbe1519f0cce904063b4043",
+      "category": "law",
+      "subdir": "kernel",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "richardsondx/lean-canadian-law",
+      "url": "https://github.com/richardsondx/lean-canadian-law",
+      "rev": "1e59639cf99544afce891b5c5135725efa6c7bdb",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "richardsondx/lean-new-brunswick-law",
+      "url": "https://github.com/richardsondx/lean-new-brunswick-law",
+      "rev": "aaddea517cd62873593a93ec5620c324ee5e521e",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "richardsondx/lean-northwest-territories-law",
+      "url": "https://github.com/richardsondx/lean-northwest-territories-law",
+      "rev": "0594932ba8bd5526b4ff7d80a1f7ca2b464cd3c1",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "richardsondx/lean-nunavut-law",
+      "url": "https://github.com/richardsondx/lean-nunavut-law",
+      "rev": "ec1e3ba9374fa13b79f11cf874d3ab7faf8290f2",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "richardsondx/lean-yukon-law",
+      "url": "https://github.com/richardsondx/lean-yukon-law",
+      "rev": "ef425b0d6ec4b2f2b7d5aee394370f8f5cb5005f",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "gmann14/lean-nova-scotia-law",
+      "url": "https://github.com/gmann14/lean-nova-scotia-law",
+      "rev": "4ab5117e59878858b1e75fadd6451feb227c795c",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "richardsondx/lean-ontario-law",
+      "url": "https://github.com/richardsondx/lean-ontario-law",
+      "rev": "560dff10283443a7f5847fc14bda3a6a9c0ccd5e",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "andrewkoumoudjian/lean-qc-law",
+      "url": "https://github.com/andrewkoumoudjian/lean-qc-law",
+      "rev": "5ae47a6944003d5ad332ecb146ae5d0b06bbf122",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "hristovassilev/lean-montreal-law",
+      "url": "https://github.com/hristovassilev/lean-montreal-law",
+      "rev": "286f1991605b0e12c88ec3b1fe18c8ef0dbaf7cb",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.33.1"
+    },
+    {
+      "name": "Witmanyin/lean-macau-law",
+      "url": "https://github.com/Witmanyin/lean-macau-law",
+      "rev": "0e71f07b4c8e871c0f06ea5ff896d35318caf4e2",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.12.0"
+    },
+    {
+      "name": "lean-cn-law/lean-cn-law",
+      "url": "https://github.com/lean-cn-law/lean-cn-law",
+      "rev": "6e74afd181fe5b22e2ca4ff39c87c9928b1e2197",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ai-yang/china-law-lean-atlas",
+      "url": "https://github.com/ai-yang/china-law-lean-atlas",
+      "rev": "6e1790592ba8cc3703a454e0746056441436b9b7",
+      "category": "law",
+      "subdir": "china-tax-lean",
+      "pinned_toolchain": "leanprover/lean4:v4.20.0"
+    },
+    {
+      "name": "renoirvieir4/lean-brazilian-criminal-code",
+      "url": "https://github.com/renoirvieir4/lean-brazilian-criminal-code",
+      "rev": "a49ad4b8e80af05bc87f5d2c460bc65efdfd4035",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "renoirvieir4/lean-brazilian-civil-code",
+      "url": "https://github.com/renoirvieir4/lean-brazilian-civil-code",
+      "rev": "ce16e739e439e5550ac527cfebf26cc8c0b99098",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "thoriqakbar0/hukum-id-lean",
+      "url": "https://github.com/thoriqakbar0/hukum-id-lean",
+      "rev": "5669c36f075db6f7f958d2b1ce6f5cc33545f1db",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.19.0"
+    },
+    {
+      "name": "haraldschilly/austrian-law-lean",
+      "url": "https://github.com/haraldschilly/austrian-law-lean",
+      "rev": "88965eff43f953b15a7a53e251d428a989f5a60e",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0-rc1"
+    },
+    {
+      "name": "JUCK-Kurohasu/law-jp-lean",
+      "url": "https://github.com/JUCK-Kurohasu/law-jp-lean",
+      "rev": "f59f54f2e5c79074b89df31d620814fb5db45af9",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "team-mirai/jp-law-lean",
+      "url": "https://github.com/team-mirai/jp-law-lean",
+      "rev": "6ccc5423d9ceb9d4824b052993f8e3aea5593ca9",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Unjuno/japan-tax-law-lean",
+      "url": "https://github.com/Unjuno/japan-tax-law-lean",
+      "rev": "8ce78bda2a2b195724fd25f1efe44f9361af8279",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "michalasobczak/nomystria-polskie-prawo-lean",
+      "url": "https://github.com/michalasobczak/nomystria-polskie-prawo-lean",
+      "rev": "cb58efc8e2d21921bbbe2c6c843c858db45b48fb",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "marekkowalczyk/polish-law-lean",
+      "url": "https://github.com/marekkowalczyk/polish-law-lean",
+      "rev": "d23d5ddbbd228c8300a2a8425116b4f98866ee55",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.29.1",
+      "mathlib": "5e932f97dd25535344f80f9dd8da3aab83df0fe6"
+    },
+    {
+      "name": "edu-ap/legal-lean",
+      "url": "https://github.com/edu-ap/legal-lean",
+      "rev": "629d404fbfb352c27af2e1e106d7f309e7a87b7c",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.29.1",
+      "mathlib": "5e932f97dd25535344f80f9dd8da3aab83df0fe6"
+    },
+    {
+      "name": "PrinceOfWales-1/welsh-law-lean",
+      "url": "https://github.com/PrinceOfWales-1/welsh-law-lean",
+      "rev": "37dbf1cb9eef07849a4e692e1f21f7f45490f320",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "tomzorz/lean-hu-law",
+      "url": "https://github.com/tomzorz/lean-hu-law",
+      "rev": "b7faafca3bea67e8e25b9d8b1ee790802b941747",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "bryanquocle/food-law-lean",
+      "url": "https://github.com/bryanquocle/food-law-lean",
+      "rev": "9a4576bbc3aed8f68602a299f6ff31c4ec5f8b68",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "nlaanait/us-tax-lean",
+      "url": "https://github.com/nlaanait/us-tax-lean",
+      "rev": "7121456f1fe9773d41f6504e4fe25c3853dcd920",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "bjoernkjoshanssen/deontic",
+      "url": "https://github.com/bjoernkjoshanssen/deontic",
+      "rev": "ad93b838cba7e0d1bcb5c53467f2f046403506e3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.27.0-rc1",
+      "mathlib": "4d1577081b764a3f49a07c8d4de9f4063f9e2bdc"
+    },
+    {
+      "name": "mjbommar/axeyum",
+      "url": "https://github.com/mjbommar/axeyum",
+      "rev": "5a9a70189ae5025ad469951ce9fe564416d7b116",
+      "category": "law",
+      "subdir": "lean/axeyum-creal",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0-rc1"
+    },
+    {
+      "name": "bokuweb/lawean",
+      "url": "https://github.com/bokuweb/lawean",
+      "rev": "99fc0a2633102c5997b9c980504421c2b931ea21",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.15.0"
+    },
+    {
+      "name": "Coeternal-LLC/law-dsl",
+      "url": "https://github.com/Coeternal-LLC/law-dsl",
+      "rev": "44da13b17181fdc7ad3c745eaca93ee26f7ed4c7",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "devitltduk/uk-tax-lean",
+      "url": "https://github.com/devitltduk/uk-tax-lean",
+      "rev": "e44981ef1f03e63095376158e8e6b7a6da1e56e3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "franklinbaldo/leandro",
+      "url": "https://github.com/franklinbaldo/leandro",
+      "rev": "133e6d03b025dcb155ba8208225e340302ea55eb",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0"
+    },
+    {
+      "name": "kuil09/korea-constitution-lean",
+      "url": "https://github.com/kuil09/korea-constitution-lean",
+      "rev": "b63952f6d47f3516759dc7936ed41de30e5572ab",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "meetr1912/lean-halifax-law",
+      "url": "https://github.com/meetr1912/lean-halifax-law",
+      "rev": "09a67127e881dbbbf6bb41e3c47f8e5f93508ac6",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.33.1"
+    },
+    {
+      "name": "oldsnakenewtrik/lean-london-ont-law",
+      "url": "https://github.com/oldsnakenewtrik/lean-london-ont-law",
+      "rev": "d26badbc0f3a67e0cfff85b90156d2845b899a7a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.33.1"
+    },
+    {
+      "name": "pragyaangaur/BNS-Lean-Check",
+      "url": "https://github.com/pragyaangaur/BNS-Lean-Check",
+      "rev": "eeda7ff09eac95edf81bca220063bfd0d6106430",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "thecharter/charter",
+      "url": "https://github.com/thecharter/charter",
+      "rev": "69c55ff36a9dcde4ac5105b414447b012b5bda1e",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.24.0"
+    },
+    {
+      "name": "0hEve/lean-german-law",
+      "url": "https://github.com/0hEve/lean-german-law",
+      "rev": "0bdc8a4aad633bf4aa106c4d78ea594e04180229",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "CoyStan/lean-mexican-law",
+      "url": "https://github.com/CoyStan/lean-mexican-law",
+      "rev": "729275ff7dc1abb501e469c1c44f49d5000e3145",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "GustavFredrikson/lean-swedish-law",
+      "url": "https://github.com/GustavFredrikson/lean-swedish-law",
+      "rev": "35a4cefb3d9858358a713fc997a5a4baa41755c8",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "olebird/lean-norway-law",
+      "url": "https://github.com/olebird/lean-norway-law",
+      "rev": "900c79ccf443bfa9957192903ef4ce80d2ed3f2b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "swissspidy/lean-ch-law",
+      "url": "https://github.com/swissspidy/lean-ch-law",
+      "rev": "c54a335b24210c0ac096a6b46f7195d71f03030b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "apapez/swiss-law-lean",
+      "url": "https://github.com/apapez/swiss-law-lean",
+      "rev": "7fd2f360f5e21dd547115f45f9061a0105faf5c3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Trinkle23897/lean-us-ca-tax",
+      "url": "https://github.com/Trinkle23897/lean-us-ca-tax",
+      "rev": "2deaa69c15e443dd40f293a7344936e882698dd0",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "arniber21/ustax",
+      "url": "https://github.com/arniber21/ustax",
+      "rev": "5cf276d182fbbc1c73a2d2dc5ef3151a7288894c",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "brenorb/leis-formais",
+      "url": "https://github.com/brenorb/leis-formais",
+      "rev": "e6a76fce44814d3d3418154bd8765668adefc6ed",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "elcomparemaquito/ley-chilena-lean",
+      "url": "https://github.com/elcomparemaquito/ley-chilena-lean",
+      "rev": "7021cc8d89f461cc5c1ca6e97c4d8cd57f5e8eab",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.14.0"
+    },
+    {
+      "name": "mehdievaltimes/legalean",
+      "url": "https://github.com/mehdievaltimes/legalean",
+      "rev": "1d82346fc45fb23c100699abb25e64c026a55121",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:stable"
+    },
+    {
+      "name": "muahahaha55/LexProof",
+      "url": "https://github.com/muahahaha55/LexProof",
+      "rev": "f5a4714cd764ed31008be690759a635acbcd184f",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "s5gw2wc849-lang/cotisations-sociales-et-patronales",
+      "url": "https://github.com/s5gw2wc849-lang/cotisations-sociales-et-patronales",
+      "rev": "8bdf027b6105ff4d433e1a66c759b71e3bf4ad97",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1"
+    },
+    {
+      "name": "alecgard/uk-law-as-lean",
+      "url": "https://github.com/alecgard/uk-law-as-lean",
+      "rev": "65ca4ef653c0900b9033adaebdb7b1a1b0db7365",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "augusto-rehfeldt/ar-law-proofs",
+      "url": "https://github.com/augusto-rehfeldt/ar-law-proofs",
+      "rev": "e300eb0c4be05620f8fac23f3974120aa8692855",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "bruno-lambreht/lean-br-law",
+      "url": "https://github.com/bruno-lambreht/lean-br-law",
+      "rev": "ae5038da6dc30f763d75c8a810dc7d1d5886fd85",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Fink692/Lean-Law",
+      "url": "https://github.com/Fink692/Lean-Law",
+      "rev": "e62d6d6ffed3793b9707809209485430d425c475",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.19.0"
+    },
+    {
+      "name": "craneq-io/engine",
+      "url": "https://github.com/craneq-io/engine",
+      "rev": "b3588eb82256b43eee80a3e68f2541c5a5e66f3e",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "hermesheekon-ctrl/FormalizeLaw-KR",
+      "url": "https://github.com/hermesheekon-ctrl/FormalizeLaw-KR",
+      "rev": "b1fb1391553d2f0fc7bf2ee37d26bcb3b23a04d9",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mfurkanakinci/lean-turkish-law",
+      "url": "https://github.com/mfurkanakinci/lean-turkish-law",
+      "rev": "2062d34f4052b3c75ff356b8a098a22e5e7f3c0d",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "nicolasburtey/el-salvador-laws",
+      "url": "https://github.com/nicolasburtey/el-salvador-laws",
+      "rev": "aba7d101df76ee40bc9befd947b5eb221bd8fdbe",
+      "category": "law"
+    },
+    {
+      "name": "PabloPC05/lean-ley-espanola",
+      "url": "https://github.com/PabloPC05/lean-ley-espanola",
+      "rev": "0098f402b8937cf627d48d6c9c74fee1de94a5a4",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "saientropy/lean-indian-law",
+      "url": "https://github.com/saientropy/lean-indian-law",
+      "rev": "4c694a95ef765c6dfc305af53f853cf05f0824b3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "takanotaiga/jp-law-verification-",
+      "url": "https://github.com/takanotaiga/jp-law-verification-",
+      "rev": "084624e27e50944797d0780603738296e1583513",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.19.0"
+    },
+    {
+      "name": "williamsinitiativesltd/uk-tax-rules-checker",
+      "url": "https://github.com/williamsinitiativesltd/uk-tax-rules-checker",
+      "rev": "62cb8eca7235d891bb7678fbdac3c636ceefe413",
+      "category": "law",
+      "subdir": "areas/personal_allowance/lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "CyrusNuevoDia/lean-toronto-law",
+      "url": "https://github.com/CyrusNuevoDia/lean-toronto-law",
+      "rev": "54a93484600caa7d32588251d654750b79b386cf",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.33.1"
+    },
+    {
+      "name": "alektebel/boe2lean",
+      "url": "https://github.com/alektebel/boe2lean",
+      "rev": "3101de0f450a00bd383aed64ad4e2bc3b434be51",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "benfavre/impots-lean",
+      "url": "https://github.com/benfavre/impots-lean",
+      "rev": "e3d9a054309dbe26e45e4223112d73fe6ba81854",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.33.1"
+    },
+    {
+      "name": "chaitanyarahalkar/australia-lean",
+      "url": "https://github.com/chaitanyarahalkar/australia-lean",
+      "rev": "82e5af1d5fd1c55c742222e23c77df9c91d45eeb",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "Flecart/deontic",
+      "url": "https://github.com/Flecart/deontic",
+      "rev": "6172fd69245faf1f40370bcf06fafcbb0969f49a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.30.0"
+    },
+    {
+      "name": "MicaelZaretsky/rflaw",
+      "url": "https://github.com/MicaelZaretsky/rflaw",
+      "rev": "43b866644068d5210755b7eda743faaab71d82d3",
+      "category": "law",
+      "subdir": "lean_rf",
+      "pinned_toolchain": "leanprover/lean4:v4.24.0"
+    },
+    {
+      "name": "hrf666666/china-tax-lean",
+      "url": "https://github.com/hrf666666/china-tax-lean",
+      "rev": "13aba8995e93d1754c6eb0e5986193abe21e2fbe",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+    },
+    {
+      "name": "marcodelpin/tollens",
+      "url": "https://github.com/marcodelpin/tollens",
+      "rev": "5e4004c2368c6d0299477eefa0ba10349aceaf05",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+    },
+    {
+      "name": "ok-co/pllex",
+      "url": "https://github.com/ok-co/pllex",
+      "rev": "9f851b1fe321801e93543012f3ac74f0c90a8bff",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "peyton-thalman/retirement-tax-proofs",
+      "url": "https://github.com/peyton-thalman/retirement-tax-proofs",
+      "rev": "246e0f3f88ad73d1dac69327e175108ad3364429",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+    },
+    {
+      "name": "sayyadirfanali/dhaal",
+      "url": "https://github.com/sayyadirfanali/dhaal",
+      "rev": "ba613691a9bbe69db8dd8df93514dfceb76b01f9",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2",
+      "mathlib": "9d581dfff2e41de989072ea63abf3daf69311520"
+    },
+    {
+      "name": "dg996/dvns-law",
+      "url": "https://github.com/dg996/dvns-law",
+      "rev": "0c6524680b155b730f91d0dabf8e101d3e83c64d",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "degrootruben/lean-dutch-law",
+      "url": "https://github.com/degrootruben/lean-dutch-law",
+      "rev": "360f911f125b5b69e41bba22f7f97ab6a09e9ec8",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "shinnc/malaysia-law-lean",
+      "url": "https://github.com/shinnc/malaysia-law-lean",
+      "rev": "0109f8b0bc04c04cb2c4c05a60623615212d58d3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.31.0"
+    },
+    {
+      "name": "klaw-lean4/klaw-lean4",
+      "url": "https://github.com/klaw-lean4/klaw-lean4",
+      "rev": "7f4639a6248c98a58194da5a945faae145d57c15",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "vinicius-pi/SeldenLean",
+      "url": "https://github.com/vinicius-pi/SeldenLean",
+      "rev": "4fb3d0a1056180f3682c166888ce7f63c4ec52eb",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "vinicius-pi/PrecedentLean-Capstone",
+      "url": "https://github.com/vinicius-pi/PrecedentLean-Capstone",
+      "rev": "6a0b76bf70ac29e53fb4fca2acc0c7eb65d225ca",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "titusng0110/Hohfeld-McCarthy-Calculus",
+      "url": "https://github.com/titusng0110/Hohfeld-McCarthy-Calculus",
+      "rev": "39319d7a97a79ce0ceb27b53036d7c119a52e41a",
+      "category": "law",
+      "subdir": "proof",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0-rc1"
+    },
+    {
+      "name": "titusng0110/law-from-game-theory",
+      "url": "https://github.com/titusng0110/law-from-game-theory",
+      "rev": "bfadb31ffdd9a9d3f060b9434d2faad1e3516437",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0-rc1",
+      "mathlib": "a8014a0e96cc1c02f469af0a01ef5ee8d9745370"
+    },
+    {
+      "name": "bcmccarty/canon-law-lean",
+      "url": "https://github.com/bcmccarty/canon-law-lean",
+      "rev": "e65e4ffba2b4151f353377224408a19ea85c9548",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "renoirvieir4/lean-brazilian-federal-constitution",
+      "url": "https://github.com/renoirvieir4/lean-brazilian-federal-constitution",
+      "rev": "9fd3076c36382e0e04eb5fe08a24355fffd50235",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "richardsondx/lean-alberta-law",
+      "url": "https://github.com/richardsondx/lean-alberta-law",
+      "rev": "ee4c35b2bcf7e6cf9535cdfd05c3e559ae0252af",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "richardsondx/lean-british-columbia-law",
+      "url": "https://github.com/richardsondx/lean-british-columbia-law",
+      "rev": "5bbab5dc55ebac668681df39ab25d678197c7801",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "thewulf7/lean-cz-law",
+      "url": "https://github.com/thewulf7/lean-cz-law",
+      "rev": "ab64e72c22c7cb4bcf41c46dc742e37d7d1c45b5",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "UALNT/lean-danish-law",
+      "url": "https://github.com/UALNT/lean-danish-law",
+      "rev": "cf078c0981a311a0f1ae6cf7812f9121cfb3b9ec",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "yu2001-s/lean-tw-law",
+      "url": "https://github.com/yu2001-s/lean-tw-law",
+      "rev": "d1bbcbf42e73628a99c58bbea100bac313a27ffc",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.19.0"
+    },
+    {
+      "name": "lulgabc/codes-fr",
+      "url": "https://github.com/lulgabc/codes-fr",
+      "rev": "c213f965dc13712c69fff01667494b4ae81a8abc",
+      "category": "law",
+      "subdir": "fr-law-corpus",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "djcopp/nz-law-lean",
+      "url": "https://github.com/djcopp/nz-law-lean",
+      "rev": "2b7a123eef158fb63cdbdb5b3d14e1a468868d43",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "dtsbourg/fr-law-formal",
+      "url": "https://github.com/dtsbourg/fr-law-formal",
+      "rev": "457b01c9cb0ea1813a2522b738bb9439109e0207",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Kuberwastaken/leanvidhan",
+      "url": "https://github.com/Kuberwastaken/leanvidhan",
+      "rev": "975935594953f67d63bd28db667ba424a9fe552f",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ValentinStrach/eu-law-lean",
+      "url": "https://github.com/ValentinStrach/eu-law-lean",
+      "rev": "8b10b14ad0345a6694984299bf24270c0ac13dd3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "aperswal/lean-treaty-law",
+      "url": "https://github.com/aperswal/lean-treaty-law",
+      "rev": "7cecf55c7e68c4b8d53329bd0e3e75d365967c64",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "santiberis/lean-usmca",
+      "url": "https://github.com/santiberis/lean-usmca",
+      "rev": "faaa2e62c57464c5016e5b23900175248214ea97",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "santiberis/lean-latam-law",
+      "url": "https://github.com/santiberis/lean-latam-law",
+      "rev": "8c3cefc368dc1f1c0c0619c4c3edad9705cef3fd",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "santiberis/godel-americas",
+      "url": "https://github.com/santiberis/godel-americas",
+      "rev": "ee0913f1bb09269332383c196bfc83a39dc034b3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "santiberis/lean-lex",
+      "url": "https://github.com/santiberis/lean-lex",
+      "rev": "4f3704d945b28fad2e4d7570fe00353b1e33cc4b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "tajo48/lean-pl-konstytucja",
+      "url": "https://github.com/tajo48/lean-pl-konstytucja",
+      "rev": "8025f5e965d07954f75ef9799d82ad2dcaf0bae8",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "microchipgnu/portugalean",
+      "url": "https://github.com/microchipgnu/portugalean",
+      "rev": "4367552c9141ccb794cc7a6b3c8b64de8aea56c9",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "advocu/lean-indian-constitution",
+      "url": "https://github.com/advocu/lean-indian-constitution",
+      "rev": "8b3c60e3b94fea1b5ca4fb49c93542a89c750cc2",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.33.0"
+    },
+    {
+      "name": "Patsantre/obligations-lean",
+      "url": "https://github.com/Patsantre/obligations-lean",
+      "rev": "492858c816396c0c89ff649fd5d8a4adadb437bc",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.8.0"
+    },
+    {
+      "name": "szilagyipal/lean-hungarian-law",
+      "url": "https://github.com/szilagyipal/lean-hungarian-law",
+      "rev": "06e0ef7af566a30ba63a9b4066194f111684ceb5",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "DorianSternVukotic/hr-tax-formal",
+      "url": "https://github.com/DorianSternVukotic/hr-tax-formal",
+      "rev": "6898394b51be1b596b2da359019072137d953afa",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "pzauner/eu-law-lean",
+      "url": "https://github.com/pzauner/eu-law-lean",
+      "rev": "765994f2821a83cfba40fc93b0c846a2d97c068f",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "GustavFredrikson/lean-eu-law",
+      "url": "https://github.com/GustavFredrikson/lean-eu-law",
+      "rev": "b6e8ae52e89fa0f2d51a2c779df9f63ddd77fa6f",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "johnb8005/lean-swiss-law",
+      "url": "https://github.com/johnb8005/lean-swiss-law",
+      "rev": "7e4ed5b97739d59c21a83ffd03b03b24d14c8549",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "OdeenChang/uk-law-lean",
+      "url": "https://github.com/OdeenChang/uk-law-lean",
+      "rev": "bf94f68c7744502f5cb4555d28c3270df281e2e0",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.14.0"
+    },
+    {
+      "name": "OdeenChang/ca-law-lean",
+      "url": "https://github.com/OdeenChang/ca-law-lean",
+      "rev": "6a4dca584b20dd1adb4648ba823469d1c9567983",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.14.0"
+    },
+    {
+      "name": "OdeenChang/de-law-lean",
+      "url": "https://github.com/OdeenChang/de-law-lean",
+      "rev": "13cace4566377d88cda7a23a0f3ab085dd604c83",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.14.0"
+    },
+    {
+      "name": "OdeenChang/jp-law-lean",
+      "url": "https://github.com/OdeenChang/jp-law-lean",
+      "rev": "2055b7e51f3fa277c4fe2bf8692ecc49209cd7a1",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.14.0"
+    },
+    {
+      "name": "OdeenChang/cn-law-lean",
+      "url": "https://github.com/OdeenChang/cn-law-lean",
+      "rev": "46be21bb3369d31215d9ab09251389252f553df0",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.14.0"
+    },
+    {
+      "name": "maria-rcks/chiLEAN",
+      "url": "https://github.com/maria-rcks/chiLEAN",
+      "rev": "5199d14b962422229d26ba665be090b2738b2b94",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lucasputer/derecho-argentino-en-lean",
+      "url": "https://github.com/lucasputer/derecho-argentino-en-lean",
+      "rev": "9e87a5dffa987a65c05632138e74c6e75cc2af26",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lszoszk/iccpr-lean",
+      "url": "https://github.com/lszoszk/iccpr-lean",
+      "rev": "0ccdbe756857e794d5c34db1a85f12986497a526",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "jaxson/lean-on-law",
+      "url": "https://github.com/jaxson/lean-on-law",
+      "rev": "3d1ff31adabb092a11c3efc4e06178b59cae7f2b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "DarthDanAmesh/CoK2010inLean4",
+      "url": "https://github.com/DarthDanAmesh/CoK2010inLean4",
+      "rev": "2ecabbafd066dc1789b15b456189a02dab4bd283",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "aidxhxr/zakonlean",
+      "url": "https://github.com/aidxhxr/zakonlean",
+      "rev": "0d31dc625f9b1e47615d829bfdd107cf198dca5f",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "aidxhxr/atazanlean",
+      "url": "https://github.com/aidxhxr/atazanlean",
+      "rev": "f260df22311c6497cd9cc45c200680b1de98308b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "modikalch42-oss/uk-lean-formalation",
+      "url": "https://github.com/modikalch42-oss/uk-lean-formalation",
+      "rev": "0f3b8e793dc288939161d452307e853a4a157e3e",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "paul-cch/frlean",
+      "url": "https://github.com/paul-cch/frlean",
+      "rev": "c706ce433d4f319697d00bae3a03805fa8d9e974",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "crafter-research/leyes-pe",
+      "url": "https://github.com/crafter-research/leyes-pe",
+      "rev": "6d60f72714d80c304e2cbf6885f608e107202d2e",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Zaangazowanie/rsa-lean",
+      "url": "https://github.com/Zaangazowanie/rsa-lean",
+      "rev": "f2ed441af61874d0a9c16482f5a6a5557ebbef5e",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Zaangazowanie/bw-lean",
+      "url": "https://github.com/Zaangazowanie/bw-lean",
+      "rev": "33d1548ae4c69080abfa924e7daa21f9de595af3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Zaangazowanie/law-lean-core",
+      "url": "https://github.com/Zaangazowanie/law-lean-core",
+      "rev": "e78e7791e2b8628ad5d8245e091b58829215759e",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "igberroteran/lean-venezuelan-law",
+      "url": "https://github.com/igberroteran/lean-venezuelan-law",
+      "rev": "db4178062a3c41af70c083d39931402c08275ef4",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "jkuncheria/nyc-apartment-law-lean",
+      "url": "https://github.com/jkuncheria/nyc-apartment-law-lean",
+      "rev": "6aaa5f7794c8c6f1e56ce298d37c2652e4950461",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0-rc2"
+    },
+    {
+      "name": "slj1618/lean_law",
+      "url": "https://github.com/slj1618/lean_law",
+      "rev": "d125a1f6bdd89ef82fea4694fdd6af1a97034ae2",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "darwin/lean-cz-taxes",
+      "url": "https://github.com/darwin/lean-cz-taxes",
+      "rev": "d3e4741b47d8a68f1c7ee07dc4d7172064c6f0b4",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "darwin/lean-czech-law",
+      "url": "https://github.com/darwin/lean-czech-law",
+      "rev": "3bf8e5d6f045ab0a5dfeda2cb834e1dccdffbe11",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "BuildIndus/PakistanLawFormalized",
+      "url": "https://github.com/BuildIndus/PakistanLawFormalized",
+      "rev": "c6abc26eb0bfb19505dc22936f4eb69f2adef27d",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "pCwOrM/lean-tr-law",
+      "url": "https://github.com/pCwOrM/lean-tr-law",
+      "rev": "d8bf89a1cf3bd7cd04548afe9eddd43599bda6a7",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.21.0"
+    },
+    {
+      "name": "cgarciae/lean-colombian-law",
+      "url": "https://github.com/cgarciae/lean-colombian-law",
+      "rev": "3b3d5d4b54d0abe6876dd4b0c275282b27d1b581",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "kaminskypavel/lean-israeli-law",
+      "url": "https://github.com/kaminskypavel/lean-israeli-law",
+      "rev": "48385812e2ea0257dfa27242e88104a8790b9bfc",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "ctf714/lean-china-law",
+      "url": "https://github.com/ctf714/lean-china-law",
+      "rev": "8ce02708b19bd0d7880c9816132bcf13def2f9bf",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "MartinMikusat/lean-slovak-law",
+      "url": "https://github.com/MartinMikusat/lean-slovak-law",
+      "rev": "10d477b3022cb9776f966e6775dae2fc9a92fbbc",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "richardsondx/lean-saskatchewan-law",
+      "url": "https://github.com/richardsondx/lean-saskatchewan-law",
+      "rev": "4178ca6ad027e37ec8edf9a8d6e2398a635d4bbd",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "richardsondx/lean-manitoba-law",
+      "url": "https://github.com/richardsondx/lean-manitoba-law",
+      "rev": "e8d44477e4a0c51dfd4c1f9ede213bd60588a3d8",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "legalcode-md/lean-icelandic-law",
+      "url": "https://github.com/legalcode-md/lean-icelandic-law",
+      "rev": "0f90447cfb99d5262f2bfcf6cb5637046ed3bcc3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "docceri/finnishlawlean",
+      "url": "https://github.com/docceri/finnishlawlean",
+      "rev": "079e8f8041f02a9c52bc21724f722f20b8bee288",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.19.0"
+    },
+    {
+      "name": "Friebay/lt-law",
+      "url": "https://github.com/Friebay/lt-law",
+      "rev": "d7dc7b49be0241175cf50a624df0e7a0f4446329",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "joangorting/lean-danish-law",
+      "url": "https://github.com/joangorting/lean-danish-law",
+      "rev": "da4d744dc9c47da682e5e5439c6381c2999f097a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.33.1"
+    },
+    {
+      "name": "sime443/lean-croatian-law",
+      "url": "https://github.com/sime443/lean-croatian-law",
+      "rev": "ec3aea6e17227b69dace0d0d2a4a70d2607690cd",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.8.0"
+    },
+    {
+      "name": "pratikkuikel/sambidhancheck",
+      "url": "https://github.com/pratikkuikel/sambidhancheck",
+      "rev": "ed81b099b361bddfe3e1a73929169eabd43a527d",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "MorkMindy74/calculemus_lean_it",
+      "url": "https://github.com/MorkMindy74/calculemus_lean_it",
+      "rev": "4c44343e9de46e1e6d9550bb9726f1bc14aa7df7",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "JuliBD/lean-german-law",
+      "url": "https://github.com/JuliBD/lean-german-law",
+      "rev": "612d6fb96571a9807c893943bc56babc90d2cb9b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "KarstenKreh/gesetz-lean",
+      "url": "https://github.com/KarstenKreh/gesetz-lean",
+      "rev": "1d2905b5434974fa894b98c5e286488fa6f07834",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mateuszkardas/polish-law-lean",
+      "url": "https://github.com/mateuszkardas/polish-law-lean",
+      "rev": "1ab453a056f7ffabddabbf9f0d30ed593b8e289c",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "miopiodio/irish-law",
+      "url": "https://github.com/miopiodio/irish-law",
+      "rev": "20f1734f83442f3c056ff0cc835bd40a82a5af83",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "rafaym1/pakistan-constitution",
+      "url": "https://github.com/rafaym1/pakistan-constitution",
+      "rev": "9a4f639359a1dd40aa792b61c656434f3b24f8ac",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ls-lorenzo97/lean-italian-law",
+      "url": "https://github.com/ls-lorenzo97/lean-italian-law",
+      "rev": "11e9c269d50547101d71ac9b0e20e54e75760c7a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lxsmnsyc/ph-law-lean",
+      "url": "https://github.com/lxsmnsyc/ph-law-lean",
+      "rev": "001ac25843ee3a3fe67d672e898bc23c05a19d48",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "marrielserinas/lean-saligang-batas",
+      "url": "https://github.com/marrielserinas/lean-saligang-batas",
+      "rev": "4ee5203cb669670c41ed52464e77100fad8b9321",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "neopunisher/texas-law-lean",
+      "url": "https://github.com/neopunisher/texas-law-lean",
+      "rev": "e4f2769508222813c4a3b07e7414dfbcfc7709b5",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "CarterCole/lean-caselaw",
+      "url": "https://github.com/CarterCole/lean-caselaw",
+      "rev": "3e9d8ac5cd3f9e0a012b57790b3780fbd039be8d",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "sk1122/pramana",
+      "url": "https://github.com/sk1122/pramana",
+      "rev": "29820beec0dec53847b1a8a3de842a0731bc554a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "gdavidss/direito-em-lean",
+      "url": "https://github.com/gdavidss/direito-em-lean",
+      "rev": "756268023b5750042403a33980266027656e022a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "CyrusNuevoDia/lean-san-francisco-law",
+      "url": "https://github.com/CyrusNuevoDia/lean-san-francisco-law",
+      "rev": "23f11af4d50d78b9fa9e4fd371a67da9a6957c52",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.33.1"
+    },
+    {
+      "name": "KhalilouKarl/normvm",
+      "url": "https://github.com/KhalilouKarl/normvm",
+      "rev": "b6308abf43e4b439b1059d309ee342dd39066578",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.14.0"
+    },
+    {
+      "name": "world-autoformalization-project/korean-law",
+      "url": "https://github.com/world-autoformalization-project/korean-law",
+      "rev": "89643d3d5bbe698d368fd516d5cef56af8692ff0",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.14.0"
+    },
+    {
+      "name": "madeyexz/taiwan-law-lean",
+      "url": "https://github.com/madeyexz/taiwan-law-lean",
+      "rev": "d6cf2d947faa5e824f0b3e023c284a3a4b74eaa1",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "IgorBlink/kz-law-lean",
+      "url": "https://github.com/IgorBlink/kz-law-lean",
+      "rev": "3dbce0b7d78333ec7ab717242e129592ed8284c1",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "CarterCole/lean-law-core",
+      "url": "https://github.com/CarterCole/lean-law-core",
+      "rev": "2013d29a3359cd0bcd4d4b471766d97beb63329a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "dsanchezp18/leyes-ecuador-lean",
+      "url": "https://github.com/dsanchezp18/leyes-ecuador-lean",
+      "rev": "c85994cd033a84a197b98cab0e2a0f73bb985ea2",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "CodeBBakGoSu/krlaw",
+      "url": "https://github.com/CodeBBakGoSu/krlaw",
+      "rev": "e1b51c5620a96af00f2bfd6c8c33902b31e91e1b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "EytanRozenblum/loi_francaise_lean",
+      "url": "https://github.com/EytanRozenblum/loi_francaise_lean",
+      "rev": "7cddfc397c3e7030813faf375116db2c684f7134",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "RYucel/lean-kktc-law",
+      "url": "https://github.com/RYucel/lean-kktc-law",
+      "rev": "3fa2b1486774b8ddaa03f6f996c93802b525639b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "VKappaKV/Lupo",
+      "url": "https://github.com/VKappaKV/Lupo",
+      "rev": "6f3d754c0fb52401a08b8c868e39dc90391234dd",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "attila-aranyi/hungarian-law",
+      "url": "https://github.com/attila-aranyi/hungarian-law",
+      "rev": "4254b4d25ed6db321159ee6ea44d5366db881a36",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "kayarabettu-gif/Lean-Madison-Law",
+      "url": "https://github.com/kayarabettu-gif/Lean-Madison-Law",
+      "rev": "cf2970e86650d9465c18cf16c2b619bae7725b90",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.33.1"
+    },
+    {
+      "name": "mammut001/lean-law-cn",
+      "url": "https://github.com/mammut001/lean-law-cn",
+      "rev": "59f5c63d89dbb85e291e6f53193a739779d5b264",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "pascalandy/lean-corpus-template",
+      "url": "https://github.com/pascalandy/lean-corpus-template",
+      "rev": "4a4d14362bf250a3b8ff5a2352be99c03d88d548",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "rnlwpql0928-ui/kr-law-atlas",
+      "url": "https://github.com/rnlwpql0928-ui/kr-law-atlas",
+      "rev": "4492875751b23c2636d1e635482049e85235d184",
+      "category": "law",
+      "subdir": "slice/lean",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "walter-bd/lean-py-law",
+      "url": "https://github.com/walter-bd/lean-py-law",
+      "rev": "5262431963e59c7d1e0e76c1154f5fb30473619a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "vladknysh/ua-law",
+      "url": "https://github.com/vladknysh/ua-law",
+      "rev": "b583050772a975ea02b5046d1ea8722331b4e8db",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "matanpaul/lean-israel-law",
+      "url": "https://github.com/matanpaul/lean-israel-law",
+      "rev": "ed8cf0fa15fb03e6cc9d61d72d686a4790010c4b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.23.0"
+    },
+    {
+      "name": "reowszer/hong-kong-law-lean",
+      "url": "https://github.com/reowszer/hong-kong-law-lean",
+      "rev": "62f66cd355fccee6b36eaddce7e5ed9e94c0c06a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "reaganm99/China-Local-Law-in-Lean",
+      "url": "https://github.com/reaganm99/China-Local-Law-in-Lean",
+      "rev": "ab8c27d1d7360486354ceb29054349a7f46ba925",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.24.0"
+    },
+    {
+      "name": "reaganm99/Suzhou-Law-in-Lean",
+      "url": "https://github.com/reaganm99/Suzhou-Law-in-Lean",
+      "rev": "784b7a71247790199772b98d050986998d0f8991",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.24.0"
+    },
+    {
+      "name": "reaganm99/Hong-Kong-Law-in-Lean",
+      "url": "https://github.com/reaganm99/Hong-Kong-Law-in-Lean",
+      "rev": "f146dd308770dae8ef3ba5678499798c27b6a1c7",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.24.0"
+    },
+    {
+      "name": "OlegVAkulov/lean-russia-law",
+      "url": "https://github.com/OlegVAkulov/lean-russia-law",
+      "rev": "7cbab14608c2ae82804249727d234e703ef55af3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "Yezilong11/china-law-lean",
+      "url": "https://github.com/Yezilong11/china-law-lean",
+      "rev": "c929f1cc3229729d0b10c19afa8d937ff3dff609",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "jyrkialakuijala/swisslaw-lean",
+      "url": "https://github.com/jyrkialakuijala/swisslaw-lean",
+      "rev": "481e10381368f313df85528164fbec4f442e146c",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "hediwg13/krlaw-verify",
+      "url": "https://github.com/hediwg13/krlaw-verify",
+      "rev": "5bc56d48d401d14cb149fd272fe8cf1a0633c0bf",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "syedazeez337/lean-indian-constitution",
+      "url": "https://github.com/syedazeez337/lean-indian-constitution",
+      "rev": "ac9550064dab89cfd1af312916c8e3995ce88277",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "kalbornoz-vibe/br-tax-lean",
+      "url": "https://github.com/kalbornoz-vibe/br-tax-lean",
+      "rev": "8f06b2a9aeccb47f2c89b6e8fd08ff4b670d0bd1",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.16.0"
+    },
+    {
+      "name": "jnmarti/lean-tax-sv",
+      "url": "https://github.com/jnmarti/lean-tax-sv",
+      "rev": "4833db3114e5f78d3db56b508e830f87f5a91437",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "tdarshan0917-hub/ConstitutionalParoleFormalization-Public",
+      "url": "https://github.com/tdarshan0917-hub/ConstitutionalParoleFormalization-Public",
+      "rev": "79095cd2b96a0fee8efcbc548b312f28a8cdc00f",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "SirMacke/sweden-agency-regulations",
+      "url": "https://github.com/SirMacke/sweden-agency-regulations",
+      "rev": "b244249f299eccbf0c0bbb14b5bf3bbaa60f34e2",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "aaronher1030-glitch/lean-ph-law",
+      "url": "https://github.com/aaronher1030-glitch/lean-ph-law",
+      "rev": "e28ac3b386a3916924d0162f8387e19b61243486",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "anosatsuk124/intensional-law",
+      "url": "https://github.com/anosatsuk124/intensional-law",
+      "rev": "63215ae68524da862b8cf68b1b588833589279f2",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.33.1"
+    },
+    {
+      "name": "l0cka/lean-aus-law",
+      "url": "https://github.com/l0cka/lean-aus-law",
+      "rev": "d203d72efe5a38d7e363e1699e230690b8cf1ee3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.16.0"
+    },
+    {
+      "name": "lefttocodify/open-world-audits",
+      "url": "https://github.com/lefttocodify/open-world-audits",
+      "rev": "5d224e474fa0a1cf6e93e17b7b07cb447edb8340",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lefttocodify/open-world-laws",
+      "url": "https://github.com/lefttocodify/open-world-laws",
+      "rev": "c0b963ab2338fa94f4546df5b6cb74568e90d2fc",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "bharara/lean-pakistan-constitution",
+      "url": "https://github.com/bharara/lean-pakistan-constitution",
+      "rev": "d2f8895e8a1a697a7e9db9d50d68e61ffe7785a0",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Faustus-Faber/StateMachineBD",
+      "url": "https://github.com/Faustus-Faber/StateMachineBD",
+      "rev": "48160e6d4270262f00d1019f35181201ec907d0b",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "alethialabs-io/koigonapisa",
+      "url": "https://github.com/alethialabs-io/koigonapisa",
+      "rev": "c3eb677fba662007fd58b5d1116b40bd95547c80",
+      "category": "law",
+      "subdir": "kernel",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "sbf-developer/Danish-Constitution-Grundloven-LEAN",
+      "url": "https://github.com/sbf-developer/Danish-Constitution-Grundloven-LEAN",
+      "rev": "0bb338a52f70e498c7b47444f09a8618d445166a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.19.0"
+    },
+    {
+      "name": "DakotaTexas/code-du-travail-renvois",
+      "url": "https://github.com/DakotaTexas/code-du-travail-renvois",
+      "rev": "918b26766044ee1974b3b2d47903242a4c0fb158",
+      "category": "law",
+      "subdir": "LeanRenvois",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ragbase/lean-code-du-travail",
+      "url": "https://github.com/ragbase/lean-code-du-travail",
+      "rev": "6888332f3e386a03f8a200a56c27ef69a73a58f3",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "devskale/lean4austrianlaw",
+      "url": "https://github.com/devskale/lean4austrianlaw",
+      "rev": "b59ced8d9f62dbc0f9d8d56a7a6bdbb6617febeb",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.19.0"
+    },
+    {
+      "name": "allthingssecurity/leangst",
+      "url": "https://github.com/allthingssecurity/leangst",
+      "rev": "1f82f4111e21d29cc3d9bb3112674da15e952c5a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "fiscalisto/leyes-mexico-lean",
+      "url": "https://github.com/fiscalisto/leyes-mexico-lean",
+      "rev": "c0597198b0386df78742c21c8b3d20c8400e84d5",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Godeloop/us-constitution-lean",
+      "url": "https://github.com/Godeloop/us-constitution-lean",
+      "rev": "faf307fa0302d077228cfd4985aaafc035d350f5",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ovodilen/RF-Election-Law-Lean",
+      "url": "https://github.com/ovodilen/RF-Election-Law-Lean",
+      "rev": "a4bd4ff821a0ef912dfaf31010640bca685f9336",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.19.0"
+    },
+    {
+      "name": "hhr2449/LawDiff",
+      "url": "https://github.com/hhr2449/LawDiff",
+      "rev": "3cbf5af80f3e3ff55642ab511a5b22e5061baba8",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.24.0"
+    },
+    {
+      "name": "vespertinewater/PRCLaw",
+      "url": "https://github.com/vespertinewater/PRCLaw",
+      "rev": "b350654d85a77902c4875c4c96e4a9c7cc7cda82",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "yyw0220-rgb/lean-kr-law",
+      "url": "https://github.com/yyw0220-rgb/lean-kr-law",
+      "rev": "5f1cf1f635033dc77ac63214f37f74cb47ed20d0",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "srpnt/leanlaw",
+      "url": "https://github.com/srpnt/leanlaw",
+      "rev": "5875bee1c9c2008cd0859d89b61f1320b59831da",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "festy23/lean-russian-laws",
+      "url": "https://github.com/festy23/lean-russian-laws",
+      "rev": "3da2e53f92701e27d1312c641f87021a434c89f7",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.19.0"
+    },
+    {
+      "name": "jessems/lean-swiss-law",
+      "url": "https://github.com/jessems/lean-swiss-law",
+      "rev": "396d7806313ac73579acebef2570bd91eddd186c",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "zkokelj/lean-slovenian-law",
+      "url": "https://github.com/zkokelj/lean-slovenian-law",
+      "rev": "d2335402b35dd062dcf1976b08615b3801d1124b",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mejiasd3v/spanish-law-lean",
+      "url": "https://github.com/mejiasd3v/spanish-law-lean",
+      "rev": "76461f89d6e0d42f7a2602cfa0757401b0256877",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "caarlos0/mcr-law-lean",
+      "url": "https://github.com/caarlos0/mcr-law-lean",
+      "rev": "139a76223a89169518e7320879b34b9a005f7f92",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "KDS5601/Korean_Law_Lean",
+      "url": "https://github.com/KDS5601/Korean_Law_Lean",
+      "rev": "d59338239ab2e380f3c57a154cd9a3a9ed7e250a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "IvanPayan/lean-spanish-law",
+      "url": "https://github.com/IvanPayan/lean-spanish-law",
+      "rev": "761e6381187da7e49a2531833334346db449e9bb",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mfurkanakinci/lean-echr",
+      "url": "https://github.com/mfurkanakinci/lean-echr",
+      "rev": "886c14786a9e9b165d9cb3b03d20557e098fc6c0",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "evengrey/canadian-tax-lean",
+      "url": "https://github.com/evengrey/canadian-tax-lean",
+      "rev": "a5b47c969596d212a14a461504fd812303294c86",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+    },
+    {
+      "name": "phisite/thai-law-lean",
+      "url": "https://github.com/phisite/thai-law-lean",
+      "rev": "3987619eca81a726fa8977609a1b216022dac9d7",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Kingsley1116/macau-law-lean",
+      "url": "https://github.com/Kingsley1116/macau-law-lean",
+      "rev": "ad125ee4ff62dd07126f148f26938f3ade5c7ccb",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "allthingssecurity/leanita",
+      "url": "https://github.com/allthingssecurity/leanita",
+      "rev": "7d7b713370cf1d0370bbb8944fdd90be24fa3830",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "AlejoReyna/LEANstitucion_Mexicana",
+      "url": "https://github.com/AlejoReyna/LEANstitucion_Mexicana",
+      "rev": "f8615aab3cc75d3bb4838b261b5b3c104f424289",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "scuba3198/nepaleansambidhan",
+      "url": "https://github.com/scuba3198/nepaleansambidhan",
+      "rev": "e7475d40ea3acd968358f92b49a164bcbfe01c0c",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Sy-D/lean-german-law",
+      "url": "https://github.com/Sy-D/lean-german-law",
+      "rev": "313ed15d23a7614c770f7f2e1e243da67e250d11",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "derekblair/canadian-law-lean",
+      "url": "https://github.com/derekblair/canadian-law-lean",
+      "rev": "66dcfa5f38854320411ccc6c83116c35a75edf76",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "Isaac-Kwon/lawlean",
+      "url": "https://github.com/Isaac-Kwon/lawlean",
+      "rev": "02ab949243192224666c818dd8c0b07e42bd6ac2",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "conao3/rust-ritsulint",
+      "url": "https://github.com/conao3/rust-ritsulint",
+      "rev": "2a86474444114e9008f7a78384d8b63711055d25",
+      "category": "law",
+      "subdir": "audit",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "Mati46p/pl-law-verify",
+      "url": "https://github.com/Mati46p/pl-law-verify",
+      "rev": "0edfcd01ea62e56ccadf63381ee9f5420634d897",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ActiveTK/hourei-lean",
+      "url": "https://github.com/ActiveTK/hourei-lean",
+      "rev": "f4665971bbb4fb50d0343889dd776f26ed09b36c",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "laubeing-droid/legal-math-modeling",
+      "url": "https://github.com/laubeing-droid/legal-math-modeling",
+      "rev": "ca4f52a5425d1fbedc8deac8df9e1e92967ad1c3",
+      "category": "law",
+      "subdir": "proofs/lean/juris_lean",
+      "pinned_toolchain": "leanprover/lean4:v4.30.0",
+      "mathlib": "c5ea00351c28e24afc9f0f84379aa41082b1188f"
+    },
+    {
+      "name": "futuremeng/OpenLaw",
+      "url": "https://github.com/futuremeng/OpenLaw",
+      "rev": "630885599f19bedd7265d0fe1c9e8d591bc8abee",
+      "category": "law",
+      "subdir": "corpus/drug-reg-lean/lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "themrzmaster/compilalei",
+      "url": "https://github.com/themrzmaster/compilalei",
+      "rev": "25404195fa41e27356d9bf587984a26c12768b81",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "conao3/lean-ritsuryo",
+      "url": "https://github.com/conao3/lean-ritsuryo",
+      "rev": "55e454c32d24c27b6c8a9c31324aed89d3962171",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0"
+    },
+    {
+      "name": "VictorGSchneider/lean-lei-br",
+      "url": "https://github.com/VictorGSchneider/lean-lei-br",
+      "rev": "0ecace247dc007fbe3240ad8fa399a31203cd8c0",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Cendar-Lab/constituicao-1988-lean",
+      "url": "https://github.com/Cendar-Lab/constituicao-1988-lean",
+      "rev": "f210a9a564e213787a99282fce26a69119243caf",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "simiao-cavalcante/erros-logicos-cf88",
+      "url": "https://github.com/simiao-cavalcante/erros-logicos-cf88",
+      "rev": "d03a149422631864eb658d9f83123ab355018216",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "kaijin7/constitution-ec",
+      "url": "https://github.com/kaijin7/constitution-ec",
+      "rev": "9490143097ade1a63b25224f4414e47e576515b4",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "nochinxx/venLEAN",
+      "url": "https://github.com/nochinxx/venLEAN",
+      "rev": "8e53c26115e27836ea927529f21870f5e2584d09",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "santiberis/lean-rmf-sat-mx",
+      "url": "https://github.com/santiberis/lean-rmf-sat-mx",
+      "rev": "85139c2c93c41dc44d8485f732d9f775b3afddd7",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "FelixGraeber/leanrecht",
+      "url": "https://github.com/FelixGraeber/leanrecht",
+      "rev": "e965a589d653bcbb4e286eda6266569c5d4ae34e",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "dhrupo/banglar-songbidhan",
+      "url": "https://github.com/dhrupo/banglar-songbidhan",
+      "rev": "5f0ba32f1b804dba8de0fb042ec923aa36bc2992",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    }
+  ]
+}

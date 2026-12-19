@@ -1,0 +1,20 @@
+readDir: #[a.txt, b.txt, sub]
+metadata: size 5 type IO.FS.FileType.file
+dir type: IO.FS.FileType.dir
+isDir: true false exists: false
+after rename: alpha false
+hard link: alpha nlink 2
+realPath ends with dir/c.txt: true
+after removal: #[b.txt, c.txt]
+readFile missing: error: no such file or directory (error code: 2)
+  file: <tmp>/dir/missing.txt
+removeFile missing: error: no such file or directory (error code: 2)
+  file: <tmp>/dir/missing.txt
+createDir existing: error: already exists (error code: 17, file already exists)
+  file: <tmp>/dir
+metadata missing: error: no such file or directory (error code: 2)
+  file: <tmp>/dir/missing
+readDir missing: error: no such file or directory (error code: 2)
+  file: <tmp>/dir/missing
+temp file: temporary in true
+cleaned up: true

@@ -1,0 +1,28 @@
+[package]
+name = "slean-leanexport"
+description = "Lean's leanexport (LeanExport, LeanExport.Basic, LeanExport.Parse: the lean4export NDJSON writer and reader) in Rust over lean-types and lean-obj (SAFETY.md; kernel-perf track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-lean = { path = "../slean-lean" }
+# The Init ports it calls directly (spec 016).
+slean-init = { path = "../slean-init" }
+slean-rt = { path = "../../engines/slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../../engines/lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-olean = { path = "../../engines/slean-olean" }
+slean-base = { path = "../../engines/slean-base" }
+# `init!`'s constant evaluator, registered at startup (spec 002 FR5), as for `lake`.
+slean-ir = { path = "../../engines/slean-ir" }
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.
+slean-runtime = ["slean-rt/lean-lib"]
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`).
+memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
+# memcheck with AddressSanitizer (`cargo xtask slean --asan`).
+asan = ["memcheck", "slean-rt/asan"]

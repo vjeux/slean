@@ -1,0 +1,116 @@
+//! The scoreboard's repository sections (perf/README.md): spec coverage (`spec-check --json`)
+//! and unsafe code per crate against its budget (`unsafe-report --json`, SAFETY.md, spec 003).
+//! `cargo xtask perf` appends them to the page it writes.
+
+use crate::util::repo_root;
+use std::collections::BTreeMap;
+
+/// Runs this xtask binary with `args` in the repository root and returns its stdout.
+fn xtask_stdout(args: &[&str]) -> Result<String, String> {
+    let exe = slean_oracle::process::self_exe().map_err(|e| e.to_string())?;
+    let out = std::process::Command::new(exe)
+        .args(args)
+        .current_dir(repo_root())
+        .output()
+        .map_err(|e| format!("xtask {}: {e}", args.join(" ")))?;
+    // spec-check exits non-zero on errors but still prints its JSON.
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    if text.trim().is_empty() {
+        return Err(format!(
+            "xtask {}: no output ({}): {}",
+            args.join(" "),
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    Ok(text)
+}
+
+/// The spec coverage table.
+pub fn specs_section() -> Result<String, String> {
+    let v: serde_json::Value = serde_json::from_str(&xtask_stdout(&["spec-check", "--json"])?)
+        .map_err(|e| format!("spec-check --json: {e}"))?;
+    let mut s = String::from(
+        "## Specs\n\n`cargo xtask spec-check` (specs/README.md): requirements per spec, how many a test, command, corpus or CI step verifies, how many only a review covers, how many are still open, and the code's `spec NNN FR<n>` citations.\n\n| spec | status | owner | requirements | verified | review only | open | citations |\n|---|---|---|--:|--:|--:|--:|--:|\n",
+    );
+    let (mut live, mut verified, mut review, mut open, mut cites) = (0, 0, 0, 0, 0);
+    for x in v["specs"].as_array().into_iter().flatten() {
+        let n = |k: &str| x[k].as_u64().unwrap_or(0);
+        live += n("requirements");
+        verified += n("verified");
+        review += n("review_only");
+        open += n("open");
+        cites += n("citations");
+        s += &format!(
+            "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
+            x["id"].as_str().unwrap_or(""),
+            x["status"].as_str().unwrap_or(""),
+            x["owner"].as_str().unwrap_or(""),
+            n("requirements"),
+            n("verified"),
+            n("review_only"),
+            n("open"),
+            n("citations")
+        );
+    }
+    s += &format!(
+        "| **all** | | | **{live}** | **{verified}** | **{review}** | **{open}** | **{cites}** |\n"
+    );
+    let errors = v["errors"].as_array().map(|a| a.len()).unwrap_or(0);
+    if errors > 0 {
+        s += &format!("\nspec-check reports {errors} error(s).\n");
+    }
+    Ok(s)
+}
+
+/// The unsafe-code table: every crate's `unsafe` blocks and functions, and its tier.
+pub fn unsafe_section() -> Result<String, String> {
+    let mut crates: Vec<String> = crate::util::read_crate_dirs(&repo_root())
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .filter(|e| e.path().join("src").is_dir())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    crates.sort();
+    let mut args = vec!["unsafe-report", "--json"];
+    args.extend(crates.iter().map(|c| c.as_str()));
+    let v: serde_json::Value = serde_json::from_str(&xtask_stdout(&args)?)
+        .map_err(|e| format!("unsafe-report --json: {e}"))?;
+    let mut s = String::from(
+        "## Unsafe code\n\n`cargo xtask unsafe-report` per crate (SAFETY.md, spec 003): `unsafe` blocks and `unsafe fn`s. Tier 1 holds hand-written `unsafe` with a SAFETY comment on each block, counted but not capped (spec 003 DEC-7); tier 3 is `#![forbid(unsafe_code)]`. `cargo xtask unsafe-report --check` enforces both in CI and pre-push.\n\n| crate | tier | unsafe blocks | unsafe fns |\n|---|---|--:|--:|\n",
+    );
+    let (mut total_blocks, mut total_fns) = (0u64, 0u64);
+    for c in &crates {
+        let parts = &v[c.as_str()];
+        let (mut blocks, mut fns) = (0u64, 0u64);
+        for (_, p) in parts.as_object().into_iter().flatten() {
+            blocks += p["blocks"].as_u64().unwrap_or(0);
+            fns += p["unsafe_fns"].as_u64().unwrap_or(0);
+        }
+        total_blocks += blocks;
+        total_fns += fns;
+        let forbid = crate::unsafe_report::FORBID.contains(&c.as_str())
+            || std::fs::read_to_string(crate::util::crate_dir(&repo_root(), c).join("src/lib.rs"))
+                .is_ok_and(|t| t.contains("#![forbid(unsafe_code)]"));
+        let tier = if crate::unsafe_report::TIER1.contains(&c.as_str()) {
+            "1"
+        } else if crate::unsafe_report::GLUE.contains(&c.as_str()) {
+            "2 (glue)"
+        } else if forbid {
+            "3 (forbid)"
+        } else {
+            "—"
+        };
+        if blocks + fns == 0 && tier == "—" {
+            continue;
+        }
+        s += &format!("| {c} | {tier} | {blocks} | {fns} |\n");
+    }
+    s += &format!("| **all** | | **{total_blocks}** | **{total_fns}** |\n");
+    Ok(s)
+}
+
+/// Both sections, for the end of the page.
+pub fn sections() -> Result<String, String> {
+    Ok(format!("\n{}\n{}", specs_section()?, unsafe_section()?))
+}

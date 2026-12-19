@@ -1,0 +1,24 @@
+check 0: Nat
+whnf 0: 7
+whnf beta 0: 7
+check 1: Nat
+whnf 1: 9
+whnf beta 1: 9
+check 2: error (kernel) invalid projection
+  (P.mk 7 9).3
+whnf 2: { a := 7, b := 9 }.3
+whnf beta 2: { a := 7, b := 9 }.3
+check 4294967295: error (kernel) invalid projection
+  (P.mk 7 9).4294967296
+whnf 4294967295: { a := 7, b := 9 }.4294967296
+whnf beta 4294967295: { a := 7, b := 9 }.4294967296
+check 4294967296: error (kernel) invalid projection
+  (P.mk 7 9).4294967297
+whnf 4294967296: { a := 7, b := 9 }.4294967297
+whnf beta 4294967296: { a := 7, b := 9 }.4294967297
+check 4294967297: error (kernel) invalid projection
+  (P.mk 7 9).4294967298
+whnf 4294967297: { a := 7, b := 9 }.4294967298
+whnf beta 4294967297: { a := 7, b := 9 }.4294967298
+fast_kernel_big_projections.lean:26:0: error: (kernel) invalid projection
+  (P.mk 7 9).4294967297

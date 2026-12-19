@@ -1,0 +1,77 @@
+# Mathlib canary: modules that caught regressions a full Mathlib run found (spec 040 FR23).
+# batch-check runs them on every batch; append the modules of each new regression the canary missed.
+# 2026-12-09: tactic/Meta ports (Cleanup, Induction, Cases, Decide, RCases, Ext, Simp.Main, Meta.Basic, ExprDefEq)
+Mathlib.Algebra.BigOperators.Finprod
+Mathlib.AlgebraicGeometry.Birational.Composition
+Mathlib.AlgebraicGeometry.EllipticCurve.Jacobian.Basic
+Mathlib.AlgebraicGeometry.Gluing
+Mathlib.AlgebraicTopology.SimplicialSet.Monoidal
+Mathlib.AlgebraicTopology.SimplicialSet.NerveAdjunction
+Mathlib.Analysis.Convex.Between
+Mathlib.Analysis.MeanInequalities
+Mathlib.CategoryTheory.Monoidal.DayConvolution
+Mathlib.CategoryTheory.Preadditive.Mat
+Mathlib.CategoryTheory.Profunctor.Comp
+Mathlib.Combinatorics.Enumerative.DyckWord
+Mathlib.Data.Nat.Totient
+Mathlib.Data.Set.Finite.Basic
+Mathlib.Dynamics.Ergodic.AddCircle
+Mathlib.FieldTheory.PurelyInseparable.Tower
+Mathlib.Geometry.Manifold.Complex
+Mathlib.Order.Atoms
+Mathlib.RingTheory.AlgebraicIndependent.TranscendenceBasis
+Mathlib.RingTheory.DedekindDomain.Factorization
+Mathlib.Topology.Category.TopCat.Monoidal
+# 2026-12-09: grind AC ports (AC.Internalize, AC.Util): isDefEqStuck
+Mathlib.Algebra.Algebra.Spectrum.Quasispectrum
+Mathlib.Algebra.BigOperators.Group.Finset.Basic
+Mathlib.Algebra.CubicDiscriminant
+Mathlib.Algebra.DirectSum.Basic
+Mathlib.Algebra.FreeAlgebra
+Mathlib.Algebra.MvPolynomial.PDeriv
+Mathlib.Algebra.Order.Antidiag.Pi
+Mathlib.Algebra.Order.Floor.Defs
+Mathlib.Algebra.Order.Ring.Basic
+Mathlib.Algebra.Polynomial.Degree.Lemmas
+Mathlib.Algebra.Ring.IsFormallyReal
+Mathlib.Algebra.Ring.SumsOfSquares
+Mathlib.Algebra.Star.Orthogonal
+Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
+Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.NonUnital
+Mathlib.Analysis.Calculus.ContDiff.Comp
+Mathlib.Analysis.Calculus.Taylor
+Mathlib.Analysis.Convex.Extreme
+Mathlib.Analysis.Convex.Quasiconvex
+Mathlib.Combinatorics.Schnirelmann
+Mathlib.Data.DFinsupp.BigOperators
+Mathlib.Data.DFinsupp.Defs
+Mathlib.Data.EReal.Operations
+Mathlib.Data.Finsupp.Order
+Mathlib.Data.Finsupp.Weight
+Mathlib.Data.Set.Card
+Mathlib.Geometry.Convex.Segment
+Mathlib.LinearAlgebra.Matrix.Nonsingular
+Mathlib.MeasureTheory.VectorMeasure.BoundedVariation
+Mathlib.ModelTheory.Arithmetic.Presburger.Semilinear.Basic
+Mathlib.NumberTheory.ModularForms.LevelOne.DimensionFormula
+Mathlib.Order.Interval.Finset.Fin
+Mathlib.RingTheory.MvPowerSeries.Derivative
+Mathlib.RingTheory.MvPowerSeries.GaussNorm
+Mathlib.RingTheory.MvPowerSeries.Rename
+Mathlib.RingTheory.MvPowerSeries.Trunc
+Mathlib.RingTheory.Polynomial.Pochhammer
+Mathlib.RingTheory.PowerSeries.Order
+Mathlib.RingTheory.TotallySplit
+Mathlib.RingTheory.UniqueFactorizationDomain.Kaplansky
+Mathlib.Tactic.Inclusion.Extension.Interval.Basic
+Mathlib.Topology.Algebra.Module.FiniteDimension
+Mathlib.Topology.EMetricSpace.BoundedVariation
+Mathlib.Topology.Semicontinuity.Michael
+# 2026-12-09: Sym.SymM mkSharedExprs (natZExpr built as a raw literal instead of mkNatLit 0; grind)
+Mathlib.Tactic.Translate.Reorder
+# 2026-12-09: LCNF.SpecInfo, Meta.Basic/ExprDefEq/Offset (outputs differ on d886263f)
+Mathlib.Data.Fin.Fin2
+Mathlib.Data.PFunctor.Univariate.M
+Mathlib.Tactic.CategoryTheory.Coherence.Normalize
+Mathlib.Tactic.CategoryTheory.Coherence.PureCoherence
+Mathlib.Tactic.Widget.StringDiagram

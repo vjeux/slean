@@ -1,0 +1,270 @@
+//! spec 017 DEC-13: local package pack creation and automatic overlay compaction
+//! (`<Pkg>/.lake/build/lib/lean/<Pkg>.package.slean`).
+//!
+//! - Cold / multi-module local builds serialize all completed modules into one deduplicated
+//!   `Profile::Package` pack (`<Pkg>.package.slean`) carrying `PartHashes`, `ProofCache`, and
+//!   `LakeTraces` (always last, outside the content id).
+//! - Incremental edits write small `<Mod>.slean` overlays beside `<Pkg>.package.slean` (`Own >
+//!   Package` per DEC-12). Once loose overlays in a package exceed [`COMPACT_THRESHOLD`] (64),
+//!   [`maybe_auto_compact`] merges them back into `<Pkg>.package.slean`, removes the compacted
+//!   overlays, and prunes now-empty subdirectories so DEC-12's sparse `readdir` stays 1 syscall.
+
+use crate::adapter;
+use crate::format::Profile;
+use crate::lake_traces::Records;
+use crate::merge::{self, MergeOptions};
+use crate::raw::{self, Pack};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Loose `<Mod>.slean` overlay threshold per package above which [`maybe_auto_compact`] merges
+/// overlays back into `<Pkg>.package.slean` (spec 017 DEC-13: ~64 files, like `git gc --auto`).
+pub const COMPACT_THRESHOLD: usize = 64;
+
+/// Default memory cap across all in-memory buffered packages before spilling the largest package
+/// to `<Pkg>.package.slean` (spec 017 DEC-13: 1 GiB).
+pub const DEFAULT_MEM_BUDGET_BYTES: usize = 1024 * 1024 * 1024;
+
+static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Path of a local package's merged package pack: `<lib_dir>/<pkg_name>.package.slean`.
+pub fn package_pack_path(lib_dir: &Path, pkg_name: &str) -> PathBuf {
+    lib_dir.join(format!("{pkg_name}.package.slean"))
+}
+
+/// Extracts `(lib_dir, pkg_name)` from a module pack path `<pkg>/.lake/build/lib/lean/<Mod>.slean`.
+pub fn package_of_slean(out: &Path) -> Option<(PathBuf, String)> {
+    let s = out.to_str()?;
+    let marker = ["/.lake/build/lib/lean/", "\\.lake\\build\\lib\\lean\\"]
+        .iter()
+        .filter_map(|m| s.rfind(m).map(|at| (at, m.len())))
+        .max()?;
+    let pkg_dir = &s[..marker.0];
+    let pkg_name = pkg_dir.rsplit(['/', '\\']).next()?.to_owned();
+    if pkg_name.is_empty() {
+        return None;
+    }
+    let lib_dir = PathBuf::from(&s[..marker.0 + marker.1 - 1]);
+    Some((lib_dir, pkg_name))
+}
+
+/// spec 017 FR50, FR61, DEC-13: reads Lake's `PartHashes` for module `dotted` whether it lives in
+/// its own module pack (`Held::Own`) or inside a compacted local package pack (`Held::Package`).
+pub fn part_hashes_of_held(
+    held: &crate::held::Held,
+    dotted: &str,
+) -> Option<Vec<(&'static str, u64)>> {
+    match held {
+        crate::held::Held::Own(_) => crate::held::part_hashes(held),
+        crate::held::Held::Package(p) => {
+            let pack = adapter::open_mapped(p)?;
+            let row = adapter::module_row_in(&pack, dotted)?;
+            adapter::part_hashes_of(&pack, row)
+        }
+    }
+}
+
+/// Summary of one [`compact_package`] run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CompactStats {
+    /// Destination `<Pkg>.package.slean` path.
+    pub pack_path: PathBuf,
+    /// Number of loose overlay `.slean` files compacted and removed.
+    pub overlays_compacted: usize,
+    /// Number of in-memory module packs merged into `<Pkg>.package.slean`.
+    pub in_memory_merged: usize,
+    /// Total serialized bytes written to `<Pkg>.package.slean`.
+    pub bytes_written: usize,
+}
+
+/// Returns `true` iff `path` is a readable `Profile::Module` `.slean` pack (never a
+/// `Profile::Package` pack like `*.package.slean` / `core.slean`, and never a `.tmp` file).
+pub fn is_loose_module_pack(path: &Path) -> bool {
+    if path.extension().is_none_or(|e| e != "slean") {
+        return false;
+    }
+    let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+        return false;
+    };
+    if name.ends_with(".package.slean") || name == crate::install::CORE {
+        return false;
+    }
+    let mut head = [0u8; 16];
+    std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok()
+        && raw::is_pack(&head)
+        && head[12] == Profile::Module as u8
+}
+
+/// Lists all loose `Profile::Module` `.slean` overlays under `lib_dir` in deterministic sorted
+/// order, skipping `Profile::Package` packs (`*.package.slean`, `core.slean`) and temp files.
+pub fn list_loose_overlays(lib_dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![lib_dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in rd.flatten() {
+            let path = entry.path();
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                stack.push(path);
+            } else if ft.is_file() && is_loose_module_pack(&path) {
+                out.push(path);
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Removes empty subdirectories below `lib_dir` (never removing `lib_dir` itself) so DEC-12's
+/// sparse `readdir` sees zero subdirectories after compaction.
+fn prune_empty_subdirs(lib_dir: &Path) {
+    let mut dirs = Vec::new();
+    let mut stack = vec![lib_dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in rd.flatten() {
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                let p = entry.path();
+                dirs.push(p.clone());
+                stack.push(p);
+            }
+        }
+    }
+    // Deepest first so parent directories emptied by removing children are pruned too.
+    dirs.sort_by_key(|p| std::cmp::Reverse(p.components().count()));
+    for d in dirs {
+        let _ = std::fs::remove_dir(&d);
+    }
+}
+
+/// Atomically writes `bytes` into `dst` via a sibling temporary file + rename.
+pub(crate) fn atomic_write(dst: &Path, bytes: &[u8]) -> Result<(), String> {
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = dst.with_extension(format!("slean.{}.{}.tmp", std::process::id(), seq));
+    std::fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, dst).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("{} -> {}: {e}", tmp.display(), dst.display())
+    })
+}
+
+/// Merges any existing `<Pkg>.package.slean` in `lib_dir`, all loose `<Mod>.slean` overlays under
+/// `lib_dir`, and `in_mem_modules` (in precedence order: `in_mem_modules` > loose overlays > base
+/// `<Pkg>.package.slean`) into one atomic `<Pkg>.package.slean`, removes the compacted loose
+/// overlays, prunes empty subdirectories, and invalidates cached directory listings.
+pub fn compact_package(
+    lib_dir: &Path,
+    pkg_name: &str,
+    in_mem_modules: &[&Pack],
+    extra_traces: &Records,
+) -> Result<CompactStats, String> {
+    let dst = package_pack_path(lib_dir, pkg_name);
+    let overlays = list_loose_overlays(lib_dir);
+    let base_pack = if dst.is_file() {
+        let raw_base =
+            crate::install::raw_path(&dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+        Some(
+            adapter::open_mapped(&raw_base)
+                .ok_or_else(|| format!("{}: unreadable base package pack", dst.display()))?,
+        )
+    } else {
+        None
+    };
+
+    if base_pack.is_none() && overlays.is_empty() && in_mem_modules.is_empty() {
+        return Ok(CompactStats {
+            pack_path: dst,
+            overlays_compacted: 0,
+            in_memory_merged: 0,
+            bytes_written: 0,
+        });
+    }
+
+    let mut compacted_overlays: Vec<PathBuf> = Vec::with_capacity(overlays.len());
+    let mut overlay_packs: Vec<Pack> = Vec::with_capacity(overlays.len());
+    for p in &overlays {
+        if let Some(pack) = adapter::open_mapped(p) {
+            compacted_overlays.push(p.clone());
+            overlay_packs.push(pack);
+        }
+    }
+
+    if base_pack.is_none() && overlay_packs.is_empty() && in_mem_modules.is_empty() {
+        return Ok(CompactStats {
+            pack_path: dst,
+            overlays_compacted: 0,
+            in_memory_merged: 0,
+            bytes_written: 0,
+        });
+    }
+
+    let mut sources: Vec<&Pack> = Vec::with_capacity(
+        usize::from(base_pack.is_some()) + overlay_packs.len() + in_mem_modules.len(),
+    );
+    if let Some(ref base) = base_pack {
+        sources.push(base);
+    }
+    for p in &overlay_packs {
+        sources.push(p);
+    }
+    sources.extend_from_slice(in_mem_modules);
+
+    let opts = MergeOptions {
+        pkg_name: Some(pkg_name),
+        extra_traces,
+        preserve_records: true,
+    };
+    let merged = merge::package_with_overrides(&sources, &opts)
+        .map_err(|e| format!("{}: merge failed: {e}", dst.display()))?;
+    // Drop mapped handles before removing overlays / renaming on platforms that lock open files.
+    drop(sources);
+    drop(overlay_packs);
+    drop(base_pack);
+
+    let bytes_written = merged.len();
+    atomic_write(&dst, &merged)?;
+
+    for p in &compacted_overlays {
+        let _ = std::fs::remove_file(p);
+    }
+    prune_empty_subdirs(lib_dir);
+    adapter::invalidate_dir(lib_dir);
+
+    Ok(CompactStats {
+        pack_path: dst,
+        overlays_compacted: compacted_overlays.len(),
+        in_memory_merged: in_mem_modules.len(),
+        bytes_written,
+    })
+}
+
+/// spec 017 DEC-13 item 2: auto-compacts loose `<Mod>.slean` overlays under `lib_dir` back into
+/// `<Pkg>.package.slean` once loose overlays exceed `threshold` (normally [`COMPACT_THRESHOLD`]).
+/// Packages backed by a CDN-managed `cdn.package.slean` keep their overlays separate so the CDN
+/// pack is never shadowed or modified.
+pub fn maybe_auto_compact(
+    lib_dir: &Path,
+    pkg_name: &str,
+    threshold: usize,
+) -> Result<Option<CompactStats>, String> {
+    if lib_dir.join("cdn.package.slean").is_file() {
+        return Ok(None);
+    }
+    let overlays = list_loose_overlays(lib_dir);
+    if overlays.len() <= threshold {
+        return Ok(None);
+    }
+    compact_package(lib_dir, pkg_name, &[], &Records::new()).map(Some)
+}

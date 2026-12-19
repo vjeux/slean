@@ -1,0 +1,37 @@
+[simp] Diagnostics
+  [simp] used theorems (max: 57, num: 1):
+    [simp] ack.eq_3 ↦ 57
+  [simp] tried theorems (max: 57, num: 1):
+    [simp] ack.eq_3 ↦ 57, succeeded: 57
+  use `set_option diagnostics.threshold <num>` to control threshold for reporting counters
+[diag] Diagnostics
+  [kernel] unfolded declarations (max: 86, num: 1):
+    [kernel] OfNat.ofNat ↦ 86
+  use `set_option diagnostics.threshold <num>` to control threshold for reporting counters
+[diag] Diagnostics
+  [reduction] unfolded declarations (max: 79, num: 4):
+    [reduction] Nat.rec ↦ 79
+    [reduction] Add.add ↦ 41
+    [reduction] HAdd.hAdd ↦ 41
+    [reduction] fib ↦ 40
+  [reduction] unfolded reducible declarations (max: 79, num: 1):
+    [reduction] Nat.casesOn ↦ 79
+  [kernel] unfolded declarations (max: 80, num: 6):
+    [kernel] Nat.rec ↦ 80
+    [kernel] Nat.casesOn ↦ 77
+    [kernel] fib._f ↦ 39
+    [kernel] fib.match_1 ↦ 39
+    [kernel] Add.add ↦ 36
+    [kernel] HAdd.hAdd ↦ 36
+  use `set_option diagnostics.threshold <num>` to control threshold for reporting counters
+[diag] Diagnostics
+  [reduction] unfolded reducible declarations (max: 65, num: 4):
+    [reduction] MetaM ↦ 65
+    [reduction] Elab.TermElabM ↦ 27
+    [reduction] CoreM ↦ 18
+    [reduction] semiOutParam ↦ 14
+  use `set_option diagnostics.threshold <num>` to control threshold for reporting counters
+fast_kernel_diagnostics.lean:30:0: error: (kernel) declaration type mismatch, 'fib_bad' has type
+  10947 = 10947
+but it is expected to have type
+  fib 20 = 10947

@@ -1,0 +1,34 @@
+[package]
+name = "slean-cli"
+description = "The slean binary (spec 004 FR26: the toolchain's lean, and its other tools through links): its global allocator and link arguments, over slean-driver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "slean"
+path = "src/main.rs"
+
+[dependencies]
+slean-driver = { path = "../slean-driver" }
+# `#[c_entry]`: the library setup's C entry from a crate that forbids unsafe code.
+lean-obj-macros = { path = "../lean-obj-macros" }
+# The global allocator: slean-rt's heap with `slean-runtime`, else the kernel's huge pages
+# (`cargo xtask kbench-build`) or the linked Lean runtime's mimalloc.
+slean-rt = { path = "../slean-rt" }
+slean-kernel = { path = "../slean-kernel" }
+
+[dev-dependencies]
+# tests/serve.rs (the binary's `--server`).
+serde_json = { workspace = true }
+
+[features]
+# spec 002 FR28/FR29: slean-rt is the runtime by default, so a bare `cargo build --release -p
+# slean-cli` links the whole pure-Rust binary (`cargo xtask kbench-build` builds the kernel alone,
+# with no default features).
+default = ["slean-runtime"]
+# The same features as slean-driver's, which `cargo xtask slean` builds the binary with.
+slean-runtime = ["slean-driver/slean-runtime", "slean-rt/lean-lib"]
+memcheck = ["slean-runtime", "slean-driver/memcheck"]
+asan = ["memcheck", "slean-driver/asan"]

@@ -1,0 +1,344 @@
+# spec 044 FR14: every operating-system primitive slean-rt-core, slean-rt and slean-init use (`cargo xtask global-state`).
+# file<TAB>function<TAB>path<TAB>class<TAB>note (xtask/src/global_state.rs says what a use is).
+# class: session (the note starts with the session field the use will read: stdin, stdout, stderr, cwd, env, heartbeats, cancel, interrupt, exit, panic, rng), subprocess-only, or process (the pristine phase only, the note saying why).
+# TODO lines are still to class.
+engines/slean-rt-core/src/alloc.rs	-	extern "C" fn _aligned_free	TODO	
+engines/slean-rt-core/src/alloc.rs	-	extern "C" fn _aligned_malloc	TODO	
+engines/slean-rt-core/src/alloc.rs	RustAlloc::alloc	libc::malloc	TODO	
+engines/slean-rt-core/src/alloc.rs	RustAlloc::alloc	libc::posix_memalign	TODO	
+engines/slean-rt-core/src/alloc.rs	RustAlloc::alloc_zeroed	libc::calloc	TODO	
+engines/slean-rt-core/src/alloc.rs	RustAlloc::realloc	libc::realloc	TODO	
+engines/slean-rt-core/src/alloc.rs	fork_with_allocator	libc::fork	TODO	
+engines/slean-rt-core/src/alloc.rs	free_malloc	libc::free	TODO	
+engines/slean-rt-core/src/alloc.rs	free_now	libc::free	TODO	
+engines/slean-rt-core/src/alloc.rs	give_back	libc::madvise	TODO	
+engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_create	TODO	
+engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_delete	TODO	
+engines/slean-rt-core/src/alloc.rs	init_heap	libc::malloc	TODO	
+engines/slean-rt-core/src/alloc.rs	init_heap	libc::pthread_setspecific	TODO	
+engines/slean-rt-core/src/alloc.rs	os_alloc_segment	libc::madvise	TODO	
+engines/slean-rt-core/src/alloc.rs	os_alloc_segment	libc::mmap	TODO	
+engines/slean-rt-core/src/alloc.rs	os_alloc_segment	libc::munmap	TODO	
+engines/slean-rt-core/src/alloc.rs	raw_alloc	libc::malloc	TODO	
+engines/slean-rt-core/src/alloc.rs	trim_system_heap	libc::malloc_trim	TODO	
+engines/slean-rt-core/src/alloc.rs	tune_system_heap	libc::mallopt	TODO	
+engines/slean-rt-core/src/alloc.rs	tune_system_heap	std::env::var	TODO	
+engines/slean-rt-core/src/alloc.rs	tune_system_heap	std::env::var_os	TODO	
+engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_attr_destroy	TODO	
+engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_attr_getstack	TODO	
+engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_get_stackaddr_np	TODO	
+engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_get_stacksize_np	TODO	
+engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_getattr_np	TODO	
+engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_self	TODO	
+engines/slean-rt-core/src/init.rs	lean_run_main	std::env::var	TODO	
+engines/slean-rt-core/src/init.rs	reserve_fd_table	libc::close	TODO	
+engines/slean-rt-core/src/init.rs	reserve_fd_table	libc::fcntl	TODO	
+engines/slean-rt-core/src/init.rs	set_thread_stack_size_from_env	std::env::var	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn __acrt_iob_func	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn _chsize_s	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn _fdopen	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn _fileno	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn _ftelli64	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn _get_osfhandle	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn _getc_nolock	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn _lock_file	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn _open_osfhandle	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn _unlock_file	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn clearerr	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn flockfile	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn funlockfile	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" fn getc_unlocked	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" static stderr	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" static stdin	TODO	
+engines/slean-rt-core/src/io.rs	-	extern "C" static stdout	TODO	
+engines/slean-rt-core/src/io.rs	c_path	libc::strlen	TODO	
+engines/slean-rt-core/src/io.rs	crt_to_uv_err	libc::*	TODO	
+engines/slean-rt-core/src/io.rs	decode_uv_error_impl	libc::*	TODO	
+engines/slean-rt-core/src/io.rs	exit_impl	libc::_exit	TODO	
+engines/slean-rt-core/src/io.rs	exit_impl	libc::fflush	TODO	
+engines/slean-rt-core/src/io.rs	exit_impl	std::io::stderr	TODO	
+engines/slean-rt-core/src/io.rs	exit_impl	std::io::stdout	TODO	
+engines/slean-rt-core/src/io.rs	exit_impl	std::process::abort	TODO	
+engines/slean-rt-core/src/io.rs	exit_impl	std::process::exit	TODO	
+engines/slean-rt-core/src/io.rs	flush_std_streams	libc::fflush	TODO	
+engines/slean-rt-core/src/io.rs	initialize_io	libc::signal	TODO	
+engines/slean-rt-core/src/io.rs	io_handle_finalizer	libc::fclose	TODO	
+engines/slean-rt-core/src/io.rs	lean_chmod	libc::chmod	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_app_path	std::env::current_exe	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_create_dir	std::fs::create_dir	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_create_tempdir	libc::mkdtemp	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_create_tempdir	std::fs::create_dir	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_create_tempfile	libc::close	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_create_tempfile	libc::fdopen	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_create_tempfile	std::fs::OpenOptions::new	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_create_tempfile	std::fs::remove_file	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_current_dir	std::env::current_dir	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_get_random_bytes	libc::getentropy	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_get_random_bytes	libc::getrandom	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::SYS_gettid	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::pthread_threadid_np	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::syscall	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_getenv	std::env::var_os	session	env: checks session::env_var first, falls through to process env when unbound or not overridden
+engines/slean-rt-core/src/io.rs	lean_io_hard_link	std::fs::hard_link	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_flush	libc::fflush	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_get_line	libc::clearerr	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_get_line	libc::feof	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_get_line	libc::ferror	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_is_tty	libc::fileno	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_is_tty	libc::isatty	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_lock	libc::fileno	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_lock	libc::flock	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_mk	libc::fdopen	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_mk	libc::open	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_mk	std::fs::OpenOptions::new	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_put_str	libc::fwrite	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_read	libc::clearerr	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_read	libc::feof	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_read	libc::fread	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_rewind	libc::fseek	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_truncate	libc::fileno	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_truncate	libc::ftello	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_truncate	libc::ftruncate	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_try_lock	libc::fileno	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_try_lock	libc::flock	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_unlock	libc::fileno	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_unlock	libc::flock	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_write	libc::fwrite	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_process_get_current_dir	std::env::current_dir	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_process_get_pid	std::process::id	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_process_set_current_dir	std::env::set_current_dir	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::read_dir	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_realpath	std::fs::canonicalize	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_remove_dir	std::fs::remove_dir	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_remove_file	std::fs::remove_file	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_rename	std::fs::rename	TODO	
+engines/slean-rt-core/src/io.rs	path_exists	std::fs::metadata	TODO	
+engines/slean-rt-core/src/io.rs	rename_if_new	libc::SYS_renameat2	TODO	
+engines/slean-rt-core/src/io.rs	rename_if_new	libc::renameatx_np	TODO	
+engines/slean-rt-core/src/io.rs	rename_if_new	libc::syscall	TODO	
+engines/slean-rt-core/src/io.rs	stat_common	std::fs::metadata	TODO	
+engines/slean-rt-core/src/io.rs	stat_common	std::fs::symlink_metadata	TODO	
+engines/slean-rt-core/src/io.rs	steady_now	libc::clock_gettime	TODO	
+engines/slean-rt-core/src/io.rs	uv_os_tmpdir	std::env::var_os	TODO	
+engines/slean-rt-core/src/io.rs	uv_strerror	libc::*	TODO	
+engines/slean-rt-core/src/io.rs	virtual_realpath	std::fs::canonicalize	TODO	
+engines/slean-rt-core/src/io.rs	win_temp_candidate	std::env::temp_dir	TODO	
+engines/slean-rt-core/src/io.rs	win_temp_candidate	std::process::id	TODO	
+engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn _Unwind_Backtrace	TODO	
+engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn _Unwind_GetIP	TODO	
+engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn __asan_poison_memory_region	TODO	
+engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn __asan_unpoison_memory_region	TODO	
+engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn dladdr	TODO	
+engines/slean-rt-core/src/memcheck.rs	abort_with	eprintln!	TODO	
+engines/slean-rt-core/src/memcheck.rs	abort_with	std::process::abort	TODO	
+engines/slean-rt-core/src/memcheck.rs	describe_site	std::process::Command::new	TODO	
+engines/slean-rt-core/src/object.rs	abort_on_panic	std::process::abort	TODO	
+engines/slean-rt-core/src/object.rs	internal_panic	std::process::exit	TODO	
+engines/slean-rt-core/src/object.rs	lean_notify_assert	std::process::abort	TODO	
+engines/slean-rt-core/src/object.rs	lean_panic_impl	std::env::var_os	TODO	
+engines/slean-rt-core/src/object.rs	lean_panic_impl	std::process::exit	TODO	
+engines/slean-rt-core/src/object.rs	llvm_unavailable	std::process::abort	TODO	
+engines/slean-rt-core/src/object.rs	llvm_unavailable	std::process::exit	TODO	
+engines/slean-rt-core/src/object.rs	out_of_memory	libc::_exit	TODO	
+engines/slean-rt-core/src/object.rs	out_of_memory	libc::write	TODO	
+engines/slean-rt-core/src/object.rs	print_backtrace	libc::backtrace	TODO	
+engines/slean-rt-core/src/object.rs	print_backtrace	libc::backtrace_symbols	TODO	
+engines/slean-rt-core/src/object.rs	print_backtrace	libc::free	TODO	
+engines/slean-rt-core/src/object.rs	print_backtrace	std::env::var_os	TODO	
+engines/slean-rt-core/src/object.rs	raw_stderr	std::io::stderr	TODO	
+engines/slean-rt-core/src/object.rs	should_abort_on_nonlinearity	std::env::var_os	TODO	
+engines/slean-rt-core/src/object.rs	should_abort_on_panic	std::env::var_os	TODO	
+engines/slean-rt-core/src/os.rs	-	extern "C" fn _errno	TODO	
+engines/slean-rt-core/src/os.rs	-	extern "C" fn mkostemp	TODO	
+engines/slean-rt-core/src/os.rs	lookup_process_symbol	libc::dlsym	TODO	
+engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::close	TODO	
+engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe	TODO	
+engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe2	TODO	
+engines/slean-rt-core/src/os.rs	process_exited	libc::kill	TODO	
+engines/slean-rt-core/src/os.rs	set_cloexec_nonblock	libc::fcntl	TODO	
+engines/slean-rt-core/src/process.rs	-	extern "C" fn clearenv	TODO	
+engines/slean-rt-core/src/process.rs	-	extern "C" static environ	TODO	
+engines/slean-rt-core/src/process.rs	child_fail	libc::_exit	TODO	
+engines/slean-rt-core/src/process.rs	child_fail	libc::fflush	TODO	
+engines/slean-rt-core/src/process.rs	child_fail	libc::write	TODO	
+engines/slean-rt-core/src/process.rs	exit_code	libc::WEXITSTATUS	TODO	
+engines/slean-rt-core/src/process.rs	exit_code	libc::WIFEXITED	TODO	
+engines/slean-rt-core/src/process.rs	exit_code	libc::WTERMSIG	TODO	
+engines/slean-rt-core/src/process.rs	kill_child	libc::kill	TODO	
+engines/slean-rt-core/src/process.rs	kill_child	libc::killpg	TODO	
+engines/slean-rt-core/src/process.rs	lean_io_process_child_try_wait	libc::waitpid	TODO	
+engines/slean-rt-core/src/process.rs	lean_io_process_child_wait	libc::waitpid	TODO	
+engines/slean-rt-core/src/process.rs	lean_io_process_spawn	libc::fflush	TODO	
+engines/slean-rt-core/src/process.rs	redirect	libc::close	TODO	
+engines/slean-rt-core/src/process.rs	redirect	libc::dup2	TODO	
+engines/slean-rt-core/src/process.rs	redirect	libc::open	TODO	
+engines/slean-rt-core/src/process.rs	redirect_stdio	libc::dup2	TODO	
+engines/slean-rt-core/src/process.rs	redirect_stdio	libc::fflush	TODO	
+engines/slean-rt-core/src/process.rs	redirect_stdio	std::io::stderr	TODO	
+engines/slean-rt-core/src/process.rs	redirect_stdio	std::io::stdout	TODO	
+engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _fdopen	TODO	
+engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _open_osfhandle	TODO	
+engines/slean-rt-core/src/process.rs	spawn	libc::chdir	TODO	
+engines/slean-rt-core/src/process.rs	spawn	libc::close	TODO	
+engines/slean-rt-core/src/process.rs	spawn	libc::execvp	TODO	
+engines/slean-rt-core/src/process.rs	spawn	libc::fdopen	TODO	
+engines/slean-rt-core/src/process.rs	spawn	libc::fork	TODO	
+engines/slean-rt-core/src/process.rs	spawn	libc::setenv	TODO	
+engines/slean-rt-core/src/process.rs	spawn	libc::setsid	TODO	
+engines/slean-rt-core/src/process.rs	spawn	libc::unsetenv	TODO	
+engines/slean-rt-core/src/process.rs	spawn	std::process::Command::new	TODO	
+engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::inherit	TODO	
+engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::null	TODO	
+engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::piped	TODO	
+engines/slean-rt-core/src/rc_census.rs	Symbols::load	std::fs::read	TODO	
+engines/slean-rt-core/src/rc_census.rs	callers	libc::backtrace	TODO	
+engines/slean-rt-core/src/rc_census.rs	dl_name	libc::dladdr	TODO	
+engines/slean-rt-core/src/rc_census.rs	image_base	libc::dladdr	TODO	
+engines/slean-rt-core/src/rc_census.rs	init	libc::atexit	TODO	
+engines/slean-rt-core/src/rc_census.rs	mappings	std::fs::read_to_string	TODO	
+engines/slean-rt-core/src/shell_args.rs	-	extern "C" static optarg	TODO	
+engines/slean-rt-core/src/shell_args.rs	-	extern "C" static optind	TODO	
+engines/slean-rt-core/src/shell_args.rs	each_option	libc::getopt_long	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	-	extern "C" fn pthread_getattr_np	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	StackGuard::drop	libc::free	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	StackGuard::drop	libc::sigaltstack	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	StackGuard::new	libc::malloc	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	StackGuard::new	libc::sigaltstack	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	initialize_stack_overflow	libc::sigaction	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::pthread_attr_destroy	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::pthread_attr_getstack	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::pthread_attr_init	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::pthread_get_stackaddr_np	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::pthread_get_stacksize_np	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::pthread_self	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::sysconf	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::abort	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::sigaction	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::write	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::abort	TODO	
+engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::write	TODO	
+engines/slean-rt-core/src/startup.rs	consume_io_result	libc::abort	TODO	
+engines/slean-rt-core/src/startup.rs	shell	std::env::var	TODO	
+engines/slean-rt-core/src/string.rs	check_string_linearity	std::env::var_os	TODO	
+engines/slean-rt-core/src/string.rs	lean_mk_ascii_string_unchecked	libc::strlen	TODO	
+engines/slean-rt-core/src/string.rs	lean_mk_string	libc::strlen	TODO	
+engines/slean-rt-core/src/task.rs	fork_runtime	libc::fflush	TODO	
+engines/slean-rt-core/src/task.rs	fork_runtime	std::io::stderr	TODO	
+engines/slean-rt-core/src/task.rs	fork_runtime	std::io::stdout	TODO	
+engines/slean-rt-core/src/task.rs	get_lean_num_threads	std::env::var	TODO	
+engines/slean-rt-core/src/task.rs	threads	std::fs::read_to_string	TODO	
+engines/slean-rt-core/src/time_task.rs	report_task_get_blocked_time::TRACE	std::env::var_os	TODO	
+engines/slean-rt-core/src/uv/dns.rs	translate_eai	std::process::abort	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::async_send_fd	libc::write	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::epoll_pwait	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::epoll_wait	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::kevent	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::pthread_sigmask	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::sigaddset	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::sigemptyset	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::io_update	libc::epoll_ctl	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::io_update	libc::kevent	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::new	libc::epoll_create1	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::new	libc::eventfd	TODO	
+engines/slean-rt-core/src/uv/ev.rs	Loop::new	libc::kqueue	TODO	
+engines/slean-rt-core/src/uv/ev.rs	async_io	libc::read	TODO	
+engines/slean-rt-core/src/uv/ev.rs	now_ms	libc::clock_getres	TODO	
+engines/slean-rt-core/src/uv/ev.rs	now_ms	libc::clock_gettime	TODO	
+engines/slean-rt-core/src/uv/ev.rs	now_ms	std::process::abort	TODO	
+engines/slean-rt-core/src/uv/event_loop.rs	cond_signal	libc::pthread_cond_signal	TODO	
+engines/slean-rt-core/src/uv/event_loop.rs	cond_wait	libc::pthread_cond_wait	TODO	
+engines/slean-rt-core/src/uv/event_loop.rs	global	libc::pthread_cond_init	TODO	
+engines/slean-rt-core/src/uv/event_loop.rs	global	libc::pthread_mutex_init	TODO	
+engines/slean-rt-core/src/uv/event_loop.rs	global	libc::pthread_mutexattr_init	TODO	
+engines/slean-rt-core/src/uv/event_loop.rs	global	libc::pthread_mutexattr_settype	TODO	
+engines/slean-rt-core/src/uv/event_loop.rs	mutex_lock	libc::pthread_mutex_lock	TODO	
+engines/slean-rt-core/src/uv/event_loop.rs	mutex_trylock	libc::pthread_mutex_trylock	TODO	
+engines/slean-rt-core/src/uv/event_loop.rs	mutex_unlock	libc::pthread_mutex_unlock	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	bind_raw	libc::bind	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	close_sock	libc::close	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	connect_raw	libc::connect	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	freeaddrinfo_raw	libc::freeaddrinfo	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	getaddrinfo_raw	libc::getaddrinfo	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	getnameinfo_raw	libc::getnameinfo	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	getsockopt_so_error	libc::getsockopt	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	listen_raw	libc::listen	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	setsockopt_raw	libc::setsockopt	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	shutdown_wr_raw	libc::shutdown	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	sockname_raw	libc::getpeername	TODO	
+engines/slean-rt-core/src/uv/net_os.rs	sockname_raw	libc::getsockname	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::block_and_lock	libc::pthread_sigmask	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::block_and_lock	libc::sigfillset	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::register_handler	libc::sigaction	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::register_handler	libc::sigfillset	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::signal_event	libc::read	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::signal_event	std::process::abort	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::signal_handler	libc::write	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::unlock_and_unblock	libc::pthread_sigmask	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::unregister_handler	libc::sigaction	TODO	
+engines/slean-rt-core/src/uv/signal_ev.rs	imp::unregister_handler	std::process::abort	TODO	
+engines/slean-rt-core/src/uv/stream.rs	do_read	libc::read	TODO	
+engines/slean-rt-core/src/uv/stream.rs	do_write	libc::write	TODO	
+engines/slean-rt-core/src/uv/stream.rs	do_write	libc::writev	TODO	
+engines/slean-rt-core/src/uv/stream.rs	new_socket_fd	libc::close	TODO	
+engines/slean-rt-core/src/uv/stream.rs	new_socket_fd	libc::socket	TODO	
+engines/slean-rt-core/src/uv/stream.rs	server_io	libc::accept	TODO	
+engines/slean-rt-core/src/uv/stream.rs	server_io	libc::accept4	TODO	
+engines/slean-rt-core/src/uv/stream.rs	server_io	libc::close	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp	extern "C" static environ	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::cgroup_memory_limits	libc::sysconf	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::chdir	libc::chdir	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::cpu_info	std::fs::read	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::cpu_info	std::fs::read_to_string	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::cwd	libc::getcwd	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::host_processor_info	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::mach_host_self	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::mach_task_self	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::vm_deallocate	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::sysctl	libc::sysctlbyname	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::exepath	libc::readlink	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::exepath	std::env::current_exe	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::get_group	libc::getgrgid_r	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::get_passwd	libc::geteuid	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::getenv	libc::getenv	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::gethostname	libc::gethostname	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::getppid	libc::getppid	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::getpriority	libc::getpriority	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::getpwuid	libc::getpwuid_r	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::getrusage	libc::getrusage	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::hrtime	libc::clock_gettime	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::hrtime	std::process::abort	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::interface_addresses	libc::freeifaddrs	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::interface_addresses	libc::getifaddrs	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::random	libc::getentropy	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::random	libc::getrandom	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::set_process_title	libc::prctl	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::set_process_title	libc::pthread_setname_np	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::setenv	libc::setenv	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::setpriority	libc::setpriority	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::setup_args	libc::malloc	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::setup_args	libc::strlen	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::slurp	libc::close	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::slurp	libc::open	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::slurp	libc::read	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::sysinfo	libc::sysinfo	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::uname	libc::uname	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::unsetenv	libc::unsetenv	TODO	
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::uptime	libc::clock_gettime	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::chdir	std::env::set_current_dir	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::cpu_info	std::env::var	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::cwd	std::env::current_dir	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::environ_items	std::env::vars	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::exepath	std::env::current_exe	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::get_passwd	std::env::var	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::getenv	std::env::var	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::homedir	std::env::var	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::setenv	std::env::set_var	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::tmpdir	std::env::temp_dir	TODO	
+engines/slean-rt-core/src/uv/sys.rs	win_imp::unsetenv	std::env::remove_var	TODO	
+engines/slean-rt-core/src/uv/system.rs	lean_uv_os_getpid	std::process::id	TODO	
+engines/slean-rt-core/src/uv/udp_ev.rs	ip6_scope_id	libc::if_nametoindex	TODO	
+engines/slean-rt-core/src/uv/udp_ev.rs	maybe_deferred_bind	std::process::abort	TODO	
+engines/slean-rt-core/src/uv/udp_ev.rs	recvmsg	libc::recvmsg	TODO	
+engines/slean-rt-core/src/uv/udp_ev.rs	sendmsg	libc::sendmmsg	TODO	
+engines/slean-rt-core/src/uv/udp_ev.rs	sendmsg	libc::sendmsg	TODO	
+engines/slean-rt/src/string.rs	utf8_set	std::env::var_os	TODO	

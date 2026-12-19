@@ -1,0 +1,45 @@
+[package]
+name = "slean-kernel"
+description = "The slean type checker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Operation counters of the evaluation-based checker (SLEAN_NBE_STATS); off by default
+# because they cost instructions on its hottest paths.
+nbe-stats = []
+
+[dependencies]
+hashbrown = { workspace = true }
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }
+num-bigint = { workspace = true }
+num-traits = { workspace = true }
+num-integer = { workspace = true }
+slean-base = { path = "../slean-base" }
+slean-term = { path = "../slean-term" }
+# `--digest`: the store digest (spec 014 FR5).
+blake3 = { workspace = true }
+# slean-kcheck (`slean check --olean`, which every platform's `slean` runs).
+slean-olean = { path = "../slean-olean" }
+# `--pack`: a pack's declarations, its expression rows read in place (spec 017 DEC-9).
+slean-pack = { path = "../slean-pack" }
+# `--olean --cold-proofs`: the closure decoded on a pool of its own.
+rayon = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true }
+
+# The global allocator's small blocks (`alloc.rs`, spec 014 FR51): the heap alone, with no import
+# of Lean's runtime, so that slean-kcheck links it also with profile instrumentation (spec 010 FR51).
+slean-rt-core = { path = "../slean-rt-core", default-features = false }
+
+[[bin]]
+name = "slean-kcheck"
+path = "src/kcheck/main.rs"
+
+[dev-dependencies]
+# slean-kcheck
+zstd = { workspace = true }

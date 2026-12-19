@@ -1,0 +1,35 @@
+[package]
+name = "slean-cadical"
+description = "CaDiCaL in process for bv_decide (perf-sat track, spec 028): the C++ solver Lean's `cadical` binary runs, driven as that binary drives it, with the DIMACS problem and the LRAT proof in memory. Tier 1 (SAFETY.md): the SAT pipeline's only unsafe code, every block SAFETY-commented"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# The solver object is a Lean external object owning the `CaDiCaL::Solver` (Lean's binding,
+# `lean_cadical_solver_new`, ported in `binding`), adopted through lean-obj's FFI door.
+lean-obj = { path = "../lean-obj" }
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
+cxx = "1"
+
+[target.'cfg(unix)'.dependencies]
+# CaDiCaL 2.1.2, the solver Lean v4.36.0 links, compiled from the crate's bundled source
+# (byte-identical to the source Lean builds) by its build script, offline; its C++ API through cxx
+# (spec 028 DEC-3).
+cadical-sys = "=0.4.1"
+
+[target.'cfg(windows)'.dependencies]
+# Win32 `CreateFileW` temporary delete-on-close handles in place of `fmemopen`/`open_memstream`.
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[target.'cfg(windows)'.build-dependencies]
+# spec 028 DEC-3 / spec 035 FR11: compile CaDiCaL 2.1.2 directly on Windows (skipping POSIX-only
+# `mobical.cpp` and adding `<cstdlib>` to the cxx bridge header).
+cxx-build = "1"
+sha2 = { workspace = true }
+
+[dev-dependencies]
+# The runtime's C entries (`lean_register_external_class`, ...), which the binary gets from
+# slean-rt's `abi` feature.
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }

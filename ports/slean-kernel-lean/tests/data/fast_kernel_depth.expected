@@ -1,0 +1,2 @@
+fast_kernel_depth.lean:18:0: error: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit
+'deepEnough' does not depend on any axioms

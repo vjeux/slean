@@ -1,0 +1,13 @@
+lists before: false
+strings before: false big numbers before: false
+lists after: true [1, 2, 3]
+array elems: true false #[[1, 2], [1, 2], [1, 2, 3]]
+strings: true false
+big numbers: true false 2535301200456458802993406410752
+structures: true false { a := 4, b := 28, c := 2.000000, d := "xxxx" }
+byte arrays: true [0, 1, 2, 3]
+closures: true 3
+state lists: true false [1, 2, 3, 4]
+state structures: true
+state across calls: true
+state big numbers: true

@@ -1,0 +1,9 @@
+-- spec 032: the candidate tactics of the Mathlib snapshot benchmark, one per line, tried on
+-- every hole of mathlib_bench.lean.
+simp
+norm_num
+linarith
+nlinarith [sq_nonneg (a - b)]
+positivity
+omega
+aesop

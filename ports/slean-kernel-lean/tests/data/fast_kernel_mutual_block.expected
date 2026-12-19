@@ -1,0 +1,3 @@
+block rejected
+loop accepted
+fast_kernel_mutual_block.lean:10:0: error: (kernel) unknown constant 'loop'
