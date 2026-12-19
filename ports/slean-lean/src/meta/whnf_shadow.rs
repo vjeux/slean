@@ -710,11 +710,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn static_name(chk: &mut slean_meta_arena::Checker<'_, Self>, dotted: &'static str) -> NameId {
-        if let Some(&n) = chk.ctx.imported.borrow().names.get(dotted) {
+        // A `'static` literal keeps its address for the process's life: the same literal, the
+        // same name (two copies of one text are two entries for the same name).
+        let key = (dotted.as_ptr() as usize, dotted.len());
+        if let Some(&n) = chk.ctx.imported.borrow().names.get(&key) {
             return n;
         }
         let n = chk.st.mk_name_from_dotted(dotted);
-        chk.ctx.imported.borrow_mut().names.insert(dotted, n);
+        chk.ctx.imported.borrow_mut().names.insert(key, n);
         n
     }
 
@@ -2147,7 +2150,8 @@ impl ConstFacts {
 #[derive(Default)]
 pub(crate) struct ImportedMemo {
     nat_heads: Option<slean_meta_arena::NatHeads>,
-    names: FxHashMap<&'static str, NameId>,
+    /// By the literal's address and length (a word's hash, not its text's).
+    names: FxHashMap<(usize, usize), NameId>,
     /// Matchers' values with their alternatives in place, by value ([`MatcherBody`]), the
     /// placeholder variables made so far, and their declaration.
     matcher_bodies: FxHashMap<ExprId, std::rc::Rc<MatcherBody>>,
@@ -2167,10 +2171,11 @@ fn const_facts(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     c: NameId,
 ) -> std::rc::Rc<ConstFacts> {
-    if let Some(f) = chk.ctx.facts.borrow().get(&c) {
+    // imported first: most constants a question names are
+    if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
         return f.clone();
     }
-    if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+    if let Some(f) = chk.ctx.facts.borrow().get(&c) {
         return f.clone();
     }
     let name = chk.ctx.name_obj(&chk.st, c);
