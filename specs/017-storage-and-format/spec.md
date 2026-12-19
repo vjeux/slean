@@ -225,3 +225,14 @@ vjeux, Dec 19, 2026: "Do you traverse the folder to know all the overlays?" -> "
 **The rule:**
 1. **Precedence (`Own` > `Package`):** in any `LEAN_PATH` directory `dir`, an individual module pack `<dir>/<Mod>.slean` (or `<dir>/<Mod>.olean` under `SLEAN_PACK=0`) MUST take precedence over any package pack (`cdn.package.slean`, `core.slean`) in `dir`.
 2. **Sparse `readdir` overlay index (zero per-module `statx`):** inspect `dir` with a single `readdir()` — if `dir` has no subdirectories (the normal unedited CDN/core case: only `cdn.package.slean` / `core.slean`), the overlay set is immediately empty (`1` syscall total for all 9,117 modules, `0` per-module `statx`). When subdirectories exist, traverse only those existing subdirectories once per worker/process (never caching negative `ENOENT` for the actively built root workspace) to resolve overlays in O(1) from memory. Keep read-only `Pack` metadata/handles shared across sessions in a worker while keeping per-session `Obj` materializer memos session-local and freed on session exit. Dec 19, 2026.
+
+### DEC-13 — In-memory build modules flushed once on exit/signal into `<Pkg>.package.slean`, with tiny overlays on edits
+
+vjeux, Dec 19, 2026: "Why not create one for the entire project and only use the overlay? ... Why can't we do it in memory during lake build And when it's finished then serialize it to disk? ... Let's do it once at the end or when killed."
+
+**Why.** Writing 803 loose `<Mod>.slean` files during a cold build of `grh-lean` (or 9,117 for Mathlib) wastes disk I/O during the build, forces every downstream module to disk-round-trip upstream modules that were just compiled, forfeits ~45% cross-module deduplication (`5.65 GB -> 3.11 GB` on Mathlib), and leaves local packages with a different file model from CDN/core packs.
+
+**The unified target design (pairs directly with DEC-12 and spec 044's single-process build):**
+1. **Cold / multi-module local build:** keep compiled modules in memory during `lake build` (downstream modules read upstream modules directly from RAM with zero disk write/read round-trip) and serialize all completed modules ONCE into `<Pkg>/.lake/build/lib/lean/<Pkg>.package.slean` when the build finishes — AND on build error or `SIGINT`/`SIGTERM` so partial progress is never lost (spilling/flushing early only if an in-memory package exceeds a memory cap, e.g. 1 GiB on full cold Mathlib).
+2. **Incremental edits:** when a `<Pkg>.package.slean` base already exists and a small edit recompiles 1–N modules, write only those tiny `<Mod>.slean` overlays (DEC-12: `Own > Package` via sparse `readdir`), and auto-compact loose overlays back into `<Pkg>.package.slean` once loose overlays in a package exceed ~64 files (like `git gc --auto`).
+3. **`SLEAN_PACK=0` / `--olean`:** unchanged — continues writing every loose stock file immediately per module. Dec 19, 2026.
