@@ -2151,6 +2151,11 @@ pub trait ArenaCtx: ReduceCtx {
     /// Runtime stop condition hit inside native `isDefEq` (spec 023 FR39, spec 027 FR20).
     fn record_defeq_stop(_chk: &mut Checker<'_, Self>, _stop: DefEqStop) {}
 
+    /// Maximum `isDefEq` recursion depth (`Core.Context.maxRecDepth`, defaulting to 512).
+    fn max_rec_depth(_chk: &Checker<'_, Self>) -> u32 {
+        512
+    }
+
     /// Whether `let` declarations lie between the free variables `a` and `b` in the local
     /// context (`mkLambdaFVarsWithLetDeps.hasLetDeclsInBetween`).
     fn let_decls_between(chk: &mut Checker<'_, Self>, a: ExprId, b: ExprId) -> bool;

@@ -164,6 +164,11 @@ struct WriteBack {
     )>,
     lmvars: Vec<lean_types::lean::level::LevelMVarId>,
     assigned: Vec<(lean_types::lean::expr::MVarId, Expr)>,
+    delayed_assigns: Vec<(
+        lean_types::lean::expr::MVarId,
+        Vec<Expr>,
+        lean_types::lean::expr::MVarId,
+    )>,
     lassigned: Vec<(
         lean_types::lean::level::LevelMVarId,
         lean_types::lean::level::Level,
@@ -517,6 +522,8 @@ struct MetaCtx {
     custom_can_unfold: Option<CustomCanUnfold>,
     /// Runtime stop condition (`maxRecDepth` / `maxHeartbeats` / `interrupted`) hit during native `isDefEq`.
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
+    /// Maximum recursion depth for native `isDefEq` (`Core.Context.maxRecDepth`).
+    max_rec_depth: u32,
     /// Decoded instance-tree memo paired with the active [`Persist`] arena overlay.
     pub(super) synth_memo: Option<synth_shadow::SynthMemo>,
 }
@@ -922,6 +929,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         if chk.ctx.defeq_stop.get().is_none() {
             chk.ctx.defeq_stop.set(Some(stop));
         }
+    }
+
+    fn max_rec_depth(chk: &slean_meta_arena::Checker<'_, Self>) -> u32 {
+        chk.ctx.max_rec_depth
     }
 
     fn note_recorded_read(&self, read: slean_meta_arena::RecordedRead) {
@@ -3788,7 +3799,14 @@ fn run_arena_term<U, T>(
                 chk.ctx.synth_memo = synth_memo.take();
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
-                take_kept_caches(chk, kept_caches.take().filter(|_| kept && !chk.ctx.diag_on));
+                take_kept_caches(
+                    chk,
+                    if kept && !chk.ctx.diag_on && chk.ctx.custom_can_unfold.is_none() {
+                        kept_caches.take()
+                    } else {
+                        None
+                    },
+                );
 
                 let ans = (|| -> Option<(T, WriteBack)> {
                     dec.begin(lctx.clone(), Some(mctx.clone()));
@@ -3942,7 +3960,9 @@ fn run_arena_term<U, T>(
                 meta_out = chk.ctx.meta_tiers.take();
                 *synth_memo = chk.ctx.synth_memo.take();
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
-                *kept_caches = Some(keep_caches(chk));
+                if chk.ctx.custom_can_unfold.is_none() {
+                    *kept_caches = Some(keep_caches(chk));
+                }
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
                 too_big =
                     chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
@@ -4134,6 +4154,19 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
     for (id, v) in wb.assigned {
         m.modify_mctx(|mctx| crate::meta::imports::metavar_context_assign(mctx, id, v));
     }
+    for (id, fvars, pending) in wb.delayed_assigns {
+        m.modify_mctx(|mctx| {
+            use lean_types::lean::metavar_context::{
+                DelayedMetavarAssignment, DelayedMetavarAssignmentApi as _, MetavarContextApi as _,
+            };
+            use slean_rt::containers::PersistentHashMapExt as _;
+            let d = mctx.d_assignment().clone().insert(
+                id,
+                DelayedMetavarAssignment::mk(lean_obj::LArray::from_vec(fvars), pending),
+            );
+            mctx.with_d_assignment(d)
+        });
+    }
     for (id, v) in wb.lassigned {
         crate::meta::imports::assign_level_mvar(m, id, v);
     }
@@ -4223,6 +4256,7 @@ fn write_back(
         }
     }
     let mut mvars = Vec::new();
+    let mut delayed_assigns = Vec::new();
     for d in a.created_mvars() {
         if left_out.contains(&d.term) {
             continue;
@@ -4270,13 +4304,22 @@ fn write_back(
             slean_meta_arena::MVarKind::Synthetic => K::Synthetic,
             slean_meta_arena::MVarKind::SyntheticOpaque => K::SyntheticOpaque,
         };
-        mvars.push((
-            lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
-            ty,
-            kind,
-            d.num_scope_args,
-            lctx_plan,
-        ));
+        let new_id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
+        if let Some(da) = a.delayed(d.term) {
+            let mut dfvars = Vec::with_capacity(da.fvars.len());
+            for &fv in &da.fvars {
+                dfvars.push(
+                    encode(chk, Some(dec), fv, &mut memo)
+                        .ok_or("a delayed assignment fvar the encoding cannot express")?,
+                );
+            }
+            let TExprView::MVar(pn) = chk.st.expr_view(da.pending) else {
+                return Err("a delayed assignment pending metavariable that is not one");
+            };
+            let pending_id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, pn));
+            delayed_assigns.push((new_id.clone(), dfvars, pending_id));
+        }
+        mvars.push((new_id, ty, kind, d.num_scope_args, lctx_plan));
     }
     let mut lmvars = Vec::new();
     for d in a.created_lmvars() {
@@ -4337,6 +4380,7 @@ fn write_back(
         mvars,
         lmvars,
         assigned,
+        delayed_assigns,
         lassigned,
         instance_typed,
         postponed,
@@ -4821,6 +4865,21 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
                 error: RefCell::new(None),
             }),
         defeq_stop: Cell::new(None),
+        max_rec_depth: {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            let max = m
+                .inner()
+                .ctx()
+                .to_cold()
+                .max_rec_depth()
+                .to_u64()
+                .unwrap_or(512);
+            if max == 0 {
+                8192
+            } else {
+                max.clamp(512, 8192) as u32
+            }
+        },
         synth_memo: None,
     }
 }
@@ -4965,7 +5024,14 @@ fn shadow_at(
                 chk.ctx.synth_memo = synth_memo.take();
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
-                take_kept_caches(chk, kept_caches.take().filter(|_| kept && !chk.ctx.diag_on));
+                take_kept_caches(
+                    chk,
+                    if kept && !chk.ctx.diag_on && chk.ctx.custom_can_unfold.is_none() {
+                        kept_caches.take()
+                    } else {
+                        None
+                    },
+                );
                 let out = shadow_question(
                     chk,
                     dec,
@@ -4986,7 +5052,9 @@ fn shadow_at(
                 *synth_memo = chk.ctx.synth_memo.take();
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
-                *kept_caches = Some(keep_caches(chk));
+                if chk.ctx.custom_can_unfold.is_none() {
+                    *kept_caches = Some(keep_caches(chk));
+                }
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
                 too_big =
                     chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;

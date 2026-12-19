@@ -4,7 +4,7 @@
 
 use crate::Checker;
 use crate::defeq::{LB, is_expr_def_eq_aux};
-use crate::{ArenaCtx, Transparency, decline, inst};
+use crate::{ArenaCtx, Transparency, inst};
 use num_bigint::BigUint;
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, LevelView, NameId, Terms as _, TermsMut as _};
@@ -196,7 +196,7 @@ pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Op
     let mut over = false;
     let v = eval_nat_core(chk, e, &mut over);
     if over {
-        return decline("evalNat: an exponent above exponentiation.threshold (Meta warns)");
+        return Ok(None);
     }
     Ok(v)
 }
@@ -665,10 +665,10 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             }
         }
         "Nat.pow" => {
-            // `checkExponent`: above `exponentiation.threshold` Meta warns.
+            // `checkExponent`: above `exponentiation.threshold` Meta leaves the term unreduced.
             let th = C::exponent_threshold(chk);
             let Some(k) = small(&b).filter(|&k| k as u64 <= th) else {
-                return decline("reduceNat?: an exponent above the threshold");
+                return Ok(None);
             };
             num_traits_pow(&a, k)
         }
@@ -680,7 +680,7 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         "Nat.xor" => a ^ b,
         "Nat.shiftLeft" => {
             let Some(k) = small(&b).filter(|&k| k <= 1 << 24) else {
-                return decline("reduceNat?: a huge shift");
+                return Ok(None);
             };
             a << k
         }

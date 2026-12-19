@@ -50,12 +50,9 @@ macro_rules! when_undef {
     };
 }
 
-/// The deepest nesting of `isExprDefEqAux` before declining (Meta's `maxRecDepth` would throw).
-const MAX_DEPTH: u32 = 400;
-
 /// The stack the engine may use below its outermost question, in bytes: deeper declines
-/// (Lean's would hit `maxRecDepth` about there; the caller's thread stack is not the engine's).
-const STACK_BUDGET: usize = 1 << 20;
+/// (matches `maxRecDepth` up to several thousand frames on slean's worker stacks).
+const STACK_BUDGET: usize = 4 << 20;
 
 thread_local! {
     /// The address of a local of the outermost question's frame (0: none running).
@@ -231,7 +228,7 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
         }
     }
     let _leave = Leave;
-    if d > MAX_DEPTH {
+    if d > C::max_rec_depth(chk) {
         C::record_defeq_stop(chk, crate::DefEqStop::MaxRecDepth);
         return decline("isDefEq: too deep");
     }
