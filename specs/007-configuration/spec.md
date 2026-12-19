@@ -51,3 +51,9 @@ The three secrets of before (`image-key`, `seal.key`, `olean-validated.key`) bec
 ### DEC-2 — Four lists instead of a variable per knob, and no aliases
 
 `SLEAN_LOG`, `SLEAN_OFF`, `SLEAN_TUNE` and `SLEAN_DEBUG` hold what 122 variables did, so that a user reads one short list of documented knobs, and a new diagnostic, switch or number is an entry in slean-base's registry rather than a new variable. The old names are not kept as aliases (AGENTS.md: breaking changes are fine; nobody depends on slean yet); the callers in xtask, the oracle and the tests change in the same commits, and the coordinator broadcasts each rename table. Approved by the coordinator for vjeux, Dec 14: "8 documented user knobs + SLEAN_LOG, plus SLEAN_OFF / SLEAN_TUNE / SLEAN_DEBUG / SLEAN_INTERNAL_*, … zero legacy aliases, pre-push env-check enforcing the registry".
+
+### DEC-3 — Rename `SLEAN_OLEAN=1` to `SLEAN_PACK=0`
+
+vjeux, Dec 19, 2026: "Should we rename the env variable to be sleanpack=0 since it's no longer just olean" -> "Yes".
+
+**Why.** Under spec 017 DEC-10, slean's pack format holds not just `.olean*`/`.ir*` but also `LakeTraces` and `Ilean` (with zero `.c` on disk by default), so disabling pack mode restores every loose stock Lean/Lake file (`.olean*`, `.ir*`, `.ilean`, `.c`, `.trace`, `.hash`, `.setup.json`). Every other user opt-out in FR3 (`SLEAN_CDN=0`, `SLEAN_PROOF_CACHE=0`, `SLEAN_LAKE_SHARE=0`) uses `=0` to disable a slean feature; `SLEAN_OLEAN=1` was inverted and misnamed. Replace `SLEAN_OLEAN` in `USER_VARS`, code, tests, docs, and specs with `SLEAN_PACK` (default on; `SLEAN_PACK=0` / `off` / `false` or `--olean` enables stock loose-file compatibility mode), deleting `SLEAN_OLEAN` with no compatibility alias (spec 006 DEC-8). Dec 19, 2026.
