@@ -441,8 +441,8 @@ impl Pooled for (ExprId, ExprId) {
 }
 
 /// Stack-allocated application argument buffer (zero heap allocation for applications of <= 12
-/// arguments, covering >99% of Lean terms in `defeq`, `checker`, and `discr`).
-pub(crate) type SpineArgs = smallvec::SmallVec<[ExprId; 12]>;
+/// arguments, covering >99% of Lean terms in `defeq`, `checker`, `infer`, `synth`, and `discr`).
+pub type SpineArgs = smallvec::SmallVec<[ExprId; 12]>;
 
 /// A set of names, one bit each by id (the base store's ids and an overlay's apart): membership is
 /// one load, where a hash set probes. Emptied by clearing only the words it set.
@@ -518,7 +518,7 @@ impl IdBits {
 
 /// Splits an application spine into `(head, args)` in a single pass directly into [`SpineArgs`].
 #[inline]
-pub(crate) fn app_spine_small<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (ExprId, SpineArgs) {
+pub fn app_spine_small<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (ExprId, SpineArgs) {
     let mut args = SpineArgs::new();
     loop {
         let nd = st.expr(e);
@@ -530,6 +530,17 @@ pub(crate) fn app_spine_small<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (E
     }
     args.reverse();
     (e, args)
+}
+
+/// Returns `(head, arity)` of application `e` with zero allocation.
+#[inline]
+pub(crate) fn app_head_arity<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (ExprId, usize) {
+    let mut n = 0usize;
+    while st.expr(e).kind() == slean_term::ExprKind::App {
+        e = st.expr(e).app_fn();
+        n += 1;
+    }
+    (e, n)
 }
 
 impl<K: Pooled> LazySeen<K> {

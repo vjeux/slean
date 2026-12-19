@@ -26,8 +26,7 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
     match chk.st.expr_view(e) {
         ExprView::MData(_, x) => infer(chk, x),
         ExprView::App(..) => check_cache(chk, e, |chk| {
-            let mut args = Vec::new();
-            let f = chk.st.app_spine(e, &mut args);
+            let (f, args) = crate::app_spine_small(&chk.st, e);
             infer_app_type(chk, f, &args)
         }),
         ExprView::Pi(..) => check_cache(chk, e, |chk| infer_forall_type(chk, e)),
@@ -196,12 +195,14 @@ impl Ibrr<'_> {
             }
             ExprView::BVar(vidx) => self.visit_bvar(chk, vidx, offset),
             ExprView::App(f, a) => {
-                let mut rargs = Vec::new();
-                let head = chk.st.app_spine(e, &mut rargs);
-                if matches!(chk.st.expr_view(head), ExprView::BVar(_)) {
+                let head = chk.st.app_head(e);
+                if chk.st.expr(head).kind() == slean_term::ExprKind::BVar {
+                    let (_, rargs) = crate::app_spine_small(&chk.st, e);
                     let h = self.visit(chk, head, offset);
-                    let vargs: Vec<ExprId> =
-                        rargs.iter().map(|&x| self.visit(chk, x, offset)).collect();
+                    let mut vargs = crate::SpineArgs::with_capacity(rargs.len());
+                    for &x in &rargs {
+                        vargs.push(self.visit(chk, x, offset));
+                    }
                     beta_rev(chk, h, &vargs, false)
                 } else {
                     self.visit_app(chk, f, a, offset)
@@ -346,8 +347,7 @@ fn infer_proj_type<C: ArenaCtx>(
 ) -> R<ExprId> {
     let st = infer(chk, e)?;
     let st = chk.whnf(st)?;
-    let mut sargs = Vec::new();
-    let sf = chk.st.app_spine(st, &mut sargs);
+    let (sf, sargs) = crate::app_spine_small(&chk.st, st);
     let ExprView::Const(c, ls) = chk.st.expr_view(sf) else {
         return decline("inferType: invalid projection");
     };
@@ -398,15 +398,31 @@ fn consume_type_annotations<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
     ];
     let mut e = e;
     loop {
-        let mut args = Vec::new();
-        let f = chk.st.app_spine(e, &mut args);
-        let ExprView::Const(c, _) = chk.st.expr_view(f) else {
+        let ne = chk.st.expr(e);
+        if ne.kind() != slean_term::ExprKind::App {
             return e;
-        };
-        if (args.len() == 2 && two.contains(&c)) || (args.len() == 1 && one.contains(&c)) {
-            e = args[0];
-        } else {
-            return e;
+        }
+        let f = ne.app_fn();
+        let nf = chk.st.expr(f);
+        match nf.kind() {
+            slean_term::ExprKind::Const => {
+                let c = NameId(nf.raw_a());
+                if one.contains(&c) {
+                    e = ne.app_arg();
+                } else {
+                    return e;
+                }
+            }
+            slean_term::ExprKind::App => {
+                let g = nf.app_fn();
+                let ng = chk.st.expr(g);
+                if ng.kind() == slean_term::ExprKind::Const && two.contains(&NameId(ng.raw_a())) {
+                    e = nf.app_arg();
+                } else {
+                    return e;
+                }
+            }
+            _ => return e,
         }
     }
 }
@@ -559,9 +575,8 @@ pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
             is_arrow_prop(chk, t, 0)
         }
         ExprView::App(..) => {
-            let mut args = Vec::new();
-            let f = chk.st.app_spine(e, &mut args);
-            return is_prop_quick_app(chk, f, args.len());
+            let (f, nargs) = crate::app_head_arity(&chk.st, e);
+            return is_prop_quick_app(chk, f, nargs);
         }
     })
 }
@@ -650,10 +665,9 @@ fn is_arrow_proposition_aux<C: ArenaCtx>(
         ExprView::MData(_, x) => is_arrow_proposition_aux(chk, x, n),
         ExprView::BVar(i) if n == 0 => Ok(ArrowProp::BVar(i, 0)),
         _ if n == 0 => {
-            let mut args = Vec::new();
-            let f = chk.st.app_spine(e, &mut args);
+            let (f, nargs) = crate::app_head_arity(&chk.st, e);
             if let ExprView::BVar(i) = chk.st.expr_view(f) {
-                return Ok(ArrowProp::BVar(i, args.len()));
+                return Ok(ArrowProp::BVar(i, nargs));
             }
             Ok(match is_prop_quick(chk, e)? {
                 LB::True => ArrowProp::Yes,

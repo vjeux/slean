@@ -541,8 +541,7 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
 
 /// `CheckAssignment.checkApp e`
 fn check_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) -> R<CR> {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
+    let (f, args) = crate::app_spine_small(&chk.st, e);
     let fvar_args = args
         .iter()
         .all(|&a| matches!(chk.st.expr_view(a), ExprView::FVar(_)));
@@ -1008,11 +1007,12 @@ fn subst_expr_mvars<C: ArenaCtx>(
 
 /// `e.headBeta`
 pub(crate) fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    if args.is_empty() || !is_head_beta_target_fn(chk, f) {
+    if chk.st.expr(e).kind() != slean_term::ExprKind::App
+        || !is_head_beta_target_fn(chk, chk.st.app_head(e))
+    {
         return e;
     }
+    let (f, args) = crate::app_spine_small(&chk.st, e);
     beta_rev(chk, f, &args, false)
 }
 
@@ -1455,8 +1455,7 @@ fn process_assignment_inner<C: ArenaCtx>(
     mvar_app: ExprId,
     v: ExprId,
 ) -> R<bool> {
-    let mut args = Vec::new();
-    let mvar = chk.st.app_spine(mvar_app, &mut args);
+    let (mvar, mut args) = crate::app_spine_small(&chk.st, mvar_app);
     if chk.ctx.mctx().decl_index(mvar).is_none() {
         C::decode_mvar(chk, mvar);
     }
@@ -1499,7 +1498,7 @@ fn process_assignment_inner<C: ArenaCtx>(
                     chk,
                     crate::trace::DefEqTraceEvent::BeforeMkLambda {
                         mvar,
-                        args: args.clone(),
+                        args: args.to_vec(),
                         val: v,
                     },
                 );

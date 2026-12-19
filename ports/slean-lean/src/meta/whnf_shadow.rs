@@ -715,14 +715,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
     ) -> slean_kernel::R<Option<ExprId>> {
-        let mut args = Vec::new();
-        let f = chk.st.app_spine(e, &mut args);
+        if chk.st.expr(e).kind() != slean_term::ExprKind::App {
+            return Ok(None);
+        }
+        let f = chk.st.app_head(e);
         let TExprView::Const(c, _) = chk.st.expr_view(f) else {
             return Ok(None);
         };
-        if args.is_empty() {
-            return Ok(None);
-        }
         unfold_proj_inst(chk, e, c)
     }
 
@@ -808,8 +807,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
     ) -> slean_kernel::R<bool> {
-        let f = const_facts(chk, c);
-        if f.hidden(&chk.ctx.env) {
+        let hidden = with_const_facts(chk, c, |f, env| f.hidden(env));
+        if hidden {
             chk.ctx.unfold_axioms.borrow_mut().push(c);
             return Ok(false);
         }
@@ -1655,9 +1654,7 @@ impl ReduceCtx for MetaCtx {
         };
         let facts = const_facts(chk, c);
         let args = |chk: &slean_meta_arena::Checker<'_, Self>| {
-            let mut args = Vec::new();
-            chk.st.app_spine(e, &mut args);
-            args
+            slean_meta_arena::app_spine_small(&chk.st, e).1
         };
         if let Some(info) = facts.matcher(&chk.ctx.env) {
             let args = args(chk);
@@ -2450,18 +2447,53 @@ pub(crate) struct ImportedMemo {
     encoded: FxHashMap<ExprId, Expr>,
 }
 
+/// Runs `op` on `c`'s [`ConstFacts`] borrowed in place (zero `Rc::clone`/`Rc::drop`), probing the
+/// local-file table first when `c.is_local()`.
+#[inline]
+fn with_const_facts<R>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    c: NameId,
+    op: impl FnOnce(&ConstFacts, &lean_types::lean::environment::LeanEnvironment) -> R,
+) -> R {
+    if c.is_local() {
+        if let Some(f) = chk.ctx.facts.borrow().get(&c) {
+            return op(f, &chk.ctx.env);
+        }
+        if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+            return op(f, &chk.ctx.env);
+        }
+    } else {
+        if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+            return op(f, &chk.ctx.env);
+        }
+        if let Some(f) = chk.ctx.facts.borrow().get(&c) {
+            return op(f, &chk.ctx.env);
+        }
+    }
+    let f = const_facts(chk, c);
+    op(&f, &chk.ctx.env)
+}
+
 /// The constant `c`'s [`ConstFacts`], asked of the environment once for the session (for the
 /// arena, when imported).
 fn const_facts(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     c: NameId,
 ) -> std::rc::Rc<ConstFacts> {
-    // imported first: most constants a question names are
-    if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
-        return f.clone();
-    }
-    if let Some(f) = chk.ctx.facts.borrow().get(&c) {
-        return f.clone();
+    if c.is_local() {
+        if let Some(f) = chk.ctx.facts.borrow().get(&c) {
+            return f.clone();
+        }
+        if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+            return f.clone();
+        }
+    } else {
+        if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+            return f.clone();
+        }
+        if let Some(f) = chk.ctx.facts.borrow().get(&c) {
+            return f.clone();
+        }
     }
     let name = chk.ctx.name_obj(&chk.st, c);
     let imported = crate::env::environment::is_imported_const(&chk.ctx.env, &name);
@@ -2794,7 +2826,7 @@ fn reduce_matcher_core(
     let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
         return Ok(Matched::Not);
     };
-    let imported = const_facts(chk, c).imported;
+    let imported = with_const_facts(chk, c, |f, _| f.imported);
     let known = if imported {
         chk.ctx.imported.borrow().matchers.get(&(c, us_id)).copied()
     } else {

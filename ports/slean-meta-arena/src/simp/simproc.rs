@@ -1283,7 +1283,7 @@ enum NatOffset {
 /// `NatOffset.asOffset e` (`e.isAppOfArity`, no annotation dropped): `b + n` with a literal `n`
 /// (the instance checked with `matchesInstance`), `Nat.add b n`, `Nat.succ b`.
 fn as_offset<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(ExprId, BigUint)>> {
-    let args = |chk: &Checker<'_, C>, e: ExprId, n: usize| -> Vec<ExprId> {
+    let args = |chk: &Checker<'_, C>, e: ExprId, n: usize| -> crate::SpineArgs {
         let (_, a) = spine(chk, e);
         debug_assert_eq!(a.len(), n);
         a

@@ -483,10 +483,8 @@ fn with_meta_cfg<C: SimpHost, T>(
 // -------------------------------------------------------------------------------------------------
 // AppBuilder (`src/Lean/Meta/AppBuilder.lean`)
 
-fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, Vec<ExprId>) {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    (f, args)
+fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, crate::SpineArgs) {
+    crate::app_spine_small(&chk.st, e)
 }
 
 /// `e.isAppOfArity c n`
@@ -496,8 +494,8 @@ fn is_app_of_arity<C: ArenaCtx>(
     c: &'static str,
     n: usize,
 ) -> bool {
-    let (f, args) = spine(chk, e);
-    if args.len() != n {
+    let (f, nargs) = crate::app_head_arity(&chk.st, e);
+    if nargs != n {
         return false;
     }
     let ExprView::Const(k, _) = chk.st.expr_view(f) else {

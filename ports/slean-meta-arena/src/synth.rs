@@ -410,11 +410,12 @@ fn mk_local_decl<C: ArenaCtx>(
 
 /// `e.headBeta`
 fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    if args.is_empty() || !matches!(chk.st.expr_view(f), ExprView::Lam(..)) {
+    if chk.st.expr(e).kind() != slean_term::ExprKind::App
+        || chk.st.expr(chk.st.app_head(e)).kind() != slean_term::ExprKind::Lam
+    {
         return e;
     }
+    let (f, args) = crate::app_spine_small(&chk.st, e);
     crate::beta_rev(chk, f, &args, false)
 }
 
@@ -456,8 +457,7 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Op
             None => Some(None),
         },
         ExprView::App(..) => {
-            let mut args = Vec::new();
-            let f = chk.st.app_spine(e, &mut args);
+            let f = chk.st.app_head(e);
             match chk.st.expr_view(f) {
                 ExprView::Const(n, _) => quick_const(chk, n),
                 ExprView::Lam(..) => None,
@@ -465,8 +465,7 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Op
                     let Some(v) = chk.ctx.mctx().value(f) else {
                         return Some(None);
                     };
-                    let mut vargs = Vec::new();
-                    let vf = chk.st.app_spine(v, &mut vargs);
+                    let vf = chk.st.app_head(v);
                     match chk.st.expr_view(vf) {
                         ExprView::Const(n, _) => quick_const(chk, n),
                         _ => None,
@@ -490,8 +489,7 @@ pub fn is_class<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
             cfg.transparency = Transparency::Reducible;
             let r = C::with_config(chk, cfg, |chk| {
                 telescope_reducing(chk, ty, true, None, |chk, _, body| {
-                    let mut args = Vec::new();
-                    let f = chk.st.app_spine(body, &mut args);
+                    let f = chk.st.app_head(body);
                     Ok(match chk.st.expr_view(f) {
                         ExprView::Const(c, _) if C::is_class(chk, c) => Some(c),
                         _ => None,
@@ -908,8 +906,7 @@ pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Ve
     // A class (an inductive type) applied: the telescope opens nothing and `whnf` leaves it as
     // it is, so `isClass?` is its head.
     let quick = {
-        let mut args = Vec::new();
-        let h = chk.st.app_spine(ty, &mut args);
+        let h = chk.st.app_head(ty);
         match chk.st.expr_view(h) {
             ExprView::Const(c, _)
                 if C::is_class(chk, c)
@@ -2001,8 +1998,7 @@ fn preprocess<C: SynthHost>(
         if !chk.st.expr(ty).has_mvar() {
             return Ok((ty, ty, PreprocessKind::NoMVars));
         }
-        let mut args = Vec::new();
-        let f = chk.st.app_spine(body, &mut args);
+        let (f, args) = crate::app_spine_small(&chk.st, body);
         let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
             return Ok((ty, ty, PreprocessKind::MVarsNoOutputParams));
         };
@@ -2053,8 +2049,7 @@ fn preprocess<C: SynthHost>(
 /// replaced by fresh metavariables.
 fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<ExprId> {
     forall_telescope(chk, ty, |chk, xs, body| {
-        let mut args = Vec::new();
-        let f = chk.st.app_spine(body, &mut args);
+        let (f, mut args) = crate::app_spine_small(&chk.st, body);
         let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
             return Ok(ty);
         };

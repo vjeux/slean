@@ -311,11 +311,13 @@ fn app_args<C: ArenaCtx>(
     e: ExprId,
     c: NameId,
     n: usize,
-) -> Option<Vec<ExprId>> {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
+) -> Option<crate::SpineArgs> {
+    let (f, arity) = crate::app_head_arity(&chk.st, e);
+    if arity != n {
+        return None;
+    }
     match chk.st.expr_view(f) {
-        ExprView::Const(h, _) if h == c && args.len() == n => Some(args),
+        ExprView::Const(h, _) if h == c => Some(crate::app_spine_small(&chk.st, e).1),
         _ => None,
     }
 }
@@ -333,8 +335,7 @@ fn mk_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprI
 /// `mkEqSymm h`.
 fn mk_eq_symm<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
     let refl = C::static_name(chk, "Eq.refl");
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(h, &mut args);
+    let f = chk.st.app_head(h);
     if matches!(chk.st.expr_view(f), ExprView::Const(c, _) if c == refl) {
         return Ok(h);
     }

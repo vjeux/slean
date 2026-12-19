@@ -253,8 +253,7 @@ fn fun_info_at<C: ArenaCtx>(
         // `forallTelescopeReducing decl.type fun _ type => return type.isAppOf ``Decidable`.
         let is_dec_inst = match decidable {
             Some(d) => crate::synth::telescope_reducing(chk, dom, false, None, |chk, _, body| {
-                let mut args = Vec::new();
-                let h = chk.st.app_spine(body, &mut args);
+                let h = chk.st.app_head(body);
                 Ok(matches!(chk.st.expr_view(h), ExprView::Const(c, _) if c == d))
             })?,
             None => false,
@@ -275,8 +274,7 @@ fn fun_info_at<C: ArenaCtx>(
             if let Some(pos) = C::out_param_positions(chk, c)
                 && !pos.is_empty()
             {
-                let mut args = Vec::new();
-                chk.st.app_spine(dom, &mut args);
+                let (_, args) = crate::app_spine_small(&chk.st, dom);
                 for (i, &a) in args.iter().enumerate() {
                     if !pos.contains(&(i as u32)) {
                         continue;
