@@ -2788,15 +2788,17 @@ fn register_env_extension_at(
         idx, mk_initial, async_mode, replay_q, name, gen_idx_q, log_writes,
     );
     // safety: `EnvExtensionState` is opaque, so we can upcast to it
-    let r = env_extensions_ref();
-    let exts = LArray::<Obj>::from_obj(r.get());
-    r.set(
+    // `envExtensionsRef.modify`: taken out of the reference, the array grows in place even when
+    // multi-threaded (spec 010 FR53: a session's registry), once this read's reference is gone
+    drop(exts);
+    env_extensions_ref().modify(|exts| {
+        let exts = LArray::<Obj>::from_obj(exts);
         match again {
             Some(i) => exts.set(i, ext.clone().into_obj()),
             None => exts.push(ext.clone().into_obj()),
         }
-        .into_obj(),
-    );
+        .into_obj()
+    });
     Ok(ext)
 }
 
@@ -3243,15 +3245,21 @@ pub fn register_persistent_env_extension_unsafe(
         core.export_entries_fn_ex().clone(),
         core.stats_fn().clone(),
     );
-    let p_exts = LArray::<Obj>::from_obj(p_exts_ref.get());
-    let pos = again.unwrap_or(p_exts.len());
-    p_exts_ref.set(
+    // `persistentEnvExtensionsRef.modify`: taken out of the reference, the array grows in place
+    // even when multi-threaded (spec 010 FR53: a session's registry was copied whole, then marked
+    // element by element, at each of its modules' registrations), once the reads' references are
+    // gone
+    drop(p_exts);
+    let mut pos = 0;
+    p_exts_ref.modify(|p_exts| {
+        let p_exts = LArray::<Obj>::from_obj(p_exts);
+        pos = again.unwrap_or(p_exts.len());
         match again {
             Some(i) => p_exts.set(i, p_ext.clone().into_obj()),
             None => p_exts.push(p_ext.clone().into_obj()),
         }
-        .into_obj(),
-    );
+        .into_obj()
+    });
     // spec 011 FR30: the module whose initializers registered it (kept when registered again
     // outside a module's)
     // spec 044 FR3: a session's registry is its own; its positions' modules would be another
