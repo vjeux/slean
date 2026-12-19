@@ -70,6 +70,9 @@ struct Memo {
     syntax: HashMap<u32, Syntax>,
     /// Whether a name of the pack is one of [`DEFERRED_EXTS`], by id.
     deferred_names: HashMap<u32, bool>,
+    /// Keeps the process-wide [`SharedMemo`] alive in [`SHARED_MEMOS`] while this memo is open;
+    /// dropped automatically on [`release_open`].
+    shared_owner: Option<Arc<SharedMemo>>,
 }
 
 impl Memo {
@@ -231,7 +234,7 @@ fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
         if let Some(p) = o.borrow().get(&id) {
             return Some(p.clone());
         }
-        let p = Rc::new(PackMat::load(&path).ok()?);
+        let p = Rc::new(PackMat::load_local(&path).ok()?);
         if p.pack.content_id != id {
             return None;
         }
@@ -311,10 +314,6 @@ impl<T: lean_obj::Value> Table<T> {
         }
     }
 
-    fn is_shared(&self) -> bool {
-        matches!(self, Table::Shared(_))
-    }
-
     fn forget(self) {
         if let Table::Local(l) = self {
             l.into_values().for_each(std::mem::forget);
@@ -382,21 +381,22 @@ struct SharedMemo {
 }
 
 impl SharedMemo {
-    /// Tables of the sizes of `m`'s.
-    fn sized_as(m: &Memo) -> SharedMemo {
+    /// Tables of the given row counts `[strs, nats, names, levels, exprs, values, consts]`.
+    fn with_sizes(sizes: [usize; 7]) -> SharedMemo {
         SharedMemo {
-            strs: Arc::new(Shared::new(m.strs.len())),
-            nats: Arc::new(Shared::new(m.nats.len())),
-            names: Arc::new(Shared::new(m.names.len())),
-            levels: Arc::new(Shared::new(m.levels.len())),
-            exprs: Arc::new(Shared::new(m.exprs.len())),
-            values: Arc::new(Shared::new(m.values.len())),
-            consts: Arc::new(Shared::new(m.consts.len())),
+            strs: Arc::new(Shared::new(sizes[0])),
+            nats: Arc::new(Shared::new(sizes[1])),
+            names: Arc::new(Shared::new(sizes[2])),
+            levels: Arc::new(Shared::new(sizes[3])),
+            exprs: Arc::new(Shared::new(sizes[4])),
+            values: Arc::new(Shared::new(sizes[5])),
+            consts: Arc::new(Shared::new(sizes[6])),
         }
     }
 
-    /// A memo over these tables (its small maps its own).
-    fn memo(&self) -> Memo {
+    /// A memo over these tables (its small maps its own), keeping `self` alive in [`SHARED_MEMOS`]
+    /// until the memo is released.
+    fn memo(self: &Arc<Self>) -> Memo {
         Memo {
             strs: Table::Shared(self.strs.clone()),
             nats: Table::Shared(self.nats.clone()),
@@ -405,15 +405,50 @@ impl SharedMemo {
             exprs: Table::Shared(self.exprs.clone()),
             values: Table::Shared(self.values.clone()),
             consts: Table::Shared(self.consts.clone()),
+            shared_owner: Some(self.clone()),
             ..Memo::default()
         }
     }
 }
 
+/// spec 017 FR54, FR58: process-wide weak registry of live [`SharedMemo`] tables keyed by package
+/// pack `content_id`. Concurrent imports across sessions share ONE memo table (with 8-byte
+/// [`PersistentCell`] slots and 512-slot / 4 KiB chunks) instead of each thread allocating its own
+/// multi-GiB `Lazy` memo; once the last concurrent import calls [`release_open`], the last
+/// `Arc<SharedMemo>` drops and all chunk tables are freed immediately.
+fn shared_memos() -> &'static std::sync::Mutex<HashMap<[u8; 32], std::sync::Weak<SharedMemo>>> {
+    static M: std::sync::OnceLock<
+        std::sync::Mutex<HashMap<[u8; 32], std::sync::Weak<SharedMemo>>>,
+    > = std::sync::OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+fn shared_memo_for(id: [u8; 32], sizes: [usize; 7]) -> Arc<SharedMemo> {
+    let mut map = shared_memos().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(existing) = map.get(&id).and_then(std::sync::Weak::upgrade) {
+        return existing;
+    }
+    map.retain(|_, w| w.strong_count() > 0);
+    let fresh = Arc::new(SharedMemo::with_sizes(sizes));
+    map.insert(id, Arc::downgrade(&fresh));
+    fresh
+}
+
+fn prune_shared_memos() {
+    let mut map = shared_memos().lock().unwrap_or_else(|e| e.into_inner());
+    map.retain(|_, w| w.strong_count() > 0);
+}
+
+/// Number of package packs with a live shared memo in this process (for tests & diagnostics).
+pub fn live_shared_memos() -> usize {
+    let mut map = shared_memos().lock().unwrap_or_else(|e| e.into_inner());
+    map.retain(|_, w| w.strong_count() > 0);
+    map.len()
+}
+
 /// A memo table of a pack's table of `len` rows, in chunks of [`CHUNK`] slots made when a slot of
 /// theirs is first written: a memo holds what the rows its imports reach need, not a slot of
-/// every row of the pack (Mathlib's package pack has over 100 million expressions, and the
-/// zygote's build threads each open it).
+/// every row of the pack (Mathlib's package pack has over 100 million expressions).
 struct Lazy<T> {
     len: usize,
     chunks: Vec<Option<Box<[Option<T>]>>>,
@@ -421,8 +456,9 @@ struct Lazy<T> {
     empty: Option<T>,
 }
 
-/// The slots of a [`Lazy`] chunk.
-const CHUNK: usize = 4096;
+/// The slots of a [`Lazy`] / [`Shared`] chunk: 512 × 8 B = 4 KiB (one page) per touched
+/// [`Shared`] chunk, keeping sparse imports compact.
+const CHUNK: usize = 512;
 
 impl<T> Default for Lazy<T> {
     fn default() -> Self {
@@ -611,10 +647,20 @@ impl PackMat {
         Ok(p)
     }
 
-    /// The pack at `path`, mapped read-only, nothing built yet. If an in-place slot write
-    /// (`lake_traces::fill_pack`) grew the file since `fs_view`'s directory cache last checked it,
-    /// retries once with a fresh `stat` and mapping so `Pack::open` sees the grown section.
+    /// The pack at `path`, mapped read-only, nothing built yet. Package packs share a single
+    /// process-wide [`SharedMemo`] keyed by `content_id` so concurrent sessions never duplicate
+    /// multi-GiB memo tables; module packs use a short-lived local [`Lazy`] memo.
     pub fn load(path: &Path) -> Result<PackMat, IoError> {
+        Self::load_inner(path, true)
+    }
+
+    /// Same as [`PackMat::load`], always using a thread-local [`Lazy`] memo (for cold deferred
+    /// entry reads in `DEFERRED_OPEN`, which must not pin a process-wide [`SharedMemo`]).
+    fn load_local(path: &Path) -> Result<PackMat, IoError> {
+        Self::load_inner(path, false)
+    }
+
+    fn load_inner(path: &Path, allow_shared: bool) -> Result<PackMat, IoError> {
         let pack = match Pack::open(mapping(path)?) {
             Ok(p) => p,
             Err(slean_pack::raw::Error::Truncated(_)) => {
@@ -626,15 +672,28 @@ impl PackMat {
         let [n_strs, _, n_nats, _, _] = tt.side_counts();
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
         let n_consts = pack.consts().map_err(|e| fail(path, &e))?.len();
-        let memo = Memo {
-            strs: Table::Local(Lazy::new(n_strs as usize)),
-            nats: Table::Local(Lazy::new(n_nats as usize)),
-            names: Table::Local(Lazy::new(tt.n_names as usize)),
-            levels: Table::Local(Lazy::new(tt.n_levels as usize)),
-            exprs: Table::Local(Lazy::new(tt.n_exprs as usize)),
-            values: Table::Local(Lazy::new(n_values as usize)),
-            consts: Table::Local(Lazy::new(n_consts as usize)),
-            ..Default::default()
+        let sizes = [
+            n_strs as usize,
+            n_nats as usize,
+            tt.n_names as usize,
+            tt.n_levels as usize,
+            tt.n_exprs as usize,
+            n_values as usize,
+            n_consts as usize,
+        ];
+        let memo = if allow_shared && pack.profile == slean_pack::format::Profile::Package as u8 {
+            shared_memo_for(pack.content_id, sizes).memo()
+        } else {
+            Memo {
+                strs: Table::Local(Lazy::new(sizes[0])),
+                nats: Table::Local(Lazy::new(sizes[1])),
+                names: Table::Local(Lazy::new(sizes[2])),
+                levels: Table::Local(Lazy::new(sizes[3])),
+                exprs: Table::Local(Lazy::new(sizes[4])),
+                values: Table::Local(Lazy::new(sizes[5])),
+                consts: Table::Local(Lazy::new(sizes[6])),
+                ..Default::default()
+            }
         };
         Ok(PackMat {
             path: path.to_path_buf(),
@@ -1003,9 +1062,10 @@ pub fn read_package(
         match pack.module_row(m) {
             Ok(Some(row)) => {
                 let id = pack.pack.content_id;
-                if let Some(p) = preloaded_parts(id, row, ir, limit) {
-                    return Some(Ok(p));
-                }
+                let _flight = match claim_or_wait_part((id, row, ir), limit) {
+                    Ok(p) => return Some(Ok(p)),
+                    Err(g) => g,
+                };
                 let parts = match pack.parts_of(row, ir, usize::MAX) {
                     Ok(p) => p,
                     Err(e) => return Some(Err(fail(&path, &e))),
@@ -1023,9 +1083,14 @@ pub fn read_package(
 /// The parts of the module pack at `path` ([`PackMat::parts_of`] of its one module), the pack
 /// unmapped afterwards (a module pack shares nothing with another).
 pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
-    if let Some(p) = pack_id(path).and_then(|id| preloaded_parts(id, 0, ir, limit)) {
-        return Ok(p);
-    }
+    let _flight = if let Some(id) = pack_id(path) {
+        match claim_or_wait_part((id, 0, ir), limit) {
+            Ok(p) => return Ok(p),
+            Err(g) => Some(g),
+        }
+    } else {
+        None
+    };
     let p = PackMat::load(path)?;
     let p_id = p.pack.content_id;
     let parts = p.parts_of(0, ir, usize::MAX).map_err(|e| fail(path, &e));
@@ -1915,6 +1980,123 @@ impl Preload {
     }
 }
 
+type PartKey = ([u8; 32], u32, bool);
+type FlightGate = Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>;
+
+/// spec 017 FR54, FR58: per-module single-flight registry preventing concurrent sessions from
+/// duplicate-building (and leaking duplicate persistent copies of) the same module's parts when
+/// many imports start simultaneously over the same package pack.
+fn in_flight() -> &'static std::sync::Mutex<HashMap<PartKey, FlightGate>> {
+    static F: std::sync::OnceLock<std::sync::Mutex<HashMap<PartKey, FlightGate>>> =
+        std::sync::OnceLock::new();
+    F.get_or_init(Default::default)
+}
+
+struct FlightGuard {
+    key: PartKey,
+    gate: FlightGate,
+}
+
+impl Drop for FlightGuard {
+    fn drop(&mut self) {
+        in_flight()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&self.key);
+        let (lock, cv) = &*self.gate;
+        *lock.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        cv.notify_all();
+    }
+}
+
+/// Non-blocking single-flight claim for cooperative pre-builds (`build_jobs`): skips keys already
+/// built or currently being built by another thread so sessions split a large closure cleanly.
+fn try_claim_part(key: PartKey) -> Option<FlightGuard> {
+    if preloaded_parts(key.0, key.1, key.2, 0).is_some() {
+        return None;
+    }
+    let mut map = in_flight().lock().unwrap_or_else(|e| e.into_inner());
+    if preloaded_parts(key.0, key.1, key.2, 0).is_some() || map.contains_key(&key) {
+        return None;
+    }
+    let gate: FlightGate = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+    map.insert(key, gate.clone());
+    Some(FlightGuard { key, gate })
+}
+
+/// Blocking single-flight claim for demand reads (`read_package`, `read_parts`): waits on any
+/// peer building `key` and returns its cached parts, else grants exclusive build ownership.
+fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, FlightGuard> {
+    loop {
+        if let Some(p) = preloaded_parts(key.0, key.1, key.2, limit) {
+            return Ok(p);
+        }
+        let wait_on = {
+            let mut map = in_flight().lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(p) = preloaded_parts(key.0, key.1, key.2, limit) {
+                return Ok(p);
+            }
+            if let Some(gate) = map.get(&key) {
+                Some(gate.clone())
+            } else {
+                let gate: FlightGate =
+                    Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+                map.insert(key, gate.clone());
+                return Err(FlightGuard { key, gate });
+            }
+        };
+        if let Some(gate) = wait_on {
+            let (lock, cv) = &*gate;
+            let mut done = lock.lock().unwrap_or_else(|e| e.into_inner());
+            while !*done {
+                done = cv.wait(done).unwrap_or_else(|e| e.into_inner());
+            }
+        }
+    }
+}
+
+/// Global cap on helper threads spawned by concurrent `build_jobs` calls (8 total across the
+/// process instead of 8 × N concurrent sessions, avoiding 64–128 glibc arenas).
+const MAX_BUILD_HELPERS: usize = 8;
+static BUILD_HELPERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+struct HelperSlots(usize);
+
+impl HelperSlots {
+    fn acquire(want: usize) -> Self {
+        let mut got = 0;
+        while got < want {
+            let cur = BUILD_HELPERS.load(std::sync::atomic::Ordering::Relaxed);
+            let avail = MAX_BUILD_HELPERS.saturating_sub(cur);
+            if avail == 0 {
+                break;
+            }
+            let take = avail.min(want - got);
+            if BUILD_HELPERS
+                .compare_exchange(
+                    cur,
+                    cur + take,
+                    std::sync::atomic::Ordering::AcqRel,
+                    std::sync::atomic::Ordering::Relaxed,
+                )
+                .is_ok()
+            {
+                got += take;
+                break;
+            }
+        }
+        Self(got)
+    }
+}
+
+impl Drop for HelperSlots {
+    fn drop(&mut self) {
+        if self.0 > 0 {
+            BUILD_HELPERS.fetch_sub(self.0, std::sync::atomic::Ordering::AcqRel);
+        }
+    }
+}
+
 /// [`Preload::build`] of `jobs`, `done_key` recorded once they are built.
 fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize, IoError> {
     let n = jobs.len();
@@ -1924,11 +2106,15 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
     if n <= ON_THIS_THREAD {
         for (path, row) in &jobs {
             let held = PackMat::open(path)?;
+            let id = held.pack.content_id;
             for ir in [false, true] {
+                let Some(_flight) = try_claim_part((id, *row, ir)) else {
+                    continue;
+                };
                 let parts = held
                     .parts_of(*row, ir, usize::MAX)
                     .map_err(|e| fail(path, &e))?;
-                keep_parts(held.pack.content_id, *row, ir, &parts);
+                keep_parts(id, *row, ir, &parts);
             }
         }
         PRELOADED
@@ -1937,66 +2123,64 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
             .push(done_key);
         return Ok(n);
     }
-    // The build threads share each pack's memo (`Shared`), and so does this thread from now on:
-    // a row the modules of several threads reach is built once, and a later request's modules
-    // take what this one built.
-    let mut shared: HashMap<PathBuf, Arc<SharedMemo>> = HashMap::new();
-    for (path, _) in &jobs {
-        if !shared.contains_key(path) {
-            let held = PackMat::open(path)?;
-            let s = Arc::new(SharedMemo::sized_as(&held.memo.borrow()));
-            let own = std::mem::replace(&mut *held.memo.borrow_mut(), s.memo());
-            drop(own);
-            shared.insert(path.clone(), s);
-        }
-    }
+    // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo` by
+    // `content_id`; cap extra helper threads globally so concurrent sessions cooperate via
+    // `try_claim_part` instead of multiplying threads and glibc arenas.
     let before = task_count();
-    let threads = std::thread::available_parallelism()
+    let total_threads = std::thread::available_parallelism()
         .map_or(1, |p| p.get())
-        .clamp(1, 8);
+        .clamp(1, 8)
+        .min(n.max(1));
+    let helpers = HelperSlots::acquire(total_threads.saturating_sub(1));
     let next = std::sync::atomic::AtomicUsize::new(0);
     let failed = std::sync::Mutex::new(None);
-    std::thread::scope(|scope| {
-        for _ in 0..threads.min(n.max(1)) {
-            scope.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((path, row)) = jobs.get(i) else {
-                        break;
+    let run_worker = |is_helper: bool| {
+        loop {
+            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some((path, row)) = jobs.get(i) else {
+                break;
+            };
+            let built = (|| -> Result<(), Error> {
+                let held = PackMat::open(path).map_err(|e| bad(format!("{e:?}")))?;
+                let id = held.pack.content_id;
+                for ir in [false, true] {
+                    let Some(_flight) = try_claim_part((id, *row, ir)) else {
+                        continue;
                     };
-                    let built = (|| -> Result<(), Error> {
-                        // A package pack's modules on one thread share its memo; a module
-                        // pack's memo goes with it.
-                        let held = PackMat::open(path).map_err(|e| bad(format!("{e:?}")))?;
-                        if let Some(s) = shared.get(path)
-                            && !held.memo.borrow().exprs.is_shared()
-                        {
-                            *held.memo.borrow_mut() = s.memo();
-                        }
-                        for ir in [false, true] {
-                            let parts = held.parts_of(*row, ir, usize::MAX)?;
-                            keep_parts(held.pack.content_id, *row, ir, &parts);
-                        }
-                        Ok(())
-                    })();
-                    if let Err(e) = built {
-                        *failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                            Some(format!("{}: {e}", path.display()));
-                    }
+                    let parts = held.parts_of(*row, ir, usize::MAX)?;
+                    keep_parts(id, *row, ir, &parts);
                 }
-                // This thread's packs, opened for the build, go with it.
-                release_open();
-            });
+                Ok(())
+            })();
+            if let Err(e) = built {
+                *failed.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some(format!("{}: {e}", path.display()));
+            }
         }
-    });
-    // A joined thread leaves the process a little after `join` returns (its task exits after it
-    // clears its id): the zygote forks only once they are gone (`fork_runtime` refuses a
-    // process with other threads, and the worker would then import by itself).
-    for _ in 0..400 {
-        if task_count() <= before {
-            break;
+        if is_helper {
+            // This helper thread's packs, opened for the build, go with it.
+            release_open();
         }
-        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    if helpers.0 > 0 {
+        std::thread::scope(|scope| {
+            for _ in 0..helpers.0 {
+                scope.spawn(|| run_worker(true));
+            }
+            run_worker(false);
+        });
+        drop(helpers);
+        // A joined thread leaves the process a little after `join` returns (its task exits after it
+        // clears its id): the zygote forks only once they are gone (`fork_runtime` refuses a
+        // process with other threads, and the worker would then import by itself).
+        for _ in 0..400 {
+            if task_count() <= before {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    } else {
+        run_worker(false);
     }
     if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
         return Err(crate::env::module_data::user_error(&e));
@@ -2134,4 +2318,12 @@ pub fn release_open() {
             }
         }
     });
+    DEFERRED_OPEN.with(|o| {
+        for (_, p) in o.borrow_mut().drain() {
+            if let Ok(p) = Rc::try_unwrap(p) {
+                p.memo.into_inner().forget();
+            }
+        }
+    });
+    prune_shared_memos();
 }

@@ -99,6 +99,7 @@ pub fn reset_thread() {
 fn reset() {
     SESSION.with(ElabSession::reset);
     slean_rt::containers::id_memo::release_thread_memos();
+    crate::env::pack_read::release_open();
 }
 
 /// Replaces a cell's value with its default (the part's reset).

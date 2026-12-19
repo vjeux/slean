@@ -341,3 +341,118 @@ fn a_pickle_is_a_module_pack_read_back() {
     assert!(!names(data).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 017 FR54, FR58: concurrent readers opening the same package pack across threads share ONE
+/// process-wide `SharedMemo` (keyed by `content_id`, with 512-slot chunks and 8-byte cells), build
+/// each module's parts once via single-flight claiming (every thread receives the exact same
+/// persistent `ModuleData` object), and drop the `SharedMemo` completely once every reader calls
+/// `release_open()`.
+#[test]
+fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
+    use lean_obj::Value as _;
+    use slean_olean::image::{Image, Part};
+    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+
+    struct EmptyModule;
+    impl ObjGraph for EmptyModule {
+        type Id = usize;
+        fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
+            Ok(match id {
+                0 => Node::Ctor {
+                    tag: 0,
+                    fields: vec![Child::Obj(1); 5],
+                    scalars: &[0; 8],
+                },
+                _ => Node::Array(vec![]),
+            })
+        }
+    }
+
+    let make_mod = |dotted: &str, tag: u64| -> slean_pack::raw::Pack {
+        let githash = format!("{:040x}", tag + 1);
+        let bytes = Compactor::new(0x1000_0000)
+            .write_part(
+                &EmptyModule,
+                Child::Obj(0),
+                "4.36.0",
+                &githash,
+                slean_olean::header::FLAG_GMP,
+                2,
+            )
+            .unwrap();
+        let img = Image::from_parts(vec![
+            Part::from_vec(PathBuf::from(format!("{dotted}.olean")), bytes).unwrap(),
+        ])
+        .unwrap();
+        let raw = slean_pack::adapter::module_pack(dotted, &img, None, vec![]).unwrap();
+        slean_pack::raw::Pack::open(std::sync::Arc::new(raw)).unwrap()
+    };
+
+    let dir = std::env::temp_dir().join(format!("slean-shared-memo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let m1 = make_mod("SharedDemo.A", 11);
+    let m2 = make_mod("SharedDemo.B", 22);
+    let pkg_bytes = slean_pack::merge::package_with_overrides(
+        &[&m1, &m2],
+        &slean_pack::merge::MergeOptions::default(),
+    )
+    .unwrap();
+    std::fs::write(dir.join("SharedDemo.package.slean"), &pkg_bytes).unwrap();
+
+    slean_lean::env::pack_read::release_open();
+    let before_live = slean_lean::env::pack_read::live_shared_memos();
+
+    // 8 concurrent threads open the same package pack and read both modules simultaneously:
+    // barrier keeps all 8 threads holding their `PackMat` open at the same time so we verify
+    // exactly 1 `SharedMemo` is live across all 8 threads, then all 8 release and drop it to 0.
+    let threads = 8usize;
+    let barrier_open = std::sync::Arc::new(std::sync::Barrier::new(threads));
+    let barrier_checked = std::sync::Arc::new(std::sync::Barrier::new(threads));
+    let addrs: Vec<(usize, usize)> = std::thread::scope(|s| {
+        let mut hs = Vec::with_capacity(threads);
+        for tid in 0..threads {
+            let dir = dir.clone();
+            let b_open = barrier_open.clone();
+            let b_chk = barrier_checked.clone();
+            hs.push(s.spawn(move || {
+                slean_rt::init::lean_initialize_thread();
+                let a =
+                    slean_lean::env::pack_read::read_package(&dir, &name("SharedDemo.A"), false, 3)
+                        .expect("A present")
+                        .expect("A built");
+                let b =
+                    slean_lean::env::pack_read::read_package(&dir, &name("SharedDemo.B"), false, 3)
+                        .expect("B present")
+                        .expect("B built");
+                let a_addr = a.get(0).unwrap().as_obj().addr();
+                let b_addr = b.get(0).unwrap().as_obj().addr();
+                b_open.wait();
+                if tid == 0 {
+                    assert_eq!(
+                        slean_lean::env::pack_read::live_shared_memos(),
+                        before_live + 1,
+                        "all 8 concurrent threads must share ONE process-wide SharedMemo"
+                    );
+                }
+                b_chk.wait();
+                slean_lean::env::pack_read::release_open();
+                slean_rt::init::lean_finalize_thread();
+                (a_addr, b_addr)
+            }));
+        }
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+
+    // Every thread received the exact same persistent ModuleData objects (single-flight build).
+    for &(a_addr, b_addr) in &addrs[1..] {
+        assert_eq!(a_addr, addrs[0].0, "SharedDemo.A built once across threads");
+        assert_eq!(b_addr, addrs[0].1, "SharedDemo.B built once across threads");
+    }
+    assert_eq!(
+        slean_lean::env::pack_read::live_shared_memos(),
+        before_live,
+        "SharedMemo must be freed immediately once all concurrent readers release_open()"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
