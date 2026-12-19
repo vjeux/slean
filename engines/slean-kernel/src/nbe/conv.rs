@@ -545,14 +545,27 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if self.is_nat_zero(t) && self.is_nat_zero(s) {
             return Ok(self.builtins().nat.then_some(true));
         }
-        let pt = self.nat_pred(t);
-        let ps = self.nat_pred(s);
-        if let (Some(a), Some(b)) = (pt, ps)
-            && self.builtins().nat
-        {
-            return Ok(Some(self.def_eq_core(a, b)?));
+        // spec 014 FR59: both sides' predecessors only when both have one (Lean's
+        // `is_def_eq_offset` tests both first): a literal's is a value made for nothing otherwise.
+        if !(self.is_nat_offset(t) && self.is_nat_offset(s)) || !self.builtins().nat {
+            return Ok(None);
         }
-        Ok(None)
+        let (Some(a), Some(b)) = (self.nat_pred(t), self.nat_pred(s)) else {
+            return Ok(None);
+        };
+        Ok(Some(self.def_eq_core(a, b)?))
+    }
+
+    /// Whether [`Vk::nat_pred`] of `v` is a value: a literal past zero, or `Nat.succ` applied.
+    #[inline]
+    fn is_nat_offset(&self, v: V) -> bool {
+        let n = self.node(v);
+        match n.tag {
+            Tag::Nat => n.a != 0 || n.b != 0,
+            Tag::NatBig => true,
+            Tag::App => n.c == 1 && V(n.a) == self.w.nat_succ,
+            _ => false,
+        }
     }
 
     /// Lean's `try_unfold_proj_app`: an applied projection reduced with its structure in `whnf`,
@@ -1405,6 +1418,27 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 mod tests {
     use super::super::{EnvId, Sub, Vk};
     use slean_term::{BinderInfo, LevelId, NameId, TermsMut};
+
+    /// spec 014 FR59: a value has a predecessor for the offset comparison only when it is a
+    /// literal past zero or `Nat.succ` applied to one argument, and comparing one that has with
+    /// one that has not makes no value (a literal's predecessor was made for nothing).
+    #[test]
+    fn only_offsets_have_predecessors_and_a_comparison_with_another_makes_no_value() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let (zero, five) = (w.mk_nat_small(0), w.mk_nat_small(5));
+        let succ = w.mk_app(w.w.nat_succ, five);
+        let sort = w.w.sort0;
+        assert!(w.is_nat_offset(five));
+        assert!(w.is_nat_offset(succ));
+        assert!(!w.is_nat_offset(zero));
+        assert!(!w.is_nat_offset(sort));
+        let made = w.vals.len();
+        assert_eq!(w.def_eq_offset(five, sort).expect("no failure"), None);
+        assert_eq!(w.def_eq_offset(sort, succ).expect("no failure"), None);
+        assert_eq!(w.vals.len(), made, "no value made");
+    }
 
     /// spec 014 FR33: a side that reaches the very form the other side unfolded through settles
     /// the comparison, and an abbreviation's application is remembered as a regular
