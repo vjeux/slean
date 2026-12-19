@@ -79,7 +79,7 @@ fn infer_app_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, args: &[Expr
 /// `e.instantiateBetaRevRange start stop args`: the loose bound variables of `e` instantiated
 /// with `args[start..stop]` (`instantiateRevRange`), an application whose head becomes one of
 /// them beta-reduced (`betaRev`).
-fn instantiate_beta_rev_range<C: ArenaCtx>(
+pub(crate) fn instantiate_beta_rev_range<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     start: usize,
