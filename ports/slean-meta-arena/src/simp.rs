@@ -65,6 +65,8 @@ pub struct SimpConfig {
     pub zeta_unused: bool,
     /// `zetaHave`
     pub zeta_have: bool,
+    /// `letToHave`
+    pub let_to_have: bool,
     /// `congrConsts`
     pub congr_consts: bool,
     /// `instances`
@@ -119,6 +121,7 @@ pub struct SimpThm {
 mod aclt;
 mod congr_core;
 mod contextual;
+mod have_telescope;
 pub mod simproc;
 
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
@@ -1667,9 +1670,25 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         ExprView::Proj(..) => simp_proj(chk, s, e),
         ExprView::Lam(..) => simp_lambda(chk, s, e),
         ExprView::Pi(..) => simp_forall(chk, s, e),
-        ExprView::Let(..) => decline("simp: let"),
+        ExprView::Let(..) => simp_let(chk, s, e),
         ExprView::BVar(_) => decline("simp: loose bound variable"),
     }
+}
+
+/// `simpLet e` (`reduceStep` left the `let`, so `zeta` or `zetaHave` is off): a `have` telescope
+/// simplified at once (`simpHaveTelescope`); a dependent `let` only `dsimp`ed (`letToHave` first
+/// under `cfg.letToHave`: declines).
+fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    let ExprView::Let(_, _, _, _, nondep) = chk.st.expr_view(e) else {
+        unreachable!("a let")
+    };
+    if nondep {
+        return have_telescope::simp_have_telescope(chk, s, e);
+    }
+    if s.cfg.let_to_have {
+        return decline("simp: letToHave");
+    }
+    Ok(Res::of(dsimp(chk, s, e)?))
 }
 
 /// `simpProj e`: `reduceProj?`; else, when the projection's type is free of the structure

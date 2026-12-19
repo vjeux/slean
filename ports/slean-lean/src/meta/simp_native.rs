@@ -1041,6 +1041,7 @@ fn simp_config(c: &lean_types::init::meta_types::SimpConfig) -> SimpConfig {
         implicit_def_eq_proofs: c.implicit_def_eq_proofs(),
         zeta_unused: c.zeta_unused(),
         zeta_have: c.zeta_have(),
+        let_to_have: c.let_to_have(),
         congr_consts: c.congr_consts(),
         instances: c.instances(),
     }
