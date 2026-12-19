@@ -3,7 +3,8 @@
 //! declaration), and a constant may hold its session's `[init]` values (FR5), so the value it reads
 //! is the calling session's, which the interpreter computes the first time that session reads it;
 //! the environment a session records for compiled code's calls back into the interpreter on its
-//! other threads is the environment's shared copy.
+//! other threads is the environment's shared copy, and a session that recorded none calls back
+//! with the one a session recorded last.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -262,4 +263,49 @@ fn a_sessions_recorded_environment_is_its_shared_copy() {
         SHARED_COPIES.load(Ordering::Relaxed) > made,
         "the recorded environment is the shared copy"
     );
+}
+
+/// spec 044 FR27: compiled code that a session which recorded no environment runs, once the
+/// environment the code was compiled in is gone (an ended session's), reads its constants with the
+/// environment a session recorded last, instead of failing ("compiled code called the interpreter
+/// after its session ended", which aborted an in-process lake build): its value is still the
+/// running session's.
+#[test]
+fn compiled_code_runs_in_a_session_that_recorded_no_environment() {
+    setup();
+    let env = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    // The environment the code calls back with, gone once compiled (the handle only refers to it).
+    let compiling: Arc<SharedEnv> = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    let f = Name::from_dotted("Test.f");
+    let _ = intern(&f);
+    let mut jit = Jit::new(env.clone(), compiling).expect("a JIT");
+    let compiled = jit
+        .compile_unregistered(std::slice::from_ref(&f))
+        .expect("Test.f compiled");
+    let addr = compiled
+        .iter()
+        .find(|(n, _)| *n == f)
+        .map(|&(_, a)| a)
+        .expect("Test.f's address");
+    // Another session records an environment, at top level.
+    bind(3);
+    let other: Arc<dyn Env> = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    slean_ir::interp::with_interpreter(other, None, |_| ());
+    // A session that recorded none runs the code.
+    bind(9);
+    // SAFETY: as in `compiled_code_reads_each_sessions_constants`.
+    let f: extern "C" fn(Obj) -> Obj = unsafe { std::mem::transmute(addr) };
+    let v = abi::lean_unbox(f(abi::lean_box(0)));
+    bind(0);
+    assert_eq!(v, 90, "session 9's own value");
+    drop(jit);
 }

@@ -568,13 +568,15 @@ mod rt {
     }
 
     /// The environment compiled code with handle `h` calls back into the interpreter with, when
-    /// no interpreter is active on the thread: the bound session's, else the compiling one's.
+    /// no interpreter is active on the thread: the bound session's, else the compiling one's, else
+    /// (both gone, or the bound session recorded none) the one a session recorded last.
     unsafe fn env(h: *const Handle) -> Arc<SharedEnv> {
         // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
         match unsafe { &(*h).env } {
             HandleEnv::Held(env) => env.clone(),
             HandleEnv::Referenced(weak) => interp::session_env()
                 .or_else(|| weak.upgrade())
+                .or_else(interp::any_session_env)
                 .unwrap_or_else(|| {
                     interp::throw("compiled code called the interpreter after its session ended")
                 }),

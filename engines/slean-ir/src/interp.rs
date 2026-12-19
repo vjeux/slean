@@ -876,8 +876,25 @@ fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     // must be atomic, or two threads updating one at once lose updates and free it early (spec 003
     // FR21: only a `SharedEnv` goes in the map).
     if let Some(shared) = env.shared() {
+        *last_session_env().write().unwrap() = Some(shared.clone());
         session_envs().write().unwrap().insert(s, shared);
     }
+}
+
+/// spec 044 FR27: the environment a session recorded last ([`note_session_env`]), kept past the
+/// end of that session: for compiled code run by a session that recorded none (none of its code
+/// entered the interpreter at top level, its initializers all native) once the environment the
+/// code was compiled in is gone. The constants such code reads and the functions it calls back are
+/// the compiled code's own callees, declarations every recorded environment's imports hold; the
+/// values of `[init]` declarations stay the running session's (keyed by session, not environment).
+fn last_session_env() -> &'static RwLock<Option<Arc<SharedEnv>>> {
+    static C: RwLock<Option<Arc<SharedEnv>>> = RwLock::new(None);
+    &C
+}
+
+/// The environment a session recorded last ([`last_session_env`]), if any session recorded one.
+pub fn any_session_env() -> Option<Arc<SharedEnv>> {
+    last_session_env().read().unwrap().clone()
 }
 
 /// spec 044 OQ1: the values of constants compiled code read in a process running sessions, by
