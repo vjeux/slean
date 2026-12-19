@@ -73,6 +73,14 @@ impl Owned {
         Owned(unsafe { lean_alloc_external(T::class(), data) })
     }
 
+    /// The owned reference `o`.
+    ///
+    /// # Safety
+    /// `o` is a scalar or a live object of which the caller gives up one reference.
+    pub unsafe fn from_raw(o: *mut lean_object) -> Owned {
+        Owned(o)
+    }
+
     /// The object, borrowed for as long as this reference lives.
     pub fn borrow(&self) -> Borrowed<'_> {
         Borrowed(self.0, PhantomData)
@@ -291,6 +299,37 @@ impl<'a> Borrowed<'a> {
     /// A `Nat` small enough to be a scalar (`None` for a big one).
     pub fn small_nat(self) -> Option<usize> {
         lean_is_scalar(self.0).then(|| lean_unbox(self.0))
+    }
+
+    /// The data pointer of an external object of `class` (what its constructor stored), or `None`
+    /// for any other object.
+    pub fn external_data(self, class: *mut lean_external_class) -> Option<*mut c_void> {
+        if lean_is_scalar(self.0) {
+            return None;
+        }
+        // SAFETY: a live heap object (the frame's contract) whose header and, for an external
+        // object, class pointer and data pointer read.
+        unsafe {
+            if lean_ptr_tag(self.0) != LeanExternal as u8 {
+                return None;
+            }
+            let e = lean_to_external(self.0);
+            ((*e).m_class == class).then(|| (*e).m_data)
+        }
+    }
+
+    /// The bytes of a `ByteArray`, or `None` for any other object.
+    pub fn byte_array_bytes(self) -> Option<&'a [u8]> {
+        if lean_is_scalar(self.0) {
+            return None;
+        }
+        // SAFETY: a live heap object (the frame's contract) whose header read; a scalar array of
+        // one-byte elements holds its size's bytes, alive while borrowed.
+        unsafe {
+            (lean_ptr_tag(self.0) == LeanScalarArray && lean_sarray_elem_size(self.0) == 1).then(
+                || core::slice::from_raw_parts(lean_sarray_cptr(self.0), lean_sarray_size(self.0)),
+            )
+        }
     }
 
     /// A `Nat` as a `UInt64` (`Nat.toUInt64`: modulo 2^64).
