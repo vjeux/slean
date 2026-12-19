@@ -74,9 +74,24 @@ pub struct SimpConfig {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ThmRef(pub u32);
 
-/// An `Origin`, by the host's handle (erased sets and `usedTheorems` are keyed by it).
+/// An `Origin`, by the host's handle (erased sets and `usedTheorems` are keyed by it), or with
+/// [`LOCAL_ORIGIN`] set the engine's: a local hypothesis `simp +contextual` added (`.fvar x`,
+/// [`Simp::local_origin_name`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct OriginRef(pub u32);
+
+/// The bit of an [`OriginRef`] the engine made: a local hypothesis's `.fvar` origin.
+pub const LOCAL_ORIGIN: u32 = 1 << 31;
+
+/// A candidate of a discrimination tree: the host's theorem, or a local hypothesis's theorem the
+/// engine added (its index among [`Simp`]'s).
+#[derive(Clone, Copy, Debug)]
+pub enum SimpCand {
+    /// The host's theorem.
+    Thm(ThmRef),
+    /// The engine's local hypothesis theorem.
+    Local(u32),
+}
 
 /// What the engine reads of a `SimpTheorem`.
 #[derive(Clone, Debug)]
@@ -95,9 +110,12 @@ pub struct SimpThm {
     pub backward_rfl: bool,
     /// `origin`
     pub origin: OriginRef,
+    /// A local hypothesis's theorem: its `proof` (`thm` is then the engine's index).
+    pub proof: Option<ExprId>,
 }
 
 mod aclt;
+mod contextual;
 pub mod simproc;
 
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
@@ -110,13 +128,16 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
 
     /// `getMatchWithExtra` on tree `i`'s `post` (or `pre`) discrimination tree, at the simp
-    /// index configuration: each candidate and its number of extra arguments, in Lean's order.
+    /// index configuration, with `overlay`'s paths inserted into it (the local hypotheses
+    /// `simp +contextual` added): each candidate and its number of extra arguments, in Lean's
+    /// order.
     fn simp_candidates(
         chk: &mut Checker<'_, Self>,
         i: usize,
         post: bool,
         e: ExprId,
-    ) -> R<Vec<(ThmRef, u32)>>;
+        overlay: Option<&crate::discr::Overlay>,
+    ) -> R<Vec<(SimpCand, u32)>>;
 
     /// A candidate's data.
     fn simp_thm(chk: &mut Checker<'_, Self>, t: ThmRef) -> R<SimpThm>;
@@ -258,6 +279,16 @@ pub struct Simp {
     dsimp_cache: FxHashMap<ExprId, ExprId>,
     /// The caches the running `dsimp`s work on (`withInDSimpWithCache`), the innermost last.
     dsimp_work: Vec<FxHashMap<ExprId, ExprId>>,
+    /// The theorems of the local hypotheses `simp +contextual` added (`withNewLemmas`) and their
+    /// keys, in the order they were added; those of the binders the engine is under.
+    local_thms: Vec<(Vec<crate::discr::Key>, SimpThm)>,
+    /// Those theorems' paths in the first tree's `post` side.
+    overlay: crate::discr::Overlay,
+    /// The index of each local origin's variable's name in Meta's generator (none for a variable
+    /// that takes none).
+    local_origins: Vec<Option<u64>>,
+    /// The index of the name of each variable the engine opened for a binder, in Meta's generator.
+    fvar_ngen: FxHashMap<ExprId, u64>,
     /// [`eqv_key`]'s answers.
     eqv_keys: FxHashMap<ExprId, ExprId>,
     /// The methods' discharger is `dischargeDefault?` (another one is never run natively).
@@ -275,6 +306,13 @@ pub struct Simp {
 }
 
 impl Simp {
+    /// The index in Meta's name generator of the name of the variable whose theorem has the local
+    /// origin `o` (`.fvar x`), when it has one.
+    pub fn local_origin_name(&self, o: OriginRef) -> Option<u64> {
+        let k = (o.0 & !LOCAL_ORIGIN) as usize;
+        self.local_origins.get(k).copied().flatten()
+    }
+
     /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`.
     pub fn dsimp_cached(&self) -> Vec<(ExprId, ExprId)> {
         self.dsimp_cache.iter().map(|(&k, &v)| (k, v)).collect()
@@ -291,6 +329,10 @@ impl Simp {
             num_steps,
             dsimp_cache: FxHashMap::default(),
             dsimp_work: Vec::new(),
+            local_thms: Vec::new(),
+            overlay: crate::discr::Overlay::default(),
+            local_origins: Vec::new(),
+            fvar_ngen: FxHashMap::default(),
             eqv_keys: FxHashMap::default(),
             default_discharge: true,
             well_behaved_discharge: true,
@@ -304,9 +346,6 @@ impl Simp {
     /// Whether the configuration is one the engine models.
     pub fn supported(&self) -> Result<(), &'static str> {
         let c = &self.cfg;
-        if c.contextual {
-            return Err("simp: contextual");
-        }
         if c.decide {
             return Err("simp: decide");
         }
@@ -534,15 +573,11 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         let mut t = e;
         while let ExprView::Lam(n, d, b, bi) = chk.st.expr_view(t) {
             let d = dsimp(chk, s, d)?;
-            chk.ctx.mctx_mut().skip_name();
-            let x = chk.mk_local_decl(n, d, bi);
-            let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-            chk.ctx.mctx_mut().open_locals.push(c);
-            crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+            let x = open_binder(chk, s, n, d, bi)?;
             xs.push(x);
             t = chk.instantiate_body(b, x);
         }
-        let r = with_new_lemmas(chk, s, |chk, s| simp(chk, s, t))?;
+        let r = with_new_lemmas(chk, s, &xs, |chk, s| simp(chk, s, t))?;
         add_lambdas(chk, r, &xs)
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
@@ -566,12 +601,8 @@ fn simp_forall_prop_domain<C: SimpHost>(
     let q1 = chk.st.mk_lam(n, p1, b, bi);
     let open = chk.ctx.mctx().open_locals.len();
     let r = (|| {
-        chk.ctx.mctx_mut().skip_name();
-        let a = chk.mk_local_decl(n, p2, bi);
-        let c = crate::assign::lctx_code(chk, a).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[a], 0, None)?;
-        with_new_lemmas(chk, s, |chk, s| {
+        let a = open_binder(chk, s, n, p2, bi)?;
+        with_new_lemmas(chk, s, &[a], |chk, s| {
             let prop = chk.st.mk_sort(LevelId::ZERO);
             let bv0 = chk.st.mk_bvar(0);
             let xn = name(chk, "x");
@@ -615,8 +646,11 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
     };
     // `e.isArrow`: the body has no loose bound variable.
     if chk.st.expr(b).loose_bvar_range() == 0 {
-        // `simpArrow e`: `contextual` is off, so `mkImpCongr e (← simp p) (← simp q)`.
+        // `simpArrow e`
         let rp = simp(chk, s, d)?;
+        if s.cfg.contextual && crate::infer::is_prop(chk, d)? && crate::infer::is_prop(chk, b)? {
+            return simp_arrow_contextual(chk, s, e, rp);
+        }
         let rq = simp(chk, s, b)?;
         return mk_imp_congr(chk, e, rp, rq);
     }
@@ -633,12 +667,8 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
     // `withLocalDecl n bi domain fun x => withNewLemmas #[x] do …`
     let open = chk.ctx.mctx().open_locals.len();
     let r = (|| {
-        chk.ctx.mctx_mut().skip_name();
-        let x = chk.mk_local_decl(n, d, bi);
-        let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
-        with_new_lemmas(chk, s, |chk, s| {
+        let x = open_binder(chk, s, n, d, bi)?;
+        with_new_lemmas(chk, s, &[x], |chk, s| {
             let body = chk.instantiate_body(b, x);
             let rb = simp(chk, s, body)?;
             let e_new = crate::synth::mk_forall_fvars(chk, &[x], rb.expr)?;
@@ -655,6 +685,58 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
                     })
                 }
             }
+        })
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
+/// `simpArrow e` under `contextual` with propositions `p → q`: `q` simplified with a hypothesis
+/// `h : p'` (`p`'s result; `withLocalDeclD`, `withNewLemmas #[h]`), the proof by
+/// `implies_dep_congr_ctx` when the result mentions `h`, `implies_congr_ctx` otherwise (`mkAppM`
+/// at default transparency).
+fn simp_arrow_contextual<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    rp: Res,
+) -> R<Res> {
+    let ExprView::Pi(n, _, q, bi) = chk.st.expr_view(e) else {
+        unreachable!("an arrow")
+    };
+    let open = chk.ctx.mctx().open_locals.len();
+    let r = (|| {
+        let h = open_binder(chk, s, n, rp.expr, slean_term::BinderInfo::Default)?;
+        with_new_lemmas(chk, s, &[h], |chk, s| {
+            let rq = simp(chk, s, q)?;
+            let Some(hq) = rq.proof else {
+                return mk_imp_congr(chk, e, rp, rq);
+            };
+            let hq = crate::synth::mk_lambda_fvars(chk, &[h], hq, false)?;
+            let hp = get_proof(chk, rp)?;
+            let mut cfg = chk.ctx.config();
+            cfg.transparency = Transparency::Default;
+            if contextual::contains_fvar(chk, rq.expr, h) {
+                let expr = crate::synth::mk_forall_fvars(chk, &[h], rq.expr)?;
+                let p = with_cfg(chk, cfg, |chk| {
+                    mk_app_m(chk, "implies_dep_congr_ctx", &[hp, hq])
+                })?;
+                return Ok(Res {
+                    expr,
+                    proof: Some(p),
+                    cache: true,
+                });
+            }
+            // `e.updateForallE! rp.expr rq.expr`
+            let expr = chk.st.mk_pi(n, rp.expr, rq.expr, bi);
+            let p = with_cfg(chk, cfg, |chk| {
+                mk_app_m(chk, "implies_congr_ctx", &[hp, hq])
+            })?;
+            Ok(Res {
+                expr,
+                proof: Some(p),
+                cache: true,
+            })
         })
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
@@ -694,8 +776,27 @@ fn get_proof<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res) -> R<ExprId> {
 fn with_new_lemmas<C: SimpHost, T>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
+    xs: &[ExprId],
     f: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
 ) -> R<T> {
+    if s.cfg.contextual {
+        // `withFreshCache`, each proof among `xs` added as a theorem (`addTheorem (.fvar x) x`),
+        // `withSimpTheorems`.
+        let cache = std::mem::take(&mut s.cache);
+        let order = std::mem::take(&mut s.cache_order);
+        let saved = s.local_thms.len();
+        let r = add_local_theorems(chk, s, xs).and_then(|()| f(chk, s));
+        if s.local_thms.len() != saved {
+            s.local_thms.truncate(saved);
+            s.overlay = crate::discr::Overlay::default();
+            for (k, (keys, _)) in s.local_thms.iter().enumerate() {
+                s.overlay.insert(keys, k as u32);
+            }
+        }
+        s.cache = cache;
+        s.cache_order = order;
+        return r;
+    }
     if s.well_behaved_discharge {
         return f(chk, s);
     }
@@ -705,6 +806,38 @@ fn with_new_lemmas<C: SimpHost, T>(
     s.cache = cache;
     s.cache_order = order;
     r
+}
+
+/// `withNewLemmas`' theorems: each of `xs` that is a proof (`isProof`).
+fn add_local_theorems<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, xs: &[ExprId]) -> R<()> {
+    for &x in xs {
+        if is_proof(chk, x)? {
+            contextual::add_theorems(chk, s, x)?;
+        }
+    }
+    Ok(())
+}
+
+/// `withLocalDecl n bi d`'s variable (`mkFreshFVarId`; `withNewFVar`'s `isClass?`), in the local
+/// context of the metavariables made under it; its name's index in Meta's generator noted (a
+/// local hypothesis's origin).
+fn open_binder<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    n: NameId,
+    d: ExprId,
+    bi: slean_term::BinderInfo,
+) -> R<ExprId> {
+    let idx = chk.ctx.mctx().next_name_idx();
+    chk.ctx.mctx_mut().skip_name();
+    let x = chk.mk_local_decl(n, d, bi);
+    let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+    chk.ctx.mctx_mut().open_locals.push(c);
+    crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+    if let Some(i) = idx {
+        s.fvar_ngen.insert(x, i);
+    }
+    Ok(x)
 }
 
 /// `Result.addLambdas r xs` (Types.lean): `mkLambdaFVars xs r.expr`, and the proof through
@@ -1572,7 +1705,7 @@ fn process_congr_hypothesis<C: SimpHost>(
             let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
             chk.ctx.mctx_mut().open_locals.push(c);
         }
-        with_new_lemmas(chk, s, |chk, s| {
+        with_new_lemmas(chk, s, xs, |chk, s| {
             let ExprView::App(bf, rhs) = chk.st.expr_view(body) else {
                 return decline("simp: a congruence hypothesis that is not a relation");
             };
@@ -2488,13 +2621,21 @@ fn rewrite<C: SimpHost>(
     rfl_only: bool,
 ) -> R<Option<Res>> {
     let index_cfg = s.index_cfg;
-    let candidates = with_cfg(chk, index_cfg, |chk| C::simp_candidates(chk, i, post, e))?;
+    // `withNewLemmas` added the local hypotheses' theorems to the first tree's `post` side.
+    let overlay = (i == 0 && post && !s.overlay.is_empty()).then(|| s.overlay.clone());
+    let candidates = with_cfg(chk, index_cfg, |chk| {
+        C::simp_candidates(chk, i, post, e, overlay.as_ref())
+    })?;
     if candidates.is_empty() {
         return Ok(None);
     }
     let mut cands: Vec<(SimpThm, u32)> = Vec::with_capacity(candidates.len());
     for (t, k) in candidates {
-        cands.push((C::simp_thm(chk, t)?, k));
+        let thm = match t {
+            SimpCand::Thm(t) => C::simp_thm(chk, t)?,
+            SimpCand::Local(j) => s.local_thms[j as usize].1.clone(),
+        };
+        cands.push((thm, k));
     }
     // `insertionSort fun e₁ e₂ => e₁.1.priority > e₂.1.priority` (stable).
     for j in 1..cands.len() {
@@ -2506,7 +2647,8 @@ fn rewrite<C: SimpHost>(
     }
     for (thm, extra) in cands {
         C::simp_check_system(chk)?;
-        if C::simp_erased(chk, i, thm.origin) {
+        // A local hypothesis's origin is a new variable, in no erased set.
+        if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;
         }
         // `rflOnly`: only `rfl` theorems (and `[backward_defeq]` ones under `useBackward`).
@@ -2522,6 +2664,10 @@ fn rewrite<C: SimpHost>(
 
 /// `SimpTheorem.getValue`
 fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> {
+    // A local hypothesis's theorem: no universe parameters.
+    if let Some(p) = thm.proof {
+        return Ok(p);
+    }
     let proof = C::simp_thm_proof(chk, thm.thm)?;
     if let ExprView::Const(c, ls) = chk.st.expr_view(proof)
         && thm.level_params.is_empty()

@@ -1107,6 +1107,12 @@ impl MCtx {
         }
     }
 
+    /// The index of the name [`MCtx::skip_name`] takes next (Meta's name is the generator's
+    /// prefix with it), none when names are not taken (`silent`).
+    pub fn next_name_idx(&self) -> Option<u64> {
+        (self.silent == 0).then_some(self.ngen.idx)
+    }
+
     /// The name `mkFreshFVarId` takes from the generator for a free variable the checker numbers
     /// itself: the names after it are Meta's.
     pub fn skip_name(&mut self) {

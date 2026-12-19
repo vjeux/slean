@@ -11,7 +11,7 @@ use lean_types::lean::meta::tactic::simp::types::{
     Context as SimpContext, Methods, Result as SimpResult, SimprocEntry, Simprocs,
 };
 use slean_meta_arena::discr::{Key, TrieSource, TrieView};
-use slean_meta_arena::simp::{OriginRef, SimpConfig, SimpHost, SimpThm, ThmRef};
+use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm, ThmRef};
 
 /// Whether Meta's simp answers and the native engine's result is compared with it.
 pub(crate) fn shadow_enabled() -> bool {
@@ -154,8 +154,8 @@ impl TrieSource<MetaCtx> for LeanTree<'_> {
         }
         let d = <DiscrTree<Obj> as Value>::cast_ref(&self.d);
         let r = synth_shadow::encode_key(chk, k).and_then(|ok| {
-            use slean_rt::containers::PersistentHashMapExt as _;
             use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
+            use slean_rt::containers::PersistentHashMapExt as _;
             d.root().find(&ok).map(|c| c.as_obj().clone())
         });
         self.memo.roots.insert(k.clone(), r.clone());
@@ -163,8 +163,8 @@ impl TrieSource<MetaCtx> for LeanTree<'_> {
     }
 
     fn root_all(&mut self, chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> Vec<(Key, Obj)> {
-        use slean_rt::containers::PersistentHashMapExt as _;
         use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
+        use slean_rt::containers::PersistentHashMapExt as _;
         let d = <DiscrTree<Obj> as Value>::cast_ref(&self.d);
         let mut entries: Vec<(lean_types::lean::meta::discr_tree::types::Key, Obj)> = Vec::new();
         d.root()
@@ -220,13 +220,13 @@ fn seed<'c>(chk: &'c mut slean_kernel::Checker<'_, MetaCtx>) -> &'c mut SimpSeed
     chk.ctx.simp.as_mut().expect("a simp question's seed")
 }
 
-/// Runs `getMatchWithExtra` on `d` (tree `key` of the seed's memos).
-fn match_with_extra(
+/// Runs `f` on the tree `d` (tree `key` of the seed's memos).
+fn with_tree<T>(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     key: (usize, bool),
     d: Obj,
-    e: ExprId,
-) -> slean_kernel::R<Vec<(Obj, u32)>> {
+    f: impl FnOnce(&mut slean_kernel::Checker<'_, MetaCtx>, &mut LeanTree<'_>) -> T,
+) -> T {
     let mut memo = seed(chk).memos.remove(&key).unwrap_or_default();
     let r = {
         let mut t = LeanTree {
@@ -234,7 +234,7 @@ fn match_with_extra(
             memo: &mut memo,
             unknown_fvars: 0,
         };
-        slean_meta_arena::discr::get_match_with_extra(chk, &mut t, e)
+        f(chk, &mut t)
     };
     seed(chk).memos.insert(key, memo);
     r
@@ -383,20 +383,35 @@ impl SimpHost for MetaCtx {
         i: usize,
         post: bool,
         e: ExprId,
-    ) -> slean_kernel::R<Vec<(ThmRef, u32)>> {
+        overlay: Option<&slean_meta_arena::discr::Overlay>,
+    ) -> slean_kernel::R<Vec<(SimpCand, u32)>> {
+        use slean_meta_arena::discr::MergedValue;
         let t = seed(chk).trees[i].clone();
         let d = if post { t.post() } else { t.pre() };
-        let cands = match_with_extra(chk, (i, post), d.as_obj().clone(), e)?;
+        let cands = with_tree(chk, (i, post), d.as_obj().clone(), |chk, t| match overlay {
+            Some(overlay) => {
+                let mut m = slean_meta_arena::discr::Merged { base: t, overlay };
+                slean_meta_arena::discr::get_match_with_extra(chk, &mut m, e)
+            }
+            None => slean_meta_arena::discr::get_match_with_extra(chk, t, e).map(|cs| {
+                cs.into_iter()
+                    .map(|(v, k)| (MergedValue::Base(v), k))
+                    .collect()
+            }),
+        })?;
         let s = seed(chk);
         Ok(cands
             .into_iter()
-            .map(|(o, k)| {
-                let n = s.thms.len() as u32;
-                let id = *s.thm_index.entry(o.addr()).or_insert_with(|| {
-                    s.thms.push(<SimpTheorem as Value>::from_obj(o.clone()));
-                    n
-                });
-                (ThmRef(id), k)
+            .map(|(v, k)| match v {
+                MergedValue::Base(o) => {
+                    let n = s.thms.len() as u32;
+                    let id = *s.thm_index.entry(o.addr()).or_insert_with(|| {
+                        s.thms.push(<SimpTheorem as Value>::from_obj(o.clone()));
+                        n
+                    });
+                    (SimpCand::Thm(ThmRef(id)), k)
+                }
+                MergedValue::Overlay(j) => (SimpCand::Local(j), k),
             })
             .collect())
     }
@@ -420,6 +435,7 @@ impl SimpHost for MetaCtx {
             rfl: thm.rfl(),
             backward_rfl: thm.backward_rfl(),
             origin: OriginRef(origin),
+            proof: None,
         };
         seed(chk).thm_data.insert(t.0, d.clone());
         Ok(d)
@@ -565,7 +581,9 @@ impl SimpHost for MetaCtx {
             return Ok(Vec::new());
         };
         let d = if pre { s.pre() } else { s.post() };
-        let cands = match_with_extra(chk, (1_000_000 + j, !pre), d.as_obj().clone(), e)?;
+        let cands = with_tree(chk, (1_000_000 + j, !pre), d.as_obj().clone(), |chk, t| {
+            slean_meta_arena::discr::get_match_with_extra(chk, t, e)
+        })?;
         use slean_rt::containers::PersistentHashSetExt as _;
         let erased =
             lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Name>::cast_ref(
@@ -900,8 +918,8 @@ pub(crate) fn apply(
         crate::simp::types::record_simp_theorem(sm, o)?;
     }
     sm.modify_simp_state(|st| {
-        use slean_rt::containers::smap::SMapExt as _;
         use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+        use slean_rt::containers::smap::SMapExt as _;
         let mut c =
             <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache())
                 .clone();
@@ -1462,11 +1480,24 @@ fn promoted(
         dsimp.push((ke, ve));
     }
     let used = {
-        let seed = seed(chk);
-        seed.used
-            .iter()
-            .map(|o| seed.origins[o.0 as usize].clone())
-            .collect()
+        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+        // A local hypothesis's theorem (`simp +contextual`): `.fvar x` with the name Meta's
+        // `mkFreshFVarId` gives `x`, the generator's prefix and index.
+        let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
+        let refs = seed(chk).used.clone();
+        let mut used = Vec::with_capacity(refs.len());
+        for o in refs {
+            if o.0 & slean_meta_arena::simp::LOCAL_ORIGIN != 0 {
+                let Some(idx) = s.local_origin_name(o) else {
+                    return Err("promotion: a local hypothesis's theorem of an unnamed variable");
+                };
+                let n = Name::num(prefix.clone(), lean_obj::Nat::from_u64(idx));
+                used.push(Origin::fvar(lean_types::lean::expr::FVarId::mk(n)));
+            } else {
+                used.push(seed(chk).origins[o.0 as usize].clone());
+            }
+        }
+        used
     };
     Ok(Box::new(Promoted {
         result,
