@@ -128,6 +128,9 @@ pub struct Best {
     pub sys_s: f64,
     pub max_rss_kb: u64,
     pub major_faults: u64,
+    /// spec 004 FR49: the whole tree's peak `Pss_Anon` (KiB), for watched runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pss_anon_kb: Option<u64>,
 }
 
 /// A run with more major page faults than this read the program from disk: it is not a
@@ -155,6 +158,7 @@ impl Best {
             sys_s: minf(|u| u.sys_s),
             max_rss_kb: minu(|u| u.max_rss_kb),
             major_faults: minu(|u| u.major_faults),
+            pss_anon_kb: runs.iter().filter_map(|u| u.pss_anon_kb).min(),
         })
     }
 }
@@ -332,12 +336,14 @@ pub fn measure(
     commit: &str,
     machine: Machine,
 ) -> Result<PerfReport, String> {
-    measure_sides(ctx, items, runs, commit, machine, true)
+    measure_sides(ctx, items, runs, commit, machine, true, false)
 }
 
 /// [`measure`], measuring the reference only when `reference` (`xtask perf --slean-only`: a
 /// slean-against-slean comparison, such as batch-check's instruction deltas, needs no reference
 /// runs).
+/// With `tree` (spec 004 FR49), each run is watched whole ([`process::Spec::tree`]) instead of
+/// counted with `perf stat`: its wall time, its tree's CPU time and peak `Pss_Anon`.
 pub fn measure_sides(
     ctx: &Ctx,
     items: &[(String, Item)],
@@ -345,6 +351,7 @@ pub fn measure_sides(
     commit: &str,
     machine: Machine,
     measure_reference: bool,
+    tree: bool,
 ) -> Result<PerfReport, String> {
     // The oracle decides which sides may be compared.
     let jobs: Vec<crate::pool::Job<&Item>> = items
@@ -441,7 +448,8 @@ pub fn measure_sides(
             if let Some(sl) = &ctx.slean {
                 warm_file(&sl.bin);
             }
-            spec.perf = true;
+            spec.perf = !tree;
+            spec.tree = tree;
             let o = process::run(&spec, &log)?;
             if o.exit != Exit::Code(expected) {
                 // The log's path inside the oracle's work directory: results are committed, and
@@ -730,6 +738,7 @@ mod tests {
             instructions: Some((wall * 1e9) as u64),
             cycles: None,
             load1: None,
+            pss_anon_kb: None,
         }
     }
 

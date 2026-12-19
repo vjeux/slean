@@ -66,6 +66,12 @@ struct PerfArgs {
     /// Print the table without writing perf/.
     #[arg(long)]
     no_write: bool,
+    /// spec 004 FR49: measure the default path: the fork server on (no FR48 variable), import
+    /// images as slean defaults them, each run watched whole (wall time, the tree's CPU time and
+    /// peak `Pss_Anon`, the fork server it starts included) instead of counted with `perf stat`.
+    /// Writes nothing under perf/ (its numbers are no instruction counts).
+    #[arg(long)]
+    default_path: bool,
     /// Parallel jobs for the oracle checks that come first (measurements run one at a time).
     #[arg(long, short)]
     jobs: Option<usize>,
@@ -146,12 +152,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // Timing A/B: import images off unless asked (spec 040 FR17), so no measured run saves
         // or loads an image.
         let mut env = env;
-        if !env.iter().any(|(k, _)| k == "SLEAN_IMAGES") {
+        if !a.default_path && !env.iter().any(|(k, _)| k == "SLEAN_IMAGES") {
             env.push(("SLEAN_IMAGES".to_string(), "0".to_string()));
         }
         // spec 004 FR48: a measured `lean` runs by itself: one the fork server serves (spec 042 FR4,
         // the default since 45fd0fb9) retires its client's 8 M instructions whatever the work.
-        for (k, v) in MEASURED_ENV {
+        for (k, v) in MEASURED_ENV.iter().filter(|_| !a.default_path) {
             if !env.iter().any(|(e, _)| e == k) {
                 env.push((k.to_string(), v.to_string()));
             }
@@ -219,6 +225,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         &commit,
         perf::describe_machine(a.machine_id),
         !a.slean_only,
+        a.default_path,
     )?;
     ctx.save_file_hashes()?;
     let dir = repo_root().join("perf");
@@ -231,7 +238,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         eprintln!("perf: wrote {}", out.display());
     }
     let page = page(Some(&report))?;
-    if a.no_write {
+    if a.no_write || a.default_path {
         println!("{page}");
         return Ok(());
     }

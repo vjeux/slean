@@ -6,6 +6,7 @@ mod batch_check;
 mod builtin_attrs;
 mod byname;
 mod c_scan;
+mod canary;
 mod catch_check;
 mod cdn;
 mod ci_watch;
@@ -193,6 +194,7 @@ fn main() {
         Some("oracle") => oracle::run(args),
         Some("corpus") => corpus::run(args),
         Some("perf") => perf::run(args),
+        Some("canary") => canary::run(args),
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
         Some("merge-lines") => merge_lines::run(args),

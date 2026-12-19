@@ -1307,6 +1307,7 @@ mod reuse_tests {
                 instructions,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
             log: NormalizedLog::default(),
             outputs: BTreeMap::new(),

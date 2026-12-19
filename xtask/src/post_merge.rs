@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--no-perf] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--no-perf] [--no-canary] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -16,7 +16,10 @@ pub const USAGE: &str =
       rebuilt, only the failing tests rerun) and the first failing commit is printed. Every H
       hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
       PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
-      +5% instructions or +10% peak RSS (`--no-perf` skips it). Exits 1 on new failures or
+      +5% instructions or +10% peak RSS (`--no-perf` skips it). Then the default-path canary (spec 004
+      FR49, `cargo xtask canary`: the fork server on, each run watched whole) against its last
+      cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
+      skips it). Exits 1 on new failures or
       regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -34,6 +37,9 @@ struct State {
     /// spec 004 FR6: the performance check's baseline (none before its first cycle).
     #[serde(default)]
     perf_base: Option<PerfBase>,
+    /// spec 004 FR49: the default-path canary's baseline (none before its first cycle).
+    #[serde(default)]
+    canary_base: Option<PerfBase>,
     /// spec 004 FR6, spec 036 FR5: when the other supported Lean versions were last compiled.
     #[serde(default)]
     last_versions_unix: u64,
@@ -670,6 +676,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(_) => {}
         Err(e) => println!("{e}"),
     }
+    let canary = if args.iter().any(|a| a == "--no-canary") {
+        Ok(String::new())
+    } else {
+        canary_check(
+            &root,
+            &mut state,
+            &head,
+            !args.iter().any(|a| a == "--no-bisect"),
+        )
+    };
+    match &canary {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
@@ -743,6 +764,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     image?;
     perf?;
+    canary?;
     versions?;
     version_tests?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
@@ -1271,45 +1293,64 @@ fn perf_measure(root: &Path, items: &[String]) -> Result<PerfMeasure, String> {
     Ok(perf_measure_of(&text))
 }
 
-/// spec 004 FR6: the performance check. [`PERF_ITEMS`] measured with the cycle's toolchain against
-/// the baseline (the previous cycle's measures); an item over its allowance is measured again and
-/// the best of the two counts, and what is still over is reported and bisected (each step builds
-/// the commit and measures the regressed items), then the measures become the next baseline. The
-/// first cycle only records the baseline.
-fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Result<String, String> {
-    let all: Vec<String> = PERF_ITEMS.iter().map(|s| s.to_string()).collect();
-    let mut now = perf_measure(root, &all)?;
-    let env = PERF_ENV.join(" ");
-    let Some(base) = state.perf_base.clone().filter(|b| b.env == env) else {
-        state.perf_base = Some(PerfBase {
+/// spec 004 FR6, FR49: a check of measures against the band of the last [`PERF_WINDOW`] cycles'
+/// highs: the performance check (instructions, peak RSS) and the default-path canary (wall time,
+/// the tree's peak `Pss_Anon`). An item over its allowance is measured again and the best of the
+/// two counts; what is still over is reported and bisected (each step builds the commit and
+/// measures the regressed items), then the measures become the next baseline. The first cycle
+/// only records the baseline.
+struct BandCheck<'a> {
+    /// `perf` or `canary`: the word of its lines (`perf check`, `PERF CULPRIT`).
+    name: &'static str,
+    /// What the band allows, for its line (`+5% instructions and +10% peak RSS`).
+    allows: String,
+    /// The measured runs' environment: a baseline measured otherwise is not compared with.
+    env: String,
+    items: Vec<String>,
+    measure: &'a dyn Fn(&[String]) -> Result<PerfMeasure, String>,
+    regressions: fn(&PerfMeasure, &PerfMeasure) -> Vec<String>,
+}
+
+fn band_check(
+    root: &Path,
+    slot: &mut Option<PerfBase>,
+    check: &BandCheck,
+    head: &str,
+    bisect: bool,
+) -> Result<String, String> {
+    let name = check.name;
+    let mut now = (check.measure)(&check.items)?;
+    let Some(base) = slot.clone().filter(|b| b.env == check.env) else {
+        *slot = Some(PerfBase {
             commit: head.to_string(),
             items: now.clone(),
             window: vec![now.clone()],
-            env,
+            env: check.env.clone(),
         });
         return Ok(format!(
-            "post-merge: {head}: perf baseline recorded ({} items)",
+            "post-merge: {head}: {name} baseline recorded ({} items)",
             now.len()
         ));
     };
     let band = base.band();
-    let mut regs = perf_regressions(&band, &now);
+    let mut regs = (check.regressions)(&band, &now);
     if !regs.is_empty() {
-        let again = perf_measure(root, &regressed_ids(&regs))?;
+        let again = (check.measure)(&regressed_ids(&regs))?;
         now = perf_best(&now, &again);
-        regs = perf_regressions(&band, &now);
+        regs = (check.regressions)(&band, &now);
     }
-    state.perf_base = Some(base.next(head, &now));
+    *slot = Some(base.next(head, &now));
     if regs.is_empty() {
         return Ok(format!(
-            "post-merge: {head}: perf check: {} items within +{PERF_INSTRUCTIONS_PERCENT}% instructions and +{PERF_RSS_PERCENT}% peak RSS of the last {} cycles' highs (since {})",
+            "post-merge: {head}: {name} check: {} items within {} of the last {} cycles' highs (since {})",
             now.len(),
+            check.allows,
             base.window.len().max(1),
             base.commit
         ));
     }
     let mut msg = format!(
-        "post-merge: {head}: perf regression against the last {} cycles' highs (since {}):\n  {}",
+        "post-merge: {head}: {name} regression against the last {} cycles' highs (since {}):\n  {}",
         base.window.len().max(1),
         base.commit,
         regs.join("\n  ")
@@ -1330,16 +1371,16 @@ fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Resul
             let found = first_bad(commits.len(), |i| {
                 let c = &commits[i];
                 if !build(root, c)? {
-                    println!("post-merge: perf bisect {c}: does not build on its own (skipped)");
+                    println!("post-merge: {name} bisect {c}: does not build on its own (skipped)");
                     return Ok(None);
                 }
-                let mut m = perf_measure(root, &ids)?;
-                if !perf_regressions(&band, &m).is_empty() {
-                    m = perf_best(&m, &perf_measure(root, &ids)?);
+                let mut m = (check.measure)(&ids)?;
+                if !(check.regressions)(&band, &m).is_empty() {
+                    m = perf_best(&m, &(check.measure)(&ids)?);
                 }
-                let bad = !perf_regressions(&band, &m).is_empty();
+                let bad = !(check.regressions)(&band, &m).is_empty();
                 println!(
-                    "post-merge: perf bisect {c}: {}",
+                    "post-merge: {name} bisect {c}: {}",
                     if bad { "bad" } else { "good" }
                 );
                 Ok(Some(bad))
@@ -1352,10 +1393,124 @@ fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Resul
             None
         };
         if let Some(c) = culprit {
-            msg.push_str(&format!("\npost-merge: PERF CULPRIT {c}"));
+            msg.push_str(&format!(
+                "\npost-merge: {} CULPRIT {c}",
+                name.to_uppercase()
+            ));
         }
     }
     Err(msg)
+}
+
+/// spec 004 FR6: the performance check: [`PERF_ITEMS`] measured with the cycle's toolchain
+/// (`xtask perf`, [`PERF_ENV`]) against the band of the last cycles' highs ([`band_check`]).
+fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Result<String, String> {
+    let measure = |ids: &[String]| perf_measure(root, ids);
+    let check = BandCheck {
+        name: "perf",
+        allows: format!(
+            "+{PERF_INSTRUCTIONS_PERCENT}% instructions and +{PERF_RSS_PERCENT}% peak RSS"
+        ),
+        env: PERF_ENV.join(" "),
+        items: PERF_ITEMS.iter().map(|s| s.to_string()).collect(),
+        measure: &measure,
+        regressions: perf_regressions,
+    };
+    band_check(root, &mut state.perf_base, &check, head, bisect)
+}
+
+/// The allowed growth of a canary item's wall time over its band, in percent (spec 004 FR49: the
+/// canary runs alone on the post-merge box, best of [`crate::canary::ROUNDS`]).
+pub const CANARY_WALL_PERCENT: f64 = 15.0;
+
+/// The allowed growth of a canary item's whole-tree peak `Pss_Anon` over its band, in percent.
+pub const CANARY_PSS_PERCENT: f64 = 20.0;
+
+/// The canary's measures as the band check keeps them: wall time in milliseconds and the tree's
+/// peak `Pss_Anon` in KiB.
+pub fn canary_measure_of(
+    m: &std::collections::BTreeMap<String, crate::canary::Measure>,
+) -> PerfMeasure {
+    m.iter()
+        .map(|(id, x)| {
+            (
+                id.clone(),
+                ((x.wall_s * 1000.0).round() as u64, x.pss_anon_kb),
+            )
+        })
+        .collect()
+}
+
+/// The canary items of `now` over their allowance against `base`, one line each.
+pub fn canary_regressions(base: &PerfMeasure, now: &PerfMeasure) -> Vec<String> {
+    let mut out = vec![];
+    for (id, &(w1, p1)) in now {
+        let Some(&(w0, p0)) = base.get(id) else {
+            continue;
+        };
+        let pct = |a: u64, b: u64| (b as f64 / a.max(1) as f64 - 1.0) * 100.0;
+        if w0 > 0 && w1 > 0 && pct(w0, w1) > CANARY_WALL_PERCENT {
+            out.push(format!(
+                "{id}: wall {:.2} s -> {:.2} s (+{:.1}%, over +{CANARY_WALL_PERCENT}%)",
+                w0 as f64 / 1000.0,
+                w1 as f64 / 1000.0,
+                pct(w0, w1)
+            ));
+        }
+        if p0 > 0 && p1 > 0 && pct(p0, p1) > CANARY_PSS_PERCENT {
+            out.push(format!(
+                "{id}: whole-tree Pss_Anon {} MiB -> {} MiB (+{:.1}%, over +{CANARY_PSS_PERCENT}%)",
+                p0 / 1024,
+                p1 / 1024,
+                pct(p0, p1)
+            ));
+        }
+    }
+    out
+}
+
+/// spec 004 FR49: the default-path canary ([`crate::canary`]) with the cycle's toolchain against
+/// the band of the last cycles' highs ([`band_check`]); each measurement's numbers are printed.
+/// The cycle's first measurement also holds its parity check ([`crate::canary::parity`]: a served
+/// program against its run by itself), which needs no history.
+fn canary_check(
+    root: &Path,
+    state: &mut State,
+    head: &str,
+    bisect: bool,
+) -> Result<String, String> {
+    let lean = root.join("target/slean-toolchain/bin/lean");
+    let parity: std::cell::RefCell<Option<Vec<String>>> = std::cell::RefCell::new(None);
+    let measure = |ids: &[String]| -> Result<PerfMeasure, String> {
+        let m = crate::canary::measure(&lean, ids, None)?;
+        println!("post-merge: canary measured: {}", crate::canary::line(&m));
+        parity
+            .borrow_mut()
+            .get_or_insert_with(|| crate::canary::parity(&m));
+        Ok(canary_measure_of(&m))
+    };
+    let check = BandCheck {
+        name: "canary",
+        allows: format!(
+            "+{CANARY_WALL_PERCENT}% wall time and +{CANARY_PSS_PERCENT}% whole-tree Pss_Anon"
+        ),
+        env: format!("default path, lean-bench {}", crate::canary::REV),
+        items: crate::canary::ITEMS.iter().map(|s| s.to_string()).collect(),
+        measure: &measure,
+        regressions: canary_regressions,
+    };
+    let band = band_check(root, &mut state.canary_base, &check, head, bisect);
+    let unequal = parity.take().unwrap_or_default();
+    if unequal.is_empty() {
+        return band;
+    }
+    let parity_line = format!(
+        "post-merge: {head}: canary parity: the default path costs more than a `lean` by itself: {}",
+        unequal.join("; ")
+    );
+    Err(match band {
+        Ok(line) | Err(line) => format!("{line}\n{parity_line}"),
+    })
 }
 
 /// The measures in an `xtask perf` report (`items[].slean.instructions`, `.max_rss_kb`).
@@ -1529,6 +1684,55 @@ fn image_settled(images: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR49: a canary item over +15% wall time or +20% whole-tree Pss_Anon is a
+    /// regression, named with both measures; within the allowance, a missing measure, or an
+    /// item the baseline lacks is not (positive controls). The measures are kept as milliseconds
+    /// and KiB.
+    #[test]
+    fn canary_regressions_need_fifteen_percent_wall_or_twenty_percent_pss() {
+        let m = |v: &[(&str, u64, u64)]| -> super::PerfMeasure {
+            v.iter()
+                .map(|&(id, w, p)| (id.to_string(), (w, p)))
+                .collect()
+        };
+        let base = m(&[("big-proof", 3300, 1000), ("kernel-check", 2740, 1000)]);
+        let now = m(&[
+            ("big-proof", 11400, 1000),
+            ("kernel-check", 3000, 1300),
+            ("lake-parallel", 9, 9),
+        ]);
+        let r = super::canary_regressions(&base, &now);
+        assert_eq!(r.len(), 2, "{r:?}");
+        assert!(
+            r[0].starts_with("big-proof: wall 3.30 s -> 11.40 s") && r[0].contains("+245.5%"),
+            "{r:?}"
+        );
+        assert!(
+            r[1].starts_with("kernel-check: whole-tree Pss_Anon") && r[1].contains("+30.0%"),
+            "{r:?}"
+        );
+        assert!(
+            super::canary_regressions(
+                &base,
+                &m(&[("big-proof", 3790, 1199), ("kernel-check", 0, 0)])
+            )
+            .is_empty()
+        );
+        let measured = std::collections::BTreeMap::from([(
+            "big-proof".to_string(),
+            crate::canary::Measure {
+                wall_s: 3.3004,
+                cpu_s: 12.0,
+                pss_anon_kb: 1000,
+                alone_wall_s: None,
+            },
+        )]);
+        assert_eq!(
+            super::canary_measure_of(&measured),
+            m(&[("big-proof", 3300, 1000)])
+        );
+    }
 
     /// spec 004 FR6: an item over +5% instructions or +10% peak RSS against the baseline is a
     /// regression, named with both counts; within the allowance, a missing measure, or an item

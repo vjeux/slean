@@ -2821,6 +2821,7 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
         instructions: None,
         cycles: None,
         load1: None,
+        pss_anon_kb: None,
     };
     let run = match built {
         Err(e) => match decline_marker(&e) {
@@ -3116,6 +3117,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: Some(load1),
+                pss_anon_kb: None,
             },
             produced: Some("error: The SAT solver timed out".into()),
             log: String::new(),
@@ -3141,6 +3143,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
             produced: produced.map(String::from),
             log: String::new(),
@@ -3278,6 +3281,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
             produced: Some("out".to_string()),
             log: String::new(),
@@ -3306,6 +3310,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
             produced: Some(String::new()),
             log: log.to_string(),

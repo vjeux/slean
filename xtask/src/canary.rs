@@ -1,0 +1,419 @@
+//! spec 004 FR49: the default-path canary. Three lean-bench programs run the way users run them,
+//! with the fork server on (spec 042 FR4: no `SLEAN_INTERNAL_NO_FORK_SERVER`) and the JIT, the
+//! kernel's threads and import images as slean defaults them. Each run is watched whole
+//! (slean_oracle::tree): its wall time, the CPU time of its tree (the fork server it starts and
+//! the runs that serve it included) and the tree's peak `Pss_Anon`. FR48's measurements count a
+//! `lean` that runs by itself, so they could not see what the default path does: Dec 18, a zygote
+//! that skipped the frontend's startup hooks ran every forked `lean` without parallel kernel
+//! checking (big-proof 3.3 s -> 11.4 s), and `leanchecker --fresh` went single-threaded
+//! (2.74 s -> 40.86 s), while every gate stayed green.
+
+use slean_oracle::process::{self, Exit, Spec};
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+const USAGE: &str = "\
+cargo xtask canary [--slean BIN] [--filter ID]... [--rounds N]
+  spec 004 FR49: the default-path canary: lean-bench's big-proof (`lean BigProof.lean`),
+  kernel-check (`leanchecker --fresh Mathlib.Logic.Relation`, with the oracle's Mathlib) and
+  lake-parallel (a cold `lake build` of a 40-module package), with the fork server on, each run
+  watched whole: wall time, the tree's CPU time and its peak Pss_Anon (best of N rounds,
+  default 3). BIN defaults to target/slean-toolchain/bin/lean.
+";
+
+/// The canary's programs, by lean-bench name.
+pub const ITEMS: &[&str] = &["big-proof", "kernel-check", "lake-parallel"];
+
+/// The programs the fork server serves (a file's `lean`, Lake's module runs): each round also runs
+/// them by themselves (spec 042 FR4's `SLEAN_INTERNAL_NO_FORK_SERVER=1`), for the parity check.
+pub const SERVED: &[&str] = &["big-proof", "lake-parallel"];
+
+/// spec 004 FR49: the most a served program's wall time may be over its run by itself.
+pub const PARITY: f64 = 1.15;
+
+/// lean-bench's main with its `benchmarks/` layout (Dec 18 2026).
+pub const REV: &str = "3cd70c85a6030e7a87ebf4180351b192bebe9b6b";
+
+/// Rounds per item, interleaved; each measure keeps its best (the first round of a new binary
+/// builds its import images).
+pub const ROUNDS: u32 = 3;
+
+/// The Mathlib module kernel-check replays, with its imports.
+const KERNEL_CHECK_MODULE: &str = "Mathlib.Logic.Relation";
+
+/// One item's best: wall time, the tree's CPU time (user and system), its peak `Pss_Anon`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Measure {
+    pub wall_s: f64,
+    pub cpu_s: f64,
+    pub pss_anon_kb: u64,
+    /// The best wall time of its runs by themselves, for a [`SERVED`] program.
+    pub alone_wall_s: Option<f64>,
+}
+
+impl Measure {
+    /// The best of two measures of an item: the faster run's wall and CPU time, the smaller peak.
+    pub fn best(self, other: Measure) -> Measure {
+        let (fast, _) = if other.wall_s < self.wall_s {
+            (other, self)
+        } else {
+            (self, other)
+        };
+        Measure {
+            wall_s: fast.wall_s,
+            cpu_s: fast.cpu_s,
+            pss_anon_kb: self.pss_anon_kb.min(other.pss_anon_kb),
+            alone_wall_s: match (self.alone_wall_s, other.alone_wall_s) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            },
+        }
+    }
+}
+
+/// One line of measures, `big-proof 3.30 s wall (2.90 s by itself), 12.1 s CPU (3.7x),
+/// 1.21 GiB Pss_Anon; ...`.
+pub fn line(m: &BTreeMap<String, Measure>) -> String {
+    m.iter()
+        .map(|(id, x)| {
+            format!(
+                "{id} {:.2} s wall{}, {:.1} s CPU ({:.1}x), {:.2} GiB Pss_Anon",
+                x.wall_s,
+                x.alone_wall_s
+                    .map(|a| format!(" ({a:.2} s by itself)"))
+                    .unwrap_or_default(),
+                x.cpu_s,
+                x.cpu_s / x.wall_s.max(1e-3),
+                x.pss_anon_kb as f64 / (1024.0 * 1024.0)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// spec 004 FR49: the served programs whose wall time is over [`PARITY`] times their run by
+/// themselves, one line each: the default path must not cost more than a `lean` by itself.
+pub fn parity(m: &BTreeMap<String, Measure>) -> Vec<String> {
+    m.iter()
+        .filter_map(|(id, x)| {
+            let alone = x.alone_wall_s?;
+            (x.wall_s > alone * PARITY).then(|| {
+                format!(
+                    "{id}: served {:.2} s, by itself {alone:.2} s ({:.2}x, over {PARITY}x)",
+                    x.wall_s,
+                    x.wall_s / alone.max(1e-3)
+                )
+            })
+        })
+        .collect()
+}
+
+/// The toolchain directory of a `lean` binary (`<dir>/bin/lean`).
+fn toolchain_of(lean: &Path) -> PathBuf {
+    lean.parent()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .unwrap_or_default()
+}
+
+/// The `LEAN_PATH` of a Mathlib checkout's build, after the toolchain's own library: Mathlib's
+/// and each package's `.lake/build/lib/lean`.
+fn mathlib_path(toolchain: &Path, mathlib: &Path) -> OsString {
+    let mut dirs = vec![
+        toolchain.join("lib").join("lean"),
+        mathlib.join(".lake/build/lib/lean"),
+    ];
+    let mut packages: Vec<PathBuf> = std::fs::read_dir(mathlib.join(".lake/packages"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path().join(".lake/build/lib/lean"))
+        .collect();
+    packages.sort();
+    dirs.extend(packages);
+    std::env::join_paths(dirs).unwrap_or_default()
+}
+
+/// The run of `id` in `dir` (made fresh): its program, arguments and environment, served by a
+/// fork server of its own unless `alone`; `None` for kernel-check without a built Mathlib.
+fn item_spec(
+    id: &str,
+    lean: &Path,
+    bench: &Path,
+    mathlib: &Path,
+    dir: &Path,
+    cache_home: &Path,
+    alone: bool,
+) -> Result<Option<Spec>, String> {
+    let toolchain = toolchain_of(lean);
+    let bin = toolchain.join("bin");
+    let _ = slean_oracle::fetch::remove_tree(dir);
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut spec = match id {
+        "big-proof" => {
+            slean_oracle::fetch::copy_tree(&bench.join("benchmarks/big-proof"), dir, &[])?;
+            let mut s = Spec::new(lean, dir);
+            s.args = vec!["BigProof.lean".into()];
+            s
+        }
+        "kernel-check" => {
+            let olean = mathlib.join(".lake/build/lib/lean/Mathlib/Logic/Relation.olean");
+            if !olean.is_file() {
+                return Ok(None);
+            }
+            let mut s = Spec::new(bin.join("leanchecker"), dir);
+            s.args = vec!["--fresh".into(), KERNEL_CHECK_MODULE.into()];
+            s.env
+                .push(("LEAN_PATH".into(), Some(mathlib_path(&toolchain, mathlib))));
+            s
+        }
+        "lake-parallel" => {
+            slean_oracle::fetch::copy_tree(&bench.join("benchmarks/lake-parallel"), dir, &[])?;
+            let mut s = Spec::new(bin.join("lake"), dir);
+            s.args = vec!["build".into()];
+            // A cold build: an empty artifact cache of its own (spec 031 FR105 would restore the
+            // last round's modules).
+            s.env.push((
+                "LAKE_CACHE_DIR".into(),
+                Some(dir.join(".lake-cache").into_os_string()),
+            ));
+            s
+        }
+        other => return Err(format!("canary: unknown item {other}")),
+    };
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let mut dirs = vec![bin];
+    dirs.extend(std::env::split_paths(&path));
+    spec.env.extend([
+        (
+            "PATH".into(),
+            Some(std::env::join_paths(dirs).unwrap_or_default()),
+        ),
+        // Its own caches: import images kept from run to run (warm after a binary's first
+        // round), early cut-off snapshots (spec 043) dropped before each run.
+        ("XDG_CACHE_HOME".into(), Some(cache_home.into())),
+        (
+            "SLEAN_INTERNAL_NO_FORK_SERVER".into(),
+            alone.then(|| "1".into()),
+        ),
+        ("CI".into(), None),
+    ]);
+    spec.tree = true;
+    spec.timeout = Duration::from_secs(600);
+    Ok(Some(spec))
+}
+
+/// Measures `ids` (of [`ITEMS`]) with the toolchain of `lean`: [`ROUNDS`] interleaved rounds
+/// (`rounds` when given), each run watched whole; an item whose run fails is an error.
+pub fn measure(
+    lean: &Path,
+    ids: &[String],
+    rounds: Option<u32>,
+) -> Result<BTreeMap<String, Measure>, String> {
+    let work = crate::oracle::work_dir(None);
+    let root = work.join("canary");
+    let logs = root.join("logs");
+    std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
+    let bench = work.join("src").join("lean-bench-canary");
+    slean_oracle::fetch::git_checkout(slean_oracle::corpora::lean_bench::URL, REV, &bench, &logs)?;
+    let mathlib = work.join("src").join("mathlib4");
+    let cache_home = root.join("cache-home");
+    let mut out: BTreeMap<String, Measure> = BTreeMap::new();
+    for round in 0..rounds.unwrap_or(ROUNDS) {
+        for id in ids {
+            let _ = slean_oracle::fetch::remove_tree(&cache_home.join("slean").join("incr"));
+            let dir = root.join("runs").join(id);
+            let Some(spec) = item_spec(id, lean, &bench, &mathlib, &dir, &cache_home, false)?
+            else {
+                if round == 0 {
+                    eprintln!("canary: {id}: no built Mathlib under {}", mathlib.display());
+                }
+                continue;
+            };
+            let log = logs.join(format!("{id}-{}.log", round + 1));
+            let o = process::run(&spec, &log)?;
+            if o.exit != Exit::Code(0) {
+                return Err(format!(
+                    "canary: {id} failed ({}) in round {}; log {}",
+                    o.exit,
+                    round + 1,
+                    log.display()
+                ));
+            }
+            let alone_wall_s = if SERVED.contains(&id.as_str()) {
+                let _ = slean_oracle::fetch::remove_tree(&cache_home.join("slean").join("incr"));
+                let alone = item_spec(id, lean, &bench, &mathlib, &dir, &cache_home, true)?
+                    .ok_or_else(|| format!("canary: {id}: no run by itself"))?;
+                let alog = logs.join(format!("{id}-alone-{}.log", round + 1));
+                let a = process::run(&alone, &alog)?;
+                if a.exit != Exit::Code(0) {
+                    return Err(format!(
+                        "canary: {id} by itself failed ({}) in round {}; log {}",
+                        a.exit,
+                        round + 1,
+                        alog.display()
+                    ));
+                }
+                Some(a.usage.wall_s)
+            } else {
+                None
+            };
+            let m = Measure {
+                wall_s: o.usage.wall_s,
+                cpu_s: o.usage.user_s + o.usage.sys_s,
+                pss_anon_kb: o.usage.pss_anon_kb.unwrap_or(0),
+                alone_wall_s,
+            };
+            eprintln!(
+                "canary: round {} {}",
+                round + 1,
+                line(&BTreeMap::from([(id.clone(), m)]))
+            );
+            out.entry(id.clone())
+                .and_modify(|b| *b = b.best(m))
+                .or_insert(m);
+        }
+    }
+    Ok(out)
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let mut lean = crate::util::repo_root().join("target/slean-toolchain/bin/lean");
+    let mut ids: Vec<String> = vec![];
+    let mut rounds = None;
+    let mut args = args;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--slean" => lean = args.next().ok_or("--slean needs a binary")?.into(),
+            "--filter" => ids.push(args.next().ok_or("--filter needs an item")?),
+            "--rounds" => {
+                rounds = Some(
+                    args.next()
+                        .and_then(|n| n.parse().ok())
+                        .ok_or("--rounds needs a number")?,
+                )
+            }
+            "-h" | "--help" => {
+                print!("{USAGE}");
+                return Ok(());
+            }
+            other => return Err(format!("canary: unknown argument {other}\n{USAGE}")),
+        }
+    }
+    if ids.is_empty() {
+        ids = ITEMS.iter().map(|s| s.to_string()).collect();
+    }
+    if let Some(bad) = ids.iter().find(|i| !ITEMS.contains(&i.as_str())) {
+        return Err(format!(
+            "canary: unknown item {bad} (items: {})",
+            ITEMS.join(", ")
+        ));
+    }
+    let m = measure(&lean, &ids, rounds)?;
+    println!("canary: {}", line(&m));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 004 FR49: an item's best keeps the faster run's wall and CPU time and the smaller
+    /// peak, each round's measures compared as `xtask perf` keeps a side's best.
+    #[test]
+    fn a_canary_item_keeps_its_best_round() {
+        let a = Measure {
+            wall_s: 3.4,
+            cpu_s: 12.0,
+            pss_anon_kb: 900,
+            alone_wall_s: Some(3.0),
+        };
+        let b = Measure {
+            wall_s: 3.1,
+            cpu_s: 11.0,
+            pss_anon_kb: 1000,
+            alone_wall_s: None,
+        };
+        assert_eq!(
+            a.best(b),
+            Measure {
+                wall_s: 3.1,
+                cpu_s: 11.0,
+                pss_anon_kb: 900,
+                alone_wall_s: Some(3.0)
+            }
+        );
+        assert_eq!(a.best(b), b.best(a));
+    }
+
+    /// spec 004 FR49: kernel-check reads Mathlib's build after the toolchain's own library, its
+    /// packages in a fixed order.
+    #[test]
+    fn kernel_check_reads_the_toolchains_library_first() {
+        let root = std::env::temp_dir().join(format!("slean-canary-{}", std::process::id()));
+        let m = root.join("mathlib4");
+        for p in ["batteries", "aesop"] {
+            std::fs::create_dir_all(m.join(".lake/packages").join(p)).unwrap();
+        }
+        let path = mathlib_path(Path::new("/tc"), &m);
+        let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        assert_eq!(dirs[0], Path::new("/tc/lib/lean"));
+        assert_eq!(dirs[1], m.join(".lake/build/lib/lean"));
+        assert_eq!(dirs[2], m.join(".lake/packages/aesop/.lake/build/lib/lean"));
+        assert_eq!(
+            dirs[3],
+            m.join(".lake/packages/batteries/.lake/build/lib/lean")
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 004 FR49: a served program over 1.15 times its wall time by itself fails the parity
+    /// check (Dec 18: big-proof served 10.50 s, by itself 2.85 s); within it, or a program run
+    /// by itself only, it passes (positive controls).
+    #[test]
+    fn a_served_program_costs_no_more_than_by_itself() {
+        let item = |wall_s, alone_wall_s| Measure {
+            wall_s,
+            cpu_s: 1.0,
+            pss_anon_kb: 1,
+            alone_wall_s,
+        };
+        let m = BTreeMap::from([
+            ("big-proof".to_string(), item(10.5, Some(2.85))),
+            ("kernel-check".to_string(), item(2.07, None)),
+            ("lake-parallel".to_string(), item(1.5, Some(1.32))),
+        ]);
+        let p = parity(&m);
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert!(
+            p[0].starts_with("big-proof: served 10.50 s, by itself 2.85 s (3.68x"),
+            "{p:?}"
+        );
+        assert_eq!(
+            line(&BTreeMap::from([(
+                "big-proof".to_string(),
+                item(3.3, Some(2.9))
+            )])),
+            "big-proof 3.30 s wall (2.90 s by itself), 1.0 s CPU (0.3x), 0.00 GiB Pss_Anon"
+        );
+    }
+
+    #[test]
+    fn the_canary_line_names_each_items_measures() {
+        let m = BTreeMap::from([(
+            "big-proof".to_string(),
+            Measure {
+                wall_s: 2.0,
+                cpu_s: 8.0,
+                pss_anon_kb: 1024 * 1024,
+                alone_wall_s: None,
+            },
+        )]);
+        assert_eq!(
+            line(&m),
+            "big-proof 2.00 s wall, 8.0 s CPU (4.0x), 1.00 GiB Pss_Anon"
+        );
+    }
+}
