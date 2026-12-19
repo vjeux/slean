@@ -3419,12 +3419,19 @@ pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     // of a 10,000-entry table's compilation, stock's 0.02%).
     use lean_types::lean::environment::VisibilityMapApi as _;
     let g = f.clone();
-    env.update_checked(|t| lean_types::Task::from_obj(task_map_core_e(g, t.into_obj(), 0, 1, 0)))
-        .update_base(|base| {
-            base.update_private(|private| {
-                KernelEnvironment::from_obj(Closure::cast_ref(&f).apply1(private.into_obj()))
-            })
+    // A task of the environment's own (its checked part, mapped), whose effects a rollback
+    // discards with the environment: a native `simp` run's journal does not count it (spec 027
+    // FR27).
+    env.update_checked(|t| {
+        lean_types::Task::from_obj(slean_rt::refs::spawns_unwatched(|| {
+            task_map_core_e(g, t.into_obj(), 0, 1, 0)
+        }))
+    })
+    .update_base(|base| {
+        base.update_private(|private| {
+            KernelEnvironment::from_obj(Closure::cast_ref(&f).apply1(private.into_obj()))
         })
+    })
 }
 
 /// `Kernel.resetDiag env`: the unfold counters cleared, in both kernel environments.
@@ -3958,143 +3965,153 @@ pub fn add_const_async(
     lean_types::lean::environment::AddConstAsyncResult,
     lean_types::init::system::io_error::Error,
 > {
-    use lean_types::lean::environment::{
-        AddConstAsyncResult, AddConstAsyncResultApi, AsyncConst, AsyncConstApi, AsyncConstantInfo,
-        AsyncConstantInfoApi, AsyncContextApi, VisibilityMap, VisibilityMapApi,
-    };
-    if check_may_contain {
-        if let Some(ctx) = env.async_ctx_q().get() {
-            if !async_context_may_contain(ctx, &const_name) {
-                let msg = format!(
-                    "{}{} to environment as it is restricted to the prefix {}",
-                    M_CANNOT_ADD_DECL.get().as_str(),
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        const_name.clone(),
-                        true
-                    )
-                    .as_str(),
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        ctx.decl_prefix().clone(),
-                        true
-                    )
-                    .as_str(),
-                );
-                return Err(slean_init::system::init::system::io_error::user_error(
-                    lean_obj::LString::new(&msg),
-                ));
+    // Tasks of the environment's own constants and realizations, whose effects a rollback
+    // discards with the environment, or which Lean shares across branches anyway: a native
+    // `simp` run's journal does not count them (spec 027 FR27).
+    slean_rt::refs::spawns_unwatched(move || {
+        use lean_types::lean::environment::{
+            AddConstAsyncResult, AddConstAsyncResultApi, AsyncConst, AsyncConstApi,
+            AsyncConstantInfo, AsyncConstantInfoApi, AsyncContextApi, VisibilityMap,
+            VisibilityMapApi,
+        };
+        if check_may_contain {
+            if let Some(ctx) = env.async_ctx_q().get() {
+                if !async_context_may_contain(ctx, &const_name) {
+                    let msg = format!(
+                        "{}{} to environment as it is restricted to the prefix {}",
+                        M_CANNOT_ADD_DECL.get().as_str(),
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            const_name.clone(),
+                            true
+                        )
+                        .as_str(),
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            ctx.decl_prefix().clone(),
+                            true
+                        )
+                        .as_str(),
+                    );
+                    return Err(slean_init::system::init::system::io_error::user_error(
+                        lean_obj::LString::new(&msg),
+                    ));
+                }
             }
         }
-    }
-    let kind_u8 = kind.clone() as u8;
-    let sig_promise: lean_types::init::system::promise::Promise<Obj> =
-        lean_types::externs::init::system::promise::new();
-    let const_promise: lean_types::init::system::promise::Promise<Obj> =
-        lean_types::externs::init::system::promise::new();
-    let all_promise: lean_types::init::system::promise::Promise<Obj> =
-        lean_types::externs::init::system::promise::new();
-    let checked_promise: lean_types::init::system::promise::Promise<Obj> =
-        lean_types::externs::init::system::promise::new();
-    let sig_res = lean_types::externs::init::system::promise::result_q(&sig_promise).into_obj();
-    let const_res = lean_types::externs::init::system::promise::result_q(&const_promise).into_obj();
-    let n = || const_name.clone().into_obj();
-    let sig = task_map_sync(
-        aca_lam_4_pap(n(), Obj::boxed(kind_u8 as usize)).into_obj(),
-        sig_res.clone(),
-    );
-    let info = task_map_sync(
-        aca_lam_3_pap(n(), Obj::boxed(kind_u8 as usize)).into_obj(),
-        const_res.clone(),
-    );
-    let priv_info = AsyncConstantInfo::mk(
-        const_name.clone(),
-        kind.clone(),
-        lean_types::Task::from_obj(sig.clone()),
-        lean_types::Task::from_obj(info),
-    );
-    let exts_q: LOption<lean_types::Task<LArray<Obj>>> = if report_exts {
-        LOption::some(lean_types::Task::from_obj(task_map_sync(
-            aca_lam_2_pap(env.clone().into_obj()).into_obj(),
+        let kind_u8 = kind.clone() as u8;
+        let sig_promise: lean_types::init::system::promise::Promise<Obj> =
+            lean_types::externs::init::system::promise::new();
+        let const_promise: lean_types::init::system::promise::Promise<Obj> =
+            lean_types::externs::init::system::promise::new();
+        let all_promise: lean_types::init::system::promise::Promise<Obj> =
+            lean_types::externs::init::system::promise::new();
+        let checked_promise: lean_types::init::system::promise::Promise<Obj> =
+            lean_types::externs::init::system::promise::new();
+        let sig_res = lean_types::externs::init::system::promise::result_q(&sig_promise).into_obj();
+        let const_res =
+            lean_types::externs::init::system::promise::result_q(&const_promise).into_obj();
+        let n = || const_name.clone().into_obj();
+        let sig = task_map_sync(
+            aca_lam_4_pap(n(), Obj::boxed(kind_u8 as usize)).into_obj(),
+            sig_res.clone(),
+        );
+        let info = task_map_sync(
+            aca_lam_3_pap(n(), Obj::boxed(kind_u8 as usize)).into_obj(),
             const_res.clone(),
-        )))
-    } else {
-        LOption::none()
-    };
-    let inst = || ASYNC_CONSTS_TYPE_NAME.get().clone();
-    let priv_aconsts = task_map_sync(aca_lam_6_pap(inst()).into_obj(), const_res.clone());
-    let private_const = AsyncConst::mk(
-        priv_info,
-        exts_q.clone(),
-        lean_types::Task::from_obj(priv_aconsts),
-        false,
-    );
-    let exported_const = match exported_kind_q.get() {
-        None => None,
-        Some(ek) => {
-            let ek_u8 = lean_obj::Value::as_obj(ek).unbox().unwrap_or(0) as u8;
-            let info = if kind_u8 == ConstantKind::Thm as u8 && ek_u8 == ConstantKind::Axiom as u8 {
-                task_map_sync(
-                    aca_lam_8_pap(n(), Obj::boxed(ek_u8 as usize), Obj::boxed(0)).into_obj(),
-                    sig_res.clone(),
-                )
-            } else {
-                task_map_sync(
-                    aca_lam_7_pap(n(), Obj::boxed(ek_u8 as usize)).into_obj(),
-                    const_res.clone(),
-                )
-            };
-            let pub_info = AsyncConstantInfo::mk(
-                const_name.clone(),
-                kind_of_u8(ek_u8),
-                lean_types::Task::from_obj(sig.clone()),
-                lean_types::Task::from_obj(info),
-            );
-            let pub_aconsts = task_map_sync(aca_lam_5_pap(inst()).into_obj(), const_res.clone());
-            Some(AsyncConst::mk(
-                pub_info,
-                exts_q,
-                lean_types::Task::from_obj(pub_aconsts),
-                false,
-            ))
-        }
-    };
-    let env = register_const_added(env, const_name.clone());
-    let map = env.async_consts_map().clone();
-    let private = async_consts_add(map.private().clone(), private_const);
-    let public = match exported_const {
-        Some(c) => async_consts_add(map.public().clone(), c),
-        None => map.public().clone(),
-    };
-    let checked = task_bind_core_e(
-        lean_types::externs::init::system::promise::result_q(&checked_promise).into_obj(),
-        aca_lam_0_pap(env.checked().clone().into_obj()).into_obj(),
-        0,
-        1,
-        0,
-    );
-    let all = task_bind_core_e(
-        lean_types::externs::init::system::promise::result_q(&all_promise).into_obj(),
-        aca_lam_1_pap(env.all_realizations().clone().into_obj()).into_obj(),
-        0,
-        1,
-        0,
-    );
-    let main_env = env
-        .clone()
-        .with_async_consts_map(VisibilityMap::mk(private, public))
-        .with_checked(lean_types::Task::from_obj(checked))
-        .with_all_realizations(lean_types::Task::from_obj(all));
-    let async_env = enter_async(&const_name, env);
-    Ok(AddConstAsyncResult::mk(
-        main_env,
-        async_env,
-        const_name,
-        kind,
-        exported_kind_q,
-        lean_types::init::system::promise::Promise::from_obj(sig_promise.into_obj()),
-        lean_types::init::system::promise::Promise::from_obj(const_promise.into_obj()),
-        lean_types::init::system::promise::Promise::from_obj(checked_promise.into_obj()),
-        all_promise,
-    ))
+        );
+        let priv_info = AsyncConstantInfo::mk(
+            const_name.clone(),
+            kind.clone(),
+            lean_types::Task::from_obj(sig.clone()),
+            lean_types::Task::from_obj(info),
+        );
+        let exts_q: LOption<lean_types::Task<LArray<Obj>>> = if report_exts {
+            LOption::some(lean_types::Task::from_obj(task_map_sync(
+                aca_lam_2_pap(env.clone().into_obj()).into_obj(),
+                const_res.clone(),
+            )))
+        } else {
+            LOption::none()
+        };
+        let inst = || ASYNC_CONSTS_TYPE_NAME.get().clone();
+        let priv_aconsts = task_map_sync(aca_lam_6_pap(inst()).into_obj(), const_res.clone());
+        let private_const = AsyncConst::mk(
+            priv_info,
+            exts_q.clone(),
+            lean_types::Task::from_obj(priv_aconsts),
+            false,
+        );
+        let exported_const = match exported_kind_q.get() {
+            None => None,
+            Some(ek) => {
+                let ek_u8 = lean_obj::Value::as_obj(ek).unbox().unwrap_or(0) as u8;
+                let info = if kind_u8 == ConstantKind::Thm as u8
+                    && ek_u8 == ConstantKind::Axiom as u8
+                {
+                    task_map_sync(
+                        aca_lam_8_pap(n(), Obj::boxed(ek_u8 as usize), Obj::boxed(0)).into_obj(),
+                        sig_res.clone(),
+                    )
+                } else {
+                    task_map_sync(
+                        aca_lam_7_pap(n(), Obj::boxed(ek_u8 as usize)).into_obj(),
+                        const_res.clone(),
+                    )
+                };
+                let pub_info = AsyncConstantInfo::mk(
+                    const_name.clone(),
+                    kind_of_u8(ek_u8),
+                    lean_types::Task::from_obj(sig.clone()),
+                    lean_types::Task::from_obj(info),
+                );
+                let pub_aconsts =
+                    task_map_sync(aca_lam_5_pap(inst()).into_obj(), const_res.clone());
+                Some(AsyncConst::mk(
+                    pub_info,
+                    exts_q,
+                    lean_types::Task::from_obj(pub_aconsts),
+                    false,
+                ))
+            }
+        };
+        let env = register_const_added(env, const_name.clone());
+        let map = env.async_consts_map().clone();
+        let private = async_consts_add(map.private().clone(), private_const);
+        let public = match exported_const {
+            Some(c) => async_consts_add(map.public().clone(), c),
+            None => map.public().clone(),
+        };
+        let checked = task_bind_core_e(
+            lean_types::externs::init::system::promise::result_q(&checked_promise).into_obj(),
+            aca_lam_0_pap(env.checked().clone().into_obj()).into_obj(),
+            0,
+            1,
+            0,
+        );
+        let all = task_bind_core_e(
+            lean_types::externs::init::system::promise::result_q(&all_promise).into_obj(),
+            aca_lam_1_pap(env.all_realizations().clone().into_obj()).into_obj(),
+            0,
+            1,
+            0,
+        );
+        let main_env = env
+            .clone()
+            .with_async_consts_map(VisibilityMap::mk(private, public))
+            .with_checked(lean_types::Task::from_obj(checked))
+            .with_all_realizations(lean_types::Task::from_obj(all));
+        let async_env = enter_async(&const_name, env);
+        Ok(AddConstAsyncResult::mk(
+            main_env,
+            async_env,
+            const_name,
+            kind,
+            exported_kind_q,
+            lean_types::init::system::promise::Promise::from_obj(sig_promise.into_obj()),
+            lean_types::init::system::promise::Promise::from_obj(const_promise.into_obj()),
+            lean_types::init::system::promise::Promise::from_obj(checked_promise.into_obj()),
+            all_promise,
+        ))
+    })
 }
 
 // ----- AddConstAsyncResult commits (Lean source: src/Lean/Environment.lean) -----
@@ -4169,102 +4186,108 @@ pub fn commit_const(
     info_q: LOption<ConstantInfo>,
     exported_info_q: LOption<ConstantInfo>,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    use lean_types::lean::environment::{
-        AddConstAsyncResultApi, ConstPromiseVal, ConstPromiseValApi,
-    };
-    let info = match info_q.get() {
-        Some(i) => i.clone(),
-        None => match find_q(
-            set_exporting(env.clone(), false),
-            res.const_name().clone(),
-            false,
-        )
-        .get()
-        {
+    // Tasks of the environment's own constants and realizations, whose effects a rollback
+    // discards with the environment, or which Lean shares across branches anyway: a native
+    // `simp` run's journal does not count them (spec 027 FR27).
+    slean_rt::refs::spawns_unwatched(move || {
+        use lean_types::lean::environment::{
+            AddConstAsyncResultApi, ConstPromiseVal, ConstPromiseValApi,
+        };
+        let info = match info_q.get() {
             Some(i) => i.clone(),
-            None => {
-                return Err(commit_error(format!(
-                    "AddConstAsyncResult.commitConst: constant {} not found in async context",
-                    name_str(res.const_name())
-                )));
-            }
-        },
-    };
-    let val = crate::data::vocab::declaration::to_constant_val(&info);
-    commit_signature(res.clone(), val.clone())?;
-    // As the compiled code does, the fields used below are taken and `res` released before the
-    // checks: its main environment, whose tasks map the promises, is then freed before an
-    // unresolved promise is (a dropped promise resolves to `none`, and live dependents would build
-    // the fallback constant, which panics for an inductive).
-    let (const_name, res_kind, exported_kind_q, sig_promise, const_promise) = (
-        res.const_name().clone(),
-        res.kind(),
-        res.exported_kind_q().clone(),
-        res.sig_promise().clone(),
-        res.const_promise().clone(),
-    );
-    drop(res);
-    let kind = constant_kind_of(&info);
-    if res_kind != kind {
-        return Err(commit_error(format!(
-            "AddConstAsyncResult.commitConst: constant has kind {} but expected {}",
-            kind_repr(kind),
-            kind_repr(res_kind)
-        )));
-    }
-    let sig: ConstantVal = ::lean_obj::retype(
-        slean_init::system::init::system::promise::result_bang(::lean_obj::retype_ref(
-            &sig_promise,
-        ))
-        .get()
-        .clone(),
-    );
-    let lps = val.level_params();
-    if !(lps.len() == sig.level_params().len()
-        && lps
-            .iter()
-            .zip(sig.level_params().iter())
-            .all(|(x, y)| x == y))
-    {
-        return Err(commit_error(format!(
-            "AddConstAsyncResult.commitConst: constant has level params {} but expected {}",
-            names_str(lps),
-            names_str(sig.level_params())
-        )));
-    }
-    if !slean_leanobj::expr_eq::expr_eqv(sig.r#type(), val.r#type()) {
-        return Err(commit_error(format!(
-            "AddConstAsyncResult.commitConst: constant has type {} but expected {}",
-            slean_leanobj::print::dbg_to_string(val.r#type()).as_str(),
-            slean_leanobj::print::dbg_to_string(sig.r#type()).as_str()
-        )));
-    }
-    let exported = match exported_info_q.get() {
-        Some(e) => {
-            if !constant_val_beq(&crate::data::vocab::declaration::to_constant_val(e), &val) {
-                return Err(commit_error(
+            None => match find_q(
+                set_exporting(env.clone(), false),
+                res.const_name().clone(),
+                false,
+            )
+            .get()
+            {
+                Some(i) => i.clone(),
+                None => {
+                    return Err(commit_error(format!(
+                        "AddConstAsyncResult.commitConst: constant {} not found in async context",
+                        name_str(res.const_name())
+                    )));
+                }
+            },
+        };
+        let val = crate::data::vocab::declaration::to_constant_val(&info);
+        commit_signature(res.clone(), val.clone())?;
+        // As the compiled code does, the fields used below are taken and `res` released before the
+        // checks: its main environment, whose tasks map the promises, is then freed before an
+        // unresolved promise is (a dropped promise resolves to `none`, and live dependents would build
+        // the fallback constant, which panics for an inductive).
+        let (const_name, res_kind, exported_kind_q, sig_promise, const_promise) = (
+            res.const_name().clone(),
+            res.kind(),
+            res.exported_kind_q().clone(),
+            res.sig_promise().clone(),
+            res.const_promise().clone(),
+        );
+        drop(res);
+        let kind = constant_kind_of(&info);
+        if res_kind != kind {
+            return Err(commit_error(format!(
+                "AddConstAsyncResult.commitConst: constant has kind {} but expected {}",
+                kind_repr(kind),
+                kind_repr(res_kind)
+            )));
+        }
+        let sig: ConstantVal = ::lean_obj::retype(
+            slean_init::system::init::system::promise::result_bang(::lean_obj::retype_ref(
+                &sig_promise,
+            ))
+            .get()
+            .clone(),
+        );
+        let lps = val.level_params();
+        if !(lps.len() == sig.level_params().len()
+            && lps
+                .iter()
+                .zip(sig.level_params().iter())
+                .all(|(x, y)| x == y))
+        {
+            return Err(commit_error(format!(
+                "AddConstAsyncResult.commitConst: constant has level params {} but expected {}",
+                names_str(lps),
+                names_str(sig.level_params())
+            )));
+        }
+        if !slean_leanobj::expr_eq::expr_eqv(sig.r#type(), val.r#type()) {
+            return Err(commit_error(format!(
+                "AddConstAsyncResult.commitConst: constant has type {} but expected {}",
+                slean_leanobj::print::dbg_to_string(val.r#type()).as_str(),
+                slean_leanobj::print::dbg_to_string(sig.r#type()).as_str()
+            )));
+        }
+        let exported = match exported_info_q.get() {
+            Some(e) => {
+                if !constant_val_beq(&crate::data::vocab::declaration::to_constant_val(e), &val) {
+                    return Err(commit_error(
                     "AddConstAsyncResult.commitConst: exported constant has different signature"
                         .to_string(),
                 ));
+                }
+                e.clone()
             }
-            e.clone()
-        }
-        None => {
-            if exported_kind_q.get().is_none() {
-                info.clone()
-            } else {
-                match find_q(set_exporting(env.clone(), true), const_name.clone(), false).get() {
-                    Some(e) => e.clone(),
-                    None => info.clone(),
+            None => {
+                if exported_kind_q.get().is_none() {
+                    info.clone()
+                } else {
+                    match find_q(set_exporting(env.clone(), true), const_name.clone(), false).get()
+                    {
+                        Some(e) => e.clone(),
+                        None => info.clone(),
+                    }
                 }
             }
-        }
-    };
-    let exts = env.base().private().extensions().clone();
-    let nested = env.async_consts_map().clone();
-    let v = ConstPromiseVal::mk(info, exported, exts, nested);
-    lean_types::externs::init::system::promise::resolve(v, &const_promise);
-    Ok(())
+        };
+        let exts = env.base().private().extensions().clone();
+        let nested = env.async_consts_map().clone();
+        let v = ConstPromiseVal::mk(info, exported, exts, nested);
+        lean_types::externs::init::system::promise::resolve(v, &const_promise);
+        Ok(())
+    })
 }
 
 lean_obj::import! {
@@ -4572,7 +4595,12 @@ impl RealizeParts {
         }
         let prom: lean_types::init::system::promise::Promise<Obj> =
             lean_types::externs::init::system::promise::new();
-        let t = slean_init::system::init::system::promise::result_bang(&prom);
+        // The promise's task only maps `getOrBlock` over the key's one promise and writes no
+        // `IO.Ref` a run can observe: a native `simp` run that declines after making it leaves
+        // it here, and a rerun reads its value back (spec 027 FR27).
+        let t = slean_rt::refs::spawns_unwatched(|| {
+            slean_init::system::init::system::promise::result_bang(&prom)
+        });
         entries.push(RealizeEntry {
             type_name: lean_obj::Shared::new(type_name.clone()),
             key: lean_obj::Shared::new(key.clone()),
@@ -4740,179 +4768,187 @@ pub fn realize_value(
     key: Obj,
     realize: Obj,
 ) -> Result<Obj, ExtIoError> {
-    use lean_types::lean::environment::{RealizationContext, RealizationContextApi};
-    // `TypeName α` is a structure of one field: the type's name itself
-    let type_name = Name::from_obj(inst_type_name.into_obj());
-    let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
-    let imported = is_imported_const(&env, &for_const);
-    let ctx: RealizationContext = if !imported {
-        match local_realization_ctxs(&env).get(quick_cmp, &for_const) {
-            Some(c) => c.clone(),
-            None => {
-                // v4.35 quotes the constant with ''.
-                let q = "`";
-                return Err(ext_io_user_error(&format!(
-                    "trying to realize `{}` value but `enableRealizationsForConst` must be called \
+    // Tasks of the environment's own constants and realizations, whose effects a rollback
+    // discards with the environment, or which Lean shares across branches anyway: a native
+    // `simp` run's journal does not count them (spec 027 FR27).
+    slean_rt::refs::spawns_unwatched(move || {
+        use lean_types::lean::environment::{RealizationContext, RealizationContextApi};
+        // `TypeName α` is a structure of one field: the type's name itself
+        let type_name = Name::from_obj(inst_type_name.into_obj());
+        let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
+        let imported = is_imported_const(&env, &for_const);
+        let ctx: RealizationContext = if !imported {
+            match local_realization_ctxs(&env).get(quick_cmp, &for_const) {
+                Some(c) => c.clone(),
+                None => {
+                    // v4.35 quotes the constant with ''.
+                    let q = "`";
+                    return Err(ext_io_user_error(&format!(
+                        "trying to realize `{}` value but `enableRealizationsForConst` must be called \
                      for {q}{}{q} first",
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        type_name, true
-                    )
-                    .as_str(),
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        for_const, true
-                    )
-                    .as_str()
-                )));
-            }
-        }
-    } else {
-        match env.import_realization_ctx_q().get() {
-            Some(c) => c.clone(),
-            None => {
-                return Err(ext_io_user_error(
-                    "Environment.realizeConst: `realizedImportedConsts` is empty",
-                ));
-            }
-        }
-    };
-    let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(ctx.realize_map_ref().as_obj());
-    // The imported constants' context keeps its values in parts (`RealizeParts`), unless Lean's
-    // code already filled its map. (Lean's `realizeValue` is the reference's only reader in the
-    // source; the copies of its compiled code in other specializations ran only with a port
-    // switched off or cross-checked, both deleted with the hybrid build, PLAN Phase 1 #4.)
-    if imported {
-        let slot = match realize_slot(r, &inst_beq, &inst_hashable, &type_name, &key) {
-            Some(s) => Some(s),
-            None => realize_parts_of(r)
-                .and_then(|()| realize_slot(r, &inst_beq, &inst_hashable, &type_name, &key)),
-        };
-        // parts this thread's entry could not hold (borrowed further up this thread's stack):
-        // read through the reference
-        let slot = slot.or_else(|| {
-            let v = lean_types::externs::init::system::st::r_ref_get_(r);
-            realize_class()
-                .get(&v)
-                .map(|p| p.slot(&inst_beq, &inst_hashable, &type_name, &key))
-        });
-        if let Some(slot) = slot {
-            let res = match slot {
-                RealizeSlot::Found(t) => lean_obj::LTask::<Obj>::cast_ref(&t).get().clone(),
-                RealizeSlot::Inserted(prom) => {
-                    run_realization(&env, for_const, &ctx, &realize, &prom)
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            type_name, true
+                        )
+                        .as_str(),
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            for_const, true
+                        )
+                        .as_str()
+                    )));
                 }
+            }
+        } else {
+            match env.import_realization_ctx_q().get() {
+                Some(c) => c.clone(),
+                None => {
+                    return Err(ext_io_user_error(
+                        "Environment.realizeConst: `realizedImportedConsts` is empty",
+                    ));
+                }
+            }
+        };
+        let r =
+            lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(ctx.realize_map_ref().as_obj());
+        // The imported constants' context keeps its values in parts (`RealizeParts`), unless Lean's
+        // code already filled its map. (Lean's `realizeValue` is the reference's only reader in the
+        // source; the copies of its compiled code in other specializations ran only with a port
+        // switched off or cross-checked, both deleted with the hybrid build, PLAN Phase 1 #4.)
+        if imported {
+            let slot = match realize_slot(r, &inst_beq, &inst_hashable, &type_name, &key) {
+                Some(s) => Some(s),
+                None => realize_parts_of(r)
+                    .and_then(|()| realize_slot(r, &inst_beq, &inst_hashable, &type_name, &key)),
             };
-            lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
-            return Ok(res);
+            // parts this thread's entry could not hold (borrowed further up this thread's stack):
+            // read through the reference
+            let slot = slot.or_else(|| {
+                let v = lean_types::externs::init::system::st::r_ref_get_(r);
+                realize_class()
+                    .get(&v)
+                    .map(|p| p.slot(&inst_beq, &inst_hashable, &type_name, &key))
+            });
+            if let Some(slot) = slot {
+                let res = match slot {
+                    RealizeSlot::Found(t) => lean_obj::LTask::<Obj>::cast_ref(&t).get().clone(),
+                    RealizeSlot::Inserted(prom) => {
+                        run_realization(&env, for_const, &ctx, &realize, &prom)
+                    }
+                };
+                lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
+                return Ok(res);
+            }
         }
-    }
-    let typed = |m: &Obj| -> Option<PersistentHashMap<Obj, Obj>> {
-        NameMapOf::<Obj>::cast_ref(m)
-            .get(quick_cmp, &type_name)
-            .map(|v| PersistentHashMap::<Obj, Obj>::from_obj(v.clone()))
-    };
-    // First the key, non-atomically: (de)allocating the promise is expensive.
-    let snapshot = lean_types::externs::init::system::st::r_ref_get_(r);
-    if let Some(m2) = typed(&snapshot) {
-        if let Some(t) = crate::data::data::persistent_hash_map::find_q(
-            inst_beq.clone(),
-            inst_hashable.clone(),
-            &m2,
-            key.clone(),
-        )
-        .get()
-        {
-            let res = lean_obj::LTask::<Obj>::cast_ref(t).get().clone();
-            lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
-            return Ok(res);
+        let typed = |m: &Obj| -> Option<PersistentHashMap<Obj, Obj>> {
+            NameMapOf::<Obj>::cast_ref(m)
+                .get(quick_cmp, &type_name)
+                .map(|v| PersistentHashMap::<Obj, Obj>::from_obj(v.clone()))
+        };
+        // First the key, non-atomically: (de)allocating the promise is expensive.
+        let snapshot = lean_types::externs::init::system::st::r_ref_get_(r);
+        if let Some(m2) = typed(&snapshot) {
+            if let Some(t) = crate::data::data::persistent_hash_map::find_q(
+                inst_beq.clone(),
+                inst_hashable.clone(),
+                &m2,
+                key.clone(),
+            )
+            .get()
+            {
+                let res = lean_obj::LTask::<Obj>::cast_ref(t).get().clone();
+                lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
+                return Ok(res);
+            }
         }
-    }
-    // Then atomically. The map with the key's promise is built from the snapshot before the
-    // reference is taken, and put if the reference still holds the snapshot: the exclusive
-    // section is a pointer test, where every thread realizing a new key (one per imported
-    // function's information in `exact?`'s parallel tree building) queued on the whole insertion.
-    // A change by another thread in between is handled as before, under the reference.
-    let prom: lean_types::init::system::promise::Promise<Obj> =
-        lean_types::externs::init::system::promise::new();
-    // an empty map has one representation whatever its key type
-    let empty = || {
-        PersistentHashMap::<Obj, Obj>::from_obj(PersistentHashMap::<Name, Obj>::empty().into_obj())
-    };
-    let with_key = |m: Obj, m2: PersistentHashMap<Obj, Obj>| -> Obj {
-        let t = slean_init::system::init::system::promise::result_bang(&prom);
-        let m2 = crate::data::data::persistent_hash_map::insert(
-            inst_beq.clone(),
-            inst_hashable.clone(),
-            m2,
-            key.clone(),
-            t.into_obj(),
-        );
-        NameMapOf::<Obj>::from_obj(m)
-            .insert(quick_cmp, type_name.clone(), m2.into_obj())
-            .into_obj()
-    };
-    let built = with_key(snapshot.clone(), typed(&snapshot).unwrap_or_else(empty));
-    /// The realization map taken from its reference, put back when dropped unless replaced: the
-    /// take is the lock, released on every path (an unwinding panic included).
-    struct Taken<'a> {
-        r: &'a lean_types::init::system::st::Ref<Obj, Obj>,
-        m: Option<Obj>,
-    }
-    impl Taken<'_> {
-        fn map(&self) -> &Obj {
-            self.m.as_ref().expect("the taken map until it is put")
+        // Then atomically. The map with the key's promise is built from the snapshot before the
+        // reference is taken, and put if the reference still holds the snapshot: the exclusive
+        // section is a pointer test, where every thread realizing a new key (one per imported
+        // function's information in `exact?`'s parallel tree building) queued on the whole insertion.
+        // A change by another thread in between is handled as before, under the reference.
+        let prom: lean_types::init::system::promise::Promise<Obj> =
+            lean_types::externs::init::system::promise::new();
+        // an empty map has one representation whatever its key type
+        let empty = || {
+            PersistentHashMap::<Obj, Obj>::from_obj(
+                PersistentHashMap::<Name, Obj>::empty().into_obj(),
+            )
+        };
+        let with_key = |m: Obj, m2: PersistentHashMap<Obj, Obj>| -> Obj {
+            let t = slean_init::system::init::system::promise::result_bang(&prom);
+            let m2 = crate::data::data::persistent_hash_map::insert(
+                inst_beq.clone(),
+                inst_hashable.clone(),
+                m2,
+                key.clone(),
+                t.into_obj(),
+            );
+            NameMapOf::<Obj>::from_obj(m)
+                .insert(quick_cmp, type_name.clone(), m2.into_obj())
+                .into_obj()
+        };
+        let built = with_key(snapshot.clone(), typed(&snapshot).unwrap_or_else(empty));
+        /// The realization map taken from its reference, put back when dropped unless replaced: the
+        /// take is the lock, released on every path (an unwinding panic included).
+        struct Taken<'a> {
+            r: &'a lean_types::init::system::st::Ref<Obj, Obj>,
+            m: Option<Obj>,
         }
-        /// `m` put in place of the taken map.
-        fn put(mut self, m: Obj) {
-            drop(self.m.take());
-            lean_types::externs::init::system::st::r_ref_put_(self.r, m);
-        }
-    }
-    impl Drop for Taken<'_> {
-        fn drop(&mut self) {
-            if let Some(m) = self.m.take() {
+        impl Taken<'_> {
+            fn map(&self) -> &Obj {
+                self.m.as_ref().expect("the taken map until it is put")
+            }
+            /// `m` put in place of the taken map.
+            fn put(mut self, m: Obj) {
+                drop(self.m.take());
                 lean_types::externs::init::system::st::r_ref_put_(self.r, m);
             }
         }
-    }
-    let taken = Taken {
-        r,
-        m: Some(lean_types::externs::init::system::st::r_ref_take(r)),
-    };
-    let existing: Option<Obj> = if taken.map().ptr_eq(&snapshot) {
-        taken.put(built);
-        None
-    } else {
-        drop(built);
-        // re-checked under the reference: another thread's promise for the key wins, ours is
-        // dropped unresolved (one realization per key)
-        let m2 = typed(taken.map()).unwrap_or_else(empty);
-        let found = crate::data::data::persistent_hash_map::find_q(
-            inst_beq.clone(),
-            inst_hashable.clone(),
-            &m2,
-            key.clone(),
-        )
-        .get()
-        .cloned();
-        match found {
-            Some(t) => {
-                drop(taken);
-                Some(t)
-            }
-            None => {
-                let m = with_key(taken.map().clone(), m2);
-                taken.put(m);
-                None
+        impl Drop for Taken<'_> {
+            fn drop(&mut self) {
+                if let Some(m) = self.m.take() {
+                    lean_types::externs::init::system::st::r_ref_put_(self.r, m);
+                }
             }
         }
-    };
-    drop(snapshot);
-    let res = match existing {
-        Some(t) => lean_obj::LTask::<Obj>::cast_ref(&t).get().clone(),
-        None => run_realization(&env, for_const, &ctx, &realize, &prom),
-    };
-    lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
-    Ok(res)
+        let taken = Taken {
+            r,
+            m: Some(lean_types::externs::init::system::st::r_ref_take(r)),
+        };
+        let existing: Option<Obj> = if taken.map().ptr_eq(&snapshot) {
+            taken.put(built);
+            None
+        } else {
+            drop(built);
+            // re-checked under the reference: another thread's promise for the key wins, ours is
+            // dropped unresolved (one realization per key)
+            let m2 = typed(taken.map()).unwrap_or_else(empty);
+            let found = crate::data::data::persistent_hash_map::find_q(
+                inst_beq.clone(),
+                inst_hashable.clone(),
+                &m2,
+                key.clone(),
+            )
+            .get()
+            .cloned();
+            match found {
+                Some(t) => {
+                    drop(taken);
+                    Some(t)
+                }
+                None => {
+                    let m = with_key(taken.map().clone(), m2);
+                    taken.put(m);
+                    None
+                }
+            }
+        };
+        drop(snapshot);
+        let res = match existing {
+            Some(t) => lean_obj::LTask::<Obj>::cast_ref(&t).get().clone(),
+            None => run_realization(&env, for_const, &ctx, &realize, &prom),
+        };
+        lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
+        Ok(res)
+    })
 }
 
 // ----- `Environment.realizeConst` (Lean source: src/Lean/Environment.lean) -----
@@ -5165,110 +5201,118 @@ pub fn realize_const(
     >,
     ExtIoError,
 > {
-    use lean_types::lean::environment::{
-        AsyncConst, AsyncConstApi, RealizeConstResult, RealizeConstResultApi, VisibilityMap,
-        VisibilityMapApi,
-    };
-    use lean_types::{Prod, ProdApi};
-    // v4.36: checked here too, the error naming the constant; v4.35 leaves it to `realizeValue`.
+    // Tasks of the environment's own constants and realizations, whose effects a rollback
+    // discards with the environment, or which Lean shares across branches anyway: a native
+    // `simp` run's journal does not count them (spec 027 FR27).
+    slean_rt::refs::spawns_unwatched(move || {
+        use lean_types::lean::environment::{
+            AsyncConst, AsyncConstApi, RealizeConstResult, RealizeConstResultApi, VisibilityMap,
+            VisibilityMapApi,
+        };
+        use lean_types::{Prod, ProdApi};
+        // v4.36: checked here too, the error naming the constant; v4.35 leaves it to `realizeValue`.
 
-    if !are_realizations_enabled_for_const(&env, &for_const) {
-        return Err(ext_io_user_error(&format!(
-            "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
-            slean_init::core_data::init::data::to_string::name::name_to_string(const_name, true)
+        if !are_realizations_enabled_for_const(&env, &for_const) {
+            return Err(ext_io_user_error(&format!(
+                "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    const_name, true
+                )
                 .as_str(),
-            slean_init::core_data::init::data::to_string::name::name_to_string(for_const, true)
-                .as_str()
-        )));
-    }
-
-    let tn_result = TN_REALIZE_CONST_RESULT.get().clone();
-    let f = rc_lam_3_pap(
-        const_name.clone().into_obj(),
-        Obj::boxed(1),
-        realize,
-        tn_result.clone(),
-    );
-    let dyn_res = realize_value(
-        lean_types::init::prelude::BEq::from_obj(INST_BEQ_REALIZE_CONST_KEY.get().clone()),
-        lean_types::init::prelude::Hashable::from_obj(
-            INST_HASHABLE_REALIZE_CONST_KEY.get().clone(),
-        ),
-        lean_types::init::dynamic::TypeName::from_obj(TN_REALIZE_CONST_KEY.get().clone()),
-        env.clone(),
-        for_const,
-        const_name.into_obj(),
-        f.into_obj(),
-    )?;
-    // `res.get? RealizeConstResult`
-    let d = Prod::<Name, Obj>::from_obj(dyn_res);
-    if d.fst() != Name::cast_ref(&tn_result) {
-        // `unreachable!`: the key's result has the result type
-        panic!("realizeConst: a realization result of another type");
-    }
-    let res = RealizeConstResult::from_obj(d.snd().clone());
-    let ex_promise: lean_types::init::system::promise::Promise<Obj> =
-        lean_types::externs::init::system::promise::new();
-    let new_priv = res.new_consts().private().clone();
-    let new_pub = res.new_consts().public().clone();
-    // the realized constants become observable on this branch (keeping a generation they have)
-    let mut env1 = env;
-    for c in new_priv.iter() {
-        if async_consts_find_q(env1.async_consts_map().private(), c.const_info().name())
-            .get()
-            .is_none()
-        {
-            env1 = register_const_added(env1, c.const_info().name().clone());
+                slean_init::core_data::init::data::to_string::name::name_to_string(for_const, true)
+                    .as_str()
+            )));
         }
-    }
-    let add_new = |mut consts: lean_types::lean::environment::AsyncConsts, l: &List<AsyncConst>| {
-        for c in l.iter() {
-            if async_consts_find_q(&consts, c.const_info().name())
+
+        let tn_result = TN_REALIZE_CONST_RESULT.get().clone();
+        let f = rc_lam_3_pap(
+            const_name.clone().into_obj(),
+            Obj::boxed(1),
+            realize,
+            tn_result.clone(),
+        );
+        let dyn_res = realize_value(
+            lean_types::init::prelude::BEq::from_obj(INST_BEQ_REALIZE_CONST_KEY.get().clone()),
+            lean_types::init::prelude::Hashable::from_obj(
+                INST_HASHABLE_REALIZE_CONST_KEY.get().clone(),
+            ),
+            lean_types::init::dynamic::TypeName::from_obj(TN_REALIZE_CONST_KEY.get().clone()),
+            env.clone(),
+            for_const,
+            const_name.into_obj(),
+            f.into_obj(),
+        )?;
+        // `res.get? RealizeConstResult`
+        let d = Prod::<Name, Obj>::from_obj(dyn_res);
+        if d.fst() != Name::cast_ref(&tn_result) {
+            // `unreachable!`: the key's result has the result type
+            panic!("realizeConst: a realization result of another type");
+        }
+        let res = RealizeConstResult::from_obj(d.snd().clone());
+        let ex_promise: lean_types::init::system::promise::Promise<Obj> =
+            lean_types::externs::init::system::promise::new();
+        let new_priv = res.new_consts().private().clone();
+        let new_pub = res.new_consts().public().clone();
+        // the realized constants become observable on this branch (keeping a generation they have)
+        let mut env1 = env;
+        for c in new_priv.iter() {
+            if async_consts_find_q(env1.async_consts_map().private(), c.const_info().name())
                 .get()
                 .is_none()
             {
-                consts = async_consts_add(consts, c.clone());
+                env1 = register_const_added(env1, c.const_info().name().clone());
             }
         }
-        consts
-    };
-    let private = add_new(env1.async_consts_map().private().clone(), &new_priv);
-    let public = add_new(env1.async_consts_map().public().clone(), &new_pub);
-    // v4.37 numbers the lambdas differently and passes the replay `doCheck := !env.isRealizing`
-    // (`_lam_6`, given this environment and `true`); its `_lam_4` extends `allRealizations`.
-    let (bind_fn, all_fn) = (
-        rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()),
-        rc_lam_6_pap(new_priv.into_obj()),
-    );
-    let checked = lean_types::externs::init::system::io::base_io_bind_task::<
-        KernelEnvironment,
-        KernelEnvironment,
-    >(
-        env1.checked().clone(),
-        bind_fn.into_obj(),
-        Nat::small(0),
-        true,
-    );
-    let all = task_map_core_e(
-        all_fn.into_obj(),
-        env1.all_realizations().clone().into_obj(),
-        0,
-        1,
-        0,
-    );
-    let env2 = env1
-        .with_checked(Task::from_obj(checked.into_obj()))
-        .with_async_consts_map(VisibilityMap::mk(private, public))
-        .with_all_realizations(Task::from_obj(all));
-    let ex = lean_types::externs::init::system::promise::result_q(&ex_promise);
-    let dyn_v = {
-        use lean_types::lean::environment::{RealizeConstResult, RealizeConstResultApi};
-        RealizeConstResult::cast_ref(res.as_obj()).r#dyn().clone()
-    };
-    Ok(Prod::new(
-        env2,
-        Prod::new(Task::from_obj(ex.into_obj()), dyn_v),
-    ))
+        let add_new = |mut consts: lean_types::lean::environment::AsyncConsts,
+                       l: &List<AsyncConst>| {
+            for c in l.iter() {
+                if async_consts_find_q(&consts, c.const_info().name())
+                    .get()
+                    .is_none()
+                {
+                    consts = async_consts_add(consts, c.clone());
+                }
+            }
+            consts
+        };
+        let private = add_new(env1.async_consts_map().private().clone(), &new_priv);
+        let public = add_new(env1.async_consts_map().public().clone(), &new_pub);
+        // v4.37 numbers the lambdas differently and passes the replay `doCheck := !env.isRealizing`
+        // (`_lam_6`, given this environment and `true`); its `_lam_4` extends `allRealizations`.
+        let (bind_fn, all_fn) = (
+            rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()),
+            rc_lam_6_pap(new_priv.into_obj()),
+        );
+        let checked = lean_types::externs::init::system::io::base_io_bind_task::<
+            KernelEnvironment,
+            KernelEnvironment,
+        >(
+            env1.checked().clone(),
+            bind_fn.into_obj(),
+            Nat::small(0),
+            true,
+        );
+        let all = task_map_core_e(
+            all_fn.into_obj(),
+            env1.all_realizations().clone().into_obj(),
+            0,
+            1,
+            0,
+        );
+        let env2 = env1
+            .with_checked(Task::from_obj(checked.into_obj()))
+            .with_async_consts_map(VisibilityMap::mk(private, public))
+            .with_all_realizations(Task::from_obj(all));
+        let ex = lean_types::externs::init::system::promise::result_q(&ex_promise);
+        let dyn_v = {
+            use lean_types::lean::environment::{RealizeConstResult, RealizeConstResultApi};
+            RealizeConstResult::cast_ref(res.as_obj()).r#dyn().clone()
+        };
+        Ok(Prod::new(
+            env2,
+            Prod::new(Task::from_obj(ex.into_obj()), dyn_v),
+        ))
+    })
 }
 
 /// `instInhabitedPersistentEnvExtensionState` (given the state's default): `{ importedEntries := #[],

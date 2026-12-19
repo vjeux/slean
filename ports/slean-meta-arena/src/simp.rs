@@ -232,6 +232,32 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// term or the step cannot be handed over (the call declines).
     fn simp_foreign_simproc(chk: &mut Checker<'_, Self>, n: NameId, e: ExprId) -> R<Option<Step>>;
 
+    /// `pre e` (`post e` when `post`) of methods that are not the default ones
+    /// ([`Simp::custom_methods`]), run by Lean in the context `ctx`: its step, its effects left in
+    /// Lean's state. `None`: the term or the step cannot be handed over (the call declines).
+    fn simp_methods_step(
+        chk: &mut Checker<'_, Self>,
+        post: bool,
+        e: ExprId,
+        ctx: CallCtx,
+    ) -> R<Option<Step>>;
+
+    /// `dpre e` (`dpost e` when `post`) of such methods, likewise.
+    fn simp_methods_dstep(
+        chk: &mut Checker<'_, Self>,
+        post: bool,
+        e: ExprId,
+        ctx: CallCtx,
+    ) -> R<Option<DStep>>;
+
+    /// `discharge? e` of methods whose discharger is not `dischargeDefault?`
+    /// ([`Simp::default_discharge`] off), likewise: the proof it found, if any.
+    fn simp_methods_discharge(
+        chk: &mut Checker<'_, Self>,
+        e: ExprId,
+        ctx: CallCtx,
+    ) -> R<Option<Option<ExprId>>>;
+
     /// The `maxRecDepth` option.
     fn simp_max_rec_depth(chk: &mut Checker<'_, Self>) -> u64;
 
@@ -261,6 +287,18 @@ impl Res {
             cache: true,
         }
     }
+}
+
+/// The `Simp.Context` a call into Lean sees where the engine has moved it: `parent?`
+/// (`withParent`), `dischargeDepth` (`withIncDischargeDepth`) and `inDSimp` (`withInDSimp`).
+#[derive(Clone, Copy, Debug)]
+pub struct CallCtx {
+    /// `parent?`
+    pub parent: Option<ExprId>,
+    /// `dischargeDepth`
+    pub discharge_depth: u32,
+    /// `inDSimp`
+    pub in_dsimp: bool,
 }
 
 /// `Simp.Step`: a pre or post step's answer (`.done` comes from simprocs and `simpUsingDecide`).
@@ -311,10 +349,14 @@ pub struct Simp {
     /// that takes none).
     local_origins: Vec<Option<u64>>,
 
-    /// The methods' discharger is `dischargeDefault?` (another one is never run natively).
+    /// The methods' discharger is `dischargeDefault?` (another one is Lean's to run,
+    /// [`SimpHost::simp_methods_discharge`]).
     pub default_discharge: bool,
     /// `Methods.wellBehavedDischarge`: without it, `withNewLemmas` starts a fresh cache.
     pub well_behaved_discharge: bool,
+    /// The methods are not the default ones (`mkMethods`): their `pre`, `post`, `dpre` and
+    /// `dpost` are Lean's to run ([`SimpHost::simp_methods_step`]).
+    pub custom_methods: bool,
     /// `currRecDepth` of the call, and the most.
     depth: u64,
     max_depth: u64,
@@ -328,6 +370,19 @@ pub struct Simp {
 }
 
 impl Simp {
+    /// The context a call of the methods sees ([`CallCtx`]). Under hypotheses `withNewLemmas`
+    /// added it declines: the context's simp theorems would carry them.
+    fn call_ctx(&self, in_dsimp: bool) -> R<CallCtx> {
+        if !self.local_thms.is_empty() {
+            return decline("simp: the methods under contextual hypotheses");
+        }
+        Ok(CallCtx {
+            parent: self.parent,
+            discharge_depth: self.discharge_depth,
+            in_dsimp,
+        })
+    }
+
     /// The index in Meta's name generator of the name of the variable whose theorem has the local
     /// origin `o` (`.fvar x`), when it has one.
     pub fn local_origin_name(&self, o: OriginRef) -> Option<u64> {
@@ -357,6 +412,7 @@ impl Simp {
 
             default_discharge: true,
             well_behaved_discharge: true,
+            custom_methods: false,
             depth: 0,
             max_depth: u64::MAX,
             discharge_depth: 0,
@@ -1177,9 +1233,12 @@ fn is_proof<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
 
 /// A `DSimproc`'s answer (`DStep`): done, visit the new term, or go on (with a new term).
 #[derive(Clone, Copy)]
-pub(crate) enum DStep {
+pub enum DStep {
+    /// `.done e`
     Done(ExprId),
+    /// `.visit e`
     Visit(ExprId),
+    /// `.continue e?`
     Continue(Option<ExprId>),
 }
 
@@ -1368,14 +1427,22 @@ fn dsimp_post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     })
 }
 
-/// `dpreDefault s` / `dpostDefault s`: `drewritePre`/`drewritePost` (an `rfl` theorem's rewrite,
-/// `.visit`), then `userPreDSimprocs`/`userPostDSimprocs`.
+/// `dpre e` / `dpost e`: with the default methods `dpreDefault s` / `dpostDefault s`
+/// (`drewritePre`/`drewritePost`, an `rfl` theorem's rewrite, `.visit`; then
+/// `userPreDSimprocs`/`userPostDSimprocs`), other methods' run by Lean.
 fn dsimp_dpre_post<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
     post: bool,
 ) -> R<DStep> {
+    if s.custom_methods {
+        let ctx = s.call_ctx(true)?;
+        return handed(
+            C::simp_methods_dstep(chk, post, e, ctx)?,
+            "simp: the methods' dpre or dpost",
+        );
+    }
     let mut first = DStep::Continue(None);
     for i in 0..C::simp_tree_count(chk) {
         if let Some(r) = rewrite(chk, s, e, i, post, true)? {
@@ -2684,9 +2751,24 @@ fn simp_match_discrs<C: SimpHost>(
     Ok(Some(r))
 }
 
-/// `pre e` with the default methods (`preDefault`): `rewritePre`, `simpMatch`, the simprocs
-/// and `simpUsingDecide`.
+/// The answer of a call into Lean, or a decline `why` where the call could not be made.
+fn handed<T>(r: Option<T>, why: &'static str) -> R<T> {
+    match r {
+        Some(r) => Ok(r),
+        None => decline(why),
+    }
+}
+
+/// `pre e`: with the default methods `preDefault` (`rewritePre`, `simpMatch`, the simprocs and
+/// `simpUsingDecide`), other methods' `pre` run by Lean.
 fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    if s.custom_methods {
+        let ctx = s.call_ctx(false)?;
+        return handed(
+            C::simp_methods_step(chk, false, e, ctx)?,
+            "simp: the methods' pre",
+        );
+    }
     // `rewritePre`
     let n = C::simp_tree_count(chk);
     for i in 0..n {
@@ -2723,9 +2805,16 @@ fn and_then<C: SimpHost>(
     }
 }
 
-/// `post e` with the default methods (`postDefault`): `rewritePost`, the simprocs, `simpGround`,
-/// `simpArith` and `simpUsingDecide`.
+/// `post e`: with the default methods `postDefault` (`rewritePost`, the simprocs, `simpGround`,
+/// `simpArith` and `simpUsingDecide`), other methods' `post` run by Lean.
 fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    if s.custom_methods {
+        let ctx = s.call_ctx(false)?;
+        return handed(
+            C::simp_methods_step(chk, true, e, ctx)?,
+            "simp: the methods' post",
+        );
+    }
     let n = C::simp_tree_count(chk);
     for i in 0..n {
         if let Some(r) = rewrite(chk, s, e, i, true, false)? {
@@ -3085,8 +3174,9 @@ fn synthesize_args<C: SimpHost>(
     Ok(true)
 }
 
-/// `discharge?' thmId x type`: past `maxDischargeDepth` nothing; else `dischargeDefault? type`
-/// one level deeper (`withIncDischargeDepth`), the cache as it was after (`withPreservedCache`:
+/// `discharge?' thmId x type`: past `maxDischargeDepth` nothing; else the methods' `discharge?
+/// type` (`dischargeDefault?`, another one run by Lean) one level deeper
+/// (`withIncDischargeDepth`), the cache as it was after (`withPreservedCache`:
 /// what the discharger cached is dropped), its proof assigned to `x` by `isDefEq`; a failure puts
 /// `usedTheorems` back.
 fn discharge_prime<C: SimpHost>(
@@ -3100,14 +3190,20 @@ fn discharge_prime<C: SimpHost>(
     if s.discharge_depth >= max {
         return Ok(false);
     }
-    // Another discharger (`simp (disch := tac)`) is a tactic the engine does not run.
-    if !s.default_discharge {
-        return decline("simp: a custom discharger");
-    }
     let used = C::simp_used_mark(chk);
     let mark = s.cache_order.len();
     s.discharge_depth += 1;
-    let r = discharge_default(chk, s, ty);
+    // Another discharger (`simp (disch := tac)`, a tactic's own) is Lean's to run.
+    let r = if s.default_discharge {
+        discharge_default(chk, s, ty)
+    } else {
+        s.call_ctx(false).and_then(|ctx| {
+            handed(
+                C::simp_methods_discharge(chk, ty, ctx)?,
+                "simp: a custom discharger",
+            )
+        })
+    };
     s.discharge_depth -= 1;
     // `withPreservedCache`: the entries the discharger added go (an entry is inserted once: the
     // cache is read before a term is simplified).

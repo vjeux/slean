@@ -222,6 +222,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each library-search index lookup (hit, miss, refused) and save (saved, skipped, removed).",
     ),
     e(
+        "simp-journal",
+        "A native `simp` run whose closures spawned a task before it declined: its rollback could not put back what the task may have written (spec 027 FR27).",
+    ),
+    e(
         "proof-cache",
         "Each theorem's outcome in the proof-term cache: hit, miss, stored, skipped (spec 017 FR48).",
     ),

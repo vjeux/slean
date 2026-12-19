@@ -1791,7 +1791,7 @@ pub fn main_core(
             use crate::meta::whnf_shadow::simp_native;
             if !simp_native::shadow_enabled() {
                 // The native engine answers when it runs the call to the end (spec 027 FR27).
-                if let Some(p) = simp_native::promote(sm, &e) {
+                if let Some(p) = simp_native::promote(sm, &e)? {
                     return simp_native::apply(sm, p);
                 }
                 return st::simp(sm, e);
@@ -1836,7 +1836,7 @@ pub fn dsimp_main_core(
             use crate::meta::whnf_shadow::simp_native;
             if !simp_native::shadow_enabled() {
                 // The native engine answers when it runs the call to the end (spec 027 FR27).
-                if let Some(p) = simp_native::promote_dsimp(sm, &e) {
+                if let Some(p) = simp_native::promote_dsimp(sm, &e)? {
                     return simp_native::apply_dsimp(sm, p);
                 }
                 return st::dsimp(sm, e);

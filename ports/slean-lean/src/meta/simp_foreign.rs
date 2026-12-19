@@ -64,11 +64,16 @@ impl Reentry {
         self.simp_st.set(p);
     }
 
-    /// `f` in that `SimpM`.
-    fn run<R>(&self, f: impl FnOnce(&mut crate::simp::runtime::SimpM<'_>) -> R) -> R {
+    /// `f` in that `SimpM`, at the Meta context `meta_ctx` and the `Simp.Context` `simp_ctx`.
+    fn run<R>(
+        &self,
+        meta_ctx: &lean_types::lean::meta::basic::Context,
+        simp_ctx: &SimpContext,
+        f: impl FnOnce(&mut crate::simp::runtime::SimpM<'_>) -> R,
+    ) -> R {
         Layer::with_state_ref(&self.core_ctx, &self.core_st, Io::new(), |core| {
-            Layer::with_state_ref(&self.meta_ctx, &self.meta_st, core.reborrow(), |meta| {
-                Layer::with_state_ref(&self.simp_ctx, &self.simp_st, meta.reborrow(), |simp| {
+            Layer::with_state_ref(meta_ctx, &self.meta_st, core.reborrow(), |meta| {
+                Layer::with_state_ref(simp_ctx, &self.simp_st, meta.reborrow(), |simp| {
                     let mut sm = ReaderLayer::new(&self.methods, simp.reborrow());
                     f(&mut sm)
                 })
@@ -97,27 +102,13 @@ impl Reentry {
 }
 
 /// The simproc `n`'s `proc` run by Lean on `e` (`SimprocEntry.try` without extra arguments: a
-/// `DSimproc`'s step as a `Step`, `DStep.toStep`). The term goes over without the engine's own
-/// variables or metavariables; the names are shared both ways (each side's generator moved past
-/// the other's); the step comes back instantiated, without metavariables the engine does not
-/// know, and the closure assigned none it knows. Otherwise (or when the closure throws) Lean's
-/// state is put back and the answer is `None`.
+/// `DSimproc`'s step as a `Step`, `DStep.toStep`), by [`call`] in the call's own context.
 pub(super) fn simproc(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     n: NameId,
     e: ExprId,
 ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
-    let (Some(re), Some(proc)) = (seed(chk).reentry.clone(), seed(chk).procs.get(&n).cloned())
-    else {
-        return Ok(None);
-    };
-    let e = slean_meta_arena::inst(chk, e);
-    if chk.st.expr(e).has_mvar() || has_local_fvar(chk, e, &mut Default::default()) {
-        return Ok(None);
-    }
-    let Some(eo) =
-        lent_dec(chk).and_then(|dec| encode(chk, Some(dec), e, &mut FxHashMap::default()))
-    else {
+    let Some(proc) = seed(chk).procs.get(&n).cloned() else {
         return Ok(None);
     };
     // `proc : Simproc ⊕ DSimproc`: `.inr` (tag 1) is a `DSimproc`.
@@ -125,20 +116,148 @@ pub(super) fn simproc(
     let Some(f) = proc.ctor().map(|c| c.field(0).clone()) else {
         return Ok(None);
     };
-    let saved = re.states();
+    call(chk, &f, e, None, |chk, mctx, names, o| {
+        if dsimproc {
+            decode_dstep(chk, mctx, names, o).map(dstep_to_step)
+        } else {
+            decode_step(chk, mctx, names, o)
+        }
+    })
+}
+
+/// The methods' `pre` (`post`) run by Lean on `e` in the context `ctx`, by [`call`].
+pub(super) fn methods_step(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    post: bool,
+    e: ExprId,
+    ctx: slean_meta_arena::simp::CallCtx,
+) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+    use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
+    let Some(re) = seed(chk).reentry.clone() else {
+        return Ok(None);
+    };
+    let f = if post {
+        re.methods.post().clone()
+    } else {
+        re.methods.pre().clone()
+    };
+    call(chk, &f, e, Some(ctx), decode_step)
+}
+
+/// The methods' `dpre` (`dpost`) run by Lean on `e` in the context `ctx`, by [`call`].
+pub(super) fn methods_dstep(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    post: bool,
+    e: ExprId,
+    ctx: slean_meta_arena::simp::CallCtx,
+) -> slean_kernel::R<Option<slean_meta_arena::simp::DStep>> {
+    use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
+    let Some(re) = seed(chk).reentry.clone() else {
+        return Ok(None);
+    };
+    let f = if post {
+        re.methods.dpost().clone()
+    } else {
+        re.methods.dpre().clone()
+    };
+    call(chk, &f, e, Some(ctx), decode_dstep)
+}
+
+/// The methods' `discharge?` run by Lean on `e` in the context `ctx`, by [`call`]: the proof, if
+/// any. Without one, the theorems it recorded as used go (`discharge?'`).
+pub(super) fn methods_discharge(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    e: ExprId,
+    ctx: slean_meta_arena::simp::CallCtx,
+) -> slean_kernel::R<Option<Option<ExprId>>> {
+    use lean_types::lean::meta::tactic::simp::types::{MethodsApi as _, StateApi as _};
+    let Some(re) = seed(chk).reentry.clone() else {
+        return Ok(None);
+    };
+    let f = re.methods.discharge_q().clone();
+    let used = re.simp_st.get().used_theorems().clone();
+    let r = call(chk, &f, e, Some(ctx), |chk, mctx, names, o| {
+        match <lean_types::Option<Expr> as Value>::cast_ref(o).get() {
+            None => Some(None),
+            Some(p) => decode_term(chk, mctx, names, p).map(Some),
+        }
+    })?;
+    if let Some(None) = r {
+        re.simp_st.modify(|s| s.with_used_theorems(used));
+    }
+    Ok(r)
+}
+
+/// The closure `f` run by Lean on `e`, in the `SimpM` the native call answers for (at the
+/// `Simp.Context` `ctx` where the engine has moved it): its answer, read by `read` in Lean's
+/// metavariable context after it with the engine's variables by their names. The term goes over
+/// without the engine's own metavariables, in the local context of the binders the engine is
+/// under ([`Locals`]); the names are shared both ways (each side's generator moved past the
+/// other's); the answer comes back instantiated, without metavariables the engine does not know,
+/// and the closure assigned none it knows. Otherwise (or when the closure throws) every reference
+/// cell the closure wrote is put back (its journal) and the answer is `None`.
+fn call<T>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    f: &Obj,
+    e: ExprId,
+    ctx: Option<slean_meta_arena::simp::CallCtx>,
+    read: impl FnOnce(
+        &mut slean_meta_arena::Checker<'_, MetaCtx>,
+        &lean_types::lean::metavar_context::MetavarContext,
+        &FxHashMap<NameId, ExprId>,
+        &Obj,
+    ) -> Option<T>,
+) -> slean_kernel::R<Option<T>> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+    let Some(re) = seed(chk).reentry.clone() else {
+        return Ok(None);
+    };
+    let e = slean_meta_arena::inst(chk, e);
+    if chk.st.expr(e).has_mvar() {
+        return Ok(None);
+    }
+    let Some(mut locals) = Locals::of(chk, &re) else {
+        return Ok(None);
+    };
+    let Some(dec) = lent_dec(chk) else {
+        return Ok(None);
+    };
+    let Some(eo) = encode(chk, Some(dec), e, &mut locals.memo) else {
+        return Ok(None);
+    };
+    let simp_ctx = match ctx {
+        None => re.simp_ctx.clone(),
+        Some(c) => {
+            let parent = match c.parent {
+                None => None,
+                Some(p) => match encode(chk, Some(dec), p, &mut locals.memo) {
+                    Some(p) => Some(p),
+                    None => return Ok(None),
+                },
+            };
+            crate::core::rt::core_m::copy_of(&re.simp_ctx)
+                .with_parent_q(lean_types::Option::from_option(parent))
+                .with_discharge_depth(c.discharge_depth)
+                .with_in_d_simp(c.in_dsimp)
+        }
+    };
+    // What the closure writes, put back if its answer is refused; the tasks it spawns are
+    // watched (a task's writes cannot be).
+    let journal = slean_rt::refs::journal_begin();
     re.advance_ngen(chk.ctx.arena.ngen.idx);
     // Its Meta questions are Meta's (the shadows' nesting depth), and so are its `Simp.main` calls
     // and resolutions ([`in_closure`]).
     IN_CLOSURE.with(|c| c.set(c.get() + 1));
     DEPTH.with(|d| d.set(d.get() + 1));
-    // A simproc that throws (`try_catch_runtime`: a runtime exception too) leaves the call to Meta,
+    // A closure that throws (`try_catch_runtime`: a runtime exception too) leaves the call to Meta,
     // whose own run throws it again. An interrupt, which it passes on, is kept for the code after:
     // the call is Meta's as well, and Meta's run meets it again (the cancellation token stays set).
-    let out = re.run(|sm| {
+    let out = re.run(&locals.meta_ctx, &simp_ctx, |sm| {
         lean_obj::except::try_catch_runtime(
             sm,
             |sm| {
-                lean_obj::closure::Closure::cast_ref(&f)
+                lean_obj::closure::Closure::cast_ref(f)
                     .clone()
                     .call(sm, vec![eo.into_obj()])
                     .map(Some)
@@ -153,22 +272,135 @@ pub(super) fn simproc(
         Ok(o) => (o, None),
         Err(e) => (None, Some(e)),
     };
-    let step = match interrupt {
-        Some(_) => None,
-        None => out.and_then(|o| decode_step(chk, &re, &o, dsimproc)),
+    let answer = match (interrupt, out) {
+        (None, Some(o)) => {
+            let mctx = re.meta_st.get().mctx().clone();
+            if known_mvars_unassigned(chk, &mctx) {
+                read(chk, &mctx, &locals.names, &o)
+            } else {
+                None
+            }
+        }
+        _ => None,
     };
-    match step {
-        Some(step) => {
+    match answer {
+        Some(a) => {
+            journal.commit();
             let idx = re.ngen();
             if idx > chk.ctx.arena.ngen.idx {
                 chk.ctx.arena.ngen.idx = idx;
             }
-            Ok(Some(step))
+            Ok(Some(a))
         }
         None => {
-            re.set_states(saved);
+            // A leaky rollback makes the run's journal leaky, which the run reports.
+            let _ = journal.rollback();
             Ok(None)
         }
+    }
+}
+
+/// The binders the engine is under, handed over with a term: the Meta context with their
+/// declarations and instances added (each variable named as Meta's `mkFreshFVarId` names it,
+/// [`SimpHost::fvar_name`], or `_simp_local.i` where the engine did not follow Meta's names), the
+/// encodings of the variables, and the variables by those names.
+struct Locals {
+    meta_ctx: lean_types::lean::meta::basic::Context,
+    memo: FxHashMap<ExprId, Expr>,
+    names: FxHashMap<NameId, ExprId>,
+}
+
+impl Locals {
+    /// The engine's open binders' variables, in order, over `re`'s context; `None` where one's
+    /// declaration cannot be encoded.
+    fn of(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, re: &Reentry) -> Option<Locals> {
+        use lean_types::lean::expr::{BinderInfo as LBI, FVarId as LFVarId, FVarIdApi as _};
+        use lean_types::lean::meta::basic::ContextApi as _;
+        use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
+        use slean_meta_arena::ArenaCtx as _;
+        let codes = chk.ctx.mctx().open_locals().to_vec();
+        let mut vars = Vec::with_capacity(codes.len());
+        for c in codes {
+            if c & slean_meta_arena::LOCAL_FVAR == 0 {
+                continue;
+            }
+            let i = c & !slean_meta_arena::LOCAL_FVAR;
+            let x = chk.st.mk_fvar(FVarId(i));
+            let d = chk.local_decl(x)?;
+            // A variable opened where the engine does not follow Meta's names (a `dsimp`'s
+            // binder) takes one of its own, which no name Meta makes can be.
+            let n = match <MetaCtx as slean_meta_arena::simp_arith::ArithHost>::fvar_name(
+                chk,
+                FVarId(i),
+            ) {
+                Some(n) => n,
+                None => {
+                    let own = Name::num(
+                        Name::str(Name::anonymous(), lean_obj::LString::new("_simp_local")),
+                        lean_obj::Nat::from_u64(u64::from(i)),
+                    );
+                    chk.ctx.name_id(&mut chk.st, &own)
+                }
+            };
+            vars.push((x, d, n));
+        }
+        let mut memo = FxHashMap::default();
+        let mut names = FxHashMap::default();
+        let mut lctx = re.meta_ctx.lctx().clone();
+        let dec = lent_dec(chk)?;
+        for (x, d, n) in &vars {
+            let id = LFVarId::mk(chk.ctx.name_obj(&chk.st, *n));
+            let user = chk.ctx.name_obj(&chk.st, d.name);
+            let ty = encode(chk, Some(dec), d.ty, &mut memo)?;
+            let kind = lean_types::lean::local_context::LocalDeclKind::Default;
+            lctx = match d.value {
+                None => {
+                    let bi = match d.bi {
+                        TBinderInfo::Default => LBI::Default,
+                        TBinderInfo::Implicit => LBI::Implicit,
+                        TBinderInfo::StrictImplicit => LBI::StrictImplicit,
+                        TBinderInfo::InstImplicit => LBI::InstImplicit,
+                    };
+                    crate::data::vocab::local_context::mk_local_decl(
+                        lctx,
+                        id.clone(),
+                        user,
+                        ty,
+                        bi,
+                        kind,
+                    )
+                }
+                Some(v) => {
+                    let v = encode(chk, Some(dec), v, &mut memo)?;
+                    crate::data::vocab::local_context::mk_let_decl(
+                        lctx,
+                        id.clone(),
+                        user,
+                        ty,
+                        v,
+                        false,
+                        kind,
+                    )
+                }
+            };
+            memo.insert(*x, Expr::fvar(id));
+            names.insert(*n, *x);
+        }
+        // The binders' instances the engine's telescopes kept aside (`withNewLocalInstances`).
+        let mut insts = re.meta_ctx.local_instances().clone();
+        for (cls, x) in chk.ctx.outside_local_insts.clone() {
+            if let Some(f) = memo.get(&x) {
+                insts = insts.push(LocalInstance::mk(chk.ctx.name_obj(&chk.st, cls), f.clone()));
+            }
+        }
+        let meta_ctx = crate::core::rt::core_m::copy_of(&re.meta_ctx)
+            .with_lctx(lctx)
+            .with_local_instances(insts);
+        Some(Locals {
+            meta_ctx,
+            memo,
+            names,
+        })
     }
 }
 
@@ -181,34 +413,33 @@ fn lent_dec<'c>(chk: &'c slean_meta_arena::Checker<'_, MetaCtx>) -> Option<&'c D
         .and_then(|l| l.dec.as_ref())
 }
 
-/// A closure's `Step` (a `DSimproc`'s `DStep`) in the engine's terms: each term instantiated in
-/// Lean's metavariable context now, then decoded. `None`: a metavariable the engine does not
-/// know is left, or the closure assigned one it knows.
+/// Whether each metavariable the engine knows unassigned is still unassigned in `mctx` (a
+/// closure assigned none of them).
+fn known_mvars_unassigned(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+) -> bool {
+    chk.ctx.mvar_ids.clone().into_iter().all(|(m, id)| {
+        chk.ctx.arena.value(m).is_some()
+            || crate::meta::imports::metavar_context_get_expr_assignment_core_q(mctx, &id)
+                .get()
+                .is_none()
+    })
+}
+
+/// A closure's `Step`, its terms read in `mctx` with the engine's variables by their names.
 fn decode_step(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
-    re: &Reentry,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+    names: &FxHashMap<NameId, ExprId>,
     o: &Obj,
-    dsimproc: bool,
 ) -> Option<slean_meta_arena::simp::Step> {
-    use lean_types::lean::meta::basic::StateApi as _;
     use lean_types::lean::meta::tactic::simp::types::{ResultApi as _, Step, StepView};
-    use lean_types::lean::meta::transform::{TransformStep, TransformStepView};
     use slean_meta_arena::simp::{Res, Step as NStep};
-    let mctx = re.meta_st.get().mctx().clone();
-    // A metavariable the engine knows unassigned there is still unassigned.
-    for (m, id) in chk.ctx.mvar_ids.clone() {
-        if chk.ctx.arena.value(m).is_none()
-            && crate::meta::imports::metavar_context_get_expr_assignment_core_q(&mctx, &id)
-                .get()
-                .is_some()
-        {
-            return None;
-        }
-    }
     let res = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, r: &SimpResult| -> Option<Res> {
-        let expr = decode_term(chk, &mctx, r.expr())?;
+        let expr = decode_term(chk, mctx, names, r.expr())?;
         let proof = match r.proof_q().get() {
-            Some(p) => Some(decode_term(chk, &mctx, p)?),
+            Some(p) => Some(decode_term(chk, mctx, names, p)?),
             None => None,
         };
         Some(Res {
@@ -217,24 +448,6 @@ fn decode_step(
             cache: r.cache(),
         })
     };
-    // `DStep.toStep`: a term without a proof.
-    let of = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, x: &Expr| -> Option<Res> {
-        Some(Res {
-            expr: decode_term(chk, &mctx, x)?,
-            proof: None,
-            cache: true,
-        })
-    };
-    if dsimproc {
-        return Some(match <TransformStep as Value>::cast_ref(o).view() {
-            TransformStepView::Visit { e } => NStep::Visit(of(chk, e)?),
-            TransformStepView::Done { e } => NStep::Done(of(chk, e)?),
-            TransformStepView::Continue { e_q } => match e_q.get() {
-                None => NStep::Continue(None),
-                Some(e) => NStep::Continue(Some(of(chk, e)?)),
-            },
-        });
-    }
     Some(match <Step as Value>::cast_ref(o).view() {
         StepView::Visit { e: r } => NStep::Visit(res(chk, r)?),
         StepView::Done { r } => NStep::Done(res(chk, r)?),
@@ -245,23 +458,158 @@ fn decode_step(
     })
 }
 
-/// `x` instantiated in `mctx`, decoded by the lent decoder: `None` where it cannot be, or where a
-/// metavariable the engine does not know is left.
+/// A closure's `DStep` (`TransformStep`), likewise.
+fn decode_dstep(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+    names: &FxHashMap<NameId, ExprId>,
+    o: &Obj,
+) -> Option<slean_meta_arena::simp::DStep> {
+    use lean_types::lean::meta::transform::{TransformStep, TransformStepView};
+    use slean_meta_arena::simp::DStep;
+    Some(match <TransformStep as Value>::cast_ref(o).view() {
+        TransformStepView::Visit { e } => DStep::Visit(decode_term(chk, mctx, names, e)?),
+        TransformStepView::Done { e } => DStep::Done(decode_term(chk, mctx, names, e)?),
+        TransformStepView::Continue { e_q } => match e_q.get() {
+            None => DStep::Continue(None),
+            Some(e) => DStep::Continue(Some(decode_term(chk, mctx, names, e)?)),
+        },
+    })
+}
+
+/// `DStep.toStep`: the term without a proof.
+fn dstep_to_step(s: slean_meta_arena::simp::DStep) -> slean_meta_arena::simp::Step {
+    use slean_meta_arena::simp::{DStep, Res, Step};
+    let of = |expr| Res {
+        expr,
+        proof: None,
+        cache: true,
+    };
+    match s {
+        DStep::Visit(e) => Step::Visit(of(e)),
+        DStep::Done(e) => Step::Done(of(e)),
+        DStep::Continue(e) => Step::Continue(e.map(of)),
+    }
+}
+
+/// `x` instantiated in `mctx`, decoded by the lent decoder, the engine's variables (by their
+/// names, `names`) given back: `None` where it cannot be, or where a metavariable the engine does
+/// not know is left.
 fn decode_term(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
+    names: &FxHashMap<NameId, ExprId>,
     x: &Expr,
 ) -> Option<ExprId> {
     let p = crate::meta::imports::instantiate_mvars_core(mctx.clone(), x.clone());
     let x = p.fst().clone();
-    let dec = chk
-        .ctx
-        .synth_seed
-        .as_mut()
-        .and_then(|s| s.lean.as_mut())
-        .and_then(|l| l.dec.as_mut())?;
-    let id = dec.expr(&mut chk.st, x.as_obj())?;
+    let id = with_locals(chk, names, &x, &mut FxHashMap::default())?;
     known_mvars_only(chk, id).then_some(id)
+}
+
+/// `x` decoded, a free variable named in `names` decoded as that engine variable: the decoder
+/// decodes what has no free variable (and the other free variables); the rest is rebuilt here
+/// (memoized by object).
+fn with_locals(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    names: &FxHashMap<NameId, ExprId>,
+    x: &Expr,
+    memo: &mut FxHashMap<usize, ExprId>,
+) -> Option<ExprId> {
+    use lean_types::expr_data::ExprDataApi as _;
+    use lean_types::lean::expr::{BinderInfo as LBI, ExprView as V, FVarIdApi as _};
+    let decode = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, x: &Expr| -> Option<ExprId> {
+        let dec = chk
+            .ctx
+            .synth_seed
+            .as_mut()
+            .and_then(|s| s.lean.as_mut())
+            .and_then(|l| l.dec.as_mut())?;
+        dec.expr(&mut chk.st, x.as_obj())
+    };
+    if names.is_empty() || !x.has_fvar() {
+        return decode(chk, x);
+    }
+    if let Some(&id) = memo.get(&x.as_obj().addr()) {
+        return Some(id);
+    }
+    let bi = |b: &LBI| match b {
+        LBI::Default => TBinderInfo::Default,
+        LBI::Implicit => TBinderInfo::Implicit,
+        LBI::StrictImplicit => TBinderInfo::StrictImplicit,
+        LBI::InstImplicit => TBinderInfo::InstImplicit,
+    };
+    let id = match x.view() {
+        V::Fvar { fvar_id } => {
+            let n = chk.ctx.name_id(&mut chk.st, fvar_id.name());
+            match names.get(&n) {
+                Some(&v) => v,
+                None => decode(chk, x)?,
+            }
+        }
+        V::App { r#fn, arg } => {
+            let f = with_locals(chk, names, r#fn, memo)?;
+            let a = with_locals(chk, names, arg, memo)?;
+            chk.st.mk_app(f, a)
+        }
+        V::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let n = chk.ctx.name_id(&mut chk.st, binder_name);
+            let d = with_locals(chk, names, binder_type, memo)?;
+            let b = with_locals(chk, names, body, memo)?;
+            chk.st.mk_lam(n, d, b, bi(&binder_info))
+        }
+        V::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let n = chk.ctx.name_id(&mut chk.st, binder_name);
+            let d = with_locals(chk, names, binder_type, memo)?;
+            let b = with_locals(chk, names, body, memo)?;
+            chk.st.mk_pi(n, d, b, bi(&binder_info))
+        }
+        V::LetE {
+            decl_name,
+            r#type,
+            value,
+            body,
+            nondep,
+        } => {
+            let n = chk.ctx.name_id(&mut chk.st, decl_name);
+            let t = with_locals(chk, names, r#type, memo)?;
+            let v = with_locals(chk, names, value, memo)?;
+            let b = with_locals(chk, names, body, memo)?;
+            chk.st.mk_let(n, t, v, b, nondep)
+        }
+        V::Mdata { data_0, expr } => {
+            // The map as the decoder numbers it (by its object), over the term rebuilt here.
+            let shell = Expr::mdata(data_0.clone(), Expr::bvar(lean_obj::Nat::small(0)));
+            let s = decode(chk, &shell)?;
+            let TExprView::MData(m, _) = chk.st.expr_view(s) else {
+                return None;
+            };
+            let b = with_locals(chk, names, expr, memo)?;
+            chk.st.mk_mdata(m, b)
+        }
+        V::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } => {
+            let n = chk.ctx.name_id(&mut chk.st, type_name);
+            let s = with_locals(chk, names, r#struct, memo)?;
+            chk.st.mk_proj(n, idx.to_u64()? as u32, s)
+        }
+        _ => decode(chk, x)?,
+    };
+    memo.insert(x.as_obj().addr(), id);
+    Some(id)
 }
 
 /// Whether every metavariable of `e` (universe ones included) is one the engine has a

@@ -554,222 +554,235 @@ fn add_decl_core_body(
     decl: Declaration,
     force_expose: bool,
 ) -> Result<Obj, CoreException> {
-    use lean_types::lean::declaration::{
-        AxiomVal, AxiomValApi, ConstantInfo, ConstantInfoApi, DeclarationView, DefinitionSafety,
-        DefinitionValApi, OpaqueValApi, TheoremValApi,
-    };
-    use lean_types::lean::environment::{
-        AddConstAsyncResultApi, ConstantKind, EnvironmentHeaderApi, LeanEnvironmentApi,
-    };
-    let opts = ad_options(m);
-    let names = crate::data::vocab::declaration::get_names(decl.clone());
-    crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
-        names.iter().fold(env, |e, n| {
-            crate::env::auto_decl::register_name_prefixes(e, n.clone())
-        })
-    });
-    let env = ad_get_env(m);
-    let is_module = crate::env::environment::header(&env).is_module();
-    let exporting = env.is_exporting();
-    let axiom = |v: &ConstantVal, is_unsafe: bool| {
-        LOption::some(ConstantInfo::axiom_info(AxiomVal::mk(v.clone(), is_unsafe)))
-    };
-    // the case's constant, and what it is exported as (traced as `exporting <what> … as axiom`)
-    let defn_case = |d: &lean_types::lean::declaration::DefinitionVal| {
-        let ex = if !force_expose && is_module && !exporting {
-            Some(axiom(
-                d.to_constant_val(),
-                d.safety() != DefinitionSafety::Safe,
-            ))
-        } else {
-            None
+    // Tasks of the environment's own constants, whose effects a rollback discards with the
+    // environment: a native `simp` run's journal does not count them (spec 027 FR27).
+    slean_rt::refs::spawns_unwatched(move || {
+        use lean_types::lean::declaration::{
+            AxiomVal, AxiomValApi, ConstantInfo, ConstantInfoApi, DeclarationView,
+            DefinitionSafety, DefinitionValApi, OpaqueValApi, TheoremValApi,
         };
-        (
-            d.to_constant_val().name().clone(),
-            ConstantInfo::defn_info(d.clone()),
-            ConstantKind::Defn,
-            ex.map(|e| (e, "definition")),
-        )
-    };
-    let (name, info, kind, ex) = match decl.view() {
-        DeclarationView::ThmDecl { val } => {
-            let ex = if !force_expose && is_module {
-                Some((axiom(val.to_constant_val(), false), "theorem"))
-            } else {
-                None
-            };
-            (
-                val.to_constant_val().name().clone(),
-                ConstantInfo::thm_info(val.clone()),
-                ConstantKind::Thm,
-                ex,
-            )
-        }
-        DeclarationView::DefnDecl { val } => defn_case(val),
-        DeclarationView::MutualDefnDecl { defns } if defns.len() == 1 => {
-            defn_case(defns.iter().next().expect("one definition"))
-        }
-        DeclarationView::OpaqueDecl { val } => {
+        use lean_types::lean::environment::{
+            AddConstAsyncResultApi, ConstantKind, EnvironmentHeaderApi, LeanEnvironmentApi,
+        };
+        let opts = ad_options(m);
+        let names = crate::data::vocab::declaration::get_names(decl.clone());
+        crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
+            names.iter().fold(env, |e, n| {
+                crate::env::auto_decl::register_name_prefixes(e, n.clone())
+            })
+        });
+        let env = ad_get_env(m);
+        let is_module = crate::env::environment::header(&env).is_module();
+        let exporting = env.is_exporting();
+        let axiom = |v: &ConstantVal, is_unsafe: bool| {
+            LOption::some(ConstantInfo::axiom_info(AxiomVal::mk(v.clone(), is_unsafe)))
+        };
+        // the case's constant, and what it is exported as (traced as `exporting <what> … as axiom`)
+        let defn_case = |d: &lean_types::lean::declaration::DefinitionVal| {
             let ex = if !force_expose && is_module && !exporting {
-                Some((axiom(val.to_constant_val(), val.is_unsafe()), "opaque"))
+                Some(axiom(
+                    d.to_constant_val(),
+                    d.safety() != DefinitionSafety::Safe,
+                ))
             } else {
                 None
             };
             (
+                d.to_constant_val().name().clone(),
+                ConstantInfo::defn_info(d.clone()),
+                ConstantKind::Defn,
+                ex.map(|e| (e, "definition")),
+            )
+        };
+        let (name, info, kind, ex) = match decl.view() {
+            DeclarationView::ThmDecl { val } => {
+                let ex = if !force_expose && is_module {
+                    Some((axiom(val.to_constant_val(), false), "theorem"))
+                } else {
+                    None
+                };
+                (
+                    val.to_constant_val().name().clone(),
+                    ConstantInfo::thm_info(val.clone()),
+                    ConstantKind::Thm,
+                    ex,
+                )
+            }
+            DeclarationView::DefnDecl { val } => defn_case(val),
+            DeclarationView::MutualDefnDecl { defns } if defns.len() == 1 => {
+                defn_case(defns.iter().next().expect("one definition"))
+            }
+            DeclarationView::OpaqueDecl { val } => {
+                let ex = if !force_expose && is_module && !exporting {
+                    Some((axiom(val.to_constant_val(), val.is_unsafe()), "opaque"))
+                } else {
+                    None
+                };
+                (
+                    val.to_constant_val().name().clone(),
+                    ConstantInfo::opaque_info(val.clone()),
+                    ConstantKind::Opaque,
+                    ex,
+                )
+            }
+            DeclarationView::AxiomDecl { val } => (
                 val.to_constant_val().name().clone(),
-                ConstantInfo::opaque_info(val.clone()),
-                ConstantKind::Opaque,
-                ex,
+                ConstantInfo::axiom_info(val.clone()),
+                ConstantKind::Axiom,
+                None,
+            ),
+            _ => {
+                ad_trace_text(m, "no matching async adding rules, adding synchronously")?;
+                return add_decl_core_do_add(m, decl);
+            }
+        };
+        let mut exported = match ex {
+            Some((e, what)) => {
+                ad_trace_exporting_as_axiom(m, what, &name)?;
+                e
+            }
+            None => LOption::none(),
+        };
+        // Checked early, so that no extension panics before the kernel's own check.
+        if crate::env::environment::contains_on_branch(&env, &name) {
+            let ex = lean_types::lean::environment::Exception::already_declared(
+                crate::env::environment::to_kernel_env(env),
+                name,
+            );
+            return ad_throw_kex(m, ex.into_obj());
+        }
+        let all_private = crate::data::vocab::declaration::get_top_level_names(decl.clone())
+            .iter()
+            .all(crate::core::private_name::is_private_name);
+        if all_private {
+            exported =
+                if crate::data::data::options::get_bool(&opts, N_PRIVATE_IN_PUBLIC.get(), false) {
+                    ad_trace_text(m, "private decl under `privateInPublic`, exporting as is")?;
+                    LOption::some(info.clone())
+                } else {
+                    ad_trace_text(m, "not exporting private declaration at all")?;
+                    LOption::none()
+                };
+        } else if exported.get().is_some() {
+            // the original kind, unless `recordOriginalConstKind` kept it already (v4.36; up to v4.35
+            // it is inserted again)
+            let ext = crate::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
+            let mext = lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(
+                ext.as_obj(),
+            );
+            let found = crate::env::env_extension::map_find(
+                lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+                mext,
+                ad_get_env(m),
+                name.clone(),
+                &lean_types::lean::environment::AsyncMode::local(),
+                lean_types::lean::environment::OLeanLevel::Exported,
+            )
+            .get()
+            .is_some();
+            if !found {
+                let mext = mext.clone();
+                let (n, k) = (name.clone(), kind);
+                crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
+                    crate::env::env_extension::map_insert(
+                        mext,
+                        env,
+                        n,
+                        Obj::boxed(k as usize),
+                        false,
+                    )
+                });
+            }
+        } else {
+            ad_trace_text(m, "no matching exporting rules, exporting as is")?;
+            exported = LOption::some(info.clone());
+        }
+        let env = ad_get_env(m);
+        let exported_kind = match exported.get() {
+            Some(e) => LOption::some(lean_types::Boxed::new(
+                crate::env::environment::constant_kind_of(e),
+            )),
+            None => LOption::none(),
+        };
+        let res = match crate::env::environment::add_const_async(
+            env.clone(),
+            name,
+            kind,
+            exported_kind,
+            false,
+            true,
+        ) {
+            Ok(r) => r,
+            Err(e) => return Err(crate::env::core_m_ops::io_error_to_exception(m, e)),
+        };
+        // the preliminary constant, reported at once
+        let commit_exported = LOption::some(match exported.get() {
+            Some(e) => e.clone(),
+            None => info.clone(),
+        });
+        if let Err(e) = crate::env::environment::commit_const(
+            res.clone(),
+            res.async_env().clone(),
+            LOption::some(info),
+            commit_exported,
+        ) {
+            return Err(crate::env::core_m_ops::io_error_to_exception(m, e));
+        }
+        ad_set_env(m, res.main_env().clone());
+        if crate::env::core_m_ops::elab_async(&opts) {
+            use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
+            let tk = slean_init::system::init::system::cancel_token::new();
+            let hook_decl = slean_kernel_lean::spec::kernel_check_hook().map(|_| decl.clone());
+            let act =
+                lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+                    vec![decl.into_obj(), res.clone().into_obj()],
+                    1,
+                    |m, caps, _args| {
+                        let decl = Declaration::cast_ref(&caps[0]).clone();
+                        let res =
+                            lean_types::lean::environment::AddConstAsyncResult::cast_ref(&caps[1])
+                                .clone();
+                        add_decl_core_do_add_and_commit(m, decl, res).map_err(Value::into_obj)
+                    },
+                );
+            let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
+                N_ADD_DECL_CORE.get().clone(),
+                true,
+            );
+            let check_act = crate::env::core_m_ops::wrap_async_as_snapshot(
+                m,
+                act.into_obj(),
+                LOption::some(tk.clone()),
+                desc,
+            )?;
+            let t = lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
+                check_act,
+                lean_types::Task::from_obj(env.checked().clone().into_obj()),
+                Nat::small(0),
+                false,
+            );
+            if let Some(d) = hook_decl {
+                kernel_check_started(&env, &d, &tk, &opts);
+            }
+            let task = SnapshotTask::mk(
+                LOption::none(),
+                lean_types::lean::language::basic::ReportingRange::from_obj(Obj::boxed(2)),
+                LOption::some(tk),
+                lean_types::Task::from_obj(t.into_obj()),
+            );
+            crate::env::core_m_ops::log_snapshot_task(m, task)
+        } else {
+            let main = res.main_env().clone();
+            lean_obj::except::try_finally(
+                m,
+                |m| add_decl_core_do_add_and_commit(m, decl, res),
+                |m| {
+                    ad_set_env(m, main);
+                    Ok(())
+                },
             )
         }
-        DeclarationView::AxiomDecl { val } => (
-            val.to_constant_val().name().clone(),
-            ConstantInfo::axiom_info(val.clone()),
-            ConstantKind::Axiom,
-            None,
-        ),
-        _ => {
-            ad_trace_text(m, "no matching async adding rules, adding synchronously")?;
-            return add_decl_core_do_add(m, decl);
-        }
-    };
-    let mut exported = match ex {
-        Some((e, what)) => {
-            ad_trace_exporting_as_axiom(m, what, &name)?;
-            e
-        }
-        None => LOption::none(),
-    };
-    // Checked early, so that no extension panics before the kernel's own check.
-    if crate::env::environment::contains_on_branch(&env, &name) {
-        let ex = lean_types::lean::environment::Exception::already_declared(
-            crate::env::environment::to_kernel_env(env),
-            name,
-        );
-        return ad_throw_kex(m, ex.into_obj());
-    }
-    let all_private = crate::data::vocab::declaration::get_top_level_names(decl.clone())
-        .iter()
-        .all(crate::core::private_name::is_private_name);
-    if all_private {
-        exported = if crate::data::data::options::get_bool(&opts, N_PRIVATE_IN_PUBLIC.get(), false)
-        {
-            ad_trace_text(m, "private decl under `privateInPublic`, exporting as is")?;
-            LOption::some(info.clone())
-        } else {
-            ad_trace_text(m, "not exporting private declaration at all")?;
-            LOption::none()
-        };
-    } else if exported.get().is_some() {
-        // the original kind, unless `recordOriginalConstKind` kept it already (v4.36; up to v4.35
-        // it is inserted again)
-        let ext = crate::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
-        let mext =
-            lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj());
-        let found = crate::env::env_extension::map_find(
-            lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-            mext,
-            ad_get_env(m),
-            name.clone(),
-            &lean_types::lean::environment::AsyncMode::local(),
-            lean_types::lean::environment::OLeanLevel::Exported,
-        )
-        .get()
-        .is_some();
-        if !found {
-            let mext = mext.clone();
-            let (n, k) = (name.clone(), kind);
-            crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
-                crate::env::env_extension::map_insert(mext, env, n, Obj::boxed(k as usize), false)
-            });
-        }
-    } else {
-        ad_trace_text(m, "no matching exporting rules, exporting as is")?;
-        exported = LOption::some(info.clone());
-    }
-    let env = ad_get_env(m);
-    let exported_kind = match exported.get() {
-        Some(e) => LOption::some(lean_types::Boxed::new(
-            crate::env::environment::constant_kind_of(e),
-        )),
-        None => LOption::none(),
-    };
-    let res = match crate::env::environment::add_const_async(
-        env.clone(),
-        name,
-        kind,
-        exported_kind,
-        false,
-        true,
-    ) {
-        Ok(r) => r,
-        Err(e) => return Err(crate::env::core_m_ops::io_error_to_exception(m, e)),
-    };
-    // the preliminary constant, reported at once
-    let commit_exported = LOption::some(match exported.get() {
-        Some(e) => e.clone(),
-        None => info.clone(),
-    });
-    if let Err(e) = crate::env::environment::commit_const(
-        res.clone(),
-        res.async_env().clone(),
-        LOption::some(info),
-        commit_exported,
-    ) {
-        return Err(crate::env::core_m_ops::io_error_to_exception(m, e));
-    }
-    ad_set_env(m, res.main_env().clone());
-    if crate::env::core_m_ops::elab_async(&opts) {
-        use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
-        let tk = slean_init::system::init::system::cancel_token::new();
-        let hook_decl = slean_kernel_lean::spec::kernel_check_hook().map(|_| decl.clone());
-        let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
-            vec![decl.into_obj(), res.clone().into_obj()],
-            1,
-            |m, caps, _args| {
-                let decl = Declaration::cast_ref(&caps[0]).clone();
-                let res =
-                    lean_types::lean::environment::AddConstAsyncResult::cast_ref(&caps[1]).clone();
-                add_decl_core_do_add_and_commit(m, decl, res).map_err(Value::into_obj)
-            },
-        );
-        let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
-            N_ADD_DECL_CORE.get().clone(),
-            true,
-        );
-        let check_act = crate::env::core_m_ops::wrap_async_as_snapshot(
-            m,
-            act.into_obj(),
-            LOption::some(tk.clone()),
-            desc,
-        )?;
-        let t = lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
-            check_act,
-            lean_types::Task::from_obj(env.checked().clone().into_obj()),
-            Nat::small(0),
-            false,
-        );
-        if let Some(d) = hook_decl {
-            kernel_check_started(&env, &d, &tk, &opts);
-        }
-        let task = SnapshotTask::mk(
-            LOption::none(),
-            lean_types::lean::language::basic::ReportingRange::from_obj(Obj::boxed(2)),
-            LOption::some(tk),
-            lean_types::Task::from_obj(t.into_obj()),
-        );
-        crate::env::core_m_ops::log_snapshot_task(m, task)
-    } else {
-        let main = res.main_env().clone();
-        lean_obj::except::try_finally(
-            m,
-            |m| add_decl_core_do_add_and_commit(m, decl, res),
-            |m| {
-                ad_set_env(m, main);
-                Ok(())
-            },
-        )
-    }
+    })
 }
 
 /// `addDeclCore`'s `doAddAndCommit`: `doAdd` on the asynchronous branch, then (whatever it did)

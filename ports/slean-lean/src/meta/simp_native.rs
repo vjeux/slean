@@ -906,6 +906,32 @@ impl SimpHost for MetaCtx {
         foreign::simproc(chk, n, e)
     }
 
+    fn simp_methods_step(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        post: bool,
+        e: ExprId,
+        ctx: slean_meta_arena::simp::CallCtx,
+    ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+        foreign::methods_step(chk, post, e, ctx)
+    }
+
+    fn simp_methods_dstep(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        post: bool,
+        e: ExprId,
+        ctx: slean_meta_arena::simp::CallCtx,
+    ) -> slean_kernel::R<Option<slean_meta_arena::simp::DStep>> {
+        foreign::methods_dstep(chk, post, e, ctx)
+    }
+
+    fn simp_methods_discharge(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+        ctx: slean_meta_arena::simp::CallCtx,
+    ) -> slean_kernel::R<Option<Option<ExprId>>> {
+        foreign::methods_discharge(chk, e, ctx)
+    }
+
     fn simp_smart_unfolding(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) -> bool {
         if !chk.ctx.smart_unfolding {
             return false;
@@ -1117,7 +1143,28 @@ fn shadow_at(
     if foreign::in_closure() {
         return;
     }
-    run(sm, e, before, Mode::Shadow(r, obj_ns), entry);
+    // Meta's result read in the metavariable context its run left: what its closures assigned
+    // there (a metavariable, a universe level) instantiated, as the engine's answers from them
+    // come back.
+    let r = {
+        use crate::meta::basic::MetaOps as _;
+        use crate::simp::runtime::SimpOps as _;
+        use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
+        let mut mctx = sm.meta_m().mctx();
+        let mut inst = |x: &Expr| -> Expr {
+            if !(x.has_expr_mvar() || x.has_level_mvar()) {
+                return x.clone();
+            }
+            let p = crate::meta::imports::instantiate_mvars_core(mctx.clone(), x.clone());
+            mctx = p.snd().clone();
+            p.fst().clone()
+        };
+        let expr = inst(r.expr());
+        let proof = r.proof_q().get().map(&mut inst);
+        crate::simp::types::mk_result(expr, proof, r.cache())
+    };
+    // A leaky rollback is logged and counted by the run; Meta's answer stands.
+    let _ = run(sm, e, before, Mode::Shadow(&r, obj_ns), entry);
 }
 
 /// The call a native run answers: `Simp.main`'s `simp e` or `Simp.dsimpMain`'s `dsimp e`.
@@ -1153,7 +1200,10 @@ pub(crate) struct Promoted {
 
 /// The engine's answer to the `Simp.main` call `simp e` of `sm`, from the state as it is; `None`:
 /// Meta answers (the engine declined, or its result or effects cannot be written).
-pub(crate) fn promote(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr) -> Option<Box<Promoted>> {
+pub(crate) fn promote(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<Option<Box<Promoted>>> {
     promote_at(sm, e, Entry::Simp)
 }
 
@@ -1161,7 +1211,7 @@ pub(crate) fn promote(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr) -> Opt
 pub(crate) fn promote_dsimp(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
-) -> Option<Box<Promoted>> {
+) -> crate::meta::imports::MetaResult<Option<Box<Promoted>>> {
     promote_at(sm, e, Entry::Dsimp)
 }
 
@@ -1169,10 +1219,10 @@ fn promote_at(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
     entry: Entry,
-) -> Option<Box<Promoted>> {
+) -> crate::meta::imports::MetaResult<Option<Box<Promoted>>> {
     // A call a closure the engine runs makes: the engine's session is in use.
     if foreign::in_closure() {
-        return None;
+        return Ok(None);
     }
     {
         use crate::simp::runtime::SimpOps as _;
@@ -1180,11 +1230,22 @@ fn promote_at(
         let m = sm.meta_m();
         // `trackZetaDelta`: an unfolded `let` variable is recorded in Meta's state.
         if m.context().track_zeta_delta() {
-            return None;
+            return Ok(None);
         }
     }
     let before = Before::of(sm);
-    run(sm, e, before, Mode::Promote, entry)
+    match run(sm, e, before, Mode::Promote, entry) {
+        Ok(p) => Ok(p),
+        Err(slean_rt::refs::Leaky) => {
+            use crate::simp::runtime::SimpOps as _;
+            crate::meta::imports::throw_error_meta(
+                sm.meta_m(),
+                crate::m!(
+                    "internal error: a native `simp` run declined after a closure it called spawned a task, whose writes cannot be put back (spec 027 FR27)"
+                ),
+            )
+        }
+    }
 }
 
 /// [`apply`] for a `Simp.dsimpMain` call: its term.
@@ -1242,14 +1303,16 @@ pub(crate) fn apply(
     Ok(result)
 }
 
-/// The native run of `simp e` from `before`, for `mode`.
+/// The native run of `simp e` from `before`, for `mode`: in a promotion, its answer if the engine
+/// gives one. `Leaky` when it declined after a closure it called spawned a task: what that task
+/// wrote could not be put back, so Meta cannot answer from the state it would see.
 fn run(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
     before: Before,
     mode: Mode<'_>,
     entry: Entry,
-) -> Option<Box<Promoted>> {
+) -> Result<Option<Box<Promoted>>, slean_rt::refs::Leaky> {
     use crate::simp::runtime::SimpOps as _;
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
@@ -1269,8 +1332,11 @@ fn run(
         }
         None
     };
-    let Some((simprocs, default_discharge)) = registered_methods(&methods) else {
-        return skip("methods");
+    // Methods `mkMethods` did not make (a tactic's own: `norm_num`'s, `ring_nf`'s, ...) are
+    // Lean's to run, on the terms the engine hands over ([`foreign::methods_step`]).
+    let (simprocs, default_discharge, custom_methods) = match registered_methods(&methods) {
+        Some((s, d)) => (s, d, false),
+        None => (lean_obj::LArray::new(), false, true),
     };
     let well_behaved = {
         use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
@@ -1280,11 +1346,11 @@ fn run(
     {
         use lean_types::lean::data::options::OptionsApi as _;
         if m.inner().options().has_trace() || m.inner().is_diagnostics_enabled() {
-            return skip("traces or diagnostics");
+            return Ok(skip("traces or diagnostics"));
         }
     }
     if m.context().custom_can_unfold_predicate_q().get().is_some() {
-        return skip("a custom canUnfold");
+        return Ok(skip("a custom canUnfold"));
     }
     let cfg = simp_config(ctx.config());
     let simprocs_on = {
@@ -1402,6 +1468,11 @@ fn run(
         ..
     } = &mut persist;
     let mut too_big = false;
+    // The reference cells the run writes (through the Lean closures it hands terms to: an
+    // `IO.Ref` a tactic captured, the monads' states), journaled until its answer is known. The
+    // engine's own tasks (an environment lookup's) do only what Meta's run would do again; a
+    // closure's are watched by its call's journal ([`foreign::call`]).
+    let journal = slean_rt::refs::journal_begin_unwatched();
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
         &kenv,
         &fallback,
@@ -1599,6 +1670,7 @@ fn run(
                     slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg, before.num_steps);
                 s.default_discharge = default_discharge;
                 s.well_behaved_discharge = well_behaved;
+                s.custom_methods = custom_methods;
                 let cache_start = cache.len();
                 for (k, v, p, c) in cache {
                     let key = slean_meta_arena::simp::eqv_key(chk, k);
@@ -1747,6 +1819,35 @@ fn run(
     if !too_big {
         super::put_persist(persist);
     }
+    // The engine's answer stands: what the closures wrote stays. Otherwise every cell is put back,
+    // so that Meta's own run (or, in the shadow, the rest of Meta's elaboration) starts from the
+    // state this run found.
+    let leaked = match &out {
+        Out::Promoted(_) => {
+            journal.commit();
+            None
+        }
+        _ => journal.rollback().err(),
+    };
+    debug_assert!(
+        leaked.is_none(),
+        "a native simp run declined after its closures spawned a task"
+    );
+    if let Some(leaky) = leaked {
+        slean_base::logln!(
+            "simp-journal",
+            "a native simp run declined after its closures spawned a task: {}",
+            match &out {
+                Out::Declined(w) => w.clone(),
+                Out::Skipped(w) => w.to_string(),
+                _ => "a compared call".to_string(),
+            }
+        );
+        if shadow_enabled() || slean_base::debug("simp-native-stats") {
+            with_counts(|c| *c.skipped.entry("a task its closures spawned").or_insert(0) += 1);
+        }
+        return Err(leaky);
+    }
     let obj_ns = match mode {
         Mode::Shadow(_, ns) => ns,
         Mode::Promote => {
@@ -1759,10 +1860,10 @@ fn run(
                 };
                 with_counts(|c| *c.decline_reasons.entry(why).or_insert(0) += 1);
             }
-            return match out {
+            return Ok(match out {
                 Out::Promoted(p) => Some(p),
                 _ => None,
-            };
+            });
         }
     };
     if slean_base::debug("simp-shadow-calls") {
@@ -1797,7 +1898,7 @@ fn run(
         Out::Skipped(why) => *c.skipped.entry(why).or_insert(0) += 1,
         Out::Promoted(_) => unreachable!("a compared call"),
     });
-    None
+    Ok(None)
 }
 
 /// A native answer's terms and effects as Lean's ([`Promoted`]): its result, the cache entries the

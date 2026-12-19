@@ -1140,6 +1140,12 @@ impl MCtx {
         true
     }
 
+    /// The binders the engine opened, in order (their variables' local-context codes): what a
+    /// host hands to Lean with a term under them.
+    pub fn open_locals(&self) -> &[u32] {
+        &self.open_locals
+    }
+
     /// The local context at the current position: the question's, then the binders the engine
     /// opened (`isDefEqBinding`).
     pub fn current_lctx(&self) -> std::rc::Rc<[u32]> {
