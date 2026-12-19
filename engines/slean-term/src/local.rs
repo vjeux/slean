@@ -1,12 +1,12 @@
 //! [`Local`]: a single-threaded overlay on a [`Frozen`] store.
 
-use crate::SubstMemo;
 use crate::hash::lean_string_hash;
 use crate::ids::*;
 use crate::mdata::{self, KVMap, SyntaxNode};
 use crate::node::*;
 use crate::store::{BoxEntry, Frozen, ListEntry, StrEntry};
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
+use crate::{EqvMemo, SubstMemo};
 use hashbrown::HashTable;
 use hashbrown::hash_table::Entry;
 use num_bigint::BigUint;
@@ -70,6 +70,8 @@ pub struct Local<'a> {
     syntax_idx: HashTable<u32>,
     /// The results of the substitutions done in the overlay's terms.
     substs: SubstMemo,
+    /// The `Expr.eqv` classes found for the overlay's and the base's terms.
+    eqv: EqvMemo,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by this overlay.
@@ -102,7 +104,13 @@ impl<'a> Local<'a> {
             syntaxes: Vec::new(),
             syntax_idx: HashTable::new(),
             substs: SubstMemo::default(),
+            eqv: EqvMemo::default(),
         }
+    }
+
+    /// The `Expr.eqv` classes found for the terms (slean-meta-arena's `eqv_key`), kept with them.
+    pub fn eqv_memo(&mut self) -> &mut EqvMemo {
+        &mut self.eqv
     }
 
     /// The shared base.
@@ -148,6 +156,7 @@ impl<'a> Local<'a> {
         self.syntaxes.clear();
         self.syntax_idx.clear();
         self.substs.clear();
+        self.eqv.clear();
     }
 
     /// The number of levels added locally.
@@ -175,6 +184,7 @@ impl<'a> Local<'a> {
         self.syntaxes.clear();
         self.syntax_idx.clear();
         self.substs.clear();
+        self.eqv.clear();
     }
 
     /// [`Local::clear`], then gives back the room a large overlay grew to (spec 014 FR19): a
@@ -213,6 +223,9 @@ impl<'a> Local<'a> {
         idx(&mut self.syntax_idx, keep);
         if self.substs.len() > 4 * keep {
             self.substs = SubstMemo::default();
+        }
+        if self.eqv.len() > 4 * keep {
+            self.eqv = EqvMemo::default();
         }
     }
 
@@ -273,6 +286,7 @@ pub struct LocalParts {
     syntaxes: Vec<BoxEntry<SyntaxNode>>,
     syntax_idx: HashTable<u32>,
     substs: SubstMemo,
+    eqv: EqvMemo,
 }
 
 impl Drop for LocalParts {
@@ -313,6 +327,7 @@ impl<'a> Local<'a> {
             syntaxes: std::mem::take(&mut self.syntaxes),
             syntax_idx: std::mem::take(&mut self.syntax_idx),
             substs: std::mem::take(&mut self.substs),
+            eqv: std::mem::take(&mut self.eqv),
         }
     }
 
@@ -338,6 +353,7 @@ impl<'a> Local<'a> {
             syntaxes: std::mem::take(&mut parts.syntaxes),
             syntax_idx: std::mem::take(&mut parts.syntax_idx),
             substs: std::mem::take(&mut parts.substs),
+            eqv: std::mem::take(&mut parts.eqv),
         }
     }
 }

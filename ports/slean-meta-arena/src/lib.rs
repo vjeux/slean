@@ -541,9 +541,6 @@ pub struct MCtx {
     pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
     /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
     pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
-    /// This context's number for the `isDefEq` caches' keys' memo ([`MCtx::eqv_id`]), 0 until
-    /// it has one.
-    eqv_id: u64,
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: std::rc::Rc<[u32]>,
@@ -756,17 +753,6 @@ pub struct Checkpoint {
 }
 
 impl MCtx {
-    /// The number, unique in the process, under which the `isDefEq` caches' keys made for this
-    /// context are remembered (`defeq`'s memo of [`eqv_key`]'s answers, whose room the next
-    /// context reuses).
-    pub(crate) fn eqv_id(&mut self) -> u64 {
-        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        if self.eqv_id == 0 {
-            self.eqv_id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        }
-        self.eqv_id
-    }
-
     /// A context at `depth` and `level_assign_depth` of the given metavariables and their base
     /// assignments (what was assigned before the engine ran: never rolled back).
     pub fn new(
@@ -1672,10 +1658,10 @@ pub trait ArenaCtx: ReduceCtx {
 /// it holds are the earlier question's).
 pub(crate) fn eqv_key<T: slean_term::TermsMut>(
     st: &mut T,
-    memo: &mut FxHashMap<ExprId, ExprId>,
+    memo: &mut slean_term::EqvMemo,
     e: ExprId,
 ) -> ExprId {
-    if let Some(&r) = memo.get(&e) {
+    if let Some(r) = memo.get(e) {
         return r;
     }
     // A binder already anonymous and default over keys is its own key.
@@ -1730,6 +1716,16 @@ pub(crate) fn eqv_key<T: slean_term::TermsMut>(
     };
     memo.insert(e, r);
     r
+}
+
+/// [`eqv_key`] with the overlay's own memo of classes ([`slean_term::Local::eqv_memo`]), which
+/// holds for its terms' lifetime: the `isDefEq` caches and type class resolution key the same
+/// terms question after question.
+pub(crate) fn eqv_key_of(st: &mut slean_term::Local<'_>, e: ExprId) -> ExprId {
+    let mut memo = std::mem::take(st.eqv_memo());
+    let k = eqv_key(st, &mut memo, e);
+    *st.eqv_memo() = memo;
+    k
 }
 
 /// `f.betaRev args.reverse (useZeta := zeta)` (`Expr.betaRev`, Lean/Expr.lean; metadata dropped):
@@ -2162,14 +2158,19 @@ mod tests {
         let plain_app = st.mk_app(plain, ty);
         let pi = st.mk_pi(x, ty, ty, slean_term::BinderInfo::Default);
         let plain_pi = st.mk_pi(NameId::ANONYMOUS, ty, ty, slean_term::BinderInfo::Default);
-        let mut memo = FxHashMap::default();
+        let mut memo = slean_term::EqvMemo::default();
         assert_eq!(eqv_key(&mut st, &mut memo, named), plain);
         assert_eq!(eqv_key(&mut st, &mut memo, plain), plain);
         assert_eq!(eqv_key(&mut st, &mut memo, app), plain_app);
         assert_eq!(eqv_key(&mut st, &mut memo, pi), plain_pi);
         assert_eq!(eqv_key(&mut st, &mut memo, ty), ty);
         assert_eq!(memo.len(), 4);
-        assert!(!memo.contains_key(&ty) && !memo.contains_key(&b0));
+        assert!(memo.get(ty).is_none() && memo.get(b0).is_none());
+        // the overlay's own memo, kept with its terms and cleared with them
+        assert_eq!(eqv_key_of(&mut st, app), plain_app);
+        assert_eq!(st.eqv_memo().len(), 2);
+        st.clear_terms();
+        assert!(st.eqv_memo().is_empty());
     }
 
     /// spec 027 FR20: a failed `checkpointDefEq` restores the metavariable context it saved,

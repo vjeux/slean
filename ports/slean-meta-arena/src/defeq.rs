@@ -17,7 +17,6 @@ use crate::funinfo::{default_whnf, fun_info, is_prop_type};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
-use rustc_hash::FxHashMap;
 use slean_kernel::R;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
 use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
@@ -224,18 +223,6 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
     is_expr_def_eq_aux_go(chk, t, s)
 }
 
-thread_local! {
-    /// [`crate::eqv_key`]'s answers for the `isDefEq` caches' keys, for the context numbered
-    /// `.0` ([`crate::MCtx::eqv_id`]): emptied for the next context, its room kept (each
-    /// question's table grown again from nothing cost lean-bench's simp 2% of its instructions,
-    /// in rehashes alone).
-    static EQV_KEYS: std::cell::RefCell<(u64, FxHashMap<ExprId, ExprId>)> =
-        std::cell::RefCell::new((0, FxHashMap::default()));
-}
-
-/// The most room [`EQV_KEYS`] keeps for the next context.
-const EQV_KEYS_ROOM: usize = 1 << 16;
-
 fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
     when_undef!(is_def_eq_quick(chk, t, s)?);
     when_undef!(is_def_eq_proof_irrel(chk, t, s)?);
@@ -252,24 +239,10 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     let permanent = !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar();
     // `DefEqCacheKey`'s `BEq` compares the terms by `Expr.eqv` (binder names and infos aside).
     let pair = |chk: &mut Checker<'_, C>, t: ExprId, s: ExprId| {
-        let id = chk.ctx.mctx_mut().eqv_id();
-        let mut memo = EQV_KEYS.with(|m| {
-            let mut m = m.borrow_mut();
-            if m.0 != id {
-                m.0 = id;
-                if m.1.capacity() > EQV_KEYS_ROOM {
-                    m.1 = FxHashMap::default();
-                } else {
-                    m.1.clear();
-                }
-            }
-            std::mem::take(&mut m.1)
-        });
         let (t, s) = (
-            crate::eqv_key(&mut chk.st, &mut memo, t),
-            crate::eqv_key(&mut chk.st, &mut memo, s),
+            crate::eqv_key_of(&mut chk.st, t),
+            crate::eqv_key_of(&mut chk.st, s),
         );
-        EQV_KEYS.with(|m| m.borrow_mut().1 = memo);
         if t.raw() <= s.raw() {
             (t, s, key)
         } else {
