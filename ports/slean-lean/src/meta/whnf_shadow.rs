@@ -422,6 +422,7 @@ struct MetaCtx {
     lval_scope: Option<(
         lean_types::lean::data::options::Options,
         lean_types::List<lean_types::lean::data::open_decl::OpenDecl>,
+        Vec<Name>,
     )>,
     /// The `FVarId` of each binder a native elaboration opened (`fun x => …`), by the checker's
     /// own variable number: how [`encode`] writes those variables.
@@ -1072,7 +1073,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     ) -> slean_meta_arena::elab_lval::LValLookup {
         use crate::elab::arena_elab::lval::{ObjKey, ObjLookup, ObjTarget};
         use slean_meta_arena::elab_lval::{LValKey, LValLookup, LValTarget};
-        let Some((opts, open_decls)) = chk.ctx.lval_scope.clone() else {
+        let Some((opts, open_decls, aux_full_names)) = chk.ctx.lval_scope.clone() else {
             return LValLookup::Decline;
         };
         let s = s.map(|s| chk.ctx.name_obj(&chk.st, s));
@@ -1081,8 +1082,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
             LValKey::Idx(i) => ObjKey::Idx(i),
         };
         let env = chk.ctx.env.clone();
-        match crate::elab::arena_elab::lval::lval_target(&env, &opts, &open_decls, s.as_ref(), &key)
-        {
+        match crate::elab::arena_elab::lval::lval_target(
+            &env,
+            &opts,
+            &open_decls,
+            &aux_full_names,
+            s.as_ref(),
+            &key,
+        ) {
             ObjLookup::Found(ObjTarget::ProjFn {
                 path,
                 proj_fn,
@@ -3348,6 +3355,7 @@ pub(crate) fn rewrite_rule(
     e: &Expr,
     symm: bool,
     config: &lean_types::init::meta::defs::Config,
+    aux_full_names: Vec<Name>,
 ) -> crate::meta::imports::MetaResult<Option<RuleRewritten>> {
     let Some(cfg) = rewrite_config(config) else {
         return Ok(None);
@@ -3357,6 +3365,7 @@ pub(crate) fn rewrite_rule(
         None,
         fvar_objs,
         &[goal, e],
+        aux_full_names,
         build_term,
         |chk, term, _, extra| {
             slean_meta_arena::rewrite::rewrite_rule(
@@ -3457,6 +3466,7 @@ pub(crate) fn run_arena_elab(
     fvar_objs: &[Expr],
     record_info: bool,
     binders: u32,
+    aux_full_names: Vec<Name>,
     build_term: impl FnOnce(
         &mut slean_term::Local<'_>,
         &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> slean_term::NameId,
@@ -3470,6 +3480,7 @@ pub(crate) fn run_arena_elab(
         expected_ty,
         fvar_objs,
         &[],
+        aux_full_names,
         build_term,
         |chk, term, expected_id, _| {
             let out = slean_meta_arena::elab::elab_term(chk, term, expected_id, record_info)?;
@@ -3628,6 +3639,7 @@ fn run_arena_term<U, T>(
     expected_ty: Option<&Expr>,
     fvar_objs: &[Expr],
     extra: &[&Expr],
+    aux_full_names: Vec<Name>,
     build_term: impl FnOnce(
         &mut slean_term::Local<'_>,
         &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> slean_term::NameId,
@@ -3676,7 +3688,7 @@ fn run_arena_term<U, T>(
     ctx.lval_scope = Some({
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let c = m.inner().ctx().to_cold();
-        (c.options().clone(), c.open_decls().clone())
+        (c.options().clone(), c.open_decls().clone(), aux_full_names)
     });
     let lctx = m.lctx().clone();
     let local_insts: Vec<Expr> = m

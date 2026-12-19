@@ -100,7 +100,7 @@ fn lower_head(
     depth: u32,
     suffix: Vec<LoweredLVal>,
 ) -> TermResult<Option<(LoweredTerm, Vec<LoweredLVal>)>> {
-    if depth >= MAX_LOWER_DEPTH || !no_aux_decls(m) {
+    if depth >= MAX_LOWER_DEPTH {
         return Ok(None);
     }
     let kind = get_kind(f.clone());
@@ -250,14 +250,34 @@ pub(super) enum LoweredHead {
     Const(Name),
 }
 
-/// No auxiliary declaration is in scope: `resolveLValAux` would look for a local recursive call
-/// (`LValResolution.localRec`) among them first.
-pub(super) fn no_aux_decls(m: &TermM<'_>) -> bool {
+/// The full names of the auxiliary declarations in scope (the functions being defined), as
+/// `resolveLValAux` compares them (`privateToUserName`): a method access naming one is a local
+/// recursive call (`LValResolution.localRec`), which [`lval_target`] declines.
+pub(crate) fn aux_decl_full_names(m: &TermM<'_>) -> Vec<Name> {
+    use slean_rt::containers::tree_map::TreeMapExt as _;
     let lctx = m.inner().ctx().lctx().clone();
-    lean_types::lean_std::data::tree_map::basic::TreeMap::<lean_types::lean::expr::FVarId, Name>::from_obj(
-        lctx.aux_decl_to_full_name().clone(),
-    )
-    .is_empty()
+    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<
+        lean_types::lean::expr::FVarId,
+        Name,
+    >::from_obj(lctx.aux_decl_to_full_name().clone());
+    if aux.is_empty() {
+        return Vec::new();
+    }
+    let qc = |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
+        use lean_types::lean::expr::FVarIdApi as _;
+        slean_rt::containers::name::quick_cmp(a.name(), b.name())
+    };
+    let decls = crate::data::data::persistent_array::to_array(lctx.decls());
+    decls
+        .iter()
+        .filter_map(|d| d.get().cloned())
+        .filter(crate::data::vocab::local_context::is_aux_decl)
+        .filter_map(|decl| {
+            let fvar_id = crate::data::vocab::local_context::fvar_id(&decl);
+            aux.get(qc, &fvar_id).cloned()
+        })
+        .map(crate::core::private_name::private_to_user_name)
+        .collect()
 }
 
 /// An access as the arena asks for it ([`slean_meta_arena::elab_lval::LValKey`]), in Lean's names.
@@ -293,6 +313,7 @@ pub(crate) fn lval_target(
     env: &LeanEnvironment,
     opts: &Options,
     open_decls: &lean_types::List<OpenDecl>,
+    aux_full_names: &[Name],
     s: Option<&Name>,
     key: &ObjKey,
 ) -> ObjLookup {
@@ -356,6 +377,10 @@ pub(crate) fn lval_target(
                 crate::core::private_name::private_to_user_name(s.clone()),
                 f.clone(),
             );
+            // The local context first: a local recursive call.
+            if aux_full_names.iter().any(|a| *a == full) {
+                return ObjLookup::Decline;
+            }
             let candidates: Vec<Name> = crate::env::resolve_name::resolve_global_name(
                 env.clone(),
                 opts,

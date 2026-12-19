@@ -262,6 +262,7 @@ fn native_elab_rewrite(
         e,
         symm,
         config,
+        lowered.aux_full_names(),
     )?;
     let Some(rr) = native else {
         arena_elab::restore_macro_scope(t.inner_mut(), scope);

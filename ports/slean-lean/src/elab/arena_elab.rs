@@ -510,6 +510,7 @@ pub(crate) fn try_elab_term(
         lowered.fvar_objs(),
         lowered.info_enabled(),
         lowered.binders(),
+        lowered.aux_full_names(),
         |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
     )?;
     let Some(arena) = arena_res else {
@@ -545,6 +546,7 @@ pub(crate) struct Lowered {
     term: LoweredTerm,
     ctx: LowerCtx,
     saved_macro_scope: Nat,
+    aux_full_names: Vec<Name>,
 }
 
 impl Lowered {
@@ -561,6 +563,12 @@ impl Lowered {
     /// The term's binders ([`binders`]), which the native elaborator opens in this order.
     pub(crate) fn binders(&self) -> u32 {
         self.ctx.binders_opened
+    }
+
+    /// The full names of the auxiliary declarations in scope, for the dot-notation lookups'
+    /// local recursive calls ([`lval::aux_decl_full_names`]).
+    pub(crate) fn aux_full_names(&self) -> Vec<Name> {
+        self.aux_full_names.clone()
     }
 
     /// The term as the native elaborator's, its variables `fvars` (decoded `fvar_objs`).
@@ -807,6 +815,7 @@ pub(crate) fn lower_term(
         term: lowered,
         ctx: lctx,
         saved_macro_scope,
+        aux_full_names: lval::aux_decl_full_names(m),
     }))
 }
 
@@ -1571,9 +1580,6 @@ fn lower_ident(
         let slot = ctx.intern_fvar(fvar_expr);
         if n_fields > 0 {
             // `x.f`: dot notation on a local.
-            if !lval::no_aux_decls(m) {
-                return Ok(None);
-            }
             let head = lval::LoweredHead::FVar(slot);
             return Ok(lval::lower_ident_fields(ctx, stx, head, n_fields));
         }
@@ -1646,9 +1652,6 @@ fn lower_ident(
     }
     if n_fields > 0 {
         // `C.x.f`: dot notation on a constant.
-        if !lval::no_aux_decls(m) {
-            return Ok(None);
-        }
         let head = lval::LoweredHead::Const(decl_name);
         return Ok(lval::lower_ident_fields(ctx, stx, head, n_fields));
     }
