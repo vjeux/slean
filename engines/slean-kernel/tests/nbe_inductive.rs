@@ -20,6 +20,10 @@
 //!   C.D.T.leaf)` (with `Eq`, the closure of `G.H.Uses`). The check groups declarations by
 //!   namespace: on one thread `G.H.Uses`, after `C.D.T` in the file but in the namespace of
 //!   the file's first declarations, is checked before `C.D.T`.
+//! - `many-fields.ndjson.zst` (zstd): `inductive Tree | leaf | node …` whose `node` has 32
+//!   fields, the recursive ones (`t : Tree`, `g : Nat → Tree`) between others and fields whose
+//!   types name earlier ones (`v : Fin (a + 1)`), and `structure Wide` of 40 fields each naming
+//!   the first (`w_i : Fin (w0 + i + 1)`), with their recursors.
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
@@ -27,6 +31,7 @@ use slean_kernel::{CheckOptions, Failure};
 const NAMES_OWN_CTOR: &str = include_str!("data/ctor-type-names-own-ctor.ndjson");
 const NAMES_A_FIELD: &str = include_str!("data/ctor-type-names-a-field.ndjson");
 const NESTED_AFTER_LATER: &str = include_str!("data/nested-after-a-later-block.ndjson");
+const MANY_FIELDS: &[u8] = include_bytes!("data/many-fields.ndjson.zst");
 const NESTED: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/data/nested-twice.ndjson"
@@ -97,5 +102,19 @@ fn a_nested_block_after_a_later_declaration_naming_its_constructor_is_accepted()
             "{threads} threads: {:?}",
             r.err().map(|e| e.to_string())
         );
+    }
+}
+
+/// spec 014 FR50: constructors of many fields, recursive ones among others and fields whose
+/// types name earlier fields, get the recursors Lean's kernel generates (the export's), at any
+/// number of threads: their fields are opened each with its domain instantiated once, and
+/// which are recursive is found once per constructor.
+#[test]
+fn constructors_of_many_fields_get_lean_s_recursors() {
+    let text = String::from_utf8(zstd::decode_all(MANY_FIELDS).expect("decompress the export"))
+        .expect("an export is UTF-8");
+    for threads in [1, 2, 4] {
+        let r = check(&text, threads);
+        assert!(r.is_ok(), "{threads} threads: {r:?}");
     }
 }

@@ -1147,7 +1147,7 @@ fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
     }
     let short: Vec<u32> = short.to_u32_digits();
     let mut out = vec![0u32; 2 * ll + short.len() + 1];
-    let mut add_at = |out: &mut [u32], i: usize, d: u32| {
+    let add_at = |out: &mut [u32], i: usize, d: u32| {
         let d = u64::from(d);
         let mut carry = 0u64;
         for (j, &s) in short.iter().enumerate() {

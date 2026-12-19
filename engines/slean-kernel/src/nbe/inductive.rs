@@ -549,6 +549,9 @@ struct AddInductive<'d> {
     elim_param: Option<NameId>,
     k_target: bool,
     rec_infos: Vec<RecInfo>,
+    /// The positions of each constructor's recursive fields among its fields, by constructor,
+    /// once found ([`AddInductive::ctor_fields`], spec 014 FR50).
+    rec_fields: std::cell::RefCell<FxHashMap<NameId, Vec<u32>>>,
     out: Vec<ConstantInfo>,
 }
 
@@ -570,6 +573,7 @@ impl<'d> AddInductive<'d> {
             elim_param: None,
             k_target: false,
             rec_infos: Vec::new(),
+            rec_fields: Default::default(),
             out: Vec::new(),
         }
     }
@@ -1058,29 +1062,57 @@ impl<'d> AddInductive<'d> {
 
     /// The fields of a constructor as fresh locals, the recursive ones, and the result
     /// type with parameters and fields instantiated.
+    ///
+    /// spec 014 FR50: each binder's domain is instantiated with the locals before it, and the
+    /// result type once at the end (`instantiate_rev`), the terms Lean's binder-by-binder
+    /// `instantiate` makes, without rebuilding the rest of the type at every binder (a
+    /// constructor of `n` fields rebuilt its type `n` times). Which fields are recursive is
+    /// found once per constructor (`is_rec_argument` brings each field's type to weak head
+    /// normal form, and the recursor's infos and its rules both ask).
     fn ctor_fields<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
+        ctor: NameId,
         ty: ExprId,
         want_rec: bool,
     ) -> R<(Vec<ExprId>, Vec<ExprId>, ExprId)> {
+        let known = if want_rec {
+            self.rec_fields.borrow().get(&ctor).cloned()
+        } else {
+            None
+        };
+        let mut found: Vec<u32> = Vec::new();
         let mut b_u = Vec::new();
-        let mut u = Vec::new();
+        // The parameters and fields crossed so far, in order.
+        let mut crossed: Vec<ExprId> = Vec::new();
         let mut t = ty;
-        let mut i = 0;
-        while let Some((d, b)) = Self::pi_parts(tc, t) {
-            if i < self.nparams {
-                t = instantiate1(tc.st(), b, self.params[i]);
+        while let ExprView::Pi(n, d, b, bi) = tc.st().expr_view(t) {
+            if crossed.len() < self.nparams {
+                crossed.push(self.params[crossed.len()]);
             } else {
-                let l = self.mk_local_decl_for(tc, t);
-                b_u.push(l);
-                if want_rec && self.is_rec_argument(tc, d)?.is_some() {
-                    u.push(l);
+                let d = instantiate_rev(tc.st(), d, &crossed);
+                let l = self.mk_local_decl(tc, n, d, bi);
+                if want_rec && known.is_none() && self.is_rec_argument(tc, d)?.is_some() {
+                    found.push(b_u.len() as u32);
                 }
-                t = instantiate1(tc.st(), b, l);
+                b_u.push(l);
+                crossed.push(l);
             }
-            i += 1;
+            t = b;
         }
+        let t = instantiate_rev(tc.st(), t, &crossed);
+        let u = if !want_rec {
+            Vec::new()
+        } else {
+            let positions = match known {
+                Some(p) => p,
+                None => {
+                    self.rec_fields.borrow_mut().insert(ctor, found.clone());
+                    found
+                }
+            };
+            positions.iter().map(|&i| b_u[i as usize]).collect()
+        };
         Ok((b_u, u, t))
     }
 
@@ -1147,7 +1179,7 @@ impl<'d> AddInductive<'d> {
         for d_idx in 0..ntypes {
             let it = self.d.types[d_idx].clone();
             for c in &it.ctors {
-                let (b_u, u, t) = self.ctor_fields(tc, c.ty, true)?;
+                let (b_u, u, t) = self.ctor_fields(tc, c.name, c.ty, true)?;
                 let (it_idx, it_indices) = self.get_i_indices(tc, t)?;
                 let mut c_app = tc.st().mk_apps(self.rec_infos[it_idx].c, &it_indices);
                 let cc = tc.st().mk_const(c.name, self.levels_id);
@@ -1218,7 +1250,7 @@ impl<'d> AddInductive<'d> {
         let lvls = self.rec_levels(tc);
         let mut rules = Vec::new();
         for c in &self.d.types[d_idx].ctors {
-            let (b_u, u, _) = self.ctor_fields(tc, c.ty, true)?;
+            let (b_u, u, _) = self.ctor_fields(tc, c.name, c.ty, true)?;
             let mut v = Vec::new();
             for &u_i in &u {
                 let (xs, it_idx, it_indices) = self.rec_field(tc, u_i)?;
@@ -1313,7 +1345,7 @@ impl<'d> AddInductive<'d> {
             rec_pre = tc.st().mk_apps(rec_pre, &cs);
             rec_pre = tc.st().mk_apps(rec_pre, &minors);
             for c in self.d.types[d_idx].ctors.clone() {
-                let (b_u, _, t) = self.ctor_fields(tc, c.ty, false)?;
+                let (b_u, _, t) = self.ctor_fields(tc, c.name, c.ty, false)?;
                 let (_, it_indices) = self.get_i_indices(tc, t)?;
                 let cc = tc.st().mk_const(c.name, self.levels_id);
                 let intro = tc.st().mk_apps(cc, &self.params);
