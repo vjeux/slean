@@ -372,8 +372,16 @@ pub fn stock_library_module(m: &Name) -> bool {
 /// Whether hot interpreted code is compiled to native code: unless `SLEAN_JIT=0` (spec 015
 /// FR3); heartbeats then differ from Lean's interpreter (fewer, FR2).
 pub fn jit_enabled() -> bool {
-    static E: OnceLock<bool> = OnceLock::new();
-    *E.get_or_init(|| jit_enabled_by(std::env::var_os("SLEAN_JIT").as_deref()))
+    *JIT.get_or_init(|| jit_enabled_by(std::env::var_os("SLEAN_JIT").as_deref()))
+}
+
+static JIT: OnceLock<bool> = OnceLock::new();
+
+/// spec 044 OQ1: no code is compiled just in time in this process (a process running sessions:
+/// compiled code caches the values of `[init]` declarations, which are per session). Called before
+/// anything is interpreted.
+pub fn disable_jit() {
+    let _ = JIT.set(false);
 }
 
 /// spec 015 FR3: the JIT switch for a value of `SLEAN_JIT`: off only when it is `0`.
@@ -730,10 +738,21 @@ fn native_cache() -> &'static RwLock<FxMap<FnId, Option<Native>>> {
     C.get_or_init(Default::default)
 }
 
-/// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`).
-fn init_globals() -> &'static RwLock<FxMap<FnId, usize>> {
-    static C: OnceLock<RwLock<FxMap<FnId, usize>>> = OnceLock::new();
+/// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
+/// the session that ran the initializer (spec 044 FR5: 0 outside any session) and declaration.
+fn init_globals() -> &'static RwLock<FxMap<(u64, FnId), usize>> {
+    static C: OnceLock<RwLock<FxMap<(u64, FnId), usize>>> = OnceLock::new();
     C.get_or_init(Default::default)
+}
+
+/// The value [`run_init`] stored for `f`: the bound session's, else the one stored outside any
+/// session.
+fn init_global(f: FnId) -> Option<usize> {
+    let g = init_globals().read().unwrap();
+    let s = abi::session_id();
+    g.get(&(s, f))
+        .or_else(|| if s != 0 { g.get(&(0, f)) } else { None })
+        .copied()
 }
 
 /// spec 015 FR30: the values [`run_init`] stored for `[init]` declarations without native code, by
@@ -741,11 +760,13 @@ fn init_globals() -> &'static RwLock<FxMap<FnId, usize>> {
 /// what the imports' initializers did). A declaration with native code keeps its value in its
 /// exported data global instead, which the image's symbol scan covers.
 pub fn init_global_entries() -> Vec<(Name, Obj)> {
+    let s = abi::session_id();
     init_globals()
         .read()
         .unwrap()
         .iter()
-        .map(|(&f, &o)| (name_of(f), o as Obj))
+        .filter(|((sid, _), _)| *sid == s)
+        .map(|(&(_, f), &o)| (name_of(f), o as Obj))
         .collect()
 }
 
@@ -754,7 +775,7 @@ pub fn init_global_entries() -> Vec<(Name, Obj)> {
 /// restoring what [`init_global_entries`] returned. A value already stored under the name is
 /// kept, and the call refused.
 pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
-    let f = intern(name);
+    let f = (abi::session_id(), intern(name));
     let mut g = init_globals().write().unwrap();
     if g.contains_key(&f) {
         return Err(format!(
@@ -837,6 +858,9 @@ pub struct Interp {
     env: Arc<dyn Env>,
     prefer_native: bool,
     st: UnsafeCell<State>,
+    /// The session it was made in (spec 044 FR5: its constants may hold that session's `[init]`
+    /// values), 0 for none.
+    session: u64,
 }
 
 thread_local! {
@@ -924,9 +948,10 @@ fn enter<R>(
     fresh(env, decl, |env| {
         let id = env.identity();
         // Out of the cell while `f` runs; another environment's interpreter is dropped now.
+        let session = abi::session_id();
         let cached = CACHED
             .with(|c| c.borrow_mut().take())
-            .filter(|i| i.env.identity() == id)
+            .filter(|i| i.env.identity() == id && i.session == session)
             .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
         let r = {
             let _restore = Restore(CURRENT.with(|c| c.replace(&*cached)));
@@ -1154,6 +1179,7 @@ impl Interp {
                 frames: Vec::new(),
                 slots: SlotTable::default(),
             }),
+            session: abi::session_id(),
         }
     }
 
@@ -1830,7 +1856,7 @@ impl Interp {
         {
             return Ok(v);
         }
-        if let Some(&o) = init_globals().read().unwrap().get(&f) {
+        if let Some(o) = init_global(f) {
             // Persistent, so no `inc` needed.
             // SAFETY: a value stored by `run_init`.
             return Ok(if t.is_scalar() {
@@ -2110,7 +2136,10 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                 match native {
                     Some(n) => *(n.addr as *mut Obj) = o,
                     None => {
-                        init_globals().write().unwrap().insert(decl, o as usize);
+                        init_globals()
+                            .write()
+                            .unwrap()
+                            .insert((abi::session_id(), decl), o as usize);
                     }
                 }
                 abi::lean_io_result_mk_ok(abi::lean_box(0))

@@ -125,6 +125,20 @@ runtime_fns! {
     lean_profileit(category: Obj, opts: Obj, f: Obj, decl: Obj) -> Obj;
 }
 
+/// spec 044 FR5: the number of the session bound to the calling thread (slean-rt-core's
+/// `slean_session_id`), 0 for none, or in a process whose runtime runs no sessions.
+pub fn session_id() -> u64 {
+    type SessionId = unsafe extern "C-unwind" fn() -> u64;
+    static F: OnceLock<Option<SessionId>> = OnceLock::new();
+    let f = F.get_or_init(|| {
+        let p = lookup_symbol("slean_session_id");
+        // SAFETY: slean-rt-core's `slean_session_id`, of this signature.
+        (!p.is_null()).then(|| unsafe { std::mem::transmute::<*mut c_void, SessionId>(p) })
+    });
+    // SAFETY: the runtime's function, which takes no argument.
+    f.map_or(0, |f| unsafe { f() })
+}
+
 static FNS: OnceLock<Fns> = OnceLock::new();
 
 #[inline]
