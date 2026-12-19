@@ -201,19 +201,16 @@ impl<'b> BulkWriter<'b> {
             }
             at = (at | 63) + 1;
         }
-        for (k, &(f, a)) in apps.iter().enumerate() {
-            self.bulk.store.bulk_write_expr(
-                (first + k as u64) as u32,
-                RawExpr {
-                    kind: ExprKind::App,
-                    bits: 0,
-                    a: f,
-                    b: a,
-                    c: 0,
-                    d: 0,
-                },
-            );
-        }
+        // Below the bound, so below the local bit.
+        self.bulk.store.data.exprs.write_run(
+            first as u32,
+            apps.iter().map(|&(f, a)| ExprNode {
+                kind: ExprKind::App,
+                a: f,
+                b: a,
+                ..ExprNode::default()
+            }),
+        );
         // Below the bound, so below the local bit.
         let (first, end) = (first as u32, end as u32);
         self.lo.set(self.lo.get().min(first));

@@ -274,6 +274,24 @@ impl<T: Copy> Chunked<T> {
         unsafe { self.slot(i).write(v) }
     }
 
+    /// Writes `vs` to the slots from `first` on, under [`Chunked::write`]'s guarantee for each:
+    /// straight into the contiguous block, slot after slot, when the run is inside it.
+    #[inline(always)]
+    pub(crate) fn write_run(&self, first: u32, vs: impl ExactSizeIterator<Item = T>) {
+        if first as usize + vs.len() <= self.flat.load(Ordering::Acquire) {
+            let base = self.region.load(Ordering::Acquire);
+            for (k, v) in vs.enumerate() {
+                // SAFETY: slot `first + k` is below `flat`, inside the block (whose chunks are the
+                // block's for good); the caller's guarantee holds for it.
+                unsafe { base.add(first as usize + k).write(v) };
+            }
+        } else {
+            for (k, v) in vs.enumerate() {
+                self.write(first + k as u32, v);
+            }
+        }
+    }
+
     /// Calls `f` on every slot of every allocated chunk below `len`.
     pub(crate) fn for_each_slot(&self, len: u32, mut f: impl FnMut(u32, &T)) {
         let mut i = 0u32;
