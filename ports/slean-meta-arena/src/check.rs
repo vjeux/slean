@@ -133,8 +133,14 @@ impl<C: ArenaCtx> CheckState<C> {
                 chk.ctx.mctx_mut().open_locals.push(c);
             }
         }
-        let before_insts = crate::synth::with_new_local_instances(chk, &xs, 0, self.locals)?;
+        let mut before_insts = None;
         let r = (|| {
+            before_insts = Some(crate::synth::with_new_local_instances(
+                chk,
+                &xs,
+                0,
+                self.locals,
+            )?);
             for &x in &xs {
                 let d = chk.local_decl(x).expect("a binder's variable").ty;
                 if !self.ensure_type(chk, d)? || !self.visit(chk, d)? {
@@ -146,8 +152,8 @@ impl<C: ArenaCtx> CheckState<C> {
             }
             self.visit(chk, t)
         })();
-        if let Some(get) = self.locals {
-            get(chk).truncate(before_insts);
+        if let (Some(get), Some(b)) = (self.locals, before_insts) {
+            get(chk).truncate(b);
         }
         chk.ctx.mctx_mut().open_locals.truncate(open);
         r
@@ -183,8 +189,14 @@ impl<C: ArenaCtx> CheckState<C> {
                 chk.ctx.mctx_mut().open_locals.push(c);
             }
         }
-        let before_insts = crate::synth::with_new_local_instances(chk, &xs, 0, self.locals)?;
+        let mut before_insts = None;
         let r = (|| {
+            before_insts = Some(crate::synth::with_new_local_instances(
+                chk,
+                &xs,
+                0,
+                self.locals,
+            )?);
             for &x in &xs {
                 let decl = chk.local_decl(x).expect("a binder's variable");
                 if !self.ensure_type(chk, decl.ty)? || !self.visit(chk, decl.ty)? {
@@ -202,8 +214,8 @@ impl<C: ArenaCtx> CheckState<C> {
             }
             self.visit(chk, t)
         })();
-        if let Some(get) = self.locals {
-            get(chk).truncate(before_insts);
+        if let (Some(get), Some(b)) = (self.locals, before_insts) {
+            get(chk).truncate(b);
         }
         chk.ctx.mctx_mut().open_locals.truncate(open);
         r

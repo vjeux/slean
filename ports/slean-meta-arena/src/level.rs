@@ -73,33 +73,49 @@ fn has_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
     }
 }
 
-/// `decLevel? v`: `v` minus one, when that is a level. For an assignable universe metavariable,
-/// allocates a fresh `?u` and assigns `v := succ ?u` (Lean/Meta/DecLevel.lean).
-fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
+/// `decAux? v` (Lean/Meta/DecLevel.lean): `v` minus one, when that is a level. Assigns a fresh
+/// `?u` (`v := succ ?u`) only when `can_assign_mvars` is true — recursive calls under `max`/`imax`
+/// pass `false` because `max ?u 1` is not equivalent to `max (?v + 1) 1`.
+fn dec_level_aux<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    v: LevelId,
+    can_assign_mvars: bool,
+) -> R<Option<LevelId>> {
     let v = inst_level(chk, v);
     match chk.st.level_view(v) {
         LevelView::Zero | LevelView::Param(_) => Ok(None),
         LevelView::Succ(a) => Ok(Some(a)),
         LevelView::MVar(_) => {
-            if chk.ctx.mctx().level_assignable(v) {
-                let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
-                let succ_u = chk.st.intern_level(LevelView::Succ(u));
-                chk.ctx.mctx_mut().assign_level(v, succ_u);
-                Ok(Some(u))
-            } else {
-                Ok(None)
+            if !can_assign_mvars || !chk.ctx.mctx().level_assignable(v) {
+                return Ok(None);
             }
+            let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+            let succ_u = chk.st.intern_level(LevelView::Succ(u));
+            chk.ctx.mctx_mut().assign_level(v, succ_u);
+            Ok(Some(u))
         }
-        // `decAux?`: both sides decremented (`mkLevelMax'`); `imax u v` is `max u v` once `v`
-        // decrements.
+        // `decAux?`: both sides decremented with `canAssignMVars := false` (`mkLevelMax'`);
+        // `imax u v` is `max u v` once `v` decrements.
         LevelView::Max(a, b) | LevelView::IMax(a, b) => {
-            let Some(a) = dec_level(chk, a)? else {
+            let Some(a) = dec_level_aux(chk, a, false)? else {
                 return Ok(None);
             };
-            let Some(b) = dec_level(chk, b)? else {
+            let Some(b) = dec_level_aux(chk, b, false)? else {
                 return Ok(None);
             };
             Ok(Some(mk_level_max_prime(chk, a, b)))
+        }
+    }
+}
+
+/// `decLevel? v` (Lean/Meta/DecLevel.lean): rolls back `mctx` when `decAux?` returns `none`.
+fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
+    let cp = chk.ctx.mctx().checkpoint();
+    match dec_level_aux(chk, v, true)? {
+        Some(u) => Ok(Some(u)),
+        None => {
+            chk.ctx.mctx_mut().rollback(cp);
+            Ok(None)
         }
     }
 }
@@ -543,8 +559,7 @@ pub(crate) fn is_level_def_eq<C: ArenaCtx>(
         }
         return Ok(false);
     }
-    chk.ctx.mctx_mut().postpone_level(lhs, rhs);
-    Ok(true)
+    crate::decline("isLevelDefEq: postponed")
 }
 
 /// `isListLevelDefEqAux us vs`
@@ -763,5 +778,163 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
             }
         }
         _ => l,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        Config, Flags, LMVarDecl, MCtx, NameGen, ProjInfo, ProjMode, ReduceCtx, Transparency,
+    };
+    use slean_kernel::Env;
+    use slean_term::{ExprId, MDataId, NameId, Store};
+
+    struct StubCtx(MCtx);
+
+    impl ReduceCtx for StubCtx {
+        const META_LEVELS: bool = true;
+    }
+
+    impl ArenaCtx for StubCtx {
+        fn mctx(&self) -> &MCtx {
+            &self.0
+        }
+        fn mctx_mut(&mut self) -> &mut MCtx {
+            &mut self.0
+        }
+        fn config(&self) -> Config {
+            Config {
+                transparency: Transparency::Default,
+                beta: true,
+                iota: true,
+                zeta: true,
+                zeta_have: true,
+                zeta_delta: false,
+                zeta_unused: true,
+                proj: ProjMode::Yes,
+                eta_struct: 0,
+                proof_irrelevance: true,
+                assign_synthetic_opaque: false,
+                fo_approx: false,
+                ctx_approx: false,
+                const_approx: false,
+                quasi_pattern_approx: false,
+                is_def_eq_stuck_ex: false,
+                unification_hints: true,
+                offset_cnstrs: true,
+                config_univ_approx: true,
+                in_type_class_resolution: false,
+                univ_approx: false,
+                synth_pending_depth: 0,
+                max_synth_pending_depth: 2,
+            }
+        }
+        fn with_config<T>(
+            chk: &mut Checker<'_, Self>,
+            _cfg: Config,
+            f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        ) -> T {
+            f(chk)
+        }
+        fn charge_heartbeats(&self, _n: u64) {}
+        fn flags(&self) -> Flags {
+            Flags::default()
+        }
+        fn is_reducible(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
+            false
+        }
+        fn projection_info(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<ProjInfo> {
+            None
+        }
+        fn is_class(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
+            false
+        }
+        fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<u32>> {
+            None
+        }
+        fn is_matcher(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
+            false
+        }
+        fn unfold_proj_inst(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<ExprId>> {
+            Ok(None)
+        }
+        fn unification_hint_candidates(_chk: &mut Checker<'_, Self>, _t: ExprId) -> R<Vec<NameId>> {
+            Ok(Vec::new())
+        }
+        fn is_pattern_annotation(_chk: &mut Checker<'_, Self>, _m: MDataId) -> bool {
+            false
+        }
+        fn is_nondep_let(_chk: &mut Checker<'_, Self>, _x: ExprId) -> bool {
+            false
+        }
+        fn let_decls_between(_chk: &mut Checker<'_, Self>, _a: ExprId, _b: ExprId) -> bool {
+            false
+        }
+        fn structure_field_projection(
+            _chk: &mut Checker<'_, Self>,
+            _induct: NameId,
+            _i: u32,
+        ) -> Option<NameId> {
+            None
+        }
+        fn aux_parent_projection_info(
+            _chk: &mut Checker<'_, Self>,
+            _c: NameId,
+        ) -> Option<(u32, bool)> {
+            None
+        }
+    }
+
+    /// spec 027 FR20: `decLevel?` (Lean/Meta/DecLevel.lean) sets `canAssignMVars := false` under
+    /// `max`/`imax` so `u + 1 =?= max ?u ?v` does not force `?u := ?m1 + 1` and `?v := ?m2 + 1`,
+    /// while bare `decLevel? ?u` allocates a fresh `?m` and assigns `?u := ?m + 1`.
+    #[test]
+    fn dec_level_does_not_assign_mvars_under_max_or_imax() {
+        let base = Store::new().freeze();
+        let env = Env::new();
+        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default()));
+        let prefix = chk.st.mk_name_from_dotted("_uniq");
+        let n_u = chk.st.mk_name_num(prefix, 1);
+        let n_v = chk.st.mk_name_num(prefix, 2);
+        let lu = chk.st.mk_level_mvar(n_u);
+        let lv = chk.st.mk_level_mvar(n_v);
+        let max_uv = chk.st.mk_max(lu, lv);
+        let imax_uv = chk.st.mk_imax(lu, lv);
+        let su = chk.st.mk_succ(lu);
+        let sv = chk.st.mk_succ(lv);
+        let max_su_sv = chk.st.mk_max(su, sv);
+        let mut mctx = MCtx::new(
+            0,
+            0,
+            Vec::new(),
+            vec![
+                LMVarDecl {
+                    level: lu,
+                    depth: 0,
+                },
+                LMVarDecl {
+                    level: lv,
+                    depth: 0,
+                },
+            ],
+            [],
+            [],
+        );
+        mctx.ngen = NameGen { prefix, idx: 10 };
+        chk.ctx.0 = mctx;
+        // Under max/imax, assignable mvars must not be assigned.
+        assert_eq!(dec_level(&mut chk, max_uv).unwrap(), None);
+        assert_eq!(dec_level(&mut chk, imax_uv).unwrap(), None);
+        assert_eq!(chk.ctx.mctx().level_value(lu), None);
+        assert_eq!(chk.ctx.mctx().level_value(lv), None);
+        assert_eq!(chk.ctx.mctx().created_lmvars().count(), 0);
+        // `max (succ ?u) (succ ?v)` still decrements cleanly to `max ?u ?v`.
+        assert_eq!(dec_level(&mut chk, max_su_sv).unwrap(), Some(max_uv));
+        // Top-level bare `?u` assigns `?u := succ ?fresh`.
+        let fresh = dec_level(&mut chk, lu).unwrap().expect("decremented ?u");
+        let expected = chk.st.mk_succ(fresh);
+        assert_eq!(chk.ctx.mctx().level_value(lu), Some(expected));
+        assert_eq!(chk.ctx.mctx().created_lmvars().count(), 1);
     }
 }

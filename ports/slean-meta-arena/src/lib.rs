@@ -818,6 +818,11 @@ impl MCtx {
         self.postponed.push((lhs, rhs));
     }
 
+    /// Number of postponed universe level constraints recorded so far at the current depth.
+    pub fn num_postponed(&self) -> usize {
+        self.postponed.len()
+    }
+
     /// The metavariables the engine made, in order.
     pub fn created_mvars(&self) -> impl Iterator<Item = &MVarDecl> {
         self.created.iter().map(|&i| &self.mvars[i as usize])

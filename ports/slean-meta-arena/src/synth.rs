@@ -1973,11 +1973,15 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
         .collect();
     *C::local_instances(chk) = own;
     // `catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`
+    let cp = chk.ctx.mctx().checkpoint();
     let r = C::with_config(chk, cfg, |chk| synth_instance(chk, ty));
     *C::local_instances(chk) = saved;
     let r = match r {
         Ok(r) => r,
-        Err(e) if crate::is_stuck(&e) => None,
+        Err(e) if crate::is_stuck(&e) => {
+            chk.ctx.mctx_mut().rollback(cp);
+            None
+        }
         Err(e) => return Err(e),
     };
     let Some(v) = r else {

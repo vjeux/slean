@@ -77,6 +77,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
         Ok(r) => r,
         Err(e) => {
             // `catch ex => s.restore; throw ex`
+            chk.ctx.mctx_mut().rollback(cp);
             C::env_rollback(chk, env);
             return Err(e);
         }
@@ -285,15 +286,19 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
         crate::trace(|| format!("  cache {r}"));
         return Ok(r);
     }
+    let num_postponed = chk.ctx.mctx().num_postponed();
     let r = is_expr_def_eq_expensive(chk, t, s)?;
-    // `cacheResult` (no postponed constraint: the engine declines on them). A transient key is
+    // `cacheResult`: only cache when no universe level constraints were postponed
+    // (`Lean.Meta.ExprDefEq`: `if numPostponed == (← getNumPostponed)`). A transient key is
     // made again from the terms instantiated now.
-    if permanent {
-        chk.ctx.mctx_mut().def_eq_perm.insert(k, r);
-    } else {
-        let (t, s) = (inst(chk, t), inst(chk, s));
-        let k = pair(chk, t, s);
-        chk.ctx.mctx_mut().def_eq_trans.insert(k, r);
+    if chk.ctx.mctx().num_postponed() == num_postponed {
+        if permanent {
+            chk.ctx.mctx_mut().def_eq_perm.insert(k, r);
+        } else {
+            let (t, s) = (inst(chk, t), inst(chk, s));
+            let k = pair(chk, t, s);
+            chk.ctx.mctx_mut().def_eq_trans.insert(k, r);
+        }
     }
     Ok(r)
 }
