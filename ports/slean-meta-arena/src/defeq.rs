@@ -465,7 +465,7 @@ fn eta_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
 /// Lean's `==` on terms: structural, binder names and infos aside (`Expr.eqv`). Like C++
 /// `expr_eq_fn`, pairs are recorded only once the comparison is past its first steps (most
 /// comparisons stop at once).
-pub(crate) fn eqv<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
+pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
     fn go<C: ArenaCtx>(
         chk: &Checker<'_, C>,
         a: ExprId,
@@ -528,7 +528,18 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bo
             _ => false,
         }
     }
-    t == s || go(chk, t, s, &mut crate::LazySeen::new())
+    if t == s {
+        return true;
+    }
+    if let Some(cached) = chk.st.eqv_memo().get_pair(t, s) {
+        return cached;
+    }
+    let mut seen = crate::LazySeen::new();
+    let res = go(chk, t, s, &mut seen);
+    if seen.visits() >= 4 {
+        chk.st.eqv_memo().insert_pair(t, s, res);
+    }
+    res
 }
 
 /// `isDefEqQuick t s`

@@ -13,12 +13,16 @@ fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
     C::static_name(chk, dotted)
 }
 
-/// `e` without metadata at its head.
+/// `e` without metadata at its head (reads 16-byte `ExprNode` directly, zero cold-table access).
+#[inline]
 fn strip_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
-    while let ExprView::MData(_, x) = chk.st.expr_view(e) {
-        e = x;
+    loop {
+        let n = chk.st.expr(e);
+        if n.kind() != slean_term::ExprKind::MData {
+            return e;
+        }
+        e = ExprId(n.raw_b());
     }
-    e
 }
 
 /// The head and arguments of `e` as `match_expr` sees them: `Expr.cleanupAnnotations` of the
@@ -31,12 +35,13 @@ fn clean_spine_small<C: ArenaCtx>(
 ) -> (ExprId, crate::SpineArgs) {
     let mut args = crate::SpineArgs::new();
     loop {
-        match chk.st.expr_view(e) {
-            ExprView::App(f, a) => {
-                args.push(a);
-                e = f;
+        let n = chk.st.expr(e);
+        match n.kind() {
+            slean_term::ExprKind::App => {
+                args.push(n.app_arg());
+                e = n.app_fn();
             }
-            ExprView::MData(_, x) => e = x,
+            slean_term::ExprKind::MData => e = ExprId(n.raw_b()),
             _ => break,
         }
     }
@@ -48,9 +53,10 @@ fn clean_spine_small<C: ArenaCtx>(
 #[inline]
 fn clean_head<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
     loop {
-        match chk.st.expr_view(e) {
-            ExprView::App(f, _) => e = f,
-            ExprView::MData(_, x) => e = x,
+        let n = chk.st.expr(e);
+        match n.kind() {
+            slean_term::ExprKind::App => e = n.app_fn(),
+            slean_term::ExprKind::MData => e = ExprId(n.raw_b()),
             _ => return e,
         }
     }
@@ -66,7 +72,7 @@ fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
         return e;
     }
     let h = clean_head(chk, e);
-    if matches!(chk.st.expr_view(h), ExprView::MVar(_)) && chk.ctx.mctx().value(h).is_some() {
+    if chk.st.expr(h).kind() == slean_term::ExprKind::MVar && chk.ctx.mctx().value(h).is_some() {
         let e = inst(chk, e);
         return strip_mdata(chk, e);
     }
@@ -77,10 +83,8 @@ fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 #[inline]
 fn const_app<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, crate::SpineArgs)> {
     let (f, args) = clean_spine_small(chk, e);
-    match chk.st.expr_view(f) {
-        ExprView::Const(c, _) => Some((c, args)),
-        _ => None,
-    }
+    let nf = chk.st.expr(f);
+    (nf.kind() == slean_term::ExprKind::Const).then_some((NameId(nf.raw_a()), args))
 }
 
 /// The constants `evalNat`, `isOffset?` and `reduceNat?` look at.
@@ -122,14 +126,20 @@ const NAT_HEADS: [&str; 29] = [
 fn nat_head<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<&'static str> {
     // Every entry in `NAT_HEADS` has arity >= 1 (`Nat.succ`, `Nat.add`, ..., `OfNat.ofNat`):
     // bare constants, fvars, mvars, sorts, binders, and literals can never match.
-    if !matches!(
-        chk.st.expr_view(e),
-        ExprView::App(_, _) | ExprView::MData(_, _)
-    ) {
-        return None;
-    }
-    let ExprView::Const(c, _) = chk.st.expr_view(clean_head(chk, e)) else {
-        return None;
+    let n0 = chk.st.expr(e);
+    let mut cur = match n0.kind() {
+        slean_term::ExprKind::App => n0.app_fn(),
+        slean_term::ExprKind::MData => ExprId(n0.raw_b()),
+        _ => return None,
+    };
+    let c = loop {
+        let n = chk.st.expr(cur);
+        match n.kind() {
+            slean_term::ExprKind::App => cur = n.app_fn(),
+            slean_term::ExprKind::MData => cur = ExprId(n.raw_b()),
+            slean_term::ExprKind::Const => break NameId(n.raw_a()),
+            _ => return None,
+        }
     };
     if let Some(hit) = C::lookup_nat_head(chk, c) {
         return hit;
@@ -395,6 +405,9 @@ pub(crate) fn is_offset<C: ArenaCtx>(
     let Some(s) = nat_head(chk, e0) else {
         return Ok(None);
     };
+    if !matches!(s, "Nat.succ" | "Nat.add" | "Add.add" | "HAdd.hAdd") {
+        return Ok(None);
+    }
     let Some((_, a)) = const_app(chk, e0) else {
         return Ok(None);
     };

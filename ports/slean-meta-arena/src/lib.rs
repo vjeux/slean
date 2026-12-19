@@ -546,6 +546,11 @@ impl<K: Pooled> LazySeen<K> {
         }
     }
 
+    #[inline]
+    pub(crate) fn visits(&self) -> u32 {
+        self.visits
+    }
+
     /// Whether `k` is to be visited: always during the first visits, then once.
     pub(crate) fn first(&mut self, k: K) -> bool {
         self.visits += 1;
