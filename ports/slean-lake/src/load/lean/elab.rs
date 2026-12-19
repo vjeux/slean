@@ -38,8 +38,6 @@ lean_obj::import! {
     fn enable_initializers_execution() -> Obj = "lean_enable_initializer_execution";
     /// `Lean.importModules`
     fn import_modules(imports: Obj, opts: Obj, trust: u32, plugins: Obj, leak_env: u8, load_exts: u8, level: u8, arts: Obj) -> Result<Obj, IoError> = "l_Lean_importModules";
-    /// `Lake.DNameMap.empty`
-    fn empty_name_map(e: Obj) -> Obj = "l_Lake_DNameMap_empty";
     /// `System.FilePath.fileName`
     fn file_name(p: FilePath) -> Obj = "l_System_FilePath_fileName";
     /// `System.FilePath.withExtension`
