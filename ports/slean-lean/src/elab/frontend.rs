@@ -197,11 +197,11 @@ pub fn collect_command_lints(
 }
 
 /// spec 043 FR2: [`collect_command_lints`] as a run with minimal snapshots
-/// (`internal.cmdlineSnapshots`, every run without `--incr-save` or `--incr-load`) collects them:
-/// there a command's snapshot tasks hold no syntax (`default`, which has no position), so the lint
-/// log's entries have none; a run that saves or loads a snapshot keeps the commands' syntax, and
-/// its entries had the commands' positions (spec 043 OQ3, stock's `--incr-load` too). A terminal
-/// command keeps its syntax in both.
+/// (`internal.cmdlineSnapshots`, every run without `--incr-save` or `--incr-load` unless its
+/// options turn them off) collects them: there a command's snapshot tasks hold no syntax
+/// (`default`, which has no position), so the lint log's entries have none; a run that saves or
+/// loads a snapshot keeps the commands' syntax, and its entries had the commands' positions (spec
+/// 043 OQ3, stock's `--incr-load` too). A terminal command keeps its syntax in both.
 pub fn collect_command_lints_minimal(
     t: SnapshotTree,
     cmd_stx_q: LOption<Syntax>,
@@ -894,6 +894,25 @@ pub fn run_frontend(
             .get()
             .clone()
     };
+    // spec 043 FR2, FR7: whether a run without `--incr-save` and `--incr-load` would keep minimal
+    // snapshots: the setup's `internal.cmdlineSnapshots` (Lake sets it off to record a lint's
+    // exception, which needs the lint log's positions), else the command line's, else on. A run
+    // with a snapshot elaborates, reports and collects its lints as that run would.
+    let plain_minimal = {
+        use lean_types::lean::setup::ModuleSetupApi as _;
+        let key = crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get();
+        let key = key.name();
+        setup_q
+            .get()
+            .and_then(|s| {
+                crate::data::data::options::get_bool_q(
+                    &crate::data::util::lean_options::to_options(s.options().clone()),
+                    key,
+                )
+            })
+            .or_else(|| crate::data::data::options::get_bool_q(&opts, key))
+            .unwrap_or(true)
+    };
     // default `cmdlineSnapshots` to true (not done as default value for API back-compat reasons)
     // except when full-snapshotting so that enough information for resumption is available
     let opts = crate::data::data::options::option_set_if_not_set(
@@ -926,9 +945,23 @@ pub fn run_frontend(
             lean_obj::closure::est_out(run_frontend_setup(caps, stx).map_err(|e| e.into_obj()))
         },
     );
-    let old_q = match incr_load_file_name_q.get() {
-        Some(incr_file) => {
-            let incr = run_frontend_unsafe_1(incr_file.clone())?;
+    // spec 043 FR8: a snapshot that cannot be read (Lake passes one by itself; its files may be
+    // gone, or another `lean` may be replacing them) is none: the run elaborates the whole file.
+    let loaded = incr_load_file_name_q
+        .get()
+        .and_then(|f| match run_frontend_unsafe_1(f.clone()) {
+            Ok(incr) => Some(incr),
+            Err(e) => {
+                slean_base::logln!(
+                    "incr",
+                    "slean incr: the snapshot was not read ({}): no cut-off",
+                    slean_init::system::init::system::io_error::to_string(e).as_str()
+                );
+                None
+            }
+        });
+    let old_q = match loaded {
+        Some(incr) => {
             // A loaded snapshot may have been saved from a different file and so bake in a
             // different `mainModule`; patch it to match this invocation.
             let snap = set_main_module(incr.snap().clone(), main_module_name.clone());
@@ -961,7 +994,9 @@ pub fn run_frontend(
             }
             // spec 043 FR1: the cut-off after the edit, with the recordings beside the snapshot.
             crate::reuse::batch::arm(&snap, &input_text, ilean_file_name_q.get().is_some());
-            crate::reuse::batch::set_minimal_snapshots(incr_save_file_name_q.get().is_none());
+            crate::reuse::batch::set_minimal_snapshots(
+                incr_save_file_name_q.get().is_none() && plain_minimal,
+            );
             LOption::some(snap)
         }
         None => LOption::none(),
@@ -1130,30 +1165,28 @@ pub fn run_frontend(
         return Ok(LOption::none());
     }
     if let Some(olean_file_name) = olean_file_name_q.get() {
+        // spec 043 FR2: a run with a snapshot collects its lints as a run with minimal
+        // snapshots does.
+        let command_lints = if plain_minimal
+            && (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some())
+        {
+            collect_command_lints_minimal(snaps.clone(), LOption::none(), LArray::new())
+        } else {
+            collect_command_lints(snaps.clone(), LOption::none(), LArray::new())
+        };
         let act = lean_obj::closure::Closure::from_fn_with(
             vec![
-                snaps.clone().into_obj(),
+                command_lints.into_obj(),
                 input_ctx.file_map().clone().into_obj(),
                 env.clone().into_obj(),
                 final_opts.clone().into_obj(),
                 olean_file_name.clone().into_obj(),
-                Obj::boxed(
-                    (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some())
-                        as usize,
-                ),
+                snaps.clone().into_obj(),
             ],
             1,
             |caps, _| {
-                let collect = if caps[5].unbox() == Some(1) {
-                    collect_command_lints_minimal
-                } else {
-                    collect_command_lints
-                };
-                let command_lints = collect(
-                    SnapshotTree::cast_ref(&caps[0]).clone(),
-                    LOption::none(),
-                    LArray::new(),
-                );
+                let command_lints =
+                    LArray::<Prod<LOption<Syntax>, MessageLog>>::cast_ref(&caps[0]).clone();
                 let env = crate::elab::linter::persistent_lint_log::entries::record_lints(
                     lean_types::lean::data::position::FileMap::cast_ref(&caps[1]),
                     Value::from_obj(caps[2].clone()),
@@ -1164,7 +1197,7 @@ pub fn run_frontend(
                     crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
                 );
                 // `SLEAN_LOG=import-census`: the heap the elaboration's results hold (olean/db).
-                crate::env::import_census::report_module(&env, &caps[0]);
+                crate::env::import_census::report_module(&env, &caps[5]);
                 let r = crate::env::module_data::write_module(
                     env,
                     FilePath::cast_ref(&caps[4]).clone(),
@@ -1185,16 +1218,17 @@ pub fn run_frontend(
         // those of the commands a cut-off spliced hold the loaded text's positions, which the
         // edit moved (`crate::reuse::batch::ilean_shift`).
         let shift = crate::reuse::batch::ilean_shift();
-        let (trees, later_trees) =
-            if incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some() {
-                ilean_info_trees(&snap, shift.as_ref().map(|s| &s.0))
-            } else {
-                let all = crate::elab::language::basic::get_all(snaps.clone())
-                    .iter()
-                    .filter_map(|s| s.info_tree_q().get().cloned())
-                    .collect();
-                (all, Vec::new())
-            };
+        let (trees, later_trees) = if plain_minimal
+            && (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some())
+        {
+            ilean_info_trees(&snap, shift.as_ref().map(|s| &s.0))
+        } else {
+            let all = crate::elab::language::basic::get_all(snaps.clone())
+                .iter()
+                .filter_map(|s| s.info_tree_q().get().cloned())
+                .collect();
+            (all, Vec::new())
+        };
         let references = match &shift {
             Some((_, old_text, dl, _, cut_line)) => find_module_refs_moved(
                 input_ctx.file_map().clone(),

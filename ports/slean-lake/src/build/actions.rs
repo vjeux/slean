@@ -451,13 +451,30 @@ pub fn compile_lean_module(
                 .with_extension("trace")
                 .exists()
         });
-        let incr = incr_snapshot_dir(&s(&lean), &s(&lean_file), text.as_str(), rebuilt);
+        // Lake's arguments for `lean` (`moreLeanArgs`, a lint's options): what the snapshot's run
+        // saw too.
+        let lean_args_v: Vec<String> = lean_args.iter().map(|a| a.as_str().to_string()).collect();
+        let incr = incr_snapshot_dir(
+            &s(&lean),
+            &s(&lean_file),
+            text.as_str(),
+            &lean_args_v,
+            rebuilt,
+        );
         // The foreground build only loads (the save, about 40% of a module's elaboration, runs
         // in the background after it, `refresh_incr_snapshot`), the current slot even while a
         // background save runs: that one writes the other slot.
         if let Some(dir) = &incr
             && let Some(snap) = current_incr_snapshot(dir)
         {
+            // Used now: another build's trim (its share of the budget) spares an entry used in
+            // the last ten minutes (`lru::YOUNG`).
+            if let Ok(f) = std::fs::OpenOptions::new()
+                .write(true)
+                .open(dir.join("current"))
+            {
+                let _ = f.set_modified(std::time::SystemTime::now());
+            }
             args.push(format!("--incr-load={}", snap.display()));
         }
         args.push("--setup".to_string());
@@ -572,13 +589,19 @@ pub fn compile_lean_module(
             && ran.is_ok()
             && natives_file.is_none()
         {
-            refresh_incr_snapshot(
-                dir,
-                &s(&lean),
-                &s(&lean_file),
-                &s(&setup_file),
-                &search_path(&lean_path),
-            );
+            // The setup as this build had it: Lake rewrites the module's setup file for its next
+            // build of the module (another lint, other options) while the save may still start.
+            let setup_copy = dir.join("setup.json");
+            if std::fs::write(&setup_copy, text.as_str()).is_ok() {
+                refresh_incr_snapshot(
+                    dir,
+                    &s(&lean),
+                    &s(&lean_file),
+                    &setup_copy.display().to_string(),
+                    &lean_args_v,
+                    &search_path(&lean_path),
+                );
+            }
             trim_incr_snapshots(dir);
         }
         ran
@@ -627,6 +650,7 @@ fn refresh_incr_snapshot(
     lean: &str,
     lean_file: &str,
     setup_file: &str,
+    lean_args: &[String],
     lean_path: &str,
 ) {
     if refresh_running(dir) {
@@ -636,7 +660,8 @@ fn refresh_incr_snapshot(
     let slot = if current.trim() == "a" { "b" } else { "a" };
     let snap = dir.join(format!("{slot}.incr"));
     let mut cmd = std::process::Command::new(lean);
-    cmd.arg(lean_file)
+    cmd.args(lean_args)
+        .arg(lean_file)
         .arg("--setup")
         .arg(setup_file)
         .arg(format!("--incr-save={}", snap.display()))
@@ -662,8 +687,8 @@ fn refresh_incr_snapshot(
 /// (`$XDG_CACHE_HOME/slean/incr/<file>-<imports>/`, kept under its share of the caches' budget,
 /// spec 007 FR9), when the file is the workspace's own (not under `.lake/packages/`), was built
 /// before (`rebuilt`: an edit; a first build saves nothing) and the build is not a CI job's.
-/// Its name holds what the snapshot's header saw: the `lean` binary, the module's setup (its
-/// options, its direct imports' files) and each direct import's build trace (its inputs' hash, its
+/// Its name holds what the snapshot's run saw: the `lean` binary, Lake's arguments for it, the
+/// module's setup (its options, its imports' files) and each import's build trace (its inputs' hash, its
 /// own imports' included, and its outputs' hashes), so a build whose imports changed finds no
 /// snapshot (Lean's `--incr-load` reuses the loaded imports as they were). `None` when a trace is
 /// missing.
@@ -671,6 +696,7 @@ fn incr_snapshot_dir(
     lean: &str,
     lean_file: &str,
     setup_text: &str,
+    lean_args: &[String],
     rebuilt: bool,
 ) -> Option<std::path::PathBuf> {
     // A CI job's build (`CI` set, as CI services set it) leaves no process behind it.
@@ -689,6 +715,9 @@ fn incr_snapshot_dir(
         .ok()?;
     fp.feed(&mtime.as_nanos().to_le_bytes());
     fp.feed(setup_text.as_bytes());
+    for a in lean_args {
+        fp.feed(a.as_bytes());
+    }
     let setup: serde_json::Value = serde_json::from_str(setup_text).ok()?;
     let mut imports: Vec<(&String, &serde_json::Value)> =
         setup.get("importArts")?.as_object()?.iter().collect();

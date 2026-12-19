@@ -403,6 +403,12 @@ fn splice(
             })
             .collect()
     };
+    // `recordLints` gives a later command's linter message from a task its elaboration opened (an
+    // asynchronous linter's) the position of that task's syntax, read with the new text's file
+    // map: the loaded syntax's positions, moved by the edit, would give it another.
+    if (a.old_len != a.new_len || dl != 0) && has_linter_message(&rl::command_tree(&oc.cmds[j])) {
+        return Err("a later command has a linter message and the edit moved its text".into());
+    }
     // What the later commands' messages show that moved lines would change: a name carrying a
     // position (a `sorry`'s tag, also in the declaration it is in), a line count.
     if dl != 0 {
@@ -781,6 +787,21 @@ fn name_string(n: &lean_types::init::prelude::Name) -> String {
     slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
+}
+
+/// Whether a node of the tree `t` (its children included) holds a linter message.
+fn has_linter_message(t: &lean_types::lean::language::basic::SnapshotTree) -> bool {
+    use lean_types::lean::language::basic::SnapshotTaskApi as _;
+    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
+    let log = t.element().diagnostics().msg_log().clone();
+    let msgs = crate::data::vocab::message::reported_plus_unreported(log);
+    let linted = msgs.foldl(false, |acc, m| {
+        acc || crate::elab::linter::init::tag_entries::is_linter_message(m.data().clone())
+    });
+    linted
+        || t.children()
+            .iter()
+            .any(|c| has_linter_message(&c.task().get()))
 }
 
 /// The options of the edited commands' last scope.

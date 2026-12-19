@@ -12,8 +12,8 @@ theorem t2 (a b : Nat) : a + b = b + a := by
 
 Module documentation after the edit: its range moves with it. -/
 
-/-- A later declaration whose unused hypothesis warns: the message moves with the edit. -/
-theorem t3 (n : Nat) (h : n = n) : n = n := by
+/-- A later declaration with a message of its own (`#check` below): it moves with the edit. -/
+theorem t3 (n : Nat) (_h : n = n) : n = n := by
   exact rfl
 
 theorem t4 (a b : Nat) : a + b = b + a := Nat.add_comm a b
@@ -36,8 +36,8 @@ theorem t2 (a b : Nat) : a + b = b + a := by
 
 Module documentation after the edit: its range moves with it. -/
 
-/-- A later declaration whose unused hypothesis warns: the message moves with the edit. -/
-theorem t3 (n : Nat) (h : n = n) : n = n := by
+/-- A later declaration with a message of its own (`#check` below): it moves with the edit. -/
+theorem t3 (n : Nat) (_h : n = n) : n = n := by
   exact rfl
 
 theorem t4 (a b : Nat) : a + b = b + a := Nat.add_comm a b
@@ -59,8 +59,8 @@ theorem t2 (a b : Nat) : a + b = b + a := by
 
 Module documentation after the edit: its range moves with it. -/
 
-/-- A later declaration whose unused hypothesis warns: the message moves with the edit. -/
-theorem t3 (n : Nat) (h : n = n) : n = n := by
+/-- A later declaration with a message of its own (`#check` below): it moves with the edit. -/
+theorem t3 (n : Nat) (_h : n = n) : n = n := by
   exact rfl
 
 theorem t4 (a b : Nat) : a + b = b + a := Nat.add_comm a b
@@ -82,8 +82,8 @@ theorem t2 (a b : Nat) : a + b = b + a := by
 
 Module documentation after the edit: its range moves with it. -/
 
-/-- A later declaration whose unused hypothesis warns: the message moves with the edit. -/
-theorem t3 (n : Nat) (h : n = n) : n = n := by
+/-- A later declaration with a message of its own (`#check` below): it moves with the edit. -/
+theorem t3 (n : Nat) (_h : n = n) : n = n := by
   exact rfl
 
 theorem t4 (a b : Nat) : a + b = b + a := Nat.add_comm a b
@@ -108,8 +108,8 @@ theorem t2 (a b : Nat) : a + b = b + a := by
 
 Module documentation after the edit: its range moves with it. -/
 
-/-- A later declaration whose unused hypothesis warns: the message moves with the edit. -/
-theorem t3 (n : Nat) (h : n = n) : n = n := by
+/-- A later declaration with a message of its own (`#check` below): it moves with the edit. -/
+theorem t3 (n : Nat) (_h : n = n) : n = n := by
   exact rfl
 
 theorem t4 (a b : Nat) : a + b = b + a := Nat.add_comm a b
