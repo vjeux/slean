@@ -46,6 +46,9 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         // No proof-term cache (spec 017 DEC-8), whose hits and misses would make the builds compared
         // here differ (spec 040 FR54's parity defaults).
         .env("SLEAN_PROOF_CACHE", "0")
+        // No artifact cache (spec 031 FR105): a module another workspace of the check built would
+        // be reused rather than built, and the builds compared here would differ.
+        .env("LAKE_ARTIFACT_CACHE", "false")
         .env_remove("SLEAN_LOG")
         .env_remove("SLEAN_OFF")
         .env_remove("SLEAN_OLEAN")
