@@ -2322,14 +2322,53 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         {
             return Ok(r);
         }
-        if let ExprView::Let(..) = chk.st.expr_view(e) {
-            return decline("simp: let");
+        // `zeta` (a `have` too under `zetaHave`): `expandLet b #[v]`; else under `zetaUnused`,
+        // a body that does not use the variable: `consumeUnusedLet b`.
+        if let ExprView::Let(_, _, v, b, nondep) = chk.st.expr_view(e) {
+            if cfg.zeta && (!nondep || cfg.zeta_have) {
+                return Ok(expand_let(chk, b, vec![v], cfg.zeta_have));
+            }
+            if cfg.zeta_unused && chk.st.expr(b).loose_bvar_range() == 0 {
+                return Ok(consume_unused_let(chk, b));
+            }
         }
         match unfold(chk, &cfg, e)? {
             Some(e2) => Ok(e2),
             None => fold_raw_nat_lit(chk, e),
         }
     })
+}
+
+/// `expandLet e vs zetaHave` (Lean/Meta/WHNF.lean): the `let`s (and `have`s under `zetaHave`) at
+/// the head of `e` instantiated with their values, `vs` the outer ones'.
+fn expand_let<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    mut e: ExprId,
+    mut vs: Vec<ExprId>,
+    zeta_have: bool,
+) -> ExprId {
+    loop {
+        match chk.st.expr_view(e) {
+            ExprView::Let(_, _, v, b, nondep) if !nondep || zeta_have => {
+                let v = chk.instantiate_rev(v, &vs);
+                vs.push(v);
+                e = b;
+            }
+            _ => return chk.instantiate_rev(e, &vs),
+        }
+    }
+}
+
+/// `consumeUnusedLet e (consumeNondep := false)` (Lean/Meta/WHNF.lean): the `let`s at the head of
+/// `e` whose bodies have no loose bound variable dropped (not `have`s).
+fn consume_unused_let<C: SimpHost>(chk: &mut Checker<'_, C>, mut e: ExprId) -> ExprId {
+    while let ExprView::Let(_, _, _, b, nondep) = chk.st.expr_view(e) {
+        if chk.st.expr(b).loose_bvar_range() > 0 || nondep {
+            break;
+        }
+        e = b;
+    }
+    e
 }
 
 /// `reduce e`
@@ -2970,25 +3009,10 @@ fn discharge_default<C: SimpHost>(
         return decline("simp: discharging an equation theorem's hypothesis");
     }
     let r = simp(chk, s, e)?;
-    // `dischargeRfl r.expr`
-    if matches!(chk.st.expr_view(r.expr), ExprView::Pi(..)) {
-        return decline("simp: dischargeRfl under binders");
-    }
-    if let Some((t, a, b)) = eq_q(chk, r.expr) {
-        let mvar_head = |chk: &Checker<'_, C>, x: ExprId| {
-            matches!(chk.st.expr_view(chk.st.app_head(x)), ExprView::MVar(_))
-        };
-        if mvar_head(chk, a) || mvar_head(chk, b) {
-            let meta_cfg = s.meta_cfg;
-            if with_cfg(chk, meta_cfg, |chk| crate::defeq::is_def_eq(chk, a, b))? {
-                let u = get_level(chk, t)?;
-                let rfl = mk_const(chk, "rfl", &[u]);
-                let p = chk.st.mk_apps(rfl, &[t, a]);
-                let h = get_proof(chk, r)?;
-                let mpr = mk_const(chk, "Eq.mpr", &[LevelId::ZERO]);
-                return Ok(Some(chk.st.mk_apps(mpr, &[e, r.expr, h, p])));
-            }
-        }
+    if let Some(p) = discharge_rfl(chk, s, r.expr)? {
+        let h = get_proof(chk, r)?;
+        let mpr = mk_const(chk, "Eq.mpr", &[LevelId::ZERO]);
+        return Ok(Some(chk.st.mk_apps(mpr, &[e, r.expr, h, p])));
     }
     // `r.expr.isTrue`
     let t = crate::simp_arith::cleanup_annotations(chk, r.expr);
@@ -3002,6 +3026,46 @@ fn discharge_default<C: SimpHost>(
         return Ok(Some(a[1]));
     }
     mk_app_m(chk, "of_eq_true", &[h]).map(Some)
+}
+
+/// `dischargeRfl e`: under `e`'s `∀`s (`forallTelescope`), an equation with a metavariable at
+/// the head of a side that `isDefEq` proves, by `rfl` abstracted over them (`mkLambdaFVars`).
+fn discharge_rfl<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+) -> R<Option<ExprId>> {
+    let open = chk.ctx.mctx().open_locals.len();
+    let meta_cfg = s.meta_cfg;
+    let r = (|| {
+        // `forallTelescope`: a variable for each `∀` (`withLocalDecl`).
+        let mut xs = Vec::new();
+        let mut body = e;
+        while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(body) {
+            let x = open_binder(chk, s, n, d, bi)?;
+            xs.push(x);
+            body = chk.instantiate_body(b, x);
+        }
+        let xs = &xs[..];
+        let Some((t, a, b)) = eq_q(chk, body) else {
+            return Ok(None);
+        };
+        let mvar_head = |chk: &Checker<'_, C>, x: ExprId| {
+            matches!(chk.st.expr_view(chk.st.app_head(x)), ExprView::MVar(_))
+        };
+        if !mvar_head(chk, a) && !mvar_head(chk, b) {
+            return Ok(None);
+        }
+        if !with_cfg(chk, meta_cfg, |chk| crate::defeq::is_def_eq(chk, a, b))? {
+            return Ok(None);
+        }
+        let u = get_level(chk, t)?;
+        let rfl = mk_const(chk, "rfl", &[u]);
+        let p = chk.st.mk_apps(rfl, &[t, a]);
+        crate::synth::mk_lambda_fvars(chk, xs, p, false).map(Some)
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
 }
 
 /// `synthesizeArgs.synthesizeInstance x type`: `trySynthInstance type`, then
