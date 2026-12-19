@@ -531,10 +531,11 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
             return pooled;
         }
         let seg = os_alloc_segment();
-        register_segment(seg as usize);
-        // mmap'd memory is zeroed: all page fields start null/0/false.
+        // mmap'd memory is zeroed: all page fields start null/0/false. Its owner and heap are
+        // written before the registry publishes it (the census reads `heap` under its lock).
         (*seg).owner = AtomicUsize::new((*heap).tid);
         (*seg).heap = heap;
+        register_segment(seg as usize);
         let mut free = null_mut();
         for i in (0..PAGES_PER_SEG).rev() {
             let pg = &raw mut (*seg).pages[i];
@@ -688,7 +689,11 @@ unsafe fn collect_thread_free(pg: *mut Page) {
         // Most pages a sweep visits have no remote frees: a load, where a swap would take the
         // page header's line from the threads freeing into it. A block pushed after the load is
         // still counted as used, and collected later.
-        if (*pg).thread_free.load(Ordering::Relaxed).is_null() {
+        // (SeqCst: after `drain_remote_pages`' clearing of `in_remote`, this load must not be
+        // answered before that store is visible, or a free pushing a block then would find the
+        // page still on the stack and not push it again: the store-load pair a Dekker exchange
+        // needs, which Relaxed lets an ARM64 processor reorder)
+        if (*pg).thread_free.load(Ordering::SeqCst).is_null() {
             return;
         }
         let head = (*pg).thread_free.swap(null_mut(), Ordering::Acquire);
@@ -709,8 +714,29 @@ unsafe fn collect_thread_free(pg: *mut Page) {
     }
 }
 
+/// spec 010 FR4: whether the owner may free the emptied page `pg`: no thread is inside
+/// [`free_remote`] for it ([`remote_busy`]), read first, and then none pushed it on the heap's
+/// remote page stack (`in_remote`), which `drain_remote_pages` takes it off. In the other order a
+/// thread could finish between the two reads (set `in_remote`, push the page, leave): the owner
+/// saw `in_remote` clear, then no thread inside, and freed a page still on the stack, which a heap
+/// would drain after the segment went to another heap. Read in this order, a thread done with the
+/// page is seen done (`remote_busy`'s Release decrement, this SeqCst load) with its `in_remote`
+/// set; and once none is inside with every block back, none can start (it would need a block).
+#[inline]
+unsafe fn may_free(pg: *mut Page) -> bool {
+    // SAFETY: I2: the owner reads its page's atomics.
+    unsafe {
+        if remote_busy(pg) {
+            return false;
+        }
+        #[cfg(test)]
+        tests::between_may_free_reads(pg);
+        !(*pg).in_remote.load(Ordering::SeqCst)
+    }
+}
+
 /// Whether a thread freeing a block of `pg` may still touch the page ([`Page::remote_busy`]): the
-/// owner frees a page only when not, after collecting its remote frees.
+/// owner frees a page only when not, after collecting its remote frees ([`may_free`]).
 #[inline]
 unsafe fn remote_busy(pg: *mut Page) -> bool {
     // SAFETY: I2: the owner reads its page's atomic counter; its SeqCst load pairs with the
@@ -921,7 +947,7 @@ unsafe fn free_local_slow(seg: *mut Segment, pg: *mut Page) {
             && !(*pg).in_remote.load(Ordering::SeqCst)
         {
             collect_thread_free(pg);
-            if (*pg).used == 0 && !remote_busy(pg) {
+            if (*pg).used == 0 && may_free(pg) {
                 queue_remove(heap, pg);
                 free_page(heap, pg);
             }
@@ -1400,7 +1426,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                     continue;
                 }
                 collect_thread_free(pg);
-                if (*pg).used == 0 && !(*pg).in_remote.load(Ordering::SeqCst) && !remote_busy(pg) {
+                if (*pg).used == 0 && may_free(pg) {
                     if (*pg).in_full.load(Ordering::Relaxed) {
                         // a full page is in no queue
                         (*pg).in_full.store(false, Ordering::Relaxed);
@@ -2102,6 +2128,32 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 mod tests {
     use super::*;
 
+    thread_local! {
+        /// What happens between [`may_free`]'s two reads, in a test that stages it.
+        static BETWEEN: Cell<Option<unsafe fn(*mut Page)>> = const { Cell::new(None) };
+    }
+
+    /// [`may_free`]'s hook between its two reads (tests only).
+    pub(super) unsafe fn between_may_free_reads(pg: *mut Page) {
+        if let Some(f) = BETWEEN.with(|b| b.take()) {
+            // SAFETY: the staging test's own step, on its own page.
+            unsafe { f(pg) }
+        }
+    }
+
+    /// Another thread's `free_remote` finishing: the page pushed on its heap's stack, the thread
+    /// done with it.
+    unsafe fn finish_remote_free(pg: *mut Page) {
+        // SAFETY: as `free_remote`'s end, for a page of this thread's heap.
+        unsafe {
+            assert!(!(*pg).in_remote.swap(true, Ordering::SeqCst));
+            let heap = (*segment_of(pg as *mut u8)).heap;
+            (*pg).remote_next = (*heap).remote_pages.load(Ordering::SeqCst);
+            (*heap).remote_pages.store(pg, Ordering::SeqCst);
+            (*pg).remote_busy.fetch_sub(1, Ordering::Release);
+        }
+    }
+
     /// Whether `p` lies in one of this allocator's segments (the registry, walked under its lock;
     /// `p` itself is not read).
     fn in_segment(p: *mut u8) -> bool {
@@ -2187,7 +2239,9 @@ mod tests {
     /// another heap, before that thread pushed it: two threads then carved one page (blocks
     /// handed out twice, corrupt remote lists: segmentation faults in `sweep_heap` and
     /// `collect_thread_free` with 192 sessions in one process). The remote free is staged here
-    /// at that point, on this thread.
+    /// at that point, on this thread, and finishes (pushing the page on its heap's stack) between
+    /// the owner's two reads of whether it may free the page ([`may_free`]): reading `in_remote`
+    /// before `remote_busy`, the owner freed a page still on the stack (alloc-proof's model).
     #[test]
     fn a_page_outlives_the_remote_free_of_its_last_block() {
         // SAFETY: blocks of this thread's heap, each freed once (the first two through the remote
@@ -2214,14 +2268,21 @@ mod tests {
                 (*blk).next = (*pg).thread_free.load(Ordering::Relaxed);
                 (*pg).thread_free.store(blk, Ordering::SeqCst);
             }
+            // and finishing (it read `in_full` set: it pushes the page on the heap's stack) just
+            // between the owner's two reads of whether it may free the emptied page
+            BETWEEN.with(|b| b.set(Some(finish_remote_free)));
             collect();
             assert!(
                 (*pg).assigned,
                 "a page freed under a remote free still at work"
             );
             assert_eq!((*pg).used, 0);
-            // that thread done with the page: the next sweep frees it
-            (*pg).remote_busy.fetch_sub(1, Ordering::Release);
+            // that thread done with the page (if it did not finish between the reads): the next
+            // sweep takes the page off the stack and frees it
+            if BETWEEN.with(|b| b.take()).is_some() {
+                finish_remote_free(pg);
+            }
+            assert!((*pg).assigned, "a page on its heap's stack is not freed");
             collect();
             assert!(
                 !(*pg).assigned,
