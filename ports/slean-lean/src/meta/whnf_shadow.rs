@@ -729,6 +729,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk.ctx.fun_infos.borrow_mut().insert(key, infos);
     }
 
+    fn charge_heartbeats(&self, n: u64) {
+        slean_leanobj::abi::add_heartbeats(n);
+    }
+
     fn note_recorded_read(&self, read: slean_meta_arena::RecordedRead) {
         self.recorded_reads
             .set(self.recorded_reads.get() | read as u8);

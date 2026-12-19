@@ -64,6 +64,16 @@ fn simp_assignment_arg<C: ArenaCtx>(chk: &mut Checker<'_, C>, arg: ExprId) -> Ex
     }
 }
 
+/// spec 001 FR5: the heartbeats of a walk Lean runs in `StateM` over a hash set or map of the
+/// nodes it has seen (`PtrSet Expr` in `CheckAssignmentQuick` and `typeOccursCheck`, `ExprSet` in
+/// `occursCheck`, `CheckAssignment`'s `ExprStructMap` cache), which the engine keeps in a Rust set
+/// and does not allocate for: each node Lean records costs it at least two small objects (the
+/// bucket's `AssocList.cons` and the visit's `(result, state)` pair), so `n` recorded nodes charge
+/// `2 n`, as the port's walks do (slean-lean's `charge_visited`).
+fn charge_visited<C: ArenaCtx>(chk: &Checker<'_, C>, n: usize) {
+    chk.ctx.charge_heartbeats(2 * n as u64);
+}
+
 /// `occursCheck mvar e`: `mvar` does not occur in `e` (assigned metavariables instantiated).
 fn occurs_check<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, e: ExprId) -> bool {
     if !chk.st.expr(e).has_expr_mvar() {
@@ -77,13 +87,18 @@ fn occurs_check<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, e: ExprId) 
 fn mentions_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
     let mut stack = vec![e];
     let mut seen = crate::LazySeen::new();
-    while let Some(y) = stack.pop() {
+    let mut visited = 0;
+    let r = loop {
+        let Some(y) = stack.pop() else {
+            break false;
+        };
         if y == x {
-            return true;
+            break true;
         }
         if !chk.st.expr(y).has_expr_mvar() || !seen.first(y) {
             continue;
         }
+        visited += 1;
         match chk.st.expr_view(y) {
             ExprView::App(f, a) => {
                 stack.push(f);
@@ -101,8 +116,9 @@ fn mentions_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, x: ExprId) -> boo
             ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
             _ => {}
         }
-    }
-    false
+    };
+    charge_visited(chk, visited);
+    r
 }
 
 /// The unassigned metavariables of `e` (instantiated).
@@ -110,10 +126,12 @@ fn mvars_of<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
     let mut out = Vec::new();
     let mut stack = vec![e];
     let mut seen = crate::LazySeen::new();
+    let mut visited = 0;
     while let Some(y) = stack.pop() {
         if !chk.st.expr(y).has_expr_mvar() || !seen.first(y) {
             continue;
         }
+        visited += 1;
         match chk.st.expr_view(y) {
             ExprView::MVar(_) => out.push(y),
             ExprView::App(f, a) => {
@@ -133,6 +151,8 @@ fn mvars_of<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
             _ => {}
         }
     }
+    // `typeOccursCheck`'s walk over the assigned value.
+    charge_visited(chk, visited);
     out
 }
 
@@ -216,12 +236,32 @@ fn check_assignment_quick<C: ArenaCtx>(
     v: ExprId,
 ) -> bool {
     let except = lctx_codes(chk, xs);
+    let mut visited = 0;
+    let r =
+        check_assignment_quick_walk(chk, idx, mvar, xs, has_ctx_locals, v, &except, &mut visited);
+    charge_visited(chk, visited);
+    r
+}
+
+/// [`check_assignment_quick`]'s walk, counting the nodes it records in `visited`.
+#[allow(clippy::too_many_arguments)]
+fn check_assignment_quick_walk<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    idx: usize,
+    mvar: ExprId,
+    xs: &[ExprId],
+    has_ctx_locals: bool,
+    v: ExprId,
+    except: &[u32],
+    visited: &mut usize,
+) -> bool {
     let mut stack = vec![v];
     let mut seen = crate::LazySeen::new();
     while let Some(y) = stack.pop() {
         if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.first(y) {
             continue;
         }
+        *visited += 1;
         match chk.st.expr_view(y) {
             ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
             ExprView::App(f, a) => {
@@ -262,7 +302,7 @@ fn check_assignment_quick<C: ArenaCtx>(
                     return false;
                 }
                 let target = &mctx.decls()[idx].lctx;
-                if !crate::MCtx::lctx_sub_prefix(&d.lctx, target, &except) {
+                if !crate::MCtx::lctx_sub_prefix(&d.lctx, target, except) {
                     return false;
                 }
             }
@@ -289,7 +329,9 @@ fn check_assignment_aux<C: ArenaCtx>(
         has_ctx_locals,
         cache: FxHashMap::default(),
     };
-    Ok(check(chk, &mut cc, v)?.ok())
+    let r = check(chk, &mut cc, v);
+    charge_visited(chk, cc.cache.len());
+    Ok(r?.ok())
 }
 
 /// `CheckAssignment.check e`

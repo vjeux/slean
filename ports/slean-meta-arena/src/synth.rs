@@ -902,8 +902,10 @@ struct TableKey {
     emap: FxHashMap<ExprId, ExprId>,
     /// `normExpr`'s results for this key's shared subterms (Lean's `normExpr` is a tree walk;
     /// each shared subterm normalized once gives the same key, its variables numbered at their
-    /// first appearance either way).
-    memo: FxHashMap<ExprId, ExprId>,
+    /// first appearance either way), with the visits Lean's walk makes in each.
+    memo: FxHashMap<ExprId, (ExprId, u64)>,
+    /// The visits of nodes with metavariables Lean's tree walk makes (spec 001 FR5).
+    visits: u64,
 }
 
 impl TableKey {
@@ -946,9 +948,12 @@ impl TableKey {
         if !chk.st.expr(e).has_mvar() {
             return e;
         }
-        if let Some(&r) = self.memo.get(&e) {
+        if let Some(&(r, v)) = self.memo.get(&e) {
+            self.visits += v;
             return r;
         }
+        let before = self.visits;
+        self.visits += 1;
         let r = match chk.st.expr_view(e) {
             ExprView::Const(c, ls) => {
                 let us: Vec<LevelId> = chk.st.levels(ls).to_vec();
@@ -986,20 +991,20 @@ impl TableKey {
             }
             ExprView::MVar(_) => {
                 if !C::mvar_at_depth(chk, e) {
-                    return e;
+                    e
+                } else if let Some(&v) = self.emap.get(&e) {
+                    v
+                } else {
+                    let i = self.next_idx;
+                    self.next_idx += 1;
+                    let v = chk.st.mk_fvar(FVarId(TC_FVAR | i as u32));
+                    self.emap.insert(e, v);
+                    v
                 }
-                if let Some(&v) = self.emap.get(&e) {
-                    return v;
-                }
-                let i = self.next_idx;
-                self.next_idx += 1;
-                let v = chk.st.mk_fvar(FVarId(TC_FVAR | i as u32));
-                self.emap.insert(e, v);
-                v
             }
             _ => e,
         };
-        self.memo.insert(e, r);
+        self.memo.insert(e, (r, self.visits - before));
         r
     }
 }
@@ -1013,8 +1018,13 @@ pub fn mk_table_key<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId
         lmap: FxHashMap::default(),
         emap: FxHashMap::default(),
         memo: FxHashMap::default(),
+        visits: 0,
     };
-    s.expr(chk, e)
+    let k = s.expr(chk, e);
+    // spec 001 FR5: Lean's `normExpr` runs in `StateM`, a `(result, state)` pair per visit of a
+    // node with metavariables, which this walk does not allocate (as the port's `mkTableKey`).
+    chk.ctx.charge_heartbeats(s.visits);
+    k
 }
 
 // ---------------------------------------------------------------------------------------------
