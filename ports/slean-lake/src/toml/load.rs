@@ -123,7 +123,7 @@ pub(crate) fn core_state(env: Obj) -> Obj {
 /// `maxHeartbeats := getMaxHeartbeats options`, `ref := .missing`, `currMacroScope :=
 /// firstFrontendMacroScope`, `diag := false`, no cancellation token and an empty
 /// `inheritedTraceOptions`.
-pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+pub fn core_context(file_name: Obj, file_map: Obj) -> Obj {
     use lean_types::containers::OptionApi;
     use lean_types::lean::core_m::{Context, ContextApi};
     use slean_rt::containers::hash_set::HashSetExt;
