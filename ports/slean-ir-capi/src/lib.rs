@@ -116,27 +116,32 @@ fn decode_name(n: &LObj) -> Name {
         .unwrap_or_else(|e| interp::throw(format!("decoding a name: {e}")))
 }
 
-/// Code compiled from `Decl` objects, by object address. Persistent (imported) declarations stay
-/// until their regions are released; the current module's declarations are kept alive by a
-/// reference while cached, so that their address cannot be reused, and the cache of those is
-/// emptied when it grows past [`LOCAL_CODES_MAX`]. Both forget what they hold once regions are
-/// released ([`ByAddr::forgetting`]): a code holds its `Decl` object, which may lie in them.
-struct DeclCodes {
-    persistent: ByAddr<Arc<Code>>,
-    local: ByAddr<(Arc<Code>, Held<LObj>)>,
+/// Code compiled from persistent (imported) `Decl` objects, by object address, kept until their
+/// regions are released ([`ByAddr::forgetting`]: a code holds its `Decl` object, which may lie in
+/// them).
+fn persistent_codes() -> &'static RwLock<ByAddr<Arc<Code>>> {
+    static C: OnceLock<RwLock<ByAddr<Arc<Code>>>> = OnceLock::new();
+    C.get_or_init(|| RwLock::new(ByAddr::forgetting()))
 }
+
+/// Code compiled from the other `Decl` objects (the current module's, a session's import's), by
+/// object address: each kept alive by a reference while cached, so that its address cannot be
+/// reused, emptied when it grows past [`LOCAL_CODES_MAX`], and forgotten once regions are released
+/// like [`persistent_codes`]. The bound session's own (spec 044 FR3), else the process's: a
+/// worker's sessions import apart, and one cache for all of them was emptied by each in turn, every
+/// write waiting on the others.
+struct LocalCodes(RwLock<ByAddr<(Arc<Code>, Held<LObj>)>>);
+
+impl Default for LocalCodes {
+    fn default() -> Self {
+        LocalCodes(RwLock::new(ByAddr::forgetting()))
+    }
+}
+
+static LOCAL_CODES: lean_obj::session::SessionLocal<LocalCodes> =
+    lean_obj::session::SessionLocal::new();
 
 const LOCAL_CODES_MAX: usize = 10_000;
-
-fn decl_codes() -> &'static RwLock<DeclCodes> {
-    static C: OnceLock<RwLock<DeclCodes>> = OnceLock::new();
-    C.get_or_init(|| {
-        RwLock::new(DeclCodes {
-            persistent: ByAddr::forgetting(),
-            local: ByAddr::forgetting(),
-        })
-    })
-}
 
 /// spec 015 FR36: what finding the code of a function answered, for the imports that answered it.
 /// An imported declaration's IR is its module's, read from the imports, so the answer is the same
@@ -155,11 +160,21 @@ enum Found {
 const IMPORTS_FOUND_MAX: usize = 8;
 
 /// The answers of [`Found`] by imports ([`ByImports`]: by the address of the environments' header,
-/// made by the import and shared by every environment extending it, which each set holds).
-fn found_by_imports() -> &'static RwLock<ByImports<Held<LObj>, Found>> {
-    static C: OnceLock<RwLock<ByImports<Held<LObj>, Found>>> = OnceLock::new();
-    C.get_or_init(|| RwLock::new(ByImports::new(IMPORTS_FOUND_MAX)))
+/// made by the import and shared by every environment extending it, which each set holds): the
+/// bound session's own (spec 044 FR3), else the process's. A worker's sessions import apart, each
+/// with a header of its own: one map of [`IMPORTS_FOUND_MAX`] sets for all of them dropped every
+/// set at each session's first lookups, and its writes made the others' lookups wait (threads of a
+/// worker running 48 sessions blocked in [`LeanEnv::find`]).
+struct FoundByImports(RwLock<ByImports<Held<LObj>, Found>>);
+
+impl Default for FoundByImports {
+    fn default() -> Self {
+        FoundByImports(RwLock::new(ByImports::new(IMPORTS_FOUND_MAX)))
+    }
 }
+
+static FOUND_BY_IMPORTS: lean_obj::session::SessionLocal<FoundByImports> =
+    lean_obj::session::SessionLocal::new();
 
 /// Interned function ids by the hash Lean caches in `Name` objects (its `hash` computed field).
 fn ids_by_lean_hash() -> &'static RwLock<FxMap<u64, Vec<FnId>>> {
@@ -274,16 +289,13 @@ fn lazy_code(d: &LObj, known: Option<FnId>) -> Result<Code, String> {
 fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
     let persistent = is_persistent(d);
     let addr = d.addr();
-    {
-        let c = decl_codes().read().unwrap();
-        let found = if persistent {
-            c.persistent.get(addr)
-        } else {
-            c.local.get(addr).map(|(code, _)| code)
-        };
-        if let Some(code) = found {
-            return code.clone();
-        }
+    let found = if persistent {
+        persistent_codes().read().unwrap().get(addr).cloned()
+    } else {
+        LOCAL_CODES.with(|c| c.0.read().unwrap().get(addr).map(|(code, _)| code.clone()))
+    };
+    if let Some(code) = found {
+        return code;
     }
     let code = Arc::new(lazy_code(d, known).unwrap_or_else(|e| {
         interp::throw(format!(
@@ -291,17 +303,22 @@ fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
             name_of(name_id(decl_name_obj(d)))
         ))
     }));
-    let mut c = decl_codes().write().unwrap();
     if persistent {
-        c.persistent.insert(addr, code.clone());
+        persistent_codes()
+            .write()
+            .unwrap()
+            .insert(addr, code.clone());
     } else {
-        let local = c.local.current();
-        if local.len() >= LOCAL_CODES_MAX {
-            local.clear();
-        }
-        local
-            .entry(addr)
-            .or_insert_with(|| (code.clone(), Held(d.clone())));
+        LOCAL_CODES.with(|c| {
+            let mut c = c.0.write().unwrap();
+            let local = c.current();
+            if local.len() >= LOCAL_CODES_MAX {
+                local.clear();
+            }
+            local
+                .entry(addr)
+                .or_insert_with(|| (code.clone(), Held(d.clone())));
+        });
     }
     code
 }
@@ -475,10 +492,7 @@ impl LeanEnv {
     /// the current module's from this environment.
     fn find(&self, f: FnId, boxed: bool) -> Option<Arc<Code>> {
         let header = self.env().base().private().header().as_obj();
-        let known = found_by_imports()
-            .read()
-            .unwrap()
-            .get(header.addr(), f, boxed);
+        let known = FOUND_BY_IMPORTS.with(|c| c.0.read().unwrap().get(header.addr(), f, boxed));
         let found = match known {
             Some(found) => found,
             None => {
@@ -489,13 +503,15 @@ impl LeanEnv {
                     ),
                     None => Found::Local,
                 };
-                found_by_imports().write().unwrap().insert(
-                    header.addr(),
-                    || Held(header.clone()),
-                    f,
-                    boxed,
-                    found.clone(),
-                );
+                FOUND_BY_IMPORTS.with(|c| {
+                    c.0.write().unwrap().insert(
+                        header.addr(),
+                        || Held(header.clone()),
+                        f,
+                        boxed,
+                        found.clone(),
+                    )
+                });
                 found
             }
         };

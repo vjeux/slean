@@ -233,12 +233,13 @@ slean-ir	packobj::PackSrc::open	KEYS	atomic	TODO
 slean-ir	packobj::PackSrc::open	OPEN	lock	TODO	
 slean-ir	probe::first_miss	SEEN	lock	TODO	
 slean-ir	probe::target	T	once	immutable	slean's own debug, log or tuning switch (slean_base::log("probe""): read once from the process environment
+slean-ir-capi	crate	FOUND_BY_IMPORTS	static	session-scoped	a SessionLocal: each session's answers of a function's code by imports, its imports its own (FR3)
+slean-ir-capi	crate	LOCAL_CODES	static	session-scoped	a SessionLocal: each session's code of its non-persistent Decl objects (FR3)
 slean-ir-capi	LeanEnv::module_has_native_code	CACHE	lock	TODO	
 slean-ir-capi	LeanEnv::start_interpreter	PREFER	once	TODO	
-slean-ir-capi	decl_codes	C	lock	TODO	
+slean-ir-capi	persistent_codes	C	lock	immutable	code compiled from persistent (imported) Decl objects, by address: the same code for every session reading those objects, forgotten with their regions
 slean-ir-capi	decoded_decl	CACHE	lock	TODO	
 slean-ir-capi	dynlib::classes	CLASSES	once	immutable	an external class, registered once: the same descriptor whatever ran before
-slean-ir-capi	found_by_imports	C	lock	TODO	
 slean-ir-capi	ids_by_lean_hash	C	lock	TODO	
 slean-ir-capi	init	INIT	once	TODO	
 slean-ir-capi	name_id	C	lock	TODO	
