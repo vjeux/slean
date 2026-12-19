@@ -3771,7 +3771,9 @@ fn run_arena_term<U, T>(
             spare,
             kept: kept_caches,
             synth_memo,
+            meta_locals,
         } = &mut persist;
+        let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
             &fallback,
@@ -3787,7 +3789,7 @@ fn run_arena_term<U, T>(
                 chk.ctx.synth_memo = synth_memo.take();
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
-                take_kept_caches(chk, kept_caches.take().filter(|_| kept));
+                take_kept_caches(chk, kept_caches.take().filter(|_| kept && !chk.ctx.diag_on));
 
                 let ans = (|| -> Option<(T, WriteBack)> {
                     dec.begin(lctx.clone(), Some(mctx.clone()));
@@ -3948,6 +3950,7 @@ fn run_arena_term<U, T>(
                 ans
             },
         );
+        drop(_locals_guard);
         if !too_big {
             put_persist(persist);
         }
@@ -4162,9 +4165,6 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
         });
     }
     advance_ngen(m, wb.ngen);
-    // The context the write-back produced: the next question may start from the engine's
-    // context when Meta's is still this one.
-    WRITTEN_MCTX.with(|w| *w.borrow_mut() = Some(m.mctx().as_obj().clone()));
 }
 
 /// Meta's name generator past the names the engine took (`mkFreshFVarId`, `mkFreshExprMVar`):
@@ -4182,12 +4182,6 @@ fn advance_ngen(m: &mut MetaM<'_>, idx: u64) {
 thread_local! {
     /// The name generator's index after the last promoted question ([`advance_ngen`]).
     static NATIVE_NGEN: Cell<u64> = const { Cell::new(0) };
-}
-
-thread_local! {
-    /// The metavariable context the last promoted question's write-back made (kept, so that its
-    /// address names it).
-    pub(crate) static WRITTEN_MCTX: RefCell<Option<Obj>> = const { RefCell::new(None) };
 }
 
 /// What a native `true` writes into Meta's state ([`WriteBack`]), or why it cannot be written:
@@ -4952,7 +4946,9 @@ fn shadow_at(
             spare,
             kept: kept_caches,
             synth_memo,
+            meta_locals,
         } = &mut persist;
+        let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
             &fallback,
@@ -4970,7 +4966,7 @@ fn shadow_at(
                 chk.ctx.synth_memo = synth_memo.take();
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
-                take_kept_caches(chk, kept_caches.take().filter(|_| kept));
+                take_kept_caches(chk, kept_caches.take().filter(|_| kept && !chk.ctx.diag_on));
                 let out = shadow_question(
                     chk,
                     dec,
@@ -4999,6 +4995,7 @@ fn shadow_at(
                 out
             },
         );
+        drop(_locals_guard);
         if !too_big {
             put_persist(persist);
         }
@@ -5292,6 +5289,29 @@ struct Persist {
     kept: Option<KeptCaches>,
     /// Decoded instance-tree memo tied strictly to this `Persist`'s `arena` overlay.
     synth_memo: Option<synth_shadow::SynthMemo>,
+    /// Overlay-local constants loaded into this `Persist`'s `arena` (`nbe_bridge::META_LOCALS`),
+    /// swapped into the thread-local only while this `Persist` is active so nested overlays on
+    /// the same thread never cross-contaminate `GlueSession.locals` `NameId`s.
+    meta_locals: Vec<(NameId, Obj)>,
+}
+
+/// RAII guard that swaps a [`Persist`] slot's `meta_locals` into `nbe_bridge`'s thread-local
+/// buffer on creation and restores the enclosing overlay's buffer on drop (even on unwind).
+pub(super) struct PersistLocalsGuard<'a> {
+    slot: &'a mut Vec<(NameId, Obj)>,
+    outer: Vec<(NameId, Obj)>,
+}
+
+impl Drop for PersistLocalsGuard<'_> {
+    fn drop(&mut self) {
+        *self.slot =
+            slean_kernel_lean::nbe_bridge::swap_meta_locals(std::mem::take(&mut self.outer));
+    }
+}
+
+pub(super) fn guard_persist_locals(slot: &mut Vec<(NameId, Obj)>) -> PersistLocalsGuard<'_> {
+    let outer = slean_kernel_lean::nbe_bridge::swap_meta_locals(std::mem::take(slot));
+    PersistLocalsGuard { slot, outer }
 }
 
 /// The facts a question's caches hold about closed terms (no free variable, no metavariable:
@@ -5324,6 +5344,7 @@ pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext)
             spare: Vec::new(),
             kept: None,
             synth_memo: None,
+            meta_locals: Vec::new(),
         })
 }
 

@@ -1502,9 +1502,11 @@ fn run(
         imported,
         kept: kept_caches,
         synth_memo,
+        meta_locals,
         ..
     } = &mut persist;
     let mut too_big = false;
+    let _locals_guard = super::guard_persist_locals(meta_locals);
     // The reference cells the run writes (through the Lean closures it hands terms to: an
     // `IO.Ref` a tactic captured, the monads' states), journaled until its answer is known. The
     // engine's own tasks (an environment lookup's) do only what Meta's run would do again; a
@@ -1857,6 +1859,7 @@ fn run(
             out
         },
     );
+    drop(_locals_guard);
     if !too_big {
         super::put_persist(persist);
     }

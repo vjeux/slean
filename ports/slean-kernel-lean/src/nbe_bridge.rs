@@ -3884,3 +3884,10 @@ fn meta_locals_follow_overlay(kept: bool) {
 pub fn take_meta_locals() -> Vec<(NameId, Obj)> {
     META_LOCALS.with(|v| std::mem::take(&mut *v.borrow_mut()))
 }
+
+/// Replaces this thread's `META_LOCALS` buffer with `locals`, returning the previous buffer.
+/// Used by `Persist` so re-entrant Meta arena overlays on the same thread never mix their
+/// overlay-local `NameId`s into another overlay's `GlueSession`.
+pub fn swap_meta_locals(locals: Vec<(NameId, Obj)>) -> Vec<(NameId, Obj)> {
+    META_LOCALS.with(|v| std::mem::replace(&mut *v.borrow_mut(), locals))
+}

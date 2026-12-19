@@ -708,9 +708,10 @@ pub struct MCtx {
     /// The metavariables the engine made, by index (in order).
     created: Vec<u32>,
     created_levels: Vec<u32>,
-    /// `(term, mvarCounter)` of every expression metavariable created during this session
-    /// (append-only, for `trace.Meta.synthInstance` pretty-printing as `?m.<index>`).
-    created_indices: Vec<(ExprId, u64)>,
+    /// `(term, mvarCounter, ty)` of every expression metavariable created during this session
+    /// (append-only, for `trace.Meta.synthInstance` / `trace.Meta.isDefEq` pretty-printing as
+    /// `?m.<index>` with its declared function arity even after rollback).
+    created_indices: Vec<(ExprId, u64, ExprId)>,
     /// What was assigned before the engine ran (the base): never rolled back nor restored, so
     /// that it may grow during a question ([`MCtx::add_decl`]).
     base_evalue: FxHashMap<ExprId, ExprId>,
@@ -1089,8 +1090,8 @@ impl MCtx {
         self.created.iter().map(|&i| &self.mvars[i as usize])
     }
 
-    /// `(term, mvarCounter)` of every expression metavariable created on this `MCtx` (append-only).
-    pub fn created_mvar_indices(&self) -> &[(ExprId, u64)] {
+    /// `(term, mvarCounter, ty)` of every expression metavariable created on this `MCtx` (append-only).
+    pub fn created_mvar_indices(&self) -> &[(ExprId, u64, ExprId)] {
         &self.created_indices
     }
 
@@ -1702,7 +1703,7 @@ impl MCtx {
         let mvar_index = self.mvar_counter;
         self.mvar_counter += 1;
         self.created.push(self.mvars.len() as u32);
-        self.created_indices.push((term, mvar_index));
+        self.created_indices.push((term, mvar_index, ty));
         self.by_term.insert(term, self.mvars.len());
         let scope = self.scope_of(&lctx);
         self.mvars.push(MVarDecl {

@@ -962,8 +962,10 @@ pub(crate) fn native_main(
         imported,
         kept: kept_caches,
         synth_memo,
+        meta_locals,
         ..
     } = &mut persist;
+    let _locals_guard = super::guard_persist_locals(meta_locals);
     // The native answer, encoded (when promoted).
     let mut promoted: Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> = None;
     let mut promoted_stuck = false;
@@ -972,6 +974,7 @@ pub(crate) fn native_main(
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
     let mut diag_names: Vec<Name> = Vec::new();
+    let mut diag_unfolds: Vec<(Name, u64)> = Vec::new();
     let mut axiom_names: Vec<Name> = Vec::new();
     let mut trace_out: Vec<EncodedArenaTrace> = Vec::new();
     let mut trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)> = Vec::new();
@@ -1115,12 +1118,27 @@ pub(crate) fn native_main(
                 }
                 state(chk).terms = chk.st.num_local_exprs();
                 // The decoder, lent to the engine's lookups in Meta's cache ([`lean_cache_find`]).
+                let prev_unfolds = if diag_on {
+                    chk.unfolds.replace(Default::default())
+                } else {
+                    None
+                };
                 if let Some(l) = state(chk).lean.as_mut() {
                     l.dec = Some(std::mem::replace(dec, Dec::new(lctx.clone())));
                 }
                 let r = slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size);
                 if let Some(d) = state(chk).lean.as_mut().and_then(|l| l.dec.take()) {
                     *dec = d;
+                }
+                if diag_on {
+                    let cur = chk.unfolds.take();
+                    chk.unfolds = prev_unfolds;
+                    if let Some(map) = cur {
+                        diag_unfolds = map
+                            .into_iter()
+                            .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
+                            .collect();
+                    }
                 }
                 let r = match r {
                     Ok(r) => r,
@@ -1182,7 +1200,7 @@ pub(crate) fn native_main(
             }
             if !trace_evs.is_empty() {
                 use lean_types::lean::expr::MVarIdApi as _;
-                let had_moved = !moved;
+                let had_moved = moved;
                 if had_moved {
                     chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
                     chk.ctx.kv_objs = std::mem::take(&mut dec.kv_objs);
@@ -1231,6 +1249,7 @@ pub(crate) fn native_main(
             out
         },
     );
+    drop(_locals_guard);
     if !too_big {
         super::put_persist(persist);
     }
@@ -1246,6 +1265,11 @@ pub(crate) fn native_main(
         record_search_deps(m.inner_mut(), reads)?;
         for name in diag_names {
             crate::meta::imports::record_instance(m, name)?;
+        }
+        for (name, count) in diag_unfolds {
+            for _ in 0..count {
+                crate::meta::basic_state::record_unfold(m, name.clone());
+            }
         }
         for name in axiom_names {
             crate::meta::basic_state::record_unfold_axiom(m, name);
@@ -3098,19 +3122,13 @@ pub(super) fn encode_trace_mvars(
 ) -> Vec<(lean_types::lean::expr::MVarId, u64, Expr)> {
     use lean_types::lean::expr::MVarIdApi as _;
     let mut memo = FxHashMap::default();
-    let prop = Expr::sort(lean_types::lean::level::Level::zero());
     chk.ctx
         .arena
         .created_mvar_indices()
         .iter()
-        .filter_map(|&(term, idx)| match chk.st.expr_view(term) {
+        .filter_map(|&(term, idx, ty_id)| match chk.st.expr_view(term) {
             TExprView::MVar(n) => {
-                let ty = chk
-                    .ctx
-                    .arena
-                    .decl(term)
-                    .map(|d| encode_trace_expr(chk, dec, d.ty, &mut memo))
-                    .unwrap_or_else(|| prop.clone());
+                let ty = encode_trace_expr(chk, dec, ty_id, &mut memo);
                 Some((
                     lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
                     idx,

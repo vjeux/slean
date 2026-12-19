@@ -2443,6 +2443,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return None;
         }
         let value = self.def_value(d.name(), d.value()?).ok()?;
+        if let Some(u) = self.unfolds.as_mut() {
+            *u.entry(d.name()).or_insert(0) += 1;
+        }
         let f = if ls.is_empty() {
             value
         } else if let Some(&r) = self.unfold_cache.get(&f0.raw()) {
