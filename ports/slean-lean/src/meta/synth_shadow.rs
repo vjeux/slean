@@ -200,7 +200,7 @@ pub(crate) struct SynthMemo {
     /// after it: a question whose Meta state does not hold it has another resolution cache (a new
     /// command's, which starts empty, an elaboration task's, which has its own copy, or one
     /// `Meta.modifyEnv` emptied), not the one these nested answers were kept with.
-    marker: Option<lean_types::lean::meta::basic::SynthInstanceCacheKey>,
+    pub(super) marker: Option<lean_types::lean::meta::basic::SynthInstanceCacheKey>,
 }
 
 impl SynthMemo {
@@ -241,22 +241,7 @@ fn nested_stamp(
 }
 
 thread_local! {
-    static SYNTH_MEMO: std::cell::RefCell<Vec<SynthMemo>> = const { std::cell::RefCell::new(Vec::new()) };
     static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = const { std::cell::RefCell::new(None) };
-}
-
-fn take_synth_memo() -> Option<SynthMemo> {
-    SYNTH_MEMO.with(|m| m.try_borrow_mut().ok().and_then(|mut g| g.pop()))
-}
-
-fn put_synth_memo(memo: SynthMemo) {
-    let _ = SYNTH_MEMO.with(|m| {
-        m.try_borrow_mut().map(|mut g| {
-            if g.len() < 2 {
-                g.push(memo);
-            }
-        })
-    });
 }
 
 pub(super) fn decode_key(
@@ -863,11 +848,7 @@ pub(crate) fn native_main(
     let opts = synth_options(&m.inner().options());
     let same_meta = {
         use slean_rt::containers::PersistentHashMapExt as _;
-        let marker = SYNTH_MEMO.with(|c| {
-            c.try_borrow()
-                .ok()
-                .and_then(|g| g.last().and_then(|t| t.marker.clone()))
-        });
+        let marker = super::top_synth_marker();
         marker.is_some_and(|k| m.with_state(|s| s.cache().synth_instance().contains(&k)))
     };
     let cancel = {
@@ -961,7 +942,7 @@ pub(crate) fn native_main(
         trace: Vec::new(),
         stop: None,
     }));
-    let menv = ctx.env.clone();
+    let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
     let fallback = move |n: &Obj| -> Option<Obj> {
         crate::env::environment::find_meta(&menv, <Name as Value>::cast_ref(n), false)
             .map(|c| c.into_obj())
@@ -980,6 +961,7 @@ pub(crate) fn native_main(
         session,
         imported,
         kept: kept_caches,
+        synth_memo,
         ..
     } = &mut persist;
     // The native answer, encoded (when promoted).
@@ -1011,7 +993,7 @@ pub(crate) fn native_main(
                 *session = None;
                 *imported = Default::default();
                 *kept_caches = None;
-                drop_memo();
+                *synth_memo = None;
             }
             let dec = &mut *pdec;
             let mut moved = false;
@@ -1118,8 +1100,8 @@ pub(crate) fn native_main(
                     idx: ngen_before.idx().to_u64().unwrap_or(0),
                 };
                 chk.ctx.arena.mvar_counter = before.mvar_counter().to_u64().unwrap_or(0);
-                // What earlier questions on this arena decoded of the instance tree.
-                let mut memo = take_synth_memo().filter(|_| kept).unwrap_or_default();
+                // What earlier questions on this exact arena overlay decoded of the instance tree.
+                let mut memo = synth_memo.take().filter(|_| kept).unwrap_or_default();
                 let erased = state(chk).erased.clone();
                 let stamp = nested_stamp(chk, opts.canon);
                 memo.refresh(&erased, stamp, same_meta);
@@ -1254,7 +1236,7 @@ pub(crate) fn native_main(
                 if answered {
                     t.memo.marker = Some(lean_key.clone());
                 }
-                put_synth_memo(t.memo);
+                *synth_memo = Some(t.memo);
             }
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
@@ -1635,11 +1617,6 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     r
 }
 
-/// Drops what the instance tree's memo holds (the arena it was on was emptied).
-pub(crate) fn drop_memo() {
-    let _ = SYNTH_MEMO.with(|m| m.try_borrow_mut().map(|mut g| g.clear()));
-}
-
 /// Runs `f` with a single `SynthState` open for `base_lctx` (`seed.base_local_instances`), so a
 /// multi-node Stage 4c `elab_term` tree resolves all its instance metavariables without rebuilding
 /// `local_insts` / `InstTree` / `SYNTH_MEMO` on every `synth_pending` call.
@@ -1694,7 +1671,7 @@ pub(super) fn with_base_synth<R>(
         let s = crate::meta::instances::instances_state(&env);
         (s.discr_tree().clone(), s.erased().clone())
     };
-    let mut memo = take_synth_memo().unwrap_or_default();
+    let mut memo = chk.ctx.synth_memo.take().unwrap_or_default();
     let stamp = nested_stamp(chk, seed.opts.canon);
     let same_meta = {
         use slean_rt::containers::PersistentHashMapExt as _;
@@ -1742,7 +1719,7 @@ pub(super) fn with_base_synth<R>(
             if let Some(k) = last_marker {
                 t.memo.marker = Some(k);
             }
-            put_synth_memo(t.memo);
+            chk.ctx.synth_memo = Some(t.memo);
         }
     }
     chk.ctx.synth_seed = Some(seed);
@@ -1954,7 +1931,7 @@ fn resolution_in<T>(
             let s = crate::meta::instances::instances_state(&env);
             (s.discr_tree().clone(), s.erased().clone())
         };
-        let mut memo = take_synth_memo().unwrap_or_default();
+        let mut memo = chk.ctx.synth_memo.take().unwrap_or_default();
         let stamp = nested_stamp(chk, seed.opts.canon);
         // The kept nested answers hold while the question's Meta cache is the one they were kept
         // with ([`SynthMemo::marker`]).
@@ -1998,7 +1975,7 @@ fn resolution_in<T>(
         if let Some(mut s) = chk.ctx.synth.take() {
             seed.lean = s.lean.take();
             if let Some(t) = s.tree {
-                put_synth_memo(t.memo);
+                chk.ctx.synth_memo = Some(t.memo);
             }
         }
         r

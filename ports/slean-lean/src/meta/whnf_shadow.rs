@@ -510,6 +510,8 @@ struct MetaCtx {
     tracked_zeta_delta: RefCell<Vec<u32>>,
     /// Custom `canUnfold?` Lean closure (`withCanUnfoldPred` / `withCbvOpaqueGuard`), when set.
     custom_can_unfold: Option<CustomCanUnfold>,
+    /// Decoded instance-tree memo paired with the active [`Persist`] arena overlay.
+    pub(super) synth_memo: Option<synth_shadow::SynthMemo>,
 }
 
 struct CustomCanUnfold {
@@ -1487,7 +1489,11 @@ impl ReduceCtx for MetaCtx {
             return false;
         }
         let n = c.name();
-        let key = (self.transparency as u8, self.at_matcher, n);
+        let key = (
+            (self.transparency as u8) | ((self.env.is_exporting() as u8) << 4),
+            self.at_matcher,
+            n,
+        );
         if let Some(&b) = self.unfold.borrow().get(&key) {
             synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
             return b;
@@ -2222,11 +2228,14 @@ pub(crate) struct ConstFacts {
     matcher:
         std::cell::OnceCell<Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>,
     aux_recursor: std::cell::OnceCell<bool>,
-    sunfold: std::cell::OnceCell<Option<(Vec<Name>, Expr)>>,
+    sunfold_exporting: std::cell::OnceCell<Option<(Vec<Name>, Expr)>>,
+    sunfold_private: std::cell::OnceCell<Option<(Vec<Name>, Expr)>>,
     projection: std::cell::OnceCell<Option<slean_meta_arena::ProjInfo>>,
     /// Meta's environment has the constant as something other than a definition or theorem
-    /// (`findAsync?`: a definition whose value is not exposed to this module is an axiom there).
-    hidden: std::cell::OnceCell<bool>,
+    /// (`findAsync?`: a definition whose value is not exposed in `public` scope is an axiom when
+    /// `env.is_exporting()` is true, while visible as a `Defn` when `env.is_exporting()` is false).
+    hidden_exporting: std::cell::OnceCell<bool>,
+    hidden_private: std::cell::OnceCell<bool>,
 }
 
 impl ConstFacts {
@@ -2260,23 +2269,27 @@ impl ConstFacts {
         &self,
         env: &lean_types::lean::environment::LeanEnvironment,
     ) -> Option<&(Vec<Name>, Expr)> {
-        self.sunfold
-            .get_or_init(|| {
-                let sname = Name::str(self.name.clone(), lean_obj::LString::new("_sunfold"));
-                crate::env::environment::find(env, &sname, true).and_then(|ci| match ci.view() {
-                    ConstantInfoView::DefnInfo { val } => {
-                        let params: Vec<Name> = val
-                            .to_constant_val()
-                            .level_params()
-                            .iter()
-                            .cloned()
-                            .collect();
-                        Some((params, val.value().clone()))
-                    }
-                    _ => None,
-                })
+        let cell = if env.is_exporting() {
+            &self.sunfold_exporting
+        } else {
+            &self.sunfold_private
+        };
+        cell.get_or_init(|| {
+            let sname = Name::str(self.name.clone(), lean_obj::LString::new("_sunfold"));
+            crate::env::environment::find(env, &sname, true).and_then(|ci| match ci.view() {
+                ConstantInfoView::DefnInfo { val } => {
+                    let params: Vec<Name> = val
+                        .to_constant_val()
+                        .level_params()
+                        .iter()
+                        .cloned()
+                        .collect();
+                    Some((params, val.value().clone()))
+                }
+                _ => None,
             })
-            .as_ref()
+        })
+        .as_ref()
     }
 
     /// `getProjectionFnInfo?`
@@ -2299,9 +2312,14 @@ impl ConstFacts {
     }
 
     /// Whether Meta's environment has the constant as something other than a definition or
-    /// theorem ([`ConstFacts::hidden`]).
+    /// theorem under the current `env.is_exporting()` visibility.
     fn hidden(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
-        *self.hidden.get_or_init(|| {
+        let cell = if env.is_exporting() {
+            &self.hidden_exporting
+        } else {
+            &self.hidden_private
+        };
+        *cell.get_or_init(|| {
             crate::env::environment::find_async_either_with(env, &self.name, false, |c| {
                 !c.is_some_and(|c| {
                     matches!(
@@ -2360,9 +2378,11 @@ fn const_facts(
         imported,
         matcher: Default::default(),
         aux_recursor: Default::default(),
-        sunfold: Default::default(),
+        sunfold_exporting: Default::default(),
+        sunfold_private: Default::default(),
         projection: Default::default(),
-        hidden: Default::default(),
+        hidden_exporting: Default::default(),
+        hidden_private: Default::default(),
     });
     if imported {
         chk.ctx.imported.borrow_mut().facts.insert(c, f.clone());
@@ -3611,6 +3631,7 @@ fn run_arena_term<U, T>(
             imported,
             spare,
             kept: kept_caches,
+            synth_memo,
         } = &mut persist;
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
@@ -3622,8 +3643,9 @@ fn run_arena_term<U, T>(
                     *dec = Dec::new(lctx.clone());
                     *session = None;
                     *imported = ImportedMemo::default();
-                    synth_shadow::drop_memo();
+                    *synth_memo = None;
                 }
+                chk.ctx.synth_memo = synth_memo.take();
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
                 take_kept_caches(chk, kept_caches.take().filter(|_| kept));
@@ -3778,6 +3800,7 @@ fn run_arena_term<U, T>(
                 *session = Some(GlueSession::take(chk));
                 lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
                 meta_out = chk.ctx.meta_tiers.take();
+                *synth_memo = chk.ctx.synth_memo.take();
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 *kept_caches = Some(keep_caches(chk));
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
@@ -4633,6 +4656,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
                 core_ref: lean_obj::monad::LeanRef::alloc(m.inner().get_state()),
                 error: RefCell::new(None),
             }),
+        synth_memo: None,
     }
 }
 
@@ -4737,7 +4761,7 @@ fn shadow_at(
     let samples = samples_enabled();
     // A constant Meta's environment has that its kernel environment lacks (this file's, not
     // checked yet) is decoded from Meta's.
-    let menv = ctx.env.clone();
+    let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
     let fallback = move |n: &Obj| -> Option<Obj> {
         crate::env::environment::find_meta(&menv, <Name as Value>::cast_ref(n), false)
             .map(|c| c.into_obj())
@@ -4765,6 +4789,7 @@ fn shadow_at(
             imported,
             spare,
             kept: kept_caches,
+            synth_memo,
         } = &mut persist;
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
@@ -4778,8 +4803,9 @@ fn shadow_at(
                     *dec = Dec::new(lctx.clone());
                     *session = None;
                     *imported = ImportedMemo::default();
-                    synth_shadow::drop_memo();
+                    *synth_memo = None;
                 }
+                chk.ctx.synth_memo = synth_memo.take();
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
                 take_kept_caches(chk, kept_caches.take().filter(|_| kept));
@@ -4800,6 +4826,7 @@ fn shadow_at(
                 );
                 lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
                 meta_out = chk.ctx.meta_tiers.take();
+                *synth_memo = chk.ctx.synth_memo.take();
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
                 *kept_caches = Some(keep_caches(chk));
@@ -4889,7 +4916,9 @@ fn shadow_at(
 /// reduced).
 fn cache_key(ctx: &MetaCtx) -> u32 {
     use slean_meta_arena::ArenaCtx as _;
-    ctx.config().reduction_key() | (ctx.at_matcher as u32) << 20
+    ctx.config().reduction_key()
+        | (ctx.at_matcher as u32) << 20
+        | (ctx.env.is_exporting() as u32) << 21
 }
 
 /// The checker's caches for the settings keyed `from` parked, those for `to` taken out (empty
@@ -5094,6 +5123,8 @@ struct Persist {
     spare: Vec<Box<slean_meta_arena::Caches>>,
     /// The last question's facts about closed terms ([`KeptCaches`]).
     kept: Option<KeptCaches>,
+    /// Decoded instance-tree memo tied strictly to this `Persist`'s `arena` overlay.
+    synth_memo: Option<synth_shadow::SynthMemo>,
 }
 
 /// The facts a question's caches hold about closed terms (no free variable, no metavariable:
@@ -5125,7 +5156,18 @@ pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext)
             imported: ImportedMemo::default(),
             spare: Vec::new(),
             kept: None,
+            synth_memo: None,
         })
+}
+
+/// Marker of the top warm `Persist`'s decoded instance tree, for `synth_shadow::native_main`.
+pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthInstanceCacheKey> {
+    PERSIST.with(|p| {
+        p.try_borrow().ok().and_then(|g| {
+            g.last()
+                .and_then(|s| s.synth_memo.as_ref().and_then(|m| m.marker.clone()))
+        })
+    })
 }
 
 /// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept).

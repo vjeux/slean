@@ -11,7 +11,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use num_bigint::BigUint;
-use num_traits::{One, ToPrimitive, Zero};
+use num_traits::{ToPrimitive, Zero};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::*;
 use slean_term::*;
@@ -2458,10 +2458,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.st.mk_nat_lit(v)
     }
 
-    fn check_nat_size(&self, bytes: usize) -> R<()> {
-        if bytes > nat_max_size() {
-            return reject_other(NAT_TOO_BIG);
-        }
+    /// Meta does not enforce the kernel's `LEAN_NAT_MAX_SIZE` limit (only `slean-kernel` does,
+    /// during `addDecl`; spec 014 FR31, `tests/elab/nat_size_limit.lean`).
+    fn check_nat_size(&self, _bytes: usize) -> R<()> {
         Ok(())
     }
 
@@ -2543,9 +2542,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             3 => {
                 let k = self.count_arg(&v2, "Nat.pow")?;
-                if v1 > BigUint::one() && k != 0 && nat_bytes(&v1) > nat_max_size() / k as usize {
-                    return reject_other(POW_TOO_BIG);
-                }
                 v1.pow(k)
             }
             4 => num_integer::Integer::gcd(&v1, &v2),

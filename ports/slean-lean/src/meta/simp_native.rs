@@ -1365,7 +1365,7 @@ fn run(
         reentry: Some(reentry.clone()),
         procs: FxHashMap::default(),
     }));
-    let menv = mctx_new.env.clone();
+    let menv = crate::env::environment::set_recording_deps(mctx_new.env.clone(), false);
     let fallback = move |n: &Obj| -> Option<Obj> {
         crate::env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
             .map(|c| c.into_obj())
@@ -1398,6 +1398,7 @@ fn run(
         session,
         imported,
         kept: kept_caches,
+        synth_memo,
         ..
     } = &mut persist;
     let mut too_big = false;
@@ -1412,8 +1413,9 @@ fn run(
                 *session = None;
                 *imported = Default::default();
                 *kept_caches = None;
-                synth_shadow::drop_memo();
+                *synth_memo = None;
             }
+            chk.ctx.synth_memo = synth_memo.take();
             let dec = &mut *pdec;
             *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
             let mut moved = false;
@@ -1736,6 +1738,7 @@ fn run(
                 *session = Some(GlueSession::take(chk));
             }
             *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
+            *synth_memo = chk.ctx.synth_memo.take();
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
             out
