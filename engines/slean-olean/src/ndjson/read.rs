@@ -752,6 +752,9 @@ fn read_fast_with(
     let t_hot = t0.elapsed();
     let remap = hot.as_ref().map(|h| &h.remap);
     let store = Store::new();
+    // Mathlib's export holds a name for every 1.5 KB and a string for every 14 KB: growing the
+    // index's tables as they came cost 0.4 G instructions.
+    store.reserve_index((size / 1024) as usize, (size / 8192) as usize);
     // The shortest expression line (`{"bvar":0,"ie":5}` and a newline) has 18 bytes:
     // an over-estimate of the expression count, for one contiguous block.
     store.reserve_exprs(match remap {

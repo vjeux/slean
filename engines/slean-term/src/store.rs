@@ -413,6 +413,23 @@ impl Store {
         self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
     }
 
+    /// Makes room in the index for about `names` names and `strs` strings, spread over the
+    /// shards, so that interning that many grows no table (an export's reader knows roughly how
+    /// many from its size).
+    pub fn reserve_index(&self, names: usize, strs: usize) {
+        let d = &self.data;
+        for shard in self.index[K_NAME].iter() {
+            shard
+                .lock()
+                .reserve(names / SHARDS + 1, |&id| d.names.get(id).hash);
+        }
+        for shard in self.index[K_STR].iter() {
+            shard
+                .lock()
+                .reserve(strs / SHARDS + 1, |&id| d.strs.get(id).hash);
+        }
+    }
+
     /// A handle for interning from the current thread.
     pub fn builder(&self) -> Builder<'_> {
         Builder {
