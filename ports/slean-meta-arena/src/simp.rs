@@ -242,6 +242,17 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         ctx: Option<CallCtx>,
     ) -> R<Option<Step>>;
 
+    /// `ctx.simpTheorems.isErased (.decl n)`: whether a theorem set of the call erases `n`.
+    fn simp_decl_erased(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
+
+    /// `hasSmartUnfoldingDecl env n`: whether `n` has a `_sunfold` declaration.
+    fn simp_has_smart_unfolding_decl(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
+
+    /// `withSimpMetaConfig <| reduceMatcher? e` run by Lean: `Some(Some(e'))` where it reduces
+    /// (`.reduced e'`), `Some(None)` otherwise, `None` where it cannot be handed over (the call
+    /// declines).
+    fn simp_reduce_matcher(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<Option<ExprId>>>;
+
     /// `isSubobjectField? env s field`: whether `field` is a subobject field of the structure `s`.
     fn simp_is_subobject_field(chk: &mut Checker<'_, Self>, s: NameId, field: NameId) -> bool;
 
@@ -454,9 +465,6 @@ impl Simp {
         let c = &self.cfg;
         if c.ground {
             return Err("simp: ground");
-        }
-        if c.auto_unfold {
-            return Err("simp: autoUnfold");
         }
         if !c.index {
             return Err("simp: index := false");
@@ -2692,7 +2700,28 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
         return Ok(None);
     }
     if cfg.auto_unfold {
-        return decline("simp: autoUnfold");
+        // `ctx.simpTheorems.isErased (.decl fName)`
+        if C::simp_decl_erased(chk, fname) {
+            return Ok(None);
+        }
+        let r = if C::simp_has_smart_unfolding_decl(chk, fname) {
+            unfold_definition_any(chk, e, fname, args.len())?
+        } else if is_match_def(chk, fname) {
+            let Some(v) = unfold_definition_any(chk, e, fname, args.len())? else {
+                return Ok(None);
+            };
+            handed(
+                C::simp_reduce_matcher(chk, v)?,
+                "simp: autoUnfold's reduceMatcher?",
+            )?
+        } else {
+            None
+        };
+        if r.is_some() {
+            // `recordSimpTheorem (.decl fName)`
+            C::simp_record_decl(chk, fname);
+        }
+        return Ok(r);
     }
     if !C::simp_decl_to_unfold(chk, fname) {
         return Ok(None);
@@ -2714,12 +2743,45 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
             return Ok(None);
         }
     }
-    // `unfoldDefinitionAny?` (Simp/Main.lean): an irreducible definition is never unfolded, which
-    // Mathlib's `irreducible_def` relies on (its `foo_def` equation rewrites instead).
+    let r = unfold_definition_any(chk, e, fname, args.len())?;
+    if r.is_some() {
+        // `recordSimpTheorem (.decl fName)`
+        C::simp_record_decl(chk, fname);
+    }
+    Ok(r)
+}
+
+/// `isMatchDef fName` (Simp/Main.lean): a definition whose value, past its `fun`s, is a matcher's
+/// application.
+fn is_match_def<C: SimpHost>(chk: &mut Checker<'_, C>, fname: NameId) -> bool {
+    let Some(mut v) = chk.constant_value(fname) else {
+        return false;
+    };
+    if !matches!(
+        chk.find_or_load_const(fname).as_deref(),
+        Some(slean_term::decl::ConstantInfo::Defn(_))
+    ) {
+        return false;
+    }
+    while let ExprView::Lam(_, _, b, _) = chk.st.expr_view(v) {
+        v = b;
+    }
+    matches!(chk.st.expr_view(chk.st.app_head(v)), ExprView::Const(c, _) if C::is_matcher(chk, c))
+}
+
+/// `unfoldDefinitionAny? e` (Simp/Main.lean) of `e`, the constant `fname` applied to `nargs`
+/// arguments: an irreducible definition is never unfolded, which Mathlib's `irreducible_def`
+/// relies on (its `foo_def` equation rewrites instead).
+fn unfold_definition_any<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    fname: NameId,
+    nargs: usize,
+) -> R<Option<ExprId>> {
     if C::simp_is_irreducible(chk, fname) {
         return Ok(None);
     }
-    let r = if args.is_empty() {
+    let r = if nargs == 0 {
         // `unfoldDefinitionAny?` of a constant alone: none with a smart unfolding body, else its
         // value at its universe levels (`deltaDefinition`).
         if C::simp_smart_unfolding(chk, fname) {
@@ -2737,10 +2799,6 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
         // unfolding's matcher reduced at the call's own (`withReducible` in `Simp.main`).
         C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))?
     };
-    if r.is_some() {
-        // `recordSimpTheorem (.decl fName)`
-        C::simp_record_decl(chk, fname);
-    }
     Ok(r)
 }
 

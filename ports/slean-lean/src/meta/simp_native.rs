@@ -1007,12 +1007,35 @@ impl SimpHost for MetaCtx {
     }
 
     fn simp_smart_unfolding(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) -> bool {
-        if !chk.ctx.smart_unfolding {
-            return false;
-        }
+        chk.ctx.smart_unfolding && Self::simp_has_smart_unfolding_decl(chk, n)
+    }
+
+    fn simp_has_smart_unfolding_decl(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        n: NameId,
+    ) -> bool {
         let name = chk.ctx.name_obj(&chk.st, n);
         let su = crate::meta::whnf::mk_smart_unfolding_name_for(&name);
         crate::env::environment::find(&chk.ctx.env, &su, false).is_some()
+    }
+
+    fn simp_decl_erased(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) -> bool {
+        let name = chk.ctx.name_obj(&chk.st, n);
+        let origin =
+            lean_types::lean::meta::tactic::simp::simp_theorems::Origin::decl(name, true, false);
+        let trees = seed(chk)
+            .trees
+            .iter()
+            .cloned()
+            .collect::<lean_obj::LArray<_>>();
+        crate::simp::simp_theorems::simp_theorems_array_is_erased(&trees, &origin)
+    }
+
+    fn simp_reduce_matcher(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+    ) -> slean_kernel::R<Option<Option<ExprId>>> {
+        foreign::reduce_matcher(chk, e)
     }
 
     fn simp_max_rec_depth(chk: &mut slean_meta_arena::Checker<'_, Self>) -> u64 {

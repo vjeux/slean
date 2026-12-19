@@ -252,12 +252,13 @@ fn has_macro_scopes<C: SimpHost>(chk: &Checker<'_, C>, n: NameId) -> bool {
     }
 }
 
-/// `mkCast fvarId type deps eqs` where it is at most one `substCore`: with no equation among
-/// `deps` the variable itself; with one, `e : lhs = rhs` (`symm := true`, no dependent
-/// elimination: `type` free of `e`, and no other variable after `rhs` depending on `rhs` or `e`,
-/// so `revert` takes just those two), `revert`/`introNP`/`Eq.ndrec`/`clear` leave, instantiated,
-/// `@Eq.ndrec α lhs (fun rhs => type) x rhs e`. More equations, or an instance's
-/// (`decSubsingleton`), decline.
+/// `mkCast fvarId type deps eqs`: with no equation among `deps` the variable itself; else, for
+/// each equation `e : lhs = rhs` in turn, a `substCore (symm := true)` of the goal, whose type is
+/// `type` with the earlier equations' `rhs` replaced by their `lhs` (no dependent elimination: the
+/// goal free of `e`, and no other variable after `rhs` depending on `rhs` or `e`, so `revert`
+/// takes just those two): `revert`/`introNP`/`Eq.ndrec`/`clear` leave, instantiated,
+/// `@Eq.ndrec α lhs (fun rhs => goal) inner rhs e`, the innermost goal the variable itself. An
+/// instance's equation (`decSubsingleton`) declines.
 fn mk_cast<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     x: ExprId,
@@ -265,28 +266,44 @@ fn mk_cast<C: SimpHost>(
     deps: &[u32],
     eqs: &[Option<EqInfo>],
 ) -> R<ExprId> {
-    let used: Vec<EqInfo> = deps
-        .iter()
-        .filter_map(|&j| eqs.get(j as usize).copied().flatten())
-        .collect();
-    let e = match used[..] {
-        [] => return Ok(x),
-        [EqInfo::Hyp(e)] => e,
-        _ => {
-            return decline(
-                "simp: an automatically generated congruence theorem's cast through several equations",
-            );
+    let mut hyps = Vec::new();
+    for &j in deps {
+        match eqs.get(j as usize).copied().flatten() {
+            None => {}
+            Some(EqInfo::Hyp(e)) => hyps.push(e),
+            Some(EqInfo::DecSubsingleton) => {
+                return decline(
+                    "simp: an automatically generated congruence theorem's cast through an instance",
+                );
+            }
         }
-    };
-    let ety = chk.local_decl(e).expect("an equation's variable").ty;
-    let Some((_, _, rhs)) = eq_q(chk, ety) else {
-        return decline("simp: an automatically generated congruence theorem's equation");
-    };
-    if contextual::contains_fvar(chk, ty, e) {
-        return decline("simp: an automatically generated congruence theorem's dependent cast");
     }
-    // `revert #[rhs, e]`: the variables after `rhs` (in the context's order), but `e`, depend on
-    // neither.
+    // Each step's goal and the variable it eliminates, outermost first.
+    let mut steps: Vec<(ExprId, ExprId)> = Vec::with_capacity(hyps.len());
+    let mut goal = ty;
+    for &e in &hyps {
+        let ety = chk.local_decl(e).expect("an equation's variable").ty;
+        let Some((_, lhs, rhs)) = eq_q(chk, ety) else {
+            return decline("simp: an automatically generated congruence theorem's equation");
+        };
+        if contextual::contains_fvar(chk, goal, e) {
+            return decline("simp: an automatically generated congruence theorem's dependent cast");
+        }
+        reverts_only(chk, rhs, e)?;
+        steps.push((goal, rhs));
+        goal = replace_fvars(chk, goal, &[rhs], &[lhs]);
+    }
+    let mut t = x;
+    for (&e, &(goal, rhs)) in hyps.iter().zip(&steps).rev() {
+        let motive = crate::synth::mk_lambda_fvars(chk, &[rhs], goal, false)?;
+        t = mk_eq_ndrec(chk, motive, t, e)?;
+    }
+    Ok(t)
+}
+
+/// `revert #[rhs, e]` takes just those two: the variables after `rhs` (in the context's order),
+/// but `e`, depend on neither.
+fn reverts_only<C: SimpHost>(chk: &mut Checker<'_, C>, rhs: ExprId, e: ExprId) -> R<()> {
     let locals = chk.ctx.mctx().open_locals.clone();
     let rhs_code = crate::assign::lctx_code(chk, rhs).expect("a variable");
     let mut after = false;
@@ -309,8 +326,7 @@ fn mk_cast<C: SimpHost>(
             );
         }
     }
-    let motive = crate::synth::mk_lambda_fvars(chk, &[rhs], ty, false)?;
-    mk_eq_ndrec(chk, motive, x, e)
+    Ok(())
 }
 
 /// `mkProof type kinds` from argument `i`: per `fixed` or `cast` argument a `fun lhs`; per `eq`

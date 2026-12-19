@@ -195,6 +195,31 @@ pub(super) fn simproc(
     })
 }
 
+/// `withSimpMetaConfig <| reduceMatcher? e` run by Lean, by [`call_with`] in the call's own
+/// context: `Some(e')` where it reduces, `None` otherwise.
+pub(super) fn reduce_matcher(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> slean_kernel::R<Option<Option<ExprId>>> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
+        use crate::simp::runtime::SimpOps as _;
+        let r = crate::simp::main::with_simp_meta_config(sm, |sm| {
+            crate::meta::whnf::reduce_matcher_q(sm.meta_m(), &eo)
+        })?;
+        let r = match r {
+            crate::meta::whnf::ReduceMatcherResult::Reduced(x) => Some(x),
+            _ => None,
+        };
+        Ok(lean_types::Option::from_option(r).into_obj())
+    };
+    call_with(chk, e, None, run, |chk, mctx, names, o| {
+        match <lean_types::Option<Expr> as Value>::cast_ref(o).get() {
+            None => Some(None),
+            Some(x) => decode_term(chk, mctx, names, x).map(Some),
+        }
+    })
+}
+
 /// `Expr.resolveBinderNameHint e` run by Lean (its fresh user names are Lean's macro scopes), by
 /// [`call_with`] in the call's own context.
 pub(super) fn resolve_binder_name_hint(
