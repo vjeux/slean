@@ -1308,6 +1308,9 @@ struct BandCheck<'a> {
     items: Vec<String>,
     measure: &'a dyn Fn(&[String]) -> Result<PerfMeasure, String>,
     regressions: fn(&PerfMeasure, &PerfMeasure) -> Vec<String>,
+    /// How many cycles' measures the band holds before it judges: until then a cycle's measures
+    /// only join it (the canary's wall times and peaks swing more than instruction counts).
+    judged_from: usize,
 }
 
 fn band_check(
@@ -1331,6 +1334,16 @@ fn band_check(
             now.len()
         ));
     };
+    if base.window.len() < check.judged_from {
+        let held = base.window.len();
+        *slot = Some(base.next(head, &now));
+        return Ok(format!(
+            "post-merge: {head}: {name} check: {} items measured; the band judges from {} cycles' measures ({} held)",
+            now.len(),
+            check.judged_from,
+            held + 1
+        ));
+    }
     let band = base.band();
     let mut regs = (check.regressions)(&band, &now);
     if !regs.is_empty() {
@@ -1414,6 +1427,7 @@ fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Resul
         items: PERF_ITEMS.iter().map(|s| s.to_string()).collect(),
         measure: &measure,
         regressions: perf_regressions,
+        judged_from: 1,
     };
     band_check(root, &mut state.perf_base, &check, head, bisect)
 }
@@ -1424,6 +1438,9 @@ pub const CANARY_WALL_PERCENT: f64 = 15.0;
 
 /// The allowed growth of a canary item's whole-tree peak `Pss_Anon` over its band, in percent.
 pub const CANARY_PSS_PERCENT: f64 = 20.0;
+
+/// spec 004 FR49: the canary's band judges once it holds this many cycles' measures.
+pub const CANARY_JUDGED_FROM: usize = 3;
 
 /// The canary's measures as the band check keeps them: wall time in milliseconds and the tree's
 /// peak `Pss_Anon` in KiB.
@@ -1542,6 +1559,7 @@ fn canary_check(
         items: crate::canary::ITEMS.iter().map(|s| s.to_string()).collect(),
         measure: &measure,
         regressions: canary_regressions,
+        judged_from: CANARY_JUDGED_FROM,
     };
     let slot = match layout {
         Layout::Build => &mut state.canary_base,
@@ -1600,6 +1618,50 @@ pub fn perf_measure_of(report: &str) -> PerfMeasure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR49: the canary's band judges only once it holds CANARY_JUDGED_FROM cycles'
+    /// measures (a noisy first baseline must not bisect); then an item over its allowance fails
+    /// the cycle (positive control), and every cycle's measures join the window.
+    #[test]
+    fn the_canary_band_judges_once_it_holds_three_cycles() {
+        let measures = std::cell::RefCell::new(vec![]);
+        let measure = |_: &[String]| -> Result<super::PerfMeasure, String> {
+            Ok(measures.borrow_mut().remove(0))
+        };
+        let check = super::BandCheck {
+            name: "canary",
+            allows: "+15% wall time".into(),
+            env: "test".into(),
+            items: vec!["big-proof".into()],
+            measure: &measure,
+            regressions: super::canary_regressions,
+            judged_from: super::CANARY_JUDGED_FROM,
+        };
+        let m = |w: u64| -> super::PerfMeasure { [("big-proof".to_string(), (w, 1000))].into() };
+        let mut slot = None;
+        let root = std::path::Path::new("/nonexistent");
+        // A first cycle, and two more ten times slower: not judged yet.
+        *measures.borrow_mut() = vec![m(1000), m(10_000), m(10_000)];
+        for (i, head) in ["c1", "c2", "c3"].iter().enumerate() {
+            let line = super::band_check(root, &mut slot, &check, head, false).unwrap();
+            if i == 0 {
+                assert!(line.contains("canary baseline recorded"), "{line}");
+            } else {
+                assert!(line.contains("the band judges from 3"), "{line}");
+            }
+        }
+        assert_eq!(slot.as_ref().unwrap().window.len(), 3);
+        // Within the band's highs: passes; past them (re-measured, still over): fails.
+        *measures.borrow_mut() = vec![m(10_500)];
+        let ok = super::band_check(root, &mut slot, &check, "c4", false).unwrap();
+        assert!(ok.contains("canary check: 1 items within"), "{ok}");
+        *measures.borrow_mut() = vec![m(20_000), m(19_000)];
+        let err = super::band_check(root, &mut slot, &check, "c5", false).unwrap_err();
+        assert!(
+            err.contains("canary regression") && err.contains("big-proof: wall"),
+            "{err}"
+        );
+    }
 
     /// spec 004 FR49: a canary item over +15% wall time or +20% whole-tree Pss_Anon is a
     /// regression, named with both measures; within the allowance, a missing measure, or an

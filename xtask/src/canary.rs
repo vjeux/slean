@@ -58,22 +58,23 @@ pub struct Measure {
 }
 
 impl Measure {
-    /// The best of two measures of an item: the faster run's wall and CPU time, the smaller peak.
-    pub fn best(self, other: Measure) -> Measure {
-        let (fast, _) = if other.wall_s < self.wall_s {
-            (other, self)
-        } else {
-            (self, other)
-        };
-        Measure {
+    /// An item's measure from its rounds (`None` without one): the fastest round's wall and CPU
+    /// time (a busy moment only adds time), the median peak `Pss_Anon` (a parallel build's peak
+    /// depends on how many of its runs overlap at once, both ways: Dec 18, lake-parallel's rounds
+    /// read 3.01, 1.54 and 1.63 GiB on one build), the fastest run by itself.
+    pub fn of(rounds: &[Measure]) -> Option<Measure> {
+        let fast = rounds.iter().min_by(|a, b| a.wall_s.total_cmp(&b.wall_s))?;
+        let mut pss: Vec<u64> = rounds.iter().map(|m| m.pss_anon_kb).collect();
+        pss.sort_unstable();
+        Some(Measure {
             wall_s: fast.wall_s,
             cpu_s: fast.cpu_s,
-            pss_anon_kb: self.pss_anon_kb.min(other.pss_anon_kb),
-            alone_wall_s: match (self.alone_wall_s, other.alone_wall_s) {
-                (Some(a), Some(b)) => Some(a.min(b)),
-                (a, b) => a.or(b),
-            },
-        }
+            pss_anon_kb: pss[pss.len() / 2],
+            alone_wall_s: rounds
+                .iter()
+                .filter_map(|m| m.alone_wall_s)
+                .min_by(f64::total_cmp),
+        })
     }
 }
 
@@ -257,7 +258,7 @@ pub fn measure(
     slean_oracle::fetch::git_checkout(slean_oracle::corpora::lean_bench::URL, REV, &bench, &logs)?;
     let mathlib = work.join("src").join("mathlib4");
     let cache_home = root.join("cache-home");
-    let mut out: BTreeMap<String, Measure> = BTreeMap::new();
+    let mut rounds_of: BTreeMap<String, Vec<Measure>> = BTreeMap::new();
     for round in 0..rounds.unwrap_or(ROUNDS) {
         for id in ids {
             let _ = slean_oracle::fetch::remove_tree(&cache_home.join("slean").join("incr"));
@@ -308,12 +309,13 @@ pub fn measure(
                 round + 1,
                 line(&BTreeMap::from([(id.clone(), m)]))
             );
-            out.entry(id.clone())
-                .and_modify(|b| *b = b.best(m))
-                .or_insert(m);
+            rounds_of.entry(id.clone()).or_default().push(m);
         }
     }
-    Ok(out)
+    Ok(rounds_of
+        .into_iter()
+        .filter_map(|(id, r)| Measure::of(&r).map(|m| (id, m)))
+        .collect())
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -357,32 +359,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 004 FR49: an item's best keeps the faster run's wall and CPU time and the smaller
-    /// peak, each round's measures compared as `xtask perf` keeps a side's best.
+    /// spec 004 FR49: an item's measure keeps its fastest round's wall and CPU time, the median
+    /// peak (a parallel build's peak swings both ways from round to round) and the fastest run by
+    /// itself; no round, no measure.
     #[test]
-    fn a_canary_item_keeps_its_best_round() {
-        let a = Measure {
-            wall_s: 3.4,
-            cpu_s: 12.0,
-            pss_anon_kb: 900,
-            alone_wall_s: Some(3.0),
+    fn a_canary_item_keeps_its_fastest_round_and_median_peak() {
+        let r = |wall_s, cpu_s, pss_anon_kb, alone_wall_s| Measure {
+            wall_s,
+            cpu_s,
+            pss_anon_kb,
+            alone_wall_s,
         };
-        let b = Measure {
-            wall_s: 3.1,
-            cpu_s: 11.0,
-            pss_anon_kb: 1000,
-            alone_wall_s: None,
-        };
-        assert_eq!(
-            a.best(b),
-            Measure {
-                wall_s: 3.1,
-                cpu_s: 11.0,
-                pss_anon_kb: 900,
-                alone_wall_s: Some(3.0)
-            }
-        );
-        assert_eq!(a.best(b), b.best(a));
+        let rounds = [
+            r(1.93, 24.8, 3010, Some(1.71)),
+            r(1.43, 19.3, 1540, Some(1.68)),
+            r(1.31, 19.5, 1630, None),
+        ];
+        assert_eq!(Measure::of(&rounds), Some(r(1.31, 19.5, 1630, Some(1.68))));
+        assert_eq!(Measure::of(&rounds[..1]), Some(rounds[0]));
+        assert_eq!(Measure::of(&[]), None);
     }
 
     /// spec 004 FR49: kernel-check reads Mathlib's build after the toolchain's own library, its
