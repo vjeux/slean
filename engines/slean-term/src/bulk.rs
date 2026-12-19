@@ -198,6 +198,59 @@ impl<'b> BulkWriter<'b> {
         true
     }
 
+    /// Claims the ids `first..first + apps.len()` and writes applications there (each a
+    /// function and an argument, store ids): false if an id was claimed before or is past the
+    /// bound (some of the run's ids may then be claimed and written: the bulk load is given up,
+    /// as for any claim refused). For runs of application records, nine in ten of an export's
+    /// lines: their ids are claimed a word of the bitmap at a time.
+    pub fn claim_write_apps(&self, first: u64, apps: &[(u32, u32)]) -> bool {
+        let n = apps.len() as u64;
+        if n == 0 {
+            return true;
+        }
+        if first.saturating_add(n) > self.bulk.bound {
+            return false;
+        }
+        let end = first + n;
+        let mut at = first;
+        while at < end {
+            let word = (at >> 6) as usize;
+            let lo_bit = at & 63;
+            let hi_bit = (end - (at & !63)).min(64);
+            let mask = if hi_bit == 64 {
+                u64::MAX << lo_bit
+            } else {
+                ((1u64 << hi_bit) - 1) & (u64::MAX << lo_bit)
+            };
+            let Some(w) = self.bulk.claims.get(word) else {
+                return false;
+            };
+            if w.fetch_or(mask, Ordering::Relaxed) & mask != 0 {
+                return false;
+            }
+            at = (at | 63) + 1;
+        }
+        for (k, &(f, a)) in apps.iter().enumerate() {
+            self.bulk.store.bulk_write_expr(
+                (first + k as u64) as u32,
+                RawExpr {
+                    kind: ExprKind::App,
+                    bits: 0,
+                    a: f,
+                    b: a,
+                    c: 0,
+                    d: 0,
+                },
+            );
+        }
+        // Below the bound, so below the local bit.
+        let (first, end) = (first as u32, end as u32);
+        self.lo.set(self.lo.get().min(first));
+        self.hi.set(self.hi.get().max(end));
+        self.count.set(self.count.get() + n as u32);
+        true
+    }
+
     /// The ids this writer claimed, held by the caller: `Ok(None)` when it claimed none, and
     /// `Err` with their span when they are not all of it (another writer claimed some ids in
     /// between).

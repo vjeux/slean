@@ -312,9 +312,10 @@ fn write_raw(p: Placer<'_>, id: u64, raw: RawExpr) -> bool {
     p.writer.claim_write(id, raw)
 }
 
-/// [`place`] of an application (the lines [`fast::app_line`] reads): writing nothing if the
-/// store does not hold it, or if an id is out of the fast path's range or already written (the
-/// chunk then falls back).
+/// [`place`] of an application (the lines [`fast::app_line`] reads) when the store holds only
+/// some expressions (spec 014 FR26; when it holds them all, runs of applications go through
+/// [`BulkWriter::claim_write_apps`]): writing nothing if the store does not hold it, or if an id
+/// is out of the fast path's range or already written (the chunk then falls back).
 #[inline(always)]
 fn place_app<const COLD: bool>(p: Placer<'_>, id: u64, f: u64, a: u64) -> Placed {
     if id >= p.id_bound {
@@ -522,23 +523,50 @@ fn parse_chunk<const COLD: bool>(
             // The id the chunk's next expression must have (consecutive ids, spec 014 FR21).
             let mut next = (chunk.seen > 0).then_some(chunk.next_id);
             let (mut lines, mut n, mut lo, mut hi) = (0u64, 0u64, u64::MAX, 0u64);
-            while pos < limit
+            // Every expression in the store, at its id: a run of applications is read a batch
+            // at a time (consecutive ids, children in range), the batch's ids claimed a word of
+            // the claims at a time and written ([`BulkWriter::claim_write_apps`]); any other
+            // application falls back.
+            const BATCH: usize = 64;
+            let mut batch = [(0u32, 0u32); BATCH];
+            while !COLD && pos < limit {
+                let mut k = 0usize;
+                let mut first = 0u64;
+                while k < BATCH
+                    && pos < limit
+                    && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
+                {
+                    let fits = |v: u64| v < u64::from(slean_term::LOCAL_BIT);
+                    if next.is_some_and(|x| x != id) || id >= p.id_bound || !fits(f) || !fits(a) {
+                        chunk.fallback = true;
+                        return chunk;
+                    }
+                    if k == 0 {
+                        first = id;
+                    }
+                    batch[k] = (f as u32, a as u32);
+                    k += 1;
+                    next = Some(id + 1);
+                    pos += nl + 1;
+                }
+                if k == 0 {
+                    break;
+                }
+                if !p.writer.claim_write_apps(first, &batch[..k]) {
+                    chunk.fallback = true;
+                    return chunk;
+                }
+                lines += k as u64;
+                n += k as u64;
+                lo = lo.min(first);
+                hi = hi.max(first + k as u64);
+            }
+            while COLD
+                && pos < limit
                 && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
             {
                 lines += 1;
-                if !COLD {
-                    // Every expression in the store, at its id.
-                    if next.is_none_or(|x| x == id)
-                        && matches!(place_app::<false>(p, id, f, a), Placed::At(_))
-                    {
-                        n += 1;
-                        lo = lo.min(id);
-                        hi = hi.max(id + 1);
-                        next = Some(id + 1);
-                    } else {
-                        chunk.fallback = true;
-                    }
-                } else if next.is_some_and(|x| x != id) {
+                if next.is_some_and(|x| x != id) {
                     chunk.fallback = true;
                 } else {
                     next = Some(id + 1);

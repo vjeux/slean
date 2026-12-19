@@ -217,7 +217,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // memory.
     // -1 (olean/db, Dec 15, vjeux's unsafe cleanup): the bulk writes behind `BulkWriter` and `Held`
     // (slean-ndjson forbids unsafe code), the tests' raw writes no longer `unsafe`.
-    ("slean-term", 37),
+    // -1 (perf-kernel, Dec 18, spec 014 FR21): `Chunked::slot` offsets a chunk's pointer with
+    // `wrapping_add`, which needs no `unsafe`.
+    ("slean-term", 36),
     // +2 (Dec 10, frontend's OK): the builtin registry's section read and declaration closure
     // (spec 002 FR19).
     // +4 (Dec 11, frontend's OK): the executable's GNU hash table (`lean_obj::dynsym`, spec 002

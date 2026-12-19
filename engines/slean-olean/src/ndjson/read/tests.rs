@@ -337,6 +337,54 @@ fn claims_are_taken_once() {
     assert!(!w.claim_write(1 << 40, raw));
 }
 
+/// spec 014 FR21: a run of applications claims each of its ids once, a word of the claims at a
+/// time: a run reaching an id claimed before (at either end, in any word) or the bound is refused
+/// (and the bulk load given up), and the ids around a run are free.
+#[test]
+fn runs_of_applications_are_claimed_once() {
+    let s = Store::new();
+    s.reserve_exprs(4096);
+    let bulk = s.bulk_exprs(1000);
+    let apps = |n: usize| vec![(0u32, 0u32); n];
+    let raw = RawExpr {
+        kind: ExprKind::BVar,
+        bits: 0,
+        a: 0,
+        b: 0,
+        c: 0,
+        d: 0,
+    };
+    let w = bulk.writer();
+    // Ids 1..=200: four words, ending mid-word.
+    assert!(w.claim_write_apps(1, &apps(200)));
+    assert!(bulk.writer().claim_write(0, raw), "the id before it");
+    assert!(
+        bulk.writer().claim_write_apps(201, &apps(63)),
+        "the ids after it, up to a word's end"
+    );
+    assert!(
+        !bulk.writer().claim_write_apps(200, &apps(1)),
+        "its last id"
+    );
+    assert!(!bulk.writer().claim_write_apps(0, &apps(2)), "its first id");
+    assert!(!bulk.writer().claim_write(130, raw), "an id inside it");
+    assert!(
+        !bulk.writer().claim_write_apps(100, &apps(500)),
+        "a run over it"
+    );
+    assert!(w.claim_write_apps(900, &apps(0)), "an empty run");
+    assert!(
+        !bulk.writer().claim_write_apps(990, &apps(11)),
+        "a run past the bound"
+    );
+    assert!(
+        bulk.writer().claim_write_apps(990, &apps(10)),
+        "a run up to the bound"
+    );
+    let held = w.finish().expect("one range").expect("ids");
+    assert_eq!(held.range(), 1..201);
+}
+
 /// spec 014 FR21: a file that defines expression ids a second time in later chunks (each chunk's
 /// own ids consecutive) is read by the slow path, which reports it, at any thread count: the fast
 /// path's parsers find the ids claimed instead of writing their slots again.
@@ -368,6 +416,33 @@ fn an_id_defined_in_two_chunks_is_refused() {
             .expect("a duplicate");
         assert!(e.msg.contains("defined twice"), "{}", e.msg);
         assert_eq!(e.line, Some(60_002), "{threads} threads");
+    }
+}
+
+/// spec 014 FR21: applications defined a second time in later chunks are refused as binders are
+/// ([`an_id_defined_in_two_chunks_is_refused`]): the runs that would write them again find their
+/// ids claimed.
+#[test]
+fn an_application_defined_in_two_chunks_is_refused() {
+    let mut text = String::new();
+    text.push_str("{\"ie\":0,\"sort\":0}\n");
+    let line = |i: u64| format!("{{\"app\":{{\"arg\":0,\"fn\":{}}},\"ie\":{i}}}\n", i - 1);
+    for _ in 0..2 {
+        for i in 1..60_000u64 {
+            text.push_str(&line(i));
+        }
+    }
+    let src = SliceSource(text.as_bytes());
+    for threads in [1, 4, 8] {
+        assert!(
+            read_fast(&src, text.len() as u64, threads, ReadOptions::default()).is_none(),
+            "{threads} threads"
+        );
+        let e = read_bytes(text.as_bytes(), threads)
+            .err()
+            .expect("a duplicate");
+        assert!(e.msg.contains("defined twice"), "{}", e.msg);
+        assert_eq!(e.line, Some(60_001), "{threads} threads");
     }
 }
 
