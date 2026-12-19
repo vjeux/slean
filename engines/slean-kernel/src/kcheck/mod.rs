@@ -150,9 +150,13 @@ fn run() {
         defer_index: !read_only,
         cold_proofs,
     };
+    // spec 014 FR48: one reader thread for each MiB of the file, up to the kernel's threads: a
+    // small export is read on one.
+    let mib = std::fs::metadata(&file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
+    let read_threads = threads.min(mib.saturating_add(1)).max(1);
     let mut export = match slean_olean::ndjson::read_file_with(
         std::path::Path::new(&file),
-        threads,
+        read_threads,
         read_opts,
     ) {
         Ok(e) => e,
@@ -232,7 +236,11 @@ fn run() {
         crate::nbe::check_export_nbe(&export.store, &export.decls, &opts)
     });
     if stats {
-        eprintln!("checked in {:.2?}", t1.elapsed());
+        eprintln!(
+            "checked in {:.2?} on {} of {threads} workers",
+            t1.elapsed(),
+            report.workers
+        );
     }
     if !report.slowest.is_empty() {
         eprintln!("slowest declarations:");

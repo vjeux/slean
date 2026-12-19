@@ -89,6 +89,33 @@ fn nbe_verdict_does_not_depend_on_threads() {
     }
 }
 
+/// spec 014 FR48: a check of few declarations that its first worker finishes in its head start
+/// runs on that worker alone, at any number of threads (one run of a few may be slowed past it on
+/// a loaded machine); a check of many starts every worker at once.
+#[test]
+fn a_check_of_few_declarations_starts_its_other_workers_only_if_it_takes_time() {
+    let few = export(4, false);
+    let ex = slean_olean::ndjson::read_bytes(few.as_bytes(), 1).expect("read the export");
+    let opts = CheckOptions {
+        threads: 4,
+        ..CheckOptions::default()
+    };
+    let workers: Vec<usize> = (0..5)
+        .map(|_| {
+            let report = check_export_nbe(&ex.store, &ex.decls, &opts);
+            assert!(report.result.is_ok(), "{:?}", report.result);
+            report.workers
+        })
+        .collect();
+    assert!(workers.contains(&1), "{workers:?}");
+    assert!(workers.iter().all(|&w| (1..=4).contains(&w)), "{workers:?}");
+    let many = export(400, false);
+    let ex = slean_olean::ndjson::read_bytes(many.as_bytes(), 2).expect("read the export");
+    let report = check_export_nbe(&ex.store, &ex.decls, &opts);
+    assert!(report.result.is_ok(), "{:?}", report.result);
+    assert_eq!(report.workers, 4);
+}
+
 /// An export whose theorem `early : T := late` names a constant declared after it, with
 /// `n` definitions `d_i : T := t` before and after it (`late : T := t` comes last).
 fn forward_reference(n: u64) -> String {

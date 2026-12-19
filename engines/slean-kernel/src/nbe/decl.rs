@@ -850,6 +850,7 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
                 result: Err(e.clone()),
                 slowest: Vec::new(),
                 errors: vec![e],
+                workers: 0,
             };
         }
     };
@@ -960,6 +961,7 @@ fn check_nbe_impl<
         .is_some_and(|s| s.0.names_only_earlier());
     let orders = &orders;
     let t0 = std::time::Instant::now();
+    let mut workers = 0;
     std::thread::scope(|s| {
         // The constants of every term, in one pass beside the workers (only a worker
         // that checks a declaration after a later one needs them). One worker checking
@@ -971,7 +973,8 @@ fn check_nbe_impl<
             .only
             .as_ref()
             .is_some_and(|o| 2 * o.len() >= decls.len());
-        if threads > 1 || most {
+        let few = todo.len() < FEW_DECLARATIONS;
+        if (threads > 1 && !few) || most {
             s.spawn(move || orders.fill(store, env));
         } else if opts.only.is_none() {
             orders.fill(store, env);
@@ -1030,8 +1033,19 @@ fn check_nbe_impl<
                 }
             });
         }
-        let mut handles = Vec::new();
+        let mut handles: Vec<std::thread::ScopedJoinHandle<'_, ()>> = Vec::new();
         for i in 0..threads {
+            // spec 014 FR48: the workers past the first of a check of few declarations start
+            // only if the first has not finished them in its head start.
+            if i == 1 && few {
+                let until = std::time::Instant::now() + HEAD_START;
+                while !handles[0].is_finished() && std::time::Instant::now() < until {
+                    std::thread::sleep(std::time::Duration::from_micros(100));
+                }
+                if handles[0].is_finished() {
+                    break;
+                }
+            }
             let (env, stop, errors, times, todo, stats) =
                 (env, &stop, &errors, &times, &todo, &stats);
             let (deferred, in_flight) = (&deferred, &in_flight);
@@ -1234,6 +1248,7 @@ fn check_nbe_impl<
                 .expect("spawn a kernel thread");
             handles.push(h);
         }
+        workers = handles.len();
         for h in handles {
             if h.join().is_err() {
                 errors
@@ -1277,8 +1292,19 @@ fn check_nbe_impl<
         result,
         slowest,
         errors,
+        workers,
     }
 }
+
+/// spec 014 FR48: a check of fewer declarations than this (most of the Lean Kernel Arena's
+/// tests) starts its workers past the first only once the first has checked for
+/// [`HEAD_START`] without finishing, and runs the pass over the constants of every term
+/// itself: starting three more workers, each with its tables, took longer than checking such
+/// an export.
+const FEW_DECLARATIONS: usize = 64;
+
+/// The time the first worker of a check of few declarations checks alone (spec 014 FR48).
+const HEAD_START: std::time::Duration = std::time::Duration::from_millis(3);
 
 /// A worker's part of the declarations (positions in the list to check): the next one
 /// to take and the end, packed in one word, so that the owner taking declarations and

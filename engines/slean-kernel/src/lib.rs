@@ -228,6 +228,9 @@ pub struct CheckReport {
     /// Every failure found, by declaration index (with [`CheckOptions::keep_going`], one
     /// per failing declaration; otherwise those found before the workers stopped).
     pub errors: Vec<CheckError>,
+    /// The workers that checked, at most [`CheckOptions::threads`]: a check of few declarations
+    /// that its first worker finishes alone starts no other (spec 014 FR48).
+    pub workers: usize,
 }
 
 /// Whether `SLEAN_DEBUG=trace-delta` asks for a trace of lazy delta steps (diagnostics).
