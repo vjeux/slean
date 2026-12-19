@@ -893,6 +893,52 @@ fn flush_imports(s: Obj, pending: &mut Vec<(Obj, Obj)>, non_module: bool) -> Obj
     })
 }
 
+/// spec 045 FR6: `module`'s import `import` recorded as finished once its job has (at once when it
+/// is not one of the build's modules: `job` `None`), and the module's pre-import asked for when that
+/// leaves exactly one of its imports to finish ([`crate::build::lake_workers::schedule::import_finished`]).
+fn pre_import_finished(module: &str, import: &str, job: Option<(&Obj, bool)>) {
+    let (module, import) = (module.to_string(), import.to_string());
+    let imported = import.clone();
+    let finished = move || {
+        if let Some(p) = crate::build::lake_workers::schedule::import_finished(&module, &import) {
+            crate::build::lake_workers::pre_import(p);
+        }
+    };
+    match job {
+        // The job of the import's one module: its `metaExportInfo`, whose artifacts are recorded
+        // (`arts`, the export info's field 1, and `allArts`, field 3).
+        Some((j, true)) => crate::build::job_monad::on_finished(j, move |info| {
+            if let Some(info) = info {
+                crate::build::lake_workers::schedule::note_arts(
+                    &imported,
+                    arts_json(field(field(info, 0), 1)),
+                    arts_json(field(info, 3)),
+                );
+            }
+            finished();
+        }),
+        Some((j, false)) => crate::build::job_monad::on_finished(j, move |_| finished()),
+        None => finished(),
+    }
+}
+
+/// An `ImportArtifacts` as Lake's `--setup` file writes it: its arrays of files.
+fn arts_json(arts: &Obj) -> serde_json::Value {
+    serde_json::Value::Array(
+        LArray::<Obj>::cast_ref(arts)
+            .iter()
+            .map(|files| {
+                serde_json::Value::Array(
+                    LArray::<lean_types::init::system::file_path::FilePath>::cast_ref(files)
+                        .iter()
+                        .map(|f| serde_json::Value::String(f.to_string().as_str().to_string()))
+                        .collect(),
+                )
+            })
+            .collect(),
+    )
+}
+
 /// `fetchImportInfo fileName pkgName modName header allowNonModules`: the import information of
 /// a header, each import's export information added (`addImport`; several modules of that name
 /// must agree on their disambiguation hash, else Lake's error). A module importing itself
@@ -920,6 +966,36 @@ pub fn fetch_import_info(
     let mut log = crate::util::elog::Log::of(log);
     let file = file_name.as_str().to_string();
     let ws = field(ctx, 1).clone();
+    // spec 045 FR6: the module's import statements, in order, each one's finishing recorded.
+    let me = crate::build::actions::module_key(&mod_name);
+    {
+        use lean_types::lean::setup::{Import, ImportApi as _};
+        let asked = crate::build::lake_workers::schedule::note_header(
+            &me,
+            !non_module,
+            crate::build::actions::module_key(pkg_name).as_str(),
+            LArray::<Obj>::cast_ref(hc.field(0))
+                .iter()
+                .map(|imp| {
+                    let i = Import::cast_ref(imp);
+                    crate::build::lake_workers::schedule::Statement {
+                        module: crate::build::actions::module_key(i.module()),
+                        public: i.is_exported(),
+                        meta: i.is_meta(),
+                        all: i.import_all(),
+                        workspace: !crate::config::config_target::workspace_find_modules(
+                            i.module().clone(),
+                            &ws,
+                        )
+                        .is_empty(),
+                    }
+                })
+                .collect(),
+        );
+        if let Some(p) = asked {
+            crate::build::lake_workers::pre_import(p);
+        }
+    }
     for imp in LArray::<Obj>::cast_ref(hc.field(0)).iter() {
         let imp_mod = Name::cast_ref(field(imp, 0)).clone();
         if lean_types::externs::init::prelude::name_beq(&mod_name, &imp_mod) {
@@ -968,6 +1044,8 @@ pub fn fetch_import_info(
         }
         let n = mods.len();
         if n == 0 {
+            // Not a module of the build's: nothing to wait for.
+            pre_import_finished(&me, &crate::build::actions::module_key(&imp_mod), None);
             continue;
         }
         // spec 031 FR115: the build's modules this one waits on.
@@ -992,6 +1070,11 @@ pub fn fetch_import_info(
                 let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
                 return log.finish(Err(crate::util::elog::Failed(pos)));
             }
+            pre_import_finished(
+                &me,
+                &crate::build::actions::module_key(&imp_mod),
+                Some((c.field(0), true)),
+            );
             // `s.zipWith (sync := true) (·.addImport nonModule imp ·) importJob`, one job for the
             // run of such steps ([`flush_imports`]).
             pending.push((imp.clone(), c.field(0).clone()));
@@ -1019,6 +1102,11 @@ pub fn fetch_import_info(
             let exp_job = crate::build::job_monad::collect_array(
                 &LArray::from_vec(jobs),
                 LString::new("<collection>"),
+            );
+            pre_import_finished(
+                &me,
+                &crate::build::actions::module_key(&imp_mod),
+                Some((&exp_job, false)),
             );
             let exp_s = lean_obj::Shared::new(exp_job);
             let mods_s = lean_obj::Shared::new(mods.clone().into_obj());

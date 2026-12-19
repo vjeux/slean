@@ -366,6 +366,21 @@ lean_obj::import! {
     fn task_map_core(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_map_core";
 }
 
+/// spec 045 FR6: `f` run with the job `j`'s value once its task has finished successfully (`None`
+/// when it failed; at once when it has finished), the map kept alive by the runtime: nothing holds
+/// its result.
+pub(crate) fn on_finished(j: &Obj, f: impl FnOnce(Option<&Obj>) + Send + 'static) {
+    let f = std::sync::Mutex::new(Some(f));
+    let map = Closure::from_fn(1, move |args| {
+        if let Some(f) = f.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            let (tag, value, _) = result_parts(&args[0]);
+            f((tag == 0).then_some(&value));
+        }
+        Obj::boxed(0)
+    });
+    drop(task_map_core(map.into_obj(), job_field(j, 0), 0, 1, 1));
+}
+
 fn job_field(j: &Obj, i: usize) -> Obj {
     j.ctor().expect("a Job").field(i).clone()
 }
