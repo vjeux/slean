@@ -113,7 +113,13 @@ pub(crate) struct SimpSeed {
     congr: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
     thms: Vec<SimpTheorem>,
     thm_index: FxHashMap<usize, u32>,
+    /// [`SimpHost::simp_thm`]'s answers, by theorem.
+    thm_data: FxHashMap<u32, SimpThm>,
     origins: Vec<Origin>,
+    /// The origins by their hash (`Origin`'s `Hashable`), for [`origin_ref`].
+    origin_index: FxHashMap<u64, Vec<u32>>,
+    /// [`SimpHost::simp_erased`]'s answers, by tree and origin.
+    erased: FxHashMap<(usize, u32), bool>,
     used: Vec<OriginRef>,
     congr_none: Vec<ExprId>,
     max_rec_depth: u64,
@@ -394,21 +400,17 @@ impl SimpHost for MetaCtx {
     }
 
     fn simp_thm(chk: &mut slean_kernel::Checker<'_, Self>, t: ThmRef) -> slean_kernel::R<SimpThm> {
+        if let Some(d) = seed(chk).thm_data.get(&t.0) {
+            return Ok(d.clone());
+        }
         let thm = seed(chk).thms[t.0 as usize].clone();
         let level_params = thm
             .level_params()
             .iter()
             .map(|n| chk.ctx.name_id(&mut chk.st, n))
             .collect();
-        let s = seed(chk);
-        let origin = match s.origins.iter().position(|o| o == thm.origin()) {
-            Some(i) => i as u32,
-            None => {
-                s.origins.push(thm.origin().clone());
-                (s.origins.len() - 1) as u32
-            }
-        };
-        Ok(SimpThm {
+        let origin = origin_ref(seed(chk), thm.origin());
+        let d = SimpThm {
             thm: t,
             level_params,
             priority: thm.priority().to_u64().unwrap_or(u64::MAX),
@@ -416,7 +418,9 @@ impl SimpHost for MetaCtx {
             rfl: thm.rfl(),
             backward_rfl: thm.backward_rfl(),
             origin: OriginRef(origin),
-        })
+        };
+        seed(chk).thm_data.insert(t.0, d.clone());
+        Ok(d)
     }
 
     fn simp_thm_proof(
@@ -443,11 +447,16 @@ impl SimpHost for MetaCtx {
 
     fn simp_erased(chk: &mut slean_kernel::Checker<'_, Self>, i: usize, o: OriginRef) -> bool {
         let s = seed(chk);
+        if let Some(&b) = s.erased.get(&(i, o.0)) {
+            return b;
+        }
         let origin = s.origins[o.0 as usize].clone();
-        crate::simp::simp_theorems::simp_theorems_array_is_erased(
+        let b = crate::simp::simp_theorems::simp_theorems_array_is_erased(
             &lean_obj::LArray::new().push(s.trees[i].clone()),
             &origin,
-        )
+        );
+        s.erased.insert((i, o.0), b);
+        b
     }
 
     fn simp_decl_to_unfold(chk: &mut slean_kernel::Checker<'_, Self>, n: NameId) -> bool {
@@ -583,14 +592,8 @@ impl SimpHost for MetaCtx {
         let name = chk.ctx.name_obj(&chk.st, n);
         let origin = Origin::decl(name, post, false);
         let s = seed(chk);
-        let i = match s.origins.iter().position(|o| *o == origin) {
-            Some(i) => i,
-            None => {
-                s.origins.push(origin);
-                s.origins.len() - 1
-            }
-        };
-        s.used.push(OriginRef(i as u32));
+        let i = origin_ref(s, &origin);
+        s.used.push(OriginRef(i));
     }
 
     fn simp_used_mark(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
@@ -609,6 +612,13 @@ impl SimpHost for MetaCtx {
         chk: &mut slean_kernel::Checker<'_, Self>,
         ty: ExprId,
     ) -> slean_kernel::R<Option<ExprId>> {
+        // The native resolution runs at the call's own local context: a class with a variable of
+        // one of the call's binders declines.
+        if has_local_fvar(chk, ty) {
+            return slean_meta_arena::decline(
+                "simp: an instance to synthesize under the call's binders",
+            );
+        }
         synth_shadow::synth_instance_outside(chk, ty)
     }
 
@@ -621,14 +631,8 @@ impl SimpHost for MetaCtx {
         let name = chk.ctx.name_obj(&chk.st, n);
         let origin = Origin::decl(name, true, false);
         let s = seed(chk);
-        let i = match s.origins.iter().position(|o| *o == origin) {
-            Some(i) => i,
-            None => {
-                s.origins.push(origin);
-                s.origins.len() - 1
-            }
-        };
-        s.used.push(OriginRef(i as u32));
+        let i = origin_ref(s, &origin);
+        s.used.push(OriginRef(i));
     }
 
     fn simp_congr_cache_none(chk: &mut slean_kernel::Checker<'_, Self>, f: ExprId) {
@@ -997,7 +1001,10 @@ fn run(
         congr: ctx.congr_theorems().clone(),
         thms: Vec::new(),
         thm_index: FxHashMap::default(),
+        thm_data: FxHashMap::default(),
         origins: Vec::new(),
+        origin_index: FxHashMap::default(),
+        erased: FxHashMap::default(),
         used: Vec::new(),
         congr_none: Vec::new(),
         max_rec_depth,
@@ -1512,4 +1519,19 @@ fn fvars_within(
         }
     }
     true
+}
+
+/// The index of `origin` among the call's origins (`Origin`'s `BEq` among those of its hash),
+/// added when new.
+fn origin_ref(s: &mut SimpSeed, origin: &Origin) -> u32 {
+    let h = lean_types::derive::Hashable::hash(origin);
+    if let Some(is) = s.origin_index.get(&h)
+        && let Some(&i) = is.iter().find(|&&i| s.origins[i as usize] == *origin)
+    {
+        return i;
+    }
+    s.origins.push(origin.clone());
+    let i = (s.origins.len() - 1) as u32;
+    s.origin_index.entry(h).or_default().push(i);
+    i
 }

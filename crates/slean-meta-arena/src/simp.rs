@@ -1778,11 +1778,6 @@ fn try_auto_congr_theorem<C: SimpHost>(
                 let inst_new = if crate::defeq::is_def_eq(chk, at, cls_new)? {
                     a
                 } else {
-                    // The native resolution runs at the call's local context: under one of the
-                    // call's binders, a class with free variables declines.
-                    if !chk.ctx.mctx().open_locals.is_empty() && chk.st.expr(cls_new).has_fvar() {
-                        return decline("simp: an instance to synthesize under the call's binders");
-                    }
                     match C::simp_synth_instance(chk, cls_new)? {
                         Some(v) => v,
                         None => return Ok(None),
