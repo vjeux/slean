@@ -611,7 +611,7 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
         jobs,
         results: (0..n).map(|_| None).collect(),
     })));
-    link_ports();
+    slean_frontend::set_up();
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
     crate::aot::load_from_env();
     slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
@@ -629,16 +629,6 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
         .into_iter()
         .map(|r| r.unwrap_or(Json::Null))
         .collect())
-}
-
-/// The ports' entry points, as `slean_frontend::lean_main_with` references them: each keeps its
-/// crate's code (and Rust-to-Rust slot entries, spec 016) in the link.
-pub(crate) fn link_ports() {
-    std::hint::black_box(slean_frontend::interpreter_entry_points());
-    std::hint::black_box(slean_frontend::compacted_region_entry_points());
-    std::hint::black_box(slean_frontend::import_image_entry_points());
-    std::hint::black_box(slean_frontend::lean_entry_points());
-    std::hint::black_box(slean_frontend::kernel_entry_points());
 }
 
 /// What `lean_main` does before option processing (src/util/shell.cpp): Lean's runtime and

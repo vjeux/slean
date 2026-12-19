@@ -56,6 +56,11 @@ pub fn main(args: &[String]) -> i32 {
     };
     // spec 011 FR32: its preloads, then each worker's import, in processes forked from it
     slean_olean_abi::reader::share_regions();
+    // spec 042 FR4: what `lean` sets up before its shell (the packages' native code, the kernel's
+    // speculative checks, the IR engine's setup), which every worker forked from here inherits:
+    // without it each run checked its declarations one after another.
+    crate::aot::set_up();
+    slean_frontend::set_up_shell();
     match serve(Path::new(socket), idle) {
         Ok(()) => 0,
         Err(e) => {

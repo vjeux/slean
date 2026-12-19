@@ -46,15 +46,31 @@ pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
     run(argc, argv.as_mut_ptr())
 }
 
-#[cfg(slean_linked)]
-fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
+/// What every path that runs Lean code does first: references the ports' entry points, which keeps
+/// each crate's code (and its Rust-to-Rust slot entries, spec 016) in the link, and installs what
+/// they ask of the process: the IR engine's setup (spec 004 FR36), the kernel's speculative checks
+/// and its heartbeat reset (spec 014 FR41). Installs only, no thread: a fork server's zygote and
+/// Lake's worker call it before they fork their runs (spec 042 FR4, spec 031 FR66), which inherit
+/// it, as `lean` calls it before its shell.
+pub fn set_up() {
     std::hint::black_box(interpreter_entry_points());
     std::hint::black_box(compacted_region_entry_points());
     std::hint::black_box(import_image_entry_points());
     std::hint::black_box(lean_entry_points());
     std::hint::black_box(kernel_entry_points());
-    // The shell's thread catches what Lean's C++ throws (an LLVM binding's `unreachable_reached`).
+}
+
+/// [`set_up`] for a process that runs Lean's shell (`lean`, a fork server's runs, Lake's worker's):
+/// also the shell's thread catching what Lean's C++ throws (an LLVM binding's
+/// `unreachable_reached`).
+pub fn set_up_shell() {
+    set_up();
     slean_rt::object::set_shell_catches();
+}
+
+#[cfg(slean_linked)]
+fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
+    set_up_shell();
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     let code = unsafe { lean_main(argc, argv) };

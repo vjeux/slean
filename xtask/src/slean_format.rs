@@ -330,6 +330,62 @@ fn zygote_builds_ahead(_lean: &Path, _dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 042 FR4: a run forked from the fork server has what `lean` sets up before its shell: each
+/// declaration it adds is submitted to the kernel's speculative checks (spec 014 FR41;
+/// `SLEAN_LOG=par-kernel` logs how each real check used its speculation, never "not submitted"),
+/// where the zygote's runs once checked every declaration one after another. In a runtime
+/// directory of its own, whose servers are asked to end afterwards.
+#[cfg(unix)]
+fn fork_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-fss-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("fork-server-spec");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let theorems: String = (0..8)
+        .map(|i| format!("theorem t{i} : {i} + {i} = {} := rfl\n", 2 * i))
+        .collect();
+    std::fs::write(work.join("S.lean"), format!("{theorems}#eval 20 + 22\n"))
+        .map_err(|e| e.to_string())?;
+    let log = dir.join("par-kernel.log");
+    let o = Command::new(lean)
+        .arg("S.lean")
+        .current_dir(&work)
+        .env("XDG_RUNTIME_DIR", &runtime)
+        .env("SLEAN_LOG", format!("zygote,par-kernel={}", log.display()))
+        .env_remove("SLEAN_INTERNAL_NO_FORK_SERVER")
+        .env_remove("SLEAN_TUNE")
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()));
+    shut_down(&runtime.join("slean"));
+    let _ = std::fs::remove_dir_all(&runtime);
+    let o = o?;
+    let err = String::from_utf8_lossy(&o.stderr);
+    let logged = std::fs::read_to_string(&log).unwrap_or_default();
+    let checks = logged.lines().count();
+    if !o.status.success()
+        || !String::from_utf8_lossy(&o.stdout).contains("42")
+        || !err.contains("worker used")
+        || checks < 8
+        || logged.contains("not submitted")
+    {
+        return Err(format!(
+            "speculative checks in a fork server's run: {}\n{}{err}\npar-kernel log:\n{logged}",
+            o.status,
+            String::from_utf8_lossy(&o.stdout)
+        ));
+    }
+    println!(
+        "ok: a run forked from the fork server submitted each of its declarations to the speculative checks ({checks} checks)"
+    );
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn fork_server_runs_speculate(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
     let mut cmd = Command::new(lean);
     cmd.arg(format!("{src}.lean"))
@@ -507,6 +563,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     package_import(lean, dir)?;
     pack_kernel_check(lean, dir)?;
     zygote_builds_ahead(lean, dir)?;
+    fork_server_runs_speculate(lean, dir)?;
     compiled_read(lean, dir)?;
     Ok(())
 }

@@ -203,6 +203,15 @@ pub fn note_import(olean: &Path) {
     aot::note_import(olean);
 }
 
+/// spec 015 FR4: the packages' native code as a process that runs Lean code takes it: the package
+/// library directories of `LEAN_PATH` noted ([`load_from_env`]), and each imported module noted as
+/// it is read ([`note_import`]). A fork server's zygote and Lake's worker do it before they fork
+/// their runs, which inherit it.
+pub fn set_up() {
+    load_from_env();
+    slean_olean_abi::externs::set_olean_read_hook(note_import);
+}
+
 /// The base library and the overlay (spec 015 FR7): the base holds every object as of its last
 /// full link, and the overlay holds only the objects that changed since. An edit then relinks
 /// only the small overlay. The base, whose identity import images key on, stays until the

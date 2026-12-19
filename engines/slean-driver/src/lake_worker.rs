@@ -51,10 +51,11 @@ pub const FLAG: &str = "--lake-worker";
 pub fn main() -> i32 {
     // spec 011 FR32: each request's import in this process
     slean_olean_abi::reader::share_regions();
-    // Native code of the packages, as the frontend loads it (spec 015 FR4), before the setup: the
-    // children inherit it.
-    crate::aot::load_from_env();
-    slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
+    // Native code of the packages, as the frontend loads it (spec 015 FR4), and what `lean` sets up
+    // before its shell (the kernel's speculative checks among it), before the setup: the children
+    // inherit them.
+    crate::aot::set_up();
+    slean_frontend::set_up_shell();
     // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
     // its shell without collecting its garbage).
     slean_lean::meta_match::shell::return_at_the_end();
