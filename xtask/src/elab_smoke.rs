@@ -1,9 +1,9 @@
 //! `cargo xtask elab-smoke` (spec 004 DEC-12): a fifteen-second check of the elaborator before a
-//! push of elaborator or meta-arena changes. Four stdlib modules elaborated from their sources
-//! (binder inference, `isDefEq`, `elabApp`; stdlib `simp`; `Init.Classical`, the array lemmas) and
-//! five of Lean's tests (native
-//! `isDefEq` write-back, `binop%`, a type class loop that must end), in parallel, each within 15
-//! seconds, with the toolchain the workspace built. `cargo xtask pre-push` runs it when the
+//! push of elaborator or meta-arena changes. Four stdlib modules and Lake's command line
+//! elaborated from their sources (binder inference, `isDefEq`, `elabApp`; stdlib `simp`;
+//! `Init.Classical`, the array lemmas) and seven of Lean's tests (native `isDefEq` write-back,
+//! `binop%`, `Bool` simp lemmas, `conv` arguments, a type class loop that must end), in parallel,
+//! each within 15 seconds, with the toolchain the workspace built. `cargo xtask pre-push` runs it when the
 //! commits it checks touch those crates' sources, a toolchain built from them is there, and the
 //! push is not the lander's (`--check-only`, which stays under 30 seconds).
 
@@ -15,9 +15,10 @@ pub const USAGE: &str = "  elab-smoke [--lean BIN]
       spec 004 DEC-12: the elaborator's fifteen-second smoke check, with BIN (default
       target/slean-toolchain/bin/lean): stdlib's Std/Data/Internal/List/Associative.lean,
       Init/Data/Slice/InternalLemmas.lean, Init/Classical.lean and Init/Data/Array/Lemmas.lean
-      elaborated from their sources (`--root=stdlib/src`),
-      and Lean's tests/elab grind_11545, grind_t1, hmul2 and newfrontend5 (from target/lean4,
-      those present) succeed, and tests/elab_fail/tcloop ends, each within 15 s, all at once.
+      elaborated from their sources (`--root=stdlib/src`), Lake/CLI/Main.lean from Lake's,
+      and Lean's tests/elab grind_11545, grind_t1, hmul2, newfrontend5, bool_simp and conv_arg
+      (from target/lean4, those present) succeed, and tests/elab_fail/tcloop ends, each within
+      15 s, all at once.
       pre-push runs it (not with --check-only) when the commits touch ports/slean-meta-arena
       or slean-lean's elab, elab_decl, meta, simp, tactic, tactic_meta or grind sources and the
       toolchain was built from the tree.
@@ -81,6 +82,21 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
             });
         }
     }
+    // Lake's command line (Lake/CLI/Main.lean, with Lake's own root): the elaborator on Lake's
+    // largest module.
+    let lake = root.join("stdlib/src/lake");
+    let cli = lake.join("Lake/CLI/Main.lean");
+    if cli.is_file() {
+        out.push(Check {
+            name: "stdlib/src/lake/Lake/CLI/Main.lean".into(),
+            cwd: scratch.to_path_buf(),
+            args: vec![
+                format!("--root={}", lake.display()),
+                cli.display().to_string(),
+            ],
+            must_succeed: true,
+        });
+    }
     // Lean's tests as tests/elab's run_test.sh runs them (tests/elab_fail's without the
     // compiler option), from their directory.
     let tests = root.join("target/lean4/tests");
@@ -104,6 +120,8 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
         ("elab", "grind_t1.lean", true),
         ("elab", "hmul2.lean", true),
         ("elab", "newfrontend5.lean", true),
+        ("elab", "bool_simp.lean", true),
+        ("elab", "conv_arg.lean", true),
         ("elab_fail", "tcloop.lean", false),
     ] {
         let d = tests.join(dir);

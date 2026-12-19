@@ -94,6 +94,49 @@ fn rt_static_check() -> Result<(), String> {
     Ok(())
 }
 
+/// spec 010 FR51: slean-rt-core's heap alone (`--no-default-features`, slean-kcheck's allocator)
+/// type-checked when the commits change slean-rt-core: the workspace's build turns its `runtime`
+/// feature on, and a heap-only build broke unseen (Dec 19: c6ff2806c). In a target directory of
+/// its own, beside the workspace's build; seconds.
+fn rt_heap_only_check(changed: &[String]) -> Result<(), String> {
+    if !touches_rt_core(changed) {
+        return Ok(());
+    }
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let root = repo_root();
+    let args = ["check", "-p", "slean-rt-core", "--no-default-features"];
+    eprintln!("pre-push: cargo {}", args.join(" "));
+    let budget =
+        std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
+    let status = crate::lander::wait_with_budget(
+        Command::new(&cargo)
+            .args(args)
+            .current_dir(&root)
+            .env(
+                "CARGO_TARGET_DIR",
+                root.join("target").join("prepush-rt-heap"),
+            )
+            .env_remove("RUSTFLAGS")
+            .env_remove("CARGO_ENCODED_RUSTFLAGS"),
+        budget,
+    )
+    .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
+    if !status.success() {
+        return Err(format!(
+            "`cargo {}` failed (slean-rt-core's heap alone, spec 010 FR51): fix it before pushing",
+            args.join(" ")
+        ));
+    }
+    Ok(())
+}
+
+/// Whether any of the changed files is slean-rt-core's.
+fn touches_rt_core(changed: &[String]) -> bool {
+    changed
+        .iter()
+        .any(|f| f.starts_with("engines/slean-rt-core/"))
+}
+
 /// A `cargo build` command line as the `cargo check` of the same packages and features.
 fn check_args(build: impl Iterator<Item = String>) -> Vec<String> {
     build
@@ -576,6 +619,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // land's wall time), and the push fails on either. specs/README.md "The check" (a citation
     // that doesn't resolve, an Active spec with an open requirement): CI runs it too.
     phases.start("spec");
+    let touched: Vec<String> = changed.lines().map(str::to_string).collect();
     let checks = std::thread::spawn(move || -> Result<(), String> {
         eprintln!("pre-push: spec-check");
         crate::specs::run(std::iter::empty())?;
@@ -590,6 +634,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         crate::env_check::check(&crate::util::repo_root())?;
         // spec 004 FR1: the toolchain's runtime archive with its own features.
         rt_static_check()?;
+        // spec 010 FR51: slean-rt-core's heap alone, when the commits change slean-rt-core.
+        rt_heap_only_check(&touched)?;
         // spec 016: every #[lean_export] and every import!'s ownership against the IR, and
         // every lean_ports! table's marks against the attributes (spec 004 FR20).
         eprintln!("pre-push: abi-verify");
@@ -1023,5 +1069,23 @@ mod tests {
         let ir = manifest("slean-ir");
         assert!(!names(&ir, "slean-lean =") && !names(&ir, "lean-obj ="));
         assert!(names(&manifest("slean-ir-capi"), "slean-lean ="));
+    }
+    /// spec 010 FR51: a push that changes slean-rt-core gets the heap-only check; others pay nothing.
+    #[test]
+    fn rt_core_changes_get_the_heap_only_check() {
+        let v = |fs: &[&str]| fs.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(super::touches_rt_core(&v(&[
+            "engines/slean-rt-core/src/alloc.rs"
+        ])));
+        assert!(super::touches_rt_core(&v(&[
+            "specs/010-runtime/spec.md",
+            "engines/slean-rt-core/Cargo.toml"
+        ])));
+        assert!(!super::touches_rt_core(&v(&[
+            "engines/slean-rt/src/lib.rs"
+        ])));
+        assert!(!super::touches_rt_core(&v(&[
+            "ports/slean-lean/src/meta/whnf.rs"
+        ])));
     }
 }
