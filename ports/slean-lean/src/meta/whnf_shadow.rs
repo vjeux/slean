@@ -3315,66 +3315,14 @@ fn matcher_body(
     Some(body)
 }
 
-/// Packs the full `whnf` cache key directly from `Meta.Context.configKey` plus `at_matcher`,
-/// `in_type_class_resolution`, and `env.is_exporting()` in a single `u64`.
-#[inline]
-fn quick_whnf_key(m: &MetaM<'_>) -> u64 {
-    use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
-    let ctx = m.context();
-    let cfg = m.config_ref();
-    ctx.keyed_config().key()
-        | (cfg.can_unfold_predicate_config() as u64) << 40
-        | (ctx.in_type_class_resolution() as u64) << 41
-        | (m.with_env_ref(|e| e.is_exporting()) as u64) << 42
-}
-
 /// Native `Lean.Meta.whnf` / `Lean.Meta.whnfCore` (Stage 5C): runs `slean-meta-arena`'s
-/// `Checker::whnf` / `Checker::whnf_core` on `Persist`'s persistent overlay (with fast
-/// `Persist::whnf_memo` lookup for repeated mvar-free `whnf` calls, `lazy_fvars`, and zero-alloc
-/// return when unchanged).
+/// `Checker::whnf` / `Checker::whnf_core` on `Persist`'s persistent overlay (with `lazy_fvars`
+/// and zero-alloc return when unchanged).
 pub fn whnf_native(
     m: &mut MetaM<'_>,
     e: &Expr,
     core: bool,
 ) -> crate::meta::imports::MetaResult<Option<Expr>> {
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
-    use slean_rt::containers::TreeSetExt as _;
-    let can_memo = !core
-        && !e.has_expr_mvar()
-        && !e.has_level_mvar()
-        && m.context().custom_can_unfold_predicate_q().get().is_none()
-        && !m.inner().is_diagnostics_enabled()
-        && !m.context().track_zeta_delta()
-        && m.context().zeta_delta_set().is_empty();
-    let memo_key = if can_memo {
-        let k = (e.as_obj().addr(), quick_whnf_key(m));
-        let cur_mctx = m.mctx();
-        let hit = PERSIST.with(|p| {
-            let g = p.try_borrow().ok()?;
-            let wm = g.last()?.whnf_memo.as_ref()?;
-            let opts = m.inner().ctx().to_cold().options().as_obj();
-            let same_env = m.with_env_ref(|env| {
-                wm.base.ptr_eq(env.base().as_obj())
-                    && wm.async_consts_map.ptr_eq(env.async_consts_map().as_obj())
-            });
-            if same_env
-                && wm.lctx.ptr_eq(m.lctx().as_obj())
-                && wm.mctx.ptr_eq(cur_mctx.as_obj())
-                && wm.options.ptr_eq(opts)
-            {
-                wm.entries.get(&k).map(|(_, r)| r.clone())
-            } else {
-                None
-            }
-        });
-        if let Some(r) = hit {
-            return Ok(Some(r));
-        }
-        Some(k)
-    } else {
-        None
-    };
-
     let class = if core { Class::WhnfCore } else { Class::Whnf };
     let prev_eff = NATIVE_EFFECTS.with(|c| c.borrow_mut().take());
     let prev_reads = NATIVE_READS.with(|r| r.replace(0));
@@ -3396,7 +3344,6 @@ pub fn whnf_native(
     match out {
         Some(Promotion::Term(boxed)) => {
             let (wb, term) = *boxed;
-            let no_wb = wb.is_none();
             synth_shadow::record_search_deps(m.inner_mut(), reads)?;
             synth_shadow::LeanTiers::flush_kept(m)?;
             meta_tiers::MetaTiers::flush_kept(m);
@@ -3405,56 +3352,7 @@ pub fn whnf_native(
                 Some(wb) => apply_write_back(m, None, wb),
                 None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
             }
-            let res = term.unwrap_or_else(|| e.clone());
-            if let Some(k) = memo_key
-                && no_wb
-                && reads == 0
-                && !res.has_expr_mvar()
-                && !res.has_level_mvar()
-            {
-                let (base, ac) = m.with_env_ref(|env| {
-                    (
-                        env.base().as_obj().clone(),
-                        env.async_consts_map().as_obj().clone(),
-                    )
-                });
-                let lctx = m.lctx().as_obj().clone();
-                let mctx = m.mctx().into_obj();
-                let opts = m.inner().ctx().to_cold().options().as_obj().clone();
-                let _ = PERSIST.with(|p| {
-                    if let Ok(mut g) = p.try_borrow_mut()
-                        && let Some(slot) = g.last_mut()
-                    {
-                        match slot.whnf_memo.as_mut() {
-                            Some(wm)
-                                if wm.base.ptr_eq(&base)
-                                    && wm.async_consts_map.ptr_eq(&ac)
-                                    && wm.lctx.ptr_eq(&lctx)
-                                    && wm.mctx.ptr_eq(&mctx)
-                                    && wm.options.ptr_eq(&opts) =>
-                            {
-                                if wm.entries.len() >= 4096 {
-                                    wm.entries.clear();
-                                }
-                                wm.entries.insert(k, (e.as_obj().clone(), res.clone()));
-                            }
-                            _ => {
-                                let mut entries = FxHashMap::default();
-                                entries.insert(k, (e.as_obj().clone(), res.clone()));
-                                slot.whnf_memo = Some(WhnfObjMemo {
-                                    base,
-                                    async_consts_map: ac,
-                                    lctx,
-                                    mctx,
-                                    options: opts,
-                                    entries,
-                                });
-                            }
-                        }
-                    }
-                });
-            }
-            Ok(Some(res))
+            Ok(Some(term.unwrap_or_else(|| e.clone())))
         }
         Some(Promotion::Stuck) => {
             synth_shadow::record_search_deps(m.inner_mut(), reads)?;

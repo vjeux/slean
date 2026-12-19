@@ -1107,35 +1107,25 @@ pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
 // `whnfCore`.
 
 /// Fast 5-ns check for expressions already in WHNF after `whnf_easy_cases`:
-/// avoids entering `slean-meta-arena` for non-reducible `Const` / `App` heads (`Induct`, `Ctor`,
-/// `Thm`, `Missing`, `Opaque` when `transparency != All`, `Sort`, `ForallE`, `Lit`, and for
-/// `whnfCore` also any bare `Const` or `Axiom`-headed `App`).
+/// avoids entering `slean-meta-arena` only for heads that can never reduce in `whnf` or
+/// `whnfCore` (`Induct`, `Ctor`, `Thm`, `Missing`, `Opaque` when `transparency != All`, `Sort`,
+/// `ForallE`, `Lit`, `cdecl` `FVar`, and unassigned non-delayed `MVar`). `Defn` heads (which
+/// include aux recursors like `List.casesOn`/`recOn`/`noConfusion`, matchers, projections, Nat
+/// ops, and reducible definitions) always route through `whnf_native`.
 #[inline]
 fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
     match e.view() {
         ExprView::Const { decl_name, .. } => {
-            if core {
-                return true;
-            }
             if m.context().custom_can_unfold_predicate_q().get().is_some() {
                 return false;
             }
-            let tr = transparency(m);
-            if tr == TransparencyMode::All {
+            if !core && transparency(m) == TransparencyMode::All {
                 return false;
             }
-            match head_const(m, decl_name) {
-                HeadConst::Other | HeadConst::Missing => true,
-                HeadConst::Defn if tr == TransparencyMode::Reducible => {
-                    let at_m = m.config_ref().can_unfold_predicate_config();
-                    m.with_env_ref(|env| {
-                        !crate::meta::get_unfoldable_const::can_unfold_name_env(
-                            env, tr, at_m, decl_name,
-                        )
-                    })
-                }
-                _ => false,
-            }
+            matches!(
+                head_const(m, decl_name),
+                HeadConst::Other | HeadConst::Missing
+            )
         }
         ExprView::App { .. } => {
             // Walk only raw `App` spine (never stripping `MData` so `App(MData(Lam), x)` reduces).
@@ -1164,34 +1154,13 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
                     if m.context().custom_can_unfold_predicate_q().get().is_some() {
                         return false;
                     }
-                    if core {
-                        match head_const(m, decl_name) {
-                            HeadConst::Other | HeadConst::Missing => true,
-                            HeadConst::Defn => m.with_env_ref(|env| {
-                                lean::get_matcher_info_q(env, decl_name).is_none()
-                            }),
-                            _ => false,
-                        }
-                    } else {
-                        let tr = transparency(m);
-                        if tr == TransparencyMode::All {
-                            return false;
-                        }
-                        match head_const(m, decl_name) {
-                            HeadConst::Other | HeadConst::Missing => true,
-                            HeadConst::Defn if tr == TransparencyMode::Reducible => {
-                                let at_m = m.config_ref().can_unfold_predicate_config();
-                                m.with_env_ref(|env| {
-                                    !crate::meta::get_unfoldable_const::can_unfold_name_env(
-                                        env, tr, at_m, decl_name,
-                                    ) && lean::get_matcher_info_q(env, decl_name).is_none()
-                                        && !nat_op_hashes().contains(&decl_name.hash())
-                                        && !is_proj_inst(m, decl_name)
-                                })
-                            }
-                            _ => false,
-                        }
+                    if !core && transparency(m) == TransparencyMode::All {
+                        return false;
                     }
+                    matches!(
+                        head_const(m, decl_name),
+                        HeadConst::Other | HeadConst::Missing
+                    )
                 }
                 _ => false,
             }
