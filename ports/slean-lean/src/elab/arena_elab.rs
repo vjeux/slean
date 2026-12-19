@@ -34,6 +34,7 @@ use slean_term::{ExprId, LevelView, NameId, TermsMut as _};
 
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
 
+pub(crate) mod binders;
 pub(crate) mod lval;
 
 static KIND_APP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "app"]));
@@ -168,6 +169,17 @@ enum LoweredTerm {
     UnOp {
         f: Box<LoweredTerm>,
         arg: Box<LoweredTerm>,
+        info_idx: u32,
+    },
+    /// A variable of a binder of the term ([`binders`]), by its depth among the binders open.
+    Bound {
+        idx: u32,
+        info_idx: u32,
+    },
+    /// `fun binders* => body` ([`binders`]).
+    Fun {
+        binders: Vec<binders::LoweredBinder>,
+        body: Box<LoweredTerm>,
         info_idx: u32,
     },
     /// Dot notation ([`lval`]): the head, its accesses, the final application's arguments.
@@ -343,6 +355,22 @@ impl LoweredTerm {
                     .collect(),
                 info_idx: *info_idx,
             },
+            LoweredTerm::Bound { idx, info_idx } => ElabTerm::Bound {
+                idx: *idx,
+                info_idx: *info_idx,
+            },
+            LoweredTerm::Fun {
+                binders,
+                body,
+                info_idx,
+            } => ElabTerm::Fun {
+                binders: binders
+                    .iter()
+                    .map(|b| b.to_arena(st, intern_name, fvars))
+                    .collect(),
+                body: Box::new(body.to_arena(st, intern_name, fvars)),
+                info_idx: *info_idx,
+            },
         }
     }
 }
@@ -356,11 +384,20 @@ struct LowerCtx {
     section_fvars_empty: bool,
     fvar_objs: Vec<Expr>,
     info_stxs: Vec<Syntax>,
-    macro_infos: Vec<(Syntax, Syntax)>,
+    /// Each macro expansion's syntax before and after, and the binder of the term in scope there
+    /// (`slean_meta_arena::elab::NO_SCOPE`: none).
+    macro_infos: Vec<(Syntax, Syntax, u32)>,
     node_count: u32,
     /// Deferred `nextMacroScope` increments for non-macro child terms (applied once on commit so
     /// `_hyg.<N>` numbering stays faithful to `elab_term_aux` with zero per-node `Core.State` clones).
     pending_scope_bumps: u64,
+    /// The names of the term's binders in scope, outermost first ([`binders`]).
+    binders: Vec<Name>,
+    /// The index of each of those binders among the term's binders, in the order the native
+    /// elaborator opens them (`ElabOut::locals`).
+    binder_scopes: Vec<u32>,
+    /// The term's binders so far.
+    binders_opened: u32,
 }
 
 impl LowerCtx {
@@ -429,6 +466,7 @@ fn is_eligible_root_kind(kind: &Name) -> bool {
         || kind == KIND_EXPLICIT.get()
         || kind == KIND_PAREN.get()
         || kind == KIND_ARROW.get()
+        || binders::is_fun(kind)
 }
 
 /// Attempts Stage 4c end-to-end native-arena elaboration for compound term trees.
@@ -452,13 +490,21 @@ pub(crate) fn try_elab_term(
         expected_type_q.get(),
         lowered.fvar_objs(),
         lowered.info_enabled(),
+        lowered.binders(),
         |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
     )?;
-    let Some((expr, encoded_infos, errs, skipped_hole_scopes)) = arena_res else {
+    let Some(arena) = arena_res else {
         restore_macro_scope(m, lowered.saved_macro_scope);
         return Ok(None);
     };
-    lowered.commit(m, encoded_infos, errs, skipped_hole_scopes)?;
+    let expr = arena.expr;
+    lowered.commit(
+        m,
+        arena.infos,
+        arena.errs,
+        arena.skipped_hole_scopes,
+        &arena.lctxs,
+    )?;
     // Match `elab_app`'s `universeConstraintsCheckpoint` (only `elabApp` runs `processPostponed`,
     // not `elabOp`/`elabTypeAscription`/`elabParen`/`elabArrow`/`elabAnonymousCtor`).
     if is_app_kind(kind) {
@@ -492,6 +538,11 @@ impl Lowered {
         self.ctx.info_enabled
     }
 
+    /// The term's binders ([`binders`]), which the native elaborator opens in this order.
+    pub(crate) fn binders(&self) -> u32 {
+        self.ctx.binders_opened
+    }
+
     /// The term as the native elaborator's, its variables `fvars` (decoded `fvar_objs`).
     pub(crate) fn build(
         &self,
@@ -504,16 +555,17 @@ impl Lowered {
 
     /// Commits a native elaboration of the term: the macro scopes its children took (but the
     /// `skipped_hole_scopes` holes taken as instance arguments, which Lean does not elaborate),
-    /// the macro expansions' infos and the `TermInfo` trees `encoded_infos` (`(slot, parent
-    /// record, expression, expected type)`), then the metavariables' error contexts `errs` in the
-    /// order Lean registers them (one assigned since is never reported: its encoding is no longer
-    /// a metavariable).
+    /// the macro expansions' infos and the `TermInfo` trees `encoded_infos`, each with the local
+    /// context of the binder of the term in scope (`lctxs`, the elaborator's order) or the
+    /// question's, then the metavariables' error contexts `errs` in the order Lean registers them
+    /// (one assigned since is never reported: its encoding is no longer a metavariable).
     pub(crate) fn commit(
         self,
         m: &mut TermM<'_>,
-        encoded_infos: Vec<(u32, u32, Expr, Option<Expr>)>,
+        encoded_infos: Vec<crate::meta::whnf_shadow::ArenaInfo>,
         errs: Vec<crate::meta::whnf_shadow::ArenaErr>,
         skipped_hole_scopes: u32,
+        lctxs: &[lean_types::lean::local_context::LocalContext],
     ) -> TermResult<()> {
         let lctx = self.ctx;
         let effective_bumps = lctx
@@ -530,11 +582,12 @@ impl Lowered {
 
         if lctx.info_enabled {
             let local_ctx = m.inner().ctx().lctx().clone();
-            for (before, after) in lctx.macro_infos {
+            let scope_lctx = |scope: u32| lctxs.get(scope as usize).cloned();
+            for (before, after, scope) in lctx.macro_infos {
                 crate::elab::info_tree::main::push_info_leaf(
                     m,
                     Info::of_macro_expansion_info(MacroExpansionInfo::mk(
-                        local_ctx.clone(),
+                        scope_lctx(scope).unwrap_or_else(|| local_ctx.clone()),
                         before,
                         after,
                     )),
@@ -546,11 +599,12 @@ impl Lowered {
             let mut children: Vec<Vec<InfoTree>> = (0..n).map(|_| Vec::new()).collect();
             let mut roots: Vec<InfoTree> = Vec::new();
             for i in (0..n).rev() {
-                let (info_idx, parent, ref sub_expr, ref sub_expected) = encoded_infos[i];
+                let info = &encoded_infos[i];
+                let (info_idx, parent) = (info.slot, info.parent);
                 let mut my_children = std::mem::take(&mut children[i]);
                 my_children.reverse();
                 let tree_opt = if let Some(sub_stx) = lctx.info_stxs.get(info_idx as usize) {
-                    let et_opt = match sub_expected {
+                    let et_opt = match &info.expected {
                         Some(t) => LOption::some(t.clone()),
                         None => LOption::none(),
                     };
@@ -559,15 +613,20 @@ impl Lowered {
                     } else {
                         Name::anonymous()
                     };
+                    let lctx_opt = match scope_lctx(info.scope) {
+                        Some(l) => LOption::some(l),
+                        None => LOption::none(),
+                    };
+                    // `addLocalVarInfo` (`isBinder`), or `elabTermAux`'s `TermInfo`.
                     let sum = tem::mk_term_info(
                         m,
                         elaborator,
                         sub_stx.clone(),
-                        sub_expr.clone(),
+                        info.expr.clone(),
                         et_opt,
-                        LOption::none(),
-                        false,
-                        true,
+                        lctx_opt,
+                        info.binder,
+                        !info.binder,
                     )?;
                     let mut pa = crate::data::data::persistent_array::empty();
                     for ch in my_children {
@@ -690,6 +749,9 @@ pub(crate) fn lower_term(
         macro_infos: Vec::new(),
         node_count: 0,
         pending_scope_bumps: 0,
+        binders: Vec::new(),
+        binder_scopes: Vec::new(),
+        binders_opened: 0,
     };
 
     let Some(lowered) = lower_syntax(m, &mut lctx, stx, Some(kind), 0, false)? else {
@@ -788,7 +850,13 @@ fn lower_syntax(
                     consumed_final_scope = false;
                     if ctx.info_enabled {
                         macro_outer_slots.push(ctx.info_slot(&cur_stx));
-                        ctx.macro_infos.push((cur_stx.clone(), next_stx.clone()));
+                        let scope = ctx
+                            .binder_scopes
+                            .last()
+                            .copied()
+                            .unwrap_or(slean_meta_arena::elab::NO_SCOPE);
+                        ctx.macro_infos
+                            .push((cur_stx.clone(), next_stx.clone(), scope));
                     }
                     cur_stx = next_stx;
                     if matches!(cur_stx.view(), SyntaxView::Missing) {
@@ -905,7 +973,13 @@ fn lower_op_operand(
             Some(Some((_decl, next_stx))) => {
                 if ctx.info_enabled {
                     macro_outer_slots.push(ctx.info_slot(&cur_stx));
-                    ctx.macro_infos.push((cur_stx.clone(), next_stx.clone()));
+                    let scope = ctx
+                        .binder_scopes
+                        .last()
+                        .copied()
+                        .unwrap_or(slean_meta_arena::elab::NO_SCOPE);
+                    ctx.macro_infos
+                        .push((cur_stx.clone(), next_stx.clone(), scope));
                 }
                 cur_stx = next_stx;
                 if matches!(cur_stx.view(), SyntaxView::Missing) {
@@ -1427,6 +1501,10 @@ fn lower_syntax_expanded(
         return lval::lower_proj(m, ctx, &cur_stx, depth);
     }
 
+    if binders::is_fun(&cur_kind) {
+        return binders::lower_fun(m, ctx, &cur_stx, depth);
+    }
+
     if cur_kind == *KIND_IDENT.get() {
         return lower_ident(m, ctx, &cur_stx);
     }
@@ -1445,6 +1523,11 @@ fn lower_ident(
     else {
         return Ok(None);
     };
+
+    // 0. The term's own binders, the innermost local declarations.
+    if let Some(bound) = binders::lower_bound_ident(ctx, stx, &val) {
+        return Ok(bound);
+    }
 
     // 1. Local free variable resolution (exact match to `TermElabM.resolveLocalName`).
     if let Some(p) = tem::resolve_local_name(m, val.clone())?.get().cloned() {

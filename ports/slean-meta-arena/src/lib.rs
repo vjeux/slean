@@ -25,6 +25,7 @@ pub mod ctx;
 pub mod defeq;
 pub mod discr;
 pub mod elab;
+pub mod elab_binders;
 pub mod elab_lval;
 pub mod funinfo;
 pub mod grind;

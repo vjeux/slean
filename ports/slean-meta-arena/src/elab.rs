@@ -185,6 +185,23 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
+    /// A variable of a binder the session opened ([`crate::elab_binders`]), by its depth among
+    /// the binders open (the outermost is 0).
+    Bound {
+        /// The binder's depth.
+        idx: u32,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
+    /// `fun b₁ … bₙ => body` ([`crate::elab_binders`]).
+    Fun {
+        /// The binders, left to right.
+        binders: Vec<crate::elab_binders::FunBinder>,
+        /// The body.
+        body: Box<ElabTerm>,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
     /// An already elaborated argument (`Arg.expr`): dot notation's value. Its type is checked
     /// where it is used; it never propagates the expected type (`shouldPropagateExpectedTypeFor`).
     Expr {
@@ -217,6 +234,26 @@ pub struct ElabInfoRecord {
     pub expr: ExprId,
     /// Expected type at this sub-expression, if any.
     pub expected_ty: Option<ExprId>,
+    /// The innermost of the session's binders in scope ([`ElabOut::locals`]; [`NO_SCOPE`]: none):
+    /// the record's local context is the session's with those binders in it.
+    pub scope: u32,
+    /// A binder's own `TermInfo` (`addLocalVarInfo`, `isBinder := true`).
+    pub binder: bool,
+}
+
+/// [`ElabInfoRecord::scope`] outside every binder of the session.
+pub const NO_SCOPE: u32 = u32::MAX;
+
+/// A binder the session opened (`fun x => …`): its free variable, the number its `FVarId` took
+/// from the name generator (`mkFreshFVarId`), and the binder in scope when it was made.
+#[derive(Clone, Copy, Debug)]
+pub struct ElabLocal {
+    /// The local's free variable in the arena.
+    pub fvar: ExprId,
+    /// The generator's index its name took.
+    pub name_idx: u64,
+    /// The enclosing binder ([`NO_SCOPE`]: none).
+    pub parent: u32,
 }
 
 /// Pre-interned constant names used during native elaboration.
@@ -310,6 +347,8 @@ pub struct ElabOut {
     /// Number of `_` holes elaborated at `[inst]` parameters via the `processInstImplicitArg`
     /// shortcut (which skips `elabTerm` and therefore consumes 0 macro scopes).
     pub skipped_hole_scopes: u32,
+    /// The binders the session opened, in order ([`ElabInfoRecord::scope`] indexes them).
+    pub locals: Vec<ElabLocal>,
 }
 
 /// Mutable per-session state threaded across [`elab_term_with_state`] and
@@ -323,6 +362,17 @@ pub struct ElabState {
     info_stack: Vec<u32>,
     errs: Vec<ElabErrInfo>,
     skipped_hole_scopes: u32,
+    locals: Vec<ElabLocal>,
+    scope: u32,
+    bound: Vec<ExprId>,
+}
+
+/// Where [`ElabState::mark`] was: the binders opened since are closed by
+/// [`ElabState::restore`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct BinderMark {
+    scope: u32,
+    bound: usize,
 }
 
 impl ElabState {
@@ -336,6 +386,9 @@ impl ElabState {
             info_stack: Vec::new(),
             errs: Vec::new(),
             skipped_hole_scopes: 0,
+            locals: Vec::new(),
+            scope: NO_SCOPE,
+            bound: Vec::new(),
         }
     }
 
@@ -349,6 +402,9 @@ impl ElabState {
             info_stack: Vec::new(),
             errs: Vec::new(),
             skipped_hole_scopes: 0,
+            locals: Vec::new(),
+            scope: NO_SCOPE,
+            bound: Vec::new(),
         }
     }
 
@@ -401,6 +457,12 @@ impl ElabState {
         self.inst_mvars.push(m);
     }
 
+    /// The instance metavariables queued so far (where [`synthesize_inst_mvars_fixpoint`] starts
+    /// for those queued after).
+    pub(crate) fn inst_mvar_count(&self) -> usize {
+        self.inst_mvars.len()
+    }
+
     /// Records an error context Lean's elaborator registers ([`ElabErrInfo`]).
     pub(crate) fn push_err(&mut self, e: ElabErrInfo) {
         self.errs.push(e);
@@ -415,6 +477,8 @@ impl ElabState {
                 parent,
                 expr,
                 expected_ty,
+                scope: self.scope,
+                binder: false,
             });
         }
     }
@@ -431,6 +495,8 @@ impl ElabState {
             parent,
             expr: ExprId(0),
             expected_ty,
+            scope: self.scope,
+            binder: false,
         });
         self.info_stack.push(idx as u32);
         Some(idx)
@@ -443,6 +509,55 @@ impl ElabState {
             if let Ok(e) = *res {
                 self.infos[idx].expr = e;
             }
+        }
+    }
+
+    /// A binder's `TermInfo` (`isBinder := true`), in the scope it opens.
+    pub(crate) fn record_binder(&mut self, info_idx: u32, fvar: ExprId) {
+        if self.record_info && info_idx != NO_INFO {
+            let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
+            self.infos.push(ElabInfoRecord {
+                info_idx,
+                parent,
+                expr: fvar,
+                expected_ty: None,
+                scope: self.scope,
+                binder: true,
+            });
+        }
+    }
+
+    /// Opens the binder `fvar`, whose name took `name_idx` from the generator: what follows is
+    /// recorded in its scope, and [`ElabTerm::Bound`] names it by its depth.
+    pub(crate) fn open_local(&mut self, fvar: ExprId, name_idx: u64) {
+        self.locals.push(ElabLocal {
+            fvar,
+            name_idx,
+            parent: self.scope,
+        });
+        self.scope = (self.locals.len() - 1) as u32;
+        self.bound.push(fvar);
+    }
+
+    /// The binders open now, to close those opened after with [`ElabState::restore`].
+    pub(crate) fn mark(&self) -> BinderMark {
+        BinderMark {
+            scope: self.scope,
+            bound: self.bound.len(),
+        }
+    }
+
+    /// Closes the binders opened since `mark`.
+    pub(crate) fn restore(&mut self, mark: BinderMark) {
+        self.scope = mark.scope;
+        self.bound.truncate(mark.bound);
+    }
+
+    /// The free variable of the open binder at depth `idx` (the outermost is 0).
+    fn bound(&self, idx: u32) -> R<ExprId> {
+        match self.bound.get(idx as usize) {
+            Some(&x) => Ok(x),
+            None => decline("a bound variable outside its binder"),
         }
     }
 }
@@ -515,6 +630,7 @@ pub fn elab_term<C: ArenaCtx>(
             infos: es.infos,
             errs,
             skipped_hole_scopes: es.skipped_hole_scopes,
+            locals: es.locals,
         })
     })();
     if res.is_err() {
@@ -535,12 +651,13 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
         | ElabTerm::StructInst { info_idx, .. }
         | ElabTerm::BinOp { info_idx, .. }
         | ElabTerm::BinRel { info_idx, .. }
-        | ElabTerm::UnOp { info_idx, .. } => *info_idx,
+        | ElabTerm::UnOp { info_idx, .. }
+        | ElabTerm::Fun { info_idx, .. } => *info_idx,
         _ => NO_INFO,
     }
 }
 
-fn elab_term_go<C: ArenaCtx>(
+pub(crate) fn elab_term_go<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     term: &ElabTerm,
@@ -834,6 +951,21 @@ fn elab_term_inner<C: ArenaCtx>(
             elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)
         }
         ElabTerm::Expr { id } => Ok(*id),
+        ElabTerm::Bound { idx, info_idx } => {
+            let id = es.bound(*idx)?;
+            elab_term_go(
+                chk,
+                es,
+                &ElabTerm::FVar {
+                    id,
+                    info_idx: *info_idx,
+                },
+                expected_ty,
+            )
+        }
+        ElabTerm::Fun { binders, body, .. } => {
+            crate::elab_binders::elab_fun(chk, es, binders, body, expected_ty)
+        }
         ElabTerm::LVals {
             base,
             lvals,
@@ -1121,7 +1253,7 @@ fn get_dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId
 }
 
 /// Verifies `infer_type(e)` reduces to a `Sort`.
-fn ensure_is_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
+pub(crate) fn ensure_is_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
     let ty = infer::infer_type(chk, e)?;
     let ty = inst(chk, ty);
     let ty = chk.whnf(ty)?;
@@ -1150,7 +1282,7 @@ fn inst_level_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
 
 /// Checks `infer_type(e) =?= expected_ty`, declining on mismatch (so Lean can try coercions or
 /// report a full diagnostic).
-fn ensure_has_type<C: ArenaCtx>(
+pub(crate) fn ensure_has_type<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     expected_ty: Option<ExprId>,
@@ -1225,6 +1357,14 @@ fn elab_app_head<C: ArenaCtx>(
             let c = elab_const_head(chk, *name, levels.as_deref())?;
             es.record(*f_info, c, None);
             Ok(c)
+        }
+        ElabTerm::Bound {
+            idx,
+            info_idx: f_info,
+        } => {
+            let x = es.bound(*idx)?;
+            es.record(*f_info, x, None);
+            Ok(x)
         }
         other => elab_term_go(chk, es, other, None),
     }
@@ -1931,7 +2071,7 @@ fn try_synthesize_inst_mvars<C: ArenaCtx>(
 /// Fixpoint synthesis over `es.inst_mvars[from..]`: repeats until no further instance metavariables
 /// can be resolved, then declines if any remain unassigned (including through `check_mvar`
 /// auxiliary metavariable redirects).
-fn synthesize_inst_mvars_fixpoint<C: ArenaCtx>(
+pub(crate) fn synthesize_inst_mvars_fixpoint<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     from: usize,

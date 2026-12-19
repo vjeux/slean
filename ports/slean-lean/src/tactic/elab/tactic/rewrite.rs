@@ -267,7 +267,13 @@ fn native_elab_rewrite(
         arena_elab::restore_macro_scope(t.inner_mut(), scope);
         return Ok(None);
     };
-    lowered.commit(t.inner_mut(), rr.infos, rr.errs, rr.skipped_hole_scopes)?;
+    lowered.commit(
+        t.inner_mut(),
+        rr.infos,
+        rr.errs,
+        rr.skipped_hole_scopes,
+        &[],
+    )?;
     let heq = rr.heq;
     // `synthesizeAppInstMVars`: an instance argument whose search is stuck is left to
     // `synthesizeSyntheticMVars`, at the rule's syntax.

@@ -155,6 +155,9 @@ enum LctxPlan {
     Base,
     /// Subset of `m.lctx()`: erase each listed `FVarId` and filter `m.local_instances()` to remain.
     Subset(Vec<lean_types::lean::expr::FVarId>),
+    /// `m.lctx()` with binders of a native elaboration declared after it (`fun x => …`), the
+    /// local instances `m.local_instances()` (a binder whose type is a class declines).
+    Under(lean_types::lean::local_context::LocalContext),
 }
 
 struct WriteBack {
@@ -443,6 +446,13 @@ struct MetaCtx {
         lean_types::lean::data::options::Options,
         lean_types::List<lean_types::lean::data::open_decl::OpenDecl>,
     )>,
+    /// The `FVarId` of each binder a native elaboration opened (`fun x => …`), by the checker's
+    /// own variable number: how [`encode`] writes those variables.
+    native_locals: std::cell::RefCell<FxHashMap<u32, Obj>>,
+    /// The local context of each binder a native elaboration opened, with the local-context codes
+    /// of the metavariables made under it ([`write_back`]'s [`LctxPlan::Under`]).
+    native_scopes:
+        std::cell::RefCell<Vec<(Vec<u32>, lean_types::lean::local_context::LocalContext)>>,
     /// Meta's options (their identity keys [`KeptCaches`]).
     options: Obj,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
@@ -3327,8 +3337,8 @@ pub(crate) struct RuleRewritten {
     pub heq: Expr,
     /// The instance metavariables its elaboration left pending.
     pub pending: Vec<Expr>,
-    /// The elaboration's `TermInfo` records: `(slot, parent record, expression, expected type)`.
-    pub infos: Vec<(u32, u32, Expr, Option<Expr>)>,
+    /// The elaboration's `TermInfo` records.
+    pub infos: Vec<ArenaInfo>,
     /// The metavariables' error contexts.
     pub errs: Vec<ArenaErr>,
     /// The `_` holes taken as instance arguments
@@ -3438,26 +3448,44 @@ pub(crate) enum ArenaErr {
     ArgName { mvar: Expr, name: Name },
 }
 
-/// A native elaboration's expression, its `TermInfo` records, its metavariables' error contexts,
-/// and the count of `[inst]` `_` holes that skipped `elabTerm` ([`run_arena_elab`]).
-pub(crate) type ArenaElab = (
-    Expr,
-    Vec<(u32, u32, Expr, Option<Expr>)>,
-    Vec<ArenaErr>,
-    u32,
-);
+/// A `TermInfo` of a native elaboration ([`ArenaElab`]): its syntax slot, its parent record
+/// (`u32::MAX`: a root), its expression, its expected type, the binder of the term in scope
+/// ([`ArenaElab::lctxs`]; `slean_meta_arena::elab::NO_SCOPE`: none) and whether it is a binder's
+/// own (`isBinder`).
+pub(crate) struct ArenaInfo {
+    pub(crate) slot: u32,
+    pub(crate) parent: u32,
+    pub(crate) expr: Expr,
+    pub(crate) expected: Option<Expr>,
+    pub(crate) scope: u32,
+    pub(crate) binder: bool,
+}
+
+/// A native elaboration ([`run_arena_elab`]): its expression, its `TermInfo` records, its
+/// metavariables' error contexts, the local context under each binder of the term (in the order
+/// the elaborator opened them), and the count of `[inst]` `_` holes that skipped `elabTerm`.
+pub(crate) struct ArenaElab {
+    pub(crate) expr: Expr,
+    pub(crate) infos: Vec<ArenaInfo>,
+    pub(crate) errs: Vec<ArenaErr>,
+    pub(crate) lctxs: Vec<lean_types::lean::local_context::LocalContext>,
+    pub(crate) skipped_hole_scopes: u32,
+}
 
 pub(crate) fn run_arena_elab(
     m: &mut MetaM<'_>,
     expected_ty: Option<&Expr>,
     fvar_objs: &[Expr],
     record_info: bool,
+    binders: u32,
     build_term: impl FnOnce(
         &mut slean_term::Local<'_>,
         &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> slean_term::NameId,
         &[ExprId],
     ) -> slean_meta_arena::elab::ElabTerm,
 ) -> crate::meta::imports::MetaResult<Option<ArenaElab>> {
+    let base_lctx = m.lctx().clone();
+    let prefix = current_ngen(m).0;
     run_arena_term(
         m,
         expected_ty,
@@ -3465,26 +3493,101 @@ pub(crate) fn run_arena_elab(
         &[],
         build_term,
         |chk, term, expected_id, _| {
-            slean_meta_arena::elab::elab_term(chk, term, expected_id, record_info)
+            let out = slean_meta_arena::elab::elab_term(chk, term, expected_id, record_info)?;
+            // The binders' types, instantiated now (the encoding only reads the checker).
+            let tys: Vec<Option<ExprId>> = out
+                .locals
+                .iter()
+                .map(|l| {
+                    let ty = chk.local_decl(l.fvar)?.ty;
+                    Some(slean_meta_arena::inst(chk, ty))
+                })
+                .collect();
+            Ok((out, tys))
         },
-        |chk, dec, elab_out| {
+        |chk, dec, (elab_out, tys)| {
+            // The binders the lowering saw are the ones the elaborator opened, in order.
+            if elab_out.locals.len() != binders as usize {
+                return None;
+            }
             let mut memo = FxHashMap::default();
+            let lctxs = binder_contexts(
+                chk,
+                dec,
+                &base_lctx,
+                &prefix,
+                &elab_out.locals,
+                &tys,
+                &mut memo,
+            )?;
             let root_expr = encode(chk, Some(dec), elab_out.expr, &mut memo)?;
             let infos = encode_infos(chk, dec, elab_out.infos, &mut memo)?;
             let errs = encode_errs(chk, dec, elab_out.errs, &mut memo)?;
-            Some((root_expr, infos, errs, elab_out.skipped_hole_scopes))
+            Some(ArenaElab {
+                expr: root_expr,
+                infos,
+                errs,
+                lctxs,
+                skipped_hole_scopes: elab_out.skipped_hole_scopes,
+            })
         },
     )
 }
 
-/// A native elaboration's `TermInfo` records as Lean's terms: `(slot, parent record, expression,
-/// expected type)`.
+/// The term's binders ([`slean_meta_arena::elab::ElabOut::locals`]), each a local declaration of
+/// its own `FVarId` (the name `mkFreshFVarId` took, `prefix`'s), declared after `base` (or its
+/// enclosing binder): the local context of each, the one its infos carry. Registers each
+/// binder's `FVarId` for [`encode`] and each local context for [`write_back`].
+fn binder_contexts(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    dec: &Dec,
+    base: &lean_types::lean::local_context::LocalContext,
+    prefix: &Name,
+    locals: &[slean_meta_arena::elab::ElabLocal],
+    tys: &[Option<ExprId>],
+    memo: &mut FxHashMap<ExprId, Expr>,
+) -> Option<Vec<lean_types::lean::local_context::LocalContext>> {
+    let mut lctxs: Vec<lean_types::lean::local_context::LocalContext> =
+        Vec::with_capacity(locals.len());
+    let mut codes_of: Vec<Vec<u32>> = Vec::with_capacity(locals.len());
+    for (l, ty) in locals.iter().zip(tys) {
+        let TExprView::FVar(FVarId(i)) = chk.st.expr_view(l.fvar) else {
+            return None;
+        };
+        let decl = chk.local_decl(l.fvar)?;
+        let ty = encode(chk, Some(dec), (*ty)?, memo)?;
+        let fvar_id = lean_types::lean::expr::FVarId::mk(Name::num(
+            prefix.clone(),
+            lean_obj::Nat::from_u64(l.name_idx),
+        ));
+        chk.ctx
+            .native_locals
+            .borrow_mut()
+            .insert(i, fvar_id.clone().into_obj());
+        let parent = lctxs.get(l.parent as usize).unwrap_or(base);
+        let user = chk.ctx.name_obj(&chk.st, decl.name);
+        let l_ctx =
+            crate::elab::arena_elab::binders::local_context(parent, fvar_id, user, ty, decl.bi);
+        // The metavariables made under the binder: its local context's codes.
+        let mut codes = codes_of.get(l.parent as usize).cloned().unwrap_or_default();
+        codes.push(slean_meta_arena::LOCAL_FVAR | i);
+        chk.ctx
+            .native_scopes
+            .borrow_mut()
+            .push((codes.clone(), l_ctx.clone()));
+        codes_of.push(codes);
+        lctxs.push(l_ctx);
+    }
+    Some(lctxs)
+}
+
+/// A native elaboration's `TermInfo` records as Lean's terms ([`ArenaInfo`]).
 fn encode_infos(
     chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     dec: &Dec,
     infos: Vec<slean_meta_arena::elab::ElabInfoRecord>,
     memo: &mut FxHashMap<ExprId, Expr>,
-) -> Option<Vec<(u32, u32, Expr, Option<Expr>)>> {
+) -> Option<Vec<ArenaInfo>> {
     let mut out = Vec::with_capacity(infos.len());
     for rec in infos {
         let ex = encode(chk, Some(dec), rec.expr, memo)?;
@@ -3492,7 +3595,14 @@ fn encode_infos(
             Some(t) => Some(encode(chk, Some(dec), t, memo)?),
             None => None,
         };
-        out.push((rec.info_idx, rec.parent, ex, et));
+        out.push(ArenaInfo {
+            slot: rec.info_idx,
+            parent: rec.parent,
+            expr: ex,
+            expected: et,
+            scope: rec.scope,
+            binder: rec.binder,
+        });
     }
     Some(out)
 }
@@ -3929,6 +4039,7 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
     for (id, ty, kind, nsa, lctx_plan) in wb.mvars {
         let (mlctx, minst) = match lctx_plan {
             LctxPlan::Base => (lctx.clone(), insts.clone()),
+            LctxPlan::Under(l) => (l, insts.clone()),
             LctxPlan::Subset(erased) => {
                 use lean_types::lean::expr::ExprView;
                 use lean_types::lean::metavar_context::LocalInstanceApi as _;
@@ -4083,8 +4194,22 @@ fn write_back(
         if left_out.contains(&d.term) {
             continue;
         }
+        let base_len = a.base_lctx.len();
+        let under = chk
+            .ctx
+            .native_scopes
+            .borrow()
+            .iter()
+            .find_map(|(codes, l)| {
+                (d.lctx.len() == base_len + codes.len()
+                    && d.lctx[..base_len] == a.base_lctx[..]
+                    && d.lctx[base_len..] == codes[..])
+                    .then(|| l.clone())
+            });
         let lctx_plan = if *d.lctx == *a.base_lctx {
             LctxPlan::Base
+        } else if let Some(l) = under {
+            LctxPlan::Under(l)
         } else if d.lctx.iter().all(|k| a.base_lctx.contains(k)) {
             let mut erased = Vec::new();
             for &k in a.base_lctx.iter() {
@@ -4319,7 +4444,11 @@ fn encode(
             let o = chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
             Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
         }
-        TExprView::FVar(_) => return None,
+        TExprView::FVar(FVarId(i)) => {
+            let locals = chk.ctx.native_locals.borrow();
+            let o = locals.get(&i)?;
+            Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+        }
         TExprView::MData(m, b) => Expr::mdata(encode_mdata(chk, m)?, encode(chk, dec, b, memo)?),
         TExprView::MVar(n) => Expr::mvar(lean_types::lean::expr::MVarId::mk(name(n))),
         TExprView::Sort(l) => Expr::sort(encode_level(chk, l)),
@@ -4611,6 +4740,8 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         reducible_class_field: ov.reducible_class_field,
         exponent_threshold: ov.exponent_threshold,
         lval_scope: None,
+        native_locals: Default::default(),
+        native_scopes: Default::default(),
         options: m.inner().options().as_obj().clone(),
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
