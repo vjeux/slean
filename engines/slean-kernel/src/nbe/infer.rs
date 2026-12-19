@@ -452,7 +452,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // the nodes below it.
         const SPINE: usize = 16;
         let mut buf = [ExprId(0); SPINE];
-        let mut wide: Vec<ExprId> = Vec::new();
+        let mut wide: smallvec::SmallVec<[ExprId; super::eval::WIDE]> = smallvec::SmallVec::new();
         buf[0] = n.app_arg();
         let mut k = 1;
         let mut f = n.app_fn();

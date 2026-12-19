@@ -4,6 +4,8 @@
 use slean_term::decl::*;
 use slean_term::*;
 
+use smallvec::SmallVec;
+
 use super::Vk;
 use super::value::*;
 use crate::error::{R, reject};
@@ -18,6 +20,10 @@ pub(super) const EVAL_CLOSED: usize = 1 << 15;
 
 /// Entries of the direct-mapped cache of closure instantiations ([`Vk::inst`]).
 pub(super) const INST_CACHE: usize = 1 << 13;
+
+/// The arguments of a wide application an evaluation or an inference keeps on the stack
+/// (spec 014 FR53).
+pub(super) const WIDE: usize = 64;
 
 #[inline(always)]
 fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
@@ -99,7 +105,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[cold]
     #[inline(never)]
     fn eval_app_wide(&mut self, e: ExprId, env: EnvId, sub: Sub) -> R<V> {
-        let mut args: Vec<ExprId> = Vec::new();
+        // spec 014 FR53: on the stack up to `WIDE` arguments (a vector grown from empty and one
+        // for the values cost five allocations an application).
+        let mut args: SmallVec<[ExprId; WIDE]> = SmallVec::new();
         let mut f = e;
         loop {
             let fnode = self.ex(f);
@@ -115,7 +123,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             return Ok(v);
         }
         let fv = self.eval(f, env, sub)?;
-        let mut vs: Vec<V> = Vec::with_capacity(args.len());
+        let mut vs: SmallVec<[V; WIDE]> = SmallVec::with_capacity(args.len());
         for &a in args.iter().rev() {
             vs.push(self.eval(a, env, sub)?);
         }

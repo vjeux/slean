@@ -165,6 +165,78 @@ fn shared_open_term(n: u32) -> Vec<u8> {
     s.into_bytes()
 }
 
+/// An export of axioms `T : Type`, `C : T → … → T → Type` (`n` arguments) and
+/// `g : (y : T) → C y … y`, and the definition `u : (x : T) → C x … x := fun x => g x`: checking
+/// `u` infers `g x`, whose type is `C x … x` evaluated, and compares it with the declared one, an
+/// application wider than the evaluator's and the inference's fixed spines.
+fn wide_application(n: u32) -> Vec<u8> {
+    let mut s = String::new();
+    let mut line = |l: String| {
+        s.push_str(&l);
+        s.push('\n');
+    };
+    for (i, name) in ["T", "C", "g", "u", "x"].iter().enumerate() {
+        line(format!(
+            r#"{{"in":{},"str":{{"pre":0,"str":"{name}"}}}}"#,
+            i + 1
+        ));
+    }
+    line(r#"{"il":1,"succ":0}"#.into());
+    line(r#"{"ie":0,"sort":1}"#.into());
+    line(r#"{"const":{"name":1,"us":[]},"ie":1}"#.into());
+    line(r#"{"const":{"name":2,"us":[]},"ie":2}"#.into());
+    line(r#"{"const":{"name":3,"us":[]},"ie":3}"#.into());
+    line(r#"{"bvar":0,"ie":4}"#.into());
+    let mut next = 5u32;
+    // `T → … → T → Type` with `n` arrows.
+    let mut c_ty = 0u32;
+    for _ in 0..n {
+        line(format!(
+            r#"{{"forallE":{{"binderInfo":"default","body":{c_ty},"name":5,"type":1}},"ie":{next}}}"#
+        ));
+        c_ty = next;
+        next += 1;
+    }
+    // `C #0 … #0`.
+    let mut app = 2u32;
+    for _ in 0..n {
+        line(format!(r#"{{"app":{{"arg":4,"fn":{app}}},"ie":{next}}}"#));
+        app = next;
+        next += 1;
+    }
+    let pi = next;
+    line(format!(
+        r#"{{"forallE":{{"binderInfo":"default","body":{app},"name":5,"type":1}},"ie":{pi}}}"#
+    ));
+    let g_x = pi + 1;
+    line(format!(r#"{{"app":{{"arg":4,"fn":3}},"ie":{g_x}}}"#));
+    let lam = g_x + 1;
+    line(format!(
+        r#"{{"ie":{lam},"lam":{{"binderInfo":"default","body":{g_x},"name":5,"type":1}}}}"#
+    ));
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#.into());
+    line(format!(
+        r#"{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":{c_ty}}}}}"#
+    ));
+    line(format!(
+        r#"{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":3,"type":{pi}}}}}"#
+    ));
+    line(format!(
+        r#"{{"def":{{"all":[4],"hints":{{"regular":1}},"levelParams":[],"name":4,"safety":"safe","type":{pi},"value":{lam}}}}}"#
+    ));
+    s.into_bytes()
+}
+
+/// spec 014 FR53: applications wider than the fixed spines (here 40 and 100 arguments) are
+/// evaluated and inferred, their arguments on the stack up to 64 and in a vector past that.
+#[test]
+fn a_wide_application_is_checked() {
+    for n in [40, 100] {
+        let r = verdict(wide_application(n), Duration::from_secs(60));
+        assert!(r.is_ok(), "{n} arguments: {r:?}");
+    }
+}
+
 /// spec 014 FR52: an open term met many times is inferred once: an open term whose inference
 /// takes a few steps keeps its type in the memo, not in the direct-mapped caches alone, so a
 /// term of 200 levels each naming the one below twice (2^200 leaves) is checked at once.

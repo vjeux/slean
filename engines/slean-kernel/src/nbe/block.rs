@@ -143,7 +143,9 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
 
     /// The block's locals, by the evaluation-based kernel's local index, as their free variables.
     fn read_back_locals(&self) -> FxHashMap<u32, ExprId> {
-        let mut locals: FxHashMap<u32, ExprId> = FxHashMap::default();
+        // spec 014 FR53: sized once (grown one insert at a time, it rehashed at every doubling).
+        let mut locals: FxHashMap<u32, ExprId> =
+            FxHashMap::with_capacity_and_hasher(self.locals.len(), Default::default());
         for (i, &x) in self.locals.iter().enumerate() {
             locals.insert(self.vk.node(x).a, self.fvars[i]);
         }

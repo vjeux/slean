@@ -3,6 +3,7 @@
 //! Ported from Lean 4's `src/kernel/level.cpp` (v4.36.0).
 
 use slean_term::*;
+use smallvec::SmallVec;
 
 /// Universe level operations on a store.
 pub trait LevelOps: TermsMut {
@@ -147,7 +148,7 @@ pub trait LevelOps: TermsMut {
     }
 
     /// Pushes the arguments of nested `max` applications.
-    fn push_max_args(&self, l: LevelId, out: &mut Vec<LevelId>) {
+    fn push_max_args(&self, l: LevelId, out: &mut SmallVec<[LevelId; 8]>) {
         if let LevelView::Max(a, b) = self.level_view(l) {
             self.push_max_args(a, out);
             self.push_max_args(b, out);
@@ -184,9 +185,10 @@ pub trait LevelOps: TermsMut {
                 self.mk_succ_n(im, k)
             }
             LevelView::Max(_, _) => {
-                let mut todo = Vec::new();
+                // spec 014 FR53: on the stack up to eight arguments.
+                let mut todo: SmallVec<[LevelId; 8]> = SmallVec::new();
                 self.push_max_args(r, &mut todo);
-                let mut args = Vec::new();
+                let mut args: SmallVec<[LevelId; 8]> = SmallVec::new();
                 for a in todo {
                     let na = self.normalize(a);
                     self.push_max_args(na, &mut args);
@@ -201,7 +203,7 @@ pub trait LevelOps: TermsMut {
                         std::cmp::Ordering::Equal
                     }
                 });
-                let mut rargs: Vec<LevelId> = Vec::new();
+                let mut rargs: SmallVec<[LevelId; 8]> = SmallVec::new();
                 let mut i = 0;
                 if self.is_explicit(args[i]) {
                     while i + 1 < args.len() && self.is_explicit(args[i + 1]) {

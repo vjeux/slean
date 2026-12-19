@@ -80,6 +80,7 @@ Lean's kernel; heartbeat counts and timeout boundaries are not held to stock Lea
 - **FR49 — A sparse product is summed over its nonzero digits.** The kernel's `Nat.mul` of literals MUST compute the product of a number with at most one digit in eight not zero by one of at most 32 64-bit digits over the long number's nonzero digits alone; and a successor or predecessor of a big literal MUST make its value once, from the literal's. (The Lean Kernel Arena's `perf/gf3-matrix-product` multiplies 9,519-digit numbers with about 200 nonzero digits by 13-digit ones, over 9,000 times: num-bigint multiplied the short number into every digit, two thirds of the check's instructions.)
 - **FR50 — A constructor's fields are opened once each.** Generating an inductive block's recursors (Lean's `add_inductive_fn`), the fields of a constructor MUST be opened with each field's domain instantiated with the parameters and fields before it and the constructor's result type once at the end, not the rest of the constructor's type at every field, and which fields are recursive MUST be found once per constructor for the recursors' infos and rules both: the terms are Lean's. (A constructor of `n` fields rebuilt its type `n` times, and brought every field's type to weak head normal form twice: on the arena's Mathlib export the block checker spent 6 G instructions there.)
 - **FR52 — Only an open term's dearer types are memoized.** The type of a term with loose bound variables MUST go to the memo of inference only when its inference took at least 64 steps; a cheaper one is kept by the direct-mapped caches alone, as the values of open terms are, so that a term met again after they lost it is inferred again but one that is dear to infer is inferred once however many times it is met. (The memo's inserts of every open term's type were 0.5% of a check's instructions.)
+- **FR53 — Hot paths take no allocation for small lists.** The evaluation and the inference of an application wider than their fixed spines MUST keep up to 64 arguments (and their values) on the stack, the block checker MUST size its read-back table of the block's locals once, and level normalization MUST keep up to eight `max` arguments on the stack. (A vector grown from empty for each wide application, a table grown one local at a time and the vectors of `normalize` were 1.5 G of allocation work, 0.35% of a Mathlib check's instructions, and a hash-table rehash at every doubling.)
 
 
 ## Verification plan
@@ -134,6 +135,7 @@ Lean's kernel; heartbeat counts and timeout boundaries are not held to stock Lea
 | FR49 | `a_sparse_product_is_the_product` (slean-kernel nbe/whnf.rs) | unit |
 | FR50 | `constructors_of_many_fields_get_lean_s_recursors` (tests/nbe_inductive.rs) | integration |
 | FR52 | `a_shared_open_term_is_inferred_once` (tests/perf_shapes.rs) | integration |
+| FR53 | `a_wide_application_is_checked` (tests/perf_shapes.rs) | integration |
 
 ## Decision log
 
