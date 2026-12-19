@@ -290,6 +290,7 @@ unsafe fn free_task_imp(imp: *mut lean_task_imp) {
 
 unsafe fn free_task(t: *mut lean_task_object) {
     crate::task_context::finished(t as usize);
+    crate::session::task_finished(t as usize);
     // SAFETY: T3, T4: the task's last owner frees it once, with the imp it still has.
     unsafe {
         let imp = (*t).m_imp.load(Ordering::Relaxed);
@@ -477,7 +478,7 @@ impl TaskManager {
         if self.shutting_down.load(Ordering::Relaxed) {
             return;
         }
-        let h = crate::init::spawn_lean_thread(None, move || self.worker_main())
+        let h = crate::init::spawn_lean_thread_in(None, None, move || self.worker_main())
             .expect("failed to create thread");
         // SAFETY: T1: called with the lock held.
         unsafe { self.st() }.std_workers.push(h);
@@ -570,7 +571,7 @@ impl TaskManager {
         unsafe {
             self.st().num_dedicated_workers += 1;
             let tp = TaskPtr(t);
-            crate::init::spawn_lean_thread(None, move || {
+            crate::init::spawn_lean_thread_in(None, None, move || {
                 let tp = tp;
                 let _guard = crate::stack_overflow::StackGuard::new();
                 let mut lock = Lock::new(&self.mutex);
@@ -603,7 +604,10 @@ impl TaskManager {
             (*imp).m_closure = null_mut();
             lock.unlock();
             let ctx = crate::task_context::enter(t as usize);
+            // spec 044 FR4: the task runs in the session it was created in
+            let session = crate::session::task_enter(t as usize);
             let v = lean_apply_1(c, lean_box(0));
+            drop(session);
             crate::task_context::exit(ctx);
             // If deactivation was delayed by `m_keep_alive`, deactivate after the final execution.
             if !v.is_null() && (*imp).m_keep_alive != 0 {
@@ -646,6 +650,7 @@ impl TaskManager {
             // value's store, so no locked reader sees the cleared `m_imp` without the value.
             let imp = (*t).m_imp.swap(null_mut(), Ordering::Relaxed);
             crate::task_context::finished(t as usize);
+            crate::session::task_finished(t as usize);
             (*t).m_value.store(v, Ordering::Release);
             // After the value: a `sync` dependent runs right here and reads it.
             self.handle_finished(lock, imp);
@@ -1070,6 +1075,7 @@ unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_
             lean_inc_ref(o);
         }
         crate::task_context::created(t as usize);
+        crate::session::task_created(t as usize);
         t
     }
 }

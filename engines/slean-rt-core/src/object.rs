@@ -1292,12 +1292,18 @@ once_cold! {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_mk_ref(a: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O1, O2: a fresh 16-byte ref cell (header and value), which takes the owned `a`.
+    // SAFETY: O1, O2: a fresh 16-byte ref cell (header and value), which takes the owned `a`; a
+    // cell of the builtin initialization gets one more reference, which nothing releases.
     unsafe {
         let o = lean_alloc_small_object(16);
         lean_set_st_header(o, LeanRef as u32, 0);
         (*lean_to_ref(o)).m_value = a;
         crate::init_watch::note_create(o);
+        // spec 044 FR2: a cell of the builtin initialization, a global cell once it is frozen
+        if crate::session::tracking() {
+            lean_inc_ref(o);
+            crate::session::note_pristine(o as usize);
+        }
         o
     }
 }
@@ -1359,8 +1365,10 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
     // (so no other thread frees it meanwhile), counting a new reference and putting it back; a
     // scalar is read without the take: the load is the ref's value at that moment and a scalar is
     // neither counted nor freed (its bits are never dereferenced). A thread-local ref is read in
-    // place.
+    // place. spec 044 FR3: the cell read is the one a bound session uses for `r` (`r` itself but
+    // for a global cell), alive while the session lives, which outlasts this call.
     unsafe {
+        let r = crate::session::cell_of(r);
         if ref_maybe_mt(r) {
             let a = mt_ref_val(r);
             // A scalar value (a `Bool` flag, a cancellation token's state: `IO.checkSystem`
@@ -1394,7 +1402,9 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
 pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2: the slot's reference moves to the caller, leaving the slot null (taken out
     // atomically when the ref is shared between threads).
+    // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
+        let r = crate::session::cell_of(r);
         if ref_maybe_mt(r) {
             let v = mt_take(mt_ref_val(r));
             crate::init_watch::note_write(r);
@@ -1415,7 +1425,9 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
 ) -> lean_obj_res {
     // SAFETY: O1, O2, O3: the owned `a` goes into the slot (marked multi-threaded first when the
     // ref is shared); the old value of a thread-local ref is released.
+    // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
+        let r = crate::session::cell_of(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
@@ -1444,7 +1456,9 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     // SAFETY: O1, O2, O3: the owned `a` replaces the slot's value, whose reference moves to the
     // caller (atomically, waiting while another thread has the value out, when the ref is
     // shared).
+    // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
+        let r = crate::session::cell_of(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let v = mt_ref_val(r);

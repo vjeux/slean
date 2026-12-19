@@ -194,17 +194,34 @@ where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
 {
+    // spec 044 FR4: the thread runs in the session of the thread that spawns it
+    spawn_lean_thread_in(name, crate::session::current(), f)
+}
+
+/// [`spawn_lean_thread`] running in `session`, or in none (the task manager's workers, which run
+/// each task in the task's own session, spec 044 FR4).
+pub(crate) fn spawn_lean_thread_in<T, F>(
+    name: Option<&str>,
+    session: Option<std::sync::Arc<crate::session::Session>>,
+    f: F,
+) -> std::io::Result<std::thread::JoinHandle<T>>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
     // a refused spawn drops the closure it was given: the function waits here for the one that
     // succeeds
     let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(f)));
     let mut size = thread_stack_size();
     loop {
         let s = slot.clone();
+        let session = session.clone();
         let mut builder = std::thread::Builder::new().stack_size(size);
         if let Some(name) = name {
             builder = builder.name(name.to_owned());
         }
         let spawned = builder.spawn(move || {
+            let _bound = session.map(crate::session::bind);
             // a refused spawn never runs its closure, so the one that runs finds the function
             let f = s.lock().unwrap_or_else(|e| e.into_inner()).take();
             f.expect("the function of the thread")()
