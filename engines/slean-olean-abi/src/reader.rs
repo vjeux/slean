@@ -951,13 +951,21 @@ unsafe fn finish(
     // walked again, and needs nothing of its dependencies.
     // One whose change time alone moved (a hard link made or removed) and whose bytes have the
     // digest recorded with it is not walked either.
-    let seen = match &id {
+    let check = || match &id {
         Some(i) if !policy.allow_code && is_mmap => {
             crate::valid_cache::known_file(i, Policy::DATA, path, bytes)
         }
         Some(i) if !policy.allow_code => crate::valid_cache::known_bytes(i, Policy::DATA, bytes),
         _ => crate::valid_cache::Seen::New,
     };
+    let mut seen = check();
+    // spec 017 FR28: a file a worker is validating ahead is waited for rather than walked twice.
+    if seen != crate::valid_cache::Seen::Known
+        && !policy.allow_code
+        && slean_olean::prevalidate::before_walk(path)
+    {
+        seen = check();
+    }
     let cached = seen == crate::valid_cache::Seen::Known;
     let starts = if policy.allow_code {
         // A sealed snapshot (spec 017 FR22): its seal vouches for its bytes, and no region is read

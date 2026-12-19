@@ -1328,6 +1328,12 @@ impl Core<'_> {
         // spec 017 FR28: on a cold import, the modules about to be read validated on workers ahead
         // of this walk, which then finds them recorded.
         if slean_olean::prevalidate::cold() {
+            slean_olean::prevalidate::set_search_path(|| {
+                crate::data::util::path::search_path_dirs()
+                    .into_iter()
+                    .map(std::path::PathBuf::from)
+                    .collect()
+            });
             let chains: Vec<Vec<String>> = imports
                 .iter()
                 .filter(|i| self.lookup(i.module()).is_none())
