@@ -74,6 +74,10 @@ pub const MAX_SERVERS: usize = 2;
 /// How long a server was sent no run before another one's start may end it.
 pub const EVICT_IDLE: Duration = Duration::from_secs(60);
 
+/// How recent an environment's last run must be for a run of it to start its server
+/// ([`seen_recently`]).
+pub const SEEN: Duration = Duration::from_secs(IDLE_S);
+
 // ----- the server -----
 
 /// `lean --slean-session-server <socket> [--idle <seconds>]`; returns the exit code.
@@ -137,10 +141,18 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
             }
         }
     }
-    let global = crate::lake_worker::set_up()?;
-    slean_base::logln!("session-server", "sessions: {global} global cells");
+    // Bound before the set-up, which runs takes seconds on a loaded machine: from now on a run of
+    // another environment counts this server among the directory's (`MAX_SERVERS`), and a run of
+    // this one waits in the socket's backlog for the set-up to end.
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    {
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "bound");
+        let _ = out.flush();
+    }
+    let global = crate::lake_worker::set_up()?;
+    slean_base::logln!("session-server", "sessions: {global} global cells");
     let server = Arc::new(Server {
         running: AtomicUsize::new(0),
         active: Mutex::new(Instant::now()),
@@ -386,13 +398,31 @@ pub fn client(args: &[String]) -> Option<i32> {
     crate::worker_decline::served(args, &cwd).ok()?;
     let sock = socket_path(&cwd)?;
     if UnixStream::connect(&sock).is_err() {
+        // An environment's first run in a while runs by itself, and a later one starts its server:
+        // runs that each have an environment of their own (a checker running each module in its
+        // directory, 64 at once) start none (each started one and ended another's, one at a
+        // time, until the checker killed the runs queued behind them).
+        if !seen_recently(&sock) {
+            note_used(&sock);
+            return None;
+        }
         start(&sock)?;
     }
-    // When it was last used, for the cap of `MAX_SERVERS`.
+    note_used(&sock);
+    run_in(&sock, args)
+}
+
+/// Notes a run of the environment of the server of `sock` (its `.used` file's time): when it was
+/// last used, for the cap of [`MAX_SERVERS`], and that a later run may start it.
+fn note_used(sock: &Path) {
     if let Ok(f) = std::fs::File::create(sock.with_extension("used")) {
         let _ = f.set_modified(std::time::SystemTime::now());
     }
-    run_in(&sock, args)
+}
+
+/// Whether a run of the environment of the server of `sock` was noted within [`SEEN`].
+fn seen_recently(sock: &Path) -> bool {
+    last_used(sock).elapsed().is_ok_and(|e| e < SEEN)
 }
 
 /// `lean --worker <rest>` started with the server's socket in [`ENV`] (by the language server):
@@ -625,6 +655,12 @@ pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
     for e in rd.flatten() {
         let name = e.file_name();
         let name = name.to_string_lossy();
+        // the files of the fork server the session server replaced (b5bcfaa88), thousands in a
+        // user's directory that every listing read
+        if name.starts_with("fork-") && (name.ends_with(".lock") || name.ends_with(".used")) {
+            let _ = std::fs::remove_file(e.path());
+            continue;
+        }
         let Some(hex) = name
             .strip_prefix("session-")
             .and_then(|n| n.strip_suffix(".sock"))
@@ -665,7 +701,8 @@ fn start(sock: &Path) -> Option<()> {
     // longest ago end (a server asked to end removes its socket at once) until there is room.
     let dir = sock.parent()?;
     let all = std::fs::File::create(dir.join("servers.lock")).ok()?;
-    let _all = nix::fcntl::Flock::lock(all, nix::fcntl::FlockArg::LockExclusive).ok()?;
+    // Another environment's server starting: this run runs by itself rather than wait for it.
+    let all = nix::fcntl::Flock::lock(all, nix::fcntl::FlockArg::LockExclusiveNonblock).ok()?;
     let mut live = live_servers(dir);
     live.sort_by_key(|s| last_used(s));
     let excess = (live.len() + 1).saturating_sub(MAX_SERVERS);
@@ -686,10 +723,19 @@ fn start(sock: &Path) -> Option<()> {
         .process_group(0)
         .spawn()
         .ok()?;
+    // Its socket bound (counted among the directory's from now on), its set-up is waited for
+    // with only its environment's lock held (the runs of the same environment wait to share it),
+    // not the directory's: a server's start, seconds on a loaded machine, held up every other
+    // environment's run.
+    let mut out = BufReader::new(server.stdout.take()?);
     let mut line = String::new();
-    BufReader::new(server.stdout.take()?)
-        .read_line(&mut line)
-        .ok()?;
+    out.read_line(&mut line).ok()?;
+    drop(all);
+    if line.trim() != "bound" {
+        return None;
+    }
+    line.clear();
+    out.read_line(&mut line).ok()?;
     // The server outlives this process (its parent once this one exits is the system's).
     (line.trim() == "ready").then_some(())
 }
@@ -733,6 +779,29 @@ mod tests {
         let _ = std::fs::create_dir_all(&dir);
         let missing = dir.join("no-server.sock");
         assert_eq!(super::run_in(&missing, &["--worker".into()]), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 044 FR23: an environment's run starts its server only when a run of it was noted
+    /// within [`super::SEEN`]: the first run of an environment runs by itself (a run per module,
+    /// each in its own directory, starts no server).
+    #[test]
+    fn an_environment_s_first_run_starts_no_server() {
+        let dir = std::env::temp_dir().join(format!("slean-session-seen-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("session-0123456789abcdef.sock");
+        assert!(!super::seen_recently(&sock), "never run");
+        super::note_used(&sock);
+        assert!(super::seen_recently(&sock), "run just now");
+        let long_ago =
+            std::time::SystemTime::now() - super::SEEN - std::time::Duration::from_secs(1);
+        std::fs::File::options()
+            .write(true)
+            .open(sock.with_extension("used"))
+            .unwrap()
+            .set_modified(long_ago)
+            .unwrap();
+        assert!(!super::seen_recently(&sock), "run too long ago");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

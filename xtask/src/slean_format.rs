@@ -55,8 +55,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     result
 }
 
-/// spec 044 FR23: runs of ten environments in one runtime directory keep at most two session
-/// servers live (`session_server::MAX_SERVERS`): the first two start one each, the others (every
+/// spec 044 FR23: a first run of each of ten environments in one runtime directory starts no
+/// session server (each runs by itself: a checker running each module in its own directory, 64
+/// at once, had every run start a server and end another's, one at a time, its runs queued behind
+/// them killed at 260 s); a second run of each keeps at most two servers live
+/// (`session_server::MAX_SERVERS`): the first two environments start one each, the others (every
 /// server used within the last minute) run by themselves; each run answers. The servers are asked
 /// to end afterwards.
 #[cfg(target_os = "linux")]
@@ -70,38 +73,45 @@ fn session_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     let servers = runtime.join("slean");
     let live = || live_servers(&servers);
     let mut result = Ok(());
-    for i in 0..10 {
-        let o = Command::new(lean)
-            .arg("C.lean")
-            .current_dir(&work)
-            .env("XDG_RUNTIME_DIR", &runtime)
-            .env("SESSION_SERVER_CAP_CHECK", i.to_string())
-            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
-            .env_remove("SLEAN_TUNE")
-            .output()
-            .map_err(|e| format!("{}: {e}", lean.display()))?;
-        let out = String::from_utf8_lossy(&o.stdout);
-        let n = live().len();
-        if !o.status.success() || !out.contains("42") {
-            result = Err(format!(
-                "session server cap: run {i}: {}\n{out}{}",
-                o.status,
-                String::from_utf8_lossy(&o.stderr)
-            ));
-            break;
-        }
-        if n != (i + 1).min(2) {
-            result = Err(format!(
-                "session server cap: {n} servers live after the runs of {} environments",
-                i + 1
-            ));
-            break;
+    // the servers live after each environment's run: none after its first; at most two after its
+    // second
+    let expect = |pass: usize, i: usize| if pass == 1 { 0 } else { (i + 1).min(2) };
+    'runs: for pass in [1, 2] {
+        for i in 0..10 {
+            let o = Command::new(lean)
+                .arg("C.lean")
+                .current_dir(&work)
+                .env("XDG_RUNTIME_DIR", &runtime)
+                .env("SESSION_SERVER_CAP_CHECK", i.to_string())
+                .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+                .env_remove("SLEAN_TUNE")
+                .output()
+                .map_err(|e| format!("{}: {e}", lean.display()))?;
+            let out = String::from_utf8_lossy(&o.stdout);
+            let n = live().len();
+            if !o.status.success() || !out.contains("42") {
+                result = Err(format!(
+                    "session server cap: run {pass} of environment {i}: {}\n{out}{}",
+                    o.status,
+                    String::from_utf8_lossy(&o.stderr)
+                ));
+                break 'runs;
+            }
+            if n != expect(pass, i) {
+                result = Err(format!(
+                    "session server cap: {n} servers live after run {pass} of {} environments",
+                    i + 1
+                ));
+                break 'runs;
+            }
         }
     }
     shut_down(&servers);
     let _ = std::fs::remove_dir_all(&runtime);
     result?;
-    println!("ok: runs of 10 environments kept 2 session servers live, every run answered");
+    println!(
+        "ok: first runs of 10 environments started no session server, second runs kept 2 live, every run answered"
+    );
     Ok(())
 }
 
@@ -208,9 +218,9 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
 }
 
 /// spec 044 FR23, spec 017 FR54: a file whose imports a package pack holds runs as a session of
-/// the session server, twice: the second run reads the parts the server built for the first one
-/// (kept for the process's later imports) and answers the same. In a runtime directory of its
-/// own, whose servers are asked to end afterwards.
+/// the session server, twice (after a first run, which runs by itself): the third run reads the
+/// parts the server built for the second one (kept for the process's later imports) and answers
+/// the same. In a runtime directory of its own, whose servers are asked to end afterwards.
 #[cfg(target_os = "linux")]
 fn served_package_imports(lean: &Path, dir: &Path) -> Result<(), String> {
     let runtime = std::env::temp_dir().join(format!("slean-ssp-{}", std::process::id()));
@@ -225,7 +235,7 @@ fn served_package_imports(lean: &Path, dir: &Path) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     let log = dir.join("session-server.log");
     let mut result = Ok(());
-    for run in 0..2 {
+    for run in 0..3 {
         let o = Command::new(lean)
             .arg("Ahead.lean")
             .current_dir(&user)
@@ -287,18 +297,25 @@ fn session_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> 
     std::fs::write(work.join("S.lean"), format!("{theorems}#eval 20 + 22\n"))
         .map_err(|e| e.to_string())?;
     let log = dir.join("par-kernel.log");
-    let o = Command::new(lean)
-        .arg("S.lean")
-        .current_dir(&work)
-        .env("XDG_RUNTIME_DIR", &runtime)
-        .env(
-            "SLEAN_LOG",
-            format!("session-server,par-kernel={}", log.display()),
-        )
-        .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
-        .env_remove("SLEAN_TUNE")
-        .output()
-        .map_err(|e| format!("{}: {e}", lean.display()));
+    let run = || {
+        Command::new(lean)
+            .arg("S.lean")
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env(
+                "SLEAN_LOG",
+                format!("session-server,par-kernel={}", log.display()),
+            )
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))
+    };
+    // the environment's first run runs by itself; the second starts its server
+    let o = run().and_then(|_| {
+        let _ = std::fs::remove_file(&log);
+        run()
+    });
     shut_down(&runtime.join("slean"));
     let _ = std::fs::remove_dir_all(&runtime);
     let o = o?;

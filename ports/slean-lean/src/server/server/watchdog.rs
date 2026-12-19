@@ -4645,11 +4645,17 @@ fn start_session_server(worker_path: &str) -> Option<String> {
         .stderr(std::process::Stdio::inherit())
         .spawn()
         .ok()?;
+    // `bound` once its socket is, then `ready` once it is set up
+    let mut out = std::io::BufReader::new(child.stdout.take()?);
     let mut line = String::new();
-    std::io::BufReader::new(child.stdout.take()?)
-        .read_line(&mut line)
-        .ok()?;
-    (line.trim() == "ready").then(|| sock.to_string_lossy().into_owned())
+    while out.read_line(&mut line).ok()? > 0 {
+        match line.trim() {
+            "ready" => return Some(sock.to_string_lossy().into_owned()),
+            "bound" => line.clear(),
+            _ => return None,
+        }
+    }
+    None
 }
 
 /// No session server off Linux: workers are spawned as before.

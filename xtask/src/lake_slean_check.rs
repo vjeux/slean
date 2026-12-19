@@ -5692,16 +5692,29 @@ pub fn run(args: &Args) -> Result<(), String> {
             built.code, built.out, built.err
         ));
     } else {
+        // the environment's first run runs by itself (and notes the environment), the second
+        // starts its server
+        let first = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
         let served = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
         let alone = run_in(&ss, &lake, &["env", "lean", "B.lean"], &off)?;
-        if served.code != 0
+        if first.code != 0
+            || served.code != 0
             || alone.code != 0
+            || first.out != alone.out
             || served.out != alone.out
             || !served.out.contains('2')
         {
             ss_wrong.push(format!(
-                "served: exit {}\n{}{}\nby itself: exit {}\n{}{}",
-                served.code, served.out, served.err, alone.code, alone.out, alone.err
+                "first: exit {}\n{}{}\nserved: exit {}\n{}{}\nby itself: exit {}\n{}{}",
+                first.code,
+                first.out,
+                first.err,
+                served.code,
+                served.out,
+                served.err,
+                alone.code,
+                alone.out,
+                alone.err
             ));
         }
         // The server the run started is still there for the next run (a platform without Unix
