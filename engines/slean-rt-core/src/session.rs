@@ -308,9 +308,11 @@ impl Session {
         Ok(())
     }
 
-    /// Flushes the C streams under the session's standard streams ([`Session::capture`]).
+    /// Flushes the C streams under the session's standard output and error ([`Session::capture`]).
+    /// Not its input's: a thread reading it holds that stream's lock until its read returns (spec
+    /// 044 FR10: an exit from a task flushed it, and waited for the worker's next message).
     pub fn flush_streams(&self) {
-        for f in &self.files {
+        for f in &self.files[1..] {
             let f = f.load(Ordering::Acquire);
             if f != 0 {
                 // SAFETY: a C stream the session's handle object keeps open while the session
@@ -335,6 +337,21 @@ impl Session {
                     // which the stream keeps writing to.
                     unsafe { libc::dup2(null.as_raw_fd(), libc::fileno(f as *mut libc::FILE)) };
                 }
+            }
+        }
+    }
+
+    /// spec 044 FR10: a read of the session's captured standard input ends at once, as the
+    /// process's exit ends it: a socket's reading side is shut (a pipe or a file is left as it is:
+    /// `shutdown` refuses it).
+    fn end_input(&self) {
+        #[cfg(unix)]
+        {
+            let f = self.files[0].load(Ordering::Acquire);
+            if f != 0 {
+                // SAFETY: a C stream the session's handle object keeps open while the session
+                // lives; shutting its socket's reading side changes no descriptor.
+                unsafe { libc::shutdown(libc::fileno(f as *mut libc::FILE), libc::SHUT_RD) };
             }
         }
     }
@@ -512,7 +529,9 @@ pub(crate) fn is_bound() -> bool {
 /// (that is not its process's own command, [`Session::set_pass_through_exit`]): the session ends
 /// as a process would, without unwinding (Rust's unwinding stops at the Lean ABI's `extern "C"`
 /// frames, and aborted the process): its first exit code recorded, its output flushed and from
-/// then on dropped (a process prints nothing after its exit), its tasks canceled. The caller
+/// then on dropped (a process prints nothing after its exit), a read of its input ended (a
+/// language server's worker exits from a task, its main thread waiting for its next message), its
+/// tasks canceled. The caller
 /// returns an IO error, which ends the run's Lean code as it propagates; what runs the session
 /// reports the recorded code (`Session::exit_code`). `false`, nothing done, without such a session.
 pub fn end_by_exit(code: i32) -> bool {
@@ -525,8 +544,14 @@ pub fn end_by_exit(code: i32) -> bool {
     lock(&s.exit).get_or_insert(code);
     s.flush_streams();
     s.drop_output();
+    s.end_input();
     s.interrupt();
     true
+}
+
+/// spec 044 FR10: whether the session bound to this thread ended by an exit ([`end_by_exit`]).
+pub(crate) fn exited() -> bool {
+    current().is_some_and(|s| s.exit_code().is_some())
 }
 
 /// spec 044 FR4: the sessions of the tasks created while one was bound, by the task's address, in

@@ -253,7 +253,11 @@ unsafe fn run_shell_main(argc: c_int, argv: *mut *mut c_char, shell_opts: lean_o
             rc
         } else {
             let msg = io_error_message(r);
-            crate::object::raw_stderr(format!("{msg}\n").as_bytes());
+            // spec 044 FR10: the error an exit ends a session's run with is no message (a process
+            // prints nothing after its exit)
+            if !crate::session::exited() {
+                crate::object::raw_stderr(format!("{msg}\n").as_bytes());
+            }
             1
         }
     }

@@ -347,6 +347,31 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
         }
         Ok(format!("peak RSS {mib} MiB (at most {max_rss_mib})"))
     });
+    // spec 044 FR10: a new import makes the worker exit from a task, its main thread waiting for
+    // the next message; the language server starts another for the new header. Red first: "timed
+    // out" (the worker's session went on waiting for its input), or the session server aborted
+    // ("panic in a function that cannot unwind": the exit unwound through `extern "C"`).
+    step(
+        &mut steps,
+        "lsp: a header change restarts the worker",
+        || {
+            let version = EDITS.len() as u64 + 2;
+            let text = format!("import Init.Data.List.Basic\n{FILE}");
+            lsp.notify(
+                "textDocument/didChange",
+                json!({
+                    "textDocument": {"uri": uri, "version": version},
+                    "contentChanges": [{"text": text}],
+                }),
+            )?;
+            let d = wait_version(&mut lsp, &uri, version, timeout, &mut diags)?;
+            let (errors, warnings, infos, _) = severities(&d);
+            if errors != 0 || warnings != 0 || infos != 1 {
+                return Err(format!("unexpected diagnostics: {d}"));
+            }
+            Ok("the new header's diagnostics".into())
+        },
+    );
     step(&mut steps, "lsp: didClose", || {
         lsp.notify(
             "textDocument/didClose",
