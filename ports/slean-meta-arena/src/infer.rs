@@ -214,20 +214,17 @@ impl Ibrr<'_> {
     }
 }
 
-/// `getLevel type`: the universe of `type`'s sort.
+/// `getLevel type`: the universe of `type`'s sort (`Lean/Meta/InferType.lean`).
 pub(crate) fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
     let tt = infer(chk, ty)?;
     let tt = chk.whnf(tt)?;
     match chk.st.expr_view(tt) {
         ExprView::Sort(l) => Ok(l),
-        ExprView::MVar(_) => {
+        ExprView::MVar(_) if crate::is_assignable(chk, tt) => {
             let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
             let sort_u = chk.st.mk_sort(u);
-            if crate::defeq::is_def_eq(chk, tt, sort_u)? {
-                Ok(u)
-            } else {
-                decline("getLevel: type expected")
-            }
+            chk.ctx.mctx_mut().assign(tt, sort_u);
+            Ok(u)
         }
         _ => decline("getLevel: type expected"),
     }

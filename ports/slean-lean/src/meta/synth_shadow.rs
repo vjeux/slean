@@ -58,6 +58,7 @@ pub(crate) struct SynthState {
     env: lean_types::lean::environment::LeanEnvironment,
     erased: Obj,
     exporting: bool,
+    globals: DiscrTree<lean_types::lean::meta::instances::InstanceEntry>,
     tree: Option<InstTree>,
     steps: u64,
     /// The heartbeat count when the search started, and `synthInstance.maxHeartbeats` (times
@@ -504,7 +505,14 @@ impl SynthHost for MetaCtx {
         key: Option<ExprId>,
     ) -> slean_kernel::R<Vec<InstanceEntry>> {
         let Some(mut tree) = state(chk).tree.take() else {
-            return slean_meta_arena::decline("getInstances: the instance index is in use");
+            // Nested resolution triggered during `get_unify` (e.g. smart unfolding's `synthPending`
+            // on a match inside a type argument): run against a fresh `InstTree` handle over the
+            // same global discrimination tree without aliasing the outer lookup's memo.
+            let globals = state(chk).globals.clone();
+            let mut tmp = InstTree::new(&globals, SynthMemo::default());
+            return slean_meta_arena::discr::with_fresh_caches(|| {
+                slean_meta_arena::discr::get_unify(chk, &mut tmp, ty)
+            });
         };
         let r = if let Some(k) = key
             && unify_holds(chk, &mut tree.memo, k)
@@ -857,16 +865,13 @@ pub(crate) fn native_main(
     // Meta's resolution cache as the question finds it, for its nested queries.
     // The shadow's native search sees Meta's cache as Lean's search found it (`pre`).
     let mut lean_tiers = LeanTiers::of(m, lean_key.clone());
-    // Meta's inference caches likewise ([`meta_tiers::MetaTiers`]): the search's telescopes take
-    // names where they miss, and what they file goes there with the answer.
-    ctx.meta_tiers = Some(match pre {
-        Some((transient, env, meta)) => {
-            lean_tiers.transient = transient;
-            lean_tiers.env = env;
-            meta
-        }
-        None => meta_tiers::MetaTiers::of(m),
-    });
+    // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
+    // caches to reproduce exact `Core.ngen` counts).
+    if let Some((transient, env, _meta)) = pre {
+        lean_tiers.transient = transient;
+        lean_tiers.env = env;
+    }
+    ctx.meta_tiers = None;
     let local_insts: Vec<(Name, Expr)> = m
         .local_instances()
         .iter()
@@ -880,6 +885,7 @@ pub(crate) fn native_main(
         env: env.clone(),
         erased,
         exporting,
+        globals: globals.clone(),
         tree: None,
         steps: 0,
         heartbeats_start: slean_leanobj::abi::heartbeats(),
@@ -1039,6 +1045,9 @@ pub(crate) fn native_main(
                     std::mem::take(&mut dec.eassigned),
                     std::mem::take(&mut dec.lassigned),
                 );
+                for (m, da) in std::mem::take(&mut dec.delayed_assigns) {
+                    chk.ctx.arena.add_delayed(m, da);
+                }
                 chk.ctx.mvar_ids = ids;
                 // The context new metavariables of `isDefEqBinding`'s and the hints' telescopes extend.
                 chk.ctx.arena.base_lctx = scope.clone();
@@ -1708,6 +1717,7 @@ pub(super) fn with_base_synth<R>(
         env,
         erased,
         exporting,
+        globals: globals.clone(),
         tree: Some(InstTree::new(&globals, memo)),
         steps: 0,
         heartbeats_start: slean_leanobj::abi::heartbeats(),
@@ -1936,6 +1946,7 @@ fn resolution_in<T>(
             env,
             erased,
             exporting,
+            globals: globals.clone(),
             tree: Some(InstTree::new(&globals, memo)),
             steps: 0,
             heartbeats_start: slean_leanobj::abi::heartbeats(),

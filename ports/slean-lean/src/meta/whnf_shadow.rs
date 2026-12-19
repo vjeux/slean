@@ -3117,7 +3117,9 @@ pub(crate) fn run_arena_elab(
     let ngen = current_ngen(m);
 
     meta_tiers::MetaTiers::drop_kept();
-    ctx.meta_tiers = Some(meta_tiers::MetaTiers::question(m));
+    // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
+    // caches to reproduce exact `Core.ngen` increments).
+    ctx.meta_tiers = None;
     ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
         mctx: mctx.clone(),
         opts: synth_shadow::synth_options(&m.inner().options()),
@@ -4201,9 +4203,10 @@ fn shadow_at(
     // The context after the call: what Meta assigned.
     let after = m.mctx();
     let mctx = mctx.unwrap_or_else(|| after.clone());
-    // Meta's own caches, which decide the names the engine's telescopes take.
+    // Meta's own caches, which decide the names the engine's telescopes take (only needed under
+    // `SLEAN_DEBUG=defeq-shadow-names`; spec 001 DEC-9 drops exact `ngen` parity on promoted runs).
     meta_tiers::MetaTiers::drop_kept();
-    ctx.meta_tiers = Some(meta_tiers::MetaTiers::question(m));
+    ctx.meta_tiers = defeq_names_enabled().then(|| meta_tiers::MetaTiers::question(m));
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
     ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
         mctx: mctx.clone(),
