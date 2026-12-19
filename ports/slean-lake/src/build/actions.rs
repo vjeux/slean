@@ -417,6 +417,11 @@ pub fn compile_lean_module(
         match art(1) {
             Some(o) if crate::build::native_slean::enabled() => {
                 for f in crate::build::native_slean::olean_files(&o) {
+                    // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60)
+                    // is cleared there.
+                    if slean_pack::lake_traces::clear(&f) {
+                        continue;
+                    }
                     crate::plan::obs::mutate("remove", std::path::Path::new(&f));
                     let _ = std::fs::remove_file(f);
                 }
@@ -446,9 +451,8 @@ pub fn compile_lean_module(
         // build with the same imports is there.
         // Built before: its build trace is there (Lake rewrites it once this build succeeds).
         let rebuilt = art(1).is_some_and(|o| {
-            std::path::Path::new(&s(&o))
-                .with_extension("trace")
-                .exists()
+            let trace = std::path::Path::new(&s(&o)).with_extension("trace");
+            slean_pack::lake_traces::get(&trace).is_some() || trace.exists()
         });
         // Lake's arguments for `lean` (`moreLeanArgs`, a lint's options): what the snapshot's run
         // saw too.
@@ -743,7 +747,12 @@ fn incr_snapshot_dir(
     }
     for (module, arts) in imports {
         let trace = std::path::Path::new(first_path(arts)?).with_extension("trace");
-        let t: serde_json::Value = serde_json::from_slice(&std::fs::read(trace).ok()?).ok()?;
+        // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
+        let bytes = match slean_pack::lake_traces::get(&trace) {
+            Some(r) => r.data,
+            None => std::fs::read(trace).ok()?,
+        };
+        let t: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
         fp.feed(module.as_bytes());
         fp.feed(t.get("depHash")?.to_string().as_bytes());
         fp.feed(t.get("outputs")?.to_string().as_bytes());

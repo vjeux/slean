@@ -5,7 +5,7 @@
 //!
 //! The modules and their command lines come from the project's build traces: Lake logs each
 //! module's `lean` command line (`.> ENV=… lean <file> -o … --setup … --json`) in the module's
-//! `.trace` file. Every module's imports are built already, so any order is a valid one. Each
+//! trace (its `.trace` file, or the record its pack holds: spec 031 FR117). Every module's imports are built already, so any order is a valid one. Each
 //! run writes its artifacts (`-o`, `-i`, `-c`) under a directory of its own, with `SLEAN_OLEAN=1`
 //! (a `.slean` file is not reproducible from one fresh run to the next) and an empty cache
 //! directory of its own (the proof-term cache a run fills changes what a later one writes).
@@ -70,14 +70,23 @@ fn compiles(project: &Path) -> Result<Vec<Compile>, String> {
             libs.push(e.path().join(".lake/build/lib/lean"));
         }
     }
-    let mut traces = Vec::new();
+    let mut texts = std::collections::BTreeMap::new();
     for lib in &libs {
+        let mut traces = Vec::new();
         collect_traces(lib, &mut traces);
+        for t in traces {
+            let text = std::fs::read_to_string(&t).map_err(|e| format!("{}: {e}", t.display()))?;
+            texts.insert(t, text);
+        }
+        // spec 031 FR117: a native build keeps its modules' traces in their packs.
+        for (t, r) in slean_pack::lake_traces::records_under(lib) {
+            if t.extension().is_some_and(|x| x == "trace") {
+                texts.insert(t, String::from_utf8_lossy(&r.data).into_owned());
+            }
+        }
     }
-    traces.sort();
     let mut out = Vec::new();
-    for t in traces {
-        let text = std::fs::read_to_string(&t).map_err(|e| format!("{}: {e}", t.display()))?;
+    for text in texts.into_values() {
         let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
             continue;
         };

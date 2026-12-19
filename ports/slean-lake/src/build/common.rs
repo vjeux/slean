@@ -567,7 +567,14 @@ pub fn parse(contents: LString) -> Except<LString, Obj> {
 #[lean_obj::lean_export("Lake.readTraceFile", world, boxed)]
 pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
     let mut log = Log::of(log);
-    let r = match crate::util::io::read_file(&p) {
+    // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
+    let kept = slean_pack::lake_traces::get(std::path::Path::new(p.to_string().as_str()))
+        .map(|r| String::from_utf8_lossy(&r.data).into_owned());
+    let read = match kept {
+        Some(text) => Ok(LString::new(&text)),
+        None => crate::util::io::read_file(&p),
+    };
+    let r = match read {
         Ok(contents) => match parse_metadata(contents) {
             Ok(data) => Ok(Obj::new_ctor(2, [data], 0).finish()),
             Err(e) => {
@@ -591,8 +598,15 @@ pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
 /// `Lake.BuildMetadata.writeFile path data`: the metadata's JSON, pretty-printed.
 #[lean_obj::lean_export("Lake.BuildMetadata.writeFile", io, boxed)]
 pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
-    create_parent_dirs(p.clone())?;
     let text = pretty(&metadata_to_json(data));
+    // spec 031 FR117: a module whose own pack holds its records (spec 017 FR60) writes them there.
+    if slean_pack::lake_traces::put(
+        std::path::Path::new(p.to_string().as_str()),
+        text.as_bytes(),
+    ) {
+        return Ok(());
+    }
+    create_parent_dirs(p.clone())?;
     slean_init::system::init::system::io::write_file(&p, &LString::new(&text)).map(|_| ())
 }
 
@@ -640,6 +654,12 @@ fn hash_file(file: &FilePath) -> FilePath {
 /// length holds no hash (`ofHex?` takes 16 hex digits only); a short first read is read on.
 pub(crate) fn load_hash_file(hash_file: &str) -> std::option::Option<u64> {
     use std::io::Read;
+    // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
+    if let Some(r) = slean_pack::lake_traces::get(std::path::Path::new(hash_file)) {
+        return (r.data.len() == 16)
+            .then(|| trace::of_hex_opt(&r.data))
+            .flatten();
+    }
     let mut f = crate::plan::obs::open(hash_file).ok()?;
     let mut buf = [0u8; 17];
     let mut n = 0;
@@ -667,8 +687,16 @@ pub(crate) fn load_hash_file(hash_file: &str) -> std::option::Option<u64> {
 #[lean_obj::lean_export("Lake.writeFileHash", io, boxed)]
 pub fn write_file_hash(file: FilePath, hash: u64) -> Result<(), IoError> {
     let hf = hash_file(&file);
+    let text = trace::to_string_port(hash);
+    // spec 031 FR117: a module whose own pack holds its records (spec 017 FR60) writes them there.
+    if slean_pack::lake_traces::put(
+        std::path::Path::new(hf.to_string().as_str()),
+        text.as_str().as_bytes(),
+    ) {
+        return Ok(());
+    }
     create_parent_dirs(hf.clone())?;
-    slean_init::system::init::system::io::write_file(&hf, &trace::to_string_port(hash)).map(|_| ())
+    slean_init::system::init::system::io::write_file(&hf, &text).map(|_| ())
 }
 
 /// `Lake.cacheFileHash file text`.
@@ -691,7 +719,12 @@ pub fn cache_file_hash_if_exists(file: FilePath, text: bool) -> Result<(), IoErr
 /// `Lake.clearFileHash file`.
 #[lean_obj::lean_export("Lake.clearFileHash", io, boxed)]
 pub fn clear_file_hash(file: FilePath) -> Result<(), IoError> {
-    remove_file_if_exists(&hash_file(&file))
+    let hf = hash_file(&file);
+    // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) clears them there.
+    if slean_pack::lake_traces::clear(std::path::Path::new(hf.to_string().as_str())) {
+        return Ok(());
+    }
+    remove_file_if_exists(&hf)
 }
 
 fn fetch_hash_in(m: &mut JobM<'_>, file: &FilePath, text: bool) -> Result<u64, Failed> {
@@ -700,13 +733,8 @@ fn fetch_hash_in(m: &mut JobM<'_>, file: &FilePath, text: bool) -> Result<u64, F
     {
         return Ok(h);
     }
-    let hf = hash_file(file);
     let hash = m.log.io(trace::compute_file_hash(file, text))?;
-    m.log.io(create_parent_dirs(hf.clone()))?;
-    m.log.io(slean_init::system::init::system::io::write_file(
-        &hf,
-        &trace::to_string_port(hash),
-    ))?;
+    m.log.io(write_file_hash(file.clone(), hash))?;
     Ok(hash)
 }
 

@@ -1577,9 +1577,10 @@ pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
     }
 }
 
-/// spec 040 FR53 (spec 017 FR45, DEC-6): the items of Lean's tests that assert `.olean` files by
-/// name (they `test -f`, `rm` or `cp` `M.olean`, grep `olean.private` in setup files, check
-/// Lake's `.olean`-named cache entries, or link a program reading `.olean` files at run time):
+/// spec 040 FR53 (spec 017 FR45, DEC-6, DEC-10): the items of Lean's tests that assert `.olean`
+/// files, or a module's `.trace`, by name (they `test -f`, `rm` or `cp` `M.olean`, grep
+/// `olean.private` in setup files, check Lake's `.olean`-named cache entries, read or rewrite
+/// `M.trace`, or link a program reading `.olean` files at run time):
 /// slean's side writes `.olean` files for them (`SLEAN_OLEAN=1`), whatever the mode (perf-daemon,
 /// Dec 13).
 const OLEAN_ITEMS: &[&str] = &[
@@ -1601,6 +1602,10 @@ const OLEAN_ITEMS: &[&str] = &[
     // Importers' IR lists name `P.ir` and `Dep.ir` files, which a native build keeps in `.slean`
     // files (its postponed modules' IR, `leanir`'s files, has `xtask lake-slean-check` step 11).
     "tests/lake/tests/moduleCodegen",
+    // They read, rewrite or remove a module's `.trace` file, which a native build keeps in the
+    // module's `.slean` (spec 017 DEC-10, spec 031 FR117; `xtask lake-slean-check` steps 3 and 10).
+    "tests/lake/tests/query",
+    "tests/lake/tests/trace",
 ];
 
 fn script_key(

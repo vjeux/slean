@@ -287,15 +287,31 @@ fn files_with(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Each module's trace (its `.trace` file under `dir`, by path relative to `dir`): its depHash and
-/// the part hashes of its outputs descriptor.
-fn traces(dir: &Path) -> Result<Vec<(String, String)>, String> {
+/// Each module's trace under `dir` (a `.trace` file in a `lib/lean`, or a record a pack holds,
+/// spec 031 FR117), with its text, by path: not the native objects' (`build/slean/*.o.trace`,
+/// which the background `--aot-update` writes once the build has ended).
+fn trace_texts(dir: &Path) -> Result<std::collections::BTreeMap<PathBuf, String>, String> {
     let mut files = Vec::new();
     files_with(dir, "trace", &mut files);
-    files.sort();
-    let mut out = Vec::new();
+    files.retain(|f| f.to_string_lossy().contains("/lib/lean/"));
+    let mut out = std::collections::BTreeMap::new();
     for f in files {
         let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+        out.insert(f, text);
+    }
+    for (p, r) in slean_pack::lake_traces::records_under(dir) {
+        if p.extension().is_some_and(|x| x == "trace") {
+            out.insert(p, String::from_utf8_lossy(&r.data).into_owned());
+        }
+    }
+    Ok(out)
+}
+
+/// Each module's trace ([`trace_texts`], by path relative to `dir`): its depHash and the part
+/// hashes of its outputs descriptor.
+fn traces(dir: &Path) -> Result<Vec<(String, String)>, String> {
+    let mut out = Vec::new();
+    for (f, text) in trace_texts(dir)? {
         let v: serde_json::Value =
             serde_json::from_str(&text).map_err(|e| format!("{}: {e}", f.display()))?;
         let o = v.get("outputs").cloned().unwrap_or_default();
@@ -555,22 +571,19 @@ pub fn run(args: &Args) -> Result<(), String> {
     // 10. A trace in Lake's old format (the dependency hash alone, a number) is accepted with
     // `--no-build`: the module's part hashes come from its `.slean` (Lake's tests/lake/tests/trace;
     // decoding them inside a build job had deadlocked).
-    let traces = {
-        let mut v = Vec::new();
-        files_with(&native_ws.join(".lake/build/lib/lean"), "trace", &mut v);
-        v
-    };
-    let numeric = traces.iter().all(|t| {
-        let Ok(text) = std::fs::read_to_string(t) else {
-            return false;
-        };
+    let traces = trace_texts(&native_ws.join(".lake/build/lib/lean"))?;
+    let numeric = traces.iter().all(|(t, text)| {
         let hash = text
             .split("\"depHash\":")
             .nth(1)
             .and_then(|r| r.trim_start().strip_prefix('"'))
             .and_then(|r| r.split('"').next())
             .and_then(|h| u64::from_str_radix(h, 16).ok());
-        hash.is_some_and(|h| std::fs::write(t, format!("{h}\n")).is_ok())
+        // spec 031 FR117: a record its module's pack holds is rewritten there.
+        hash.is_some_and(|h| {
+            let text = format!("{h}\n");
+            slean_pack::lake_traces::put(t, text.as_bytes()) || std::fs::write(t, text).is_ok()
+        })
     });
     let t1 = run_in(&native_ws, &lake, &["build", "--no-build"], &native_env)?;
     step(
@@ -4489,12 +4502,15 @@ pub fn run(args: &Args) -> Result<(), String> {
                 })
                 .unwrap_or_default();
             // The module files slean's native build keeps as one `.slean` (spec 017 FR45) and stock
-            // Lake as `.olean` and IR files are left out.
+            // Lake as `.olean` and IR files are left out, and so are Lake's records, which the
+            // `.slean` holds (spec 017 DEC-10, spec 031 FR117).
             names.retain(|n| {
                 !(n.contains(".olean")
                     || n.contains(".slean")
                     || n.ends_with(".ir")
-                    || n.contains(".ir."))
+                    || n.contains(".ir.")
+                    || n.ends_with(".trace")
+                    || n.ends_with(".hash"))
             });
             names.sort();
             out.push(format!("{sub}: {}", names.join(" ")));
@@ -4550,6 +4566,12 @@ pub fn run(args: &Args) -> Result<(), String> {
     for (label, args, removed) in &lt_steps {
         for d in [&ln, &lo] {
             for r in removed {
+                // A module's `.slean` holds its trace (spec 017 DEC-10): gone, the module is no
+                // longer up to date, as stock Lake's is without its `.trace`. Its other artifacts
+                // gone, it is restored from its archive.
+                if d == &ln && r.ends_with(".slean") {
+                    continue;
+                }
                 let _ = std::fs::remove_file(d.join(".lake/build").join(r));
             }
         }

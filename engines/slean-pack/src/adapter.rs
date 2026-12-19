@@ -706,6 +706,8 @@ pub fn module_pack(
     sections.extend(write::decl_sections(&enc.decls));
     sections.push(parts_section(&enc.parts));
     sections.extend(extra);
+    // spec 017 DEC-10: the slot Lake fills with the module's records, last.
+    sections.push(crate::lake_traces::slot_section());
     let toolchain = enc.parts.first().map_or("", |p| p.lean_version.as_str());
     Ok(write::to_bytes(Profile::Module, toolchain, &sections).0)
 }

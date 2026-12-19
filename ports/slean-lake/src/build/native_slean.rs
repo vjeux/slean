@@ -191,8 +191,13 @@ fn recorded_part_hashes(
     id: impl FnOnce() -> Result<[u8; 16], String>,
     own: bool,
 ) -> Result<Option<HashMap<String, u64>>, String> {
-    let Ok(text) = slean_base::observe::read_to_string(trace_file) else {
-        return Ok(None);
+    // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
+    let text = match slean_pack::lake_traces::get(trace_file) {
+        Some(r) => String::from_utf8_lossy(&r.data).into_owned(),
+        None => match slean_base::observe::read_to_string(trace_file) {
+            Ok(text) => text,
+            Err(_) => return Ok(None),
+        },
     };
     // spec 031 FR85 step 2.1: a trace with no `"s"` anywhere records no content id, and for a
     // module's own `.slean` it is not taken: neither its JSON nor the module's content id is read

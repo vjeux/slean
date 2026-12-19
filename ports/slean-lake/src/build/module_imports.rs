@@ -437,7 +437,12 @@ fn archived_lib_job(
     plugin: bool,
 ) -> Option<Obj> {
     let path = file.to_string().as_str().to_string();
-    let text = crate::plan::obs::read_to_string(format!("{path}.hash")).ok()?;
+    let hash_file = format!("{path}.hash");
+    // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
+    let text = match slean_pack::lake_traces::get(std::path::Path::new(&hash_file)) {
+        Some(r) => String::from_utf8(r.data).ok()?,
+        None => crate::plan::obs::read_to_string(hash_file).ok()?,
+    };
     let hash = u64::from_str_radix(text.trim(), 16).ok()?;
     let trace_file =
         lean_types::init::system::file_path::FilePath::mk(LString::new(&format!("{path}.trace")));
@@ -3122,7 +3127,22 @@ fn unpack_ltar_in(
         "-".into(),
     ];
     let cmd = leantar(jm);
-    run_proc(jm, cmd, args, Some(input))
+    run_proc(jm, cmd, args, Some(input))?;
+    // spec 031 FR117: the trace leantar wrote as a file goes to the restored `.slean`, which holds
+    // the module's records (or holds it already).
+    let trace = std::path::Path::new(&path_s(&md::module_lean_lib_dir(m.clone())))
+        .join(md::module_file_name(&LString::new("trace"), m).as_str());
+    if slean_pack::lake_traces::held(&trace)
+        && let Ok(bytes) = std::fs::read(&trace)
+    {
+        if slean_pack::lake_traces::get(&trace).is_none() {
+            slean_pack::lake_traces::put(&trace, &bytes);
+        } else {
+            crate::plan::obs::mutate("remove", &trace);
+            let _ = std::fs::remove_file(&trace);
+        }
+    }
+    Ok(())
 }
 
 /// `Module.unpackLtar self ltar inputHash`.
@@ -3398,6 +3418,10 @@ fn restore_native_in(
         ))?;
     }
     for f in crate::build::native_slean::olean_files(&olean) {
+        // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60) is cleared there.
+        if slean_pack::lake_traces::clear(&f) {
+            continue;
+        }
         crate::plan::obs::mutate("remove", std::path::Path::new(&f));
         let _ = std::fs::remove_file(f);
     }
@@ -3438,7 +3462,9 @@ fn restore_native_in(
                         )
                     }),
                     // No hash of its own (the module's `.slean`, cached under its `.olean`'s):
-                    // none is left beside it to be read.
+                    // none is left beside it to be read (spec 031 FR117: nor in its pack,
+                    // spec 017 FR60).
+                    _ if slean_pack::lake_traces::clear(&hash_file) => Ok(()),
                     _ => match std::fs::remove_file(&hash_file) {
                         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
                         _ => Ok(()),
@@ -3887,8 +3913,22 @@ fn pack_ltar_in(
             }
         }
     }
+    // spec 031 FR117: leantar reads the module's trace as a file; one its pack holds is written for
+    // it beside the module's files, and removed after.
+    let trace =
+        std::path::Path::new(&path_s(&md::module_lean_lib_dir(m.clone()))).join(fname("trace"));
+    let lent = !trace.exists()
+        && slean_pack::lake_traces::get(&trace).is_some_and(|r| {
+            crate::plan::obs::mutate("write", &trace);
+            std::fs::write(&trace, &r.data).is_ok()
+        });
     let cmd = leantar(jm);
-    run_proc(jm, cmd, args, None)?;
+    let packed = run_proc(jm, cmd, args, None);
+    if lent {
+        crate::plan::obs::mutate("remove", &trace);
+        let _ = std::fs::remove_file(&trace);
+    }
+    packed?;
     let p = field(field(m, 0), 0).clone();
     let ltar_file = md::module_ltar_file(m.clone());
     if crate::build::common::artifact_cache_writable(jm, &p) {

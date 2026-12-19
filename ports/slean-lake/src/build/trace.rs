@@ -248,6 +248,15 @@ pub fn load_q(file: &FilePath) -> Option<Boxed<u64>> {
 /// `Lake.getFileMTime`: the `modified` time of the file's metadata.
 #[lean_obj::lean_export("Lake.getFileMTime", io, boxed)]
 pub fn get_file_m_time(file: &FilePath) -> Result<SystemTime, IoError> {
+    // spec 031 FR117: a record a pack holds (spec 017 FR60) has the time it was written.
+    use lean_types::init::system::file_path::FilePathApi;
+    if let Some(r) = slean_pack::lake_traces::get(std::path::Path::new(file.to_string().as_str())) {
+        use lean_types::init::system::io::SystemTimeApi;
+        return Ok(SystemTime::mk(
+            lean_obj::Int::from_i64(r.mtime.0),
+            r.mtime.1,
+        ));
+    }
     Ok(lean_types::externs::init::system::io::metadata(file)?
         .modified()
         .clone())

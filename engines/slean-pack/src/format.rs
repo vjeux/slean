@@ -101,6 +101,18 @@ pub enum SectionKind {
     /// `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`), taken from the bytes
     /// `lean -o` saved: [`crate::records::part_hashes_record`]'s layout.
     PartHashes = 21,
+    /// spec 017 DEC-10, FR60: Lake's records of the modules the pack holds (their build traces and
+    /// artifacts' hashes: [`crate::lake_traces`]'s layout), always the pack's last section; a module
+    /// pack's is empty as `lean -o` writes it, filled in place when Lake writes them.
+    LakeTraces = 22,
+}
+
+impl SectionKind {
+    /// spec 017 DEC-10 item 4: whether a pack's content id covers sections of this kind: its
+    /// Lean-semantic ones, not Lake's records nor the proofs its elaboration cached.
+    pub fn in_content_id(self) -> bool {
+        !matches!(self, SectionKind::ProofCache | SectionKind::LakeTraces)
+    }
 }
 
 /// A reference held in a value's field: its space in the top byte, its index below.

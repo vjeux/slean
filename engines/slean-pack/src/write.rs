@@ -152,6 +152,9 @@ pub fn content_id_of<'a>(
     hasher.update(&[profile]);
     hasher.update(toolchain);
     for (kind, level, rows, len, hash) in sections {
+        if !kind.in_content_id() {
+            continue;
+        }
         hasher.update(&(kind as u16).to_le_bytes());
         hasher.update(&[level]);
         hasher.update(&rows.to_le_bytes());
