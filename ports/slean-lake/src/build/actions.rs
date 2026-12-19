@@ -41,28 +41,18 @@ fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
     )
 }
 
-/// spec 031 FR66: `lean args` with `env` run by a worker, as `IO.Process.output` reports it; `None`
-/// when the module's `lean` must be spawned: no worker ran it, or its output is not UTF-8 (which
-/// `IO.Process.output` reports as an error, which the spawned `lean` then gives). On Linux no
-/// worker runs it: the spawned `lean` runs forked from the per-user fork server of the build's
-/// environment (spec 042 FR4), which outlives the build, so a later build's modules import what
-/// an earlier build's froze.
+/// spec 031 FR66, spec 044 FR1: `lean args` with `env` run as a session of a worker, as
+/// `IO.Process.output` reports it; `None` when the module's `lean` must be spawned (on Linux, forked
+/// from the per-user fork server of the build's environment, spec 042 FR4): no worker ran it, or its
+/// output is not UTF-8 (which `IO.Process.output` reports as an error, which the spawned `lean` then
+/// gives).
 fn worker_output(
     lean: &str,
     args: &[String],
     env: &[(&str, String)],
-    closure: Option<&std::collections::BTreeSet<String>>,
 ) -> Option<lean_types::init::system::io::Output> {
     use lean_types::init::system::io::OutputApi as _;
-    // spec 044 FR1 (prototype): modules run as sessions of the workers' processes instead
-    let sessions = slean_base::tune::<usize>("lake-worker-sessions").is_some_and(|n| n > 0);
-    if cfg!(target_os = "linux")
-        && std::env::var_os("SLEAN_INTERNAL_NO_FORK_SERVER").is_none()
-        && !sessions
-    {
-        return None;
-    }
-    let ran = crate::build::lake_workers::run(lean, args, env, closure)?;
+    let ran = crate::build::lake_workers::run(lean, args, env)?;
     let stdout = String::from_utf8(ran.stdout).ok()?;
     let stderr = String::from_utf8(ran.stderr).ok()?;
     Some(lean_types::init::system::io::Output::mk(
@@ -452,11 +442,6 @@ pub fn compile_lean_module(
         let json = module_setup_to_json(setup.as_obj().clone());
         let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
         log.io(slean_init::system::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
-        // spec 031 FR66: the package modules it imports (`importArts`), which choose its worker.
-        let closure: Option<std::collections::BTreeSet<String>> =
-            serde_json::from_str::<serde_json::Value>(text.as_str())
-                .ok()
-                .and_then(|v| Some(v.get("importArts")?.as_object()?.keys().cloned().collect()));
         // spec 043 FR8: the module's elaboration snapshot, loaded when one saved after the last
         // build with the same imports is there.
         // Built before: its build trace is there (Lake rewrites it once this build succeeds).
@@ -538,7 +523,7 @@ pub fn compile_lean_module(
                 let worker = if loads {
                     None
                 } else {
-                    worker_output(&s(&lean), &args, &env, closure.as_ref())
+                    worker_output(&s(&lean), &args, &env)
                 };
                 match worker {
                     Some(out) => {

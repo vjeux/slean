@@ -349,10 +349,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The failures `slean check --olean` lists (default 50).",
     ),
     e(
-        "lake-worker-sessions",
-        "`1`: a `lake build` worker runs each module as a session of its own process instead of a forked child (spec 044, prototype).",
-    ),
-    e(
         "lake-worker-rss-mib",
         "The anonymous memory (MiB) past which a `lake build` worker retires after its answer (spec 031 FR66; default 1024, or half the machine's memory shared among the workers when less).",
     ),

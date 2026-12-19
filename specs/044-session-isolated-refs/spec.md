@@ -102,6 +102,14 @@ The first prototype, which ran a worker's modules as sessions one after another 
 
 Each was invisible while every module ran in a child forked from a process that had imported nothing. Then the cone's 2,162 modules built as sessions are byte-identical to fresh processes' (FR15's artifacts), with 298 s of system CPU against 1,085 s. The gates of FR13 to FR15 exist because a list of such state is never known to be complete.
 
+### DEC-6 — Sessions are `lake build`'s only worker mode
+
+vjeux, Dec 18 19:42 PT (relayed by the coordinator): "Please ship the two things with the small leak regressions. Do we really need to hold?", with sessions to be made the default, the switch deleted, once full `oracle lean-tests` and full Mathlib pass in session mode. Both ran on Dec 18 with 8 sessions per worker:
+- Mathlib v4.36.0 built from source: 18,249 jobs, 9,228 sessions, none declined or failed (26 minutes on 48 slots; the memory budget recycled workers 111 times, OQ2).
+- `oracle lean-tests`: 4,552 of 4,563 pass and 7 are declined. The one failure, `tests/pkg/stateful_linter`, was the linter registries' process-wide tags written by sessions running at once (fixed: a session's registries are its own). The three `incr_header_*` timeouts spin in the olean writer outside any session and pass on main elsewhere.
+
+The fork-mode worker (spec 031 FR66's forked children, probes, frozen imports and covering rule) is deleted with the switch. A request a session cannot run (native plugins or dynamic libraries, FR12; another directory; `--no-proof-cache`) is declined, and Lake runs it in a `lean` of its own, forked by spec 042's fork server on Linux. The memory budget stays the guard against OQ2 until what sessions leave behind is freed. Sessions don't load the packages' ahead-of-time native code (spec 015 FR4), for the reason the JIT stays off (OQ1): its `[init]` values and module initialization flags are process-wide globals. A worker that loaded Mathlib's library once its first build had linked it gave later sessions none of Mathlib's attributes or options ("Unknown attribute `[to_dual]`"); `xtask sessions-shuffled` over a tree with its libraries caught it. A package's tactics run interpreted in sessions until OQ1 gives native code per-session slots; the Mathlib build above ran that way, its libraries not yet linked.
+
 ## Open questions
 
 - **OQ1 — Code that reads `[init]` values by address.** Native code (slean's own image, ahead-of-time package libraries, the JIT) reads an `[init]` declaration's value from a C global. FR5 needs a per-session indirection for user modules' slots. The open choices are a session lookup the JIT emits, or making ahead-of-time libraries with such globals subprocess-only.

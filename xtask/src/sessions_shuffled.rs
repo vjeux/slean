@@ -424,15 +424,11 @@ fn sessions_run(
         if pending.is_empty() {
             break;
         }
-        let tune = match env.iter().find(|(k, _)| k == "SLEAN_TUNE") {
-            Some((_, v)) => format!("{v},lake-worker-sessions={}", a.at_once),
-            None => format!("lake-worker-sessions={}", a.at_once),
-        };
         let mut child = Command::new(lean)
             .arg("--lake-worker")
             .arg(a.budget_mib.to_string())
+            .arg(a.at_once.to_string())
             .envs(env.iter().cloned())
-            .env("SLEAN_TUNE", tune)
             .current_dir(&a.project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -558,12 +554,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut diffs: Vec<String> = Vec::new();
         for (i, (f, s)) in fresh.iter().zip(&sess).enumerate() {
             if f != s {
+                // the sessions' output, its start, for the report
+                let first = |b: &[u8]| {
+                    let t = String::from_utf8_lossy(b);
+                    t.chars().take(400).collect::<String>().replace('\n', " | ")
+                };
                 let what = if f.exit != s.exit {
-                    format!("exit {} vs {}", f.exit, s.exit)
+                    format!(
+                        "exit {} vs {}: {}{}",
+                        f.exit,
+                        s.exit,
+                        first(&s.stdout),
+                        first(&s.stderr)
+                    )
                 } else if f.stdout != s.stdout {
-                    "standard output".to_string()
+                    format!("standard output: {}", first(&s.stdout))
                 } else {
-                    "standard error".to_string()
+                    format!("standard error: {}", first(&s.stderr))
                 };
                 diffs.push(format!("{}: {what}", cs[i].args[0]));
             }
