@@ -486,9 +486,6 @@ impl TaskManager {
 
     fn worker_main(&'static self) {
         let _guard = crate::stack_overflow::StackGuard::new();
-        // spec 044 (prototype): the epoch at which this worker started; it retires when idle in a
-        // later one ([`retire_idle_workers`])
-        let retire_epoch = RETIRE_EPOCH.load(Ordering::Acquire);
         let mut lock = Lock::new(&self.mutex);
         let park = std::sync::Arc::new(Park {
             cv: Condvar::new(),
@@ -527,12 +524,6 @@ impl TaskManager {
                 let st = self.st();
                 if st.queues_size == 0 {
                     if self.shutting_down.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    if RETIRE_EPOCH.load(Ordering::Acquire) != retire_epoch {
-                        // retired: its handle goes (a later worker takes its place on demand)
-                        let me = std::thread::current().id();
-                        st.std_workers.retain(|h| h.thread().id() != me);
                         break;
                     }
                     if let Some(after) = collect_in {
@@ -1569,23 +1560,6 @@ static IDLE_HOOKS: std::sync::Mutex<Vec<fn()>> = std::sync::Mutex::new(Vec::new(
 
 /// Registers `f` to run on each task manager worker as it goes idle (see [`IDLE_HOOKS`]); a
 /// function registered twice runs once.
-/// spec 044 (prototype, sessions one at a time): bumped by [`retire_idle_workers`].
-static RETIRE_EPOCH: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
-
-/// spec 044 (prototype, sessions one at a time): every standard worker ends once idle, and later
-/// tasks get new ones: a session's tasks then run on threads that ran no other session's (what a
-/// thread keeps for itself, its caches, is the session's, as a forked child's threads were).
-pub fn retire_idle_workers() {
-    RETIRE_EPOCH.fetch_add(1, Ordering::AcqRel);
-    if let Some(tm) = tm() {
-        let mut lock = Lock::new(&tm.mutex);
-        for p in std::mem::take(&mut tm.locked(&mut lock).idle_stack) {
-            p.woken.store(true, Ordering::Relaxed);
-            p.cv.notify_one();
-        }
-    }
-}
-
 pub fn on_worker_idle(f: fn()) {
     let mut hooks = IDLE_HOOKS.lock().unwrap_or_else(|e| e.into_inner());
     if !hooks.iter().any(|g| std::ptr::fn_addr_eq(*g, f)) {

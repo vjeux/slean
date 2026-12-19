@@ -439,8 +439,6 @@ static SET_UP: AtomicBool = AtomicBool::new(false);
 /// process's exit handlers run as at the end of `lean`). A process not set up yet is set up first;
 /// shells run one at a time (the C library's option parser is the process's).
 pub fn run_shell(args: &[String]) -> i32 {
-    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     if !SET_UP.load(Ordering::SeqCst)
         && let Err(msg) = init_fork_server()
     {
@@ -462,7 +460,7 @@ pub fn run_shell(args: &[String]) -> i32 {
     let mut argv: Vec<*mut c_char> = owned.iter().map(|c| c.as_ptr() as *mut c_char).collect();
     argv.push(std::ptr::null_mut());
     // SAFETY: `argv` holds the NUL-terminated strings of `owned`, alive until `shell` returns;
-    // the process is set up (above), and no other shell parses meanwhile (the lock).
+    // the process is set up (above); `shell` parses its options under a lock of its own.
     unsafe { shell(owned.len() as c_int, argv.as_mut_ptr()) }
 }
 
@@ -487,6 +485,10 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
     // borrowing call.
     unsafe {
         let init_time = INIT_TIME.get().copied().unwrap_or_default();
+        // The C library's option parser is the process's: shells running at once (sessions, spec
+        // 044 FR1) parse one at a time.
+        static PARSING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let parsing = PARSING.lock().unwrap_or_else(|e| e.into_inner());
         let mut shell_opts = lean_shell_options_mk(lean_box(0));
         // the language server or one of its file workers: long-lived (`init::batch_elaboration`)
         let mut server = false;
@@ -576,6 +578,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             win_rest_storage.1.len() as c_int,
             win_rest_storage.1.as_ptr() as *mut *mut c_char,
         );
+        drop(parsing);
         crate::io::lean_io_mark_end_initialization();
         lean_inc(shell_opts);
         let script = lean_shell_options_get_run(shell_opts) != 0;
@@ -614,7 +617,11 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
         };
         #[cfg(windows)]
         drop(win_rest_storage);
-        crate::task::lean_finalize_task_manager();
+        // spec 044 FR1: a session waits for its own tasks (`Session::wait_tasks`); the process's
+        // task manager serves the other sessions
+        if !crate::session::bound() {
+            crate::task::lean_finalize_task_manager();
+        }
         lean_dec(shell_opts);
         shell_rc
     }

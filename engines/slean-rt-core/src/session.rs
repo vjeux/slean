@@ -104,6 +104,9 @@ pub struct Session {
     /// The C streams under the session's standard streams ([`Session::capture`]), flushed by
     /// [`Session::flush_streams`] (0: none).
     files: [AtomicUsize; 3],
+    /// How many of the session's tasks are not resolved yet ([`Session::wait_tasks`]).
+    tasks: Mutex<usize>,
+    tasks_done: std::sync::Condvar,
 }
 
 thread_local! {
@@ -132,7 +135,29 @@ impl Session {
                 AtomicUsize::new(0),
                 AtomicUsize::new(0),
             ],
+            tasks: Mutex::new(0),
+            tasks_done: std::sync::Condvar::new(),
         })
+    }
+
+    /// spec 044 FR1: waits until every task the session created is resolved or freed, as the end
+    /// of a `lean` process waits for its tasks (`lean_finalize_task_manager`), or until `timeout`
+    /// passes; whether they all finished.
+    pub fn wait_tasks(&self, timeout: std::time::Duration) -> bool {
+        let deadline = std::time::Instant::now() + timeout;
+        let mut n = lock(&self.tasks);
+        while *n > 0 {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            n = self
+                .tasks_done
+                .wait_timeout(n, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
+        true
     }
 
     /// The session's number, unique in the process (never 0).
@@ -359,13 +384,29 @@ pub(crate) fn task_created(task: usize) {
 
 #[cold]
 fn task_created_slow(task: usize) {
-    if let Some(s) = current()
-        && lock(&TASKS)
+    if let Some(s) = current() {
+        *lock(&s.tasks) += 1;
+        let old = lock(&TASKS)
             .get_or_insert_with(HashMap::new)
-            .insert(task, s)
-            .is_none()
-    {
-        TASK_COUNT.fetch_add(1, Ordering::Relaxed);
+            .insert(task, s);
+        match old {
+            // the leftover of a task freed without notice at the same address
+            Some(old) => old.task_done(),
+            None => {
+                TASK_COUNT.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    }
+}
+
+impl Session {
+    /// One of the session's tasks is resolved or freed.
+    fn task_done(&self) {
+        let mut n = lock(&self.tasks);
+        *n = n.saturating_sub(1);
+        if *n == 0 {
+            self.tasks_done.notify_all();
+        }
     }
 }
 
@@ -377,7 +418,32 @@ pub(crate) fn task_enter(task: usize) -> Option<Bound> {
         return None;
     }
     let s = lock(&TASKS).as_ref().and_then(|m| m.get(&task).cloned());
+    // spec 044 FR3: a thread that last ran another session's work drops what it keeps for itself
+    // (its caches, keyed by the objects of that session's run) before running this one's
+    if let Some(s) = &s {
+        let last = LAST_SESSION.with(|l| l.replace(s.id));
+        if last != 0 && last != s.id {
+            for f in SWITCH_HOOKS.get().into_iter().flatten() {
+                f();
+            }
+        }
+    }
     Some(Bound::new(s))
+}
+
+thread_local! {
+    /// The session whose work this thread last ran ([`task_enter`]), 0 for none.
+    static LAST_SESSION: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
+}
+
+/// What a thread drops when it starts running another session's work ([`on_session_switch`]).
+static SWITCH_HOOKS: OnceLock<Vec<fn()>> = OnceLock::new();
+
+/// spec 044 FR3: `hooks` run on a thread that starts running a session's task after running
+/// another session's (a task manager's worker): each drops a cache the thread keeps for itself.
+/// Set once, before any session runs.
+pub fn on_session_switch(hooks: Vec<fn()>) {
+    let _ = SWITCH_HOOKS.set(hooks);
 }
 
 /// The task is resolved or freed: it carries its session no more.
@@ -390,12 +456,10 @@ pub(crate) fn task_finished(task: usize) {
 
 #[cold]
 fn task_finished_slow(task: usize) {
-    if lock(&TASKS)
-        .as_mut()
-        .and_then(|m| m.remove(&task))
-        .is_some()
-    {
+    let s = lock(&TASKS).as_mut().and_then(|m| m.remove(&task));
+    if let Some(s) = s {
         TASK_COUNT.fetch_sub(1, Ordering::Relaxed);
+        s.task_done();
     }
 }
 
@@ -414,19 +478,79 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
 
     /// The bound session's value, or the process's.
     pub fn get(&'static self) -> Arc<T> {
-        let key = self as *const Self as usize;
-        match current() {
-            Some(s) => {
-                let v = lock(&s.locals)
-                    .entry(key)
-                    .or_insert_with(|| Arc::new(T::default()) as Arc<dyn Any + Send + Sync>)
-                    .clone();
-                v.downcast::<T>()
-                    .unwrap_or_else(|_| unreachable!("a SessionLocal's value has its type"))
-            }
+        match self.session_value() {
+            Some(v) => v
+                .downcast::<T>()
+                .unwrap_or_else(|_| unreachable!("a SessionLocal's value has its type")),
             None => self.process.get_or_init(|| Arc::new(T::default())).clone(),
         }
     }
+
+    /// `f` on the bound session's value, or on the process's: as [`SessionLocal::get`], without
+    /// taking a reference (the value a thread used last is found without a lock).
+    pub fn with<R>(&'static self, f: impl FnOnce(&T) -> R) -> R {
+        let key = self as *const Self as usize;
+        let Some(sid) = bound_id() else {
+            return f(self.process.get_or_init(|| Arc::new(T::default())));
+        };
+        let hit = LOCALS.with(|l| {
+            l.borrow()
+                .iter()
+                .find(|e| e.0 == key && e.1 == sid)
+                .map(|e| e.2.clone())
+        });
+        let v = match hit {
+            Some(v) => v,
+            None => match self.session_value() {
+                Some(v) => v,
+                None => return f(self.process.get_or_init(|| Arc::new(T::default()))),
+            },
+        };
+        f(v.downcast_ref::<T>()
+            .unwrap_or_else(|| unreachable!("a SessionLocal's value has its type")))
+    }
+
+    /// The bound session's value, made on first use, kept as this thread's last value of `self`.
+    fn session_value(&'static self) -> Option<Arc<dyn Any + Send + Sync>> {
+        let key = self as *const Self as usize;
+        let sid = bound_id()?;
+        let hit = LOCALS.with(|l| {
+            l.borrow()
+                .iter()
+                .find(|e| e.0 == key && e.1 == sid)
+                .map(|e| e.2.clone())
+        });
+        if hit.is_some() {
+            return hit;
+        }
+        let s = current()?;
+        let v = lock(&s.locals)
+            .entry(key)
+            .or_insert_with(|| Arc::new(T::default()) as Arc<dyn Any + Send + Sync>)
+            .clone();
+        LOCALS.with(|l| {
+            let mut l = l.borrow_mut();
+            match l.iter_mut().find(|e| e.0 == key) {
+                Some(e) => *e = (key, sid, v.clone()),
+                None => l.push((key, sid, v.clone())),
+            }
+        });
+        Some(v)
+    }
+}
+
+thread_local! {
+    /// spec 044 FR2: each session-local's value this thread used last (by the session-local's
+    /// address), with the session it is that session's (a session's id is never reused): no lock
+    /// on the way to it again.
+    #[allow(clippy::type_complexity)]
+    static LOCALS: core::cell::RefCell<Vec<(usize, u64, Arc<dyn Any + Send + Sync>)>> =
+        const { core::cell::RefCell::new(Vec::new()) };
+}
+
+/// The id of the session bound to this thread.
+fn bound_id() -> Option<u64> {
+    CURRENT.with(|c| c.borrow().as_ref().map(|s| s.id))
 }
 
 impl<T: Default + Send + Sync + 'static> Default for SessionLocal<T> {
@@ -455,6 +579,13 @@ mod tests {
         assert_eq!(COUNT.get().load(Ordering::Relaxed), 1);
         assert_eq!(a.run(|| COUNT.get().load(Ordering::Relaxed)), Ok(20));
         assert_eq!(b.run(|| COUNT.get().load(Ordering::Relaxed)), Ok(100));
+        // the value a thread used last, found again without the session's lock, is still the
+        // bound session's
+        let read = || COUNT.with(|c| c.load(Ordering::Relaxed));
+        assert_eq!(a.run(read), Ok(20));
+        assert_eq!(b.run(read), Ok(100));
+        assert_eq!(a.run(read), Ok(20));
+        assert_eq!(read(), 1);
     }
 
     /// spec 044 FR10: a panic in a session ends its run, with the message, and leaves the thread's
