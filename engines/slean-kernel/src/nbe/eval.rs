@@ -109,12 +109,171 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             args.push(fnode.app_arg());
             f = fnode.app_fn();
         }
+        if let ExprView::Const(c, _) = self.ex(f).view()
+            && let Some(v) = self.cases_jump(c, &args, env, sub)?
+        {
+            return Ok(v);
+        }
         let fv = self.eval(f, env, sub)?;
         let mut vs: Vec<V> = Vec::with_capacity(args.len());
         for &a in args.iter().rev() {
             vs.push(self.eval(a, env, sub)?);
         }
         self.apply_head(fv, &vs)
+    }
+
+    /// spec 014 FR45: `c a₀ …` (`rargs`: the arguments, the last first) for a definition `c` of
+    /// the shape of a `casesOn` ([`super::CasesShape`]) whose major premise evaluates to a
+    /// constructor application, when that constructor's rule selects its minor premise
+    /// ([`Vk::rule_selects`]): that minor premise alone is evaluated, applied to the
+    /// constructor's fields and the arguments past `c`'s lambdas, which is what unfolding `c` and
+    /// the recursor's rule make of the application. A jump table: the `toCtorIdx` of a type of
+    /// 352 constructors evaluated and bound all 352 minor premises at each reduction, twice.
+    /// `None`: `c`'s application is evaluated as any other.
+    fn cases_jump(&mut self, c: NameId, rargs: &[ExprId], env: EnvId, sub: Sub) -> R<Option<V>> {
+        let Some((arity, rec, major_at)) = self.cases_shape(c)? else {
+            return Ok(None);
+        };
+        let n = rargs.len();
+        if n < arity as usize {
+            return Ok(None);
+        }
+        let arg = |i: u32| rargs[n - 1 - i as usize];
+        let major = self.eval(arg(major_at), env, sub)?;
+        let Some((minor_at, params)) = self.cases_minor(c, rec, major) else {
+            return Ok(None);
+        };
+        let minor = self.eval(arg(minor_at), env, sub)?;
+        let mut rest: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+        rest.extend_from_slice(&self.spine_of(major)[params as usize..]);
+        for i in arity..n as u32 {
+            rest.push(self.eval(arg(i), env, sub)?);
+        }
+        Ok(Some(self.apply(minor, &rest)?))
+    }
+
+    /// spec 014 FR45: for a definition `c` of the shape of a `casesOn` ([`super::CasesShape`])
+    /// over the recursor `rec`, and the value `major` of its major premise: the argument of `c`
+    /// that is the minor premise of `major`'s constructor and the number of the constructor's
+    /// parameters (its fields follow them in `major`), when `major` is a constructor application
+    /// of the recursor's type whose rule selects its minor premise ([`Vk::rule_selects`]).
+    pub(super) fn cases_minor(&mut self, c: NameId, rec: NameId, major: V) -> Option<(u32, u32)> {
+        let (ctor, _, k) = self.const_head(major)?;
+        let (Some(ConstantInfo::Ctor(cv)), Some(ConstantInfo::Rec(r))) =
+            (self.decl(ctor), self.decl(rec))
+        else {
+            return None;
+        };
+        if k != cv.num_params + cv.num_fields || self.major_induct(r) != Some(cv.induct) {
+            return None;
+        }
+        let ri = self.rule_index(r, ctor)?;
+        if r.rules[ri].nfields != cv.num_fields || !self.rule_selects(r, ri) {
+            return None;
+        }
+        match self.cases_shapes.get(&c) {
+            Some(Some(s)) => Some((s.minors[ri], cv.num_params)),
+            _ => None,
+        }
+    }
+
+    /// The lambdas, recursor and major premise's argument of a definition of the shape of a
+    /// `casesOn` ([`super::CasesShape`]), found once a session.
+    pub(super) fn cases_shape(&mut self, c: NameId) -> R<Option<(u32, NameId, u32)>> {
+        let s = match self.cases_shapes.get(&c) {
+            Some(s) => s.as_ref(),
+            None => {
+                let s = self.cases_shape_of(c)?;
+                self.cases_shapes.insert(c, s);
+                self.cases_shapes[&c].as_ref()
+            }
+        };
+        Ok(s.map(|s| (s.arity, s.rec, s.major)))
+    }
+
+    /// [`Vk::cases_shape`], read from the definition's value.
+    fn cases_shape_of(&mut self, c: NameId) -> R<Option<super::CasesShape>> {
+        self.ensure_const(c)?;
+        let Some(ConstantInfo::Defn(d)) = self.decl(c) else {
+            return Ok(None);
+        };
+        let mut e = if L::LOADS {
+            self.def_value(c, d.value)?
+        } else {
+            d.value
+        };
+        let mut arity = 0u32;
+        while let ExprView::Lam(_, _, b, _) = self.ex(e).view() {
+            arity += 1;
+            e = b;
+        }
+        let mut args: Vec<ExprId> = Vec::new();
+        while let ExprView::App(f, a) = self.ex(e).view() {
+            args.push(a);
+            e = f;
+        }
+        args.reverse();
+        let ExprView::Const(rec, _) = self.ex(e).view() else {
+            return Ok(None);
+        };
+        self.ensure_const(rec)?;
+        let Some(ConstantInfo::Rec(r)) = self.decl(rec) else {
+            return Ok(None);
+        };
+        let before_minors = (r.num_params + r.num_motives) as usize;
+        let minors_end = before_minors + r.num_minors as usize;
+        if args.len() != minors_end + r.num_indices as usize + 1 {
+            return Ok(None);
+        }
+        // The argument of `c` each of the recursor's arguments is.
+        let mut at: Vec<u32> = Vec::with_capacity(args.len());
+        for &a in &args {
+            match self.ex(a).view() {
+                ExprView::BVar(i) if i < arity => at.push(arity - 1 - i),
+                _ => return Ok(None),
+            }
+        }
+        Ok(Some(super::CasesShape {
+            arity,
+            rec,
+            major: at[args.len() - 1],
+            minors: at[before_minors..minors_end].to_vec(),
+        }))
+    }
+
+    /// Whether rule `ri` of `r` selects its minor premise: its right-hand side is
+    /// `fun params motives minors fields => minor fields`, the minor premise of its constructor
+    /// applied to the constructor's fields in order (no induction hypothesis), once a session.
+    fn rule_selects(&mut self, r: &RecursorVal, ri: usize) -> bool {
+        if let Some(&s) = self.rule_selects.get(&(r.cval.name, ri as u32)) {
+            return s;
+        }
+        let rule = &r.rules[ri];
+        let (nmin, nf) = (r.num_minors, rule.nfields);
+        let binders = r.num_params + r.num_motives + nmin + nf;
+        let mut e = rule.rhs;
+        let mut lams = 0;
+        while lams < binders
+            && let ExprView::Lam(_, _, b, _) = self.ex(e).view()
+        {
+            lams += 1;
+            e = b;
+        }
+        let mut fields: Vec<ExprId> = Vec::new();
+        while let ExprView::App(f, a) = self.ex(e).view() {
+            fields.push(a);
+            e = f;
+        }
+        fields.reverse();
+        let selects = lams == binders
+            && (ri as u32) < nmin
+            && matches!(self.ex(e).view(), ExprView::BVar(i) if i == nf + nmin - 1 - ri as u32)
+            && fields.len() == nf as usize
+            && fields.iter().enumerate().all(
+                |(j, &x)| matches!(self.ex(x).view(), ExprView::BVar(i) if i == nf - 1 - j as u32),
+            );
+        self.rule_selects.insert((r.cval.name, ri as u32), selects);
+        selects
     }
 
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {

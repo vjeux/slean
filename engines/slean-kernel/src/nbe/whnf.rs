@@ -251,6 +251,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             {
                 break t1;
             }
+            if let Some(next) = self.cases_unfold(t1)? {
+                let m = self.memo(next).whnf;
+                if !m.is_none() {
+                    break m;
+                }
+                t = next;
+                chain.push(next);
+                continue;
+            }
             if let Some(next) = self.fire_rule(t1)? {
                 let m = self.memo(next).whnf;
                 if !m.is_none() {
@@ -399,6 +408,36 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // -------------------------------------------------------------------------------------
     // Recursors and quotients
     // -------------------------------------------------------------------------------------
+
+    /// spec 014 FR45: `v`, a wide application of a definition of the shape of a `casesOn`
+    /// ([`super::CasesShape`]) whose major premise reduces to a constructor whose rule selects its
+    /// minor premise ([`Vk::cases_minor`]), reduced to that minor premise applied to the
+    /// constructor's fields and the arguments past the definition's lambdas: the value unfolding
+    /// the definition and the rule's iota reduction make, without binding the arguments to the
+    /// definition's lambdas or making the recursor's application. `None`: `v` unfolds as before.
+    fn cases_unfold(&mut self, v: V) -> R<Option<V>> {
+        let Some((c, _, nargs)) = self.const_head(v) else {
+            return Ok(None);
+        };
+        if nargs <= RECURSOR_SCAN {
+            return Ok(None);
+        }
+        let Some((arity, rec, major_at)) = self.cases_shape(c)? else {
+            return Ok(None);
+        };
+        if nargs < arity {
+            return Ok(None);
+        }
+        let major = self.whnf(self.arg(v, major_at))?;
+        let Some((minor_at, params)) = self.cases_minor(c, rec, major) else {
+            return Ok(None);
+        };
+        let mut rest: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+        rest.extend_from_slice(&self.spine_of(major)[params as usize..]);
+        rest.extend_from_slice(&self.spine_of(v)[arity as usize..]);
+        let minor = self.arg(v, minor_at);
+        Ok(Some(self.apply(minor, &rest)?))
+    }
 
     fn reduce_recursor(&mut self, v: V) -> R<Option<V>> {
         let Some((c, ls, nargs)) = self.const_head(v) else {
@@ -572,7 +611,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The position of `ctor`'s rule among `r`'s: once a session for a recursor of many rules
     /// (a step of a recursion on a type of 350 constructors compared 175 of them on average).
-    fn rule_index(&mut self, r: &RecursorVal, ctor: NameId) -> Option<usize> {
+    pub(super) fn rule_index(&mut self, r: &RecursorVal, ctor: NameId) -> Option<usize> {
         if r.rules.len() <= RECURSOR_SCAN as usize {
             return r.rules.iter().position(|x| x.ctor == ctor);
         }

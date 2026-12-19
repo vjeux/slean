@@ -426,6 +426,22 @@ const ENV_RUN: usize = 8;
 /// ([`Vk::major_induct`], [`Vk::rule_index`]).
 const RECURSOR_SCAN: u32 = 16;
 
+/// spec 014 FR45: a definition whose value is `fun x₀ … xₙ₋₁ => R a₀ … aₘ₋₁`, a recursor `R`
+/// applied to exactly its parameters, motives, minor premises, indices and major premise, each
+/// one of the lambdas' variables: what Lean makes the `casesOn` of a type whose constructors take
+/// no fields (an enumeration's), found by the definition's value, never by its name.
+#[derive(Clone, Debug)]
+pub(crate) struct CasesShape {
+    /// The definition's lambdas.
+    arity: u32,
+    /// The recursor.
+    rec: NameId,
+    /// The argument of the definition that is the major premise.
+    major: u32,
+    /// The argument of the definition that is each minor premise, in the recursor's order.
+    minors: Vec<u32>,
+}
+
 /// The hash a value is indexed by: an application's spine hash (kept in its `d`), or its
 /// fields' hash.
 #[inline(always)]
@@ -654,6 +670,10 @@ pub(crate) struct Vk<
     /// The position of a constructor's rule among those of a recursor of more than
     /// [`RECURSOR_SCAN`] rules ([`Vk::rule_index`]).
     rec_rules: FxHashMap<(NameId, NameId), Option<u32>>,
+    /// The definitions of a wide application's head that have the shape of a `casesOn`, by name
+    /// ([`Vk::cases_jump`]), and whether a recursor's rule selects its minor premise.
+    cases_shapes: FxHashMap<NameId, Option<CasesShape>>,
+    rule_selects: FxHashMap<(NameId, u32), bool>,
     /// Rules derived for hot definitions ([`derive`]).
     derived: derive::Derived,
     sub_level: FxHashMap<(u32, LevelId), LevelId>,
@@ -1032,6 +1052,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
             rec_majors: FxHashMap::default(),
+            cases_shapes: FxHashMap::default(),
+            rule_selects: FxHashMap::default(),
             rec_rules: FxHashMap::default(),
             derived: Default::default(),
             sub_level: FxHashMap::default(),
@@ -1204,6 +1226,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.rules.clear();
         self.rec_majors.clear();
         self.rec_rules.clear();
+        self.cases_shapes.clear();
+        self.rule_selects.clear();
         self.derived.clear();
         if !keep_levels {
             self.sub_level.clear();
@@ -1280,6 +1304,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.rules, entries);
         map(&mut self.rec_majors, entries);
         map(&mut self.rec_rules, entries);
+        map(&mut self.cases_shapes, entries);
+        map(&mut self.rule_selects, entries);
         map(&mut self.loaded, entries);
         map(&mut self.support_local, entries);
         map(&mut self.wide_index, entries);
@@ -1382,7 +1408,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + map(&self.delta)
             + map(&self.rules)
             + map(&self.rec_majors)
-            + map(&self.rec_rules);
+            + map(&self.rec_rules)
+            + map(&self.cases_shapes)
+            + map(&self.rule_selects);
         [values, envs, overlay, caches]
     }
 
@@ -1442,7 +1470,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("const-type", map(&self.const_ty)),
             ("delta", map(&self.delta)),
             ("rules", map(&self.rules)),
-            ("recursors", map(&self.rec_majors) + map(&self.rec_rules)),
+            (
+                "recursors",
+                map(&self.rec_majors)
+                    + map(&self.rec_rules)
+                    + map(&self.cases_shapes)
+                    + map(&self.rule_selects),
+            ),
         ];
         all.sort_by_key(|&(_, b)| std::cmp::Reverse(b));
         all[..3]
