@@ -1024,6 +1024,25 @@ fn elab_term_inner<C: ArenaCtx>(
                     (le, re)
                 }
             };
+            // Match `Lean.Elab.Term.Op.elabOp` (`extra.rs`): when the two operands do not share a
+            // common type (e.g. `dir / "idx"` with `FilePath` and `String`, where `Div FilePath`
+            // and `Coe String FilePath` coerce `"idx"` to `FilePath` before `HDiv FilePath String`),
+            // or when `concrete_et` differs from the operands' type (e.g. `(a + b : Int)` over
+            // `Nat` operands), decline so `extra.rs` runs `findMaxType` + `applyCoe` identically.
+            let lt = infer::infer_type(chk, lhs_e)?;
+            let rt = infer::infer_type(chk, rhs_e)?;
+            let cp_op = chk.ctx.mctx().checkpoint();
+            if !matches!(defeq::is_def_eq(chk, lt, rt), Ok(true)) {
+                chk.ctx.mctx_mut().rollback(cp_op);
+                return decline("binop: heterogeneous operand types");
+            }
+            if let Some(et) = concrete_et {
+                let cp_et = chk.ctx.mctx().checkpoint();
+                if !matches!(defeq::is_def_eq(chk, lt, et), Ok(true)) {
+                    chk.ctx.mctx_mut().rollback(cp_et);
+                    return decline("binop: expected type differs from operand type");
+                }
+            }
             elab_app_pre_elab_args(chk, es, f_expr, &[lhs_e, rhs_e], expected_ty, *info_idx)
         }
         ElabTerm::BinRel {
@@ -3146,6 +3165,39 @@ mod tests {
             };
             let out = elab_term(chk, &term, None, false).expect("char literal elaborates");
             assert_eq!(out.expr, chk.st.mk_app(char_c, lit));
+        });
+    }
+
+    /// spec 027 FR28: `ElabTerm::BinOp` declines cleanly when its two concrete operands have
+    /// distinct types (so `extra.rs::elab_op` runs `findMaxType` + `Coe` identically to Lean, e.g.
+    /// `dir / "idx"` coercing `String` to `System.FilePath`).
+    #[test]
+    fn arena_elab_binop_declines_on_heterogeneous_operand_types() {
+        with_test_checker(|chk| {
+            let t_nm = chk.st.mk_name_from_dotted("t");
+            let u_nm = chk.st.mk_name_from_dotted("u");
+            let g_nm = chk.st.mk_name_from_dotted("g");
+            let binop = ElabTerm::BinOp {
+                f: Box::new(ElabTerm::Const {
+                    name: g_nm,
+                    levels: None,
+                    info_idx: NO_INFO,
+                }),
+                lhs: Box::new(ElabTerm::Const {
+                    name: t_nm,
+                    levels: None,
+                    info_idx: NO_INFO,
+                }),
+                rhs: Box::new(ElabTerm::Const {
+                    name: u_nm,
+                    levels: None,
+                    info_idx: NO_INFO,
+                }),
+                info_idx: NO_INFO,
+            };
+            let before = chk.ctx.mctx().created_mark();
+            assert!(elab_term(chk, &binop, None, false).is_err());
+            assert_eq!(chk.ctx.mctx().created_mark(), before);
         });
     }
 

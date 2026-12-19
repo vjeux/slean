@@ -516,6 +516,11 @@ struct LowerCtx {
     save_rec_app_syntax: bool,
     heed_elab_as_elim: bool,
     section_fvars_empty: bool,
+    /// `m.state().pending_m_vars()` is empty at entry: forms whose Lean elaborator drains the
+    /// global `syntheticMVars` queue (`binop%`/`binrel%`/`unop%` via `Op.toTree` and `let`/`have`
+    /// via `withSynthesize`) decline when pending synthetic mvars exist so postponed elaborations
+    /// resume at the exact same macro scope as Lean.
+    synthetic_mvars_empty: bool,
     fvar_objs: Vec<Expr>,
     info_stxs: Vec<Syntax>,
     /// Each macro expansion's syntax before and after, and the binder of the term in scope there
@@ -887,6 +892,10 @@ pub(crate) fn lower_term(
         m.get_info_state().enabled()
     };
     let section_fvars_empty = m.ctx().section_f_vars().as_obj().unbox() == Some(1);
+    let synthetic_mvars_empty = {
+        use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
+        m.with_state(|s| s.pending_m_vars().iter().next().is_none())
+    };
     let mut lctx = LowerCtx {
         env,
         info_enabled,
@@ -894,6 +903,7 @@ pub(crate) fn lower_term(
         save_rec_app_syntax: m.ctx().save_rec_app_syntax(),
         heed_elab_as_elim: m.ctx().heed_elab_as_elim(),
         section_fvars_empty,
+        synthetic_mvars_empty,
         fvar_objs: Vec::new(),
         info_stxs: Vec::new(),
         macro_infos: Vec::new(),
@@ -1352,6 +1362,9 @@ fn lower_syntax_expanded(
     }
 
     if cur_kind == *KIND_BINOP.get() {
+        if !ctx.synthetic_mvars_empty {
+            return Ok(None);
+        }
         let fn_stx = arg_at(&cur_stx, 1);
         let lhs_stx = arg_at(&cur_stx, 2);
         let rhs_stx = arg_at(&cur_stx, 3);
@@ -1375,6 +1388,9 @@ fn lower_syntax_expanded(
     }
 
     if cur_kind == *KIND_BINREL.get() {
+        if !ctx.synthetic_mvars_empty {
+            return Ok(None);
+        }
         let fn_stx = arg_at(&cur_stx, 1);
         let lhs_stx = arg_at(&cur_stx, 2);
         let rhs_stx = arg_at(&cur_stx, 3);
@@ -1398,6 +1414,9 @@ fn lower_syntax_expanded(
     }
 
     if cur_kind == *KIND_UNOP.get() {
+        if !ctx.synthetic_mvars_empty {
+            return Ok(None);
+        }
         let fn_stx = arg_at(&cur_stx, 1);
         let arg_stx = arg_at(&cur_stx, 2);
         let fn_kind = get_kind(fn_stx.clone());
@@ -1544,10 +1563,12 @@ fn lower_syntax_expanded(
         }
         let e_stx = arg_at(&cur_stx, 1);
         let ty_stx = arg_at(&ty_opt, 0);
-        let Some(term) = lower_syntax(m, ctx, &e_stx, None, depth + 1, true)? else {
+        // Match `elabTypeAscription`: elaborate the type annotation before the term so macro
+        // scopes mint in the exact same order as Lean.
+        let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
             return Ok(None);
         };
-        let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
+        let Some(term) = lower_syntax(m, ctx, &e_stx, None, depth + 1, true)? else {
             return Ok(None);
         };
         let info_idx = ctx.info_slot(&cur_stx);
@@ -1770,6 +1791,9 @@ fn lower_syntax_expanded(
     }
 
     if binders::is_let(&cur_kind) {
+        if !ctx.synthetic_mvars_empty {
+            return Ok(None);
+        }
         return binders::lower_let(m, ctx, &cur_stx, depth);
     }
 
