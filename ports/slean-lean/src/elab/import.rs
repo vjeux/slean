@@ -178,10 +178,9 @@ fn import_modules_kept_core(
             for p in plugins.iter() {
                 crate::env::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
             }
-            // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`, or, for
-            // the module a stubbed pinned base was made for, from where that base's walk ended
-            // (spec 044 FR26: its statements begin with the base's, the stubbed module and those
-            // after it read now)
+            // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`, or from
+            // where a base's walk ended when the statements begin with its header's (spec 044
+            // FR26: the modules after the base's, and a stubbed base's stubbed module, read now)
             let start = in_session
                 .then(|| crate::env::session_base::start_for(&imports, level))
                 .flatten();
@@ -209,22 +208,20 @@ fn import_modules_kept_core(
             let (mut st, mut s) = walk(start.as_ref())?;
             if let Some(start) = &start {
                 match start.holds(&s, &arts) {
-                    Ok(()) => slean_base::logln!(
-                        "env-loader",
-                        "read from pinned base {}'s walk",
-                        start.modules
-                    ),
+                    Ok(()) => {
+                        slean_base::logln!("env-loader", "read from base {}'s walk", start.modules)
+                    }
                     Err(why) => {
                         slean_base::logln!(
                             "env-loader",
-                            "pinned base {}'s walk does not start this import ({why})",
+                            "base {}'s walk does not start this import ({why})",
                             start.modules
                         );
                         (st, s) = walk(None)?;
                     }
                 }
             }
-            // spec 044 FR26: a prepare request's walk, where the module it is for begins
+            // spec 044 FR26: where the walk ended, for the base this import may make
             crate::env::session_base::note_start(&s, &imports, level, &arts);
             let t_read = t0.elapsed();
             let modules = {
