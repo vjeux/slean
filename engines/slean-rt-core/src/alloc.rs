@@ -1158,6 +1158,20 @@ pub fn collect() -> bool {
     unsafe { sweep_heap(heap, Purge::Old) }
 }
 
+/// spec 010 FR18: [`collect`], every free page's and empty segment's memory given back now, not
+/// only what stayed free past the purge delay: `task::collect_all`'s, between a long-lived
+/// process's requests (a language server's file worker between document versions), where what
+/// was just freed is not about to be used again. With the delay, a file worker kept 46 MiB of
+/// free pages resident across 16 edits of a Mathlib file (frontend's `heap_stats` census).
+pub fn collect_all_free() -> bool {
+    let heap = TLS.with(|t| t.heap.get());
+    if heap == empty_heap() {
+        return false;
+    }
+    // SAFETY: I3: the calling thread's own live heap.
+    unsafe { sweep_heap(heap, Purge::All) }
+}
+
 /// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
 /// `malloc_trim(0)`, which returns every arena's free pages, those between live blocks included.
 /// This allocator holds Lean's small objects; Rust's own allocations (vectors, strings, maps) and
