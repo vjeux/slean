@@ -1700,10 +1700,9 @@ pub trait ArenaCtx: ReduceCtx {
     /// visits, allocating per node, which the engine's walk does not allocate for.
     fn charge_heartbeats(&self, n: u64);
 
-    /// spec 001 FR5: `checkSystem` at an `isExprDefEqAux` step: charges the step and the terms the
-    /// question made since the last one, and declines past the elaboration's `maxHeartbeats` (Meta
-    /// then answers, and meets the limit with Lean's own message), so that a runaway comparison
-    /// stops where Lean's does.
+    /// spec 001 FR5: `checkSystem` at an `isExprDefEqAux` step: charges the step and declines past
+    /// the elaboration's `maxHeartbeats` (Meta then answers, and meets the limit with Lean's own
+    /// message), so that a runaway comparison stops as Lean's does.
     fn check_heartbeats(chk: &mut Checker<'_, Self>) -> R<()>;
 
     /// Notes a read Lean records as a dependency of a type class resolution's cache entry

@@ -3,7 +3,8 @@ open Lean Meta
 
 /-! spec 001 FR5: a comparison the native engine answers stops at the elaboration's
 `maxHeartbeats` as Meta's does: past the limit, `isDefEq` fails with Lean's deterministic timeout
-(here the limit, 2000 heartbeats since the command started, is past before the comparison begins).
+(here the limit, one heartbeat from the start of the process, is past before the comparison
+begins).
 The engine checked no limit: it answered `f (10 + 0 + 0 + 0) =?= 0` (`true`) where Lean times
 out, and a comparison that runs away (a type class search nested in each of its unfoldings) ran
 on for minutes where Lean stopped in seconds. -/
@@ -19,7 +20,7 @@ def big (n : Nat) : Expr :=
 
 def attempt (n : Nat) : MetaM String :=
   tryCatchRuntimeEx
-    (withTheReader Core.Context (fun c => { c with maxHeartbeats := 2000 }) do
+    (withTheReader Core.Context (fun c => { c with initHeartbeats := 0, maxHeartbeats := 1 }) do
       let b ← withTransparency .all <| isDefEq (big n) (mkNatLit 0)
       pure s!"answered {b}")
     (fun _ => pure "timeout")

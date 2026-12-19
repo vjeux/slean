@@ -365,11 +365,9 @@ fn report(s: &Stats) {
 /// The Meta context the checker reduces under: the free variables of the shadowed term (foreign
 /// to the checker, [`FOREIGN_FVAR`]) with their declarations, and Meta's `zeta` switches.
 struct MetaCtx {
-    /// The heartbeat count past which the question declines: the elaboration's
-    /// `initHeartbeats + maxHeartbeats` (`None`: no limit), and the overlay's terms at the last
-    /// check ([`ArenaCtx::check_heartbeats`]).
+    /// The heartbeat count past which the question declines ([`ArenaCtx::check_heartbeats`]): the
+    /// elaboration's `initHeartbeats + maxHeartbeats` (`None`: no limit).
     heartbeat_limit: Option<u64>,
-    heartbeat_terms: Cell<Option<usize>>,
     fvars: Vec<Option<LocalDecl>>,
     /// The variables among them whose declarations the question registered ([`Dec::collect`]):
     /// a declaration decoded for an earlier question may mention metavariables this one did
@@ -784,13 +782,9 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn check_heartbeats(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
-        let terms = chk.st.num_local_exprs();
-        let last = chk
-            .ctx
-            .heartbeat_terms
-            .replace(Some(terms))
-            .unwrap_or(terms);
-        lean_obj::charge(1 + synth_shadow::HEARTBEATS_PER_TERM * terms.saturating_sub(last) as u64);
+        // One per step, not per term the step made: what the overlay already holds from earlier
+        // questions on the thread (which the scheduling decides) would decide the count.
+        lean_obj::charge(1);
         if chk.ctx.past_heartbeat_limit() {
             return slean_meta_arena::decline("isDefEq: maxHeartbeats");
         }
@@ -4053,7 +4047,6 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
     };
     MetaCtx {
         heartbeat_limit,
-        heartbeat_terms: Cell::new(None),
         fvars: Vec::new(),
         collected_fvars: FxHashSet::default(),
         delayed_mvars: FxHashSet::default(),
