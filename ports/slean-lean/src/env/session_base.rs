@@ -159,7 +159,9 @@ pub fn facts(
     };
     // The constant maps and the header hold no cell: an environment a state captured shares them
     // with this one, and is not walked through them again (most of the walk's objects otherwise).
-    let mut seen: HashSet<usize> = HashSet::new();
+    let mut seen: rustc_hash::FxHashSet<usize> =
+        rustc_hash::FxHashSet::with_capacity_and_hasher(1 << 20, Default::default());
+    let debug_paths = slean_base::debug("base-paths");
     for kenv in [env.base().private(), env.base().public()] {
         seen.insert(kenv.constants().as_obj().addr());
         seen.insert(kenv.const2_mod_idx().as_obj().addr());
@@ -189,51 +191,14 @@ pub fn facts(
             );
             continue;
         }
-        let mut todo = vec![(state.clone(), String::new())];
-        let mut mutable = None;
-        while let Some((o, path)) = todo.pop() {
-            if o.tag().is_none() || mapped(o.addr()) || !seen.insert(o.addr()) {
-                continue;
-            }
-            let at = |kind: String, i: usize| format!("{path}/{kind}.{i}");
-            match node(&o) {
-                Node::Ctor { tag, fields, .. } => todo.extend(
-                    fields
-                        .iter()
-                        .enumerate()
-                        .map(|(i, f)| (f.clone(), at(format!("c{tag}"), i))),
-                ),
-                Node::Array(fields) => todo.extend(
-                    fields
-                        .iter()
-                        .enumerate()
-                        .map(|(i, f)| (f.clone(), at("a".into(), i))),
-                ),
-                Node::Closure { fun, fixed, .. } => todo.extend(
-                    fixed
-                        .iter()
-                        .enumerate()
-                        .map(|(i, f)| (f.clone(), at(format!("f{fun:#x}"), i))),
-                ),
-                Node::Thunk(Some(v)) => todo.push((v.clone(), at("t".into(), 0))),
-                Node::Ref(_) if lean_obj::graph::is_global_cell(&o) => {}
-                Node::Ref(_) if slot_cells.contains(&o.addr()) => {}
-                Node::Ref(_) => {
-                    slean_base::logln!("env-loader", "base: slot {idx}: a local cell at {path}");
-                    mutable = Some("a reference cell")
-                }
-                Node::Opaque(t) if t == slean_rt::lean::LeanTask as u8 => {
-                    match lean_obj::LTask::<Obj>::cast_ref(&o).try_get() {
-                        Some(v) => todo.push((v.clone(), at("task".into(), 0))),
-                        None => mutable = Some("an unfinished task"),
-                    }
-                }
-                Node::Opaque(t) if t == slean_rt::lean::LeanPromise as u8 => {
-                    mutable = Some("a promise")
-                }
-                _ => {}
-            }
-        }
+        // The walk borrows what it reads: no reference count moves and no path is built (with
+        // them, a Mathlib-sized base's walk took most of a second); `SLEAN_DEBUG=base-paths`
+        // walks with the paths, for the log.
+        let mutable = if debug_paths {
+            mutable_with_paths(idx, state, &mapped, &mut seen, &slot_cells)
+        } else {
+            mutable_in(state, &mapped, &mut seen, &slot_cells)
+        };
         if let Some(what) = mutable {
             let name = names.get(idx).cloned().unwrap_or_else(|| format!("#{idx}"));
             if persistent.contains(&idx) {
@@ -247,6 +212,101 @@ pub fn facts(
         }
     }
     Ok(Facts { refresh })
+}
+
+/// What [`facts`]'s walk of one slot's state finds that no other session may share: a reference
+/// cell a session made (neither a global cell nor a slot's own), an unfinished task or a promise;
+/// the last one found. Scalars, objects in mapped regions and objects `seen` already are not
+/// walked. It borrows what it reads: no reference count moves.
+fn mutable_in<'a>(
+    root: &'a Obj,
+    mapped: &dyn Fn(usize) -> bool,
+    seen: &mut rustc_hash::FxHashSet<usize>,
+    slot_cells: &HashSet<usize>,
+) -> Option<&'static str> {
+    let mut mutable = None;
+    let mut todo: Vec<&'a Obj> = vec![root];
+    while let Some(o) = todo.pop() {
+        if o.tag().is_none() || mapped(o.addr()) || !seen.insert(o.addr()) {
+            continue;
+        }
+        match node(o) {
+            Node::Ctor { fields, .. } => todo.extend(fields),
+            Node::Array(fields) => todo.extend(fields),
+            Node::Closure { fixed, .. } => todo.extend(fixed),
+            Node::Thunk(Some(v)) => todo.push(v),
+            Node::Ref(_) if lean_obj::graph::is_global_cell(o) => {}
+            Node::Ref(_) if slot_cells.contains(&o.addr()) => {}
+            Node::Ref(_) => mutable = Some("a reference cell"),
+            Node::Opaque(t) if t == slean_rt::lean::LeanTask as u8 => {
+                match lean_obj::LTask::<Obj>::cast_ref(o).try_get() {
+                    Some(v) => todo.push(v),
+                    None => mutable = Some("an unfinished task"),
+                }
+            }
+            Node::Opaque(t) if t == slean_rt::lean::LeanPromise as u8 => {
+                mutable = Some("a promise")
+            }
+            _ => {}
+        }
+    }
+    mutable
+}
+
+/// [`mutable_in`], logging the path to each local cell it finds (`SLEAN_DEBUG=base-paths`).
+fn mutable_with_paths(
+    idx: usize,
+    state: &Obj,
+    mapped: &dyn Fn(usize) -> bool,
+    seen: &mut rustc_hash::FxHashSet<usize>,
+    slot_cells: &HashSet<usize>,
+) -> Option<&'static str> {
+    let mut todo = vec![(state, String::new())];
+    let mut mutable = None;
+    while let Some((o, path)) = todo.pop() {
+        if o.tag().is_none() || mapped(o.addr()) || !seen.insert(o.addr()) {
+            continue;
+        }
+        let at = |kind: String, i: usize| format!("{path}/{kind}.{i}");
+        match node(o) {
+            Node::Ctor { tag, fields, .. } => todo.extend(
+                fields
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| (f, at(format!("c{tag}"), i))),
+            ),
+            Node::Array(fields) => todo.extend(
+                fields
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| (f, at("a".into(), i))),
+            ),
+            Node::Closure { fun, fixed, .. } => todo.extend(
+                fixed
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| (f, at(format!("f{fun:#x}"), i))),
+            ),
+            Node::Thunk(Some(v)) => todo.push((v, at("t".into(), 0))),
+            Node::Ref(_) if lean_obj::graph::is_global_cell(o) => {}
+            Node::Ref(_) if slot_cells.contains(&o.addr()) => {}
+            Node::Ref(_) => {
+                slean_base::logln!("env-loader", "base: slot {idx}: a local cell at {path}");
+                mutable = Some("a reference cell")
+            }
+            Node::Opaque(t) if t == slean_rt::lean::LeanTask as u8 => {
+                match lean_obj::LTask::<Obj>::cast_ref(o).try_get() {
+                    Some(v) => todo.push((v, at("task".into(), 0))),
+                    None => mutable = Some("an unfinished task"),
+                }
+            }
+            Node::Opaque(t) if t == slean_rt::lean::LeanPromise as u8 => {
+                mutable = Some("a promise")
+            }
+            _ => {}
+        }
+    }
+    mutable
 }
 
 /// FR17: offers `env`, the import `key` the bound session just made, as a base for the later
@@ -399,6 +459,7 @@ pub fn take(
     let Ok(refresh) = walked(key, &env, &refresh) else {
         return Ok(None);
     };
+    let t0 = std::time::Instant::now();
     // `withImporting`: options and extensions register only while importing.
     let act = lean_obj::closure::Closure::from_fn_with(
         vec![env.clone().into_obj(), opts.clone().into_obj()],
@@ -423,8 +484,9 @@ pub fn take(
     let env = refreshed(env, &refresh)?;
     slean_base::logln!(
         "env-loader",
-        "base taken {}",
-        header(&env).module_names().len()
+        "base taken {} (initializers and slots {} ms)",
+        header(&env).module_names().len(),
+        t0.elapsed().as_millis()
     );
     Ok(Some(crate::elab::import::fresh_realizations(env)))
 }
@@ -522,7 +584,13 @@ pub fn run_base_initializers(
     if walked(p.key, &p.env, &p.lazy).is_err() {
         return Ok(false);
     }
+    let t0 = std::time::Instant::now();
     crate::compiler_ir::compiler::init_attr::run_init_attrs(p.env.clone(), opts.clone())?;
+    slean_base::logln!(
+        "env-loader",
+        "base initializers {} ms",
+        t0.elapsed().as_millis()
+    );
     if registry() != p.registry {
         slean_base::logln!(
             "env-loader",

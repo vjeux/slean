@@ -1701,9 +1701,11 @@ fn finalize_import_v436(
 /// made of the import of `s`'s first modules, with nothing added since: `base`'s modules are a
 /// prefix of `s`'s, in its order, so every module keeps its index and the result is the one a cold
 /// `finalizeImport` of `s` makes. `base`'s constant maps are extended with the other modules'
-/// constants (each map's bucket array copied once, every entry of `base`'s shared); the extensions
-/// are finalized over all of `s`'s modules' entries, the initializers of `base`'s modules having run
-/// already (`interpretedModInits`). `None` when `base` cannot be extended so ([`plan_extend`]).
+/// constants (each map's bucket array copied once, every entry of `base`'s shared), or built as the
+/// cold import builds them when a map of all of `s`'s constants takes more buckets than `base`'s;
+/// the extensions are finalized over all of `s`'s modules' entries, the initializers of `base`'s
+/// modules having run already (`interpretedModInits`). `None` when `base` cannot be extended so
+/// ([`plan_extend`]).
 #[allow(clippy::too_many_arguments)]
 pub fn extend_import(
     base: &LeanEnvironment,
@@ -1717,7 +1719,7 @@ pub fn extend_import(
     is_module: bool,
     load_ir_sig: bool,
 ) -> Result<Option<LeanEnvironment>, IoError> {
-    match plan_extend(base, s, is_module, load_ir_sig)? {
+    match plan_extend(base, s, is_module, load_ir_sig, leak_env)? {
         Some(plan) => extend_planned(
             plan,
             imports,
@@ -1755,11 +1757,18 @@ pub fn plan_extend(
     s: &ImportState,
     is_module: bool,
     load_ir_sig: bool,
+    leak_env: bool,
 ) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
     let parts = import_parts(s, is_module, load_ir_sig)?;
-    let Some(maps) = extended_const_maps(base, &parts, is_module) else {
-        return Ok(None);
+    let maps = match extended_const_maps(base, &parts, is_module) {
+        Some(Extended::Maps(maps)) => maps,
+        // a constant two modules define is the cold import's to report
+        Some(Extended::Rebuild) => match cold_const_maps(s, &parts, leak_env) {
+            Ok(maps) => maps,
+            Err(_) => return Ok(declined(format_args!("a constant defined twice"))),
+        },
+        None => return Ok(None),
     };
     use lean_types::lean::environment::{
         EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
@@ -1966,14 +1975,16 @@ fn cold_const_maps(
     Ok((const2_mod_idx, private_map, public_map))
 }
 
-/// spec 011 FR31: `base`'s constant maps with the constants of `parts`' modules past `base`'s; `None`
-/// when `base`'s modules are not the first of `parts`', it holds local constants, or a constant of a
-/// later module is in it already (see [`extend_import`]).
+/// spec 011 FR31: `base`'s constant maps with the constants of `parts`' modules past `base`'s
+/// ([`Extended::Maps`]), or [`Extended::Rebuild`] when a map of all the import's constants takes more
+/// buckets than `base`'s: the cold import's maps are then built instead, the rest of the import
+/// still extended from `base`; `None` when `base`'s modules are not the first of `parts`', it holds
+/// local constants, or a constant of a later module is in it already (see [`extend_import`]).
 fn extended_const_maps(
     base: &LeanEnvironment,
     parts: &ImportParts,
     is_module: bool,
-) -> Option<ConstMaps> {
+) -> Option<Extended> {
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::{
@@ -2058,7 +2069,16 @@ fn extended_const_maps(
         || !same(const2mod.as_obj(), num_private + num_extra)
         || (is_module && !same(public_map.as_obj(), num_public))
     {
-        return declined(format_args!("bucket counts"));
+        // A map of the whole import has more buckets than the base's (a base made for a smaller
+        // import, its maps sized for it): inserting into the base's would lay entries out in
+        // other buckets than the cold import's, so its maps are built as the cold import builds
+        // them, the rest still extended (1,085 of 1,155 extensions on the Mathlib.Order cone
+        // were declined for this, each importing cold)
+        slean_base::logln!(
+            "env-loader",
+            "extend: the constant maps are built for {num_private} constants"
+        );
+        return Some(Extended::Rebuild);
     }
     for (j, (d, ir)) in parts
         .module_data
@@ -2094,7 +2114,15 @@ fn extended_const_maps(
             }
         }
     }
-    Some((const2mod, private_map, public_map))
+    Some(Extended::Maps((const2mod, private_map, public_map)))
+}
+
+/// What [`extended_const_maps`] makes of a base's constant maps.
+enum Extended {
+    /// The base's maps with the other modules' constants.
+    Maps(ConstMaps),
+    /// The maps to build as the cold import builds them ([`cold_const_maps`]).
+    Rebuild,
 }
 
 /// The rest of `finalizeImport`, from the import's parts and constant maps: the extensions' initial
