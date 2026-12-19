@@ -595,6 +595,15 @@ pub fn run_init_attr_for_mod(
 ) -> Result<(), IoError> {
     // spec 011 FR30: the extensions its initializers register are the module's
     let module = m.to_import().module().clone();
+    // spec 044 FR18: a module whose initializers this process found to do nothing is only recorded
+    let init_runtime = runs_runtime_inits(opts, &m);
+    let idle = idle_key(&env, mod_idx, init_runtime);
+    if let Some(key) = idle
+        && IDLE.read().unwrap_or_else(|e| e.into_inner()).is_idle(key)
+    {
+        note_module_inits(&module, init_runtime);
+        return Ok(());
+    }
     // spec 011 FR32: a module whose initializers write a reference cell they did not create, outside
     // the registries slean scopes, left process-wide state behind (the covering rule's record)
     exempt_scoped_registries();
@@ -606,7 +615,130 @@ pub fn run_init_attr_for_mod(
     if wrote {
         note_initialized(dotted(&module));
     }
-    r
+    if let (Ok(Ran::Nothing), Some(key)) = (&r, idle) {
+        IDLE.write().unwrap_or_else(|e| e.into_inner()).note(key);
+    }
+    r.map(|_| ())
+}
+
+/// What [`run_init_attr_for_mod_inits`] found to run for a module: nothing (no native module
+/// initializer, no `[init]` entries), or something.
+enum Ran {
+    Nothing,
+    Something,
+}
+
+/// Whether a module's runtime initializers run in this import (`Elab.inServer`, or a module not
+/// imported for its runtime only).
+fn runs_runtime_inits(
+    opts: &lean_types::lean::data::options::Options,
+    m: &lean_types::lean::environment::EffectiveImport,
+) -> bool {
+    in_server(opts) || m.ir_phases() != IRPhases::Runtime
+}
+
+/// `Elab.inServer` in `opts`.
+fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
+    crate::data::data::options::get_bool_q(
+        opts,
+        &crate::core::rt::names::name(&["Elab", "inServer"]),
+    )
+    .unwrap_or(false)
+}
+
+/// spec 044 FR18: the modules whose initializers this process found to do nothing: no native
+/// module initializer for the phases it runs and no `[init]` or `[builtin_init]` entries in its
+/// data, by the address of its module data (a mapped region's, kept for the process), whether its
+/// runtime initializers run and whether the importer is a module; cleared once a library was
+/// loaded or a module initializer registered (`slean_base::natives`), or regions were unmapped
+/// (`Environment.freeRegions`: another module's data can then be mapped at the same address). A
+/// session taking a base runs its modules' initializers again (FR18): 2,681 of a 2,802-module
+/// Mathlib base's modules have none, and asking each for its native initializer (its symbol
+/// name mangled and looked up) and its entries took 9.6 of the 28 ms.
+#[derive(Default)]
+struct Idle {
+    generation: (u64, u64),
+    modules: std::collections::HashSet<(usize, bool, bool)>,
+}
+
+impl Idle {
+    /// What the facts kept hold for: the libraries and initializers loaded, the regions mapped.
+    fn now() -> (u64, u64) {
+        (
+            slean_base::natives::initializers_generation(),
+            slean_rt::containers::regions::generation(),
+        )
+    }
+
+    fn is_idle(&self, key: (usize, bool, bool)) -> bool {
+        self.generation == Idle::now() && self.modules.contains(&key)
+    }
+
+    fn note(&mut self, key: (usize, bool, bool)) {
+        let generation = Idle::now();
+        if self.generation != generation {
+            self.modules.clear();
+            self.generation = generation;
+        }
+        self.modules.insert(key);
+    }
+}
+
+static IDLE: std::sync::LazyLock<std::sync::RwLock<Idle>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// The [`Idle`] key of the module at `mod_idx` of `env`'s header; `None` when its data is not
+/// persistent (a module data object that can be freed, whose address another may take).
+fn idle_key(
+    env: &LeanEnvironment,
+    mod_idx: &Nat,
+    init_runtime: bool,
+) -> Option<(usize, bool, bool)> {
+    idle_key_in(
+        &crate::env::environment::header(env),
+        mod_idx.to_u64()? as usize,
+        init_runtime,
+    )
+}
+
+/// [`idle_key`] of the module at `i` of `header`.
+fn idle_key_in(
+    header: &lean_types::lean::environment::EnvironmentHeader,
+    i: usize,
+    init_runtime: bool,
+) -> Option<(usize, bool, bool)> {
+    let data = header.module_data().get(i)?;
+    // (a persistent object: count 0, not a scalar)
+    let o = data.as_obj();
+    (!o.is_scalar() && o.rc() == 0).then(|| (o.addr(), init_runtime, header.is_module()))
+}
+
+/// `[init]` declarations can have global side effects: each run at most once. A module imported
+/// for its runtime only skips its runtime declarations' initializers (whose `.ir` entries such an
+/// import may not even read). A process that imports more than once (spec 031 FR66's
+/// `lean --lake-worker`) can import it so first and at compile time later: that import runs the
+/// initializers the first did not ([`RUNTIME_ONLY`], [`INITS_RUN`]), and none twice. Records the
+/// module's initializers as run; whether its `[init]` declarations are to run now.
+fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
+        .expect("interpretedModInits: an IO.Ref");
+    fn lock(
+        m: &std::sync::Mutex<std::collections::BTreeSet<String>>,
+    ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
+        m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+    // this session's records (spec 044 FR5), or the process's
+    let runtime_only = RUNTIME_ONLY.get();
+    if crate::data::data::name_map::basic::name_set_contains(&inits.get(), module) {
+        init_runtime && lock(&runtime_only).remove(&dotted(module))
+    } else {
+        inits.modify(|s| crate::data::data::name_map::basic::name_set_insert(s, module.clone()));
+        if !init_runtime {
+            lock(&runtime_only).insert(dotted(module));
+        }
+        true
+    }
 }
 
 /// spec 011 FR32: the registries slean scopes per import closure, whose writes leave nothing an
@@ -653,16 +785,10 @@ fn run_init_attr_for_mod_inits(
     opts: &lean_types::lean::data::options::Options,
     m: lean_types::lean::environment::EffectiveImport,
     mod_idx: &Nat,
-) -> Result<(), IoError> {
+) -> Result<Ran, IoError> {
     use lean_types::Prod;
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
-    use lean_types::lean_std::data::tree_set::basic::TreeSet;
-    let in_server = crate::data::data::options::get_bool_q(
-        opts,
-        &crate::core::rt::names::name(&["Elab", "inServer"]),
-    )
-    .unwrap_or(false);
-    let init_runtime = in_server || m.ir_phases() != IRPhases::Runtime;
+    let init_runtime = runs_runtime_inits(opts, &m);
     let module = m.to_import().module().clone();
     let pkg = crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
         &env, mod_idx,
@@ -671,36 +797,21 @@ fn run_init_attr_for_mod_inits(
         let runtime = init_runtime && run_mod_init(module.clone(), &pkg, IRPhases::Runtime)?;
         let comptime = run_mod_init(module.clone(), &pkg, IRPhases::Comptime)?;
         if runtime || comptime {
-            return Ok(());
+            return Ok(Ran::Something);
         }
     } else if run_mod_init(module.clone(), &pkg, IRPhases::All)? {
-        return Ok(());
+        return Ok(Ran::Something);
     }
-    // `[init]` declarations can have global side effects: each run at most once. A module imported
-    // for its runtime only skips its runtime declarations' initializers (whose `.ir` entries such an
-    // import may not even read). A process that imports more than once (spec 031 FR66's
-    // `lean --lake-worker`) can import it so first and at compile time later: that import runs the
-    // initializers the first did not ([`RUNTIME_ONLY`], [`INITS_RUN`]), and none twice.
-    let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
-        .expect("interpretedModInits: an IO.Ref");
-    let key = dotted(&module);
+    if !note_module_inits(&module, init_runtime) {
+        // (its initializers ran before: whether it has any was found then)
+        return Ok(Ran::Something);
+    }
     fn lock(
         m: &std::sync::Mutex<std::collections::BTreeSet<String>>,
     ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
-    // this session's records (spec 044 FR5), or the process's
-    let (runtime_only, inits_run) = (RUNTIME_ONLY.get(), INITS_RUN.get());
-    if crate::data::data::name_map::basic::name_set_contains(&inits.get(), &module) {
-        if !init_runtime || !lock(&runtime_only).remove(&key) {
-            return Ok(());
-        }
-    } else {
-        inits.modify(|s| crate::data::data::name_map::basic::name_set_insert(s, module.clone()));
-        if !init_runtime {
-            lock(&runtime_only).insert(key);
-        }
-    }
+    let inits_run = INITS_RUN.get();
     // `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
     let module_entries = |attr: &ParametricAttribute<Name>| -> Vec<Prod<Name, Name>> {
         let ext = PersistentEnvExtension::<Prod<Name, Name>, Prod<Name, Name>, Obj>::cast_ref(
@@ -764,7 +875,11 @@ fn run_init_attr_for_mod_inits(
             run_init_entry(&env, opts, decl, init_decl)?;
         }
     }
-    Ok(())
+    Ok(if all.is_empty() {
+        Ran::Nothing
+    } else {
+        Ran::Something
+    })
 }
 
 /// spec 011 FR32: the modules whose initializers left process-wide state in this process, by their
@@ -912,9 +1027,29 @@ pub fn run_init_attrs(
             "`enableInitializersExecution` must be run before calling `importModules (loadExts := true)`",
         )));
     }
-    let mods = crate::env::environment::header(&env).modules().clone();
-    for (i, m) in mods.iter().enumerate() {
-        run_init_attr_for_mod(env.clone(), &opts, m.clone(), &Nat::from_u64(i as u64))?;
+    let header = crate::env::environment::header(&env);
+    let mods = header.modules().clone();
+    // spec 044 FR18: the modules whose initializers this process found to do nothing are only
+    // recorded, in one pass under one look at what was found (most of a Mathlib import's)
+    let in_server = in_server(&opts);
+    let mut work = Vec::new();
+    {
+        let idle = IDLE.read().unwrap_or_else(|e| e.into_inner());
+        let generation = Idle::now();
+        for (i, m) in mods.iter().enumerate() {
+            let init_runtime = in_server || m.ir_phases() != IRPhases::Runtime;
+            match idle_key_in(&header, i, init_runtime) {
+                Some(key) if idle.generation == generation && idle.modules.contains(&key) => {
+                    note_module_inits(m.to_import().module(), init_runtime);
+                }
+                _ => work.push(i),
+            }
+        }
+    }
+    for i in work {
+        if let Some(m) = mods.get(i) {
+            run_init_attr_for_mod(env.clone(), &opts, m.clone(), &Nat::from_u64(i as u64))?;
+        }
     }
     Ok(())
 }
