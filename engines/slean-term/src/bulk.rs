@@ -10,35 +10,6 @@ use hashbrown::HashTable;
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-/// How far ahead [`Store::bulk_finish_exprs`] prefetches children.
-const PREFETCH_AHEAD: u32 = 16;
-
-/// Prefetches the expression children of node `id` of the block at `base`.
-///
-/// # Safety
-///
-/// `id` is inside the block.
-#[cfg(target_arch = "x86_64")]
-#[inline(always)]
-unsafe fn prefetch_kids(base: *const ExprNode, id: u32, n: u32) {
-    use std::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
-    // SAFETY: the caller's guarantee; prefetching any address is safe.
-    let r = unsafe { &*base.add(id as usize) };
-    let (k0, k1) = match r.kind {
-        ExprKind::App => (r.a, r.b),
-        ExprKind::Lam | ExprKind::Pi | ExprKind::Let => (r.b, r.c),
-        _ => return,
-    };
-    if k0 < n {
-        // SAFETY: SSE is part of x86_64; prefetching any address is safe.
-        unsafe { _mm_prefetch::<_MM_HINT_T0>(base.wrapping_add(k0 as usize).cast()) };
-    }
-    if k1 < n {
-        // SAFETY: as above.
-        unsafe { _mm_prefetch::<_MM_HINT_T0>(base.wrapping_add(k1 as usize).cast()) };
-    }
-}
-
 /// The store's data with expressions read straight from its contiguous block.
 struct FlatEnv<'a> {
     env: Env<'a, crate::store::Data>,
@@ -470,19 +441,13 @@ impl Store {
         let env = Env(&self.data);
         if let Some((base, _)) = block {
             // One contiguous block (`Store::reserve_exprs`): nodes are read and written
-            // in place, children are read directly, and the children of a node a little
-            // ahead are prefetched (the walk is sequential; its time goes to reading
-            // children far behind). The node read ahead stays below `hi`: nodes from
-            // `hi` on may still be written.
+            // in place, and children are read directly. (Prefetching the children of a node
+            // a little ahead cost 2.3 G instructions on Mathlib's export for no measured
+            // time: the builder keeps up with the parsers.)
             let flat = FlatEnv { env, base };
             let base = base.cast_mut();
             for id in ids {
-                #[cfg(target_arch = "x86_64")]
-                if id + PREFETCH_AHEAD < hi {
-                    // SAFETY: inside the block and below `hi` (published, so no longer
-                    // written); a prefetch never faults.
-                    unsafe { prefetch_kids(base, id + PREFETCH_AHEAD, hi) };
-                }
+                debug_assert!(id < hi, "expression {id} is past the range");
                 // SAFETY: `id < hi`, inside the block. Its writers are done (the Acquire
                 // load of `bulk_build_check`), and until `bulk_index_exprs_and_publish` only
                 // the thread building its range reads and writes it; its children are read
