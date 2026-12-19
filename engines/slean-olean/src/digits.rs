@@ -11,7 +11,7 @@
 pub(crate) fn number<const N: usize>(w: &[u8; N], i: usize) -> Option<(u64, usize)> {
     let (lo, hi) = words(w, i)?;
     // SAFETY: this build targets SSE4.1 (the `cfg` above), so the processor running it has it.
-    let (v, n) = unsafe { number_sse41(lo, hi) };
+    let (v, n) = unsafe { digits16(lo, hi) };
     accept(w, i, lo, v, n)
 }
 
@@ -43,43 +43,51 @@ fn accept<const N: usize>(
 }
 
 /// The digits at the start of the sixteen bytes `lo`, `hi` (the first in the low byte of `lo`):
-/// the number they write and how many there are (16 when every byte is one).
+/// the number they write and how many there are (16 when every byte is one). A plain function
+/// rather than a `#[target_feature]` one, so that it inlines into the fast path's loops.
+///
+/// # Safety
+///
+/// The processor has SSE4.1.
 #[cfg(all(target_arch = "x86_64", any(test, target_feature = "sse4.1")))]
-#[target_feature(enable = "sse4.1")]
-fn number_sse41(lo: u64, hi: u64) -> (u64, usize) {
+#[inline(always)]
+unsafe fn digits16(lo: u64, hi: u64) -> (u64, usize) {
     use std::arch::x86_64::*;
-    let d = _mm_sub_epi8(
-        _mm_set_epi64x(hi as i64, lo as i64),
-        _mm_set1_epi8(b'0' as i8),
-    );
-    // A byte is a digit when, less '0', it is at most 9 (unsigned).
-    let digits = _mm_movemask_epi8(_mm_cmpeq_epi8(_mm_min_epu8(d, _mm_set1_epi8(9)), d)) as u32;
-    let n = (!digits).trailing_zeros() as usize;
-    // The digits moved to the end of the sixteen bytes, zeros before them: byte `p` takes byte
-    // `p + n - 16`, and a negative index zeroes it.
-    let right = _mm_shuffle_epi8(
-        d,
-        _mm_add_epi8(
-            _mm_setr_epi8(
-                -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1,
+    // SAFETY: the caller's guarantee; the intrinsics read and write no memory.
+    unsafe {
+        let d = _mm_sub_epi8(
+            _mm_set_epi64x(hi as i64, lo as i64),
+            _mm_set1_epi8(b'0' as i8),
+        );
+        // A byte is a digit when, less '0', it is at most 9 (unsigned).
+        let digits = _mm_movemask_epi8(_mm_cmpeq_epi8(_mm_min_epu8(d, _mm_set1_epi8(9)), d)) as u32;
+        let n = (!digits).trailing_zeros() as usize;
+        // The digits moved to the end of the sixteen bytes, zeros before them: byte `p` takes
+        // byte `p + n - 16`, and a negative index zeroes it.
+        let right = _mm_shuffle_epi8(
+            d,
+            _mm_add_epi8(
+                _mm_setr_epi8(
+                    -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1,
+                ),
+                _mm_set1_epi8(n as i8),
             ),
-            _mm_set1_epi8(n as i8),
-        ),
-    );
-    // Pairs of digits, then groups of four, then the two halves of eight.
-    let pairs = _mm_maddubs_epi16(
-        right,
-        _mm_setr_epi8(10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1),
-    );
-    let quads = _mm_madd_epi16(pairs, _mm_setr_epi16(100, 1, 100, 1, 100, 1, 100, 1));
-    let quads = _mm_packus_epi32(quads, quads);
-    let halves = _mm_madd_epi16(
-        quads,
-        _mm_setr_epi16(10000, 1, 10000, 1, 10000, 1, 10000, 1),
-    );
-    let top = _mm_cvtsi128_si32(halves) as u32 as u64;
-    let bottom = _mm_extract_epi32::<1>(halves) as u32 as u64;
-    (top * 100_000_000 + bottom, n)
+        );
+        // Pairs of digits, then groups of four, then the two halves of eight.
+        let pairs = _mm_maddubs_epi16(
+            right,
+            _mm_setr_epi8(10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1, 10, 1),
+        );
+        let quads = _mm_madd_epi16(pairs, _mm_setr_epi16(100, 1, 100, 1, 100, 1, 100, 1));
+        let quads = _mm_packus_epi32(quads, quads);
+        let halves = _mm_madd_epi16(
+            quads,
+            _mm_setr_epi16(10000, 1, 10000, 1, 10000, 1, 10000, 1),
+        );
+        let top = _mm_cvtsi128_si32(halves) as u32 as u64;
+        let bottom = _mm_extract_epi32::<1>(halves) as u32 as u64;
+        (top * 100_000_000 + bottom, n)
+    }
 }
 
 #[cfg(all(test, target_arch = "x86_64"))]
@@ -90,7 +98,7 @@ mod tests {
         assert!(std::arch::is_x86_feature_detected!("sse4.1"));
         let (lo, hi) = super::words(w, i)?;
         // SAFETY: the processor has SSE4.1 (checked above).
-        let (v, n) = unsafe { super::number_sse41(lo, hi) };
+        let (v, n) = unsafe { super::digits16(lo, hi) };
         super::accept(w, i, lo, v, n)
     }
 
