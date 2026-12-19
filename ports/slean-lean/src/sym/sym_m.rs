@@ -156,11 +156,7 @@ fn share_step(
 
 /// `{}`: the empty hash-consing state.
 fn empty_share_state() -> AlphaShareCommonState {
-    use slean_rt::containers::PersistentHashSetExt;
-    type Set = lean_types::lean::data::persistent_hash_set::PersistentHashSet<
-        lean_types::lean::meta::sym::alpha_share_common::AlphaKey,
-    >;
-    AlphaShareCommonState::mk(Set::empty().into_obj())
+    crate::sym::sym_store::new_alpha_share_state()
 }
 
 /// `mkSharedExprs` (private): the pre-shared terms, on its `AlphaShareCommonM` result.
@@ -171,7 +167,7 @@ pub fn mk_shared_exprs(
 ) -> EResult<Cache, AlphaShareCommonState, SharedExprs> {
     let mut share = s;
     let mut shared = |e: Expr| -> Result<Expr, Cache> {
-        let st = std::mem::replace(&mut share, empty_share_state());
+        let st = std::mem::replace(&mut share, crate::sym::sym_store::dummy_share_state());
         let (r, st) = share_step(st, |st| share_common_alpha_inc(e, ctx, st));
         share = st;
         r
@@ -285,7 +281,7 @@ pub fn run_share_common(
     let mut share = None;
     st.update(|st| {
         share = Some(st.share().clone());
-        st.with_share(empty_share_state())
+        st.with_share(crate::sym::sym_store::dummy_share_state())
     });
     let (r, share) = share_step(share.expect("the state was read"), k);
     st.update(|st| st.with_share(share));
@@ -472,6 +468,14 @@ pub fn is_def_eq_i(s: &mut SymM<'_>, a: Expr, b: Expr) -> Res<bool> {
     if a.as_obj().addr() == b.as_obj().addr() {
         return Ok(true);
     }
+    if let Some(hit) = crate::sym::sym_store::def_eq_i_get(s, &a, &b) {
+        if let Some(r) = hit {
+            return Ok(r);
+        }
+        let r = crate::meta::meta_basic::exports::is_def_eq_i(meta(s), a.clone(), b.clone())?;
+        let _ = crate::sym::sym_store::def_eq_i_insert(s, a, b, r);
+        return Ok(r);
+    }
     type Key = lean_types::Prod<ExprPtr, ExprPtr>;
     type DefEqCache = PersistentHashMap<Key, lean_types::Boxed<bool>>;
     let key = Key::new(ExprPtr::mk(a.clone()), ExprPtr::mk(b.clone()));
@@ -491,18 +495,26 @@ pub fn is_def_eq_i(s: &mut SymM<'_>, a: Expr, b: Expr) -> Res<bool> {
     Ok(r)
 }
 
+/// Applies `f` to `Sym.State`'s raw `share.set` object in place without extra clones.
+pub fn modify_share_obj(s: &mut SymM<'_>, f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj) {
+    s.state().update(|st| {
+        let share = st.share().clone();
+        let st = st.with_share(crate::sym::sym_store::dummy_share_state());
+        let set_obj = share.set().clone();
+        drop(share);
+        st.with_share(AlphaShareCommonState::mk(f(set_obj)))
+    });
+}
+
 /// `modify fun s => { s with share.set := f s.share.set }`, the set taken out of the state
 /// first so `f` can update it in place.
 pub fn modify_share_set(
     s: &mut SymM<'_>,
     f: impl FnOnce(crate::sym::alpha_share_common_safe::Set) -> crate::sym::alpha_share_common_safe::Set,
 ) {
-    s.state().update(|st| {
-        let share = st.share().clone();
-        let st = st.with_share(empty_share_state());
-        let set = crate::sym::alpha_share_common_safe::Set::from_obj(share.set().clone());
-        drop(share);
-        st.with_share(AlphaShareCommonState::mk(f(set).into_obj()))
+    modify_share_obj(s, |obj| {
+        let set = crate::sym::alpha_share_common_safe::Set::from_obj(obj);
+        f(set).into_obj()
     });
 }
 
@@ -804,7 +816,7 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
         empty(),
         empty(),
         empty(),
-        empty(),
+        crate::sym::sym_store::new_sym_cache_token(),
         empty(),
         empty(),
         empty(),
@@ -1077,7 +1089,7 @@ pub fn entry_run_share_common_m(
     let mut share = None;
     s.state().update(|st| {
         share = Some(st.share().clone());
-        st.with_share(empty_share_state())
+        st.with_share(crate::sym::sym_store::dummy_share_state())
     });
     let share = share.expect("the state was read");
     let r: EResult<Cache, AlphaShareCommonState, lean_obj::Obj> =

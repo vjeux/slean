@@ -166,6 +166,10 @@ pub fn expr_check_max_shared(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<()> {
             continue;
         }
         let ok = s.with_state(|st| {
+            if let Some(ok) = crate::sym::sym_store::alpha_contains_exact_obj(st.share().set(), &e)
+            {
+                return ok;
+            }
             find(Set::cast_ref(st.share().set()), &e).is_some_and(|prev| is_same_expr(&prev, &e))
         });
         if !ok {

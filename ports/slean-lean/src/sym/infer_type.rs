@@ -31,6 +31,15 @@ fn without_cache<R>(m: &mut MetaM<'_>, x: impl FnOnce(&mut MetaM<'_>) -> Res<R>)
 /// `inferType e`: the type of `e`, maximally shared, cached by `e`'s address.
 #[lean_obj::lean_export("Lean.Meta.Sym.inferType", boxed)]
 pub fn infer_type(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
+    if let Some(hit) = crate::sym::sym_store::infer_type_get(s, &e) {
+        if let Some(t) = hit {
+            return Ok(t);
+        }
+        let t = infer_type_without_cache(s.inner_mut(), e.clone())?;
+        let t = crate::sym::sym_m::share_common_inc(s, t)?;
+        let _ = crate::sym::sym_store::infer_type_insert(s, e, t.clone());
+        return Ok(t);
+    }
     type Cache = PersistentHashMap<ExprPtr, Expr>;
     let key = ExprPtr::mk(e.clone());
     if let Some(t) = s.with_state(|st| Cache::cast_ref(st.infer_type()).find(&key).cloned()) {
@@ -49,6 +58,14 @@ pub fn infer_type(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 /// `getLevel type`, cached by `type`'s address.
 #[lean_obj::lean_export("Lean.Meta.Sym.getLevel", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn get_level(s: &mut SymM<'_>, ty: Expr) -> Res<Level> {
+    if let Some(hit) = crate::sym::sym_store::get_level_get(s, &ty) {
+        if let Some(u) = hit {
+            return Ok(u);
+        }
+        let u = get_level_without_cache(s.inner_mut(), ty.clone())?;
+        let _ = crate::sym::sym_store::get_level_insert(s, ty, u.clone());
+        return Ok(u);
+    }
     type Cache = PersistentHashMap<ExprPtr, Level>;
     let key = ExprPtr::mk(ty.clone());
     if let Some(u) = s.with_state(|st| Cache::cast_ref(st.get_level()).find(&key).cloned()) {

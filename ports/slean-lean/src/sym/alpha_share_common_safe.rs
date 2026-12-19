@@ -227,7 +227,7 @@ pub fn is_reducible(ctx: Context, decl_name: Name) -> bool {
     is_reducible_ref(&ctx, &decl_name)
 }
 
-fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
+pub(crate) fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
     ctx.check_reducible() && is_unfold_reducible_candidate_ref(ctx.env(), decl_name)
 }
 
@@ -487,6 +487,20 @@ pub fn share_common_alpha(
     ctx: &Context,
     s: AlphaShareCommonState,
 ) -> EResult<Cache, AlphaShareCommonState, Expr> {
+    if let Some(opt) = crate::sym::sym_store::alpha_find_obj(s.set(), &e) {
+        if let Some(r) = opt {
+            return EResult::ok(r, s);
+        }
+        let mut set_obj = s.set().clone();
+        drop(s);
+        let res = crate::sym::sym_store::alpha_share_full_obj(&mut set_obj, ctx, cache, &e)
+            .expect("checked AlphaShareToken above");
+        let st = AlphaShareCommonState::mk(set_obj);
+        return match res {
+            Ok(r) => EResult::ok(r, st),
+            Err(c) => EResult::error(c, st),
+        };
+    }
     if let Some(r) = find(Set::cast_ref(s.set()), &e) {
         return EResult::ok(r, s);
     }
@@ -609,6 +623,13 @@ pub fn save_inc(
     _ctx: &Context,
     s: AlphaShareCommonState,
 ) -> EResult<Cache, AlphaShareCommonState, Expr> {
+    if crate::sym::sym_store::alpha_find_obj(s.set(), &e).is_some() {
+        let mut set_obj = s.set().clone();
+        drop(s);
+        let r = crate::sym::sym_store::alpha_save_inc_obj(&mut set_obj, e)
+            .expect("checked AlphaShareToken");
+        return EResult::ok(r, AlphaShareCommonState::mk(set_obj));
+    }
     run_inc(s, |set| Some(save_inc_set(set, e)))
 }
 
@@ -622,6 +643,20 @@ pub fn share_common_alpha_inc_go(
     ctx: &Context,
     s: AlphaShareCommonState,
 ) -> EResult<Cache, AlphaShareCommonState, Expr> {
+    if let Some(opt) = crate::sym::sym_store::alpha_find_obj(s.set(), &e) {
+        if let Some(r) = opt {
+            return EResult::ok(r, s);
+        }
+        let mut set_obj = s.set().clone();
+        drop(s);
+        let res = crate::sym::sym_store::alpha_share_inc_obj(&mut set_obj, ctx, &e)
+            .expect("checked AlphaShareToken");
+        let st = AlphaShareCommonState::mk(set_obj);
+        return match res {
+            Some(r) => EResult::ok(r, st),
+            None => EResult::error(Cache::empty(), st),
+        };
+    }
     run_inc(s, |set| go_inc(ctx, set, &e))
 }
 

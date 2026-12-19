@@ -235,6 +235,14 @@ fn with_caching(
     e: &Expr,
     k: impl FnOnce(&mut SymM<'_>) -> Res<Expr>,
 ) -> Res<Expr> {
+    if let Some(hit) = crate::sym::sym_store::canon_get(s, inside_type, e) {
+        if let Some(r) = hit {
+            return Ok(r);
+        }
+        let r = k(s)?;
+        let _ = crate::sym::sym_store::canon_insert(s, inside_type, e.clone(), r.clone());
+        return Ok(r);
+    }
     let hit = s.with_state(|st| {
         let c = st.canon();
         let cache = if inside_type {
