@@ -5516,6 +5516,10 @@ struct Dec {
     /// declaration can change under the same id (`changeLocalDecl`), and a name can name another
     /// variable later (pretty printing's `_pp_uniq` names): [`Dec::collect`] reads the question's.
     fvar_decl_objs: Vec<Option<Obj>>,
+    /// The declarations metavariables' local contexts give the variables they hold, for a
+    /// variable outside the question's local context (a binder of another goal's context): `None`
+    /// when two local contexts give it different declarations.
+    outside_decls: FxHashMap<u32, Option<Obj>>,
     /// The decoded metavariables (universe metavariables) by name: their ids in Meta.
     mvar_ids: FxHashMap<NameId, lean_types::lean::expr::MVarId>,
     lmvar_ids: FxHashMap<NameId, lean_types::lean::level::LevelMVarId>,
@@ -5704,6 +5708,7 @@ impl Dec {
             fvar_objs: Vec::new(),
             fvar_decls: Vec::new(),
             fvar_decl_objs: Vec::new(),
+            outside_decls: FxHashMap::default(),
             mvar_ids: FxHashMap::default(),
             lmvar_ids: FxHashMap::default(),
             lctx_lists: FxHashMap::default(),
@@ -6070,11 +6075,24 @@ impl Dec {
         let l: std::rc::Rc<[u32]> = lctx_decls(lctx)
             .into_iter()
             .flatten()
-            .map(|d| match d.view() {
-                LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                    self.fvar_ordinal(st, fvar_id.as_obj())
+            .map(|d| {
+                let k = match d.view() {
+                    LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                        self.fvar_ordinal(st, fvar_id.as_obj())
+                    }
+                    LocalDeclView::_Phantom(..) => unreachable!(),
+                };
+                match self.outside_decls.entry(k) {
+                    std::collections::hash_map::Entry::Vacant(v) => {
+                        v.insert(Some(d.as_obj().clone()));
+                    }
+                    std::collections::hash_map::Entry::Occupied(mut o) => {
+                        if o.get().as_ref().is_some_and(|x| !x.ptr_eq(d.as_obj())) {
+                            o.insert(None);
+                        }
+                    }
                 }
-                LocalDeclView::_Phantom(..) => unreachable!(),
+                k
             })
             .collect();
         self.lctx_lists
@@ -6429,8 +6447,17 @@ impl Dec {
         if self.fvar_decl_objs.len() <= k {
             self.fvar_decl_objs.resize(k + 1, None);
         }
-        let Some(d) = self.lctx.fvar_id_to_decl().find(id).cloned() else {
-            return self.fvar_decls[k];
+        let d = match self.lctx.fvar_id_to_decl().find(id).cloned() {
+            Some(d) => d,
+            None => {
+                if self.fvar_decls[k].is_some() {
+                    return self.fvar_decls[k];
+                }
+                // A variable of a metavariable's local context only (another goal's binder):
+                // its declaration there, when every such context gives the same one.
+                let o = self.outside_decls.get(&(k as u32)).cloned().flatten()?;
+                <lean_types::lean::local_context::LocalDecl as Value>::cast_ref(&o).clone()
+            }
         };
         if let (Some(old), Some(o)) = (self.fvar_decls[k], &self.fvar_decl_objs[k])
             && o.ptr_eq(d.as_obj())
