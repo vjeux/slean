@@ -270,7 +270,7 @@ fn decode_level(
 }
 
 /// A theorem's proof: a term over constants (at universe parameters), the question's free
-/// variables, sorts, literals and binders; metavariables, `let`, projections and metadata are
+/// variables, sorts, literals, binders and projections; metavariables, `let` and metadata are
 /// declined.
 fn decode_proof(chk: &mut slean_kernel::Checker<'_, MetaCtx>, p: &Expr) -> slean_kernel::R<ExprId> {
     use lean_types::lean::expr::BinderInfo as L;
@@ -344,6 +344,18 @@ fn decode_proof(chk: &mut slean_kernel::Checker<'_, MetaCtx>, p: &Expr) -> slean
             lean_types::lean::expr::LiteralView::StrVal { val } => chk.st.mk_str_lit(val.as_str()),
             _ => return slean_meta_arena::decline("simp: a theorem's literal"),
         },
+        ExprView::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } => {
+            let n = chk.ctx.name_id(&mut chk.st, type_name);
+            let Some(i) = idx.to_u64() else {
+                return slean_meta_arena::decline("simp: a theorem's proof term");
+            };
+            let b = decode_proof(chk, r#struct)?;
+            chk.st.mk_proj(n, i as u32, b)
+        }
         _ => return slean_meta_arena::decline("simp: a theorem's proof term"),
     })
 }
@@ -634,6 +646,21 @@ impl SimpHost for MetaCtx {
 
     fn simp_record(chk: &mut slean_kernel::Checker<'_, Self>, o: OriginRef) {
         seed(chk).used.push(o);
+    }
+
+    fn simp_record_fvar(chk: &mut slean_kernel::Checker<'_, Self>, x: ExprId) {
+        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+        let slean_term::ExprView::FVar(FVarId(i)) = chk.st.expr_view(x) else {
+            unreachable!("a let variable")
+        };
+        debug_assert!(i & FOREIGN_FVAR != 0, "a let variable of the question's");
+        let fv = <lean_types::lean::expr::FVarId as Value>::from_obj(
+            chk.ctx.fvar_objs[(i & !FOREIGN_FVAR) as usize].clone(),
+        );
+        let origin = Origin::fvar(fv);
+        let s = seed(chk);
+        let o = origin_ref(s, &origin);
+        s.used.push(OriginRef(o));
     }
 
     fn simp_synth_instance(

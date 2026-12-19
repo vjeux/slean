@@ -196,6 +196,9 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `recordSimpTheorem o`
     fn simp_record(chk: &mut Checker<'_, Self>, o: OriginRef);
 
+    /// `recordSimpTheorem (.fvar x)` for a `let` variable of the question's the call unfolds.
+    fn simp_record_fvar(chk: &mut Checker<'_, Self>, x: ExprId);
+
     /// The question's declaration index (`LocalDecl.index`) of the foreign free variable `x`.
     fn simp_fvar_index(chk: &mut Checker<'_, Self>, x: slean_term::FVarId) -> Option<u64>;
 
@@ -1522,8 +1525,9 @@ fn reduce_fvar<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     let to_unfold = C::simp_let_decl_to_unfold(chk, e);
     let impl_detail = C::is_implementation_detail_fvar(chk, e);
     if s.cfg.zeta_delta || to_unfold || impl_detail {
+        // `recordSimpTheorem (.fvar localDecl.fvarId)`
         if !s.cfg.zeta_delta && to_unfold {
-            return decline("simp: a let variable to unfold");
+            C::simp_record_fvar(chk, e);
         }
         match decl.and_then(|d| d.value) {
             Some(v) => Ok(v),
@@ -2255,7 +2259,15 @@ fn reduce_proj_fn<C: SimpHost>(
     };
     if pi.from_class {
         if C::simp_decl_to_unfold(chk, c) {
-            return decline("simp: unfolding a class projection");
+            // The user asked to unfold it: `withReducibleAndInstances <| unfoldDefinition? e`,
+            // recorded when it unfolds.
+            let mut cfg = chk.ctx.config();
+            cfg.transparency = Transparency::Instances;
+            let e2 = with_cfg(chk, cfg, |chk| crate::defeq::unfold_definition(chk, e))?;
+            if e2.is_some() {
+                C::simp_record_decl(chk, c);
+            }
+            return Ok(e2);
         }
         let (_, args) = spine(chk, e);
         if args.len() <= pi.num_params as usize {
@@ -2328,10 +2340,14 @@ fn reduce<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<E
     })
 }
 
-/// `foldRawNatLit e`: a raw literal is declined (its `OfNat.ofNat` form needs `toExpr`).
-fn fold_raw_nat_lit<C: SimpHost>(_chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    if is_raw_nat_lit(_chk, e) {
-        return decline("simp: foldRawNatLit");
+/// `foldRawNatLit e`: a raw literal as its `OfNat.ofNat` form (`toExpr n`: `mkNatLit n`), unless
+/// `OfNat.ofNat` is to unfold (issue #788).
+fn fold_raw_nat_lit<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+    if let Some(n) = crate::simp_arith::raw_nat(chk, e) {
+        let ofnat = name(chk, "OfNat.ofNat");
+        if !C::simp_decl_to_unfold(chk, ofnat) {
+            return Ok(crate::offset::mk_nat_lit(chk, &n));
+        }
     }
     Ok(e)
 }
@@ -2809,10 +2825,9 @@ fn try_theorem_core<C: SimpHost>(
     if !synthesize_args(chk, s, xs, bis)? {
         return Ok(None);
     }
-    let use_implicit = (thm.rfl || thm.backward_rfl) && s.cfg.implicit_def_eq_proofs;
-    if thm.backward_rfl && !thm.rfl {
-        return decline("simp: a backward rfl theorem");
-    }
+    // `useImplicitDefEqProof thm`
+    let use_implicit = (thm.rfl || (thm.backward_rfl && C::simp_use_backward_defeq(chk)))
+        && s.cfg.implicit_def_eq_proofs;
     let proof = if use_implicit {
         None
     } else {
