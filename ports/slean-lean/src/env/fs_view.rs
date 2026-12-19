@@ -1,0 +1,305 @@
+//! spec 044 FR22: what an import knows of the files it reads: the names in the directories of its
+//! modules (whether a module's loose parts or its own pack exist), the identities and headers of
+//! the module and package packs, the package packs of a search-path directory. An import asks the
+//! file system once and shares the answer with its other threads and, while the file or directory
+//! is unchanged, with the imports after it in the process. Before this, every session of a lake
+//! worker read the headers, listings and metadata of its whole import closure again, on each
+//! thread its import ran on: about 16,000 `statx` and 7,700 `open`s for a Mathlib module
+//! (Dec 19), and with many sessions in one process the file system's locks turned them into its
+//! system time.
+//!
+//! An import reads files that are complete when it starts (Lake builds a module after the modules
+//! it imports), so what it saw holds while it runs, and the next import checks again: a module
+//! rebuilt, a file written or a package pack installed between two imports is seen by the second.
+//! Each directory an import reads is checked once (its identity: a file renamed into it or out of
+//! it changes it), not each file: a pack is written under another name and renamed into place,
+//! never changed in place. Under a search-path directory, a directory its parent lacks is not asked
+//! of the file system at all: one listing of an installed package's `lib/lean`, holding only its
+//! package pack, answers for every module of it. A thread outside any import asks every time.
+
+use std::collections::{HashMap, HashSet};
+use std::ffi::OsString;
+use std::hash::{Hash, Hasher};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+
+/// What tells a file replaced since it was read: its device, inode, size and modification time
+/// on Unix, its size and modification time elsewhere.
+pub type FileIdentity = (u64, u64, u64, Option<std::time::SystemTime>);
+
+/// The [`FileIdentity`] in `meta`.
+pub fn identity_of(meta: &std::fs::Metadata) -> FileIdentity {
+    #[cfg(unix)]
+    let (dev, ino) = {
+        use std::os::unix::fs::MetadataExt as _;
+        (meta.dev(), meta.ino())
+    };
+    #[cfg(not(unix))]
+    let (dev, ino) = (0, 0);
+    (dev, ino, meta.len(), meta.modified().ok())
+}
+
+/// The import a fact was checked in: the session (0 for none) and the session's (or the
+/// process's) count of imports begun.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Epoch {
+    session: u64,
+    import: u64,
+}
+
+/// A session's (or the process's) imports: how many began, and the search-path directories of the
+/// last one (by its number).
+#[derive(Default)]
+struct Imports {
+    begun: AtomicU64,
+    roots: Mutex<(u64, Arc<Vec<PathBuf>>)>,
+}
+
+static IMPORTS: lean_obj::session::SessionLocal<Imports> = lean_obj::session::SessionLocal::new();
+
+/// An import begins on the calling thread, finding its modules in the search-path directories
+/// `roots`: the facts its session (or its process) saw before are checked again when it asks.
+pub fn begin_import_in(roots: Vec<PathBuf>) {
+    IMPORTS.with(|i| {
+        let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
+        let n = i.begun.fetch_add(1, Ordering::Relaxed) + 1;
+        *r = (n, Arc::new(roots));
+    });
+}
+
+/// [`begin_import_in`] the search path (`Lean.searchPathRef`).
+pub fn begin_import() {
+    let roots = crate::data::util::path::search_path_dirs();
+    begin_import_in(roots.into_iter().map(PathBuf::from).collect());
+}
+
+/// The import the calling thread works for, `None` before its session's (or process's) first.
+fn epoch() -> Option<Epoch> {
+    let import = IMPORTS.with(|i| i.begun.load(Ordering::Relaxed));
+    (import != 0).then(|| Epoch {
+        session: lean_obj::session::bound_session_id(),
+        import,
+    })
+}
+
+/// The search-path directories of import `e` (none once another began).
+fn roots(e: Epoch) -> Arc<Vec<PathBuf>> {
+    IMPORTS.with(|i| {
+        let r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
+        if r.0 == e.import {
+            r.1.clone()
+        } else {
+            Arc::default()
+        }
+    })
+}
+
+/// How many shards a [`Facts`] map has.
+const SHARDS: usize = 64;
+
+/// A process-wide map from paths, in shards, so that the threads of many sessions seldom wait on
+/// one another.
+pub(crate) struct Facts<V> {
+    shards: [RwLock<Option<HashMap<PathBuf, V>>>; SHARDS],
+}
+
+impl<V: Clone> Facts<V> {
+    pub(crate) const fn new() -> Self {
+        Facts {
+            shards: [const { RwLock::new(None) }; SHARDS],
+        }
+    }
+
+    fn shard(&self, path: &Path) -> &RwLock<Option<HashMap<PathBuf, V>>> {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        path.hash(&mut h);
+        &self.shards[h.finish() as usize % SHARDS]
+    }
+
+    /// What the map holds for `path`.
+    pub(crate) fn get(&self, path: &Path) -> Option<V> {
+        let shard = self.shard(path).read().unwrap_or_else(|e| e.into_inner());
+        shard.as_ref()?.get(path).cloned()
+    }
+
+    /// Makes `v` what the map holds for `path`.
+    pub(crate) fn put(&self, path: &Path, v: V) {
+        let mut shard = self.shard(path).write().unwrap_or_else(|e| e.into_inner());
+        shard
+            .get_or_insert_with(HashMap::new)
+            .insert(path.to_path_buf(), v);
+    }
+}
+
+/// A directory as an import saw it: its identity and its names (`None`: no such directory).
+#[derive(Clone)]
+struct Dir {
+    checked: Epoch,
+    identity: Option<FileIdentity>,
+    names: Option<Arc<HashSet<OsString>>>,
+}
+
+static DIRS: Facts<Dir> = Facts::new();
+
+/// The directory `d` as import `e` sees it: listed again only when its identity changed.
+fn dir(d: &Path, e: Epoch) -> Dir {
+    let held = DIRS.get(d);
+    if let Some(h) = &held
+        && h.checked == e
+    {
+        return h.clone();
+    }
+    // under a search-path directory, a directory its parent lacks is not there
+    if let (Some(parent), Some(name)) = (d.parent(), d.file_name())
+        && roots(e).iter().any(|r| parent.starts_with(r))
+        && !dir(parent, e).names.is_some_and(|n| n.contains(name))
+    {
+        let none = Dir {
+            checked: e,
+            identity: None,
+            names: None,
+        };
+        DIRS.put(d, none.clone());
+        return none;
+    }
+    let identity = std::fs::metadata(d)
+        .ok()
+        .filter(|m| m.is_dir())
+        .map(|m| identity_of(&m));
+    let names = match (&held, identity) {
+        (_, None) => None,
+        (Some(h), Some(i)) if h.identity == Some(i) => h.names.clone(),
+        (_, Some(_)) => std::fs::read_dir(d)
+            .ok()
+            .map(|rd| Arc::new(rd.flatten().map(|e| e.file_name()).collect())),
+    };
+    let seen = Dir {
+        checked: e,
+        identity,
+        names,
+    };
+    DIRS.put(d, seen.clone());
+    seen
+}
+
+/// Whether the file system has `path` (following symbolic links): from its directory's names
+/// within an import.
+pub fn exists(path: &Path) -> bool {
+    let Some(e) = epoch() else {
+        return path.exists();
+    };
+    match (path.parent(), path.file_name()) {
+        (Some(d), Some(name)) => dir(d, e).names.is_some_and(|n| n.contains(name)),
+        _ => path.exists(),
+    }
+}
+
+/// The identity of the file at `path` (following symbolic links), or `None` when there is none:
+/// within an import, asked of the file system once while its directory is unchanged.
+pub fn stamp(path: &Path) -> Option<FileIdentity> {
+    // (its directory's identity when it was asked, and its own)
+    static FILES: Facts<(FileIdentity, FileIdentity)> = Facts::new();
+    let ask = |path: &Path| std::fs::metadata(path).ok().map(|m| identity_of(&m));
+    let Some(e) = epoch() else {
+        return ask(path);
+    };
+    let (Some(d), Some(name)) = (path.parent(), path.file_name()) else {
+        return ask(path);
+    };
+    let seen = dir(d, e);
+    if !seen.names.is_some_and(|n| n.contains(name)) {
+        return None;
+    }
+    let d_identity = seen.identity?;
+    if let Some((held_d, id)) = FILES.get(path)
+        && held_d == d_identity
+    {
+        return Some(id);
+    }
+    let id = ask(path)?;
+    FILES.put(path, (d_identity, id));
+    Some(id)
+}
+
+/// What a pack file's header says.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PackHeader {
+    /// A package pack's profile rather than a module pack's.
+    pub package: bool,
+    /// The pack's content id (bytes 48..80), `None` when the file stops before it.
+    pub id: Option<[u8; 32]>,
+}
+
+/// The header of the pack at `path`, or `None` when it is no pack (or cannot be read): read once
+/// while the file is unchanged ([`stamp`]).
+pub fn pack_header(path: &Path) -> Option<PackHeader> {
+    static HEADERS: Facts<(FileIdentity, Option<PackHeader>)> = Facts::new();
+    let identity = stamp(path)?;
+    if let Some((held, h)) = HEADERS.get(path)
+        && held == identity
+    {
+        return h;
+    }
+    let h = read_header(path);
+    HEADERS.put(path, (identity, h));
+    h
+}
+
+fn read_header(path: &Path) -> Option<PackHeader> {
+    use std::io::Read as _;
+    let mut head = [0u8; 80];
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut n = 0;
+    while n < head.len() {
+        match f.read(&mut head[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return None,
+        }
+    }
+    if !slean_pack::raw::is_pack(&head[..n]) {
+        return None;
+    }
+    Some(PackHeader {
+        package: n >= 16 && head[12] == slean_pack::format::Profile::Package as u8,
+        id: (n == head.len()).then(|| head[48..80].try_into().expect("32 bytes")),
+    })
+}
+
+/// The facts [`of_dir`] keeps: by directory, the import that checked it (`None`: a thread outside
+/// any import), its identity then, and the value.
+pub(crate) type DirFacts<V> = Facts<(Option<Epoch>, Option<FileIdentity>, V)>;
+
+/// What `make` computes from the directory `d` (and whether to keep it: a passing failure is
+/// computed again next time), kept while the directory is unchanged: checked once an import, and
+/// kept for good by a thread outside any import (the listings a process kept before).
+pub(crate) fn of_dir<V: Clone>(
+    facts: &DirFacts<V>,
+    d: &Path,
+    make: impl FnOnce() -> (V, bool),
+) -> V {
+    let e = epoch();
+    let held = facts.get(d);
+    if let Some((checked, _, v)) = &held
+        && (e.is_none() || *checked == e)
+    {
+        return v.clone();
+    }
+    let identity = match e {
+        Some(e) => dir(d, e).identity,
+        None => std::fs::metadata(d).ok().map(|m| identity_of(&m)),
+    };
+    if let Some((_, held_identity, v)) = held
+        && held_identity == identity
+    {
+        facts.put(d, (e, identity, v.clone()));
+        return v;
+    }
+    let (v, keep) = make();
+    if keep {
+        facts.put(d, (e, identity, v.clone()));
+    }
+    v
+}

@@ -52,6 +52,8 @@ pub(crate) fn import_modules_kept(
     level: u8,
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
+    // spec 044 FR22: what earlier imports saw of the files is checked again
+    crate::env::fs_view::begin_import();
     let session_opts = lean_obj::session::current().map(|_| opts.clone());
     let env = import_modules_kept_core(imports, opts, trust_level, plugins, leak_env, level, arts)?;
     // spec 044 FR5: a session runs its import's initializers itself, once each (its own record of

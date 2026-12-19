@@ -61,7 +61,14 @@ pub fn read_package_held(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result
     }
     let olean = m_file.to_string();
     // `SLEAN_OLEAN=1`: the module's `.olean`, when it exists, wins over the pack.
-    if crate::env::module_data::olean_forced() && Path::new(olean.as_str()).exists() {
+    if crate::env::module_data::olean_forced()
+        && crate::env::fs_view::exists(Path::new(olean.as_str()))
+    {
+        return None;
+    }
+    // spec 017 DEC-12: the module's own `.slean` beside the package pack (an installed package's
+    // module edited in place) overrides it
+    if crate::env::pack_read::is_pack_file(&Path::new(olean.as_str()).with_extension("slean")) {
         return None;
     }
     let name = dotted(m)?;
@@ -85,10 +92,8 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoErro
     // The callers asked the file system that no `.olean` is there (`module_data::on_disk`).
     let olean = PathBuf::from(m_file.to_string().as_str());
     let own = olean.with_extension("slean");
-    let mut magic = [0u8; 8];
-    let mut f = std::fs::File::open(&own).ok()?;
-    std::io::Read::read_exact(&mut f, &mut magic).ok()?;
-    if !slean_pack::raw::is_pack(&magic) {
+    // (its header read once while it is unchanged, spec 044 FR22)
+    if !crate::env::pack_read::is_pack_file(&own) {
         return None;
     }
     note_held(&own);
@@ -100,22 +105,22 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoErro
 
 /// spec 017 FR44: the file `lean --deps` names for module `m`, whose `.olean` `findOLean` resolved
 /// to `m_file`. That is the `.olean` when it is on disk, as stock prints it. Otherwise it is the
-/// file that holds the module natively, where `readModuleData` reads it: the package pack of its
-/// directory, else its own `.slean`. A `make` rule built from the list (`leanmake`'s `.depend`
-/// files) then names a file that exists. `m_file` when nothing holds the module.
+/// file that holds the module natively, where `readModuleData` reads it: its own `.slean`, else
+/// the package pack of its directory (DEC-12). A `make` rule built from the list (`leanmake`'s
+/// `.depend` files) then names a file that exists. `m_file` when nothing holds the module.
 pub fn deps_file(_m: &Name, m_file: &FilePath) -> FilePath {
     let olean = m_file.to_string();
     let olean = Path::new(olean.as_str());
     if olean.exists() {
         return m_file.clone();
     }
-    // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
-    if let Some(p) = crate::env::pack_read::holder_of(olean) {
-        return FilePath::mk(lean_obj::LString::new(&p.to_string_lossy()));
-    }
     let own = olean.with_extension("slean");
     if crate::env::pack_read::is_pack_file(&own) {
         return FilePath::mk(lean_obj::LString::new(&own.to_string_lossy()));
+    }
+    // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
+    if let Some(p) = crate::env::pack_read::holder_of(olean) {
+        return FilePath::mk(lean_obj::LString::new(&p.to_string_lossy()));
     }
     m_file.clone()
 }

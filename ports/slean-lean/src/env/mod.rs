@@ -26,6 +26,7 @@ pub mod error_explanation;
 pub mod exception;
 pub mod extra_mod_uses;
 pub mod free_regions;
+pub mod fs_view;
 pub mod globals;
 pub mod hygiene;
 pub mod import_census;
