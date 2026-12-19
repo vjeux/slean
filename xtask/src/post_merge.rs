@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--no-perf] [--no-canary] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -25,7 +25,11 @@ pub const USAGE: &str =
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
       still compile (`--no-versions` skips it), and each cycle runs one of them's lean-tests in
       rotation (`--version-tests V` runs V, `--no-version-tests` none). State in
-      ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing.
+      ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing. `--bisect-async`
+      (spec 004 FR55) queues its new failures for the bisect worker instead of bisecting them, and
+      bisects no performance, canary or Mathlib regression, so a cycle never waits on a bisection;
+      `--bisect-worker`, run in a worktree of its own (its own XDG_CACHE_HOME), bisects the queued
+      failures and appends each culprit to ~/.cache/slean/post-merge-bisect-results.log.
 ";
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -74,6 +78,130 @@ pub fn tests_verdict(ran: bool, none_failing: bool) -> &'static str {
         (false, _) => "DID NOT RUN",
         (true, true) => "PASS",
         (true, false) => "FAIL",
+    }
+}
+
+/// spec 004 FR55: a bisection the cycle leaves to the bisect worker (`--bisect-async`): the new
+/// failures (lean-tests' and slean-tests' items) between the last tested head and this one.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct BisectJob {
+    good: String,
+    bad: String,
+    items: Vec<String>,
+}
+
+fn queue_path() -> std::path::PathBuf {
+    state_path().with_file_name("post-merge-bisect-queue.json")
+}
+
+fn read_queue() -> Vec<BisectJob> {
+    read_queue_at(&queue_path())
+}
+
+fn read_queue_at(path: &Path) -> Vec<BisectJob> {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn write_queue(queue: &[BisectJob]) {
+    write_queue_at(&queue_path(), queue)
+}
+
+fn write_queue_at(path: &Path, queue: &[BisectJob]) {
+    if let Some(d) = path.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let _ = std::fs::write(
+        path,
+        serde_json::to_string_pretty(queue).unwrap_or_default(),
+    );
+}
+
+/// spec 004 FR6: the first failing commits of `fresh` between `green` and `head`, each with the
+/// items it broke: each candidate built in `root`, only the items still failing rerun.
+fn bisect_new_failures(
+    root: &Path,
+    green: &str,
+    head: &str,
+    fresh: &[String],
+) -> Result<Vec<(String, Vec<String>)>, String> {
+    let list = git(
+        root,
+        &[
+            "rev-list",
+            "--reverse",
+            "--first-parent",
+            &format!("{green}..{head}"),
+        ],
+    )?;
+    let commits: Vec<String> = list.lines().map(String::from).collect();
+    if commits.len() <= 1 {
+        return Ok(if commits.is_empty() {
+            vec![]
+        } else {
+            vec![(culprit_line(root, &commits, (0, 0)), fresh.to_vec())]
+        });
+    }
+    let found = culprits(commits.len(), fresh, |i, rest| {
+        let c = &commits[i];
+        if !build(root, c)? {
+            println!("post-merge: bisect {c}: does not build on its own (skipped)");
+            return Ok(None);
+        }
+        let f = items_failing(root, rest)?;
+        let verdict = match f.len() {
+            0 => "good".to_string(),
+            k if k == rest.len() => "bad".to_string(),
+            k => format!("bad for {k} of {}: {}", rest.len(), f.join(", ")),
+        };
+        println!("post-merge: bisect {c}: {verdict}");
+        Ok(Some(f))
+    })?;
+    Ok(found
+        .into_iter()
+        .map(|(run, items)| (culprit_line(root, &commits, run), items))
+        .collect())
+}
+
+/// spec 004 FR55: `--bisect-worker`: bisects the queued jobs, oldest first, in this tree (a worktree
+/// of its own, its oracle directory its own through XDG_CACHE_HOME, so the cycle's runs never wait
+/// on it), printing each culprit and appending it to post-merge-bisect-results.log; returns when
+/// the queue is empty.
+fn bisect_worker(root: &Path) -> Result<(), String> {
+    git(root, &["fetch", "-q", "origin"])?;
+    loop {
+        let mut queue = read_queue();
+        if queue.is_empty() {
+            println!("post-merge: the bisect queue is empty");
+            return Ok(());
+        }
+        let job = queue.remove(0);
+        write_queue(&queue);
+        println!(
+            "post-merge: bisecting {} new failure(s) over ({}, {}]",
+            job.items.len(),
+            job.good,
+            job.bad
+        );
+        let groups = bisect_new_failures(root, &job.good, &job.bad, &job.items)?;
+        let mut text = format!("post-merge: bisect of ({}, {}]:\n", job.good, job.bad);
+        for (c, items) in &groups {
+            text.push_str(&format!("post-merge: CULPRIT {c}\n"));
+            for id in items.iter().take(20) {
+                text.push_str(&format!("post-merge: new failure {id}\n"));
+            }
+        }
+        print!("{text}");
+        use std::io::Write as _;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(state_path().with_file_name("post-merge-bisect-results.log"))
+        {
+            let _ = f.write_all(text.as_bytes());
+        }
     }
 }
 
@@ -478,6 +606,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some(j) = count_arg(&args, "--mathlib-jobs") {
         let _ = MATHLIB_JOBS.set(j);
     }
+    if args.iter().any(|a| a == "--bisect-worker") {
+        return bisect_worker(&root);
+    }
+    let bisect_async = args.iter().any(|a| a == "--bisect-async");
     let hours: u64 = args
         .iter()
         .position(|a| a == "--mathlib-hours")
@@ -605,46 +737,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("{}", wording_line(&head, &wording, &state.wording_exempt));
         state.wording_exempt = wording;
     }
-    // Each culprit with the new failures it caused (spec 004 FR6).
+    // Each culprit with the new failures it caused (spec 004 FR6), or (FR55, `--bisect-async`) the
+    // failures queued for the bisect worker, so the cycle never waits on a bisection.
     let mut groups: Vec<(String, Vec<String>)> = vec![];
     if !fresh.is_empty()
         && !args.iter().any(|a| a == "--no-bisect")
         && let Some(green) = bisect_base(&state)
     {
-        let list = git(
-            &root,
-            &[
-                "rev-list",
-                "--reverse",
-                "--first-parent",
-                &format!("{green}..{head}"),
-            ],
-        )?;
-        let commits: Vec<String> = list.lines().map(String::from).collect();
-        if commits.len() > 1 {
-            let found = culprits(commits.len(), &fresh, |i, rest| {
-                let c = &commits[i];
-                if !build(&root, c)? {
-                    println!("post-merge: bisect {c}: does not build on its own (skipped)");
-                    return Ok(None);
-                }
-                let f = items_failing(&root, rest)?;
-                let verdict = match f.len() {
-                    0 => "good".to_string(),
-                    k if k == rest.len() => "bad".to_string(),
-                    k => format!("bad for {k} of {}: {}", rest.len(), f.join(", ")),
-                };
-                println!("post-merge: bisect {c}: {verdict}");
-                Ok(Some(f))
-            })?;
-            groups = found
-                .into_iter()
-                .map(|(run, items)| (culprit_line(&root, &commits, run), items))
-                .collect();
+        if bisect_async {
+            let mut queue = read_queue();
+            queue.push(BisectJob {
+                good: green.clone(),
+                bad: head.clone(),
+                items: fresh.clone(),
+            });
+            write_queue(&queue);
+            println!(
+                "post-merge: {head}: {} new failure(s) queued for the bisect worker over ({green}, {head}] (`cargo xtask post-merge --bisect-worker`)",
+                fresh.len()
+            );
+        } else {
+            groups = bisect_new_failures(&root, &green, &head, &fresh)?;
             // Back to main's head for the next cycle and anyone using the toolchain.
             let _ = build(&root, &head);
-        } else if !commits.is_empty() {
-            groups = vec![(culprit_line(&root, &commits, (0, 0)), fresh.clone())];
         }
     }
     for (c, items) in &groups {
@@ -665,7 +780,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &root,
             &mut state,
             &head,
-            !args.iter().any(|a| a == "--no-bisect"),
+            !bisect_async && !args.iter().any(|a| a == "--no-bisect"),
         )
     };
     match &perf {
@@ -681,7 +796,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 &root,
                 &mut state,
                 &head,
-                !args.iter().any(|a| a == "--no-bisect"),
+                !bisect_async && !args.iter().any(|a| a == "--no-bisect"),
                 layout,
                 build.as_ref(),
             );
@@ -727,6 +842,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // them (Dec 15: 136 modules' .ilean broke and were bisected by hand).
         let mm_fresh = new_failures(&mm_failing, &state.mathlib_failing);
         if !mm_fresh.is_empty()
+            && !bisect_async
             && !args.iter().any(|a| a == "--no-bisect")
             && let Some(green) = state.last_mathlib_green.clone()
         {
@@ -2222,6 +2338,29 @@ mod tests {
         })
         .unwrap();
         assert_eq!(skip, vec![((1, 2), s(&["a"]))]);
+    }
+
+    /// spec 004 FR55: the bisect queue keeps its jobs in the order the cycles queued them, each
+    /// with its range and items, and a missing or unreadable queue is an empty one.
+    #[test]
+    fn bisect_jobs_queue_in_order() {
+        let dir = std::env::temp_dir().join(format!("pm-queue-{}", std::process::id()));
+        let path = dir.join("queue.json");
+        assert!(read_queue_at(&path).is_empty());
+        let job = |g: &str, b: &str, i: &str| BisectJob {
+            good: g.into(),
+            bad: b.into(),
+            items: vec![i.into()],
+        };
+        let q = vec![
+            job("a1", "b1", "tests/elab/x.lean"),
+            job("b1", "c1", "slean-tests:y"),
+        ];
+        write_queue_at(&path, &q);
+        assert_eq!(read_queue_at(&path), q);
+        std::fs::write(&path, "not json").unwrap();
+        assert!(read_queue_at(&path).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
