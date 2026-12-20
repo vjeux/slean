@@ -241,6 +241,13 @@ unsafe fn cstring(s: b_lean_obj_arg) -> CString {
     CString::new(&b[..end]).unwrap()
 }
 
+/// A path as the C string `posix_spawn` and `chdir` take (spec 044 FR8: a session's directory).
+#[cfg(unix)]
+fn cstring_of_path(p: &std::path::Path) -> CString {
+    use std::os::unix::ffi::OsStrExt as _;
+    CString::new(p.as_os_str().as_bytes()).unwrap_or_default()
+}
+
 /// Writes `msg` to the child's stderr and exits with 255 without running exit handlers. As in
 /// Lean, where the message goes through `std::cerr` (tied to `std::cout`, synchronized with C
 /// stdio), the inherited stdout buffer is flushed first: whatever the parent had buffered lands in
@@ -471,10 +478,18 @@ unsafe fn spawn(
             };
             env_c.push((cstring(k), val));
         }
+        // spec 044 FR8: the child starts in the bound session's own directory (a relative `cwd`
+        // in it), once the session set one
         let cwd_c = if lean_is_scalar(cwd) {
-            None
+            crate::session::current_dir().map(|d| cstring_of_path(&d))
         } else {
-            Some(cstring(lean_ctor_get(cwd, 0)))
+            let given = cstring(lean_ctor_get(cwd, 0));
+            match crate::session::resolve(std::path::Path::new(
+                String::from_utf8_lossy(given.as_bytes()).as_ref(),
+            )) {
+                Some(d) => Some(cstring_of_path(&d)),
+                None => Some(given),
+            }
         };
         if slean_base::observe::on() {
             let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
@@ -590,8 +605,16 @@ unsafe fn spawn(
         for i in 0..lean_array_size(args) {
             c.arg(read_str(lean_array_get_core(args, i)));
         }
+        // spec 044 FR8: the child starts in the bound session's own directory (a relative `cwd`
+        // in it), once the session set one
         if !lean_is_scalar(cwd) {
-            c.current_dir(read_str(lean_ctor_get(cwd, 0)));
+            let given = read_str(lean_ctor_get(cwd, 0));
+            match crate::session::resolve(std::path::Path::new(&given)) {
+                Some(d) => c.current_dir(d),
+                None => c.current_dir(given),
+            };
+        } else if let Some(d) = crate::session::current_dir() {
+            c.current_dir(d);
         }
         if !inherit_env {
             c.env_clear();

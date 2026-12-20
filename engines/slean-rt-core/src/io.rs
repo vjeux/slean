@@ -1488,7 +1488,8 @@ pub fn lean_io_app_path() -> Owned {
 pub fn lean_io_current_dir() -> Owned {
     // spec 031 FR105: a lake worker's run asked where it runs.
     crate::observe::current_dir();
-    match std::env::current_dir() {
+    // spec 044 FR8: the bound session's own directory, once it set one
+    match crate::session::current_dir().map_or_else(std::env::current_dir, Ok) {
         Ok(p) => {
             if slean_base::observe::on() {
                 slean_base::observe::emit(&slean_base::observe::Event::CurrentDir {
@@ -1557,7 +1558,7 @@ pub fn path_exists(path: &[u8]) -> bool {
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(path);
-    let md = std::fs::metadata(path_str(path).as_ref());
+    let md = std::fs::metadata(in_session_dir(path_str(path)).as_ref());
     if slean_base::observe::on() {
         slean_base::observe::emit(&slean_base::observe::Event::Stat {
             path,
@@ -1614,7 +1615,7 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
     let real = std::fs::canonicalize(path.as_ref()).or_else(|e| {
         // spec 017 FR45: a file slean serves, the file system lacking it.
         (e.kind() == std::io::ErrorKind::NotFound)
-            .then(|| virtual_realpath(name.str_bytes().unwrap_or_default()))
+            .then(|| virtual_realpath(path.as_bytes()))
             .flatten()
             .ok_or(e)
     });
@@ -1879,6 +1880,10 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
         let Some(t) = c_path(to) else {
             return embedded_nul_error(to);
         };
+        // spec 044 FR8: relative paths in the bound session's own directory, once it set one
+        let (fr, tr) = (session_c_path(f), session_c_path(t));
+        let f = fr.as_ref().map_or(f, |c| c.as_ptr());
+        let t = tr.as_ref().map_or(t, |c| c.as_ptr());
         #[cfg(target_os = "linux")]
         let ok = libc::syscall(
             libc::SYS_renameat2,
@@ -1895,8 +1900,8 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
             let _ = (f, t);
             use windows_sys::Win32::Foundation::GetLastError;
             use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
-            let fw = utf16_path(lean_string_bytes(from));
-            let tw = utf16_path(lean_string_bytes(to));
+            let fw = utf16_path(core::ffi::CStr::from_ptr(f).to_bytes_with_nul());
+            let tw = utf16_path(core::ffi::CStr::from_ptr(t).to_bytes_with_nul());
             if MoveFileExW(fw.as_ptr(), tw.as_ptr(), 0) != 0 {
                 true
             } else {
@@ -2110,8 +2115,9 @@ pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_process_get_current_dir() -> Owned {
-    // `getcwd` on Unix (std's `current_dir`)
-    match std::env::current_dir() {
+    // `getcwd` on Unix (std's `current_dir`); spec 044 FR8: the bound session's own directory, once
+    // it set one
+    match crate::session::current_dir().map_or_else(std::env::current_dir, Ok) {
         Ok(p) => Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes())),
         Err(e) => Owned::io_os_error(errno_of(&e), None),
     }
@@ -2123,6 +2129,13 @@ pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
     let bytes = path.str_bytes().expect("a String");
     let bytes = bytes.split(|&b| b == 0).next().unwrap_or_default();
     mutated("chdir", bytes, true);
+    // spec 044 FR8: a session moves its own directory, never the process's (every session's)
+    if let Some(r) = crate::session::change_dir(bytes) {
+        return match r {
+            Ok(()) => Owned::io_unit(),
+            Err(errno) => Owned::io_os_error(errno, Some(&path)),
+        };
+    }
     match std::env::set_current_dir(path_str(bytes).as_ref()) {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(errno_of(&e), Some(&path)),
@@ -2515,5 +2528,26 @@ fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, str>, Owned> {
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(bytes);
-    Ok(path_str(bytes))
+    Ok(in_session_dir(path_str(bytes)))
+}
+
+/// spec 044 FR8: the C path `p` in the bound session's own current directory, when it is relative
+/// and the session set one; `None` to use `p` as it is.
+///
+/// # Safety
+/// `p` is a NUL-terminated path.
+unsafe fn session_c_path(p: *const c_char) -> Option<std::ffi::CString> {
+    // SAFETY: the caller's.
+    let b = unsafe { core::ffi::CStr::from_ptr(p) }.to_bytes();
+    let r = crate::session::resolve(std::path::Path::new(String::from_utf8_lossy(b).as_ref()))?;
+    std::ffi::CString::new(r.to_string_lossy().into_owned()).ok()
+}
+
+/// spec 044 FR8: a relative path in the bound session's own current directory, once the session
+/// set one (the process's directory is every session's); any other path as it is.
+fn in_session_dir(p: std::borrow::Cow<'_, str>) -> std::borrow::Cow<'_, str> {
+    match crate::session::resolve(std::path::Path::new(p.as_ref())) {
+        Some(r) => std::borrow::Cow::Owned(r.to_string_lossy().into_owned()),
+        None => p,
+    }
 }

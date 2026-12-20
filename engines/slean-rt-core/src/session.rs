@@ -179,6 +179,9 @@ pub struct Session {
     /// spec 044 FR8: per-session environment variable overrides (`Some(v)` set, `None` unset);
     /// variables absent here fall through to the process environment.
     env: Mutex<HashMap<String, Option<String>>>,
+    /// spec 044 FR8: the session's own current directory, once it set one
+    /// (`IO.Process.setCurrentDir`); until then the process's, which it starts in (FR23).
+    cwd: Mutex<Option<std::path::PathBuf>>,
     tasks_done: std::sync::Condvar,
     /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
     interrupted: AtomicBool,
@@ -211,6 +214,7 @@ impl Session {
             tasks: Mutex::new(0),
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
+            cwd: Mutex::new(None),
             tasks_done: std::sync::Condvar::new(),
             interrupted: AtomicBool::new(false),
         })
@@ -811,6 +815,64 @@ pub fn env_var(name: &str) -> Option<Option<String>> {
     })
 }
 
+/// spec 044 FR8: the bound session's own current directory, once it set one; `None` when no
+/// session is bound or it still shares the process's.
+pub fn current_dir() -> Option<std::path::PathBuf> {
+    CURRENT.with(|c| {
+        let guard = c.borrow();
+        let s = guard.as_ref()?;
+        lock(&s.cwd).clone()
+    })
+}
+
+/// spec 044 FR8: `path` in the bound session's own current directory, when the session set one and
+/// `path` is relative; `None` when the process's directory resolves it.
+pub fn resolve(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    if path.is_absolute() || path.as_os_str().is_empty() {
+        return None;
+    }
+    current_dir().map(|d| d.join(path))
+}
+
+/// spec 044 FR8: `IO.Process.setCurrentDir path` in the bound session, which never changes the
+/// process's directory (every session's): `path`, against the session's current directory, must
+/// name a directory it may enter, as `chdir` checks, and the session's directory becomes its
+/// canonical name, as `getcwd` would report it after `chdir`. `Some(Err(errno))` as `chdir` fails;
+/// `None` when no session is bound (the caller changes the process's directory).
+pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
+    let s = current()?;
+    let errno = |e: std::io::Error| e.raw_os_error().unwrap_or(libc::EIO);
+    let r = (|| {
+        if path.is_empty() {
+            return Err(libc::ENOENT);
+        }
+        let text = String::from_utf8_lossy(path);
+        let here = match lock(&s.cwd).clone() {
+            Some(d) => d,
+            None => std::env::current_dir().map_err(errno)?,
+        };
+        let target = here.join(text.as_ref());
+        let real = std::fs::canonicalize(&target).map_err(errno)?;
+        if !std::fs::metadata(&real).map_err(errno)?.is_dir() {
+            return Err(libc::ENOTDIR);
+        }
+        // `chdir` needs search permission on the directory
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt as _;
+            let c =
+                std::ffi::CString::new(real.as_os_str().as_bytes()).map_err(|_| libc::ENOENT)?;
+            // SAFETY: `c` is a NUL-terminated path; `access` only reads it.
+            if unsafe { libc::access(c.as_ptr(), libc::X_OK) } != 0 {
+                return Err(errno(std::io::Error::last_os_error()));
+            }
+        }
+        *lock(&s.cwd) = Some(real);
+        Ok(())
+    })();
+    Some(r)
+}
+
 /// spec 044 FR8: writes an environment variable override into the bound session (preventing
 /// process-wide `setenv`/`unsetenv` while sessions run). Returns `true` when a session handled it.
 pub fn set_current_env(name: String, value: Option<String>) -> bool {
@@ -1083,6 +1145,92 @@ mod tests {
         .unwrap();
         assert_eq!(b.run(&read_env), Ok(Some("beta".into())));
         assert_eq!(read_env(), None);
+    }
+
+    /// spec 044 FR8: a session's `IO.Process.setCurrentDir` moves only its own current directory:
+    /// `IO.currentDir`, relative paths given to the file-system primitives and a process it spawns
+    /// follow it, while another session and the process keep theirs.
+    #[test]
+    fn sessions_resolve_relative_paths_in_their_own_directory() {
+        let root = std::env::temp_dir().join(format!("slean-fr8-cwd-{}", std::process::id()));
+        let (da, db) = (root.join("a"), root.join("b"));
+        std::fs::create_dir_all(&da).unwrap();
+        std::fs::create_dir_all(&db).unwrap();
+        let process_dir = std::env::current_dir().unwrap();
+        let lean_str = |t: &str| {
+            // SAFETY: a fresh Lean string of `t`'s bytes.
+            unsafe { crate::string::lean_mk_string_from_bytes(t.as_ptr().cast(), t.len()) }
+        };
+        let read_str = |o: *mut crate::lean::lean_object| {
+            // SAFETY: `o` is a Lean string.
+            let b = unsafe { crate::lean::lean_string_bytes(o) };
+            let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+            String::from_utf8_lossy(&b[..end]).into_owned()
+        };
+        // `IO.Process.setCurrentDir d`: whether it succeeded
+        let set_dir = |d: &str| {
+            let p = lean_str(d);
+            // SAFETY: `p` is passed borrowed and released after; the result is an `EStateM.Result`
+            // (ctor 0: ok), released after its tag is read.
+            unsafe {
+                let r = crate::io::lean_io_process_set_current_dir(p);
+                let ok = crate::lean::lean_ptr_tag(r) == 0;
+                crate::lean::lean_dec(r);
+                crate::lean::lean_dec(p);
+                ok
+            }
+        };
+        // `IO.currentDir`
+        let cur = || {
+            // SAFETY: the result is an `EStateM.Result` whose ok value (field 0) is a string.
+            unsafe {
+                let r = crate::io::lean_io_current_dir();
+                let s = read_str(crate::lean::lean_ctor_get(r, 0));
+                crate::lean::lean_dec(r);
+                s
+            }
+        };
+        // `System.FilePath.pathExists rel`
+        let exists = |rel: &str| crate::io::path_exists(rel.as_bytes());
+        let canon = |p: &std::path::Path| std::fs::canonicalize(p).unwrap().display().to_string();
+        std::fs::write(da.join("only-in-a"), b"a").unwrap();
+        let (a, b) = (Session::new(), Session::new());
+        a.run(|| {
+            assert!(set_dir(&da.display().to_string()));
+            assert_eq!(cur(), canon(&da));
+            assert!(
+                exists("only-in-a"),
+                "a relative path is the session's directory's"
+            );
+            // relative to the session's own directory, `..` included
+            assert!(set_dir("../b"));
+            assert_eq!(cur(), canon(&db));
+            assert!(!exists("only-in-a"));
+            // chdir's errors (the IO error objects are Init's, not linked into unit tests)
+            assert_eq!(change_dir(b"no-such-directory"), Some(Err(libc::ENOENT)));
+            assert_eq!(change_dir(b"../a/only-in-a"), Some(Err(libc::ENOTDIR)));
+            assert_eq!(change_dir(b""), Some(Err(libc::ENOENT)));
+            assert_eq!(cur(), canon(&db));
+            assert!(set_dir("../a"));
+        })
+        .unwrap();
+        b.run(|| {
+            assert_eq!(
+                cur(),
+                process_dir.display().to_string(),
+                "b keeps the process's directory"
+            );
+            assert!(!exists("only-in-a"));
+        })
+        .unwrap();
+        a.run(|| assert_eq!(cur(), canon(&da), "a keeps its own across runs"))
+            .unwrap();
+        assert_eq!(
+            std::env::current_dir().unwrap(),
+            process_dir,
+            "the process never moves"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// spec 044 FR2, FR3: `Session::run` fires `on_session_switch` hooks when a reused thread
