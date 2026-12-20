@@ -78,9 +78,23 @@ pub fn pre_import(p: schedule::PreImport) {
                         {
                             // `SLEAN_LOG=env-loader` then says whether the module's import extended
                             // it (spec 045 DEC-6: the pre-imports a build uses and wastes).
+                            // a failed one with the first line it wrote
+                            let said = (ran.exit != 0)
+                                .then(|| {
+                                    let out = [&ran.stderr, &ran.stdout];
+                                    out.iter()
+                                        .find_map(|o| {
+                                            String::from_utf8_lossy(o)
+                                                .lines()
+                                                .next()
+                                                .map(|l| format!(": {l}"))
+                                        })
+                                        .unwrap_or_default()
+                                })
+                                .unwrap_or_default();
                             slean_base::logln!(
                                 "pre-import",
-                                "{} (its last import {}): imported in this process, exit {}, a base of {} modules",
+                                "{} (its last import {}): imported in this process, exit {}, a base of {} modules{said}",
                                 p.module,
                                 p.last,
                                 ran.exit,

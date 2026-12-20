@@ -154,13 +154,14 @@ pub fn note_arts(module: &str, public: serde_json::Value, all: serde_json::Value
 }
 
 /// spec 045 FR6: Lake's `fetchTransImportArts` for a module's statements `direct` (the module a
-/// file when `non_module` is false), their own artifacts those of the statements before
+/// file when `non_module` is false), their own artifacts those of every statement but
 /// `direct[last]` (`addImport`'s: all of them for a file that is no module file or under `import
 /// all`, never demoting one so imported): each module the statements reach (re-exported, under
 /// `import all`, or needed as `meta`) with its artifacts (all of them when reached under `import
-/// all`), from the headers and artifacts the build fetched. `direct[last]` stands for its own
-/// statements (spec 044 FR26's stub): its artifacts are not needed, its statements' are. None
-/// when a module's header or artifacts are not known.
+/// all`), from the headers and artifacts the build fetched. `direct[last]`, and any other statement
+/// of its module (`import U` then `meta import U`), stands for its own statements (spec 044 FR26's
+/// stub): its artifacts are not needed, its statements' are. None when a module's header or
+/// artifacts are not known.
 fn trans_import_arts(
     non_module: bool,
     direct: &[Statement],
@@ -171,7 +172,11 @@ fn trans_import_arts(
     // `arts.toArrays[0]?.bind (·[i]?)` is present.
     let olean_part = |a: &serde_json::Value, i: usize| a.get(0).and_then(|p| p.get(i)).is_some();
     let mut s = serde_json::Map::new();
-    for st in direct[..last].iter().filter(|st| st.workspace) {
+    let stub = &direct[last].module;
+    for st in direct
+        .iter()
+        .filter(|st| st.workspace && &st.module != stub)
+    {
         let (public, all) = k.arts.get(&st.module)?;
         if non_module || st.all {
             s.insert(st.module.clone(), all.clone());
@@ -263,6 +268,9 @@ pub struct PreImport {
     pub header: Vec<Statement>,
     /// The last import's own statements (what it stands for).
     pub stub: Vec<Statement>,
+    /// The module's statements after the last import: walked for the flags they raise the
+    /// pre-import's modules to (spec 045 DEC-7).
+    pub after: Vec<Statement>,
     /// The last import's setup without its import artifacts (Lake's `--setup` file, as JSON).
     template: String,
 }
@@ -271,19 +279,19 @@ impl PreImport {
     /// The last import's stub for the `prepare` request (spec 044 FR26): its module, and its
     /// statements as Lean's `Import`s.
     pub fn stub_json(&self) -> serde_json::Value {
-        let imports: Vec<serde_json::Value> = self
-            .stub
-            .iter()
-            .map(|s| {
-                serde_json::json!({
-                    "module": s.module,
-                    "isExported": s.public,
-                    "importAll": s.all,
-                    "isMeta": s.meta,
+        let json = |sts: &[Statement]| -> Vec<serde_json::Value> {
+            sts.iter()
+                .map(|s| {
+                    serde_json::json!({
+                        "module": s.module,
+                        "isExported": s.public,
+                        "importAll": s.all,
+                        "isMeta": s.meta,
+                    })
                 })
-            })
-            .collect();
-        serde_json::json!({"module": self.last, "imports": imports})
+                .collect()
+        };
+        serde_json::json!({"module": self.last, "imports": json(&self.stub), "after": json(&self.after)})
     }
 
     /// The pre-import as the source of a file of its own, which a worker imports ahead of the
@@ -314,10 +322,13 @@ impl PreImport {
     }
 
     /// The pre-import's setup (Lake's `--setup` file, as JSON): the last import's, named and
-    /// flagged as the module, with the import artifacts Lake will give the module for the
-    /// statements ([`trans_import_arts`]); None when one of the modules they reach is not known.
+    /// flagged as the module, with the import artifacts Lake will give the module for its
+    /// statements ([`trans_import_arts`]: those after the last import too, whose walk reads the
+    /// parts of the modules whose flags they raise, spec 045 DEC-7), but the last import's own; None
+    /// when one of the modules they reach is not known.
     pub fn setup(&self) -> Option<String> {
-        let arts = trans_import_arts(!self.is_module, &self.header, self.header.len() - 1)?;
+        let all: Vec<Statement> = self.header.iter().chain(&self.after).cloned().collect();
+        let arts = trans_import_arts(!self.is_module, &all, self.header.len() - 1)?;
         let mut v: serde_json::Value = serde_json::from_str(&self.template).ok()?;
         v["name"] = serde_json::json!(self.module);
         v["isModule"] = serde_json::json!(self.is_module);
@@ -386,6 +397,7 @@ impl Waits {
             is_module: h.is_module,
             header: h.statements[..=at].to_vec(),
             stub: u.statements.clone(),
+            after: h.statements[at + 1..].to_vec(),
             template,
         })
     }

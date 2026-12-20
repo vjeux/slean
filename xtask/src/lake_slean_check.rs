@@ -26,7 +26,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       provide, the root's configuration options, workspace loading, missing module sources,
       built-in facets, postponed code generation, Lean's frontend initialized only when a
       lakefile.lean needs it (spec 031 FR85), and `lean --lake-worker`'s runs (FR66): the
-      initializers an earlier import skipped, and no earlier run's package state. BIN is a slean toolchain's lake (default
+      initializers an earlier import skipped, no earlier run's package state, and a pre-import's
+      base with the flags its module's later statements raise (spec 044 FR26). BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
 
@@ -6022,6 +6023,164 @@ pub fn run(args: &Args) -> Result<(), String> {
         cfg_wrong.is_empty(),
         cfg_wrong.join("\n"),
     );
+    // 90. A pre-import's base holds the flags its module's later statements raise its modules to
+    // (spec 044 FR26, spec 045 DEC-7): `A` imports `X`, then `U` (the pre-import's last import, its
+    // stub), then `meta import X`, which reaches `X`, and `Init.Prelude` through it, at compile time
+    // too: both IR phases in `A`'s import. One `lean --lake-worker` gets the pre-import's `prepare`
+    // request (`A`'s statements up to `U`, in `A`'s setup), then `A`: without the statements after
+    // `U` (the control) `A`'s import declines the base on those flags and imports cold; with them it
+    // extends the base, and `A`'s `.olean` files are a fresh `lean`'s. Red first: "pinned base 2:
+    // its 2 regions, the import's first modules' 6 (at 2); module 0 (Init.Prelude) as (all, public,
+    // meta, data, IR phases) (false, true, false, true, 0) in the base, (false, true, false, true,
+    // 2) in the import" (as Init.Meta.Defs's pre-import, its `meta import Init.MetaTypes` after its
+    // last import, on a build of Lean's library).
+    let pb = scratch.join("pre-import-bump");
+    let _ = std::fs::remove_dir_all(&pb);
+    self::write(
+        &pb.join("lakefile.toml"),
+        "name = \"w\"\n[[lean_lib]]\nname = \"X\"\n[[lean_lib]]\nname = \"U\"\n[[lean_lib]]\nname = \"A\"\n",
+    )?;
+    self::write(&pb.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    // `prelude` headers: every statement written out, the stub's exactly `U`'s.
+    let head = "module\nprelude\npublic import Init.Prelude\n";
+    self::write(
+        &pb.join("X.lean"),
+        &format!("{head}\npublic def x : Nat := 1\n"),
+    )?;
+    self::write(
+        &pb.join("U.lean"),
+        &format!("{head}public import X\n\npublic def u : Nat := x\n"),
+    )?;
+    self::write(
+        &pb.join("A.lean"),
+        &format!("{head}public import X\nimport U\nmeta import X\n\npublic def a : Nat := x\n"),
+    )?;
+    self::write(
+        &pb.join("P.lean"),
+        &format!("{head}public import X\nimport U\n"),
+    )?;
+    let mut pb_wrong = Vec::new();
+    let built = run_in(&pb, &lake, &["build", "X", "U"], &native_env)?;
+    let setup = run_in(&pb, &lake, &["setup-file", "A.lean"], &native_env)?;
+    if built.code != 0 || setup.code != 0 {
+        pb_wrong.push(format!(
+            "lake build X U: exit {}\n{}{}\nlake setup-file A.lean: exit {}\n{}",
+            built.code, built.out, built.err, setup.code, setup.err
+        ));
+    }
+    self::write(&pb.join("A.setup.json"), &setup.out)?;
+    let pb_lean = Path::new(&sysroot).join("bin").join("lean");
+    let pb_lean_s = pb_lean.to_string_lossy().into_owned();
+    let fresh = run_in(
+        &pb,
+        &lake,
+        &[
+            "env",
+            &pb_lean_s,
+            "--setup",
+            "A.setup.json",
+            "-o",
+            "A.fresh.olean",
+            "A.lean",
+        ],
+        &native_env,
+    )?;
+    if fresh.code != 0 {
+        pb_wrong.push(format!("A in its own lean: {}{}", fresh.out, fresh.err));
+    }
+    let st = |m: &str, public: bool, meta: bool| serde_json::json!({"module": m, "isExported": public, "importAll": false, "isMeta": meta});
+    for (side, after) in [("control", false), ("after", true)] {
+        let log = pb.join(format!("env-loader.{side}.log"));
+        let _ = std::fs::remove_file(&log);
+        let mut stub = serde_json::json!({
+            "module": "U",
+            "imports": [st("Init.Prelude", true, false), st("X", true, false)],
+        });
+        if after {
+            stub["after"] = serde_json::json!([st("X", false, true)]);
+        }
+        let logs = format!("env-loader={}", log.display());
+        let env = [native_env[0], ("SLEAN_LOG", logs.as_str())];
+        let out = format!("A.{side}.olean");
+        let argv = |rest: &[&str]| -> Vec<String> {
+            ["--setup", "A.setup.json"]
+                .iter()
+                .chain(rest)
+                .map(|a| a.to_string())
+                .collect()
+        };
+        match lake_worker_requests(
+            &lake,
+            &pb_lean,
+            &pb,
+            &env,
+            &[
+                (argv(&["P.lean"]), Some(stub)),
+                (argv(&["-o", &out, "A.lean"]), None),
+            ],
+        ) {
+            Ok(answers) => {
+                for (what, a) in ["the pre-import", "A"].iter().zip(&answers) {
+                    match a {
+                        WorkerAnswer::Ran { exit: 0, .. } => {}
+                        WorkerAnswer::Ran {
+                            exit,
+                            stdout,
+                            stderr,
+                            ..
+                        } => pb_wrong.push(format!(
+                            "{side}: {what} in the worker: exit {exit}\n{stdout}{stderr}"
+                        )),
+                        WorkerAnswer::Declined(why) => {
+                            pb_wrong.push(format!("{side}: {what} declined: {why}"))
+                        }
+                    }
+                }
+            }
+            Err(e) => pb_wrong.push(format!("{side}: {e}")),
+        }
+        let lines = std::fs::read_to_string(&log).unwrap_or_default();
+        let declined = lines
+            .lines()
+            .any(|l| l.starts_with("pinned base") && l.contains("in the import"));
+        let extended = lines
+            .lines()
+            .any(|l| l.starts_with("extend ") && l.ends_with("[A]"));
+        if after == declined || after != extended {
+            pb_wrong.push(format!(
+                "{side}: {} the base, {} it:\n{lines}",
+                if declined {
+                    "declined"
+                } else {
+                    "did not decline"
+                },
+                if extended {
+                    "extended"
+                } else {
+                    "did not extend"
+                }
+            ));
+        }
+    }
+    for part in ["olean", "olean.server", "olean.private"] {
+        let (f, w) = (
+            std::fs::read(pb.join(format!("A.fresh.{part}"))).ok(),
+            std::fs::read(pb.join(format!("A.after.{part}"))).ok(),
+        );
+        if f.is_none() || f != w {
+            pb_wrong.push(format!(
+                "A.{part}: {} bytes from a fresh lean, {} from the extended base",
+                f.as_ref().map_or(0, Vec::len),
+                w.as_ref().map_or(0, Vec::len)
+            ));
+        }
+    }
+    step(
+        90,
+        "a pre-import's base takes the flags its module's later statements raise (spec 044 FR26)",
+        pb_wrong.is_empty(),
+        pb_wrong.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
@@ -6050,6 +6209,20 @@ fn lake_worker_session(
     env: &[(&str, &str)],
     argvs: &[Vec<String>],
 ) -> Result<Vec<WorkerAnswer>, String> {
+    let requests: Vec<(Vec<String>, Option<serde_json::Value>)> =
+        argvs.iter().map(|a| (a.clone(), None)).collect();
+    lake_worker_requests(lake, lean, dir, env, &requests)
+}
+
+/// [`lake_worker_session`]'s requests, each with its stub when it is a `prepare` request (spec 044
+/// FR26: its import kept as a pinned base for the module the worker runs next).
+fn lake_worker_requests(
+    lake: &Path,
+    lean: &Path,
+    dir: &Path,
+    env: &[(&str, &str)],
+    requests: &[(Vec<String>, Option<serde_json::Value>)],
+) -> Result<Vec<WorkerAnswer>, String> {
     use std::io::{BufRead, Read, Write};
     let mut child = Command::new(lake)
         .args(["env"])
@@ -6075,10 +6248,14 @@ fn lake_worker_session(
         if line.trim() != "ready" {
             return Err(format!("the worker did not say ready: {line:?}"));
         }
-        for (id, argv) in argvs.iter().enumerate() {
-            let request = serde_json::json!({
+        for (id, (argv, stub)) in requests.iter().enumerate() {
+            let mut request = serde_json::json!({
                 "id": id, "argv": argv, "cwd": dir.to_string_lossy(), "env": []
             });
+            if let Some(stub) = stub {
+                request["prepare"] = serde_json::Value::Bool(true);
+                request["stub"] = stub.clone();
+            }
             writeln!(input, "{request}").map_err(|e| e.to_string())?;
             input.flush().map_err(|e| e.to_string())?;
             line.clear();

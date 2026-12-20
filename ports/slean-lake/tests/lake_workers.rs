@@ -110,17 +110,21 @@ fn the_pre_import_is_the_statements_up_to_the_last_import_with_their_import_arti
         a.source(),
         "module\nprelude\npublic import Init\npublic import Fr6.X\npublic import Fr6.U\n"
     );
-    // The last import's own statements, a private one included, as its stub.
+    // The last import's own statements, a private one included, as its stub; the module's
+    // statements after it, walked for the flags they raise (DEC-7).
     assert_eq!(
         a.stub_json(),
         serde_json::json!({"module": "Fr6.U", "imports": [
             {"module": "Fr6.P", "isExported": true, "importAll": false, "isMeta": false},
             {"module": "Fr6.R", "isExported": false, "importAll": false, "isMeta": false},
+        ], "after": [
+            {"module": "Fr6.Y", "isExported": true, "importAll": false, "isMeta": false},
         ]})
     );
     // Its setup: the last import's, as the module's, with Fr6.X (an earlier statement, outside the
-    // last import's artifacts) and the modules re-exported: Fr6.Q through Fr6.X, Fr6.P through
-    // Fr6.U; not Fr6.R, Fr6.U's private import, nor Fr6.U itself.
+    // last import's artifacts), Fr6.Y (a statement after it, whose walk reads the parts of the
+    // modules whose flags it raises: DEC-7) and the modules re-exported: Fr6.Q through Fr6.X,
+    // Fr6.P through Fr6.U; not Fr6.R, Fr6.U's private import, nor Fr6.U itself.
     let setup: serde_json::Value = serde_json::from_str(&a.setup().unwrap()).unwrap();
     assert_eq!(setup["name"], "Fr6.A");
     assert_eq!(setup["options"]["o"], true);
@@ -128,7 +132,7 @@ fn the_pre_import_is_the_statements_up_to_the_last_import_with_their_import_arti
     // `preserve_order` (slean-driver does).
     let mut keys: Vec<&String> = setup["importArts"].as_object().unwrap().keys().collect();
     keys.sort();
-    assert_eq!(keys, ["Fr6.P", "Fr6.Q", "Fr6.X"]);
+    assert_eq!(keys, ["Fr6.P", "Fr6.Q", "Fr6.X", "Fr6.Y"]);
     assert_eq!(setup["importArts"]["Fr6.X"], arts("Fr6.X").0);
     // Asked for once.
     assert_eq!(note_started("Fr6.U", template()), vec![]);
@@ -187,6 +191,22 @@ fn the_pre_import_is_the_statements_up_to_the_last_import_with_their_import_arti
     assert_eq!(import_finished("Fr6.Z1", "Fr6.Z"), None);
     note_imports("Fr6.F", ["Fr6.V".to_string()]);
     assert!(note_header("Fr6.F", true, "p", vec![st("Fr6.V", true)]).is_some());
+    // A later statement of the last import's module (`import U2` then `meta import U2`) stands
+    // for its stub too: the setup needs none of its artifacts, not built yet (DEC-7).
+    note_imports("Fr6.W", ["Fr6.U2".to_string()]);
+    assert_eq!(note_header("Fr6.U2", true, "p", vec![]), None);
+    assert_eq!(note_started("Fr6.U2", template()), vec![]);
+    let w = vec![
+        st("Fr6.U2", true),
+        Statement {
+            meta: true,
+            ..st("Fr6.U2", true)
+        },
+    ];
+    let w = note_header("Fr6.W", true, "p", w).expect("Fr6.W continues Fr6.U2's chain");
+    assert_eq!(w.after.len(), 1);
+    let setup: serde_json::Value = serde_json::from_str(&w.setup().unwrap()).unwrap();
+    assert_eq!(setup["importArts"].get("Fr6.U2"), None);
 }
 
 /// spec 031 FR115: a freed slot goes to the waiting module with the highest priority, whatever
