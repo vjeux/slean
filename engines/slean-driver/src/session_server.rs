@@ -121,6 +121,8 @@ struct Server {
     cwd: PathBuf,
     /// Its socket.
     socket: PathBuf,
+    /// Its socket file's identity ([`file_id`]): whether the name is still its own.
+    socket_id: FileId,
 }
 
 impl Server {
@@ -129,8 +131,51 @@ impl Server {
     /// sessions end.
     fn close(&self) {
         self.closing.store(true, Ordering::Release);
-        let _ = std::fs::remove_file(&self.socket);
+        self.remove_socket();
     }
+
+    /// Removes its socket file, unless the name is another server's since (that server's runs
+    /// would find none, and start a third).
+    fn remove_socket(&self) {
+        if file_id(&self.socket) == Some(self.socket_id) {
+            let _ = std::fs::remove_file(&self.socket);
+        }
+    }
+}
+
+/// A file's device, inode and change time: a socket file's identity, its name being reused.
+type FileId = (u64, u64, i64, i64);
+
+/// The identity of the file at `path`.
+fn file_id(path: &Path) -> Option<FileId> {
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.dev(), m.ino(), m.ctime(), m.ctime_nsec()))
+}
+
+/// Binds `socket` for a new server, unless a live server holds it (`None`: that one takes the
+/// runs); a socket file nothing listens on is replaced. Under the socket's bind lock, so that of
+/// two servers started at once one binds and the other finds it. A server took the name of a live
+/// one, which then ran on unreachable: a checker's runs started about 95 servers of one environment
+/// at once.
+fn bind_own(socket: &Path) -> Result<Option<(UnixListener, FileId)>, String> {
+    let at = |e: std::io::Error| format!("{}: {e}", socket.display());
+    let lock = std::fs::File::create(socket.with_extension("bind")).map_err(at)?;
+    let _held = nix::fcntl::Flock::lock(lock, nix::fcntl::FlockArg::LockExclusive)
+        .map_err(|(_, e)| at(e.into()))?;
+    let listener = match UnixListener::bind(socket) {
+        Ok(l) => l,
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            if UnixStream::connect(socket).is_ok() {
+                return Ok(None);
+            }
+            let _ = std::fs::remove_file(socket);
+            UnixListener::bind(socket).map_err(at)?
+        }
+        Err(e) => return Err(at(e)),
+    };
+    let id = file_id(socket).ok_or_else(|| format!("{}: gone once bound", socket.display()))?;
+    Ok(Some((listener, id)))
 }
 
 /// A connection the server accepted, counted among its running ones from its accept until it was
@@ -184,8 +229,11 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
     // Bound before the set-up, which runs takes seconds on a loaded machine: from now on a run of
     // another environment counts this server among the directory's (`MAX_SERVERS`), and a run of
     // this one waits in the socket's backlog for the set-up to end.
-    let _ = std::fs::remove_file(socket);
-    let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    let Some((listener, socket_id)) = bind_own(socket)? else {
+        // Another server of the environment listens: it takes the runs (the run that started this
+        // one asks it).
+        std::process::exit(0)
+    };
     {
         let mut out = std::io::stdout().lock();
         let _ = writeln!(out, "bound");
@@ -200,6 +248,7 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
         closing: AtomicBool::new(false),
         cwd: std::env::current_dir().map_err(|e| format!("the server's directory: {e}"))?,
         socket: socket.to_path_buf(),
+        socket_id,
     });
     {
         let mut out = std::io::stdout().lock();
@@ -226,10 +275,8 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
             break;
         }
     }
-    // (a closing server removed its socket already, which a server started since may hold)
-    if !server.closing.load(Ordering::Acquire) {
-        let _ = std::fs::remove_file(socket);
-    }
+    // (a closing server removed its socket already, whose name a server started since may hold)
+    server.remove_socket();
     // The sessions' threads and tasks are done; the process ends without collecting its heap.
     std::process::exit(0)
 }
@@ -761,10 +808,13 @@ pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
             continue;
         }
         let path = e.path();
-        if UnixStream::connect(&path).is_ok() {
-            out.push(path);
-        } else {
-            let _ = std::fs::remove_file(&path);
+        match UnixStream::connect(&path) {
+            Ok(_) => out.push(path),
+            // nothing listens on it: its server ended without removing it
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {
+                let _ = std::fs::remove_file(&path);
+            }
+            Err(_) => {}
         }
     }
     out
@@ -830,7 +880,8 @@ fn start(sock: &Path) -> Option<()> {
     out.read_line(&mut line).ok()?;
     drop(all);
     if line.trim() != "bound" {
-        return None;
+        // (it found the environment's server listening, which takes the run)
+        return UnixStream::connect(sock).is_ok().then_some(());
     }
     line.clear();
     out.read_line(&mut line).ok()?;
@@ -856,6 +907,7 @@ mod tests {
             closing: AtomicBool::new(false),
             cwd: PathBuf::from("/"),
             socket: std::env::temp_dir().join(format!("slean-ends-{}.sock", std::process::id())),
+            socket_id: (0, 0, 0, 0),
         });
         let parent = nix::unistd::getppid();
         let idle = Some(Duration::from_secs(1));
@@ -881,6 +933,42 @@ mod tests {
             "closing, a live client's session running"
         );
         drop((live, orphan));
+    }
+
+    /// spec 044 FR23: a server binds its socket only if no live server holds it, replacing one
+    /// nothing listens on, and removes it at its end only while the name is still its own (a server
+    /// took the name of a live one, which then ran on unreachable, and their ends removed each
+    /// other's).
+    #[test]
+    fn a_socket_held_by_a_live_server_is_not_taken() {
+        let dir = std::env::temp_dir().join(format!("slean-bind-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("session-0123456789abcdef.sock");
+        let _ = std::fs::remove_file(&sock);
+        let (first, first_id) = bind_own(&sock).unwrap().unwrap();
+        assert!(
+            bind_own(&sock).unwrap().is_none(),
+            "the first server listens"
+        );
+        // the first server ended without removing its socket
+        drop(first);
+        let (second, second_id) = bind_own(&sock).unwrap().unwrap();
+        assert_ne!(first_id, second_id);
+        let server = |socket_id| Server {
+            running: AtomicUsize::new(0),
+            orphans: AtomicUsize::new(0),
+            active: Mutex::new(Instant::now()),
+            closing: AtomicBool::new(false),
+            cwd: PathBuf::from("/"),
+            socket: sock.clone(),
+            socket_id,
+        };
+        server(first_id).remove_socket();
+        assert!(sock.exists(), "the name is the second server's");
+        server(second_id).remove_socket();
+        assert!(!sock.exists());
+        drop(second);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 044 FR23: a server ends to make room only when every one that has to end ran nothing

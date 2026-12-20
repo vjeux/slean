@@ -591,6 +591,79 @@ fn a_killed_runs_elaboration_stops_and_its_server_stays(
     result
 }
 
+/// spec 044 FR23: a session server started for a socket that a live server holds (bound, setting
+/// up) ends at once, the live one serving (a run's start raced by another's once the first run was
+/// killed). Red first: the second took the socket's name, and both ran on (a checker's runs left
+/// about 95 servers of one environment).
+#[cfg(target_os = "linux")]
+fn two_servers_of_one_socket_leave_one(lean: &Path, dir: &Path) -> Result<(), String> {
+    use std::io::BufRead;
+    let runtime = std::env::temp_dir().join(format!("slean-twoservers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-two");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let sock = runtime.join("session-0123456789abcdef.sock");
+    let start = || {
+        Command::new(lean)
+            .arg("--slean-session-server")
+            .arg(&sock)
+            .arg("--idle")
+            .arg("60")
+            .current_dir(&work)
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())
+    };
+    let mut servers = Vec::new();
+    let result = (|| {
+        let read_line = |out: &mut std::io::BufReader<std::process::ChildStdout>| {
+            let mut line = String::new();
+            out.read_line(&mut line)
+                .map(|_| line)
+                .map_err(|e| e.to_string())
+        };
+        servers.push(start()?);
+        let mut first = std::io::BufReader::new(servers[0].stdout.take().ok_or("no stdout")?);
+        if read_line(&mut first)? != "bound\n" {
+            return Err("the first server did not bind its socket".to_string());
+        }
+        servers.push(start()?);
+        let mut second = std::io::BufReader::new(servers[1].stdout.take().ok_or("no stdout")?);
+        let said = read_line(&mut second)?;
+        let ready = read_line(&mut first)?;
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let live: Vec<bool> = servers
+            .iter_mut()
+            .map(|s| s.try_wait().is_ok_and(|e| e.is_none()))
+            .collect();
+        if !said.is_empty() || ready != "ready\n" || live != [true, false] {
+            return Err(format!(
+                "a second server for a socket a live server holds said {said:?}; the first said \
+                 {ready:?}; live: {live:?}"
+            ));
+        }
+        println!(
+            "ok: a server started for a socket a live server holds ended at once, the live one serving"
+        );
+        Ok(())
+    })();
+    for s in &mut servers {
+        let _ = s.kill();
+        let _ = s.wait();
+    }
+    let _ = std::fs::remove_dir_all(&runtime);
+    result
+}
+
+#[cfg(not(target_os = "linux"))]
+fn two_servers_of_one_socket_leave_one(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(not(target_os = "linux"))]
 fn a_killed_runs_elaboration_stops_and_its_server_stays(
     _lean: &Path,
@@ -755,6 +828,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     served_runs_write_their_errors(lean, dir)?;
     a_killed_runs_session_ends_with_its_server(lean, dir)?;
     a_killed_runs_elaboration_stops_and_its_server_stays(lean, dir)?;
+    two_servers_of_one_socket_leave_one(lean, dir)?;
     compiled_read(lean, dir)?;
     Ok(())
 }
