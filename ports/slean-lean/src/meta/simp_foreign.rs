@@ -24,6 +24,10 @@ thread_local! {
     /// `sevalGround`'s equation theorems (`getEqnsFor?`, each with `isRflTheorem` and
     /// `isBackwardRflTheorem`), by constant, as their realization found them for the call
     /// ([`Realize::Eqns`]), forgotten when the next top-level call starts ([`forget_ground_eqns`]).
+    /// The `congr_simp` theorems whose reserved name action ran for the native simp's top-level
+    /// call, made or not (`mkCongrSimpForConst?` is `none` where it threw or made nothing),
+    /// forgotten when the next top-level call starts ([`forget_congr_realized`]).
+    static CONGR_REALIZED: std::cell::RefCell<Vec<Name>> = const { std::cell::RefCell::new(Vec::new()) };
     static GROUND_EQNS: std::cell::RefCell<Vec<(Name, Option<Vec<(Name, bool, bool)>>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// The exception a closure the run called threw, which unwinds the engine
@@ -47,6 +51,17 @@ pub(super) fn ground_eqns(n: &Name) -> Option<Option<Vec<(Name, bool, bool)>>> {
 /// Forgets [`GROUND_EQNS`]: a top-level call starts (the environment may have moved on).
 pub(super) fn forget_ground_eqns() {
     GROUND_EQNS.with(|g| g.borrow_mut().clear());
+}
+
+/// Whether the reserved name action of `thm` (a `congr_simp` theorem) ran for this top-level
+/// call ([`CONGR_REALIZED`]).
+pub(super) fn congr_realized(thm: &Name) -> bool {
+    CONGR_REALIZED.with(|c| c.borrow().iter().any(|n| n == thm))
+}
+
+/// Forgets [`CONGR_REALIZED`]: a top-level call starts.
+pub(super) fn forget_congr_realized() {
+    CONGR_REALIZED.with(|c| c.borrow_mut().clear());
 }
 
 /// The exception a closure the run called threw ([`THROWN`]), taken: the run's caller throws it.
@@ -144,56 +159,55 @@ pub(super) fn take_wanted() -> Option<Realize> {
     WANTED.with(|w| w.borrow_mut().take())
 }
 
-/// Realizes `r` in `sm`, as Meta's call does (`false`: it threw; Meta's run of the call meets
-/// that again). An interrupt passes on.
+/// Realizes `r` in `sm`, as Lean's call does at the point where the engine met it: an exception
+/// passes on, but `mkCongrSimpForConst?`'s (caught: the theorem is then `none`).
 pub(super) fn realize(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     r: &Realize,
-) -> crate::meta::imports::MetaResult<bool> {
+) -> crate::meta::imports::MetaResult<()> {
     use crate::simp::runtime::SimpOps as _;
-    lean_obj::except::try_catch_runtime(
-        sm.meta_m(),
-        |m| {
-            match r {
-                Realize::CongrSimp(thm) => {
+    let m = sm.meta_m();
+    match r {
+        Realize::CongrSimp(thm) => {
+            lean_obj::except::try_catch(
+                m,
+                |m| {
                     crate::meta::reserved_name_action::execute_reserved_name_action(
                         m.inner_mut(),
                         thm.clone(),
-                    )?
+                    )
+                    .map(drop)
+                },
+                |_, _| Ok(()),
+            )?;
+            CONGR_REALIZED.with(|c| c.borrow_mut().push(thm.clone()));
+        }
+        Realize::MatchEqns(matcher) => {
+            crate::meta_match::match_::match_eqs::get_equations_for_impl(m, matcher)?;
+        }
+        Realize::Eqns(n) => {
+            let eqns = m.with_transparency(crate::meta::basic::TransparencyMode::Default, |m| {
+                crate::meta::eqns::get_eqns_for_q(m, n)
+            })?;
+            let known = match eqns {
+                None => None,
+                Some(eqns) => {
+                    let mut out = Vec::with_capacity(eqns.len());
+                    for eqn in eqns {
+                        let rfl = crate::simp::simp_theorems::is_rfl_theorem(m.inner_mut(), &eqn)?;
+                        let backward = crate::simp::simp_theorems::is_backward_rfl_theorem(
+                            m.inner_mut(),
+                            &eqn,
+                        )?;
+                        out.push((eqn, rfl, backward));
+                    }
+                    Some(out)
                 }
-                Realize::MatchEqns(matcher) => {
-                    crate::meta_match::match_::match_eqs::get_equations_for_impl(m, matcher)?;
-                }
-                Realize::Eqns(n) => {
-                    let eqns = m
-                        .with_transparency(crate::meta::basic::TransparencyMode::Default, |m| {
-                            crate::meta::eqns::get_eqns_for_q(m, n)
-                        })?;
-                    let known = match eqns {
-                        None => None,
-                        Some(eqns) => {
-                            let mut out = Vec::with_capacity(eqns.len());
-                            for eqn in eqns {
-                                let rfl = crate::simp::simp_theorems::is_rfl_theorem(
-                                    m.inner_mut(),
-                                    &eqn,
-                                )?;
-                                let backward = crate::simp::simp_theorems::is_backward_rfl_theorem(
-                                    m.inner_mut(),
-                                    &eqn,
-                                )?;
-                                out.push((eqn, rfl, backward));
-                            }
-                            Some(out)
-                        }
-                    };
-                    GROUND_EQNS.with(|g| g.borrow_mut().push((n.clone(), known)));
-                }
-            }
-            Ok(true)
-        },
-        |_, _| Ok(false),
-    )
+            };
+            GROUND_EQNS.with(|g| g.borrow_mut().push((n.clone(), known)));
+        }
+    }
+    Ok(())
 }
 
 /// `r` realized from inside the run, by Lean, in the run's journal, the engine taking the
@@ -215,7 +229,20 @@ pub(super) fn realize_here(
     re.advance_ngen(chk.ctx.arena.ngen.idx);
     IN_CLOSURE.with(|c| c.set(c.get() + 1));
     DEPTH.with(|d| d.set(d.get() + 1));
-    let out = re.run(&re.meta_ctx, &re.simp_ctx, |sm| realize(sm, r));
+    // The realization's exception (`try_catch_runtime`: a runtime exception too) is kept
+    // ([`THROWN`]) and an interrupt too ([`INTERRUPT`]): thrown once the run stops, where Lean's
+    // run would have thrown them.
+    let mut threw = None;
+    let out = re.run(&re.meta_ctx, &re.simp_ctx, |sm| {
+        lean_obj::except::try_catch_runtime(
+            sm,
+            |sm| realize(sm, r).map(|()| true),
+            |_, ex| {
+                threw = Some(ex);
+                Ok(false)
+            },
+        )
+    });
     DEPTH.with(|d| d.set(d.get() - 1));
     IN_CLOSURE.with(|c| c.set(c.get() - 1));
     let mut interrupt = None;
@@ -227,9 +254,10 @@ pub(super) fn realize_here(
         }
     };
     if let Some(e) = interrupt {
-        // An interrupt, which `realize` passes on: thrown once the run stops, where Meta's run
-        // would have thrown it ([`take_interrupt`]).
         INTERRUPT.with(|i| *i.borrow_mut() = Some(e));
+    }
+    if let Some(ex) = threw {
+        THROWN.with(|t| *t.borrow_mut() = Some(ex));
     }
     if !done {
         let _ = journal.rollback();
@@ -260,6 +288,31 @@ fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) 
         });
         chk.ctx.env = env;
     }
+}
+
+thread_local! {
+    /// Per closure call running ([`call_with`], innermost last): the `Simp.State` reference the
+    /// closure runs in, and the cache entries the native calls answered in that state added (a
+    /// step of the methods, `Simp.simp` from Lean's code): the engine shares that state with the
+    /// closure, so it takes them in after it.
+    static NESTED_CACHE: std::cell::RefCell<Vec<(usize, Vec<(Expr, SimpResult)>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A native call answered in `sm` added `entries` to its `Simp.State`: kept for the native run
+/// whose closure runs in that state ([`NESTED_CACHE`]).
+pub(super) fn note_nested_cache(
+    sm: &crate::simp::runtime::SimpM<'_>,
+    entries: &[(Expr, SimpResult)],
+) {
+    let st = sm.inner().state_ref().as_obj().addr();
+    NESTED_CACHE.with(|n| {
+        if let Some((at, kept)) = n.borrow_mut().last_mut()
+            && *at == st
+        {
+            kept.extend_from_slice(entries);
+        }
+    });
 }
 
 /// Whether a closure the engine handed a term to is running.
@@ -524,29 +577,60 @@ pub(super) fn methods_dstep(
     call(chk, &f, e, Some(ctx), decode_dstep)
 }
 
+/// The `usedTheorems` of the state Lean's code the run calls records in (closures, nested calls),
+/// where the run has one.
+pub(super) fn lean_used(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+) -> Option<lean_types::lean::meta::tactic::simp::types::UsedSimps> {
+    use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+    let re = seed(chk).reentry.as_ref()?;
+    Some(re.simp_st.get().used_theorems().clone())
+}
+
+/// The cache of the `Simp.State` Lean's code the run calls runs in, where the run has one.
+pub(super) fn lean_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<Obj> {
+    use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+    let re = seed(chk).reentry.as_ref()?;
+    Some(re.simp_st.get().cache().clone())
+}
+
+/// Puts back `cache` ([`lean_cache`]).
+pub(super) fn set_lean_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, cache: Obj) {
+    use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+    if let Some(re) = seed(chk).reentry.as_ref() {
+        re.simp_st.modify(|s| s.with_cache(cache));
+    }
+}
+
+/// Puts back `used` ([`lean_used`]).
+pub(super) fn set_lean_used(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    used: lean_types::lean::meta::tactic::simp::types::UsedSimps,
+) {
+    use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+    if let Some(re) = seed(chk).reentry.as_ref() {
+        re.simp_st.modify(|s| s.with_used_theorems(used));
+    }
+}
+
 /// The methods' `discharge?` run by Lean on `e` in the context `ctx`, by [`call`]: the proof, if
-/// any. Without one, the theorems it recorded as used go (`discharge?'`).
+/// any (without one, the engine puts back the theorems it recorded as used: `discharge?'`).
 pub(super) fn methods_discharge(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     ctx: slean_meta_arena::simp::CallCtx,
 ) -> slean_kernel::R<Option<Option<ExprId>>> {
-    use lean_types::lean::meta::tactic::simp::types::{MethodsApi as _, StateApi as _};
+    use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
     let Some(re) = seed(chk).reentry.clone() else {
         return Ok(None);
     };
     let f = re.methods.discharge_q().clone();
-    let used = re.simp_st.get().used_theorems().clone();
-    let r = call(chk, &f, e, Some(ctx), |chk, mctx, names, o| {
+    call(chk, &f, e, Some(ctx), |chk, mctx, names, o| {
         match <lean_types::Option<Expr> as Value>::cast_ref(o).get() {
             None => Some(None),
             Some(p) => decode_term(chk, mctx, names, p).map(Some),
         }
-    })?;
-    if let Some(None) = r {
-        re.simp_st.modify(|s| s.with_used_theorems(used));
-    }
-    Ok(r)
+    })
 }
 
 /// `simpGround e` run by Lean on `e` in the context `ctx`, by [`call_with`]: its step (`seval`
@@ -635,6 +719,7 @@ fn call_with<T>(
             None => return Ok(None),
         }
     }
+    let num_steps = ctx.as_ref().map(|c| c.num_steps);
     let simp_ctx = match ctx {
         None => re.simp_ctx.clone(),
         Some(c) => {
@@ -655,6 +740,15 @@ fn call_with<T>(
     // watched (a task's writes cannot be).
     let journal = slean_rt::refs::journal_begin();
     re.advance_ngen(chk.ctx.arena.ngen.idx);
+    // The state the engine shares with the closure: `numSteps` counts on from the engine's, and
+    // the calls answered there keep their cache entries for the engine ([`NESTED_CACHE`]).
+    if let Some(n) = num_steps {
+        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+        re.simp_st
+            .modify(|s| s.with_num_steps(lean_obj::Nat::from_u64(n)));
+    }
+    let st_addr = re.simp_st.as_obj().addr();
+    NESTED_CACHE.with(|n| n.borrow_mut().push((st_addr, Vec::new())));
     // Its Meta questions are Meta's (the shadows' nesting depth), and so are its `Simp.main` calls
     // and resolutions ([`in_closure`]).
     IN_CLOSURE.with(|c| c.set(c.get() + 1));
@@ -701,6 +795,9 @@ fn call_with<T>(
     });
     DEPTH.with(|d| d.set(d.get() - 1));
     IN_CLOSURE.with(|c| c.set(c.get() - 1));
+    let nested = NESTED_CACHE
+        .with(|n| n.borrow_mut().pop())
+        .map_or_else(Vec::new, |(_, kept)| kept);
     let (out, interrupt) = match out {
         Ok(o) => (o, None),
         Err(e) => (None, Some(e)),
@@ -711,6 +808,11 @@ fn call_with<T>(
             if known_mvars_unassigned(chk, &mctx) {
                 read(chk, &mctx, &locals.names, &o)
                     .filter(|_| take_exports(chk, &mctx, &locals.names, &exports))
+                    .map(|a| {
+                        let imported =
+                            import_state(chk, &mctx, &locals.names, &re, nested, num_steps);
+                        (a, imported)
+                    })
             } else {
                 None
             }
@@ -718,8 +820,20 @@ fn call_with<T>(
         _ => None,
     };
     match answer {
-        Some(a) => {
+        Some((a, imported)) => {
             journal.commit();
+            if let Some(imp) = imported {
+                let s = seed(chk);
+                match &mut s.imported {
+                    None => s.imported = Some(imp),
+                    Some(acc) => {
+                        acc.cache.extend(imp.cache);
+                        if imp.num_steps.is_some() {
+                            acc.num_steps = imp.num_steps;
+                        }
+                    }
+                }
+            }
             let idx = re.ngen();
             if idx > chk.ctx.arena.ngen.idx {
                 chk.ctx.arena.ngen.idx = idx;
@@ -741,6 +855,63 @@ fn call_with<T>(
             }
         }
     }
+}
+
+/// What the closure wrote into the `Simp.State` the engine shares with it, as the engine reads
+/// it after the closure: the cache entries the calls answered there added (each decoded, those
+/// that cannot be left out: a later visit simplifies the term again), and `numSteps` where the
+/// engine passed its own.
+fn import_state(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+    names: &FxHashMap<NameId, ExprId>,
+    re: &Reentry,
+    nested: Vec<(Expr, SimpResult)>,
+    num_steps: Option<u64>,
+) -> Option<slean_meta_arena::simp::Imported> {
+    use lean_types::lean::meta::tactic::simp::types::{ResultApi as _, StateApi as _};
+    let st = re.simp_st.get();
+    let num_steps = num_steps.map(|_| st.num_steps().to_u64().unwrap_or(u64::MAX));
+    if nested.is_empty() && num_steps.is_none() {
+        return None;
+    }
+    // Only the entries the state still has: Lean's code may have put its cache back since
+    // (`seval`'s fresh cache, `withPreservedCache`).
+    let lean_cache = {
+        use slean_rt::containers::smap::SMapExt as _;
+        let c =
+            <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache())
+                .clone();
+        move |k: &Expr| c.contains(k)
+    };
+    let mut cache = Vec::with_capacity(nested.len());
+    for (k, r) in nested {
+        if !lean_cache(&k) {
+            continue;
+        }
+        let Some(k) = decode_term(chk, mctx, names, &k) else {
+            continue;
+        };
+        let Some(expr) = decode_term(chk, mctx, names, r.expr()) else {
+            continue;
+        };
+        let proof = match r.proof_q().get() {
+            None => None,
+            Some(p) => match decode_term(chk, mctx, names, p) {
+                Some(p) => Some(p),
+                None => continue,
+            },
+        };
+        cache.push((
+            k,
+            slean_meta_arena::simp::Res {
+                expr,
+                proof,
+                cache: r.cache(),
+            },
+        ));
+    }
+    Some(slean_meta_arena::simp::Imported { cache, num_steps })
 }
 
 /// The binders the engine is under, handed over with a term: the Meta context with their

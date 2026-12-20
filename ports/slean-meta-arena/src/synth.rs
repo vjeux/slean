@@ -2503,6 +2503,14 @@ pub struct NestedKey {
     pub max_result_size: usize,
 }
 
+/// Whether `trySynthInstance ty` at the current position names a variable of the checker's own (in
+/// `ty` or a local instance): the native search keeps no answer for it ([`mentions_checker_fvar`]),
+/// where Lean's cache keys the query by the variable.
+pub fn names_checker_fvar<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> bool {
+    let insts = C::local_instances(chk).clone();
+    mentions_checker_fvar(chk, ty, &insts)
+}
+
 /// Whether `e` or the local instances `insts` mention a variable of the checker's own (a
 /// telescope's): a later telescope reuses its id, so a cache keyed by it would take one query for
 /// another, where Lean's variables are unique.

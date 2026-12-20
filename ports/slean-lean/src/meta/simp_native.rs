@@ -170,6 +170,9 @@ pub(crate) struct SimpSeed {
     reentry: Option<std::rc::Rc<foreign::Reentry>>,
     /// The `proc` of each simproc a candidate search found, by name.
     procs: FxHashMap<NameId, Obj>,
+    /// What the closures wrote into the `Simp.State` the engine shares with them, for the engine
+    /// to take in ([`slean_meta_arena::simp::SimpHost::simp_imported`]).
+    imported: Option<slean_meta_arena::simp::Imported>,
 }
 
 /// The entries a call under `diagnostics` recorded for `Simp.State.diag`'s counters, in order.
@@ -795,21 +798,26 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_congr_simp_const(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
-    ) -> Option<(NameId, Vec<u8>)> {
+    ) -> slean_meta_arena::simp::CongrConst {
         use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
         use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+        use slean_meta_arena::simp::CongrConst;
         let name = chk.ctx.name_obj(&chk.st, n);
         let thm = Name::str(name, lean_obj::LString::new("congr_simp"));
         if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
-            // `mkCongrSimpForConst?` realizes it here: the run declines for it, or Lean realizes
-            // it now where the run cannot decline.
+            // `mkCongrSimpForConst?` runs its reserved name's action here: the run declines for
+            // it, or Lean runs it now where the run cannot decline. Once run, a theorem it did not
+            // make is `none` (`inferType` throws, caught), as is one whose action threw.
+            if foreign::congr_realized(&thm) {
+                return CongrConst::Absent;
+            }
             let r = foreign::Realize::CongrSimp(thm.clone());
             if !foreign::realize_here(chk, &r) {
                 foreign::want(r);
-                return None;
+                return CongrConst::Realize;
             }
             if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
-                return None;
+                return CongrConst::Absent;
             }
         }
         let env = chk.ctx.env.clone();
@@ -828,14 +836,20 @@ impl SimpHost for MetaCtx<'_> {
             &async_mode,
             lean_types::lean::environment::OLeanLevel::from_repr(0),
         );
-        let kinds: lean_obj::LArray<
-            lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
-        > = kinds.get().cloned()?;
-        let ks = kinds
-            .iter()
-            .map(|k| k.as_obj().unbox().unwrap_or(usize::MAX) as u8)
-            .collect();
-        Some((chk.ctx.name_id(&mut chk.st, &thm), ks))
+        // `congrKindsExt.find? (← getEnv) thmName |>.getD #[]`
+        let ks = match kinds.get() {
+            Some(kinds) => {
+                let kinds: &lean_obj::LArray<
+                    lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
+                > = kinds;
+                kinds
+                    .iter()
+                    .map(|k| k.as_obj().unbox().unwrap_or(usize::MAX) as u8)
+                    .collect()
+            }
+            None => Vec::new(),
+        };
+        CongrConst::Found(chk.ctx.name_id(&mut chk.st, &thm), ks)
     }
 
     fn simp_congr_theorems(
@@ -927,12 +941,42 @@ impl SimpHost for MetaCtx<'_> {
         chk.ctx.fvar_index((i & !FOREIGN_FVAR) as usize)
     }
 
-    fn simp_used_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
-        seed(chk).used.len()
+    fn simp_imported(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+    ) -> Option<slean_meta_arena::simp::Imported> {
+        seed(chk).imported.take()
     }
 
-    fn simp_used_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: usize) {
-        seed(chk).used.truncate(mark);
+    type CacheMark = Option<Obj>;
+
+    fn simp_cache_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::CacheMark {
+        foreign::lean_cache(chk)
+    }
+
+    fn simp_cache_restore(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: Self::CacheMark) {
+        if let Some(imp) = &mut seed(chk).imported {
+            imp.cache.clear();
+        }
+        if let Some(cache) = mark {
+            foreign::set_lean_cache(chk, cache);
+        }
+    }
+
+    type UsedMark = (
+        usize,
+        Option<lean_types::lean::meta::tactic::simp::types::UsedSimps>,
+    );
+
+    fn simp_used_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::UsedMark {
+        let lean = foreign::lean_used(chk);
+        (seed(chk).used.len(), lean)
+    }
+
+    fn simp_used_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: Self::UsedMark) {
+        seed(chk).used.truncate(mark.0);
+        if let Some(used) = mark.1 {
+            foreign::set_lean_used(chk, used);
+        }
     }
 
     fn simp_record(chk: &mut slean_meta_arena::Checker<'_, Self>, o: OriginRef) {
@@ -1081,9 +1125,14 @@ impl SimpHost for MetaCtx<'_> {
     ) -> slean_kernel::R<Option<ExprId>> {
         // At the current position: under the engine's binders, their local context and local
         // instances. Meta's `trySynthInstance` answers under a trace option (its search traces
-        // as Lean's), and where the native search declines (a `synthInstance.maxHeartbeats` of
-        // its own), from the state before the native search and with its heartbeats taken back.
-        if seed(chk).has_trace {
+        // as Lean's); for a query naming one of the engine's own variables, whose answer the
+        // native search does not keep (the variable's id is reused by a later binder) where
+        // Meta's cache keys it by the variable's `FVarId` (each query under the same binder
+        // answered once, as in Lean); and where the native search declines (a
+        // `synthInstance.maxHeartbeats` of its own), from the state before the native search
+        // and with its heartbeats taken back, but past the elaboration's `maxHeartbeats`, where
+        // Lean's search in the same budget would fail: the run declines.
+        if seed(chk).has_trace || slean_meta_arena::synth::names_checker_fvar(chk, ty) {
             return match foreign::synth_instance(chk, ty)? {
                 Some(r) => Ok(r),
                 None => slean_meta_arena::decline(
@@ -1096,7 +1145,8 @@ impl SimpHost for MetaCtx<'_> {
         match synth_shadow::synth_instance_outside(chk, ty) {
             Err(e)
                 if matches!(e.failure, slean_kernel::Failure::Decline)
-                    && slean_meta_arena::thrown(&e).is_none() =>
+                    && slean_meta_arena::thrown(&e).is_none()
+                    && !chk.ctx.past_heartbeat_limit() =>
             {
                 chk.ctx.arena.rollback(cp);
                 slean_leanobj::abi::set_heartbeats(heartbeats);
@@ -1505,6 +1555,9 @@ fn shadow_at(
     if foreign::in_closure() {
         return Ok(());
     }
+    // The realizations of an earlier call do not hold: the run starts from the state Meta's call
+    // started from.
+    foreign::forget_congr_realized();
     // Meta's result read in the metavariable context its run left: what its closures assigned
     // there (a metavariable, a universe level) instantiated, as the engine's answers from them
     // come back.
@@ -1559,17 +1612,22 @@ fn shadow_at(
         }
         match ran {
             Ok(Ran::Realize(w)) => match foreign::realize(sm, &w) {
-                Ok(true) => {}
-                Ok(false) => {
-                    skip("a realization that threw");
-                    break;
-                }
+                Ok(()) => {}
                 // Meta's state is put forward before the interrupt passes on.
-                Err(interrupt) => {
+                Err(ex)
+                    if {
+                        use lean_obj::except::LeanException as _;
+                        ex.is_interrupt()
+                    } =>
+                {
                     if let Some(redo) = redo {
                         redo.apply();
                     }
-                    return Err(interrupt);
+                    return Err(ex);
+                }
+                Err(_) => {
+                    skip("a realization that threw");
+                    break;
                 }
             },
             _ => break,
@@ -1827,6 +1885,7 @@ fn promote_at(
     // (the environment may have moved on).
     if !foreign::in_closure() {
         foreign::forget_ground_eqns();
+        foreign::forget_congr_realized();
     }
     // A constant the run declined for is realized, as Meta's call realizes it where the engine
     // met it, and the call runs again.
@@ -1866,9 +1925,7 @@ fn promote_at(
             }
             Ok(Ran::Realize(w)) => {
                 slean_leanobj::abi::set_heartbeats(heartbeats);
-                if !foreign::realize(sm, &w)? {
-                    return Ok(None);
-                }
+                foreign::realize(sm, &w)?;
             }
             Err(slean_rt::refs::Leaky) => {
                 use crate::simp::runtime::SimpOps as _;
@@ -1961,6 +2018,9 @@ fn apply_answer(
         }
     }
     apply_records(sm, used, diag, num_steps)?;
+    // A call answered in the `Simp.State` a native run shares with the closure it runs (a step
+    // of its methods, `Simp.simp` from Lean's code): that run takes the entries in.
+    foreign::note_nested_cache(sm, &cache);
     sm.modify_simp_state(|st| {
         use lean_types::lean::meta::tactic::simp::types::StateApi as _;
         use slean_rt::containers::smap::SMapExt as _;
@@ -2044,11 +2104,14 @@ fn run(
     // Lean's to run, on the terms the engine hands over ([`foreign::methods_step`]).
     let (simprocs, default_discharge, custom_methods, seval) =
         match (registered_methods(&methods), entry) {
-            // A default method's step runs over its own simprocs: the call's methods give only their
-            // discharger.
-            (r, Entry::Op(Op::Default { simprocs, .. })) => {
-                (simprocs.clone(), r.is_some_and(|(_, d, _)| d), false, false)
-            }
+            // A default method's step runs over its own simprocs; what it recurses into (a
+            // simproc's `simp`, `discharge?'`) runs the call's methods, a tactic's own included.
+            (r, Entry::Op(Op::Default { simprocs, .. })) => (
+                simprocs.clone(),
+                r.as_ref().is_some_and(|(_, d, _)| *d),
+                r.is_none(),
+                false,
+            ),
             (Some((s, d, se)), _) => (s, d, false, se),
             (None, _) => (lean_obj::LArray::new(), false, true, false),
         };
@@ -2057,7 +2120,30 @@ fn run(
         methods.well_behaved_discharge()
     };
     let m = sm.meta_m();
-    let cfg = simp_config(ctx.config());
+    // A call under a custom `canUnfold` predicate (`withCanUnfoldPred`) is left to the port of
+    // Lean's simp: answered natively, it numbers a declaration's auxiliary theorems otherwise than
+    // Lean does (Mathlib's Data.List.MinMax).
+    {
+        use lean_types::lean::meta::basic::ContextApi as _;
+        if m.context().custom_can_unfold_predicate_q().get().is_some() {
+            if slean_base::debug("simp-native-stats") {
+                skip("a custom canUnfold");
+            }
+            return Ok(Ran::Answer(None));
+        }
+    }
+    let mut cfg = simp_config(ctx.config());
+    // The call's context where its caller moved it ([`slean_meta_arena::simp::Simp::enter`]):
+    // `discharge?'` reads the context's own `maxDischargeDepth`.
+    let (discharge_depth, parent, in_dsimp) = {
+        use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+        cfg.max_discharge_depth = u64::from(ctx.max_discharge_depth());
+        (
+            ctx.discharge_depth(),
+            ctx.parent_q().get().cloned(),
+            ctx.in_d_simp(),
+        )
+    };
     let simprocs_on = {
         use lean_types::lean::data::options::OptionApi as _;
         let opt = crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROCS.get();
@@ -2160,6 +2246,7 @@ fn run(
         }),
         reentry: Some(reentry.clone()),
         procs: FxHashMap::default(),
+        imported: None,
     }));
     let menv = crate::env::environment::set_recording_deps(mctx_new.env.clone(), false);
     // A constant a closure the run called added is found in the environment it left. A call
@@ -2226,6 +2313,13 @@ fn run(
                 chk.ctx.dec.allow_foreign_fvars = true;
                 let Some(id) = chk.ctx.dec.expr(&mut chk.st, e.as_obj()) else {
                     return Out::Skipped("decoding the term");
+                };
+                let parent = match &parent {
+                    None => None,
+                    Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
+                        Some(p) => Some(p),
+                        None => return Out::Skipped("decoding the context's parent"),
+                    },
                 };
                 // Meta's result, to compare with.
                 let meta = match mode {
@@ -2384,6 +2478,7 @@ fn run(
                 }
                 let mut s =
                     slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg, before.num_steps);
+                s.enter(discharge_depth, parent, in_dsimp);
                 s.default_discharge = default_discharge;
                 s.well_behaved_discharge = well_behaved;
                 s.custom_methods = custom_methods;
@@ -2428,16 +2523,6 @@ fn run(
                 };
                 if let Some(a) = after {
                     reentry.set_states(a);
-                }
-                // A custom `canUnfold` predicate (`withCanUnfoldPred`), which the engine's
-                // reductions ask as Meta's do, threw: Meta's run meets the same exception.
-                if chk
-                    .ctx
-                    .custom_can_unfold
-                    .as_ref()
-                    .is_some_and(|cu| cu.error.borrow_mut().take().is_some())
-                {
-                    return Out::Declined("a custom canUnfold threw".to_string());
                 }
                 let native_ns = t0.elapsed().as_nanos() as u64;
                 let (res, (r, rid, pid)) = match (res, meta) {
