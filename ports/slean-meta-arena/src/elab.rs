@@ -424,6 +424,7 @@ pub struct ElabState {
     names: ElabNames,
     record_info: bool,
     inst_mvars: Vec<ExprId>,
+    inst_resolved: Vec<bool>,
     infos: Vec<ElabInfoRecord>,
     info_stack: Vec<u32>,
     errs: Vec<ElabErrInfo>,
@@ -448,6 +449,7 @@ impl ElabState {
             names: ElabNames::intern(st),
             record_info,
             inst_mvars: Vec::new(),
+            inst_resolved: Vec::new(),
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -464,6 +466,7 @@ impl ElabState {
             names: C::elab_names(chk),
             record_info,
             inst_mvars: Vec::new(),
+            inst_resolved: Vec::new(),
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -498,6 +501,7 @@ impl ElabState {
 
     /// The instance metavariables the elaboration made, emptied.
     pub fn take_inst_mvars(&mut self) -> Vec<ExprId> {
+        self.inst_resolved.clear();
         std::mem::take(&mut self.inst_mvars)
     }
 
@@ -521,6 +525,7 @@ impl ElabState {
     /// Queues the instance metavariable `m` for the session's synthesis passes.
     pub(crate) fn push_inst_mvar(&mut self, m: ExprId) {
         self.inst_mvars.push(m);
+        self.inst_resolved.push(false);
     }
 
     /// The instance metavariables queued so far (where [`synthesize_inst_mvars_fixpoint`] starts
@@ -1521,9 +1526,14 @@ fn elab_nat_lit<C: ArenaCtx>(
         lctx,
         0,
     );
-    es.inst_mvars.push(inst_mvar);
-    if !chk.st.expr(inst_ty).has_mvar() {
-        let _ = C::synth_pending(chk, inst_mvar)?;
+    es.push_inst_mvar(inst_mvar);
+    if !chk.st.expr(inst_ty).has_mvar()
+        && C::synth_pending(chk, inst_mvar)?
+        && unassigned_target_mvar(chk, inst_mvar).is_none()
+    {
+        if let Some(slot) = es.inst_resolved.last_mut() {
+            *slot = true;
+        }
     }
     let of_nat_fn = chk.st.mk_const(es.names.of_nat_of_nat, us);
     Ok(chk.st.mk_apps(of_nat_fn, &[ty, lit, inst_mvar]))
@@ -1810,7 +1820,7 @@ fn elab_app_args_refs<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
-                es.inst_mvars.push(m);
+                es.push_inst_mvar(m);
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
@@ -2056,7 +2066,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
-                es.inst_mvars.push(m);
+                es.push_inst_mvar(m);
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
@@ -2123,7 +2133,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                             cur_lctx.clone(),
                             0,
                         );
-                        es.inst_mvars.push(m);
+                        es.push_inst_mvar(m);
                         es.skipped_hole_scopes += 1;
                         es.record(info_idx, m, Some(dom_inst));
                         f = chk.st.mk_app(f, m);
@@ -2240,7 +2250,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
-                es.inst_mvars.push(m);
+                es.push_inst_mvar(m);
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
@@ -2418,6 +2428,12 @@ fn unassigned_target_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> O
     }
 }
 
+/// Best-effort synthesis pass over `es.inst_mvars[from..]`, matching Lean's
+/// `trySynthesizeAppInstMVars` -> `synthesizeInstMVarCore` (`App.lean:355`, `TermElabM.lean:1232`):
+/// resolves each unresolved instance metavariable (including one already assigned by
+/// `propagateExpectedType` or argument unification, e.g. `?inst := @instProdMS β MyReal mβ ?mγ` in
+/// `Mathlib.Probability.Kernel.Disintegration.StandardBorel`, by synthesizing an instance for its
+/// type and unifying `oldVal =?= val`).
 fn try_synthesize_inst_mvars<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -2426,23 +2442,64 @@ fn try_synthesize_inst_mvars<C: ArenaCtx>(
     let mut progress = false;
     let mut i = from;
     while i < es.inst_mvars.len() {
-        let m = es.inst_mvars[i];
-        i += 1;
-        let Some(target) = unassigned_target_mvar(chk, m) else {
+        if es.inst_resolved[i] {
+            i += 1;
             continue;
-        };
-        // If `assign::check_mvar` redirected `m := ?n` at a smaller lctx, synthesize `?n` (not the
-        // already-assigned `m`).
-        if C::synth_pending(chk, target)? && unassigned_target_mvar(chk, target).is_none() {
-            progress = true;
         }
+        let m = es.inst_mvars[i];
+        if let Some(target) = unassigned_target_mvar(chk, m) {
+            // If `assign::check_mvar` redirected `m := ?n` at a smaller lctx, synthesize `?n` (not
+            // the already-assigned `m`).
+            if C::synth_pending(chk, target)? && unassigned_target_mvar(chk, target).is_none() {
+                es.inst_resolved[i] = true;
+                progress = true;
+            }
+        } else {
+            // `TermElabM.lean:1240-1273`: `m` is already assigned (e.g. via `propagateExpectedType`
+            // or argument unification). Still synthesize an instance for `m`'s type and unify
+            // `oldVal =?= val` so inner metavariables (like `?mγ` in `@instProdMS β ℝ mβ ?mγ`) get
+            // solved and non-defeq instance diamonds decline to Lean's error path.
+            let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
+                es.inst_resolved[i] = true;
+                i += 1;
+                continue;
+            };
+            let ty = inst(chk, d.ty);
+            if !matches!(chk.st.expr_view(ty), ExprView::MVar(_)) {
+                let cp = chk.ctx.mctx().checkpoint();
+                let probe = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                    &mut chk.st,
+                    ty,
+                    MVarKind::Synthetic,
+                    d.lctx,
+                    0,
+                );
+                if C::synth_pending(chk, probe)? && unassigned_target_mvar(chk, probe).is_none() {
+                    let old_val = inst(chk, m);
+                    let val = inst(chk, probe);
+                    if defeq::is_def_eq(chk, old_val, val)? {
+                        es.inst_resolved[i] = true;
+                        progress = true;
+                    } else {
+                        chk.ctx.mctx_mut().rollback(cp);
+                        if !chk.st.expr(old_val).has_mvar() && !chk.st.expr(val).has_mvar() {
+                            return decline(
+                                "synthesize_inst_mvars: synthesized instance not defeq to inferred",
+                            );
+                        }
+                    }
+                } else {
+                    chk.ctx.mctx_mut().rollback(cp);
+                }
+            }
+        }
+        i += 1;
     }
     Ok(progress)
 }
 
 /// Fixpoint synthesis over `es.inst_mvars[from..]`: repeats until no further instance metavariables
-/// can be resolved, then declines if any remain unassigned (including through `check_mvar`
-/// auxiliary metavariable redirects).
+/// can be resolved, then declines if any remain unresolved.
 pub(crate) fn synthesize_inst_mvars_fixpoint<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -2453,12 +2510,9 @@ pub(crate) fn synthesize_inst_mvars_fixpoint<C: ArenaCtx>(
             break;
         }
     }
-    for &m in &es.inst_mvars[from..] {
-        let v = inst(chk, m);
-        if unassigned_target_mvar(chk, m).is_some()
-            || matches!(chk.st.expr_view(chk.st.app_head(v)), ExprView::MVar(_))
-        {
-            return decline("synthesize_inst_mvars: instance synthesis did not assign mvar");
+    for i in from..es.inst_mvars.len() {
+        if !es.inst_resolved[i] {
+            return decline("synthesize_inst_mvars: instance synthesis did not resolve mvar");
         }
     }
     Ok(())
