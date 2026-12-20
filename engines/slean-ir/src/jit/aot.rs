@@ -32,6 +32,10 @@ use crate::types::*;
 /// The object file of one Lean module being compiled.
 pub struct Unit {
     pub(super) module: ObjectModule,
+    /// spec 017 DEC-10: an executable's object (`lean_exe`), whose references to the program's
+    /// other modules the linker binds, rather than a shared library's, which binds them lazily
+    /// (spec 015 FR13); the module defining Lean's `main` also defines C's ([`main_fn`]).
+    executable: bool,
     /// Constants of this module that compiled code reads.
     consts: HashMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -113,6 +117,11 @@ impl Jit {
         }
     }
 
+    /// Whether this compiles an executable's object (spec 017 DEC-10, [`Unit::executable`]).
+    pub(super) fn executable(&self) -> bool {
+        matches!(&self.backend, Backend::Aot(u) if u.executable)
+    }
+
     /// How object code calls `f`, which this module does not define: by its C symbol, which
     /// the module defining it, the runtime or Lean's libraries provide when the code is loaded.
     pub(super) fn aot_callee(&mut self, f: &Name, decl: Arc<Decl>) -> Result<Callee, String> {
@@ -131,23 +140,30 @@ impl Jit {
                     if crate::abi::lookup_native(sym).is_null() {
                         let stem = self.env.symbol_stem(f);
                         let bsym = crate::name::mangled_boxed_name(&stem);
-                        if crate::abi::lookup_native(&bsym).is_null() {
+                        // An executable's linker binds a C function the program links (an
+                        // `extern_lib`'s), as it binds Lean's C backend's call to it (spec 017
+                        // DEC-10); one named as `lean.h`'s (`lean_`), which may be a static inline
+                        // function with no symbol, is left to the C compiler.
+                        let linked = self.unit().executable && !sym.starts_with("lean_");
+                        if !crate::abi::lookup_native(&bsym).is_null() {
+                            let n = decl.params().len();
+                            let mut sig = self.m().make_signature();
+                            if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
+                                sig.params.push(AbiParam::new(types::I64));
+                            } else {
+                                sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
+                            }
+                            sig.returns.push(AbiParam::new(types::I64));
+                            let func = self.declare_import(&bsym, &sig)?;
+                            return Ok(Callee::Boxed { func, decl });
+                        }
+                        if !linked {
                             // Lean's C backend could not link this; the interpreter raises an
                             // error when it is called (`call` in ir_interpreter.cpp).
                             return Ok(Callee::Missing(format!(
                                 "Could not find native implementation of external declaration '{f}' (symbols '{bsym}' or '{stem}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`."
                             )));
                         }
-                        let n = decl.params().len();
-                        let mut sig = self.m().make_signature();
-                        if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
-                            sig.params.push(AbiParam::new(types::I64));
-                        } else {
-                            sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
-                        }
-                        sig.returns.push(AbiParam::new(types::I64));
-                        let func = self.declare_import(&bsym, &sig)?;
-                        return Ok(Callee::Boxed { func, decl });
                     }
                     let sig = self.signature(&decl, true);
                     let func = self.declare_import(sym, &sig)?;
@@ -166,8 +182,12 @@ impl Jit {
         }
         let sym = self.c_name(&decl);
         // spec 015 FR13: a package's function (another module of the library) through a lazy
-        // slot; Lean's own functions through the GOT, bound when the library loads.
-        if !self.reference_native(&decl) && sym.starts_with(PACKAGE_SYMBOL_PREFIX) {
+        // slot; Lean's own functions through the GOT, bound when the library loads. An
+        // executable's linker binds them all (spec 017 DEC-10).
+        if !self.unit().executable
+            && !self.reference_native(&decl)
+            && sym.starts_with(PACKAGE_SYMBOL_PREFIX)
+        {
             return Ok(Callee::Lazy { sym, decl });
         }
         let sig = self.signature(&decl, false);
@@ -197,7 +217,9 @@ impl Jit {
     /// a lazy slot. Lean's own declarations (the compiling process defines them, or the glue
     /// dropped their forwards) and Lake's keep their relocations, bound when the library loads.
     pub(super) fn in_library(&mut self, sym: &str) -> bool {
-        sym.starts_with(PACKAGE_SYMBOL_PREFIX) && crate::abi::lookup_symbol(sym).is_null()
+        !self.unit().executable
+            && sym.starts_with(PACKAGE_SYMBOL_PREFIX)
+            && crate::abi::lookup_symbol(sym).is_null()
     }
 
     /// Declares a data object of `size` bytes.
@@ -577,22 +599,35 @@ pub fn compile_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None)
+    compile_module_opts(env, info, out, None, false)
 }
 
-/// [`compile_module`] with the escape summary of the batch it compiles in (spec 015 FR24).
+/// spec 017 DEC-10: [`compile_module`] for an executable (`lean_exe`): the linker binds the
+/// program's modules to each other, and the module defining Lean's `main` defines C's, as Lean's
+/// C backend does (`emitMainFn`).
+pub fn compile_executable_module(
+    env: Arc<dyn JitEnv>,
+    info: Arc<ModuleInfo>,
+    out: &Path,
+) -> Result<Stats, String> {
+    compile_module_opts(env, info, out, None, true)
+}
+
+/// [`compile_module`] with the escape summary of the batch it compiles in (spec 015 FR24), for an
+/// executable or a shared library ([`Unit::executable`]).
 fn compile_module_opts(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
     summary: Option<Arc<super::escape::Summary>>,
+    executable: bool,
 ) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
         inner: env.clone(),
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats = compile_module_with(rec.clone(), info, out, summary)?;
+    let mut stats = compile_module_with(rec.clone(), info, out, summary, executable)?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -606,6 +641,7 @@ fn compile_module_with(
     info: Arc<ModuleInfo>,
     out: &Path,
     batch_summary: Option<Arc<super::escape::Summary>>,
+    executable: bool,
 ) -> Result<Stats, String> {
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
@@ -618,6 +654,7 @@ fn compile_module_with(
         ctx: module.make_context(),
         backend: Backend::Aot(Box::new(Unit {
             module,
+            executable,
             consts: HashMap::new(),
             data: HashMap::new(),
             cstrings: HashMap::new(),
@@ -752,6 +789,9 @@ fn compile_module_with(
         legacy_init_fn(&mut jit, &info)?;
     } else {
         init_fn(&mut jit, &env, &info, IrPhases::All)?;
+    }
+    if executable && info.decls.contains(&Name::from_dotted("main")) {
+        main_fn(&mut jit, &info)?;
     }
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
@@ -1043,9 +1083,10 @@ impl InitFn<'_, '_> {
 
     /// Calls the module initializer `sym(builtin)`, returning its error if it fails: through a
     /// lazy slot when the module is a package's (`lazy`: another module of the library, spec 015
-    /// FR13), so that an overlay library's initializer of that module runs, not the base's (FR8).
+    /// FR13), so that an overlay library's initializer of that module runs, not the base's (FR8);
+    /// directly in an executable's object, whose linker binds it (spec 017 DEC-10).
     fn call_init(&mut self, sym: &str, lazy: bool) -> Result<(), String> {
-        let res = if lazy {
+        let res = if lazy && !self.t.jit.executable() {
             let p = self.t.lazy_addr(sym)?;
             let mut sig = self.t.jit.m().make_signature();
             sig.params.push(AbiParam::new(types::I8).uext());
@@ -1078,6 +1119,217 @@ impl InitFn<'_, '_> {
         self.check(res);
         Ok(res)
     }
+}
+
+/// Defines the C function `sym` of signature `sig`, its body built by `body` from its parameters.
+fn define_c_fn(
+    jit: &mut Jit,
+    info: &ModuleInfo,
+    sym: &str,
+    linkage: Linkage,
+    sig: ir::Signature,
+    body: impl FnOnce(&mut Translator<'_, '_>, &[ir::Value]) -> Result<(), String>,
+) -> Result<FuncId, String> {
+    let func = jit
+        .m()
+        .declare_function(sym, linkage, &sig)
+        .map_err(|e| format!("{sym}: {e}"))?;
+    let target = jit.m_ref().target_config();
+    let mut fctx = std::mem::take(&mut jit.fctx);
+    let fresh = jit.m_ref().make_context();
+    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
+    ctx.func.signature = sig;
+    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
+    {
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let params = b.block_params(entry).to_vec();
+        let mut t = Translator {
+            jit: &mut *jit,
+            b,
+            vars: HashMap::new(),
+            self_id: intern(&info.name),
+            params: Vec::new(),
+            header: None,
+            callees: HashMap::new(),
+        };
+        let r = body(&mut t, &params);
+        let Translator { mut b, .. } = t;
+        r?;
+        b.seal_all_blocks();
+        b.finalize(target);
+    }
+    jit.m()
+        .define_function(func, &mut ctx)
+        .map_err(|e| format!("{sym}: {e:?}"))?;
+    jit.record_unwind(func, &ctx)?;
+    jit.m().clear_context(&mut ctx);
+    jit.ctx = ctx;
+    jit.fctx = fctx;
+    Ok(func)
+}
+
+/// spec 017 DEC-10: an executable's C `main` and its `run_main`, for the module defining Lean's
+/// `main` (Lean's C backend's `emitMainFn`, `src/Lean/Compiler/LCNF/EmitC.lean`): `run_main`
+/// calls Lean's `main` with the command line's arguments as a `List String` when it takes them;
+/// `main` initializes the module (its runtime phase in a module file), runs `run_main` through
+/// the runtime's `lean_run_main` once initialization succeeded, and exits with `main`'s `UInt32`,
+/// else 0, or 1 after reporting its error.
+fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
+    let main = Name::from_dotted("main");
+    let decl = jit
+        .env
+        .decl(&main)
+        .ok_or_else(|| format!("{}: no IR for main", info.name))?;
+    let takes_args = match decl.params().len() {
+        1 => false,
+        2 => true,
+        _ => return Err("invalid main function, incorrect arity when generating code".into()),
+    };
+    let returns_u32 = jit.env.main_returns_uint32();
+    let mut run_sig = jit.m().make_signature();
+    run_sig.params.push(AbiParam::new(types::I32));
+    run_sig.params.push(AbiParam::new(types::I64));
+    run_sig.returns.push(AbiParam::new(types::I64));
+    let run = define_c_fn(
+        jit,
+        info,
+        "_slean_run_main",
+        Linkage::Local,
+        run_sig,
+        |t, ps| {
+            let (argc, argv) = (ps[0], ps[1]);
+            let Callee::Direct { func, .. } = t.callee(&main)? else {
+                return Err("main is not a function of this module".into());
+            };
+            let main_ref = t.jit.m().declare_func_in_func(func, t.b.func);
+            let args = if takes_args {
+                // `lean_object* in = lean_box(0); int i = argc; while (i > 1) { i--; n =
+                // lean_alloc_ctor(1,2,0); lean_ctor_set(n, 0, lean_mk_string(argv[i]));
+                // lean_ctor_set(n, 1, in); in = n; }`
+                let head = t.b.create_block();
+                t.b.append_block_param(head, types::I32);
+                t.b.append_block_param(head, types::I64);
+                let cons = t.b.create_block();
+                let done = t.b.create_block();
+                t.b.append_block_param(done, types::I64);
+                let nil = t.b.ins().iconst(types::I64, 1);
+                t.b.ins().jump(head, &[argc.into(), nil.into()]);
+                t.b.switch_to_block(head);
+                let (i, list) = (t.b.block_params(head)[0], t.b.block_params(head)[1]);
+                let more =
+                    t.b.ins()
+                        .icmp_imm_s(ir::condcodes::IntCC::SignedGreaterThan, i, 1);
+                t.b.ins().brif(more, cons, &[], done, &[list.into()]);
+                t.b.switch_to_block(cons);
+                let i1 = t.b.ins().iadd_imm_s(i, -1);
+                let off = t.b.ins().sextend(types::I64, i1);
+                let off = t.b.ins().imul_imm_s(off, 8);
+                let at = t.b.ins().iadd(argv, off);
+                let arg = t.b.ins().load(types::I64, NOTRAP, at, 0);
+                let s = t
+                    .c_call("lean_mk_string", &[types::I64], types::I64, &[arg])
+                    .ok_or("lean_mk_string returns nothing")?;
+                let n = t.alloc_ctor(1, 2, 0);
+                t.b.ins().store(NOTRAP, s, n, 8);
+                t.b.ins().store(NOTRAP, list, n, 16);
+                t.b.ins().jump(head, &[i1.into(), n.into()]);
+                t.b.switch_to_block(done);
+                vec![t.b.block_params(done)[0]]
+            } else {
+                Vec::new()
+            };
+            let c = t.b.ins().call(main_ref, &args);
+            let res = t.b.inst_results(c)[0];
+            t.b.ins().return_(&[res]);
+            Ok(())
+        },
+    )?;
+    let init = module_init_fn_name(
+        &info.name,
+        info.package.as_deref(),
+        if info.is_module {
+            IrPhases::Runtime
+        } else {
+            IrPhases::All
+        },
+    );
+    let mut sig = jit.m().make_signature();
+    sig.params.push(AbiParam::new(types::I32));
+    sig.params.push(AbiParam::new(types::I64));
+    sig.returns.push(AbiParam::new(types::I32));
+    define_c_fn(jit, info, "main", Linkage::Export, sig, |t, ps| {
+        let (argc, argv) = (ps[0], ps[1]);
+        // `lean_io_result_is_ok(res)`: the result's constructor tag is 0.
+        let is_ok = |t: &mut Translator<'_, '_>, res: ir::Value| {
+            let tag = t.b.ins().uload8(types::I32, NOTRAP, res, 7);
+            t.b.ins().icmp_imm_s(ir::condcodes::IntCC::Equal, tag, 0)
+        };
+        let argv = t
+            .c_call(
+                "lean_setup_args",
+                &[types::I32, types::I64],
+                types::I64,
+                &[argc, argv],
+            )
+            .ok_or("lean_setup_args returns nothing")?;
+        let builtin = t.b.ins().iconst(types::I8, 1);
+        let res = t
+            .c_call(&init, &[types::I8], types::I64, &[builtin])
+            .ok_or("the module's initializer returns nothing")?;
+        t.c_call("lean_io_mark_end_initialization", &[], types::INVALID, &[]);
+        let ran = t.b.create_block();
+        let joined = t.b.create_block();
+        t.b.append_block_param(joined, types::I64);
+        let ok = is_ok(t, res);
+        t.b.ins().brif(ok, ran, &[], joined, &[res.into()]);
+        t.b.switch_to_block(ran);
+        t.dec(res, false);
+        t.c_call("lean_init_task_manager", &[], types::INVALID, &[]);
+        let run_ref = t.jit.m().declare_func_in_func(run, t.b.func);
+        let run_addr = t.b.ins().func_addr(types::I64, run_ref);
+        let res = t
+            .c_call(
+                "lean_run_main",
+                &[types::I64, types::I32, types::I64],
+                types::I64,
+                &[run_addr, argc, argv],
+            )
+            .ok_or("lean_run_main returns nothing")?;
+        t.b.ins().jump(joined, &[res.into()]);
+        t.b.switch_to_block(joined);
+        let res = t.b.block_params(joined)[0];
+        t.c_call("lean_finalize_task_manager", &[], types::INVALID, &[]);
+        let ok_block = t.b.create_block();
+        let err_block = t.b.create_block();
+        let ok = is_ok(t, res);
+        t.b.ins().brif(ok, ok_block, &[], err_block, &[]);
+        t.b.switch_to_block(ok_block);
+        let ret = if returns_u32 {
+            // `lean_unbox_uint32(lean_io_result_get_value(res))`
+            let v = t.b.ins().load(types::I64, NOTRAP, res, 8);
+            let v = t.b.ins().ushr_imm_u(v, 1);
+            t.b.ins().ireduce(types::I32, v)
+        } else {
+            t.b.ins().iconst(types::I32, 0)
+        };
+        t.dec(res, false);
+        t.b.ins().return_(&[ret]);
+        t.b.switch_to_block(err_block);
+        t.c_call(
+            "lean_io_result_show_error",
+            &[types::I64],
+            types::INVALID,
+            &[res],
+        );
+        t.dec(res, false);
+        let one = t.b.ins().iconst(types::I32, 1);
+        t.b.ins().return_(&[one]);
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`).
@@ -1469,7 +1721,7 @@ pub fn compile_modules(
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
-                        compile_module_opts(env.clone(), m.clone(), &out, summary.clone())
+                        compile_module_opts(env.clone(), m.clone(), &out, summary.clone(), false)
                     })
                     .unwrap_or_else(|p| {
                         Err(p
