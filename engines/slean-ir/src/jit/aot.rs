@@ -2111,8 +2111,10 @@ pub fn compiler_key() -> String {
 /// The current IR hash of the module file `ir`: Lake's `<ir>.hash` (16 hex digits), else a hash
 /// of the file's contents (the toolchain's own modules have no `.hash` files), else, for a module
 /// a pack holds and no file on disk (spec 015 FR4, spec 017 FR54: the Lean core's `core.slean`, a
-/// CDN package's `cdn.package.slean`, a module's own `.slean`), the holding pack's identity
-/// (slean-pack's `held_part_identity`), which changes with the module.
+/// CDN package's `cdn.package.slean`, a module's own `.slean`, a package's compacted
+/// `<Pkg>.package.slean`), Lake's hash of the part as the pack records it (slean-pack's
+/// `held_part_hash`), else, in a pack without Lake's records (the core's), the holding pack's
+/// identity (slean-pack's `held_part_identity`), which changes with the module.
 pub fn ir_hash(ir: &Path) -> Result<String, String> {
     let mut h = ir.as_os_str().to_owned();
     h.push(".hash");
@@ -2122,6 +2124,16 @@ pub fn ir_hash(ir: &Path) -> Result<String, String> {
     let bytes = match std::fs::read(ir) {
         Ok(b) => b,
         Err(e) => {
+            // A module a pack holds: Lake's hash of its `.ir` part when it has one (the module
+            // system's IR), else of the part `ir` names, as its `.hash` file would hold it, so
+            // the update and the loader agree whichever path they name. It stays the same when
+            // the module pack is compacted into its package pack, whose identity (below, for a
+            // pack without Lake's records) changes with each of its modules.
+            if let Some(h) = slean_pack::adapter::held_part_hash(&ir.with_extension("ir"))
+                .or_else(|| slean_pack::adapter::held_part_hash(ir))
+            {
+                return Ok(h.to_string());
+            }
             return slean_pack::adapter::held_part_identity(ir)
                 .map(|id| format!("pk{id}"))
                 .ok_or_else(|| format!("{}: {e}", ir.display()));

@@ -776,3 +776,33 @@ fn a_module_written_into_a_directory_a_compaction_pruned_is_written() {
     assert_eq!(served_hash(&lib, "Q", "Q.A"), Some(a_hash));
     let _ = std::fs::remove_dir_all(&lib);
 }
+
+/// spec 015 FR4, spec 017 FR50: a module part's hash where a pack holds it (`held_part_hash`, the
+/// key slean's ahead-of-time libraries record for a module's IR) is Lake's hash of the part: the
+/// same in the module's own pack and once that pack is compacted into its package pack. The
+/// package pack's identity (`held_part_identity`, the key before) changes with the compaction, so
+/// every module of a compacted package (Mathlib's) was stale in its library and it never loaded.
+#[test]
+fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
+    let lib = tmp_dir("held-hash");
+    let (a_bytes, a_hash) = make_module_pack("Pkg.A", 1, None, None);
+    let (b_bytes, b_hash) = make_module_pack("Pkg.B", 2, None, None);
+    std::fs::create_dir_all(lib.join("Pkg")).unwrap();
+    std::fs::write(lib.join("Pkg/A.slean"), &a_bytes).unwrap();
+    std::fs::write(lib.join("Pkg/B.slean"), &b_bytes).unwrap();
+    let a = lib.join("Pkg/A.olean");
+    let b = lib.join("Pkg/B.olean");
+    assert_eq!(adapter::held_part_hash(&a), Some(a_hash));
+    assert_eq!(adapter::held_part_hash(&b), Some(b_hash));
+    // A part the module has no record of (no `.ir` in this pack).
+    assert_eq!(adapter::held_part_hash(&lib.join("Pkg/A.ir")), None);
+    let loose = adapter::held_part_identity(&a).unwrap();
+
+    let stats = local_pack::compact_package(&lib, "Pkg", &[], &Records::new()).unwrap();
+    assert_eq!(stats.overlays_compacted, 2);
+    assert!(!lib.join("Pkg/A.slean").exists());
+    assert_eq!(adapter::held_part_hash(&a), Some(a_hash));
+    assert_eq!(adapter::held_part_hash(&b), Some(b_hash));
+    assert_ne!(adapter::held_part_identity(&a).unwrap(), loose);
+    let _ = std::fs::remove_dir_all(&lib);
+}

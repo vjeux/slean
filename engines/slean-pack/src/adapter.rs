@@ -1371,6 +1371,29 @@ pub fn held_part_identity(path: &std::path::Path) -> Option<String> {
     })
 }
 
+/// spec 015 FR4, spec 017 FR50: Lake's hash of the module part file at `path` when a pack holds
+/// it and the file system does not (`computeBinFileHash` of the bytes `lean -o` saved, the pack's
+/// `PartHashes` record), as the part's `.hash` file would hold it. It depends on the part's bytes
+/// alone, so it stays the same when the module's own pack is compacted into its package pack
+/// (spec 017 DEC-13), where [`held_part_identity`] changes with every module of the package.
+/// `None` for a pack without Lake's records (the Lean core's `core.slean`).
+pub fn held_part_hash(path: &std::path::Path) -> Option<u64> {
+    let (pack, row, level) = part_holder(path)?;
+    let suffix = PART_FILE_SUFFIXES[usize::from(level)];
+    part_hashes_of(&pack, row)?
+        .into_iter()
+        .find_map(|(s, h)| (s == suffix).then_some(h))
+}
+
+/// The module part files' suffixes, by level (a module pack `X.slean` stands for level 0).
+const PART_FILE_SUFFIXES: [&str; 5] = [
+    ".olean",
+    ".olean.server",
+    ".olean.private",
+    ".ir.sig",
+    ".ir",
+];
+
 /// The pack holding the module part file at `path`, the module's row there and the part's level
 /// ([`held_part_file`]'s lookup, nothing decoded): the module's own module pack `X.slean`, else a
 /// package pack of a directory above it holding the module by its name there.
@@ -1379,16 +1402,10 @@ fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)
     let (stem, level) = if let Some(stem) = s.strip_suffix(".slean") {
         (stem, 0u8)
     } else {
-        [
-            ".olean",
-            ".olean.server",
-            ".olean.private",
-            ".ir.sig",
-            ".ir",
-        ]
-        .iter()
-        .zip(0u8..)
-        .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))?
+        PART_FILE_SUFFIXES
+            .iter()
+            .zip(0u8..)
+            .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))?
     };
     let own = std::path::PathBuf::from(format!("{stem}.slean"));
     if let Some(pack) = open_mapped(&own)
