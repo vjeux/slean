@@ -1648,10 +1648,38 @@ pub fn flatten_monomorphic_arrays(funcs: &[Arc<Decl>], consts: &[Arc<Decl>]) -> 
         }
     }
 
-    // Pass 2c: Propagate `is_array_var` across union-find classes and verify every use of EVERY
-    // variable in an `ArrayClass` is safe (poisoning any class whose variable escapes to an
-    // unknown callee, `Pap`, `Set`, non-`Prod` `Ctor`, `Case`, or `main` return!).
+    // Pass 2c: Track every `Prod` equivalence class that transitively contains an `array_roots`
+    // array, then audit every use of BOTH `array_roots` AND `prod_contains_arr` for escapes!
     let mut array_roots: HashSet<VarKey> = is_array_var.iter().map(|k| uf.find(k)).collect();
+    let mut prod_contains_arr: HashMap<VarKey, Vec<VarKey>> = HashMap::new();
+    for _ in 0..6 {
+        let mut changed = false;
+        for (pv, _k, fv) in &prod_edges {
+            let pr = uf.find(pv);
+            let fr = uf.find(fv);
+            let mut add: Vec<VarKey> = Vec::new();
+            if array_roots.contains(&fr) {
+                add.push(fr.clone());
+            }
+            if let Some(nested) = prod_contains_arr.get(&fr) {
+                add.extend(nested.iter().cloned());
+            }
+            if !add.is_empty() {
+                let entry = prod_contains_arr.entry(pr).or_default();
+                for ar in add {
+                    if !entry.contains(&ar) {
+                        entry.push(ar);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let known_prod_roots: HashSet<VarKey> =
+        prod_edges.iter().map(|(pv, _, _)| uf.find(pv)).collect();
     for d in funcs {
         let Decl::Fdecl { name, body, .. } = &**d else {
             continue;
@@ -1665,6 +1693,8 @@ pub fn flatten_monomorphic_arrays(funcs: &[Arc<Decl>], consts: &[Arc<Decl>]) -> 
             &func_map,
             &mut uf,
             &array_roots,
+            &prod_contains_arr,
+            &known_prod_roots,
             &mut poisoned_vars,
         );
     }
@@ -1719,9 +1749,19 @@ pub fn flatten_monomorphic_arrays(funcs: &[Arc<Decl>], consts: &[Arc<Decl>]) -> 
         }
     }
 
-    // Identify exported functions that take a flat `Array` as a parameter (and are NOT already
-    // `Linkage::Local` `._slean_*` clones!): clone them as `<f>._slean_flat` so exported ABI stays
-    // 100% untouched!
+    // Identify exported functions that take OR return a flat `Array` (directly or inside a `Prod`)
+    // and are NOT already `Linkage::Local` `._slean_*` clones: clone them as `<f>._slean_flat` so
+    // EVERY exported symbol preserves its exact boxed `LeanArray (246)` ABI!
+    let mut flat_prod_vars: HashMap<Name, HashSet<VarId>> = HashMap::new();
+    for k in uf.parent.keys().cloned().collect::<Vec<_>>() {
+        let r = uf.find(&k);
+        if let Some(ars) = prod_contains_arr.get(&r)
+            && ars.iter().any(|ar| approved_roots.contains_key(ar))
+        {
+            flat_prod_vars.entry(k.0.clone()).or_default().insert(k.1);
+        }
+    }
+
     let mut flat_clone_names: HashMap<Name, Name> = HashMap::new();
     for d in funcs {
         let Decl::Fdecl { name, params, .. } = &**d else {
@@ -1734,9 +1774,18 @@ pub fn flatten_monomorphic_arrays(funcs: &[Arc<Decl>], consts: &[Arc<Decl>]) -> 
         if is_already_local {
             continue;
         }
-        if let Some(fvars) = flat_arr_vars.get(name)
-            && params.iter().any(|p| fvars.contains_key(&p.x))
-        {
+        let fvars = flat_arr_vars.get(name);
+        let pvars = flat_prod_vars.get(name);
+        let param_has_flat = params.iter().any(|p| {
+            fvars.is_some_and(|m| m.contains_key(&p.x)) || pvars.is_some_and(|m| m.contains(&p.x))
+        });
+        let ret_has_flat = fn_ret_vars.get(name).is_some_and(|rvs| {
+            rvs.iter().any(|rv| {
+                fvars.is_some_and(|m| m.contains_key(&rv.1))
+                    || pvars.is_some_and(|m| m.contains(&rv.1))
+            })
+        });
+        if param_has_flat || ret_has_flat {
             flat_clone_names.insert(name.clone(), name.str("_slean_flat"));
         }
     }
@@ -1750,6 +1799,7 @@ pub fn flatten_monomorphic_arrays(funcs: &[Arc<Decl>], consts: &[Arc<Decl>]) -> 
 
     // Step 4: Rewrite every affected function (and materialize `_slean_flat` clones)!
     let mut plan = FlatArrayPlan::default();
+    let empty_prod_set: HashSet<VarId> = HashSet::new();
     for d in funcs {
         let Decl::Fdecl {
             name,
@@ -1767,10 +1817,17 @@ pub fn flatten_monomorphic_arrays(funcs: &[Arc<Decl>], consts: &[Arc<Decl>]) -> 
         let Some(fvars) = flat_arr_vars.get(name) else {
             continue;
         };
+        let pvars = flat_prod_vars.get(name).unwrap_or(&empty_prod_set);
         let (mut next_var, _) = recompute_max_ids(params, body);
         let mut ann = FlatArrayAnnotations::default();
-        let rw_body =
-            rewrite_flat_array_body(body, fvars, &flat_clone_names, &mut ann, &mut next_var);
+        let rw_body = rewrite_flat_array_body(
+            body,
+            fvars,
+            pvars,
+            &flat_clone_names,
+            &mut ann,
+            &mut next_var,
+        );
         let cleaned = cleanup_dead_flat_inners(rw_body);
         let (mv, mj) = recompute_max_ids(params, &cleaned);
         let mut new_info = info.clone();
@@ -2120,60 +2177,143 @@ fn var_is_in_array_roots(
     array_roots.contains(&r)
 }
 
+fn poison_if_arr_or_prod(
+    fn_name: &Name,
+    v: VarId,
+    uf: &mut UnionFind,
+    array_roots: &HashSet<VarKey>,
+    prod_contains_arr: &HashMap<VarKey, Vec<VarKey>>,
+    poisoned_vars: &mut HashSet<VarKey>,
+) {
+    let k = VarKey(fn_name.clone(), v);
+    let r = uf.find(&k);
+    if array_roots.contains(&r) {
+        poisoned_vars.insert(k);
+    }
+    if let Some(ars) = prod_contains_arr.get(&r) {
+        for ar in ars {
+            poisoned_vars.insert(ar.clone());
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn audit_array_escapes(
     fn_name: &Name,
     b: &FnBody,
     func_map: &HashMap<Name, &Decl>,
     uf: &mut UnionFind,
     array_roots: &HashSet<VarKey>,
+    prod_contains_arr: &HashMap<VarKey, Vec<VarKey>>,
+    known_prod_roots: &HashSet<VarKey>,
     poisoned_vars: &mut HashSet<VarKey>,
 ) {
     for i in &b.instrs {
         match i {
             Instr::Jdecl(_, _, jb) => {
-                audit_array_escapes(fn_name, jb, func_map, uf, array_roots, poisoned_vars);
+                audit_array_escapes(
+                    fn_name,
+                    jb,
+                    func_map,
+                    uf,
+                    array_roots,
+                    prod_contains_arr,
+                    known_prod_roots,
+                    poisoned_vars,
+                );
             }
             Instr::Vdecl(_, _, Expr::Ctor(ci, args)) => {
                 let is_prod =
                     ci.cidx == 0 && ci.size == 2 && ci.name.to_string().ends_with("Prod.mk");
                 if !is_prod {
                     for a in args {
-                        if let Arg::Var(v) = a
-                            && var_is_in_array_roots(fn_name, *v, uf, array_roots)
-                        {
-                            poisoned_vars.insert(VarKey(fn_name.clone(), *v));
+                        if let Arg::Var(v) = a {
+                            poison_if_arr_or_prod(
+                                fn_name,
+                                *v,
+                                uf,
+                                array_roots,
+                                prod_contains_arr,
+                                poisoned_vars,
+                            );
                         }
                     }
                 }
             }
             Instr::Vdecl(_, _, Expr::Pap(_, args)) => {
                 for a in args {
-                    if let Arg::Var(v) = a
-                        && var_is_in_array_roots(fn_name, *v, uf, array_roots)
-                    {
-                        poisoned_vars.insert(VarKey(fn_name.clone(), *v));
+                    if let Arg::Var(v) = a {
+                        poison_if_arr_or_prod(
+                            fn_name,
+                            *v,
+                            uf,
+                            array_roots,
+                            prod_contains_arr,
+                            poisoned_vars,
+                        );
                     }
                 }
             }
             Instr::Vdecl(_, _, Expr::Ap(f, args)) => {
-                if var_is_in_array_roots(fn_name, *f, uf, array_roots) {
-                    poisoned_vars.insert(VarKey(fn_name.clone(), *f));
-                }
+                poison_if_arr_or_prod(
+                    fn_name,
+                    *f,
+                    uf,
+                    array_roots,
+                    prod_contains_arr,
+                    poisoned_vars,
+                );
                 for a in args {
-                    if let Arg::Var(v) = a
-                        && var_is_in_array_roots(fn_name, *v, uf, array_roots)
-                    {
-                        poisoned_vars.insert(VarKey(fn_name.clone(), *v));
+                    if let Arg::Var(v) = a {
+                        poison_if_arr_or_prod(
+                            fn_name,
+                            *v,
+                            uf,
+                            array_roots,
+                            prod_contains_arr,
+                            poisoned_vars,
+                        );
                     }
                 }
             }
             Instr::Vdecl(_, _, Expr::Fap(f, args)) => {
                 if !func_map.contains_key(f) && !is_array_op_name(f) {
                     for a in args {
-                        if let Arg::Var(v) = a
-                            && var_is_in_array_roots(fn_name, *v, uf, array_roots)
-                        {
-                            poisoned_vars.insert(VarKey(fn_name.clone(), *v));
+                        if let Arg::Var(v) = a {
+                            poison_if_arr_or_prod(
+                                fn_name,
+                                *v,
+                                uf,
+                                array_roots,
+                                prod_contains_arr,
+                                poisoned_vars,
+                            );
+                        }
+                    }
+                }
+            }
+            Instr::Vdecl(_, _, Expr::Reuse(p, ci, _, args)) => {
+                poison_if_arr_or_prod(
+                    fn_name,
+                    *p,
+                    uf,
+                    array_roots,
+                    prod_contains_arr,
+                    poisoned_vars,
+                );
+                let is_prod =
+                    ci.cidx == 0 && ci.size == 2 && ci.name.to_string().ends_with("Prod.mk");
+                if !is_prod {
+                    for a in args {
+                        if let Arg::Var(v) = a {
+                            poison_if_arr_or_prod(
+                                fn_name,
+                                *v,
+                                uf,
+                                array_roots,
+                                prod_contains_arr,
+                                poisoned_vars,
+                            );
                         }
                     }
                 }
@@ -2181,26 +2321,64 @@ fn audit_array_escapes(
             Instr::Vdecl(
                 _,
                 _,
-                Expr::Proj(_, p)
-                | Expr::UProj(_, p)
-                | Expr::SProj(_, _, p)
-                | Expr::Reset(_, p)
-                | Expr::Reuse(p, ..),
+                Expr::Proj(_, p) | Expr::UProj(_, p) | Expr::SProj(_, _, p) | Expr::Reset(_, p),
             ) => {
+                // `Proj` on a `Prod` is allowed (handled via `proj_edges`); `Proj`/`Reset` directly
+                // on an `Array` root is not!
                 if var_is_in_array_roots(fn_name, *p, uf, array_roots) {
                     poisoned_vars.insert(VarKey(fn_name.clone(), *p));
+                }
+            }
+            Instr::Set(x, _, a) => {
+                if var_is_in_array_roots(fn_name, *x, uf, array_roots) {
+                    poisoned_vars.insert(VarKey(fn_name.clone(), *x));
+                }
+                let x_root = uf.find(&VarKey(fn_name.clone(), *x));
+                if !known_prod_roots.contains(&x_root)
+                    && let Arg::Var(v) = a
+                {
+                    poison_if_arr_or_prod(
+                        fn_name,
+                        *v,
+                        uf,
+                        array_roots,
+                        prod_contains_arr,
+                        poisoned_vars,
+                    );
                 }
             }
             _ => {}
         }
     }
-    if let Terminal::Case { x, alts, .. } = &b.term {
-        if var_is_in_array_roots(fn_name, *x, uf, array_roots) {
-            poisoned_vars.insert(VarKey(fn_name.clone(), *x));
+    match &b.term {
+        Terminal::Ret(Arg::Var(rv)) if fn_name.last_str() == Some("main") => {
+            poison_if_arr_or_prod(
+                fn_name,
+                *rv,
+                uf,
+                array_roots,
+                prod_contains_arr,
+                poisoned_vars,
+            );
         }
-        for a in alts {
-            audit_array_escapes(fn_name, a.body(), func_map, uf, array_roots, poisoned_vars);
+        Terminal::Case { x, alts, .. } => {
+            if var_is_in_array_roots(fn_name, *x, uf, array_roots) {
+                poisoned_vars.insert(VarKey(fn_name.clone(), *x));
+            }
+            for a in alts {
+                audit_array_escapes(
+                    fn_name,
+                    a.body(),
+                    func_map,
+                    uf,
+                    array_roots,
+                    prod_contains_arr,
+                    known_prod_roots,
+                    poisoned_vars,
+                );
+            }
         }
+        _ => {}
     }
 }
 
@@ -2208,14 +2386,24 @@ fn audit_array_escapes(
 fn rewrite_flat_array_body(
     b: &FnBody,
     fvars: &HashMap<VarId, FlatStructShape>,
+    pvars: &HashSet<VarId>,
     flat_clone_names: &HashMap<Name, Name>,
     ann: &mut FlatArrayAnnotations,
     next_var: &mut u32,
 ) -> FnBody {
     // Pass A: Rewrite `MkEmpty`, `Push`, `Set` (pulling scalar fields directly from local `SSet`s
-    // when available!), and redirect local calls to `_slean_flat` clones.
+    // when available!), and redirect local calls to `_slean_flat` clones (whether flat arrays flow
+    // through arguments, return values, or `Prod` wrappers).
     let mut local_ssets: HashMap<VarId, HashMap<u32, VarId>> = HashMap::new();
-    let b1 = rewrite_flat_writes(b, fvars, flat_clone_names, &mut local_ssets, ann, next_var);
+    let b1 = rewrite_flat_writes(
+        b,
+        fvars,
+        pvars,
+        flat_clone_names,
+        &mut local_ssets,
+        ann,
+        next_var,
+    );
 
     // Pass B: Prune dead `isShared` reuse JPs whose ONLY consumer was a now-scalarized `Array.set!`
     // (such as `runArrayVec3.spec_1`'s `block_3`/`block_4`!) so `get!Internal` results only have
@@ -2223,11 +2411,13 @@ fn rewrite_flat_array_body(
     let b2 = simplify_dead_set_shells(b1);
 
     // Pass C: Rewrite `Array.get!Internal*` / `Array.uget` / `Array.fget` on flat arrays:
-    // - If `res` has ONLY `SProj(0, off, res)` (+ optional `Dec(res)`) uses -> `ElemPtr` (0 alloc!)
-    // - Else -> `GetCtor` (materializes owned `Ctor` copy!).
+    // - If `res` has ONLY `SProj(0, off, res)` (+ optional `Dec(res)`) uses AND every `SProj`
+    //   occurs in the same straight-line block strictly before any instruction that could free,
+    //   mutate, or reallocate the array (or any alias in `fvars`) -> `ElemPtr` (0 alloc!).
+    // - Else -> `GetCtor` (materializes owned `Ctor` copy before any mutation/free!).
     let mut non_sproj_uses: HashSet<VarId> = HashSet::new();
     collect_non_sproj_uses(&b2, &mut non_sproj_uses);
-    rewrite_flat_reads(b2, fvars, &non_sproj_uses, ann)
+    rewrite_flat_reads_with_ptrs(b2, fvars, &non_sproj_uses, &HashSet::new(), ann)
 }
 
 fn extract_scalar_args(
@@ -2275,6 +2465,7 @@ fn extract_scalar_args(
 fn rewrite_flat_writes(
     b: &FnBody,
     fvars: &HashMap<VarId, FlatStructShape>,
+    pvars: &HashSet<VarId>,
     flat_clone_names: &HashMap<Name, Name>,
     local_ssets: &mut HashMap<VarId, HashMap<u32, VarId>>,
     ann: &mut FlatArrayAnnotations,
@@ -2346,11 +2537,14 @@ fn rewrite_flat_writes(
                     out.push(Instr::Vdecl(*x, ty.clone(), Expr::Fap(f.clone(), new_args)));
                     continue;
                 }
-                // Redirect local call to `_slean_flat` if passing a flat array arg!
+                // Redirect local call to `_slean_flat` if passing OR returning a flat array (or a
+                // `Prod` containing one)!
                 if let Some(cname) = flat_clone_names.get(f)
-                    && args
-                        .iter()
-                        .any(|a| matches!(a, Arg::Var(v) if fvars.contains_key(v)))
+                    && (fvars.contains_key(x)
+                        || pvars.contains(x)
+                        || args.iter().any(
+                            |a| matches!(a, Arg::Var(v) if fvars.contains_key(v) || pvars.contains(v)),
+                        ))
                 {
                     out.push(Instr::Vdecl(
                         *x,
@@ -2370,7 +2564,8 @@ fn rewrite_flat_writes(
                 for p in ps {
                     js.remove(&p.x);
                 }
-                let jb2 = rewrite_flat_writes(jb, fvars, flat_clone_names, &mut js, ann, next_var);
+                let jb2 =
+                    rewrite_flat_writes(jb, fvars, pvars, flat_clone_names, &mut js, ann, next_var);
                 out.push(Instr::Jdecl(*j, ps.clone(), jb2));
             }
             other => out.push(other.clone()),
@@ -2388,6 +2583,7 @@ fn rewrite_flat_writes(
                     let ab = rewrite_flat_writes(
                         a.body(),
                         fvars,
+                        pvars,
                         flat_clone_names,
                         &mut cs,
                         ann,
@@ -2656,128 +2852,105 @@ fn collect_non_sproj_uses(b: &FnBody, out: &mut HashSet<VarId>) {
     }
 }
 
-fn rewrite_flat_reads(
-    b: FnBody,
-    fvars: &HashMap<VarId, FlatStructShape>,
-    non_sproj_uses: &HashSet<VarId>,
-    ann: &mut FlatArrayAnnotations,
-) -> FnBody {
-    let mut elem_ptr_vars: HashSet<VarId> = HashSet::new();
-    let mut out = Vec::with_capacity(b.instrs.len());
-    for i in b.instrs {
+/// Returns `true` iff `b` contains any `Expr::SProj(_, _, v)` referencing `var`.
+fn body_has_sproj_of(b: &FnBody, var: VarId) -> bool {
+    for i in &b.instrs {
         match i {
-            Instr::Vdecl(x, ty, Expr::Fap(f, args)) => {
-                let fs = f.to_string();
-                if matches!(
-                    fs.as_str(),
-                    "Array.get!Internal" | "Array.get!InternalBorrowed"
-                ) && args.len() >= 4
-                    && let Arg::Var(av) = args[2]
-                    && let Some(sh) = fvars.get(&av)
-                {
-                    let new_args = vec![args[2].clone(), args[3].clone(), args[1].clone()];
-                    if !non_sproj_uses.contains(&x) {
-                        ann.ops.insert(
-                            x,
-                            FlatArrayOp::ElemPtr {
-                                elem_size: sh.elem_size(),
-                                checked: true,
-                                idx_is_usize: false,
-                            },
-                        );
-                        ann.raw_sproj_ptrs.insert(x);
-                        elem_ptr_vars.insert(x);
-                    } else {
-                        ann.ops.insert(
-                            x,
-                            FlatArrayOp::GetCtor {
-                                ctor: sh.ctor.clone(),
-                                fields: sh.fields.clone(),
-                                checked: true,
-                                idx_is_usize: false,
-                            },
-                        );
-                    }
-                    out.push(Instr::Vdecl(x, ty, Expr::Fap(f, new_args)));
-                    continue;
-                }
-                if matches!(fs.as_str(), "Array.uget" | "Array.fget")
-                    && args.len() >= 3
-                    && let Arg::Var(av) = args[1]
-                    && let Some(sh) = fvars.get(&av)
-                {
-                    let idx_is_usize = fs == "Array.uget";
-                    let new_args = vec![args[1].clone(), args[2].clone(), Arg::Erased];
-                    if !non_sproj_uses.contains(&x) {
-                        ann.ops.insert(
-                            x,
-                            FlatArrayOp::ElemPtr {
-                                elem_size: sh.elem_size(),
-                                checked: false,
-                                idx_is_usize,
-                            },
-                        );
-                        ann.raw_sproj_ptrs.insert(x);
-                        elem_ptr_vars.insert(x);
-                    } else {
-                        ann.ops.insert(
-                            x,
-                            FlatArrayOp::GetCtor {
-                                ctor: sh.ctor.clone(),
-                                fields: sh.fields.clone(),
-                                checked: false,
-                                idx_is_usize,
-                            },
-                        );
-                    }
-                    out.push(Instr::Vdecl(x, ty, Expr::Fap(f, new_args)));
-                    continue;
-                }
-                out.push(Instr::Vdecl(x, ty, Expr::Fap(f, args)));
-            }
-            Instr::Dec { x, .. } if elem_ptr_vars.contains(&x) => {
-                // `x` is a raw borrowed element pointer, not an owned heap object!
-                continue;
-            }
-            Instr::Jdecl(j, ps, jb) => {
-                let jb2 =
-                    rewrite_flat_reads_with_ptrs(jb, fvars, non_sproj_uses, &elem_ptr_vars, ann);
-                out.push(Instr::Jdecl(j, ps, jb2));
-            }
-            other => out.push(other),
+            Instr::Vdecl(_, _, Expr::SProj(_, _, p)) if *p == var => return true,
+            Instr::Jdecl(_, _, jb) if body_has_sproj_of(jb, var) => return true,
+            _ => {}
         }
     }
-    let term = match b.term {
-        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
-            tid,
-            x,
-            x_ty,
-            alts: alts
-                .into_iter()
-                .map(|a| match a {
-                    Alt::Ctor(ci, ab) => Alt::Ctor(
-                        ci,
-                        rewrite_flat_reads_with_ptrs(
-                            ab,
-                            fvars,
-                            non_sproj_uses,
-                            &elem_ptr_vars,
-                            ann,
-                        ),
-                    ),
-                    Alt::Default(ab) => Alt::Default(rewrite_flat_reads_with_ptrs(
-                        ab,
-                        fvars,
-                        non_sproj_uses,
-                        &elem_ptr_vars,
-                        ann,
-                    )),
-                })
-                .collect(),
-        },
-        t => t,
-    };
-    FnBody { instrs: out, term }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for a in alts {
+            if body_has_sproj_of(a.body(), var) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Returns `true` iff `instr` may free, mutate, or reallocate `arr` (or any aliased flat array in
+/// `fvars`). Pure read-only array ops (`Array.size`, `Array.get!*`, `Array.uget`, `Array.fget`)
+/// and pure non-array ops return `false`.
+fn instr_may_mutate_or_free_array(
+    instr: &Instr,
+    arr: VarId,
+    fvars: &HashMap<VarId, FlatStructShape>,
+) -> bool {
+    let is_arr = |v: VarId| v == arr || fvars.contains_key(&v);
+    match instr {
+        Instr::Dec { x, .. } | Instr::Del(x) => is_arr(*x),
+        Instr::Vdecl(_, _, Expr::Fap(f, args)) => {
+            let fs = f.to_string();
+            if matches!(
+                fs.as_str(),
+                "Array.size"
+                    | "Array.get!Internal"
+                    | "Array.get!InternalBorrowed"
+                    | "Array.uget"
+                    | "Array.fget"
+            ) {
+                return false;
+            }
+            // Any other call taking a flat array (e.g. `Array.set!`, `Array.push`, helper fn)
+            // may mutate, reallocate, or free `arr`!
+            args.iter().any(|a| matches!(a, Arg::Var(v) if is_arr(*v)))
+        }
+        Instr::Vdecl(_, _, Expr::Ap(..) | Expr::Pap(..)) => true,
+        Instr::Vdecl(_, _, Expr::Reset(_, p) | Expr::Reuse(p, ..)) => is_arr(*p),
+        _ => false,
+    }
+}
+
+/// Proves that borrowing a raw element pointer (`FlatArrayOp::ElemPtr`) for `elem_var` read from
+/// `arr` has NO use-after-free and NO stale-read hazard:
+/// 1. `elem_var` has only `SProj(0, _, elem_var)` (+ optional `Dec(elem_var)`) uses;
+/// 2. EVERY `SProj(0, _, elem_var)` appears in the straight-line instruction list `rest` strictly
+///    BEFORE any instruction that could free, mutate, or reallocate `arr` (or any flat-array
+///    alias in `fvars`); and
+/// 3. NO `SProj` of `elem_var` appears inside any nested `Jdecl` or `Case` arm (which could run
+///    after a mutation/free on another path).
+fn elem_ptr_is_safe(
+    elem_var: VarId,
+    arr: VarId,
+    rest: &[Instr],
+    term: &Terminal,
+    fvars: &HashMap<VarId, FlatStructShape>,
+    non_sproj_uses: &HashSet<VarId>,
+) -> bool {
+    if non_sproj_uses.contains(&elem_var) {
+        return false;
+    }
+    let mut arr_touched = false;
+    for instr in rest {
+        match instr {
+            Instr::Vdecl(_, _, Expr::SProj(0, _, p)) if *p == elem_var => {
+                if arr_touched {
+                    return false;
+                }
+            }
+            Instr::Jdecl(_, _, jb) => {
+                if body_has_sproj_of(jb, elem_var) {
+                    return false;
+                }
+            }
+            _ => {
+                if instr_may_mutate_or_free_array(instr, arr, fvars) {
+                    arr_touched = true;
+                }
+            }
+        }
+    }
+    if let Terminal::Case { alts, .. } = term {
+        for a in alts {
+            if body_has_sproj_of(a.body(), elem_var) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 fn rewrite_flat_reads_with_ptrs(
@@ -2788,9 +2961,12 @@ fn rewrite_flat_reads_with_ptrs(
     ann: &mut FlatArrayAnnotations,
 ) -> FnBody {
     let mut elem_ptr_vars = outer_ptrs.clone();
-    let mut out = Vec::with_capacity(b.instrs.len());
-    for i in b.instrs {
-        match i {
+    let instrs = b.instrs;
+    let term_in = b.term;
+    let mut out = Vec::with_capacity(instrs.len());
+    for idx in 0..instrs.len() {
+        let rest = &instrs[idx + 1..];
+        match &instrs[idx] {
             Instr::Vdecl(x, ty, Expr::Fap(f, args)) => {
                 let fs = f.to_string();
                 if matches!(
@@ -2801,20 +2977,20 @@ fn rewrite_flat_reads_with_ptrs(
                     && let Some(sh) = fvars.get(&av)
                 {
                     let new_args = vec![args[2].clone(), args[3].clone(), args[1].clone()];
-                    if !non_sproj_uses.contains(&x) {
+                    if elem_ptr_is_safe(*x, av, rest, &term_in, fvars, non_sproj_uses) {
                         ann.ops.insert(
-                            x,
+                            *x,
                             FlatArrayOp::ElemPtr {
                                 elem_size: sh.elem_size(),
                                 checked: true,
                                 idx_is_usize: false,
                             },
                         );
-                        ann.raw_sproj_ptrs.insert(x);
-                        elem_ptr_vars.insert(x);
+                        ann.raw_sproj_ptrs.insert(*x);
+                        elem_ptr_vars.insert(*x);
                     } else {
                         ann.ops.insert(
-                            x,
+                            *x,
                             FlatArrayOp::GetCtor {
                                 ctor: sh.ctor.clone(),
                                 fields: sh.fields.clone(),
@@ -2823,7 +2999,7 @@ fn rewrite_flat_reads_with_ptrs(
                             },
                         );
                     }
-                    out.push(Instr::Vdecl(x, ty, Expr::Fap(f, new_args)));
+                    out.push(Instr::Vdecl(*x, ty.clone(), Expr::Fap(f.clone(), new_args)));
                     continue;
                 }
                 if matches!(fs.as_str(), "Array.uget" | "Array.fget")
@@ -2833,20 +3009,20 @@ fn rewrite_flat_reads_with_ptrs(
                 {
                     let idx_is_usize = fs == "Array.uget";
                     let new_args = vec![args[1].clone(), args[2].clone(), Arg::Erased];
-                    if !non_sproj_uses.contains(&x) {
+                    if elem_ptr_is_safe(*x, av, rest, &term_in, fvars, non_sproj_uses) {
                         ann.ops.insert(
-                            x,
+                            *x,
                             FlatArrayOp::ElemPtr {
                                 elem_size: sh.elem_size(),
                                 checked: false,
                                 idx_is_usize,
                             },
                         );
-                        ann.raw_sproj_ptrs.insert(x);
-                        elem_ptr_vars.insert(x);
+                        ann.raw_sproj_ptrs.insert(*x);
+                        elem_ptr_vars.insert(*x);
                     } else {
                         ann.ops.insert(
-                            x,
+                            *x,
                             FlatArrayOp::GetCtor {
                                 ctor: sh.ctor.clone(),
                                 fields: sh.fields.clone(),
@@ -2855,23 +3031,29 @@ fn rewrite_flat_reads_with_ptrs(
                             },
                         );
                     }
-                    out.push(Instr::Vdecl(x, ty, Expr::Fap(f, new_args)));
+                    out.push(Instr::Vdecl(*x, ty.clone(), Expr::Fap(f.clone(), new_args)));
                     continue;
                 }
-                out.push(Instr::Vdecl(x, ty, Expr::Fap(f, args)));
+                out.push(instrs[idx].clone());
             }
-            Instr::Dec { x, .. } if elem_ptr_vars.contains(&x) => {
+            Instr::Dec { x, .. } if elem_ptr_vars.contains(x) => {
+                // `x` is a raw borrowed element pointer, not an owned heap object!
                 continue;
             }
             Instr::Jdecl(j, ps, jb) => {
-                let jb2 =
-                    rewrite_flat_reads_with_ptrs(jb, fvars, non_sproj_uses, &elem_ptr_vars, ann);
-                out.push(Instr::Jdecl(j, ps, jb2));
+                let jb2 = rewrite_flat_reads_with_ptrs(
+                    jb.clone(),
+                    fvars,
+                    non_sproj_uses,
+                    &elem_ptr_vars,
+                    ann,
+                );
+                out.push(Instr::Jdecl(*j, ps.clone(), jb2));
             }
-            other => out.push(other),
+            other => out.push(other.clone()),
         }
     }
-    let term = match b.term {
+    let term = match term_in {
         Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
             tid,
             x,
@@ -3189,6 +3371,333 @@ mod tests {
                 .annotations
                 .contains_key(&Name::from_dotted("Test.boxedArr")),
             "negative control: Array of non-flat struct must NOT flatten"
+        );
+    }
+
+    /// Regression (MV-1): `FlatArrayOp::ElemPtr` MUST NOT be used when `arr` is freed (`Dec`)
+    /// or mutated (`Array.set!`) before an `SProj` reads from the borrowed element — it must fall
+    /// back to `FlatArrayOp::GetCtor` and preserve `Dec(elem)` (preventing UAF & stale reads!).
+    #[test]
+    fn mv1_elem_ptr_falls_back_to_get_ctor_when_arr_freed_or_mutated_before_sproj() {
+        let vec2 = CtorInfo {
+            name: Name::from_dotted("Vec2.mk"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 16,
+        };
+        let f64_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Float,
+        };
+        let obj_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Object,
+        };
+
+        // Case 1 (UAF counterexample): `x := Array.get!Internal def arr 0; dec arr; f := sproj[0,0] x; dec x; ret f`
+        let uaf_fn = mk_fdecl(
+            "Test.readAfterDec",
+            vec![f64_p(1), f64_p(2), obj_p(3)],
+            IrType::Float,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Fap(Name::from_dotted("Array.mkEmpty"), vec![Arg::Var(3)]),
+                    ),
+                    Instr::Vdecl(5, IrType::Object, Expr::Ctor(vec2.clone(), vec![])),
+                    Instr::SSet(5, 0, 0, 1, IrType::Float),
+                    Instr::SSet(5, 0, 8, 2, IrType::Float),
+                    Instr::Vdecl(
+                        6,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.push"),
+                            vec![Arg::Erased, Arg::Var(4), Arg::Var(5)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        7,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.get!Internal"),
+                            vec![Arg::Erased, Arg::Var(5), Arg::Var(6), Arg::Var(3)],
+                        ),
+                    ),
+                    Instr::Dec {
+                        x: 6,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                    Instr::Vdecl(8, IrType::Float, Expr::SProj(0, 0, 7)),
+                    Instr::Dec {
+                        x: 7,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Ret(Arg::Var(8)),
+            },
+        );
+
+        // Case 2 (Stale-read counterexample): `old := arr[0]!; arr2 := arr.set! 0 newV; f := old.x; ...`
+        let stale_fn = mk_fdecl(
+            "Test.readAfterSet",
+            vec![f64_p(1), f64_p(2), obj_p(3)],
+            IrType::Float,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Fap(Name::from_dotted("Array.mkEmpty"), vec![Arg::Var(3)]),
+                    ),
+                    Instr::Vdecl(5, IrType::Object, Expr::Ctor(vec2.clone(), vec![])),
+                    Instr::SSet(5, 0, 0, 1, IrType::Float),
+                    Instr::SSet(5, 0, 8, 2, IrType::Float),
+                    Instr::Vdecl(
+                        6,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.push"),
+                            vec![Arg::Erased, Arg::Var(4), Arg::Var(5)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        7,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.get!Internal"),
+                            vec![Arg::Erased, Arg::Var(5), Arg::Var(6), Arg::Var(3)],
+                        ),
+                    ),
+                    Instr::Vdecl(8, IrType::Object, Expr::Ctor(vec2, vec![])),
+                    Instr::SSet(8, 0, 0, 2, IrType::Float),
+                    Instr::SSet(8, 0, 8, 1, IrType::Float),
+                    Instr::Vdecl(
+                        9,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.set!"),
+                            vec![Arg::Erased, Arg::Var(6), Arg::Var(3), Arg::Var(8)],
+                        ),
+                    ),
+                    Instr::Vdecl(10, IrType::Float, Expr::SProj(0, 0, 7)),
+                    Instr::Dec {
+                        x: 7,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                    Instr::Dec {
+                        x: 9,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Ret(Arg::Var(10)),
+            },
+        );
+
+        let funcs = vec![uaf_fn, stale_fn];
+        let plan = flatten_monomorphic_arrays(&funcs, &[]);
+
+        for name in ["Test.readAfterDec", "Test.readAfterSet"] {
+            let n = Name::from_dotted(name);
+            let ann = plan
+                .annotations
+                .get(&n)
+                .unwrap_or_else(|| panic!("{name} should still flatten Array"));
+            assert!(
+                matches!(ann.ops.get(&7), Some(FlatArrayOp::GetCtor { .. })),
+                "MV-1 ({name}): read before Dec/Set MUST fall back to GetCtor, got: {:?}",
+                ann.ops.get(&7)
+            );
+            assert!(
+                !ann.raw_sproj_ptrs.contains(&7),
+                "MV-1 ({name}): var 7 must NOT be a raw_sproj_ptr!"
+            );
+        }
+    }
+
+    /// Regression (MV-2): flat arrays escaping via `Instr::Set`, `Expr::Reuse` args, or an
+    /// escaping `Prod(arr, x)` MUST be poisoned; exported functions returning a flat array MUST
+    /// be cloned as `_slean_flat` so the original exported symbol stays boxed!
+    #[test]
+    fn mv2_escape_via_set_reuse_exported_return_and_prod_container_are_safe() {
+        let vec2 = CtorInfo {
+            name: Name::from_dotted("Vec2.mk"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 16,
+        };
+        let box1 = CtorInfo {
+            name: Name::from_dotted("Box1.mk"),
+            cidx: 0,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let prod = CtorInfo {
+            name: Name::from_dotted("Prod.mk"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        };
+        let f64_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Float,
+        };
+        let obj_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Object,
+        };
+
+        let mk_base_instrs = || {
+            vec![
+                Instr::Vdecl(
+                    4,
+                    IrType::Object,
+                    Expr::Fap(Name::from_dotted("Array.mkEmpty"), vec![Arg::Var(3)]),
+                ),
+                Instr::Vdecl(5, IrType::Object, Expr::Ctor(vec2.clone(), vec![])),
+                Instr::SSet(5, 0, 0, 1, IrType::Float),
+                Instr::SSet(5, 0, 8, 2, IrType::Float),
+                Instr::Vdecl(
+                    6,
+                    IrType::Object,
+                    Expr::Fap(
+                        Name::from_dotted("Array.push"),
+                        vec![Arg::Erased, Arg::Var(4), Arg::Var(5)],
+                    ),
+                ),
+            ]
+        };
+
+        // Hole 2a: escapes through `Instr::Set(slot, 0, arr)`
+        let mut set_instrs = mk_base_instrs();
+        set_instrs.push(Instr::Set(3, 0, Arg::Var(6)));
+        let esc_set = mk_fdecl(
+            "Test.escSet",
+            vec![f64_p(1), f64_p(2), obj_p(3)],
+            IrType::Object,
+            FnBody {
+                instrs: set_instrs,
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+        );
+
+        // Hole 2b: escapes through `Expr::Reuse(slot, Box1.mk, false, [arr])`
+        let mut reuse_instrs = mk_base_instrs();
+        reuse_instrs.push(Instr::Vdecl(
+            7,
+            IrType::Object,
+            Expr::Reuse(3, box1, false, vec![Arg::Var(6)]),
+        ));
+        let esc_reuse = mk_fdecl(
+            "Test.escReuse",
+            vec![f64_p(1), f64_p(2), obj_p(3)],
+            IrType::Object,
+            FnBody {
+                instrs: reuse_instrs,
+                term: Terminal::Ret(Arg::Var(7)),
+            },
+        );
+
+        // Hole 2d: escapes inside `Prod.mk(arr, x)` passed to an external function!
+        let mut prod_instrs = mk_base_instrs();
+        prod_instrs.push(Instr::Vdecl(
+            7,
+            IrType::Object,
+            Expr::Ctor(prod, vec![Arg::Var(6), Arg::Var(3)]),
+        ));
+        prod_instrs.push(Instr::Vdecl(
+            8,
+            IrType::Object,
+            Expr::Fap(Name::from_dotted("External.sink"), vec![Arg::Var(7)]),
+        ));
+        let esc_prod = mk_fdecl(
+            "Test.escProd",
+            vec![f64_p(1), f64_p(2), obj_p(3)],
+            IrType::Object,
+            FnBody {
+                instrs: prod_instrs,
+                term: Terminal::Ret(Arg::Var(8)),
+            },
+        );
+
+        // Hole 2c: exported function `Test.mkArr` returning flat `Array Vec2`, called by `main`!
+        let mk_arr = mk_fdecl(
+            "Test.mkArr",
+            vec![f64_p(1), f64_p(2), obj_p(3)],
+            IrType::Object,
+            FnBody {
+                instrs: mk_base_instrs(),
+                term: Terminal::Ret(Arg::Var(6)),
+            },
+        );
+        let main_fn = mk_fdecl(
+            "main",
+            vec![f64_p(1), f64_p(2), obj_p(3)],
+            IrType::Float,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Test.mkArr"),
+                            vec![Arg::Var(1), Arg::Var(2), Arg::Var(3)],
+                        ),
+                    ),
+                    Instr::Vdecl(7, IrType::Object, Expr::Ctor(vec2.clone(), vec![])),
+                    Instr::SSet(7, 0, 0, 1, IrType::Float),
+                    Instr::SSet(7, 0, 8, 2, IrType::Float),
+                    Instr::Vdecl(
+                        5,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.get!Internal"),
+                            vec![Arg::Erased, Arg::Var(7), Arg::Var(4), Arg::Var(3)],
+                        ),
+                    ),
+                    Instr::Vdecl(6, IrType::Float, Expr::SProj(0, 0, 5)),
+                ],
+                term: Terminal::Ret(Arg::Var(6)),
+            },
+        );
+
+        let funcs = vec![esc_set, esc_reuse, esc_prod, mk_arr, main_fn];
+        let plan = flatten_monomorphic_arrays(&funcs, &[]);
+
+        for poisoned in ["Test.escSet", "Test.escReuse", "Test.escProd"] {
+            assert!(
+                !plan.annotations.contains_key(&Name::from_dotted(poisoned)),
+                "MV-2: `{poisoned}` MUST poison and stay boxed!"
+            );
+        }
+        assert!(
+            !plan
+                .rewritten
+                .contains_key(&Name::from_dotted("Test.mkArr")),
+            "MV-2c: original exported `Test.mkArr` returning Array MUST NOT be rewritten in place!"
+        );
+        assert!(
+            plan.clones
+                .iter()
+                .any(|c| c.name() == &Name::from_dotted("Test.mkArr._slean_flat")),
+            "MV-2c: exported `Test.mkArr` returning flat Array MUST be cloned as `_slean_flat`!"
         );
     }
 }
