@@ -1140,7 +1140,7 @@ pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<slean_olean::arc
     // the identity each region's file had when this process read it (no `stat`: a one-shot
     // process pays nothing for keeping its import)
     let ids = slean_olean::archive::read_identities()
-        .lock()
+        .read()
         .unwrap_or_else(|e| e.into_inner());
     crate::env::environment::header(env)
         .regions()

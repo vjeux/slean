@@ -142,7 +142,9 @@ struct SharedRegion {
     size: usize,
     base_addr: usize,
     is_mmap: bool,
-    refs: usize,
+    /// How many reads hold it: taken under the table's shared lock ([`shared_read`]), let go of
+    /// under its exclusive one ([`shared_release`]), which no taker then holds.
+    refs: std::sync::atomic::AtomicUsize,
 }
 
 /// The shared regions by their buffer's address, and the latest one of each file.
@@ -152,8 +154,10 @@ struct SharedRegions {
     latest: rustc_hash::FxHashMap<u128, usize>,
 }
 
-fn shared() -> &'static std::sync::Mutex<SharedRegions> {
-    static S: OnceLock<std::sync::Mutex<SharedRegions>> = OnceLock::new();
+/// The shared regions, read by every read of an import's walk under a shared lock (a mutex,
+/// taken twice a read, was the walk's contended lock: perf-daemon's cold cone profile, Dec 19).
+fn shared() -> &'static std::sync::RwLock<SharedRegions> {
+    static S: OnceLock<std::sync::RwLock<SharedRegions>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -178,11 +182,15 @@ pub fn share_regions() {
 /// validated or fixed up again (a second fixup of the bytes the first one fixed would corrupt them).
 fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
     let key = slean_olean::archive::path_key(path.as_bytes());
-    let &buffer = shared().lock().unwrap().latest.get(&key)?;
+    let &buffer = shared()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .latest
+        .get(&key)?;
     // what the file is now, outside the lock (a `stat`, or the archive's lookup)
     let now = source_of(path)?;
-    let mut t = shared().lock().unwrap();
-    let r = t.by_buffer.get_mut(&buffer)?;
+    let t = shared().read().unwrap_or_else(|e| e.into_inner());
+    let r = t.by_buffer.get(&buffer)?;
     let same_deps =
         r.deps.len() == deps.len() && r.deps.iter().zip(deps).all(|(a, d)| *a == d.begin);
     // the same file: between the two locks the region may have been released and its address
@@ -190,7 +198,7 @@ fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
     if r.path != key || r.source != now || !same_deps {
         return None;
     }
-    r.refs += 1;
+    r.refs.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let loaded = Loaded {
         root: r.root as *mut lean_object,
         buffer: r.buffer as *mut u8,
@@ -201,10 +209,7 @@ fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
     SHARED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     // the identity of the file read, as a read records it
     let (Source::File(id) | Source::Archived { source: id, .. }) = now;
-    identities()
-        .lock()
-        .unwrap()
-        .insert(slean_olean::archive::path_key(path.as_bytes()), id);
+    slean_olean::archive::note_read_identity(path.as_bytes(), id);
     Some(loaded)
 }
 
@@ -220,7 +225,7 @@ fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded)
     if !data {
         return;
     }
-    let mut t = shared().lock().unwrap();
+    let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
     let key = slean_olean::archive::path_key(path.as_bytes());
     t.latest.insert(key, loaded.buffer as usize);
     t.by_buffer.insert(
@@ -234,7 +239,7 @@ fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded)
             size: loaded.size,
             base_addr: loaded.base_addr,
             is_mmap: loaded.is_mmap,
-            refs: 1,
+            refs: std::sync::atomic::AtomicUsize::new(1),
         },
     );
 }
@@ -243,12 +248,11 @@ fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded)
 /// bytes then to be released and everything kept by their address forgotten (true for a region no
 /// read shared).
 pub fn shared_release(buffer: *mut u8) -> bool {
-    let mut t = shared().lock().unwrap();
+    let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
     let Some(r) = t.by_buffer.get_mut(&(buffer as usize)) else {
         return true;
     };
-    r.refs -= 1;
-    if r.refs > 0 {
+    if r.refs.fetch_sub(1, std::sync::atomic::Ordering::Relaxed) > 1 {
         return false;
     }
     let r = t.by_buffer.remove(&(buffer as usize)).expect("present");
@@ -261,11 +265,11 @@ pub fn shared_release(buffer: *mut u8) -> bool {
 /// spec 011 FR32: how many reads the region at `buffer` is held by (0 for one no read shares).
 pub fn shared_holders(buffer: *mut u8) -> usize {
     shared()
-        .lock()
-        .unwrap()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
         .by_buffer
         .get(&(buffer as usize))
-        .map_or(0, |r| r.refs)
+        .map_or(0, |r| r.refs.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// Free the bytes of a loaded region (`lean_compacted_region_free`'s second half).
@@ -377,10 +381,7 @@ pub unsafe fn read_file_with(
                 return Err(format!("failed to stat file '{path}': {}", strerror()));
             }
             let file_id = Some(FileId::of_stat(&st));
-            identities().lock().unwrap().insert(
-                slean_olean::archive::path_key(path.as_bytes()),
-                file_id.unwrap(),
-            );
+            slean_olean::archive::note_read_identity(path.as_bytes(), file_id.unwrap());
             let size = st.st_size as usize;
             // The header, and the 16 bytes after it (a version 3 or 4 region's data length, the root
             // slot): read from the file, not through the mapping, so that loading a region touches none
@@ -431,10 +432,7 @@ pub unsafe fn read_file_with(
                 .metadata()
                 .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
             let file_id = Some(FileId::of_metadata(&meta));
-            identities().lock().unwrap().insert(
-                slean_olean::archive::path_key(path.as_bytes()),
-                file_id.unwrap(),
-            );
+            slean_olean::archive::note_read_identity(path.as_bytes(), file_id.unwrap());
             let size = meta.len() as usize;
             let mut header = [0u8; HEADER_SIZE];
             let mut n = 0usize;
@@ -543,7 +541,7 @@ pub unsafe fn read_bytes_with(
 
 /// The identities of the region files read so far (slean-olean's record, which an import's module
 /// summaries are keyed by too).
-fn identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<u128, FileId>> {
+fn identities() -> &'static std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
     slean_olean::archive::read_identities()
 }
 
@@ -554,7 +552,7 @@ pub fn read_identity(path: &str) -> Option<FileId> {
 
 /// [`read_identity`] of each path, under one lock.
 pub fn read_identities<'a>(paths: impl Iterator<Item = &'a [u8]>) -> Vec<Option<FileId>> {
-    let ids = identities().lock().unwrap();
+    let ids = identities().read().unwrap_or_else(|e| e.into_inner());
     paths
         .map(|p| ids.get(&slean_olean::archive::path_key(p)).copied())
         .collect()
@@ -589,10 +587,7 @@ unsafe fn from_archive(
             slean_olean::archive::unmap_at(buffer, size);
             return None;
         }
-        identities()
-            .lock()
-            .unwrap()
-            .insert(slean_olean::archive::path_key(path.as_bytes()), e.source);
+        slean_olean::archive::note_read_identity(path.as_bytes(), e.source);
         crate::archive::note_hit();
         let version = header[5];
         Some(finish(

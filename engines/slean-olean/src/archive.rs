@@ -1408,10 +1408,29 @@ mod damaged_tests {
 /// which a heap image's key and an import's module summaries (spec 017 FR27) record. Keyed by the
 /// path's bytes (an import key looks up every region file of the import: 55,625 for Mathlib);
 /// slean-olean-abi's reader fills it.
-pub fn read_identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<u128, FileId>> {
-    static I: std::sync::OnceLock<std::sync::Mutex<rustc_hash::FxHashMap<u128, FileId>>> =
+pub fn read_identities() -> &'static std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
+    static I: std::sync::OnceLock<std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>>> =
         std::sync::OnceLock::new();
     I.get_or_init(Default::default)
+}
+
+/// Records `id` as the identity the region file `path` had when this process read it: a write
+/// only when it changed (the reads of an import's threads and its sessions find it recorded by an
+/// earlier read, under a shared lock).
+pub fn note_read_identity(path: &[u8], id: FileId) {
+    let key = path_key(path);
+    if read_identities()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&key)
+        == Some(&id)
+    {
+        return;
+    }
+    read_identities()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, id);
 }
 
 /// A file path's key in the process's maps of the region files it read ([`read_identities`],
@@ -1439,8 +1458,8 @@ pub fn key_of(bytes: &[u8]) -> u128 {
 /// The identity of the region file `path` when this process read it, if it did.
 pub fn read_identity(path: &[u8]) -> Option<FileId> {
     read_identities()
-        .lock()
-        .unwrap()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
         .get(&path_key(path))
         .copied()
 }
@@ -1560,7 +1579,7 @@ pub fn ir_region_of(addr: usize) -> Option<(Box<[u8]>, FileId)> {
 
 /// The paths and identities of the region files read (`SLEAN_LOG=import-census`), approximate bytes.
 pub fn identities_footprint() -> usize {
-    let m = read_identities().lock().unwrap();
+    let m = read_identities().read().unwrap_or_else(|e| e.into_inner());
     m.capacity() * (std::mem::size_of::<(u128, FileId)>() + 1)
 }
 
