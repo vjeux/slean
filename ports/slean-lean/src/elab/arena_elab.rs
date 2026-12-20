@@ -530,6 +530,17 @@ struct LowerCtx {
     /// Deferred `nextMacroScope` increments for non-macro child terms (applied once on commit so
     /// `_hyg.<N>` numbering stays faithful to `elab_term_aux` with zero per-node `Core.State` clones).
     pending_scope_bumps: u64,
+    /// Count of observable hygiene events during lowering (macro expansions and fresh `_` binder
+    /// names) so out-of-order named arguments or skippable `[inst]` holes decline before mutating
+    /// observable `_hyg.<N>` numbering.
+    hyg_events: u64,
+    /// Whether an earlier argument in this term lowered a `_` hole in an explicit `@f ... _ ...`
+    /// position that `elabAppArgs` may skip as an `[inst]` argument, which consumes 0 macro scopes
+    /// in Lean instead of 1.
+    saw_skippable_hole: bool,
+    /// Whether a macro expansion or fresh binder name ran after a skippable hole (making its `_hyg`
+    /// number or flushed `nextMacroScope` depend on whether the hole was actually skipped).
+    hyg_after_skippable_hole: bool,
     /// The names of the term's binders in scope, outermost first ([`binders`]).
     binders: Vec<Name>,
     /// The index of each of those binders among the term's binders, in the order the native
@@ -540,6 +551,14 @@ struct LowerCtx {
 }
 
 impl LowerCtx {
+    /// Records an observable hygiene event (macro expansion or fresh `_` binder name).
+    #[inline]
+    pub(super) fn note_hyg_event(&mut self) {
+        self.hyg_events += 1;
+        if self.saw_skippable_hole {
+            self.hyg_after_skippable_hole = true;
+        }
+    }
     /// A node's syntax slot: its `TermInfo`'s when the info tree is on, and the error context of
     /// the metavariables it creates in any case (`slean_meta_arena::elab::ElabErrInfo`).
     fn info_slot(&mut self, stx: &Syntax) -> u32 {
@@ -564,6 +583,9 @@ impl LowerCtx {
 
     fn flush_pending_scopes(&mut self, m: &mut TermM<'_>) {
         if self.pending_scope_bumps > 0 {
+            if self.saw_skippable_hole {
+                self.hyg_after_skippable_hole = true;
+            }
             let st = m.inner().inner().with_state(|s| s.clone());
             let next = st
                 .next_macro_scope()
@@ -652,10 +674,10 @@ pub(crate) fn try_elab_term(
         arena.skipped_hole_scopes,
         &arena.lctxs,
     )?;
-    // Match `elab_app`'s and `elabBinders`' `universeConstraintsCheckpoint` (only `elabApp`,
-    // `elabForall` and `elabDepArrow` run `processPostponed`, not `elabOp`/`elabTypeAscription`/
-    // `elabParen`/`elabArrow`/`elabAnonymousCtor`/`elabFun`).
-    if is_app_kind(kind) || binders::is_forall(kind) {
+    // Match `elab_app`'s, `elabPipeProj`'s, and `elabBinders`' `universeConstraintsCheckpoint`
+    // (only `elabApp`, `elabPipeProj`, `elabForall` and `elabDepArrow` run `processPostponed`, not
+    // `elabOp`/`elabTypeAscription`/`elabParen`/`elabArrow`/`elabAnonymousCtor`/`elabFun`).
+    if is_app_kind(kind) || lval::is_pipe_proj(kind) || binders::is_forall(kind) {
         crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
     }
     Ok(Some(expr))
@@ -909,6 +931,9 @@ pub(crate) fn lower_term(
         macro_infos: Vec::new(),
         node_count: 0,
         pending_scope_bumps: 0,
+        hyg_events: 0,
+        saw_skippable_hole: false,
+        hyg_after_skippable_hole: false,
         binders: Vec::new(),
         binder_scopes: Vec::new(),
         binders_opened: 0,
@@ -918,7 +943,7 @@ pub(crate) fn lower_term(
         restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
     };
-    if lctx.node_count < min_nodes {
+    if lctx.hyg_after_skippable_hole || lctx.node_count < min_nodes {
         restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
     }
@@ -1006,6 +1031,7 @@ fn lower_syntax(
             )?;
             match expanded {
                 Some(Some((_decl, next_stx))) => {
+                    ctx.note_hyg_event();
                     // `elab_term_aux` expands `cur_stx` in one scope, then recurses on `next_stx`
                     // in a fresh scope (`consumed_final_scope` stays false for `next_stx`).
                     consumed_final_scope = false;
@@ -1077,6 +1103,7 @@ fn lower_op_operand(
     let mut cur_stx = stx.clone();
     let mut cur_kind = get_kind(cur_stx.clone());
     let mut macro_outer_slots: Vec<u32> = Vec::new();
+    let mut is_leaf = false;
     for _ in 0..MAX_MACRO_STEPS {
         if cur_kind == *KIND_BINOP.get()
             || cur_kind == *KIND_BINREL.get()
@@ -1085,7 +1112,8 @@ fn lower_op_operand(
             break;
         }
         // Match Lean's `Op.toTree.go` (`extra.rs:908`): unwrap `(e)` directly when it has no `·`,
-        // avoiding `expandParen`'s macro call and its extra macro scope.
+        // avoiding `expandParen`'s macro call and its extra macro scope; when it has `·`, go
+        // straight to `processLeaf` (`elabTerm`) without expanding in `toTree.go` first.
         if cur_kind == *KIND_PAREN.get() {
             let lparen = arg_at(&cur_stx, 0);
             if get_kind(lparen.clone()) == *KIND_HYGIENIC_LPAREN.get() {
@@ -1109,6 +1137,8 @@ fn lower_op_operand(
                         cur_kind = get_kind(cur_stx.clone());
                         continue;
                     }
+                    is_leaf = true;
+                    break;
                 }
             }
         }
@@ -1124,6 +1154,7 @@ fn lower_op_operand(
             &cur_kind,
         );
         if entries.is_nil() {
+            is_leaf = true;
             break;
         }
         ctx.flush_pending_scopes(m);
@@ -1137,6 +1168,7 @@ fn lower_op_operand(
         )?;
         match expanded {
             Some(Some((_decl, next_stx))) => {
+                ctx.note_hyg_event();
                 if ctx.info_enabled {
                     macro_outer_slots.push(ctx.info_slot(&cur_stx));
                     let scope = ctx
@@ -1153,23 +1185,24 @@ fn lower_op_operand(
                 }
                 cur_kind = get_kind(cur_stx.clone());
             }
-            Some(None) => break,
+            Some(None) => {
+                is_leaf = true;
+                break;
+            }
             None => return Ok(None),
         }
     }
-    if !ctx.has_no_custom_term_elab(&cur_kind) {
-        return Ok(None);
-    }
-    let is_nested_op = cur_kind == *KIND_BINOP.get()
-        || cur_kind == *KIND_BINREL.get()
-        || cur_kind == *KIND_UNOP.get()
-        || cur_kind == *KIND_PAREN.get();
-    if !is_nested_op {
-        // Real leaf (`processLeaf` -> `elabTerm`): exactly one macro scope bump.
-        ctx.pending_scope_bumps += 1;
-        explicit_univ_term_info(ctx, &cur_stx, &cur_kind, &mut macro_outer_slots);
-    }
-    let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
+    let Some(mut term) = (if is_leaf {
+        // Real leaf (`processLeaf` -> `elabTerm`): run `lower_syntax` so `elab_term_aux`'s own
+        // `withFreshMacroScope` + `expandMacroImpl?` (e.g. `typeAscription` or `hasCDot` paren)
+        // consume the exact same macro scopes as Lean.
+        lower_syntax(m, ctx, &cur_stx, Some(&cur_kind), depth, true)?
+    } else {
+        if !ctx.has_no_custom_term_elab(&cur_kind) {
+            return Ok(None);
+        }
+        lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)?
+    }) else {
         return Ok(None);
     };
     for slot in macro_outer_slots.into_iter().rev() {
@@ -1298,6 +1331,7 @@ fn lower_syntax_expanded(
         if has_named && matches!(f_lowered, LoweredTerm::LVals { .. }) {
             return Ok(None);
         }
+        let hyg_before = ctx.hyg_events;
         let mut named_args: Vec<(Name, LoweredTerm)> = Vec::new();
         let mut args = Vec::with_capacity(raw_args.len());
         for a in raw_args.iter() {
@@ -1331,8 +1365,17 @@ fn lower_syntax_expanded(
                 let Some(la) = lower_syntax(m, ctx, a, None, depth + 1, true)? else {
                     return Ok(None);
                 };
+                if explicit && matches!(la, LoweredTerm::Hole { .. }) {
+                    ctx.saw_skippable_hole = true;
+                }
                 args.push(la);
             }
+        }
+        // `elabAppArgsAux` elaborates named arguments in parameter order rather than syntax order;
+        // decline when >= 2 arguments include a macro expansion or fresh `_` binder name so `_hyg`
+        // numbering stays identical to Lean.
+        if has_named && raw_args.len() >= 2 && ctx.hyg_events != hyg_before {
+            return Ok(None);
         }
         let info_idx = ctx.info_slot(&cur_stx);
         if !named_args.is_empty() {

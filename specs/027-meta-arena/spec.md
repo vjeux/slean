@@ -117,6 +117,7 @@ agrees everywhere, keeping every outcome but not Lean's `?m.N`/`_uniq.N` numberi
 | FR35 | slean-meta-arena `arena_elab_dot_ident_resolves_against_expected_type_and_declines_without` (src/elab.rs); `oracle slean-tests` (tests/lean/elab/native_dot_ident.lean: standalone, applied, explicit, type-alias, and explicit-universe dotted identifiers) | unit, integration |
 | FR36 | `oracle slean-tests` (tests/lean/elab/native_hole_pipe.lean: pipe projections chained and applied, and hole binders in fun, forall, let, and have with macro-scope and unused-variable linter parity) | integration |
 | FR28 | slean-meta-arena `a_literal_whose_type_lives_in_a_universe_max_declines` (tests/elab_nat_lit.rs: a literal whose type lives in a universe max declines, one in a universe parameter's does not) | unit |
+| FR28 | `oracle slean-tests` (tests/lean/elab/native_hygiene_scopes.lean: Stage 4c arena_elab matches Lean's exact nextMacroScope and _hyg numbering across type ascriptions inside binop/unop, out-of-order named arguments, skippable explicit instance holes before macros or fresh binders, and fun vs forall multi-binder groups) | integration |
 
 ## Decision log
 
