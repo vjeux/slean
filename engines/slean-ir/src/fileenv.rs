@@ -896,7 +896,8 @@ impl FileEnv {
     }
 
     /// The module and `Decl` object of the declaration `f`, found by its name's hash: the last
-    /// module loaded that declares it.
+    /// module loaded that declares it, and within that module the earliest entry (`declMapExt`
+    /// prepends newer `IR.addDecl` entries ahead of earlier ones).
     fn find(&self, f: &Name) -> Option<(usize, At)> {
         let h = f.lean_hash();
         let start = self.by_hash.partition_point(|e| e.0 < h);
@@ -910,9 +911,10 @@ impl FileEnv {
                     .img
                     .with(p, |o| o.field(0).is_ok_and(|n| name_obj_is(n, f)))
                     .ok()?;
-                is.then_some((m as usize, p))
+                is.then_some((m as usize, k, p))
             })
-            .last()
+            .max_by_key(|&(m, k, _)| (m, std::cmp::Reverse(k)))
+            .map(|(m, _, p)| (m, p))
     }
 
     /// The module declaring `f`, if `f` is known.

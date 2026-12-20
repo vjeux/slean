@@ -86,6 +86,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_int_big_lt",
     "lean_int_big_sub",
     "lean_mark_persistent",
+    "lean_mk_byte_array_unchecked",
     "lean_mk_string_unchecked",
     "lean_nat_big_add",
     "lean_nat_big_div",

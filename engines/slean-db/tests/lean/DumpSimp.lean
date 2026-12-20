@@ -12,6 +12,7 @@ def keyStr : Key → String
   | .arrow => "∀"
   | .lit (.natVal n) => s!"#{n}"
   | .lit (.strVal s) => s!"{repr s}"
+  | .lit (.byteArrayVal bs) => bs.quote
   | .const n a => s!"{n.toString (escape := false)}/{a}"
   | .fvar f a => s!"fvar:{f.name.toString (escape := false)}/{a}"
   | .proj s i a => s!"{s.toString (escape := false)}.{i}/{a}"

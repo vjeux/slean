@@ -398,6 +398,9 @@ impl TermSink for Strip<'_, '_> {
     fn expr_lit_str(&mut self, x: &str) -> ExprId {
         self.sink().expr_lit_str(x)
     }
+    fn expr_lit_byte_array(&mut self, x: &[u8]) -> ExprId {
+        self.sink().expr_lit_byte_array(x)
+    }
     fn expr_mdata(&mut self, m: MDataId, e: ExprId) -> ExprId {
         if self.strip {
             e
@@ -649,7 +652,11 @@ fn decl(o: &serde_json::Map<String, Value>, names: &[NameId], exprs: &[ExprId]) 
                 num_nested: nat(&t["numNested"]),
                 is_rec: flag(&t["isRec"]),
                 is_unsafe: flag(&t["isUnsafe"]),
-                is_reflexive: flag(&t["isReflexive"]),
+                is_impredicative: flag(&t["isImpredicative"]),
+                is_k: flag(&t["isK"]),
+                has_projections: flag(&t["hasProjections"]),
+                has_eta: flag(&t["hasEta"]),
+                has_large_elim: flag(&t["hasLargeElim"]),
             });
         }
         for c in a["ctors"].as_array().unwrap() {

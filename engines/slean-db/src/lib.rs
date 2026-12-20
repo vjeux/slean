@@ -1074,7 +1074,24 @@ impl InstanceIndex<'_> {
             dtree::K_LIT => match k.lit {
                 0 => format!("#{}", u64::from(k.a) | u64::from(k.b) << 32),
                 1 => format!("#{}", t.nat(slean_term::NatId(k.a))),
-                _ => lean_quote(t.str(slean_term::StrId(k.a))),
+                2 => lean_quote(t.str(slean_term::StrId(k.a))),
+                _ => {
+                    let bs = t.bytes(slean_term::BytesId(k.a));
+                    let mut s = String::from("b\"");
+                    for &b in bs {
+                        match b {
+                            b'"' => s.push_str("\\\""),
+                            b'\\' => s.push_str("\\\\"),
+                            b'\n' => s.push_str("\\n"),
+                            b'\t' => s.push_str("\\t"),
+                            b'\r' => s.push_str("\\r"),
+                            0x20..=0x7E => s.push(b as char),
+                            _ => s.push_str(&format!("\\x{b:02x}")),
+                        }
+                    }
+                    s.push('"');
+                    s
+                }
             },
             dtree::K_CONST => format!("{}/{}", name(k.a), k.b),
             dtree::K_FVAR => format!("fvar:{}/{}", name(k.a), k.b),

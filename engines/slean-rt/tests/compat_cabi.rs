@@ -11,13 +11,13 @@ extern "C" fn lean_io_eprintln(_s: *mut std::ffi::c_void) -> *mut std::ffi::c_vo
 }
 
 #[test]
-fn runtime_version_consts_match_v4_37() {
+fn runtime_version_consts_match_v4_38() {
     assert_eq!(slean_rt_core::lean::LEAN_VERSION_MAJOR, 4);
-    assert_eq!(slean_rt_core::lean::LEAN_VERSION_MINOR, 37);
+    assert_eq!(slean_rt_core::lean::LEAN_VERSION_MINOR, 38);
     assert_eq!(slean_rt_core::lean::LEAN_VERSION_PATCH, 0);
     assert_eq!(
         slean_rt_core::lean::LEAN_MANUAL_ROOT,
-        "https://lean-lang.org/doc/reference/4.37.0/"
+        "https://lean-lang.org/doc/reference/4.38.0-rc2/"
     );
     let max_fields =
         slean_rt_core::lean::lean_get_max_ctor_fields(slean_rt_core::lean::lean_box(0));

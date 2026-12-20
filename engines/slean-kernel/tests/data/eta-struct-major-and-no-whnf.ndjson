@@ -1,4 +1,4 @@
-{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9","version":"4.36.0"}}}
+{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.2.0"},"lean":{"githash":"611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9","version":"4.36.0"}}}
 {"in":1,"str":{"pre":0,"str":"Eq"}}
 {"in":2,"str":{"pre":0,"str":"u_1"}}
 {"il":1,"param":2}
@@ -57,7 +57,7 @@
 {"ie":39,"lam":{"binderInfo":"default","body":38,"name":12,"type":19}}
 {"ie":40,"lam":{"binderInfo":"default","body":39,"name":8,"type":1}}
 {"ie":41,"lam":{"binderInfo":"implicit","body":40,"name":3,"type":0}}
-{"inductive":{"ctors":[{"cidx":0,"induct":1,"isUnsafe":false,"levelParams":[2],"name":9,"numFields":0,"numParams":2,"type":12}],"recs":[{"all":[1],"isUnsafe":false,"k":true,"levelParams":[11,2],"name":10,"numIndices":1,"numMinors":1,"numMotives":1,"numParams":2,"rules":[{"ctor":9,"nfields":0,"rhs":41}],"type":37}],"types":[{"all":[1],"ctors":[9],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[2],"name":1,"numIndices":1,"numNested":0,"numParams":2,"type":6}]}}
+{"inductive":{"ctors":[{"cidx":0,"induct":1,"isUnsafe":false,"levelParams":[2],"name":9,"numFields":0,"numParams":2,"type":12}],"recs":[{"all":[1],"isUnsafe":false,"k":true,"levelParams":[11,2],"name":10,"numIndices":1,"numMinors":1,"numMotives":1,"numParams":2,"rules":[{"ctor":9,"nfields":0,"rhs":41}],"type":37}],"types":[{"all":[1],"ctors":[9],"hasEta":false,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":true,"isRec":false,"isUnsafe":false,"levelParams":[2],"name":1,"numIndices":1,"numNested":0,"numParams":2,"type":6}]}}
 {"in":15,"str":{"pre":0,"str":"Nat"}}
 {"il":3,"succ":0}
 {"ie":42,"sort":3}
@@ -98,7 +98,7 @@
 {"ie":70,"lam":{"binderInfo":"default","body":69,"name":21,"type":53}}
 {"ie":71,"lam":{"binderInfo":"default","body":70,"name":20,"type":47}}
 {"ie":72,"lam":{"binderInfo":"default","body":71,"name":12,"type":45}}
-{"inductive":{"ctors":[{"cidx":0,"induct":15,"isUnsafe":false,"levelParams":[],"name":16,"numFields":0,"numParams":0,"type":43},{"cidx":1,"induct":15,"isUnsafe":false,"levelParams":[],"name":17,"numFields":1,"numParams":0,"type":44}],"recs":[{"all":[15],"isUnsafe":false,"k":false,"levelParams":[11],"name":19,"numIndices":0,"numMinors":2,"numMotives":1,"numParams":0,"rules":[{"ctor":16,"nfields":0,"rhs":61},{"ctor":17,"nfields":1,"rhs":72}],"type":58}],"types":[{"all":[15],"ctors":[16,17],"isRec":true,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":15,"numIndices":0,"numNested":0,"numParams":0,"type":42}]}}
+{"inductive":{"ctors":[{"cidx":0,"induct":15,"isUnsafe":false,"levelParams":[],"name":16,"numFields":0,"numParams":0,"type":43},{"cidx":1,"induct":15,"isUnsafe":false,"levelParams":[],"name":17,"numFields":1,"numParams":0,"type":44}],"recs":[{"all":[15],"isUnsafe":false,"k":false,"levelParams":[11],"name":19,"numIndices":0,"numMinors":2,"numMotives":1,"numParams":0,"rules":[{"ctor":16,"nfields":0,"rhs":61},{"ctor":17,"nfields":1,"rhs":72}],"type":58}],"types":[{"all":[15],"ctors":[16,17],"hasEta":false,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":false,"isRec":true,"isUnsafe":false,"levelParams":[],"name":15,"numIndices":0,"numNested":0,"numParams":0,"type":42}]}}
 {"in":23,"str":{"pre":0,"str":"And"}}
 {"in":24,"str":{"pre":0,"str":"b"}}
 {"forallE":{"binderInfo":"default","body":3,"name":24,"type":3},"ie":73}
@@ -139,7 +139,7 @@
 {"ie":103,"lam":{"binderInfo":"default","body":102,"name":12,"type":84}}
 {"ie":104,"lam":{"binderInfo":"default","body":103,"name":24,"type":3}}
 {"ie":105,"lam":{"binderInfo":"default","body":104,"name":4,"type":3}}
-{"inductive":{"ctors":[{"cidx":0,"induct":23,"isUnsafe":false,"levelParams":[],"name":25,"numFields":2,"numParams":2,"type":81}],"recs":[{"all":[23],"isUnsafe":false,"k":false,"levelParams":[11],"name":28,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":2,"rules":[{"ctor":25,"nfields":2,"rhs":105}],"type":97}],"types":[{"all":[23],"ctors":[25],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":23,"numIndices":0,"numNested":0,"numParams":2,"type":74}]}}
+{"inductive":{"ctors":[{"cidx":0,"induct":23,"isUnsafe":false,"levelParams":[],"name":25,"numFields":2,"numParams":2,"type":81}],"recs":[{"all":[23],"isUnsafe":false,"k":false,"levelParams":[11],"name":28,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":2,"rules":[{"ctor":25,"nfields":2,"rhs":105}],"type":97}],"types":[{"all":[23],"ctors":[25],"hasEta":true,"hasLargeElim":true,"hasProjections":true,"isImpredicative":false,"isK":false,"isRec":false,"isUnsafe":false,"levelParams":[],"name":23,"numIndices":0,"numNested":0,"numParams":2,"type":74}]}}
 {"in":30,"str":{"pre":0,"str":"True"}}
 {"in":31,"str":{"pre":30,"str":"intro"}}
 {"const":{"name":30,"us":[]},"ie":106}
@@ -152,7 +152,7 @@
 {"forallE":{"binderInfo":"implicit","body":111,"name":12,"type":107},"ie":112}
 {"ie":113,"lam":{"binderInfo":"default","body":1,"name":29,"type":109}}
 {"ie":114,"lam":{"binderInfo":"default","body":113,"name":12,"type":107}}
-{"inductive":{"ctors":[{"cidx":0,"induct":30,"isUnsafe":false,"levelParams":[],"name":31,"numFields":0,"numParams":0,"type":106}],"recs":[{"all":[30],"isUnsafe":false,"k":true,"levelParams":[11],"name":32,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":0,"rules":[{"ctor":31,"nfields":0,"rhs":114}],"type":112}],"types":[{"all":[30],"ctors":[31],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":30,"numIndices":0,"numNested":0,"numParams":0,"type":3}]}}
+{"inductive":{"ctors":[{"cidx":0,"induct":30,"isUnsafe":false,"levelParams":[],"name":31,"numFields":0,"numParams":0,"type":106}],"recs":[{"all":[30],"isUnsafe":false,"k":true,"levelParams":[11],"name":32,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":0,"rules":[{"ctor":31,"nfields":0,"rhs":114}],"type":112}],"types":[{"all":[30],"ctors":[31],"hasEta":true,"hasLargeElim":true,"hasProjections":true,"isImpredicative":false,"isK":true,"isRec":false,"isUnsafe":false,"levelParams":[],"name":30,"numIndices":0,"numNested":0,"numParams":0,"type":3}]}}
 {"in":33,"str":{"pre":0,"str":"OfNat"}}
 {"il":4,"succ":2}
 {"ie":115,"sort":4}
@@ -197,7 +197,7 @@
 {"ie":142,"lam":{"binderInfo":"default","body":141,"name":12,"type":126}}
 {"ie":143,"lam":{"binderInfo":"default","body":142,"name":41,"type":43}}
 {"ie":144,"lam":{"binderInfo":"default","body":143,"name":3,"type":115}}
-{"inductive":{"ctors":[{"cidx":0,"induct":33,"isUnsafe":false,"levelParams":[11],"name":42,"numFields":1,"numParams":2,"type":123}],"recs":[{"all":[33],"isUnsafe":false,"k":false,"levelParams":[2,11],"name":44,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":2,"rules":[{"ctor":42,"nfields":1,"rhs":144}],"type":139}],"types":[{"all":[33],"ctors":[42],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[11],"name":33,"numIndices":0,"numNested":0,"numParams":2,"type":117}]}}
+{"inductive":{"ctors":[{"cidx":0,"induct":33,"isUnsafe":false,"levelParams":[11],"name":42,"numFields":1,"numParams":2,"type":123}],"recs":[{"all":[33],"isUnsafe":false,"k":false,"levelParams":[2,11],"name":44,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":2,"rules":[{"ctor":42,"nfields":1,"rhs":144}],"type":139}],"types":[{"all":[33],"ctors":[42],"hasEta":true,"hasLargeElim":true,"hasProjections":true,"isImpredicative":false,"isK":false,"isRec":false,"isUnsafe":false,"levelParams":[11],"name":33,"numIndices":0,"numNested":0,"numParams":2,"type":117}]}}
 {"in":46,"str":{"pre":33,"str":"ofNat"}}
 {"in":47,"str":{"pre":0,"str":"self"}}
 {"forallE":{"binderInfo":"instImplicit","body":13,"name":47,"type":125},"ie":145}
@@ -341,7 +341,7 @@
 {"ie":249,"lam":{"binderInfo":"default","body":248,"name":12,"type":228}}
 {"ie":250,"lam":{"binderInfo":"default","body":249,"name":24,"type":3}}
 {"ie":251,"lam":{"binderInfo":"default","body":250,"name":4,"type":3}}
-{"inductive":{"ctors":[{"cidx":0,"induct":70,"isUnsafe":false,"levelParams":[],"name":71,"numFields":2,"numParams":2,"type":225}],"recs":[{"all":[70],"isUnsafe":false,"k":false,"levelParams":[11],"name":74,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":2,"rules":[{"ctor":71,"nfields":2,"rhs":251}],"type":242}],"types":[{"all":[70],"ctors":[71],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":70,"numIndices":0,"numNested":0,"numParams":2,"type":74}]}}
+{"inductive":{"ctors":[{"cidx":0,"induct":70,"isUnsafe":false,"levelParams":[],"name":71,"numFields":2,"numParams":2,"type":225}],"recs":[{"all":[70],"isUnsafe":false,"k":false,"levelParams":[11],"name":74,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":2,"rules":[{"ctor":71,"nfields":2,"rhs":251}],"type":242}],"types":[{"all":[70],"ctors":[71],"hasEta":true,"hasLargeElim":true,"hasProjections":true,"isImpredicative":false,"isK":false,"isRec":false,"isUnsafe":false,"levelParams":[],"name":70,"numIndices":0,"numNested":0,"numParams":2,"type":74}]}}
 {"in":75,"str":{"pre":0,"str":"propext"}}
 {"const":{"name":1,"us":[3]},"ie":252}
 {"app":{"arg":3,"fn":252},"ie":253}

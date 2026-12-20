@@ -13,7 +13,7 @@ def callsMissing (n : Nat) : Nat := n + 1
 
 run_cmd Elab.Command.liftCoreM do
   IR.addDecl (.fdecl `callsMissing #[{ x := ⟨1⟩, borrow := false, ty := .object }] .object
-    (.vdecl ⟨2⟩ .object (.fap `missingDecl #[]) (.ret (.var ⟨2⟩))) { maxJp := 0, maxVar := 2 })
+    (.vdecl ⟨2⟩ .object (.fap `missingDecl #[] .anonymous) (.ret (.var ⟨2⟩))) { maxJp := 0, maxVar := 2 })
 
 def main : IO Unit := do
   IO.println "before"

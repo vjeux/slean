@@ -1012,6 +1012,12 @@ pub mod lean_consts {
         let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
         x_3
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedTaggedDoc.default", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instinhabitedtaggeddoc_default "Lean.Fmt.instInhabitedTaggedDoc.default" = {
+        ctor(0, [boxed(0), boxed(0)], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedTaggedDoc", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instinhabitedtaggeddoc "Lean.Fmt.instInhabitedTaggedDoc" = {
+        c_l_lean_fmt_instinhabitedtaggeddoc_default()
+    } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedComment", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instinhabitedcomment "Lean.Fmt.instInhabitedComment" = {
         let x_1 = c_l_lean_fmt_instinhabitedcomment_default();
         x_1
