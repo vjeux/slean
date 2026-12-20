@@ -258,7 +258,10 @@ fn close_binders<C: ArenaCtx>(
     e: ExprId,
     insts: usize,
 ) -> R<ExprId> {
-    let mut e = inst(chk, e);
+    // `mkLambdaFVars` / `mkForallFVars` instantiate as `elimMVarDeps` does: the assigned
+    // expression metavariables, not the universe ones, which Meta's later `inferType` normalizes
+    // (`Level.normalize` orders a universe metavariable by its number, a parameter by its name).
+    let mut e = crate::elim_inst(chk, e);
     for &x in xs {
         let ty = chk.local_decl(x).expect("a binder's variable").ty;
         let ty = inst(chk, ty);
@@ -273,7 +276,7 @@ fn close_binders<C: ArenaCtx>(
         // the generator) and its synthesis assigns it later, which ends in the instance its
         // synthesis finds now, its type being known.
         crate::elab::synthesize_inst_mvars_fixpoint(chk, es, insts)?;
-        e = inst(chk, e);
+        e = crate::elim_inst(chk, e);
         if !open_mvars(chk, xs, e).is_empty() {
             return decline("binders: a metavariable under the binders left unassigned");
         }

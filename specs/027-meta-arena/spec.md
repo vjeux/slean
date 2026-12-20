@@ -119,6 +119,7 @@ agrees everywhere, keeping every outcome but not Lean's `?m.N`/`_uniq.N` numberi
 | FR36 | `oracle slean-tests` (tests/lean/elab/native_hole_pipe.lean: pipe projections chained and applied, and hole binders in fun, forall, let, and have with macro-scope and unused-variable linter parity) | integration |
 | FR28 | slean-meta-arena `a_literal_whose_type_lives_in_a_universe_max_declines` (tests/elab_nat_lit.rs: a literal whose type lives in a universe max declines, one in a universe parameter's does not) | unit |
 | FR28 | `oracle slean-tests` (tests/lean/elab/native_hygiene_scopes.lean: Stage 4c arena_elab matches Lean's exact nextMacroScope and _hyg numbering across type ascriptions inside binop/unop, out-of-order named arguments, skippable explicit instance holes before macros or fresh binders, and fun vs forall multi-binder groups) | integration |
+| FR28 | `oracle slean-tests` (tests/lean/elab/native_binder_universe_mvars.lean: a native binder construct keeps its body's assigned universe metavariables, so a definition's inferred universe comes out in Lean's order) | integration |
 
 ## Decision log
 
