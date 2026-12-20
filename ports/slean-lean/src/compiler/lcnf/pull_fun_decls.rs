@@ -2,7 +2,8 @@
 //! local function declarations and join points out as far as their free variables allow.
 
 use crate::compiler::lcnf::basic::{
-    FVarIdHashSet, alt_update_code, code_update_alts, code_update_let, fun_decl_used, map_mono_m,
+    FKey, FVarIdHashSet, IdSet, alt_update_code, code_update_alts, code_update_let, fun_decl_fvars,
+    fun_decl_used, map_mono_m,
 };
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -23,7 +24,49 @@ const PURE: u8 = Purity::Pure as u8;
 struct ToPull {
     is_fun: bool,
     decl: FunDecl,
-    used: FVarIdHashSet,
+    used: Used,
+}
+
+/// `ToPull.used` (`decl.collectUsed {}`), only asked which variables are in it: a Rust set, and
+/// Lean's `FVarIdHashSet` when Lean code handed the `ToPull` over (given back as it came; one the
+/// port made is built again by `collectUsed`, the same set).
+struct Used {
+    ids: rustc_hash::FxHashSet<FKey>,
+    lean: Option<FVarIdHashSet>,
+}
+
+impl Used {
+    /// `decl.collectUsed {}`.
+    fn of_decl(decl: &FunDecl) -> Used {
+        let mut k = IdSet::default();
+        fun_decl_fvars(decl, &mut k);
+        Used {
+            ids: k.0,
+            lean: None,
+        }
+    }
+
+    /// Lean's set `s`.
+    fn of_lean(s: &FVarIdHashSet) -> Used {
+        Used {
+            ids: s.fold(rustc_hash::FxHashSet::default(), |mut acc, x| {
+                acc.insert(FKey(x.clone()));
+                acc
+            }),
+            lean: Some(s.clone()),
+        }
+    }
+
+    /// `s.contains x`.
+    fn contains(&self, x: &FVarId) -> bool {
+        self.ids.contains(&FKey(x.clone()))
+    }
+
+    /// Lean's set, for `decl`'s `ToPull`.
+    fn into_lean(self, decl: &FunDecl) -> FVarIdHashSet {
+        self.lean
+            .unwrap_or_else(|| fun_decl_used(decl, FVarIdHashSet::empty()))
+    }
 }
 
 /// `PullM`'s state, the `List ToPull` with its head first, and how many of the declarations being
@@ -52,20 +95,21 @@ impl PullState {
 
     /// `p`'s variables counted as used by a declaration being pulled.
     fn count(&mut self, p: &ToPull) {
-        p.used
-            .fold((), |(), x| *self.uses.entry(x.clone()).or_insert(0) += 1);
+        for x in &p.used.ids {
+            *self.uses.entry(x.0.clone()).or_insert(0) += 1;
+        }
     }
 
     /// `p`, out of the state, no longer counted.
     fn uncount(&mut self, p: &ToPull) {
-        p.used.fold((), |(), x| {
-            if let Some(n) = self.uses.get_mut(x) {
+        for x in &p.used.ids {
+            if let Some(n) = self.uses.get_mut(&x.0) {
                 *n -= 1;
                 if *n == 0 {
-                    self.uses.remove(x);
+                    self.uses.remove(&x.0);
                 }
             }
-        });
+        }
     }
 }
 
@@ -195,7 +239,7 @@ fn add_to_pull(m: &mut CompilerM<'_>, st: &mut PullState, is_fun: bool, decl: &F
         decl.params().clone(),
         value,
     )?;
-    let used = fun_decl_used(&decl, FVarIdHashSet::empty());
+    let used = Used::of_decl(&decl);
     // `{ isFun, decl, used } :: s ++ saved`.
     let p = ToPull { is_fun, decl, used };
     st.count(&p);
@@ -305,12 +349,13 @@ pub mod entries {
         ToPull {
             is_fun: p.is_fun(),
             decl: p.decl().clone(),
-            used: p.used().clone(),
+            used: Used::of_lean(p.used()),
         }
     }
 
     fn to_lean(p: ToPull) -> LToPull {
-        LToPull::mk(p.is_fun, p.decl, p.used)
+        let used = p.used.into_lean(&p.decl);
+        LToPull::mk(p.is_fun, p.decl, used)
     }
 
     fn list(v: Vec<ToPull>) -> List<LToPull> {
