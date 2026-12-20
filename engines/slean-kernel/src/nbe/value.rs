@@ -106,6 +106,11 @@ pub(crate) struct Memo {
     /// Delta: the unfolded value, `V::NONE` if not computed, [`NO_UNFOLD`] if the head
     /// does not unfold.
     pub unfold: V,
+    /// The type the check of a pure term with this value found ([`super::Vk::checked_type`]),
+    /// `V::NONE` if none: every pure term of this value checks alike.
+    pub checked: V,
+    /// The universe parameters `checked` holds under (`LevelsId::EMPTY`: any).
+    pub checked_tag: LevelsId,
 }
 
 impl Memo {
@@ -114,6 +119,8 @@ impl Memo {
         whnf: V::NONE,
         ty: V::NONE,
         unfold: V::NONE,
+        checked: V::NONE,
+        checked_tag: LevelsId::EMPTY,
     };
 }
 

@@ -482,6 +482,12 @@ impl ConstOrders {
 /// Entries of the direct-mapped cache in front of the support memos ([`Vk::support`]).
 const SUPPORT_CACHE: usize = 1 << 10;
 
+/// Entries of the direct-mapped cache of store terms' purity ([`Vk::pure_term`]).
+const PURE_CACHE: usize = 1 << 14;
+
+/// The nesting of arguments [`Vk::pure_term`] follows, at most (a deeper term is not pure).
+const PURE_DEPTH: u32 = 64;
+
 /// The name ids [`ConstOrders::names_only_earlier`] indexes (a store's are dense).
 const FIRST_NAMED_MAX: usize = 1 << 26;
 
@@ -708,6 +714,8 @@ pub(crate) struct Vk<
     support_memo: FxHashMap<u32, u64>,
     support_local: FxHashMap<u32, u64>,
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
+    /// Whether store terms are pure ([`Vk::pure_term`]), direct-mapped by term: term, answer.
+    pure_cache: Box<[(u32, bool); PURE_CACHE]>,
     /// The loose bound variables of terms a 64-bit mask does not hold (a variable past 63 in
     /// them or in a subterm: [`Vk::support_wide`]), as bit sets interned for the session
     /// (`wide_sets[i]`, with no trailing zero word), by term (`wide_of`).
@@ -919,6 +927,8 @@ pub struct Buffers {
     infer_proj: Box<[infer::InferEntry; infer::INFER_PROJ]>,
     dirty: [Dirty; 5],
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
+    /// Whether store terms are pure ([`Vk::pure_term`]), direct-mapped by term: term, answer.
+    pure_cache: Box<[(u32, bool); PURE_CACHE]>,
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Closed constants' values kept from one check to the next (spec 014 FR23).
     closed: closed::ClosedValues,
@@ -967,6 +977,7 @@ impl Buffers {
             infer_proj: table(infer::InferEntry::EMPTY),
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
+            pure_cache: table((u32::MAX, false)),
             trim_cache: table((u32::MAX, 0, 0)),
             closed: closed::ClosedValues::default(),
         }
@@ -995,6 +1006,7 @@ impl Buffers {
             infer_proj: table(infer::InferEntry::EMPTY),
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
+            pure_cache: table((u32::MAX, false)),
             trim_cache: table((u32::MAX, 0, 0)),
             closed: closed::ClosedValues::default(),
         }
@@ -1113,6 +1125,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             wide_index: FxHashMap::default(),
             wide_of: FxHashMap::default(),
             support_cache: b.support_cache,
+            pure_cache: b.pure_cache,
             trim_cache: b.trim_cache,
             deq_fail: MemoMap::with_capacity(1 << 8),
             theorem_values: None,
@@ -1432,6 +1445,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             keep: self.keep,
             session: self.session,
             support_cache: self.support_cache,
+            pure_cache: self.pure_cache,
             trim_cache: self.trim_cache,
             closed: self.closed,
         }

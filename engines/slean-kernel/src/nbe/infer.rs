@@ -157,7 +157,25 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.guard()?;
         let (mark, mode_mark) = (self.scoped, self.mode_uses);
         let steps = self.steps_taken();
-        let t = self.infer_miss(e, &n, env, sub, infer_only)?;
+        // spec 014 FR60: a pure application is checked as its value, whose memo holds what the
+        // check of any pure term of that value found.
+        let by_value = if !infer_only
+            && sub == Sub::ID
+            && n.kind() == ExprKind::App
+            && self.pure_term(e, 0)
+            && self.env_neutral(env, e)
+        {
+            match self.eval_node(e, n, env, sub) {
+                Ok(v) => self.checked_type(v)?,
+                Err(_) => None,
+            }
+        } else {
+            None
+        };
+        let t = match by_value {
+            Some(t) => t,
+            None => self.infer_miss(e, &n, env, sub, infer_only)?,
+        };
         // A check that used a constant only the declaration's safety mode or block allows holds
         // for that declaration alone: it is kept for inference (spec 014 FR15).
         let checked = !infer_only && self.mode_uses == mode_mark;
@@ -190,6 +208,209 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.log(super::region::Undo::InferProj(pslot as u32));
         }
         Ok(t)
+    }
+
+    /// spec 014 FR60: the type of `v`, the value of a pure term ([`Vk::pure_term`]) in check
+    /// mode, checked as the term's own check would check it: the head and each argument of an
+    /// application, the argument against its domain. `None` where this does not decide (a
+    /// closure, a projection, a failed check): the term route then checks the term, and its
+    /// errors are Lean's. A value checked so keeps its type in its memo for the session, unless
+    /// the check depended on the declaration's universe parameters or safety mode.
+    pub(super) fn checked_type(&mut self, v: V) -> R<Option<V>> {
+        let m = *self.memo(v);
+        if !m.checked.is_none()
+            && (m.checked_tag == LevelsId::EMPTY || m.checked_tag == self.uparams)
+        {
+            if m.checked_tag != LevelsId::EMPTY {
+                self.scoped += 1;
+            }
+            return Ok(Some(m.checked));
+        }
+        self.guard()?;
+        let (mark, mode_mark) = (self.scoped, self.mode_uses);
+        let n = self.node(v);
+        let t = match n.tag {
+            Tag::FVar => {
+                let t = self.lctx[n.a as usize].ty;
+                if t.is_none() {
+                    return Ok(None);
+                }
+                t
+            }
+            Tag::Sort => {
+                if self.check_level(LevelId(n.a)).is_err() {
+                    return Ok(None);
+                }
+                let l1 = self.st.mk_succ(LevelId(n.a));
+                self.mk_sort(l1)
+            }
+            Tag::Const => {
+                let (c, ls) = (NameId(n.a), LevelsId(n.b));
+                if self.const_use(c, ls, false).is_err() {
+                    return Ok(None);
+                }
+                self.const_type(c, ls)?
+            }
+            Tag::App => {
+                let (h, _) = self.head(v);
+                let args: smallvec::SmallVec<[V; 16]> =
+                    smallvec::SmallVec::from_slice(self.spine_of(v));
+                let Some(mut ft) = self.checked_type(h)? else {
+                    return Ok(None);
+                };
+                // As `infer_app`: a Pi closure's chain of Pi terms is walked as (term,
+                // environment) pairs, a value made only for the type after the last argument.
+                let mut i = 0;
+                while i < args.len() {
+                    let Ok(p) = self.ensure_pi(ft) else {
+                        return Ok(None);
+                    };
+                    let pn = self.node(p);
+                    if pn.tag != Tag::Pi {
+                        let d = self.dom(p)?;
+                        if !self.arg_checks(args[i], d)? {
+                            return Ok(None);
+                        }
+                        let x = if self.uses_arg(p) {
+                            args[i]
+                        } else {
+                            self.w.dummy
+                        };
+                        ft = self.inst(p, x)?;
+                        i += 1;
+                        continue;
+                    }
+                    let (mut tn, mut tenv, s) =
+                        (self.ex(ExprId(pn.a)), EnvId::of_field(pn.b), Sub(pn.c));
+                    let mut d = V::of_field(pn.d);
+                    loop {
+                        if !self.arg_checks(args[i], d)? {
+                            return Ok(None);
+                        }
+                        let body = tn.binder_body();
+                        let bn = self.ex(body);
+                        let x = if self.reads_binder(body, &bn) {
+                            args[i]
+                        } else {
+                            self.w.dummy
+                        };
+                        tenv = self.push(tenv, x);
+                        i += 1;
+                        if i < args.len() && bn.kind() == ExprKind::Pi {
+                            tn = bn;
+                            d = self.eval(bn.binder_type(), tenv, s)?;
+                            continue;
+                        }
+                        ft = self.eval_node(body, &bn, tenv, s)?;
+                        break;
+                    }
+                }
+                ft
+            }
+            _ => return Ok(None),
+        };
+        if self.mode_uses == mode_mark {
+            let tag = if self.scoped == mark {
+                LevelsId::EMPTY
+            } else {
+                self.uparams
+            };
+            let m = self.memo_mut(v);
+            m.checked = t;
+            m.checked_tag = tag;
+        }
+        Ok(Some(t))
+    }
+
+    /// Whether argument value `a` checks against domain `d` ([`Vk::checked_type`]).
+    #[inline(always)]
+    fn arg_checks(&mut self, a: V, d: V) -> R<bool> {
+        let Some(at) = self.checked_type(a)? else {
+            return Ok(false);
+        };
+        if at == d {
+            return Ok(true);
+        }
+        let eager = self.eager || self.is_eager_reduce_value(a);
+        let saved = std::mem::replace(&mut self.eager, eager);
+        let r = self.def_eq(at, d);
+        self.eager = saved;
+        r
+    }
+
+    /// Whether value `v` is `eagerReduce _ _`.
+    fn is_eager_reduce_value(&self, v: V) -> bool {
+        self.const_head(v)
+            .is_some_and(|(c, _, k)| c == self.names.eager_reduce && k == 2)
+    }
+
+    /// spec 014 FR60: whether store term `e` is pure: its evaluation in an environment whose
+    /// variables it reads hold no lambda ([`Vk::env_neutral`]) only substitutes, reducing
+    /// nothing, so its value is the term with the environment's values for its variables. Then
+    /// two pure terms of one value are one term once substituted, and their checks find the
+    /// same. A variable, sort, constant, literal, lambda or `Pi` (a closure: its value names the
+    /// term) is pure; an annotation is pure when its term is; an application of at most
+    /// [`super::eval`]'s fixed spine of arguments is pure when its head is a constant or a
+    /// variable and its arguments are pure (a wider one may be a `casesOn` that evaluation
+    /// reduces). A `let`, a projection, an overlay term, or a term nested past
+    /// [`super::PURE_DEPTH`] arguments is not.
+    pub(super) fn pure_term(&mut self, e: ExprId, depth: u32) -> bool {
+        if e.0 & LOCAL_BIT != 0 || depth > super::PURE_DEPTH {
+            return false;
+        }
+        let slot = (e.0 as usize) & (super::PURE_CACHE - 1);
+        let (id, r) = self.pure_cache[slot];
+        if id == e.0 {
+            return r;
+        }
+        let n = self.ex(e);
+        let r = match n.kind() {
+            ExprKind::BVar
+            | ExprKind::Sort
+            | ExprKind::Const
+            | ExprKind::NatLit
+            | ExprKind::StrLit
+            | ExprKind::Lam
+            | ExprKind::Pi => true,
+            ExprKind::MData => match n.shape() {
+                Shape::MData(_, x) => self.pure_term(x, depth + 1),
+                _ => false,
+            },
+            ExprKind::App => {
+                let (mut f, mut k, mut ok) = (e, 0usize, true);
+                loop {
+                    let fnode = self.ex(f);
+                    if fnode.kind() != ExprKind::App {
+                        break;
+                    }
+                    k += 1;
+                    ok = ok && k <= 16 && self.pure_term(fnode.app_arg(), depth + 1);
+                    f = fnode.app_fn();
+                }
+                ok && matches!(self.ex(f).kind(), ExprKind::Const | ExprKind::BVar)
+            }
+            _ => false,
+        };
+        self.pure_cache[slot] = (e.0, r);
+        r
+    }
+
+    /// spec 014 FR60: whether no variable term `e` reads holds a lambda in `env` (only a
+    /// lambda in head position reduces when a pure term is evaluated).
+    fn env_neutral(&mut self, env: EnvId, e: ExprId) -> bool {
+        let mut m = self.support(e);
+        if m == u64::MAX {
+            return false;
+        }
+        while m != 0 {
+            let i = m.trailing_zeros();
+            m &= m - 1;
+            match self.env_get(env, i) {
+                Ok(v) if self.node(v).tag != Tag::Lam => {}
+                _ => return false,
+            }
+        }
+        true
     }
 
     /// Whether environments `a` and `b` hold the same values in every slot term `e`
