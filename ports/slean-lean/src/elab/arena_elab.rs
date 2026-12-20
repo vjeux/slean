@@ -61,8 +61,6 @@ static KIND_BINREL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "binrel"]));
 static KIND_UNOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "unop"]));
 static KIND_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
-static ELAB_HOLE_NAME: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Elab", "Term", "elabHole"]));
 static KIND_SYNTHETIC_HOLE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "syntheticHole"]));
 static KIND_PROP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "prop"]));
@@ -775,6 +773,8 @@ impl Lowered {
             let n = encoded_infos.len();
             let mut children: Vec<Vec<InfoTree>> = (0..n).map(|_| Vec::new()).collect();
             let mut roots: Vec<InfoTree> = Vec::new();
+            let attr =
+                crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
             for i in (0..n).rev() {
                 let info = &encoded_infos[i];
                 let (info_idx, parent) = (info.slot, info.parent);
@@ -785,10 +785,27 @@ impl Lowered {
                         Some(t) => LOption::some(t.clone()),
                         None => LOption::none(),
                     };
-                    let elaborator = if get_kind(sub_stx.clone()) == *KIND_HOLE.get() {
-                        ELAB_HOLE_NAME.get().clone()
-                    } else {
+                    // Match `elabUsingElabFnsAux` -> `withTermInfoContext'` (`TermElabM.lean`):
+                    // non-binder nodes record the syntax kind's registered term elaborator name
+                    // (so `Info.docString?` finds e.g. `Lean.Elab.Term.elabDepArrow`'s docstring
+                    // on hover in `tests/server_interactive/4078.lean`), and `isDisplayableTerm`
+                    // is `false` (matching `withTermInfoContext'` / `addTermInfo`).
+                    let elaborator = if info.binder {
                         Name::anonymous()
+                    } else {
+                        let kind = get_kind(sub_stx.clone());
+                        use lean_types::lean::keyed_decls_attribute::{
+                            AttributeEntryApi as _, OLeanEntryApi as _,
+                        };
+                        let entries = crate::env::keyed_decls_attribute::get_entries(
+                            attr,
+                            lctx.env.clone(),
+                            &kind,
+                        );
+                        match entries.iter().next() {
+                            Some(entry) => entry.to_o_lean_entry().decl_name().clone(),
+                            None => Name::anonymous(),
+                        }
                     };
                     let lctx_opt = match scope_lctx(info.scope) {
                         Some(l) => LOption::some(l),
@@ -803,7 +820,7 @@ impl Lowered {
                         et_opt,
                         lctx_opt,
                         info.binder,
-                        !info.binder,
+                        false,
                     )?;
                     let mut pa = crate::data::data::persistent_array::empty();
                     for ch in my_children {
