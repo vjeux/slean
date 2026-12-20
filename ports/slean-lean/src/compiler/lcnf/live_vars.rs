@@ -11,12 +11,12 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 struct Live {
     target_set: FVarSet,
     target_id: FVarId,
-    visited_jps: HashSet<FKey>,
+    visited_jps: FxHashSet<FKey>,
 }
 
 impl Live {
@@ -116,7 +116,7 @@ pub fn code_is_fvar_live_in(
     let mut l = Live {
         target_set,
         target_id: fvar_id.clone(),
-        visited_jps: HashSet::new(),
+        visited_jps: FxHashSet::default(),
     };
     l.go(m, c)
 }

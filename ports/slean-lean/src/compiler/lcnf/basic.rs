@@ -651,6 +651,13 @@ impl UsedSink for LeanUsed {
 #[derive(Default)]
 pub(crate) struct IdSet(pub rustc_hash::FxHashSet<FKey>);
 
+impl IdSet {
+    /// `s.contains x`.
+    pub fn contains(&self, x: &FVarId) -> bool {
+        self.0.contains(&FKey(x.clone()))
+    }
+}
+
 impl UsedSink for IdSet {
     fn add(&mut self, x: &FVarId) {
         self.0.insert(FKey(x.clone()));
@@ -893,28 +900,33 @@ pub fn code_decl_collect_used(_pu: Purity, code_decl: CodeDecl, s: FVarIdHashSet
     code_decl_used(&code_decl, s)
 }
 
-pub(crate) fn code_decl_used(code_decl: &CodeDecl, s: FVarIdHashSet) -> FVarIdHashSet {
+/// `CodeDecl.collectUsed`'s walk.
+pub(crate) fn code_decl_fvars(code_decl: &CodeDecl, k: &mut dyn UsedSink) {
     match code_decl.view() {
         CodeDeclView::Let { decl } => {
-            collect_let_value(decl.value(), collect_type(decl.r#type(), s))
+            type_fvars(decl.r#type(), k);
+            let_value_fvars(decl.value(), k);
         }
-        CodeDeclView::Jp { decl } | CodeDeclView::Fun { decl } => fun_decl_used(decl, s),
+        CodeDeclView::Jp { decl } | CodeDeclView::Fun { decl } => fun_decl_fvars(decl, k),
         CodeDeclView::Sset { fvar_id, y, .. } | CodeDeclView::Uset { fvar_id, y, .. } => {
-            s.insert(fvar_id.clone()).insert(y.clone())
+            k.add(fvar_id);
+            k.add(y);
         }
         CodeDeclView::Oset { fvar_id, y, .. } => {
-            let s = s.insert(fvar_id.clone());
+            k.add(fvar_id);
             if let ArgView::Fvar { fvar_id: y } = y.view() {
-                s.insert(y.clone())
-            } else {
-                s
+                k.add(y);
             }
         }
         CodeDeclView::Inc { fvar_id, .. }
         | CodeDeclView::Dec { fvar_id, .. }
         | CodeDeclView::SetTag { fvar_id, .. }
-        | CodeDeclView::Del { fvar_id } => s.insert(fvar_id.clone()),
+        | CodeDeclView::Del { fvar_id } => k.add(fvar_id),
     }
+}
+
+pub(crate) fn code_decl_used(code_decl: &CodeDecl, s: FVarIdHashSet) -> FVarIdHashSet {
+    lean_used(s, |k| code_decl_fvars(code_decl, k))
 }
 
 /// `Lean.Compiler.LCNF.markRecDecls`: marks `recursive` the declarations of the block that an
