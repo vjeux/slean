@@ -5020,6 +5020,15 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
             mctx.with_d_assignment(d)
         });
     }
+    if std::env::var_os("SLEAN_EXP_LVLOG").is_some() {
+        eprintln!("WB lassigned={} postponed={}", wb.lassigned.len(), wb.postponed.len());
+        for (id, v) in &wb.lassigned {
+            eprintln!("WB lassign {:?} := {:?}", id, v);
+        }
+        for (l, r) in &wb.postponed {
+            eprintln!("WB postponed {:?} =?= {:?}", l, r);
+        }
+    }
     for (id, v) in wb.lassigned {
         crate::meta::imports::assign_level_mvar(m, id, v);
     }
