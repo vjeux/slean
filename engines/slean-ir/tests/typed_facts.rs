@@ -498,3 +498,103 @@ fn a_loop_runs_its_in_range_copy_with_the_same_results() {
     assert_eq!(abi::lean_unbox(r) as u128, reference(start, 100));
     drop(jit);
 }
+
+/// spec 047 FR3: an array read at an index known small (`UInt32.toNat x`) leaves out the index's
+/// tag test, its bounds test kept: in bounds it reads the element, out of bounds it gives the
+/// default as `Array.get!` does.
+#[test]
+fn array_reads_at_known_small_indices_keep_their_bounds_test() {
+    setup();
+    let to_nat = Name::from_dotted("UInt32.toNat");
+    let get = Name::from_dotted("Array.get!Internal");
+    let f = Name::from_dotted("Test.get");
+    let p = |x: u32, ty: IrType, borrow: bool| Param { x, borrow, ty };
+    let decls = HashMap::from([
+        (
+            to_nat.clone(),
+            Arc::new(Decl::Extern {
+                name: to_nat.clone(),
+                params: vec![p(1, IrType::UInt32, false)],
+                ty: IrType::TObject,
+                ext: vec![ExternEntry::Standard(
+                    Name::from_dotted("all"),
+                    "lean_uint32_to_nat".into(),
+                )],
+            }),
+        ),
+        (
+            get.clone(),
+            Arc::new(Decl::Extern {
+                name: get.clone(),
+                params: vec![
+                    p(1, IrType::Erased, false),
+                    p(2, IrType::TObject, false),
+                    p(3, IrType::Object, true),
+                    p(4, IrType::TObject, true),
+                ],
+                ty: IrType::TObject,
+                ext: vec![ExternEntry::Standard(
+                    Name::from_dotted("all"),
+                    "lean_array_get".into(),
+                )],
+            }),
+        ),
+        (
+            f.clone(),
+            Arc::new(Decl::Fdecl {
+                name: f.clone(),
+                params: vec![p(1, IrType::Object, true), p(2, IrType::UInt32, false)],
+                ty: IrType::TObject,
+                body: FnBody {
+                    instrs: vec![
+                        Instr::Vdecl(
+                            3,
+                            IrType::TObject,
+                            Expr::Fap(to_nat.clone(), vec![Arg::Var(2)]),
+                        ),
+                        lit(4, 99),
+                        Instr::Vdecl(
+                            5,
+                            IrType::TObject,
+                            Expr::Fap(
+                                get.clone(),
+                                vec![Arg::Erased, Arg::Var(4), Arg::Var(1), Arg::Var(3)],
+                            ),
+                        ),
+                    ],
+                    term: Terminal::Ret(Arg::Var(5)),
+                },
+                info: info(5),
+            }),
+        ),
+    ]);
+    let env = Arc::new(Decls {
+        decls,
+        facts: HashMap::new(),
+    });
+    let _ = intern(&f);
+    let mut jit = Jit::new(env.clone(), env.clone()).expect("a JIT");
+    let compiled = jit
+        .compile_unregistered(std::slice::from_ref(&f))
+        .expect("compiled");
+    let addr = compiled
+        .iter()
+        .find(|(m, _)| *m == f)
+        .expect("its address")
+        .1;
+    // SAFETY: a borrowed array and a `UInt32` in, an object out.
+    let run: extern "C" fn(Obj, u32) -> Obj = unsafe { std::mem::transmute(addr) };
+    // SAFETY: the runtime is loaded; an array of three small numbers.
+    let arr = unsafe {
+        let a = abi::lean_alloc_array(3, 3);
+        for (k, v) in [10usize, 20, 30].into_iter().enumerate() {
+            *abi::lean_array_cptr(a).add(k) = abi::lean_box(v);
+        }
+        a
+    };
+    assert_eq!(abi::lean_unbox(run(arr, 0)), 10);
+    assert_eq!(abi::lean_unbox(run(arr, 2)), 30);
+    // Out of bounds: `Array.get!`'s panic (a message), then the default.
+    assert_eq!(abi::lean_unbox(run(arr, 3)), 99);
+    drop(jit);
+}

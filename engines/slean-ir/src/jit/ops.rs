@@ -198,7 +198,7 @@ impl Translator<'_, '_> {
                 let i = self.b.ins().ushr_imm_u(args[1], 1);
                 self.array_elem(args[0], i, false)
             }
-            "lean_array_get" => self.array_get(args[0], args[1], args[2], true),
+            "lean_array_get" => self.array_get(args[0], args[1], args[2], true, k(2).scalar()),
             // `lean.h`'s byte arrays (`lean_sarray_object`: the size at 8, the bytes from 24).
             "lean_byte_array_size" => {
                 let n = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
@@ -210,21 +210,26 @@ impl Translator<'_, '_> {
                 let idx = self.b.ins().ushr_imm_u(args[1], 1);
                 self.byte_elem(args[0], idx)
             }
+            "lean_byte_array_get" if k(1).scalar() => self.byte_array_get_small(args[0], args[1]),
             "lean_byte_array_get" => self.byte_array_get(args[0], args[1]),
-            "lean_array_get_borrowed" => self.array_get(args[0], args[1], args[2], false),
+            "lean_array_get_borrowed" => {
+                self.array_get(args[0], args[1], args[2], false, k(2).scalar())
+            }
             "lean_array_uset" => self.array_uset(args[0], args[1], args[2]),
             "lean_array_fset" => {
                 let i = self.b.ins().ushr_imm_u(args[1], 1);
                 self.array_uset(args[0], i, args[2])
             }
-            "lean_array_set" => self.array_set(args[0], args[1], args[2]),
+            "lean_array_set" => self.array_set(args[0], args[1], args[2], k(1).scalar()),
             "lean_array_uswap" => self.array_uswap(args[0], args[1], args[2]),
             "lean_array_fswap" => {
                 let i = self.b.ins().ushr_imm_u(args[1], 1);
                 let j = self.b.ins().ushr_imm_u(args[2], 1);
                 self.array_uswap(args[0], i, j)
             }
-            "lean_array_swap" => self.array_swap(args[0], args[1], args[2]),
+            "lean_array_swap" => {
+                self.array_swap(args[0], args[1], args[2], k(1).scalar() && k(2).scalar())
+            }
             _ => return None,
         })
     }
@@ -660,16 +665,29 @@ impl Translator<'_, '_> {
         v
     }
 
-    /// `lean_array_get` / `lean_array_get_borrowed`.
-    fn array_get(&mut self, def: ir::Value, a: ir::Value, i: ir::Value, owned: bool) -> ir::Value {
-        let scalar = self.b.ins().band_imm_u(i, 1);
+    /// `lean_array_get` / `lean_array_get_borrowed`; `small`: the index is known small (spec 047
+    /// FR3: no tag test; a big index a false proof let through is out of bounds, as its address
+    /// halved is past any size).
+    fn array_get(
+        &mut self,
+        def: ir::Value,
+        a: ir::Value,
+        i: ir::Value,
+        owned: bool,
+        small: bool,
+    ) -> ir::Value {
         let check = self.b.create_block();
         let ok = self.b.create_block();
         let panic = self.b.create_block();
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
         self.b.set_cold_block(panic);
-        self.b.ins().brif(scalar, check, &[], panic, &[]);
+        if small {
+            self.b.ins().jump(check, &[]);
+        } else {
+            let scalar = self.b.ins().band_imm_u(i, 1);
+            self.b.ins().brif(scalar, check, &[], panic, &[]);
+        }
         self.b.switch_to_block(check);
         let idx = self.b.ins().ushr_imm_u(i, 1);
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
@@ -773,15 +791,20 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_array_set`.
-    fn array_set(&mut self, a: ir::Value, i: ir::Value, v: ir::Value) -> ir::Value {
-        let scalar = self.b.ins().band_imm_u(i, 1);
+    /// `small`: the index is known small (spec 047 FR3, as [`Self::array_get`]).
+    fn array_set(&mut self, a: ir::Value, i: ir::Value, v: ir::Value, small: bool) -> ir::Value {
         let check = self.b.create_block();
         let ok = self.b.create_block();
         let panic = self.b.create_block();
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
         self.b.set_cold_block(panic);
-        self.b.ins().brif(scalar, check, &[], panic, &[]);
+        if small {
+            self.b.ins().jump(check, &[]);
+        } else {
+            let scalar = self.b.ins().band_imm_u(i, 1);
+            self.b.ins().brif(scalar, check, &[], panic, &[]);
+        }
         self.b.switch_to_block(check);
         let idx = self.b.ins().ushr_imm_u(i, 1);
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
@@ -817,14 +840,19 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_array_swap`.
-    fn array_swap(&mut self, a: ir::Value, i: ir::Value, j: ir::Value) -> ir::Value {
-        let both = self.b.ins().band(i, j);
-        let scalar = self.b.ins().band_imm_u(both, 1);
+    /// `small`: both indices are known small (spec 047 FR3, as [`Self::array_get`]).
+    fn array_swap(&mut self, a: ir::Value, i: ir::Value, j: ir::Value, small: bool) -> ir::Value {
         let check = self.b.create_block();
         let ok = self.b.create_block();
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
-        self.b.ins().brif(scalar, check, &[], join, &[a.into()]);
+        if small {
+            self.b.ins().jump(check, &[]);
+        } else {
+            let both = self.b.ins().band(i, j);
+            let scalar = self.b.ins().band_imm_u(both, 1);
+            self.b.ins().brif(scalar, check, &[], join, &[a.into()]);
+        }
         self.b.switch_to_block(check);
         let ui = self.b.ins().ushr_imm_u(i, 1);
         let uj = self.b.ins().ushr_imm_u(j, 1);
