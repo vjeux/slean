@@ -216,7 +216,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// A use of constant `c` at levels `ls` in a term: declared before the declaration, with
     /// as many levels as universe parameters, and, unless only inferring, safe for the
     /// declaration and with well-formed levels.
-    fn const_use(&mut self, c: NameId, ls: LevelsId, infer_only: bool) -> R<()> {
+    pub(super) fn const_use(&mut self, c: NameId, ls: LevelsId, infer_only: bool) -> R<()> {
         self.ensure_const(c)?;
         let Some(d) = self.decl(c) else {
             return reject(format!("unknown constant '{}'", self.name_str(c)));
@@ -271,7 +271,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// A literal's type, `Nat` or `String` (spec 014 FR20): a use of that constant as one
     /// written ([`Vk::const_use`]), which must be the built-in.
-    fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<V> {
+    pub(super) fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<V> {
         let c = if nat {
             self.names.nat
         } else {
@@ -758,6 +758,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let x = V::of_field(n.c);
                 let xt = self.type_of(x)?;
                 self.proj_type(NameId(n.a), n.b, x, xt)?
+            }
+            // spec 014 DEC-21: a `let`'s type is its body's, the variable bound to its value.
+            Tag::Let => {
+                let b = self.zeta(v)?;
+                self.type_of(b)?
             }
             Tag::App => {
                 let t = self.type_of(V::of_field(n.a))?;

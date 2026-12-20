@@ -90,6 +90,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.check_closed(cv.name, cv.ty)?;
         self.begin(&cv.level_params);
+        if self.lazy {
+            // spec 014 DEC-21: the type's value is checked.
+            let tv = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
+            let s = self.check_v(tv)?;
+            return match self.ensure_sort(s) {
+                Ok(l) => Ok(l),
+                Err(err) => self.type_expected_value(err, tv),
+            };
+        }
         let s = self.infer(cv.ty, EnvId::EMPTY, Sub::ID, false)?;
         // `check_constant_val`'s `ensure_sort(sort, type)`: Lean's `typeExpected` names the type.
         match self.ensure_sort(s) {
@@ -126,6 +135,20 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_value(&mut self, cv: &ConstantVal, value: ExprId) -> R<()> {
         self.check_closed(cv.name, value)?;
         let t = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
+        if self.lazy {
+            // spec 014 DEC-21: the value's value is checked against the type's.
+            let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
+            let (ok, vt) = if self.tag(v) == Tag::Lam && self.tag(t) == Tag::Pi {
+                (self.check_against_v(v, t)?, None)
+            } else {
+                let vt = self.check_v(v)?;
+                (vt == t || self.def_eq(vt, t)?, Some(vt))
+            };
+            if !ok {
+                return self.decl_type_mismatch(cv.name, value, vt);
+            }
+            return Ok(());
+        }
         let (ok, vt) = if self.ex(value).kind() == ExprKind::Lam && self.node(t).tag == Tag::Pi {
             let ok = super::dbg_scope!(
                 self,

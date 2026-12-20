@@ -427,8 +427,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     stack.extend_from_slice(self.spine_of(v));
                 }
                 Tag::Proj => stack.push(V::of_field(x.c)),
-                Tag::Lam | Tag::Pi | Tag::PiTyped => {
-                    if x.tag != Tag::Lam {
+                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Let => {
+                    if x.tag != Tag::Lam && x.tag != Tag::Let {
                         stack.push(V::of_field(x.d));
                     }
                     let vals = self.env_values(EnvId::of_field(x.b));
@@ -599,7 +599,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     n: n.c,
                 }
             }
-            Tag::Lam | Tag::Pi | Tag::PiTyped => {
+            // spec 014 DEC-21: a lazy `let` is a closure over its environment, as a lambda is.
+            Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Let => {
                 let env = EnvId::of_field(n.b);
                 let (keep, start, len) = if self.env_open(env) {
                     let vals = self.env_values(env);
@@ -613,7 +614,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 } else {
                     (Some(env), 0, 0)
                 };
-                let dom = if n.tag == Tag::Lam {
+                let dom = if matches!(n.tag, Tag::Lam | Tag::Let) {
                     TRef::Val(V::of_field(n.d))
                 } else {
                     self.compile_ref(V::of_field(n.d), memo)
@@ -687,7 +688,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         }
                     };
                     let d = get(dom, &res);
-                    let open = self.env_open(env) || (tag != Tag::Lam && self.open(d));
+                    let open =
+                        self.env_open(env) || (!matches!(tag, Tag::Lam | Tag::Let) && self.open(d));
                     self.intern(Node::new(tag, open, e, env.0, sub, d.0))
                 }
                 TOp::Proj { s, i, x } => {
