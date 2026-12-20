@@ -4242,6 +4242,9 @@ pub(crate) struct ArenaInfo {
     /// `elabAppFnId`'s own node for an identifier or a head: no elaborator
     /// (`slean_meta_arena::elab::ElabInfoRecord::head`).
     pub(crate) head: bool,
+    /// Part of an anonymous constructor's expansion
+    /// (`slean_meta_arena::elab::ElabInfoRecord::expansion`).
+    pub(crate) expansion: bool,
 }
 
 /// A native elaboration ([`run_arena_elab`]): its expression, its `TermInfo` records, its
@@ -4398,6 +4401,7 @@ fn encode_infos(
             scope: rec.scope,
             binder: rec.binder,
             head: rec.head,
+            expansion: rec.expansion,
         });
     }
     Some(out)

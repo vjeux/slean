@@ -866,7 +866,21 @@ impl Lowered {
                 let (info_idx, parent) = (info.slot, info.parent);
                 let mut my_children = std::mem::take(&mut children[i]);
                 my_children.reverse();
-                let tree_opt = if let Some(sub_stx) = lctx.info_stxs.get(info_idx as usize) {
+                // An anonymous constructor's expansion ([`anonymous_ctor_expansion`]): the node's
+                // syntax is what `elabAnonymousCtor` makes (`Ctor args`; `Ctor` for the head).
+                let expansion = if info.expansion {
+                    lctx.info_stxs
+                        .get(info_idx as usize)
+                        .and_then(|stx| anonymous_ctor_expansion(stx, &info.expr))
+                } else {
+                    None
+                };
+                let node_stx = match &expansion {
+                    Some((ident, _)) if info.head => Some(ident.clone()),
+                    Some((_, app)) => Some(app.clone()),
+                    None => lctx.info_stxs.get(info_idx as usize).cloned(),
+                };
+                let tree_opt = if let Some(sub_stx) = node_stx.as_ref() {
                     let et_opt = match &info.expected {
                         Some(t) => LOption::some(t.clone()),
                         None => LOption::none(),
@@ -936,10 +950,25 @@ impl Lowered {
                         );
                     }
                     let pa = ::lean_obj::retype(pa);
-                    Some(match sum.view() {
+                    let tree = match sum.view() {
                         SumView::Inl { val } => InfoTree::node(val.clone(), pa),
                         SumView::Inr { val } => InfoTree::hole(val.clone()),
                         _ => unreachable!(),
+                    };
+                    Some(match (&expansion, lctx.info_stxs.get(info_idx as usize)) {
+                        // `withMacroExpansion ⟨…⟩ (Ctor args)` around the application's node.
+                        (Some((_, app)), Some(before)) if !info.head => InfoTree::node(
+                            Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                                scope_lctx(info.scope).unwrap_or_else(|| local_ctx.clone()),
+                                before.clone(),
+                                app.clone(),
+                            )),
+                            ::lean_obj::retype(crate::data::data::persistent_array::push(
+                                crate::data::data::persistent_array::empty(),
+                                tree.into_obj(),
+                            )),
+                        ),
+                        _ => tree,
                     })
                 } else {
                     None
@@ -947,7 +976,7 @@ impl Lowered {
                 // `resolveName`'s `CompletionInfo.id` before an identifier's own node, where the
                 // info tree keeps LSP-only leaves.
                 let completion = (info.head && completions)
-                    .then(|| lctx.info_stxs.get(info_idx as usize))
+                    .then_some(node_stx.as_ref())
                     .flatten()
                     .filter(|stx| matches!(stx.view(), SyntaxView::Ident { .. }))
                     .map(|stx| {
@@ -1402,6 +1431,38 @@ fn explicit_univ_term_info(
     if ctx.info_enabled && *kind == *KIND_EXPLICIT_UNIV.get() {
         outer_slots.push(ctx.info_slot(stx));
     }
+}
+
+/// `elabAnonymousCtor`'s expansion of `⟨args⟩` (`stx`), for `e` the application it elaborated to
+/// or the constructor itself: the constructor's identifier (`mkCIdentFrom stx ctor (canonical :=
+/// true)`) and the application `Ctor args`, its position `stx`'s (synthetic).
+fn anonymous_ctor_expansion(stx: &Syntax, e: &Expr) -> Option<(Syntax, Syntax)> {
+    let head = crate::data::vocab::expr::get_app_fn(e);
+    let ExprView::Const { decl_name, .. } = head.view() else {
+        return None;
+    };
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(stx, false);
+    let f = Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(stx, decl_name.clone(), true)
+            .into_obj(),
+    );
+    let args: Vec<Syntax> = get_args(&arg_at(stx, 1))
+        .iter()
+        .step_by(2)
+        .cloned()
+        .collect();
+    let arg_node = Syntax::node(
+        info.clone(),
+        name_of(&["null"]),
+        lean_obj::LArray::from_vec(args),
+    );
+    let app = slean_init::core_data::init::prelude::syntax_node2(
+        info,
+        KIND_APP.get().clone(),
+        f.clone(),
+        arg_node,
+    );
+    Some((f, app))
 }
 
 /// `binop%`, `binrel%` or `unop%`.

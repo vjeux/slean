@@ -304,6 +304,11 @@ pub struct ElabInfoRecord {
     /// `addTermInfo` and no elaborator (spec 027 FR37's shadow), inside the node of the term
     /// elaborated around it, if any.
     pub head: bool,
+    /// Part of `elabAnonymousCtor`'s expansion of `⟨args⟩` into `Ctor args` (`withMacroExpansion`
+    /// around `elabTerm`): with [`Self::head`], the constructor's own node; without, the
+    /// application's `elabApp` node. The slot is the `⟨…⟩` syntax's; the syntax after is made on
+    /// commit, as `elabAnonymousCtor` makes it.
+    pub expansion: bool,
 }
 
 /// [`ElabInfoRecord::scope`] outside every binder of the session.
@@ -577,6 +582,7 @@ impl ElabState {
                 scope: self.scope,
                 binder: false,
                 head: false,
+                expansion: false,
             });
         }
     }
@@ -595,6 +601,7 @@ impl ElabState {
                 scope: self.scope,
                 binder: false,
                 head: true,
+                expansion: false,
             });
         }
     }
@@ -614,9 +621,28 @@ impl ElabState {
             scope: self.scope,
             binder: false,
             head: false,
+            expansion: false,
         });
         self.info_stack.push(idx as u32);
         Some(idx)
+    }
+
+    /// [`ElabInfoRecord::expansion`]'s application node, entered like [`Self::enter_info`].
+    fn enter_expansion(&mut self, info_idx: u32, expected_ty: Option<ExprId>) -> Option<usize> {
+        let slot = self.enter_info(info_idx, expected_ty);
+        if let Some(i) = slot {
+            self.infos[i].expansion = true;
+        }
+        slot
+    }
+
+    /// [`ElabInfoRecord::expansion`]'s constructor node.
+    fn record_expansion_head(&mut self, info_idx: u32, ctor: ExprId, expected_ty: Option<ExprId>) {
+        let at = self.infos.len();
+        self.record_head(info_idx, ctor, expected_ty);
+        if let Some(rec) = self.infos.get_mut(at) {
+            rec.expansion = true;
+        }
     }
 
     #[inline]
@@ -641,6 +667,7 @@ impl ElabState {
                 scope: self.scope,
                 binder: true,
                 head: false,
+                expansion: false,
             });
         }
     }
@@ -1072,7 +1099,13 @@ fn elab_term_inner<C: ArenaCtx>(
                 }
             };
             let ctor = elab_const_head(chk, ctor_name, None)?;
-            elab_app_args(chk, es, ctor, args, Some(et), false, *info_idx)
+            // `withMacroExpansion stx (Ctor args) (elabTerm (Ctor args))`: the application's node
+            // around the constructor's own.
+            let slot = es.enter_expansion(*info_idx, Some(et));
+            es.record_expansion_head(*info_idx, ctor, Some(et));
+            let r = elab_app_args(chk, es, ctor, args, Some(et), false, *info_idx);
+            es.leave_info(slot, &r);
+            r
         }
         ElabTerm::StructInst {
             fields,
