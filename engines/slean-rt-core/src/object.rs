@@ -40,8 +40,13 @@ fn abort_on_panic() {
     }
 }
 
-/// Writes directly to file descriptor 2, bypassing Lean's (redirectable) stderr stream.
+/// Writes directly to the standard error (file descriptor 2), bypassing Lean's (redirectable)
+/// stderr stream: the bound session's own when it captured one (spec 044 FR7).
 pub(crate) fn raw_stderr(bytes: &[u8]) {
+    // spec 044 FR7: a session's standard error is its own
+    if crate::session::write_stderr(bytes) {
+        return;
+    }
     let _ = std::io::stderr().write_all(bytes);
 }
 

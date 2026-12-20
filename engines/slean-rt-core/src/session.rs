@@ -550,6 +550,41 @@ pub fn end_by_exit(code: i32) -> bool {
     true
 }
 
+/// spec 044 FR7: writes `bytes` to the bound session's captured standard error ([`Session::capture`])
+/// and flushes it, as Lean's runtime writes to `std::cerr`: `false`, nothing written, when no session
+/// is bound or it captured none (the caller writes to the process's). A served run's uncaught
+/// exception, its profile and its panics' backtraces went to the server's standard error.
+pub(crate) fn write_stderr(bytes: &[u8]) -> bool {
+    let Some(s) = current() else {
+        return false;
+    };
+    let f = s.files[2].load(Ordering::Acquire);
+    if f == 0 {
+        return false;
+    }
+    // SAFETY: a C stream the session's handle object keeps open while the session lives; `bytes`
+    // is read within its length.
+    unsafe {
+        libc::fwrite(bytes.as_ptr().cast(), 1, bytes.len(), f as *mut libc::FILE);
+        libc::fflush(f as *mut libc::FILE);
+    }
+    true
+}
+
+/// spec 044 FR7: flushes the bound session's captured output and error, as the process's are
+/// flushed before a write to `std::cerr`: `false` when no session is bound or it captured neither
+/// (the caller flushes the process's).
+pub(crate) fn flush_current() -> bool {
+    let Some(s) = current() else {
+        return false;
+    };
+    if s.files[1..].iter().all(|f| f.load(Ordering::Acquire) == 0) {
+        return false;
+    }
+    s.flush_streams();
+    true
+}
+
 /// spec 044 FR10: whether the session bound to this thread ended by an exit ([`end_by_exit`]).
 #[cfg(feature = "lean-lib")]
 pub(crate) fn exited() -> bool {
@@ -921,6 +956,31 @@ mod tests {
         assert_eq!(r, Err(Ended::Panic("in the session".into())));
         assert_eq!(bound_session_id(), 0);
         assert_eq!(s.run(bound_session_id), Ok(s.id()));
+    }
+
+    /// spec 044 FR7: what the runtime writes straight to standard error (an uncaught exception, a
+    /// profile, a panic's backtrace) goes to the bound session's own (a served run's went to the
+    /// server's), its output flushed first; with no session bound, to the process's.
+    #[test]
+    fn a_raw_write_to_stderr_is_the_session_s() {
+        let path =
+            std::env::temp_dir().join(format!("slean-session-stderr-{}", std::process::id()));
+        let c = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
+        // SAFETY: a fresh C stream on the test's own file, closed below once no session holds it.
+        let f = unsafe { libc::fopen(c.as_ptr(), c"w".as_ptr()) };
+        assert!(!f.is_null());
+        let s = Session::new();
+        s.files[2].store(f as usize, Ordering::Release);
+        assert_eq!(
+            s.run(|| crate::object::cerr(b"uncaught exception: x\n")),
+            Ok(())
+        );
+        s.files[2].store(0, Ordering::Release);
+        // SAFETY: the stream opened above, which nothing uses any more.
+        unsafe { libc::fclose(f) };
+        assert_eq!(std::fs::read(&path).unwrap(), b"uncaught exception: x\n");
+        let _ = std::fs::remove_file(&path);
+        assert!(!write_stderr(b""), "no session bound");
     }
 
     /// spec 044 FR10: Lean code's exit ends its session without unwinding: the first code kept,

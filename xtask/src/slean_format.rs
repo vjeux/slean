@@ -345,6 +345,56 @@ fn session_server_runs_speculate(_lean: &Path, _dir: &Path) -> Result<(), String
     Ok(())
 }
 
+/// spec 044 FR7: what the runtime writes straight to standard error goes to a served run's own: a
+/// file that does not exist, run twice in one environment (the first run by itself, the second a
+/// session of the server it started), prints Lean's error both times. Red first: the served run
+/// exited 1 and printed nothing (its error, like its profile under `-Dprofiler=true`, went to the
+/// server's standard error). In a runtime directory of its own, whose servers are asked to end
+/// afterwards.
+#[cfg(target_os = "linux")]
+fn served_runs_write_their_errors(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-sse-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-errors");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let run = || {
+        Command::new(lean)
+            .arg("Missing.lean")
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("SLEAN_LOG", "session-server")
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))
+    };
+    let runs = run().and_then(|a| Ok((a, run()?)));
+    shut_down(&runtime.join("slean"));
+    let _ = std::fs::remove_dir_all(&runtime);
+    let (alone, served) = runs?;
+    let err = |o: &std::process::Output| String::from_utf8_lossy(&o.stderr).into_owned();
+    let missing = |o: &std::process::Output| {
+        o.status.code() == Some(1) && err(o).contains("no such file or directory")
+    };
+    if !missing(&alone) || !missing(&served) || !err(&served).contains("the server used") {
+        return Err(format!(
+            "a served run's error: by itself {}\n{}\nserved {}\n{}",
+            alone.status,
+            err(&alone),
+            served.status,
+            err(&served)
+        ));
+    }
+    println!("ok: a served run of a missing file printed Lean's error, as a run by itself did");
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn served_runs_write_their_errors(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
     let mut cmd = Command::new(lean);
     cmd.arg(format!("{src}.lean"))
@@ -498,6 +548,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     pack_kernel_check(lean, dir)?;
     served_package_imports(lean, dir)?;
     session_server_runs_speculate(lean, dir)?;
+    served_runs_write_their_errors(lean, dir)?;
     compiled_read(lean, dir)?;
     Ok(())
 }

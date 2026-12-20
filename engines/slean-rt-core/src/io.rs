@@ -666,6 +666,10 @@ pub unsafe fn io_eprintln(s: lean_obj_arg) {
 }
 
 pub fn flush_std_streams() {
+    // spec 044 FR7: a session's standard streams are its own
+    if crate::session::flush_current() {
+        return;
+    }
     // SAFETY: the C library's own `stdout` and `stderr` streams, open for the process.
     unsafe {
         libc::fflush(stdio_out());

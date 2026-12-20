@@ -59,7 +59,7 @@ This spec replaces the fork with a **session**. Every module's run is a session 
 | FR4 | TODO: `tasks_inherit_their_session`; `pool_threads_unbind_after_a_task` | unit |
 | FR5 | TODO: `an_initializer_runs_once_per_session`; `a_session_without_the_module_sees_no_initializer_effect`; `kept_imports_restore_initializer_effects_per_session` | unit, integration |
 | FR6 | TODO: `two_sessions_lock_one_global_mutex` | unit |
-| FR7 | `xtask lake-slean-check` (its step 87: a module's messages, a kernel error's included, as a session of a lake worker, are the build's); TODO: `concurrent_sessions_streams_do_not_interleave` | unit, integration |
+| FR7 | `a_raw_write_to_stderr_is_the_session_s`; `xtask lake-slean-check` (its step 87: a module's messages, a kernel error's included, as a session of a lake worker, are the build's); `xtask slean-format-check` (a served run of a missing file prints Lean's error, as a run by itself does); TODO: `concurrent_sessions_streams_do_not_interleave` | unit, integration |
 | FR8 | `sessions_read_their_own_environment`, `sessions_observe_independently`; TODO: `sessions_resolve_relative_paths_in_their_own_directory` | unit |
 | FR9 | `an_interrupt_cancels_only_its_session`; TODO: `heartbeats_and_cancellation_stay_in_their_session` | unit |
 | FR10 | `a_panic_ends_only_its_session`, `an_exit_ends_its_session_without_unwinding`; `xtask lake-slean-check` (its step 88: a module whose `#eval` exits with 3 ends its session with 3, its output what it printed before, and the worker runs the next module); `xtask ide-smoke` (its editor session's step "lsp: a header change restarts the worker") | unit, integration |
