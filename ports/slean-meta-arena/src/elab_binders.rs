@@ -314,8 +314,17 @@ fn propagate_expected_type<C: ArenaCtx>(
     let Some(et) = expected_ty else {
         return Ok(None);
     };
-    // `whnfForall`: `whnf` only when it gives a `forall`.
-    let et = inst(chk, et);
+    // `whnfForall`: `whnf` only when it gives a `forall`. `whnf` instantiates an assigned head
+    // metavariable only (`whnfCore`): one assigned a function in an argument stays, and the
+    // unfolded body applies it (`DRecFetchFn α ?β m` unfolds to `… (?β a)`), which
+    // `instantiateMVars` beta-reduces later (`β (keyOf a)`, where the function substituted now
+    // would stay a redex: Lake's `recFetchMemoize`).
+    let head = crate::elab::app_head(chk, et);
+    let et = if matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
+        inst(chk, et)
+    } else {
+        et
+    };
     let et = match chk.st.expr_view(et) {
         ExprView::Pi(..) => et,
         _ => {

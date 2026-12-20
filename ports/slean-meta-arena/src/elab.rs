@@ -510,9 +510,18 @@ impl ElabState {
         std::mem::take(&mut self.errs)
             .into_iter()
             .filter_map(|err| match err {
-                ElabErrInfo::Hole { mvar, .. }
-                | ElabErrInfo::ArgName { mvar, .. }
-                | ElabErrInfo::PendingInst { mvar, .. } => (inst(chk, mvar) == mvar).then_some(err),
+                // A literal's instance still pending, though possibly through another
+                // metavariable now (`checkAssignment`'s `mkAuxMVar` assigns `?inst := ?inst'` when
+                // a term created before a binder takes it): that one is registered, as Lean's
+                // `synthesizeInstMVarCore` reaches it through the assigned value.
+                ElabErrInfo::PendingInst { mvar, slot } => {
+                    let now = inst(chk, mvar);
+                    matches!(chk.st.expr_view(now), ExprView::MVar(_))
+                        .then_some(ElabErrInfo::PendingInst { mvar: now, slot })
+                }
+                ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ArgName { mvar, .. } => {
+                    (inst(chk, mvar) == mvar).then_some(err)
+                }
                 ElabErrInfo::ImplicitArg { mvar, slot, app } => {
                     (inst(chk, mvar) == mvar).then(|| ElabErrInfo::ImplicitArg {
                         mvar,
@@ -1784,24 +1793,26 @@ fn elab_nat_lit<C: ArenaCtx>(
         lctx,
         0,
     );
-    // `mkInstMVar`: synthesized at once when its type has no expression metavariables left
-    // (`synthesizeInstMVarCore`, whose search takes universe metavariables and fails outright
-    // when there is no instance), else left
-    // pending (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`) for Lean's next
-    // `synthesizeSyntheticMVars`. Neither an enclosing application's end (its
+    // `mkInstMVar`: `synthesizeInstMVarCore` at once, its metavariables and all
+    // (`OfNat (?n → MyUnit) 1` has its instance); left pending
+    // (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`) for Lean's next
+    // `synthesizeSyntheticMVars` only when that search does not assign it, stuck on the type's
+    // metavariables (`OfNat ?α 1`). Neither an enclosing application's end (its
     // `synthesizeAppInstMVars` takes only its own instance arguments) nor this term's end
     // synthesizes it: what elaborates on may abstract it over the context first, as `wlog`'s
     // revert does (Mathlib's `RiemannMapping`: the hypothesis it then depends on stays).
     let inst_ty_i = inst(chk, inst_ty);
-    if chk.st.expr(inst_ty_i).has_expr_mvar() {
+    let synthesized =
+        C::synth_pending(chk, inst_mvar)? && unassigned_target_mvar(chk, inst_mvar).is_none();
+    if !synthesized {
+        if !chk.st.expr(inst_ty_i).has_expr_mvar() {
+            return decline("elab_nat_lit: no OfNat instance");
+        }
         es.lit_insts.push(inst_mvar);
         es.errs.push(ElabErrInfo::PendingInst {
             mvar: inst_mvar,
             slot: info_idx,
         });
-    } else if !C::synth_pending(chk, inst_mvar)? || unassigned_target_mvar(chk, inst_mvar).is_some()
-    {
-        return decline("elab_nat_lit: no OfNat instance");
     }
     let of_nat_fn = chk.st.mk_const(es.names.of_nat_of_nat, us);
     let r = chk.st.mk_apps(of_nat_fn, &[ty, lit, inst_mvar]);
@@ -2430,7 +2441,16 @@ fn elab_app_args_core<C: ArenaCtx>(
                         continue;
                     }
                 }
-                let arg_expr = elab_term_go(chk, es, &args[arg_idx], Some(dom_inst))?;
+                // `elabAndAddNewArg`: the argument's expected type is `fType`'s domain as it
+                // stands. A `fun` unfolds it with its metavariables in place, so a function
+                // assigned to one is beta-reduced by `instantiateMVars` once applied
+                // (Lake's `recFetchMemoize`: `β (keyOf a)`, not `(fun a => β (keyOf a)) a`).
+                let arg_et = if matches!(args[arg_idx], ElabTerm::Fun { .. }) {
+                    dom_unwrapped
+                } else {
+                    dom_inst
+                };
+                let arg_expr = elab_term_go(chk, es, &args[arg_idx], Some(arg_et))?;
                 let arg_ty = infer::infer_type(chk, arg_expr)?;
                 if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
                     return decline("elab_app_args: argument type mismatch or coercion");

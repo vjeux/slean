@@ -1579,8 +1579,10 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// (`Lean.Core.State.nextMacroScope`'s default, `@OfNat.ofNat Nat 1 _` for Lean's `MacroScope`); 4
 /// since the native elaborator leaves a term to Lean's when universe constraints postponed before
 /// it would be solved inside it (`Std.WP.WPMonad.le_wp_monadLift_ExceptT_apply`'s universe
-/// `max (max u_1 u_3) u_4`, which a core built before held as `max u_4 u_1 u_3`).
-pub(crate) const CORE_PACK_LAYOUT: u32 = 4;
+/// `max (max u_1 u_3) u_4`, which a core built before held as `max u_4 u_1 u_3`); 5 since a
+/// numeral's instance is synthesized at once when its type has metavariables and a `fun` argument
+/// unfolds its expected type with them (spec 027 FR28).
+pub(crate) const CORE_PACK_LAYOUT: u32 = 5;
 
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock
