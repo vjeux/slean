@@ -441,6 +441,11 @@ pub enum Ended {
 impl Drop for Session {
     fn drop(&mut self) {
         FREED.fetch_add(1, Ordering::Relaxed);
+        // spec 044 OQ2: what other crates keep for the session goes with it, once nothing runs its
+        // work any more (its last task ended), whatever its runner waited for
+        if let Some(end) = END_HOOK.get() {
+            end(self.id);
+        }
         let cells: Vec<usize> = lock(&self.cells).drain().map(|(_, c)| c).collect();
         let held = std::mem::take(&mut *lock(&self.held));
         let streams = self.streams.iter().map(|s| s.swap(0, Ordering::AcqRel));
@@ -702,6 +707,17 @@ thread_local! {
 
 /// What a thread drops when it starts running another session's work ([`on_session_switch`]).
 static SWITCH_HOOKS: OnceLock<Vec<fn()>> = OnceLock::new();
+
+/// What other crates forget of a session when it is freed ([`on_session_end`]).
+static END_HOOK: OnceLock<fn(u64)> = OnceLock::new();
+
+/// spec 044 OQ2: `hook` runs with a session's id when the session is freed: its runner dropped it
+/// and its last task ended, so that nothing runs its work any more (the IR interpreter's values and
+/// environment kept for the session, `slean_ir::interp::forget_session`). Set once, before any
+/// session runs.
+pub fn on_session_end(hook: fn(u64)) {
+    let _ = END_HOOK.set(hook);
+}
 
 /// spec 044 FR3: `hooks` run on a thread that starts running a session's task after running
 /// another session's (a task manager's worker): each drops a cache the thread keeps for itself.
@@ -1121,6 +1137,27 @@ mod tests {
         let outside = crate::init::batch_elaboration();
         crate::init::set_batch_elaboration(false);
         assert_eq!((in_session, outside), (Ok(false), true));
+    }
+
+    /// spec 044 OQ2: the session end hook runs once for a session, when it is freed: not while a
+    /// task still holds it (here a second reference, as a task's binding is) after its runner
+    /// dropped its own, and then at once.
+    #[test]
+    fn a_session_s_end_hook_runs_when_it_is_freed() {
+        static ENDED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+        fn record(id: u64) {
+            ENDED.lock().unwrap().push(id);
+        }
+        on_session_end(record);
+        let ended = |id: u64| ENDED.lock().unwrap().iter().filter(|&&e| e == id).count();
+        let s = Session::new();
+        let id = s.id;
+        let task = s.clone();
+        s.run(|| ()).unwrap();
+        drop(s);
+        assert_eq!(ended(id), 0, "a task still holds the session");
+        drop(task);
+        assert_eq!(ended(id), 1, "freed once its last holder is gone");
     }
 
     /// spec 044 FR8: sessions read their own environment overrides through `IO.getEnv` without

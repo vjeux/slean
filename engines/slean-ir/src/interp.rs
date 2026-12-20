@@ -818,7 +818,11 @@ fn init_global(f: FnId) -> Option<usize> {
 
 /// spec 044 OQ2: forgets the values [`run_init`] stored for the session `session`, which has
 /// ended (it held their references, `SessionHooks::hold`), the constants compiled code read in it
-/// ([`session_const`]) and its environment ([`session_env`]).
+/// ([`session_const`]) and its environment ([`session_env`]): slean-rt's hook of a session's end
+/// (`session::on_session_end`), run once it is freed (its last task ended). A session's import
+/// records its environment (FR27), the whole import's objects: kept past the session, a lake
+/// building its modules in one process held every module's (123 GB of anonymous memory in
+/// 90 s).
 pub fn forget_session(session: u64) {
     if session != 0 {
         init_globals()
@@ -829,7 +833,9 @@ pub fn forget_session(session: u64) {
             .write()
             .unwrap()
             .retain(|k, _| k.0 != session);
-        session_envs().write().unwrap().remove(&session);
+        // released once the map is not locked any more (the environment's objects are freed then)
+        let env = session_envs().write().unwrap().remove(&session);
+        drop(env);
     }
 }
 
