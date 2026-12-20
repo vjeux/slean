@@ -73,7 +73,6 @@ const HOT_BATCH_MAX: usize = 4096;
 /// binary running compiled code must export each one; `cargo xtask byname-check` lists them (spec
 /// 040 FR37).
 pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
-    "lean_add_heartbeats",
     "lean_alloc_object",
     "lean_alloc_small_object_core",
     "lean_apply_n",
@@ -4233,6 +4232,11 @@ mod runtime_import_tests {
         "lean_string_utf8_next_fast",
     ];
 
+    /// The C names object code imports weakly (spec 015 FR2): slean's runtime has them, Lean's
+    /// does not, where the code falls back on entries it has ([`Jit::heartbeats_helper`]); so
+    /// they are in no list of what every runtime must provide.
+    const WEAK: &[&str] = &["lean_add_heartbeats"];
+
     /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
     /// runtime's panic for `unreachable`, which its static link binds, as for Lean's C backend's
     /// objects; no process running compiled code looks them up.
@@ -4277,14 +4281,15 @@ mod runtime_import_tests {
             .filter(|n| {
                 !JIT_RUNTIME_IMPORTS.contains(&n.as_str())
                     && !NOT_IMPORTED.contains(&n.as_str())
+                    && !WEAK.contains(&n.as_str())
                     && !EXECUTABLE_ONLY.contains(&n.as_str())
             })
             .collect();
         assert!(
             unlisted.is_empty(),
-            "C names in the JIT/AOT sources in none of JIT_RUNTIME_IMPORTS, NOT_IMPORTED and EXECUTABLE_ONLY: {unlisted:?}"
+            "C names in the JIT/AOT sources in none of JIT_RUNTIME_IMPORTS, NOT_IMPORTED, WEAK and EXECUTABLE_ONLY: {unlisted:?}"
         );
-        for n in EXECUTABLE_ONLY {
+        for n in WEAK.iter().chain(EXECUTABLE_ONLY) {
             assert!(named.contains(*n), "{n}: listed but named nowhere");
         }
         for n in JIT_RUNTIME_IMPORTS {
