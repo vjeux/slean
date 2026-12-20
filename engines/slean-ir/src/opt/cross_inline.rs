@@ -254,9 +254,6 @@ fn is_small_inlinable_callee(
         return None;
     }
     // Skip if any argument is `Erased` and its param is used as an object (keep exact IR invariants).
-    if body_has_jdecl(body) {
-        return None;
-    }
     let cases = body_case_count(body);
     let size = count_body_instrs(body);
     if size > budget {
@@ -265,7 +262,7 @@ fn is_small_inlinable_callee(
     if cases == 0 && size <= 28 {
         return Some(size);
     }
-    if cases == 1 && size <= 18 {
+    if cases <= 3 && size <= 42 {
         return Some(size);
     }
     None

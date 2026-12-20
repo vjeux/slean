@@ -772,6 +772,15 @@ struct UniqEnv<'a> {
     non_scalar: HashSet<VarId>,
     /// Known constructor tag `cidx` for heap `Ctor`/`Reuse` variables or scrutinized `Case` arms.
     known_tags: HashMap<VarId, u32>,
+    /// Known object-field count (`ci.size`) for heap `Ctor`/`Reuse` variables or scrutinized `Case` arms.
+    known_sizes: HashMap<VarId, u32>,
+    /// Maps `x -> p` for `x := Expr::IsShared(p)` so entering `Case x of Bool.false => ...`
+    /// dynamically proves `m_rc(p) == 1` (`UniqFact::SHALLOW`).
+    is_shared_of: HashMap<VarId, VarId>,
+    /// Per-cell tracker for `Set(p, k, a)` overwriting all `0..known_sizes[p]` object slots of a
+    /// unique cell `p` (Lean `ExpandResetReuse`). Once every slot `0..sz` is overwritten, zero old
+    /// children survive in `p`, so `p`'s fact is soundly equivalent to `UniqFact::from_ctor(tag, slots)`.
+    written_slots: HashMap<VarId, Vec<Option<UniqFact>>>,
     /// Bitmask of constructor tags a variable is guaranteed NOT to hold (inside `Alt::Default`).
     not_tags: HashMap<VarId, u64>,
     /// Variables known to hold constant `u8` (`0` or `1`), e.g. folded `isShared` results.
@@ -783,7 +792,11 @@ struct UniqEnv<'a> {
     /// Variables whose unique ownership has ALREADY been consumed (moved) on this path.
     moved: HashSet<VarId>,
     /// Variables with a pending `inc f` (from `proj[k] p`) waiting for `dec p` to cancel it.
+    /// Unioned at join points (negative blocker preventing false `isShared -> 0`).
     pending_parent_inc: HashMap<VarId, (VarId, u32)>,
+    /// Definite (all-paths) pending `inc f` whose parent `p` and child `f` are both live and
+    /// unmoved. Intersected at join points (positive fact enabling sound `isShared f -> 1`).
+    must_pending_inc: HashMap<VarId, (VarId, u32)>,
     /// Per-cell bitmask of field slots `k` whose ownership was released by `v_unused = proj[k] p;
     /// dec v_unused` during `ExpandResetReuse` and not yet overwritten by `Set(p, k, _)`. Kept
     /// separate from the recursive `fields_of_tag` invariant so `SetTag(p, _); Set(p, k, _)`
@@ -840,7 +853,10 @@ impl<'a> UniqEnv<'a> {
     }
 
     fn consume(&mut self, v: VarId) -> UniqFact {
-        if self.pending_parent_inc.contains_key(&v) {
+        if let Some((p, k)) = self.pending_parent_inc.remove(&v) {
+            if k < 64 {
+                *self.dead_slots.entry(p).or_insert(0) |= 1u64 << k;
+            }
             self.invalidate(v);
             return self
                 .not_tags
@@ -849,9 +865,14 @@ impl<'a> UniqEnv<'a> {
                 .unwrap_or(UniqFact::NONE);
         }
         let mut f = self.get_fact(v);
-        if let Some(&dm) = self.dead_slots.get(&v)
-            && dm != 0
-        {
+        let mut pending_mask = 0u64;
+        for &(p, k) in self.pending_parent_inc.values() {
+            if p == v && k < 64 {
+                pending_mask |= 1u64 << k;
+            }
+        }
+        let dm = self.dead_slots.get(&v).copied().unwrap_or(0) | pending_mask;
+        if dm != 0 {
             if let Some(&c) = self.known_tags.get(&v) {
                 if (c as usize) < MAX_UNIQ_TAGS {
                     f.fields_of_tag[c as usize] &= !dm;
@@ -874,6 +895,10 @@ impl<'a> UniqEnv<'a> {
 
     fn invalidate(&mut self, v: VarId) {
         self.facts.remove(&v);
+        self.written_slots.remove(&v);
+        self.is_shared_of.retain(|_, &mut target| target != v);
+        self.must_pending_inc
+            .retain(|&c, &mut (p, _)| c != v && p != v);
         self.moved.insert(v);
     }
 
@@ -917,9 +942,12 @@ impl<'a> UniqEnv<'a> {
                             self.facts.insert(*x, fact);
                             self.non_scalar.insert(*x);
                             self.known_tags.insert(*x, info.cidx);
+                            self.known_sizes.insert(*x, info.size);
                         }
                     }
                     Expr::Reuse(slot, info, _, args) => {
+                        self.written_slots.clear();
+                        self.is_shared_of.clear();
                         self.invalidate(*slot);
                         if !info.is_ref() {
                             self.facts.insert(*x, UniqFact::SCALAR);
@@ -928,9 +956,12 @@ impl<'a> UniqEnv<'a> {
                             self.facts.insert(*x, fact);
                             self.non_scalar.insert(*x);
                             self.known_tags.insert(*x, info.cidx);
+                            self.known_sizes.insert(*x, info.size);
                         }
                     }
                     Expr::Reset(_, p) => {
+                        self.written_slots.clear();
+                        self.is_shared_of.clear();
                         // `p` is consumed; `x` is the reset slot (not a user value).
                         self.invalidate(*p);
                         self.facts.insert(*x, UniqFact::NONE);
@@ -967,10 +998,22 @@ impl<'a> UniqEnv<'a> {
                     Expr::IsShared(p) => {
                         if self.get_fact(*p).is_unique() && self.non_scalar.contains(p) {
                             self.const_u8.insert(*x, 0);
+                        } else if self.non_scalar.contains(p)
+                            && let Some(&(parent, _)) = self.must_pending_inc.get(p)
+                            && !self.moved.contains(p)
+                            && !self.moved.contains(&parent)
+                        {
+                            // Both `parent` (live, unmoved on ALL paths) and `p` (live, unmoved,
+                            // `inc`'d once on ALL paths) hold references to heap object `p`, so
+                            // `m_rc(p)` is either 0 (persistent) or >= 2 -> `isShared p == 1`!
+                            self.const_u8.insert(*x, 1);
                         }
+                        self.is_shared_of.insert(*x, *p);
                         self.facts.insert(*x, UniqFact::SCALAR);
                     }
                     Expr::Fap(f, args) => {
+                        self.written_slots.clear();
+                        self.is_shared_of.clear();
                         if args.is_empty() {
                             // Nullary closed constants are persistent (`m_rc == 0`), so they are
                             // NEVER unique at their own constructor tag, while vacuously satisfying
@@ -1009,6 +1052,8 @@ impl<'a> UniqEnv<'a> {
                         }
                     }
                     Expr::Pap(_, args) => {
+                        self.written_slots.clear();
+                        self.is_shared_of.clear();
                         for a in args {
                             if let Arg::Var(v) = a {
                                 self.invalidate(*v);
@@ -1018,6 +1063,8 @@ impl<'a> UniqEnv<'a> {
                         self.non_scalar.insert(*x);
                     }
                     Expr::Ap(f, args) => {
+                        self.written_slots.clear();
+                        self.is_shared_of.clear();
                         self.invalidate(*f);
                         for a in args {
                             if let Arg::Var(v) = a {
@@ -1028,11 +1075,8 @@ impl<'a> UniqEnv<'a> {
                     }
                 },
                 Instr::Inc { x, n, .. } => {
-                    // Check the Lean `proj[k] p; inc x; ...; dec p` ownership-transfer pattern:
-                    // if `x` is a unique field projected from a still-unique parent `p` and `n == 1`
-                    // and no other pending `inc` already targets `(p, k)` (R2-3: two `inc`s on
-                    // `(p, k)` raise `m_rc` to 3, which a single `dec` only drops to 2!), record
-                    // a pending cancellation. Otherwise invalidate `*x` (and any colliding entry).
+                    self.written_slots.clear();
+                    self.is_shared_of.clear();
                     if *n == 1
                         && let Some(&(p, k)) = self.proj_of.get(x)
                         && self.get_fact(p).is_unique()
@@ -1046,21 +1090,48 @@ impl<'a> UniqEnv<'a> {
                             .collect();
                         if existing.is_empty() {
                             self.pending_parent_inc.insert(*x, (p, k));
+                            self.must_pending_inc.insert(*x, (p, k));
                         } else {
                             for ev in existing {
-                                self.pending_parent_inc.remove(&ev);
+                                if let Some((ep, ek)) = self.pending_parent_inc.remove(&ev)
+                                    && ek < 64
+                                {
+                                    *self.dead_slots.entry(ep).or_insert(0) |= 1u64 << ek;
+                                }
+                                self.must_pending_inc.remove(&ev);
                                 self.invalidate(ev);
                             }
                             self.invalidate(*x);
                         }
                     } else {
+                        // R3-2: double `Inc` (or `n >= 2`) on a variable already in
+                        // `pending_parent_inc` raises `m_rc` to >= 3 — remove it from
+                        // `pending_parent_inc` AND permanently mask `(p, k)` in `dead_slots` so a
+                        // single subsequent `Dec(x)` cannot unmask shared slot `k` on parent `p`!
+                        if let Some((p, k)) = self.pending_parent_inc.remove(x)
+                            && k < 64
+                        {
+                            *self.dead_slots.entry(p).or_insert(0) |= 1u64 << k;
+                        }
+                        self.must_pending_inc.remove(x);
                         self.invalidate(*x);
                     }
                 }
                 Instr::Dec { x, n, .. } => {
-                    if *n == 1 && self.get_fact(*x).is_unique() {
+                    self.written_slots.clear();
+                    self.is_shared_of.clear();
+                    if *n == 1
+                        && !self.moved.contains(x)
+                        && self.pending_parent_inc.remove(x).is_some()
+                    {
+                        // Balanced `v = proj[k] p; inc v; ...; dec v` (without moving `v`):
+                        // cancels the pending `inc` as a no-op, restoring `m_rc(v)` from 2 back to
+                        // 1 while leaving parent `p` and its slot `k` intact and unique!
+                        self.must_pending_inc.remove(x);
+                    } else if *n == 1 && self.get_fact(*x).is_unique() {
                         // Cancel any pending `inc f` on fields projected from `x`!
                         self.pending_parent_inc.retain(|_, (p, _)| *p != *x);
+                        self.must_pending_inc.retain(|_, (p, _)| *p != *x);
                     } else if *n == 1
                         && !self.pending_parent_inc.contains_key(x)
                         && let Some(&(p, k)) = self.proj_of.get(x)
@@ -1068,13 +1139,6 @@ impl<'a> UniqEnv<'a> {
                         && k < 64
                         && (self.dead_slots.get(&p).copied().unwrap_or(0) & (1u64 << k)) == 0
                     {
-                        // Lean `ExpandResetReuse` idiom (`v = proj[k] p; inc v; ...; v_unused =
-                        // proj[k] p; dec v_unused`): decrementing a distinct projection of live
-                        // slot `(p, k)` cancels the single pending `inc` on `v` (returning
-                        // `m_rc(v)` from 2 to 1 while `p` is being reset-reused), and marks `p`'s
-                        // own slot `k` in `dead_slots` until overwritten by `Set(p, k, _)`.
-                        // R2-3: require *exactly one* matching pending entry so we never
-                        // over-cancel multiple pending `inc`s.
                         let matches: Vec<VarId> = self
                             .pending_parent_inc
                             .iter()
@@ -1083,18 +1147,20 @@ impl<'a> UniqEnv<'a> {
                             .collect();
                         if matches.len() == 1 {
                             self.pending_parent_inc.remove(&matches[0]);
+                            self.must_pending_inc.remove(&matches[0]);
                             *self.dead_slots.entry(p).or_insert(0) |= 1u64 << k;
                         }
                     }
                     self.invalidate(*x);
                 }
                 Instr::Del(x) => {
+                    self.written_slots.clear();
+                    self.is_shared_of.clear();
                     self.invalidate(*x);
                 }
                 Instr::Set(x, k, a) => {
-                    // Writing to a slot invalidates any cached field projection of `(x, k)` AND
-                    // any pending `inc` on a field projected from `(x, k)` (since `dec x` will now
-                    // release `a`, NOT the previously projected child!).
+                    self.written_slots.retain(|&wk, _| wk == *x);
+                    self.is_shared_of.clear();
                     if let Some(slots) = self.projected_slots.get_mut(x) {
                         slots.remove(k);
                     }
@@ -1113,18 +1179,50 @@ impl<'a> UniqEnv<'a> {
                         }
                     });
                     for v in stale_pending {
+                        self.must_pending_inc.remove(&v);
                         self.invalidate(v);
                     }
-                    if let Arg::Var(v) = a {
-                        let af = self.consume(*v);
-                        let xtag = self.known_tags.get(x).copied();
-                        if let Some(xf) = self.facts.get_mut(x) {
-                            xf.after_set(xtag, *k, af);
+                    let af = match a {
+                        Arg::Var(v) => self.consume(*v),
+                        Arg::Erased => UniqFact::SCALAR,
+                    };
+                    let xtag = self.known_tags.get(x).copied();
+                    if let Arg::Var(_) = a
+                        && let Some(xf) = self.facts.get_mut(x)
+                    {
+                        xf.after_set(xtag, *k, af);
+                    }
+                    // Full-cell overwrite rule (Lean `ExpandResetReuse`): if `x` is unique
+                    // (`m_rc == 1`), has known ctor tag `c` and known object-field count `sz`
+                    // (`1 <= sz <= 8`), and EVERY object slot `0..sz` has now been overwritten by
+                    // `Set` on this path, zero old object children survive in `x` — its fact is
+                    // soundly equivalent to a fresh `UniqFact::from_ctor(c, &slot_facts)`!
+                    if self.get_fact(*x).is_unique()
+                        && let Some(&sz) = self.known_sizes.get(x)
+                        && (1..=8).contains(&sz)
+                        && *k < sz
+                    {
+                        let ws = self
+                            .written_slots
+                            .entry(*x)
+                            .or_insert_with(|| vec![None; sz as usize]);
+                        if ws.len() == sz as usize {
+                            ws[*k as usize] = Some(af);
+                            if ws.iter().all(Option::is_some)
+                                && let Some(c) = xtag
+                            {
+                                let sfs: Vec<UniqFact> =
+                                    ws.iter().map(|o| o.unwrap_or(UniqFact::NONE)).collect();
+                                self.facts.insert(*x, UniqFact::from_ctor(c, &sfs));
+                                self.dead_slots.remove(x);
+                                self.written_slots.remove(x);
+                            }
                         }
                     }
                 }
                 Instr::SetTag(x, c) => {
                     let old_tag = self.known_tags.insert(*x, *c);
+                    self.written_slots.clear();
                     if let Some(xf) = self.facts.get_mut(x) {
                         xf.after_set_tag(old_tag, *c);
                     }
@@ -1186,6 +1284,7 @@ impl<'a> UniqEnv<'a> {
                                 if ci.is_ref() {
                                     child.non_scalar.insert(*x);
                                     child.known_tags.insert(*x, ci.cidx);
+                                    child.known_sizes.insert(*x, ci.size);
                                     if child.pending_parent_inc.contains_key(x) {
                                         // Preserve the underlying pre-`Inc` fact while `pending_parent_inc`
                                         // keeps `get_fact(*x) == NONE` until the matching `Dec` cancels it.
@@ -1216,6 +1315,16 @@ impl<'a> UniqEnv<'a> {
                             }
                             Alt::Ctor(ci, _) if !is_obj && !ci.is_ref() && ci.cidx <= 255 => {
                                 child.const_u8.insert(*x, ci.cidx as u8);
+                                if ci.cidx == 0
+                                    && let Some(&p) = self.is_shared_of.get(x)
+                                    && !child.get_fact(p).is_unique()
+                                    && !child.moved.contains(&p)
+                                    && !child.pending_parent_inc.contains_key(&p)
+                                {
+                                    // Dynamic `isShared p == Bool.false` guard proves `m_rc(p) == 1`
+                                    // on this path when no intervening op modified `p`'s RC (R3-1).
+                                    child.facts.insert(p, UniqFact::SHALLOW);
+                                }
                             }
                             Alt::Default(_) if is_obj && covered_tags != 0 => {
                                 *child.not_tags.entry(*x).or_insert(0) |= covered_tags;
@@ -1383,12 +1492,16 @@ pub fn specialize_unique_module(
                 facts: HashMap::new(),
                 non_scalar: HashSet::new(),
                 known_tags: HashMap::new(),
+                known_sizes: HashMap::new(),
+                is_shared_of: HashMap::new(),
+                written_slots: HashMap::new(),
                 not_tags: HashMap::new(),
                 const_u8: HashMap::new(),
                 proj_of: HashMap::new(),
                 projected_slots: HashMap::new(),
                 moved: HashSet::new(),
                 pending_parent_inc: HashMap::new(),
+                must_pending_inc: HashMap::new(),
                 dead_slots: HashMap::new(),
                 ret_facts: &ret_facts,
                 esc,
@@ -1746,12 +1859,16 @@ fn compute_ret_facts_for(
                 facts: init_facts,
                 non_scalar: HashSet::new(),
                 known_tags: HashMap::new(),
+                known_sizes: HashMap::new(),
+                is_shared_of: HashMap::new(),
+                written_slots: HashMap::new(),
                 not_tags: HashMap::new(),
                 const_u8: HashMap::new(),
                 proj_of: HashMap::new(),
                 projected_slots: HashMap::new(),
                 moved: HashSet::new(),
                 pending_parent_inc: HashMap::new(),
+                must_pending_inc: HashMap::new(),
                 dead_slots: HashMap::new(),
                 ret_facts: &ret_facts,
                 esc,
@@ -1794,6 +1911,11 @@ fn meet_uniq_env<'a>(dst: &mut UniqEnv<'a>, src: &UniqEnv<'a>) {
     dst.non_scalar.retain(|k| src.non_scalar.contains(k));
     dst.known_tags
         .retain(|k, t| src.known_tags.get(k) == Some(t));
+    dst.known_sizes
+        .retain(|k, s| src.known_sizes.get(k) == Some(s));
+    dst.is_shared_of
+        .retain(|k, p| src.is_shared_of.get(k) == Some(p));
+    dst.written_slots.clear();
     dst.not_tags.retain(|k, dm| {
         if let Some(&sm) = src.not_tags.get(k) {
             *dm &= sm;
@@ -1807,6 +1929,8 @@ fn meet_uniq_env<'a>(dst: &mut UniqEnv<'a>, src: &UniqEnv<'a>) {
     for (&k, &v) in &src.pending_parent_inc {
         dst.pending_parent_inc.entry(k).or_insert(v);
     }
+    dst.must_pending_inc
+        .retain(|k, v| src.must_pending_inc.get(k) == Some(v));
     for (&k, &m) in &src.dead_slots {
         *dst.dead_slots.entry(k).or_insert(0) |= m;
     }
@@ -1821,7 +1945,10 @@ struct JpIncoming<'a> {
     env: UniqEnv<'a>,
     arg_facts: Vec<UniqFact>,
     arg_non_scalar: Vec<bool>,
-    arg_known_tag: Vec<Option<u32>>,
+    /// `None` = only `Arg::Erased` seen (neutral for `ExpandResetReuse` dead `◾` arg),
+    /// `Some(Some(t))` = consistent known tag `t`, `Some(None)` = unknown/conflicted.
+    arg_known_tag: Vec<Option<Option<u32>>>,
+    arg_known_size: Vec<Option<Option<u32>>>,
     arg_not_tags: Vec<u64>,
     arg_const_u8: Vec<Option<u8>>,
     arg_dead_slots: Vec<u64>,
@@ -1842,6 +1969,7 @@ fn record_jmp_incoming<'a>(
     let mut arg_facts = Vec::with_capacity(args.len());
     let mut arg_non_scalar = Vec::with_capacity(args.len());
     let mut arg_known_tag = Vec::with_capacity(args.len());
+    let mut arg_known_size = Vec::with_capacity(args.len());
     let mut arg_not_tags = Vec::with_capacity(args.len());
     let mut arg_const_u8 = Vec::with_capacity(args.len());
     let mut arg_dead_slots = Vec::with_capacity(args.len());
@@ -1849,7 +1977,8 @@ fn record_jmp_incoming<'a>(
         match a {
             Arg::Var(v) => {
                 arg_non_scalar.push(env.non_scalar.contains(v));
-                arg_known_tag.push(env.known_tags.get(v).copied());
+                arg_known_tag.push(Some(env.known_tags.get(v).copied()));
+                arg_known_size.push(Some(env.known_sizes.get(v).copied()));
                 arg_not_tags.push(env.not_tags.get(v).copied().unwrap_or(0));
                 arg_const_u8.push(env.const_u8.get(v).copied());
                 let (f, dm) = env.consume_for_jmp(*v);
@@ -1859,6 +1988,7 @@ fn record_jmp_incoming<'a>(
             Arg::Erased => {
                 arg_non_scalar.push(false);
                 arg_known_tag.push(None);
+                arg_known_size.push(None);
                 arg_not_tags.push(0);
                 arg_const_u8.push(None);
                 arg_facts.push(UniqFact::SCALAR);
@@ -1869,15 +1999,25 @@ fn record_jmp_incoming<'a>(
     let mut snap = env.clone();
     snap.proj_of.clear();
     snap.projected_slots.clear();
+    snap.written_slots.clear();
     match jp_incoming.get_mut(&j) {
         Some(inc) => {
             meet_uniq_env(&mut inc.env, &snap);
             for i in 0..inc.arg_facts.len().min(arg_facts.len()) {
                 inc.arg_facts[i] = inc.arg_facts[i].meet(arg_facts[i]);
                 inc.arg_non_scalar[i] &= arg_non_scalar[i];
-                if inc.arg_known_tag[i] != arg_known_tag[i] {
-                    inc.arg_known_tag[i] = None;
-                }
+                inc.arg_known_tag[i] = match (inc.arg_known_tag[i], arg_known_tag[i]) {
+                    (None, b) => b,
+                    (a, None) => a,
+                    (Some(a), Some(b)) if a == b => Some(a),
+                    _ => Some(None),
+                };
+                inc.arg_known_size[i] = match (inc.arg_known_size[i], arg_known_size[i]) {
+                    (None, b) => b,
+                    (a, None) => a,
+                    (Some(a), Some(b)) if a == b => Some(a),
+                    _ => Some(None),
+                };
                 inc.arg_not_tags[i] &= arg_not_tags[i];
                 if inc.arg_const_u8[i] != arg_const_u8[i] {
                     inc.arg_const_u8[i] = None;
@@ -1893,6 +2033,7 @@ fn record_jmp_incoming<'a>(
                     arg_facts,
                     arg_non_scalar,
                     arg_known_tag,
+                    arg_known_size,
                     arg_not_tags,
                     arg_const_u8,
                     arg_dead_slots,
@@ -1909,10 +2050,15 @@ fn enter_jp_env<'a>(inc: JpIncoming<'a>, ps: &[Param]) -> UniqEnv<'a> {
         jenv.facts.remove(&p.x);
         jenv.non_scalar.remove(&p.x);
         jenv.known_tags.remove(&p.x);
+        jenv.known_sizes.remove(&p.x);
+        jenv.is_shared_of.remove(&p.x);
+        jenv.written_slots.remove(&p.x);
         jenv.not_tags.remove(&p.x);
         jenv.const_u8.remove(&p.x);
         jenv.moved.remove(&p.x);
         jenv.pending_parent_inc.remove(&p.x);
+        jenv.must_pending_inc
+            .retain(|&c, &mut (pp, _)| c != p.x && pp != p.x);
         jenv.dead_slots.remove(&p.x);
         if let Some(&af) = inc.arg_facts.get(i)
             && af.is_useful()
@@ -1922,8 +2068,11 @@ fn enter_jp_env<'a>(inc: JpIncoming<'a>, ps: &[Param]) -> UniqEnv<'a> {
         if inc.arg_non_scalar.get(i).copied().unwrap_or(false) {
             jenv.non_scalar.insert(p.x);
         }
-        if let Some(Some(t)) = inc.arg_known_tag.get(i).copied() {
+        if let Some(Some(Some(t))) = inc.arg_known_tag.get(i).copied() {
             jenv.known_tags.insert(p.x, t);
+        }
+        if let Some(Some(Some(sz))) = inc.arg_known_size.get(i).copied() {
+            jenv.known_sizes.insert(p.x, sz);
         }
         if let Some(&nt) = inc.arg_not_tags.get(i)
             && nt != 0
@@ -1969,12 +2118,16 @@ fn redirect_unique_calls(
         facts: HashMap::new(),
         non_scalar: HashSet::new(),
         known_tags: HashMap::new(),
+        known_sizes: HashMap::new(),
+        is_shared_of: HashMap::new(),
+        written_slots: HashMap::new(),
         not_tags: HashMap::new(),
         const_u8: HashMap::new(),
         proj_of: HashMap::new(),
         projected_slots: HashMap::new(),
         moved: HashSet::new(),
         pending_parent_inc: HashMap::new(),
+        must_pending_inc: HashMap::new(),
         dead_slots: HashMap::new(),
         ret_facts,
         esc,
@@ -2114,6 +2267,7 @@ fn redirect_body<'a>(
                             if ci.is_ref() {
                                 child.non_scalar.insert(*x);
                                 child.known_tags.insert(*x, ci.cidx);
+                                child.known_sizes.insert(*x, ci.size);
                                 if child.pending_parent_inc.contains_key(x) {
                                     // Preserve the underlying pre-`Inc` fact while `pending_parent_inc`
                                     // keeps `get_fact(*x) == NONE` until the matching `Dec` cancels it.
@@ -2142,6 +2296,14 @@ fn redirect_body<'a>(
                         }
                         Alt::Ctor(ci, _) if !is_obj && !ci.is_ref() && ci.cidx <= 255 => {
                             child.const_u8.insert(*x, ci.cidx as u8);
+                            if ci.cidx == 0
+                                && let Some(&p) = env.is_shared_of.get(x)
+                                && !child.get_fact(p).is_unique()
+                                && !child.moved.contains(&p)
+                                && !child.pending_parent_inc.contains_key(&p)
+                            {
+                                child.facts.insert(p, UniqFact::SHALLOW);
+                            }
                         }
                         Alt::Default(_) if is_obj && covered_tags != 0 => {
                             *child.not_tags.entry(*x).or_insert(0) |= covered_tags;
@@ -2281,6 +2443,12 @@ pub fn optimize_rc(
         }
     }
 
+    // Round B2: Profit-guided `Inc` sinking into `Case` arms + multi-thread-safe `Inc`/`Dec`
+    // cancellation across RC-transparent instructions (eliminates Lean's speculative `inc child`
+    // before `match` followed by immediate `dec child` on non-matching `default` arms, e.g.
+    // `Lean.RBNode.ins` balance checks).
+    cur_body = sink_inc_and_cancel_pairs(cur_body);
+
     // Round C: Known-scalar RC elimination, `Box`/`Unbox` roundtrip elimination, adjacent
     // `inc`/`dec` cancellation, and unique `proj + inc + dec -> del` fusion + `Reset`/`Reuse`
     // annotations.
@@ -2324,6 +2492,7 @@ struct FoldEnv<'a> {
     projected_slots: HashMap<VarId, HashSet<u32>>,
     moved: HashSet<VarId>,
     pending_parent_inc: HashMap<VarId, (VarId, u32)>,
+    must_pending_inc: HashMap<VarId, (VarId, u32)>,
     dead_slots: HashMap<VarId, u64>,
     ret_facts: &'a HashMap<Name, UniqFact>,
     esc: &'a EscapeSummary,
@@ -2355,6 +2524,7 @@ impl<'a> FoldEnv<'a> {
             projected_slots: HashMap::new(),
             moved: HashSet::new(),
             pending_parent_inc: HashMap::new(),
+            must_pending_inc: HashMap::new(),
             dead_slots: HashMap::new(),
             ret_facts,
             esc,
@@ -2371,14 +2541,22 @@ impl<'a> FoldEnv<'a> {
     }
 
     fn consume(&mut self, v: VarId) -> UniqFact {
-        if self.pending_parent_inc.contains_key(&v) {
+        if let Some((p, k)) = self.pending_parent_inc.remove(&v) {
+            if k < 64 {
+                *self.dead_slots.entry(p).or_insert(0) |= 1u64 << k;
+            }
             self.invalidate(v);
             return UniqFact::NONE;
         }
         let mut f = self.get_fact(v);
-        if let Some(&dm) = self.dead_slots.get(&v)
-            && dm != 0
-        {
+        let mut pending_mask = 0u64;
+        for &(p, k) in self.pending_parent_inc.values() {
+            if p == v && k < 64 {
+                pending_mask |= 1u64 << k;
+            }
+        }
+        let dm = self.dead_slots.get(&v).copied().unwrap_or(0) | pending_mask;
+        if dm != 0 {
             if let Some(&c) = self.known_tags.get(&v) {
                 if (c as usize) < MAX_UNIQ_TAGS {
                     f.fields_of_tag[c as usize] &= !dm;
@@ -2397,6 +2575,8 @@ impl<'a> FoldEnv<'a> {
 
     fn invalidate(&mut self, v: VarId) {
         self.facts.remove(&v);
+        self.must_pending_inc
+            .retain(|&c, &mut (p, _)| c != v && p != v);
         self.moved.insert(v);
     }
 }
@@ -2409,6 +2589,9 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
         match instr {
             Instr::Jdecl(j, ps, jb) => {
                 let mut jenv = env.clone();
+                // Any jump path to `j` may have decremented or moved a parent/child after this
+                // `Jdecl`, so never rely on outer `must_pending_inc` inside `jb`.
+                jenv.must_pending_inc.clear();
                 for p in ps {
                     jenv.facts.remove(&p.x);
                     jenv.const_u8.remove(&p.x);
@@ -2426,6 +2609,19 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                         *x,
                         ty.clone(),
                         Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0)),
+                    ));
+                    changed = true;
+                } else if env.non_scalar.contains(p)
+                    && let Some(&(parent, _)) = env.must_pending_inc.get(p)
+                    && !env.moved.contains(p)
+                    && !env.moved.contains(&parent)
+                {
+                    env.const_u8.insert(*x, 1);
+                    env.facts.insert(*x, UniqFact::SCALAR);
+                    instrs.push(Instr::Vdecl(
+                        *x,
+                        ty.clone(),
+                        Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(1)),
                     ));
                     changed = true;
                 } else {
@@ -2553,21 +2749,37 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                         .collect();
                     if existing.is_empty() {
                         env.pending_parent_inc.insert(*x, (p, k));
+                        env.must_pending_inc.insert(*x, (p, k));
                     } else {
                         for ev in existing {
-                            env.pending_parent_inc.remove(&ev);
+                            if let Some((ep, ek)) = env.pending_parent_inc.remove(&ev)
+                                && ek < 64
+                            {
+                                *env.dead_slots.entry(ep).or_insert(0) |= 1u64 << ek;
+                            }
+                            env.must_pending_inc.remove(&ev);
                             env.invalidate(ev);
                         }
                         env.invalidate(*x);
                     }
                 } else {
+                    if let Some((p, k)) = env.pending_parent_inc.remove(x)
+                        && k < 64
+                    {
+                        *env.dead_slots.entry(p).or_insert(0) |= 1u64 << k;
+                    }
+                    env.must_pending_inc.remove(x);
                     env.invalidate(*x);
                 }
                 instrs.push(instr.clone());
             }
             Instr::Dec { x, n, .. } => {
-                if *n == 1 && env.get_fact(*x).is_unique() {
+                if *n == 1 && !env.moved.contains(x) && env.pending_parent_inc.remove(x).is_some() {
+                    // Balanced `v = proj[k] p; inc v; ...; dec v`: no-op cancellation.
+                    env.must_pending_inc.remove(x);
+                } else if *n == 1 && env.get_fact(*x).is_unique() {
                     env.pending_parent_inc.retain(|_, (p, _)| *p != *x);
+                    env.must_pending_inc.retain(|_, (p, _)| *p != *x);
                 } else if *n == 1
                     && !env.pending_parent_inc.contains_key(x)
                     && let Some(&(p, k)) = env.proj_of.get(x)
@@ -2583,6 +2795,7 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                         .collect();
                     if matches.len() == 1 {
                         env.pending_parent_inc.remove(&matches[0]);
+                        env.must_pending_inc.remove(&matches[0]);
                         *env.dead_slots.entry(p).or_insert(0) |= 1u64 << k;
                     }
                 }
@@ -2612,6 +2825,7 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                     }
                 });
                 for v in stale {
+                    env.must_pending_inc.remove(&v);
                     env.invalidate(v);
                 }
                 if let Arg::Var(v) = a {
@@ -2997,6 +3211,157 @@ fn only_unboxed_or_dec(b: &FnBody, target: VarId, bt: &IrType) -> bool {
     }
 }
 
+/// True iff `instr` neither observes any object's `m_rc`, nor decrements/mutates any object
+/// reference count, nor invokes any function/closure, nor frees `target`.
+///
+/// Specifically allows only pure reads/allocations (`Lit`, `Proj`, `UProj`, `SProj`, `Unbox`,
+/// `Box`, `Ctor`, `Pap`), `Inc`, `USet`, `SSet`, `SetTag`, `Jdecl` (definition only, not
+/// executed until `Jmp`), and `Del(y)` for `y != target` (frees a dead reset slot without
+/// decrementing children). Forbids `Dec`, `Set`, `IsShared`, `Reset`, `Reuse`, `Fap`, `Ap`.
+fn is_rc_transparent_for(instr: &Instr, target: VarId) -> bool {
+    match instr {
+        Instr::Vdecl(_, _, e) => matches!(
+            e,
+            Expr::Lit(..)
+                | Expr::Proj(..)
+                | Expr::UProj(..)
+                | Expr::SProj(..)
+                | Expr::Unbox(_)
+                | Expr::Box(..)
+                | Expr::Ctor(..)
+                | Expr::Pap(..)
+        ),
+        Instr::Inc { .. } | Instr::USet(..) | Instr::SSet(..) | Instr::SetTag(..) => true,
+        Instr::Jdecl(..) => true,
+        Instr::Del(y) => *y != target,
+        Instr::Dec { .. } | Instr::Set(..) => false,
+    }
+}
+
+/// Checks whether sinking `Inc { x, n: 1 }` through `b` (up to `depth` nested `Case`s) can cancel
+/// a matching `Dec { x, n: 1 }` on at least one reachable arm across purely RC-transparent ops.
+fn body_can_cancel_inc(b: &FnBody, target: VarId, depth: usize) -> bool {
+    for instr in &b.instrs {
+        if let Instr::Dec { x, n: 1, .. } = instr
+            && *x == target
+        {
+            return true;
+        }
+        if !is_rc_transparent_for(instr, target) {
+            return false;
+        }
+    }
+    if depth == 0 {
+        return false;
+    }
+    if let Terminal::Case { alts, .. } = &b.term
+        && alts.len() <= 4
+    {
+        return alts
+            .iter()
+            .any(|a| body_can_cancel_inc(a.body(), target, depth - 1));
+    }
+    false
+}
+
+/// Sinks `Instr::Inc { x, n: 1 }` into `Terminal::Case` arms ONLY when doing so cancels a
+/// matching `Instr::Dec { x, n: 1 }` on at least one arm, and cancels balanced
+/// `Inc { x, n: 1 }; <RC-transparent>; Dec { x, n: 1 }` pairs within each block.
+///
+/// Soundness (multi-thread safe, zero `single_threaded` assumption):
+/// Because `<RC-transparent>` contains zero `Dec`, `IsShared`, `Reset`, `Reuse`, `Set`, `Fap`,
+/// or `Ap`, nothing between `Inc(x, 1)` and `Dec(x, 1)` can observe `x->m_rc` or drop any alias's
+/// refcount to 0; before `Inc(x, 1)` `x` is already live (`m_rc == 0` persistent or `>= 1`), so
+/// skipping the `+1` followed by `-1` preserves exact memory safety and observable behavior.
+fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
+    // 1. Cancel local `Inc { x, n: 1 }; <RC-transparent>; Dec { x, n: 1 }` pairs to fixpoint
+    //    (cancelling an earlier pair can remove a blocking `Dec` for an outer `Inc`!).
+    loop {
+        let mut removed = false;
+        let len = b.instrs.len();
+        'outer: for i in 0..len {
+            if let Instr::Inc { x, n: 1, .. } = b.instrs[i] {
+                for j in (i + 1)..len {
+                    if let Instr::Dec { x: dx, n: 1, .. } = b.instrs[j]
+                        && dx == x
+                    {
+                        b.instrs.remove(j);
+                        b.instrs.remove(i);
+                        removed = true;
+                        break 'outer;
+                    }
+                    if !is_rc_transparent_for(&b.instrs[j], x) {
+                        break;
+                    }
+                }
+            }
+        }
+        if !removed {
+            break;
+        }
+    }
+
+    // 2. Sink any `Inc { x, n: 1 }` that is RC-transparent up to `Terminal::Case` into all arms
+    //    of `Case` when at least one arm cancels it with a matching `Dec { x, n: 1 }`!
+    if let Terminal::Case { alts, .. } = &mut b.term
+        && alts.len() <= 4
+    {
+        let mut sunk = Vec::new();
+        let mut idx = b.instrs.len();
+        while idx > 0 {
+            idx -= 1;
+            if let Instr::Inc { x, n: 1, .. } = b.instrs[idx] {
+                let tail_ok = b.instrs[idx + 1..]
+                    .iter()
+                    .all(|ins| is_rc_transparent_for(ins, x));
+                if tail_ok && alts.iter().any(|a| body_can_cancel_inc(a.body(), x, 6)) {
+                    sunk.push(b.instrs.remove(idx));
+                }
+            }
+        }
+        if !sunk.is_empty() {
+            // Preserve original relative order of sunk `Inc`s at the start of each arm.
+            sunk.reverse();
+            for alt in alts.iter_mut() {
+                let ab = match alt {
+                    Alt::Ctor(_, ab) | Alt::Default(ab) => ab,
+                };
+                let mut new_instrs = Vec::with_capacity(sunk.len() + ab.instrs.len());
+                new_instrs.extend(sunk.iter().cloned());
+                new_instrs.append(&mut ab.instrs);
+                ab.instrs = new_instrs;
+            }
+        }
+    }
+
+    // 3. Recurse into `Jdecl`s and `Case` arms.
+    let instrs = b
+        .instrs
+        .into_iter()
+        .map(|i| match i {
+            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(j, ps, sink_inc_and_cancel_pairs(jb)),
+            other => other,
+        })
+        .collect();
+    let term = match b.term {
+        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+            tid,
+            x,
+            x_ty,
+            alts: alts
+                .into_iter()
+                .map(|a| match a {
+                    Alt::Ctor(ci, ab) => Alt::Ctor(ci, sink_inc_and_cancel_pairs(ab)),
+                    Alt::Default(ab) => Alt::Default(sink_inc_and_cancel_pairs(ab)),
+                })
+                .collect(),
+        },
+        other => other,
+    };
+    FnBody { instrs, term }
+}
+
+/// Checks whether `decl` has any RC operations (`IsShared`, `Reset`, `Reuse`, `Del`).
 fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations) -> FnBody {
     let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
     // Pending `inc[1]` instructions emitted into `out`: `var -> (out_index, parent_obj, field_idx)`.
@@ -4999,6 +5364,498 @@ mod tests {
                 .get(&Name::from_dotted("T.diamond30"))
                 .is_some_and(|f| f.is_unique()),
             "return value uniqueness must still propagate linearly across all 30 Jdecl joins"
+        );
+    }
+
+    #[test]
+    fn r3_sink_inc_and_cancel_pairs_eliminates_default_arm_and_respects_dec_barrier() {
+        let bf = CtorInfo {
+            name: Name::from_dotted("Bool.false"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let bt = CtorInfo {
+            name: Name::from_dotted("Bool.true"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        // Positive: `inc x_2; case x_1 of false => dec x_2; ret x_3 | true => ret x_2`
+        // sinks `inc x_2` into both arms and cancels `inc x_2; dec x_2` in the `false` arm!
+        let pos = FnBody {
+            instrs: vec![Instr::Inc {
+                x: 2,
+                n: 1,
+                check: true,
+                persistent: true,
+            }],
+            term: Terminal::Case {
+                tid: Name::from_dotted("Bool"),
+                x: 1,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    Alt::Ctor(
+                        bf.clone(),
+                        FnBody {
+                            instrs: vec![Instr::Dec {
+                                x: 2,
+                                n: 1,
+                                check: true,
+                                persistent: true,
+                            }],
+                            term: Terminal::Ret(Arg::Var(3)),
+                        },
+                    ),
+                    Alt::Ctor(
+                        bt.clone(),
+                        FnBody {
+                            instrs: Vec::new(),
+                            term: Terminal::Ret(Arg::Var(2)),
+                        },
+                    ),
+                ],
+            },
+        };
+        let pos2 = sink_inc_and_cancel_pairs(pos);
+        assert!(pos2.instrs.is_empty(), "inc should sink into Case arms");
+        let Terminal::Case { alts, .. } = pos2.term else {
+            panic!("expected Case");
+        };
+        assert!(
+            alts[0].body().instrs.is_empty(),
+            "false arm must cancel inc+dec to zero instrs: {:?}",
+            alts[0].body().instrs
+        );
+        assert!(
+            matches!(
+                alts[1].body().instrs.as_slice(),
+                [Instr::Inc { x: 2, n: 1, .. }]
+            ),
+            "true arm must keep inc x_2: {:?}",
+            alts[1].body().instrs
+        );
+
+        // Negative: an intervening `dec x_9` (potential alias of `x_2`!) MUST block cancellation!
+        let neg = FnBody {
+            instrs: vec![
+                Instr::Inc {
+                    x: 2,
+                    n: 1,
+                    check: true,
+                    persistent: true,
+                },
+                Instr::Dec {
+                    x: 9,
+                    n: 1,
+                    check: true,
+                    persistent: true,
+                },
+                Instr::Dec {
+                    x: 2,
+                    n: 1,
+                    check: true,
+                    persistent: true,
+                },
+            ],
+            term: Terminal::Ret(Arg::Var(3)),
+        };
+        let neg2 = sink_inc_and_cancel_pairs(neg);
+        assert_eq!(
+            neg2.instrs.len(),
+            3,
+            "intervening unmatched dec(x_9) MUST block inc(x_2)/dec(x_2) cancellation!"
+        );
+    }
+
+    #[test]
+    fn r3_full_set_overwrite_and_stale_inc_invalidation() {
+        let pair = CtorInfo {
+            name: Name::from_dotted("Pair.mk"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        };
+        let leaf = CtorInfo {
+            name: Name::from_dotted("Pair.leaf"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        // Positive: after `case (isShared p) of Bool.false =>`, overwriting all 2 slots of `p`
+        // with unique children upgrades `p` to `from_ctor(0, [UNIQUE, UNIQUE])`.
+        let ok_fn = mk_fdecl(
+            "T.fullOverwrite",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::TObject,
+            }],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(2, IrType::TObject, Expr::Ctor(leaf.clone(), vec![])),
+                    Instr::Vdecl(
+                        3,
+                        IrType::TObject,
+                        Expr::Ctor(pair.clone(), vec![Arg::Var(2), Arg::Var(2)]),
+                    ),
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Pair"),
+                    x: 1,
+                    x_ty: IrType::TObject,
+                    alts: vec![
+                        Alt::Ctor(
+                            pair.clone(),
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(4, IrType::UInt8, Expr::IsShared(1))],
+                                term: Terminal::Case {
+                                    tid: Name::from_dotted("Bool"),
+                                    x: 4,
+                                    x_ty: IrType::UInt8,
+                                    alts: vec![
+                                        Alt::Ctor(
+                                            CtorInfo {
+                                                name: Name::from_dotted("Bool.false"),
+                                                cidx: 0,
+                                                size: 0,
+                                                usize: 0,
+                                                ssize: 0,
+                                            },
+                                            FnBody {
+                                                instrs: vec![
+                                                    Instr::Set(1, 0, Arg::Var(3)),
+                                                    Instr::Set(1, 1, Arg::Var(2)),
+                                                ],
+                                                term: Terminal::Ret(Arg::Var(1)),
+                                            },
+                                        ),
+                                        Alt::Ctor(
+                                            CtorInfo {
+                                                name: Name::from_dotted("Bool.true"),
+                                                cidx: 1,
+                                                size: 0,
+                                                usize: 0,
+                                                ssize: 0,
+                                            },
+                                            FnBody {
+                                                instrs: vec![Instr::Vdecl(
+                                                    5,
+                                                    IrType::TObject,
+                                                    Expr::Ctor(
+                                                        pair.clone(),
+                                                        vec![Arg::Var(3), Arg::Var(2)],
+                                                    ),
+                                                )],
+                                                term: Terminal::Ret(Arg::Var(5)),
+                                            },
+                                        ),
+                                    ],
+                                },
+                            },
+                        ),
+                        Alt::Ctor(
+                            leaf.clone(),
+                            FnBody {
+                                instrs: Vec::new(),
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        // Negative: an intervening `Inc(3)` between `Set(1, 0, 3)` and `Set(1, 1, 2)` MUST clear
+        // `written_slots` so slot 0 is NOT marked unique in `ret_facts`!
+        let bad_fn = mk_fdecl(
+            "T.staleOverwrite",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::TObject,
+            }],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(2, IrType::TObject, Expr::Ctor(leaf.clone(), vec![])),
+                    Instr::Vdecl(
+                        3,
+                        IrType::TObject,
+                        Expr::Ctor(pair.clone(), vec![Arg::Var(2), Arg::Var(2)]),
+                    ),
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Pair"),
+                    x: 1,
+                    x_ty: IrType::TObject,
+                    alts: vec![
+                        Alt::Ctor(
+                            pair,
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(4, IrType::UInt8, Expr::IsShared(1))],
+                                term: Terminal::Case {
+                                    tid: Name::from_dotted("Bool"),
+                                    x: 4,
+                                    x_ty: IrType::UInt8,
+                                    alts: vec![
+                                        Alt::Ctor(
+                                            CtorInfo {
+                                                name: Name::from_dotted("Bool.false"),
+                                                cidx: 0,
+                                                size: 0,
+                                                usize: 0,
+                                                ssize: 0,
+                                            },
+                                            FnBody {
+                                                instrs: vec![
+                                                    Instr::Set(1, 0, Arg::Var(3)),
+                                                    Instr::Inc {
+                                                        x: 3,
+                                                        n: 1,
+                                                        check: true,
+                                                        persistent: true,
+                                                    },
+                                                    Instr::Set(1, 1, Arg::Var(2)),
+                                                ],
+                                                term: Terminal::Ret(Arg::Var(1)),
+                                            },
+                                        ),
+                                        Alt::Default(FnBody {
+                                            instrs: Vec::new(),
+                                            term: Terminal::Ret(Arg::Var(2)),
+                                        }),
+                                    ],
+                                },
+                            },
+                        ),
+                        Alt::Ctor(
+                            leaf,
+                            FnBody {
+                                instrs: Vec::new(),
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        let esc = EscapeSummary::default();
+        let ret = compute_ret_facts_for(&[ok_fn, bad_fn], &HashMap::new(), &esc, &|_| None);
+        let f_ok = ret[&Name::from_dotted("T.fullOverwrite")];
+        assert!(
+            f_ok.is_unique() && (f_ok.fields_of_tag[0] & 0b11) == 0b11,
+            "full overwrite of all 2 slots must prove both children unique: {f_ok:?}"
+        );
+        let f_bad = ret[&Name::from_dotted("T.staleOverwrite")];
+        assert_eq!(
+            f_bad.fields_of_tag[0] & 0b01,
+            0,
+            "intervening Inc(x_3) must invalidate written_slots so slot 0 is NOT marked unique: {f_bad:?}"
+        );
+    }
+
+    #[test]
+    fn r3_1_r3_2_r3_3_soundness_regression_counterexamples() {
+        let pair = CtorInfo {
+            name: Name::from_dotted("Pair.mk"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        };
+        let leaf = CtorInfo {
+            name: Name::from_dotted("Pair.leaf"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let bf = CtorInfo {
+            name: Name::from_dotted("Bool.false"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+
+        // R3-1: `b := isShared p; inc[1] p; case b of Bool.false => ret p` MUST NOT claim `p` unique!
+        let r3_1 = mk_fdecl(
+            "T.r3_1",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::TObject,
+            }],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(2, IrType::UInt8, Expr::IsShared(1)),
+                    Instr::Inc {
+                        x: 1,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 2,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            bf.clone(),
+                            FnBody {
+                                instrs: Vec::new(),
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                        Alt::Default(FnBody {
+                            instrs: vec![Instr::Vdecl(
+                                3,
+                                IrType::TObject,
+                                Expr::Ctor(leaf.clone(), vec![]),
+                            )],
+                            term: Terminal::Ret(Arg::Var(3)),
+                        }),
+                    ],
+                },
+            },
+        );
+
+        // R3-2: `v := proj[0] p; inc[1] v; inc[1] v; dec[1] v; ret p` leaves `m_rc(v) == 2`, so
+        // slot 0 of `p` MUST stay masked (NOT unique)!
+        let r3_2 = mk_fdecl(
+            "T.r3_2",
+            vec![],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(1, IrType::TObject, Expr::Ctor(leaf.clone(), vec![])),
+                    Instr::Vdecl(
+                        2,
+                        IrType::TObject,
+                        Expr::Ctor(pair.clone(), vec![Arg::Var(1), Arg::Var(1)]),
+                    ),
+                    Instr::Vdecl(
+                        3,
+                        IrType::TObject,
+                        Expr::Ctor(pair.clone(), vec![Arg::Var(2), Arg::Var(1)]),
+                    ),
+                    Instr::Vdecl(4, IrType::TObject, Expr::Proj(0, 3)),
+                    Instr::Inc {
+                        x: 4,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Inc {
+                        x: 4,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Dec {
+                        x: 4,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                ],
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+        );
+
+        // R3-3: `Set(x, 0, v1); Set(v1, 0, shared); Set(x, 1, leaf)` MUST clear `written_slots[x]`
+        // when `Set(v1, ...)` mutates another object!
+        let r3_3 = mk_fdecl(
+            "T.r3_3",
+            vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::TObject,
+                },
+                Param {
+                    x: 9,
+                    borrow: false,
+                    ty: IrType::TObject,
+                },
+            ],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(2, IrType::TObject, Expr::Ctor(leaf.clone(), vec![])),
+                    Instr::Vdecl(
+                        3,
+                        IrType::TObject,
+                        Expr::Ctor(pair.clone(), vec![Arg::Var(2), Arg::Var(2)]),
+                    ),
+                ],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Pair"),
+                    x: 1,
+                    x_ty: IrType::TObject,
+                    alts: vec![
+                        Alt::Ctor(
+                            pair,
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(4, IrType::UInt8, Expr::IsShared(1))],
+                                term: Terminal::Case {
+                                    tid: Name::from_dotted("Bool"),
+                                    x: 4,
+                                    x_ty: IrType::UInt8,
+                                    alts: vec![
+                                        Alt::Ctor(
+                                            bf,
+                                            FnBody {
+                                                instrs: vec![
+                                                    Instr::Set(1, 0, Arg::Var(3)),
+                                                    Instr::Set(3, 0, Arg::Var(9)),
+                                                    Instr::Set(1, 1, Arg::Var(2)),
+                                                ],
+                                                term: Terminal::Ret(Arg::Var(1)),
+                                            },
+                                        ),
+                                        Alt::Default(FnBody {
+                                            instrs: Vec::new(),
+                                            term: Terminal::Ret(Arg::Var(2)),
+                                        }),
+                                    ],
+                                },
+                            },
+                        ),
+                        Alt::Ctor(
+                            leaf,
+                            FnBody {
+                                instrs: Vec::new(),
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+
+        let esc = EscapeSummary::default();
+        let ret = compute_ret_facts_for(&[r3_1, r3_2, r3_3], &HashMap::new(), &esc, &|_| None);
+        assert!(
+            !ret[&Name::from_dotted("T.r3_1")].is_unique(),
+            "R3-1: stale isShared after Inc(p) must NOT upgrade p to UNIQUE"
+        );
+        assert_eq!(
+            ret[&Name::from_dotted("T.r3_2")].fields_of_tag[0] & 0b01,
+            0,
+            "R3-2: double Inc + single Dec on proj[0] p must keep slot 0 masked on p"
+        );
+        assert_eq!(
+            ret[&Name::from_dotted("T.r3_3")].fields_of_tag[0] & 0b01,
+            0,
+            "R3-3: Set(v1, ...) between Set(x, 0, v1) and Set(x, 1, ...) must clear written_slots[x]"
         );
     }
 }
