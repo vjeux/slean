@@ -362,3 +362,56 @@ fn runtime_call_relocations(path: &Path) -> Vec<object::elf::RelocationType> {
     }
     kinds
 }
+
+/// The executable object of the module `Tpkg.T` of a package built in a fresh directory named
+/// for `tag` with Lean's toolchain: `left` returns a field of the tree it owns, a complete case on
+/// two constructors, the node's constructor known in its alternative.
+fn tree_module_object(tag: &str) -> (PathBuf, PathBuf) {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"Tpkg\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n",
+    );
+    write(
+        "Tpkg/T.lean",
+        "inductive Tpkg.T where\n  | leaf\n  | node (l r : Tpkg.T) (n : Nat)\n\n@[noinline] def Tpkg.left : Tpkg.T → Tpkg.T\n  | .leaf => .leaf\n  | .node l _ _ => l\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let exe = dir.join("T.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Tpkg.T"),
+        &search,
+        &exe,
+    )
+    .unwrap();
+    (dir, exe)
+}
+
+/// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
+/// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
+/// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.
+#[test]
+fn a_complete_case_has_no_check_of_its_tag() {
+    let (dir, exe) = tree_module_object("case");
+    assert!(
+        !names_symbol(&exe, "lean_internal_panic_unreachable"),
+        "a complete case checks no tag"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

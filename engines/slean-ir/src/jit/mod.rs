@@ -2339,11 +2339,30 @@ impl Translator<'_, '_> {
                 } else {
                     self.b.ins().uextend(types::I64, v)
                 };
+                // As Lean's C backend emits a case (`EmitC.emitCases`): two alternatives, the first
+                // a constructor's, are one branch on its tag; otherwise a switch whose last
+                // alternative is its default when it has none (`ensureHasDefault`). Its code trusts
+                // the IR's tags as C's does: no check of a tag beyond the alternatives, no table
+                // for two of them.
+                if let [Alt::Ctor(i, _), other] = alts.as_slice() {
+                    let first = self.b.create_block();
+                    let second = self.b.create_block();
+                    let is = self.b.ins().icmp_imm_u(IntCC::Equal, tag, i.cidx as i64);
+                    self.b.ins().brif(is, first, &[], second, &[]);
+                    work.push((first, alts[0].body(), scope.clone()));
+                    work.push((second, other.body(), scope.clone()));
+                    return Ok(());
+                }
+                let last_is_default =
+                    alts.len() >= 2 && !alts.iter().any(|a| matches!(a, Alt::Default(_)));
                 let mut sw = Switch::new();
                 let mut default = None;
-                for a in alts {
+                for (k, a) in alts.iter().enumerate() {
                     let blk = self.b.create_block();
                     match a {
+                        Alt::Ctor(..) if last_is_default && k + 1 == alts.len() => {
+                            default = Some(blk);
+                        }
                         Alt::Ctor(i, _) => {
                             if !sw.entries().contains_key(&(i.cidx as u128)) {
                                 sw.set_entry(i.cidx as u128, blk);
