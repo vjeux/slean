@@ -603,14 +603,14 @@ impl Translator<'_, '_> {
         r
     }
 
-    /// `lean_array_uset`.
+    /// `lean_array_uset`, the new element stored before the old one is released (spec 015 FR45).
     fn array_uset(&mut self, a: ir::Value, i: ir::Value, v: ir::Value) -> ir::Value {
         let r = self.ensure_exclusive_array(a);
         let off = self.b.ins().ishl_imm_u(i, 3);
         let p = self.b.ins().iadd(r, off);
         let old = self.b.ins().load(types::I64, NOTRAP, p, 24);
-        self.dec(old, true);
         self.b.ins().store(NOTRAP, v, p, 24);
+        self.dec(old, true);
         r
     }
 

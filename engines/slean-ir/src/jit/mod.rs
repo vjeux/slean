@@ -2978,13 +2978,14 @@ impl Translator<'_, '_> {
                 let r = self.b.append_block_param(join, types::I64);
                 self.b.ins().brif(excl, yes, &[], no, &[]);
                 self.b.switch_to_block(yes);
-                // `lean_ctor_release` of the first `n` fields.
+                // `lean_ctor_release` of the first `n` fields, each cleared before its value is
+                // released (spec 015 FR45).
                 for k in 0..*n {
                     let off = (8 + 8 * k) as i32;
                     let fld = self.b.ins().load(types::I64, NOTRAP, o, off);
-                    self.dec(fld, true);
                     let boxed0 = self.b.ins().iconst(types::I64, 1);
                     self.b.ins().store(NOTRAP, boxed0, o, off);
+                    self.dec(fld, true);
                 }
                 self.b.ins().jump(join, &[o.into()]);
                 self.b.switch_to_block(no);
@@ -3202,7 +3203,8 @@ mod runtime_import_tests {
     /// The C names the JIT and AOT sources spell out that are not imported: lean.h's static inline
     /// functions lowered inline (matched against an extern's C name, [`ops::has_inline`]) and
     /// the name fragments those matches use, the JIT's own runtime (registered with the module,
-    /// [`rt::symbols`]) and its reference-counting helpers (defined in their module).
+    /// [`rt::symbols`]), its reference-counting helpers (defined in their module), and the
+    /// runtime functions a test looks up itself.
     const NOT_IMPORTED: &[&str] = &[
         "lean_",
         "slean_",
@@ -3237,6 +3239,7 @@ mod runtime_import_tests {
         "lean_nat_mod",
         "lean_nat_mul",
         "lean_nat_sub",
+        "lean_register_external_class",
         "lean_uint16_",
         "lean_uint32_",
         "lean_uint64_",
@@ -3725,19 +3728,33 @@ pub(super) fn c_name_of(env: &dyn JitEnv, d: &Decl) -> String {
 }
 
 #[cfg(test)]
-mod extern_boxed_tests {
+mod test_env {
     use super::*;
     use crate::code::Code;
-    use crate::types::{DeclInfo, FnBody, Instr, Param, Terminal};
 
-    /// An environment holding a few declarations, nothing else.
-    struct Decls(HashMap<Name, Arc<Decl>>);
+    /// An environment holding a few declarations, nothing else: what the JIT's tests compile.
+    /// Each declaration's code is made once, so what the JIT records on it is there for the test.
+    pub(super) struct Decls(
+        HashMap<Name, Arc<Decl>>,
+        std::sync::Mutex<HashMap<FnId, Arc<Code>>>,
+    );
+
+    impl Decls {
+        pub(super) fn new(decls: HashMap<Name, Arc<Decl>>) -> Self {
+            Decls(decls, Default::default())
+        }
+    }
 
     impl Env for Decls {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
-            self.0
-                .get(&name_of(f))
-                .map(|d| Arc::new(crate::code::compile(d).unwrap()))
+            let d = self.0.get(&name_of(f))?;
+            let mut codes = self.1.lock().unwrap();
+            Some(
+                codes
+                    .entry(f)
+                    .or_insert_with(|| Arc::new(crate::code::compile(d).unwrap()))
+                    .clone(),
+            )
         }
         fn symbol_stem(&self, f: &Name) -> String {
             f.mangle("l_")
@@ -3770,6 +3787,13 @@ mod extern_boxed_tests {
             self.0.get(f).cloned()
         }
     }
+}
+
+#[cfg(test)]
+mod extern_boxed_tests {
+    use super::test_env::Decls;
+    use super::*;
+    use crate::types::{DeclInfo, FnBody, Instr, Param, Terminal};
 
     fn p(x: VarId, ty: IrType) -> Param {
         Param {
@@ -3873,7 +3897,7 @@ mod extern_boxed_tests {
             ],
             IrType::UInt32,
         ));
-        let env: Arc<dyn JitEnv> = Arc::new(Decls(decls));
+        let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls));
         let code = |n: &str| env.code(intern(&Name::from_dotted(n))).unwrap();
         let add = compile_extern_boxed(env.clone(), &code("Init.TestExt.add"))
             .expect("the first extern's boxed version");
@@ -3891,6 +3915,178 @@ mod extern_boxed_tests {
             STRING.store(s as usize, std::sync::atomic::Ordering::SeqCst);
             let r = size_and(abi::lean_box(0), s, abi::lean_box(1));
             assert_eq!(abi::lean_unbox(r), 1001);
+        }
+    }
+}
+
+#[cfg(test)]
+mod release_order_tests {
+    use super::test_env::Decls;
+    use super::*;
+    use crate::types::{DeclInfo, FnBody, Instr, Param, Terminal};
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+
+    /// The slot the finalizer reads (an array's element, an object's field), and what it held
+    /// when the finalizer ran.
+    static SLOT: AtomicUsize = AtomicUsize::new(0);
+    static SEEN: AtomicUsize = AtomicUsize::new(0);
+
+    extern "C" fn finalize(_: *mut c_void) {
+        let slot = SLOT.load(SeqCst) as *const usize;
+        // SAFETY: the test points `SLOT` at a slot of a live object before each release.
+        SEEN.store(unsafe { *slot }, SeqCst);
+    }
+
+    extern "C" fn foreach(_: *mut c_void, _: Obj) {}
+
+    /// An external object (`lean_alloc_external`) whose finalizer is [`finalize`].
+    fn external() -> Obj {
+        type Register = unsafe extern "C" fn(
+            extern "C" fn(*mut c_void),
+            extern "C" fn(*mut c_void, Obj),
+        ) -> *mut c_void;
+        // SAFETY: the runtime's `lean_register_external_class`, with lean.h's signature; the
+        // object is `lean_alloc_external`'s: a small object of 24 bytes, header and two words.
+        unsafe {
+            let register: Register =
+                std::mem::transmute(abi::lookup_symbol("lean_register_external_class"));
+            let class = register(finalize, foreach);
+            let o = abi::lean_alloc_small_object(24);
+            (*o).m_rc = 1;
+            (*o).m_tag = 254; // LeanExternal
+            (*o).m_other = 0;
+            *(o as *mut *mut c_void).add(1) = class;
+            *(o as *mut *mut c_void).add(2) = std::ptr::null_mut();
+            o
+        }
+    }
+
+    fn p(x: VarId, ty: IrType) -> Param {
+        Param {
+            x,
+            borrow: false,
+            ty,
+        }
+    }
+
+    /// `name params := let r := e; ret r`, `r` the variable after the parameters.
+    fn fdecl(name: &str, params: Vec<Param>, e: Expr) -> (Name, Arc<Decl>) {
+        let r = params.len() as VarId + 1;
+        let n = Name::from_dotted(name);
+        let d = Decl::Fdecl {
+            name: n.clone(),
+            params,
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(r, IrType::Object, e)],
+                term: Terminal::Ret(Arg::Var(r)),
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: r,
+            },
+        };
+        (n, Arc::new(d))
+    }
+
+    /// The unboxed entry of `name`, compiled just in time from `decls`.
+    fn compiled(decls: &HashMap<Name, Arc<Decl>>, name: &str) -> usize {
+        let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls.clone()));
+        let code = env.code(intern(&Name::from_dotted(name))).unwrap();
+        compile_hot(env, &code, &Default::default());
+        code.jit.get().cloned().flatten().expect("compiled").unboxed
+    }
+
+    /// spec 015 FR45: a slot is overwritten before the value it held is released. That covers
+    /// compiled code's `Array.uset` (an array's element replaced) and `reset` (an object's fields
+    /// released), and the interpreter's `lean_ctor_release`. A finalizer the release runs (here
+    /// the old value's, an external object's) sees the slot's new value, never the object it is
+    /// freeing (alloc-proof's bug IR-2).
+    #[test]
+    fn a_slot_is_overwritten_before_its_old_value_is_released() {
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("load libleanshared");
+        // The runtime's module initialization makes its registry of external classes; Lean's
+        // own is not idempotent.
+        static INIT: std::sync::Once = std::sync::Once::new();
+        // SAFETY: the loaded runtime's function, which takes no arguments, run once.
+        INIT.call_once(|| unsafe { abi::lean_initialize_runtime_module() });
+        let uset = Name::from_dotted("T.uset");
+        let mut decls = HashMap::new();
+        decls.insert(
+            uset.clone(),
+            Arc::new(Decl::Extern {
+                name: uset.clone(),
+                params: vec![
+                    p(1, IrType::Object),
+                    p(2, IrType::USize),
+                    p(3, IrType::Object),
+                ],
+                ty: IrType::Object,
+                ext: vec![ExternEntry::Standard(
+                    Name::from_dotted("c"),
+                    "lean_array_uset".into(),
+                )],
+            }),
+        );
+        let args = vec![Arg::Var(1), Arg::Var(2), Arg::Var(3)];
+        decls.extend([
+            fdecl(
+                "T.set",
+                vec![
+                    p(1, IrType::Object),
+                    p(2, IrType::USize),
+                    p(3, IrType::Object),
+                ],
+                Expr::Fap(uset, args),
+            ),
+            fdecl("T.reset", vec![p(1, IrType::Object)], Expr::Reset(1, 1)),
+        ]);
+        let set = compiled(&decls, "T.set");
+        let reset = compiled(&decls, "T.reset");
+        // SAFETY: the compiled functions have these signatures; the objects are live and
+        // exclusive where the code releases them.
+        unsafe {
+            let a = abi::lean_alloc_array(1, 1);
+            *abi::lean_array_cptr(a) = external();
+            SLOT.store(abi::lean_array_cptr(a) as usize, SeqCst);
+            let set: extern "C" fn(Obj, usize, Obj) -> Obj = std::mem::transmute(set);
+            let v = abi::lean_box(7);
+            let r = set(a, 0, v);
+            assert_eq!(r, a);
+            assert_eq!(
+                SEEN.load(SeqCst),
+                v as usize,
+                "uset: the element is replaced first"
+            );
+            abi::lean_dec_ref(r);
+
+            let x = abi::lean_alloc_ctor(0, 1, 0);
+            abi::lean_ctor_set(x, 0, external());
+            SLOT.store(abi::lean_ctor_obj_cptr(x) as usize, SeqCst);
+            let reset: extern "C" fn(Obj) -> Obj = std::mem::transmute(reset);
+            let r = reset(x);
+            assert_eq!(r, x);
+            assert_eq!(
+                SEEN.load(SeqCst),
+                abi::lean_box(0) as usize,
+                "reset: the field is cleared first"
+            );
+            abi::lean_free_object(r);
+
+            let y = abi::lean_alloc_ctor(0, 1, 0);
+            abi::lean_ctor_set(y, 0, external());
+            SLOT.store(abi::lean_ctor_obj_cptr(y) as usize, SeqCst);
+            SEEN.store(0, SeqCst);
+            abi::lean_ctor_release(y, 0);
+            assert_eq!(
+                SEEN.load(SeqCst),
+                abi::lean_box(0) as usize,
+                "lean_ctor_release: the field is cleared first"
+            );
+            abi::lean_free_object(y);
         }
     }
 }
