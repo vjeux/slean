@@ -49,6 +49,7 @@ Building Mathlib's `.olean` files takes hours, and most Reservoir packages have 
 - **FR26 — One command ships a cut.** `cargo xtask release ship --version X.Y.Z` MUST, for each of those Lean versions, take the newest successful release workflow run of its branch that has an archive of the tag for each required platform (a local `release build`'s archive in place of a platform the run lacks), download its archives and bootstrappers, and publish the release through `release publish` (FR6): a draft at the archives' commit, each attached (FR5's verification required), then finalized.
 - **FR27 — A program's `-lLake` and `-lLean` link slean's library.** For the default Lean version, whose toolchains and releases carry none of stock Lean's static libraries (FR10), `lib/lean` MUST hold `libLake` and `libLean` under their shared-library names (`libLake.so`, `libLean.so`; `.dylib` on macOS) as links to slean's library, which holds their code. A program whose own link arguments name them (checkdecls' `weakLinkArgs = ["-lLake"]`, for Lake's API) then links, where it failed with `cannot find -lLake`. Other Lean versions keep the stock archives and get no such link.
 - **FR28 — A Linux archive runs on Ubuntu 22.04.** A Linux release archive's programs and libraries MUST need no glibc newer than 2.35 (Ubuntu 22.04's, the oldest distribution the release supports): the release workflow builds Linux on Ubuntu 22.04 runners, and `release verify` refuses an archive holding an ELF file whose version needs name a newer `GLIBC_` version (1.7.0's archives, built on Ubuntu 24.04, needed `GLIBC_2.39`, and their installer warned on Ubuntu 22.04). Dec 20, 2026.
+- **FR29 — A release build reuses a PGO profile.** `cargo xtask release build --profile pgo --pgo-profile FILE` MUST build the release binaries with that merged profile alone (`xtask slean --pgo-use FILE`), skipping the instrumented build, its library build and its training: a platform's build reuses a profile another run made (a fast machine's, or another platform's), the release pipeline's second pass. `--pgo-profile` with `--profile release` is refused. Dec 20, 2026.
 
 ## Verification plan
 
@@ -82,6 +83,7 @@ Building Mathlib's `.olean` files takes hours, and most Reservoir packages have 
 | FR26 | xtask `a_ship_takes_the_newest_run_with_every_required_archive` (src/release_cut.rs); `a_ship_waits_for_github_to_list_its_draft` | unit |
 | FR27 | xtask `lake_and_lean_link_slean_s_library_for_the_default_version` (src/shared_lib.rs: the default version's lib/lean links libLake and libLean to slean's library, another version's has no such link) | unit |
 | FR28 | xtask `a_linux_archive_needs_no_glibc_newer_than_ubuntu_22_04_s` (src/release.rs); `release verify` of each Linux archive in the release workflow | unit, CI |
+| FR29 | xtask `a_release_build_takes_a_pgo_profile_for_its_second_pass` (src/release.rs) | unit |
 
 ## Decision log
 

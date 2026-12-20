@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
     "  release build --tag v4.36.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
-                [--out DIR] [--jobs N]
+                [--pgo-profile FILE] [--out DIR] [--jobs N]
       Packages slean for elan (spec 035), taking nothing of a stock release (DEC-9): slean's lean,
       lake, leanc, leanchecker, leanexport and leanir (symbol tables stripped), Lean's sources,
       licenses and headers from the vendored stdlib/, Lean's core built from its sources by slean
@@ -32,8 +32,10 @@ pub const USAGE: &str =
       The binaries come from --toolchain (a release-profile toolchain built with
       --library-from-source), else from a build run here (`xtask slean --pgo`, or `--lto` for
       --profile release, with --library-from-source) with the build machine's paths remapped out of
-      them. --stock DIR names a stock release the core is compared with byte for byte (the
-      manifest's core_compared_with). Never runs gh.
+      them. --pgo-profile FILE builds the PGO binaries with that merged profile (`xtask slean
+      --pgo-use FILE`), skipping the instrumented build and its training (FR29: another
+      platform's build reuses one profile). --stock DIR names a stock release the core is compared
+      with byte for byte (the manifest's core_compared_with). Never runs gh.
   release verify ARCHIVE [--keep] [--no-hide]
       Checks ARCHIVE the way elan 4.5.0 installs it: its .sha256 file, its name against elan's
       asset matcher, zstd windows within elan's decoder limit, one top-level directory, no hard
@@ -849,7 +851,16 @@ fn build(args: &Args) -> Result<(), String> {
     let toolchain = match args.value("toolchain") {
         Some(d) => PathBuf::from(d),
         // spec 035 DEC-9: built over no stock release, its library built from the sources.
-        None => build_toolchain(&root, profile, &tag.lean, args.value("jobs"))?,
+        None => {
+            let pgo_profile = pgo_profile_arg(profile, args.value("pgo-profile"))?;
+            build_toolchain(
+                &root,
+                profile,
+                &tag.lean,
+                args.value("jobs"),
+                pgo_profile.as_deref(),
+            )?
+        }
     };
     let stamp = check_toolchain(&toolchain)?;
     let Assembly { bundled_cc } = assembly(&toolchain, platform)?;
@@ -1100,6 +1111,7 @@ fn build_toolchain(
     profile: &str,
     lean: &str,
     jobs: Option<&str>,
+    pgo_profile: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let maps: Vec<(PathBuf, &str)> = cargo_home()
         .map(|c| (c, "/cargo"))
@@ -1113,10 +1125,11 @@ fn build_toolchain(
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     // spec 036 FR2, FR6: another Lean version than the default is `xtask slean --lean-version`'s.
     let mut cmd = Command::new(exe);
-    cmd.args(["slean", if profile == "pgo" { "--pgo" } else { "--lto" }]);
-    if profile == "pgo" && std::env::var_os("GITHUB_ACTIONS").is_some() {
-        cmd.arg("--prune-pgo-gen");
-    }
+    cmd.args(slean_build_args(
+        profile,
+        pgo_profile,
+        std::env::var_os("GITHUB_ACTIONS").is_some(),
+    ));
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
     }
@@ -1153,6 +1166,50 @@ fn build_toolchain(
     } else {
         root.join(format!("{dir}-{}", lean_minor(lean)))
     })
+}
+
+/// spec 035 FR29: `--pgo-profile FILE`, a merged PGO profile for a `--profile pgo` build: the file,
+/// which must exist; none without the flag. Refused with `--profile release`, which takes none.
+fn pgo_profile_arg(profile: &str, file: Option<&str>) -> Result<Option<PathBuf>, String> {
+    let Some(f) = file else {
+        return Ok(None);
+    };
+    if profile != "pgo" {
+        return Err(format!(
+            "release build: --pgo-profile needs --profile pgo, not {profile}"
+        ));
+    }
+    let p = PathBuf::from(f);
+    if !p.is_file() {
+        return Err(format!("release build: --pgo-profile {f}: no such file"));
+    }
+    Ok(Some(p))
+}
+
+/// How `release build` asks `xtask slean` for its binaries: `--pgo` (the instrumented build, its
+/// training and the optimized build; the instrumented build's directories pruned on CI, DEC-7),
+/// or with a profile at hand `--pgo-use FILE` alone (spec 035 FR29), or `--lto` for `--profile
+/// release`.
+fn slean_build_args(
+    profile: &str,
+    pgo_profile: Option<&Path>,
+    on_ci: bool,
+) -> Vec<std::ffi::OsString> {
+    let mut a: Vec<std::ffi::OsString> = vec!["slean".into()];
+    match (profile, pgo_profile) {
+        ("pgo", Some(p)) => {
+            a.push("--pgo-use".into());
+            a.push(p.into());
+        }
+        ("pgo", None) => {
+            a.push("--pgo".into());
+            if on_ci {
+                a.push("--prune-pgo-gen".into());
+            }
+        }
+        _ => a.push("--lto".into()),
+    }
+    a
 }
 
 /// The C and C++ compilers' spelling of `maps` (FR4): `-ffile-prefix-map`, which GCC and clang apply
@@ -4166,9 +4223,10 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 17] = [
+const FLAGS: [&str; 18] = [
     "tag",
     "profile",
+    "pgo-profile",
     "toolchain",
     "stock",
     "out",
@@ -4326,6 +4384,50 @@ mod tests {
             }
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    /// spec 035 FR29: a release build with a merged PGO profile at hand builds its binaries with it
+    /// alone (`xtask slean --pgo-use FILE`), skipping the instrumented build and its training;
+    /// without one, the whole PGO build (pruned on CI), and `--lto` for `--profile release`, which
+    /// refuses a profile.
+    #[test]
+    fn a_release_build_takes_a_pgo_profile_for_its_second_pass() {
+        let os = |v: &[&str]| -> Vec<std::ffi::OsString> { v.iter().map(|s| s.into()).collect() };
+        let p = Path::new("/inputs/slean.profdata");
+        assert_eq!(
+            slean_build_args("pgo", Some(p), true),
+            os(&["slean", "--pgo-use", "/inputs/slean.profdata"])
+        );
+        assert_eq!(
+            slean_build_args("pgo", None, true),
+            os(&["slean", "--pgo", "--prune-pgo-gen"])
+        );
+        assert_eq!(
+            slean_build_args("pgo", None, false),
+            os(&["slean", "--pgo"])
+        );
+        assert_eq!(
+            slean_build_args("release", None, true),
+            os(&["slean", "--lto"])
+        );
+        assert!(pgo_profile_arg("pgo", None).unwrap().is_none());
+        assert!(
+            pgo_profile_arg("release", Some("/x"))
+                .unwrap_err()
+                .contains("needs --profile pgo")
+        );
+        assert!(
+            pgo_profile_arg("pgo", Some("/no/such/profile"))
+                .unwrap_err()
+                .contains("no such file")
+        );
+        let f = std::env::temp_dir().join(format!("slean-pgo-{}.profdata", std::process::id()));
+        std::fs::write(&f, b"profile").unwrap();
+        assert_eq!(
+            pgo_profile_arg("pgo", f.to_str()).unwrap().as_deref(),
+            Some(f.as_path())
+        );
+        let _ = std::fs::remove_file(&f);
     }
 
     /// spec 035 FR4: the C and C++ build scripts compile get the same prefix maps as Rust's
