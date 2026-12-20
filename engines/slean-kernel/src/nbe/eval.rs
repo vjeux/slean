@@ -335,7 +335,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Shape::Let(..) if self.lazy => {
                 // spec 014 DEC-21: a `let` stays one, reduced in weak head normal form.
-                let env = self.trim(env, e);
+                let env = self.trim_node(env, e, n);
                 let open = self.env_open(env);
                 self.intern(Node::new(Tag::Let, open, e.0, env.0, sub.0, 0))
             }
@@ -534,8 +534,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let body = self.st.let_body(e);
         let x = self.eval(val, env, sub)?;
         let env2 = self.push(env, x);
-        // Zeta reduction is a step, as beta reduction is.
-        self.count_step()?;
+        // Not a step, as an eager evaluation's `let` is none (beta reduction is).
         self.eval(body, env2, sub)
     }
 
