@@ -541,6 +541,7 @@ pub fn end_by_exit(code: i32) -> bool {
     if s.pass_through_exit.load(Ordering::Relaxed) {
         return false;
     }
+    crate::observe::finish();
     lock(&s.exit).get_or_insert(code);
     s.flush_streams();
     s.drop_output();

@@ -580,25 +580,42 @@ pub fn run_in_process(
         None => None,
     };
     let preparing = stub.is_some();
-    let ended = session.run(|| {
-        if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
-            eprintln!("error: {e}");
-            return (1, None);
-        }
-        if let Some((module, imports)) = stub {
-            slean_lean::env::session_base::pin_imports();
-            slean_lean::env::session_base::set_prepare_stub(module, imports);
-        }
-        let code = slean_rt::startup::run_shell(&argv_owned);
-        (
-            code,
-            preparing
-                .then(slean_lean::env::session_base::pinned_modules)
-                .flatten(),
-        )
-    });
-    if !session.wait_tasks(std::time::Duration::from_secs(600)) {
-        slean_base::logln!("lake-worker", "a session's tasks outlived it by 600 s");
+    let ended = session
+        .run(|| {
+            if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
+                eprintln!("error: {e}");
+                return (1, None);
+            }
+            if let Some((module, imports)) = stub {
+                slean_lean::env::session_base::pin_imports();
+                slean_lean::env::session_base::set_prepare_stub(module, imports);
+            }
+            let code = slean_rt::startup::run_shell(&argv_owned);
+            (
+                code,
+                preparing
+                    .then(slean_lean::env::session_base::pinned_modules)
+                    .flatten(),
+            )
+        })
+        // spec 044 FR10: a run whose Lean code called `IO.Process.exit` ended with that code
+        // (matching `run_session`), even when `run_cmd` turns the returned IO error into exit 1.
+        .and_then(|r| match session.exit_code() {
+            Some(code) => Err(slean_rt::session::Ended::Exit(code)),
+            None => Ok(r),
+        });
+    let wait = if ended.is_err() {
+        session.interrupt();
+        std::time::Duration::from_secs(2)
+    } else {
+        std::time::Duration::from_secs(600)
+    };
+    if !session.wait_tasks(wait) {
+        slean_base::logln!(
+            "lake-worker",
+            "a session's tasks outlived it by {} s",
+            wait.as_secs()
+        );
     }
     session.flush_streams();
     if session.wait_tasks(std::time::Duration::ZERO) {

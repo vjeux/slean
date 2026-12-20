@@ -1275,10 +1275,8 @@ impl MCtx {
         d: &MVarDecl,
         assign_synthetic_opaque: bool,
     ) -> bool {
-        match d.kind {
-            MVarKind::SyntheticOpaque => !assign_synthetic_opaque,
-            _ => self.read_only(d),
-        }
+        self.read_only(d)
+            || (matches!(d.kind, MVarKind::SyntheticOpaque) && !assign_synthetic_opaque)
     }
 
     /// The metavariables the context has, in creation order.
@@ -1960,8 +1958,10 @@ pub enum RecordedRead {
 pub enum DefEqStop {
     /// `maxRecDepth` exceeded (`throwMaxRecDepthAt`).
     MaxRecDepth,
-    /// `maxHeartbeats` exceeded (`deterministic timeout`).
+    /// `maxHeartbeats` exceeded in `isDefEq` (`deterministic timeout at 'definitional equality'`).
     MaxHeartbeats,
+    /// `maxHeartbeats` exceeded in `whnf` (`deterministic timeout at 'whnf'`).
+    MaxHeartbeatsWhnf,
     /// `CancelToken` set (`interrupted`).
     Interrupted,
 }
@@ -2172,6 +2172,10 @@ pub trait ArenaCtx: ReduceCtx {
     fn exponent_threshold(_chk: &mut Checker<'_, Self>) -> u64 {
         256
     }
+
+    /// Records a `Nat.pow` exponent (little-endian `u64` limbs) that exceeded
+    /// `exponentiation.threshold` (`checkExponent`), so the host emits Lean's warning.
+    fn warn_exponent(_chk: &mut Checker<'_, Self>, _exp_limbs: &[u64]) {}
 
     /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
     /// `true` when it assigned `m`. The default declines whenever Lean would run a resolution (the
@@ -3178,5 +3182,28 @@ mod tests {
         assert_eq!(memo.visits, 2);
         memo.generation += 1;
         assert_eq!((memo.get(m), memo.get(ty)), (None, None));
+    }
+
+    /// spec 027 FR20: a `SyntheticOpaque` metavariable from an outer `MCtx` depth remains
+    /// read-only even when `assignSyntheticOpaque` is enabled (`tests/elab/syntheticOpaqueReadOnly.lean`).
+    #[test]
+    fn synthetic_opaque_mvar_from_outer_depth_stays_read_only() {
+        let base = slean_term::Store::new().freeze();
+        let mut st = base.local();
+        let prefix = st.mk_name_from_dotted("_uniq");
+        let ty = st.mk_sort(LevelId::ZERO);
+        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        a.ngen = NameGen { prefix, idx: 1 };
+        let outer =
+            a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::SyntheticOpaque, lctx.clone(), 0);
+        a.depth = 1;
+        let inner = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::SyntheticOpaque, lctx, 0);
+        let d_outer = a.decl(outer).expect("outer decl").clone();
+        let d_inner = a.decl(inner).expect("inner decl").clone();
+        assert!(a.read_only_or_synthetic_opaque(&d_outer, false));
+        assert!(a.read_only_or_synthetic_opaque(&d_outer, true));
+        assert!(a.read_only_or_synthetic_opaque(&d_inner, false));
+        assert!(!a.read_only_or_synthetic_opaque(&d_inner, true));
     }
 }
