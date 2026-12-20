@@ -311,6 +311,9 @@ pub fn visit_decl(m: &mut StructProjCasesM<'_>, decl: Decl) -> Res<Decl> {
 
 /// `visitDecl` over an empty `State` (`M.run`).
 fn visit_decl_from_empty(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+    if std::env::var_os("PASS_TIMES").is_some() {
+        eprintln!("SPCD");
+    }
     let mut st = State::default();
     let value = match decl.value().view() {
         DeclValueView::Code { code } => DeclValue::code(visit_code(m, &mut st, code)?),
@@ -490,12 +493,17 @@ pub mod entries {
         let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone();
+        let __t = std::time::Instant::now();
         let core = m.inner_mut();
         let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
             let mut m3 = m2.reborrow();
             crate::compiler::lcnf::types::meta_entries::to_lcnf_type(&mut m3, ctor_type.clone())
         });
         let mut ty = crate::compiler::lcnf::mono_types::to_mono_type_entry(m.inner_mut(), r?)?;
+        if std::env::var_os("PASS_TIMES").is_some() {
+            use lean_types::lean::expr::ExprApi as _;
+            eprintln!("SPCT\t{:x}\t{}", ctor_type.data(), __t.elapsed().as_nanos());
+        }
         let count = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
         for _ in 0..count(num_params) {
             let ExprView::ForallE { body, .. } = ty.view() else {

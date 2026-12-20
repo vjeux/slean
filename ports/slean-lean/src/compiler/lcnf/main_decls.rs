@@ -605,6 +605,9 @@ fn run_pass_manager_part(
             let builtin = !installed || crate::compiler::lcnf::passes::is_builtin_pass(&pass);
             let input = state.clone();
             let pu_in = pu;
+            let __pt_name = format!("{} {}", phase_str(phase), slean_init::core_data::init::data::to_string::name::name_to_string(pass.name().clone(), true).as_str());
+            let __pt_n = state.len();
+            let __pt_t = std::time::Instant::now();
             let ds = crate::core::rt::trace::with_trace_node(
                 &mut crate::compiler::lcnf::compiler_m::CompilerTrace(m),
                 &cls,
@@ -636,12 +639,19 @@ fn run_pass_manager_part(
                 true,
                 "",
             )?;
+            if std::env::var_os("PASS_TIMES").is_some() {
+                eprintln!("PASSTIME\t{}\t{}\t{}", __pt_name, __pt_n, __pt_t.elapsed().as_nanos());
+            }
             pu = to_purity(pass.phase_out());
             state = ds;
             let check = is_check_enabled || pass.should_always_run_check();
             let step = pass.name().clone();
             let st = state.clone();
+            let __pt_c = std::time::Instant::now();
             with_phase(m, pass.phase_out(), |m| checkpoint(m, pu, step, &st, check))?;
+            if std::env::var_os("PASS_TIMES").is_some() {
+                eprintln!("PASSTIME\tcheckpoint\t0\t{}", __pt_c.elapsed().as_nanos());
+            }
         }
         assert_purity(pu, out_phase);
         Ok(state)
