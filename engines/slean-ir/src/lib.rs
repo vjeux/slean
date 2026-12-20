@@ -5,6 +5,7 @@
 
 pub mod abi;
 pub mod code;
+pub mod conv;
 pub mod decode;
 pub mod facts;
 pub mod fileenv;

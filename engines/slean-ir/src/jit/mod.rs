@@ -903,6 +903,12 @@ pub struct Jit {
     /// spec 046 FR10: the unit's helpers applying a closure in tail position, by argument count:
     /// declared where a function first needs one, and whether defined yet.
     tail_helpers: HashMap<usize, (FuncId, bool)>,
+    /// spec 046 FR3: the unit's functions returning a constructor in registers: their internal
+    /// entries and layouts.
+    mv: HashMap<FnId, (FuncId, Arc<crate::conv::mv::Layout>)>,
+    /// spec 046 FR3: the layout the function being defined returns in registers (it is an internal
+    /// entry), if any.
+    mv_returns: Option<Arc<crate::conv::mv::Layout>>,
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame.
     stack_ctors: std::collections::HashSet<VarId>,
     /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
@@ -1267,6 +1273,8 @@ impl Jit {
             counter: None,
             hb_helper: None,
             tail_helpers: HashMap::new(),
+            mv: HashMap::new(),
+            mv_returns: None,
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
@@ -1759,6 +1767,91 @@ impl Jit {
         Ok(())
     }
 
+    /// spec 046 FR3: the signature of `d`'s internal entry returning a constructor in registers:
+    /// its standard entry's parameters, in the `tail` convention, returning the tag and `leaves`
+    /// objects.
+    fn mv_signature(&self, d: &Decl, leaves: usize) -> ir::Signature {
+        let mut s = self.signature(d, false);
+        s.call_conv = CallConv::Tail;
+        s.returns = vec![AbiParam::new(types::I64); 1 + leaves];
+        s
+    }
+
+    /// spec 046 FR3: whether `d` can have an internal entry returning in registers: a function of
+    /// the `tail` convention ([`Jit::tail_compatible`]).
+    pub(super) fn mv_eligible(&self, d: &Decl) -> bool {
+        self.signature(d, false).call_conv == CallConv::Tail
+    }
+
+    /// spec 046 FR3: declares the internal entries of the unit's functions `plans` gives a layout
+    /// (local to the unit: only its own calls reach them).
+    pub(super) fn declare_mv(
+        &mut self,
+        plans: HashMap<Name, crate::conv::mv::Layout>,
+    ) -> Result<(), String> {
+        for (n, layout) in plans {
+            let Some(d) = self.decl(&n) else { continue };
+            let sym = format!("{}$mv", self.c_name(&d));
+            let sig = self.mv_signature(&d, layout.leaves);
+            let id = self
+                .m()
+                .declare_function(&sym, Linkage::Local, &sig)
+                .map_err(|e| format!("{sym}: {e}"))?;
+            self.mv.insert(intern(&n), (id, Arc::new(layout)));
+        }
+        Ok(())
+    }
+
+    /// Defines `d` ([`Jit::define`]); for a function returning a constructor in registers (spec
+    /// 046 FR3), its internal entry with its body, and its standard entry building the object from
+    /// the internal entry's registers.
+    pub(super) fn define_planned(&mut self, d: &Decl) -> Result<(), String> {
+        let Some((mvf, layout)) = self.mv.get(&intern(d.name())).cloned() else {
+            return self.define(d);
+        };
+        let (std_func, _) = self.defined[&intern(d.name())].clone();
+        self.mv_returns = Some(layout.clone());
+        let sig = self.mv_signature(d, layout.leaves);
+        let r = self.define_as(d, mvf, sig);
+        self.mv_returns = None;
+        r?;
+        let sig = self.signature(d, false);
+        aot::define_with(self, std_func, sig, d.name(), |t, params| {
+            let fr = t.func_ref(mvf);
+            let c = t.b.ins().call(fr, params);
+            let rs = t.b.inst_results(c).to_vec();
+            let join = t.b.create_block();
+            let r = t.b.append_block_param(join, types::I64);
+            let blocks: Vec<ir::Block> = layout.ctors.iter().map(|_| t.b.create_block()).collect();
+            let mut sw = Switch::new();
+            for (c, blk) in layout.ctors.iter().zip(&blocks) {
+                sw.set_entry(c.cidx as u128, *blk);
+            }
+            let otherwise = t.b.create_block();
+            t.b.set_cold_block(otherwise);
+            sw.emit(&mut t.b, rs[0], otherwise);
+            for (c, blk) in layout.ctors.iter().zip(blocks) {
+                t.b.switch_to_block(blk);
+                let v = if c.is_ref() {
+                    let o = t.alloc_ctor(c.cidx, c.size, 0);
+                    for k in 0..c.size as usize {
+                        t.b.ins().store(NOTRAP, rs[1 + k], o, (8 + 8 * k) as i32);
+                    }
+                    o
+                } else {
+                    t.b.ins().iconst(types::I64, ((c.cidx as i64) << 1) | 1)
+                };
+                t.b.ins().jump(join, &[v.into()]);
+            }
+            t.b.switch_to_block(otherwise);
+            t.b.ins().trap(ir::TrapCode::unwrap_user(1));
+            t.b.switch_to_block(join);
+            t.b.ins().return_(&[r]);
+            Ok(())
+        })
+        .map_err(|e| format!("{}: {e}", d.name()))
+    }
+
     /// Defines the function `d`, declared with [`Jit::declare_defined`].
     fn define(&mut self, d: &Decl) -> Result<(), String> {
         let (func, _) = self.defined[&intern(d.name())].clone();
@@ -1785,6 +1878,11 @@ impl Jit {
             .then(|| &*Box::leak(Box::new(std::sync::atomic::AtomicU32::new(0))));
         {
             let (ranges, versions) = ranges_of(&*self.env, name, params, body);
+            let virt = if self.mv_returns.is_some() {
+                crate::conv::mv::returned_ctors(body)
+            } else {
+                Default::default()
+            };
             let b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
             let mut t = Translator {
                 jit: self,
@@ -1800,6 +1898,8 @@ impl Jit {
                 versions,
                 hb: 0,
                 versioned: 0,
+                virt,
+                multi: HashMap::new(),
             };
             let r = t.function(body);
             let Translator { mut b, .. } = t;
@@ -2105,6 +2205,12 @@ struct Translator<'a, 'b> {
     /// The instructions versioning duplicated in the function so far (spec 015 FR46), at most
     /// [`MAX_VERSIONED`].
     versioned: usize,
+    /// spec 046 FR3: the constructors this function returns in registers (an internal entry's),
+    /// never allocated.
+    virt: std::collections::HashSet<VarId>,
+    /// spec 046 FR3: the values held in registers rather than as objects: those constructors, and
+    /// the results of calls of internal entries that are only taken apart; their tag and fields.
+    multi: HashMap<VarId, (ir::Value, Vec<ir::Value>)>,
 }
 
 /// spec 047 FR3, FR7: the ranges of the natural numbers of the function `name` (parameters
@@ -2712,6 +2818,27 @@ impl Translator<'_, '_> {
                         self.b.ins().jump(h, &[]);
                         return Ok(());
                     }
+                    // spec 046 FR3: a constructor this internal entry returns in registers.
+                    if let Expr::Ctor(i, ys) = e
+                        && self.virt.contains(x)
+                    {
+                        let leaves = self.jit.mv_returns.as_ref().map_or(0, |l| l.leaves);
+                        let mut vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
+                        while vals.len() < leaves {
+                            vals.push(self.b.ins().iconst(types::I64, 1));
+                        }
+                        let tag = self.b.ins().iconst(types::I64, i.cidx as i64);
+                        self.multi.insert(*x, (tag, vals));
+                        continue;
+                    }
+                    if let Expr::Fap(c, ys) = e
+                        && self.mv_call(b, k, *x, c, ys)?
+                    {
+                        if self.multi.contains_key(x) {
+                            continue;
+                        }
+                        return Ok(());
+                    }
                     if let Expr::Fap(c, ys) = e
                         && k + 1 == b.instrs.len()
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
@@ -2786,6 +2913,20 @@ impl Translator<'_, '_> {
                     self.b.ins().store(NOTRAP, v, o, (8 + 8 * i + off) as i32);
                 }
                 // spec 015 FR46: a small number has no reference count.
+                // spec 046 FR3: a value held in registers is exclusive: its `dec` releases its
+                // fields, its `del` has no object to free.
+                Instr::Dec { x, n, .. } if self.multi.contains_key(x) => {
+                    let leaves = self.multi[x].1.clone();
+                    for _ in 0..*n {
+                        for &l in &leaves {
+                            self.dec(l, true);
+                        }
+                    }
+                }
+                Instr::Del(x) if self.multi.contains_key(x) => {}
+                Instr::Inc { x, .. } if self.multi.contains_key(x) => {
+                    return Err(format!("inc of x_{x} held in registers"));
+                }
                 Instr::Inc { x, .. } if self.facts.small.contains_key(x) => {}
                 Instr::Inc { x, n, check, .. } => {
                     let o = self.get(*x);
@@ -2840,6 +2981,22 @@ impl Translator<'_, '_> {
         // jumps, returns or raises
         self.flush_heartbeats();
         match &b.term {
+            Terminal::Ret(a) if self.jit.mv_returns.is_some() => {
+                // spec 046 FR3: an internal entry returns its constructor's tag and fields.
+                let Arg::Var(x) = a else {
+                    return Err("an internal entry returning no constructor".into());
+                };
+                let (tag, leaves) = match self.multi.get(x).cloned() {
+                    Some(held) => held,
+                    // A constant's constructor ([`crate::conv::mv::constant_ctor`]): its object
+                    // taken apart, its fields shared with the caller and the object released.
+                    None => self.take_apart(*x),
+                };
+                self.flush_heartbeats();
+                let mut vals = vec![tag];
+                vals.extend(leaves);
+                self.b.ins().return_(&vals);
+            }
             Terminal::Ret(a) => {
                 let v = self.arg(a);
                 self.b.ins().return_(&[v]);
@@ -2856,9 +3013,9 @@ impl Translator<'_, '_> {
                 self.b.ins().jump(blk, &[]);
             }
             Terminal::Case { x, x_ty, alts, .. } => {
-                let v = self.get(*x);
+                let held = self.multi.get(x).map(|(t, _)| *t);
                 // What an alternative knows of the discriminant: its constructor (an object's).
-                let object = cl_ty(x_ty) == types::I64 && !x_ty.is_scalar();
+                let object = held.is_none() && cl_ty(x_ty) == types::I64 && !x_ty.is_scalar();
                 let facts_in: Vec<Facts> = alts
                     .iter()
                     .map(|a| {
@@ -2872,11 +3029,16 @@ impl Translator<'_, '_> {
                         f
                     })
                     .collect();
-                let tag = if object {
+                let tag = if let Some(t) = held {
+                    // spec 046 FR3: a value held in registers carries its tag
+                    t
+                } else if object {
+                    let v = self.get(*x);
                     self.obj_tag(v)
                 } else if cl_ty(x_ty) == types::I64 {
-                    v
+                    self.get(*x)
                 } else {
+                    let v = self.get(*x);
                     self.b.ins().uextend(types::I64, v)
                 };
                 // As Lean's C backend emits a case (`EmitC.emitCases`): two alternatives, the first
@@ -3608,6 +3770,111 @@ impl Translator<'_, '_> {
         self.b.ins().iconst(types::I64, h)
     }
 
+    /// spec 046 FR3: the object `x` of a constructor without scalar fields, which this internal
+    /// entry returns: its tag and its fields, each shared (`inc`), then `x` released, padded with
+    /// tagged scalars to the layout's leaves; read from its header (`m_tag`, `m_other`), or its
+    /// tag alone when `x` is a tagged scalar.
+    fn take_apart(&mut self, x: VarId) -> (ir::Value, Vec<ir::Value>) {
+        let leaves = self.jit.mv_returns.as_ref().map_or(0, |l| l.leaves);
+        let o = self.get(x);
+        let pad = self.b.ins().iconst(types::I64, 1);
+        let object = self.b.create_block();
+        let scalar = self.b.create_block();
+        let join = self.b.create_block();
+        let tag = self.b.append_block_param(join, types::I64);
+        let vals: Vec<ir::Value> = (0..leaves)
+            .map(|_| self.b.append_block_param(join, types::I64))
+            .collect();
+        let is_scalar = self.b.ins().band_imm_u(o, 1);
+        self.b.ins().brif(is_scalar, scalar, &[], object, &[]);
+        self.b.switch_to_block(scalar);
+        let t = self.b.ins().ushr_imm_u(o, 1);
+        let mut args: Vec<ir::BlockArg> = vec![t.into()];
+        args.extend((0..leaves).map(|_| ir::BlockArg::from(pad)));
+        self.b.ins().jump(join, &args);
+        self.b.switch_to_block(object);
+        let t8 = self.b.ins().load(types::I8, NOTRAP, o, 7);
+        let t = self.b.ins().uextend(types::I64, t8);
+        let n = self.b.ins().load(types::I8, NOTRAP, o, 6);
+        let mut args: Vec<ir::BlockArg> = vec![t.into()];
+        for i in 0..leaves {
+            let has = self
+                .b
+                .ins()
+                .icmp_imm_u(IntCC::UnsignedGreaterThan, n, i as i64);
+            let field = self.b.create_block();
+            let next = self.b.create_block();
+            let v = self.b.append_block_param(next, types::I64);
+            self.b.ins().brif(has, field, &[], next, &[pad.into()]);
+            self.b.switch_to_block(field);
+            let f = self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32);
+            self.inc(f, 1, true);
+            self.b.ins().jump(next, &[f.into()]);
+            self.b.switch_to_block(next);
+            args.push(v.into());
+        }
+        self.dec(o, false);
+        self.b.ins().jump(join, &args);
+        self.b.switch_to_block(join);
+        (tag, vals)
+    }
+
+    /// spec 046 FR3: `let x := f ys` (instruction `k` of `b`) for a function of the unit returning
+    /// a constructor in registers: a jump to its internal entry when this internal entry returns
+    /// the same layout and the call is in tail position; else a call of it binding `x` to the
+    /// registers when `x` is only taken apart ([`crate::conv::mv::taken_apart`]). Whether it
+    /// emitted either (`x` then held in registers, or the function's end).
+    fn mv_call(
+        &mut self,
+        b: &FnBody,
+        k: usize,
+        x: VarId,
+        f: &Name,
+        ys: &[Arg],
+    ) -> Result<bool, String> {
+        if ys.is_empty() || intern(f) == self.self_id && k + 1 == b.instrs.len() {
+            return Ok(false);
+        }
+        let Some((func, layout)) = self.jit.mv.get(&intern(f)).cloned() else {
+            return Ok(false);
+        };
+        let Some(decl) = self.jit.decl(f) else {
+            return Ok(false);
+        };
+        let same = self
+            .jit
+            .mv_returns
+            .as_ref()
+            .is_some_and(|l| l.leaves == layout.leaves);
+        let tail = k + 1 == b.instrs.len()
+            && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == x)
+            && same
+            && self.jit.stack_ctors.is_empty();
+        if !tail && !crate::conv::mv::taken_apart(b, k, x, same) {
+            return Ok(false);
+        }
+        let fr = self.func_ref(func);
+        let args: Vec<ir::Value> = decl
+            .params()
+            .iter()
+            .zip(ys)
+            .filter(|(p, _)| !matches!(p.ty, IrType::Void))
+            .map(|(_, a)| a)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|a| self.arg(a))
+            .collect();
+        self.flush_heartbeats();
+        if tail {
+            self.b.ins().return_call(fr, &args);
+            return Ok(true);
+        }
+        let c = self.b.ins().call(fr, &args);
+        let rs = self.b.inst_results(c).to_vec();
+        self.multi.insert(x, (rs[0], rs[1..].to_vec()));
+        Ok(true)
+    }
+
     /// spec 046 FR10: `let x := f ys; ret x`, the function's last instruction, as a jump to `f`
     /// (`return_call`), which reuses this function's frame, as C compilers do with Lean's C (a
     /// chain of such calls, mutual recursion through them included, runs in constant stack). Only
@@ -4211,6 +4478,7 @@ impl Translator<'_, '_> {
                 self.b.switch_to_block(join);
                 r
             }
+            Expr::Proj(i, x) if self.multi.contains_key(x) => self.multi[x].1[*i as usize],
             Expr::Proj(i, x) | Expr::UProj(i, x) => {
                 let o = self.get(*x);
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)
@@ -4325,6 +4593,7 @@ impl Translator<'_, '_> {
                 self.unbox_value(o, t)
             }
             Expr::Lit(v, _) => self.lit(v, t)?,
+            Expr::IsShared(x) if self.multi.contains_key(x) => self.b.ins().iconst(types::I8, 0),
             Expr::IsShared(x) => {
                 let o = self.get(*x);
                 let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);

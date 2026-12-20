@@ -840,6 +840,8 @@ fn compile_module_with(
         counter: None,
         hb_helper: None,
         tail_helpers: HashMap::new(),
+        mv: HashMap::new(),
+        mv_returns: None,
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
@@ -1102,20 +1104,38 @@ fn compile_module_with(
         None
     };
 
-    for mut pf in prepared {
-        if let Some(fp) = &flat_arr_plan {
+    if let Some(fp) = &flat_arr_plan {
+        for pf in &mut prepared {
             if let Some(rw) = fp.rewritten.get(pf.decl.name()) {
                 pf.decl = Arc::new(rw.clone());
             }
-            if let Some(fann) = fp.annotations.get(pf.decl.name()) {
-                jit.flat_ann = fann.clone();
-            }
+        }
+    }
+    // spec 046 FR3: in an executable, the functions returning a constructor in registers, from
+    // the bodies as they are compiled.
+    if executable {
+        let decls: Vec<&Decl> = prepared.iter().map(|pf| &*pf.decl).collect();
+        let constant = |f: &Name| {
+            clone_map
+                .get(f)
+                .cloned()
+                .or_else(|| env.decl(f))
+                .and_then(|d| crate::conv::mv::constant_ctor(&d))
+        };
+        let plans = crate::conv::mv::plans(&decls, &|d| jit.mv_eligible(d), &constant);
+        jit.declare_mv(plans)?;
+    }
+    for pf in prepared {
+        if let Some(fp) = &flat_arr_plan
+            && let Some(fann) = fp.annotations.get(pf.decl.name())
+        {
+            jit.flat_ann = fann.clone();
         }
         jit.alloc_charges = pf.alloc_charges;
         jit.stack_ctors = pf.stack_ctors;
         jit.stack_checks = pf.stack_checks;
         jit.rc_ann = pf.rc_ann;
-        let r = jit.define(&pf.decl);
+        let r = jit.define_planned(&pf.decl);
         jit.stack_ctors.clear();
         jit.stack_checks.clear();
         jit.alloc_charges.clear();
@@ -1537,6 +1557,8 @@ pub(super) fn define_with(
             versions: None,
             hb: 0,
             versioned: 0,
+            virt: Default::default(),
+            multi: HashMap::new(),
         };
         let r = body(&mut t, &params);
         let Translator { mut b, .. } = t;
@@ -1789,6 +1811,8 @@ fn init_fn(
             versions: None,
             hb: 0,
             versioned: 0,
+            virt: Default::default(),
+            multi: HashMap::new(),
         };
         let mut f = InitFn { t, builtin };
         let r = (|| -> Result<(), String> {
@@ -1971,6 +1995,8 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             versions: None,
             hb: 0,
             versioned: 0,
+            virt: Default::default(),
+            multi: HashMap::new(),
         };
         let mut f = InitFn { t, builtin };
         let flag_addr = f.t.data_addr(flag);
@@ -2043,6 +2069,8 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             versions: None,
             hb: 0,
             versioned: 0,
+            virt: Default::default(),
+            multi: HashMap::new(),
         };
         for (slot, v) in &lits {
             // As `emitLit` builds them.

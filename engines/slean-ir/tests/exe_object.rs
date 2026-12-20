@@ -121,6 +121,87 @@ fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 046 FR3: functions returning a constructor (an `Option`, an `Except` whose error is a
+/// constant; recursive, so never inlined) return its tag and fields in registers from internal
+/// entries, which their callers in the module call when they only take the result apart; `tick`,
+/// whose caller reuses its pair's cell, and `rot`, which reuses its argument's, keep their objects:
+/// the program prints what the reference build's (C files compiled by cc) prints, and the object
+/// defines the internal entries.
+#[test]
+fn results_returned_in_registers_run_as_the_c_built_ones() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-mv-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"mvpkg\"\ndefaultTargets = [\"tmv\"]\n\n[[lean_exe]]\nname = \"tmv\"\nroot = \"Main\"\n",
+    );
+    write(
+        "Main.lean",
+        "def next (x : Nat) : Nat → Option Nat\n  \
+           | 0 => none\n  \
+           | k + 1 => if x % (k + 2) == 0 then some (x / (k + 2)) else next x k\n\
+         def check (x : Nat) : Nat → Except String Nat\n  \
+           | 0 => .ok (x * 2 + 1)\n  \
+           | k + 1 => if x % 1000 == 999 then .error \"bad\" else check (x + 1) k\n\
+         @[noinline] def tick (k : Nat) : StateM (Nat × Nat) Nat := do\n  \
+           let (a, b) ← get\n  set (b, (a + b + k) % 1000003)\n  return a\n\
+         @[noinline] def rot (p : Nat × String × Nat) : String × Nat × Nat := (p.2.1, p.2.2, p.1)\n\
+         def run (n : Nat) : Nat × Nat × Nat × String := Id.run do\n  \
+           let mut acc := 0\n  let mut errs := 0\n  let mut st : Nat × Nat := (1, 1)\n  \
+           for i in [0:n] do\n    \
+             match next i 5 with\n    | some y => acc := acc + y % 1000\n    | none => acc := acc + 1\n    \
+             match check i 3 with\n    | .ok y => acc := acc + y % 997\n    | .error e => errs := errs + e.length\n    \
+             let (r, st') := (tick i).run st\n    st := st'\n    acc := acc + r % 13\n  \
+           let (s, b, c) := rot (n, toString errs, acc)\n  \
+           return (acc, errs, b + c + st.1 + st.2, s)\n\
+         def main (args : List String) : IO Unit := do\n  \
+           let n := (args.head? >>= String.toNat?).getD 5000\n  IO.println s!\"{run n}\"\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let object = dir.join("Main.o");
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &object,
+    )
+    .unwrap();
+    #[cfg(target_arch = "x86_64")]
+    for f in ["lp_mvpkg_next", "lp_mvpkg_check"] {
+        assert!(
+            names_symbol(&object, &format!("{f}$mv")),
+            "{f}'s internal entry returning in registers"
+        );
+    }
+    let exe = dir.join("tmv");
+    run(Command::new(sysroot.join("bin").join("leanc"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(&object)
+        .env("PATH", &path));
+    let reference = dir.join(".lake").join("build").join("bin").join("tmv");
+    for args in [&[][..], &["2999"][..], &["0"][..]] {
+        let want = outcome(&reference, args);
+        assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+        assert_eq!(outcome(&exe, args), want, "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 DEC-10: an `@[extern]` whose C function the program links (an `extern_lib`'s) is
 /// called from the IR objects as Lean's C backend calls it, the linker binding it: directly, and
 /// through the boxed wrapper its module defines (a partial application).
