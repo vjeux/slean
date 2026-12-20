@@ -771,23 +771,12 @@ pub fn mk_build_context(ws: Obj, cfg: Obj) -> Obj {
     Obj::new_ctor(0, [cfg, ws, lean_trace, jobs, Obj::boxed(0)], 0).finish()
 }
 
-/// `mkBuildContext' ws cfg jobs`: the build configuration (on macOS, its deployment target
-/// defaulting to `MACOSX_DEPLOYMENT_TARGET`, else `99.0`), the workspace, the Lean trace, the
-/// job queue, and an outputs map when `-o` was given (`BuildConfig.outputsFile?`, field 1;
-/// `macosxDeploymentTarget?` is field 3).
+/// `mkBuildContext' ws cfg jobs`: the build configuration, the workspace, the Lean trace, the job
+/// queue, and an outputs map when `-o` was given (`BuildConfig.outputsFile?`, field 1). Lean v4.33
+/// has no `BuildConfig.macosxDeploymentTarget?` field (added in v4.34; `BuildConfig` has 3 object
+/// fields: `toLogConfig`, `outputsFile?`, `leanOptOverrides`; spec 036 FR4).
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.mkBuildContext'", world, boxed)]
 pub fn mk_build_context_prime(ws: Obj, cfg: Obj, jobs: Obj) -> Obj {
-    let mut cfg = cfg;
-    if cfg!(target_os = "macos")
-        && LOption::<Obj>::cast_ref(ctor_field(&cfg, 3))
-            .get()
-            .is_none()
-    {
-        let v = std::env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "99.0".to_string());
-        cfg.make_mut()
-            .expect("a BuildConfig")
-            .set(3, LOption::some(LString::new(&v)).into_obj());
-    }
     let outputs_ref = if LOption::<Obj>::cast_ref(ctor_field(&cfg, 1))
         .get()
         .is_some()
@@ -1011,16 +1000,16 @@ pub fn workspace_run_build(
 }
 
 /// The default `BuildConfig` with `noBuild` set (`{noBuild := true}`): log to stderr at `info`
-/// (failing on errors, automatic ANSI), no outputs file, no option overrides, no deployment
-/// target, then the bytes `oldMode` false, `trustHash` true, `noBuild` true, `verbosity` normal
-/// and `showSuccess` false.
+/// (failing on errors, automatic ANSI), no outputs file, no option overrides, then the bytes
+/// `oldMode` false, `trustHash` true, `noBuild` true, `verbosity` normal and `showSuccess` false
+/// (Lean v4.33 `BuildConfig` has 3 object fields, spec 036 FR4).
 pub(crate) fn no_build_config() -> Obj {
     let log_cfg = Obj::new_ctor(0, [Obj::boxed(1)], 3)
         .u8(0, 3)
         .u8(1, 1)
         .u8(2, 0)
         .finish();
-    Obj::new_ctor(0, [log_cfg, Obj::boxed(0), Obj::boxed(1), Obj::boxed(0)], 5)
+    Obj::new_ctor(0, [log_cfg, Obj::boxed(0), Obj::boxed(1)], 5)
         .u8(0, 0)
         .u8(1, 1)
         .u8(2, 1)
@@ -1093,6 +1082,18 @@ mod tests {
             "a job finishing mid-period ends it"
         );
         finisher.join().unwrap();
+    }
+
+    /// spec 036 FR4: Lean v4.33's `BuildConfig` has 3 object fields (`toLogConfig`,
+    /// `outputsFile?`, `leanOptOverrides`) and no `macosxDeploymentTarget?` field (added in
+    /// v4.34); `no_build_config` must match that layout so macOS `mkBuildContext'` never reads
+    /// field 3 out of range.
+    #[test]
+    fn v433_build_config_has_three_object_fields() {
+        let cfg = super::no_build_config();
+        let c = cfg.ctor().expect("a BuildConfig");
+        assert_eq!(c.num_objs(), 3);
+        assert_eq!(c.u8(2), 1, "noBuild");
     }
 }
 

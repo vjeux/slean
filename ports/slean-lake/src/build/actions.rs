@@ -181,6 +181,13 @@ pub fn compile_static_lib(
 fn deployment_env(ver: &LOption<LString>) -> Vec<(&'static str, String)> {
     match ver.get() {
         Some(v) => vec![("MACOSX_DEPLOYMENT_TARGET", v.as_str().to_string())],
+        // spec 036 FR4: Lean v4.33 `Lake.Build.Actions.getMacOSXDeploymentEnv` sets
+        // `MACOSX_DEPLOYMENT_TARGET=99.0` on macOS when unset in the environment.
+        None if cfg!(target_os = "macos")
+            && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() =>
+        {
+            vec![("MACOSX_DEPLOYMENT_TARGET", "99.0".to_string())]
+        }
         None => vec![],
     }
 }
