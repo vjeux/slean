@@ -42,6 +42,21 @@ fn setup_files_loading_plugins_or_dynlibs_are_declined() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 043 FR8: a run that loads or saves a snapshot runs in a process of its own, never in a
+/// lake worker or the session server, which load no AOT library to relocate its closures against.
+#[test]
+fn snapshot_runs_are_declined() {
+    let dir = std::env::temp_dir();
+    for a in ["--incr-load=/s/A.snap", "--incr-save=/s/A.snap"] {
+        let argv = vec!["A.lean".to_string(), a.to_string()];
+        assert!(
+            declined(&argv, &dir).is_some_and(|w| w.contains("changes the process")),
+            "{a}"
+        );
+        assert!(worker_decline::served(&argv, &dir).is_err(), "{a}");
+    }
+}
+
 /// spec 044 FR23: the session server serves a language server's worker (`--worker`) and a run
 /// loading no native code, and declines a run loading plugins or dynamic libraries (on its command
 /// line or through its setup file), an option that changes the process otherwise and a setup file

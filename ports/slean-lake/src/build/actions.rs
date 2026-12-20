@@ -507,108 +507,105 @@ pub fn compile_lean_module(
                 Err(e) => return Err(log.error(&format!("writing the native imports: {e}"))),
             }
         };
-        let ran = crate::util::elog::with_log_error_pos(log, |log| {
-            let natives_env = natives_file.as_ref().map(|f| f.display().to_string());
-            let mut env = vec![("LEAN_PATH", search_path(&lean_path))];
-            if let Some(f) = &natives_env {
-                env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
-            }
-            // spec 031 FR105: the run records what it observes of the workspace, for the choice
-            // to share the module with the package's other checkouts (a record left by an earlier
-            // run removed first).
-            if let Some(root) = crate::build::path_free::observing() {
-                let _ = std::fs::remove_file(slean_rt::observe::result_file(
-                    std::path::Path::new(&root),
-                    std::path::Path::new(s(&lean_file).as_str()),
+        let ran =
+            crate::util::elog::with_log_error_pos(log, |log| {
+                let natives_env = natives_file.as_ref().map(|f| f.display().to_string());
+                let mut env = vec![("LEAN_PATH", search_path(&lean_path))];
+                if let Some(f) = &natives_env {
+                    env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
+                }
+                // spec 031 FR105: the run records what it observes of the workspace, for the choice
+                // to share the module with the package's other checkouts (a record left by an earlier
+                // run removed first).
+                if let Some(root) = crate::build::path_free::observing() {
+                    let _ = std::fs::remove_file(slean_rt::observe::result_file(
+                        std::path::Path::new(&root),
+                        std::path::Path::new(s(&lean_file).as_str()),
+                    ));
+                    env.push((slean_rt::observe::VAR, root));
+                }
+                let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
+                // spec 031 FR66: in a worker (logged as the command it stands for);
+                // as a new process otherwise, or when the worker leaves it (spec 043 FR8: a run that
+                // loads a snapshot, `worker_decline::PROCESS_WIDE`).
+                // spec 031 FR115: its process slot goes first to the module the longest chain of
+                // the build's modules waits on.
+                let priority = crate::build::lake_workers::schedule::priority(&module_key(
+                    lean_types::init::prelude::Name::cast_ref(
+                        setup.as_obj().ctor().expect("a ModuleSetup").field(0),
+                    ),
                 ));
-                env.push((slean_rt::observe::VAR, root));
-            }
-            let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
-            // spec 031 FR66: in a worker (logged as the command it stands for);
-            // as a new process otherwise, or when the worker leaves it.
-            // spec 043 FR8: a run that loads a snapshot takes its imports from it, not from a
-            // worker's (a worker's would be loaded again beside them).
-            let loads = args.iter().any(|a| a.starts_with("--incr-load="));
-            // spec 031 FR115: its process slot goes first to the module the longest chain of
-            // the build's modules waits on.
-            let priority = crate::build::lake_workers::schedule::priority(&module_key(
-                lean_types::init::prelude::Name::cast_ref(
-                    setup.as_obj().ctor().expect("a ModuleSetup").field(0),
-                ),
-            ));
-            let out = crate::build::lake_workers::schedule::with_priority(priority, || {
-                let worker = if loads {
-                    None
+                let out = crate::build::lake_workers::schedule::with_priority(priority, || {
+                    match worker_output(&s(&lean), &args, &env) {
+                        Some(out) => {
+                            log.push(
+                                crate::util::elog::TRACE,
+                                &crate::util::proc::cmd_log(&spawn_args),
+                            );
+                            Ok(out)
+                        }
+                        None => crate::util::proc::raw_proc_in(
+                            log,
+                            &spawn_args,
+                            false,
+                            &LOption::none(),
+                        ),
+                    }
+                })?;
+                use lean_types::init::system::io::OutputApi;
+                let out_log_pos = log.pos();
+                let stdout = out.stdout().as_str().to_string();
+                if !stdout.is_empty() {
+                    let mut txt = String::new();
+                    for ln in stdout.split('\n') {
+                        let msg = serial_message_of_line(ln);
+                        if let Some(msg) = msg {
+                            if !txt.is_empty() {
+                                log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+                            }
+                            let msg = with_file_name(
+                                msg,
+                                crate::util::file_path::mk_rel_path_string(rel_lean_file.clone()),
+                            );
+                            // `logSerialMessage`: silent messages are not logged.
+                            let silent = msg
+                                .as_obj()
+                                .ctor()
+                                .expect("a SerialMessage")
+                                .field(0)
+                                .ctor()
+                                .expect("a BaseMessage")
+                                .u8(2)
+                                != 0;
+                            if !silent {
+                                log.push_entry(crate::util::log::entry_of_serial_message(msg));
+                            }
+                        } else if !(txt.is_empty() && ln.is_empty()) {
+                            txt.push_str(ln);
+                            txt.push('\n');
+                        }
+                    }
+                    if !txt.is_empty() {
+                        log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
+                    }
+                }
+                let stderr = out.stderr().as_str().to_string();
+                if !stderr.is_empty() {
+                    log.push(
+                        crate::util::elog::INFO,
+                        &format!("stderr:\n{}", crate::util::elog::trim_ascii(&stderr)),
+                    );
+                }
+                let has_errors = log.has_error_from(out_log_pos);
+                let code = out.exit_code();
+                if code == 1 && has_errors {
+                    Err(Failed(log.pos()))
+                } else if code != 0 || has_errors {
+                    Err(log.error(&format!("Lean exited with code {code}")))
                 } else {
-                    worker_output(&s(&lean), &args, &env)
-                };
-                match worker {
-                    Some(out) => {
-                        log.push(
-                            crate::util::elog::TRACE,
-                            &crate::util::proc::cmd_log(&spawn_args),
-                        );
-                        Ok(out)
-                    }
-                    None => {
-                        crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())
-                    }
+                    Ok(Obj::boxed(0))
                 }
-            })?;
-            use lean_types::init::system::io::OutputApi;
-            let out_log_pos = log.pos();
-            let stdout = out.stdout().as_str().to_string();
-            if !stdout.is_empty() {
-                let mut txt = String::new();
-                for ln in stdout.split('\n') {
-                    let msg = serial_message_of_line(ln);
-                    if let Some(msg) = msg {
-                        if !txt.is_empty() {
-                            log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
-                        }
-                        let msg = with_file_name(
-                            msg,
-                            crate::util::file_path::mk_rel_path_string(rel_lean_file.clone()),
-                        );
-                        // `logSerialMessage`: silent messages are not logged.
-                        let silent = msg
-                            .as_obj()
-                            .ctor()
-                            .expect("a SerialMessage")
-                            .field(0)
-                            .ctor()
-                            .expect("a BaseMessage")
-                            .u8(2)
-                            != 0;
-                        if !silent {
-                            log.push_entry(crate::util::log::entry_of_serial_message(msg));
-                        }
-                    } else if !(txt.is_empty() && ln.is_empty()) {
-                        txt.push_str(ln);
-                        txt.push('\n');
-                    }
-                }
-                if !txt.is_empty() {
-                    log.push(crate::util::elog::INFO, &format!("stdout:\n{txt}"));
-                }
-            }
-            let stderr = out.stderr().as_str().to_string();
-            if !stderr.is_empty() {
-                log.push(
-                    crate::util::elog::INFO,
-                    &format!("stderr:\n{}", crate::util::elog::trim_ascii(&stderr)),
-                );
-            }
-            let has_errors = log.has_error_from(out_log_pos);
-            let code = out.exit_code();
-            if code == 1 && has_errors {
-                Err(Failed(log.pos()))
-            } else if code != 0 || has_errors {
-                Err(log.error(&format!("Lean exited with code {code}")))
-            } else {
-                Ok(Obj::boxed(0))
-            }
-        });
+            });
         if let Some(dir) = &incr
             && ran.is_ok()
             && natives_file.is_none()
