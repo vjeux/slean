@@ -520,10 +520,24 @@ impl ElabState {
                 // metavariable now (`checkAssignment`'s `mkAuxMVar` assigns `?inst := ?inst'` when
                 // a term created before a binder takes it): that one is registered, as Lean's
                 // `synthesizeInstMVarCore` reaches it through the assigned value.
+                // Closing a binder the literal was under abstracts it over the binder
+                // (`elimMVarDeps`: `?inst := ?n x`): `?n`, an instance of type `∀ x, OfNat α n`,
+                // is what is left, which Lean's `synthesizeInstMVarCore` assigns through
+                // `isDefEq (?n x) inst`.
                 ElabErrInfo::PendingInst { mvar, slot } => {
                     let now = inst(chk, mvar);
-                    matches!(chk.st.expr_view(now), ExprView::MVar(_))
-                        .then_some(ElabErrInfo::PendingInst { mvar: now, slot })
+                    if matches!(chk.st.expr_view(now), ExprView::MVar(_)) {
+                        return Some(ElabErrInfo::PendingInst { mvar: now, slot });
+                    }
+                    let mut head = now;
+                    while let ExprView::App(f, a) = chk.st.expr_view(head) {
+                        if !matches!(chk.st.expr_view(a), ExprView::FVar(_)) {
+                            return None;
+                        }
+                        head = f;
+                    }
+                    (head != now && matches!(chk.st.expr_view(head), ExprView::MVar(_)))
+                        .then_some(ElabErrInfo::PendingInst { mvar: head, slot })
                 }
                 ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ArgName { mvar, .. } => {
                     (inst(chk, mvar) == mvar).then_some(err)
