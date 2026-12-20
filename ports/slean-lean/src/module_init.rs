@@ -19790,6 +19790,7 @@ lean_obj::lean_module_init! {
             "Std.Http.Data.Request",
             "Std.Http.Data.Response",
             "Std.Http.Data.Chunk",
+            "Std.Http.Data.Body.Any",
             "Std.Sync.Channel",
             "Std.Sync.RecursiveMutex",
             "Std.Sync.SharedMutex",

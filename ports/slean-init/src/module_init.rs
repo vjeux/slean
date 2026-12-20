@@ -2740,6 +2740,7 @@ lean_obj::lean_module_init! {
             "Std.Http.Data.Request",
             "Std.Http.Data.Response",
             "Std.Http.Data.Chunk",
+            "Std.Http.Data.Body.Any",
             "Std.Http.Data.Body.Empty",
             "Std.Http.Protocol.H1.Parser",
             "Std.Http.Protocol.H1.Reader",
@@ -2805,6 +2806,7 @@ lean_obj::lean_module_init! {
             "Std.Http.Data.Request",
             "Std.Http.Data.Response",
             "Std.Http.Data.Chunk",
+            "Std.Http.Data.Body.Any",
             "Std.Http.Data.Body.Empty",
             "Std.Http.Protocol.H1.Parser",
             "Std.Http.Protocol.H1.Reader",
@@ -3195,6 +3197,40 @@ lean_obj::lean_module_init! {
             exported l_List_Cursor_tail___auto__1,
         ];
     }
+    "Std.Http.Data.Body.Any" {
+        imports [
+            "Init.System.Promise",
+            "Init.Data.Range.Basic",
+            "Std.Async.ContextAsync",
+            "Std.Async.TCP",
+            "Std.Async.Process",
+            "Std.Async.System",
+            "Std.Http.Data.Chunk",
+        ];
+    }
+    "Std.Http.Data.Headers.Name" {
+        imports [
+            "Init.Data.ToString.Basic",
+            "Init.Meta",
+            "Init.Data.ToString.Name",
+            "Init.Data.Char.Ordinal",
+            "Init.Data.Char.Package",
+            "Init.Data.String.Modify",
+            "Std.Http.Data.Version",
+        ];
+        runtime [
+            "Init.Data.ToString.Basic",
+            "Init.Data.ToString.Name",
+            "Init.Data.Char.Ordinal",
+            "Init.Data.Char.Package",
+            "Init.Data.String.Modify",
+            "Std.Http.Data.Version",
+        ];
+        meta_steps [
+            exported l_Std_Http_Header_Name_isValidHeaderValue___autoParam,
+            exported l_Std_Http_Header_Name_isLowerCase___autoParam,
+        ];
+    }
     "Std.Http.Data.Method" {
         imports [
             "Init.Data.ToString.Basic",
@@ -3241,6 +3277,7 @@ lean_obj::lean_module_init! {
             "Std.Async.TCP",
             "Std.Async.Process",
             "Std.Async.System",
+            "Std.Http.Data.Body.Any",
             "Std.Sync.Channel",
             "Std.Sync.RecursiveMutex",
             "Std.Sync.SharedMutex",
@@ -3265,6 +3302,7 @@ lean_obj::lean_module_init! {
             "Std.Async.TCP",
             "Std.Async.Process",
             "Std.Async.System",
+            "Std.Http.Data.Body.Any",
             "Std.Sync.Channel",
             "Std.Sync.RecursiveMutex",
             "Std.Sync.SharedMutex",
@@ -3291,6 +3329,7 @@ lean_obj::lean_module_init! {
             "Std.Async.TCP",
             "Std.Async.Process",
             "Std.Async.System",
+            "Std.Http.Data.Body.Any",
             "Std.Sync.Channel",
             "Std.Sync.RecursiveMutex",
             "Std.Sync.SharedMutex",
@@ -3327,6 +3366,7 @@ lean_obj::lean_module_init! {
             "Std.Async.TCP",
             "Std.Async.Process",
             "Std.Async.System",
+            "Std.Http.Data.Body.Any",
             "Std.Sync.Channel",
             "Std.Sync.RecursiveMutex",
             "Std.Sync.SharedMutex",
@@ -3346,6 +3386,7 @@ lean_obj::lean_module_init! {
             "Std.Async.TCP",
             "Std.Async.Process",
             "Std.Async.System",
+            "Std.Http.Data.Body.Any",
             "Std.Sync.Channel",
             "Std.Sync.RecursiveMutex",
             "Std.Sync.SharedMutex",
