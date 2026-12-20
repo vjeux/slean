@@ -973,6 +973,9 @@ fn is_def_eq_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
         (chk.st.expr_view(tf), chk.st.expr_view(sf))
         && c1 == c2
     {
+        if std::env::var_os("SLEAN_EXP_LVLOG").is_some() {
+            eprintln!("DEFEQAPP {}", chk.st.name_to_string(c1));
+        }
         let (l1, l2) = (chk.st.levels(l1).to_vec(), chk.st.levels(l2).to_vec());
         return check_point(chk, |chk| {
             Ok(is_def_eq_args(chk, tf, &ta, &sa)? && is_list_level_def_eq(chk, &l1, &l2)?)
@@ -1985,6 +1988,11 @@ fn try_heuristic<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
         return Ok(false);
     }
     let (tl, sl) = (chk.st.levels(tl).to_vec(), chk.st.levels(sl).to_vec());
+    if std::env::var_os("SLEAN_EXP_LVLOG").is_some() {
+        if let ExprView::Const(c, _) = chk.st.expr_view(tf) {
+            eprintln!("DEFEQDELTA {}", chk.st.name_to_string(c));
+        }
+    }
     let tracing = C::defeq_tracing(chk);
     if tracing {
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::DeltaEnter { t, s });

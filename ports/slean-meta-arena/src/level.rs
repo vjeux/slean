@@ -936,6 +936,11 @@ pub(crate) fn is_list_level_def_eq<C: ArenaCtx>(
     if us.len() != vs.len() {
         return Ok(false);
     }
+    if std::env::var_os("SLEAN_EXP_LVLOG").is_some() {
+        let a: Vec<String> = us.iter().map(|&l| chk.pp_level(l)).collect();
+        let b: Vec<String> = vs.iter().map(|&l| chk.pp_level(l)).collect();
+        eprintln!("LLIST [{}] =?= [{}]", a.join(", "), b.join(", "));
+    }
     for (&u, &v) in us.iter().zip(vs) {
         if !is_level_def_eq(chk, u, v)? {
             return Ok(false);
