@@ -402,11 +402,14 @@ pub fn app_line(buf: &[u8]) -> Option<(u64, u64, u64, usize)> {
 #[inline]
 pub fn fast_record(buf: &[u8], ar: &mut Arenas) -> Option<(FastRec, usize)> {
     // Names (one line in 26) read in a window of bytes, as applications are.
-    if let Some(w) = buf.first_chunk::<NAME_WIN>()
-        && w[3] == b'n'
-        && let Some(r) = name_window(w, ar)
+    if buf.get(3) == Some(&b'n')
+        && let Some((id, pre, comp, nl)) = name_line(buf)
     {
-        return Some(r);
+        let comp = match comp {
+            NameComp::Str(s) => Comp::Str(push_str(ar, s)),
+            NameComp::Num(n) => Comp::Num(n),
+        };
+        return Some((FastRec::Name { id, pre, comp }, nl));
     }
     let mut c = C {
         s: buf,
@@ -734,16 +737,27 @@ mod tests {
 /// digits each, with its newline, fits.
 const APP_WIN: usize = 96;
 
-/// Bytes [`name_window`] reads at once: a name line of two ids of up to 16 digits and a string
+/// Bytes [`name_line`] reads at once: a name line of two ids of up to 16 digits and a string
 /// of up to 25 bytes fits (with the eight bytes [`at`] reads at its end).
 const NAME_WIN: usize = 96;
 
-/// The name record at the start of `w`, `{"in":I,"str":{"pre":P,"str":"S"}}` or
-/// `{"in":I,"num":{"i":N,"pre":P}}` ending at a newline, read in a window as applications are:
-/// [`fast_record`]'s record and the position of the newline; `None` for anything else (a string
-/// with an escape, a longer one), which [`record`] then reads.
+/// A name record's last component as [`name_line`] reads it: a string (borrowed from the line)
+/// or a number.
+pub enum NameComp<'a> {
+    /// `"str"`
+    Str(&'a str),
+    /// `"num"`
+    Num(u64),
+}
+
+/// The name record at the start of `buf`, `{"in":I,"str":{"pre":P,"str":"S"}}` or
+/// `{"in":I,"num":{"i":N,"pre":P}}` ending at a newline, read in a window of bytes as
+/// applications are: `(I, P, its component, the position of the newline)`, a string borrowed
+/// from `buf`; `None` for anything else (a string with an escape, a longer one), which
+/// [`fast_record`] then reads.
 #[inline(always)]
-fn name_window(w: &[u8; NAME_WIN], ar: &mut Arenas) -> Option<(FastRec, usize)> {
+pub fn name_line(buf: &[u8]) -> Option<(u64, u64, NameComp<'_>, usize)> {
+    let w = buf.first_chunk::<NAME_WIN>()?;
     at(w, 0, lit(b"{\"in\":"))?;
     let mut i = 6;
     let id = window_num(w, &mut i)?;
@@ -754,20 +768,15 @@ fn name_window(w: &[u8; NAME_WIN], ar: &mut Arenas) -> Option<(FastRec, usize)> 
         at(w, i, lit(b",\"str\":\""))?;
         i += 8;
         // The string up to its closing quote, without escapes or control characters.
-        let rest = &w[i..];
-        let q = memchr::memchr2(b'"', b'\\', rest)?;
-        if rest[q] != b'"' {
-            return None;
-        }
-        let body = &rest[..q];
-        if body.iter().any(|&c| c < 0x20) {
-            return None;
-        }
-        let s = std::str::from_utf8(body).ok()?;
+        let q = plain_end(w, i)?;
+        let body = &w[i..i + q];
+        let s = match crate::text::ascii(body) {
+            Some(s) => s,
+            None => std::str::from_utf8(body).ok()?,
+        };
         i += q + 1;
         at(w, i, lit(b"}}\n"))?;
-        let comp = Comp::Str(push_str(ar, s));
-        return Some((FastRec::Name { id, pre, comp }, i + 2));
+        return Some((id, pre, NameComp::Str(s), i + 2));
     }
     at(w, i, lit(b",\"num\":{"))?;
     at(w, i + 8, lit(b"\"i\":"))?;
@@ -777,14 +786,34 @@ fn name_window(w: &[u8; NAME_WIN], ar: &mut Arenas) -> Option<(FastRec, usize)> 
     i += 7;
     let pre = window_num(w, &mut i)?;
     at(w, i, lit(b"}}\n"))?;
-    Some((
-        FastRec::Name {
-            id,
-            pre,
-            comp: Comp::Num(n),
-        },
-        i + 2,
-    ))
+    Some((id, pre, NameComp::Num(n), i + 2))
+}
+
+/// The length of the string at `w[i..]` up to its closing quote, when no escape or control
+/// character comes before it and it ends at least 8 bytes before the window's end; `None`
+/// otherwise. A word at a time: the first quote, backslash or byte below 0x20 of a word is found
+/// exactly by a borrow-free per-byte test (a borrow only reaches bytes after the first match).
+#[inline(always)]
+fn plain_end<const N: usize>(w: &[u8; N], i: usize) -> Option<usize> {
+    const ONES: u64 = 0x0101_0101_0101_0101;
+    const HIGH: u64 = 0x8080_8080_8080_8080;
+    let mut k = i;
+    while k + 16 <= N {
+        let x = u64::from_le_bytes(*w[k..].first_chunk::<8>()?);
+        let zero = |v: u64| v.wrapping_sub(ONES) & !v & HIGH;
+        let quote = zero(x ^ (ONES * u64::from(b'"')));
+        // A backslash, or a byte below 0x20 (an ASCII byte less 0x20 borrows).
+        let bad = zero(x ^ (ONES * u64::from(b'\\'))) | (x.wrapping_sub(ONES * 0x20) & !x & HIGH);
+        if quote | bad != 0 {
+            let q = quote.trailing_zeros();
+            if bad.trailing_zeros() < q {
+                return None;
+            }
+            return Some(k - i + (q / 8) as usize);
+        }
+        k += 8;
+    }
+    None
 }
 
 /// [`app_line`] on a window of [`APP_WIN`] bytes.
@@ -1025,7 +1054,7 @@ mod window_tests {
 }
 
 #[cfg(test)]
-mod name_window_tests {
+mod name_line_tests {
     use super::*;
 
     /// spec 014 FR11: a name line read in a window of bytes gives the record the general fast
@@ -1036,7 +1065,24 @@ mod name_window_tests {
     fn name_lines_read_in_a_window_agree() {
         let mut lines = Vec::new();
         for id in [1u64, 10, 4_273_914, 12_345_678, 123_456_789_012] {
-            for s in ["x", "Nat", "αβ", "_hyg", "a_very_long_component_name_x", ""] {
+            for s in [
+                "x",
+                "Nat",
+                "αβ",
+                "_hyg",
+                "a_very_long_component_name_x",
+                "",
+                "abcdefg",
+                "abcdefgh",
+                "abcdefghi",
+                "abcdefghijklmnop",
+                "abcdefghijklmnopqrstuvw",
+                "a\u{1}b",
+                "abcdefghij\u{1f}",
+                "~\u{7f}é",
+                r#"a\"b"#,
+                r#"abcdefgh\\"#,
+            ] {
                 lines.push(format!(
                     r#"{{"in":{id},"str":{{"pre":{},"str":"{s}"}}}}"#,
                     id / 2
@@ -1063,7 +1109,13 @@ mod name_window_tests {
             let mut padded = b.clone();
             padded.resize(b.len() + NAME_WIN, b' ');
             let (mut a1, mut a2) = (Arenas::default(), Arenas::default());
-            let window = name_window(padded.first_chunk().expect("window"), &mut a1);
+            let window = name_line(&padded).map(|(id, pre, comp, nl)| {
+                let comp = match comp {
+                    NameComp::Str(s) => Comp::Str(push_str(&mut a1, s)),
+                    NameComp::Num(n) => Comp::Num(n),
+                };
+                (FastRec::Name { id, pre, comp }, nl)
+            });
             let mut c = C {
                 s: &b,
                 i: 0,
