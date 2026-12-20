@@ -20,6 +20,7 @@ use cranelift_codegen::ir::{
     self, AbiParam, InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, UserFuncName,
     condcodes::IntCC, types,
 };
+use cranelift_codegen::isa::CallConv;
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
 use cranelift_jit::{JITBuilder, JITModule};
@@ -899,6 +900,9 @@ pub struct Jit {
     /// spec 015 FR2: an object's helper charging several heartbeats ([`Jit::heartbeats_helper`]),
     /// once a function needs it, and whether defined yet.
     hb_helper: Option<(FuncId, bool)>,
+    /// spec 046 FR10: the unit's helpers applying a closure in tail position, by argument count:
+    /// declared where a function first needs one, and whether defined yet.
+    tail_helpers: HashMap<usize, (FuncId, bool)>,
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame.
     stack_ctors: std::collections::HashSet<VarId>,
     /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
@@ -1262,6 +1266,7 @@ impl Jit {
             counts_runs: quick,
             counter: None,
             hb_helper: None,
+            tail_helpers: HashMap::new(),
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
@@ -1335,7 +1340,27 @@ impl Jit {
             s.params.extend(ps.iter().map(|p| abi_param(&p.ty)));
         }
         s.returns.push(abi_param(d.result_type()));
+        if !extern_c && self.tail_compatible(&s) {
+            s.call_conv = CallConv::Tail;
+        }
         s
+    }
+
+    /// spec 046 FR10: whether a compiled Lean function of signature `s` takes Cranelift's `tail`
+    /// calling convention, the one whose calls in tail position are jumps (`return_call`): on
+    /// x86-64 with the System V convention, when every argument of `s` is passed in a register (at
+    /// most six integers and eight floats) and it returns one value. There `tail` passes the
+    /// arguments, returns the value and preserves the registers exactly as System V does, so that
+    /// C and Rust code, closures and the interpreter call these functions as before
+    /// (`tail_conv_is_system_v_for_register_arguments` holds it).
+    fn tail_compatible(&self, s: &ir::Signature) -> bool {
+        let isa = self.m_ref().isa();
+        if isa.name() != "x64" || isa.default_call_conv() != CallConv::SystemV {
+            return false;
+        }
+        let ints = s.params.iter().filter(|p| p.value_type.is_int()).count();
+        let floats = s.params.iter().filter(|p| p.value_type.is_float()).count();
+        ints + floats == s.params.len() && ints <= 6 && floats <= 8 && s.returns.len() == 1
     }
 
     /// The C symbol of a function: its `@[export]` name, else its symbol stem (the name the
@@ -1545,6 +1570,7 @@ impl Jit {
         };
         self.declare_defined(&d, Linkage::Local)?;
         self.define(&d)?;
+        self.define_tail_helpers()?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
         };
@@ -1628,6 +1654,7 @@ impl Jit {
             self.stack_ctors.clear();
             r?;
         }
+        self.define_tail_helpers()?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
         };
@@ -1683,6 +1710,53 @@ impl Jit {
         })?;
         self.hb_helper = Some((id, true));
         Ok(self.funcs.get("lean_add_heartbeats").copied())
+    }
+
+    /// spec 046 FR10: the unit's helper applying a closure in tail position to `n` arguments
+    /// ([`Translator::tail_apply_body`]), in the `tail` convention: one per unit, so that a tail
+    /// call of a closure is a jump to it rather than its dispatch inlined at each site.
+    fn tail_apply_helper(&mut self, n: usize) -> Result<FuncId, String> {
+        if let Some((id, _)) = self.tail_helpers.get(&n) {
+            return Ok(*id);
+        }
+        let sig = self.tail_apply_signature(n);
+        let sym = format!("_slean_tail_apply_{n}");
+        let id = self
+            .m()
+            .declare_function(&sym, Linkage::Local, &sig)
+            .map_err(|e| format!("{sym}: {e}"))?;
+        self.tail_helpers.insert(n, (id, false));
+        Ok(id)
+    }
+
+    fn tail_apply_signature(&self, n: usize) -> ir::Signature {
+        let mut sig = self.m_ref().make_signature();
+        sig.call_conv = CallConv::Tail;
+        sig.params = vec![AbiParam::new(types::I64); 1 + n];
+        sig.returns = vec![AbiParam::new(types::I64)];
+        sig
+    }
+
+    /// spec 046 FR10: defines the helpers the unit's functions declared and that are not defined
+    /// yet ([`Jit::tail_apply_helper`]), before the unit is finished.
+    pub(super) fn define_tail_helpers(&mut self) -> Result<(), String> {
+        let mut todo: Vec<(usize, FuncId)> = self
+            .tail_helpers
+            .iter()
+            .filter(|(_, (_, defined))| !defined)
+            .map(|(n, (id, _))| (*n, *id))
+            .collect();
+        todo.sort();
+        for (n, id) in todo {
+            let sig = self.tail_apply_signature(n);
+            let name = Name::from_dotted(&format!("_slean_tail_apply_{n}"));
+            aot::define_with(self, id, sig, &name, |t, params| {
+                t.tail_apply_body(n, params);
+                Ok(())
+            })?;
+            self.tail_helpers.insert(n, (id, true));
+        }
+        Ok(())
     }
 
     /// Defines the function `d`, declared with [`Jit::declare_defined`].
@@ -2638,6 +2712,20 @@ impl Translator<'_, '_> {
                         self.b.ins().jump(h, &[]);
                         return Ok(());
                     }
+                    if let Expr::Fap(c, ys) = e
+                        && k + 1 == b.instrs.len()
+                        && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
+                        && self.tail_call(c, ys)?
+                    {
+                        return Ok(());
+                    }
+                    if let Expr::Ap(f, ys) = e
+                        && k + 1 == b.instrs.len()
+                        && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
+                        && self.tail_apply(*f, ys)?
+                    {
+                        return Ok(());
+                    }
                     if self.jit.alloc_charges.contains(x) {
                         self.hb += 1;
                     }
@@ -3518,6 +3606,156 @@ impl Translator<'_, '_> {
             Backend::Aot(_) => unreachable!("interpreter trampolines are not in object files"),
         };
         self.b.ins().iconst(types::I64, h)
+    }
+
+    /// spec 046 FR10: `let x := f ys; ret x`, the function's last instruction, as a jump to `f`
+    /// (`return_call`), which reuses this function's frame, as C compilers do with Lean's C (a
+    /// chain of such calls, mutual recursion through them included, runs in constant stack). Only
+    /// from a function of the `tail` calling convention ([`Jit::tail_compatible`]) to another of
+    /// the same result type, called directly; not from a function holding stack constructors
+    /// (their objects live in this frame), nor where heartbeats are charged after the call.
+    /// Whether it emitted the jump.
+    fn tail_call(&mut self, f: &Name, ys: &[Arg]) -> Result<bool, String> {
+        // (a call without arguments reads a constant)
+        if ys.is_empty()
+            || self.b.func.signature.call_conv != CallConv::Tail
+            || !self.jit.stack_ctors.is_empty()
+        {
+            return Ok(false);
+        }
+        let Callee::Direct {
+            func,
+            decl,
+            extern_c: false,
+        } = self.callee(f)?
+        else {
+            return Ok(false);
+        };
+        let sig = self.jit.signature(&decl, false);
+        if sig.call_conv != CallConv::Tail || sig.returns != self.b.func.signature.returns {
+            return Ok(false);
+        }
+        let (before, after) =
+            if self.jit.charges_interpreter_boxing() && self.jit.reference_native(&decl) {
+                aot::boxing_heartbeats(&decl)
+            } else {
+                (0, 0)
+            };
+        if after != 0 {
+            return Ok(false);
+        }
+        let passed: Vec<&Arg> = decl
+            .params()
+            .iter()
+            .zip(ys)
+            .filter(|(p, _)| !matches!(p.ty, IrType::Void))
+            .map(|(_, a)| a)
+            .collect();
+        // (arguments passed in an array on this frame's stack would not outlive the jump)
+        if takes_array(decl.name(), passed.len()) {
+            return Ok(false);
+        }
+        let fr = self.func_ref(func);
+        let args: Vec<ir::Value> = passed.into_iter().map(|a| self.arg(a)).collect();
+        self.charge_heartbeats(before)?;
+        self.flush_heartbeats();
+        self.b.ins().return_call(fr, &args);
+        Ok(true)
+    }
+
+    /// spec 046 FR10: `let x := f ys; ret x` for a closure `f`, the function's last instruction,
+    /// as a jump to the closure's code when the call saturates it (`lean_apply_<n>`'s first case,
+    /// done here): its fixed arguments and `ys` passed in registers (at most six in all, which the
+    /// `tail` convention passes as System V does, whatever compiled the closure's code), the
+    /// closure freed when this was its last reference, else its fixed arguments shared and its
+    /// count decremented, as `lean_apply_<n>` does. Any other closure, or a boxed scalar (an erased
+    /// function), goes to `lean_apply_<n>`. Only from a function of the `tail` convention
+    /// returning an object, without stack constructors. Whether it emitted the call.
+    fn tail_apply(&mut self, x: VarId, ys: &[Arg]) -> Result<bool, String> {
+        let n = ys.len();
+        if self.b.func.signature.call_conv != CallConv::Tail
+            || !self.jit.stack_ctors.is_empty()
+            || !(1..=6).contains(&n)
+            || self.b.func.signature.returns != [AbiParam::new(types::I64)]
+        {
+            return Ok(false);
+        }
+        // spec 015 FR2: the closure's code may read the heartbeats
+        self.flush_heartbeats();
+        let mut args = vec![self.get(x)];
+        args.extend(ys.iter().map(|a| self.arg(a)));
+        let helper = self.jit.tail_apply_helper(n)?;
+        let fr = self.func_ref(helper);
+        self.b.ins().return_call(fr, &args);
+        Ok(true)
+    }
+
+    /// spec 046 FR10: the body of the unit's helper applying a closure in tail position to `n`
+    /// arguments (`params`: the closure, then them): a jump to the closure's code when the call
+    /// saturates it and its code takes at most six arguments (its fixed arguments loaded, the
+    /// closure freed when this was its last reference, else its fixed arguments shared and its
+    /// count decremented, as `lean_apply_<n>` does); otherwise `lean_apply_<n>`.
+    fn tail_apply_body(&mut self, n: usize, params: &[ir::Value]) {
+        let f = params[0];
+        let vals = &params[1..];
+        let slow = self.b.create_block();
+        let object = self.b.create_block();
+        let scalar = self.b.ins().band_imm_u(f, 1);
+        self.b.ins().brif(scalar, slow, &[], object, &[]);
+        self.b.switch_to_block(object);
+        let arity = self.b.ins().uload16(types::I32, NOTRAP, f, 16);
+        let fixed = self.b.ins().uload16(types::I32, NOTRAP, f, 18);
+        let needed = self.b.ins().iadd_imm_s(fixed, n as i64);
+        let saturated = self.b.ins().icmp(IntCC::Equal, arity, needed);
+        let dispatch = self.b.create_block();
+        self.b.ins().brif(saturated, dispatch, &[], slow, &[]);
+        self.b.switch_to_block(dispatch);
+        let fun = self.b.ins().load(types::I64, NOTRAP, f, 8);
+        let rc = self.b.ins().load(types::I32, NOTRAP, f, 0);
+        let last = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
+        let cases: Vec<ir::Block> = (0..=6 - n).map(|_| self.b.create_block()).collect();
+        let mut sw = Switch::new();
+        for (j, blk) in cases.iter().enumerate() {
+            sw.set_entry(j as u128, *blk);
+        }
+        sw.emit(&mut self.b, fixed, slow);
+        for (j, blk) in cases.into_iter().enumerate() {
+            self.b.switch_to_block(blk);
+            let mut args: Vec<ir::Value> = (0..j)
+                .map(|i| {
+                    self.b
+                        .ins()
+                        .load(types::I64, NOTRAP, f, (24 + 8 * i) as i32)
+                })
+                .collect();
+            let free = self.b.create_block();
+            let share = self.b.create_block();
+            let jump = self.b.create_block();
+            self.b.ins().brif(last, free, &[], share, &[]);
+            self.b.switch_to_block(free);
+            self.c_call("lean_free_object", &[types::I64], types::INVALID, &[f]);
+            self.b.ins().jump(jump, &[]);
+            self.b.switch_to_block(share);
+            for a in args.clone() {
+                self.inc(a, 1, true);
+            }
+            self.dec(f, false);
+            self.b.ins().jump(jump, &[]);
+            self.b.switch_to_block(jump);
+            args.extend(vals);
+            let mut sig = self.jit.m_ref().make_signature();
+            sig.call_conv = CallConv::Tail;
+            sig.params = vec![AbiParam::new(types::I64); args.len()];
+            sig.returns = vec![AbiParam::new(types::I64)];
+            let sig = self.b.import_signature(sig);
+            self.b.ins().return_call_indirect(sig, fun, &args);
+        }
+        self.b.switch_to_block(slow);
+        let tys = vec![types::I64; params.len()];
+        let r = self
+            .c_call(&format!("lean_apply_{n}"), &tys, types::I64, params)
+            .unwrap();
+        self.b.ins().return_(&[r]);
     }
 
     fn full_app(&mut self, f: &Name, ys: &[Arg], t: &IrType) -> Result<ir::Value, String> {
@@ -4599,6 +4837,121 @@ fn far_references(func: &mut ir::Function) {
         if let ir::GlobalValueData::Symbol { colocated, .. } = gv {
             *colocated = false;
         }
+    }
+}
+
+/// spec 046 FR10: on x86-64 System V hosts, Cranelift's `tail` calling convention passes register
+/// arguments, returns one value and preserves registers exactly as System V does, which
+/// [`Jit::tail_compatible`] relies on (C and Rust code call `tail` functions through C function
+/// pointers, and `tail` functions jump to C functions).
+#[cfg(all(test, target_arch = "x86_64", unix))]
+mod tail_conv_tests {
+    use cranelift_codegen::ir::{self, AbiParam, InstBuilder, UserFuncName, types};
+    use cranelift_codegen::isa::CallConv;
+    use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+    use cranelift_jit::{JITBuilder, JITModule};
+    use cranelift_module::{Linkage, Module, default_libcall_names};
+
+    extern "C" fn weigh(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64) -> i64 {
+        a + 10 * b + 100 * c + 1000 * d + 10000 * e + 100000 * f
+    }
+
+    /// A `tail` function of six integers returning `weigh` of them reversed by a jump
+    /// (`return_call_indirect` to the C function), and a `tail` function of two floats; both
+    /// called through C function pointers, the integer one in a loop whose running values live
+    /// across the calls (in registers System V callees preserve).
+    #[test]
+    fn tail_conv_is_system_v_for_register_arguments() {
+        let isa = super::host_isa(false).unwrap();
+        assert_eq!(isa.default_call_conv(), CallConv::SystemV);
+        let target = isa.frontend_config();
+        let mut module = JITModule::new(JITBuilder::with_isa(isa, default_libcall_names()));
+        let mut ctx = module.make_context();
+        let mut fctx = FunctionBuilderContext::new();
+        let mut sig = module.make_signature();
+        sig.call_conv = CallConv::Tail;
+        sig.params = vec![AbiParam::new(types::I64); 6];
+        sig.returns = vec![AbiParam::new(types::I64)];
+        let jump = module
+            .declare_function("tail_jump", Linkage::Local, &sig)
+            .unwrap();
+        ctx.func.signature = sig.clone();
+        ctx.func.name = UserFuncName::user(0, jump.as_u32());
+        {
+            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+            let entry = b.create_block();
+            b.append_block_params_for_function_params(entry);
+            b.switch_to_block(entry);
+            let ps = b.block_params(entry).to_vec();
+            let mut c_sig = ir::Signature::new(CallConv::Tail);
+            c_sig.params = vec![AbiParam::new(types::I64); 6];
+            c_sig.returns = vec![AbiParam::new(types::I64)];
+            let c_sig = b.import_signature(c_sig);
+            let callee = b.ins().iconst(types::I64, weigh as usize as i64);
+            let rev: Vec<ir::Value> = ps.iter().rev().copied().collect();
+            b.ins().return_call_indirect(c_sig, callee, &rev);
+            b.seal_all_blocks();
+            b.finalize(target);
+        }
+        module.define_function(jump, &mut ctx).unwrap();
+        module.clear_context(&mut ctx);
+        let mut fsig = module.make_signature();
+        fsig.call_conv = CallConv::Tail;
+        fsig.params = vec![AbiParam::new(types::F64); 2];
+        fsig.returns = vec![AbiParam::new(types::F64)];
+        let fl = module
+            .declare_function("tail_float", Linkage::Local, &fsig)
+            .unwrap();
+        ctx.func.signature = fsig;
+        ctx.func.name = UserFuncName::user(0, fl.as_u32());
+        {
+            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+            let entry = b.create_block();
+            b.append_block_params_for_function_params(entry);
+            b.switch_to_block(entry);
+            let ps = b.block_params(entry).to_vec();
+            let three = b.ins().f64const(3.0);
+            let y3 = b.ins().fmul(ps[1], three);
+            let r = b.ins().fsub(ps[0], y3);
+            b.ins().return_(&[r]);
+            b.seal_all_blocks();
+            b.finalize(target);
+        }
+        module.define_function(fl, &mut ctx).unwrap();
+        module.finalize_definitions().unwrap();
+        // SAFETY: both functions were just defined with these signatures, which System V passes as
+        // `tail` does (the claim under test).
+        let (jump, fl) = unsafe {
+            (
+                std::mem::transmute::<*const u8, extern "C" fn(i64, i64, i64, i64, i64, i64) -> i64>(
+                    module.get_finalized_function(jump),
+                ),
+                std::mem::transmute::<*const u8, extern "C" fn(f64, f64) -> f64>(
+                    module.get_finalized_function(fl),
+                ),
+            )
+        };
+        let mut acc = 0i64;
+        let mut live = [0i64; 6];
+        for i in 0..1000i64 {
+            let r = jump(i, i + 1, i + 2, i + 3, i + 4, i + 5);
+            assert_eq!(r, weigh(i + 5, i + 4, i + 3, i + 2, i + 1, i));
+            for (k, l) in live.iter_mut().enumerate() {
+                *l = l.wrapping_mul(31).wrapping_add(r ^ k as i64);
+            }
+            acc = acc.wrapping_add(r);
+        }
+        let mut want_acc = 0i64;
+        let mut want = [0i64; 6];
+        for i in 0..1000i64 {
+            let r = weigh(i + 5, i + 4, i + 3, i + 2, i + 1, i);
+            for (k, l) in want.iter_mut().enumerate() {
+                *l = l.wrapping_mul(31).wrapping_add(r ^ k as i64);
+            }
+            want_acc = want_acc.wrapping_add(r);
+        }
+        assert_eq!((acc, live), (want_acc, want));
+        assert_eq!(fl(10.0, 2.5), 2.5);
     }
 }
 

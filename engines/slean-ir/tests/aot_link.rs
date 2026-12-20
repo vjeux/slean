@@ -277,3 +277,131 @@ fn a_librarys_straight_line_run_charges_its_heartbeats_at_once() {
     assert_eq!(after - before, 150);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 046 FR10: a call in tail position is a jump, as Lean's C is under a C compiler: `ping` and
+/// `pong` (owned parameters: their IR calls each other in tail position, `let r := f s; ret r`)
+/// call each other a million times on a thread of 512 KiB of stack, which a frame per call would
+/// overflow.
+#[test]
+fn mutual_tail_calls_run_in_constant_stack() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
+    let dir = std::env::temp_dir().join(format!("slean-ir-aot-tail-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Tail.lean"),
+        "structure Tail.S where\n  n : Nat\n  acc : Nat\n\n\
+         mutual\n\
+         partial def Tail.ping (s : Tail.S) : Nat :=\n  \
+         if s.n == 0 then s.acc else Tail.pong { s with n := s.n - 1, acc := s.acc + 1 }\n\
+         partial def Tail.pong (s : Tail.S) : Nat :=\n  \
+         if s.n == 0 then s.acc else Tail.ping { s with n := s.n - 1, acc := s.acc + 2 }\n\
+         end\n\n\
+         @[export slean_test_tail_run] def Tail.run (n : Nat) : Nat := Tail.ping { n, acc := 0 }\n",
+    )
+    .unwrap();
+    run(Command::new(sysroot.join("bin").join("lean"))
+        .arg("-o")
+        .arg(dir.join("Tail.olean"))
+        .arg("Tail.lean")
+        .current_dir(&dir)
+        .env("LEAN_PATH", &dir));
+    let olean = dir.join("Tail.olean").to_string_lossy().into_owned();
+    let lib = dir.join("tail.so");
+    run(Command::new(&slean_ir)
+        .arg("aot")
+        .arg("--lean-path")
+        .arg(&dir)
+        .args(["--jobs", "1", "--out"])
+        .arg(dir.join("o"))
+        .arg("--lib")
+        .arg(&lib)
+        .args(["--file", &olean])
+        .env("LEAN_SYSROOT", &sysroot));
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_library(&lib).expect("load the library");
+    let run = slean_ir::abi::lookup_symbol("slean_test_tail_run") as usize;
+    assert_ne!(run, 0, "the exported function");
+    let n = 1_000_000usize;
+    let r = std::thread::Builder::new()
+        .stack_size(512 << 10)
+        .spawn(move || {
+            // SAFETY: `Tail.run` takes a `Nat` (owned) and returns one; small ones are boxed
+            // scalars.
+            unsafe {
+                type Run = extern "C" fn(slean_ir::abi::Obj) -> slean_ir::abi::Obj;
+                let run: Run = std::mem::transmute(run);
+                slean_ir::abi::lean_unbox(run(slean_ir::abi::lean_box(n)))
+            }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    // `ping` adds 1 and `pong` 2, alternately, n times
+    assert_eq!(r, n / 2 * 3);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 046 FR10: a call of a closure in tail position that saturates it is a jump to its code:
+/// `cps` builds a chain of a million continuations, each calling the next in tail position
+/// (`let r := app k t; ret r`, owned parameters), run on a thread of 512 KiB of stack, which a
+/// frame per call would overflow.
+#[test]
+fn closure_tail_calls_run_in_constant_stack() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
+    let dir = std::env::temp_dir().join(format!("slean-ir-aot-cps-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Cps.lean"),
+        "structure Cps.S where\n  n : Nat\n  acc : Nat\n\n\
+         partial def Cps.go (s : Cps.S) (k : Cps.S → Nat) : Nat :=\n  \
+         if s.n == 0 then k s\n  \
+         else Cps.go { s with n := s.n - 1 } (fun t => k { t with acc := t.acc + 2 })\n\n\
+         @[export slean_test_cps_run] def Cps.run (n : Nat) : Nat :=\n  \
+         Cps.go { n, acc := 0 } (fun t => t.acc)\n",
+    )
+    .unwrap();
+    run(Command::new(sysroot.join("bin").join("lean"))
+        .arg("-o")
+        .arg(dir.join("Cps.olean"))
+        .arg("Cps.lean")
+        .current_dir(&dir)
+        .env("LEAN_PATH", &dir));
+    let olean = dir.join("Cps.olean").to_string_lossy().into_owned();
+    let lib = dir.join("cps.so");
+    run(Command::new(&slean_ir)
+        .arg("aot")
+        .arg("--lean-path")
+        .arg(&dir)
+        .args(["--jobs", "1", "--out"])
+        .arg(dir.join("o"))
+        .arg("--lib")
+        .arg(&lib)
+        .args(["--file", &olean])
+        .env("LEAN_SYSROOT", &sysroot));
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_library(&lib).expect("load the library");
+    let run_fn = slean_ir::abi::lookup_symbol("slean_test_cps_run") as usize;
+    assert_ne!(run_fn, 0, "the exported function");
+    let n = 1_000_000usize;
+    let r = std::thread::Builder::new()
+        .stack_size(512 << 10)
+        .spawn(move || {
+            // SAFETY: `Cps.run` takes a `Nat` (owned) and returns one; small ones are boxed
+            // scalars.
+            unsafe {
+                type Run = extern "C" fn(slean_ir::abi::Obj) -> slean_ir::abi::Obj;
+                let run: Run = std::mem::transmute(run_fn);
+                slean_ir::abi::lean_unbox(run(slean_ir::abi::lean_box(n)))
+            }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    // each of the n continuations adds 2
+    assert_eq!(r, 2 * n);
+    let _ = std::fs::remove_dir_all(&dir);
+}
