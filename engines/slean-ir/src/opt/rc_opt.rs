@@ -790,8 +790,6 @@ struct UniqEnv<'a> {
     /// cleanly restores slot `k` without poisoning descendants, while any consumption of `p` with
     /// a still-dead slot soundly masks out those bits.
     dead_slots: HashMap<VarId, u64>,
-    /// Join-point definitions in lexical scope (`jp -> (params, body)`).
-    jps: HashMap<JoinPointId, (Vec<Param>, FnBody)>,
     /// Known return-value facts for module functions (including `_uniq` candidates).
     ret_facts: &'a HashMap<Name, UniqFact>,
     /// Escape summary for borrowed non-escaping checks.
@@ -879,18 +877,21 @@ impl<'a> UniqEnv<'a> {
         self.moved.insert(v);
     }
 
-    /// Evaluates `b` abstractly, returning the meet of `UniqFact` across all reachable `Ret` paths
-    /// and recording observed argument facts at calls to functions in `call_obs`.
+    /// Evaluates `b` abstractly in strict linear `O(|b|)` time, accumulating incoming jump states
+    /// per join point (`jp_incoming`) and evaluating each `Jdecl` body AT MOST ONCE in reverse
+    /// declaration order using `meet_uniq_env` across all reachable incoming `Jmp`s.
     fn eval_body(
         &mut self,
         b: &FnBody,
         call_obs: &mut HashMap<Name, Vec<Option<UniqFact>>>,
         ret_acc: &mut Option<UniqFact>,
+        jp_incoming: &mut HashMap<JoinPointId, JpIncoming<'a>>,
     ) {
+        let mut deferred_jps: Vec<(JoinPointId, &[Param], &FnBody)> = Vec::new();
         for instr in &b.instrs {
             match instr {
                 Instr::Jdecl(j, ps, jb) => {
-                    self.jps.insert(*j, (ps.clone(), jb.clone()));
+                    deferred_jps.push((*j, ps.as_slice(), jb));
                 }
                 Instr::Vdecl(x, _, e) => match e {
                     Expr::Lit(LitVal::Num(Nat::Small(_)), _) => {
@@ -1153,47 +1154,7 @@ impl<'a> UniqEnv<'a> {
             }
             Terminal::Unreachable => {}
             Terminal::Jmp(j, args) => {
-                let pending: Vec<VarId> = self.pending_parent_inc.keys().copied().collect();
-                for v in pending {
-                    self.invalidate(v);
-                }
-                if let Some((ps, jb)) = self.jps.get(j).cloned() {
-                    let mut child = self.clone();
-                    // Avoid infinite loops if a join point somehow jumped to itself (IR JPs are
-                    // acyclic by construction in Lean's λRC, so removing `j` guarantees termination).
-                    child.jps.remove(j);
-                    for (p, a) in ps.iter().zip(args) {
-                        match a {
-                            Arg::Var(v) => {
-                                let (f, dm) = child.consume_for_jmp(*v);
-                                child.facts.insert(p.x, f);
-                                if dm != 0 {
-                                    child.dead_slots.insert(p.x, dm);
-                                } else {
-                                    child.dead_slots.remove(&p.x);
-                                }
-                                if child.non_scalar.contains(v) {
-                                    child.non_scalar.insert(p.x);
-                                }
-                                if let Some(&t) = child.known_tags.get(v) {
-                                    child.known_tags.insert(p.x, t);
-                                }
-                                if let Some(&nt) = child.not_tags.get(v) {
-                                    child.not_tags.insert(p.x, nt);
-                                }
-                                if let Some(&c) = child.const_u8.get(v) {
-                                    child.const_u8.insert(p.x, c);
-                                }
-                            }
-                            Arg::Erased => {
-                                child.facts.insert(p.x, UniqFact::SCALAR);
-                            }
-                        }
-                    }
-                    child.eval_body(&jb, call_obs, ret_acc);
-                } else {
-                    *ret_acc = Some(UniqFact::NONE);
-                }
+                record_jmp_incoming(self, *j, args, jp_incoming);
             }
             Terminal::Case { x, x_ty, alts, .. } => {
                 if let Some(&c) = self.const_u8.get(x) {
@@ -1204,67 +1165,79 @@ impl<'a> UniqEnv<'a> {
                         .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))));
                     if let Some(alt) = chosen {
                         let mut child = self.clone();
-                        child.eval_body(alt.body(), call_obs, ret_acc);
+                        child.eval_body(alt.body(), call_obs, ret_acc, jp_incoming);
                     }
-                    return;
-                }
-                let is_obj = x_ty.is_obj();
-                let mut covered_tags = 0u64;
-                if is_obj {
-                    for alt in alts {
-                        if let Alt::Ctor(ci, _) = alt
-                            && ci.cidx < 64
-                        {
-                            covered_tags |= 1u64 << ci.cidx;
+                } else {
+                    let is_obj = x_ty.is_obj();
+                    let mut covered_tags = 0u64;
+                    if is_obj {
+                        for alt in alts {
+                            if let Alt::Ctor(ci, _) = alt
+                                && ci.cidx < 64
+                            {
+                                covered_tags |= 1u64 << ci.cidx;
+                            }
                         }
                     }
-                }
-                for alt in alts {
-                    let mut child = self.clone();
-                    match alt {
-                        Alt::Ctor(ci, _) if is_obj => {
-                            if ci.is_ref() {
-                                child.non_scalar.insert(*x);
-                                child.known_tags.insert(*x, ci.cidx);
-                                if child.pending_parent_inc.contains_key(x) {
-                                    // Preserve the underlying pre-`Inc` fact while `pending_parent_inc`
-                                    // keeps `get_fact(*x) == NONE` until the matching `Dec` cancels it.
-                                    if let Some(xf) = child.facts.get_mut(x) {
-                                        let narrowed = xf.narrow_tag(ci.cidx);
+                    for alt in alts {
+                        let mut child = self.clone();
+                        match alt {
+                            Alt::Ctor(ci, _) if is_obj => {
+                                if ci.is_ref() {
+                                    child.non_scalar.insert(*x);
+                                    child.known_tags.insert(*x, ci.cidx);
+                                    if child.pending_parent_inc.contains_key(x) {
+                                        // Preserve the underlying pre-`Inc` fact while `pending_parent_inc`
+                                        // keeps `get_fact(*x) == NONE` until the matching `Dec` cancels it.
+                                        if let Some(xf) = child.facts.get_mut(x) {
+                                            let narrowed = xf.narrow_tag(ci.cidx);
+                                            if narrowed.is_useful() {
+                                                *xf = narrowed;
+                                            } else {
+                                                child.facts.remove(x);
+                                            }
+                                        }
+                                    } else {
+                                        let narrowed = child.get_fact(*x).narrow_tag(ci.cidx);
                                         if narrowed.is_useful() {
-                                            *xf = narrowed;
+                                            child.facts.insert(*x, narrowed);
                                         } else {
                                             child.facts.remove(x);
                                         }
                                     }
                                 } else {
-                                    let narrowed = child.get_fact(*x).narrow_tag(ci.cidx);
-                                    if narrowed.is_useful() {
-                                        child.facts.insert(*x, narrowed);
-                                    } else {
-                                        child.facts.remove(x);
-                                    }
+                                    // Nullary constructor arm (`leaf`, `nil`, ...): `*x` is a tagged
+                                    // scalar, freely duplicable and trivially unique for every field mask.
+                                    child.facts.insert(*x, UniqFact::SCALAR);
+                                    child.non_scalar.remove(x);
+                                    child.known_tags.remove(x);
+                                    child.moved.remove(x);
                                 }
-                            } else {
-                                // Nullary constructor arm (`leaf`, `nil`, ...): `*x` is a tagged
-                                // scalar, freely duplicable and trivially unique for every field mask.
-                                child.facts.insert(*x, UniqFact::SCALAR);
-                                child.non_scalar.remove(x);
-                                child.known_tags.remove(x);
-                                child.moved.remove(x);
                             }
-                        }
-                        Alt::Default(_) if is_obj && covered_tags != 0 => {
-                            *child.not_tags.entry(*x).or_insert(0) |= covered_tags;
-                            let joined = child.get_fact(*x).with_excluded_tags(covered_tags);
-                            if joined.is_useful() {
-                                child.facts.insert(*x, joined);
+                            Alt::Ctor(ci, _) if !is_obj && !ci.is_ref() && ci.cidx <= 255 => {
+                                child.const_u8.insert(*x, ci.cidx as u8);
                             }
+                            Alt::Default(_) if is_obj && covered_tags != 0 => {
+                                *child.not_tags.entry(*x).or_insert(0) |= covered_tags;
+                                let joined = child.get_fact(*x).with_excluded_tags(covered_tags);
+                                if joined.is_useful() {
+                                    child.facts.insert(*x, joined);
+                                }
+                            }
+                            _ => {}
                         }
-                        _ => {}
+                        child.eval_body(alt.body(), call_obs, ret_acc, jp_incoming);
                     }
-                    child.eval_body(alt.body(), call_obs, ret_acc);
                 }
+            }
+        }
+
+        // Evaluate each `Jdecl` in reverse declaration order AT MOST ONCE using the exact meet of
+        // all reachable incoming jumps targeting `j` (strictly linear O(|b|), matching `redirect_body`!).
+        for (j, ps, jb) in deferred_jps.into_iter().rev() {
+            if let Some(inc) = jp_incoming.remove(&j) {
+                let mut jenv = enter_jp_env(inc, ps);
+                jenv.eval_body(jb, call_obs, ret_acc, jp_incoming);
             }
         }
     }
@@ -1417,7 +1390,6 @@ pub fn specialize_unique_module(
                 moved: HashSet::new(),
                 pending_parent_inc: HashMap::new(),
                 dead_slots: HashMap::new(),
-                jps: HashMap::new(),
                 ret_facts: &ret_facts,
                 esc,
                 callee,
@@ -1430,7 +1402,8 @@ pub fn specialize_unique_module(
                 }
             }
             let mut ret_acc = None;
-            env.eval_body(body, &mut call_obs, &mut ret_acc);
+            let mut jp_incoming = HashMap::new();
+            env.eval_body(body, &mut call_obs, &mut ret_acc, &mut jp_incoming);
             next_ret.insert(name.clone(), ret_acc.unwrap_or(UniqFact::NONE));
         }
 
@@ -1780,13 +1753,13 @@ fn compute_ret_facts_for(
                 moved: HashSet::new(),
                 pending_parent_inc: HashMap::new(),
                 dead_slots: HashMap::new(),
-                jps: HashMap::new(),
                 ret_facts: &ret_facts,
                 esc,
                 callee,
             };
             let mut acc = None;
-            env.eval_body(body, &mut dummy_obs, &mut acc);
+            let mut jp_incoming = HashMap::new();
+            env.eval_body(body, &mut dummy_obs, &mut acc, &mut jp_incoming);
             let nr = acc.unwrap_or(UniqFact::NONE);
             let cur = ret_facts[name];
             let next = cur.meet(nr);
@@ -1854,6 +1827,121 @@ struct JpIncoming<'a> {
     arg_dead_slots: Vec<u64>,
 }
 
+/// Records an incoming `Terminal::Jmp(j, args)` into `jp_incoming`, flushing any uncancelled
+/// `pending_parent_inc` and meeting with any earlier jump to `j`.
+fn record_jmp_incoming<'a>(
+    env: &mut UniqEnv<'a>,
+    j: JoinPointId,
+    args: &[Arg],
+    jp_incoming: &mut HashMap<JoinPointId, JpIncoming<'a>>,
+) {
+    let pending: Vec<VarId> = env.pending_parent_inc.keys().copied().collect();
+    for v in pending {
+        env.invalidate(v);
+    }
+    let mut arg_facts = Vec::with_capacity(args.len());
+    let mut arg_non_scalar = Vec::with_capacity(args.len());
+    let mut arg_known_tag = Vec::with_capacity(args.len());
+    let mut arg_not_tags = Vec::with_capacity(args.len());
+    let mut arg_const_u8 = Vec::with_capacity(args.len());
+    let mut arg_dead_slots = Vec::with_capacity(args.len());
+    for a in args {
+        match a {
+            Arg::Var(v) => {
+                arg_non_scalar.push(env.non_scalar.contains(v));
+                arg_known_tag.push(env.known_tags.get(v).copied());
+                arg_not_tags.push(env.not_tags.get(v).copied().unwrap_or(0));
+                arg_const_u8.push(env.const_u8.get(v).copied());
+                let (f, dm) = env.consume_for_jmp(*v);
+                arg_facts.push(f);
+                arg_dead_slots.push(dm);
+            }
+            Arg::Erased => {
+                arg_non_scalar.push(false);
+                arg_known_tag.push(None);
+                arg_not_tags.push(0);
+                arg_const_u8.push(None);
+                arg_facts.push(UniqFact::SCALAR);
+                arg_dead_slots.push(0);
+            }
+        }
+    }
+    let mut snap = env.clone();
+    snap.proj_of.clear();
+    snap.projected_slots.clear();
+    match jp_incoming.get_mut(&j) {
+        Some(inc) => {
+            meet_uniq_env(&mut inc.env, &snap);
+            for i in 0..inc.arg_facts.len().min(arg_facts.len()) {
+                inc.arg_facts[i] = inc.arg_facts[i].meet(arg_facts[i]);
+                inc.arg_non_scalar[i] &= arg_non_scalar[i];
+                if inc.arg_known_tag[i] != arg_known_tag[i] {
+                    inc.arg_known_tag[i] = None;
+                }
+                inc.arg_not_tags[i] &= arg_not_tags[i];
+                if inc.arg_const_u8[i] != arg_const_u8[i] {
+                    inc.arg_const_u8[i] = None;
+                }
+                inc.arg_dead_slots[i] |= arg_dead_slots[i];
+            }
+        }
+        None => {
+            jp_incoming.insert(
+                j,
+                JpIncoming {
+                    env: snap,
+                    arg_facts,
+                    arg_non_scalar,
+                    arg_known_tag,
+                    arg_not_tags,
+                    arg_const_u8,
+                    arg_dead_slots,
+                },
+            );
+        }
+    }
+}
+
+/// Binds a join point's formal parameters `ps` into its met incoming `UniqEnv`.
+fn enter_jp_env<'a>(inc: JpIncoming<'a>, ps: &[Param]) -> UniqEnv<'a> {
+    let mut jenv = inc.env;
+    for (i, p) in ps.iter().enumerate() {
+        jenv.facts.remove(&p.x);
+        jenv.non_scalar.remove(&p.x);
+        jenv.known_tags.remove(&p.x);
+        jenv.not_tags.remove(&p.x);
+        jenv.const_u8.remove(&p.x);
+        jenv.moved.remove(&p.x);
+        jenv.pending_parent_inc.remove(&p.x);
+        jenv.dead_slots.remove(&p.x);
+        if let Some(&af) = inc.arg_facts.get(i)
+            && af.is_useful()
+        {
+            jenv.facts.insert(p.x, af);
+        }
+        if inc.arg_non_scalar.get(i).copied().unwrap_or(false) {
+            jenv.non_scalar.insert(p.x);
+        }
+        if let Some(Some(t)) = inc.arg_known_tag.get(i).copied() {
+            jenv.known_tags.insert(p.x, t);
+        }
+        if let Some(&nt) = inc.arg_not_tags.get(i)
+            && nt != 0
+        {
+            jenv.not_tags.insert(p.x, nt);
+        }
+        if let Some(Some(c)) = inc.arg_const_u8.get(i).copied() {
+            jenv.const_u8.insert(p.x, c);
+        }
+        if let Some(&dm) = inc.arg_dead_slots.get(i)
+            && dm != 0
+        {
+            jenv.dead_slots.insert(p.x, dm);
+        }
+    }
+    jenv
+}
+
 /// Rewrites direct `Fap(f, args)` inside `decl` to `Fap(clone_names[f], args)` ONLY at call sites
 /// where the caller's statically proven argument facts satisfy `active_params[f]`!
 #[allow(clippy::too_many_arguments)]
@@ -1888,7 +1976,6 @@ fn redirect_unique_calls(
         moved: HashSet::new(),
         pending_parent_inc: HashMap::new(),
         dead_slots: HashMap::new(),
-        jps: HashMap::new(),
         ret_facts,
         esc,
         callee,
@@ -1980,74 +2067,15 @@ fn redirect_body<'a>(
                     instrs: vec![other.clone()],
                     term: Terminal::Unreachable,
                 };
-                env.eval_body(&single, &mut dummy_obs, &mut dummy_ret);
+                let mut dummy_jps = HashMap::new();
+                env.eval_body(&single, &mut dummy_obs, &mut dummy_ret, &mut dummy_jps);
                 instrs.push(other.clone());
             }
         }
     }
     let term = match &b.term {
         Terminal::Jmp(j, args) => {
-            let mut arg_facts = Vec::with_capacity(args.len());
-            let mut arg_non_scalar = Vec::with_capacity(args.len());
-            let mut arg_known_tag = Vec::with_capacity(args.len());
-            let mut arg_not_tags = Vec::with_capacity(args.len());
-            let mut arg_const_u8 = Vec::with_capacity(args.len());
-            let mut arg_dead_slots = Vec::with_capacity(args.len());
-            for a in args {
-                match a {
-                    Arg::Var(v) => {
-                        arg_non_scalar.push(env.non_scalar.contains(v));
-                        arg_known_tag.push(env.known_tags.get(v).copied());
-                        arg_not_tags.push(env.not_tags.get(v).copied().unwrap_or(0));
-                        arg_const_u8.push(env.const_u8.get(v).copied());
-                        let (f, dm) = env.consume_for_jmp(*v);
-                        arg_facts.push(f);
-                        arg_dead_slots.push(dm);
-                    }
-                    Arg::Erased => {
-                        arg_non_scalar.push(false);
-                        arg_known_tag.push(None);
-                        arg_not_tags.push(0);
-                        arg_const_u8.push(None);
-                        arg_facts.push(UniqFact::SCALAR);
-                        arg_dead_slots.push(0);
-                    }
-                }
-            }
-            let mut snap = env.clone();
-            snap.proj_of.clear();
-            snap.projected_slots.clear();
-            match jp_incoming.get_mut(j) {
-                Some(inc) => {
-                    meet_uniq_env(&mut inc.env, &snap);
-                    for i in 0..inc.arg_facts.len().min(arg_facts.len()) {
-                        inc.arg_facts[i] = inc.arg_facts[i].meet(arg_facts[i]);
-                        inc.arg_non_scalar[i] &= arg_non_scalar[i];
-                        if inc.arg_known_tag[i] != arg_known_tag[i] {
-                            inc.arg_known_tag[i] = None;
-                        }
-                        inc.arg_not_tags[i] &= arg_not_tags[i];
-                        if inc.arg_const_u8[i] != arg_const_u8[i] {
-                            inc.arg_const_u8[i] = None;
-                        }
-                        inc.arg_dead_slots[i] |= arg_dead_slots[i];
-                    }
-                }
-                None => {
-                    jp_incoming.insert(
-                        *j,
-                        JpIncoming {
-                            env: snap,
-                            arg_facts,
-                            arg_non_scalar,
-                            arg_known_tag,
-                            arg_not_tags,
-                            arg_const_u8,
-                            arg_dead_slots,
-                        },
-                    );
-                }
-            }
+            record_jmp_incoming(env, *j, args, jp_incoming);
             Terminal::Jmp(*j, args.clone())
         }
         Terminal::Case { tid, x, x_ty, alts } => {
@@ -2161,41 +2189,7 @@ fn redirect_body<'a>(
     // incoming reachable jumps targeting each `j`!
     for (slot, j, ps, jb) in deferred_jps.into_iter().rev() {
         let jb2 = if let Some(inc) = jp_incoming.remove(&j) {
-            let mut jenv = inc.env;
-            for (i, p) in ps.iter().enumerate() {
-                jenv.facts.remove(&p.x);
-                jenv.non_scalar.remove(&p.x);
-                jenv.known_tags.remove(&p.x);
-                jenv.not_tags.remove(&p.x);
-                jenv.const_u8.remove(&p.x);
-                jenv.moved.remove(&p.x);
-                jenv.pending_parent_inc.remove(&p.x);
-                jenv.dead_slots.remove(&p.x);
-                if let Some(&af) = inc.arg_facts.get(i)
-                    && af.is_useful()
-                {
-                    jenv.facts.insert(p.x, af);
-                }
-                if inc.arg_non_scalar.get(i).copied().unwrap_or(false) {
-                    jenv.non_scalar.insert(p.x);
-                }
-                if let Some(Some(t)) = inc.arg_known_tag.get(i) {
-                    jenv.known_tags.insert(p.x, *t);
-                }
-                if let Some(&m) = inc.arg_not_tags.get(i)
-                    && m != 0
-                {
-                    jenv.not_tags.insert(p.x, m);
-                }
-                if let Some(Some(c)) = inc.arg_const_u8.get(i) {
-                    jenv.const_u8.insert(p.x, *c);
-                }
-                if let Some(&dm) = inc.arg_dead_slots.get(i)
-                    && dm != 0
-                {
-                    jenv.dead_slots.insert(p.x, dm);
-                }
-            }
+            let mut jenv = enter_jp_env(inc, &ps);
             redirect_body(
                 jb,
                 &mut jenv,
@@ -4887,6 +4881,124 @@ mod tests {
         assert!(
             still_has_is_shared,
             "R2-3: double proj+inc (m_rc == 3) followed by single v_unused dec (m_rc == 2) MUST NOT fold isShared to 0!"
+        );
+    }
+
+    #[test]
+    fn eval_body_chained_jdecl_diamond_is_linear_not_exponential() {
+        // 30-deep diamond chain of join points (`2^30 = 1,073,741,824` paths if inlined at `Jmp`):
+        // must analyze in milliseconds (strictly O(N) per `Jdecl`)!
+        let depth: u32 = 30;
+        let bf = CtorInfo {
+            name: Name::from_dotted("Bool.false"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let bt = CtorInfo {
+            name: Name::from_dotted("Bool.true"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let node = CtorInfo {
+            name: Name::from_dotted("T.node"),
+            cidx: 1,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let mut instrs = Vec::new();
+        // `jp_0(v): ret v`
+        instrs.push(Instr::Jdecl(
+            1,
+            vec![Param {
+                x: 100,
+                borrow: false,
+                ty: IrType::Object,
+            }],
+            FnBody {
+                instrs: Vec::new(),
+                term: Terminal::Ret(Arg::Var(100)),
+            },
+        ));
+        for k in 1..=depth {
+            let jp = k + 1;
+            let prev = k;
+            let pv = 100 + k;
+            instrs.push(Instr::Jdecl(
+                jp,
+                vec![Param {
+                    x: pv,
+                    borrow: false,
+                    ty: IrType::Object,
+                }],
+                FnBody {
+                    instrs: Vec::new(),
+                    term: Terminal::Case {
+                        tid: Name::from_dotted("Bool"),
+                        x: 1,
+                        x_ty: IrType::UInt8,
+                        alts: vec![
+                            Alt::Ctor(
+                                bf.clone(),
+                                FnBody {
+                                    instrs: Vec::new(),
+                                    term: Terminal::Jmp(prev, vec![Arg::Var(pv)]),
+                                },
+                            ),
+                            Alt::Ctor(
+                                bt.clone(),
+                                FnBody {
+                                    instrs: Vec::new(),
+                                    term: Terminal::Jmp(prev, vec![Arg::Var(pv)]),
+                                },
+                            ),
+                        ],
+                    },
+                },
+            ));
+        }
+        instrs.push(Instr::Vdecl(
+            50,
+            IrType::TObject,
+            Expr::Ctor(node, vec![Arg::Var(2)]),
+        ));
+        let diamond = mk_fdecl(
+            "T.diamond30",
+            vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::UInt8,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::Object,
+                },
+            ],
+            IrType::Object,
+            FnBody {
+                instrs,
+                term: Terminal::Jmp(depth + 1, vec![Arg::Var(50)]),
+            },
+        );
+        let funcs = vec![diamond];
+        let esc = EscapeSummary::default();
+        let start = std::time::Instant::now();
+        let plan = specialize_unique_module(&funcs, &esc, &|_| None);
+        assert!(
+            start.elapsed().as_secs() < 5,
+            "30-deep Jdecl diamond must finish in milliseconds, not O(2^30)!"
+        );
+        assert!(
+            plan.ret_facts
+                .get(&Name::from_dotted("T.diamond30"))
+                .is_some_and(|f| f.is_unique()),
+            "return value uniqueness must still propagate linearly across all 30 Jdecl joins"
         );
     }
 }
