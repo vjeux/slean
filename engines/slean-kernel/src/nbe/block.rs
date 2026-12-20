@@ -297,7 +297,8 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         self.run(|s| {
             let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
             s.vk.safety = s.safety;
-            let t = s.vk.infer(ab, s.env, Sub::ID, true)?;
+            let v = s.vk.eval(ab, s.env, Sub::ID)?;
+            let t = s.vk.type_of(v)?;
             s.term(t)
         })
     }
@@ -309,7 +310,9 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         self.run(|s| {
             let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
             s.begin(lparams);
-            s.vk.infer(ab, s.env, Sub::ID, false).map(|_| ())
+            // spec 014 DEC-21: the term's value is checked.
+            let v = s.vk.eval(ab, s.env, Sub::ID)?;
+            s.vk.check_v(v).map(|_| ())
         })
     }
 
@@ -322,8 +325,8 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         self.run(|s| {
             let ab = crate::expr::abstract_fvars(&mut s.vk.st, lhs, &s.fvars);
             s.vk.safety = s.safety;
-            let expected = s.vk.infer(ab, s.env, Sub::ID, true)?;
             let v = s.vk.eval(ab, s.env, Sub::ID)?;
+            let expected = s.vk.type_of(v)?;
             let reduct = s.vk.whnf(v)?;
             let actual = s.vk.type_of(reduct)?;
             if actual == expected {

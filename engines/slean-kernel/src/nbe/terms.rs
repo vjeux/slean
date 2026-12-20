@@ -316,7 +316,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 Ok(QueryAnswer::Term(t))
             }
             Query::Check => {
-                let t = self.infer(args[0], env, Sub::ID, false)?;
+                // spec 014 DEC-21: the term's value is checked.
+                let v = self.eval(args[0], env, Sub::ID)?;
+                let t = self.check_v(v)?;
                 let t = self.with_read_back(|k, rb| {
                     let t = k.term_of(t, rb)?;
                     k.with_lets(t, rb)
@@ -356,6 +358,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let built = self.with_read_back(|k, rb| {
             let detail = make(k, rb)?;
+            // Lean's kernel throws its whole local context: every variable the check opened is in
+            // it (one its terms do not name still shadows another of its name: `x✝`).
+            for &x in &k.scope {
+                let i = k.node(x).a;
+                if rb.locals.contains_key(&i) {
+                    // A query's own variable: its context holds it already.
+                    continue;
+                }
+                if k.lctx[i as usize].val.is_none() {
+                    rb.binders.insert(i);
+                } else {
+                    rb.lets.insert(i);
+                }
+            }
             let lctx = k.exception_lctx(rb)?;
             Ok(crate::error::Rejection {
                 detail,
@@ -410,25 +426,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             .into_iter()
             .map(|(i, d)| (LOCAL_FVAR_BASE + i, d))
             .collect())
-    }
-
-    /// The term `f args[0] .. args[k]` (the spine `rev` of an application, last first, its first
-    /// `k + 1` arguments) in `env` and `sub`.
-    pub(super) fn app_prefix_term(
-        &mut self,
-        f: ExprId,
-        rev: &[ExprId],
-        k: usize,
-        env: EnvId,
-        sub: Sub,
-        rb: &mut ReadBack,
-    ) -> R<ExprId> {
-        let len = rev.len();
-        let mut app = f;
-        for j in 0..=k {
-            app = self.st.mk_app(app, rev[len - 1 - j]);
-        }
-        self.closure_term(app, env, sub, rb)
     }
 
     /// [`Vk::closure_term`] for the exception builders.
@@ -500,26 +497,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             && err.msg == msg
     }
 
-    /// `err`, or, for the type `t` (in `env`, `sub`) that is not a type, Lean's `typeExpected`.
-    #[cold]
-    #[inline(never)]
-    pub(super) fn type_expected<T>(
-        &mut self,
-        err: Box<crate::error::KernelError>,
-        t: ExprId,
-        env: EnvId,
-        sub: Sub,
-    ) -> R<T> {
-        if !self.plain(&err, "type expected") {
-            return Err(err);
-        }
-        self.query_reject("type expected", |k, rb| {
-            Ok(crate::error::Detail::TypeExpected(
-                k.term_in(t, env, sub, rb)?,
-            ))
-        })
-    }
-
     /// `err`, or, for the value `t` that is not a type (as Lean's kernel infers or reduces the
     /// term it stands for), Lean's `typeExpected` on its term.
     #[cold]
@@ -551,61 +528,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         self.query_reject("function expected", |k, rb| {
             Ok(crate::error::Detail::FunExpected(k.term_of(app, rb)?))
-        })
-    }
-
-    /// `err`, or, for the application of `f` to the first `i + 1` arguments of the spine `rev`
-    /// whose function's type is not a function's, Lean's `funExpected`.
-    #[cold]
-    #[inline(never)]
-    pub(super) fn fun_expected<T>(
-        &mut self,
-        err: Box<crate::error::KernelError>,
-        f: ExprId,
-        rev: &[ExprId],
-        i: usize,
-        env: EnvId,
-        sub: Sub,
-    ) -> R<T> {
-        if !self.plain(&err, "function expected") {
-            return Err(err);
-        }
-        self.query_reject("function expected", |k, rb| {
-            Ok(crate::error::Detail::FunExpected(
-                k.app_prefix_term(f, rev, i, env, sub, rb)?,
-            ))
-        })
-    }
-
-    /// `err`, or, for the `i`th argument of the spine `rev` that does not fit the function's
-    /// type `fty`, Lean's `appTypeMismatch`: the application to it, the function's type, the
-    /// argument's.
-    #[cold]
-    #[inline(never)]
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn app_mismatch<T>(
-        &mut self,
-        err: Box<crate::error::KernelError>,
-        f: ExprId,
-        rev: &[ExprId],
-        i: usize,
-        env: EnvId,
-        sub: Sub,
-        fty: FnType,
-    ) -> R<T> {
-        if !self.plain(&err, "application type mismatch") {
-            return Err(err);
-        }
-        let a = rev[rev.len() - 1 - i];
-        self.query_reject("application type mismatch", |k, rb| {
-            let app = k.app_prefix_term(f, rev, i, env, sub, rb)?;
-            let fty = match fty {
-                FnType::Value(v) => k.term_of(v, rb)?,
-                FnType::Term(t, tenv, s) => k.term_in(t, tenv, s, rb)?,
-            };
-            let at = k.infer(a, env, sub, false)?;
-            let at = k.term_of(at, rb)?;
-            Ok(crate::error::Detail::AppTypeMismatch(app, fty, at))
         })
     }
 }

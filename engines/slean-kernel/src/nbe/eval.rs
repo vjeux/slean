@@ -113,50 +113,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             args.push(fnode.app_arg());
             f = fnode.app_fn();
         }
-        // spec 014 DEC-21: a lazy value keeps the application; `whnf` makes the jump
-        // ([`Vk::cases_unfold`]).
-        if !self.lazy
-            && let Shape::Const(c, _) = self.ex(f).shape()
-            && let Some(v) = self.cases_jump(c, &args, env, sub)?
-        {
-            return Ok(v);
-        }
         let fv = self.eval(f, env, sub)?;
         let mut vs: SmallVec<[V; WIDE]> = SmallVec::with_capacity(args.len());
         for &a in args.iter().rev() {
             vs.push(self.eval(a, env, sub)?);
         }
-        self.apply_head(fv, &vs)
-    }
-
-    /// spec 014 FR45: `c a₀ …` (`rargs`: the arguments, the last first) for a definition `c` of
-    /// the shape of a `casesOn` ([`super::CasesShape`]) whose major premise evaluates to a
-    /// constructor application, when that constructor's rule selects its minor premise
-    /// ([`Vk::rule_selects`]): that minor premise alone is evaluated, applied to the
-    /// constructor's fields and the arguments past `c`'s lambdas, which is what unfolding `c` and
-    /// the recursor's rule make of the application. A jump table: the `toCtorIdx` of a type of
-    /// 352 constructors evaluated and bound all 352 minor premises at each reduction, twice.
-    /// `None`: `c`'s application is evaluated as any other.
-    fn cases_jump(&mut self, c: NameId, rargs: &[ExprId], env: EnvId, sub: Sub) -> R<Option<V>> {
-        let Some((arity, rec, major_at)) = self.cases_shape(c)? else {
-            return Ok(None);
-        };
-        let n = rargs.len();
-        if n < arity as usize {
-            return Ok(None);
-        }
-        let arg = |i: u32| rargs[n - 1 - i as usize];
-        let major = self.eval(arg(major_at), env, sub)?;
-        let Some((minor_at, params)) = self.cases_minor(c, rec, major) else {
-            return Ok(None);
-        };
-        let minor = self.eval(arg(minor_at), env, sub)?;
-        let mut rest: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-        rest.extend_from_slice(&self.spine_of(major)[params as usize..]);
-        for i in arity..n as u32 {
-            rest.push(self.eval(arg(i), env, sub)?);
-        }
-        Ok(Some(self.apply(minor, &rest)?))
+        Ok(self.mk_apps(fv, &vs))
     }
 
     /// spec 014 FR45: for a definition `c` of the shape of a `casesOn` ([`super::CasesShape`])
@@ -320,7 +282,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 for i in 0..k {
                     vs[i] = self.eval(args[k - 1 - i], env, sub)?;
                 }
-                self.apply_head(fv, &vs[..k])?
+                // spec 014 DEC-21: every application is a value, whatever its head: beta and zeta
+                // reduction happen in weak head normal form, and a head that is no function is the
+                // check's `funExpected`, with the application's term.
+                self.mk_apps(fv, &vs[..k])
             }
             Shape::Lam(..) => {
                 let env = self.trim_node(env, e, n);
@@ -333,17 +298,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let open = self.open(d) || self.env_open(env);
                 self.intern(Node::new(Tag::Pi, open, e.0, env.0, sub.0, d.0))
             }
-            Shape::Let(..) if self.lazy => {
+            Shape::Let(..) => {
                 // spec 014 DEC-21: a `let` stays one, reduced in weak head normal form.
                 let env = self.trim_node(env, e, n);
                 let open = self.env_open(env);
                 self.intern(Node::new(Tag::Let, open, e.0, env.0, sub.0, 0))
-            }
-            Shape::Let(_, val) => {
-                let body = self.st.let_body(e);
-                let v = self.eval(val, env, sub)?;
-                let env2 = self.push(env, v);
-                self.eval(body, env2, sub)?
             }
             Shape::NatSmall(v) => self.mk_nat_small(v),
             Shape::NatBig(id) => {
@@ -364,30 +323,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let s = self.st.proj_struct(e);
                 self.ensure_const(s)?;
                 let xv = self.eval(x, env, sub)?;
-                if self.lazy {
-                    // spec 014 DEC-21: a projection stays one, reduced in weak head normal form.
-                    self.mk_proj(s, i, xv)
-                } else {
-                    self.proj(s, i, xv)
-                }
+                // spec 014 DEC-21: a projection stays one, reduced in weak head normal form.
+                self.mk_proj(s, i, xv)
             }
             Shape::FVar(_) => return reject("unexpected free variable in a declaration"),
             Shape::MVar(_) => {
                 return reject("kernel type checker does not support meta variables");
             }
         })
-    }
-
-    /// [`Vk::apply`] for the value of an application's head: a neutral head (most often a
-    /// constant) makes the application at once, without the call.
-    #[inline(always)]
-    fn apply_head(&mut self, f: V, args: &[V]) -> R<V> {
-        match self.node(f).tag {
-            Tag::Const | Tag::FVar | Tag::Proj | Tag::App => Ok(self.mk_apps(f, args)),
-            // spec 014 DEC-21: a lazy value keeps a redex with all its arguments.
-            Tag::Lam | Tag::Let if self.lazy => Ok(self.mk_apps(f, args)),
-            _ => self.apply(f, args),
-        }
     }
 
     /// `f a₁ … aₙ`: beta reduction for closures, a longer spine for neutral values.
@@ -459,12 +402,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let env = self.push(EnvId::of_field(n.b), x);
         let body = self.ex(ExprId(n.a)).binder_body();
         let r = match n.tag {
-            // spec 014 DEC-21: the type of the body's lazy value.
-            Tag::PiTyped if self.lazy => {
+            // spec 014 DEC-21: the type of the body's value.
+            Tag::PiTyped => {
                 let b = self.eval(body, env, Sub(n.c))?;
                 self.type_of(b)?
             }
-            Tag::PiTyped => self.infer(body, env, Sub(n.c), true)?,
             _ => self.eval(body, env, Sub(n.c))?,
         };
         self.inst_cache[slot] = (clo.0, x.0, r.0);

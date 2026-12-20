@@ -1,9 +1,9 @@
-//! spec 014 DEC-21: checking and inference on lazy values. A lazy value is its term with the
-//! environment's values substituted for its bound variables (no reduction: every argument of every
-//! application stays), so checking the value checks the term, and two equal values check alike:
-//! a value's check is kept in its memo (`Memo::checked`), for every route of the session that
-//! meets it. Follows Lean 4's `infer_type_core` in check mode (lean4
-//! `src/kernel/type_checker.cpp`, v4.36.0), as [`Vk::infer`] does on terms.
+//! spec 014 DEC-21: checking and inference on values. A value is its term with the environment's
+//! values substituted for its bound variables (no reduction: every argument of every application
+//! stays), so checking the value checks the term, and two equal values check alike: a value's
+//! check is kept in its memo (`Memo::checked`), for every route of the session that meets it.
+//! Follows Lean 4's `infer_type_core` in check mode (lean4 `src/kernel/type_checker.cpp`,
+//! v4.36.0).
 
 use slean_term::*;
 
@@ -111,8 +111,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The application value `v`: its head checked, then each argument against the domain of the
-    /// head's type, through the chain of Pi terms under a Pi closure (as [`Vk::infer`] walks it on
-    /// terms): a value is made only for the type after the last argument.
+    /// head's type, through the chain of Pi terms under a Pi closure: a value is made only for the
+    /// type after the last argument.
     fn check_app_v(&mut self, v: V) -> R<V> {
         let (h, k) = self.head(v);
         let args = self.args(v);
@@ -204,8 +204,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         matches!(self.const_head(v), Some((c, _, 2)) if c == self.names.eager_reduce)
     }
 
-    /// Checks the lambda value `v` against the Pi value `want` (as [`Vk::check_lam`] checks a
-    /// lambda term): each binder's type must be a type equal to the expected domain, and the body
+    /// Checks the lambda value `v` against the Pi value `want` (Lean's `check` of a lambda against
+    /// its expected type): each binder's type must be a type equal to the expected domain, and the body
     /// is checked against the codomain under the same local. The lambda's own type is kept as its
     /// checked type when it fits, so that the next meeting of the value answers from the memo.
     pub(super) fn check_against_v(&mut self, v: V, want: V) -> R<bool> {
@@ -263,8 +263,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 break;
             }
             // Walk the expected type's chain of Pi terms as (term, environment) pairs beside the
-            // lambda's binders, as [`Vk::check_lam`] does, making a value only for its domains and
-            // for what is left after the last binder.
+            // lambda's binders, making a value only for its domains and for what is left after the
+            // last binder.
             let (mut wt, mut wenv, ws) = (ExprId(wn.a), EnvId::of_field(wn.b), Sub(wn.c));
             let mut wd = V::of_field(wn.d);
             loop {
@@ -369,7 +369,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The `let` value `v`: its type a type, its value of that type, its body checked with the
-    /// variable free and bound to the value (as Lean's kernel checks it, and [`Vk::infer`]).
+    /// variable free and bound to the value (as Lean's kernel checks it).
     fn check_let_v(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));

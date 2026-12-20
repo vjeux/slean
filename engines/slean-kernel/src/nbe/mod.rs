@@ -118,7 +118,6 @@ pub(crate) struct Stats {
     pub infers: u64,
     pub infer_misses: u64,
     /// Inferences answered by the projected table.
-    pub infer_proj_hits: u64,
     pub whnfs: u64,
     pub whnf_misses: u64,
     pub def_eqs: u64,
@@ -156,7 +155,6 @@ impl Stats {
         self.new_envs += o.new_envs;
         self.infers += o.infers;
         self.infer_misses += o.infer_misses;
-        self.infer_proj_hits += o.infer_proj_hits;
         self.whnfs += o.whnfs;
         self.whnf_misses += o.whnf_misses;
         self.def_eqs += o.def_eqs;
@@ -205,13 +203,6 @@ const SESSION_BUDGET: usize = 1 << 22;
 const MIN_SESSION_VALUES: usize = 1 << 14;
 
 /// `SLEAN_TUNE=nbe-session-log2`: a session of 2^k values for every worker, for experiments.
-/// spec 014 DEC-21: whether this process's kernels keep lazy values (`SLEAN_TUNE=kernel-lazy=1`),
-/// read once.
-fn lazy_values() -> bool {
-    static LAZY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *LAZY.get_or_init(|| slean_base::env::tune::<u8>("kernel-lazy") == Some(1))
-}
-
 fn tuned_session() -> Option<usize> {
     static S: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::tune::<u32>("nbe-session-log2").map(|k| 1usize << k.min(30)))
@@ -715,22 +706,13 @@ pub(crate) struct Vk<
     eval_closed: Box<[(u32, u32, u32); eval::EVAL_CLOSED]>,
     /// Closure instantiations, direct-mapped by (closure, argument): result.
     inst_cache: Box<[(u32, u32, u32); eval::INST_CACHE]>,
-    /// Inferences, direct-mapped by (term, environment, substitution), in front of
-    /// `infer_memo`.
-    infer_cache: Box<[infer::InferEntry; infer::INFER_CACHE]>,
-    /// Open applications' inferences by (term, substitution), with the environment of
-    /// the last one, for environments that agree on what the term reads.
-    infer_proj: Box<[infer::InferEntry; infer::INFER_PROJ]>,
-    /// The slots of `eval_open`, `eval_closed`, `inst_cache`, `infer_cache` and `infer_proj`
-    /// written since each was last cleared ([`Dirty`]).
-    dirty: [Dirty; 5],
+    /// The slots of `eval_open`, `eval_closed` and `inst_cache` written since each was last
+    /// cleared ([`Dirty`]).
+    dirty: [Dirty; 3],
     /// The size the value and environment indexes go back to between sessions ([`Buffers`]).
     keep: usize,
     /// The values a session holds before the next one starts ([`Buffers`]).
     session: usize,
-    /// Inference results: [check mode, infer only] by (term, environment, substitution),
-    /// with the universe parameters a check-mode result depends on.
-    infer_memo: [MemoMap<MemoKey, (V, LevelsId)>; 2],
     deq_memo: MemoMap<(u32, u32), bool>,
     /// The loose bound variables of the terms whose node does not keep them ([`Vk::support`]):
     /// the store's, kept for the worker's life, and the overlay's (theorem values decoded into
@@ -744,7 +726,7 @@ pub(crate) struct Vk<
     wide_sets: Vec<Box<[u64]>>,
     wide_index: FxHashMap<Box<[u64]>, u32>,
     wide_of: FxHashMap<u32, u32>,
-    /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
+    /// Trimmed environments by environment and support ([`Vk::trim_node`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta).
     deq_fail: MemoMap<(u32, u32), ()>,
@@ -798,9 +780,6 @@ pub(crate) struct Vk<
     scoped: u64,
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
     eager: bool,
-    /// spec 014 DEC-21: values keep every argument and reduce only in weak head normal form
-    /// (`SLEAN_TUNE=kernel-lazy=1`, while the lazy kernel is built beside the eager one).
-    lazy: bool,
     debug_unfolds: u64,
     /// Under Lean's `diagnostics`, the definitions unfolded, by constant (spec 014 FR15):
     /// `Some` while counting ([`Worker::count_unfolds`]).
@@ -926,8 +905,6 @@ pub const OUT_OF_STACK: &str = "deep recursion";
 pub(crate) const D_EVAL_OPEN: usize = 0;
 pub(crate) const D_EVAL_CLOSED: usize = 1;
 pub(crate) const D_INST: usize = 2;
-pub(crate) const D_INFER: usize = 3;
-pub(crate) const D_INFER_PROJ: usize = 4;
 
 /// The large allocations of a worker ([`Vk`]): its value, spine and environment arenas, their
 /// indexes and its direct-mapped caches, handed from one worker to the next
@@ -948,9 +925,7 @@ pub struct Buffers {
     eval_open: Box<[(u32, u32, u32, u32); eval::EVAL_OPEN]>,
     eval_closed: Box<[(u32, u32, u32); eval::EVAL_CLOSED]>,
     inst_cache: Box<[(u32, u32, u32); eval::INST_CACHE]>,
-    infer_cache: Box<[infer::InferEntry; infer::INFER_CACHE]>,
-    infer_proj: Box<[infer::InferEntry; infer::INFER_PROJ]>,
-    dirty: [Dirty; 5],
+    dirty: [Dirty; 3],
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Closed constants' values kept from one check to the next (spec 014 FR23).
@@ -996,8 +971,6 @@ impl Buffers {
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
             inst_cache: table((u32::MAX, 0, 0)),
-            infer_cache: table(infer::InferEntry::EMPTY),
-            infer_proj: table(infer::InferEntry::EMPTY),
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
@@ -1024,8 +997,6 @@ impl Buffers {
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
             inst_cache: table((u32::MAX, 0, 0)),
-            infer_cache: table(infer::InferEntry::EMPTY),
-            infer_proj: table(infer::InferEntry::EMPTY),
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
@@ -1130,15 +1101,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             eval_open: b.eval_open,
             eval_closed: b.eval_closed,
             inst_cache: b.inst_cache,
-            infer_cache: b.infer_cache,
-            infer_proj: b.infer_proj,
             dirty: b.dirty,
             keep: b.keep,
             session: b.session,
-            infer_memo: [
-                MemoMap::with_capacity(1 << 10),
-                MemoMap::with_capacity(1 << 10),
-            ],
             deq_memo: MemoMap::with_capacity(1 << 10),
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
@@ -1176,7 +1141,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             mode_uses: 0,
             scoped: 0,
             eager: false,
-            lazy: lazy_values(),
             debug_unfolds: 0,
             diag_unfolds: None,
             debug_unfold_counts: FxHashMap::default(),
@@ -1301,8 +1265,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);
         self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
         self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
-        self.dirty[D_INFER].clear(&mut self.infer_cache[..], |e| e.e = u32::MAX);
-        self.dirty[D_INFER_PROJ].clear(&mut self.infer_proj[..], |e| e.e = u32::MAX);
         self.deq_fail.reset(self.keep / 4);
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
@@ -1322,8 +1284,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.env_index.reset(keep);
         self.eval_memo.reset(keep / 2);
         self.deq_memo.reset(keep / 2);
-        self.infer_memo[0].reset(keep);
-        self.infer_memo[1].reset(keep / 2);
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;
         }
@@ -1461,8 +1421,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             eval_open: self.eval_open,
             eval_closed: self.eval_closed,
             inst_cache: self.inst_cache,
-            infer_cache: self.infer_cache,
-            infer_proj: self.infer_proj,
             dirty: self.dirty,
             keep: self.keep,
             session: self.session,
@@ -1507,7 +1465,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let caches = vec(&self.undo)
             + vec(&self.forgotten)
             + self.eval_memo.bytes()
-            + self.infer_memo.iter().map(MemoMap::bytes).sum::<usize>()
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
             + map(&self.sub_index)
@@ -1570,8 +1527,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let mut all = [
             ("eval", self.eval_memo.bytes()),
-            ("infer", self.infer_memo[0].bytes()),
-            ("infer-only", self.infer_memo[1].bytes()),
             ("def-eq", self.deq_memo.bytes()),
             ("def-eq-fail", self.deq_fail.bytes()),
             ("subst", map(&self.sub_index)),
@@ -1626,12 +1581,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             .saturating_add(1);
         self.poll_interval = room.min(u64::from(POLL_EVERY)) as u32;
         self.poll_left = self.poll_interval;
-    }
-
-    /// The steps counted so far ([`Vk::count_step`]).
-    #[inline(always)]
-    pub(super) fn steps_taken(&self) -> u64 {
-        self.steps + u64::from(self.poll_interval - self.poll_left)
     }
 
     /// One counted step: every [`POLL_EVERY`] of them, a poll of the budget and the cancel
@@ -2743,15 +2692,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         m
     }
 
-    /// The environment a closure of `e` keeps: the slots `e` reads, with a placeholder in
-    /// the others and nothing beyond, so closures of the same term over the same values
-    /// are the same value.
-    fn trim(&mut self, env: EnvId, e: ExprId) -> EnvId {
-        let n = self.ex(e);
-        self.trim_node(env, e, &n)
-    }
-
-    /// [`Vk::trim`] for a closure of `e`, whose node `n` the caller has read.
+    /// The environment a closure of `e` (whose node `n` the caller has read) keeps: the slots
+    /// `e` reads, with a placeholder in the others and nothing beyond, so closures of the same
+    /// term over the same values are the same value.
     pub(super) fn trim_node(&mut self, env: EnvId, e: ExprId, n: &ExprNode) -> EnvId {
         if n.is_closed() {
             return EnvId::EMPTY;
@@ -2802,7 +2745,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         out
     }
 
-    /// [`Vk::trim`] of a term a 64-bit mask does not hold the support of (spec 014 FR24): from
+    /// [`Vk::trim_node`] of a term a 64-bit mask does not hold the support of (spec 014 FR24): from
     /// its bit set ([`Vk::support_wide`]). Kept whole, such a closure's environment made the
     /// closures of a term in a context of many binders (64 to 200 in the RH and FLT exports)
     /// distinct values over every slot they do not read, and their values grew tenfold and more.
@@ -3256,7 +3199,8 @@ mod buffers_tests {
             envs[1] = w.push(envs[1], if i == 5 { b } else { a });
             envs[2] = w.push(envs[2], if i == 69 { b } else { a });
         }
-        let [t0, t1, t2] = envs.map(|e| w.trim(e, body));
+        let n = w.ex(body);
+        let [t0, t1, t2] = envs.map(|e| w.trim_node(e, body, &n));
         assert_eq!(t0, t1, "slot 5 is not read");
         assert_ne!(t0, t2, "slot 69 is read");
         assert_ne!(t0, envs[0], "a trimmed environment");
@@ -3336,7 +3280,8 @@ mod buffers_tests {
             let v = w.mk_nat_small(i);
             e = w.push(e, v);
         }
-        let t = w.trim(e, body);
+        let bn = w.ex(body);
+        let t = w.trim_node(e, body, &bn);
         let n = w.envs[t.0 as usize];
         assert!(n.frame && n.sparse && n.len == 70 && n.depth == 4, "{n:?}");
         let mut c = (t, 0);
@@ -3353,7 +3298,7 @@ mod buffers_tests {
         }
         assert!(w.env_next(c).is_none());
         assert!(w.env_get(t, 70).is_err());
-        assert_eq!(w.trim(e, body), t, "found again by its values");
+        assert_eq!(w.trim_node(e, body, &bn), t, "found again by its values");
     }
 
     /// spec 014 FR17: `SLEAN_LOG=nbe-heavy-kinds` counts a session's values by kind, the most
