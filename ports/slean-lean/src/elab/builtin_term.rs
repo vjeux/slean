@@ -613,6 +613,31 @@ pub fn elab_char_lit(
     }
 }
 
+/// `elabByteStrLit`: `Expr.lit (.byteArrayVal val)`.
+#[lean_obj::builtin_term_elab(
+    "byteStr",
+    decl = "Lean.Elab.Term.elabByteStrLit",
+    lean_src = "Lean/Elab/BuiltinTerm.lean:251"
+)]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.elabByteStrLit",
+    boxed,
+    red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn elab_byte_str_lit(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    match slean_init::core_data::init::meta::defs::syntax_is_byte_str_lit_q(stx).get() {
+        Some(val) => Ok(Expr::lit(lean_types::lean::expr::Literal::byte_array_val(
+            val.clone(),
+        ))),
+        None => throw_ill_formed(m),
+    }
+}
+
 /// `elabQuotedName`: `` `n `` as a `Name` expression.
 #[lean_obj::builtin_term_elab(
     "Lean.Parser.Term.quotedName",

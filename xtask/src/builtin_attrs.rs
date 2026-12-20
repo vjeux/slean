@@ -134,11 +134,15 @@ fn dotted(comps: &[Comp]) -> Result<String, String> {
     for c in comps {
         match c {
             Comp::Str(s) => {
-                if s.contains('.') || s.contains(' ') || (!s.is_empty() && s.parse::<u64>().is_ok())
-                {
+                if s.contains('»') {
                     return Err(format!("name component `{s}` has no dotted form"));
                 }
-                parts.push(s.to_string());
+                if s.contains('.') || s.contains(' ') || (!s.is_empty() && s.parse::<u64>().is_ok())
+                {
+                    parts.push(format!("«{s}»"));
+                } else {
+                    parts.push(s.to_string());
+                }
             }
             Comp::Num(n) => parts.push(n.to_string()),
         }
@@ -222,6 +226,13 @@ const KEYED: &[(&str, &str)] = &[
         "Lean.Elab.Tactic.Try.tryTacticElabAttribute",
         "builtin_try_tactic",
     ),
+    ("Lean.Fmt.fmtAttribute", "builtin_fmt"),
+    ("Lean.Fmt.infixFmtAttribute", "builtin_infix_fmt"),
+    (
+        "Lean.Fmt.conditionalFmtAttribute",
+        "builtin_conditional_fmt",
+    ),
+    ("Lean.Fmt.quantifierFmtAttribute", "builtin_quantifier_fmt"),
 ];
 
 /// The keyed attributes' names (`builtin_term_elab`, …).

@@ -1180,6 +1180,63 @@ pub fn syntax_is_char_lit_q(stx: &Syntax) -> LOption<Boxed<u32>> {
     LOption::from_option(c.map(|c| Boxed::new(c as u32)))
 }
 
+fn byte_str_lit_kind() -> Name {
+    Name::str(Name::anonymous(), LString::new("byteStr"))
+}
+
+fn decode_byte_str_lit_rs(s: &LString) -> Option<Vec<u8>> {
+    let mut i = 2usize;
+    let mut acc = Vec::new();
+    let end = s.as_bytes().len();
+    loop {
+        if i >= end {
+            return None;
+        }
+        let c = get(s, i);
+        i = next(s, i);
+        if c == '"' {
+            return Some(acc);
+        }
+        if i >= end {
+            return None;
+        }
+        if c == '\\' {
+            if get(s, i) == 'u' {
+                return None;
+            }
+            if let Some((qc, ni)) = decode_quoted_char(s, i) {
+                acc.push((qc as u32) as u8);
+                i = ni;
+            } else if let Some(ni) = decode_string_gap(s, i) {
+                i = ni;
+            } else {
+                return None;
+            }
+        } else if (c as u32) < 128 {
+            acc.push((c as u32) as u8);
+        } else {
+            return None;
+        }
+    }
+}
+
+/// `Lean.Syntax.decodeByteStrLit`.
+#[lean_obj::lean_export("Lean.Syntax.decodeByteStrLit", boxed)]
+pub fn decode_byte_str_lit(s: &LString) -> LOption<lean_types::ByteArray> {
+    LOption::from_option(decode_byte_str_lit_rs(s).map(|bs| {
+        lean_types::ByteArray::from_obj(lean_obj::LByteArray::from_slice(&bs).into_obj())
+    }))
+}
+
+/// `Lean.Syntax.isByteStrLit?`.
+#[lean_obj::lean_export("Lean.Syntax.isByteStrLit?", boxed)]
+pub fn syntax_is_byte_str_lit_q(stx: &Syntax) -> LOption<lean_types::ByteArray> {
+    let b = is_lit(&byte_str_lit_kind(), stx).and_then(|v| decode_byte_str_lit_rs(&v));
+    LOption::from_option(b.map(|bs| {
+        lean_types::ByteArray::from_obj(lean_obj::LByteArray::from_slice(&bs).into_obj())
+    }))
+}
+
 /// `Lean.Syntax.isAtom`.
 #[lean_obj::lean_export("Lean.Syntax.isAtom", boxed)]
 pub fn syntax_is_atom(stx: &Syntax) -> bool {

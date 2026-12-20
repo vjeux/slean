@@ -75,6 +75,8 @@ entries! {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.charLitNoAntiquot.parenthesizer", boxed, red_arg(x1 borrowed, void), red_arg_boxed, types(ret = "()"))] char_lit_no_antiquot_parenthesizer() => |m| p::visit_token(m);
     /// `strLitNoAntiquot.parenthesizer`: `visitToken`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.strLitNoAntiquot.parenthesizer", boxed, red_arg(x1 borrowed, void), red_arg_boxed, types(ret = "()"))] str_lit_no_antiquot_parenthesizer() => |m| p::visit_token(m);
+    /// `byteStrLitNoAntiquot.parenthesizer`: `visitToken`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.byteStrLitNoAntiquot.parenthesizer", boxed, red_arg(x1 borrowed, void), red_arg_boxed, types(ret = "()"))] byte_str_lit_no_antiquot_parenthesizer() => |m| p::visit_token(m);
     /// `nameLitNoAntiquot.parenthesizer`: `visitToken`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.nameLitNoAntiquot.parenthesizer", boxed, red_arg(x1 borrowed, void), red_arg_boxed, types(ret = "()"))] name_lit_no_antiquot_parenthesizer() => |m| p::visit_token(m);
     /// `numLitNoAntiquot.parenthesizer`: `visitToken`.
@@ -190,6 +192,16 @@ pub fn scientific_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
 #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.charLit.parenthesizer", boxed)]
 pub fn char_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     crate::grammar::gen_pp::term::term_char_parenthesizer(m).map(drop)
+}
+/// `byteStrLit.parenthesizer := Parser.Term.byteStr.parenthesizer`.
+#[lean_obj::builtin_parenthesizer(
+    "byteStr",
+    decl = "Lean.PrettyPrinter.Parenthesizer.byteStrLit.parenthesizer",
+    lean_src = "Lean/Parser.lean:82"
+)]
+#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.byteStrLit.parenthesizer", boxed)]
+pub fn byte_str_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
+    crate::grammar::gen_pp::term::term_byte_str_parenthesizer(m).map(drop)
 }
 /// `strLit.parenthesizer := Parser.Term.str.parenthesizer`.
 #[lean_obj::builtin_parenthesizer(

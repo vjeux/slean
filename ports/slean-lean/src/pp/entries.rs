@@ -299,6 +299,15 @@ pub fn char_lit_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
 pub fn str_lit_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     f::visit_atom(m, static_name!("str").clone())
 }
+/// `byteStrLitNoAntiquot.formatter`: `visitAtom byteStrLitKind`.
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Formatter.byteStrLitNoAntiquot.formatter",
+    boxed,
+    types(ret = "()")
+)]
+pub fn byte_str_lit_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    f::visit_atom(m, static_name!("byteStr").clone())
+}
 /// `nameLitNoAntiquot.formatter`: `visitAtom nameLitKind`.
 #[lean_obj::lean_export(
     "Lean.PrettyPrinter.Formatter.nameLitNoAntiquot.formatter",
@@ -513,6 +522,16 @@ pub fn scientific_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
 #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.charLit.formatter", boxed)]
 pub fn char_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
     crate::grammar::gen_pp::term::term_char_formatter(m).map(drop)
+}
+/// `byteStrLit.formatter := Parser.Term.byteStr.formatter`.
+#[lean_obj::builtin_formatter(
+    "byteStr",
+    decl = "Lean.PrettyPrinter.Formatter.byteStrLit.formatter",
+    lean_src = "Lean/Parser.lean:118"
+)]
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.byteStrLit.formatter", boxed)]
+pub fn byte_str_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
+    crate::grammar::gen_pp::term::term_byte_str_formatter(m).map(drop)
 }
 /// `strLit.formatter := Parser.Term.str.formatter`.
 #[lean_obj::builtin_formatter(

@@ -73,7 +73,7 @@ crate::static_name! {
 
 // ---- Basic syntax & string helpers ----
 
-fn pos_usize(p: &PosRaw) -> usize {
+pub fn pos_usize(p: &PosRaw) -> usize {
     p.byte_idx().to_u64().unwrap_or(0) as usize
 }
 
@@ -112,13 +112,13 @@ pub fn syntax_tail_token(stx: &Syntax) -> Option<Syntax> {
     }
 }
 
-fn syntax_pos_q(stx: &Syntax) -> Option<usize> {
+pub fn syntax_pos_q(stx: &Syntax) -> Option<usize> {
     slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .map(pos_usize)
 }
 
-fn syntax_tail_pos_q(stx: &Syntax) -> Option<usize> {
+pub fn syntax_tail_pos_q(stx: &Syntax) -> Option<usize> {
     slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
         .get()
         .map(pos_usize)

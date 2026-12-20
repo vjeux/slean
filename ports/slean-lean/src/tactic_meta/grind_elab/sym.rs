@@ -319,6 +319,9 @@ pub fn eval_sym_intros(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 
 name! {
     K_SYM_APPLY = "Lean.Parser.Tactic.Grind.symApply",
+    K_SYM_REFINE = "Lean.Parser.Tactic.Grind.symRefine",
+    K_RAW_TERM = "Lean.Parser.Term.rawTerm",
+    N_REFINE = "refine",
 }
 
 /// `getOrCreateBackwardRuleFromTerm term`: the term's backward rule, cached by its source range.
@@ -420,6 +423,102 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             _ => unreachable!("an ApplyResult"),
         }
     })
+}
+
+/// `Lean.Elab.Tactic.Grind.refineRawTerm` (`Lean/Elab/Tactic/Grind/RawRefine.lean`):
+/// `refine raw⟦ … ⟧` in `sym =>` mode, sharing preprocessed local contexts across holes.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.refineRawTerm", boxed)]
+pub fn refine_raw_term(t: &mut GrindTacticM<'_>, e: &Syntax) -> Res<()> {
+    let goal = get_main_goal(t)?;
+    let (val, pos, check) =
+        crate::elab::raw_term::raw_stx_parts(crate::tactic_meta::grind_elab::runtime::term(t), e)?;
+    let transparency = meta(t).transparency();
+    let mvar_id = goal.mvar_id().clone();
+    let mvar_id_c = mvar_id.clone();
+    let r = lift_sym_m(t, move |s| {
+        let mvar_decl = crate::meta::imports::mvar_id_get_decl(s.inner_mut(), mvar_id_c)?;
+        let lctx = mvar_decl.lctx().clone();
+        let linst = mvar_decl.local_instances().clone();
+        let s_ctx = s.ctx().clone();
+        let mut sym_st = s.state_ref().get();
+        let res = s.inner_mut().with_transparency(transparency, |m| {
+            m.with_local_context(lctx, linst, |m| {
+                let mut prep = |mm: &mut lean_types::monad::MetaM<'_>,
+                                expr: lean_types::lean::expr::Expr| {
+                    use lean_obj::monad::MonadHandle as _;
+                    let st_in = sym_st.clone();
+                    let (out, st_out) =
+                        lean_obj::monad::Layer::run(&s_ctx, st_in, mm.reborrow(), |sym_m| {
+                            crate::sym::util::preprocess_expr(&mut sym_m.reborrow(), expr)
+                        });
+                    sym_st = st_out;
+                    out
+                };
+                crate::elab::raw_term::parser::parse(m, &val, pos, true, &mut prep, check)
+            })
+        });
+        s.state().set(sym_st);
+        res
+    })?;
+    crate::elab::raw_term::run_tac_holes(
+        crate::tactic_meta::grind_elab::runtime::term(t),
+        &r.tac_holes,
+    )?;
+    let expr_ty = crate::meta::imports::infer_type(meta(t), r.expr.clone())?;
+    let goal_ty = crate::meta::imports::mvar_id_get_decl(meta(t), mvar_id.clone())?
+        .r#type()
+        .clone();
+    if !crate::meta::imports::is_expr_def_eq(meta(t), expr_ty, goal_ty)? {
+        return throw_error(t, m!("type mismatch: raw term does not match goal type"));
+    }
+    crate::tactic::calls::assign(meta(t), &mvar_id, r.expr);
+    let new_goals: Vec<Goal> = r
+        .holes
+        .into_iter()
+        .map(|h| goal.clone().with_mvar_id(h))
+        .collect();
+    replace_main_goal(t, List::from_vec(new_goals))
+}
+
+/// `evalSymRefine`: `refine e` in `sym =>` mode (fast-paths `raw⟦ … ⟧` via `refine_raw_term`).
+#[lean_obj::builtin_grind_tactic(
+    "Lean.Parser.Tactic.Grind.symRefine",
+    decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymRefine",
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:108"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymRefine",
+    boxed
+)]
+pub fn eval_sym_refine(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    ensure_sym(t)?;
+    if !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(&stx, K_SYM_REFINE.get())
+        || num_args(&stx) != 2
+    {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let e = arg(&stx, 1);
+    if crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(&e, K_RAW_TERM.get()) {
+        return refine_raw_term(t, &e);
+    }
+    let goal = get_main_goal(t)?;
+    let mvar_id = goal.mvar_id().clone();
+    let mvar_ids = crate::tactic::elab::tactic::basic::run(
+        crate::tactic_meta::grind_elab::runtime::term(t),
+        &mvar_id,
+        move |tac| {
+            crate::tactic::elab::tactic::elab_term::refine_core(tac, &e, N_REFINE.get(), false)
+        },
+    )?;
+    let goals = lift_sym_m(t, move |s| {
+        let mut out = Vec::new();
+        for mid in mvar_ids.iter() {
+            let pm = crate::sym::util::preprocess_mvar(s, mid.clone())?;
+            out.push(goal.clone().with_mvar_id(pm));
+        }
+        Ok(List::from_vec(out))
+    })?;
+    replace_main_goal(t, goals)
 }
 
 /// `resolveExtraTheorems ids?`: the extra `simp` theorems, local hypotheses first by user name,
