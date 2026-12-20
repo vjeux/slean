@@ -1634,6 +1634,21 @@ fn dand_then<C: SimpHost>(
     }
 }
 
+/// `preDefault s e` (`postDefault s e` under `is_post`) as a call's entry point (a tactic's methods
+/// call it on a subterm): the default methods' step at `e` over the call's simprocs.
+pub fn default_step<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    is_post: bool,
+) -> R<Step> {
+    if is_post {
+        post(chk, s, e)
+    } else {
+        pre(chk, s, e)
+    }
+}
+
 /// `Simp.dsimp e` as a call's entry point (`dsimpMainCore`'s `dsimp e`): [`dsimp`]'s term, with no
 /// proof.
 pub fn dsimp_main<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {

@@ -1487,6 +1487,12 @@ thread_local! {
     static IN_OBJ_LOOP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Whether this port's simp loop runs ([`on_obj_loop`]): the default methods' steps it takes stay
+/// on it ([`crate::simp::rewrite::exports::pre_default`]).
+pub(crate) fn in_obj_loop() -> bool {
+    IN_OBJ_LOOP.with(|c| c.get())
+}
+
 /// `f` run as this port's simp loop: the `Simp.simp` calls it makes are its own recursion, which
 /// stays on it ([`simp_impl`]).
 fn on_obj_loop<T>(f: impl FnOnce() -> T) -> T {

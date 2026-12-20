@@ -1488,7 +1488,7 @@ fn shadow_at(
             drop(b.journal.take());
             b
         });
-        let ran = run(sm, e, b, Mode::Shadow(&r, obj_ns), entry);
+        let ran = run(sm, e, b, Mode::Shadow(&r, obj_ns), &entry);
         // An interrupt Lean's code met inside the run passes on, Meta's state put forward first.
         if let Some(interrupt) = foreign::take_interrupt() {
             slean_leanobj::abi::set_heartbeats(heartbeats);
@@ -1522,11 +1522,23 @@ fn shadow_at(
     Ok(())
 }
 
-/// The call a native run answers: `Simp.main`'s `simp e` or `Simp.dsimpMain`'s `dsimp e`.
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// The call a native run answers: `Simp.main`'s `simp e`, `Simp.dsimpMain`'s `dsimp e`, or a
+/// default method's step at `e` (`Simp.preDefault s e`, `Simp.postDefault s e` when `post`) over
+/// its simprocs `s`, whatever the call's methods (their discharger is the call's).
+#[derive(Clone)]
 enum Entry {
     Simp,
     Dsimp,
+    Step {
+        post: bool,
+        simprocs: lean_obj::LArray<Simprocs>,
+    },
+}
+
+/// What the engine answered: a call's result, or a step's.
+enum Answer {
+    Result(slean_meta_arena::simp::Res),
+    Step(slean_meta_arena::simp::Step),
 }
 
 /// What a native run of a `Simp.main` call is for.
@@ -1539,7 +1551,8 @@ enum Mode<'a> {
 
 /// A native run's answer to a `Simp.main` call and its effects in Lean's state.
 pub(crate) struct Promoted {
-    result: SimpResult,
+    /// The answer: a `Simp.Result`, or a step's `Simp.Step`.
+    answer: Obj,
     write_back: WriteBack,
     /// The entries the call added to `Simp.State.cache`, in Lean's order (those under a binder of
     /// the call left out: their variables are never made again, so no later call finds them).
@@ -1628,6 +1641,24 @@ pub(crate) fn promote(
     promote_at(sm, e, Entry::Simp)
 }
 
+/// [`promote`] for a default method's step at `e` (`Simp.preDefault simprocs e`,
+/// `Simp.postDefault simprocs e` when `post`) a tactic's methods call ([`apply_step`]).
+pub(crate) fn promote_step(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    e: &Expr,
+    post: bool,
+    simprocs: &lean_obj::LArray<Simprocs>,
+) -> crate::meta::imports::MetaResult<Option<Box<Promoted>>> {
+    promote_at(
+        sm,
+        e,
+        Entry::Step {
+            post,
+            simprocs: simprocs.clone(),
+        },
+    )
+}
+
 /// [`promote`] for a `Simp.dsimpMain` call.
 pub(crate) fn promote_dsimp(
     sm: &mut crate::simp::runtime::SimpM<'_>,
@@ -1653,7 +1684,7 @@ fn promote_at(
         // A run that declines leaves no trace in Lean's state, its heartbeats included: Meta's
         // run then counts as stock Lean's does.
         let heartbeats = slean_leanobj::abi::heartbeats();
-        let ran = run(sm, e, before, Mode::Promote, entry);
+        let ran = run(sm, e, before, Mode::Promote, &entry);
         // An interrupt Lean's code met inside the run passes on now, and so does the exception a
         // closure threw: Meta's run throws it there too.
         if let Some(interrupt) = foreign::take_interrupt() {
@@ -1714,9 +1745,25 @@ pub(crate) fn apply(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     p: Box<Promoted>,
 ) -> crate::meta::imports::MetaResult<SimpResult> {
+    Ok(Value::from_obj(apply_answer(sm, p)?))
+}
+
+/// [`apply`] for a default method's step ([`promote_step`]): its `Simp.Step`.
+pub(crate) fn apply_step(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    p: Box<Promoted>,
+) -> crate::meta::imports::MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+    Ok(Value::from_obj(apply_answer(sm, p)?))
+}
+
+/// `p`'s effects written into Lean's state, and its answer's object.
+fn apply_answer(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    p: Box<Promoted>,
+) -> crate::meta::imports::MetaResult<Obj> {
     use crate::simp::runtime::SimpOps as _;
     let Promoted {
-        result,
+        answer,
         write_back,
         cache,
         dsimp,
@@ -1784,7 +1831,7 @@ pub(crate) fn apply(
             .with_dsimp_cache(d)
             .with_num_steps(lean_obj::Nat::from_u64(num_steps))
     });
-    Ok(result)
+    Ok(answer)
 }
 
 /// The native run of `simp e` from `before`, for `mode`: in a promotion, its answer if the engine
@@ -1796,7 +1843,7 @@ fn run(
     e: &Expr,
     before: Before,
     mode: Mode<'_>,
-    entry: Entry,
+    entry: &Entry,
 ) -> Result<Ran, slean_rt::refs::Leaky> {
     use crate::simp::runtime::SimpOps as _;
     // What an earlier run declined for and nobody took (a decline the engine went past).
@@ -1820,10 +1867,16 @@ fn run(
     };
     // Methods `mkMethods` did not make (a tactic's own: `norm_num`'s, `ring_nf`'s, ...) are
     // Lean's to run, on the terms the engine hands over ([`foreign::methods_step`]).
-    let (simprocs, default_discharge, custom_methods, seval) = match registered_methods(&methods) {
-        Some((s, d, se)) => (s, d, false, se),
-        None => (lean_obj::LArray::new(), false, true, false),
-    };
+    let (simprocs, default_discharge, custom_methods, seval) =
+        match (registered_methods(&methods), entry) {
+            // A default method's step runs over its own simprocs: the call's methods give only their
+            // discharger.
+            (r, Entry::Step { simprocs, .. }) => {
+                (simprocs.clone(), r.is_some_and(|(_, d, _)| d), false, false)
+            }
+            (Some((s, d, se)), _) => (s, d, false, se),
+            (None, _) => (lean_obj::LArray::new(), false, true, false),
+        };
     let well_behaved = {
         use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
         methods.well_behaved_discharge()
@@ -2197,8 +2250,16 @@ fn run(
                 // Lean's metavariables the engine knows so far: the ones after, the closures made.
                 let known = chk.ctx.mvar_ids.len();
                 let res = match entry {
-                    Entry::Simp => slean_meta_arena::simp::simp(chk, &mut s, id),
-                    Entry::Dsimp => slean_meta_arena::simp::dsimp_main(chk, &mut s, id),
+                    Entry::Simp => {
+                        slean_meta_arena::simp::simp(chk, &mut s, id).map(Answer::Result)
+                    }
+                    Entry::Dsimp => {
+                        slean_meta_arena::simp::dsimp_main(chk, &mut s, id).map(Answer::Result)
+                    }
+                    Entry::Step { post, .. } => {
+                        slean_meta_arena::simp::default_step(chk, &mut s, id, *post)
+                            .map(Answer::Step)
+                    }
                 };
                 if let Some(a) = after {
                     reentry.set_states(a);
@@ -2226,7 +2287,9 @@ fn run(
                             Err(why) => Out::Declined(why.to_string()),
                         };
                     }
-                    (Ok(res), Some(m)) => (res, m),
+                    (Ok(Answer::Result(res)), Some(m)) => (res, m),
+                    // A step's run is never compared ([`promote_step`]).
+                    (Ok(Answer::Step(_)), Some(_)) => unreachable!("a step's run is a promotion"),
                 };
                 {
                     {
@@ -2400,10 +2463,14 @@ fn run(
         Mode::Shadow(_, ns) => ns,
         Mode::Promote => {
             if slean_base::debug("simp-native-stats") {
+                let step = match entry {
+                    Entry::Step { .. } => " (a default method's step)",
+                    Entry::Simp | Entry::Dsimp => "",
+                };
                 let why = match &out {
-                    Out::Promoted(_) => "promoted".to_string(),
-                    Out::Declined(w) => format!("declined: {w}"),
-                    Out::Skipped(w) => format!("skipped: {w}"),
+                    Out::Promoted(_) => format!("promoted{step}"),
+                    Out::Declined(w) => format!("declined{step}: {w}"),
+                    Out::Skipped(w) => format!("skipped{step}: {w}"),
                     Out::Agree(_) | Out::Differ(_) => unreachable!("a promoted call"),
                 };
                 with_counts(|c| *c.decline_reasons.entry(why).or_insert(0) += 1);
@@ -2456,13 +2523,23 @@ fn run(
 fn promoted(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     s: &mut slean_meta_arena::simp::Simp,
-    res: slean_meta_arena::simp::Res,
+    answer: Answer,
     cache_start: usize,
 ) -> Result<Box<Promoted>, &'static str> {
-    // What is written besides the metavariables: the result, the kept cache and dsimp entries.
+    use lean_types::lean::meta::tactic::simp::types::{Step as LStep, StepApi as _};
+    use slean_meta_arena::simp::Step;
+    // What is written besides the metavariables: the answer, the kept cache and dsimp entries.
     let mut clean = rustc_hash::FxHashSet::default();
-    let mut reach = vec![res.expr];
-    reach.extend(res.proof);
+    let answered: Option<slean_meta_arena::simp::Res> = match &answer {
+        Answer::Result(r) => Some(*r),
+        Answer::Step(Step::Done(r) | Step::Visit(r) | Step::Continue(Some(r))) => Some(*r),
+        Answer::Step(Step::Continue(None)) => None,
+    };
+    let mut reach = Vec::new();
+    if let Some(r) = answered {
+        reach.push(r.expr);
+        reach.extend(r.proof);
+    }
     for i in cache_start..s.cache_order.len() {
         let k = s.cache_order[i];
         if has_local_fvar(chk, k, &mut clean) {
@@ -2495,12 +2572,28 @@ fn promoted(
                    x: ExprId,
                    what: &'static str|
      -> Result<Expr, &'static str> { encode(chk, x, &mut memo).ok_or(what) };
-    let expr = enc(chk, res.expr, "promotion: the result")?;
-    let proof = match res.proof {
-        Some(p) => Some(enc(chk, p, "promotion: the proof")?),
-        None => None,
+    let mut result_of = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+                         r: slean_meta_arena::simp::Res|
+     -> Result<SimpResult, &'static str> {
+        let expr = enc(chk, r.expr, "promotion: the result")?;
+        let proof = match r.proof {
+            Some(p) => Some(enc(chk, p, "promotion: the proof")?),
+            None => None,
+        };
+        Ok(crate::simp::types::mk_result(expr, proof, r.cache))
     };
-    let result = crate::simp::types::mk_result(expr, proof, res.cache);
+    let answer = match answer {
+        Answer::Result(r) => result_of(chk, r)?.into_obj(),
+        Answer::Step(Step::Done(r)) => LStep::done(result_of(chk, r)?).into_obj(),
+        Answer::Step(Step::Visit(r)) => LStep::visit(result_of(chk, r)?).into_obj(),
+        Answer::Step(Step::Continue(r)) => {
+            let r = match r {
+                Some(r) => Some(result_of(chk, r)?),
+                None => None,
+            };
+            LStep::r#continue(lean_types::Option::from_option(r)).into_obj()
+        }
+    };
     let mut cache = Vec::new();
     for i in cache_start..s.cache_order.len() {
         let k = s.cache_order[i];
@@ -2568,7 +2661,7 @@ fn promoted(
         Some(evs) => Some(Box::new(traced_messages(chk, s, &evs)?)),
     };
     Ok(Box::new(Promoted {
-        result,
+        answer,
         write_back,
         cache,
         dsimp,

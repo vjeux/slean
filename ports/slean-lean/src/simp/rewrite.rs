@@ -2059,13 +2059,31 @@ pub mod exports {
     pub fn dpost_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
         super::dpost_default(m, s, &e)
     }
+    /// `preDefault s e`. A tactic's methods' call (from a closure the native simp runs or not) is
+    /// answered by the native engine (spec 027 FR27); this port's loop takes its own steps, and
+    /// the steps the engine declines.
     #[lean_obj::lean_export("Lean.Meta.Simp.preDefault", monad = MetaSimpM, boxed)]
     pub fn pre_default(m: &mut SimpM<'_>, s: SimprocsArray, e: Expr) -> St {
-        super::pre_default(m, &s, &e)
+        default_step(m, &s, &e, false)
     }
+    /// `postDefault s e`, as [`pre_default`].
     #[lean_obj::lean_export("Lean.Meta.Simp.postDefault", monad = MetaSimpM, boxed)]
     pub fn post_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
-        super::post_default(m, s, &e)
+        default_step(m, s, &e, true)
+    }
+    /// [`pre_default`]'s and [`post_default`]'s step: the native engine's, else this port's.
+    fn default_step(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr, post: bool) -> St {
+        use crate::meta::whnf_shadow::simp_native;
+        if !crate::simp::main::in_obj_loop() && !simp_native::shadow_enabled() {
+            if let Some(p) = simp_native::promote_step(m, e, post, s)? {
+                return simp_native::apply_step(m, p);
+            }
+        }
+        if post {
+            super::post_default(m, s, e)
+        } else {
+            super::pre_default(m, s, e)
+        }
     }
     #[lean_obj::lean_export("Lean.Meta.Simp.simpMatch", monad = MetaSimpM, boxed)]
     pub fn simp_match(m: &mut SimpM<'_>, e: Expr) -> St {
