@@ -35,7 +35,7 @@ theorem t3 (n : Nat) : h n = n + 2 := by simp [h, g]
 /-- A documented later declaration. -/
 theorem t4 (a b : Nat) (hab : a = b) : b = a := by
   rw [hab]
--- lsp-edits: next version, answered fast
+-- lsp-edits: next version, answered fast, spliced
 -- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
 -- lines: the later commands read nothing it changed, so the server takes them from the version
 -- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.
@@ -54,7 +54,7 @@ theorem t3 (n : Nat) : h n = n + 2 := by simp [h, g]
 /-- A documented later declaration. -/
 theorem t4 (a b : Nat) (hab : a = b) : b = a := by
   rw [hab]
--- lsp-edits: next version, answered fast
+-- lsp-edits: next version, answered fast, spliced
 -- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
 -- lines: the later commands read nothing it changed, so the server takes them from the version
 -- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.
@@ -73,7 +73,7 @@ theorem t3 (n : Nat) : h n = n + 2 := by simp [h, g]
 /-- A documented later declaration. -/
 theorem t4 (a b : Nat) (hab : a = b) : b = a := by
   rw [hab]
--- lsp-edits: next version
+-- lsp-edits: next version, answered fast, spliced
 -- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
 -- lines: the later commands read nothing it changed, so the server takes them from the version
 -- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.
@@ -93,7 +93,7 @@ theorem t3 (n : Nat) : h n = n + 2 := by simp [h, g]
 /-- A documented later declaration. -/
 theorem t4 (a b : Nat) (hab : a = b) : b = a := by
   rw [hab]
--- lsp-edits: next version
+-- lsp-edits: next version, answered fast, spliced
 -- spec 043 FR12: a proof edited, its length changed, on its line and then adding and removing
 -- lines: the later commands read nothing it changed, so the server takes them from the version
 -- before, moved by the edit's bytes and lines; their hovers and definitions are a fresh server's.

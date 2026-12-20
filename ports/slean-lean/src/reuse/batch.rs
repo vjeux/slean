@@ -377,6 +377,17 @@ struct LspTexts {
     old_text: Shared<lean_obj::LString>,
     new_text: Shared<lean_obj::LString>,
     new_file_map: Shared<lean_types::lean::data::position::FileMap>,
+    /// The new text's document version, which the log names (`xtask lsp-replay` reads it).
+    version: u64,
+}
+
+impl Armed {
+    /// What the log lines of the decision begin with: the language server's document version.
+    fn label(&self) -> String {
+        self.lsp
+            .as_ref()
+            .map_or(String::new(), |t| format!("version {}: ", t.version))
+    }
 }
 
 static ARMED: SessionLocal<Mutex<Option<Armed>>> = SessionLocal::new();
@@ -416,6 +427,7 @@ pub fn arm_kept(
     old_file_map: &lean_types::lean::data::position::FileMap,
     recs: std::sync::Arc<HashMap<u64, Recording>>,
     new_file_map: &lean_types::lean::data::position::FileMap,
+    version: u64,
 ) {
     use lean_types::lean::data::position::FileMapApi as _;
     let old_text = old_file_map.source().as_str().to_string();
@@ -436,7 +448,7 @@ pub fn arm_kept(
         return;
     };
     log(&format!(
-        "armed (language server): commands {first}..{after} of {} edited, the later ones from byte {cut}",
+        "version {version}: armed (language server): commands {first}..{after} of {} edited, the later ones from byte {cut}",
         oc.cmds.len()
     ));
     *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(Armed {
@@ -451,6 +463,7 @@ pub fn arm_kept(
             old_text: Shared::new(old_file_map.source().clone()),
             new_text: Shared::new(new_file_map.source().clone()),
             new_file_map: Shared::new(new_file_map.clone()),
+            version,
         }),
         first,
         after,
@@ -550,7 +563,7 @@ pub fn try_splice(
             Some(s)
         }
         Err(why) => {
-            log(&format!("declined: {why}"));
+            log(&format!("{}declined: {why}", a.label()));
             None
         }
     }
@@ -607,8 +620,12 @@ fn splice(
     };
     // `recordLints` gives a later command's linter message from a task its elaboration opened (an
     // asynchronous linter's) the position of that task's syntax, read with the new text's file
-    // map: the loaded syntax's positions, moved by the edit, would give it another.
-    if (a.old_len != a.new_len || dl != 0) && has_linter_message(&rl::command_tree(&oc.cmds[j])) {
+    // map: the loaded syntax's positions, moved by the edit, would give it another. Only a batch
+    // run writing an `.olean` records lints; the language server's spliced syntax is moved.
+    if a.lsp.is_none()
+        && (a.old_len != a.new_len || dl != 0)
+        && has_linter_message(&rl::command_tree(&oc.cmds[j]))
+    {
         return Err("a later command has a linter message and the edit moved its text".into());
     }
     // What the later commands' messages show that moved lines would change: a name carrying a
@@ -924,7 +941,8 @@ fn splice(
         _ => HashSet::new(),
     };
     log(&format!(
-        "spliced {} later commands in {:.1} ms ({} constants patched)",
+        "{}spliced {} later commands in {:.1} ms ({} constants patched)",
+        a.label(),
         last + 1 - j,
         started.elapsed().as_secs_f64() * 1000.0,
         names.len()

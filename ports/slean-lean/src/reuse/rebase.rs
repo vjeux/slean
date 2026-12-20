@@ -55,6 +55,11 @@ const POSITION_FREE_CUSTOM_INFO: &[&str] = &[
     "Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure",
 ];
 
+/// A "try this" suggestion's custom info (`Lean.Meta.Tactic.TryThis.TryThisInfo`): its edit's
+/// range is a language-server range, whose lines move ([`Rebase::try_this`]); the suggestion it
+/// came from is kept (the code action applies the edit).
+const TRY_THIS_INFO: &str = "Lean.Meta.Tactic.TryThis.TryThisInfo";
+
 /// The move of an earlier version's commands onto the new text.
 pub struct Rebase<'a> {
     /// Byte positions at or after this one (of the old text) move by `delta`.
@@ -320,21 +325,56 @@ impl<'a> Rebase<'a> {
             }
             InfoView::OfCustomInfo { i } => {
                 use lean_types::lean::elab::info_tree::types::CustomInfoApi as _;
-                let ty = crate::doc::elab::doc_string::dynamic_type_name(i.value().as_obj());
-                let ty = crate::env::module_data::name_string(ty);
-                if !POSITION_FREE_CUSTOM_INFO.contains(&ty.as_str()) {
+                let ty_name = crate::doc::elab::doc_string::dynamic_type_name(i.value().as_obj());
+                let ty = crate::env::module_data::name_string(ty_name);
+                let stx = self.syntax(i.stx());
+                if ty == TRY_THIS_INFO {
+                    let value = self.try_this(i.value(), ty_name);
+                    Info::of_custom_info(i.clone().with_stx(stx).with_value(value))
+                } else if POSITION_FREE_CUSTOM_INFO.contains(&ty.as_str()) {
+                    Info::of_custom_info(i.clone().with_stx(stx))
+                } else {
                     return Err(format!(
                         "a later command's info tree holds a custom info node ({ty})"
                     ));
                 }
-                let stx = self.syntax(i.stx());
-                Info::of_custom_info(i.clone().with_stx(stx))
             }
             InfoView::OfUserWidgetInfo { .. } => {
                 return Err("a later command's info tree holds a widget".into());
             }
             _ => return Err("a later command's info tree holds an unknown node".into()),
         })
+    }
+
+    /// A `TryThisInfo` dynamic value with its edit's range moved by the edit's lines (the later
+    /// commands start lines of their own, so their characters stay).
+    fn try_this(
+        &self,
+        value: &lean_obj::Obj,
+        ty_name: &lean_types::init::prelude::Name,
+    ) -> lean_obj::Obj {
+        use lean_types::lean::data::lsp::basic::TextEditApi as _;
+        use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, RangeApi as _};
+        use lean_types::lean::meta::try_this::{TryThisInfo, TryThisInfoApi as _};
+        if self.dl == 0 {
+            return value.clone();
+        }
+        let Some(info) = crate::doc::elab::doc_string::dynamic_get(value, ty_name.as_obj()) else {
+            return value.clone();
+        };
+        let info = TryThisInfo::cast_ref(info).clone();
+        let line = |p: &lean_types::lean::data::lsp::basic_aux::Position| {
+            let l = p.line().to_u64().unwrap_or(0) as i64 + self.dl;
+            p.clone().with_line(Nat::from_u64(l.max(0) as u64))
+        };
+        let edit = info.edit().clone();
+        let range = edit.range().clone();
+        let range = range
+            .clone()
+            .with_start(line(range.start()))
+            .with_end(line(range.end()));
+        let info = info.with_edit(edit.with_range(range));
+        crate::doc::elab::doc_string::dynamic_mk(ty_name.as_obj(), info.into_obj())
     }
 
     fn context(&mut self, c: &PartialContextInfo) -> Result<PartialContextInfo, String> {

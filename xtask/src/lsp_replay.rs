@@ -422,6 +422,19 @@ pub(crate) fn hover_positions(text: &str) -> Vec<(u64, u64)> {
     out
 }
 
+/// spec 043 FR12: which versions of a scenario file are marked `spliced` (their
+/// `-- lsp-edits: next version` line says so): the server must take their later commands from
+/// the version before.
+pub(crate) fn splice_marks(text: &str) -> Vec<bool> {
+    let mut out = vec![false];
+    for line in text.lines() {
+        if let Some(rest) = line.trim_end().strip_prefix("-- lsp-edits: next version") {
+            out.push(rest.contains("spliced"));
+        }
+    }
+    out
+}
+
 /// The versions of a scenario file (tests/lsp-edits): the texts between
 /// `-- lsp-edits: next version` lines, those marked `answered fast` kept apart.
 pub(crate) fn split_versions(text: &str) -> Vec<(&'static str, String, String)> {
@@ -555,6 +568,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     let mut expected_fast: Vec<String> = Vec::new();
+    let mut expected_spliced: Vec<String> = Vec::new();
     for file in &files {
         let file = file.clone();
         let rel = file
@@ -563,6 +577,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             .to_path_buf();
         let original =
             std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let spliced_marks = if versions_mode {
+            splice_marks(&original)
+        } else {
+            Vec::new()
+        };
         let texts = if versions_mode {
             split_versions(&original)
         } else {
@@ -658,6 +677,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         lsp.stop();
         let mut fast_versions: BTreeMap<u64, String> = BTreeMap::new();
+        let mut splice_versions: BTreeMap<u64, String> = BTreeMap::new();
         let text = std::fs::read_to_string(&log).unwrap_or_default();
         for line in text.lines() {
             if let Some(rest) = line.strip_prefix("slean server fast: version ") {
@@ -675,22 +695,46 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             } else if line.contains("the fast path is off") {
                 contradicted.push(format!("{}: {line}", rel.display()));
             } else if let Some(rest) = line.strip_prefix("slean incr: ") {
-                if rest.starts_with("spliced ") {
+                // `version N: ` names the document version a decision is for (spec 043 FR12).
+                let (version, what) = match rest
+                    .strip_prefix("version ")
+                    .and_then(|r| r.split_once(": "))
+                    .and_then(|(v, w)| Some((v.parse::<u64>().ok()?, w)))
+                {
+                    Some((v, w)) => (Some(v), w),
+                    None => (None, rest),
+                };
+                let decided = if what.starts_with("spliced ") {
                     splices += 1;
-                } else if let Some(why) = rest.strip_prefix("declined: ") {
+                    true
+                } else if let Some(why) = what.strip_prefix("declined: ") {
                     *splice_declined.entry(why.to_string()).or_default() += 1;
+                    true
+                } else {
+                    false
+                };
+                if decided && let Some(v) = version {
+                    splice_versions.entry(v).or_insert_with(|| what.to_string());
                 }
             }
         }
         for (k, kind, desc, took, diagnostics, hovered, hovers_ms) in session_versions {
             let decision = fast_versions.get(&(k as u64 + 1)).cloned();
-            // Answered fast: by the fast report (spec 031 FR99), or by the later commands taken
-            // from the version before, moved, which the fast report then leaves to the run
-            // (spec 043 FR12).
+            if spliced_marks.get(k).copied().unwrap_or(false) {
+                let spliced = splice_versions.get(&(k as u64 + 1));
+                if !spliced.is_some_and(|w| w.starts_with("spliced ")) {
+                    expected_spliced.push(format!(
+                        "{} version {}: {}",
+                        rel.display(),
+                        k + 1,
+                        spliced.map_or("no decision", |w| w.as_str())
+                    ));
+                }
+            }
             if kind == "marked fast"
-                && !decision.as_deref().is_some_and(|w| {
-                    w.starts_with("fast report") || w == "the later commands were spliced"
-                })
+                && !decision
+                    .as_deref()
+                    .is_some_and(|w| w.starts_with("fast report"))
             {
                 expected_fast.push(format!(
                     "{} version {}: {}",
@@ -820,6 +864,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     for e in &expected_fast {
         println!("EXPECTED FAST (marked answered fast): {e}");
     }
+    for e in &expected_spliced {
+        println!("EXPECTED SPLICED (marked spliced): {e}");
+    }
     println!(
         "lsp-replay: {} files, {} versions, {} mismatches",
         files.len(),
@@ -830,6 +877,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         Err("lsp-replay: diagnostics or hovers after edits differ from a fresh server's".into())
     } else if !contradicted.is_empty() {
         Err("lsp-replay: a full run contradicted a fast report".into())
+    } else if !expected_spliced.is_empty() {
+        Err("lsp-replay: a version marked spliced was not".into())
     } else {
         Ok(())
     }

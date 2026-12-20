@@ -121,11 +121,22 @@ fn collected_for(pos: u64, cmd: &CommandParsedSnapshot) -> Option<Recording> {
     })
 }
 
+/// Whether a command's frame was collected but has not settled yet.
+fn collected_unsettled(pos: u64, cmd: &CommandParsedSnapshot) -> bool {
+    let fp = slean_record::syntax_fp_of(cmd.stx().as_obj());
+    crate::reuse::batch::with_stash(|stash| {
+        stash
+            .iter()
+            .any(|c| c.pos == pos && c.syntax == fp && !c.settled())
+    })
+}
+
 /// Keeps the version whose report just ended (`snap` processing the text of `file_map`), with its
 /// commands' recordings: collected during its run, kept from the last version for the commands that
 /// end before the first difference (the same text after the same text), or, for the commands its
-/// run spliced from the last version (spec 043 FR12), those commands' recordings. Commands without
-/// one are left out, and an edit whose decision needs them declines.
+/// run spliced from the last version (spec 043 FR12), those commands' recordings. A command whose
+/// frame a task still holds (a kernel check, a linter ending after the report) is waited for, up to
+/// 300 ms. Commands without one are left out, and an edit whose decision needs them declines.
 pub(crate) fn keep(
     file_map: &lean_types::lean::data::position::FileMap,
     snap: &HeaderParsedSnapshot,
@@ -140,26 +151,44 @@ pub(crate) fn keep(
         dlog("keep: no commands");
         return;
     };
-    let mut kept = lock(&f.kept);
-    let reused_below = kept
+    let prev = lock(&f.kept)
         .as_ref()
-        .and_then(|k| fast::edit(&k.text, text))
+        .map(|k| (k.text.clone(), k.recs.clone()));
+    let reused_below = prev
+        .as_ref()
+        .and_then(|(t, _)| fast::edit(t, text))
         .map_or(0, |e| e.start as u64);
-    let mut recs = HashMap::new();
     let spans = cmds.spans(text.len());
-    for (n, (c, &(start, end))) in cmds.cmds.iter().zip(&spans).enumerate() {
-        let pos = start as u64;
-        let r = collected_for(pos, c)
-            .or_else(|| {
-                kept.as_ref()
-                    .filter(|_| end as u64 <= reused_below)
-                    .and_then(|k| k.recs.get(&pos).cloned())
-            })
-            .or_else(|| crate::reuse::batch::spliced_recording(&cmds.cmds, n, pos));
-        if let Some(r) = r {
-            recs.insert(pos, r);
+    // Each command's recording, and the commands whose frame is collected but still held by a
+    // task of theirs (a kernel check, a linter) that ends soon after the report.
+    let collect = || {
+        let mut recs = HashMap::new();
+        let mut unsettled = 0usize;
+        for (n, (c, &(start, end))) in cmds.cmds.iter().zip(&spans).enumerate() {
+            let pos = start as u64;
+            let r = collected_for(pos, c)
+                .or_else(|| {
+                    prev.as_ref()
+                        .filter(|_| end as u64 <= reused_below)
+                        .and_then(|(_, recs)| recs.get(&pos).cloned())
+                })
+                .or_else(|| crate::reuse::batch::spliced_recording(&cmds.cmds, n, pos));
+            match r {
+                Some(r) => {
+                    recs.insert(pos, r);
+                }
+                None => unsettled += usize::from(collected_unsettled(pos, c)),
+            }
         }
+        (recs, unsettled)
+    };
+    let (mut recs, mut unsettled) = collect();
+    let deadline = Instant::now() + Duration::from_millis(300);
+    while unsettled > 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(2));
+        (recs, unsettled) = collect();
     }
+    let mut kept = lock(&f.kept);
     // The stash keeps what a later version may still claim: frames that have not settled.
     crate::reuse::batch::with_stash(|stash| stash.retain(|c| !c.settled()));
     dlog(&format!(
@@ -192,7 +221,7 @@ pub(crate) fn keep_refs(snap: &HeaderParsedSnapshot, refs: &IleanInfo) {
 /// kept version, before the processor elaborates it, when the fast path is on and a version is
 /// kept: when the later commands read nothing the edited ones changed, the processor takes them
 /// from the kept version, moved onto the new text, instead of elaborating them again.
-pub(crate) fn arm_splice(new_file_map: &lean_types::lean::data::position::FileMap) {
+pub(crate) fn arm_splice(new_file_map: &lean_types::lean::data::position::FileMap, version: u64) {
     if !on() {
         return;
     }
@@ -201,7 +230,13 @@ pub(crate) fn arm_splice(new_file_map: &lean_types::lean::data::position::FileMa
     let Some(k) = kept.as_ref() else {
         return;
     };
-    crate::reuse::batch::arm_kept(k.snap.get(), k.file_map.get(), k.recs.clone(), new_file_map);
+    crate::reuse::batch::arm_kept(
+        k.snap.get(),
+        k.file_map.get(),
+        k.recs.clone(),
+        new_file_map,
+        version,
+    );
 }
 
 /// A fast decision's result.
@@ -990,11 +1025,22 @@ impl Reporting {
         });
         let full = json_set(doc.meta(), &plain(doc_diagnostics(doc)));
         if &full != fast {
+            // The first diagnostics only one side has, to tell the contradiction apart.
+            let only = |a: &[String], b: &[String]| -> String {
+                a.iter()
+                    .filter(|d| !b.contains(d))
+                    .take(3)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
             turn_off(format!(
-                "the fast report of version {} differed from its full run ({} diagnostics, {} in the full run)",
+                "the fast report of version {} differed from its full run ({} diagnostics, {} in the full run; only in the fast report: {}; only in the full run: {})",
                 doc.meta().version(),
                 fast.len(),
-                full.len()
+                full.len(),
+                only(fast, &full),
+                only(&full, fast),
             ));
         } else {
             log(doc, "the full run confirmed the fast report");

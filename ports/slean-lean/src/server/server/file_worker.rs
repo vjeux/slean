@@ -418,7 +418,7 @@ pub fn update_document(
     // spec 031 FR99: recording starts with the first change, before the processor elaborates it.
     fast_report::begin();
     // spec 043 FR12: the later commands taken from the kept version when they read no change.
-    fast_report::arm_splice(meta.text());
+    fast_report::arm_splice(meta.text(), meta.version().to_u64().unwrap_or(0));
     let input = crate::server::server::utils::document_meta_mk_input_context(meta.clone());
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
         crate::server::support::run_base_io(ctx.processor(), vec![input.into_obj()]),
@@ -1115,6 +1115,10 @@ struct Rs {
     /// Whether the fast report sent the version's references (spec 031 FR99): the reporter then
     /// sends none until its final ones.
     refs_sent: bool,
+    /// Where each task the reporter has seen sits in the text, for the fast report's wait (spec
+    /// 031 FR99): its range's start, else its parent's (a task reported without a range, such as a
+    /// command's linters, is part of its command), by the task's address.
+    order: std::collections::HashMap<usize, Option<usize>>,
     has_fatal: bool,
     /// The version's fast report (spec 031 FR99), when its decision was started.
     fast: Option<fast_report::Reporting>,
@@ -1127,6 +1131,7 @@ impl Rs {
             all_info_trees: s.all_info_trees().iter().cloned().collect(),
             new_info_trees: s.new_info_trees().iter().cloned().collect(),
             refs_sent: false,
+            order: std::collections::HashMap::new(),
             has_fatal: s.has_fatal(),
             fast: None,
         }
@@ -1163,7 +1168,9 @@ fn report_handle_tasks(
 ) {
     let mut ts = ts;
     loop {
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
+        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
+            || slean_rt::session::interrupted()
+        {
             return;
         }
         let mut next = Vec::new();
@@ -1174,9 +1181,8 @@ fn report_handle_tasks(
         if let Some(f) = st.fast.as_mut() {
             let starts: Vec<Option<usize>> = ts
                 .iter()
-                .map(|t| match t.reporting_range().view() {
-                    ReportingRangeView::Some { range } => range.start().byte_idx().to_small(),
-                    _ => None,
+                .map(|t| {
+                    range_start(t).or_else(|| st.order.get(&t.as_obj().addr()).copied().flatten())
                 })
                 .collect();
             if f.poll(ctx, doc, cancel_tk, &starts, &st.all_info_trees) {
@@ -1226,6 +1232,14 @@ fn report_handle_tasks(
     }
 }
 
+/// Where a task's reporting range starts, if it has one.
+fn range_start(t: &SnapshotTask<SnapshotTree>) -> Option<usize> {
+    match t.reporting_range().view() {
+        ReportingRangeView::Some { range } => range.start().byte_idx().to_small(),
+        _ => None,
+    }
+}
+
 fn merge_reporting_range(parent: &ReportingRange, child: &ReportingRange) -> ReportingRange {
     match (parent.view(), child.view()) {
         (ReportingRangeView::Some { range: r }, ReportingRangeView::Some { range: r2 }) => {
@@ -1258,12 +1272,15 @@ fn report_handle_finished(
     ));
     report_handle_node(ctx, doc, &node, st);
     // Children's reported ranges limited to the parent's; `inherit` children take the parent's.
+    let at = range_start(t).or_else(|| st.order.get(&t.as_obj().addr()).copied().flatten());
     let children: Vec<SnapshotTask<SnapshotTree>> = node
         .children()
         .iter()
         .map(|c| {
             let range = merge_reporting_range(t.reporting_range(), c.reporting_range());
-            c.clone().with_reporting_range(range)
+            let c = c.clone().with_reporting_range(range);
+            st.order.insert(c.as_obj().addr(), range_start(&c).or(at));
+            c
         })
         .collect();
     let mut out = Vec::new();
@@ -1513,11 +1530,17 @@ pub(crate) fn report_snapshots_fast(
             all_info_trees: Vec::new(),
             new_info_trees: Vec::new(),
             refs_sent: false,
+            order: std::collections::HashMap::new(),
             has_fatal: false,
             fast,
         };
         report_handle_tasks(ctx, doc, cancel_tk, vec![root], &mut st);
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
+        // spec 044 FR9: a session whose client went away was interrupted, its elaboration with
+        // it: its report would publish nothing anyone reads, and would keep for the next version
+        // (and check the fast report against) a run that stopped midway.
+        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
+            || slean_rt::session::interrupted()
+        {
             return Obj::boxed(0);
         }
         let (n, inst) = if st.has_fatal {
