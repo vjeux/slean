@@ -298,6 +298,10 @@ pub trait SynthHost: ArenaCtx {
     /// metavariables of the ambient context get.
     fn scope(chk: &mut Checker<'_, Self>) -> std::rc::Rc<[u32]>;
 
+    /// Makes `scope` the local context new metavariables get ([`SynthHost::scope`]), returning
+    /// the one before: a resolution runs in its metavariable's context (`mvarId.withContext`).
+    fn set_scope(chk: &mut Checker<'_, Self>, scope: std::rc::Rc<[u32]>) -> std::rc::Rc<[u32]>;
+
     /// The user-facing name of metavariable `m` (`MetavarDecl.userName`), anonymous when unknown.
     fn mvar_user_name(chk: &mut Checker<'_, Self>, m: ExprId) -> NameId;
 
@@ -2369,7 +2373,7 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     if d.kind == MVarKind::SyntheticOpaque {
         return Ok(false);
     }
-    let (ty, scope) = (d.ty, d.scope.clone());
+    let (ty, scope, lctx) = (d.ty, d.scope.clone(), d.lctx.clone());
     if is_class(chk, ty)?.is_none() {
         return Ok(false);
     }
@@ -2383,7 +2387,7 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     }
     // `withIncSynthPending`, then `synthInstance?`; a stuck search answers none
     // (`catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`).
-    let Some(Some(v)) = try_synth_instance(chk, ty, Some(&scope), true)? else {
+    let Some(Some(v)) = try_synth_instance(chk, ty, Some(&scope), Some(lctx), true)? else {
         return Ok(false);
     };
     crate::trace(|| {
@@ -2405,11 +2409,13 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
 /// `withInTypeClassResolution` (after `withIncSynthPending` when `inc_pending`): `Some(answer)`, or
 /// `None` for a stuck search (`.undef`, its effects undone). With `scope` (the local context of
 /// the metavariable whose type `ty` is: `mvarId.withContext`), the local instances are those of
-/// the context's whose variables it has (in order).
+/// the context's whose variables it has (in order). With `lctx` (that metavariable's local
+/// context), the search's metavariables are made in it, as `withContext` makes them.
 fn try_synth_instance<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
     scope: Option<&crate::ScopeSet>,
+    lctx: Option<std::rc::Rc<[u32]>>,
     inc_pending: bool,
 ) -> R<Option<Option<ExprId>>> {
     let mut cfg = synth_instance_config(chk.ctx.config());
@@ -2425,8 +2431,12 @@ fn try_synth_instance<C: SynthHost>(
             .collect();
         *C::local_instances(chk) = own;
     }
+    let outer_scope = lctx.map(|l| C::set_scope(chk, l));
     let cp = chk.ctx.mctx().checkpoint();
     let r = C::with_config(chk, cfg, |chk| synth_instance(chk, ty));
+    if let Some(l) = outer_scope {
+        C::set_scope(chk, l);
+    }
     *C::local_instances(chk) = saved;
     match r {
         Ok(r) => Ok(Some(r)),
@@ -2447,8 +2457,9 @@ pub fn synthesize_inst_mvar_core<C: SynthHost>(chk: &mut Checker<'_, C>, m: Expr
     let Some(d) = chk.ctx.mctx().decl(m) else {
         return decline("synthesizeInstMVarCore: an undeclared metavariable");
     };
-    let ty = inst(chk, d.ty);
-    match try_synth_instance(chk, ty, None, false)? {
+    let (ty, lctx) = (d.ty, d.lctx.clone());
+    let ty = inst(chk, ty);
+    match try_synth_instance(chk, ty, None, Some(lctx), false)? {
         None => Ok(false),
         Some(None) => decline("synthesizeInstMVarCore: failed to synthesize"),
         Some(Some(v)) => {

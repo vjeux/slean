@@ -623,6 +623,13 @@ impl SynthHost for MetaCtx {
         state(chk).scope.clone()
     }
 
+    fn set_scope(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        scope: std::rc::Rc<[u32]>,
+    ) -> std::rc::Rc<[u32]> {
+        std::mem::replace(&mut state(chk).scope, scope)
+    }
+
     fn mvar_user_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> NameId {
         chk.ctx.decode_mvar_self(&mut chk.st, m);
         state(chk)
