@@ -36,8 +36,11 @@ struct Compile {
     env: Vec<(String, String)>,
     /// The `lean` it ran.
     lean: String,
-    /// Its arguments, the source file first.
+    /// Its arguments, in their order (options a package's `moreLeanArgs` adds, `-D…`, come before
+    /// the source file).
     args: Vec<String>,
+    /// The source file among them.
+    source: String,
 }
 
 /// The compile a trace's log line `message` records (`.> ENV=… lean <file> … --setup …`).
@@ -56,10 +59,19 @@ fn parse_command_line(message: &str) -> Option<Compile> {
     }
     let lean = words.next()?.to_string();
     let args: Vec<String> = words.map(String::from).collect();
-    if !args.iter().any(|a| a == "--setup") || !args.first()?.ends_with(".lean") {
+    if !args.iter().any(|a| a == "--setup") {
         return None;
     }
-    Some(Compile { env, lean, args })
+    let source = args
+        .iter()
+        .find(|a| !a.starts_with('-') && a.ends_with(".lean"))?
+        .clone();
+    Some(Compile {
+        env,
+        lean,
+        args,
+        source,
+    })
 }
 
 /// The module compiles the traces under `project` record: its own and its packages' builds.
@@ -517,7 +529,7 @@ fn sessions_run(
             .map(|&i| {
                 format!(
                     "{} ({})",
-                    cs[i].args[0],
+                    cs[i].source,
                     declined_why.get(&i).map_or("no answer", String::as_str)
                 )
             })
@@ -538,7 +550,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let a = parse_args(args)?;
     let mut cs = compiles(&a.project)?;
     if !a.filter.is_empty() {
-        cs.retain(|c| a.filter.iter().any(|f| c.args[0].contains(f.as_str())));
+        cs.retain(|c| a.filter.iter().any(|f| c.source.contains(f.as_str())));
     }
     if cs.is_empty() {
         return Err(format!(
@@ -558,9 +570,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let t = std::time::Instant::now();
     let fresh_out = work.join("fresh");
     let fresh = fresh_run(&a, &lean, &cs, &fresh_out)?;
+    // a module the project built that fails here compares nothing (its sessions fail the same
+    // way): the run fails with it (a package whose packs were merged into one pack after its build
+    // leaves its modules' setup files naming packs that are gone: build it with SLEAN_PACK=0)
+    let failed = fresh.iter().filter(|o| o.exit != 0).count();
     println!(
-        "  fresh processes: {} failed, {:.1} s",
-        fresh.iter().filter(|o| o.exit != 0).count(),
+        "  fresh processes: {failed} failed, {:.1} s",
         t.elapsed().as_secs_f64()
     );
     // the first failure's output, so that a run that fails everywhere says why
@@ -576,7 +591,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .join("\n    ");
         println!(
             "  first failure: {} (exit {}):\n    {text}",
-            c.args.first().map_or("?", String::as_str),
+            c.source.as_str(),
             o.exit
         );
     }
@@ -607,7 +622,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 } else {
                     format!("standard error: {}", first(&s.stderr))
                 };
-                diffs.push(format!("{}: {what}", cs[i].args[0]));
+                diffs.push(format!("{}: {what}", cs[i].source));
             }
         }
         diffs.extend(artifact_differences(&fresh_out, &out));
@@ -619,16 +634,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
         differences.extend(diffs.into_iter().map(|d| format!("seed {seed}: {d}")));
     }
-    if differences.is_empty() {
+    if differences.is_empty() && failed == 0 {
         println!("sessions-shuffled: byte-identical");
         return Ok(());
     }
     for d in differences.iter().take(40) {
         println!("  {d}");
     }
+    if differences.is_empty() {
+        return Err(format!(
+            "sessions-shuffled: {failed} of {} modules failed in fresh processes, so were not compared",
+            cs.len()
+        ));
+    }
     Err(format!(
-        "sessions-shuffled: {} differences from fresh processes (spec 044 FR15)",
-        differences.len()
+        "sessions-shuffled: {} differences from fresh processes (spec 044 FR15){}",
+        differences.len(),
+        if failed > 0 {
+            format!("; {failed} modules failed in fresh processes, not compared")
+        } else {
+            String::new()
+        }
     ))
 }
 
@@ -652,11 +678,27 @@ mod tests {
         );
         assert_eq!(c.lean, "/tc/bin/lean");
         assert_eq!(c.args[0], "/p/M.lean");
+        assert_eq!(c.source, "/p/M.lean");
         let r = redirect(&c.args, Path::new("/p"), Path::new("/w/run"));
         assert_eq!(r[2], "/w/run/.lake/build/lib/lean/M.olean");
         assert_eq!(r[4], "/w/run/.lake/build/lib/lean/M.ilean");
         assert_eq!(r[6], "/p/.lake/build/ir/M.setup.json");
         assert!(parse_command_line(".> cc -c x.c -o x.o").is_none());
+    }
+
+    /// spec 044 FR15: a package's `moreLeanArgs` (`-D` options) come before the source file in its
+    /// modules' command lines; such a module is compared too (it was skipped: every module of a
+    /// library with options).
+    #[test]
+    fn a_command_line_with_options_before_its_source_is_parsed() {
+        let c = parse_command_line(
+            ".> LEAN_PATH=/p/a /tc/bin/lean -DmaxRecDepth=2000 -Dlinter.unusedVariables=false /p/M.lean -o /p/.lake/build/lib/lean/M.olean --setup /p/.lake/build/ir/M.setup.json --json",
+        )
+        .expect("a compile");
+        assert_eq!(c.source, "/p/M.lean");
+        assert_eq!(c.args[0], "-DmaxRecDepth=2000");
+        let r = redirect(&c.args, Path::new("/p"), Path::new("/w/run"));
+        assert_eq!(r[4], "/w/run/.lake/build/lib/lean/M.olean");
     }
 
     /// spec 044 FR15: a seed's order is a permutation, the same on every run; two seeds differ.
