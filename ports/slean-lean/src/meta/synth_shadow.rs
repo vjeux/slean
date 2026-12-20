@@ -543,7 +543,11 @@ impl SynthHost for MetaCtx<'_> {
                 slean_meta_arena::discr::get_unify(chk, &mut tmp, ty)
             });
         };
+        // Not kept exporting, as the instances' memo ([`SynthHost::instances_memo_get`]): the
+        // exported environment lacks the module's private constants, whose lookup throws there.
+        let exporting = state(chk).exporting;
         let r = if let Some(k) = key
+            && !exporting
             && unify_holds(chk, &mut tree.memo, k)
         {
             Ok(tree.memo.unify[&k].result.clone())
@@ -559,6 +563,7 @@ impl SynthHost for MetaCtx<'_> {
             };
             let log = UNFOLD_LOG.with(|l| l.replace(prev)).unwrap_or_default();
             if let Some(k) = key
+                && !exporting
                 && let Ok(es) = &r
             {
                 tree.memo.unify.insert(
@@ -999,6 +1004,8 @@ pub(crate) fn native_main(
     let mut promoted_stop: Option<SynthStop> = None;
     // `getInstances` threw `type class instance expected` on the question's own goal.
     let mut promoted_not_a_class = false;
+    // The search met a constant the environment does not have (`getUnfoldableConst?` throws).
+    let mut promoted_unknown_constant: Option<Name> = None;
     // The generator's index after the native search, where its answer stands (or it ended stuck).
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
@@ -1174,6 +1181,11 @@ pub(crate) fn native_main(
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
                             return Out::Answered;
                         }
+                        if let Some(c) = chk.ctx.unknown_const.take() {
+                            promoted_unknown_constant = Some(chk.ctx.name_obj(&chk.st, c));
+                            native_ngen = Some(chk.ctx.arena.ngen.idx);
+                            return Out::Answered;
+                        }
                         return Out::Declined(e.msg.clone());
                     }
                 };
@@ -1264,7 +1276,11 @@ pub(crate) fn native_main(
         }
         Out::Skipped => c.skipped += 1,
     });
-    if promoted.is_some() || promoted_stuck || promoted_not_a_class {
+    if promoted.is_some()
+        || promoted_stuck
+        || promoted_not_a_class
+        || promoted_unknown_constant.is_some()
+    {
         record_search_deps(m.inner_mut(), reads)?;
         for name in diag_names {
             crate::meta::imports::record_instance(m, name)?;
@@ -1303,6 +1319,9 @@ pub(crate) fn native_main(
     }
     if promoted_not_a_class {
         return Ok(Native::NotAClass);
+    }
+    if let Some(n) = promoted_unknown_constant {
+        return Ok(Native::UnknownConstant(n));
     }
     Ok(Native::Answer(promoted.flatten()))
 }
@@ -1493,6 +1512,8 @@ pub(crate) enum Native {
     /// The goal's type is not a class: `getInstances` throws Lean's `type class instance
     /// expected`.
     NotAClass,
+    /// The search met a constant the environment does not have: Lean's `Unknown constant`.
+    UnknownConstant(Name),
 }
 
 /// Whether `e` is Meta's `isDefEqStuck` exception.

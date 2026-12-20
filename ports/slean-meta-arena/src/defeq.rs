@@ -1754,6 +1754,9 @@ fn delta_candidate<C: ArenaCtx>(
         return Ok(None);
     };
     let Some(info) = chk.find_or_load_const(c) else {
+        // A constant the environment does not have: `getUnfoldableConst?` throws where Meta's
+        // does not have it either ([`ArenaCtx::check_unfoldable`]).
+        C::check_unfoldable(chk, c)?;
         return Ok(None);
     };
     let ConstantInfo::Defn(d) = &*info else {

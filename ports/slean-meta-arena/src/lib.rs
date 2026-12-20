@@ -2092,7 +2092,9 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Whether Meta sees the definition or theorem `c` as unfoldable (`false` when its value is
     /// not exposed to this module: Meta's `getUnfoldableConst?` finds an axiom, records it with
-    /// `recordUnfoldAxiom`, and returns `none` without unfolding).
+    /// `recordUnfoldAxiom`, and returns `none` without unfolding), or a decline Meta throws as
+    /// Lean's `Unknown constant` where its environment does not have `c` at all
+    /// (`getUnfoldableConst?` throws it).
     fn check_unfoldable(_chk: &mut Checker<'_, Self>, _c: NameId) -> R<bool>
     where
         Self: Sized,

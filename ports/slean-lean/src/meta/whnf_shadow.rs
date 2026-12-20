@@ -839,6 +839,15 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
     ) -> slean_kernel::R<bool> {
+        // spec 027 FR20: `getUnfoldableConst?` (`isDeltaCandidate?`) throws Lean's `Unknown
+        // constant` for a constant the environment does not have: here one private to the
+        // module, which the exporting view hides (as `MetaCtx::delta` for `unfoldDefinition?`).
+        if hidden_by_exporting(chk, c) {
+            chk.ctx.unknown_const = Some(c);
+            return slean_meta_arena::decline(
+                "isDeltaCandidate?: a constant the exporting view hides",
+            );
+        }
         let hidden = with_const_facts(chk, c, |f, env| f.hidden(env));
         Ok(!hidden)
     }
@@ -2190,10 +2199,11 @@ impl ReduceCtx for MetaCtx<'_> {
         };
         let has_args = f != e;
         let Some(info) = chk.find_or_load_const(c) else {
-            // `getUnfoldableConst?`: a constant the environment does not have is Meta's
-            // `throwUnknownConstant`; here one private to the module, which the exporting view
-            // hides.
-            if chk.loaded_absent(c) && hidden_by_exporting(chk, c) {
+            // `getUnfoldableConst?` (an application's head; `unfoldDefinition?` looks a bare
+            // constant up with `getUnfoldableConstNoEx?`, which does not throw): a constant the
+            // environment does not have is Meta's `throwUnknownConstant`; here one private to the
+            // module, which the exporting view hides.
+            if has_args && hidden_by_exporting(chk, c) {
                 chk.ctx.unknown_const = Some(c);
                 return slean_meta_arena::decline(
                     "unfoldDefinition?: a constant the exporting view hides",
@@ -2215,6 +2225,13 @@ impl ReduceCtx for MetaCtx<'_> {
         // the kernel store but appears as an axiom in `env.findAsync?`; `unfoldDefinition?`
         // records it via `recordUnfoldAxiom` (cached O(1) per constant in `ConstFacts::hidden`).
         if with_const_facts(chk, c, |f, env| f.hidden(env)) {
+            // The same, for a constant an earlier question loaded in the private view.
+            if has_args && hidden_by_exporting(chk, c) {
+                chk.ctx.unknown_const = Some(c);
+                return slean_meta_arena::decline(
+                    "unfoldDefinition?: a constant the exporting view hides",
+                );
+            }
             chk.ctx.unfold_axioms.borrow_mut().push(c);
             return Ok(Delta::Stop);
         }
