@@ -665,9 +665,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // before it lands (a break no type-check sees stops there), beside the type-check: the gate
     // profile builds in its own target directory, so neither waits on the other and the check
     // takes no longer (Dec 19: the type-check 245 s, the toolchain after a slean-lean change 126 s).
+    // spec 004 FR56: then, when the union touches the elaborator, the elaborator's smoke check
+    // (DEC-12, fifteen seconds at most) with that toolchain, still beside the type-check (Dec 19: four
+    // stdlib and elab breaks reached main through the lander, which never ran it).
     let smoke = (check_only && incoming.is_none() && sides.is_none()).then(|| {
         let root = repo_root();
-        std::thread::spawn(move || crate::lake_smoke::run(&root))
+        let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")]);
+        std::thread::spawn(move || {
+            crate::lake_smoke::run(&root)?;
+            let changed = changed?;
+            let files: Vec<&str> = changed.lines().collect();
+            crate::elab_smoke::pre_push(&root, &files)
+        })
     });
     let built = if incoming.is_some() || sides.is_some() || check_only {
         cargo(&["check", "--workspace", "--all-targets"])
@@ -679,7 +688,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map_err(|_| "pre-push: the checks beside the build panicked".to_string())??;
     built?;
     // spec 004 DEC-12: the elaborator's fifteen-second smoke check when the commits touch its
-    // sources, not on the lander's type-check (which stays under 30 seconds) nor its retries.
+    // sources (the lander's ran beside its type-check, FR56), not on a retry.
     phases.start("lake-smoke");
     if let Some(s) = smoke {
         s.join()

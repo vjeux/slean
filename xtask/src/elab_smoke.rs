@@ -1,11 +1,12 @@
 //! `cargo xtask elab-smoke` (spec 004 DEC-12): a fifteen-second check of the elaborator before a
-//! push of elaborator or meta-arena changes. Four stdlib modules and Lake's command line
+//! push of elaborator or meta-arena changes. Six stdlib modules and Lake's command line
 //! elaborated from their sources (binder inference, `isDefEq`, `elabApp`; stdlib `simp`;
 //! `Init.Classical`, the array lemmas) and seven of Lean's tests (native `isDefEq` write-back,
 //! `binop%`, `Bool` simp lemmas, `conv` arguments, a type class loop that must end), in parallel,
 //! each within 15 seconds, with the toolchain the workspace built. `cargo xtask pre-push` runs it when the
-//! commits it checks touch those crates' sources, a toolchain built from them is there, and the
-//! push is not the lander's (`--check-only`, which stays under 30 seconds).
+//! commits it checks touch those crates' sources and a toolchain built from them is there; the
+//! lander runs it on such a union once the Lake smoke check built the union's toolchain (spec 004
+//! FR56), beside the type-check.
 
 use slean_oracle::process::{Exit, Spec, run};
 use std::path::{Path, PathBuf};
@@ -14,14 +15,16 @@ use std::time::Duration;
 pub const USAGE: &str = "  elab-smoke [--lean BIN]
       spec 004 DEC-12: the elaborator's fifteen-second smoke check, with BIN (default
       target/slean-toolchain/bin/lean): stdlib's Std/Data/Internal/List/Associative.lean,
-      Init/Data/Slice/InternalLemmas.lean, Init/Classical.lean and Init/Data/Array/Lemmas.lean
+      Init/Data/Slice/InternalLemmas.lean, Init/Classical.lean, Init/Data/Array/Lemmas.lean,
+      Init/Data/List/Basic.lean and Init/Grind/Ring/CommSolver.lean
       elaborated from their sources (`--root=stdlib/src`), Lake/CLI/Main.lean from Lake's,
       and Lean's tests/elab grind_11545, grind_t1, hmul2, newfrontend5, bool_simp and conv_arg
       (from target/lean4, those present) succeed, and tests/elab_fail/tcloop ends, each within
       15 s, all at once.
-      pre-push runs it (not with --check-only) when the commits touch ports/slean-meta-arena
-      or slean-lean's elab, elab_decl, meta, simp, tactic, tactic_meta or grind sources and the
-      toolchain was built from the tree.
+      pre-push runs it when the commits touch ports/slean-meta-arena or slean-lean's elab,
+      elab_decl, meta, simp, tactic, tactic_meta or grind sources and the toolchain was built
+      from the tree; the lander (--check-only) runs it after the Lake smoke check built the
+      union's toolchain (spec 004 FR56).
 ";
 
 /// Each check's limit.
@@ -68,6 +71,10 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
         "Init/Data/Slice/InternalLemmas.lean",
         "Init/Classical.lean",
         "Init/Data/Array/Lemmas.lean",
+        // Dec 19: two breaks that reached main (the list API, grind's ring solver), each a few
+        // seconds.
+        "Init/Data/List/Basic.lean",
+        "Init/Grind/Ring/CommSolver.lean",
     ] {
         let file = src.join(m);
         if file.is_file() {
