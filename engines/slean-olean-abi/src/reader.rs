@@ -1507,7 +1507,9 @@ mod tests {
 
     /// spec 017 FR22: an object whose fixed fields (the ones its size is read from) do not fit in
     /// the data section is refused before any is read: a string starting 8 bytes before the end of
-    /// a data section followed by an unreadable page read its capacity from that page.
+    /// a data section followed by an unreadable page read its capacity from that page. (Unix: the
+    /// page is made unreadable with `mprotect`.)
+    #[cfg(unix)]
     #[test]
     fn an_object_cut_by_the_end_of_the_data_is_refused() {
         // SAFETY: two fresh anonymous pages, the second made unreadable; the data section is the
