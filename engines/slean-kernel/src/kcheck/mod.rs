@@ -147,7 +147,7 @@ fn run() {
     let t0 = std::time::Instant::now();
     // The expression index is built while the kernel starts (see below).
     let read_opts = slean_olean::ndjson::ReadOptions {
-        defer_index: !read_only,
+        defer_index: true,
         cold_proofs,
         // A checker reads no binder name (spec 014 DEC-20).
         skip_binder_names: true,
@@ -199,8 +199,10 @@ fn run() {
             crate::kcheck::store_digest(&export.store)
         );
     }
-    // `--read-only`: the export reader alone (for measuring it).
+    // `--read-only`: the export reader alone (for measuring it), its index included: what a
+    // check reads, and the index it builds beside its workers.
     if read_only {
+        export.store.build_deferred_index();
         println!("read {} declarations", export.decls.len());
         return;
     }
