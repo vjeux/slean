@@ -660,6 +660,18 @@ fn landed(dir: &Path, holder: &str, tip: &str) {
     delete_records(dir, holder);
 }
 
+/// spec 004 FR16: the log line of a landing names each branch with the tip it landed: a branch
+/// pushed again while its union was checked lands the tip the round fetched and keeps the rest
+/// for the next round (Dec 20: perf-elab-kernel read "landed perf-elab-kernel" as all of its
+/// branch when only the older tip had landed).
+fn landed_line(set: &[&Branch], main: &str) -> String {
+    let branches: Vec<String> = set
+        .iter()
+        .map(|b| format!("{}@{}", b.holder, &b.tip[..b.tip.len().min(9)]))
+        .collect();
+    format!("lander: landed {} as {main}", branches.join(", "))
+}
+
 fn bounce(dir: &Path, b: &Branch, why: &str) {
     let tail: String = why
         .lines()
@@ -940,17 +952,9 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         let main = git(dir, &["rev-parse", "--short=12", "HEAD"])
             .map(|r| r.1.trim().to_string())
             .unwrap_or_default();
-        println!("lander: landed {} as {main}", names.join(", "));
-        crate::push::append_push_log(
-            dir,
-            "origin",
-            &crate::push::auth_options(),
-            &format!(
-                "lander: landed {} branch(es) ({}) as {main}",
-                set.len(),
-                names.join(", ")
-            ),
-        );
+        let line = landed_line(&set, &main);
+        println!("{line}");
+        crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &line);
         return set.len();
     }
     // The composed tree itself is broken (a manifest a merge left invalid, xtask failing to build):
@@ -2112,6 +2116,31 @@ mod main_fault_tests {
         git(&["config", "user.email", "t@example.com"]);
         assert_eq!(super::commit_identity_with(&repo, &env), Ok(()));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR16: a landing's line names each branch with the tip the round landed, short as
+    /// git's (9 hex digits), so a branch pushed again during its check shows which tip landed;
+    /// a branch's other commits are not named (positive control: the holders and main appear).
+    #[test]
+    fn a_landed_line_names_each_branchs_tip() {
+        let b = |holder: &str, tip: &str| super::Branch {
+            holder: holder.into(),
+            tip: tip.into(),
+            time: 0,
+        };
+        let elab = b(
+            "perf-elab-kernel",
+            "b8a7c3c78a1b2c3d4e5f60718293a4b5c6d7e8f9",
+        );
+        let ir = b("ir", "6f034c3e3fbd00112233445566778899aabbccdd");
+        assert_eq!(
+            super::landed_line(&[&elab, &ir], "7b917dc4ed6e"),
+            "lander: landed perf-elab-kernel@b8a7c3c78, ir@6f034c3e3 as 7b917dc4ed6e"
+        );
+        assert_eq!(
+            super::landed_line(&[&b("frontend", "abc")], "13db3664dddd"),
+            "lander: landed frontend@abc as 13db3664dddd"
+        );
     }
 
     /// spec 004 FR16: a landed holder's `gate/` and `bounced/` branches are deleted; a `gate/`
