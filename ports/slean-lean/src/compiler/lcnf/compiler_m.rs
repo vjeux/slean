@@ -276,16 +276,6 @@ pub(crate) fn norm_fun_decl_at(
     )
 }
 
-/// [`norm_fun_decl_at`] on pure code.
-pub(crate) fn norm_fun_decl(
-    m: &mut CompilerM<'_>,
-    s: &FVarSubst,
-    decl: &FunDecl,
-    translator: bool,
-) -> Result<FunDecl, Exception> {
-    norm_fun_decl_at(m, Purity::Pure, s, decl, translator)
-}
-
 /// `normCodeImp` at purity `pu`: a declaration is normalized before its continuation, the
 /// spine walked with the pending rebuilds on a stack; an impure instruction on a variable the
 /// substitution erases ends the code with `mkReturnErased` (`withNormFVarResult`), its
