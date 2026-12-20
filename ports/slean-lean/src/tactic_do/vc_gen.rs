@@ -16,6 +16,7 @@ pub mod r_intro_attr;
 pub mod reduce;
 pub mod rule_cache;
 pub mod rule_construction;
+pub mod simp;
 pub mod solve;
 pub mod spec_db;
 pub mod util;

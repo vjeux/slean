@@ -109,6 +109,7 @@ pub mod lean_consts {
         fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Sat.AIG.Cache.empty._auto_1", module = "Std.Internal.Sat.AIG.Basic")] pub c_l_std_sat_aig_cache_empty_auto_1 "Std.Internal.Sat.AIG.Cache.empty._auto_1" = {
         let v6941_x_1 = c_l_std_sat_aig_cache_empty_auto_1_closed_16();
@@ -189,8 +190,9 @@ pub mod lean_consts {
         let x_1 = c_l_std_sat_aig_term_u27e6_x2c_x2c_u27e7_closed_0();
         let x_2 = c_l_std_sat_aig_term_u27e6_x2c_u27e7_closed_2();
         let x_3 = c_l_std_sat_aig_term_u27e6_x2c_u27e7_closed_1();
+        let x_int = s("Internal");
         let x_4 = c_l_std_sat_aig_term_u27e6_x2c_u27e7_closed_0();
-        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        let x_5 = f_l_lean_name_mkstr5(x_4.clone(), x_int.clone(), x_3.clone(), x_2.clone(), x_1.clone());
         x_5
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_sat_aig_term_u27e6_x2c_x2c_u27e7_closed_2 "Std.Internal.Sat.AIG.«term⟦_,_,_⟧»._closed_2" = {
@@ -309,8 +311,9 @@ pub mod lean_consts {
         let x_1 = c_l_std_sat_aig_term_u27e6_x2c_u27e7_closed_3();
         let x_2 = c_l_std_sat_aig_term_u27e6_x2c_u27e7_closed_2();
         let x_3 = c_l_std_sat_aig_term_u27e6_x2c_u27e7_closed_1();
+        let x_int = s("Internal");
         let x_4 = c_l_std_sat_aig_term_u27e6_x2c_u27e7_closed_0();
-        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        let x_5 = f_l_lean_name_mkstr5(x_4.clone(), x_int.clone(), x_3.clone(), x_2.clone(), x_1.clone());
         x_5
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_sat_aig_term_u27e6_x2c_u27e7_closed_5 "Std.Internal.Sat.AIG.«term⟦_,_⟧»._closed_5" = {

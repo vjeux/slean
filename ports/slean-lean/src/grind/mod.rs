@@ -11,6 +11,7 @@
 pub mod hoist;
 
 pub mod ematch_theorem_startup;
+pub mod formula;
 pub mod grind_ac_order_startup;
 pub mod grind_arith_startup;
 pub mod grind_attr_startup;
@@ -21,6 +22,7 @@ pub mod init_globals;
 /// slean-meta's ports called directly (perf).
 pub mod meta_calls;
 pub mod parent_index;
+pub mod relevance;
 pub mod solver_ext_startup;
 
 pub mod ac;

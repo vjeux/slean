@@ -38,6 +38,7 @@ pub mod intro;
 pub mod lets;
 pub mod library_search;
 pub mod norm_cast;
+pub mod one_field_structure;
 pub mod refl;
 pub mod rename;
 pub mod repeat;

@@ -966,10 +966,14 @@ pub mod control_info_map_consts {
         #[lean_obj::lean_export("_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.ControlInfoMapPointed", module = "Lean.Elab.Do.InferControlInfo")]
         pub c_control_info_map_pointed "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.ControlInfoMapPointed" = { boxed(0) }
     }
+    lean_obj::import! {
+        fn f_l_lean_mkptrmap_redarg(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkPtrMap___redArg";
+    }
     lean_obj::lean_const! {
         #[lean_obj::lean_export("_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.ControlInfoMap.empty.unsafe_1", module = "Lean.Elab.Do.InferControlInfo")]
         pub c_control_info_map_empty_unsafe_1 "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.ControlInfoMap.empty.unsafe_1" = {
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<lean_types::init::prelude::Name, lean_obj::Obj>::empty().into_obj()
+            let x_1 = lean_obj::cst::boxed(64);
+            f_l_lean_mkptrmap_redarg(&x_1)
         }
     }
     lean_obj::lean_const! {

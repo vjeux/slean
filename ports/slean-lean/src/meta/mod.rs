@@ -93,6 +93,7 @@ pub mod mk_iff;
 pub mod native;
 pub mod offset;
 pub mod olean_db_startup;
+pub mod one_field_structure;
 pub mod order;
 pub mod pp_binder;
 pub mod pp_goal;

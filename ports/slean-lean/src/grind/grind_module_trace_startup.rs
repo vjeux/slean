@@ -23,3 +23,9 @@ crate::builtin_trace_classes! {
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.3754153130._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_hom = 3754153130: "grind.hom", false;
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.2531264644._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_hom_pred = 2531264644: "grind.hom.pred", true;
 }
+
+crate::builtin_trace_classes! {
+    module ["Lean", "Meta", "Tactic", "Grind", "Relevance"];
+    namespace ["Lean", "Meta", "Grind"];
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Relevance.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Relevance.2530342220._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_relevance = 2530342220: "grind.relevance", false;
+}

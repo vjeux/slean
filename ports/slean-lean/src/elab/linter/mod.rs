@@ -23,6 +23,7 @@ pub mod dup_namespace;
 pub mod entries;
 pub mod env_linter_frontend;
 pub mod extra_startup;
+pub mod fmt;
 pub mod global_attribute_in;
 pub mod info_summary;
 pub mod info_util;

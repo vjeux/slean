@@ -14,6 +14,21 @@ lean_obj::import! {
     pap fn object_eq_pap() -> Closure = "l___private_Init_ShareCommon_0__ShareCommon_Internal_Object_eq___boxed" / 2;
     pap fn object_hash_pap() -> Closure = "l___private_Init_ShareCommon_0__ShareCommon_Internal_Object_hash___boxed" / 1;
     pap fn mk_state_pap() -> Closure = "l_ShareCommon_StateFactory_mk___lam__2" / 4;
+    fn rt_sharecommon_eq(a: &Obj, b: &Obj) -> bool = "lean_sharecommon_eq";
+    fn rt_sharecommon_hash(a: &Obj) -> u64 = "lean_sharecommon_hash";
+}
+
+/// `_private.Init.ShareCommon.0.ShareCommon.Internal.Object.eq._boxed`.
+#[lean_obj::lean_export("_private.Init.ShareCommon.0.ShareCommon.Internal.Object.eq._boxed")]
+pub fn object_eq_boxed(a: Obj, b: Obj) -> Obj {
+    Obj::boxed(usize::from(rt_sharecommon_eq(&a, &b)))
+}
+
+/// `_private.Init.ShareCommon.0.ShareCommon.Internal.Object.hash._boxed`.
+#[lean_obj::lean_export("_private.Init.ShareCommon.0.ShareCommon.Internal.Object.hash._boxed")]
+pub fn object_hash_boxed(a: Obj) -> Obj {
+    use lean_types::BoxedApi as _;
+    lean_obj::Value::into_obj(lean_types::Boxed::new(rt_sharecommon_hash(&a)))
 }
 
 /// `ShareCommon.Internal.mkStateImpl σ` (unsafe): `σ.get.mkState ()`, the fresh map and set of the

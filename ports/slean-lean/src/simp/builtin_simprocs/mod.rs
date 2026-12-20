@@ -4,6 +4,7 @@
 
 pub mod array;
 pub mod bitvec;
+pub mod byte_array;
 pub mod char;
 pub mod core;
 pub mod ctor_idx;

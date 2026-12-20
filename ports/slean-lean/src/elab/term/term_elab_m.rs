@@ -7776,7 +7776,7 @@ pub mod lean_consts {
         let v514_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v514_x_2 = boxed(0);
         let v514_x_3 = c_l_lean_elab_tactic_instinhabitedtacticfinishedsnapshot_closed_4();
-        ctor(0, [v514_x_3.clone(), v514_x_2.clone(), v514_x_1.clone()], 0).finish()
+        ctor(0, [v514_x_3.clone(), v514_x_2.clone(), v514_x_2.clone(), v514_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_instinhabitedtacticfinishedsnapshot_closed_4 "Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot._closed_4" = {
         let x_1 = 0u8;

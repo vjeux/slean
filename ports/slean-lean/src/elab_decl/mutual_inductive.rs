@@ -5853,7 +5853,7 @@ pub mod lean_consts {
         let v236_x_5 = 0u8;
         let v236_x_6 = G_L_LEAN_ELAB_INSTINHABITEDMODIFIERS_DEFAULT.get().clone();
         let v236_x_7 = boxed(0);
-        let v229_x_2 = ctor(0, [v236_x_7.clone(), v236_x_7.clone(), v236_x_6.clone(), v236_x_4.clone(), v236_x_4.clone(), v236_x_3.clone(), v236_x_7.clone(), v236_x_2.clone(), v236_x_1.clone(), v236_x_1.clone(), v236_x_1.clone(), v236_x_2.clone(), v236_x_2.clone()], 4).u8(0, v236_x_5).u8(1, v236_x_5).u8(2, v236_x_5).u8(3, v236_x_5).finish();
+        let v229_x_2 = ctor(0, [v236_x_7.clone(), v236_x_7.clone(), v236_x_6.clone(), v236_x_4.clone(), v236_x_4.clone(), v236_x_3.clone(), v236_x_7.clone(), v236_x_2.clone(), v236_x_1.clone(), v236_x_1.clone(), v236_x_1.clone(), v236_x_2.clone(), v236_x_2.clone()], 3).u8(0, v236_x_5).u8(1, v236_x_5).u8(2, v236_x_5).finish();
         ctor(0, [v229_x_2.clone(), v229_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep2", module = "Lean.Elab.MutualInductive")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep2 "Lean.Elab.Command.instInhabitedInductiveElabStep2" = {

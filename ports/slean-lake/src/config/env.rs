@@ -673,6 +673,6 @@ pub mod lean_consts {
         let v210_x_5 = boxed(0);
         let v210_x_6 = G_L_LAKE_INSTINHABITEDLEANINSTALL_DEFAULT.get().clone();
         let v210_x_7 = G_L_LAKE_INSTINHABITEDLAKEINSTALL_DEFAULT.get().clone();
-        ctor(0, [v210_x_7.clone(), v210_x_6.clone(), v210_x_5.clone(), v210_x_4.clone(), v210_x_4.clone(), v210_x_3.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_1.clone(), v210_x_1.clone(), v210_x_1.clone(), v210_x_1.clone(), v210_x_4.clone()], 2).u8(0, v210_x_2).u8(1, v210_x_2).finish()
+        ctor(0, [v210_x_7.clone(), v210_x_6.clone(), v210_x_5.clone(), v210_x_4.clone(), v210_x_4.clone(), v210_x_3.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_1.clone(), v210_x_1.clone(), v210_x_1.clone(), v210_x_1.clone(), v210_x_4.clone()], 4).u8(0, v210_x_2).u8(1, v210_x_2).u8(2, v210_x_2).u8(3, v210_x_2).finish()
     } }
 }

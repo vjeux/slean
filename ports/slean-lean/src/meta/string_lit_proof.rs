@@ -1,30 +1,25 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/StringLitProof.lean` (Copyright Lean FRO, Apache 2.0)
-//! on SAFETY.md's safe API: kernel-checkable proofs about string literals: `mkStringLitNeProof`
-//! (two different literals are different, `String.Internal.ofList_ne_ofList` at their first
-//! differing position) and `mkStringLitCodeProof` (`String.Internal.code s = n`).
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/StringLitProof.lean` (Copyright Lean FRO, LLC,
+//! Apache 2.0) on SAFETY.md's safe API: kernel-checkable proofs about string and byte-array
+//! literals (`mkStringLitNeProof`, `mkByteArrayLitNeProof`).
 
 #![forbid(unsafe_code)]
 
 use crate::meta::basic::MetaM;
 use crate::meta::imports::MetaResult;
 
-use lean_obj::LString;
-
-use lean_obj::Nat;
+use lean_obj::{LString, Nat};
+use lean_types::ByteArray;
 
 use crate::core::rt::views::*;
 
 crate::static_name! {
-    N_CHAR = "Char";
-    N_CHAR_OF_NAT = "Char.ofNat";
-    N_LIST_NIL = "List.nil";
-    N_LIST_CONS = "List.cons";
     N_EQ_REFL = "Eq.refl";
     N_BOOL = "Bool";
-    N_NAT = "Nat";
     N_FALSE = "Bool.false";
-    N_OF_LIST_NE_OF_LIST = "String.Internal.ofList_ne_ofList";
-    N_CODE_OF_LIST = "String.Internal.code_ofList";
+    N_STR_SIZE_NE = "String.Internal.ne_of_toByteArray_size_beq_false";
+    N_STR_IDX_NE = "String.Internal.ne_of_toByteArray_getAsNat!_beq_false";
+    N_BA_SIZE_NE = "ByteArray.Internal.ne_of_size_beq_false";
+    N_BA_IDX_NE = "ByteArray.Internal.ne_of_getAsNat!_beq_false";
 }
 
 fn c0(n: &Name) -> Expr {
@@ -48,67 +43,78 @@ fn one() -> Level {
     Level::succ(Level::zero())
 }
 
-/// `toExpr (c : Char)`.
-fn char_to_expr(ch: char) -> Expr {
-    Expr::app(
-        c0(N_CHAR_OF_NAT.get()),
-        crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(ch as usize)),
-    )
-}
-
-/// `toExpr (l : List Char)`.
-fn list_char_to_expr(l: &[char]) -> Expr {
-    let ty = c0(N_CHAR.get());
-    let nil = Expr::app(c(N_LIST_NIL.get(), &[Level::zero()]), ty.clone());
-    let cons = Expr::app(c(N_LIST_CONS.get(), &[Level::zero()]), ty);
-    l.iter().rev().fold(nil, |acc, &ch| {
-        app_n(cons.clone(), &[char_to_expr(ch), acc])
-    })
-}
-
-/// `mkStringLitNeProof s₁ s₂`: `String.Internal.ofList_ne_ofList l₁ l₂ i (Eq.refl false)`, where
-/// `i` is the first position where the two strings differ (the shorter one's length if one is a
-/// prefix of the other).
-pub fn mk_string_lit_ne_proof(_m: &mut MetaM<'_>, s1: &str, s2: &str) -> MetaResult<Expr> {
-    let l1: Vec<char> = s1.chars().collect();
-    let l2: Vec<char> = s2.chars().collect();
-    // `firstDiff l₁ l₂ 0`.
-    let i = l1.iter().zip(l2.iter()).take_while(|(a, b)| a == b).count();
+/// `mkLitNeProof sizeThm idxThm a b ba bb`.
+fn mk_lit_ne_proof(
+    size_thm: &Name,
+    idx_thm: &Name,
+    a: Expr,
+    b: Expr,
+    ba: &[u8],
+    bb: &[u8],
+) -> Expr {
     let h = app_n(
         c(N_EQ_REFL.get(), &[one()]),
         &[c0(N_BOOL.get()), c0(N_FALSE.get())],
     );
-    Ok(app_n(
-        c0(N_OF_LIST_NE_OF_LIST.get()),
-        &[
-            list_char_to_expr(&l1),
-            list_char_to_expr(&l2),
-            crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(i)),
-            h,
-        ],
+    if ba.len() != bb.len() {
+        app_n(c0(size_thm), &[a, b, h])
+    } else {
+        let i = ba.iter().zip(bb.iter()).take_while(|(x, y)| x == y).count();
+        app_n(
+            c0(idx_thm),
+            &[
+                a,
+                b,
+                crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(i)),
+                h,
+            ],
+        )
+    }
+}
+
+/// `mkStringLitNeProof s₁ s₂`.
+pub fn mk_string_lit_ne_proof(_m: &mut MetaM<'_>, s1: &str, s2: &str) -> MetaResult<Expr> {
+    let a = Expr::lit(Literal::str_val(LString::new(s1)));
+    let b = Expr::lit(Literal::str_val(LString::new(s2)));
+    Ok(mk_lit_ne_proof(
+        N_STR_SIZE_NE.get(),
+        N_STR_IDX_NE.get(),
+        a,
+        b,
+        s1.as_bytes(),
+        s2.as_bytes(),
     ))
 }
 
-/// `stringLitCode s`: the value of `String.Internal.code s`, `s.toList.foldr (fun c n => c.toNat +
-/// 1 + 2097152 * n) 0`.
-pub fn string_lit_code(s: &str) -> Nat {
-    let base = Nat::small(2097152);
-    s.chars().rev().fold(Nat::small(0), |n, ch| {
-        Nat::small(ch as usize + 1).add(&base.mul(&n))
-    })
+/// `mkByteArrayLitNeProof a b`.
+pub fn mk_byte_array_lit_ne_proof(a: ByteArray, b: ByteArray) -> Expr {
+    use lean_obj::Value as _;
+    let ba = lean_obj::LByteArray::cast_ref(a.as_obj())
+        .as_slice()
+        .to_vec();
+    let bb = lean_obj::LByteArray::cast_ref(b.as_obj())
+        .as_slice()
+        .to_vec();
+    let ea = Expr::lit(Literal::byte_array_val(a));
+    let eb = Expr::lit(Literal::byte_array_val(b));
+    mk_lit_ne_proof(N_BA_SIZE_NE.get(), N_BA_IDX_NE.get(), ea, eb, &ba, &bb)
 }
 
-/// `mkStringLitCodeProof s`: the numeral `n := stringLitCode s` and a proof of `String.Internal.code
-/// s = n` (`String.Internal.code_ofList s.toList n (Eq.refl n)`).
+/// Legacy helper retained for `match_eqs` until v4.38 string-switch proof migration.
 pub fn mk_string_lit_code_proof(s: &str) -> (Expr, Expr) {
-    let n = crate::data::vocab::expr::mk_raw_nat_lit(string_lit_code(s));
-    let h = app_n(c(N_EQ_REFL.get(), &[one()]), &[c0(N_NAT.get()), n.clone()]);
-    let l: Vec<char> = s.chars().collect();
-    let proof = app_n(
-        c0(N_CODE_OF_LIST.get()),
-        &[list_char_to_expr(&l), n.clone(), h],
+    let base = Nat::small(2097152);
+    let code = s.chars().rev().fold(Nat::small(0), |n, ch| {
+        Nat::small(ch as usize + 1).add(&base.mul(&n))
+    });
+    let n = crate::data::vocab::expr::mk_raw_nat_lit(code);
+    let h = app_n(
+        c(N_EQ_REFL.get(), &[one()]),
+        &[
+            c0(&Name::str(Name::anonymous(), LString::new("Nat"))),
+            n.clone(),
+        ],
     );
-    (n, proof)
+    (n, h)
 }
 
 /// The compiled entries.
@@ -125,12 +131,8 @@ pub mod exports {
         super::mk_string_lit_ne_proof(m, s1.as_str(), s2.as_str())
     }
 
-    pub fn string_lit_code(s: LString) -> Nat {
-        super::string_lit_code(s.as_str())
-    }
-
-    pub fn mk_string_lit_code_proof(s: LString) -> lean_types::Prod<Expr, Expr> {
-        let (n, h) = super::mk_string_lit_code_proof(s.as_str());
-        lean_types::Prod::new(n, h)
+    #[lean_obj::lean_export("Lean.Meta.mkByteArrayLitNeProof")]
+    pub fn mk_byte_array_lit_ne_proof(a: ByteArray, b: ByteArray) -> Expr {
+        super::mk_byte_array_lit_ne_proof(a, b)
     }
 }

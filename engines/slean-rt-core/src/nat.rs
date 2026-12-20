@@ -774,6 +774,112 @@ fn parse_u64_decimal(s: &[u8]) -> Option<u64> {
     })
 }
 
+/// `Lean.Syntax.decodeDecimalLit` (`@[export lean_decode_decimal_lit]`):
+/// decimal digits with `_` allowed anywhere (matching `Init.Data.Nat.BigRuntime.decodeDecimalLit`).
+///
+/// # Safety
+/// `s` is an owned Lean `String` object; consumed by this call.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_decode_decimal_lit(s: lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let len = crate::lean::lean_string_size(s).saturating_sub(1);
+        let bytes = core::slice::from_raw_parts(crate::lean::lean_string_cstr(s), len);
+        let res = digits_to_nat(bytes, false);
+        crate::lean::lean_dec(s);
+        match res {
+            Some(nat) => {
+                let o = crate::lean::lean_alloc_ctor(1, 1, 0);
+                crate::lean::lean_ctor_set(o, 0, nat);
+                o
+            }
+            None => crate::lean::lean_box(0),
+        }
+    }
+}
+
+/// `String.Slice.toNat?` (`@[extern "lean_string_slice_to_nat"]` /
+/// `@[export lean_string_slice_to_nat]`): decimal natural number with `_` digit separators
+/// (not at start, end, or consecutive; matching `Init.Data.String.Slice.Numeric.isNat`).
+///
+/// # Safety
+/// `s` is an owned Lean `String.Slice` object (ctor 0: `str`, `startInclusive`, `endExclusive`);
+/// consumed by this call.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_string_slice_to_nat(s: lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let str_obj = crate::lean::lean_ctor_get(s, 0);
+        let start = lean_nat_to_size_t_clamp(crate::lean::lean_ctor_get(s, 1));
+        let end = lean_nat_to_size_t_clamp(crate::lean::lean_ctor_get(s, 2));
+        let len = crate::lean::lean_string_size(str_obj).saturating_sub(1);
+        let res = if start <= end && end <= len {
+            let ptr = crate::lean::lean_string_cstr(str_obj);
+            let bytes = core::slice::from_raw_parts(ptr.add(start), end - start);
+            digits_to_nat(bytes, true)
+        } else {
+            None
+        };
+        crate::lean::lean_dec(s);
+        match res {
+            Some(nat) => {
+                let o = crate::lean::lean_alloc_ctor(1, 1, 0);
+                crate::lean::lean_ctor_set(o, 0, nat);
+                o
+            }
+            None => crate::lean::lean_box(0),
+        }
+    }
+}
+
+unsafe fn digits_to_nat(bytes: &[u8], strict_underscores: bool) -> Option<lean_obj_res> {
+    if bytes.is_empty() {
+        return None;
+    }
+    let mut last_was_digit = false;
+    let mut has_underscore = false;
+    let mut digit_count = 0usize;
+    let mut acc: u64 = 0;
+    let mut overflow = false;
+    for &b in bytes {
+        if b == b'_' {
+            if strict_underscores && !last_was_digit {
+                return None;
+            }
+            last_was_digit = false;
+            has_underscore = true;
+        } else if b.is_ascii_digit() {
+            last_was_digit = true;
+            digit_count += 1;
+            if !overflow {
+                match acc
+                    .checked_mul(10)
+                    .and_then(|v| v.checked_add((b - b'0') as u64))
+                {
+                    Some(v) => acc = v,
+                    None => overflow = true,
+                }
+            }
+        } else {
+            return None;
+        }
+    }
+    if strict_underscores && !last_was_digit {
+        return None;
+    }
+    if digit_count == 0 {
+        return None;
+    }
+    unsafe {
+        if !overflow {
+            Some(lean_uint64_to_nat(acc))
+        } else if !has_underscore {
+            Some(big_to_nat(&parse_decimal(bytes)))
+        } else {
+            let digits: Vec<u8> = bytes.iter().copied().filter(|&b| b != b'_').collect();
+            Some(big_to_nat(&parse_decimal(&digits)))
+        }
+    }
+}
+
 /// A `Nat` literal from its decimal digits (compiled code's big literals): one below 2^64 directly
 /// (Lean #16015's fast path), longer ones through the big-number parser.
 ///

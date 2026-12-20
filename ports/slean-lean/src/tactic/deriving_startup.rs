@@ -237,7 +237,27 @@ pub fn init_fn_deriving_size_of() -> Result<Obj, IoError> {
     register(&[(&["SizeOf"], size_of())], &[], || unreachable!())
 }
 
-// `Lean.Elab.Deriving.ToExpr` moved to `Lean.Elab.Deriving.Meta.ToExpr` in v4.38.
+/// `src/Lean/Elab/Deriving/Meta/Hashable.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.Meta.Hashable.0.Lean.Meta.Deriving.initFn._@.Lean.Elab.Deriving.Meta.Hashable.4006618335._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
+pub fn init_fn_deriving_meta_hashable() -> Result<Obj, IoError> {
+    register(&[(&["Hashable"], meta_hashable())], &[], || unreachable!())
+}
+
+/// `src/Lean/Elab/Deriving/Meta/ToExpr.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.Meta.ToExpr.0.Lean.Meta.Deriving.initFn._@.Lean.Elab.Deriving.Meta.ToExpr.1126842831._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
+pub fn init_fn_deriving_meta_to_expr() -> Result<Obj, IoError> {
+    register(&[(&["ToExpr"], meta_to_expr())], &[], || unreachable!())
+}
 
 lean_obj::import! {
     pap fn beq() -> Closure = "l___private_Lean_Elab_Deriving_BEq_0__Lean_Elab_Deriving_BEq_mkBEqInstanceHandler___boxed" / 4;
@@ -251,4 +271,6 @@ lean_obj::import! {
     pap fn refl_beq() -> Closure = "l___private_Lean_Elab_Deriving_ReflBEq_0__Lean_Elab_Deriving_ReflBEq_mkReflBEqInstanceHandler___boxed" / 4;
     pap fn repr() -> Closure = "l_Lean_Elab_Deriving_Repr_mkReprInstanceHandler___boxed" / 4;
     pap fn size_of() -> Closure = "l_Lean_Elab_Deriving_SizeOf_mkSizeOfHandler___boxed" / 4;
+    pap fn meta_hashable() -> Closure = "l_Lean_Meta_Deriving_deriveHashable___boxed" / 4;
+    pap fn meta_to_expr() -> Closure = "l_Lean_Meta_Deriving_deriveToExpr___boxed" / 4;
 }

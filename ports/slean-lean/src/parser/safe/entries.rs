@@ -1135,6 +1135,18 @@ pub fn mk_token_and_fix_pos(
     b::mk_token_and_fix_pos(p(&x0), x1, &x2, x3)
 }
 
+/// `Lean.Parser.byteStrLitFn`.
+#[lean_obj::lean_export("Lean.Parser.byteStrLitFn")]
+pub fn byte_str_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
+    b::byte_str_lit_fn(&x0, x1)
+}
+
+/// `Lean.Parser.byteStrLitFnAux`.
+#[lean_obj::lean_export("Lean.Parser.byteStrLitFnAux")]
+pub fn byte_str_lit_fn_aux(x0: PosRaw, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::byte_str_lit_fn_aux(p(&x0), &x1, x2)
+}
+
 /// `Lean.Parser.nameLitFn`.
 #[lean_obj::lean_export("Lean.Parser.nameLitFn")]
 pub fn name_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {

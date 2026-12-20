@@ -72,7 +72,7 @@ fn extension(id: &Nat) -> SolverExtension<Obj> {
     extension_of(&extensions(), id)
 }
 
-fn call(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
+pub(crate) fn call(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
     Closure::cast_ref(f)
         .call(g, args)
         .map_err(Exception::from_obj)
@@ -825,7 +825,7 @@ pub fn solver_extension_set_methods_export(
     action: Obj,
     check: Obj,
     check_inv: Obj,
-    _is_relevant_atom_q: lean_types::Option<Obj>,
+    is_relevant_atom_q: lean_types::Option<Obj>,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
     if !crate::data::util::importing_flag::initializing() {
@@ -853,10 +853,36 @@ pub fn solver_extension_set_methods_export(
                 .with_mbtc(mbtc)
                 .with_action(action)
                 .with_check(check)
-                .with_check_inv(check_inv),
+                .with_check_inv(check_inv)
+                .with_is_relevant_atom_q(is_relevant_atom_q),
         );
         drop(m);
         exts
     });
     Ok(())
+}
+
+/// `Solvers.isRelevantAtom e`: `true` if any active solver reports `e` as a relevant atom.
+#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.isRelevantAtom", boxed)]
+pub fn solvers_is_relevant_atom(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
+    let exts = extensions();
+    for id in active_solvers(g) {
+        let ext = extension_of(&exts, &id);
+        if let Some(check) = ext.is_relevant_atom_q().get() {
+            if call(g, check, vec![e.clone().into_obj()])?.unbox() == Some(1) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// `Solvers.allSupportRelevanceFilter ids`: `true` if every solver in `ids` defines `isRelevantAtom?`.
+pub fn solvers_all_support_relevance_filter(
+    ids: &LArray<Nat>,
+) -> Result<bool, lean_types::init::system::io_error::Error> {
+    let exts = extensions();
+    Ok(ids
+        .iter()
+        .all(|id| extension_of(&exts, id).is_relevant_atom_q().get().is_some()))
 }

@@ -56,6 +56,16 @@ impl Key for lean_obj::Int {
     }
 }
 
+/// `instance : Hashable String` (`lean_string_hash`) and `String.beq`.
+impl Key for lean_obj::LString {
+    fn key_hash(&self) -> u64 {
+        crate::string::hash(self)
+    }
+    fn key_eq(&self, other: &Self) -> bool {
+        self.as_bytes() == other.as_bytes()
+    }
+}
+
 /// `hash k` of a key stored as an object.
 pub(crate) fn hash<K: Key>(k: &Obj) -> u64 {
     K::cast_ref(k).key_hash()

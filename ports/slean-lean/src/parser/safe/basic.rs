@@ -1391,6 +1391,54 @@ pub fn str_lit_fn_aux(
     }
 }
 
+/// `byteStrLitKind`: `` `byteStr ``.
+pub(crate) fn byte_str_lit_kind() -> Name {
+    Name::str(Name::anonymous(), LString::new("byteStr"))
+}
+
+/// `byteStrLitFnAux startPos c s` (`Lean/Parser/Basic.lean:734`).
+pub fn byte_str_lit_fn_aux(start_pos: usize, c: &ParserContext, mut s: ParserState) -> ParserState {
+    let x = cx(c);
+    loop {
+        let i = state_pos(&s);
+        if x.at_end(i) {
+            return mk_unexpected_error_at(s, "unterminated byte string literal", start_pos);
+        }
+        let curr = x.get(i);
+        if curr == b'"' as u32 {
+            let s = set_pos(s, x.next(i));
+            return mk_node_token(&byte_str_lit_kind(), start_pos, true, c, s);
+        } else if curr == b'\\' as u32 {
+            s = set_pos(s, x.next(i));
+            let j = state_pos(&s);
+            if x.at_end(j) {
+                return mk_eoi_error(s, List::nil());
+            } else if x.get(j) == b'u' as u32 {
+                return mk_unexpected_error(
+                    s,
+                    LString::new("invalid escape sequence in byte string literal"),
+                    List::nil(),
+                    true,
+                );
+            } else {
+                s = quoted_string_fn(c, s);
+                if has_error(&s) {
+                    return s;
+                }
+            }
+        } else if curr >= 128 {
+            return mk_unexpected_error(
+                s,
+                LString::new("non-ASCII character in byte string literal, use `\\x` escapes"),
+                List::nil(),
+                true,
+            );
+        } else {
+            s = set_pos(s, x.next(i));
+        }
+    }
+}
+
 /// `isRawStrLitStart c i`.
 pub fn is_raw_str_lit_start(c: &ParserContext, mut i: usize) -> bool {
     let x = cx(c);
@@ -1887,6 +1935,9 @@ fn token_fn_aux(c: &ParserContext, s: ParserState) -> ParserState {
         name_lit_aux(i, c, s)
     } else if curr == b'r' as u32 && is_raw_str_lit_start(c, x.next(i)) {
         raw_str_lit_fn_aux(i, c, set_pos(s, x.next(i)))
+    } else if curr == b'b' as u32 && get_next(i) == b'"' as u32 {
+        let j = x.next(i);
+        byte_str_lit_fn_aux(i, c, set_pos(s, x.next(j)))
     } else {
         let ic = input_of(c);
         let tk: lean_types::Option<lean_obj::LString> =
@@ -2343,6 +2394,16 @@ pub fn str_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
 /// `charLitFn c s`.
 pub fn char_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
     expect_token_fn(&char_lit_kind(), &LString::new("character literal"), c, s)
+}
+
+/// `byteStrLitFn c s`.
+pub fn byte_str_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    expect_token_fn(
+        &byte_str_lit_kind(),
+        &LString::new("byte string literal"),
+        c,
+        s,
+    )
 }
 
 /// `nameLitFn c s`.

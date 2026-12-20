@@ -6,9 +6,12 @@ pub mod basic;
 pub mod beq;
 pub mod dec_eq;
 pub mod from_to_json;
-// `hashable` and `to_expr` replaced by `Lean.Elab.Deriving.Meta.{Hashable,ToExpr}` in Lean v4.38.
+// `hashable` and `to_expr` replaced by `Lean.Elab.Deriving.Meta.{Util,Hashable,ToExpr}` in Lean v4.38.
 pub mod inhabited;
 pub mod lawful_beq;
+pub mod meta_hashable;
+pub mod meta_to_expr;
+pub mod meta_util;
 pub mod nonempty;
 pub mod ord;
 pub mod refl_beq;

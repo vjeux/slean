@@ -222,6 +222,17 @@ pub fn get_string_value_q(e: &Expr) -> Option<LString> {
     }
 }
 
+/// `getByteArrayValue? e`.
+pub fn get_byte_array_value_q(e: &Expr) -> Option<lean_types::ByteArray> {
+    match e.view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::ByteArrayVal { val } => Some(val.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// The low 64 bits of a natural number (`UInt64.ofNat` and the narrower `ofNat`s truncate them).
 fn low_bits(n: &Nat) -> u64 {
     match n.to_u64() {
@@ -1139,6 +1150,10 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.getStringValue?")]
     pub fn get_string_value_q_e(e: Expr) -> lean_types::Option<LString> {
         opt(super::get_string_value_q(&e))
+    }
+    #[lean_obj::lean_export("Lean.Meta.getByteArrayValue?")]
+    pub fn get_byte_array_value_q_e(e: Expr) -> lean_types::Option<lean_types::ByteArray> {
+        opt(super::get_byte_array_value_q(&e))
     }
     #[lean_obj::lean_export("Lean.Meta.getFinValue?", boxed)]
     pub fn get_fin_value_q_e(
