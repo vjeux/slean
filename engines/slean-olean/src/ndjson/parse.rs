@@ -244,6 +244,10 @@ fn pair(p: &mut P<'_>) -> JResult<(u64, u64)> {
     Ok((x, y))
 }
 
+/// spec 014 FR27: why an inductive type record without Lean 4.38's five flags is not read (an
+/// older lean4export format's, which slean-kcheck declines).
+pub const FLAGS_MISSING: &str = "an inductive type without Lean 4.38's flags (isImpredicative, isK, hasProjections, hasEta, hasLargeElim)";
+
 fn need<T>(p: &P<'_>, v: Option<T>, what: &str) -> JResult<T> {
     match v {
         Some(v) => Ok(v),
@@ -437,6 +441,11 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                     let mut a = p.arr()?;
                     while a.next(p)? {
                         let mut f = decl_fields(p)?;
+                        // spec 014 FR27: an inductive type of an older lean4export format,
+                        // which records none of the five flags.
+                        if f.flags.iter().all(Option::is_none) {
+                            return p.err(FLAGS_MISSING);
+                        }
                         v.push(IndRec {
                             cval: f.cval(p)?,
                             num_params: need(p, f.num_params, "numParams")?,

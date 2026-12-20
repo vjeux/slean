@@ -479,3 +479,38 @@ fn lean_4_38s_inductive_flags_are_read() {
     }
     assert!(read_bytes(SMALL.as_bytes(), 2).is_ok());
 }
+
+/// spec 014 FR27: an inductive type record without any of the five flags (an older lean4export
+/// format's) is refused with `FLAGS_MISSING`, which slean-kcheck declines; one with some of them is
+/// malformed.
+#[test]
+fn an_older_formats_inductive_type_is_refused_as_such() {
+    let flags = [
+        "\"isImpredicative\":false,",
+        "\"isK\":false,",
+        "\"hasProjections\":false,",
+        "\"hasEta\":false,",
+        "\"hasLargeElim\":true,",
+    ];
+    let mut old = LFALSE_438.to_string();
+    for f in flags {
+        old = old.replace(f, "");
+    }
+    for threads in [1, 3] {
+        let Err(err) = read_bytes(old.as_bytes(), threads) else {
+            panic!("an inductive type without the flags read");
+        };
+        assert!(
+            err.msg.contains(crate::ndjson::parse::FLAGS_MISSING),
+            "{err}"
+        );
+        let partial = LFALSE_438.replace("\"isK\":false,", "");
+        let Err(err) = read_bytes(partial.as_bytes(), threads) else {
+            panic!("an inductive type with four flags read");
+        };
+        assert!(
+            !err.msg.contains(crate::ndjson::parse::FLAGS_MISSING),
+            "{err}"
+        );
+    }
+}
