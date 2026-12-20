@@ -1971,7 +1971,11 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn replay_heartbeats(&self, n: u64) {
-        slean_leanobj::abi::add_heartbeats(n);
+        slean_leanobj::abi::replay_heartbeats(n);
+    }
+
+    fn replayed_heartbeats(&self) -> u64 {
+        slean_leanobj::abi::replayed_heartbeats()
     }
 
     fn lean_cached_names(&mut self, n: u32) {

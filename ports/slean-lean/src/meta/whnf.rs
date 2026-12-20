@@ -2063,11 +2063,11 @@ pub mod exports {
         });
         if let Some(hb) = hit {
             if hb > 0 {
-                slean_leanobj::abi::add_heartbeats(hb);
+                slean_leanobj::abi::replay_heartbeats(hb);
             }
             return Ok(e);
         }
-        let hb0 = slean_leanobj::abi::heartbeats();
+        let mark = slean_leanobj::abi::HeartbeatMark::now();
         let is_dite = Closure::from_fn_with(vec![], 1, |_, args| {
             let sub = Expr::from_obj(args.into_iter().next().expect("the predicate's argument"));
             lean_obj::Obj::boxed(crate::data::vocab::expr::is_app_of(&sub, N_DITE.get()) as usize)
@@ -2076,7 +2076,7 @@ pub mod exports {
             .get()
             .is_none()
         {
-            let hb = slean_leanobj::abi::heartbeats().saturating_sub(hb0);
+            let hb = mark.run_count();
             super::no_dite_memo_insert(addr, e.clone(), hb);
             return Ok(e);
         }

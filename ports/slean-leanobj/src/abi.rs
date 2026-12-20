@@ -26,3 +26,48 @@ pub fn set_heartbeats(v: u64) {
 pub fn add_heartbeats(n: u64) {
     slean_rt::alloc::add_heartbeats(n)
 }
+
+thread_local! {
+    /// The heartbeats [`replay_heartbeats`] charged on this thread.
+    static REPLAYED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// spec 001 FR5: charges again the `n` heartbeats a memo recorded for a call it answers without
+/// running it, counted apart so that what a memo records ([`HeartbeatMark::run_count`]) leaves
+/// them out: replayed counts recorded again compound wherever recorded calls share work.
+pub fn replay_heartbeats(n: u64) {
+    add_heartbeats(n);
+    REPLAYED.with(|r| r.set(r.get().wrapping_add(n)));
+}
+
+/// The heartbeats [`replay_heartbeats`] charged on this thread so far.
+pub fn replayed_heartbeats() -> u64 {
+    REPLAYED.with(std::cell::Cell::get)
+}
+
+/// spec 001 FR5: the heartbeat counts at a point, from which a memo records what a run of the call
+/// it answers counts.
+#[derive(Clone, Copy)]
+pub struct HeartbeatMark {
+    beats: u64,
+    replayed: u64,
+}
+
+impl HeartbeatMark {
+    /// The counts now.
+    pub fn now() -> Self {
+        HeartbeatMark {
+            beats: heartbeats(),
+            replayed: replayed_heartbeats(),
+        }
+    }
+
+    /// The heartbeats counted since the mark that a run of the call counts: all but the memos'
+    /// replays.
+    pub fn run_count(self) -> u64 {
+        let replayed = replayed_heartbeats().wrapping_sub(self.replayed);
+        heartbeats()
+            .saturating_sub(self.beats)
+            .saturating_sub(replayed)
+    }
+}

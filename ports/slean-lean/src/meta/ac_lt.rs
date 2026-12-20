@@ -85,12 +85,12 @@ impl Ac {
         if let Some((k, r, cost)) = self.reduced.borrow().get(&e.obj().addr())
             && k.ptr_eq(&e)
         {
-            slean_leanobj::abi::add_heartbeats(*cost);
+            slean_leanobj::abi::replay_heartbeats(*cost);
             return Ok(r.clone());
         }
-        let h0 = slean_leanobj::abi::heartbeats();
+        let mark = slean_leanobj::abi::HeartbeatMark::now();
         let r = self.reduce_uncached(m, e.clone())?;
-        let cost = slean_leanobj::abi::heartbeats().saturating_sub(h0);
+        let cost = mark.run_count();
         self.reduced
             .borrow_mut()
             .insert(e.obj().addr(), (e, r.clone(), cost));

@@ -253,6 +253,13 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn replay_heartbeats(&self, _n: u64) {}
 
+    /// The heartbeats [`Self::replay_heartbeats`] (and the thread's other memos) charged again so
+    /// far, which no count a computation records includes (spec 001 FR5).
+    #[inline(always)]
+    fn replayed_heartbeats(&self) -> u64 {
+        0
+    }
+
     /// The `n` names a computation took whose result Meta keeps in its own cache (`whnf` of a
     /// term without free variables): counted as taken on a miss of Meta's caches, so that a
     /// computation around it does not take them again ([`Self::name_counter`]).

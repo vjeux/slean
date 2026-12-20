@@ -336,6 +336,12 @@ pub struct Checker<'a, C = Kernel> {
     /// Active `whnf` recursion depth (matching Lean's `whnfImp`'s `withIncRecDepth`, excluding
     /// `whnf_core` and `infer_type` frames).
     whnf_depth: u32,
+    /// The heartbeats the `whnf` computations of terms Meta caches (`useWHNFCache`: no free
+    /// variable, no expression metavariable) took, replays left out, each counted once (an
+    /// enclosing one's count stands for those inside it): what a recomputation of a term Meta
+    /// does not cache finds in Meta's cache instead of spending again ([`Checker::whnf`], spec
+    /// 001 FR5).
+    cached_beats: u64,
     stack_base: usize,
     stack_limit: usize,
     /// A theorem's value could not be loaded where the check would have unfolded it (spec 014
@@ -477,6 +483,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             missed: std::cell::Cell::new(false),
             depth: 0,
             whnf_depth: 0,
+            cached_beats: 0,
             stack_base: 0,
             stack_limit: 0,
             value_missing: false,
@@ -1846,7 +1853,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(r);
         }
         let before = self.ctx.name_counter();
-        let beats0 = self.ctx.heartbeats();
+        let mark = self.beats_mark();
         self.enter()?;
         let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
         self.depth -= 1;
@@ -1858,7 +1865,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && self.may_cache(e)
             && let Some(names) = self.names_since(before)
         {
-            let beats = self.ctx.heartbeats().saturating_sub(beats0);
+            let beats = self.beats_again(mark);
             let n = self.st.expr(e);
             if n.has_fvar() || n.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << 2;
@@ -1866,6 +1873,34 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.caches.whnf_core.insert(e.raw(), (r, names, beats));
         }
         Ok(r)
+    }
+
+    /// The heartbeat counts at the start of a computation: the thread's, its replays', and
+    /// [`Checker::cached_beats`].
+    fn beats_mark(&self) -> (u64, u64, u64) {
+        (
+            self.ctx.heartbeats(),
+            self.ctx.replayed_heartbeats(),
+            self.cached_beats,
+        )
+    }
+
+    /// The heartbeats counted since `mark` that a run of the computation counts: all but the
+    /// memos' replays (spec 001 FR5).
+    fn run_beats(&self, mark: (u64, u64, u64)) -> u64 {
+        let replayed = self.ctx.replayed_heartbeats().wrapping_sub(mark.1);
+        self.ctx
+            .heartbeats()
+            .saturating_sub(mark.0)
+            .saturating_sub(replayed)
+    }
+
+    /// The heartbeats counted since `mark` that a recomputation spends again: a run's count
+    /// ([`Checker::run_beats`]) but those of the computations Meta caches since `mark`
+    /// ([`Checker::cached_beats`]).
+    fn beats_again(&self, mark: (u64, u64, u64)) -> u64 {
+        self.run_beats(mark)
+            .saturating_sub(self.cached_beats.saturating_sub(mark.2))
     }
 
     /// Whether a fact about `e` may be cached by `e` alone: always without metavariables;
@@ -2083,7 +2118,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(k.result);
         }
         let before = self.ctx.name_counter();
-        let (ticks0, beats0) = (self.ticks, self.ctx.heartbeats());
+        let (ticks0, mark) = (self.ticks, self.beats_mark());
         self.enter()?;
         let saved_whnf_depth = self.whnf_depth;
         self.whnf_depth += 1;
@@ -2092,11 +2127,21 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.depth -= 1;
         let r = r?;
         let names = self.names_since(before);
+        // What a recomputation spends again (a term Meta does not cache: its hits replay it):
+        // all but the replays inside it and the computations inside it whose results Meta's
+        // cache keeps. Recording those too, each replay counted them again, doubling the count
+        // at each level of a recursion through `reduceMatcher?` (whose alternatives are free
+        // variables): a `decide` Lean checks in 0.2 s ran out of 200000 heartbeats.
+        let again = self.beats_again(mark);
+        if cacheable && !self.st.expr(e).has_fvar() {
+            // A term Meta caches: a computation around it finds its result there.
+            self.cached_beats = mark.2 + self.run_beats(mark);
+        }
         if cacheable
             && self.may_cache(e)
             && let Some(names) = names
         {
-            let beats = self.ctx.heartbeats().saturating_sub(beats0);
+            let beats = again;
             let n = self.st.expr(e);
             if n.has_fvar() || n.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << 3;
@@ -2118,7 +2163,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     generation: g,
                     names,
                     ticks: self.ticks - ticks0,
-                    heartbeats: self.ctx.heartbeats().saturating_sub(beats0),
+                    heartbeats: again,
                 },
             );
         }
