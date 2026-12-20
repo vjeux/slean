@@ -3,7 +3,7 @@
 //! several do), so that an arm loads only what it needs.
 
 use crate::compiler::lcnf::basic::{
-    FVarIdHashSet, alt_code, alt_update_code, attach, code_decl_used, code_used, map_mono_m,
+    IdSet, UsedSink, alt_code, alt_update_code, attach, code_decl_fvars, code_fvars, map_mono_m,
 };
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -16,7 +16,6 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use slean_rt::containers::hash_map::HashMapExt;
-use slean_rt::containers::hash_set::HashSetExt;
 
 type Res<T> = Result<T, Exception>;
 
@@ -25,12 +24,14 @@ const IMPURE: u8 = Purity::Impure as u8;
 /// `Cases.pushProjs.go`. `decls` are still to consider, the last first; `alts` and `alts_used` are
 /// the arms with the variables each uses; `ctx` holds the declarations kept above the `cases`, in
 /// reverse, and `ctx_used` what they use. Lean's `go` runs in `CompilerM` but calls none of it.
+/// The used sets (`FVarIdHashSet`s in Lean) are only asked what they hold: Rust sets here
+/// (spec 023 FR71).
 fn push_projs_go(
     mut decls: Vec<CodeDecl>,
     mut alts: LArray<Alt>,
-    mut alts_used: Vec<FVarIdHashSet>,
+    mut alts_used: Vec<IdSet>,
     mut ctx: Vec<CodeDecl>,
-    mut ctx_used: FVarIdHashSet,
+    mut ctx_used: IdSet,
 ) -> (Vec<CodeDecl>, LArray<Alt>) {
     loop {
         let Some(b) = decls.pop() else {
@@ -70,31 +71,31 @@ fn push_projs_go(
                     }
                 })
                 .collect();
-            alts_used = alts_used
-                .into_iter()
-                .map(|used| {
-                    if used.contains(&fvar) {
-                        code_decl_used(&b, used)
-                    } else {
-                        used
-                    }
-                })
-                .collect();
+            for used in alts_used.iter_mut() {
+                if used.contains(&fvar) {
+                    code_decl_fvars(&b, used);
+                }
+            }
         } else {
             // `skip`.
-            ctx_used = code_decl_used(&b, ctx_used);
+            code_decl_fvars(&b, &mut ctx_used);
             ctx.push(b);
         }
     }
 }
 
 fn push_projs(m: &mut CompilerM<'_>, c: Cases, decls: Vec<CodeDecl>) -> Res<Code> {
-    let alts_used: Vec<FVarIdHashSet> = c
+    let alts_used: Vec<IdSet> = c
         .alts()
         .iter()
-        .map(|alt| code_used(alt_code(alt), FVarIdHashSet::empty()))
+        .map(|alt| {
+            let mut used = IdSet::default();
+            code_fvars(alt_code(alt), &mut used);
+            used
+        })
         .collect();
-    let ctx_used = FVarIdHashSet::empty().insert(c.discr().clone());
+    let mut ctx_used = IdSet::default();
+    ctx_used.add(c.discr());
     let (bs, alts) = push_projs_go(decls, c.alts().clone(), alts_used, Vec::new(), ctx_used);
     let alts = map_mono_m(&alts, |alt| {
         Ok(alt_update_code(
@@ -259,16 +260,24 @@ pub fn entry_cases_push_projs_go(
     _m: &mut CompilerM<'_>,
     decls: LArray<CodeDecl>,
     alts: LArray<Alt>,
-    alts_used: LArray<FVarIdHashSet>,
+    alts_used: LArray<crate::compiler::lcnf::basic::FVarIdHashSet>,
     ctx: LArray<CodeDecl>,
-    ctx_used: FVarIdHashSet,
+    ctx_used: crate::compiler::lcnf::basic::FVarIdHashSet,
 ) -> Res<lean_types::Prod<LArray<CodeDecl>, LArray<Alt>>> {
+    use slean_rt::containers::hash_set::HashSetExt as _;
+    // (the sets are only asked what they hold)
+    let of_lean = |s: &crate::compiler::lcnf::basic::FVarIdHashSet| {
+        s.fold(IdSet::default(), |mut acc, x| {
+            acc.add(x);
+            acc
+        })
+    };
     let (bs, alts) = push_projs_go(
         decls.iter().cloned().collect(),
         alts,
-        alts_used.iter().cloned().collect(),
+        alts_used.iter().map(of_lean).collect(),
         ctx.iter().cloned().collect(),
-        ctx_used,
+        of_lean(&ctx_used),
     );
     Ok(lean_types::Prod::new(LArray::from_vec(bs), alts))
 }
