@@ -639,7 +639,7 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         crate::init::set_batch_elaboration(!server && !script);
         lean_inc(shell_opts);
         if lean_shell_options_get_profiler(shell_opts) != 0 {
-            crate::time_task::REPORT_TASK_GET_BLOCKED.store(true, Ordering::Relaxed);
+            crate::time_task::PROFILING.with(|p| p.report_blocked.store(true, Ordering::Relaxed));
             crate::time_task::report_profiling_time("initialization", init_time.as_secs_f64());
         }
         lean_inc(shell_opts);
