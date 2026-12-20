@@ -48,7 +48,14 @@ unsafe fn read_module(files: &[PathBuf]) -> *mut lean_object {
     }
 }
 
+/// This process's minor page faults and system CPU time (`getrusage`; none elsewhere).
+#[cfg(not(unix))]
+fn usage() -> (i64, std::time::Duration) {
+    (0, std::time::Duration::ZERO)
+}
+
 /// This process's minor page faults and system CPU time (`getrusage`).
+#[cfg(unix)]
 fn usage() -> (i64, std::time::Duration) {
     // SAFETY: `getrusage` fills the struct.
     let mut r: libc::rusage = unsafe { std::mem::zeroed() };

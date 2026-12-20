@@ -1,6 +1,8 @@
 //! Out of memory ends the process at once (spec 010 FR14): this binary's Rust allocations come
 //! from the runtime's heaps, as slean's do.
 #![cfg(feature = "abi")]
+// resource limits (`setrlimit`) are Unix's
+#![cfg(unix)]
 
 #[global_allocator]
 static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;

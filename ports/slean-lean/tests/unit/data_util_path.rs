@@ -23,6 +23,7 @@ fn name(dotted: &str) -> Name {
 /// them (a linked directory, a linked file), none for a module without a file; each found once for
 /// the run (a file removed meanwhile is still the run's answer) and looked up again by the next
 /// run; outside a run, nothing.
+#[cfg(unix)]
 #[test]
 fn a_run_looks_up_each_module_s_source_once() {
     let d = std::env::temp_dir().join(format!("slean-sources-{}", std::process::id()));

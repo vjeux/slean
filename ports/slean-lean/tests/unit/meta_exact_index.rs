@@ -14,6 +14,7 @@ use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment};
 use lean_types::{OptionApi, Prod, ProdApi};
 use slean_lean::meta::exact_index::*;
 use std::hash::{Hash, Hasher};
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

@@ -158,7 +158,8 @@ pub fn files_under(
     Ok(())
 }
 
-#[cfg(test)]
+// hard links' inodes and symbolic links (Unix)
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::os::unix::fs::MetadataExt;
