@@ -223,11 +223,18 @@ fn check_inductive(
             false,
             false,
             |m, fields, _| {
-                for field in fields {
+                for (i, field) in fields.iter().enumerate() {
                     let field_name = fvar_user_name(m, field)?;
+                    let field_desc =
+                        if slean_init::core_data::init::prelude::name_has_macro_scopes(&field_name)
+                        {
+                            m!(format!("field #{}", i + 1))
+                        } else {
+                            m!("field `", field_name, "`")
+                        };
                     let cx = Cx {
                         root_type: cx.root_type.clone(),
-                        field_q: Some((ctor_name.clone(), m!("field `", field_name, "`"))),
+                        field_q: Some((ctor_name.clone(), field_desc)),
                     };
                     let field_type = infer_type(m, field)?;
                     check(m, &cx, st, &field_type)?;

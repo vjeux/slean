@@ -455,10 +455,212 @@ pub fn normalize(l: &Level) -> Level {
         _ => unreachable!(),
     }
 }
+// ---------------------------------------------------------------------------------------------
+// Lean v4.38 `Level.Canonical` normal form (`src/Lean/Level.lean`).
+
+#[derive(Clone, Default, PartialEq, Eq)]
+struct CanonNode {
+    k: u64,
+    vars: Vec<(Name, u64)>,
+}
+
+fn name_cmp_ord(a: &Name, b: &Name) -> std::cmp::Ordering {
+    slean_rt::containers::name::cmp(a, b)
+}
+
+impl CanonNode {
+    fn is_empty(&self) -> bool {
+        self.k == 0 && self.vars.is_empty()
+    }
+    fn add_var(&mut self, v: Name, offset: u64) {
+        match self.vars.binary_search_by(|(x, _)| name_cmp_ord(x, &v)) {
+            Ok(i) => self.vars[i].1 = self.vars[i].1.max(offset),
+            Err(i) => self.vars.insert(i, (v, offset)),
+        }
+    }
+    fn subsume_by(&self, same: bool, other: &CanonNode) -> CanonNode {
+        let max_other_var = other.vars.iter().map(|&(_, o)| o).max().unwrap_or(0);
+        let keep_const = self.k == 0
+            || ((same || self.k > other.k)
+                && (other.vars.is_empty() || self.k > max_other_var.saturating_add(1)));
+        let k = if keep_const { self.k } else { 0 };
+        let vars = if same || other.vars.is_empty() {
+            self.vars.clone()
+        } else {
+            let mut out = Vec::with_capacity(self.vars.len());
+            let (mut i, mut j) = (0, 0);
+            while i < self.vars.len() && j < other.vars.len() {
+                match name_cmp_ord(&self.vars[i].0, &other.vars[j].0) {
+                    std::cmp::Ordering::Less => {
+                        out.push(self.vars[i].clone());
+                        i += 1;
+                    }
+                    std::cmp::Ordering::Equal => {
+                        if self.vars[i].1 > other.vars[j].1 {
+                            out.push(self.vars[i].clone());
+                        }
+                        i += 1;
+                        j += 1;
+                    }
+                    std::cmp::Ordering::Greater => j += 1,
+                }
+            }
+            out.extend_from_slice(&self.vars[i..]);
+            out
+        };
+        CanonNode { k, vars }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct CanonPath(Vec<Name>);
+
+impl PartialOrd for CanonPath {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for CanonPath {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        for (a, b) in self.0.iter().zip(other.0.iter()) {
+            let c = name_cmp_ord(a, b);
+            if c != std::cmp::Ordering::Equal {
+                return c;
+            }
+        }
+        self.0.len().cmp(&other.0.len())
+    }
+}
+
+fn sorted_insert_name(path: &[Name], v: &Name) -> Option<CanonPath> {
+    match path.binary_search_by(|x| name_cmp_ord(x, v)) {
+        Ok(_) => None,
+        Err(i) => {
+            let mut out = Vec::with_capacity(path.len() + 1);
+            out.extend_from_slice(&path[..i]);
+            out.push(v.clone());
+            out.extend_from_slice(&path[i..]);
+            Some(CanonPath(out))
+        }
+    }
+}
+
+fn is_subset_name(sub: &[Name], sup: &[Name]) -> bool {
+    let (mut i, mut j) = (0, 0);
+    while i < sub.len() && j < sup.len() {
+        match name_cmp_ord(&sub[i], &sup[j]) {
+            std::cmp::Ordering::Less => return false,
+            std::cmp::Ordering::Equal => {
+                i += 1;
+                j += 1;
+            }
+            std::cmp::Ordering::Greater => j += 1,
+        }
+    }
+    i == sub.len()
+}
+
+type CanonMap = std::collections::BTreeMap<CanonPath, CanonNode>;
+
+fn canon_add_const(acc: &mut CanonMap, path: &CanonPath, k: u64) {
+    if k == 0 || (k == 1 && !path.0.is_empty()) {
+        return;
+    }
+    let entry = acc.entry(path.clone()).or_default();
+    entry.k = entry.k.max(k);
+}
+
+fn canon_aux(l: &Level, path: &CanonPath, k: u64, acc: &mut CanonMap) {
+    match l.view() {
+        LevelView::Zero => canon_add_const(acc, path, k),
+        LevelView::Succ { a0 } => canon_aux(a0, path, k.saturating_add(1), acc),
+        LevelView::Max { a0, a1 } => {
+            canon_aux(a0, path, k, acc);
+            canon_aux(a1, path, k, acc);
+        }
+        LevelView::Imax { a0, a1 } => canon_aux_imax(a0, a1, path, k, acc),
+        LevelView::Param { a0 } => canon_add_var_or_branch(a0, None, path, k, acc),
+        LevelView::Mvar { a0 } => canon_add_var_or_branch(a0.name(), None, path, k, acc),
+    }
+}
+
+fn canon_add_var_or_branch(
+    v: &Name,
+    lhs: Option<&Level>,
+    path: &CanonPath,
+    k: u64,
+    acc: &mut CanonMap,
+) {
+    if let Some(path2) = sorted_insert_name(&path.0, v) {
+        canon_add_const(acc, path, k);
+        acc.entry(path2.clone()).or_default().add_var(v.clone(), k);
+        if let Some(u) = lhs {
+            canon_aux(u, &path2, k, acc);
+        }
+    } else {
+        if k != 0 {
+            if let Some(n) = acc.get_mut(path) {
+                n.add_var(v.clone(), k);
+            }
+        }
+        if let Some(u) = lhs {
+            canon_aux(u, path, k, acc);
+        }
+    }
+}
+
+fn canon_aux_imax(u: &Level, v: &Level, path: &CanonPath, k: u64, acc: &mut CanonMap) {
+    match v.view() {
+        LevelView::Zero => canon_add_const(acc, path, k),
+        LevelView::Succ { a0 } => {
+            canon_aux(u, path, k, acc);
+            canon_aux(a0, path, k.saturating_add(1), acc);
+        }
+        LevelView::Max { a0, a1 } => {
+            canon_aux_imax(u, a0, path, k, acc);
+            canon_aux_imax(u, a1, path, k, acc);
+        }
+        LevelView::Imax { a0, a1 } => {
+            canon_aux_imax(u, a1, path, k, acc);
+            canon_aux_imax(a0, a1, path, k, acc);
+        }
+        LevelView::Param { a0 } => canon_add_var_or_branch(a0, Some(u), path, k, acc),
+        LevelView::Mvar { a0 } => canon_add_var_or_branch(a0.name(), Some(u), path, k, acc),
+    }
+}
+
+fn canonical_norm(l: &Level) -> CanonMap {
+    let mut acc = CanonMap::new();
+    canon_aux(l, &CanonPath(Vec::new()), 0, &mut acc);
+    let keys: Vec<CanonPath> = acc.keys().cloned().collect();
+    for p1 in keys {
+        let Some(mut n1) = acc.get(&p1).cloned() else {
+            continue;
+        };
+        for (p2, n2) in &acc {
+            if is_subset_name(&p2.0, &p1.0) {
+                n1 = n1.subsume_by(p1.0.len() == p2.0.len(), n2);
+            }
+        }
+        if n1.is_empty() {
+            acc.remove(&p1);
+        } else {
+            acc.insert(p1, n1);
+        }
+    }
+    acc
+}
+
 /// `Level.isEquiv u v`.
 #[lean_obj::lean_export("Lean.Level.isEquiv", symbol = "lean_level_is_equiv", boxed)]
 pub fn is_equiv(u: &Level, v: &Level) -> bool {
-    u == v || normalize(u) == normalize(v)
+    if u == v {
+        return true;
+    }
+    let un = normalize(u);
+    let vn = normalize(v);
+    un == vn || canonical_norm(&un) == canonical_norm(&vn)
 }
 fn dec_u(u: &Level) -> Option<Level> {
     match u.view() {

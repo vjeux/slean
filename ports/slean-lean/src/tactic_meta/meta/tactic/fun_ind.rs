@@ -485,13 +485,6 @@ pub fn fold_and_collect(
                         m!("Failed to eliminate ", &o, " from:", indent_expr(&e2)),
                     );
                 }
-                let ety = m.infer_type(e2.clone())?;
-                let ety = m.whnf(ety)?;
-                if let Some(call) = is_rec_call(&ety) {
-                    let h = crate::tactic::calls::mk_expected_type_hint(m, e2, ety)?;
-                    ihs.push(h);
-                    return Ok(call);
-                }
                 Ok(e2)
             },
             false,
@@ -513,8 +506,278 @@ fn fold_params_closure(old_ih: &FVarId, new_ih: &FVarId, is_rec_call: &IsRecCall
     })
 }
 
-/// The body of `foldAndCollect` (its `id do` block): `e'` before the final checks.
-fn fold_and_collect_core(
+/// `foldAndCollect.finishApp`: folds `args` left-to-right while tracking the type of `f'`.
+fn fold_finish_app(
+    m: &mut MetaM<'_>,
+    ihs: &mut Vec<Expr>,
+    old_ih: &FVarId,
+    new_ih: &FVarId,
+    is_rec_call: &IsRecCall,
+    f2: Expr,
+    args: &[Expr],
+) -> MetaResult<Expr> {
+    if !contains_fvar(&f2, new_ih) {
+        let mut folded = Vec::with_capacity(args.len());
+        for a in args {
+            folded.push(fold_and_collect(m, ihs, old_ih, new_ih, is_rec_call, a)?);
+        }
+        return Ok(folded.into_iter().fold(f2, Expr::app));
+    }
+    let mut r = f2.clone();
+    let mut ty = m.infer_type(f2.clone())?;
+    for i in 0..=args.len() {
+        let ty2 = m.whnf(ty)?;
+        if let Some(call) = is_rec_call(&ty2) {
+            let h = crate::tactic::calls::mk_expected_type_hint(m, r, ty2)?;
+            ihs.push(h);
+            let mut rest = Vec::with_capacity(args.len() - i);
+            for a in &args[i..] {
+                rest.push(fold_and_collect(m, ihs, old_ih, new_ih, is_rec_call, a)?);
+            }
+            return Ok(rest.into_iter().fold(call, Expr::app));
+        }
+        if i < args.len() {
+            let a2 = fold_and_collect(m, ihs, old_ih, new_ih, is_rec_call, &args[i])?;
+            r = Expr::app(r, a2.clone());
+            let ExprView::ForallE { body, .. } = ty2.view() else {
+                return throw(
+                    m,
+                    m!(
+                        "Internal error in `foldAndCollect`: ",
+                        &r,
+                        " has type",
+                        indent_expr(&ty2),
+                        "\nwhich is not a function type"
+                    ),
+                );
+            };
+            ty = slean_leanobj::instantiate::instantiate1(body, &a2);
+        } else {
+            ty = ty2;
+        }
+    }
+    if matches!(ty.view(), ExprView::ForallE { .. }) && !is_fvar_of(&f2, new_ih) {
+        let call_q = m.forall_telescope_reducing(ty.clone(), false, false, |m, xs, body| {
+            let body_w = m.whnf(body)?;
+            let Some(call) = is_rec_call(&body_w) else {
+                return Ok(None);
+            };
+            let lam = mk_lambda_fvars(m, xs, call)?;
+            Ok(Some(crate::data::vocab::expr3::eta(lam)))
+        })?;
+        if let Some(call) = call_q {
+            let h = crate::tactic::calls::mk_expected_type_hint(m, r, ty)?;
+            ihs.push(h);
+            return Ok(call);
+        }
+    }
+    Ok(r)
+}
+
+/// `foldAndCollect.foldMatcher?`: folds a match refining `oldIH` (possibly with extra args).
+fn fold_matcher_q(
+    m: &mut MetaM<'_>,
+    ihs: &mut Vec<Expr>,
+    old_ih: &FVarId,
+    new_ih: &FVarId,
+    is_rec_call: &IsRecCall,
+    e: &Expr,
+) -> MetaResult<Option<(Expr, Vec<Expr>)>> {
+    let Some(matcher_app) = match_matcher_app_q(m, e)? else {
+        return Ok(None);
+    };
+    let rem: Vec<Expr> = matcher_app.remaining().iter().cloned().collect();
+    let Some(ih) = rem.first() else {
+        return Ok(None);
+    };
+    if !is_fvar_of(ih, old_ih) {
+        return Ok(None);
+    }
+    let extra_args = rem[1..].to_vec();
+    let matcher_app = matcher_app.with_remaining(LArray::from_vec(vec![ih.clone()]));
+    let discrs: Vec<Expr> = matcher_app.discrs().iter().cloned().collect();
+    let new_ih2 = new_ih.clone();
+    let (o_m, n_m, r_m) = (
+        old_ih.clone(),
+        new_ih.clone(),
+        shared_is_rec_call(is_rec_call),
+    );
+    let on_motive = meta_closure(2, move |m, mut args| {
+        let motive_body = Expr::from_obj(args.pop().expect("two arguments"));
+        let xs = LArray::<Expr>::from_obj(args.pop().expect("two arguments"));
+        let Some((_extra, body)) = crate::tactic::calls::expr_arrow_q(&motive_body) else {
+            return throw(m, m!("motive not an arrow"));
+        };
+        let e_type = crate::meta::meta_basic::exports::fvar_id_get_type(m, new_ih2.clone())?;
+        let mut abst = e_type;
+        for i in (0..discrs.len()).rev() {
+            let motive_arg = xs
+                .get(i)
+                .cloned()
+                .unwrap_or_else(crate::tactic::calls::default_expr);
+            let a = crate::meta::kabstract::exports::kabstract(
+                m,
+                abst,
+                discrs[i].clone(),
+                occurrences_all(),
+            )?;
+            abst = slean_leanobj::instantiate::instantiate1(&a, &motive_arg);
+        }
+        let body2 = m_eval(m, |m, ihs| {
+            fold_and_collect(m, ihs, &o_m, &n_m, &r_m, &body)
+        })?;
+        crate::env::core_m_ops::mk_arrow(m.inner_mut(), abst, body2).map(Value::into_obj)
+    });
+    let alt_ihs_shared = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Expr>::new()));
+    let alt_ihs_c = alt_ihs_shared.clone();
+    let r = shared_is_rec_call(is_rec_call);
+    let on_alt = meta_closure(4, move |m, mut args| {
+        let alt = Expr::from_obj(args.pop().expect("four arguments"));
+        let alt_fvars =
+            lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars::from_obj(
+                args.pop().expect("four arguments"),
+            );
+        let alt_type = Expr::from_obj(args.pop().expect("four arguments"));
+        let r = r.clone();
+        let alt_ihs_c = alt_ihs_c.clone();
+        let mut fvars: Vec<Expr> =
+            crate::meta_match::match_::matcher_app::transform::exports::all(alt_fvars)
+                .iter()
+                .cloned()
+                .collect();
+        lambda_telescope1(m, &alt, |m, old_ih2, alt| {
+            forall_bounded_telescope(m, alt_type, Some(1), |m, new_ih2, _goal2| {
+                let [new_ih2] = new_ih2 else {
+                    return panic_at(
+                        m,
+                        "foldAndCollect",
+                        350,
+                        42,
+                        "unreachable code has been reached",
+                    );
+                };
+                let mut local_ihs = Vec::new();
+                let alt2 = fold_and_collect(
+                    m,
+                    &mut local_ihs,
+                    &old_ih2,
+                    &fvar_id_bang(new_ih2),
+                    &r,
+                    &alt,
+                )?;
+                let packed = crate::meta::prod_n::exports::mk(
+                    m,
+                    Level::zero(),
+                    LArray::from_vec(local_ihs),
+                )?;
+                fvars.push(new_ih2.clone());
+                let alt_ih = mk_lambda_fvars(m, &fvars, packed)?;
+                alt_ihs_c.lock().unwrap().push(alt_ih);
+                mk_lambda_fvars(m, std::slice::from_ref(new_ih2), alt2)
+            })
+        })
+        .map(Value::into_obj)
+    });
+    let new_ih3 = new_ih.clone();
+    let on_remaining = meta_closure(1, move |_, _| {
+        Ok(LArray::from_vec(vec![Expr::fvar(new_ih3.clone())]).into_obj())
+    });
+    let matcher_app2 = matcher_app_transform_meta(
+        m,
+        &matcher_app,
+        false,
+        false,
+        &fold_params_closure(old_ih, new_ih, is_rec_call),
+        &on_motive,
+        &on_alt,
+        &on_remaining,
+    )?;
+    let alt_ihs: Vec<Expr> = std::mem::take(&mut *alt_ihs_shared.lock().unwrap());
+    let on_motive_ih = meta_closure(2, move |m, mut args| {
+        let motive_body = Expr::from_obj(args.pop().expect("two arguments"));
+        let Some((ih_type, _body)) = crate::tactic::calls::expr_arrow_q(&motive_body) else {
+            return throw(m, m!("motive not an arrow"));
+        };
+        crate::env::core_m_ops::mk_arrow(m.inner_mut(), ih_type, TRUE_CONST.get().clone())
+            .map(Value::into_obj)
+    });
+    let on_alt_ih = meta_closure(4, move |m, mut args| {
+        let _alt = args.pop();
+        let alt_fvars =
+            lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars::from_obj(
+                args.pop().expect("four arguments"),
+            );
+        let _alt_type = args.pop();
+        let alt_idx = Nat::from_obj(args.pop().expect("four arguments"))
+            .to_u64()
+            .unwrap_or(0) as usize;
+        let alt_ih = alt_ihs
+            .get(alt_idx)
+            .cloned()
+            .unwrap_or_else(crate::tactic::calls::default_expr);
+        let all_fvars = crate::meta_match::match_::matcher_app::transform::exports::all(alt_fvars);
+        crate::meta::basic_misc::exports::instantiate_lambda(m, alt_ih, &all_fvars)
+            .map(Value::into_obj)
+    });
+    let id_param = meta_closure(1, |_, mut args| Ok(args.pop().expect("one arg")));
+    let id_rem = meta_closure(1, |_, mut args| Ok(args.pop().expect("one arg")));
+    let ih_matcher_app = matcher_app_transform_meta(
+        m,
+        &matcher_app2,
+        false,
+        false,
+        &id_param,
+        &on_motive_ih,
+        &on_alt_ih,
+        &id_rem,
+    )?;
+    let ih_matcher_app =
+        crate::meta_match::match_::matcher_app::transform::exports::infer_match_type(
+            m,
+            ih_matcher_app,
+        )?;
+    ihs.push(crate::meta_match::match_::matcher_app::basic::exports::to_expr(ih_matcher_app));
+
+    let on_motive_drop = meta_closure(2, move |m, mut args| {
+        let motive_body = Expr::from_obj(args.pop().expect("two arguments"));
+        let Some((_ih_type, body)) = crate::tactic::calls::expr_arrow_q(&motive_body) else {
+            return throw(m, m!("motive not an arrow"));
+        };
+        Ok(body.into_obj())
+    });
+    let on_alt_drop = meta_closure(4, move |m, mut args| {
+        let alt = Expr::from_obj(args.pop().expect("four arguments"));
+        lambda_telescope1(m, &alt, |m, new_ih2, alt| {
+            if contains_fvar(&alt, &new_ih2) {
+                let n = Expr::fvar(new_ih2);
+                return throw(
+                    m,
+                    m!("Failed to eliminate ", &n, " from:", indent_expr(&alt)),
+                );
+            }
+            Ok(alt)
+        })
+        .map(Value::into_obj)
+    });
+    let empty_rem = meta_closure(1, |_, _| Ok(LArray::<Expr>::new().into_obj()));
+    let matcher_app3 = matcher_app_transform_meta(
+        m,
+        &matcher_app2,
+        false,
+        false,
+        &id_param,
+        &on_motive_drop,
+        &on_alt_drop,
+        &empty_rem,
+    )?;
+    Ok(Some((
+        crate::meta_match::match_::matcher_app::basic::exports::to_expr(matcher_app3),
+        extra_args,
+    )))
+}
+
+/// `foldAndCollect.foldApp`: folds an application spine `f a₁ … aₙ` (possibly with `n = 0`).
+fn fold_app(
     m: &mut MetaM<'_>,
     ihs: &mut Vec<Expr>,
     old_ih: &FVarId,
@@ -522,147 +785,25 @@ fn fold_and_collect_core(
     is_rec_call: &IsRecCall,
     e: &Expr,
 ) -> MetaResult<Expr> {
-    if let Some(matcher_app) = match_matcher_app_q(m, e)? {
-        let remaining = matcher_app.remaining();
-        if remaining.len() == 1
-            && remaining
-                .iter()
-                .next()
-                .is_some_and(|r| is_fvar_of(r, old_ih))
-        {
-            // To collect the IHs, collect them in each branch and combine them into a type-level
-            // match.
-            let discrs: Vec<Expr> = matcher_app.discrs().iter().cloned().collect();
-            let new_ih2 = new_ih.clone();
-            let on_motive = meta_closure(2, move |m, mut args| {
-                let _body = args.pop();
-                let xs = LArray::<Expr>::from_obj(args.pop().expect("two arguments"));
-                // Remove the old IH that was added in mkFix.
-                let e_type =
-                    crate::meta::meta_basic::exports::fvar_id_get_type(m, new_ih2.clone())?;
-                let mut abst = e_type;
-                for i in (0..discrs.len()).rev() {
-                    let motive_arg = match xs.get(i) {
-                        Some(x) => x.clone(),
-                        None => crate::tactic::calls::default_expr(),
-                    };
-                    let a = crate::meta::kabstract::exports::kabstract(
-                        m,
-                        abst,
-                        discrs[i].clone(),
-                        occurrences_all(),
-                    )?;
-                    abst = slean_leanobj::instantiate::instantiate1(&a, &motive_arg);
-                }
-                // Overridden later by a type that is itself a match and the inferred alt types.
-                let dummy_goal = TRUE_CONST.get().clone();
-                crate::env::core_m_ops::mk_arrow(m.inner_mut(), abst, dummy_goal)
-                    .map(Value::into_obj)
-            });
-            let r = shared_is_rec_call(is_rec_call);
-            let on_alt = meta_closure(4, move |m, mut args| {
-                let alt = Expr::from_obj(args.pop().expect("four arguments"));
-                let _alt_fvars = args.pop();
-                let alt_type = Expr::from_obj(args.pop().expect("four arguments"));
-                let r = r.clone();
-                lambda_telescope1(m, &alt, |m, old_ih2, alt| {
-                    forall_bounded_telescope(m, alt_type, Some(1), |m, new_ih2, _goal2| {
-                        let [new_ih2] = new_ih2 else {
-                            return panic_at(
-                                m,
-                                "foldAndCollect",
-                                321,
-                                42,
-                                "unreachable code has been reached",
-                            );
-                        };
-                        let alt_ihs = m_exec(m, |m, ihs| {
-                            fold_and_collect(m, ihs, &old_ih2, &fvar_id_bang(new_ih2), &r, &alt)
-                        })?;
-                        let alt_ih = crate::meta::prod_n::exports::mk(
-                            m,
-                            Level::zero(),
-                            LArray::from_vec(alt_ihs),
-                        )?;
-                        mk_lambda_fvars(m, std::slice::from_ref(new_ih2), alt_ih)
-                    })
-                })
-                .map(Value::into_obj)
-            });
-            let new_ih3 = new_ih.clone();
-            let on_remaining = meta_closure(1, move |_, _| {
-                Ok(LArray::from_vec(vec![Expr::fvar(new_ih3.clone())]).into_obj())
-            });
-            let ih_matcher_app = matcher_app_transform_meta(
-                m,
-                &matcher_app,
-                false,
-                false,
-                &fold_params_closure(old_ih, new_ih, is_rec_call),
-                &on_motive,
-                &on_alt,
-                &on_remaining,
-            )?;
-            let ih_matcher_app =
-                crate::meta_match::match_::matcher_app::transform::exports::infer_match_type(
-                    m,
-                    ih_matcher_app,
-                )?;
-            ihs.push(
-                crate::meta_match::match_::matcher_app::basic::exports::to_expr(ih_matcher_app),
-            );
-
-            // When folding the calls, keep the extra argument the translation added to the matcher.
-            let (o, n, r) = (
-                old_ih.clone(),
-                new_ih.clone(),
-                shared_is_rec_call(is_rec_call),
-            );
-            let on_motive = meta_closure(2, move |m, mut args| {
-                let motive_body = Expr::from_obj(args.pop().expect("two arguments"));
-                let Some((_extra, body)) = crate::tactic::calls::expr_arrow_q(&motive_body) else {
-                    return throw(m, m!("motive not an arrow"));
-                };
-                m_eval(m, |m, ihs| fold_and_collect(m, ihs, &o, &n, &r, &body)).map(Value::into_obj)
-            });
-            let r = shared_is_rec_call(is_rec_call);
-            let on_alt = meta_closure(4, move |m, mut args| {
-                let alt = Expr::from_obj(args.pop().expect("four arguments"));
-                let r = r.clone();
-                lambda_telescope1(m, &alt, |m, old_ih2, alt| {
-                    // No suitable newIH here, but only the calls are folded: a fake one does
-                    // (not oldIH, which would run into the checks that all were replaced).
-                    let ty = m.infer_type(Expr::fvar(old_ih2.clone()))?;
-                    with_local_decl_d(m, N_FAKE_NEW_IH.get().clone(), ty, |m, fake| {
-                        m_eval(m, |m, ihs| {
-                            fold_and_collect(m, ihs, &old_ih2, &fvar_id_bang(&fake), &r, &alt)
-                        })
-                    })
-                })
-                .map(Value::into_obj)
-            });
-            let on_remaining = meta_closure(1, |_, _| Ok(LArray::<Expr>::new().into_obj()));
-            let matcher_app2 = matcher_app_transform_meta(
-                m,
-                &matcher_app,
-                false,
-                false,
-                &fold_params_closure(old_ih, new_ih, is_rec_call),
-                &on_motive,
-                &on_alt,
-                &on_remaining,
-            )?;
-            return Ok(
-                crate::meta_match::match_::matcher_app::basic::exports::to_expr(matcher_app2),
-            );
-        }
+    if let Some((matcher_app2, extra_args)) =
+        fold_matcher_q(m, ihs, old_ih, new_ih, is_rec_call, e)?
+    {
+        return fold_finish_app(
+            m,
+            ihs,
+            old_ih,
+            new_ih,
+            is_rec_call,
+            matcher_app2,
+            &extra_args,
+        );
     }
-
+    let f = e.get_app_fn().clone();
     let args = e.get_app_args();
     if args.iter().any(|a| is_fvar_of(a, old_ih)) {
         // Fix.lean sometimes abstracts over oldIH in a proof definition: delta-beta-reduce it,
         // looking through theorems.
-        if let ExprView::Const { decl_name, us } = e.get_app_fn().view() {
+        if let ExprView::Const { decl_name, us } = f.view() {
             let env = m.env();
             if let Some(cinfo) = crate::env::environment::find_q(env, decl_name.clone(), false)
                 .get()
@@ -686,7 +827,6 @@ fn fold_and_collect_core(
                 }
             }
         }
-        let f = e.get_app_fn().clone();
         return throw(
             m,
             m!(
@@ -697,15 +837,60 @@ fn fold_and_collect_core(
             ),
         );
     }
+    let f2 = if !contains_fvar(&f, old_ih) {
+        f
+    } else {
+        match f.view() {
+            ExprView::Fvar { .. } => Expr::fvar(new_ih.clone()),
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } if crate::tactic::calls::name_beq(type_name, P_PROD.get())
+                && idx.to_small() == Some(0) =>
+            {
+                let s = fold_and_collect(m, ihs, old_ih, new_ih, is_rec_call, r#struct)?;
+                crate::meta::prod_n::exports::mk_pprod_fst_m(m, s)?
+            }
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } if crate::tactic::calls::name_beq(type_name, P_PROD.get())
+                && idx.to_small() == Some(1) =>
+            {
+                let s = fold_and_collect(m, ihs, old_ih, new_ih, is_rec_call, r#struct)?;
+                crate::meta::prod_n::exports::mk_pprod_snd_m(m, s)?
+            }
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => {
+                let s = fold_and_collect(m, ihs, old_ih, new_ih, is_rec_call, r#struct)?;
+                Expr::proj(type_name.clone(), idx.clone(), s)
+            }
+            _ => fold_and_collect(m, ihs, old_ih, new_ih, is_rec_call, &f)?,
+        }
+    };
+    fold_finish_app(m, ihs, old_ih, new_ih, is_rec_call, f2, &args)
+}
 
+/// The body of `foldAndCollect`.
+fn fold_and_collect_core(
+    m: &mut MetaM<'_>,
+    ihs: &mut Vec<Expr>,
+    old_ih: &FVarId,
+    new_ih: &FVarId,
+    is_rec_call: &IsRecCall,
+    e: &Expr,
+) -> MetaResult<Expr> {
     let fold = |m: &mut MetaM<'_>, ihs: &mut Vec<Expr>, x: &Expr| {
         fold_and_collect(m, ihs, old_ih, new_ih, is_rec_call, x)
     };
     match e.view() {
-        ExprView::App { r#fn, arg } => {
-            let f = fold(m, ihs, r#fn)?;
-            let a = fold(m, ihs, arg)?;
-            Ok(Expr::app(f, a))
+        ExprView::App { .. } | ExprView::Proj { .. } | ExprView::Fvar { .. } => {
+            fold_app(m, ihs, old_ih, new_ih, is_rec_call, e)
         }
         ExprView::Lam {
             binder_name,
@@ -772,50 +957,6 @@ fn fold_and_collect_core(
         ExprView::Mdata { data_0, expr } => {
             let b = fold(m, ihs, expr)?;
             Ok(Expr::mdata(data_0.clone(), b))
-        }
-        // These projections can be type changing (to And), so their type arguments are
-        // re-inferred.
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } if crate::tactic::calls::name_beq(type_name, P_PROD.get())
-            && idx.to_small() == Some(0) =>
-        {
-            let s = fold(m, ihs, r#struct)?;
-            crate::meta::prod_n::exports::mk_pprod_fst_m(m, s)
-        }
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } if crate::tactic::calls::name_beq(type_name, P_PROD.get())
-            && idx.to_small() == Some(1) =>
-        {
-            let s = fold(m, ihs, r#struct)?;
-            crate::meta::prod_n::exports::mk_pprod_snd_m(m, s)
-        }
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } => {
-            let s = fold(m, ihs, r#struct)?;
-            Ok(Expr::proj(type_name.clone(), idx.clone(), s))
-        }
-        ExprView::Fvar { fvar_id } => {
-            if !::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(
-                fvar_id, old_ih,
-            ) {
-                let _: MetaResult<()> = panic_at(
-                    m,
-                    "foldAndCollect",
-                    398,
-                    6,
-                    "assertion violation: fvar == oldIH\n      ",
-                );
-            }
-            Ok(Expr::fvar(new_ih.clone()))
         }
         // Cannot contain free variables, so the early exit above kicks in.
         _ => panic_at(
@@ -1042,26 +1183,28 @@ pub fn mk_lambda_fvars_masked_with(
     e: &Expr,
     check_type_correct: bool,
 ) -> MetaResult<(Vec<bool>, Expr)> {
-    let r = mk_lambda_fvars_masked_go(m, xs, e, false)?;
-    if !check_type_correct || crate::meta::check::is_type_correct(m, &r.1)? {
-        return Ok(r);
-    }
-    mk_lambda_fvars_masked_go(m, xs, e, true)
+    mk_lambda_fvars_masked_go(m, xs, e, check_type_correct, &[])
 }
 
-/// `mkLambdaFVarsMasked.go check`.
+/// `mkLambdaFVarsMasked` skipping `skip` fvars (Lean v4.38).
 fn mk_lambda_fvars_masked_go(
     m: &mut MetaM<'_>,
     xs: &[Expr],
     e: &Expr,
     check: bool,
+    skip: &[FVarId],
 ) -> MetaResult<(Vec<bool>, Expr)> {
     let mut e = e.clone();
     let mut xs = xs.to_vec();
     let mut mask = Vec::new();
     while let Some(discr) = xs.pop() {
         if let ExprView::Fvar { fvar_id } = discr.view() {
-            if contains_fvar(&e, fvar_id) {
+            let skipped = skip.iter().any(|s| {
+                ::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(
+                    s, fvar_id,
+                )
+            });
+            if !skipped && contains_fvar(&e, fvar_id) {
                 let is_let = crate::meta::meta_basic::exports::fvar_id_is_let_var(
                     m,
                     fvar_id.clone(),
@@ -1069,8 +1212,6 @@ fn mk_lambda_fvars_masked_go(
                 )?;
                 if !is_let {
                     let e2 = mk_lambda_fvars(m, std::slice::from_ref(&discr), e.clone())?;
-                    // Abstracted only when type correct (or unchecked); otherwise the variable stays,
-                    // its mask entry `false` like a let-bound one.
                     if !check || crate::meta::check::is_type_correct(m, &e2)? {
                         e = e2;
                         mask.push(true);
@@ -1083,6 +1224,58 @@ fn mk_lambda_fvars_masked_go(
     }
     mask.reverse();
     Ok((mask, e))
+}
+
+/// `abstractDiscrs discrs goal` (Lean v4.38): iteratively skips discriminants whose type depends
+/// on an unabstracted discriminant.
+fn abstract_discrs(
+    m: &mut MetaM<'_>,
+    discrs: &[Expr],
+    goal: &Expr,
+) -> MetaResult<(Vec<bool>, Expr)> {
+    let closed = |m: &mut MetaM<'_>, check_tc: bool| -> MetaResult<(Vec<bool>, Expr)> {
+        let mut skip: Vec<FVarId> = Vec::new();
+        loop {
+            let (mask, e) = mk_lambda_fvars_masked_go(m, discrs, goal, check_tc, &skip)?;
+            let unabstracted: Vec<FVarId> = discrs
+                .iter()
+                .zip(mask.iter())
+                .filter_map(|(x, &abs)| {
+                    if !abs {
+                        if let ExprView::Fvar { fvar_id } = x.view() {
+                            return Some(fvar_id.clone());
+                        }
+                    }
+                    None
+                })
+                .collect();
+            let mut bad = Vec::new();
+            if !unabstracted.is_empty() {
+                for (x, &abs) in discrs.iter().zip(mask.iter()) {
+                    if abs {
+                        if let ExprView::Fvar { fvar_id } = x.view() {
+                            let ty = crate::meta::meta_basic::exports::fvar_id_get_type(
+                                m,
+                                fvar_id.clone(),
+                            )?;
+                            if unabstracted.iter().any(|u| contains_fvar(&ty, u)) {
+                                bad.push(fvar_id.clone());
+                            }
+                        }
+                    }
+                }
+            }
+            if bad.is_empty() {
+                return Ok((mask, e));
+            }
+            skip.extend(bad);
+        }
+    };
+    let r = closed(m, false)?;
+    if crate::meta::check::is_type_correct(m, &r.1)? {
+        return Ok(r);
+    }
+    closed(m, true)
 }
 
 /// A rewrite of a motive: `Expr → MetaM Simp.Result`.
@@ -1470,8 +1663,8 @@ fn build_induction_body_core(
         let Some(es) = app_args_m(m, e, P_PROD_MK.get(), 4) else {
             return throw(m, m!("Goal is PProd, but expression is:", indent_expr(e)));
         };
-        let e1 = recurse(m, st, &gs[0], &es[2])?;
-        let e2 = recurse(m, st, &gs[1], &es[3])?;
+        let e1 = m2_branch(m, st, |m, st| recurse(m, st, &gs[0], &es[2]))?;
+        let e2 = m2_branch(m, st, |m, st| recurse(m, st, &gs[1], &es[3]))?;
         return Ok([gs[0].clone(), gs[1].clone(), e1, e2]
             .into_iter()
             .fold(AND_INTRO.get().clone(), Expr::app));
@@ -1492,12 +1685,45 @@ fn build_induction_body_core(
                 .next()
                 .is_some_and(|r| is_fvar_of(r, old_ih))
         {
-            let e_type = crate::meta::meta_basic::exports::fvar_id_get_type(m, new_ih.clone())?;
-            let motive_body =
-                crate::env::core_m_ops::mk_arrow(m.inner_mut(), e_type, goal.clone())?;
-            // `(checkTypeCorrect := true)` from v4.37 (spec 036 FR4).
-            let (mask, abs_motive_body) =
-                mk_lambda_fvars_masked_with(m, &discrs, &motive_body, true)?;
+            // Lean v4.38: refine `newIH`'s type like Fix.lean refined `oldIH`'s, even if `goal`
+            // cannot be refined (e.g. `match (generalizing := false)`).
+            let (mask, abs_goal) = abstract_discrs(m, &discrs, goal)?;
+            let new_ih_m = new_ih.clone();
+            let discrs_m = discrs.clone();
+            let on_motive = m2_closure(2, move |m, _st, mut args| {
+                let _body = args.pop();
+                let xs = LArray::<Expr>::from_obj(args.pop().expect("two arguments"));
+                let e_type =
+                    crate::meta::meta_basic::exports::fvar_id_get_type(m, new_ih_m.clone())?;
+                let mut abst = e_type;
+                for i in (0..discrs_m.len()).rev() {
+                    let motive_arg = xs
+                        .get(i)
+                        .cloned()
+                        .unwrap_or_else(crate::tactic::calls::default_expr);
+                    let a = crate::meta::kabstract::exports::kabstract(
+                        m,
+                        abst,
+                        discrs_m[i].clone(),
+                        occurrences_all(),
+                    )?;
+                    abst = slean_leanobj::instantiate::instantiate1(&a, &motive_arg);
+                }
+                let masked: Vec<Expr> = mask
+                    .iter()
+                    .zip(xs.iter())
+                    .filter_map(|(&b, x)| if b { Some(x.clone()) } else { None })
+                    .collect();
+                let mut rev = masked;
+                rev.reverse();
+                let g = crate::data::vocab::expr2::beta_rev(
+                    abs_goal.clone(),
+                    &LArray::from_vec(rev),
+                    false,
+                    false,
+                );
+                crate::env::core_m_ops::mk_arrow(m.inner_mut(), abst, g).map(Value::into_obj)
+            });
             let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
             let ds = discrs.clone();
             let on_alt = m2_closure(4, move |m, st, mut args| {
@@ -1563,7 +1789,7 @@ fn build_induction_body_core(
                 true,
                 true,
                 &m2_fold_params_closure(old_ih, new_ih, is_rec_call),
-                &m2_motive_closure(mask, abs_motive_body),
+                &on_motive,
                 &on_alt,
                 &on_remaining,
             )?;
@@ -1572,8 +1798,7 @@ fn build_induction_body_core(
 
         // A match not refining the parameter, still split into separate cases.
         if remaining.is_empty() {
-            // `(checkTypeCorrect := true)` from v4.37 (spec 036 FR4).
-            let (mask, abs_motive_body) = mk_lambda_fvars_masked_with(m, &discrs, goal, true)?;
+            let (mask, abs_motive_body) = abstract_discrs(m, &discrs, goal)?;
             let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
             let (o, n) = (old_ih.clone(), new_ih.clone());
             let on_alt = m2_closure(4, move |m, st, mut args| {
@@ -3238,81 +3463,88 @@ fn derive_induction_structural_body(
                     {
                         let num_targets = *num_targets;
                         let minor2 = forall_telescope(m, goal.clone(), |m, xs2, goal| {
-                            if xs2.len() < num_targets {
-                                return throw(
-                                    m,
-                                    m!(
-                                        ".brecOn argument has too few parameters, expected at least ",
-                                        num_targets,
-                                        ": ",
-                                        msg_exprs(xs2)
-                                    ),
-                                );
-                            }
-                            let targets = &xs2[..num_targets];
-                            let gen_ih = xs2
-                                .get(num_targets)
-                                .cloned()
-                                .unwrap_or_else(crate::tactic::calls::default_expr);
-                            let extra_params = if num_targets < xs2.len() {
-                                &xs2[num_targets + 1..]
-                            } else {
-                                &[][..]
-                            };
-                            // Open the body with the same argument.
-                            let body = crate::meta::basic_misc::exports::instantiate_lambda(
-                                m,
-                                brec_on_minor.clone(),
-                                &larray(targets),
-                            )?;
-                            lambda_telescope1(m, &body, |m, old_ih, body| {
-                                let (o, g) = (Expr::fvar(old_ih.clone()), gen_ih.clone());
-                                trace(m, TRACE_FUN_IND.get(), || {
-                                    m!("replacing ", &o, " with ", &g)
-                                })?;
-                                let body = crate::meta::basic_misc::exports::instantiate_lambda(
-                                    m,
-                                    body,
-                                    &larray(extra_params),
-                                )?;
-                                let gen_ih_id = fvar_id_bang(&gen_ih);
-                                let body2 = with_rewritten_motive(
-                                    m,
-                                    st,
-                                    &goal,
-                                    &|m, g| {
-                                        in_prod_lambda_last_arg(m, &|m, e| rw_fun(m, names, e), g)
-                                    },
-                                    |m, st, goal2| {
-                                        build_induction_body(
-                                            m,
-                                            st,
-                                            &[old_ih.clone(), gen_ih_id.clone()],
-                                            &[],
-                                            &goal2,
-                                            &old_ih,
-                                            &gen_ih_id,
-                                            &is_rec_call,
-                                            &body,
-                                        )
-                                    },
-                                )?;
-                                if contains_fvar(&body2, &old_ih) {
-                                    let o = Expr::fvar(old_ih.clone());
+                            m2_branch(m, st, |m, st| {
+                                if xs2.len() < num_targets {
                                     return throw(
                                         m,
                                         m!(
-                                            "Did not fully eliminate `",
-                                            &o,
-                                            "` from induction principle body:",
-                                            indent_expr(&body)
+                                            ".brecOn argument has too few parameters, expected at least ",
+                                            num_targets,
+                                            ": ",
+                                            msg_exprs(xs2)
                                         ),
                                     );
                                 }
-                                let mut tg = targets.to_vec();
-                                tg.push(gen_ih.clone());
-                                let inner = mk_lambda_fvars(m, extra_params, body2)?;
-                                mk_lambda_fvars(m, &tg, inner)
+                                let targets = &xs2[..num_targets];
+                                let gen_ih = xs2
+                                    .get(num_targets)
+                                    .cloned()
+                                    .unwrap_or_else(crate::tactic::calls::default_expr);
+                                let extra_params = if num_targets < xs2.len() {
+                                    &xs2[num_targets + 1..]
+                                } else {
+                                    &[][..]
+                                };
+                                // Open the body with the same argument.
+                                let body = crate::meta::basic_misc::exports::instantiate_lambda(
+                                    m,
+                                    brec_on_minor.clone(),
+                                    &larray(targets),
+                                )?;
+                                lambda_telescope1(m, &body, |m, old_ih, body| {
+                                    let (o, g) = (Expr::fvar(old_ih.clone()), gen_ih.clone());
+                                    trace(m, TRACE_FUN_IND.get(), || {
+                                        m!("replacing ", &o, " with ", &g)
+                                    })?;
+                                    let body =
+                                        crate::meta::basic_misc::exports::instantiate_lambda(
+                                            m,
+                                            body,
+                                            &larray(extra_params),
+                                        )?;
+                                    let gen_ih_id = fvar_id_bang(&gen_ih);
+                                    let body2 = with_rewritten_motive(
+                                        m,
+                                        st,
+                                        &goal,
+                                        &|m, g| {
+                                            in_prod_lambda_last_arg(
+                                                m,
+                                                &|m, e| rw_fun(m, names, e),
+                                                g,
+                                            )
+                                        },
+                                        |m, st, goal2| {
+                                            build_induction_body(
+                                                m,
+                                                st,
+                                                &[old_ih.clone(), gen_ih_id.clone()],
+                                                &[],
+                                                &goal2,
+                                                &old_ih,
+                                                &gen_ih_id,
+                                                &is_rec_call,
+                                                &body,
+                                            )
+                                        },
+                                    )?;
+                                    if contains_fvar(&body2, &old_ih) {
+                                        let o = Expr::fvar(old_ih.clone());
+                                        return throw(
+                                            m,
+                                            m!(
+                                                "Did not fully eliminate `",
+                                                &o,
+                                                "` from induction principle body:",
+                                                indent_expr(&body)
+                                            ),
+                                        );
+                                    }
+                                    let mut tg = targets.to_vec();
+                                    tg.push(gen_ih.clone());
+                                    let inner = mk_lambda_fvars(m, extra_params, body2)?;
+                                    mk_lambda_fvars(m, &tg, inner)
+                                })
                             })
                         })?;
                         minors2.push(minor2);

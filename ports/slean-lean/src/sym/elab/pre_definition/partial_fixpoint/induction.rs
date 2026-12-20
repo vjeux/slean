@@ -64,54 +64,62 @@ pub fn mk_adm_and(
 
 /// `mkAdmProj packedInst i e`: the admissibility proof `e` of the `i`-th component lifted to the
 /// packed (`PProd`) order.
-pub fn mk_adm_proj(m: &mut MetaM<'_>, packed_inst: &Expr, i: &Nat, e: &Expr) -> Res<Expr> {
-    let found =
-        crate::meta::whnf::exports::whnf_until(m, packed_inst.clone(), INST_CCPO_PPROD.get())?;
-    if let Some(inst) = found.get().cloned() {
-        let Some(a) = crate::meta::expr_match::safe::app_args(&inst, INST_CCPO_PPROD.get(), 4)
-        else {
-            return throw(
-                m,
-                c(of_str("mkAdmProj: unexpected instance "), of_expr(&inst)),
-            );
-        };
-        let (alpha, beta, inst_a, inst_b) =
-            (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
-        if i.is_zero() {
-            return app_opt(
-                m,
-                ADM_PPROD_FST.get(),
-                vec![
-                    Some(alpha),
-                    Some(beta),
-                    Some(inst_a),
-                    Some(inst_b),
-                    None,
-                    Some(e.clone()),
-                ],
+pub fn mk_adm_proj(m: &mut MetaM<'_>, packed_inst: &Expr, n: &Nat, i: &Nat, e: &Expr) -> Res<Expr> {
+    if n.to_u64().unwrap_or(u64::MAX) <= 1 {
+        if !i.is_zero() {
+            crate::sym::sym_m::lean_panic(
+                "PANIC at _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj Lean.Elab.PreDefinition.PartialFixpoint.Induction:31:4: assertion violation: i == 0\n    ",
             );
         }
-        let i1 = Nat::from_u64(i.to_u64().unwrap_or(u64::MAX).saturating_sub(1));
-        let e2 = mk_adm_proj(m, &inst_b, &i1, e)?;
+        return Ok(e.clone());
+    }
+    let found =
+        crate::meta::whnf::exports::whnf_until(m, packed_inst.clone(), INST_CCPO_PPROD.get())?;
+    let Some(inst) = found.get().cloned() else {
+        return throw(
+            m,
+            c(
+                of_str("mkAdmProj: unexpected instance "),
+                of_expr(packed_inst),
+            ),
+        );
+    };
+    let Some(a) = crate::meta::expr_match::safe::app_args(&inst, INST_CCPO_PPROD.get(), 4) else {
+        return throw(
+            m,
+            c(of_str("mkAdmProj: unexpected instance "), of_expr(&inst)),
+        );
+    };
+    let (alpha, beta, inst_a, inst_b) = (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
+    if i.is_zero() {
         return app_opt(
             m,
-            ADM_PPROD_SND.get(),
+            ADM_PPROD_FST.get(),
             vec![
                 Some(alpha),
                 Some(beta),
                 Some(inst_a),
                 Some(inst_b),
                 None,
-                Some(e2),
+                Some(e.clone()),
             ],
         );
     }
-    if !i.is_zero() {
-        crate::sym::sym_m::lean_panic(
-            "PANIC at _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj Lean.Elab.PreDefinition.PartialFixpoint.Induction:33:4: assertion violation: i == 0\n    ",
-        );
-    }
-    Ok(e.clone())
+    let n1 = Nat::from_u64(n.to_u64().unwrap_or(u64::MAX).saturating_sub(1));
+    let i1 = Nat::from_u64(i.to_u64().unwrap_or(u64::MAX).saturating_sub(1));
+    let e2 = mk_adm_proj(m, &inst_b, &n1, &i1, e)?;
+    app_opt(
+        m,
+        ADM_PPROD_SND.get(),
+        vec![
+            Some(alpha),
+            Some(beta),
+            Some(inst_a),
+            Some(inst_b),
+            None,
+            Some(e2),
+        ],
+    )
 }
 
 /// `CCPOProdProjs n inst`: the component instances of a packed `CCPO` instance.
@@ -390,11 +398,11 @@ pub fn entry_mk_adm_and(
 pub fn entry_mk_adm_proj(
     m: &mut MetaM<'_>,
     packed_inst: Expr,
-    _n: &Nat,
+    n: &Nat,
     i: &Nat,
     e: Expr,
 ) -> Res<Expr> {
-    mk_adm_proj(m, &packed_inst, i, &e)
+    mk_adm_proj(m, &packed_inst, n, i, &e)
 }
 
 /// `CCPOProdProjs n inst`.
@@ -1205,13 +1213,16 @@ crate::name! {
     LFP_MONOTONE = "Lean.Order.lfp_monotone",
     LFP_LE_OF_LE_MEET_MONOTONE = "Lean.Order.lfp_le_of_le_meet_monotone",
     LFP_LE_OF_LE_MONOTONE = "Lean.Order.lfp_le_of_le_monotone",
-    FIX_INDUCT_THM = "Lean.Order.fix_induct",
+    FIX_STRONG_INDUCT_THM = "Lean.Order.fix_strong_induct",
+    CCPO_TO_PARTIAL_ORDER = "Lean.Order.CCPO.toPartialOrder",
     ADMISSIBLE = "Lean.Order.admissible",
     OR_NAME = "Or",
     AND_NAME = "And",
     X_NAME = "x",
     APPROX_NAME = "approx",
+    HLE_NAME = "hle",
     IH_NAME = "ih",
+    F_PRIME_NAME = "f'",
 }
 
 /// `mkConstWithLevelParams n` in `MetaM`.
@@ -1836,6 +1847,43 @@ fn derive_induction_body(
                     xs.clone(),
                 )?);
             }
+            let mut f_insts = Vec::with_capacity(n_infos);
+            for (i, info) in infos.iter().enumerate() {
+                let f = mk_const_with_level_params(m, &info.name)?;
+                let f_eta = eta_expand_over(m, info.value.clone(), &f)?;
+                let f_inst = crate::meta::fixed_params::perm_instantiate_lambda(
+                    m,
+                    perm(i),
+                    f_eta,
+                    xs.clone(),
+                )?;
+                f_insts.push(crate::data::vocab::expr3::eta(f_inst));
+            }
+            let mk_le_types = |m: &mut MetaM<'_>, approxs: &[Expr]| -> Res<Vec<Expr>> {
+                let mut out = Vec::with_capacity(approxs.len());
+                for (j, approx) in approxs.iter().enumerate() {
+                    let tj = at(&types, j, sort0);
+                    let inst = crate::meta::app_builder::exports::mk_app_opt_m(
+                        m,
+                        CCPO_TO_PARTIAL_ORDER.get().clone(),
+                        LArray::from_vec(vec![
+                            lean_types::Option::some(tj.clone()),
+                            lean_types::Option::some(at(&inst_ccpos, j, sort0)),
+                        ]),
+                    )?;
+                    out.push(crate::meta::app_builder::exports::mk_app_opt_m(
+                        m,
+                        PARTIAL_ORDER_REL.get().clone(),
+                        LArray::from_vec(vec![
+                            lean_types::Option::some(tj),
+                            lean_types::Option::some(inst),
+                            lean_types::Option::some(approx.clone()),
+                            lean_types::Option::some(at(&f_insts, j, sort0)),
+                        ]),
+                    )?);
+                }
+                Ok(out)
+            };
             let packed_type =
                 crate::meta::prod_n::exports::pack(m, lvl0(), LArray::from_vec(types.clone()))?;
             let mut motive_types = Vec::with_capacity(types.len());
@@ -1903,7 +1951,7 @@ fn derive_induction_body(
                 with_local_decls_d(m, &adm_decls, 0, Vec::new(), &mut |m, adms| {
                     let mut adms2 = Vec::with_capacity(adms.len());
                     for (i, adm) in adms.iter().enumerate() {
-                        adms2.push(mk_adm_proj(m, &inst_ccpo, &nat(i), adm)?);
+                        adms2.push(mk_adm_proj(m, &inst_ccpo, &nat(n_infos), &nat(i), adm)?);
                     }
                     // `PProdN.genMk (mkAdmAnd α instCCPOα) adms'`
                     let mk = lean_obj::closure::Closure::from_monadic_fn_with::<
@@ -1938,9 +1986,13 @@ fn derive_induction_body(
                         .iter()
                         .map(|info| match info.name.view() {
                             lean_types::init::prelude::NameView::Str { str: s, .. } => {
-                                slean_init::core_data::init::prelude::name_mk_simple(s.clone())
+                                let mut s2 = s.as_str().to_string();
+                                s2.push('\'');
+                                slean_init::core_data::init::prelude::name_mk_simple(
+                                    lean_obj::LString::new(&s2),
+                                )
                             }
-                            _ => F_NAME.get().clone(),
+                            _ => F_PRIME_NAME.get().clone(),
                         })
                         .collect();
                     let mut h_types = Vec::with_capacity(n_infos);
@@ -1968,49 +2020,70 @@ fn derive_induction_body(
                                         )
                                     })
                                     .collect();
-                                with_local_decls_d(m, &ih_decls, 0, Vec::new(), &mut |m, ihs| {
-                                    let f = crate::meta::prod_n::exports::mk(
+                                let le_decls: Vec<(Name, Expr)> = mk_le_types(m, approxs)?
+                                    .into_iter()
+                                    .map(|t| (HLE_NAME.get().clone(), t))
+                                    .collect();
+                                with_local_decls_d(m, &le_decls, 0, Vec::new(), &mut |m, hles| {
+                                    with_local_decls_d(
                                         m,
-                                        lvl0(),
-                                        LArray::from_vec(approxs.to_vec()),
-                                    )?;
-                                    let ff = crate::data::vocab::expr2::beta(
-                                        big_f.clone(),
-                                        LArray::from_vec(vec![f]),
-                                    );
-                                    let ffi = crate::meta::prod_n::exports::proj(
-                                        &nat(n_m),
-                                        &nat(i),
-                                        packed_type.clone(),
-                                        ff,
-                                    );
-                                    let t = mk_app_n(at(motives, i, sort0), &[ffi]);
-                                    let t = crate::meta::prod_n::exports::reduce_projs(m, t)?;
-                                    let mask: Vec<lean_types::Boxed<bool>> = approxs
-                                        .iter()
-                                        .map(|a| {
-                                            use lean_types::BoxedApi;
-                                            lean_types::Boxed::new(
-                                                crate::data::vocab::expr2::contains_fvar(
-                                                    &t,
-                                                    &crate::data::vocab::expr::fvar_id_bang(a),
-                                                ),
+                                        &ih_decls,
+                                        0,
+                                        Vec::new(),
+                                        &mut |m, ihs| {
+                                            let f = crate::meta::prod_n::exports::mk(
+                                                m,
+                                                lvl0(),
+                                                LArray::from_vec(approxs.to_vec()),
+                                            )?;
+                                            let ff = crate::data::vocab::expr2::beta(
+                                                big_f.clone(),
+                                                LArray::from_vec(vec![f]),
+                                            );
+                                            let ffi = crate::meta::prod_n::exports::proj(
+                                                &nat(n_m),
+                                                &nat(i),
+                                                packed_type.clone(),
+                                                ff,
+                                            );
+                                            let t = mk_app_n(at(motives, i, sort0), &[ffi]);
+                                            let t =
+                                                crate::meta::prod_n::exports::reduce_projs(m, t)?;
+                                            let mask: Vec<lean_types::Boxed<bool>> =
+                                                approxs
+                                                    .iter()
+                                                    .map(|a| {
+                                                        use lean_types::BoxedApi;
+                                                        lean_types::Boxed::new(
+                                                    crate::data::vocab::expr2::contains_fvar(
+                                                        &t,
+                                                        &crate::data::vocab::expr::fvar_id_bang(a),
+                                                    ),
+                                                )
+                                                    })
+                                                    .collect();
+                                            let mask = LArray::from_vec(mask);
+                                            let mut bs: Vec<Expr> = mask_array(
+                                                &mask,
+                                                LArray::from_vec(approxs.to_vec()),
                                             )
-                                        })
-                                        .collect();
-                                    let mask = LArray::from_vec(mask);
-                                    let mut bs: Vec<Expr> =
-                                        mask_array(&mask, LArray::from_vec(approxs.to_vec()))
                                             .iter()
                                             .cloned()
                                             .collect();
-                                    bs.extend(
-                                        mask_array(&mask, LArray::from_vec(ihs.to_vec()))
-                                            .iter()
-                                            .cloned(),
-                                    );
-                                    let t = mk_forall_fvars(m, &bs, t)?;
-                                    Ok((t, mask))
+                                            bs.extend(
+                                                mask_array(&mask, LArray::from_vec(hles.to_vec()))
+                                                    .iter()
+                                                    .cloned(),
+                                            );
+                                            bs.extend(
+                                                mask_array(&mask, LArray::from_vec(ihs.to_vec()))
+                                                    .iter()
+                                                    .cloned(),
+                                            );
+                                            let t = mk_forall_fvars(m, &bs, t)?;
+                                            Ok((t, mask))
+                                        },
+                                    )
                                 })
                             },
                         )?;
@@ -2028,50 +2101,96 @@ fn derive_induction_body(
                                     packed_motive.clone(),
                                     LArray::from_vec(vec![approx.clone()]),
                                 );
+                                let po_inst = crate::meta::app_builder::exports::mk_app_opt_m(
+                                    m,
+                                    CCPO_TO_PARTIAL_ORDER.get().clone(),
+                                    LArray::from_vec(vec![
+                                        lean_types::Option::some(alpha.clone()),
+                                        lean_types::Option::some(inst_ccpo.clone()),
+                                    ]),
+                                )?;
+                                let le_type = crate::meta::app_builder::exports::mk_app_opt_m(
+                                    m,
+                                    PARTIAL_ORDER_REL.get().clone(),
+                                    LArray::from_vec(vec![
+                                        lean_types::Option::some(alpha.clone()),
+                                        lean_types::Option::some(po_inst),
+                                        lean_types::Option::some(approx.clone()),
+                                        lean_types::Option::some(fix_app.clone()),
+                                    ]),
+                                )?;
                                 m.with_local_decl(
-                                    IH_NAME.get().clone(),
+                                    HLE_NAME.get().clone(),
                                     lean_types::lean::expr::BinderInfo::Default,
-                                    packed_ih_type.clone(),
-                                    |m, ih| {
-                                        let approxs = crate::meta::prod_n::exports::projs(
-                                            nat(n_m),
-                                            packed_type.clone(),
-                                            approx.clone(),
-                                        );
-                                        let ihs = crate::meta::prod_n::exports::projs(
-                                            nat(n_m),
+                                    le_type,
+                                    |m, hle| {
+                                        m.with_local_decl(
+                                            IH_NAME.get().clone(),
+                                            lean_types::lean::expr::BinderInfo::Default,
                                             packed_ih_type.clone(),
-                                            ih.clone(),
-                                        );
-                                        let parts: Vec<Expr> = hs
-                                            .iter()
-                                            .enumerate()
-                                            .map(|(i, h)| {
-                                                let mask = at(&masks, i, LArray::new);
-                                                let mut bs: Vec<Expr> =
-                                                    mask_array(&mask, approxs.clone())
-                                                        .iter()
-                                                        .cloned()
-                                                        .collect();
-                                                bs.extend(
-                                                    mask_array(&mask, ihs.clone()).iter().cloned(),
+                                            |m, ih| {
+                                                let approxs = crate::meta::prod_n::exports::projs(
+                                                    nat(n_m),
+                                                    packed_type.clone(),
+                                                    approx.clone(),
                                                 );
-                                                mk_app_n(h.clone(), &bs)
-                                            })
-                                            .collect();
-                                        let e = crate::meta::prod_n::exports::mk(
-                                            m,
-                                            lvl0(),
-                                            LArray::from_vec(parts),
-                                        )?;
-                                        mk_lambda_fvars(m, &[approx.clone(), ih], e)
+                                                let ihs = crate::meta::prod_n::exports::projs(
+                                                    nat(n_m),
+                                                    packed_ih_type.clone(),
+                                                    ih.clone(),
+                                                );
+                                                let approx_vec: Vec<Expr> =
+                                                    approxs.iter().cloned().collect();
+                                                let le_types = mk_le_types(m, &approx_vec)?;
+                                                let packed_le_type =
+                                                    crate::meta::prod_n::exports::pack(
+                                                        m,
+                                                        lvl0(),
+                                                        LArray::from_vec(le_types),
+                                                    )?;
+                                                let hles = crate::meta::prod_n::exports::projs(
+                                                    nat(n_m),
+                                                    packed_le_type,
+                                                    hle.clone(),
+                                                );
+                                                let parts: Vec<Expr> = hs
+                                                    .iter()
+                                                    .enumerate()
+                                                    .map(|(i, h)| {
+                                                        let mask = at(&masks, i, LArray::new);
+                                                        let mut bs: Vec<Expr> =
+                                                            mask_array(&mask, approxs.clone())
+                                                                .iter()
+                                                                .cloned()
+                                                                .collect();
+                                                        bs.extend(
+                                                            mask_array(&mask, hles.clone())
+                                                                .iter()
+                                                                .cloned(),
+                                                        );
+                                                        bs.extend(
+                                                            mask_array(&mask, ihs.clone())
+                                                                .iter()
+                                                                .cloned(),
+                                                        );
+                                                        mk_app_n(h.clone(), &bs)
+                                                    })
+                                                    .collect();
+                                                let e = crate::meta::prod_n::exports::mk(
+                                                    m,
+                                                    lvl0(),
+                                                    LArray::from_vec(parts),
+                                                )?;
+                                                mk_lambda_fvars(m, &[approx.clone(), hle, ih], e)
+                                            },
+                                        )
                                     },
                                 )
                             },
                         )?;
                         let e = crate::meta::app_builder::exports::mk_app_opt_m(
                             m,
-                            FIX_INDUCT_THM.get().clone(),
+                            FIX_STRONG_INDUCT_THM.get().clone(),
                             LArray::from_vec(
                                 [
                                     alpha.clone(),
@@ -2087,22 +2206,11 @@ fn derive_induction_body(
                                 .collect(),
                             ),
                         )?;
-                        let mut concls = Vec::with_capacity(n_m);
-                        for (i, motive) in motives.iter().enumerate() {
-                            let info = &infos[i.min(n_infos.saturating_sub(1))];
-                            let f = mk_const_with_level_params(m, &info.name)?;
-                            let f_eta = eta_expand_over(m, info.value.clone(), &f)?;
-                            let f_inst = crate::meta::fixed_params::perm_instantiate_lambda(
-                                m,
-                                perm(i),
-                                f_eta,
-                                xs.clone(),
-                            )?;
-                            concls.push(mk_app_n(
-                                motive.clone(),
-                                &[crate::data::vocab::expr3::eta(f_inst)],
-                            ));
-                        }
+                        let concls: Vec<Expr> = motives
+                            .iter()
+                            .enumerate()
+                            .map(|(i, motive)| mk_app_n(motive.clone(), &[at(&f_insts, i, sort0)]))
+                            .collect();
                         let packed_conclusion = crate::meta::prod_n::exports::pack(
                             m,
                             lvl0(),

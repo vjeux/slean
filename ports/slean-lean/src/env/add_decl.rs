@@ -917,8 +917,8 @@ fn collect_native_comp_axioms_expr(e: &lean_types::lean::expr::Expr, out: &mut V
                 }
             }
             ExprView::App { r#fn, arg } => {
-                stack.push(r#fn.clone());
                 stack.push(arg.clone());
+                stack.push(r#fn.clone());
             }
             ExprView::Lam {
                 binder_type, body, ..
@@ -926,8 +926,8 @@ fn collect_native_comp_axioms_expr(e: &lean_types::lean::expr::Expr, out: &mut V
             | ExprView::ForallE {
                 binder_type, body, ..
             } => {
-                stack.push(binder_type.clone());
                 stack.push(body.clone());
+                stack.push(binder_type.clone());
             }
             ExprView::LetE {
                 r#type,
@@ -935,9 +935,9 @@ fn collect_native_comp_axioms_expr(e: &lean_types::lean::expr::Expr, out: &mut V
                 body,
                 ..
             } => {
-                stack.push(r#type.clone());
-                stack.push(value.clone());
                 stack.push(body.clone());
+                stack.push(value.clone());
+                stack.push(r#type.clone());
             }
             ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
                 stack.push(expr.clone());

@@ -685,16 +685,44 @@ fn mk_size_of_aux_lemma_proof_mk_size_of(
     size_of_levels: &List<Level>,
     ys: &[Expr],
 ) -> R<Expr> {
+    let mut args = Vec::with_capacity(size_of_base_args.len() + ys.len());
+    args.extend_from_slice(size_of_base_args);
+    args.extend_from_slice(ys);
+    let mut ty_args = Vec::with_capacity(args.len());
+    for a in &args {
+        ty_args.push(infer(m, a)?);
+    }
+    let args_arr = LArray::from_vec(args.clone());
     for size_of_fn in &cx.size_of_fns {
-        let candidate = mk_app_n(
-            mk_app_n(
+        let Some(cinfo) = crate::env::environment::find_q(m.env(), size_of_fn.clone(), false)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        let size_of_fn_ty =
+            crate::env::environment::instantiate_type_level_params(&cinfo, size_of_levels);
+        let valid = m.forall_telescope_reducing(size_of_fn_ty, false, false, |m, xs, _| {
+            if xs.len() < args.len() {
+                return Ok(false);
+            }
+            let xs_prefix = &xs[..args.len()];
+            let xs_arr = LArray::from_vec(xs_prefix.to_vec());
+            for (x, tyy) in xs_prefix.iter().zip(ty_args.iter()) {
+                let tx = infer(m, x)?;
+                let tyx = crate::data::vocab::expr2::replace_fvars(&tx, &xs_arr, &args_arr);
+                // Lean v4.38 (lean4#16491): structural equality respecting binder info & annotations.
+                if !slean_leanobj::expr_eq::expr_equal(&tyx, tyy) {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        })?;
+        if valid {
+            return Ok(mk_app_n(
                 mk_const(size_of_fn.clone(), size_of_levels.clone()),
-                &size_of_base_args,
-            ),
-            ys,
-        );
-        if crate::meta::check::exports::is_type_correct(m, candidate.clone())? {
-            return Ok(candidate);
+                &args,
+            ));
         }
     }
     throw_failed(m, cx)

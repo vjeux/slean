@@ -244,13 +244,15 @@ pub(crate) trait LevelOps: TermsMut {
         }
     }
 
-    /// Lean's `is_equivalent`.
+    /// Lean's `is_equivalent` (v4.38: falls back to `Level.Canonical.normalize` when structural
+    /// normalization does not already agree).
     fn level_equiv(&mut self, a: LevelId, b: LevelId) -> bool {
-        a == b || {
-            let na = self.normalize(a);
-            let nb = self.normalize(b);
-            na == nb
+        if a == b {
+            return true;
         }
+        let na = self.normalize(a);
+        let nb = self.normalize(b);
+        na == nb || canonical_norm(self, na) == canonical_norm(self, nb)
     }
 
     /// Lean's `is_geq`.
@@ -356,6 +358,182 @@ pub(crate) trait LevelOps: TermsMut {
 }
 
 impl<T: TermsMut> LevelOps for T {}
+
+// ---------------------------------------------------------------------------------------------
+// Lean v4.38 `Level.Canonical` normal form for `is_equivalent` (`src/Lean/Level.lean`).
+
+#[derive(Clone, Default, PartialEq, Eq)]
+struct CanonNode {
+    k: u64,
+    vars: Vec<(u32, u64)>,
+}
+
+impl CanonNode {
+    fn is_empty(&self) -> bool {
+        self.k == 0 && self.vars.is_empty()
+    }
+    fn add_var(&mut self, v: u32, offset: u64) {
+        match self.vars.binary_search_by_key(&v, |&(x, _)| x) {
+            Ok(i) => self.vars[i].1 = self.vars[i].1.max(offset),
+            Err(i) => self.vars.insert(i, (v, offset)),
+        }
+    }
+    fn subsume_by(&self, same: bool, other: &CanonNode) -> CanonNode {
+        let max_other_var = other.vars.iter().map(|&(_, o)| o).max().unwrap_or(0);
+        let keep_const = self.k == 0
+            || ((same || self.k > other.k)
+                && (other.vars.is_empty() || self.k > max_other_var.saturating_add(1)));
+        let k = if keep_const { self.k } else { 0 };
+        let vars = if same || other.vars.is_empty() {
+            self.vars.clone()
+        } else {
+            let mut out = Vec::with_capacity(self.vars.len());
+            let (mut i, mut j) = (0, 0);
+            while i < self.vars.len() && j < other.vars.len() {
+                match self.vars[i].0.cmp(&other.vars[j].0) {
+                    std::cmp::Ordering::Less => {
+                        out.push(self.vars[i]);
+                        i += 1;
+                    }
+                    std::cmp::Ordering::Equal => {
+                        if self.vars[i].1 > other.vars[j].1 {
+                            out.push(self.vars[i]);
+                        }
+                        i += 1;
+                        j += 1;
+                    }
+                    std::cmp::Ordering::Greater => j += 1,
+                }
+            }
+            out.extend_from_slice(&self.vars[i..]);
+            out
+        };
+        CanonNode { k, vars }
+    }
+}
+
+fn sorted_insert_u32(path: &[u32], v: u32) -> Option<Vec<u32>> {
+    match path.binary_search(&v) {
+        Ok(_) => None,
+        Err(i) => {
+            let mut out = Vec::with_capacity(path.len() + 1);
+            out.extend_from_slice(&path[..i]);
+            out.push(v);
+            out.extend_from_slice(&path[i..]);
+            Some(out)
+        }
+    }
+}
+
+fn is_subset_u32(sub: &[u32], sup: &[u32]) -> bool {
+    let (mut i, mut j) = (0, 0);
+    while i < sub.len() && j < sup.len() {
+        match sub[i].cmp(&sup[j]) {
+            std::cmp::Ordering::Less => return false,
+            std::cmp::Ordering::Equal => {
+                i += 1;
+                j += 1;
+            }
+            std::cmp::Ordering::Greater => j += 1,
+        }
+    }
+    i == sub.len()
+}
+
+type CanonMap = std::collections::BTreeMap<Vec<u32>, CanonNode>;
+
+fn canon_add_const(acc: &mut CanonMap, path: &[u32], k: u64) {
+    if k == 0 || (k == 1 && !path.is_empty()) {
+        return;
+    }
+    let entry = acc.entry(path.to_vec()).or_default();
+    entry.k = entry.k.max(k);
+}
+
+fn canon_aux<T: Terms + ?Sized>(st: &T, l: LevelId, path: &[u32], k: u64, acc: &mut CanonMap) {
+    match st.level_view(l) {
+        LevelView::Zero => canon_add_const(acc, path, k),
+        LevelView::Succ(u) => canon_aux(st, u, path, k.saturating_add(1), acc),
+        LevelView::Max(u, v) => {
+            canon_aux(st, u, path, k, acc);
+            canon_aux(st, v, path, k, acc);
+        }
+        LevelView::IMax(u, v) => canon_aux_imax(st, u, v, path, k, acc),
+        LevelView::Param(p) | LevelView::MVar(p) => {
+            let id = p.0;
+            if let Some(path2) = sorted_insert_u32(path, id) {
+                canon_add_const(acc, path, k);
+                acc.entry(path2).or_default().add_var(id, k);
+            } else if k != 0 {
+                if let Some(n) = acc.get_mut(path) {
+                    n.add_var(id, k);
+                }
+            }
+        }
+    }
+}
+
+fn canon_aux_imax<T: Terms + ?Sized>(
+    st: &T,
+    u: LevelId,
+    v: LevelId,
+    path: &[u32],
+    k: u64,
+    acc: &mut CanonMap,
+) {
+    match st.level_view(v) {
+        LevelView::Zero => canon_add_const(acc, path, k),
+        LevelView::Succ(v2) => {
+            canon_aux(st, u, path, k, acc);
+            canon_aux(st, v2, path, k.saturating_add(1), acc);
+        }
+        LevelView::Max(v1, v2) => {
+            canon_aux_imax(st, u, v1, path, k, acc);
+            canon_aux_imax(st, u, v2, path, k, acc);
+        }
+        LevelView::IMax(v1, v2) => {
+            canon_aux_imax(st, u, v2, path, k, acc);
+            canon_aux_imax(st, v1, v2, path, k, acc);
+        }
+        LevelView::Param(p) | LevelView::MVar(p) => {
+            let id = p.0;
+            if let Some(path2) = sorted_insert_u32(path, id) {
+                canon_add_const(acc, path, k);
+                acc.entry(path2.clone()).or_default().add_var(id, k);
+                canon_aux(st, u, &path2, k, acc);
+            } else {
+                if k != 0 {
+                    if let Some(n) = acc.get_mut(path) {
+                        n.add_var(id, k);
+                    }
+                }
+                canon_aux(st, u, path, k, acc);
+            }
+        }
+    }
+}
+
+fn canonical_norm<T: Terms + ?Sized>(st: &T, l: LevelId) -> CanonMap {
+    let mut acc = CanonMap::new();
+    canon_aux(st, l, &[], 0, &mut acc);
+    let keys: Vec<Vec<u32>> = acc.keys().cloned().collect();
+    for p1 in keys {
+        let Some(mut n1) = acc.get(&p1).cloned() else {
+            continue;
+        };
+        for (p2, n2) in &acc {
+            if is_subset_u32(p2, &p1) {
+                n1 = n1.subsume_by(p1.len() == p2.len(), n2);
+            }
+        }
+        if n1.is_empty() {
+            acc.remove(&p1);
+        } else {
+            acc.insert(p1, n1);
+        }
+    }
+    acc
+}
 
 #[cfg(test)]
 mod tests {

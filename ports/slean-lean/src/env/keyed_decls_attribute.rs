@@ -237,10 +237,19 @@ fn core_eval_const_check(
     use lean_types::lean::core_m::StateApi;
     use lean_types::lean::exception::{Exception, ExceptionApi};
     let env = m.with_state(|s| s.env().clone());
+    let opts = crate::env::core_m_ops::checked_options(m.ctx());
     if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
         env.clone(),
         const_name.clone(),
     ) {
+        if crate::data::data::options::meta_restrict_get(&opts) {
+            let msg = crate::m!(
+                "Cannot evaluate `",
+                crate::data::vocab::message_format::of_const_name_port(const_name.clone(), false),
+                "`: code generation is disabled by `meta.restrict`"
+            );
+            return crate::env::attributes::core_throw_error(m, msg);
+        }
         // `Elab.throwAbortCommand`
         return Err(Exception::internal(
             crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
@@ -249,7 +258,6 @@ fn core_eval_const_check(
             lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
         ));
     }
-    let opts = crate::env::core_m_ops::checked_options(m.ctx());
     let r = crate::env::environment::eval_const_check(env, &opts, type_name, const_name);
     let r = lean_types::init::prelude::Except::<lean_obj::LString, Obj>::from_obj(r);
     match r.view() {

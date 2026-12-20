@@ -53,6 +53,41 @@ fn contains_sunfold_match(e: &Expr) -> bool {
     }
 }
 
+/// `addSmartUnfoldingDefAux.goForall xs e`: visits both domains and codomain (Lean v4.38).
+fn go_forall(
+    m: &mut MetaM<'_>,
+    rec_fns: &[(Name, Nat)],
+    xs: &mut Vec<Expr>,
+    e: &Expr,
+) -> Res<Expr> {
+    match e.view() {
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let d = slean_leanobj::instantiate::instantiate_rev(
+                binder_type,
+                &LArray::from_vec(xs.clone()),
+            );
+            let d2 = visit(m, rec_fns, &d)?;
+            let body = body.clone();
+            m.with_local_decl(binder_name.clone(), binder_info, d2, |m, x| {
+                xs.push(x);
+                let res = go_forall(m, rec_fns, xs, &body);
+                xs.pop();
+                res
+            })
+        }
+        _ => {
+            let b = slean_leanobj::instantiate::instantiate_rev(e, &LArray::from_vec(xs.clone()));
+            let b2 = visit(m, rec_fns, &b)?;
+            mk_forall_fvars(m, xs, b2)
+        }
+    }
+}
+
 /// `addSmartUnfoldingDefAux.visit e`.
 fn visit(m: &mut MetaM<'_>, rec_fns: &[(Name, Nat)], e: &Expr) -> Res<Expr> {
     match e.view() {
@@ -60,10 +95,7 @@ fn visit(m: &mut MetaM<'_>, rec_fns: &[(Name, Nat)], e: &Expr) -> Res<Expr> {
             let b = visit(m, rec_fns, &b)?;
             mk_lambda_fvars(m, xs, b)
         }),
-        ExprView::ForallE { .. } => m.forall_telescope(e.clone(), false, |m, xs, b| {
-            let b = visit(m, rec_fns, &b)?;
-            mk_forall_fvars(m, xs, b)
-        }),
+        ExprView::ForallE { .. } => go_forall(m, rec_fns, &mut Vec::new(), e),
         ExprView::LetE {
             decl_name: n,
             r#type,

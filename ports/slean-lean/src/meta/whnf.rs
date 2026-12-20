@@ -1137,8 +1137,27 @@ pub fn reduce_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<ReduceMatcher
             if aux_app_fn == h {
                 let i = prefix_sz + j;
                 let result = mk_app_n(args[i].clone(), &aux_app.get_app_args());
-                let result = mk_app_n(result, &args[prefix_sz + num_alts..]);
-                out = ReduceMatcherResult::Reduced(crate::data::vocab::expr2::head_beta(result));
+                if args.len() == prefix_sz + num_alts {
+                    out =
+                        ReduceMatcherResult::Reduced(crate::data::vocab::expr2::head_beta(result));
+                } else {
+                    let result = mk_app_n(result, &args[prefix_sz + num_alts..]);
+                    // Lean v4.38: preserve MData markers when reducing over-applied matchers.
+                    let f = result.get_app_fn().clone();
+                    let r_args = result.get_app_args();
+                    let mut num_lams = 0usize;
+                    let mut cur = f.clone();
+                    while let ExprView::Lam { body, .. } = cur.view() {
+                        num_lams += 1;
+                        cur = body.clone();
+                    }
+                    let num_consumed = num_lams.min(r_args.len());
+                    let body = crate::data::vocab::expr2::beta(
+                        f,
+                        LArray::from_vec(r_args[..num_consumed].to_vec()),
+                    );
+                    out = ReduceMatcherResult::Reduced(mk_app_n(body, &r_args[num_consumed..]));
+                }
                 return Ok(());
             }
         }

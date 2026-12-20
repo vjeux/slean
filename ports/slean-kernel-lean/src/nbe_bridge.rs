@@ -2177,9 +2177,9 @@ fn decode_with<B: TermsMut>(
         ));
     }
     // A constant decoded for an earlier declaration under one of these names (one the elaborator
-    // added then took back) is out of reach.
-    for &n in &skip {
-        if known.objs.remove(&n).is_some() {
+    // added then took back) is out of reach; keep constants currently in `env` visible (lean4#16648).
+    for (orig, &n) in own_names.iter().zip(skip.iter()) {
+        if env.find(orig).is_none() && known.objs.remove(&n).is_some() {
             known.env.hide(n);
             known.builtins = false;
         }
