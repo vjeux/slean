@@ -827,6 +827,7 @@ slean-lake	util::binder::lean_consts	G_L_LEAN_PARSER_TERM_BINDERIDENT	static	imm
 slean-lake	util::git_native::config_files	FILES	once	immutable	git's configuration files, found once
 slean-lake	util::git_prefetch	STATE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	util::ordered_tag_attribute::lean_consts	G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedAttributeImpl_default: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	compiler::lcnf::arena	ACTIVE	thread-local	thread	the arena this thread's simplifier lends the local context's lookups for one synchronous constant-folder call (spec 023 FR86): set by with_active, taken back when the call returns
 slean-lean	compiler::lcnf::aux_decl_cache	AUX_DECL_CACHE_EXT	static	immutable	global! reader of l_Lean_Compiler_LCNF_auxDeclCacheExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::base_types	BASE_TYPE_EXT	static	immutable	global! reader of l_Lean_Compiler_LCNF_baseTypeExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::basic_ports::derived	G_L_LEAN_COMPILER_LCNF_INSTINHABITEDLITVALUE_DEFAULT	static	immutable	global! reader of l_Lean_Compiler_LCNF_instInhabitedLitValue_default: a builtin global its module initializer stores once, in the pristine phase
