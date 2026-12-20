@@ -415,3 +415,18 @@ fn a_complete_case_has_no_check_of_its_tag() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 015 FR42: a `dec` of a variable whose constructor the code knows (here a `case`'s
+/// discriminant in its constructor's alternative: `left` returns a field of the tree it owns and
+/// frees the node) frees the object in place when it is exclusive, its fields decremented, as
+/// `lean.h`'s `lean_dec_ref_known` does: the object names `lean_free_object`, which the generic
+/// `lean_dec_ref_cold` path would leave to the runtime.
+#[test]
+fn a_known_constructors_dec_frees_it_in_place() {
+    let (dir, exe) = tree_module_object("known");
+    assert!(
+        names_symbol(&exe, "lean_free_object"),
+        "the known node is freed in place"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
