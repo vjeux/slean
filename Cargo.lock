@@ -1133,7 +1133,6 @@ dependencies = [
  "slean-kernel-lean",
  "slean-lake",
  "slean-lean",
- "slean-leanexport",
  "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",

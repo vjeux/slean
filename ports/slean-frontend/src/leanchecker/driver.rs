@@ -33,8 +33,6 @@ fn kernel_replay(
     slean_lean::env::replay::kernel_replay(&new_constants, env)
 }
 lean_obj::import! {
-    /// `Lean.Kernel.Environment.find? env n` (exported as `lean_environment_find`).
-    fn kernel_find(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> = "lean_environment_find";
     /// `Lake.Manifest.load? file`.
     fn manifest_load_q(file: FilePath) -> Result<LOption<Obj>, IoError> = "l_Lake_Manifest_load_x3f";
     /// `IO.FS.Handle.mk fn mode`.
@@ -264,9 +262,14 @@ fn list_str(xs: &[String]) -> String {
     format!("[{}]", xs.join(", "))
 }
 
-/// `checkExport args silent`: the lean4export file `args` names replayed into an empty kernel
-/// environment (the quotient constants aside), then the quotient constants compared with the
-/// file's.
+/// `checkExport args silent`: the lean4export file `args` names checked by slean-kernel from an
+/// empty environment, as Lean's kernel replays it (spec 014 FR16): the file read with
+/// slean-olean's parallel reader and its declarations checked on every core
+/// ([`slean_kernel::kcheck::read_export`], [`slean_kernel::kcheck::check_export`], the arena's
+/// `slean-kcheck` too), stock's lines printed and its exit codes given. A declaration the kernel
+/// declines is no verdict (`slean: unsupported:`, exit code 2, spec 040 FR3); the quotient
+/// constants are checked as the kernel adds them, against the ones it makes (stock compares them
+/// after its replay: a mismatch is the kernel's rejection, DIFFERENCES.md).
 pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
     let [export_file] = args else {
         return Err(user_error(format!(
@@ -274,83 +277,37 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
             list_str(args)
         )));
     };
-    let handle = handle_mk(&path(export_file), MODE_READ)?;
-
-    // slean-leanexport's port by its Rust path, so the crate is linked (by its C symbol, the
-    // reference resolved only against the compiled LeanExport object)
-    let export_env = slean_leanexport::parse::parse_stream(
-        slean_init::system::init::system::io::of_handle(handle),
-    )?;
-    let env = slean_lean::env::environment::mk_empty_environment(0)?;
-    let mut kernel_env = slean_lean::env::environment::to_kernel_env(env);
-    let orig_const_map: HashMap<Name, ConstantInfo> = {
-        use lean_types::lean_export::parse::ExportedEnvApi;
-        export_env.const_map().clone()
+    // Opened as stock opens it, for its error on a file it cannot read.
+    drop(handle_mk(&path(export_file), MODE_READ)?);
+    let run = slean_kernel::kcheck::Run {
+        threads: std::thread::available_parallelism().map_or(1, |n| n.get()),
+        ..Default::default()
     };
-    let quot = |s: &str| {
-        Name::str(
-            Name::str(Name::anonymous(), LString::new("Quot")),
-            LString::new(s),
-        )
-    };
-    let quot_targets = [quot("mk"), quot("lift"), quot("ind")];
-    let mut kernel_const_map = orig_const_map.clone();
-    for t in &quot_targets {
-        kernel_const_map = kernel_const_map.erase(t);
-    }
-    // `try kernelEnv ← kernelEnv.replay …; println … catch e => …`.
-    let accepted = (|| -> Result<KernelEnvironment, IoError> {
-        let k = kernel_replay(kernel_const_map, kernel_env.clone())?;
-        println("Lean default kernel accepts the solution", silent)?;
-        Ok(k)
-    })();
-    match accepted {
-        Ok(k) => kernel_env = k,
-        Err(e) => {
-            let msg = slean_init::system::init::system::io_error::to_string(e);
-            println(
-                &format!("Lean default kernel rejects the solution: {}", msg.as_str()),
-                silent,
-            )?;
-            return Ok(1);
+    let export = slean_kernel::kcheck::read_export(std::path::Path::new(export_file), &run)
+        .map_err(user_error)?;
+    match slean_kernel::kcheck::check_export(export, &run, None) {
+        Ok(_) => {
+            println("Lean default kernel accepts the solution", silent)?;
+            Ok(0)
         }
-    }
-    let post_check = || -> Result<(), IoError> {
-        let mut verify = vec![Name::str(Name::anonymous(), LString::new("Quot"))];
-        verify.extend(quot_targets.iter().cloned());
-        for target in verify {
-            if let Some(info) = HashMapExt::get(&orig_const_map, &target) {
-                let Some(info2) = kernel_find(kernel_env.clone(), target.clone())
-                    .get()
-                    .cloned()
-                else {
-                    return Err(user_error(format!(
-                        "Could not find quotient constant in final kernel env: {}",
-                        name_str(&target)
-                    )));
-                };
-                if !::lean_types::lean::declaration::lean_inst_beq_constant_info_beq::<
-                    ::slean_lean::data::derive_rt::Rt,
-                >(info, &info2)
-                {
-                    return Err(user_error(format!(
-                        "Quotient constant mismatch on: {}",
-                        name_str(&target)
-                    )));
-                }
-            }
-        }
-        Ok(())
-    };
-    match post_check() {
-        Ok(()) => Ok(0),
-        Err(e) => {
-            let msg = slean_init::system::init::system::io_error::to_string(e);
+        Err(e) if e.error.failure == slean_kernel::Failure::Reject => {
+            // Stock's first two lines (its `replay`'s and its exception's first; the rest of the
+            // exception, its terms, slean-kernel's checks of an export do not build).
             println(
-                &format!("Quotient post-check rejects the solution: {}", msg.as_str()),
+                &format!(
+                    "Lean default kernel rejects the solution: while replaying declaration '{}':\n(kernel) {}",
+                    e.name, e.error.msg
+                ),
                 silent,
             )?;
             Ok(1)
+        }
+        Err(e) => {
+            eprintln!(
+                "slean: unsupported: slean-kernel cannot check '{}' ({})",
+                e.name, e.error.msg
+            );
+            Ok(2)
         }
     }
 }
