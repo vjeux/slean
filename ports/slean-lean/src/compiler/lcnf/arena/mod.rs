@@ -37,6 +37,7 @@ use lean_types::lean::level::Level;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
+use slean_rt::containers::key::Key as _;
 
 /// A variable: an index into [`Arena::vars`].
 pub(crate) type V = u32;
@@ -167,10 +168,29 @@ pub(crate) struct Arena {
     /// changed, as the object-level updates keep unchanged code.
     pub orig_code: Vec<Option<Code>>,
     /// The declaration object a decoded variable was decoded from.
-    pub orig_decl: FxHashMap<V, lean_obj::Obj>,
+    pub orig_decl: Vec<Option<lean_obj::Obj>>,
     /// The local functions: a function's local-context entry holds its body, so a change in the
     /// body is a change of the function ([`Arena::sync_lctx`]).
     pub funs: Vec<V>,
+    /// The variables made with fresh ids (`_uniq.<n>` under the name generator's prefix, `n` from
+    /// `fresh_base` on), by `n - fresh_base`: their lookups are vector reads ([`Arena::lookup`]);
+    /// `NONE` where the id is not one of them.
+    pub fresh: Vec<V>,
+    pub fresh_prefix: Option<Name>,
+    pub fresh_base: u64,
+}
+
+/// No variable: an empty slot of [`Arena::fresh`].
+const NONE: V = V::MAX;
+
+/// `f`'s name as `pre.n`, if it is a number under a prefix.
+fn fvar_num(f: &FVarId) -> Option<(&Name, u64)> {
+    use lean_types::init::prelude::NameView;
+    use lean_types::lean::expr::FVarIdApi as _;
+    match f.name().view() {
+        NameView::Num { pre, i } => i.to_u64().map(|n| (pre, n)),
+        _ => None,
+    }
 }
 
 /// What decoding meets that the arena does not represent: impure code.
@@ -250,6 +270,7 @@ impl Arena {
         let fun = !var.template && matches!(var.kind, Kind::Fun { .. });
         self.vars.push(var);
         self.dirty.push(false);
+        self.orig_decl.push(None);
         let v = (self.vars.len() - 1) as V;
         if fun {
             self.funs.push(v);
@@ -261,8 +282,58 @@ impl Arena {
         v
     }
 
+    /// `var`, whose id `mkFreshFVarId` just made: [`Arena::add_var`], indexed by the id's number.
+    pub fn add_fresh_var(&mut self, var: Var) -> V {
+        let slot = match fvar_num(&var.fvar) {
+            Some((pre, n)) => match &self.fresh_prefix {
+                None => {
+                    self.fresh_prefix = Some(pre.clone());
+                    self.fresh_base = n;
+                    Some(0)
+                }
+                Some(p) if p.key_eq(pre) && n >= self.fresh_base => {
+                    usize::try_from(n - self.fresh_base).ok()
+                }
+                Some(_) => None,
+            },
+            None => None,
+        };
+        let Some(slot) = slot else {
+            return self.add_var(var);
+        };
+        let pending = var.sync != Sync::Synced && !var.template;
+        let fun = !var.template && matches!(var.kind, Kind::Fun { .. });
+        self.vars.push(var);
+        self.dirty.push(false);
+        self.orig_decl.push(None);
+        let v = (self.vars.len() - 1) as V;
+        if fun {
+            self.funs.push(v);
+        }
+        if slot >= self.fresh.len() {
+            self.fresh.resize(slot + 1, NONE);
+        }
+        self.fresh[slot] = v;
+        if pending {
+            self.pending.push(v);
+        }
+        v
+    }
+
     /// The variable of `f`, if the arena has one.
     pub fn lookup(&self, f: &FVarId) -> Option<V> {
+        if !self.fresh.is_empty()
+            && let Some((pre, n)) = fvar_num(f)
+            && n >= self.fresh_base
+            && let Some(p) = &self.fresh_prefix
+            && let Some(&v) = usize::try_from(n - self.fresh_base)
+                .ok()
+                .and_then(|i| self.fresh.get(i))
+            && v != NONE
+            && p.key_eq(pre)
+        {
+            return Some(v);
+        }
         self.index.get(&FKey(f.clone())).copied()
     }
 
@@ -385,7 +456,7 @@ impl Arena {
     pub fn decode_param(&mut self, p: &Param, sync: Sync, template: bool) -> V {
         let v = self.decode_param_var(p, sync, template);
         if !template {
-            self.orig_decl.insert(v, p.as_obj().clone());
+            self.orig_decl[v as usize] = Some(p.as_obj().clone());
         }
         v
     }
@@ -471,7 +542,7 @@ impl Arena {
             template,
         });
         if !template {
-            self.orig_decl.insert(v, d.as_obj().clone());
+            self.orig_decl[v as usize] = Some(d.as_obj().clone());
         }
         Ok(v)
     }
@@ -503,7 +574,7 @@ impl Arena {
         let body = self.decode_code(m, d.value(), sync, template)?;
         self.vars[v as usize].kind = Kind::Fun { params, body };
         if !template {
-            self.orig_decl.insert(v, d.as_obj().clone());
+            self.orig_decl[v as usize] = Some(d.as_obj().clone());
         }
         Ok(v)
     }
@@ -637,7 +708,7 @@ impl Arena {
 
     pub fn encode_param(&self, v: V) -> Param {
         if !self.dirty[v as usize]
-            && let Some(o) = self.orig_decl.get(&v)
+            && let Some(o) = &self.orig_decl[v as usize]
         {
             return Param::from_obj(o.clone());
         }
@@ -659,7 +730,7 @@ impl Arena {
 
     pub fn encode_let_decl(&self, v: V) -> LetDecl {
         if !self.dirty[v as usize]
-            && let Some(o) = self.orig_decl.get(&v)
+            && let Some(o) = &self.orig_decl[v as usize]
         {
             return LetDecl::from_obj(o.clone());
         }
@@ -681,7 +752,7 @@ impl Arena {
         }
         if let Kind::Fun { body, .. } = self.var(v).kind
             && !self.dirty[v as usize]
-            && let Some(o) = self.orig_decl.get(&v)
+            && let Some(o) = &self.orig_decl[v as usize]
             && self.clean(body, memo)
         {
             let d = FunDecl::from_obj(o.clone());

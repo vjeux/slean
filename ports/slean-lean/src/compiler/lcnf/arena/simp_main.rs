@@ -455,7 +455,7 @@ impl ASimp {
         };
         let index: rustc_hash::FxHashMap<V, usize> =
             spine.iter().enumerate().map(|(k, &v)| (v, k)).collect();
-        let mut subst = FSubst::default();
+        let mut subst = super::simp::fsubst();
         for (p, a) in self.a.params_of(params).iter().zip(args.iter()) {
             subst.insert(FKey(self.a.var(*p).fvar.clone()), a.clone());
         }
@@ -1093,7 +1093,7 @@ impl ASimp {
         m: &mut CompilerM<'_>,
         info: &Candidate,
     ) -> Res<V> {
-        let mut s = super::simp::FSubst::default();
+        let mut s = super::simp::fsubst();
         let params: Vec<V> = self.a.params_of(info.params).to_vec();
         for (p, a) in params.iter().zip(info.args.iter()) {
             s.insert(
@@ -1266,12 +1266,15 @@ impl Arena {
         params: &LArray<lean_types::lean::compiler::lcnf::basic::Param>,
         code: &lean_types::lean::compiler::lcnf::basic::Code,
     ) -> Result<(Span, C), super::Unsupported> {
-        // The template's own ids are resolved by a scoped index: the same declaration may be
-        // instantiated at other levels, and the live variables' ids must keep theirs.
+        // The template's own ids are resolved by a scoped index (the fresh variables' included):
+        // the same declaration may be instantiated at other levels, and its ids may look like the
+        // live variables' (`_uniq.<n>` both).
         let saved = std::mem::take(&mut self.index);
+        let fresh = std::mem::take(&mut self.fresh);
         let ps = self.decode_params(params, Sync::Absent, true);
         let c = self.decode_code(m, code, Sync::Absent, true);
         self.index = saved;
+        self.fresh = fresh;
         Ok((ps, c?))
     }
 }

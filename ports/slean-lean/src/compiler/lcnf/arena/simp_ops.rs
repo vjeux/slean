@@ -396,7 +396,7 @@ impl ASimp {
         let name = refresh_binder_name(m, &var.name);
         let ty = self.int_expr(s, &var.ty);
         let fvar = self.int_new_fvar(m, s, &var.fvar);
-        self.a.add_var(Var {
+        self.a.add_fresh_var(Var {
             fvar,
             name,
             ty,
@@ -452,7 +452,7 @@ impl ASimp {
         };
         let val = self.int_val(s, val);
         let fvar = self.int_new_fvar(m, s, &var.fvar);
-        self.a.add_var(Var {
+        self.a.add_fresh_var(Var {
             fvar,
             name,
             ty,
@@ -473,7 +473,7 @@ impl ASimp {
         let params = self.int_params(m, s, params);
         let body = self.int_code(m, s, body)?;
         let fvar = self.int_new_fvar(m, s, &var.fvar);
-        Ok(self.a.add_var(Var {
+        Ok(self.a.add_fresh_var(Var {
             fvar,
             name,
             ty,
@@ -569,7 +569,7 @@ impl ASimp {
         args: &[ArgN],
         must_inline: bool,
     ) -> Res<C> {
-        let mut s = FSubst::default();
+        let mut s = super::simp::fsubst();
         for (p, a) in self.a.params_of(params).iter().zip(args.iter()) {
             s.insert(FKey(self.a.var(*p).fvar.clone()), a.clone());
         }
