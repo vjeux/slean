@@ -118,7 +118,8 @@ pub fn tag(m: &mut FmtM<'_>, d: TaggedDoc, r: &Syntax) -> TaggedDoc {
 
 // ---- Dynamic metadata helpers ----
 
-fn get_meta_obj(d: &TaggedDoc, type_name: &Name) -> Option<Obj> {
+/// `TaggedDoc.getMetaData? α d`: the value of `d`'s metadata of type `type_name` (`TypeName α`).
+pub fn get_meta_data_q(d: &TaggedDoc, type_name: &Name) -> Option<Obj> {
     for md in d.meta_data().iter() {
         let c = md.v().ctor().expect("Dynamic");
         if Name::cast_ref(c.field(0)) == type_name {
@@ -128,7 +129,9 @@ fn get_meta_obj(d: &TaggedDoc, type_name: &Name) -> Option<Obj> {
     None
 }
 
-fn add_meta_raw(
+/// `TaggedDoc.addMetaData d v propagate`: `v`, of type `type_name` (`TypeName α`), added to
+/// `d`'s metadata.
+pub fn add_meta_data(
     d: TaggedDoc,
     type_name: Name,
     val: Obj,
@@ -376,7 +379,7 @@ pub fn is_atomic(d: &TaggedDoc) -> bool {
 
 pub fn sticky(non_sticky: TaggedDoc, sticky_variant: TaggedDoc, kind: StickynessKind) -> TaggedDoc {
     let val = Sticky::mk(sticky_variant, kind).into_obj();
-    add_meta_raw(non_sticky, N_STICKY.get().clone(), val, |v, f| {
+    add_meta_data(non_sticky, N_STICKY.get().clone(), val, |v, f| {
         let s = Sticky::from_obj(v);
         let f_cl = f.clone();
         let sv = propagate_meta_data(s.sticky_variant().clone(), move |d| {
@@ -387,7 +390,7 @@ pub fn sticky(non_sticky: TaggedDoc, sticky_variant: TaggedDoc, kind: Stickyness
 }
 
 pub fn get_sticky_q(doc: &TaggedDoc) -> Option<Sticky> {
-    get_meta_obj(doc, N_STICKY.get()).map(Sticky::from_obj)
+    get_meta_data_q(doc, N_STICKY.get()).map(Sticky::from_obj)
 }
 
 pub fn get_stickyness_kind_q(doc: &TaggedDoc) -> Option<StickynessKind> {
@@ -614,7 +617,7 @@ impl SepArray {
 }
 
 pub fn mk_self_delimited(doc: TaggedDoc, is_bracketed: bool) -> TaggedDoc {
-    add_meta_raw(
+    add_meta_data(
         doc,
         N_SELF_DELIMITED.get().clone(),
         Obj::boxed(usize::from(is_bracketed)),
@@ -623,17 +626,17 @@ pub fn mk_self_delimited(doc: TaggedDoc, is_bracketed: bool) -> TaggedDoc {
 }
 
 pub fn is_self_delimited(doc: &TaggedDoc) -> bool {
-    get_meta_obj(doc, N_SELF_DELIMITED.get()).is_some()
+    get_meta_data_q(doc, N_SELF_DELIMITED.get()).is_some()
 }
 
 pub fn is_bracketed(doc: &TaggedDoc) -> bool {
-    get_meta_obj(doc, N_SELF_DELIMITED.get())
+    get_meta_data_q(doc, N_SELF_DELIMITED.get())
         .map(|o| o.unbox() == Some(1))
         .unwrap_or(false)
 }
 
 pub fn mk_raw_fallback(doc: TaggedDoc) -> TaggedDoc {
-    add_meta_raw(
+    add_meta_data(
         doc,
         N_RAW_FALLBACK.get().clone(),
         RawFallback::mk_().into_obj(),
@@ -642,11 +645,11 @@ pub fn mk_raw_fallback(doc: TaggedDoc) -> TaggedDoc {
 }
 
 pub fn is_raw_fallback(doc: &TaggedDoc) -> bool {
-    get_meta_obj(doc, N_RAW_FALLBACK.get()).is_some()
+    get_meta_data_q(doc, N_RAW_FALLBACK.get()).is_some()
 }
 
 pub fn pseudo_aligned(doc: TaggedDoc, must_be_respected: bool) -> TaggedDoc {
-    add_meta_raw(
+    add_meta_data(
         doc,
         N_PSEUDO_ALIGNED.get().clone(),
         Obj::boxed(usize::from(must_be_respected)),
@@ -656,7 +659,7 @@ pub fn pseudo_aligned(doc: TaggedDoc, must_be_respected: bool) -> TaggedDoc {
 
 /// Returns `Some(must_be_respected)` if `doc` carries `PseudoAligned` metadata.
 pub fn get_pseudo_aligned_q(doc: &TaggedDoc) -> Option<bool> {
-    get_meta_obj(doc, N_PSEUDO_ALIGNED.get()).map(|o| o.unbox() == Some(1))
+    get_meta_data_q(doc, N_PSEUDO_ALIGNED.get()).map(|o| o.unbox() == Some(1))
 }
 
 pub fn needs_app_brackets(doc: &TaggedDoc) -> bool {
@@ -664,7 +667,7 @@ pub fn needs_app_brackets(doc: &TaggedDoc) -> bool {
 }
 
 pub fn pseudo_dedented(indented: TaggedDoc, dedented: TaggedDoc) -> TaggedDoc {
-    add_meta_raw(
+    add_meta_data(
         indented,
         N_PSEUDO_DEDENTED.get().clone(),
         PseudoDedented::mk(dedented).into_obj(),
@@ -680,7 +683,7 @@ pub fn pseudo_dedented(indented: TaggedDoc, dedented: TaggedDoc) -> TaggedDoc {
 }
 
 pub fn get_pseudo_dedented_q(doc: &TaggedDoc) -> Option<PseudoDedented> {
-    get_meta_obj(doc, N_PSEUDO_DEDENTED.get()).map(PseudoDedented::from_obj)
+    get_meta_data_q(doc, N_PSEUDO_DEDENTED.get()).map(PseudoDedented::from_obj)
 }
 
 /// Ensure a syntax argument exists and is not `.missing` (`getStxArg!`).
