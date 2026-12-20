@@ -1630,7 +1630,11 @@ pub mod cache {
         }
 
         /// An answer with the query's metavariables as the key's parameters and holes, if it
-        /// holds no other metavariable (`mctx`: the context after the search).
+        /// holds no other metavariable (`mctx`: the context after the search) and no binder
+        /// (`Lam`/`ForallE`/`LetE`: `SynthInstanceCacheKey` compares keys with `Expr.eqv`, which
+        /// ignores binder names, so persisting a binder-bearing FR84 answer across declarations
+        /// would leak the earlier declaration's binder name or `_hygCtx` hash where Lean searches
+        /// fresh).
         pub fn key(&self, mctx: MetavarContext, value: &Expr) -> Option<Expr> {
             let mut n = MVarNorm::new(mctx);
             for (name, u) in self.names.iter().zip(&self.lmvars) {
@@ -1644,8 +1648,30 @@ pub mod cache {
             n.next_idx = self.names.len() + self.holes.len();
             let start = n.next_idx;
             let r = n.norm(value);
-            (!r.has_mvar() && n.next_idx == start).then_some(r)
+            (!r.has_mvar() && n.next_idx == start && !expr_has_binder(&r)).then_some(r)
         }
+    }
+
+    /// Whether `root` contains any `Lam`, `ForallE`, or `LetE` binder (whose name `Expr.eqv`
+    /// ignores in `SynthInstanceCacheKey` lookups).
+    fn expr_has_binder(root: &Expr) -> bool {
+        let mut stack = vec![root];
+        while let Some(e) = stack.pop() {
+            match e.view() {
+                ExprView::Lam { .. } | ExprView::ForallE { .. } | ExprView::LetE { .. } => {
+                    return true;
+                }
+                ExprView::App { r#fn, arg } => {
+                    stack.push(r#fn);
+                    stack.push(arg);
+                }
+                ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+                    stack.push(expr);
+                }
+                _ => {}
+            }
+        }
+        false
     }
 
     /// spec 023 FR84: the local instances' closure as [`normalize_mvars_q`] last normalized it
