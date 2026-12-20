@@ -404,6 +404,75 @@ fn array_and_string_entries_answer() {
     }
 }
 
+/// spec 003 FR19: the array, string, `Name` and `ST.Ref` entries over the frame: a byte array and
+/// a float array grow by pushes, a slice is copied into another array (growing it), an array of
+/// objects grows past its capacity, a string is copied into a larger one, names compare by their
+/// components, and a reference is read, set, swapped and taken.
+#[test]
+fn arrays_names_and_refs_answer() {
+    use slean_rt_core::object::*;
+    use slean_rt_core::string::lean_copy_string;
+    // SAFETY: the entries' Lean signatures: owned arrays, strings and values, borrowed names,
+    // references and sources, `Nat` offsets owned.
+    unsafe {
+        let mut ba = bytes(b"ab");
+        for b in b"cdef" {
+            ba = lean_byte_array_push(ba, *b);
+        }
+        assert_eq!(
+            core::slice::from_raw_parts(lean_sarray_cptr(ba), lean_sarray_size(ba)),
+            b"abcdef"
+        );
+        let dest = bytes(b"xyz");
+        let dest =
+            lean_byte_array_copy_slice(ba, lean_box(2), dest, lean_box(1), lean_box(3), false);
+        assert_eq!(
+            core::slice::from_raw_parts(lean_sarray_cptr(dest), lean_sarray_size(dest)),
+            b"xcde"
+        );
+        let mut fa = lean_alloc_sarray(8, 0, 0);
+        fa = lean_float_array_push(fa, 1.5);
+        fa = lean_float_array_push(fa, 2.5);
+        assert_eq!(lean_sarray_size(fa), 2);
+        let mut arr = lean_alloc_array(0, 1);
+        for i in 0..5 {
+            arr = lean_array_push(arr, lean_box(i));
+        }
+        assert_eq!(lean_array_size(arr), 5);
+        assert_eq!(lean_array_get_core(arr, 4), lean_box(4));
+        let t = lean_copy_string(s("abc"), 16);
+        assert_eq!(lean_string_bytes(t), b"abc");
+        // `Name.str` cells (prefix, component, the cached hash after them): equal names, and a
+        // different one given the same hash, so that its components are compared
+        let name = |parts: &[&str], hash: u64| {
+            let mut n = lean_box(0);
+            for p in parts {
+                let c = lean_alloc_ctor(1, 2, 8);
+                lean_ctor_set(c, 0, n);
+                lean_ctor_set(c, 1, s(p));
+                lean_ctor_set_uint64(c, 2 * 8, hash);
+                n = c;
+            }
+            n
+        };
+        let (n1, n2, n3) = (
+            name(&["Lean", "Meta"], 7),
+            name(&["Lean", "Meta"], 7),
+            name(&["Lean", "Elab"], 7),
+        );
+        assert_eq!(lean_name_eq(n1, n2), 1);
+        assert_eq!(lean_name_eq(n1, n3), 0);
+        let r = lean_st_mk_ref(lean_box(1));
+        assert_eq!(lean_st_ref_get(r), lean_box(1));
+        assert_eq!(lean_st_ref_put(r, lean_box(2)), lean_box(0));
+        assert_eq!(lean_st_ref_swap(r, lean_box(3)), lean_box(2));
+        assert_eq!(lean_st_ref_take(r), lean_box(3));
+        for o in [ba, dest, fa, arr, t, n1, n2, n3, r] {
+            lean_dec(o);
+        }
+    }
+}
+
 /// A fresh `ByteArray` of `b`.
 fn bytes(b: &[u8]) -> *mut lean_object {
     // SAFETY: a fresh byte array of `b.len()` bytes, all written.

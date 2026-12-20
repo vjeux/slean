@@ -94,3 +94,16 @@ pub extern "C-unwind" fn lean_big_uint64_to_nat(n: u64) -> *mut lean_object {
 pub extern "C-unwind" fn lean_uint64_of_big_nat(_: *mut lean_object) -> u64 {
     panic!("no big Nat expected here")
 }
+
+/// Two strings of one size compared bytewise (slean-rt-std's, another crate's).
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_string_eq_cold(a: *mut lean_object, b: *mut lean_object) -> bool {
+    // SAFETY: two live strings (borrowed), read within their sizes.
+    unsafe { lean_string_bytes(a) == lean_string_bytes(b) }
+}
+
+/// Big-number `Nat` equality (another crate's): no big `Nat` is made here.
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_nat_big_eq(_: *mut lean_object, _: *mut lean_object) -> bool {
+    panic!("no big Nat expected here")
+}

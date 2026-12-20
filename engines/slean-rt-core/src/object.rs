@@ -3,7 +3,7 @@
 //! `src/runtime/io.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
-use crate::frame::{Borrowed, Owned};
+use crate::frame::{AsObj as _, Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::{c_char, c_void};
 use core::sync::atomic::{AtomicPtr, Ordering};
@@ -893,11 +893,8 @@ fn should_abort_on_nonlinearity() -> bool {
     std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_copy_expand_array(
-    a: lean_obj_arg,
-    expand: bool,
-) -> lean_obj_res {
+#[inline(always)]
+unsafe fn copy_expand_array_raw(a: lean_obj_arg, expand: bool) -> lean_obj_res {
     // SAFETY: O1, O2: the owned array `a` is copied into a fresh one with room for its elements:
     // moved when `a` is exclusive (its block freed without releasing them), else retained one by
     // one before `a` is released.
@@ -928,12 +925,8 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array(
     }
 }
 
-#[abi]
-#[inline(never)]
-pub unsafe extern "C-unwind" fn lean_copy_expand_array_nonlinear(
-    a: lean_obj_arg,
-    expand: bool,
-) -> lean_obj_res {
+#[inline(always)]
+unsafe fn copy_expand_array_nonlinear_raw(a: lean_obj_arg, expand: bool) -> lean_obj_res {
     // SAFETY: as `lean_copy_expand_array`, whose arguments these are.
     unsafe {
         if lean_array_is_marked_linear(a) && should_abort_on_nonlinearity() {
@@ -943,8 +936,8 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array_nonlinear(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
+#[inline(always)]
+unsafe fn array_push_raw(a: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2: the result is exclusive with room for one more element, which takes the
     // owned `v`; a multi-threaded `a` with a count of -1 is held by this call alone (a reference
     // another thread holds is one more count), so nothing reads it while it grows, and `v` is
@@ -997,8 +990,8 @@ pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg
 // ---------------------------------------------------------------------------------------------
 // Scalar arrays
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_copy_sarray(a: lean_obj_arg, cap: usize) -> lean_obj_res {
+#[inline(always)]
+unsafe fn copy_sarray_raw(a: lean_obj_arg, cap: usize) -> lean_obj_res {
     // SAFETY: O1, O2: the owned scalar array's bytes go into a fresh one of capacity `cap` (at
     // least its size, the callers' contract), then `a` is released.
     unsafe {
@@ -1014,12 +1007,8 @@ pub unsafe extern "C-unwind" fn lean_copy_sarray(a: lean_obj_arg, cap: usize) ->
     }
 }
 
-#[abi]
-#[inline(never)]
-pub unsafe extern "C-unwind" fn lean_copy_sarray_nonlinear(
-    a: lean_obj_arg,
-    cap: usize,
-) -> lean_obj_res {
+#[inline(always)]
+unsafe fn copy_sarray_nonlinear_raw(a: lean_obj_arg, cap: usize) -> lean_obj_res {
     // SAFETY: as `lean_copy_sarray`, whose arguments these are.
     unsafe {
         if lean_sarray_is_marked_linear(a) && should_abort_on_nonlinearity() {
@@ -1029,12 +1018,8 @@ pub unsafe extern "C-unwind" fn lean_copy_sarray_nonlinear(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_sarray_ensure_capacity(
-    a: lean_obj_arg,
-    min_cap: usize,
-    exact: bool,
-) -> lean_obj_res {
+#[inline(always)]
+unsafe fn sarray_ensure_capacity_raw(a: lean_obj_arg, min_cap: usize, exact: bool) -> lean_obj_res {
     // SAFETY: O2: the owned `a` is returned or passed on owned.
     unsafe {
         let cap = lean_sarray_capacity(a);
@@ -1055,8 +1040,8 @@ pub fn lean_sarray_eq_cold(a1: Borrowed<'_>, a2: Borrowed<'_>) -> bool {
     a1.sarray_bytes().expect("a scalar array") == a2.sarray_bytes().expect("a scalar array")
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_byte_array_push(a: lean_obj_arg, b: u8) -> lean_obj_res {
+#[inline(always)]
+unsafe fn byte_array_push_raw(a: lean_obj_arg, b: u8) -> lean_obj_res {
     // SAFETY: O1, O2: the owned array comes back exclusive with room for one more byte.
     unsafe {
         let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
@@ -1071,8 +1056,8 @@ pub unsafe extern "C-unwind" fn lean_byte_array_push(a: lean_obj_arg, b: u8) -> 
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_byte_array_copy_slice(
+#[inline(always)]
+unsafe fn byte_array_copy_slice_raw(
     src: b_lean_obj_arg,
     o_src_off: lean_obj_arg,
     dest: lean_obj_arg,
@@ -1105,8 +1090,8 @@ pub unsafe extern "C-unwind" fn lean_byte_array_copy_slice(
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_float_array_push(a: lean_obj_arg, d: f64) -> lean_obj_res {
+#[inline(always)]
+unsafe fn float_array_push_raw(a: lean_obj_arg, d: f64) -> lean_obj_res {
     // SAFETY: O1, O2: the owned array comes back exclusive with room for one more float.
     unsafe {
         let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
@@ -1124,8 +1109,8 @@ pub unsafe extern "C-unwind" fn lean_float_array_push(a: lean_obj_arg, d: f64) -
 // ---------------------------------------------------------------------------------------------
 // Names and runtime info
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_name_eq(mut n1: b_lean_obj_arg, mut n2: b_lean_obj_arg) -> u8 {
+#[inline(always)]
+unsafe fn name_eq_raw(mut n1: b_lean_obj_arg, mut n2: b_lean_obj_arg) -> u8 {
     // SAFETY: O1: two borrowed `Name`s: non-scalar ones are `str`/`num` cells (prefix, component,
     // then the cached hash), walked prefix by prefix while both stay non-scalar.
     unsafe {
@@ -1285,8 +1270,8 @@ once_cold! {
 // ---------------------------------------------------------------------------------------------
 // ST refs (`src/runtime/io.cpp`)
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_st_mk_ref(a: lean_obj_arg) -> lean_obj_res {
+#[inline(always)]
+unsafe fn st_mk_ref_raw(a: lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2: a fresh 16-byte ref cell (header and value), which takes the owned `a`; a
     // cell of the builtin initialization gets one more reference, which nothing releases.
     unsafe {
@@ -1354,8 +1339,8 @@ fn mt_wait(slot: &AtomicPtr<lean_object>) {
 /// 8.89/8.80 s, 13.8/11.3 s and 59k/26k; 8192 added nothing over 1024.
 const MT_SPINS: u32 = 1024;
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_res {
+#[inline(always)]
+unsafe fn st_ref_get_raw(r: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O3: a ref shared between threads is read by taking its value out of the slot
     // (so no other thread frees it meanwhile), counting a new reference and putting it back; a
     // scalar is read without the take: the load is the ref's value at that moment and a scalar is
@@ -1393,8 +1378,8 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_res {
+#[inline(always)]
+unsafe fn st_ref_take_raw(r: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2: the slot's reference moves to the caller, leaving the slot null (taken out
     // atomically when the ref is shared between threads).
     // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
@@ -1414,11 +1399,8 @@ pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_st_ref_put(
-    r: b_lean_obj_arg,
-    a: lean_obj_arg,
-) -> lean_obj_res {
+#[inline(always)]
+unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2, O3: the owned `a` goes into the slot (marked multi-threaded first when the
     // ref is shared); the old value of a thread-local ref is released.
     // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
@@ -1445,11 +1427,8 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
 }
 
 // spec 036 FR4: v4.33's and v4.34's `ST.Prim.Ref.set` is this extern (v4.35 defines `Ref.set` in
-#[abi]
-pub unsafe extern "C-unwind" fn lean_st_ref_swap(
-    r: b_lean_obj_arg,
-    a: lean_obj_arg,
-) -> lean_obj_res {
+#[inline(always)]
+unsafe fn st_ref_swap_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2, O3: the owned `a` replaces the slot's value, whose reference moves to the
     // caller (atomically, waiting while another thread has the value out, when the ref is
     // shared).
@@ -1533,4 +1512,228 @@ unsafe extern "C-unwind" {
     pub fn lean_byte_array_hash(a: b_lean_obj_arg) -> u64;
     pub fn lean_float_array_mk(a: lean_obj_arg) -> lean_obj_res;
     pub fn lean_float_array_data(a: lean_obj_arg) -> lean_obj_res;
+}
+
+impl Owned {
+    /// [`lean_copy_expand_array`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_expand_array(self, expand: bool) -> Owned {
+        // SAFETY: the objects as `lean_copy_expand_array`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(copy_expand_array_raw(self.into_raw(), expand)) }
+    }
+
+    /// [`lean_copy_expand_array_nonlinear`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_expand_array_nonlinear(self, expand: bool) -> Owned {
+        // SAFETY: the objects as `lean_copy_expand_array_nonlinear`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(copy_expand_array_nonlinear_raw(self.into_raw(), expand)) }
+    }
+
+    /// [`lean_array_push`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn array_push(self, v: Owned) -> Owned {
+        // SAFETY: the objects as `lean_array_push`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(array_push_raw(self.into_raw(), v.into_raw())) }
+    }
+
+    /// [`lean_copy_sarray`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_sarray(self, cap: usize) -> Owned {
+        // SAFETY: the objects as `lean_copy_sarray`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(copy_sarray_raw(self.into_raw(), cap)) }
+    }
+
+    /// [`lean_copy_sarray_nonlinear`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_sarray_nonlinear(self, cap: usize) -> Owned {
+        // SAFETY: the objects as `lean_copy_sarray_nonlinear`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(copy_sarray_nonlinear_raw(self.into_raw(), cap)) }
+    }
+
+    /// [`lean_sarray_ensure_capacity`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn sarray_ensure_capacity(self, min_cap: usize, exact: bool) -> Owned {
+        // SAFETY: the objects as `lean_sarray_ensure_capacity`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(sarray_ensure_capacity_raw(self.into_raw(), min_cap, exact)) }
+    }
+
+    /// [`lean_byte_array_push`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn byte_array_push(self, b: u8) -> Owned {
+        // SAFETY: the objects as `lean_byte_array_push`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(byte_array_push_raw(self.into_raw(), b)) }
+    }
+
+    /// [`lean_float_array_push`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn float_array_push(self, d: f64) -> Owned {
+        // SAFETY: the objects as `lean_float_array_push`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(float_array_push_raw(self.into_raw(), d)) }
+    }
+
+    /// [`lean_st_mk_ref`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_mk_ref(self) -> Owned {
+        // SAFETY: the objects as `lean_st_mk_ref`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(st_mk_ref_raw(self.into_raw())) }
+    }
+}
+
+impl Borrowed<'_> {
+    /// [`lean_byte_array_copy_slice`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn byte_array_copy_slice(
+        self,
+        o_src_off: Owned,
+        dest: Owned,
+        o_dest_off: Owned,
+        o_len: Owned,
+        exact: bool,
+    ) -> Owned {
+        // SAFETY: the objects as `lean_byte_array_copy_slice`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(byte_array_copy_slice_raw(
+                self.obj(),
+                o_src_off.into_raw(),
+                dest.into_raw(),
+                o_dest_off.into_raw(),
+                o_len.into_raw(),
+                exact,
+            ))
+        }
+    }
+
+    /// [`lean_name_eq`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn name_eq(self, n2: Borrowed<'_>) -> u8 {
+        // SAFETY: the objects as `lean_name_eq`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { name_eq_raw(self.obj(), n2.obj()) }
+    }
+
+    /// [`lean_st_ref_get`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_ref_get(self) -> Owned {
+        // SAFETY: the objects as `lean_st_ref_get`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(st_ref_get_raw(self.obj())) }
+    }
+
+    /// [`lean_st_ref_take`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_ref_take(self) -> Owned {
+        // SAFETY: the objects as `lean_st_ref_take`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(st_ref_take_raw(self.obj())) }
+    }
+
+    /// [`lean_st_ref_put`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_ref_put(self, a: Owned) -> Owned {
+        // SAFETY: the objects as `lean_st_ref_put`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(st_ref_put_raw(self.obj(), a.into_raw())) }
+    }
+
+    /// [`lean_st_ref_swap`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn st_ref_swap(self, a: Owned) -> Owned {
+        // SAFETY: the objects as `lean_st_ref_swap`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(st_ref_swap_raw(self.obj(), a.into_raw())) }
+    }
+}
+
+#[abi(frame)]
+pub fn lean_copy_expand_array(a: Owned, expand: bool) -> Owned {
+    a.copy_expand_array(expand)
+}
+
+#[abi(frame)]
+#[inline(never)]
+pub fn lean_copy_expand_array_nonlinear(a: Owned, expand: bool) -> Owned {
+    a.copy_expand_array_nonlinear(expand)
+}
+
+#[abi(frame)]
+pub fn lean_array_push(a: Owned, v: Owned) -> Owned {
+    a.array_push(v)
+}
+
+#[abi(frame)]
+pub fn lean_copy_sarray(a: Owned, cap: usize) -> Owned {
+    a.copy_sarray(cap)
+}
+
+#[abi(frame)]
+#[inline(never)]
+pub fn lean_copy_sarray_nonlinear(a: Owned, cap: usize) -> Owned {
+    a.copy_sarray_nonlinear(cap)
+}
+
+#[abi(frame)]
+pub fn lean_sarray_ensure_capacity(a: Owned, min_cap: usize, exact: bool) -> Owned {
+    a.sarray_ensure_capacity(min_cap, exact)
+}
+
+#[abi(frame)]
+pub fn lean_byte_array_push(a: Owned, b: u8) -> Owned {
+    a.byte_array_push(b)
+}
+
+#[abi(frame)]
+pub fn lean_byte_array_copy_slice(
+    src: Borrowed<'_>,
+    o_src_off: Owned,
+    dest: Owned,
+    o_dest_off: Owned,
+    o_len: Owned,
+    exact: bool,
+) -> Owned {
+    src.byte_array_copy_slice(o_src_off, dest, o_dest_off, o_len, exact)
+}
+
+#[abi(frame)]
+pub fn lean_float_array_push(a: Owned, d: f64) -> Owned {
+    a.float_array_push(d)
+}
+
+#[abi(frame)]
+pub fn lean_name_eq(n1: Borrowed<'_>, n2: Borrowed<'_>) -> u8 {
+    n1.name_eq(n2)
+}
+
+#[abi(frame)]
+pub fn lean_st_mk_ref(a: Owned) -> Owned {
+    a.st_mk_ref()
+}
+
+#[abi(frame)]
+pub fn lean_st_ref_get(r: Borrowed<'_>) -> Owned {
+    r.st_ref_get()
+}
+
+#[abi(frame)]
+pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
+    r.st_ref_take()
+}
+
+#[abi(frame)]
+pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
+    r.st_ref_put(a)
+}
+
+#[abi(frame)]
+pub fn lean_st_ref_swap(r: Borrowed<'_>, a: Owned) -> Owned {
+    r.st_ref_swap(a)
 }
