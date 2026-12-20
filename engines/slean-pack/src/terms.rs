@@ -790,6 +790,13 @@ impl<'a> TermTables<'a> {
         same(SectionKind::MData, &mut m.mdatas.iter().map(|x| x.0))
     }
 
+    /// [`TermTables::thaw_into`] of every table but the expressions (any store: a closure that
+    /// leanchecker reads from several packs decodes the first with its own ids, [`Self::thaw_side`],
+    /// and the others through the ids their rows got here): the ids every row got, by table.
+    pub fn thaw_side_into(&self, b: &mut impl TermsMut) -> Result<TermMap, Error> {
+        self.thaw_kinds(b, false)
+    }
+
     /// [`TermTables::thaw_into`], the expressions too when `exprs`.
     fn thaw_kinds(&self, b: &mut impl TermsMut, exprs: bool) -> Result<TermMap, Error> {
         fn at<T: Copy>(v: &[T], table: SectionKind, id: u32) -> Result<T, Error> {
