@@ -1,7 +1,7 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/EPR/Pass.lean` (Copyright (c) 2026 Lean
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/BVDecide/EPR/Pass.lean` (Copyright (c) 2026 Lean
 //! FRO, LLC, Apache 2.0): the preprocessing pass that detects a many-sorted EPR problem among the
-//! hypotheses (its sorts, elements and predicates from the local context, its ground and
-//! quantified facts) and encodes it into bit vectors.
+//! hypotheses (its sorts, elements, predicates and functions between sorts from the local
+//! context, its ground and quantified facts), makes it stratified, and encodes it into bit vectors.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Value};
@@ -12,8 +12,9 @@ use lean_types::lean::level::{Level, LevelView};
 use lean_types::lean::local_context::LocalDecl;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::bv_decide::epr::basic::{
-    EprBvProblem, EprBvProblemApi, EprProblem, EprProblemApi, PredEncoding, PredInfo, PredInfoApi,
-    QuantifiedFact, QuantifiedFactApi, SortId, SortIdApi, SortInfo, SortInfoApi,
+    EprBvProblem, EprBvProblemApi, EprProblem, EprProblemApi, FunInfo, FunInfoApi, PredEncoding,
+    PredInfo, PredInfoApi, QuantifiedFact, QuantifiedFactApi, SortId, SortIdApi, SortInfo,
+    SortInfoApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::epr::pass::{SortCandidate, SortCandidateApi};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
@@ -27,6 +28,7 @@ use lean_types::monad::{MetaM, PreProcessM, SymM};
 use lean_types::prelude::*;
 use slean_rt::containers::{HashMapExt, HashSetExt};
 
+use super::basic::{msg_list, msg_pair, nat_msg};
 use crate::core::rt::message::{MessageData, ToMessageData};
 use crate::meta::expr_match::safe::app_args_m;
 
@@ -79,6 +81,12 @@ struct DetectState {
     elements: HashMap<ExprPtr, SortId>,
     /// The predicate candidates (by pointer).
     preds: HashMap<ExprPtr, PredInfo>,
+    /// The function candidates (by pointer).
+    funs: HashMap<ExprPtr, FunInfo>,
+    /// The sort elements the facts of the problem mention.
+    used_elements: HashSet<ExprPtr>,
+    /// The functions the facts of the problem mention.
+    used_funs: HashSet<ExprPtr>,
     ground_facts: Vec<Hyp>,
     quantified_facts: Vec<QuantifiedFact>,
     /// The hypotheses outside of the problem.
@@ -93,6 +101,9 @@ impl DetectState {
             next_sort_id: 0,
             elements: HashMap::empty(),
             preds: HashMap::empty(),
+            funs: HashMap::empty(),
+            used_elements: HashSet::empty(),
+            used_funs: HashSet::empty(),
             ground_facts: Vec::new(),
             quantified_facts: Vec::new(),
             remaining_hyps: Vec::new(),
@@ -147,37 +158,61 @@ impl DetectState {
         Ok(())
     }
 
-    /// `DetectM.predType? type`: `α₁ → … → αₙ → Prop/Bool` (non-dependent, `n > 0`) over sorts.
-    fn pred_type_q(&self, ty: &Expr) -> Option<(Vec<SortId>, PredEncoding)> {
+    /// `DetectM.registerFun f argumentSorts resultSort`.
+    fn register_fun(
+        &mut self,
+        s: &mut SymM<'_>,
+        f: Expr,
+        argument_sorts: Vec<SortId>,
+        result_sort: SortId,
+    ) -> Res<()> {
+        let f = crate::sym::sym_m::share(s, f)?;
+        let funs = std::mem::replace(&mut self.funs, HashMap::empty());
+        self.funs = funs.insert(
+            ptr(&f),
+            FunInfo::mk(LArray::from_vec(argument_sorts), result_sort),
+        );
+        Ok(())
+    }
+
+    /// `DetectM.signature? type`: `α₁ → … → αₙ → β` (non-dependent, `n > 0`) over sorts, with `β`
+    /// `Prop`, `Bool` (a predicate) or a sort (a function).
+    fn signature_q(&self, ty: &Expr) -> Option<(Vec<SortId>, Codomain)> {
         let mut acc = Vec::new();
         let mut ty = ty.clone();
         loop {
-            match ty.view() {
+            if let ExprView::ForallE {
+                binder_type, body, ..
+            } = ty.view()
+            {
+                if crate::data::vocab::expr::has_loose_bvars(body) {
+                    return None;
+                }
+                acc.push(self.get_sort_q(binder_type)?);
+                let b = body.clone();
+                ty = b;
+                continue;
+            }
+            if acc.is_empty() {
+                return None;
+            }
+            return match ty.view() {
                 ExprView::Sort { u } if matches!(u.view(), LevelView::Zero) => {
-                    return (!acc.is_empty()).then_some((acc, PredEncoding::Prop));
+                    Some((acc, Codomain::Pred(PredEncoding::Prop)))
                 }
                 ExprView::Const { decl_name, us }
                     if *decl_name == *BOOL.get() && us.iter().next().is_none() =>
                 {
-                    return (!acc.is_empty()).then_some((acc, PredEncoding::Bool));
+                    Some((acc, Codomain::Pred(PredEncoding::Bool)))
                 }
-                ExprView::ForallE {
-                    binder_type, body, ..
-                } => {
-                    if crate::data::vocab::expr::has_loose_bvars(body) {
-                        return None;
-                    }
-                    acc.push(self.get_sort_q(binder_type)?);
-                    let b = body.clone();
-                    ty = b;
-                }
-                _ => return None,
-            }
+                _ => self.get_sort_q(&ty).map(|sort| (acc, Codomain::Sort(sort))),
+            };
         }
     }
 
     /// `DetectM.processLocalDecl decl`: a type (`α : Type u`) becomes a sort candidate, a member
-    /// of one its element, a predicate over them a predicate candidate.
+    /// of one its element, a predicate over them a predicate candidate, a function between them a
+    /// function candidate.
     fn process_local_decl(&mut self, s: &mut SymM<'_>, decl: &LocalDecl) -> Res<()> {
         use crate::data::vocab::local_context as lc;
         if lc::is_implementation_detail(decl) || lc::is_let(decl, false) {
@@ -196,25 +231,39 @@ impl DetectState {
             self.register_element(e, sort);
             return Ok(());
         }
-        if let Some((sorts, encoding)) = self.pred_type_q(&ty) {
+        if let Some((sorts, codomain)) = self.signature_q(&ty) {
             let e = crate::sym::sym_m::share(s, lc::to_expr(decl.clone()))?;
-            return self.register_pred(s, e, sorts, encoding);
+            return match codomain {
+                Codomain::Pred(encoding) => self.register_pred(s, e, sorts, encoding),
+                Codomain::Sort(result_sort) => self.register_fun(s, e, sorts, result_sort),
+            };
         }
         Ok(())
     }
 }
 
+/// `Codomain`: the codomain of a predicate or of a function over sorts.
+enum Codomain {
+    Pred(PredEncoding),
+    Sort(SortId),
+}
+
 /// `ScanM`'s context and state: the sorts of the leading quantifiers, whether the fact mentions a
-/// sort's element or predicate, and the `(term, depth)` pairs already checked.
+/// sort's element, predicate or function, the elements and functions it mentions, and the
+/// `(term, depth)` pairs already checked.
 struct Scan<'d> {
     det: &'d DetectState,
     bound_sorts: Vec<SortId>,
     mentions_sort: bool,
+    used_elements: HashSet<ExprPtr>,
+    used_funs: HashSet<ExprPtr>,
     cache: HashSet<lean_types::Prod<ExprPtr, Nat>>,
 }
 
 impl Scan<'_> {
-    /// `ScanM.checkTerm e depth`: the sort of a bound variable or of a sort element.
+    /// `ScanM.checkTerm e depth`: the sort of a bound variable, of a sort element, or of an
+    /// application of a function between sorts to terms of its argument sorts (when its result
+    /// sort has an element).
     fn check_term(&mut self, e: &Expr, depth: usize) -> Option<SortId> {
         if let ExprView::Bvar { de_bruijn_index } = e.view() {
             let idx = de_bruijn_index.to_u64().map_or(usize::MAX, |i| i as usize);
@@ -225,9 +274,43 @@ impl Scan<'_> {
             let pos = self.bound_sorts.len().saturating_sub(1).saturating_sub(idx);
             return self.bound_sorts.get(pos).cloned();
         }
-        let sort = self.det.elements.get(&ptr(e)).cloned()?;
+        let p = ptr(e);
+        if let Some(sort) = self.det.elements.get(&p).cloned() {
+            self.mentions_sort = true;
+            let used = std::mem::replace(&mut self.used_elements, HashSet::empty());
+            self.used_elements = used.insert(p);
+            return Some(sort);
+        }
+        let f = crate::data::vocab::expr::get_app_fn(e);
+        let args = crate::data::vocab::expr::get_app_args(e.clone());
+        let f_ptr = ptr(&f);
+        let info = self.det.funs.get(&f_ptr).cloned()?;
+        if args.len() != info.argument_sorts().len() {
+            return None;
+        }
+        for (arg, sort) in args.iter().zip(info.argument_sorts().iter()) {
+            let arg_sort = self.check_term(arg, depth)?;
+            if arg_sort.idx() != sort.idx() {
+                return None;
+            }
+        }
+        // The encoding requires an element for every sort.
+        let result_empty = match self.det.sorts.get(info.result_sort()) {
+            Some(c) => c.elements().is_empty(),
+            None => {
+                crate::sym::sym_m::lean_panic(
+                    "PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table",
+                );
+                default_sort_candidate().elements().is_empty()
+            }
+        };
+        if result_empty {
+            return None;
+        }
         self.mentions_sort = true;
-        Some(sort)
+        let used = std::mem::replace(&mut self.used_funs, HashSet::empty());
+        self.used_funs = used.insert(f_ptr);
+        Some(info.result_sort().clone())
     }
 
     /// `ScanM.checkEq α lhs rhs depth`.
@@ -396,8 +479,9 @@ impl Scan<'_> {
 }
 
 /// `checkFact? hyp`: the sorts of the leading quantifiers of an EPR hypothesis (none for a ground
-/// one that mentions a sort), `none` when it is not one.
-fn check_fact_q(s: &mut SymM<'_>, det: &DetectState, hyp: &Hyp) -> Res<Option<Vec<SortId>>> {
+/// one that mentions a sort), `none` when it is not one; the elements and functions an EPR
+/// hypothesis mentions join the problem's.
+fn check_fact_q(s: &mut SymM<'_>, det: &mut DetectState, hyp: &Hyp) -> Res<Option<Vec<SortId>>> {
     // `stripQuantifiers`
     let mut bound_sorts = Vec::new();
     let mut body = hyp.r#type().clone();
@@ -435,13 +519,25 @@ fn check_fact_q(s: &mut SymM<'_>, det: &DetectState, hyp: &Hyp) -> Res<Option<Ve
         det,
         bound_sorts,
         mentions_sort: false,
+        used_elements: HashSet::empty(),
+        used_funs: HashSet::empty(),
         cache: HashSet::empty(),
     };
     let ok = scan.check_prop(s.inner_mut(), &body, 0)?;
     if !ok || (bound_empty && !scan.mentions_sort) {
         return Ok(None);
     }
-    Ok(Some(scan.bound_sorts))
+    let Scan {
+        bound_sorts,
+        used_elements,
+        used_funs,
+        ..
+    } = scan;
+    let elems = std::mem::replace(&mut det.used_elements, HashSet::empty());
+    det.used_elements = used_elements.fold(elems, |acc, e| acc.insert(e.clone()));
+    let funs = std::mem::replace(&mut det.used_funs, HashSet::empty());
+    det.used_funs = used_funs.fold(funs, |acc, f| acc.insert(f.clone()));
+    Ok(Some(bound_sorts))
 }
 
 /// `detectEprProblem hyps`: the sort, element and predicate candidates from the local context,
@@ -490,13 +586,34 @@ pub fn detect_epr_problem(s: &mut SymM<'_>, hyps: &[Hyp]) -> Res<(EprProblem, Ve
         }
     }
     for hyp in hyps {
-        match check_fact_q(s, &det, hyp)? {
+        match check_fact_q(s, &mut det, hyp)? {
             None => det.remaining_hyps.push(hyp.clone()),
             Some(bound) if bound.is_empty() => det.ground_facts.push(hyp.clone()),
             Some(bound) => det
                 .quantified_facts
                 .push(QuantifiedFact::mk(hyp.clone(), LArray::from_vec(bound))),
         }
+    }
+    // `pruneUnusedElements`: the elements no fact mentions dropped, keeping the first one of a
+    // sort when none is used.
+    let sorts: Vec<(SortId, SortCandidate)> = det.sorts.fold(Vec::new(), |mut v, k, x| {
+        v.push((k.clone(), x.clone()));
+        v
+    });
+    for (sort, info) in sorts {
+        let used: Vec<Expr> = info
+            .elements()
+            .iter()
+            .filter(|e| det.used_elements.contains(&ptr(e)))
+            .cloned()
+            .collect();
+        let elements = if used.is_empty() {
+            info.elements().iter().take(1).cloned().collect()
+        } else {
+            used
+        };
+        let all = std::mem::replace(&mut det.sorts, HashMap::empty());
+        det.sorts = all.insert(sort, info.with_elements(LArray::from_vec(elements)));
     }
     // `assemble`
     let mut sort_info: HashMap<SortId, SortInfo> = HashMap::empty();
@@ -535,41 +652,28 @@ pub fn detect_epr_problem(s: &mut SymM<'_>, hyps: &[Hyp]) -> Res<(EprProblem, Ve
             pred_info = pred_info.insert(pred.expr().clone(), info);
         }
     }
+    let funs: Vec<(ExprPtr, FunInfo)> = det.funs.fold(Vec::new(), |mut v, k, x| {
+        v.push((k.clone(), x.clone()));
+        v
+    });
+    let mut fun_info: HashMap<Expr, FunInfo> = HashMap::empty();
+    for (f, info) in funs {
+        if det.used_funs.contains(&f) {
+            fun_info = fun_info.insert(f.expr().clone(), info);
+        }
+    }
     let problem = EprProblem::mk(
         sort_info,
         sort_map,
         pred_info,
-        HashMap::empty(),
+        fun_info,
         LArray::from_vec(det.ground_facts),
         LArray::from_vec(det.quantified_facts),
     );
     Ok((problem, det.remaining_hyps))
 }
 
-/// A message's `(a, b)` (`ToMessageData (α × β)`: `.paren (a ++ "," ++ Format.line ++ b)`).
-fn msg_pair(a: MessageData, b: MessageData) -> MessageData {
-    use crate::data::vocab::message as vm;
-    vm::message_paren(MessageData::compose(
-        MessageData::compose(
-            MessageData::compose(a, crate::core::rt::message::of_str(",")),
-            crate::core::rt::message::of_format(
-                lean_types::init::data::format::basic::Format::line(),
-            ),
-        ),
-        b,
-    ))
-}
-
-/// A message's list `[a, b, …]` (`ToMessageData (Array α)`, through the list).
-fn msg_list(items: Vec<MessageData>) -> MessageData {
-    crate::core::rt::message::of_list(lean_types::List::from_vec(items))
-}
-
-fn nat_msg(n: &Nat) -> MessageData {
-    crate::core::rt::message::of_text(&n.to_string())
-}
-
-/// `traceProblem problem`: the detected problem's sorts, predicates and facts.
+/// `traceProblem problem`: the detected problem's sorts, predicates, functions and facts.
 fn trace_problem(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<()> {
     crate::core::rt::trace::with_trace_node(
         m,
@@ -629,6 +733,22 @@ fn trace_problem(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<()> {
                 let msg = crate::m!("predicate ", pred.clone(), " over ", msg_list(args));
                 crate::core::rt::trace::trace(m, META_TACTIC_BV_EPR.get(), move || msg)?;
             }
+            let mut funs: Vec<(Expr, FunInfo)> = super::basic::entries(problem.fun_info());
+            crate::sym::bv_decide::normalize::rewrite::qsort(&mut funs, &|a, b| {
+                slean_leanobj::expr_lt::lt(&a.0, &b.0)
+            });
+            for (f, info) in &funs {
+                let sort = |s: &SortId| super::basic::sort_msg(problem.sort_info(), s);
+                let msg = crate::m!(
+                    "function ",
+                    f.clone(),
+                    " over ",
+                    msg_list(info.argument_sorts().iter().map(sort).collect()),
+                    " to ",
+                    sort(info.result_sort())
+                );
+                crate::core::rt::trace::trace(m, META_TACTIC_BV_EPR.get(), move || msg)?;
+            }
             for fact in problem.ground_facts().iter() {
                 let t = fact.r#type().clone();
                 crate::core::rt::trace::trace(m, META_TACTIC_BV_EPR.get(), move || {
@@ -653,13 +773,16 @@ fn trace_problem(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<()> {
     )
 }
 
-/// `detectAndEncode g hyps symBreak`: in `g`'s context, the EPR problem among `hyps` (none
-/// without facts), its sorts inferred, and its `BitVec` encoding; with the hypotheses left out.
+/// `detectAndEncode g hyps symBreak repairStratification`: in `g`'s context, the EPR problem
+/// among `hyps` (none without facts), its sorts inferred, made stratified (or an error when it is
+/// not and no repair is asked for; after sort inference, which can split a cycle), and its
+/// `BitVec` encoding; with the hypotheses left out and the facts the repair dropped.
 fn detect_and_encode(
     s: &mut SymM<'_>,
     g: &MVarId,
     hyps: &[Hyp],
     sym_break: EprSymBreak,
+    repair_stratification: bool,
 ) -> Res<Option<(Vec<Hyp>, EprBvProblem)>> {
     use lean_types::lean::meta::basic::ContextApi;
     use lean_types::lean::metavar_context::MetavarDeclApi;
@@ -676,7 +799,20 @@ fn detect_and_encode(
             }
             let problem = super::sort_inference::infer_sorts(s.inner_mut(), &problem)?;
             trace_problem(s.inner_mut(), &problem)?;
+            let (problem, dropped) = if repair_stratification {
+                super::stratification::stratify_problem(s.inner_mut(), problem)?
+            } else {
+                if let Some(e) = super::stratification::check_stratified_msg(&problem) {
+                    return crate::meta::imports::throw_error_meta(s.inner_mut(), e);
+                }
+                (problem, Vec::new())
+            };
+            if problem.ground_facts().is_empty() && problem.quantified_facts().is_empty() {
+                return Ok(None);
+            }
             let bv_problem = super::bit_vec::epr2_bit_vec(s, &problem, g, sym_break)?;
+            let mut remaining = remaining;
+            remaining.extend(dropped);
             Ok(Some((remaining, bv_problem)))
         },
     )
@@ -689,12 +825,14 @@ pub fn epr_detect_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContextApi;
     let g = m.with_state(|s| crate::sym::bv_decide::normalize::basic::target_mvar_id(s.target()));
     let sym_break = m.ctx().config().epr_sym_break();
+    let repair_stratification = m.ctx().config().epr_repair_stratification();
     let hyps: Vec<Hyp> = m.with_state(|s| s.hypotheses().iter().cloned().collect());
     let r = detect_and_encode(
         crate::sym::bv_decide::normalize::basic::sym(m),
         &g,
         &hyps,
         sym_break,
+        repair_stratification,
     )?;
     let Some((remaining, bv_problem)) = r else {
         return Ok(false);

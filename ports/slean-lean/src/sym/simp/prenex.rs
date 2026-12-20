@@ -1,6 +1,6 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/Prenex.lean` (Copyright (c) 2026 Lean FRO, LLC,
-//! Apache 2.0, new in 4.37): the simprocs of prenexing on NNF formulas: `minscope` pushes
-//! quantifiers in, `pullExists` and `pullForall` pull them out.
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Sym/Simp/Prenex.lean` (Copyright (c) 2026 Lean FRO,
+//! LLC, Apache 2.0): the simprocs of prenexing on NNF formulas: `minscope` pushes quantifiers in
+//! (a vacuous one over a nonempty type dropped), `pullExists` and `pullForall` pull them out.
 
 use lean_obj::Nat;
 use lean_types::init::prelude::{Name, NameApi};
@@ -171,10 +171,23 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     };
     let (nm, alpha, bd) = (binder_name.clone(), binder_type.clone(), body.clone());
     let info = BinderInfo::from_repr(binder_info as u8);
-    if !has_loose_bvars(&bd) {
-        return Ok(rfl());
-    }
     let lvl = level(d, &alpha)?;
+    if !has_loose_bvars(&bd) {
+        // `∀ _ : α, b` is `b` over a nonempty `α` (a proposition `α` makes an implication).
+        if meta_is_prop(d, &alpha)? {
+            return Ok(rfl());
+        }
+        let Some(inst) = synth_nonempty_q(d, &alpha)? else {
+            return Ok(rfl());
+        };
+        let proof = mk_app3(
+            cnst("propext", vec![]),
+            e.clone(),
+            bd.clone(),
+            mk_app3(cnst("forall_const", vec![lvl]), bd.clone(), alpha, inst),
+        );
+        return Ok(step(bd, proof));
+    }
     let lam = |x: &Expr| Expr::lam(nm.clone(), alpha.clone(), x.clone(), info);
     if let Some(a) = args(d, &bd, "And", 2) {
         let (p, r) = (a[0].clone(), a[1].clone());
@@ -252,21 +265,21 @@ fn beta0(d: &mut SimpM<'_>, e: &Expr) -> Res<Expr> {
     crate::sym::instantiate_s::beta_s(sym(d), e, &lean_obj::LArray::from_vec(vec![bv]))
 }
 
-/// `pullExists.matchExists? e`.
-fn match_exists_q(d: &mut SimpM<'_>, e: &Expr) -> Option<(Expr, Expr)> {
-    args(d, e, "Exists", 2).map(|a| (a[0].clone(), a[1].clone()))
+/// `pullExists.matchExists? e`: the type, the predicate and the predicate's binder name
+/// (anonymous unless it is a `fun`).
+fn match_exists_q(d: &mut SimpM<'_>, e: &Expr) -> Option<(Expr, Expr, Name)> {
+    args(d, e, "Exists", 2).map(|a| {
+        let name = match a[1].view() {
+            ExprView::Lam { binder_name, .. } => binder_name.clone(),
+            _ => Name::anonymous(),
+        };
+        (a[0].clone(), a[1].clone(), name)
+    })
 }
 
-/// `∃ x : α, body` with an anonymous default binder.
-fn exists_anon(d: &mut SimpM<'_>, alpha: &Expr, body: Expr) -> Res<Expr> {
-    let lvl = level(d, alpha)?;
-    let l = b::mk_lambda_s(
-        sym(d),
-        Name::anonymous(),
-        BinderInfo::Default,
-        alpha.clone(),
-        body,
-    )?;
+/// `∃ name : α, body` with a default binder.
+fn exists_named(d: &mut SimpM<'_>, lvl: Level, alpha: &Expr, name: Name, body: Expr) -> Res<Expr> {
+    let l = b::mk_lambda_s(sym(d), name, BinderInfo::Default, alpha.clone(), body)?;
     mk_exists_s(sym(d), lvl, alpha.clone(), l)
 }
 
@@ -274,21 +287,21 @@ fn exists_anon(d: &mut SimpM<'_>, alpha: &Expr, body: Expr) -> Res<Expr> {
 pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     if let Some(a) = args(d, e, "And", 2) {
         let (q, r) = (a[0].clone(), a[1].clone());
-        if let Some((alpha, bq)) = match_exists_q(d, &q) {
+        if let Some((alpha, bq, name)) = match_exists_q(d, &q) {
             let lvl = level(d, &alpha)?;
             let b0 = beta0(d, &bq)?;
             let body = mk_and_s(sym(d), b0, r.clone())?;
-            let expr = exists_anon(d, &alpha, body)?;
+            let expr = exists_named(d, lvl.clone(), &alpha, name, body)?;
             return Ok(step(
                 expr,
                 mk_app3(cnst("Lean.Sym.exists_and_eq", vec![lvl]), alpha, bq, r),
             ));
         }
-        if let Some((alpha, br)) = match_exists_q(d, &r) {
+        if let Some((alpha, br, name)) = match_exists_q(d, &r) {
             let lvl = level(d, &alpha)?;
             let b0 = beta0(d, &br)?;
             let body = mk_and_s(sym(d), q.clone(), b0)?;
-            let expr = exists_anon(d, &alpha, body)?;
+            let expr = exists_named(d, lvl.clone(), &alpha, name, body)?;
             return Ok(step(
                 expr,
                 mk_app3(cnst("Lean.Sym.and_exists_eq", vec![lvl]), alpha, q, br),
@@ -298,14 +311,14 @@ pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     }
     if let Some(a) = args(d, e, "Or", 2) {
         let (q, r) = (a[0].clone(), a[1].clone());
-        let try_left = |d: &mut SimpM<'_>, qa: &Expr, qb: &Expr| -> Res<SResult> {
+        let try_left = |d: &mut SimpM<'_>, qa: &Expr, qb: &Expr, qn: Name| -> Res<SResult> {
             let Some(ne) = synth_nonempty_q(d, qa)? else {
                 return Ok(rfl());
             };
             let lvl = level(d, qa)?;
             let b0 = beta0(d, qb)?;
             let body = mk_or_s(sym(d), b0, r.clone())?;
-            let expr = exists_anon(d, qa, body)?;
+            let expr = exists_named(d, lvl.clone(), qa, qn, body)?;
             Ok(step(
                 expr,
                 mk_app4(
@@ -317,14 +330,14 @@ pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 ),
             ))
         };
-        let try_right = |d: &mut SimpM<'_>, ra: &Expr, rb: &Expr| -> Res<SResult> {
+        let try_right = |d: &mut SimpM<'_>, ra: &Expr, rb: &Expr, rn: Name| -> Res<SResult> {
             let Some(ne) = synth_nonempty_q(d, ra)? else {
                 return Ok(rfl());
             };
             let lvl = level(d, ra)?;
             let b0 = beta0(d, rb)?;
             let body = mk_or_s(sym(d), q.clone(), b0)?;
-            let expr = exists_anon(d, ra, body)?;
+            let expr = exists_named(d, lvl.clone(), ra, rn, body)?;
             Ok(step(
                 expr,
                 mk_app4(
@@ -337,26 +350,26 @@ pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             ))
         };
         return match (match_exists_q(d, &q), match_exists_q(d, &r)) {
-            (Some((qa, qb)), Some((ra, rb))) => {
+            (Some((qa, qb, qn)), Some((ra, rb, rn))) => {
                 if !slean_leanobj::expr_eq::expr_eqv(&qa, &ra) {
-                    let left = try_left(d, &qa, &qb)?;
+                    let left = try_left(d, &qa, &qb, qn)?;
                     if matches!(left.view(), ResultView::Step { .. }) {
                         return Ok(left);
                     }
-                    return try_right(d, &ra, &rb);
+                    return try_right(d, &ra, &rb, rn);
                 }
                 let lvl = level(d, &qa)?;
                 let lq = beta0(d, &qb)?;
                 let lr = beta0(d, &rb)?;
                 let body = mk_or_s(sym(d), lq, lr)?;
-                let expr = exists_anon(d, &qa, body)?;
+                let expr = exists_named(d, lvl.clone(), &qa, qn, body)?;
                 Ok(step(
                     expr,
                     mk_app3(cnst("Lean.Sym.exists_or_exists_eq", vec![lvl]), qa, qb, rb),
                 ))
             }
-            (Some((qa, qb)), None) => try_left(d, &qa, &qb),
-            (None, Some((ra, rb))) => try_right(d, &ra, &rb),
+            (Some((qa, qb, qn)), None) => try_left(d, &qa, &qb, qn),
+            (None, Some((ra, rb, rn))) => try_right(d, &ra, &rb, rn),
             (None, None) => Ok(rfl()),
         };
     }

@@ -60,7 +60,7 @@ pub mod lean_consts {
     use lean_types::lean::meta::tactic::bv_decide::epr::basic::{
         BvPredInfo, BvQuantifiedFact, BvSortInfo, BvUniverse, EncodedTerm, EprBvProblem,
         EprProblem, IntroducedElement, IntroducedElements, IntroductionTemplate, PredInfo,
-        QuantifiedFact, Segment, SegmentDescr, SortInfo,
+        QuantifiedFact, SortInfo,
     };
     use lean_types::lean::meta::tactic::bv_decide::epr::inst_sets::{InstClass, InstSets};
     use lean_types::lean::meta::tactic::bv_decide::epr::pass::SortCandidate;

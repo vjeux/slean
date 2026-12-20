@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/EPR/SortInference.lean` (Copyright (c)
+//! Port of Lean v4.38.0-rc2's `src/Lean/Meta/Tactic/BVDecide/EPR/SortInference.lean` (Copyright (c)
 //! 2026 Lean FRO, LLC, Apache 2.0): paradox style sort inference for EPR problems. A union-find
 //! over the problem's terms finds the subsorts; a monotonicity analysis (positive equalities on
 //! quantified variables) decides which sorts may be split into them.
@@ -7,8 +7,8 @@ use lean_obj::{LArray, Nat};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::bv_decide::epr::basic::{
-    EprProblem, EprProblemApi, PredInfo, PredInfoApi, QuantifiedFact, QuantifiedFactApi, SortId,
-    SortIdApi, SortInfo, SortInfoApi,
+    EprProblem, EprProblemApi, FunInfo, FunInfoApi, PredInfo, PredInfoApi, QuantifiedFact,
+    QuantifiedFactApi, SortId, SortIdApi, SortInfo, SortInfoApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypApi;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
@@ -31,6 +31,8 @@ struct InferContext {
     elem_map: HashMap<Expr, Nat>,
     /// Each predicate's argument classes.
     pred_map: HashMap<Expr, LArray<Nat>>,
+    /// Each function's argument classes and the class of its result.
+    fun_map: HashMap<Expr, lean_types::Prod<LArray<Nat>, Nat>>,
 }
 
 /// `InferState`.
@@ -121,20 +123,43 @@ fn get_bang<K: slean_rt::containers::Key, V: lean_obj::Value + Clone>(
     }
 }
 
-/// `getSortClass e`: the class of a sort element or of a quantified variable in scope.
-fn get_sort_class(m: &mut MetaM<'_>, ctx: &InferContext, st: &InferState, e: &Expr) -> Res<usize> {
+/// `analyzeTerm e`: the class of a sort element or of a quantified variable in scope; for an
+/// application of a function between sorts, its arguments' classes unified with the function's
+/// argument classes, and the class of its result.
+fn analyze_term(
+    m: &mut MetaM<'_>,
+    ctx: &InferContext,
+    st: &mut InferState,
+    e: &Expr,
+) -> Res<usize> {
     if let Some(eqc) = ctx.elem_map.get(e) {
         return Ok(idx(eqc));
     }
     if let Some(eqc) = st.quant_map.get(e) {
         return Ok(idx(eqc));
     }
+    let f = crate::data::vocab::expr::get_app_fn(e);
+    if let Some(classes) = ctx.fun_map.get(&f).cloned() {
+        let (param_eqcs, res_eqc) = (classes.fst(), classes.snd());
+        let args = crate::data::vocab::expr::get_app_args(e.clone());
+        if args.len() != param_eqcs.len() {
+            crate::sym::sym_m::lean_panic(
+                "PANIC at _private.Lean.Meta.Tactic.BVDecide.EPR.SortInference.0.Lean.Meta.Tactic.BVDecide.EPR.analyzeTerm Lean.Meta.Tactic.BVDecide.EPR.SortInference:108:4: assertion violation: args.size == paramEqcs.size\n    ",
+            );
+            return panic_default();
+        }
+        let mut arg_eqcs = Vec::with_capacity(args.len());
+        for arg in args.iter() {
+            arg_eqcs.push(analyze_term(m, ctx, st, arg)?);
+        }
+        for (arg_eqc, param_eqc) in arg_eqcs.into_iter().zip(param_eqcs.iter()) {
+            st.unify(arg_eqc, idx(param_eqc));
+        }
+        return Ok(idx(res_eqc));
+    }
     crate::meta::imports::throw_error_meta(
         m,
-        crate::m!(
-            "Term is neither an EPR element nor a quantified variable: ",
-            e.clone()
-        ),
+        crate::m!("Invalid EPR term during sort inference: ", e.clone()),
     )
 }
 
@@ -155,8 +180,8 @@ fn analyze_fact(m: &mut MetaM<'_>, ctx: &InferContext, st: &mut InferState, e: &
     super::polarity_visitor::visit_prop(m, e, |m, e, pol| {
         if let Some(a) = crate::meta::expr_match::safe::app_args_m(m, e, EQ.get(), 3) {
             let (lhs, rhs) = (&a[1], &a[2]);
-            let lhs_class = get_sort_class(m, ctx, st, lhs)?;
-            let rhs_class = get_sort_class(m, ctx, st, rhs)?;
+            let lhs_class = analyze_term(m, ctx, st, lhs)?;
+            let rhs_class = analyze_term(m, ctx, st, rhs)?;
             st.unify(lhs_class, rhs_class);
             if pol && (st.quant_map.contains(lhs) || st.quant_map.contains(rhs)) {
                 st.mark_non_monotone(lhs_class);
@@ -169,12 +194,12 @@ fn analyze_fact(m: &mut MetaM<'_>, ctx: &InferContext, st: &mut InferState, e: &
         if let Some(pred_arg_classes) = ctx.pred_map.get(&pred).cloned() {
             if args.len() != pred_arg_classes.len() {
                 crate::sym::sym_m::lean_panic(
-                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.EPR.SortInference.0.Lean.Meta.Tactic.BVDecide.EPR.analyzeFact Lean.Meta.Tactic.BVDecide.EPR.SortInference:116:10: assertion violation: args.size == predArgClasses.size\n          ",
+                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.EPR.SortInference.0.Lean.Meta.Tactic.BVDecide.EPR.analyzeFact Lean.Meta.Tactic.BVDecide.EPR.SortInference:127:10: assertion violation: args.size == predArgClasses.size\n          ",
                 );
                 return panic_default();
             }
             for (arg, arg_class) in args.iter().zip(pred_arg_classes.iter()) {
-                let c = get_sort_class(m, ctx, st, arg)?;
+                let c = analyze_term(m, ctx, st, arg)?;
                 st.unify(c, idx(arg_class));
             }
         }
@@ -219,10 +244,12 @@ fn analyze_quantified_fact(
     )
 }
 
-/// `SortPartition`: the new sorts, and the relabeling of the old sorts that were not split.
+/// `SortPartition`: the new sorts, and each old sort's new sort that holds its default element
+/// (`relabelDefault`, kept for every old sort: the new sorts are named by class ids, which old
+/// sort ids could collide with).
 struct SortPartition {
     sort_info: HashMap<SortId, SortInfo>,
-    relabeling: HashMap<SortId, SortId>,
+    relabel_default: HashMap<SortId, SortId>,
 }
 
 /// `partitionSorts`: each non-monotone sort kept whole (under its default element's root), each
@@ -230,7 +257,7 @@ struct SortPartition {
 fn partition_sorts(problem: &EprProblem, ctx: &InferContext, st: &mut InferState) -> SortPartition {
     let mut partition = SortPartition {
         sort_info: HashMap::empty(),
-        relabeling: HashMap::empty(),
+        relabel_default: HashMap::empty(),
     };
     let sorts: Vec<(SortId, SortInfo)> = problem.sort_info().fold(Vec::new(), |mut v, k, x| {
         v.push((k.clone(), x.clone()));
@@ -240,8 +267,8 @@ fn partition_sorts(problem: &EprProblem, ctx: &InferContext, st: &mut InferState
         let default = super::basic::sort_info_default(&info);
         let eqc = get_bang(&ctx.elem_map, &default, || Nat::small(0));
         let fallback = SortId::mk(nat(st.get_root(idx(&eqc))));
-        partition.relabeling = partition
-            .relabeling
+        partition.relabel_default = partition
+            .relabel_default
             .insert(sort_id.clone(), fallback.clone());
         if st.non_monotone.contains(&sort_id) {
             partition.sort_info = partition.sort_info.insert(fallback, info);
@@ -265,15 +292,18 @@ fn partition_sorts(problem: &EprProblem, ctx: &InferContext, st: &mut InferState
     partition
 }
 
-/// `SortPartition.getSort partition eqc`: the class's root when it is a new sort, else the
-/// relabeled original sort.
+/// `SortPartition.getSort partition eqc`: the class's root when it is a new sort, else the new
+/// sort of its original sort's default element (a class of a non-monotone sort, which stays
+/// whole, or of an otherwise empty sort).
 fn get_sort(partition: &SortPartition, st: &mut InferState, eqc: usize) -> SortId {
     let root = SortId::mk(nat(st.get_root(eqc)));
     if partition.sort_info.contains(&root) {
         return root;
     }
     let orig = class_sort(&st.class_sorts, eqc);
-    get_bang(&partition.relabeling, &orig, || SortId::mk(Nat::small(0)))
+    get_bang(&partition.relabel_default, &orig, || {
+        SortId::mk(Nat::small(0))
+    })
 }
 
 /// `analyzeProblem`: the facts analyzed, the sorts partitioned, and the problem relabeled.
@@ -315,6 +345,27 @@ fn analyze_problem(
             info.with_argument_sorts(LArray::from_vec(argument_sorts)),
         );
     }
+    let funs: Vec<(Expr, FunInfo)> = problem.fun_info().fold(Vec::new(), |mut v, k, x| {
+        v.push((k.clone(), x.clone()));
+        v
+    });
+    let mut fun_info: HashMap<Expr, FunInfo> = HashMap::empty();
+    for (func, info) in funs {
+        let classes = get_bang(&ctx.fun_map, &func, || {
+            lean_types::Prod::new(LArray::new(), Nat::small(0))
+        });
+        let argument_sorts: Vec<SortId> = classes
+            .fst()
+            .iter()
+            .map(|c| get_sort(&partition, st, idx(c)))
+            .collect();
+        let result_sort = get_sort(&partition, st, idx(classes.snd()));
+        fun_info = fun_info.insert(
+            func,
+            info.with_argument_sorts(LArray::from_vec(argument_sorts))
+                .with_result_sort(result_sort),
+        );
+    }
     let mut facts = Vec::with_capacity(problem.quantified_facts().len());
     for (quant_idx, fact) in problem.quantified_facts().iter().enumerate() {
         let mut bound_sorts = Vec::with_capacity(fact.bound_sorts().len());
@@ -330,7 +381,8 @@ fn analyze_problem(
         .with_sort_info(partition.sort_info)
         .with_sort_map(sort_map)
         .with_pred_info(pred_info)
-        .with_quantified_facts(LArray::from_vec(facts)))
+        .with_quantified_facts(LArray::from_vec(facts))
+        .with_fun_info(fun_info))
 }
 
 /// `EprProblem.inferSorts eprProblem`: the problem's sorts refined by sort inference.
@@ -360,7 +412,28 @@ pub fn infer_sorts(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<EprProblem> {
             .collect();
         pred_map = pred_map.insert(pred, LArray::from_vec(classes));
     }
-    let ctx = InferContext { elem_map, pred_map };
+    let funs: Vec<(Expr, FunInfo)> = problem.fun_info().fold(Vec::new(), |mut v, k, x| {
+        v.push((k.clone(), x.clone()));
+        v
+    });
+    let mut fun_map: HashMap<Expr, lean_types::Prod<LArray<Nat>, Nat>> = HashMap::empty();
+    for (func, info) in funs {
+        let classes: Vec<Nat> = info
+            .argument_sorts()
+            .iter()
+            .map(|s| nat(st.fresh_class(s)))
+            .collect();
+        let result = nat(st.fresh_class(info.result_sort()));
+        fun_map = fun_map.insert(
+            func,
+            lean_types::Prod::new(LArray::from_vec(classes), result),
+        );
+    }
+    let ctx = InferContext {
+        elem_map,
+        pred_map,
+        fun_map,
+    };
     analyze_problem(m, problem, &ctx, &mut st)
 }
 
