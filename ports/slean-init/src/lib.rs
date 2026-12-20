@@ -251,6 +251,9 @@ lean_obj::lean_ports! {
     derived ::lean_types::init::r#try::{"Lean.Try.Config"} in "Init.Try";
     derived ::lean_types::init::system::file_path::{"System.FilePath"} in "Init.System.FilePath";
     derived ::lean_types::init::system::io::{"IO.FS.DirEntry", "IO.FS.FileType", "IO.FS.Metadata", "IO.FS.SystemTime", "IO.TaskState"} in "Init.System.IO";
+    derived ::lean_types::lean_std::http::data::method::{"Std.Http.Method"} in "Std.Http.Data.Method";
+    derived ::lean_types::lean_std::http::protocol::h1::input::{"Std.Http.Protocol.H1.LineKind", "Std.Http.Protocol.H1.LineScan", "Std.Http.Protocol.H1.LineScan.Phase"} in "Std.Http.Protocol.H1.Input";
+    derived ::lean_types::lean_std::http::protocol::h1::writer::{"Std.Http.Protocol.H1.Writer.State", "Std.Http.Protocol.H1.Writer.BodyState", "Std.Http.Protocol.H1.Writer.Framing"} in "Std.Http.Protocol.H1.Writer";
     derived ::lean_types::lean_std::internal::parsec::basic::{"Std.Internal.Parsec.Error"} in "Std.Internal.Parsec.Basic";
     derived ::lean_types::lean_std::internal::uv::system::{"Std.Internal.UV.System.CPUInfo", "Std.Internal.UV.System.CPUTimes", "Std.Internal.UV.System.GroupInfo", "Std.Internal.UV.System.PasswdInfo", "Std.Internal.UV.System.RUsage", "Std.Internal.UV.System.UnameInfo"} in "Std.Internal.UV.System";
     derived ::lean_types::lean_std::internal::sat::aig::basic::{"Std.Internal.Sat.AIG.Decl", "Std.Internal.Sat.AIG.Fanin"} in "Std.Internal.Sat.AIG.Basic";

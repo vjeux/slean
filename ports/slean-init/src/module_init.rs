@@ -2745,6 +2745,7 @@ lean_obj::lean_module_init! {
             "Std.Http.Protocol.H1.Reader",
             "Std.Http.Protocol.H1.Writer",
             "Std.Http.Protocol.H1.Redirect",
+            "Std.Http.Protocol.H1.Rules",
             "Std.Http.Protocol.H1.Encode",
             "Std.Http.Server.Handler",
             "Std.Http.Test.Helpers",
@@ -2809,6 +2810,7 @@ lean_obj::lean_module_init! {
             "Std.Http.Protocol.H1.Reader",
             "Std.Http.Protocol.H1.Writer",
             "Std.Http.Protocol.H1.Redirect",
+            "Std.Http.Protocol.H1.Rules",
             "Std.Http.Protocol.H1.Encode",
             "Std.Http.Server.Handler",
             "Std.Http.Test.Helpers",
@@ -3191,6 +3193,170 @@ lean_obj::lean_module_init! {
         meta_steps [
             exported l_List_Cursor_current___auto__1,
             exported l_List_Cursor_tail___auto__1,
+        ];
+    }
+    "Std.Http.Data.Method" {
+        imports [
+            "Init.Data.ToString.Basic",
+            "Init.Meta",
+            "Init.Data.ToString.Name",
+            "Init.Data.Char.Ordinal",
+            "Init.Data.Char.Package",
+            "Init.Data.String.Modify",
+            "Std.Http.Data.Version",
+        ];
+        runtime [
+            "Init.Data.ToString.Basic",
+            "Init.Data.ToString.Name",
+            "Init.Data.Char.Ordinal",
+            "Init.Data.Char.Package",
+            "Init.Data.String.Modify",
+            "Std.Http.Data.Version",
+        ];
+        steps [
+            exported l_Std_Http_instInhabitedMethod_default,
+            exported l_Std_Http_instInhabitedMethod,
+        ];
+    }
+    "Std.Http.Protocol.H1.Encode" {
+        imports [
+            "Init.Data.Array.Basic",
+            "Init.Data.Array.QSort.Basic",
+            "Init.Data.Array.InsertionSort",
+            "Init.Data.Array.BasicAux",
+            "Init.Data.Array.Lex.Basic",
+            "Init.Data.Ord.Array",
+            "Init.Data.Nat.Compare",
+            "Init.Data.Array.Range",
+            "Init.Data.Int.Pow",
+            "Init.Data.Array.Sort.Basic",
+            "Init.Data.List.Sort.Basic",
+            "Init.Data.Order.PackageFactories",
+            "Std.Http.Data.Method",
+            "Std.Http.Data.Request",
+            "Std.Http.Data.Response",
+            "Std.Http.Data.Chunk",
+            "Init.System.Promise",
+            "Std.Async.ContextAsync",
+            "Std.Async.TCP",
+            "Std.Async.Process",
+            "Std.Async.System",
+            "Std.Sync.Channel",
+            "Std.Sync.RecursiveMutex",
+            "Std.Sync.SharedMutex",
+            "Std.Sync.Broadcast",
+            "Std.Http.Data.Body.Empty",
+            "Std.Http.Protocol.H1.Rules",
+        ];
+        steps [
+            exported l_Std_Http_Protocol_H1_Encode_okStatusLine,
+            exported l_Std_Http_Protocol_H1_Encode_contentLengthPrefix,
+        ];
+    }
+    "Std.Http.Protocol.H1.Input" {
+        imports [
+            "Std.Internal.Parsec.ByteArray",
+            "Std.Http.Data.Method",
+            "Std.Http.Data.Request",
+            "Std.Http.Data.Response",
+            "Std.Http.Data.Chunk",
+            "Init.System.Promise",
+            "Std.Async.ContextAsync",
+            "Std.Async.TCP",
+            "Std.Async.Process",
+            "Std.Async.System",
+            "Std.Sync.Channel",
+            "Std.Sync.RecursiveMutex",
+            "Std.Sync.SharedMutex",
+            "Std.Sync.Broadcast",
+            "Std.Http.Data.Body.Empty",
+            "Std.Http.Protocol.H1.Parser",
+        ];
+        steps [
+            exported l_Std_Http_Protocol_H1_instInhabitedLineKind_default,
+            exported l_Std_Http_Protocol_H1_instInhabitedLineKind,
+            exported l_Std_Http_Protocol_H1_LineScan_instInhabitedPhase_default,
+            exported l_Std_Http_Protocol_H1_LineScan_instInhabitedPhase,
+        ];
+    }
+    "Std.Http.Protocol.H1.Parser" {
+        imports [
+            "Std.Internal.Parsec",
+            "Std.Http.Data.Method",
+            "Std.Http.Data.Request",
+            "Std.Http.Data.Response",
+            "Std.Http.Data.Chunk",
+            "Init.System.Promise",
+            "Std.Async.ContextAsync",
+            "Std.Async.TCP",
+            "Std.Async.Process",
+            "Std.Async.System",
+            "Std.Sync.Channel",
+            "Std.Sync.RecursiveMutex",
+            "Std.Sync.SharedMutex",
+            "Std.Sync.Broadcast",
+            "Std.Http.Data.Body.Empty",
+        ];
+        steps [
+            exported l_Std_Http_Protocol_H1_maxChunkSizeDigits,
+            exported l_Std_Http_Protocol_H1_maxMethodLength,
+            exported l___private_Std_Http_Protocol_H1_Parser_0__Std_Http_Protocol_H1_methodsByLength,
+        ];
+    }
+    "Std.Http.Protocol.H1.Rules" {
+        imports [
+            "Init.Data.Array.Basic",
+            "Init.Data.Array.QSort.Basic",
+            "Init.Data.Array.InsertionSort",
+            "Init.Data.Array.BasicAux",
+            "Init.Data.Array.Lex.Basic",
+            "Init.Data.Ord.Array",
+            "Init.Data.Nat.Compare",
+            "Init.Data.Array.Range",
+            "Init.Data.Int.Pow",
+            "Init.Data.Array.Sort.Basic",
+            "Init.Data.List.Sort.Basic",
+            "Init.Data.Order.PackageFactories",
+            "Std.Internal.Parsec",
+            "Std.Http.Data.Method",
+            "Std.Http.Data.Request",
+            "Std.Http.Data.Response",
+            "Std.Http.Data.Chunk",
+            "Init.System.Promise",
+            "Std.Async.ContextAsync",
+            "Std.Async.TCP",
+            "Std.Async.Process",
+            "Std.Async.System",
+            "Std.Sync.Channel",
+            "Std.Sync.RecursiveMutex",
+            "Std.Sync.SharedMutex",
+            "Std.Sync.Broadcast",
+            "Std.Http.Data.Body.Empty",
+            "Std.Http.Protocol.H1.Parser",
+        ];
+    }
+    "Std.Http.Protocol.H1.Writer" {
+        imports [
+            "Std.Http.Data.Method",
+            "Std.Http.Data.Request",
+            "Std.Http.Data.Response",
+            "Std.Http.Data.Chunk",
+            "Init.System.Promise",
+            "Std.Async.ContextAsync",
+            "Std.Async.TCP",
+            "Std.Async.Process",
+            "Std.Async.System",
+            "Std.Sync.Channel",
+            "Std.Sync.RecursiveMutex",
+            "Std.Sync.SharedMutex",
+            "Std.Sync.Broadcast",
+            "Std.Http.Data.Body.Empty",
+        ];
+        steps [
+            exported l_Std_Http_Protocol_H1_Writer_instInhabitedState_default,
+            exported l_Std_Http_Protocol_H1_Writer_instInhabitedState,
+            exported l_Std_Http_Protocol_H1_Writer_instInhabitedFraming_default,
+            exported l_Std_Http_Protocol_H1_Writer_instInhabitedFraming,
         ];
     }
     "Std.Internal.Order.Basic" {

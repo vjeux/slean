@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_enum("Std.Http.Method")]
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
-#[lean(skip(BEq), skip(Repr), skip(Inhabited), skip(Elim))]
+#[lean(skip(Inhabited), skip(Elim))]
 #[lean(default = crate::lean_std::http::data::method::Method::Acl)]
 pub enum Method {
     Acl,

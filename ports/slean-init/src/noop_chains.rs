@@ -9959,18 +9959,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_http_data_method = "Std.Http.Data.Method";
-    initializers runtime_initialize_Std_Http_Data_Method, meta_initialize_Std_Http_Data_Method, initialize_Std_Http_Data_Method;
-    imports [
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
-        Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
-    ];
-    phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Std_Http_Internal] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_http_data_request = "Std.Http.Data.Request";
     initializers runtime_initialize_Std_Http_Data_Request, meta_initialize_Std_Http_Data_Request, initialize_Std_Http_Data_Request;
     imports [
@@ -10240,21 +10228,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_http_protocol_h1_encode = "Std.Http.Protocol.H1.Encode";
-    initializers runtime_initialize_Std_Http_Protocol_H1_Encode, meta_initialize_Std_Http_Protocol_H1_Encode, initialize_Std_Http_Protocol_H1_Encode;
-    imports [
-        Init_Data_Array: runtime_initialize_Init_Data_Array, initialize_Init_Data_Array;
-        Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
-        Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
-        Std_Http_Protocol_H1_Message: runtime_initialize_Std_Http_Protocol_H1_Message, initialize_Std_Http_Protocol_H1_Message;
-        Std_Http_Protocol_H1_Rules: runtime_initialize_Std_Http_Protocol_H1_Rules, initialize_Std_Http_Protocol_H1_Rules;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Array, runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Internal, runtime_initialize_Std_Http_Protocol_H1_Message, runtime_initialize_Std_Http_Protocol_H1_Rules] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_http_protocol_h1_error = "Std.Http.Protocol.H1.Error";
     initializers runtime_initialize_Std_Http_Protocol_H1_Error, meta_initialize_Std_Http_Protocol_H1_Error, initialize_Std_Http_Protocol_H1_Error;
     imports [
@@ -10299,19 +10272,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_http_protocol_h1_input = "Std.Http.Protocol.H1.Input";
-    initializers runtime_initialize_Std_Http_Protocol_H1_Input, meta_initialize_Std_Http_Protocol_H1_Input, initialize_Std_Http_Protocol_H1_Input;
-    imports [
-        Std_Internal_Parsec_ByteArray: runtime_initialize_Std_Internal_Parsec_ByteArray, initialize_Std_Internal_Parsec_ByteArray;
-        Std_Http_Protocol_H1_Config: runtime_initialize_Std_Http_Protocol_H1_Config, initialize_Std_Http_Protocol_H1_Config;
-        Std_Http_Protocol_H1_Parser: runtime_initialize_Std_Http_Protocol_H1_Parser, initialize_Std_Http_Protocol_H1_Parser;
-    ];
-    phases runtime [runtime_initialize_Std_Internal_Parsec_ByteArray, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Std_Http_Protocol_H1_Parser] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_http_protocol_h1_message = "Std.Http.Protocol.H1.Message";
     initializers runtime_initialize_Std_Http_Protocol_H1_Message, meta_initialize_Std_Http_Protocol_H1_Message, initialize_Std_Http_Protocol_H1_Message;
     imports [
@@ -10319,21 +10279,6 @@ lean_obj::export! {
         Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
     ];
     phases runtime [runtime_initialize_Init_Data_Array, runtime_initialize_Std_Http_Data] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_http_protocol_h1_parser = "Std.Http.Protocol.H1.Parser";
-    initializers runtime_initialize_Std_Http_Protocol_H1_Parser, meta_initialize_Std_Http_Protocol_H1_Parser, initialize_Std_Http_Protocol_H1_Parser;
-    imports [
-        Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
-        Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
-        Std_Internal_Parsec_ByteArray: runtime_initialize_Std_Internal_Parsec_ByteArray, initialize_Std_Internal_Parsec_ByteArray;
-        Std_Http_Protocol_H1_Config: runtime_initialize_Std_Http_Protocol_H1_Config, initialize_Std_Http_Protocol_H1_Config;
-        Init_Data_String_Lossy: runtime_initialize_Init_Data_String_Lossy, initialize_Init_Data_String_Lossy;
-    ];
-    phases runtime [runtime_initialize_Std_Internal_Parsec, runtime_initialize_Std_Http_Data, runtime_initialize_Std_Internal_Parsec_ByteArray, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Init_Data_String_Lossy] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10360,35 +10305,6 @@ lean_obj::export! {
         Std_Http_Data_URI: runtime_initialize_Std_Http_Data_URI, initialize_Std_Http_Data_URI;
     ];
     phases runtime [runtime_initialize_Std_Http_Data_Request, runtime_initialize_Std_Http_Data_Status, runtime_initialize_Std_Http_Data_URI] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_http_protocol_h1_rules = "Std.Http.Protocol.H1.Rules";
-    initializers runtime_initialize_Std_Http_Protocol_H1_Rules, meta_initialize_Std_Http_Protocol_H1_Rules, initialize_Std_Http_Protocol_H1_Rules;
-    imports [
-        Init_Data_Array: runtime_initialize_Init_Data_Array, initialize_Init_Data_Array;
-        Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
-        Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
-        Std_Http_Protocol_H1_Config: runtime_initialize_Std_Http_Protocol_H1_Config, initialize_Std_Http_Protocol_H1_Config;
-        Std_Http_Protocol_H1_Message: runtime_initialize_Std_Http_Protocol_H1_Message, initialize_Std_Http_Protocol_H1_Message;
-        Std_Http_Protocol_H1_Error: runtime_initialize_Std_Http_Protocol_H1_Error, initialize_Std_Http_Protocol_H1_Error;
-        Std_Http_Protocol_H1_Host: runtime_initialize_Std_Http_Protocol_H1_Host, initialize_Std_Http_Protocol_H1_Host;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Array, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Std_Http_Protocol_H1_Message, runtime_initialize_Std_Http_Protocol_H1_Error, runtime_initialize_Std_Http_Protocol_H1_Host] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_http_protocol_h1_writer = "Std.Http.Protocol.H1.Writer";
-    initializers runtime_initialize_Std_Http_Protocol_H1_Writer, meta_initialize_Std_Http_Protocol_H1_Writer, initialize_Std_Http_Protocol_H1_Writer;
-    imports [
-        Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
-        Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
-    ];
-    phases runtime [runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Internal] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
