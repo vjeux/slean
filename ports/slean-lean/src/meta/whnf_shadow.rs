@@ -546,6 +546,9 @@ struct MetaCtx {
     tracked_zeta_delta: RefCell<Vec<u32>>,
     /// Custom `canUnfold?` Lean closure (`withCanUnfoldPred` / `withCbvOpaqueGuard`), when set.
     custom_can_unfold: Option<CustomCanUnfold>,
+    /// A constant `unfoldDefinition?` met at a head that the environment does not have: Meta's
+    /// `getUnfoldableConst?` throws `throwUnknownConstant` there, after the question.
+    unknown_const: Option<NameId>,
     /// Runtime stop condition (`maxRecDepth` / `maxHeartbeats` / `interrupted`) hit during native `isDefEq`.
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
     /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
@@ -2180,6 +2183,15 @@ impl ReduceCtx for MetaCtx {
         };
         let has_args = f != e;
         let Some(info) = chk.find_or_load_const(c) else {
+            // `getUnfoldableConst?`: a constant the environment does not have is Meta's
+            // `throwUnknownConstant`; here one private to the module, which the exporting view
+            // hides.
+            if chk.loaded_absent(c) && hidden_by_exporting(chk, c) {
+                chk.ctx.unknown_const = Some(c);
+                return slean_meta_arena::decline(
+                    "unfoldDefinition?: a constant the exporting view hides",
+                );
+            }
             return Ok(Delta::Kernel);
         };
         if matches!(&*info, slean_term::decl::ConstantInfo::Axiom(_)) {
@@ -4754,6 +4766,7 @@ struct NativeEffects {
     defeq_stop: Option<slean_meta_arena::DefEqStop>,
     exponent_warnings: Vec<Vec<u64>>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
+    unknown_const: Option<Name>,
 }
 
 fn flush_native_effects(
@@ -4769,6 +4782,9 @@ fn flush_native_effects(
     }
     if let Some(ex) = eff.custom_unfold_err {
         return Err(ex);
+    }
+    if let Some(c) = eff.unknown_const {
+        return crate::core::rt::monad_env::throw_unknown_constant(m, c);
     }
     if let Some(stop) = eff.defeq_stop {
         match stop {
@@ -4838,8 +4854,14 @@ fn stash_native_effects(
     let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
     let has_zd = chk.ctx.track_zeta_delta && !chk.ctx.tracked_zeta_delta.borrow().is_empty();
     let has_exp_warn = !chk.ctx.exponent_warnings.borrow().is_empty();
+    let unknown_const = chk
+        .ctx
+        .unknown_const
+        .take()
+        .map(|c| chk.ctx.name_obj(&chk.st, c));
     if defeq_stop.is_some()
         || custom_unfold_err.is_some()
+        || unknown_const.is_some()
         || has_trace
         || has_diag
         || has_axioms
@@ -4919,6 +4941,7 @@ fn stash_native_effects(
                 defeq_stop,
                 exponent_warnings,
                 custom_unfold_err,
+                unknown_const,
             });
         });
     }
@@ -5777,6 +5800,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         diag_instances: RefCell::new(Vec::new()),
         track_zeta_delta: m.context().track_zeta_delta(),
         tracked_zeta_delta: RefCell::new(Vec::new()),
+        unknown_const: None,
         custom_can_unfold: m
             .context()
             .custom_can_unfold_predicate_q()
@@ -9257,3 +9281,22 @@ pub(crate) mod meta_tiers;
 
 #[path = "simp_native.rs"]
 pub(crate) mod simp_native;
+
+/// Whether constant `c` is one of the module's own private declarations that the environment's
+/// exporting view hides: it is in the private view, under the module's private prefix.
+fn hidden_by_exporting(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, c: NameId) -> bool {
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    if !chk.ctx.env.is_exporting() {
+        return false;
+    }
+    let n = chk.ctx.name_obj(&chk.st, c);
+    let own_prefix = crate::core::modifiers::mk_private_name(
+        &chk.ctx.env,
+        lean_types::init::prelude::Name::anonymous(),
+    );
+    if crate::core::private_name::private_prefix_q(&n).get() != Some(&own_prefix) {
+        return false;
+    }
+    let private = crate::env::environment::set_exporting(chk.ctx.env.clone(), false);
+    crate::env::environment::find(&private, &n, false).is_some()
+}

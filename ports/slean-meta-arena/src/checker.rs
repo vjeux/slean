@@ -2596,6 +2596,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.find_const(n)
     }
 
+    /// Whether the context's loader looked `n` up and its environment does not have it (not a
+    /// failed load).
+    pub fn loaded_absent(&self, n: NameId) -> bool {
+        self.loaded_consts.get(&n).is_some_and(|c| c.is_none())
+    }
+
     /// `e` with the universe parameters `ps` replaced by the levels `ls` (as Meta's
     /// `instantiateLevelParams` in a context with [`ReduceCtx::META_LEVELS`]).
     pub fn instantiate_level_params(&mut self, e: ExprId, ps: &[NameId], ls: &[LevelId]) -> ExprId {
