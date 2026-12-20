@@ -2556,7 +2556,7 @@ fn set_value(c: &mut ConstantInfo, value: ExprId) {
 /// declaration, added to the environment by the fast kernel (spec 014 FR15). `None` for a
 /// term Lean's generated constants never hold (free variables, metavariables, metadata, numerals
 /// past 2^64).
-struct Enc<'t, T: Terms> {
+pub(crate) struct Enc<'t, T: Terms> {
     t: &'t T,
     names: FxHashMap<NameId, Name>,
     levels: FxHashMap<LevelId, Level>,
@@ -2571,7 +2571,7 @@ struct Enc<'t, T: Terms> {
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
-    fn new(t: &'t T) -> Self {
+    pub(crate) fn new(t: &'t T) -> Self {
         Enc {
             t,
             names: FxHashMap::default(),
@@ -2583,7 +2583,7 @@ impl<'t, T: Terms> Enc<'t, T> {
         }
     }
 
-    fn name(&mut self, n: NameId) -> Name {
+    pub(crate) fn name(&mut self, n: NameId) -> Name {
         if let Some(o) = self.names.get(&n) {
             return o.clone();
         }
@@ -2762,10 +2762,11 @@ impl<'t, T: Terms> Enc<'t, T> {
         self.exprs.get(&root).cloned()
     }
 
-    /// A generated constant as Lean's `ConstantInfo`.
-    fn constant(&mut self, c: &ConstantInfo) -> Option<LInfo> {
+    /// A constant as Lean's `ConstantInfo` (a generated one, or an export's: [`crate::exported_env`]).
+    pub(crate) fn constant(&mut self, c: &ConstantInfo) -> Option<LInfo> {
         use lean_types::lean::declaration::{
-            ConstructorVal, InductiveVal, QuotVal, RecursorRule, RecursorVal,
+            AxiomVal, ConstructorVal, InductiveVal, OpaqueVal, QuotVal, RecursorRule, RecursorVal,
+            TheoremVal,
         };
         let cv = c.cval();
         let n = self.name(cv.name);
@@ -2775,6 +2776,45 @@ impl<'t, T: Terms> Enc<'t, T> {
         // The record's `ConstantVal` is made after the fields Lean's `mk*ValEx` takes, as its
         // allocations are ordered.
         Some(match c {
+            ConstantInfo::Axiom(v) => {
+                LInfo::axiom_info(AxiomVal::mk(LConstantVal::mk(n, lps, ty), v.is_unsafe))
+            }
+            ConstantInfo::Defn(v) => {
+                let value = self.expr(v.value)?;
+                let hints = match v.hints {
+                    td::ReducibilityHints::Opaque => LHints::opaque(),
+                    td::ReducibilityHints::Abbrev => LHints::abbrev(),
+                    td::ReducibilityHints::Regular(h) => LHints::regular(h),
+                };
+                let safety = match v.safety {
+                    td::DefinitionSafety::Unsafe => LSafety::Unsafe,
+                    td::DefinitionSafety::Safe => LSafety::Safe,
+                    td::DefinitionSafety::Partial => LSafety::Partial,
+                };
+                let all = self.names(&v.all);
+                LInfo::defn_info(LDefn::mk(
+                    LConstantVal::mk(n, lps, ty),
+                    value,
+                    hints,
+                    safety,
+                    all,
+                ))
+            }
+            ConstantInfo::Thm(v) => {
+                let value = self.expr(v.value)?;
+                let all = self.names(&v.all);
+                LInfo::thm_info(TheoremVal::mk(LConstantVal::mk(n, lps, ty), value, all))
+            }
+            ConstantInfo::Opaque(v) => {
+                let value = self.expr(v.value)?;
+                let all = self.names(&v.all);
+                LInfo::opaque_info(OpaqueVal::mk(
+                    LConstantVal::mk(n, lps, ty),
+                    value,
+                    v.is_unsafe,
+                    all,
+                ))
+            }
             ConstantInfo::Induct(v) => {
                 let all = self.names(&v.all);
                 let ctors = self.names(&v.ctors);
@@ -2831,7 +2871,6 @@ impl<'t, T: Terms> Enc<'t, T> {
                     v.is_unsafe,
                 ))
             }
-            _ => return None,
         })
     }
 }

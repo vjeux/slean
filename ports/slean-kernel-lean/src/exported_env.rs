@@ -1,0 +1,132 @@
+//! An export file's constants as Lean's objects: `LeanExport.parseStream`'s `ExportedEnv` (the
+//! constants by name, and their order), what `lake check` and `lake comparator` judge
+//! (slean-lake's `Lake.CLI.Check`). The file is read by slean-olean's parallel reader, the one
+//! `leanchecker --from-export` checks with (spec 014 FR16), and its declarations' constants are
+//! encoded as the kernel encodes the constants it generates ([`crate::nbe_bridge`]).
+
+use crate::nbe_bridge::Enc;
+use lean_obj::LArray;
+use lean_types::init::prelude::Name;
+use lean_types::lean::declaration::ConstantInfo as LInfo;
+use lean_types::lean_export::parse::ExportedEnv;
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::prelude::*;
+use slean_rt::containers::HashMapExt;
+use slean_term::Terms as _;
+use slean_term::decl::{ConstantInfo, ExportDecl};
+
+/// The constants of the export `file`, by name and in the order the file declares them (an
+/// inductive block's types, then its constructors, then its recursors), or why it is no export:
+/// a line the reader refuses, a constant declared twice (`Duplicate declaration: <name>`, as
+/// `parseStream` says), or a term Lean's objects do not hold.
+pub fn read(file: &std::path::Path) -> Result<ExportedEnv, String> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    // spec 014 FR48: one reading thread for each MiB of the file.
+    let mib = std::fs::metadata(file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
+    let opts = slean_olean::ndjson::ReadOptions {
+        defer_index: false,
+        cold_proofs: false,
+        // Lean's objects carry the binders' names.
+        skip_binder_names: false,
+    };
+    let export =
+        slean_olean::ndjson::read_file_with(file, threads.min(mib.saturating_add(1)), opts)
+            .map_err(|e| e.to_string())?;
+    let mut enc = Enc::new(&export.store);
+    let mut map: HashMap<Name, LInfo> = HashMap::empty();
+    let mut order: Vec<Name> = Vec::with_capacity(export.decls.len());
+    let mut add = |c: ConstantInfo| -> Result<(), String> {
+        let info = enc
+            .constant(&c)
+            .ok_or("a term Lean's objects do not hold (a projection index past 2^32)")?;
+        let name = enc.name(c.cval().name);
+        if map.contains(&name) {
+            return Err(format!(
+                "Duplicate declaration: {}",
+                export.store.name_to_string(c.cval().name)
+            ));
+        }
+        map = std::mem::replace(&mut map, HashMap::empty()).insert(name.clone(), info);
+        order.push(name);
+        Ok(())
+    };
+    for d in export.decls {
+        match d {
+            ExportDecl::Constant(c) => add(c)?,
+            ExportDecl::Inductive { types, ctors, recs } => {
+                types
+                    .into_iter()
+                    .try_for_each(|v| add(ConstantInfo::Induct(v)))?;
+                ctors
+                    .into_iter()
+                    .try_for_each(|v| add(ConstantInfo::Ctor(v)))?;
+                recs.into_iter()
+                    .try_for_each(|v| add(ConstantInfo::Rec(v)))?;
+            }
+        }
+    }
+    Ok(ExportedEnv::mk(map, LArray::from_vec(order)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lean_obj::LString;
+    use lean_types::lean::declaration::ConstantInfoView;
+    use lean_types::lean::expr::ExprView;
+
+    /// Axioms `T : Prop` and `t : T` and a theorem `th : T := t`, with `extra` lines after them.
+    fn export(name: &str, extra: &str) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "slean-exported-env-{name}-{}.ndjson",
+            std::process::id()
+        ));
+        let text = format!(
+            r#"{{"in":1,"str":{{"pre":0,"str":"T"}}}}
+{{"in":2,"str":{{"pre":0,"str":"t"}}}}
+{{"in":3,"str":{{"pre":0,"str":"th"}}}}
+{{"ie":0,"sort":0}}
+{{"const":{{"name":1,"us":[]}},"ie":1}}
+{{"const":{{"name":2,"us":[]}},"ie":2}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":1}}}}
+{{"thm":{{"all":[3],"levelParams":[],"name":3,"type":1,"value":2}}}}
+{extra}"#
+        );
+        std::fs::write(&path, text).expect("write the export");
+        path
+    }
+
+    fn name(s: &str) -> Name {
+        Name::str(Name::anonymous(), LString::new(s))
+    }
+
+    /// spec 014 FR16: `lake check` and `lake comparator` read an export with the parallel reader
+    /// `leanchecker --from-export` checks with, into Lean's objects: every constant by its name,
+    /// in the file's order, a theorem's value the term the file wrote; a constant declared twice
+    /// is refused with `LeanExport.parseStream`'s message.
+    #[test]
+    fn an_exports_constants_are_lean_objects_in_the_files_order() {
+        let path = export("ok", "");
+        let env = read(&path);
+        let _ = std::fs::remove_file(&path);
+        let env = env.expect("an export");
+        let order: Vec<Name> = env.const_order().iter().cloned().collect();
+        assert!(order == vec![name("T"), name("t"), name("th")]);
+        let th = env.const_map().get(&name("th")).expect("th is declared");
+        let ConstantInfoView::ThmInfo { val } = th.view() else {
+            panic!("th is a theorem");
+        };
+        let ExprView::Const { decl_name, .. } = val.value().view() else {
+            panic!("th's value is a constant");
+        };
+        assert!(*decl_name == name("t"));
+        let dup = export(
+            "dup",
+            "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n",
+        );
+        let r = read(&dup);
+        let _ = std::fs::remove_file(&dup);
+        assert_eq!(r.err().as_deref(), Some("Duplicate declaration: t"));
+    }
+}

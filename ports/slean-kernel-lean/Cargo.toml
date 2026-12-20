@@ -20,6 +20,8 @@ slean-kernel = { path = "../../engines/slean-kernel" }
 # The reducer `Checker` Meta's native whnf and isDefEq run on (`nbe_bridge::with_meta_checker`).
 slean-meta-arena = { path = "../slean-meta-arena" }
 slean-term = { path = "../../engines/slean-term" }
+# `exported_env`: an export read by the parallel reader `leanchecker --from-export` uses.
+slean-olean = { path = "../../engines/slean-olean" }
 num-bigint = { workspace = true }
 # spec 043 FR13: the constants a check loads, read of the imports' state (Lake's cut-off across files).
 slean-record = { path = "../../engines/slean-record", features = ["keyed"] }

@@ -46,6 +46,8 @@ lean-types = { path = "../lean-types", features = ["lake"] }
 slean-ir = { path = "../../engines/slean-ir" }
 # LeanExport's ports: `lake` links LeanExport's modules (libLake_shared), whose ported originals are renamed.
 slean-leanexport = { path = "../slean-leanexport" }
+# `lake check`'s exports as Lean's objects, read by the parallel reader (`exported_env`).
+slean-kernel-lean = { path = "../slean-kernel-lean" }
 
 [target.'cfg(unix)'.dependencies]
 # spec 017 DEC-13: flush in-memory build packs on SIGINT/SIGTERM so partial progress is never lost.
