@@ -204,6 +204,7 @@ fn uv_strerror(code: c_int) -> String {
         EHOSTUNREACH => "host is unreachable",
         EINTR => "interrupted system call",
         EINVAL => "invalid argument",
+        ENOEXEC => "exec format error",
         EIO => "i/o error",
         EISCONN => "socket is already connected",
         EISDIR => "illegal operation on a directory",
@@ -314,7 +315,6 @@ fn crt_to_uv_err(err: c_int) -> c_int {
         ENOSTR => -EINVAL,
         ETIME => -ETIMEDOUT,
         ENOMSG => -ENODATA,
-        ENOEXEC => -EINVAL,
         _ => -err,
     }
 }
@@ -340,7 +340,8 @@ unsafe fn decode_uv_error_impl(code: c_int, posix: c_int, fname: b_lean_obj_arg)
         };
         match -code {
             EINTR => lean_mk_io_error_interrupted(f_or_empty(), e, details),
-            ELOOP | ENAMETOOLONG | EDESTADDRREQ | EBADF | EINVAL | EILSEQ | ENOTCONN | ENOTSOCK => {
+            ELOOP | ENAMETOOLONG | EDESTADDRREQ | EBADF | EINVAL | EILSEQ | ENOTCONN | ENOTSOCK
+            | ENOEXEC => {
                 if has_f {
                     lean_mk_io_error_invalid_argument_file(f(), e, details)
                 } else {
@@ -1911,6 +1912,16 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
     }
 }
 
+/// `IO.FS.renameIfNew` (v4.37): [`rename_if_new`].
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_rename_if_new(
+    from: b_lean_obj_arg,
+    to: b_lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: Lean's C ABI guarantees `from` and `to` are valid borrowed `String` objects.
+    unsafe { rename_if_new(from, to) }
+}
+
 /// `hardLink (orig link : @& FilePath) : IO Unit`
 #[abi(frame)]
 pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
@@ -2414,6 +2425,27 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
             *slot = new_o;
         }
         lean_io_result_mk_ok(root)
+    }
+}
+
+/// `IO.Runtime.deepCopy` (v4.37): [`deep_copy`].
+///
+/// # Safety
+/// `o` is a live object (borrowed).
+#[abi]
+pub unsafe extern "C-unwind" fn lean_runtime_deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: `o` is a live borrowed object per the C ABI contract.
+    unsafe { deep_copy(o) }
+}
+
+#[cfg(test)]
+mod uv_error_tests {
+    /// spec 036 FR3: under libuv 1.53 (v4.37) `ENOEXEC` is its own libuv error, an invalid
+    /// argument whose details are "exec format error" (libuv 1.48 decoded it as `EINVAL`).
+    #[test]
+    fn enoexec_is_its_own_libuv_error() {
+        assert_eq!(super::crt_to_uv_err(libc::ENOEXEC), -libc::ENOEXEC);
+        assert_eq!(super::uv_strerror(-libc::ENOEXEC), "exec format error");
     }
 }
 

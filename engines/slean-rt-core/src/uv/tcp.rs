@@ -1216,3 +1216,10 @@ pub fn lean_uv_tcp_nodelay(socket: Borrowed<'_>) -> Owned {
 pub fn lean_uv_tcp_keepalive(socket: Borrowed<'_>, enable: u8, delay: u32) -> Owned {
     SocketRef::of(socket).keepalive(enable, delay)
 }
+
+/// `Std.Internal.UV.TCP.Socket.close (socket : @& Socket) : IO Unit` (v4.37, spec 036 FR3).
+#[abi(frame)]
+pub fn lean_uv_tcp_close(socket: Borrowed<'_>) -> Owned {
+    // SAFETY: `socket` is a valid borrowed TCP socket external object per the frame contract.
+    unsafe { Owned::from_raw(close(socket.obj())) }
+}
