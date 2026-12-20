@@ -1564,6 +1564,7 @@ pub fn specialize_unique_module(
         .collect();
 
     let mut final_ret_facts = HashMap::new();
+    let mut converged = false;
     for _iter in 0..8 {
         clones.clear();
         rewritten.clear();
@@ -1653,8 +1654,15 @@ pub fn specialize_unique_module(
         }
         final_ret_facts = verified_ret;
         if !drifted {
+            converged = true;
             break;
         }
+    }
+    if !converged {
+        clones.clear();
+        rewritten.clear();
+        param_facts.clear();
+        final_ret_facts = compute_ret_facts_for(funcs, &HashMap::new(), esc, callee);
     }
 
     // Prune any clone that is never called from any original function (transitively).
