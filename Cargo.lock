@@ -1153,6 +1153,7 @@ dependencies = [
  "slean-lean",
  "slean-olean",
  "slean-olean-abi",
+ "slean-pack",
  "slean-rt",
  "slean-term",
 ]

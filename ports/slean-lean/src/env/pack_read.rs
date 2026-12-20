@@ -1218,6 +1218,9 @@ pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError>
     Ok(preloaded_parts(p_id, 0, ir, need).unwrap_or(parts))
 }
 
+/// The widest loose bound variable range a Lean term has (`Expr.mkData`'s bound).
+const MAX_LOOSE_BVAR_RANGE: u64 = (1 << 20) - 1;
+
 /// Builds the objects of a pack's rows into its memo, each once, children first.
 struct Builder<'a> {
     tt: TermTables<'a>,
@@ -1596,6 +1599,13 @@ impl Builder<'_> {
                 continue;
             }
             let x = match v {
+                // A loose range past `Expr.mkData`'s 2^20 - 1 is its internal panic: a pack's row
+                // is refused instead.
+                V::BVar(i) if u64::from(i) >= MAX_LOOSE_BVAR_RANGE => {
+                    return Err(bad(format!(
+                        "expression {e}: bound variable {i} past Lean's range"
+                    )));
+                }
                 V::BVar(i) => c::expr_bvar(Nat::from_u64(i as u64)),
                 V::FVar(f) => c::expr_fvar(FVarId::mk(self.name(f.0)?)),
                 V::MVar(n) => c::expr_mvar(MVarId::mk(self.name(n.0)?)),

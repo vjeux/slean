@@ -117,6 +117,38 @@ fn region_archives_open_or_refuse() {
     report("regions_archive", &r, seeds.len(), start);
 }
 
+/// spec 003 FR18, spec 017 FR44, FR54: `.slean` module packs: the parts `lean` builds from one
+/// (data, then IR) read through, and its tables, `.ilean` section and trace records.
+#[test]
+fn slean_packs_read_or_refuse() {
+    let Some(f) = fixture() else { return };
+    let dir = scratch("packs");
+    let seeds = seeds::packs(&f.modules).unwrap();
+    let run_dir = dir.join("run");
+    let start = std::time::Instant::now();
+    let r = run("slean_pack", &seeds, cases(1000), |b| {
+        targets::slean_pack(b, &run_dir)
+    });
+    report("slean_pack", &r, seeds.len(), start);
+    remove(&dir);
+}
+
+/// spec 003 FR18: the cases of [`slean_packs_read_or_refuse`] that panicked, each read or
+/// refused now: a part whose constants run backwards (682), a trailing slot's directory past the
+/// address space (709), a constructor row no Lean object is (871), an expression's bound
+/// variable past `Expr.mkData`'s range, its internal panic (3243).
+#[test]
+fn slean_pack_cases_that_panicked_read_or_refuse() {
+    let Some(f) = fixture() else { return };
+    let seeds = seeds::packs(&f.modules).unwrap();
+    let dir = scratch("pack-cases");
+    for case in [682, 709, 871, 3243] {
+        let input = slean_fuzz::run::input("slean_pack", &seeds, case);
+        let _ = targets::slean_pack(&input, &dir);
+    }
+    remove(&dir);
+}
+
 /// spec 003 FR18: JSON texts (the language server's messages and the REPL's commands) parse or
 /// fail with Lean's `Json.parse` error.
 #[test]
@@ -153,6 +185,7 @@ fn replay() {
         "json" => Box::new(targets::json),
         "repl" => Box::new(targets::repl),
         "lsp" => Box::new(targets::lsp),
+        "slean_pack" => Box::new(|b| targets::slean_pack(b, &scratch("replay-run"))),
         s => panic!("no suite {s}"),
     };
     let input = match which.parse::<usize>() {
@@ -165,6 +198,7 @@ fn replay() {
                 "regions_archive" => seeds::archives(&f.modules, &f.lib, &dir).unwrap(),
                 "json" => seeds::json(),
                 "lsp" => seeds::lsp(),
+                "slean_pack" => seeds::packs(&f.modules).unwrap(),
                 _ => seeds::repl(),
             };
             let input = slean_fuzz::run::input(suite, &seeds, case);
