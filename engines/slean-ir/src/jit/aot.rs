@@ -516,6 +516,27 @@ impl Translator<'_, '_> {
         Ok(self.b.ins().load(ty, NOTRAP, addr, 0))
     }
 
+    /// spec 015 FR48: whether `f` is a constant this object computes once (its once cell and
+    /// initializer), whose read [`Translator::get`] defers to the variable's uses.
+    pub(super) fn once_constant(&mut self, f: &Name) -> bool {
+        self.jit.is_aot()
+            && self
+                .jit
+                .unit()
+                .consts
+                .get(&intern(f))
+                .is_some_and(|c| c.once.is_some())
+    }
+
+    /// The value of `f`, a constant this object computes once ([`Self::once_constant`]), read
+    /// here.
+    pub(super) fn once_constant_value(&mut self, f: &Name) -> Option<ir::Value> {
+        let c = self.jit.unit().consts.get(&intern(f)).cloned()?;
+        let (cell, init) = c.once?;
+        let value = self.data_addr(c.value);
+        Some(self.once(value, cell, init, &c.ty))
+    }
+
     /// The address of `sym`, which another module of the library defines, through this object's
     /// lazy slot for it (spec 015 FR13): `slean_aot_resolve` looks it up at its first use, as the
     /// dynamic loader would have bound it (in the process's global scope, so an overlay library's

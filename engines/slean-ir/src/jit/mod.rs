@@ -2048,6 +2048,9 @@ struct Facts {
     /// spec 047 FR11: the ranges a case alternative knows of its comparison's operands, over the
     /// function's ([`Translator::ranges`]).
     ranges: HashMap<VarId, crate::facts::Range>,
+    /// spec 015 FR48: the variables bound to a constant this object computes once (its once cell
+    /// and initializer), read where they are used rather than where they are bound.
+    consts: HashMap<VarId, Name>,
 }
 
 /// The most instructions versioning duplicates in one function (spec 015 FR46), as many as
@@ -2163,6 +2166,11 @@ impl Translator<'_, '_> {
     }
 
     fn get(&mut self, x: VarId) -> ir::Value {
+        if let Some(c) = self.facts.consts.get(&x).cloned()
+            && let Some(v) = self.once_constant_value(&c)
+        {
+            return v;
+        }
         let (v, _) = self.vars[&x];
         self.b.use_var(v)
     }
@@ -2529,6 +2537,16 @@ impl Translator<'_, '_> {
                     {
                         let v = self.stack_ctor(i, ys);
                         self.set(*x, v);
+                        continue;
+                    }
+                    if let Expr::Fap(c, ys) = e
+                        && ys.is_empty()
+                        && self.once_constant(c)
+                    {
+                        // spec 015 FR48: read where it is used, so that a value only a cold path
+                        // uses (`a[i]!`'s default, read when the index is out of bounds) costs the
+                        // other paths nothing.
+                        self.facts.consts.insert(*x, c.clone());
                         continue;
                     }
                     if let Some(v) = self.small_nat_op(*x, e) {
@@ -3463,17 +3481,41 @@ impl Translator<'_, '_> {
                 };
                 let mut args = Vec::new();
                 let mut known = Vec::new();
+                let array_get =
+                    matches!(cname.as_str(), "lean_array_get" | "lean_array_get_borrowed");
+                let mut default = None;
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void | IrType::Erased) {
                         continue;
                     }
-                    args.push(self.arg(a));
+                    match a {
+                        // spec 015 FR48: `a[i]!`'s default, a constant computed once, read in the
+                        // out-of-bounds path alone.
+                        Arg::Var(v)
+                            if array_get
+                                && args.is_empty()
+                                && self.facts.consts.contains_key(v) =>
+                        {
+                            default = Some(*v);
+                            args.push(self.b.ins().iconst(types::I64, 0));
+                        }
+                        _ => args.push(self.arg(a)),
+                    }
                     known.push(self.known(a));
                 }
                 self.charge_heartbeats(before)?;
-                let r = self
-                    .inline_extern(&cname, &args, &known)
-                    .ok_or_else(|| format!("no inline code for `{cname}`"))?;
+                let r = match default {
+                    Some(v) => self.array_get(
+                        ops::ArrayDefault::Var(v),
+                        args[1],
+                        args[2],
+                        cname == "lean_array_get",
+                        known[2].range.small(),
+                    ),
+                    None => self
+                        .inline_extern(&cname, &args, &known)
+                        .ok_or_else(|| format!("no inline code for `{cname}`"))?,
+                };
                 self.charge_heartbeats(after)?;
                 Ok(r)
             }
