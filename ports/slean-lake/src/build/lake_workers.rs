@@ -333,32 +333,26 @@ pub fn slots_asked(kind: Kind) -> u64 {
         .next
 }
 
-/// As many as `lean` would use threads: `LEAN_NUM_THREADS`, else the processors.
+/// As many as `lean` would use threads: the process's thread budget (spec 010 FR58: a `-j`
+/// option, else `LEAN_NUM_THREADS`, else the processors).
 pub fn threads() -> usize {
-    std::env::var("LEAN_NUM_THREADS")
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-        .filter(|n| *n > 0)
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
+    slean_base::concurrency::budget()
 }
 
-/// How many modules a build runs at once in its workers: [`threads`], and at most one per 4 GiB
-/// of the machine's memory ([`by_memory`]); its workers are `ceil(count / AT_ONCE)`.
+/// What a module's build holds at most, as the workers' sizing counts it: 4 GiB.
+const MODULE_BYTES: u64 = 4 << 30;
+
+/// How many modules a build runs at once in its workers: as many as the process's thread budget
+/// and its memory's room for [`MODULE_BYTES`] each allow (spec 010 FR58); its workers are
+/// `ceil(count / AT_ONCE)`.
 pub fn count() -> usize {
-    threads().min(by_memory()).max(1)
+    slean_base::concurrency::capacity(usize::MAX, MODULE_BYTES)
 }
 
 /// spec 031 FR104: the machine's lanes, the same for every build on it: one per processor, and at
-/// most one per 4 GiB of memory ([`by_memory`]); as many as [`count`] when `LEAN_NUM_THREADS` is
-/// unset.
+/// most one per [`MODULE_BYTES`] of its memory (spec 010 FR58).
 pub fn machine_count() -> usize {
-    let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
-    cpus.min(by_memory()).max(1)
-}
-
-/// One worker per 4 GiB of the machine's memory (the cgroup's limit when less), at least one.
-fn by_memory() -> usize {
-    mem_total_mib().map_or(usize::MAX, |m| (m / 4096).max(1) as usize)
+    slean_base::concurrency::machine_capacity(MODULE_BYTES)
 }
 
 /// The anonymous memory (MiB) past which a worker retires after an answer: half the machine's
@@ -416,7 +410,9 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     with_slot(Kind::Lean, || {
         if !OUT_OF_PROCESS.with(|c| c.get())
             && let Some(runner) = IN_PROCESS.get()
-            && let Some(ran) = runner(lean, args, &env)
+            // spec 010 FR58: the session's thread holds a place in the process's thread budget,
+            // which the helpers of the sessions running beside it leave room for.
+            && let Some(ran) = slean_base::concurrency::occupying(|| runner(lean, args, &env))
         {
             return Some(ran);
         }

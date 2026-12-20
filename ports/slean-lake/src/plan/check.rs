@@ -103,38 +103,38 @@ fn files_hold(plan: &Plan) -> Result<Vec<Vec<u8>>, String> {
         Default::default()
     };
     let changed: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
-    let threads = std::thread::available_parallelism()
-        .map_or(4, |n| n.get())
-        .clamp(1, 64);
-    let chunk = files.len().div_ceil(threads).max(256);
-    std::thread::scope(|s| {
-        for part in files.chunks(chunk) {
-            let (failed, why, sources, changed) = (&failed, &why, &sources, &changed);
-            s.spawn(move || {
-                for f in part {
-                    if failed.load(Ordering::Relaxed) {
-                        return;
-                    }
-                    let path = plan.path(f);
-                    if let Err(e) = file_holds(path, f, start) {
-                        if sources.contains(path) {
-                            changed
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .push(path.to_vec());
-                            continue;
-                        }
-                        failed.store(true, Ordering::Relaxed);
-                        let mut w = why.lock().unwrap_or_else(|e| e.into_inner());
-                        if w.is_none() {
-                            *w = Some(e);
-                        }
-                        return;
-                    }
+    // spec 010 FR58: parts of 256 files at least, on the threads the process's budget lends.
+    let chunk = files
+        .len()
+        .div_ceil(slean_base::concurrency::budget())
+        .max(256);
+    let parts: Vec<_> = files.chunks(chunk).collect();
+    {
+        let (failed, why, sources, changed) = (&failed, &why, &sources, &changed);
+        slean_base::concurrency::par_for(parts.len(), |k| {
+            for f in parts[k] {
+                if failed.load(Ordering::Relaxed) {
+                    return;
                 }
-            });
-        }
-    });
+                let path = plan.path(f);
+                if let Err(e) = file_holds(path, f, start) {
+                    if sources.contains(path) {
+                        changed
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .push(path.to_vec());
+                        continue;
+                    }
+                    failed.store(true, Ordering::Relaxed);
+                    let mut w = why.lock().unwrap_or_else(|e| e.into_inner());
+                    if w.is_none() {
+                        *w = Some(e);
+                    }
+                    return;
+                }
+            }
+        });
+    }
     match why.into_inner().unwrap_or_else(|e| e.into_inner()) {
         Some(e) => Err(e),
         None => {

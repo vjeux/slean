@@ -9,6 +9,7 @@
 //!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
 #![forbid(unsafe_code)]
 
+pub mod concurrency;
 pub mod env;
 pub mod fsgate;
 pub mod hash;
@@ -26,7 +27,6 @@ pub mod scoped;
 pub mod session_cache;
 /// spec 031 FR106: file stamps.
 pub mod stamp;
-pub mod threads;
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
 

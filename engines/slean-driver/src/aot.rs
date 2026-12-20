@@ -12,7 +12,6 @@
 //! any of their library directories and loads it only while every hash is current. Lake's own
 //! directories are never written.
 
-use rayon::prelude::*;
 use serde_json::{Value, json};
 use slean_ir::fileenv::{FileEnv, ModuleInfo};
 use slean_ir::jit::JitEnv;
@@ -524,7 +523,7 @@ fn spawn_update_at(
 
 /// The background update of generation `generation`: waits for any earlier update, then
 /// builds the library unless a newer build superseded it ([`SUPERSEDED`]).
-pub fn update(plan: &AotWorkspace, jobs: usize, generation: u64) -> Result<AotReport, String> {
+pub fn update(plan: &AotWorkspace, generation: u64) -> Result<AotReport, String> {
     // In the background: at the lowest priority, which its threads and the linker inherit
     // (spec 015 FR7, FR37), so that it never slows what the user runs.
     let _ = slean_rt::uv::sys::setpriority(0, 19);
@@ -542,23 +541,22 @@ pub fn update(plan: &AotWorkspace, jobs: usize, generation: u64) -> Result<AotRe
     if superseded() {
         return Err(SUPERSEDED.to_string());
     }
-    build_with(plan, jobs, &superseded)
+    build_with(plan, &superseded)
 }
 
 /// Compiles the package modules of `plan` that are out of date and links the library, in the
 /// foreground (`slean build --aot`): after any background update, and stopping it.
-pub fn build(plan: &AotWorkspace, jobs: usize) -> Result<AotReport, String> {
+pub fn build(plan: &AotWorkspace) -> Result<AotReport, String> {
     let root = root_dir(plan);
     next_generation(&root)?;
     let _lock = lock(&root)?;
-    build_with(plan, jobs, &|| false)
+    build_with(plan, &|| false)
 }
 
 /// [`build`] with a cancellation check, consulted before each object, the link and the
 /// manifests (nothing is replaced once it says so).
 fn build_with(
     plan: &AotWorkspace,
-    jobs: usize,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<AotReport, String> {
     // slean-ir builds Lean objects for literals while compiling.
@@ -645,19 +643,17 @@ fn build_with(
         .flatten()
         .flat_map(|r| r.iter().map(|(n, _)| n))
         .collect();
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(jobs.max(1))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let current: HashMap<&Name, Option<String>> = pool.install(|| {
-        needed
-            .into_par_iter()
-            .map(|n| {
-                let h = aot::signature_hash(&*jit_env, n).map(|h| format!("{h:016x}"));
-                (n, h)
-            })
-            .collect()
-    });
+    // spec 010 FR58: on the threads the process's budget lends (`-j`, else `LEAN_NUM_THREADS`,
+    // else the processors).
+    let needed: Vec<&Name> = needed.into_iter().collect();
+    let current: HashMap<&Name, Option<String>> =
+        slean_base::concurrency::par_map(needed.len(), |k| {
+            let n = needed[k];
+            let h = aot::signature_hash(&*jit_env, n).map(|h| format!("{h:016x}"));
+            (n, h)
+        })
+        .into_iter()
+        .collect();
     let stale: Vec<usize> = (0..units.len())
         .filter(|&i| match &recorded[i] {
             Some(reads) => reads
@@ -667,8 +663,9 @@ fn build_with(
         })
         .collect();
     let errors = Mutex::new(Vec::new());
-    pool.install(|| {
-        stale.par_iter().for_each(|&i| {
+    slean_base::concurrency::par_for(stale.len(), |k| {
+        let i = stale[k];
+        {
             if cancelled() {
                 errors.lock().unwrap().push(SUPERSEDED.to_string());
                 return;
@@ -697,7 +694,7 @@ fn build_with(
             if let Err(e) = r {
                 errors.lock().unwrap().push(format!("{}: {e}", u.info.name));
             }
-        })
+        }
     });
     let errors = errors.into_inner().unwrap();
     if cancelled() || errors.iter().any(|e| e == SUPERSEDED) {

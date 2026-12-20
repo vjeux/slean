@@ -14,6 +14,7 @@ mod cdn;
 mod cdn_consumer_check;
 mod ci_watch;
 mod compiler_diff;
+mod concurrency_check;
 mod core_modules;
 mod core_selftest;
 mod corpus;
@@ -236,6 +237,7 @@ fn main() {
         Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
+        Some("concurrency-check") => concurrency_check::run(args),
         Some("global-state") => global_state::run(args),
         Some("sessions-shuffled") => sessions_shuffled::run(args),
         Some("core-modules") => core_modules::run(args),

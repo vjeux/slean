@@ -222,11 +222,7 @@ fn run(args: &[String]) -> Result<i32, String> {
             s => input = Some(s.to_string()),
         }
     }
-    let jobs = jobs.unwrap_or_else(|| {
-        std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(4)
-    });
+    let jobs = jobs.unwrap_or_else(slean_base::concurrency::budget);
     let started = Instant::now();
     let snippets = read_snippets(input.as_deref().unwrap_or("-"))?;
     let n = snippets.len();

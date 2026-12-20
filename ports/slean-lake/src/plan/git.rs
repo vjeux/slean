@@ -146,26 +146,18 @@ pub(crate) fn inputs(dir: &Path) -> Result<Vec<Obs>, String> {
             }
         }
     }
-    // Their stamps, on as many threads as the machine has cores (Mathlib tracks ~9500 files).
-    let threads = std::thread::available_parallelism()
-        .map_or(4, |n| n.get())
-        .clamp(1, 32);
-    let chunk = tracked.len().div_ceil(threads).max(256);
-    let stamped: Vec<Vec<Obs>> = std::thread::scope(|s| {
-        let parts: Vec<_> = tracked
-            .chunks(chunk)
-            .map(|part| {
-                s.spawn(move || {
-                    part.iter()
-                        .map(|p| obs(&dir.join(&*String::from_utf8_lossy(p)), false))
-                        .collect::<Vec<Obs>>()
-                })
-            })
-            .collect();
-        parts
-            .into_iter()
-            .map(|h| h.join().unwrap_or_default())
-            .collect()
+    // Their stamps, in parts of 256 files at least on the threads the process's budget lends
+    // (spec 010 FR58; Mathlib tracks ~9500 files).
+    let chunk = tracked
+        .len()
+        .div_ceil(slean_base::concurrency::budget())
+        .max(256);
+    let parts: Vec<_> = tracked.chunks(chunk).collect();
+    let stamped: Vec<Vec<Obs>> = slean_base::concurrency::par_map(parts.len(), |k| {
+        parts[k]
+            .iter()
+            .map(|p| obs(&dir.join(&*String::from_utf8_lossy(p)), false))
+            .collect::<Vec<Obs>>()
     });
     out.extend(stamped.into_iter().flatten());
     for d in dirs {

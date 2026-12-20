@@ -2266,48 +2266,6 @@ fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, FlightGuard> 
     }
 }
 
-/// Global cap on helper threads spawned by concurrent `build_jobs` calls (8 total across the
-/// process instead of 8 × N concurrent sessions, avoiding 64–128 glibc arenas).
-const MAX_BUILD_HELPERS: usize = 8;
-static BUILD_HELPERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-struct HelperSlots(usize);
-
-impl HelperSlots {
-    fn acquire(want: usize) -> Self {
-        let mut got = 0;
-        while got < want {
-            let cur = BUILD_HELPERS.load(std::sync::atomic::Ordering::Relaxed);
-            let avail = MAX_BUILD_HELPERS.saturating_sub(cur);
-            if avail == 0 {
-                break;
-            }
-            let take = avail.min(want - got);
-            if BUILD_HELPERS
-                .compare_exchange(
-                    cur,
-                    cur + take,
-                    std::sync::atomic::Ordering::AcqRel,
-                    std::sync::atomic::Ordering::Relaxed,
-                )
-                .is_ok()
-            {
-                got += take;
-                break;
-            }
-        }
-        Self(got)
-    }
-}
-
-impl Drop for HelperSlots {
-    fn drop(&mut self) {
-        if self.0 > 0 {
-            BUILD_HELPERS.fetch_sub(self.0, std::sync::atomic::Ordering::AcqRel);
-        }
-    }
-}
-
 /// spec 017 FR58, FR65: the build ahead of module `row` of the package pack at `path` for an
 /// import at `level`: its data chain up to the parts the import reads (its exported part, the
 /// server's in the server, and every part at the private level, a file that is not a `module`, the
@@ -2352,16 +2310,11 @@ fn build_jobs(
         return Ok(n);
     }
     // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo` by
-    // `content_id`; cap extra helper threads globally so concurrent sessions cooperate via
-    // `try_claim_part` instead of multiplying threads and glibc arenas.
-    let total_threads = std::thread::available_parallelism()
-        .map_or(1, |p| p.get())
-        .clamp(1, 8)
-        .min(n.max(1));
-    let helpers = HelperSlots::acquire(total_threads.saturating_sub(1));
+    // `content_id`, and concurrent imports cooperate through `try_claim_part`; the helpers come
+    // from the process's budget (spec 010 FR58), which concurrent imports share.
     let next = std::sync::atomic::AtomicUsize::new(0);
     let failed = std::sync::Mutex::new(None);
-    let run_worker = |is_helper: bool| {
+    let run_worker = |w: &slean_base::concurrency::Worker<'_, '_>| {
         loop {
             let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let Some((path, row)) = jobs.get(i) else {
@@ -2371,23 +2324,14 @@ fn build_jobs(
                 *failed.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some(format!("{}: {e:?}", path.display()));
             }
+            w.done();
         }
-        if is_helper {
-            // This helper thread's packs, opened for the build, go with it.
+        if w.is_helper() {
+            // This helper's packs, opened for the build, go now: its thread is the pool's.
             release_open();
         }
     };
-    if helpers.0 > 0 {
-        std::thread::scope(|scope| {
-            for _ in 0..helpers.0 {
-                scope.spawn(|| run_worker(true));
-            }
-            run_worker(false);
-        });
-        drop(helpers);
-    } else {
-        run_worker(false);
-    }
+    slean_base::concurrency::spread_with_mem(n, PRELOAD_WORKER_BYTES, run_worker);
     if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
         return Err(crate::env::module_data::user_error(&e));
     }
@@ -2401,6 +2345,12 @@ fn build_jobs(
 /// The most modules [`preload_imports`] builds on its own thread; more are built on threads of their
 /// own (a first request's whole closure: Mathlib's 9,000 modules in 6 s on 8 threads).
 const ON_THIS_THREAD: usize = 512;
+
+/// What a thread building a closure's parts ([`build_jobs`]) holds: its allocator heap and memos,
+/// about 11 MiB each on a cold `import Mathlib` (10,499 modules' parts, 8.6 s on one thread):
+/// 9.16 GB on 8 threads, 9.41 GB on 32, 9.86 GB on 64. As many build at once as the process's
+/// budget lends and its memory's room holds (spec 010 FR58).
+const PRELOAD_WORKER_BYTES: u64 = 16 << 20;
 
 /// What a walk of [`preload_imports`] learned of a module held by a pack: the pack, its content id
 /// then, the module's row and the modules it imports.
@@ -2738,55 +2688,34 @@ fn snapshot_refs(packs: &[Rc<PackMat>]) -> Refs {
         add_jobs(&mut jobs, &k.values, *dep, 5);
         add_jobs(&mut jobs, &k.consts, *dep, 6);
     }
-    let threads = std::thread::available_parallelism()
-        .map_or(1, |p| p.get())
-        .clamp(1, 8);
+    // On the threads the process's budget lends as the jobs gain from them (spec 010 FR58).
+    let n_jobs = jobs.len();
     let jobs = std::sync::Mutex::new(jobs.into_iter());
     let parts: std::sync::Mutex<Vec<Vec<Vec<(usize, u64)>>>> = Default::default();
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| {
-                loop {
-                    let job = jobs.lock().unwrap_or_else(|e| e.into_inner()).next();
-                    let Some(job) = job else { break };
-                    let out = job();
-                    parts.lock().unwrap_or_else(|e| e.into_inner()).push(out);
-                }
-            });
+    slean_base::concurrency::spread(n_jobs, |w| {
+        loop {
+            let job = jobs.lock().unwrap_or_else(|e| e.into_inner()).next();
+            let Some(job) = job else { break };
+            let out = job();
+            parts.lock().unwrap_or_else(|e| e.into_inner()).push(out);
+            w.done();
         }
     });
     let parts = parts.into_inner().unwrap_or_else(|e| e.into_inner());
     // Each shard's map from every job's part of it, on threads.
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let shards: Vec<std::sync::Mutex<rustc_hash::FxHashMap<usize, u64>>> =
-        (0..REF_SHARDS).map(|_| Default::default()).collect();
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if i >= REF_SHARDS {
-                        break;
-                    }
-                    let n: usize = parts.iter().map(|p| p[i].len()).sum();
-                    let mut m = rustc_hash::FxHashMap::default();
-                    m.reserve(n);
-                    for p in &parts {
-                        for &(a, w) in &p[i] {
-                            m.entry(a).or_insert(w);
-                        }
-                    }
-                    *shards[i].lock().unwrap_or_else(|e| e.into_inner()) = m;
+    let shards: Vec<rustc_hash::FxHashMap<usize, u64>> =
+        slean_base::concurrency::par_map(REF_SHARDS, |i| {
+            let n: usize = parts.iter().map(|p| p[i].len()).sum();
+            let mut m = rustc_hash::FxHashMap::default();
+            m.reserve(n);
+            for p in &parts {
+                for &(a, w) in &p[i] {
+                    m.entry(a).or_insert(w);
                 }
-            });
-        }
-    });
-    let mut refs = Refs {
-        shards: shards
-            .into_iter()
-            .map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner()))
-            .collect(),
-    };
+            }
+            m
+        });
+    let mut refs = Refs { shards };
     // The packs' own memos on this thread (a module pack's local one).
     for (dep, mat) in packs.iter().enumerate() {
         let Ok(dep) = u16::try_from(dep) else {
@@ -2840,48 +2769,44 @@ fn snapshot_prebuild(data: &[u8]) {
     refs.dedup();
     // Constants first: building one builds the names and expressions it holds.
     refs.sort_by_key(|&w| std::cmp::Reverse((w >> 35) & 0xF));
-    let threads = std::thread::available_parallelism()
-        .map_or(1, |p| p.get())
-        .clamp(1, 8)
-        .min(refs.len() / 4096 + 1);
-    if threads <= 1 {
+    // Fewer rows than this are built as the read's fixup comes to them.
+    if refs.len() < 4096 {
         return;
     }
     let t = std::time::Instant::now();
     let next = std::sync::atomic::AtomicUsize::new(0);
     const BATCH: usize = 256;
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| {
-                let mats: Vec<Option<Rc<PackMat>>> =
-                    paths.iter().map(|p| PackMat::open(p).ok()).collect();
-                loop {
-                    let at = next.fetch_add(BATCH, std::sync::atomic::Ordering::Relaxed);
-                    if at >= refs.len() {
-                        break;
-                    }
-                    for &w in &refs[at..(at + BATCH).min(refs.len())] {
-                        let Some((dep, table, row)) = slean_olean_abi::live::pack_ref_parts(w)
-                        else {
-                            continue;
-                        };
-                        if let Some(Some(mat)) = mats.get(dep as usize)
-                            && built_row(mat, table, row).is_none()
-                            && let Ok(o) = build_row(mat, table, row)
-                        {
-                            // (persistent: the memo holds it)
-                            std::mem::forget(o);
-                        }
-                    }
+    // On the threads the process's budget lends as the build gains from them (spec 010 FR58),
+    // each opening the packs itself.
+    slean_base::concurrency::spread(refs.len().div_ceil(BATCH), |worker| {
+        let mats: Vec<Option<Rc<PackMat>>> = paths.iter().map(|p| PackMat::open(p).ok()).collect();
+        loop {
+            let at = next.fetch_add(BATCH, std::sync::atomic::Ordering::Relaxed);
+            if at >= refs.len() {
+                break;
+            }
+            for &w in &refs[at..(at + BATCH).min(refs.len())] {
+                let Some((dep, table, row)) = slean_olean_abi::live::pack_ref_parts(w) else {
+                    continue;
+                };
+                if let Some(Some(mat)) = mats.get(dep as usize)
+                    && built_row(mat, table, row).is_none()
+                    && let Ok(o) = build_row(mat, table, row)
+                {
+                    // (persistent: the memo holds it)
+                    std::mem::forget(o);
                 }
-                drop(mats);
-                release_open();
-            });
+            }
+            worker.done();
+        }
+        drop(mats);
+        if worker.is_helper() {
+            release_open();
         }
     });
     slean_base::logln!(
         "incr",
-        "slean incr: snapshot: {} rows built ahead on {threads} threads in {:.0?}",
+        "slean incr: snapshot: {} rows built ahead in {:.0?}",
         refs.len(),
         t.elapsed()
     );

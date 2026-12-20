@@ -998,7 +998,7 @@ fn check_nbe_impl<
     } else {
         namespace_order(store, decls, todo)
     };
-    let threads = opts.threads.clamp(1, 1024);
+    let threads = opts.threads.max(1);
     // Each worker starts with a contiguous part of the declarations.
     let chunks: Vec<Chunk> = (0..threads)
         .map(|i| {

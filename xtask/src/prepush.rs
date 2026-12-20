@@ -640,6 +640,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
         eprintln!("pre-push: env-check");
         crate::env_check::check(&crate::util::repo_root())?;
+        // spec 010 FR58: every thread count from slean-base's budget.
+        eprintln!("pre-push: concurrency-check");
+        crate::concurrency_check::check(&crate::util::repo_root())?;
         // spec 003 FR22: no thread_local! the global-state table leaves unlisted, when the
         // commits change a file that declares one (the whole workspace's scan, about 40 s).
         if thread_locals {

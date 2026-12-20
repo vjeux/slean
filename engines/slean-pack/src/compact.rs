@@ -36,7 +36,6 @@ use slean_term::{
 };
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Why a pack cannot be encoded or a compact pack decoded.
 #[derive(Debug)]
@@ -232,36 +231,6 @@ impl<'w> Planes<'w> {
     }
 }
 
-/// Runs `f` on each index below `n` on up to `cap` threads (and no more than the machine has).
-fn parallel<T: Send>(n: usize, cap: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
-    let threads = std::thread::available_parallelism()
-        .map_or(1, usize::from)
-        .min(cap)
-        .min(n.max(1));
-    let next = AtomicUsize::new(0);
-    let mut out: Vec<Option<T>> = (0..n).map(|_| None).collect();
-    let slots: Vec<std::sync::Mutex<&mut Option<T>>> =
-        out.iter_mut().map(std::sync::Mutex::new).collect();
-    std::thread::scope(|s| {
-        for _ in 0..threads {
-            s.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, Ordering::Relaxed);
-                    if i >= n {
-                        break;
-                    }
-                    let v = f(i);
-                    **slots[i].lock().expect("a slot") = Some(v);
-                }
-            });
-        }
-    });
-    drop(slots);
-    out.into_iter()
-        .map(|v| v.expect("every index ran"))
-        .collect()
-}
-
 // ---- Streams -----------------------------------------------------------------------------
 
 /// The largest chunk of a stream compressed on its own: a stream past it is cut into chunks of
@@ -273,10 +242,11 @@ const CHUNK: usize = 1 << WINDOW_LOG;
 /// stored length (u32 each) and how it is stored, then the chunks' stored bytes in order.
 const CHUNKS: u8 = 2;
 
-/// The most chunks compressed at once: a compressor at the release level holds tables of about
-/// 100 MB, so that one per thread of a many-core machine took the core's encode to a 7.7 GB peak
-/// (a decompressor holds next to nothing: decoding runs on every thread).
-const COMPRESSORS: usize = 16;
+/// What a compressor at the release level holds: tables of about 100 MB, so that one per thread of
+/// a many-core machine took the core's encode to a 7.7 GB peak (spec 010 FR58: as many compress at
+/// once as the memory's room holds; a decompressor holds next to nothing: decoding runs on every
+/// thread).
+const COMPRESSOR_BYTES: u64 = 100 << 20;
 
 /// One chunk compressed at `level`, or kept as it is when zstd does not make it smaller.
 fn compress_one(s: &[u8], level: i32) -> Result<(u8, Vec<u8>)> {
@@ -313,7 +283,7 @@ fn pack_sections(sections: &[Vec<Vec<u8>>], level: i32) -> Result<Vec<Vec<u8>>> 
             }
         }
     }
-    let mut done = parallel(jobs.len(), COMPRESSORS, |k| {
+    let mut done = slean_base::concurrency::par_map_with_mem(jobs.len(), COMPRESSOR_BYTES, |k| {
         let (i, j, ref r) = jobs[k];
         compress_one(&sections[i][j][r.clone()], level)
     })
@@ -507,7 +477,7 @@ fn unpack_sections(pack: &Pack) -> Result<Vec<Vec<Vec<u8>>>> {
             }
         }
     }
-    let done = parallel(jobs.len(), usize::MAX, |k| {
+    let done = slean_base::concurrency::par_map(jobs.len(), |k| {
         let (how, ref src, ref dst) = jobs[k];
         let dst = dst.lock().expect("a job").take().expect("each job once");
         decompress_into(how, &bytes[src.clone()], dst)
@@ -1406,7 +1376,7 @@ fn expr_takes(t: u8) -> ([u8; 8], u8, u8) {
 fn varint_offsets(b: &[u8], at: &[usize], what: &str) -> Result<Vec<usize>> {
     const BLOCK: usize = 1 << 20;
     let blocks: Vec<&[u8]> = b.chunks(BLOCK).collect();
-    let ends = parallel(blocks.len(), usize::MAX, |k| {
+    let ends = slean_base::concurrency::par_map(blocks.len(), |k| {
         blocks[k].iter().filter(|&&c| c & 0x80 == 0).count()
     });
     // `before[k]`: the varints ended before block `k`.
@@ -1464,7 +1434,8 @@ impl<'s> ExprStreams<'s> {
             return Err(corrupt("exprs: tags"));
         }
         let bytes = [selfr, name, level, list, strs, nat, mdata, fvar];
-        let words = parallel(8, 8, |k| plane_words(&bytes[k][..], EXPR_PLANES[k]));
+        let words =
+            slean_base::concurrency::par_map(8, |k| plane_words(&bytes[k][..], EXPR_PLANES[k]));
         let mut planes: [Vec<u32>; 8] = Default::default();
         for (k, w) in words.into_iter().enumerate() {
             planes[k] = w?;
@@ -1486,7 +1457,7 @@ impl<'s> ExprStreams<'s> {
     fn chunks(&self, size: usize) -> Result<(Vec<ExprChunk>, Vec<usize>, Vec<usize>)> {
         let n = self.tags.len();
         let parts: Vec<&[u8]> = self.tags.chunks(size).collect();
-        let takes = parallel(parts.len(), usize::MAX, |c| {
+        let takes = slean_base::concurrency::par_map(parts.len(), |c| {
             let mut t = ExprChunk::default();
             for &tag in parts[c] {
                 let (w, scal, hole) = expr_takes(tag);
@@ -1879,7 +1850,7 @@ impl Cut {
     /// [`depths`]'s rounds (8 for Mathlib, most of them taking most runs again) beat one thread
     /// taking every row in order (1.1 s), and in one run on fewer.
     fn threads() -> Cut {
-        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        let threads = slean_base::concurrency::budget();
         Cut {
             rows: 1 << 20,
             depth: 1 << 14,
@@ -2011,22 +1982,24 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
         });
         let scalars = find(K::ValueScalars).map(|si| pack.sections[si].logical);
         let sections = &pack.sections;
-        std::thread::scope(|s| -> Result<()> {
-            let values = values.map(|(vi, ri, (vs, rs), (vo, ro))| {
-                s.spawn(move || -> Result<()> {
-                    let ri = ri.ok_or_else(|| corrupt("values without their references"))?;
-                    let (counts, nrefs, nscal) = decode_values(&vs, sections[vi].rows, vo)?;
-                    if sections[ri].rows != nrefs {
-                        return Err(corrupt("value counts are not the references' rows"));
-                    }
-                    if scalars.is_some_and(|l| l != nscal) {
-                        return Err(corrupt("value scalar lengths are not the scalars'"));
-                    }
-                    let (rs, ro) = (rs.expect("references"), ro.expect("references"));
-                    decode_value_refs(&rs, nrefs, &counts, ro)
-                })
-            });
-            let derived = match (terms, side) {
+        // spec 010 FR58: on a helper the process's budget lends, else one after the other.
+        let (valued, derived) = slean_base::concurrency::join(
+            move || -> Result<()> {
+                let Some((vi, ri, (vs, rs), (vo, ro))) = values else {
+                    return Ok(());
+                };
+                let ri = ri.ok_or_else(|| corrupt("values without their references"))?;
+                let (counts, nrefs, nscal) = decode_values(&vs, sections[vi].rows, vo)?;
+                if sections[ri].rows != nrefs {
+                    return Err(corrupt("value counts are not the references' rows"));
+                }
+                if scalars.is_some_and(|l| l != nscal) {
+                    return Err(corrupt("value scalar lengths are not the scalars'"));
+                }
+                let (rs, ro) = (rs.expect("references"), ro.expect("references"));
+                decode_value_refs(&rs, nrefs, &counts, ro)
+            },
+            || match (terms, side) {
                 ((Some(ni), Some(li), Some(ei)), Some(side)) => derive(
                     cut,
                     &pack,
@@ -2037,13 +2010,9 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
                     (ei, parts[ei].take().expect("a part")),
                 ),
                 _ => Ok(()),
-            };
-            let valued = values.map_or(Ok(()), |h| {
-                h.join()
-                    .unwrap_or_else(|_| Err(corrupt("the values' thread panicked")))
-            });
-            derived.and(valued)
-        })?;
+            },
+        );
+        derived.and(valued)?;
     }
     if let Some(xi) = find(K::Index) {
         let of = |k: K| find(k).map_or(&[][..], |i| &out[offsets[i]..offsets[i] + lens[i]]);
@@ -2260,7 +2229,7 @@ fn derive(
             rest_entries = etail;
             parts.push(std::sync::Mutex::new(Some((part, es))));
         }
-        let read = parallel(parts.len(), usize::MAX, |c| -> Result<u64> {
+        let read = slean_base::concurrency::par_map(parts.len(), |c| -> Result<u64> {
             let (part, es) = parts[c]
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -2365,7 +2334,7 @@ fn derive(
                 rows: rows_out,
                 hole,
             };
-            parallel(chunks.len(), DEPTH_THREADS, |c| {
+            slean_base::concurrency::par_map(chunks.len(), |c| {
                 chunks[c]
                     .iter()
                     .map(|&i| env.build_row(view_of(env.rows, i as usize)))
@@ -2386,7 +2355,7 @@ fn derive(
         }
         let parts: Vec<std::sync::Mutex<Option<(&mut [u8], usize)>>> =
             parts.into_iter().map(std::sync::Mutex::new).collect();
-        parallel(chunks.len(), DEPTH_THREADS, |c| {
+        slean_base::concurrency::par_map(chunks.len(), |c| {
             let (part, first) = parts[c]
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -2441,7 +2410,7 @@ fn derive_rows_v2(
             parts.push(std::sync::Mutex::new(Some(part)));
             rest = tail;
         }
-        let read = parallel(parts.len(), usize::MAX, |c| -> Result<u64> {
+        let read = slean_base::concurrency::par_map(parts.len(), |c| -> Result<u64> {
             let part = parts[c]
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -2527,7 +2496,7 @@ fn derive_rows_v2(
                 rows: exprs_out,
                 hole,
             };
-            parallel(chunks.len(), DEPTH_THREADS, |c| {
+            slean_base::concurrency::par_map(chunks.len(), |c| {
                 chunks[c]
                     .iter()
                     .map(|&i| {
@@ -2551,7 +2520,7 @@ fn derive_rows_v2(
         }
         let parts: Vec<std::sync::Mutex<Option<(&mut [u8], usize)>>> =
             parts.into_iter().map(std::sync::Mutex::new).collect();
-        parallel(chunks.len(), DEPTH_THREADS, |c| {
+        slean_base::concurrency::par_map(chunks.len(), |c| {
             let (part, first) = parts[c]
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -2600,7 +2569,7 @@ fn touch_pages(b: &mut [u8]) {
         .chunks_mut(64 << 20)
         .map(|c| std::sync::Mutex::new(Some(c)))
         .collect();
-    parallel(parts.len(), DEPTH_THREADS, |k| {
+    slean_base::concurrency::par_map(parts.len(), |k| {
         let part = parts[k]
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -2611,9 +2580,6 @@ fn touch_pages(b: &mut [u8]) {
         }
     });
 }
-
-/// The most threads [`derive`] builds one depth's rows on.
-const DEPTH_THREADS: usize = 32;
 
 /// Each of the `n` rows' depth (0 for a hole, else one more than its deepest child's), from the
 /// `children` of each row's view, the rows cut into runs of `run` rows taken on many threads: each
@@ -2660,12 +2626,13 @@ fn depths(
         }
         any
     };
-    let (mut changed, refs): (Vec<bool>, Vec<Vec<u64>>) = parallel(parts, usize::MAX, |k| {
-        let mut refs = vec![0u64; words];
-        (take(k, Some(&mut refs)), refs)
-    })
-    .into_iter()
-    .unzip();
+    let (mut changed, refs): (Vec<bool>, Vec<Vec<u64>>) =
+        slean_base::concurrency::par_map(parts, |k| {
+            let mut refs = vec![0u64; words];
+            (take(k, Some(&mut refs)), refs)
+        })
+        .into_iter()
+        .unzip();
     loop {
         let dirty: Vec<bool> = refs
             .iter()
@@ -2674,7 +2641,7 @@ fn depths(
         if !dirty.contains(&true) {
             break;
         }
-        changed = parallel(parts, usize::MAX, |k| dirty[k] && take(k, None));
+        changed = slean_base::concurrency::par_map(parts, |k| dirty[k] && take(k, None));
     }
     depth.into_iter().map(AtomicU32::into_inner).collect()
 }

@@ -387,9 +387,7 @@ pub extern "C-unwind" fn lean_internal_set_max_memory(max: usize) -> lean_obj_re
 }
 #[abi]
 pub extern "C-unwind" fn lean_internal_get_hardware_concurrency(_: lean_obj_arg) -> u32 {
-    std::thread::available_parallelism()
-        .map(|n| n.get() as u32)
-        .unwrap_or(1)
+    slean_base::concurrency::processors() as u32
 }
 /// `enableDebug (tag : @& String) : BaseIO Unit` (debug tags only matter in debug builds).
 #[abi]

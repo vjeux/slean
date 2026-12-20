@@ -1081,7 +1081,8 @@ fn read_fast_with(
         // Fixed chunks are published in order here and built on a few threads (spec 014
         // FR13): each builds at once what it can of its chunk (expressions whose children are
         // built), then, once the chunks before are built, the rest.
-        let builders = threads.clamp(1, 8);
+        // As many as the parsing threads, and no more than there are chunks to build.
+        let builders = threads.min(n_chunks as usize).max(1);
         let publisher = {
             let (bail, bulk) = (&bail, &bulk);
             s.spawn(move || {
