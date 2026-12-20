@@ -616,6 +616,12 @@ pub fn client(args: &[String]) -> Option<i32> {
     if std::env::var_os(OFF).is_some() {
         return None;
     }
+    // spec 015 FR21: a run with native imports runs by itself: the server's sessions take the
+    // server's environment, which names none (its socket's name leaves the variable out), and the
+    // run would interpret what its native imports' initializers do
+    if std::env::var_os(NATIVE_IMPORTS).is_some_and(|v| !v.is_empty()) {
+        return None;
+    }
     // A file's run: Lake's module runs name the file before their output options.
     if !args.iter().any(|a| a.ends_with(".lean")) {
         return None;

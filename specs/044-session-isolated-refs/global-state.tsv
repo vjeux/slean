@@ -56,7 +56,7 @@ slean-lake	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms, the IR-gen
 slean-lean	*	CELL	once	immutable	closed! closed terms: a OnceLock<Shared<_>> built once from constants (compiler/mod.rs, compiler_ir/mod.rs, meta_match/names.rs, omega/mod.rs)
 slean-lean	compiler::lcnf::phase_ext::find_entry_native	IDLE	once	immutable	registers an idle hook once
 slean-lean	compiler_ir::compiler::init_attr	IDLE	lock	process	the idle workers' initializer bookkeeping, the task manager's machinery
-slean-lean	compiler_ir::compiler::init_attr	NATIVE_IMPORTS	once	immutable	the modules imported natively (SLEAN_INTERNAL_NATIVE_IMPORTS), read once; no session has native imports (spec 015 FR21)
+slean-lean	compiler_ir::compiler::init_attr	NATIVE_IMPORTS	lock	immutable	the modules each native-imports file names (SLEAN_INTERNAL_NATIVE_IMPORTS, spec 015 FR21), read once a process by its path: Lake names a file after its contents, and each session reads the file its own variable names (spec 044 FR8)
 slean-lean	elab::info_tree::batch	FLAGS	static	session-scoped	a SessionLocal: each run's info-tree batch flags (FR3)
 slean-lean	elab::proof_cache	WRITES_MODULE	atomic	session-scoped	a SessionLocal: whether each run writes its module (spec 017 FR48), its own in a process of sessions (FR3)
 slean-lean	elab::term::term_elab_m	DIRECT_TERM_ELABS	lock	immutable	the direct entries of builtin term elaborators by their persistent closures' addresses, registered at start-up

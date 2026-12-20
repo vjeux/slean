@@ -17,8 +17,9 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       (`precompileModules` over a `builtin_initialize`, `precompileLibrary`,
       `precompileImports`): slean's `lake build` of each importing target must succeed and report
       the messages Lean's precompiled build reports (its `#eval`s of the precompiled modules'
-      initialized references), and build no shared library where Lean's build makes them; and
-      once stock Lake (LAKE) built the workspace, slean's `lake build` must build nothing again.
+      initialized references), running its modules in its process as sessions (spec 044 FR8: none
+      declined for its native imports), and build no shared library where Lean's build makes them;
+      and once stock Lake (LAKE) built the workspace, slean's `lake build` must build nothing again.
       First, a package of its own: a module-system library precompiling a `@[builtin_term_parser]`
       and a module whose quotations use its syntax must build with both lakes. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
@@ -213,13 +214,30 @@ pub fn run(args: &Args) -> Result<(), String> {
     let theirs = scratch.join("lean");
     copy_tree(&test, &ours)?;
     copy_tree(&test, &theirs)?;
+    // spec 015 FR21, spec 044 FR8: the modules importing precompiled code run in lake's process as
+    // sessions of their own, each with its native imports (`SLEAN_LOG=lake-worker` names each run)
+    let (mut in_process, mut declined) = (0, Vec::new());
     for (k, target) in TARGETS.iter().enumerate() {
         let mine = run_in(
             &ours,
             &lake,
             &["build", target],
-            &[("LEAN_SYSROOT", &sysroot)],
+            &[
+                ("LEAN_SYSROOT", &sysroot),
+                ("SLEAN_LOG", Path::new("lake-worker")),
+            ],
         )?;
+        in_process += mine
+            .err
+            .lines()
+            .filter(|l| l.starts_with("in-process session "))
+            .count();
+        declined.extend(
+            mine.err
+                .lines()
+                .filter(|l| l.starts_with("in-process decline ") && l.contains("NATIVE_IMPORTS"))
+                .map(String::from),
+        );
         let lean = run_in(&theirs, &reference, &["build", target], &[])?;
         let same = mine.code == 0
             && lean.code == 0
@@ -245,13 +263,29 @@ pub fn run(args: &Args) -> Result<(), String> {
             ));
         }
     }
+    let sessions_ok = in_process > 0 && declined.is_empty();
+    println!(
+        " {}. in-process sessions  {}",
+        TARGETS.len() + 1,
+        if sessions_ok {
+            format!("{in_process}, none declined for its native imports")
+        } else {
+            format!("WRONG: {in_process} ran in-process; declined: {declined:?}")
+        }
+    );
+    if !sessions_ok {
+        failures.push(format!(
+            "in-process sessions: {in_process} ran; declined for native imports:\n{}",
+            declined.join("\n")
+        ));
+    }
     let (mut mine, mut lean) = (Vec::new(), Vec::new());
     shared_libraries(&ours.join(".lake"), &mut mine);
     shared_libraries(&theirs.join(".lake"), &mut lean);
     let ok = mine.is_empty() && !lean.is_empty();
     println!(
         " {}. shared libraries      {}",
-        TARGETS.len() + 1,
+        TARGETS.len() + 2,
         if ok {
             format!("none built (Lean's build made {})", lean.len())
         } else {
@@ -292,7 +326,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let ok = first.iter().chain(codes.iter()).all(|&c| c == 0) && rebuilt.is_empty();
     println!(
         " {}. Lake's own build first  {}",
-        TARGETS.len() + 2,
+        TARGETS.len() + 3,
         if ok {
             "then replayed by slean's lake".to_string()
         } else {

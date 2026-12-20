@@ -612,7 +612,6 @@ pub fn compile_lean_module(
         });
         if let Some(dir) = &incr
             && ran.is_ok()
-            && natives_file.is_none()
         {
             // The setup as this build had it: Lake rewrites the module's setup file for its next
             // build of the module (another lint, other options) while the save may still start.
@@ -625,6 +624,7 @@ pub fn compile_lean_module(
                     &setup_copy.display().to_string(),
                     &lean_args_v,
                     &search_path(&lean_path),
+                    natives_file.as_deref(),
                 );
             }
             trim_incr_snapshots(dir);
@@ -677,6 +677,7 @@ fn refresh_incr_snapshot(
     setup_file: &str,
     lean_args: &[String],
     lean_path: &str,
+    natives: Option<&std::path::Path>,
 ) {
     if refresh_running(dir) {
         return;
@@ -706,6 +707,10 @@ fn refresh_incr_snapshot(
     {
         use std::os::unix::process::CommandExt as _;
         cmd.process_group(0);
+    }
+    // spec 015 FR21: the run's native imports, as the build's own run of the module had them
+    if let Some(f) = natives {
+        cmd.env("SLEAN_INTERNAL_NATIVE_IMPORTS", f);
     }
     if let Ok(child) = cmd.spawn() {
         let _ = std::fs::write(dir.join("refresh.pid"), child.id().to_string());
