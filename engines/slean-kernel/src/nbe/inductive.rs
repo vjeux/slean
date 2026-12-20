@@ -251,6 +251,20 @@ pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::E
     Ok(())
 }
 
+/// Lean v4.37 refuses loose bound variables in an inductive block's types too (environment.cpp's
+/// `add_inductive`).
+fn check_no_loose_bvars<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    e: ExprId,
+) -> R<()> {
+    if tc.st().expr(e).loose_bvar_range() > 0 {
+        return crate::error::reject_other(
+            "type checker does not support loose bound variables, replace them with free variables before invoking it",
+        );
+    }
+    Ok(())
+}
+
 fn check_no_nested_aux<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     n: NameId,
@@ -359,9 +373,11 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc.set_ambient(&[]);
     for t in &d.types {
         check_no_mvar_no_fvar(tc, t.name, t.ty)?;
+        check_no_loose_bvars(tc, t.ty)?;
         check_no_nested_aux(tc, t.name, t.ty)?;
         for c in &t.ctors {
             check_no_mvar_no_fvar(tc, c.name, c.ty)?;
+            check_no_loose_bvars(tc, c.ty)?;
             check_no_nested_aux(tc, c.name, c.ty)?;
         }
     }

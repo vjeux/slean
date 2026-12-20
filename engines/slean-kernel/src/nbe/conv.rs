@@ -1426,7 +1426,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let Some(ConstantInfo::Ctor(cv)) = self.decl(c) else {
             return Ok(false);
         };
-        if k != cv.num_params + cv.num_fields || self.structure_ctor(cv.induct).is_none() {
+        let all = cv.num_params + cv.num_fields;
+        if k > all || self.structure_ctor(cv.induct).is_none() {
             return Ok(false);
         }
         let (np, induct) = (cv.num_params as usize, cv.induct);
@@ -1435,7 +1436,51 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if !self.def_eq(tt, ts)? {
             return Ok(false);
         }
+        if k < all {
+            let mut opened: smallvec::SmallVec<[V; 4]> = smallvec::SmallVec::new();
+            let r = self.eta_struct_applied(t, s, ts, np, induct, all as usize, &mut opened);
+            for &x in opened.iter().rev() {
+                self.close(x);
+            }
+            return r;
+        }
         let args = self.args(s);
+        for (i, &a) in args.iter().enumerate().skip(np) {
+            let p = self.proj(induct, (i - np) as u32, t);
+            if !self.def_eq(p, a)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Lean v4.37's `try_eta_struct_core` for `s` a constructor applied to fewer than all its
+    /// parameters and fields: both sides applied to fresh free variables for the missing arguments
+    /// (the binders of `s`'s type `s_type`, read as written: the constructor's type is
+    /// `As → fields → I As`), the locals opened pushed on `opened`.
+    #[allow(clippy::too_many_arguments)]
+    fn eta_struct_applied(
+        &mut self,
+        mut t: V,
+        mut s: V,
+        mut s_type: V,
+        np: usize,
+        induct: NameId,
+        all: usize,
+        opened: &mut smallvec::SmallVec<[V; 4]>,
+    ) -> R<bool> {
+        while matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
+            let d = self.dom(s_type)?;
+            let x = self.open_local(d, V::NONE);
+            opened.push(x);
+            s_type = self.inst(s_type, x)?;
+            t = self.apply(t, &[x])?;
+            s = self.apply(s, &[x])?;
+        }
+        let args = self.args(s);
+        if args.len() != all {
+            return Ok(false);
+        }
         for (i, &a) in args.iter().enumerate().skip(np) {
             let p = self.proj(induct, (i - np) as u32, t);
             if !self.def_eq(p, a)? {

@@ -2254,4 +2254,294 @@ mod tests {
             }
         }
     }
+
+    /// spec 036 FR3: Lean v4.37's structure eta against a partially applied constructor (Lean
+    /// v4.37's tests/elab/12520_1.lean): `T.mk (x True.intro).val =?= x` (`x : True → T`, `T`
+    /// a structure of a `Bool` and a proof of `True`) holds, both ways; `f =?= Box.mk`
+    /// (`f : Bool → Box`, `Box` a structure of one `Bool`) does not (12520_1's declarations that
+    /// must be rejected).
+    #[test]
+    fn a_partially_applied_constructor_is_eta_expanded() {
+        use slean_term::decl::{AxiomVal, ConstantVal, ConstructorVal, InductiveVal};
+        let store = slean_term::Store::new();
+        let (decls, lhs, x, f, box_mk) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
+            let sub = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
+            let (t_true, t_bool, t_t, t_box) = (
+                n(&mut b, "True"),
+                n(&mut b, "Bool"),
+                n(&mut b, "T"),
+                n(&mut b, "Box"),
+            );
+            let (intro, bfalse, btrue, mk, bmk) = (
+                sub(&mut b, t_true, "intro"),
+                sub(&mut b, t_bool, "false"),
+                sub(&mut b, t_bool, "true"),
+                sub(&mut b, t_t, "mk"),
+                sub(&mut b, t_box, "mk"),
+            );
+            let (nx, nf, h) = (n(&mut b, "x"), n(&mut b, "f"), n(&mut b, "h"));
+            let one = b.mk_succ(LevelId::ZERO);
+            let (prop, ty) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one));
+            let c = |b: &mut slean_term::Builder<'_>, n: NameId| b.mk_const(n, LevelsId::EMPTY);
+            let (e_true, e_bool, e_t, e_box) = (
+                c(&mut b, t_true),
+                c(&mut b, t_bool),
+                c(&mut b, t_t),
+                c(&mut b, t_box),
+            );
+            let pi = |b: &mut slean_term::Builder<'_>, d: ExprId, r: ExprId| {
+                b.mk_pi(h, d, r, BinderInfo::Default)
+            };
+            let true_t = pi(&mut b, e_true, e_t);
+            let mk_ty = {
+                let r = pi(&mut b, e_true, e_t);
+                pi(&mut b, e_bool, r)
+            };
+            let bool_box = pi(&mut b, e_bool, e_box);
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            };
+            let ind = |name, ty, ctors: Vec<NameId>| InductiveVal {
+                cval: cval(name, ty),
+                num_params: 0,
+                num_indices: 0,
+                all: vec![name],
+                num_nested: 0,
+                is_rec: false,
+                is_unsafe: false,
+                is_impredicative: false,
+                is_k: false,
+                has_projections: ctors.len() == 1,
+                has_eta: ctors.len() == 1,
+                has_large_elim: true,
+                ctors,
+            };
+            let ctor = |name, ty, induct, cidx, num_fields| ConstructorVal {
+                cval: cval(name, ty),
+                induct,
+                cidx,
+                num_params: 0,
+                num_fields,
+                is_unsafe: false,
+            };
+            let block = |types, ctors| ExportDecl::Inductive {
+                types,
+                ctors,
+                recs: vec![],
+            };
+            let axiom = |name, ty| {
+                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                    cval: cval(name, ty),
+                    is_unsafe: false,
+                }))
+            };
+            let decls = vec![
+                block(
+                    vec![ind(t_true, prop, vec![intro])],
+                    vec![ctor(intro, e_true, t_true, 0, 0)],
+                ),
+                block(
+                    vec![ind(t_bool, ty, vec![bfalse, btrue])],
+                    vec![
+                        ctor(bfalse, e_bool, t_bool, 0, 0),
+                        ctor(btrue, e_bool, t_bool, 1, 0),
+                    ],
+                ),
+                block(
+                    vec![ind(t_t, ty, vec![mk])],
+                    vec![ctor(mk, mk_ty, t_t, 0, 2)],
+                ),
+                block(
+                    vec![ind(t_box, ty, vec![bmk])],
+                    vec![ctor(bmk, bool_box, t_box, 0, 1)],
+                ),
+                axiom(nx, true_t),
+                axiom(nf, bool_box),
+            ];
+            // `T.mk (x True.intro).val`
+            let (e_x, e_intro, e_mk) = (c(&mut b, nx), c(&mut b, intro), c(&mut b, mk));
+            let app = b.mk_app(e_x, e_intro);
+            let val = b.mk_proj(t_t, 0, app);
+            let lhs = b.mk_app(e_mk, val);
+            let (e_f, e_bmk) = (c(&mut b, nf), c(&mut b, bmk));
+            (decls, lhs, e_x, e_f, e_bmk)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let mut eq = |a: ExprId, b: ExprId| {
+            let (a, b) = (
+                w.eval(a, EnvId::EMPTY, Sub::ID).expect("a value"),
+                w.eval(b, EnvId::EMPTY, Sub::ID).expect("a value"),
+            );
+            w.def_eq(a, b).expect("no failure")
+        };
+        assert!(eq(lhs, x));
+        assert!(eq(x, lhs));
+        assert!(!eq(f, box_mk));
+        assert!(!eq(box_mk, f));
+    }
+
+    /// spec 036 FR3: Lean v4.37's recursor reduction on a major premise that is an opaque proof of
+    /// a structure-like proposition eliminating into every universe (Lean v4.37.0's
+    /// src/kernel/inductive.h, `inductive_reduce_rec` and `to_cnstr_when_structure`): the major
+    /// is left as it is (no `whnf`) and eta-expanded, so `P.rec (fun _ => Bool) (fun _ =>
+    /// Bool.true) p` is `Bool.true` for an axiom `p : P` (`P : Prop`, `P.mk : True → P`,
+    /// `P.rec.{u}` into `Sort u`). Lean v4.36 left it stuck: its eta skipped propositions.
+    #[test]
+    fn a_proof_major_of_a_large_eliminating_structure_is_eta_expanded() {
+        use slean_term::decl::{
+            AxiomVal, ConstantVal, ConstructorVal, InductiveVal, RecursorRule, RecursorVal,
+        };
+        let store = slean_term::Store::new();
+        let (decls, lhs, rhs) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
+            let sub = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
+            let (t_true, t_bool, t_p) = (n(&mut b, "True"), n(&mut b, "Bool"), n(&mut b, "P"));
+            let (intro, bfalse, btrue, pmk, prec) = (
+                sub(&mut b, t_true, "intro"),
+                sub(&mut b, t_bool, "false"),
+                sub(&mut b, t_bool, "true"),
+                sub(&mut b, t_p, "mk"),
+                sub(&mut b, t_p, "rec"),
+            );
+            let (np, nh, nt, nmotive, nminor, nu) = (
+                n(&mut b, "p"),
+                n(&mut b, "h"),
+                n(&mut b, "t"),
+                n(&mut b, "motive"),
+                n(&mut b, "minor"),
+                n(&mut b, "u"),
+            );
+            let one = b.mk_succ(LevelId::ZERO);
+            let (prop, ty) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one));
+            let c = |b: &mut slean_term::Builder<'_>, n: NameId| b.mk_const(n, LevelsId::EMPTY);
+            let (e_true, e_bool, e_p, e_pmk) = (
+                c(&mut b, t_true),
+                c(&mut b, t_bool),
+                c(&mut b, t_p),
+                c(&mut b, pmk),
+            );
+            let d = BinderInfo::Default;
+            let mk_ty = b.mk_pi(nh, e_true, e_p, d);
+            // `P.rec.{u} : {motive : P → Sort u} → ((h : True) → motive (P.mk h)) → (t : P) →
+            // motive t`
+            let lu = b.mk_param(nu);
+            let sort_u = b.mk_sort(lu);
+            let motive_ty = b.mk_pi(nt, e_p, sort_u, d);
+            let minor_ty = {
+                let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
+                let mk_h = b.mk_app(e_pmk, v0);
+                let body = b.mk_app(v1, mk_h);
+                b.mk_pi(nh, e_true, body, d)
+            };
+            let rec_ty = {
+                let (v0, v2) = (b.mk_bvar(0), b.mk_bvar(2));
+                let body = b.mk_app(v2, v0);
+                let tail = b.mk_pi(nt, e_p, body, d);
+                let r = b.mk_pi(nminor, minor_ty, tail, d);
+                b.mk_pi(nmotive, motive_ty, r, BinderInfo::Implicit)
+            };
+            // The rule: `fun motive minor (h : True) => minor h`.
+            let rule_rhs = {
+                let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
+                let body = b.mk_app(v1, v0);
+                let l3 = b.mk_lam(nh, e_true, body, d);
+                let l2 = b.mk_lam(nminor, minor_ty, l3, d);
+                b.mk_lam(nmotive, motive_ty, l2, BinderInfo::Implicit)
+            };
+            let cval = |name, level_params, ty| ConstantVal {
+                name,
+                level_params,
+                ty,
+            };
+            let ind = |name, ty, ctors: Vec<NameId>| InductiveVal {
+                cval: cval(name, vec![], ty),
+                num_params: 0,
+                num_indices: 0,
+                all: vec![name],
+                num_nested: 0,
+                is_rec: false,
+                is_unsafe: false,
+                is_impredicative: false,
+                is_k: false,
+                has_projections: ctors.len() == 1,
+                has_eta: ctors.len() == 1,
+                has_large_elim: true,
+                ctors,
+            };
+            let ctor = |name, ty, induct, cidx, num_fields| ConstructorVal {
+                cval: cval(name, vec![], ty),
+                induct,
+                cidx,
+                num_params: 0,
+                num_fields,
+                is_unsafe: false,
+            };
+            let decls = vec![
+                ExportDecl::Inductive {
+                    types: vec![ind(t_true, prop, vec![intro])],
+                    ctors: vec![ctor(intro, e_true, t_true, 0, 0)],
+                    recs: vec![],
+                },
+                ExportDecl::Inductive {
+                    types: vec![ind(t_bool, ty, vec![bfalse, btrue])],
+                    ctors: vec![
+                        ctor(bfalse, e_bool, t_bool, 0, 0),
+                        ctor(btrue, e_bool, t_bool, 1, 0),
+                    ],
+                    recs: vec![],
+                },
+                ExportDecl::Inductive {
+                    types: vec![ind(t_p, prop, vec![pmk])],
+                    ctors: vec![ctor(pmk, mk_ty, t_p, 0, 1)],
+                    recs: vec![RecursorVal {
+                        cval: cval(prec, vec![nu], rec_ty),
+                        all: vec![t_p],
+                        num_params: 0,
+                        num_indices: 0,
+                        num_motives: 1,
+                        num_minors: 1,
+                        rules: vec![RecursorRule {
+                            ctor: pmk,
+                            nfields: 1,
+                            rhs: rule_rhs,
+                        }],
+                        k: false,
+                        is_unsafe: false,
+                    }],
+                },
+                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                    cval: cval(np, vec![], e_p),
+                    is_unsafe: false,
+                })),
+            ];
+            // `@P.rec.{1} (fun _ : P => Bool) (fun _ : True => Bool.true) p`
+            let ones = b.intern_levels(&[one]);
+            let e_rec = b.mk_const(prec, ones);
+            let motive = b.mk_lam(nt, e_p, e_bool, d);
+            let e_btrue = c(&mut b, btrue);
+            let minor = b.mk_lam(nh, e_true, e_btrue, d);
+            let e_ax = c(&mut b, np);
+            let lhs = b.mk_apps(e_rec, &[motive, minor, e_ax]);
+            (decls, lhs, e_btrue)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let mut eq = |a: ExprId, b: ExprId| {
+            let (a, b) = (
+                w.eval(a, EnvId::EMPTY, Sub::ID).expect("a value"),
+                w.eval(b, EnvId::EMPTY, Sub::ID).expect("a value"),
+            );
+            w.def_eq(a, b).expect("no failure")
+        };
+        assert!(eq(lhs, rhs));
+        assert!(eq(rhs, lhs));
+    }
 }
