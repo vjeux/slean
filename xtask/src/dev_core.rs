@@ -27,8 +27,9 @@ pub(crate) enum Got {
 /// checked against it before any build, `lean_src::vendored`) with C headers whose tree digest is
 /// `headers` (the static archives' ABI): the Lean version, those digests, the pack format and the
 /// CDN's revision (a core, like the CDN's packs, serves every binary of its pack revision: a change
-/// that leaves older packs unreadable bumps one, spec 035 FR22), and the library build's definition
-/// (this module's and `library_src`'s code).
+/// that leaves older packs unreadable bumps one, spec 035 FR22), what the core pack holds
+/// (`release::CORE_PACK_LAYOUT`), and the library build's definition (this module's and
+/// `library_src`'s code).
 fn key_of(stdlib: &str, headers: &str) -> String {
     let mut h = slean_base::hash::FNV1A_OFFSET;
     for part in [
@@ -38,6 +39,7 @@ fn key_of(stdlib: &str, headers: &str) -> String {
         &slean_pack::format::MAGIC,
         &slean_pack::format::REVISION.to_le_bytes(),
         &slean_pack::cdn::REVISION.to_le_bytes(),
+        &crate::release::CORE_PACK_LAYOUT.to_le_bytes(),
         include_str!("library_src.rs").as_bytes(),
         include_str!("dev_core.rs").as_bytes(),
     ] {

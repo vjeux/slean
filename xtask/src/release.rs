@@ -1466,8 +1466,8 @@ pub(crate) struct CorePack {
 /// spec 035 FR8, spec 017 FR52, FR53 (DEC-9's decision 2): replaces `stage`'s Lean core, the
 /// module files of `lib/lean` (stock Lean's parts, or the per-module `.slean` of a library built
 /// from source), with one package pack in its compact encoding, `lib/lean/core.slean`, made raw
-/// where it is first read (`slean_pack::install`); files that are not module parts (`.ilean`, ...)
-/// stay. Each module becomes its module pack and is merged at once (one module pack held at a
+/// where it is first read (`slean_pack::install`); the modules' `.ilean` files go into the pack's
+/// `Ilean` section ([`core_ileans`], spec 017 FR62), and other files stay. Each module becomes its module pack and is merged at once (one module pack held at a
 /// time: the merge of the core peaks under 5 GB, as a 7 GB runner needs), and the compact
 /// encoding is checked to decode to the raw pack (`compact::encode` refuses one that does not);
 /// that the pack serves every module is `release verify`'s import of it, the merge's own test
@@ -1491,6 +1491,7 @@ fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result
     // A library built from source holds its modules in `.slean` files: their parts, written out
     // as Lean's module files, are what the packs are made of (one path for every source).
     let natives = native_modules(&lib_dir)?;
+    let ileans = core_ileans(&lib_dir, &natives)?;
     let materialized = stage.with_extension("core.parts");
     let lib = if natives.is_empty() {
         lib_dir.clone()
@@ -1531,7 +1532,10 @@ fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result
     if let Some(e) = failed.into_inner() {
         return Err(format!("Lean core pack: {e}"));
     }
-    let raw = Pack::open(Arc::new(raw?)).map_err(|e| format!("Lean core pack: {e}"))?;
+    // spec 017 FR62, spec 035 FR8: the modules' `.ilean` files in its `Ilean` section.
+    let raw = slean_pack::ilean::with_ileans(&raw?, &ileans)
+        .map_err(|e| format!("Lean core pack: {e}"))?;
+    let raw = Pack::open(Arc::new(raw)).map_err(|e| format!("Lean core pack: {e}"))?;
     let core = lib_dir.join(slean_pack::install::CORE);
     let written = if compact {
         let compact = slean_pack::compact::encode(&raw, slean_pack::compact::RELEASE_LEVEL)
@@ -1567,6 +1571,13 @@ fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result
             std::fs::remove_file(m).map_err(|e| format!("{}: {e}", m.display()))?;
         }
         let _ = std::fs::remove_dir_all(&materialized);
+    }
+    // Its `.ilean` files are the pack's now (the language server reads them there).
+    for key in ileans.keys() {
+        let f = lib_dir.join(key);
+        if f.is_file() {
+            std::fs::remove_file(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+        }
     }
     Ok(CorePack {
         modules: oleans.len(),
@@ -1630,6 +1641,50 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
+/// spec 017 FR62, spec 035 FR8: what [`core_pack`] writes into a core pack beyond its modules'
+/// parts: since 2, their `.ilean` files in its `Ilean` section. A toolchain's core cached under an
+/// older layout (`dev_core`'s key holds this) is built again.
+pub(crate) const CORE_PACK_LAYOUT: u32 = 2;
+
+/// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
+/// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock
+/// core's, or one written beside its module), and each one a module pack of `natives` holds whose
+/// module has no file of its own.
+fn core_ileans(
+    lib: &Path,
+    natives: &[PathBuf],
+) -> Result<std::collections::BTreeMap<String, Vec<u8>>, String> {
+    let key = |p: &Path| -> Result<String, String> {
+        Ok(p.strip_prefix(lib)
+            .map_err(|e| e.to_string())?
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("/"))
+    };
+    let mut out = std::collections::BTreeMap::new();
+    let mut files = Vec::new();
+    util::walk(lib, &mut files);
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|x| x == "ilean"))
+    {
+        out.insert(
+            key(f)?,
+            std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?,
+        );
+    }
+    for m in natives {
+        let k = key(&m.with_extension("ilean"))?;
+        if !out.contains_key(&k)
+            && let Some(bytes) = slean_pack::ilean::of_module_pack(m)
+        {
+            out.insert(k, bytes);
+        }
+    }
+    Ok(out)
+}
+
 /// spec 035 FR4, DEC-9: the module files (`.olean`, `.olean.server`, `.olean.private`, `.ir`, ...)
 /// each `.slean` of `lib` holds, written into `out` where Lean's would be beside its sources.
 fn materialize_parts(lib: &Path, natives: &[PathBuf], out: &Path) -> Result<usize, String> {
@@ -1658,8 +1713,9 @@ fn materialize_parts(lib: &Path, natives: &[PathBuf], out: &Path) -> Result<usiz
 /// replaced by `toolchain_lib`'s, built from Lean's sources: each module's `.slean` and `.ilean` in
 /// place of its `.olean`, `.olean.server`, `.olean.private`, `.ir`, `.ir.sig` and `.ilean`. A module
 /// built in native mode keeps its `.ilean` in its `.slean` (spec 017 FR62) and writes no file of its
-/// own: the release's `.ilean` is then the one the `.slean` holds, so that the release keeps a
-/// `.ilean` file beside its core for each module, as before (the language server reads them).
+/// own: the release's `.ilean` is then the one the `.slean` holds, written beside its module, and
+/// [`core_pack`] then keeps it in the core pack's `Ilean` section (spec 017 FR62), where the
+/// language server reads it.
 /// Fails when a stock module is left, or a module has no `.ilean`; returns the modules.
 fn core_from_source(toolchain_lib: &Path, stage_lib: &Path) -> Result<usize, String> {
     let natives = native_modules(toolchain_lib)?;
