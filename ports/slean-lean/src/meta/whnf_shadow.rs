@@ -2259,7 +2259,15 @@ impl ReduceCtx for MetaCtx {
                 }
                 let mut dec = Dec::new(chk.ctx.lctx.clone());
                 dec.lsubst = params.iter().cloned().zip(lvls).collect();
-                let Some(v) = dec.expr(&mut chk.st, value.as_obj()) else {
+                // The value's metadata maps are numbered in the question's table, lent to the
+                // context ([`Dec::kv_slot`], which `encode_mdata` reads): numbered in a table of
+                // this decoder's own, the session's term would name objects of no table, and an
+                // assignment holding one could not be written back (the question then answers
+                // `false`).
+                dec.kv_objs = std::mem::take(&mut chk.ctx.kv_objs);
+                let v = dec.expr(&mut chk.st, value.as_obj());
+                chk.ctx.kv_objs = std::mem::take(&mut dec.kv_objs);
+                let Some(v) = v else {
                     return Ok(Delta::Kernel);
                 };
                 if facts.imported {
