@@ -397,6 +397,73 @@ pub fn app_line(buf: &[u8]) -> Option<(u64, u64, u64, usize)> {
     Some((id, f, a, c.i))
 }
 
+/// Bytes [`const_line`] reads at once.
+const CONST_WIN: usize = 160;
+
+/// The constant record at the start of `buf`, `{"const":{"name":N,"us":[L,…]},"ie":I}` ending at
+/// a newline (one line in fifty): its id, the record (its levels pushed to `ar`), and the
+/// position of the newline, read in a window of bytes as applications are; `None` for anything
+/// else (a longer line included), which [`fast_record`] then reads.
+#[inline(always)]
+pub fn const_line(buf: &[u8], ar: &mut Arenas) -> Option<(u64, ERec, usize)> {
+    let w = buf.first_chunk::<CONST_WIN>()?;
+    // `{"const":{"name":`, seventeen bytes as three words.
+    at(w, 0, lit(b"{\"const\""))?;
+    at(w, 8, lit(b":{\"name\""))?;
+    at(w, 9, lit(b"{\"name\":"))?;
+    let mut i = 17;
+    let name = window_num(w, &mut i)?;
+    at(w, i, lit(b",\"us\":["))?;
+    i += 7;
+    let start = ar.nums.len();
+    if w[i] == b']' {
+        i += 1;
+    } else {
+        loop {
+            // A level's number and what follows it stay inside the window.
+            let Some(l) = (i + 24 <= CONST_WIN)
+                .then(|| window_num(w, &mut i))
+                .flatten()
+            else {
+                ar.nums.truncate(start);
+                return None;
+            };
+            ar.nums.push(l);
+            match w.get(i) {
+                Some(b',') => i += 1,
+                Some(b']') => {
+                    i += 1;
+                    break;
+                }
+                _ => {
+                    ar.nums.truncate(start);
+                    return None;
+                }
+            }
+        }
+    }
+    let us = NumSpan {
+        start: start as u32,
+        len: (ar.nums.len() - start) as u32,
+    };
+    let tail = at(w, i, lit(b"},\"ie\":")).and_then(|()| {
+        i += 7;
+        if i + 24 > CONST_WIN {
+            return None;
+        }
+        let id = window_num(w, &mut i)?;
+        at(w, i, lit(b"}\n"))?;
+        Some(id)
+    });
+    match tail {
+        Some(id) => Some((id, ERec::Const(name, us), i + 1)),
+        None => {
+            ar.nums.truncate(start);
+            None
+        }
+    }
+}
+
 /// The record at the start of `buf` if it has one of the common layouts and ends at a
 /// newline, with the position of that newline (so the line needs no separate scan).
 #[inline]
@@ -1190,5 +1257,64 @@ mod binder_window_tests {
         let short =
             b"{\"ie\":4,\"lam\":{\"binderInfo\":\"default\",\"body\":1,\"name\":2,\"type\":3}}\n";
         assert!(binder_line(short).is_none());
+    }
+}
+
+#[cfg(test)]
+mod const_line_tests {
+    use super::*;
+
+    /// spec 014 FR11: a constant's line read in a window of bytes gives the record the general
+    /// fast path gives (no levels, one, several, ids of each digit count), and nothing for a
+    /// layout it does not read (a leading zero, a missing bracket, a space, a list too long for
+    /// the window), which the general fast path then reads alike or refuses.
+    #[test]
+    fn const_lines_read_in_a_window_agree() {
+        let mut lines = Vec::new();
+        for id in [1u64, 26, 4_273_914, 123_456_789_012] {
+            for us in ["", "2", "2,3,4", "7,12345678,0", "1,2,3,4,5,6,7,8"] {
+                lines.push(format!(
+                    r#"{{"const":{{"name":{},"us":[{us}]}},"ie":{id}}}"#,
+                    id / 2
+                ));
+            }
+        }
+        let long: Vec<String> = (0..20).map(|k| (1_000_000 + k).to_string()).collect();
+        lines.push(format!(
+            r#"{{"const":{{"name":5,"us":[{}]}},"ie":9}}"#,
+            long.join(",")
+        ));
+        for line in [
+            r#"{"const":{"name":01,"us":[]},"ie":1}"#,
+            r#"{"const":{"name":1,"us":[02]},"ie":1}"#,
+            r#"{"const":{"name":1,"us":[2},"ie":1}"#,
+            r#"{"const":{"name":1,"us":[2,]},"ie":1}"#,
+            r#"{"const":{"name":1,"us": []},"ie":1}"#,
+            r#"{"const":{"name":1,"us":[]},"ie":1} "#,
+            r#"{"const":{"us":[],"name":1},"ie":1}"#,
+        ] {
+            lines.push(line.to_string());
+        }
+        for line in &lines {
+            let mut b = line.as_bytes().to_vec();
+            b.push(b'\n');
+            let mut padded = b.clone();
+            padded.resize(b.len() + CONST_WIN, b' ');
+            let (mut a1, mut a2) = (Arenas::default(), Arenas::default());
+            let window =
+                const_line(&padded, &mut a1).map(|(id, e, nl)| (FastRec::Expr { id, e }, nl));
+            let mut c = C {
+                s: &b,
+                i: 0,
+                nl: true,
+            };
+            let general = record(&mut c, &mut a2).map(|r| (r, c.i));
+            if window.is_some() {
+                assert_eq!(format!("{window:?}"), format!("{general:?}"), "{line}");
+                assert_eq!(a1.nums, a2.nums, "{line}");
+            } else {
+                assert!(a1.nums.is_empty(), "{line}: levels left behind");
+            }
+        }
     }
 }

@@ -683,6 +683,15 @@ fn parse_chunk<const COLD: bool>(
             pos += nl + 1;
             continue;
         }
+        // Constants (one line in fifty) read in a window of bytes too.
+        if let Some(p) = placer
+            && let Some((id, e, nl)) = fast::const_line(&rb.bytes()[pos..], &mut chunk.ar)
+        {
+            chunk.lines += 1;
+            place::<COLD>(p, id, e, &mut chunk);
+            pos += nl + 1;
+            continue;
+        }
         // The common records parse straight from the buffer, finding their newline as
         // they end; any other line is found with a scan and parsed in full.
         if let Some((r, nl)) = fast::fast_record(&rb.bytes()[pos..], &mut chunk.ar) {
