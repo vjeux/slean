@@ -389,11 +389,16 @@ impl ASimp {
                     if to_be_inlined {
                         self.mark_used_fun(v);
                     }
-                    Ok(self.a.mk_code(if is_fun {
-                        CodeN::Fun(v, k2)
+                    // (`Code.updateFun!`: the node itself while its continuation is)
+                    Ok(if k2 == k {
+                        c
                     } else {
-                        CodeN::Jp(v, k2)
-                    }))
+                        self.a.mk_code(if is_fun {
+                            CodeN::Fun(v, k2)
+                        } else {
+                            CodeN::Jp(v, k2)
+                        })
+                    })
                 } else {
                     self.erase_fun(v);
                     Ok(k2)
@@ -418,15 +423,19 @@ impl ASimp {
                     self.a.mk_code(CodeN::Unreach(t2))
                 })
             }
-            CodeN::Jmp(j, args) => match self.norm_fvar(j) {
+            CodeN::Jmp(j, args0) => match self.norm_fvar(j) {
                 Some(w) => {
-                    let args = self.norm_args(args);
+                    let args = self.norm_args(args0);
                     if let Some(c2) = self.inline_jp(m, w, args)? {
                         return self.simp(m, c2);
                     }
                     self.mark_used(w);
                     self.mark_used_args(args);
-                    Ok(self.a.mk_code(CodeN::Jmp(w, args)))
+                    Ok(if w == j && args == args0 {
+                        c
+                    } else {
+                        self.a.mk_code(CodeN::Jmp(w, args))
+                    })
                 }
                 None => Ok(self.mk_return_erased(m)),
             },
@@ -500,6 +509,21 @@ impl ASimp {
                     return Ok(self.a.mk_code(CodeN::Unreach(result_type)));
                 }
                 self.mark_used(discr);
+                // (`Code.updateCases!`: the node itself while its parts are)
+                let orig = self.a.alts_of(cs.alts);
+                if discr == cs.discr
+                    && result_type.ptr_eq(&cs.result_type)
+                    && alts.len() == orig.len()
+                    && alts.iter().zip(orig.iter()).all(|(x, y)| match (x, y) {
+                        (AltN::Alt(n1, p1, k1), AltN::Alt(n2, p2, k2)) => {
+                            n1.ptr_eq(n2) && p1 == p2 && k1 == k2
+                        }
+                        (AltN::Default(k1), AltN::Default(k2)) => k1 == k2,
+                        _ => false,
+                    })
+                {
+                    return Ok(c);
+                }
                 let alts = self.a.mk_alts(alts);
                 Ok(self.a.mk_cases(CasesN {
                     type_name: cs.type_name,
