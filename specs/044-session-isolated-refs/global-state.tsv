@@ -934,6 +934,9 @@ slean-lean	elab::identifier_suggestion	IDENTIFIER_SUGGESTIONS_IMPL	static	immuta
 slean-lean	env::session_base	BASES	lock	immutable	spec 044 FR17-FR21: the process's shared import bases, a cache whose every observable result is the same whatever ran before: a session taking or extending one runs its initializers itself (FR18), gets its mutable slots fresh (FR19) and answers as importing cold (FR20)
 slean-lean	env::session_base	TICK	atomic	immutable	spec 044 FR17: the clock of the bases' recency (which one goes first past the bound), never observed by a module
 slean-lean	env::session_base	USE	static	session-scoped	a SessionLocal: whether each session asked for its import's walk and took a kept base (FR3)
+slean-lean	env::session_base	REPEATED_ONLY	atomic	process	spec 044 FR17: whether the process offers only imports two of its sessions made, set by Lake before its sessions
+slean-lean	env::session_base	SEEN	lock	immutable	spec 044 FR17: how many sessions made each import, by key: which import is offered as a base, a cache whose every observable result is the same whatever ran before (a session taking a base runs its initializers itself, FR18)
+slean-lean	env::session_base	IN_FLIGHT	lock	immutable	spec 044 FR17: the imports sessions are making now, by key, which a session making the same import waits for and then takes as a base: every observable result the same whatever ran before (the import a session takes is the one it would make, FR18)
 slean-lean	elab::import	FROZEN	lock	immutable	the process's kept imports (spec 011 FR32 tier 1), each found by its import key and its files' identities: the same environment whatever ran before
 slean-lean	elab::import	IMPORT_BODY	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the body of import_modules_kept_core under the profiler)
 slean-lean	elab::info_tree::batch	BUILTIN_LINTER_KINDS	static	immutable	a constant table

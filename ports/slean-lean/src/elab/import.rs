@@ -112,9 +112,15 @@ fn import_modules_kept_core(
     // spec 044 FR17: a session takes the base an earlier session's same import left, running its
     // modules' initializers itself (FR5); else it imports cold
     let in_session = lean_obj::session::bound();
-    if in_session && let Some(env) = crate::env::session_base::take(key, &opts)? {
-        return Ok(noted(env, &opts));
-    }
+    // (held while the import is made, so that the sessions making it meanwhile wait for it)
+    let _making = if in_session {
+        match crate::env::session_base::take(key, &opts)? {
+            Ok(env) => return Ok(noted(env, &opts)),
+            Err(making) => Some(making),
+        }
+    } else {
+        None
+    };
     if !in_session && let Some(env) = frozen_get(key) {
         slean_base::logln!("env-loader", "kept {}", modules_of(&env));
         return Ok(env);

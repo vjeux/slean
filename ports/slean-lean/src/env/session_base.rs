@@ -384,6 +384,37 @@ pub fn keep_bases(n: usize) {
     DEFAULT_BASES.store(n, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// FR17: the process offers an import as a base only once another session made the same import
+/// before ([`offer_repeated_imports`]).
+static REPEATED_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// How many sessions of the process made each import, by key, while [`REPEATED_ONLY`].
+static SEEN: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, u32>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// FR17: the process keeps `n` bases, each an import that at least two of its sessions made: the
+/// second session making an import offers it, and the later ones take it. For Lake building a
+/// package's modules in-process, whose modules often share a header (a package's 552 modules made
+/// 337 imports, two of them 190 times between them) where each made its own environment, while the
+/// modules of a cone each make another import, which then costs nothing more (a base of every
+/// import cost a cold Mathlib cone 8% to 58%, [`DEFAULT_BASES`]).
+pub fn offer_repeated_imports(n: usize) {
+    REPEATED_ONLY.store(true, std::sync::atomic::Ordering::Relaxed);
+    keep_bases(n);
+}
+
+/// Whether the import `key` the bound session made is to be offered as a base under
+/// [`offer_repeated_imports`]: another session made it before.
+fn repeated(key: u64) -> bool {
+    if !REPEATED_ONLY.load(std::sync::atomic::Ordering::Relaxed) {
+        return true;
+    }
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    let n = seen.entry(key).or_insert(0);
+    *n += 1;
+    *n >= 2
+}
+
 /// FR17: how many bases a process keeps (`SLEAN_TUNE=session-bases`, else [`keep_bases`]'s, else
 /// none): past it, the least recently made or taken goes, freed once no session holds it.
 fn max_bases() -> usize {
@@ -641,7 +672,7 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         lean_obj::session::bound() && PIN.with(|p| p.on.load(std::sync::atomic::Ordering::Relaxed));
     let stubbed =
         pinned && PIN.with(|p| p.stub.lock().unwrap_or_else(|e| e.into_inner()).is_some());
-    if !pinned && (modules < min_modules() || max_bases() == 0) {
+    if !pinned && (modules < min_modules() || max_bases() == 0 || !repeated(key)) {
         return env;
     }
     let inherited: HashSet<usize> = {
@@ -776,20 +807,119 @@ fn walked(key: u64, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>, St
         .clone()
 }
 
-/// FR17, FR18: the base of the import `key`, taken by the bound session: the base's modules'
-/// initializers run in it while importing, as an import runs them; its registries must then be the
-/// base maker's; the slots [`facts`] found get their initial state again; a new realization
-/// context. `None` when no base holds the import (or a file changed since), or the registries
-/// differ (the import is then made cold, its initializers already run in the session).
+/// FR17: the import a session of the process is making now (under [`offer_repeated_imports`]),
+/// which the sessions making the same import meanwhile wait for ([`take`]): its waiters wake when
+/// it drops, once the import was offered as a base or failed.
+pub struct Making(Option<u64>);
+
+impl Drop for Making {
+    fn drop(&mut self) {
+        let Some(key) = self.0 else {
+            return;
+        };
+        let made = IN_FLIGHT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&key);
+        if let Some(m) = made {
+            *m.done.lock().unwrap_or_else(|e| e.into_inner()) = true;
+            m.woken.notify_all();
+        }
+    }
+}
+
+/// An import a session is making ([`Making`]): whether it ended, and its waiters' wake-up.
+#[derive(Default)]
+struct InFlight {
+    done: std::sync::Mutex<bool>,
+    woken: std::sync::Condvar,
+}
+
+/// The imports sessions are making now, by key ([`Making`]).
+static IN_FLIGHT: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<u64, std::sync::Arc<InFlight>>>,
+> = std::sync::LazyLock::new(Default::default);
+
+/// The longest a session waits for another session making the same import ([`take`]) before
+/// making it itself.
+const MAKER_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// FR17, FR18: the base of the import `key`, taken by the bound session (as [`take_base`]), or the
+/// [`Making`] of the import the session is to make cold. Under [`offer_repeated_imports`], a
+/// session making an import another session is making now waits for that one, which it then
+/// takes: the import is a repeated one, which the other offers as a base (Lake's modules starting
+/// together, 8 at once, each made the header they share cold).
 pub fn take(
     key: u64,
     opts: &lean_types::lean::data::options::Options,
-) -> Result<Option<LeanEnvironment>, IoError> {
+) -> Result<Result<LeanEnvironment, Making>, IoError> {
+    match take_base(key, opts)? {
+        Took::Env(env) => return Ok(Ok(env)),
+        Took::Declined => return Ok(Err(Making(None))),
+        Took::NoBase => {}
+    }
+    if !REPEATED_ONLY.load(std::sync::atomic::Ordering::Relaxed) {
+        return Ok(Err(Making(None)));
+    }
+    let maker = {
+        let mut m = IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner());
+        match m.get(&key) {
+            Some(f) => f.clone(),
+            None => {
+                m.insert(key, Default::default());
+                return Ok(Err(Making(Some(key))));
+            }
+        }
+    };
+    // a second session making the import: its maker offers it ([`repeated`])
+    *SEEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(key)
+        .or_insert(0) += 1;
+    let deadline = std::time::Instant::now() + MAKER_WAIT;
+    let mut done = maker.done.lock().unwrap_or_else(|e| e.into_inner());
+    while !*done {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        done = maker
+            .woken
+            .wait_timeout(done, left)
+            .unwrap_or_else(|e| e.into_inner())
+            .0;
+    }
+    drop(done);
+    Ok(match take_base(key, opts)? {
+        Took::Env(env) => Ok(env),
+        Took::NoBase | Took::Declined => Err(Making(None)),
+    })
+}
+
+/// What [`take_base`] found.
+enum Took {
+    /// The base, taken.
+    Env(LeanEnvironment),
+    /// No base holds the import (or a file it read changed since): nothing ran.
+    NoBase,
+    /// A base holds it but cannot be taken: what it holds no session may share, or the
+    /// registries differ after the base's initializers ran in the session.
+    Declined,
+}
+
+/// FR17, FR18: the base of the import `key`, taken by the bound session: the base's modules'
+/// initializers run in it while importing, as an import runs them; its registries must then be the
+/// base maker's; the slots [`facts`] found get their initial state again; a new realization
+/// context. [`Took::NoBase`] when no base holds the import (or a file changed since),
+/// [`Took::Declined`] when the registries differ (the import is then made cold, its initializers
+/// already run in the session).
+fn take_base(key: u64, opts: &lean_types::lean::data::options::Options) -> Result<Took, IoError> {
     let (env, refresh, registry_then) = {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
         expire_pins(&mut bases);
         let Some(k) = bases.iter().position(|b| b.key == key && !b.stubbed) else {
-            return Ok(None);
+            return Ok(Took::NoBase);
         };
         let stale = crate::elab::import::stale_file(bases[k].env.get(), &bases[k].files);
         if let Some((p, had_id)) = stale {
@@ -801,7 +931,7 @@ pub fn take(
             // The process keeps its objects (persistent); a later import of the new files can
             // be a base again.
             bases.remove(k);
-            return Ok(None);
+            return Ok(Took::NoBase);
         }
         bases[k].used = tick();
         let b = &bases[k];
@@ -813,7 +943,7 @@ pub fn take(
         taken
     };
     let Ok(refresh) = walked(key, &env, &refresh) else {
-        return Ok(None);
+        return Ok(Took::Declined);
     };
     let t0 = std::time::Instant::now();
     // `withImporting`: options and extensions register only while importing.
@@ -835,7 +965,7 @@ pub fn take(
             "env-loader",
             "base declined: the session's registries are not its maker's"
         );
-        return Ok(None);
+        return Ok(Took::Declined);
     }
     let env = refreshed(env, &refresh, opts)?;
     slean_base::logln!(
@@ -846,7 +976,7 @@ pub fn take(
         importer()
     );
     USE.with(|u| u.took.store(true, std::sync::atomic::Ordering::Relaxed));
-    Ok(Some(crate::elab::import::fresh_realizations(env)))
+    Ok(Took::Env(crate::elab::import::fresh_realizations(env)))
 }
 
 /// `env` with the extension slots `slots` given the bound session's initial states again (their

@@ -461,10 +461,16 @@ fn forget_freed_session(id: u64) {
     let _ = tx.send(id);
 }
 
+/// spec 044 FR17: the bases Lake's in-process modules keep, each an import two of them made
+/// (`session_base::offer_repeated_imports`).
+const LAKE_BASES: usize = 8;
+
 /// spec 044 DEC-8 / spec 017 DEC-13: prepares the multi-call `lake` process to run `lean` module
 /// builds directly as in-process sessions (called before builtin initialization).
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
+    // spec 044 FR17: the imports two of the build's modules made are shared, as bases
+    slean_lean::env::session_base::offer_repeated_imports(LAKE_BASES);
     // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
     slean_rt::session::on_session_end(forget_freed_session);
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {

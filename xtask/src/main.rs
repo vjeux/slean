@@ -43,6 +43,7 @@ mod lake_cdn_check;
 mod lake_custom_check;
 mod lake_plan_check;
 mod lake_precompile_check;
+mod lake_ram_check;
 mod lake_slean_check;
 mod lake_smoke;
 mod lander;
@@ -158,6 +159,7 @@ fn usage() -> String {
         lake_plan_check::USAGE,
         lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
+        lake_ram_check::USAGE,
         coverage::USAGE,
         dead_code::USAGE,
         alloc_stress::USAGE,
@@ -248,6 +250,7 @@ fn main() {
         Some("lake-plan-check") => lake_plan_check::run_cmd(args),
         Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
+        Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("coverage") => coverage::run(args),
