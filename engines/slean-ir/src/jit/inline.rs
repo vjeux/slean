@@ -111,10 +111,14 @@ struct Cx<'a> {
 
 impl Cx<'_> {
     /// The callee of `let _ := f args` to inline, if it qualifies: a function (not a constant) of
-    /// at most [`MAX_CALLEE`] instructions, other than the caller, that does not call itself,
-    /// fully applied, within the growth budget.
-    fn inlinable(&self, f: &Name, args: &[Arg]) -> Option<Arc<Decl>> {
-        if f == self.me || args.is_empty() {
+    /// at most [`MAX_CALLEE`] instructions, fully applied, within the growth budget, that does not
+    /// call itself, or the caller itself where the call is not a `tail` call. That unrolls one
+    /// level of the caller's recursion, as clang does with Lean's C code (a tree's leaves, half
+    /// its nodes, then take no call): the copy's own calls stay calls, and a tail call stays the
+    /// jump compiled code makes of it.
+    fn inlinable(&self, f: &Name, args: &[Arg], tail: bool) -> Option<Arc<Decl>> {
+        let own = f == self.me;
+        if (own && tail) || args.is_empty() {
             return None;
         }
         let d = (self.callee)(f)?;
@@ -130,7 +134,7 @@ impl Cx<'_> {
         }
         let mut calls = Vec::new();
         body.callees(&mut calls);
-        if calls.iter().any(|c| c == f) {
+        if !own && calls.iter().any(|c| c == f) {
             return None;
         }
         // An erased argument can stand only where the parameter is used as an argument.
@@ -147,7 +151,9 @@ impl Cx<'_> {
         for (i, ins) in b.instrs.iter().enumerate() {
             match ins {
                 Instr::Vdecl(x, ty, Expr::Fap(f, args)) => {
-                    let Some(d) = self.inlinable(f, args) else {
+                    let tail = i + 1 == b.instrs.len()
+                        && matches!(&b.term, Terminal::Ret(Arg::Var(r)) if r == x);
+                    let Some(d) = self.inlinable(f, args, tail) else {
                         instrs.push(ins.clone());
                         continue;
                     };
@@ -741,7 +747,7 @@ mod tests {
     }
 
     /// spec 015 FR23: no inlining of a callee the lookup refuses (another module's, a ported
-    /// one), of a recursive one, or of the caller itself.
+    /// one) or of a recursive one other than the caller.
     #[test]
     fn refused_and_recursive_callees_stay_calls() {
         assert!(inline_calls(&main(), &|_: &Name| None).is_none());
@@ -759,6 +765,53 @@ mod tests {
             3,
         ));
         assert!(inline_calls(&main(), &|_: &Name| Some(rec.clone())).is_none());
+    }
+
+    /// spec 015 FR23: a function's call of itself that is not a tail call runs its body once
+    /// inline, one level of its recursion unrolled: the copy's own calls stay calls, and so does
+    /// the tail call, which compiled code makes a jump.
+    #[test]
+    fn a_functions_own_call_is_inlined_once_unless_a_tail_call() {
+        // `M.f x := let y := M.f x; let z := M.f y; ret z`: the first call is not a tail call.
+        let call = |x, a| {
+            Instr::Vdecl(
+                x,
+                IrType::Object,
+                Expr::Fap(Name::from_dotted("M.f"), vec![Arg::Var(a)]),
+            )
+        };
+        let f = Arc::new(fdecl(
+            "M.f",
+            vec![obj(1)],
+            FnBody {
+                instrs: vec![call(2, 1), call(3, 2)],
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+            3,
+        ));
+        let lookup = |n: &Name| (n == f.name()).then(|| f.clone());
+        let Some(Decl::Fdecl { body, .. }) = inline_calls(&f, &lookup) else {
+            panic!("its own call is not inlined");
+        };
+        let mut calls = vec![];
+        body.callees(&mut calls);
+        // The copy's two calls and the tail call.
+        assert_eq!(calls.len(), 3, "{body:?}");
+        assert!(
+            matches!(&body.term, Terminal::Ret(Arg::Var(_))),
+            "the tail call still ends the function: {body:?}"
+        );
+        // A function whose only call of itself is a tail call is left alone.
+        let tail_only = fdecl(
+            "M.f",
+            vec![obj(1)],
+            FnBody {
+                instrs: vec![call(2, 1)],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+            2,
+        );
+        assert!(inline_calls(&tail_only, &lookup).is_none());
     }
 }
 
