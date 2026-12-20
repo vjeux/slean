@@ -1,7 +1,7 @@
 //! Port of `Lean.Server.FileWorker` (`src/Lean/Server/FileWorker.lean`) and its submodules.
 
 pub mod example_hover;
-pub(crate) mod fast_report;
+pub mod fast_report;
 pub mod inlay_hints;
 pub mod request_handling;
 

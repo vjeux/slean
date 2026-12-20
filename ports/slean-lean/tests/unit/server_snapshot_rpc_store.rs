@@ -24,6 +24,29 @@ mod tests {
         assert_eq!(s.get(&c), Some(3));
     }
 
+    /// spec 032 FR5, spec 044 FR3: each file worker's snapshot ids carry its session: the language
+    /// server's workers are sessions of one session server, whose files' snapshots are their own.
+    #[test]
+    fn snapshot_ids_of_two_sessions_differ() {
+        use lean_obj::session::Session;
+        let in_session = |s: &std::sync::Arc<Session>| {
+            s.run(|| {
+                (
+                    slean_lean::server::snapshot_rpc::id_prefix(),
+                    slean_rt::session::bound_session_id(),
+                )
+            })
+            .ok()
+            .expect("a session")
+        };
+        let (pa, ida) = in_session(&Session::new());
+        let (pb, idb) = in_session(&Session::new());
+        assert_ne!(ida, idb);
+        assert!(pa.ends_with(&format!("{ida:x}-")), "{pa}");
+        assert!(pb.ends_with(&format!("{idb:x}-")), "{pb}");
+        assert_ne!(pa, pb);
+    }
+
     /// spec 032 FR5: a full table evicts its least recently used entry, a lookup counting as a
     /// use.
     #[test]
