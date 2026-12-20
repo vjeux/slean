@@ -799,6 +799,110 @@ fn native_lookups() -> &'static std::sync::Mutex<()> {
     &L
 }
 
+// spec 015 FR40: the values of imported closed terms (`f._closed_<i>`), once per process.
+//
+// Each session's import evaluates the closed terms its imported attributes reach (a syntax's
+// `ParserDescr`, its names and strings: about 3,400 for `import Lean`), each a nullary
+// declaration without native code, interpreted from its IR in every session. A closed term is
+// pure by construction (LCNF's `extractClosed` lifts only closed pure terms), so its value is the
+// same in every session but for one that reads a session's `[init]` value (counted, and then not
+// kept) or holds what a session owns (closures over its environment, thunks, tasks, refs: not
+// kept either). The values are kept persistent, by the address of their imported `Decl` object
+// (persistent, never freed), while no imported region was released (a value may point into one,
+// spec 003 FR17); a hit charges the heartbeats the evaluation charged (spec 001 FR5).
+
+thread_local! {
+    /// How many session `[init]` values this thread's evaluations read ([`init_global`]).
+    static CLOSED_TAINT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The kept closed terms: the regions generation they were kept under, and each one's value and
+/// heartbeats by its `Decl` object's address (`None`: evaluated once, not kept, never walked again).
+static CLOSED_TERMS: OnceLock<RwLock<ClosedTerms>> = OnceLock::new();
+
+type ClosedTerms = (u64, FxMap<usize, Option<(u64, u64)>>);
+
+fn closed_terms() -> &'static RwLock<ClosedTerms> {
+    CLOSED_TERMS.get_or_init(Default::default)
+}
+
+/// The key of `code` if it is an imported closed term: the address of its `Decl` object.
+fn closed_term_key(code: &Code) -> Option<usize> {
+    let closed = matches!(
+        code.name.comps().last(),
+        Some(crate::name::Comp::Str(s)) if s.starts_with("_closed_")
+    );
+    (closed && code.params.is_empty() && code.is_imported()).then_some(code.origin)
+}
+
+/// What is known of the closed term `k`: `Some(Some(_))` its kept value and the heartbeats its
+/// evaluation charged, `Some(None)` not kept, `None` not evaluated yet.
+fn closed_term(k: usize) -> Option<Option<(u64, u64)>> {
+    let g = closed_terms().read().unwrap();
+    if g.0 != crate::code::regions_generation() {
+        return None;
+    }
+    g.1.get(&k).copied()
+}
+
+fn remember_closed_term(k: usize, v: Option<(u64, u64)>) {
+    let mut g = closed_terms().write().unwrap();
+    let generation = crate::code::regions_generation();
+    if g.0 != generation {
+        // Values kept before a region was released may point into it: forgotten, never released.
+        let old = std::mem::take(&mut g.1);
+        std::mem::forget(old);
+        g.0 = generation;
+    }
+    g.1.insert(k, v);
+}
+
+/// Whether the object graph of `o` is data a session does not own: constructors, arrays,
+/// strings, scalar arrays and big numbers only (no closure, thunk, task, ref, promise or
+/// external object), and not too large to walk.
+///
+/// # Safety
+/// `o` is a live object.
+unsafe fn pure_data(o: Obj) -> bool {
+    const MAX: usize = 1 << 20;
+    let mut seen: FxSet<usize> = FxSet::default();
+    let mut stack = vec![o];
+    while let Some(o) = stack.pop() {
+        if abi::lean_is_scalar(o) || !seen.insert(o as usize) {
+            continue;
+        }
+        if seen.len() > MAX {
+            return false;
+        }
+        // SAFETY: a live object reached from `o`.
+        unsafe {
+            match abi::lean_ptr_tag(o) {
+                t if t <= LEAN_MAX_CTOR_TAG => {
+                    for i in 0..abi::lean_ctor_num_objs(o) {
+                        stack.push(abi::lean_ctor_get(o, i));
+                    }
+                }
+                LEAN_ARRAY => {
+                    let n = abi::lean_array_size(o);
+                    let p = abi::lean_array_cptr(o);
+                    for i in 0..n {
+                        stack.push(*p.add(i));
+                    }
+                }
+                LEAN_SCALAR_ARRAY | LEAN_STRING | LEAN_MPZ => {}
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+const LEAN_MAX_CTOR_TAG: u8 = 243;
+const LEAN_ARRAY: u8 = 246;
+const LEAN_SCALAR_ARRAY: u8 = 248;
+const LEAN_STRING: u8 = 249;
+const LEAN_MPZ: u8 = 250;
+
 /// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
 /// the session that ran the initializer (spec 044 FR5: 0 outside any session) and declaration.
 fn init_globals() -> &'static RwLock<FxMap<(u64, FnId), usize>> {
@@ -2067,6 +2171,8 @@ impl Interp {
             return Ok(v);
         }
         if let Some(o) = init_global(f) {
+            // A session's `[init]` value: what reads it is not one process-wide value.
+            CLOSED_TAINT.with(|c| c.set(c.get() + 1));
             // Persistent, so no `inc` needed.
             // SAFETY: a value stored by `run_init`.
             return Ok(if t.is_scalar() {
@@ -2113,8 +2219,28 @@ impl Interp {
                 code.name.display_cpp()
             )));
         }
+        // spec 015 FR40: an imported closed term's value, computed once per process.
+        let known = closed_term_key(code).map(|k| (k, closed_term(k)));
+        if let Some((_, Some(Some((v, heartbeats))))) = known {
+            abi::add_heartbeats(heartbeats);
+            if let Some(s) = self.st().slots.get_mut(f) {
+                s.constant = Some(v);
+            }
+            return Ok(v);
+        }
+        let (taint, hb0) = (CLOSED_TAINT.with(|c| c.get()), abi::heartbeats());
         let bp = self.st().stack.len();
         let r = self.invoke(code, bp)?;
+        if let Some((k, None)) = known {
+            // SAFETY: `r` is the constant's value, an object unless `t` is scalar.
+            let keep = CLOSED_TAINT.with(|c| c.get()) == taint
+                && (t.is_scalar() || unsafe { pure_data(r as Obj) });
+            if keep && !t.is_scalar() {
+                // SAFETY: a value every session may read: persistent, never counted or freed.
+                unsafe { abi::lean_mark_persistent(r as Obj) };
+            }
+            remember_closed_term(k, keep.then(|| (r, abi::heartbeats().wrapping_sub(hb0))));
+        }
         if let Some(s) = self.st().slots.get_mut(f) {
             s.constant = Some(r);
         }

@@ -317,6 +317,15 @@ pub fn heartbeats() -> u64 {
     unsafe { heartbeat_fns().0() }
 }
 
+/// Adds `n` to this thread's heartbeats: what a memo's answer charges for the work it skips.
+pub fn add_heartbeats(n: u64) {
+    if n > 0 {
+        let (get, set) = heartbeat_fns();
+        // SAFETY: this thread's count, read and written.
+        unsafe { set(get().wrapping_add(n)) }
+    }
+}
+
 /// Runs `f` without counting its allocations in this thread's heartbeats. For Lean objects
 /// slean-ir allocates where Lean's C++ interpreter allocates none (names for lookups, literal
 /// values), so that heartbeat limits behave exactly as with Lean.
