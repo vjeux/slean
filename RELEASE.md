@@ -2,6 +2,8 @@
 
 This document defines the repeatable end-to-end process for cutting, verifying, and publishing a `slean` release (`v<lean-version>-slean.<major>.<minor>.<patch>`) across all supported Lean versions and platforms (see `specs/035-release-and-distribution/spec.md` and `specs/036-multi-version-compat/spec.md`).
 
+**Versions (spec 035 DEC-18):** releases are continuous. Each train takes the next minor version (`1.8.0`, then `1.9.0`, `1.10.0`) and ships whatever is green on `main` when it is cut. There are no point releases (`1.7.1`): a fix rides the next train, and `cargo xtask release cut` refuses a patch version other than 0.
+
 **Target SLA:** under 2 hours wall time from deciding to cut a release to all 5 Lean versions live on GitHub Releases, with zero release-day surprises.
 
 ---
