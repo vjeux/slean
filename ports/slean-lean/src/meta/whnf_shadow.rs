@@ -5134,7 +5134,8 @@ fn write_back(
     let mut mvars = Vec::new();
     let mut delayed_assigns = Vec::new();
     for d in a.created_mvars() {
-        if left_out.contains(&d.term) {
+        // One a call into Lean declared there already (the native `simp`'s closures).
+        if left_out.contains(&d.term) || chk.ctx.mvar_ids.iter().any(|(t, _)| *t == d.term) {
             continue;
         }
         let base_len = a.base_lctx.len();

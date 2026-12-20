@@ -1983,6 +1983,13 @@ impl MCtx {
         self.forget_created(cp.created);
     }
 
+    /// Records `v`, which Lean's code the engine called gave the unassigned metavariable `m` the
+    /// engine had declared to it, as `m`'s value (undone by [`MCtx::rollback`] as the engine's
+    /// own assignments are).
+    pub fn assign_from_lean(&mut self, m: ExprId, v: ExprId) {
+        self.assign(m, v);
+    }
+
     fn assign(&mut self, m: ExprId, v: ExprId) {
         debug_assert!(self.value(m).is_none());
         self.assign_gen += 1;
