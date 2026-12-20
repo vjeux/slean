@@ -19,6 +19,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// its memo when that check holds for the declaration being checked (spec 014 DEC-21,
     /// invariant (b)): its universe parameters, if it used them, are the declaration's.
     pub(super) fn check_v(&mut self, v: V) -> R<V> {
+        stat!(self.infers);
         let m = *self.memo(v);
         if m.checked != UNCHECKED && (m.checked == LevelsId::EMPTY.0 || m.checked == self.uparams.0)
         {
@@ -201,7 +202,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// Checks the lambda value `v` against the Pi value `want` (as [`Vk::check_lam`] checks a
     /// lambda term): each binder's type must be a type equal to the expected domain, and the body
-    /// is checked against the codomain under the same local. The lambda's type is kept as its
+    /// is checked against the codomain under the same local. The lambda's own type is kept as its
     /// checked type when it fits, so that the next meeting of the value answers from the memo.
     pub(super) fn check_against_v(&mut self, v: V, want: V) -> R<bool> {
         let m = *self.memo(v);
@@ -210,7 +211,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             if m.checked != LevelsId::EMPTY.0 {
                 self.scoped += 1;
             }
-            return Ok(m.ty == want || self.def_eq(m.ty, want)?);
+            // The lambda's own type fits `want`: so does the lambda. A comparison that does not
+            // conclude so proves nothing (definitional equality as the kernel decides it need not
+            // be transitive): the lambda is then checked against `want` as if met the first time.
+            if m.ty == want || self.def_eq(m.ty, want)? {
+                return Ok(true);
+            }
         }
         self.count_step()?;
         self.guard()?;
@@ -222,7 +228,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let ok = r?;
         if ok && self.mode_uses == mode_mark {
-            // The lambda is well-typed, of the type its binders give its body (`type_of` keeps it).
+            // Only a value's own type is kept for it (`type_of` keeps the lambda's in the memo),
+            // never a type it was checked against: the context gave that one (its universe
+            // parameters, its locals), and a later comparison with another context's expected
+            // type need not find the two equal.
             self.type_of(v)?;
             let tag = if self.scoped == mark {
                 LevelsId::EMPTY.0

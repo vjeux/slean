@@ -143,7 +143,7 @@ pub(crate) struct Stats {
     pub support_slow: u64,
     pub support_computed: u64,
     /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
-    pub new_by_tag: [u64; 11],
+    pub new_by_tag: [u64; 12],
 }
 
 impl Stats {
@@ -3651,8 +3651,9 @@ mod buffers_tests {
 
 /// A tag's name, by its number ([`Vk::value_kinds`]).
 fn tag_name(t: u8) -> &'static str {
-    const NAMES: [&str; 11] = [
+    const NAMES: [&str; 12] = [
         "Sort", "Nat", "NatBig", "Str", "Pi", "PiTyped", "Lam", "Const", "FVar", "Proj", "App",
+        "Let",
     ];
     NAMES.get(usize::from(t)).copied().unwrap_or("?")
 }
