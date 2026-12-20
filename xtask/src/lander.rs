@@ -672,6 +672,16 @@ fn landed_line(set: &[&Branch], main: &str) -> String {
     format!("lander: landed {} as {main}", branches.join(", "))
 }
 
+/// spec 004 FR16: SLEAN_LANDER_TIPS for a union's push (`<holder>=<tip>` for each branch), which
+/// lands it only while every branch still holds its composed tip (`push::withdrawn`).
+fn tips_env(set: &[&Branch]) -> String {
+    let tips: Vec<String> = set
+        .iter()
+        .map(|b| format!("{}={}", b.holder, b.tip))
+        .collect();
+    tips.join(" ")
+}
+
 fn bounce(dir: &Path, b: &Branch, why: &str) {
     let tail: String = why
         .lines()
@@ -842,6 +852,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             .args(["xtask", "push"])
             .env("SLEAN_PUSH_HOLDER", "lander")
             .env("SLEAN_CHECK_ONLY", "1")
+            .env("SLEAN_LANDER_TIPS", tips_env(&set))
             .current_dir(dir),
         std::time::Duration::from_secs(5400),
     )
@@ -922,6 +933,14 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     println!("{summary}");
     set_last(&summary);
     crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &summary);
+    // spec 004 FR16: a branch withdrawn or rewritten during the check is nobody's failure: the
+    // next round composes the branches as they stand.
+    if !ok && out.contains(crate::push::WITHDRAWN) {
+        for l in out.lines().filter(|l| l.contains(crate::push::WITHDRAWN)) {
+            println!("lander: {l}");
+        }
+        return 0;
+    }
     if !ok {
         // The first compiler errors with their locations (the tail alone showed only "could not
         // compile … due to 19 previous errors", IR Dec 10), then the tail.
@@ -1280,6 +1299,7 @@ fn attempt_docs(dir: &Path, b: &Branch) -> usize {
             .args(["xtask", "push"])
             .env("SLEAN_PUSH_HOLDER", "lander")
             .env("SLEAN_CHECK_ONLY", "1")
+            .env("SLEAN_LANDER_TIPS", tips_env(&[b]))
             .current_dir(dir),
         std::time::Duration::from_secs(900),
     );
@@ -2140,6 +2160,12 @@ mod main_fault_tests {
         assert_eq!(
             super::landed_line(&[&b("frontend", "abc")], "13db3664dddd"),
             "lander: landed frontend@abc as 13db3664dddd"
+        );
+        // The union's push carries each branch's full composed tip (`push::withdrawn` compares
+        // the branches' refs with them before pushing).
+        assert_eq!(
+            super::tips_env(&[&elab, &ir]),
+            "perf-elab-kernel=b8a7c3c78a1b2c3d4e5f60718293a4b5c6d7e8f9 ir=6f034c3e3fbd00112233445566778899aabbccdd"
         );
     }
 
