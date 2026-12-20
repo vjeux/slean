@@ -301,53 +301,29 @@ struct Placer<'s> {
     binders: bool,
 }
 
-/// Where [`place`] and [`place_app`] put a record.
-enum Placed {
-    /// At this store id.
-    At(u64),
-    /// At this id in the file (spec 014 FR26, `cold_proofs`).
-    Cold(u64),
-    /// Not in the store (spec 014 FR26).
-    Skipped,
-    /// Out of the fast path's range, or already written: the chunk falls back.
-    Fallback,
-}
-
 impl Placer<'_> {
-    /// The store id of the record with export id `id`, if the store holds it (`COLD`: the
-    /// store may not, spec 014 FR26; a read without cold proofs compiles the test out).
+    /// The store id of the record with export id `id`, and whether it is in the file's part
+    /// (`COLD`, spec 014 FR26: the held expressions' ids first, densely in file order, then the
+    /// others in file order; a read without cold proofs compiles the test out).
     #[inline(always)]
-    fn store_id<const COLD: bool>(&self, id: u64) -> Option<u64> {
-        if !COLD {
-            return Some(id);
-        }
+    fn target<const COLD: bool>(&self, id: u64) -> (u64, bool) {
         match self.remap {
-            None => Some(id),
-            Some(r) => r.held(id).then(|| u64::from(r.rank(id))),
+            Some(r) if COLD => {
+                let before = r.held_before(id);
+                if r.held(id) {
+                    (before, false)
+                } else {
+                    (self.cold_base + id - before, true)
+                }
+            }
+            _ => (id, false),
         }
     }
 
-    /// The id in the file of the record with export id `id` the store does not hold (spec 014
-    /// FR26, `cold_proofs`): the held expressions' ids first, then these in file order.
-    #[inline(always)]
-    fn cold_id(&self, id: u64) -> Option<u64> {
-        let r = self.remap?;
-        self.cold?;
-        Some(self.cold_base + id - u64::from(r.rank(id)))
-    }
-
-    /// The store id of a child (export id `id`) of a record the store holds (every child is
-    /// held then) or of one in the file: `u64::MAX` (out of range) if neither.
+    /// The store id of a child (export id `id`) of a record.
     #[inline(always)]
     fn child<const COLD: bool>(&self, id: u64) -> u64 {
-        if !COLD {
-            return id;
-        }
-        match self.remap {
-            None => id,
-            Some(r) if r.held(id) => u64::from(r.rank(id)),
-            Some(_) => self.cold_id(id).unwrap_or(u64::MAX),
-        }
+        self.target::<COLD>(id).0
     }
 }
 
@@ -356,41 +332,6 @@ impl Placer<'_> {
 #[inline(always)]
 fn write_raw(p: Placer<'_>, id: u64, raw: RawExpr) -> bool {
     p.writer.claim_write(id, raw)
-}
-
-/// [`place`] of an application (the lines [`fast::app_line`] reads) when the store holds only
-/// some expressions (spec 014 FR26; when it holds them all, runs of applications go through
-/// [`BulkWriter::claim_write_run`]): writing nothing if the store does not hold it, or if an id
-/// is out of the fast path's range or already written (the chunk then falls back).
-#[inline(always)]
-fn place_app<const COLD: bool>(p: Placer<'_>, id: u64, f: u64, a: u64) -> Placed {
-    if id >= p.id_bound {
-        return Placed::Fallback;
-    }
-    let (sid, cold) = match p.store_id::<COLD>(id) {
-        Some(sid) => (sid, false),
-        None => match p.cold_id(id) {
-            Some(sid) => (sid, true),
-            None => return Placed::Skipped,
-        },
-    };
-    let small = |v: u64| u32::try_from(v).ok().filter(|&x| x < slean_term::LOCAL_BIT);
-    let (Some(fx), Some(ax)) = (small(p.child::<COLD>(f)), small(p.child::<COLD>(a))) else {
-        return Placed::Fallback;
-    };
-    let raw = RawExpr {
-        kind: ExprKind::App,
-        bits: 0,
-        a: fx,
-        b: ax,
-        c: 0,
-        d: 0,
-    };
-    match (cold, p.cold) {
-        (false, _) if write_raw(p, sid, raw) => Placed::At(sid),
-        (true, Some(w)) if w.claim_write(sid, raw) => Placed::Cold(sid),
-        _ => Placed::Fallback,
-    }
 }
 
 /// Writes an expression record at its export id, with export ids for names and levels
@@ -418,15 +359,8 @@ fn place<const COLD: bool>(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         ERec::Str(_) => chunk.str_lit = chunk.str_lit.min(id),
         _ => {}
     }
-    // spec 014 FR26: an expression the store does not hold goes to the file (`cold_proofs`),
-    // else is read again when a check needs it.
-    let (id, cold) = match p.store_id::<COLD>(id) {
-        Some(sid) => (sid, false),
-        None => match p.cold_id(id) {
-            Some(sid) => (sid, true),
-            None => return,
-        },
-    };
+    // spec 014 FR26: an expression the store does not hold goes to the file (`cold_proofs`).
+    let (id, cold) = p.target::<COLD>(id);
     let small = |v: u64| u32::try_from(v).ok().filter(|&x| x < slean_term::LOCAL_BIT);
     // Children at their store ids.
     let ch = |v: u64| p.child::<COLD>(v);
@@ -622,7 +556,7 @@ fn parse_chunk<const COLD: bool>(
             // a batch at a time (consecutive ids, children in range), the batch's ids claimed a
             // word of the claims at a time and written ([`BulkWriter::claim_write_run`]); any
             // other such line falls back.
-            while !COLD && pos < limit {
+            while pos < limit {
                 let mut k = 0usize;
                 let mut first = 0u64;
                 loop {
@@ -692,41 +626,68 @@ fn parse_chunk<const COLD: bool>(
                     break;
                 }
                 next = Some(first + k as u64);
-                if first + k as u64 > p.id_bound || !p.writer.claim_write_run(first, &batch[..k]) {
+                if first + k as u64 > p.id_bound {
                     chunk.fallback = true;
                     return chunk;
                 }
                 lines += k as u64;
-                n += k as u64;
-                lo = lo.min(first);
-                hi = hi.max(first + k as u64);
-            }
-            while COLD
-                && pos < limit
-                && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
-            {
-                lines += 1;
-                if next.is_some_and(|x| x != id) {
-                    chunk.fallback = true;
-                } else {
-                    next = Some(id + 1);
-                    match place_app::<COLD>(p, id, f, a) {
-                        Placed::At(sid) => {
-                            n += 1;
-                            lo = lo.min(sid);
-                            hi = hi.max(sid + 1);
-                        }
-                        Placed::Cold(sid) => {
-                            chunk.cold_n += 1;
-                            chunk.cold_min = chunk.cold_min.min(sid);
-                            chunk.cold_end = chunk.cold_end.max(sid + 1);
-                        }
-                        // spec 014 FR26: read again when a check needs it.
-                        Placed::Skipped => {}
-                        Placed::Fallback => chunk.fallback = true,
+                if !COLD {
+                    if !p.writer.claim_write_run(first, &batch[..k]) {
+                        chunk.fallback = true;
+                        return chunk;
                     }
+                    n += k as u64;
+                    lo = lo.min(first);
+                    hi = hi.max(first + k as u64);
+                    continue;
                 }
-                pos += nl + 1;
+                // spec 014 FR26 (`cold_proofs`): the batch's runs of the held part's ids and of
+                // the file's, each consecutive in its part, their children at their store ids.
+                let (Some(r), Some(cw)) = (p.remap, p.cold) else {
+                    chunk.fallback = true;
+                    return chunk;
+                };
+                let mut j = 0usize;
+                while j < k {
+                    let id0 = first + j as u64;
+                    let held = r.held(id0);
+                    let mut e = j + 1;
+                    while e < k && r.held(first + e as u64) == held {
+                        e += 1;
+                    }
+                    for t in &mut batch[j..e] {
+                        let (a, b) = (
+                            p.child::<true>(u64::from(t.1)),
+                            p.child::<true>(u64::from(t.2)),
+                        );
+                        if (a | b) >= u64::from(slean_term::LOCAL_BIT) {
+                            chunk.fallback = true;
+                            return chunk;
+                        }
+                        (t.1, t.2) = (a as u32, b as u32);
+                    }
+                    let run = &batch[j..e];
+                    let len = run.len() as u64;
+                    let (sid, _) = p.target::<true>(id0);
+                    if held {
+                        if !p.writer.claim_write_run(sid, run) {
+                            chunk.fallback = true;
+                            return chunk;
+                        }
+                        n += len;
+                        lo = lo.min(sid);
+                        hi = hi.max(sid + len);
+                    } else {
+                        if !cw.claim_write_run(sid, run) {
+                            chunk.fallback = true;
+                            return chunk;
+                        }
+                        chunk.cold_n += len;
+                        chunk.cold_min = chunk.cold_min.min(sid);
+                        chunk.cold_end = chunk.cold_end.max(sid + len);
+                    }
+                    j = e;
+                }
             }
             if lines > 0 {
                 chunk.lines += lines;
