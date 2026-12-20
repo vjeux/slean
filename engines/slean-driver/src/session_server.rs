@@ -860,6 +860,8 @@ pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return out;
     };
+    // an environment's notes and locks (`.used`, `.lock`, `.bind`), by its key
+    let mut notes: Vec<(String, PathBuf)> = Vec::new();
     for e in rd.flatten() {
         let name = e.file_name();
         let name = name.to_string_lossy();
@@ -869,13 +871,19 @@ pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
             let _ = std::fs::remove_file(e.path());
             continue;
         }
-        let Some(hex) = name
+        let Some((hex, ext)) = name
             .strip_prefix("session-")
-            .and_then(|n| n.strip_suffix(".sock"))
+            .and_then(|n| n.split_once('.'))
         else {
             continue;
         };
         if hex.len() != 16 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            continue;
+        }
+        if ext != "sock" {
+            if ["used", "lock", "bind"].contains(&ext) {
+                notes.push((hex.to_string(), e.path()));
+            }
             continue;
         }
         let path = e.path();
@@ -886,6 +894,18 @@ pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
                 let _ = std::fs::remove_file(&path);
             }
             Err(_) => {}
+        }
+    }
+    // An environment with no live server whose files were last touched more than `SEEN` ago is
+    // done with: its next run would run by itself all the same (each open of a lock file touches
+    // it, so none is held). A day of a checker's runs left them by the hundred.
+    let live = |hex: &str| out.iter().any(|s| s.to_string_lossy().contains(hex));
+    for (hex, path) in notes {
+        let old = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t.elapsed().is_ok_and(|e| e > SEEN));
+        if old && !live(&hex) {
+            let _ = std::fs::remove_file(&path);
         }
     }
     out
@@ -1024,6 +1044,40 @@ mod tests {
             "closing, a live client's session running"
         );
         drop((live, orphan));
+    }
+
+    /// spec 044 FR23: the listing of a runtime directory's live servers removes the notes and locks
+    /// of environments with no live server last touched more than `SEEN` ago, and keeps the
+    /// others (a day of a checker's runs left hundreds).
+    #[test]
+    fn an_environment_s_old_notes_are_removed() {
+        let dir = std::env::temp_dir().join(format!("slean-notes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = std::time::SystemTime::now() - SEEN - Duration::from_secs(1);
+        let note = |name: &str, at: std::time::SystemTime| {
+            let f = std::fs::File::create(dir.join(name)).unwrap();
+            f.set_modified(at).unwrap();
+        };
+        for ext in ["used", "lock", "bind"] {
+            note(&format!("session-0123456789abcdef.{ext}"), old);
+        }
+        note(
+            "session-fedcba9876543210.used",
+            std::time::SystemTime::now(),
+        );
+        note("session-notakey.used", old);
+        assert!(live_servers(&dir).is_empty());
+        let mut left: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            ["session-fedcba9876543210.used", "session-notakey.used"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 044 FR23: a server binds its socket only if no live server holds it, replacing one
