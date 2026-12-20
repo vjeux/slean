@@ -70,6 +70,10 @@ pub struct Caches {
     whnf_mvars: FxHashMap<u32, KeptWhnf>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
+    /// Bitmask of maps above that currently contain at least one open (`has_fvar || has_mvar`)
+    /// entry: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`.
+    /// Lets `retain_closed` skip every untouched or closed-only map in O(1).
+    dirty_open_mask: u8,
 }
 
 /// A `whnf` result kept for one state of the metavariables ([`Caches::whnf_mvars`]).
@@ -95,41 +99,62 @@ impl Caches {
         self.whnf_mvars.clear();
         self.success.clear();
         self.failure.clear();
+        self.dirty_open_mask = 0;
     }
 
     /// Keeps only the facts about closed terms (no free variable, no metavariable of either
     /// kind): what a later session on the same overlay, environment and settings may still
     /// read (free variables are numbered per session, metavariables get assigned).
     pub fn retain_closed(&mut self, st: &impl slean_term::Terms) {
+        self.whnf_mvars.clear();
+        let mask = self.dirty_open_mask;
+        if mask == 0 {
+            return;
+        }
+        self.dirty_open_mask = 0;
         let closed = |raw: u32| {
             let n = st.expr(ExprId(raw));
             !n.has_fvar() && !n.has_mvar()
         };
-        self.infer[0].retain(|&k, _| closed(k));
-        self.infer[1].retain(|&k, _| closed(k));
-        self.whnf_core.retain(|&k, _| closed(k));
-        self.whnf.retain(|&k, _| closed(k));
-        self.whnf_mvars.clear();
-        self.success
-            .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
-        self.failure
-            .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+        if mask & (1 << 0) != 0 {
+            self.infer[0].retain(|&k, _| closed(k));
+        }
+        if mask & (1 << 1) != 0 {
+            self.infer[1].retain(|&k, _| closed(k));
+        }
+        if mask & (1 << 2) != 0 {
+            self.whnf_core.retain(|&k, _| closed(k));
+        }
+        if mask & (1 << 3) != 0 {
+            self.whnf.retain(|&k, _| closed(k));
+        }
+        if mask & (1 << 4) != 0 {
+            self.success
+                .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+        }
+        if mask & (1 << 5) != 0 {
+            self.failure
+                .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+        }
     }
 
     /// Keeps only closed-term `whnf` entries (matching Lean's `Meta.State.cache.whnf` under
     /// `set_option diagnostics true`, where `whnfCore` and `isDefEq` caches are not persisted).
     pub fn retain_closed_whnf(&mut self, st: &impl slean_term::Terms) {
-        let closed = |raw: u32| {
-            let n = st.expr(ExprId(raw));
-            !n.has_fvar() && !n.has_mvar()
-        };
         self.infer[0].clear();
         self.infer[1].clear();
         self.whnf_core.clear();
-        self.whnf.retain(|&k, _| closed(k));
+        if self.dirty_open_mask & (1 << 3) != 0 {
+            let closed = |raw: u32| {
+                let n = st.expr(ExprId(raw));
+                !n.has_fvar() && !n.has_mvar()
+            };
+            self.whnf.retain(|&k, _| closed(k));
+        }
         self.whnf_mvars.clear();
         self.success.clear();
         self.failure.clear();
+        self.dirty_open_mask = 0;
     }
 
     /// The most entries one of them has room for.
@@ -1412,6 +1437,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.depth -= 1;
         let r = r?;
         if cacheable && self.ctx.caches_reliable() {
+            if node.has_fvar() || node.has_mvar() {
+                self.caches.dirty_open_mask |= 1 << (infer_only as u8);
+            }
             self.caches.infer[infer_only as usize].insert(e.raw(), r);
         }
         Ok(r)
@@ -1807,6 +1835,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && let Some(names) = self.names_since(before)
         {
             let beats = self.ctx.heartbeats().saturating_sub(beats0);
+            let n = self.st.expr(e);
+            if n.has_fvar() || n.has_mvar() {
+                self.caches.dirty_open_mask |= 1 << 2;
+            }
             self.caches.whnf_core.insert(e.raw(), (r, names, beats));
         }
         Ok(r)
@@ -2009,6 +2041,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && let Some(names) = names
         {
             let beats = self.ctx.heartbeats().saturating_sub(beats0);
+            let n = self.st.expr(e);
+            if n.has_fvar() || n.has_mvar() {
+                self.caches.dirty_open_mask |= 1 << 3;
+            }
             self.caches.whnf.insert(e.raw(), (r, names, beats));
         }
         if let Some(g) = generation
@@ -3058,6 +3094,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                             return Ok(Status::Equal);
                         }
                         if self.cacheable_pair(*t_n, *s_n) && self.ctx.caches_reliable() {
+                            let nt = self.st.expr(*t_n);
+                            let ns = self.st.expr(*s_n);
+                            if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
+                                self.caches.dirty_open_mask |= 1 << 5;
+                            }
                             self.caches.failure.insert(pair_key(*t_n, *s_n));
                         }
                     }
@@ -3200,6 +3241,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.depth -= 1;
         let r = r?;
         if r && self.cacheable_pair(t, s) && self.ctx.caches_reliable() {
+            let nt = self.st.expr(t);
+            let ns = self.st.expr(s);
+            if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
+                self.caches.dirty_open_mask |= 1 << 4;
+            }
             self.caches.success.insert(pair_key(t, s));
         }
         Ok(r)

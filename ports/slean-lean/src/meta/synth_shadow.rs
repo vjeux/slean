@@ -1034,10 +1034,8 @@ pub(crate) fn native_main(
                         return Out::Skipped;
                     }
                 }
-                // The unification hints' tree.
-                chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-                    &chk.ctx.env,
-                ));
+                // The unification hints' tree (cached by `env.base()` pointer).
+                chk.ctx.hints = Some(dec.hints_tree(&chk.ctx.env));
                 // The question's local context, ordered as Lean's (the decoded free variables numbered
                 // as decoded, the others after them): new metavariables of the ambient context get it.
                 let scope = dec.lctx_list(&mut chk.st, &lctx);

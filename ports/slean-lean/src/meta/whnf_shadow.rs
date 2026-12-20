@@ -4423,7 +4423,6 @@ fn run_arena_term<U, T>(
             kept: kept_caches,
             synth_memo,
             meta_locals,
-            whnf_memo: _,
         } = &mut persist;
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -4488,9 +4487,7 @@ fn run_arena_term<U, T>(
                     dec.collect(&mut chk.st, &roots)?;
                     dec.lazy_fvars = false;
 
-                    chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-                        &chk.ctx.env,
-                    ));
+                    chk.ctx.hints = Some(dec.hints_tree(&chk.ctx.env));
                     let base_lctx = dec.lctx_list(&mut chk.st, &lctx);
                     let mut decls = Vec::with_capacity(dec.mvars.len());
                     let mut ids = Vec::with_capacity(dec.mvars.len());
@@ -5874,7 +5871,6 @@ fn shadow_at(
             kept: kept_caches,
             synth_memo,
             meta_locals,
-            whnf_memo: _,
         } = &mut persist;
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -6098,7 +6094,7 @@ fn take_kept_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, kept: Opti
 /// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped.
 fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> KeptCaches {
     let key = cache_key(&chk.ctx);
-    let mut current = Box::<slean_meta_arena::Caches>::default();
+    let mut current = chk.ctx.spare_caches.pop().unwrap_or_default();
     chk.swap_caches(&mut current);
     let mut sets = vec![(key, current)];
     sets.extend(std::mem::take(&mut chk.ctx.cache_sets));
@@ -6276,19 +6272,6 @@ const OUTSIDE_DECLS_MAX: usize = 8;
 /// The number of decoded roots kept alive past which the arena starts over.
 const ARENA_ROOTS_MAX: usize = 1 << 20;
 
-/// Compact O(1) cache of mvar-free `whnf` results on `Obj` inside [`Persist`], keyed by
-/// `(expr_addr, config_key)` and valid while `(env.base, env.async_consts_map, lctx, options)`
-/// are pointer-identical: replaces the 1,354-line `whnf_memo` replay memo for repeated fvar-bearing
-/// `whnf` calls (e.g. monadic `do`-block types like `EmitM α`, `LogIO α`).
-struct WhnfObjMemo {
-    base: Obj,
-    async_consts_map: Obj,
-    lctx: Obj,
-    mctx: Obj,
-    options: Obj,
-    entries: FxHashMap<(usize, u64), (Obj, Expr)>,
-}
-
 /// The shadow's arena between questions on one thread: the checker's overlay and the decoder's
 /// records of what it decoded there.
 struct Persist {
@@ -6306,8 +6289,6 @@ struct Persist {
     /// swapped into the thread-local only while this `Persist` is active so nested overlays on
     /// the same thread never cross-contaminate `GlueSession.locals` `NameId`s.
     meta_locals: Vec<(NameId, Obj)>,
-    /// Fast per-`(env.base, env.async_consts_map, lctx, options)` `whnf` memo on `Obj`.
-    whnf_memo: Option<WhnfObjMemo>,
 }
 
 /// RAII guard that swaps a [`Persist`] slot's `meta_locals` into `nbe_bridge`'s thread-local
@@ -6363,7 +6344,6 @@ pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext)
             kept: None,
             synth_memo: None,
             meta_locals: Vec::new(),
-            whnf_memo: None,
         })
 }
 
@@ -6515,9 +6495,7 @@ fn shadow_question_on(
     lap(2, &mut t);
     // The unification hints' heads, as the checker's names (skipped for mvar-free whnf).
     if !mvar_free_whnf {
-        chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-            &chk.ctx.env,
-        ));
+        chk.ctx.hints = Some(dec.hints_tree(&chk.ctx.env));
     }
     lap(3, &mut t);
     // The question's local context: a new metavariable's at its position.
@@ -6588,7 +6566,7 @@ fn shadow_question_on(
     let delayed_assigns = std::mem::take(&mut dec.delayed_assigns);
     // Meta's name generator before the call: the engine takes names where Meta does.
     let ngen = ngen.map(|(prefix, idx)| slean_meta_arena::NameGen {
-        prefix: dec.name_kept(&mut chk.st, prefix.as_obj()),
+        prefix: dec.ngen_prefix_id(&mut chk.st, prefix.as_obj()),
         idx,
     });
     // The context the engine starts from; with samples on, a copy for the rerun that shows the
@@ -7493,6 +7471,15 @@ struct Dec {
     /// Reused scratch buffers for [`Dec::fvar_closure`] (zero per-miss heap allocs).
     fvar_seen: Seen,
     fvar_stack: Vec<ExprId>,
+    /// Cached `unificationHintExtension` tree keyed by `env.base()` object pointer (`ptr_eq`).
+    hints_cache: Option<(
+        Obj,
+        lean_types::lean::meta::discr_tree::types::DiscrTree<Name>,
+    )>,
+    /// 1-entry fast path for consecutive `lctx_list` lookups on the exact same `LocalContext`.
+    last_lctx_list: Option<(Obj, std::rc::Rc<[u32]>)>,
+    /// 1-entry fast path for `NameGen.prefix` (`ngen.name_prefix()`) across consecutive questions.
+    last_ngen_prefix: Option<(Obj, NameId)>,
     /// The metadata map objects numbered by [`Dec::kv_slot`], by address and in slot order.
     kv_slots: FxHashMap<usize, u64>,
     kv_objs: Vec<Obj>,
@@ -7725,6 +7712,9 @@ impl Dec {
             lazy_fvars: false,
             fvar_seen: Seen::default(),
             fvar_stack: Vec::new(),
+            hints_cache: None,
+            last_lctx_list: None,
+            last_ngen_prefix: None,
             kv_slots: FxHashMap::default(),
             kv_objs: Vec::new(),
         }
@@ -7748,7 +7738,12 @@ impl Dec {
             }
         }
         self.lctx = lctx;
-        if let Some(ref mc) = mctx {
+        let same_mctx = match (&self.mctx, &mctx) {
+            (Some(prev), Some(cur)) => prev.as_obj().ptr_eq(cur.as_obj()),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same_mctx && let Some(ref mc) = mctx {
             use lean_types::lean::metavar_context::MetavarContextApi as _;
             use slean_rt::containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
             let dm = mc.d_assignment().as_obj();
@@ -7773,7 +7768,9 @@ impl Dec {
                 self.inst_typed_empty = (Some(im.clone()), mc.instance_typed_m_vars().is_empty());
             }
         }
-        self.mctx = mctx;
+        if !same_mctx {
+            self.mctx = mctx;
+        }
         self.mvars.clear();
         self.lmvars.clear();
         self.eassigned.clear();
@@ -8347,6 +8344,36 @@ impl Dec {
         rc
     }
 
+    /// Returns `recorded_hints_tree(env)` cached by `env.base()` pointer identity.
+    pub(super) fn hints_tree(
+        &mut self,
+        env: &lean_types::lean::environment::LeanEnvironment,
+    ) -> lean_types::lean::meta::discr_tree::types::DiscrTree<Name> {
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        let base = env.base().as_obj();
+        if let Some((b, t)) = &self.hints_cache
+            && b.ptr_eq(base)
+        {
+            return t.clone();
+        }
+        let t = crate::meta::unification_hint::recorded_hints_tree(env);
+        self.hints_cache = Some((base.clone(), t.clone()));
+        t
+    }
+
+    /// Returns `name_kept(st, prefix)` with a 1-pointer fast path for `NameGen.prefix`.
+    #[inline]
+    fn ngen_prefix_id(&mut self, st: &mut Local<'_>, prefix: &Obj) -> NameId {
+        if let Some((p, id)) = &self.last_ngen_prefix
+            && p.ptr_eq(prefix)
+        {
+            return *id;
+        }
+        let id = self.name_kept(st, prefix);
+        self.last_ngen_prefix = Some((prefix.clone(), id));
+        id
+    }
+
     /// The free variables of the local context `lctx` in order (numbered as decoded ones), using
     /// structural `PersistentArrayNode` sharing so sequential `do`-block extensions are O(log_32 n).
     fn lctx_list(
@@ -8354,8 +8381,15 @@ impl Dec {
         st: &mut Local<'_>,
         lctx: &lean_types::lean::local_context::LocalContext,
     ) -> std::rc::Rc<[u32]> {
-        if let Some((_, l, _)) = self.lctx_lists.get(&lctx.as_obj().addr()) {
+        if let Some((o, l)) = &self.last_lctx_list
+            && o.ptr_eq(lctx.as_obj())
+        {
             return l.clone();
+        }
+        if let Some((_, l, _)) = self.lctx_lists.get(&lctx.as_obj().addr()) {
+            let l = l.clone();
+            self.last_lctx_list = Some((lctx.as_obj().clone(), l.clone()));
+            return l;
         }
         use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
         let ds = lctx.decls();
@@ -8381,6 +8415,7 @@ impl Dec {
             lctx.as_obj().addr(),
             (lctx.as_obj().clone(), l.clone(), scope),
         );
+        self.last_lctx_list = Some((lctx.as_obj().clone(), l.clone()));
         l
     }
 
