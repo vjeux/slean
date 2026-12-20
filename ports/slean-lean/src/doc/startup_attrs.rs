@@ -605,26 +605,26 @@ pub mod attr_lams {
     }
 
     lams5! {
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.406435892._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_suggestions_lam_1 => add_doc_code_suggestions;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.3012667787._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_suggestions_lam_1 => add_builtin_doc_code_suggestions;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.3302344128._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_block_suggestions_lam_1 => add_doc_code_block_suggestions;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.117358691._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_block_suggestions_lam_1 => add_builtin_doc_code_block_suggestions;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.406435892._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_suggestions_lam_1 => add_doc_code_suggestions;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.3012667787._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_suggestions_lam_1 => add_builtin_doc_code_suggestions;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.3302344128._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_block_suggestions_lam_1 => add_doc_code_block_suggestions;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.117358691._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_block_suggestions_lam_1 => add_builtin_doc_code_block_suggestions;
     }
 
     lams6! {
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.2433914457._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_role_lam_1 => add_doc_role;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1425945125._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_role_lam_1 => add_builtin_doc_role;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4079295832._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_block_lam_1 => add_doc_code_block;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1743325469._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_block_lam_1 => add_builtin_doc_code_block;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1190586923._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_directive_lam_1 => add_doc_directive;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4071728719._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_directive_lam_1 => add_builtin_doc_directive;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.470231149._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_command_lam_1 => add_doc_command;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.239944653._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_command_lam_1 => add_builtin_doc_command;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.2433914457._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_role_lam_1 => add_doc_role;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.1425945125._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_role_lam_1 => add_builtin_doc_role;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.4079295832._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_block_lam_1 => add_doc_code_block;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.1743325469._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_block_lam_1 => add_builtin_doc_code_block;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.1190586923._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_directive_lam_1 => add_doc_directive;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.4071728719._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_directive_lam_1 => add_builtin_doc_directive;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.470231149._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_command_lam_1 => add_doc_command;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.239944653._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_command_lam_1 => add_builtin_doc_command;
     }
 
     /// `doc_inline_md`'s `add`: three captures, the declaration, the syntax (borrowed), the kind.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.2207032658._hygCtx._hyg.2",
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.2207032658._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -642,7 +642,7 @@ pub mod attr_lams {
 
     /// `doc_block_md`'s `add`.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.6324635._hygCtx._hyg.2",
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.6324635._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -662,7 +662,7 @@ pub mod attr_lams {
     /// kind.
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.647825297._hygCtx._hyg.2",
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.647825297._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -687,7 +687,7 @@ pub mod attr_lams {
     /// `builtin_doc_block_md`'s `add`.
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.627192069._hygCtx._hyg.2",
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.627192069._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -712,7 +712,7 @@ pub mod attr_lams {
     /// The `erase` every attribute here shares (`AttributeImpl`'s default): ``throwError
     /// m!"Attribute `[{attrName}]` cannot be erased"``.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.406435892._hygCtx._hyg.2",
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_3._@.Lean.Elab.DocString.406435892._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -738,42 +738,42 @@ type AddFn = fn(&mut CoreM<'_>, Name, Syntax) -> R<()>;
 
 lean_obj::import! {
     pap fn erase_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 5;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__3_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 5;
     pap fn doc_code_suggestions_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 11;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2____boxed" / 11;
 }
 
 lean_obj::import! {
     pap fn builtin_doc_code_suggestions_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_3012667787____hygCtx___hyg_2____boxed" / 11;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_3012667787____hygCtx___hyg_2____boxed" / 11;
     pap fn doc_role_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_2433914457____hygCtx___hyg_2____boxed" / 12;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_2433914457____hygCtx___hyg_2____boxed" / 12;
     pap fn builtin_doc_role_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1425945125____hygCtx___hyg_2____boxed" / 12;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_1425945125____hygCtx___hyg_2____boxed" / 12;
     pap fn doc_code_block_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_4079295832____hygCtx___hyg_2____boxed" / 12;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_4079295832____hygCtx___hyg_2____boxed" / 12;
     pap fn builtin_doc_code_block_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1743325469____hygCtx___hyg_2____boxed" / 12;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_1743325469____hygCtx___hyg_2____boxed" / 12;
     pap fn doc_code_block_suggestions_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_3302344128____hygCtx___hyg_2____boxed" / 11;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_3302344128____hygCtx___hyg_2____boxed" / 11;
     pap fn builtin_doc_code_block_suggestions_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_117358691____hygCtx___hyg_2____boxed" / 11;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_117358691____hygCtx___hyg_2____boxed" / 11;
     pap fn doc_directive_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1190586923____hygCtx___hyg_2____boxed" / 12;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_1190586923____hygCtx___hyg_2____boxed" / 12;
     pap fn builtin_doc_directive_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_4071728719____hygCtx___hyg_2____boxed" / 12;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_4071728719____hygCtx___hyg_2____boxed" / 12;
     pap fn doc_command_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_470231149____hygCtx___hyg_2____boxed" / 12;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_470231149____hygCtx___hyg_2____boxed" / 12;
     pap fn builtin_doc_command_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_239944653____hygCtx___hyg_2____boxed" / 12;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_239944653____hygCtx___hyg_2____boxed" / 12;
     pap fn doc_inline_md_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_2207032658____hygCtx___hyg_2____boxed" / 9;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_2207032658____hygCtx___hyg_2____boxed" / 9;
     pap fn builtin_doc_inline_md_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_647825297____hygCtx___hyg_2____boxed" / 10;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_647825297____hygCtx___hyg_2____boxed" / 10;
     pap fn doc_block_md_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_6324635____hygCtx___hyg_2____boxed" / 9;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_6324635____hygCtx___hyg_2____boxed" / 9;
     pap fn builtin_doc_block_md_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_627192069____hygCtx___hyg_2____boxed" / 10;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_627192069____hygCtx___hyg_2____boxed" / 10;
 }
 
 /// `registerBuiltinAttribute { ref := decl_name%, name, descr, applicationTime :=

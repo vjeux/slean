@@ -1449,9 +1449,10 @@ pub fn mk_let_config(
 pub fn check_match_alt_pattern_counts(
     m: &mut lean_types::monad::MetaM<'_>,
     match_alts: &lean_types::init::prelude::Syntax,
-    num_discrs: lean_obj::Nat,
+    num_discrs: &lean_obj::Nat,
     expected_type: lean_types::lean::expr::Expr,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    let num_discrs = num_discrs.clone();
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::match_alt_view::MatchAltViewApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi};
@@ -1849,7 +1850,7 @@ pub fn expand_match_alts_where_decls_loop(
         check_match_alt_pattern_counts(
             m.inner_mut(),
             &match_alts,
-            Nat::from_u64(discrs.len() as u64),
+            &Nat::from_u64(discrs.len() as u64),
             expected_type,
         )?;
         let q = crate::elab::syntax::term_quot(m);

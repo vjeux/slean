@@ -175,7 +175,7 @@ pub fn init_fn_try_suggestion_attr() -> Result<Obj, IoError> {
 /// local or global kind.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_0._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_1._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -259,7 +259,7 @@ pub fn try_suggestion_attr_add(
 
 /// `try_suggestion`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_1._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_2._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -272,6 +272,6 @@ pub fn try_suggestion_attr_erase(
 }
 
 lean_obj::import! {
-    pap fn try_suggestion_add(lean: Obj, zero: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__0_00___x40_Lean_Elab_Tactic_Try_3684567775____hygCtx___hyg_2____boxed" / 9;
-    pap fn try_suggestion_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__1_00___x40_Lean_Elab_Tactic_Try_3684567775____hygCtx___hyg_2____boxed" / 5;
+    pap fn try_suggestion_add(lean: Obj, zero: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__1_00___x40_Lean_Elab_Tactic_Try_3684567775____hygCtx___hyg_2____boxed" / 9;
+    pap fn try_suggestion_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__2_00___x40_Lean_Elab_Tactic_Try_3684567775____hygCtx___hyg_2____boxed" / 5;
 }

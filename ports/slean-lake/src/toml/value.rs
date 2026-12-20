@@ -139,7 +139,7 @@ fn value_string(v: &Obj, out: &mut String) {
         1 => out.push_str(&Int::cast_ref(c.field(1)).to_string()),
         2 => out.push_str(slean_rt::float::float_to_string(c.f64(0)).as_str()),
         3 => out.push_str(if c.u8(0) != 0 { "true" } else { "false" }),
-        4 => out.push_str(super::date_time::date_time_to_string(c.field(1).clone()).as_str()),
+        4 => out.push_str(super::date_time::date_time_to_string(c.field(1)).as_str()),
         5 => inline_array(LArray::cast_ref(c.field(1)), out),
         _ => inline_table(c.field(1), out),
     }

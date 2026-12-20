@@ -1110,12 +1110,19 @@ pub mod exports {
     }
 
     /// `FVarId.findDecl? fvarId`.
-    #[lean_obj::lean_export("Lean.FVarId.findDecl?", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn fvar_id_find_decl_q(
         m: &mut MetaM<'_>,
         id: FVarId,
     ) -> MetaResult<lean_types::Option<LocalDecl>> {
         Ok(opt(super::fvar_id_find_decl_q(m, &id)))
+    }
+
+    #[lean_obj::lean_export("Lean.FVarId.findDecl?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
+    pub fn fvar_id_find_decl_q_export(
+        m: &mut MetaM<'_>,
+        id: &FVarId,
+    ) -> MetaResult<lean_types::Option<LocalDecl>> {
+        Ok(opt(super::fvar_id_find_decl_q(m, id)))
     }
 
     /// `FVarId.getDecl fvarId`.

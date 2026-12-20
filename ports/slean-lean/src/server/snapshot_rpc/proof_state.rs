@@ -734,15 +734,8 @@ fn proof_axioms<'a>(
     let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());
     let (mut out, mut added_sorry) = (std::collections::BTreeSet::new(), None);
     for c in consts {
-        let r = crate::env::collect_axioms::generic::collect_lam_0(
-            crate::env::collect_axioms::generic::INST_INHABITED_STATE
-                .get()
-                .clone(),
-            c.clone().into_obj(),
-            pure.clone().into_obj(),
-            env.clone().into_obj(),
-        );
-        for a in LArray::<Name>::from_obj(r).iter() {
+        let r = crate::env::collect_axioms::collect_axioms_in_env(&env, c);
+        for a in r.iter() {
             let s = crate::server::support::name_to_string(a)
                 .as_str()
                 .to_string();
@@ -804,7 +797,7 @@ fn replay_added(before: &LeanEnvironment, after: &LeanEnvironment) -> Result<(),
     if added == 0 {
         return Ok(());
     }
-    crate::env::replay::kernel_replay(&new_constants, kbefore)
+    crate::env::replay::kernel_replay(new_constants, kbefore)
         .map(|_| ())
         .map_err(|e| {
             slean_init::system::init::system::io_error::to_string(e)

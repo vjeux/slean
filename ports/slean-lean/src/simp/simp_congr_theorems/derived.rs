@@ -23,7 +23,7 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_met
         "an object"))) { 0 => {  x_2 } 1 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
         0).clone(); let x_5: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
         let jp_1 = |mut x_6: lean_obj::Obj,
-        x_7: u8| { let jp_2 = |x_8: lean_obj::Obj| { let x_9: lean_obj::Obj = call_l_nat_reprfast(x_4.clone());
+        x_7: u8| { let jp_2 = |x_8: lean_obj::Obj| { let x_9: lean_obj::Obj = call_l_nat_reprfast(&x_4);
         let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_9.clone()], 0).finish();
         let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_8.clone(), x_10.clone()], 0).finish();
         let x_12: lean_obj::Obj = call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_meta_instreprsimpcongrtheorem_repr_spec_0_spec_0_spec_2_spec_3(
@@ -41,5 +41,5 @@ lean_obj::import! {
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_meta_instreprsimpcongrtheorem_repr_spec_0_spec_0_spec_2_spec_3(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_instReprSimpCongrTheorem_repr_spec__0_spec__0_spec__2_spec__3";
-    fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+    fn call_l_nat_reprfast(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
 }

@@ -121,3 +121,90 @@ pub fn tactic_intro_match() -> Parser {
         crate::lean_globals::lean::parser::tactic::MATCH_ALTS.get().clone()))))
 }
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        fn f_l_lean_parser_andthen(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_andthen";
+        fn f_l_lean_parser_leadingnode(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_leadingNode";
+        fn f_l_lean_parser_mkantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8, a3: u8) -> lean_obj::Obj = "l_Lean_Parser_mkAntiquot";
+        fn f_l_lean_parser_symbol(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_symbol";
+        fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
+        fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_PARSER_TACTIC_TACTICSEQ: lean_obj::Obj = "l_Lean_Parser_Tactic_tacticSeq";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.showRawTerm", module = "Lean.Parser.Tactic")] pub c_l_lean_parser_tactic_showrawterm "Lean.Parser.Tactic.showRawTerm" = {
+        let x_1 = c_l_lean_parser_tactic_showrawterm_closed_8();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_showrawterm_closed_0 "Lean.Parser.Tactic.showRawTerm._closed_0" = {
+        let x_1 = s("showRawTerm");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_showrawterm_closed_1 "Lean.Parser.Tactic.showRawTerm._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_showrawterm_closed_0();
+        let x_2 = c_l_private_lean_parser_tactic_0_lean_parser_tactic_initfn_closed_4_00_x40_lean_parser_tactic_255552617_hygctx_hyg_2();
+        let x_3 = c_l_private_lean_parser_tactic_0_lean_parser_tactic_initfn_closed_3_00_x40_lean_parser_tactic_255552617_hygctx_hyg_2();
+        let x_4 = c_l_private_lean_parser_tactic_0_lean_parser_tactic_initfn_closed_2_00_x40_lean_parser_tactic_255552617_hygctx_hyg_2();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_showrawterm_closed_2 "Lean.Parser.Tactic.showRawTerm._closed_2" = {
+        let x_1 = 0u8;
+        let x_2 = 1u8;
+        let x_3 = c_l_lean_parser_tactic_showrawterm_closed_1();
+        let x_4 = c_l_lean_parser_tactic_showrawterm_closed_0();
+        let x_5 = f_l_lean_parser_mkantiquot(x_4.clone(), x_3.clone(), x_2, x_1);
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_showrawterm_closed_3 "Lean.Parser.Tactic.showRawTerm._closed_3" = {
+        let x_1 = s("show_raw_term ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_showrawterm_closed_4 "Lean.Parser.Tactic.showRawTerm._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_showrawterm_closed_3();
+        let x_2 = f_l_lean_parser_symbol(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_showrawterm_closed_5 "Lean.Parser.Tactic.showRawTerm._closed_5" = {
+        let x_1 = G_L_LEAN_PARSER_TACTIC_TACTICSEQ.get().clone();
+        let x_2 = c_l_lean_parser_tactic_showrawterm_closed_4();
+        let x_3 = f_l_lean_parser_andthen(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_showrawterm_closed_6 "Lean.Parser.Tactic.showRawTerm._closed_6" = {
+        let x_1 = c_l_lean_parser_tactic_showrawterm_closed_5();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_parser_tactic_showrawterm_closed_1();
+        let x_4 = f_l_lean_parser_leadingnode(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_showrawterm_closed_7 "Lean.Parser.Tactic.showRawTerm._closed_7" = {
+        let x_1 = c_l_lean_parser_tactic_showrawterm_closed_6();
+        let x_2 = c_l_lean_parser_tactic_showrawterm_closed_2();
+        let x_3 = f_l_lean_parser_withantiquot(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_showrawterm_closed_8 "Lean.Parser.Tactic.showRawTerm._closed_8" = {
+        let x_1 = c_l_lean_parser_tactic_showrawterm_closed_7();
+        let x_2 = c_l_lean_parser_tactic_showrawterm_closed_1();
+        let x_3 = f_l_lean_parser_withcache(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_parser_tactic_0_lean_parser_tactic_initfn_closed_2_00_x40_lean_parser_tactic_255552617_hygctx_hyg_2 "_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._closed_2._@.Lean.Parser.Tactic.255552617._hygCtx._hyg.2" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_parser_tactic_0_lean_parser_tactic_initfn_closed_3_00_x40_lean_parser_tactic_255552617_hygctx_hyg_2 "_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._closed_3._@.Lean.Parser.Tactic.255552617._hygCtx._hyg.2" = {
+        let x_1 = s("Parser");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_parser_tactic_0_lean_parser_tactic_initfn_closed_4_00_x40_lean_parser_tactic_255552617_hygctx_hyg_2 "_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._closed_4._@.Lean.Parser.Tactic.255552617._hygCtx._hyg.2" = {
+        let x_1 = s("Tactic");
+        x_1
+    } }
+}

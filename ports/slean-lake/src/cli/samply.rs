@@ -142,8 +142,8 @@ pub fn shell_quote(s: LString) -> LString {
 
 /// `Lake.Samply.extractToken output port` (private): the token of the server URL samply logs
 /// (`http://127.0.0.1:{port}/{token}/...`, percent-encoded).
-#[lean_obj::lean_export("_private.Lake.CLI.Samply.0.Lake.Samply.extractToken")]
-pub fn extract_token(output: LString, port: Nat) -> LOption<LString> {
+#[lean_obj::lean_export("_private.Lake.CLI.Samply.0.Lake.Samply.extractToken", boxed)]
+pub fn extract_token(output: LString, port: &Nat) -> LOption<LString> {
     let decoded = slean_init::system::init::system::uri::unescape_uri(output);
     let server_url = format!("http://127.0.0.1:{port}/");
     let Some(i) = decoded.as_str().find(&server_url) else {
@@ -169,7 +169,7 @@ pub fn wait_for_server(
     cfg: &StdioConfig,
     log_file: &LString,
     proc: &Child,
-    port: Nat,
+    port: &Nat,
     timeout_ms: &Nat,
 ) -> Result<LString, IoError> {
     let start = lean_types::externs::init::system::io::mono_ms_now();
@@ -197,7 +197,7 @@ pub fn wait_for_server(
         }
         if let Some(token) = extract_token(
             slean_init::system::init::system::io::read_file(&log)?,
-            port.clone(),
+            &port,
         )
         .get()
         .cloned()
@@ -546,7 +546,7 @@ fn run_in(
             &null,
             &samply_log,
             &samply_proc,
-            port.clone(),
+            &port,
             &Nat::from_u64(30000),
         )?;
         let server_url = format!("http://127.0.0.1:{port}/{}", token.as_str());

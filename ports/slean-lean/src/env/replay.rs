@@ -330,9 +330,10 @@ fn missing(n: &Name) -> IoError {
 /// `Kernel.Environment.replay newConstants env`.
 #[lean_obj::lean_export("Lean.Kernel.Environment.replay", io, boxed)]
 pub fn kernel_replay(
-    new_constants: &HashMap<Name, ConstantInfo>,
+    new_constants: HashMap<Name, ConstantInfo>,
     env: KernelEnvironment,
 ) -> Result<KernelEnvironment, IoError> {
+    let new_constants = &new_constants;
     let mut remaining = NameSet::new();
     new_constants.fold((), |(), n, ci| {
         if !crate::data::vocab::declaration::is_unsafe(ci)
@@ -368,11 +369,13 @@ pub fn kernel_replay(
 /// `Environment.replay newConstants env` (deprecated): through the kernel environment.
 #[lean_obj::lean_export("Lean.Environment.replay", io, boxed)]
 pub fn environment_replay(
-    new_constants: &HashMap<Name, ConstantInfo>,
-    env: LeanEnvironment,
+    new_constants: HashMap<Name, ConstantInfo>,
+    env: &LeanEnvironment,
 ) -> Result<LeanEnvironment, IoError> {
+    let new_constants = &new_constants;
+    let env = env.clone();
     let kenv = crate::env::environment::to_kernel_env(env);
-    let kenv = kernel_replay(new_constants, kenv)?;
+    let kenv = kernel_replay(new_constants.clone(), kenv)?;
     Ok(crate::env::environment::of_kernel_env(kenv))
 }
 

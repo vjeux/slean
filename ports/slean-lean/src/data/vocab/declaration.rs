@@ -24,7 +24,8 @@ type LOption<T> = lean_types::Option<T>;
     symbol = "lean_reducibility_hints_get_height",
     boxed
 )]
-pub fn get_height_ex(h: ReducibilityHints) -> u32 {
+pub fn get_height_ex(h: &ReducibilityHints) -> u32 {
+    let h = h.clone();
     match h.view() {
         ReducibilityHintsView::Regular { a0 } => a0,
         _ => 0,
@@ -74,12 +75,14 @@ pub fn is_regular(h: &ReducibilityHints) -> bool {
 
 /// `AxiomVal.isUnsafeEx v` (`lean_axiom_val_is_unsafe`).
 #[lean_obj::lean_export("Lean.AxiomVal.isUnsafeEx", symbol = "lean_axiom_val_is_unsafe", boxed)]
-pub fn axiom_is_unsafe_ex(v: AxiomVal) -> bool {
+pub fn axiom_is_unsafe_ex(v: &AxiomVal) -> bool {
+    let v = v.clone();
     v.is_unsafe()
 }
 /// `DefinitionVal.getSafetyEx v` (`lean_definition_val_get_safety`).
 #[lean_obj::lean_export("Lean.DefinitionVal.getSafetyEx", symbol = "lean_definition_val_get_safety", boxed, ret_repr = u8)]
-pub fn definition_get_safety_ex(v: DefinitionVal) -> DefinitionSafety {
+pub fn definition_get_safety_ex(v: &DefinitionVal) -> DefinitionSafety {
+    let v = v.clone();
     v.safety()
 }
 /// `OpaqueVal.isUnsafeEx v` (`lean_opaque_val_is_unsafe`).
@@ -88,7 +91,8 @@ pub fn definition_get_safety_ex(v: DefinitionVal) -> DefinitionSafety {
     symbol = "lean_opaque_val_is_unsafe",
     boxed
 )]
-pub fn opaque_is_unsafe_ex(v: OpaqueVal) -> bool {
+pub fn opaque_is_unsafe_ex(v: &OpaqueVal) -> bool {
+    let v = v.clone();
     v.is_unsafe()
 }
 /// `mkDefinitionValEx` (`lean_mk_definition_val`).
@@ -127,7 +131,8 @@ pub fn mk_inductive_decl_es(
     symbol = "lean_is_unsafe_inductive_decl",
     boxed
 )]
-pub fn is_unsafe_inductive_decl_ex(d: Declaration) -> bool {
+pub fn is_unsafe_inductive_decl_ex(d: &Declaration) -> bool {
+    let d = d.clone();
     matches!(
         d.view(),
         DeclarationView::InductDecl {
@@ -250,7 +255,8 @@ pub fn mk_inductive_val_ex(
     symbol = "lean_inductive_val_is_rec",
     boxed
 )]
-pub fn inductive_is_rec_ex(v: InductiveVal) -> bool {
+pub fn inductive_is_rec_ex(v: &InductiveVal) -> bool {
+    let v = v.clone();
     v.is_rec()
 }
 /// `InductiveVal.isUnsafeEx v`.
@@ -259,7 +265,8 @@ pub fn inductive_is_rec_ex(v: InductiveVal) -> bool {
     symbol = "lean_inductive_val_is_unsafe",
     boxed
 )]
-pub fn inductive_is_unsafe_ex(v: InductiveVal) -> bool {
+pub fn inductive_is_unsafe_ex(v: &InductiveVal) -> bool {
+    let v = v.clone();
     v.is_unsafe()
 }
 /// `InductiveVal.isImpredicativeEx v`.
@@ -346,7 +353,8 @@ pub fn mk_constructor_val_ex(
     symbol = "lean_constructor_val_is_unsafe",
     boxed
 )]
-pub fn constructor_is_unsafe_ex(v: ConstructorVal) -> bool {
+pub fn constructor_is_unsafe_ex(v: &ConstructorVal) -> bool {
+    let v = v.clone();
     v.is_unsafe()
 }
 /// `mkRecursorValEx` (`lean_mk_recursor_val`).
@@ -379,7 +387,8 @@ pub fn mk_recursor_val_ex(
 }
 /// `RecursorVal.kEx v`.
 #[lean_obj::lean_export("Lean.RecursorVal.kEx", symbol = "lean_recursor_k", boxed)]
-pub fn recursor_k_ex(v: RecursorVal) -> bool {
+pub fn recursor_k_ex(v: &RecursorVal) -> bool {
+    let v = v.clone();
     v.k()
 }
 /// `RecursorVal.isUnsafeEx v`.
@@ -388,7 +397,8 @@ pub fn recursor_k_ex(v: RecursorVal) -> bool {
     symbol = "lean_recursor_is_unsafe",
     boxed
 )]
-pub fn recursor_is_unsafe_ex(v: RecursorVal) -> bool {
+pub fn recursor_is_unsafe_ex(v: &RecursorVal) -> bool {
+    let v = v.clone();
     v.is_unsafe()
 }
 /// `RecursorVal.getMajorIdx v`.

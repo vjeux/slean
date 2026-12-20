@@ -32,9 +32,13 @@ fn hash(n: &Name) -> u64 {
 }
 
 /// `hashEx n` (`lean_name_hash_exported`): `Name.hash`.
-#[lean_obj::lean_export("Lean.Name.hashEx", symbol = "lean_name_hash_exported", boxed)]
 pub fn hash_ex(n: Name) -> u64 {
     hash(&n)
+}
+
+#[lean_obj::lean_export("Lean.Name.hashEx", symbol = "lean_name_hash_exported", boxed)]
+pub fn hash_ex_export(n: &Name) -> u64 {
+    hash(n)
 }
 /// `getPrefix n`.
 #[lean_obj::lean_export("Lean.Name.getPrefix", boxed)]
@@ -305,4 +309,17 @@ pub fn is_metaprogramming(n: Name) -> bool {
 #[lean_obj::lean_export("_private.Lean.Data.Name.0.Lean.Name.quickCmpImpl", boxed, ret_repr = u8)]
 pub fn quick_cmp_impl(n1: &Name, n2: &Name) -> LOrdering {
     lean_ordering(name::quick_cmp(n1, n2))
+}
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instInhabitedRevComponentIterator", module = "Lean.Data.Name")] pub c_l_lean_name_instinhabitedrevcomponentiterator "Lean.Name.instInhabitedRevComponentIterator" = {
+        let x_1 = boxed(0);
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instInhabitedRevComponentIterator.default", module = "Lean.Data.Name")] pub c_l_lean_name_instinhabitedrevcomponentiterator_default "Lean.Name.instInhabitedRevComponentIterator.default" = {
+        let x_1 = boxed(0);
+        x_1
+    } }
 }

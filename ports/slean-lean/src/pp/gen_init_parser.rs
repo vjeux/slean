@@ -167,17 +167,17 @@ lean_obj::import! {
     pap fn lean_pretty_printer_parenthesizer_recover_parenthesizer_closure() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Parenthesizer_recover_parenthesizer___boxed" / 6;
     /// `Lean.PrettyPrinter.Parenthesizer.withPosition.parenthesizer` as a value
     pap fn lean_pretty_printer_parenthesizer_with_position_parenthesizer_closure() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Parenthesizer_withPosition_parenthesizer___boxed" / 6;
-    /// `_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.1428529586._hygCtx._hyg.2` as a value
-    pap fn init_fn_1428529586_2_lam_0_closure() -> lean_obj::closure::Closure = "l___private_Lean_Parser_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_1428529586____hygCtx___hyg_2_" / 1;
+    /// `_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.2651899186._hygCtx._hyg.2` as a value
+    pap fn init_fn_2651899186_2_lam_0_closure() -> lean_obj::closure::Closure = "l___private_Lean_Parser_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_2651899186____hygCtx___hyg_2_" / 1;
 }
 
-/// `_private.Lean.Parser.0.Lean.Parser.initFn._@.Lean.Parser.1428529586._hygCtx._hyg.2`
+/// `_private.Lean.Parser.0.Lean.Parser.initFn._@.Lean.Parser.2651899186._hygCtx._hyg.2`
 #[lean_obj::lean_export(
-    "_private.Lean.Parser.0.Lean.Parser.initFn._@.Lean.Parser.1428529586._hygCtx._hyg.2",
+    "_private.Lean.Parser.0.Lean.Parser.initFn._@.Lean.Parser.2651899186._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::Error> {
+pub fn init_fn_2651899186_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("ws")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("checkWsBefore")]),
@@ -884,7 +884,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("notFollowedBy")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("notFollowedBy")]),
-        AliasValue::unary(init_fn_1428529586_2_lam_0_closure().into_obj()),
+        AliasValue::unary(init_fn_2651899186_2_lam_0_closure().into_obj()),
         lean_types::Option::none(),
         ParserAliasInfo::mk(
             name(&[]),
@@ -907,11 +907,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
     Ok(())
 }
 
-/// `_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.1428529586._hygCtx._hyg.2`: `fun x => Lean.Parser.notFollowedBy x …`.
+/// `_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.2651899186._hygCtx._hyg.2`: `fun x => Lean.Parser.notFollowedBy x …`.
 #[lean_obj::lean_export(
-    "_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.1428529586._hygCtx._hyg.2"
+    "_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.2651899186._hygCtx._hyg.2"
 )]
-pub fn init_fn_1428529586_2_lam_0(x: lean_obj::Obj) -> lean_obj::Obj {
+pub fn init_fn_2651899186_2_lam_0(x: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::Value::into_obj(crate::parser::safe::entries::not_followed_by(
         lean_obj::Value::from_obj(x),
         LString::new("element"),

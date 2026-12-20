@@ -1448,10 +1448,11 @@ pub mod exports {
     )]
     pub fn simp_match_core_pre(
         s: &mut lean_types::monad::MetaSimpM<'_>,
-        match_decl_name: &Name,
+        match_decl_name: Name,
         match_eq_decl_name: Name,
         e: Expr,
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+        let match_decl_name = &match_decl_name;
         crate::tactic::init_ports();
         super::simp_match_core_pre(s, match_decl_name, match_eq_decl_name, e)
     }

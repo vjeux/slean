@@ -291,7 +291,7 @@ pub mod insts {
     lean_obj::import! {
         pap fn to_expr_lam_0_pap() -> Closure = "l_Lean_Position_instToExpr___lam__0" / 1;
         pap fn to_format_lam_0_pap() -> Closure = "l_Lean_Position_instToFormat___lam__0" / 1;
-        pap fn to_string_lam_0_pap() -> Closure = "l_Lean_Position_instToString___lam__0" / 1;
+        pap fn to_string_lam_0_pap() -> Closure = "l_Lean_Position_instToString___lam__0___boxed" / 1;
     }
 
     fn konst(s: &str) -> Expr {
@@ -349,8 +349,9 @@ pub mod insts {
             Format::append(f, t("⟩")).into_obj()
         }
         /// `instToString._lam_0`: `"⟨" ++ toString line ++ ", " ++ toString column ++ "⟩"`.
-        #[lean_obj::lean_export("Lean.Position.instToString._lam_0")]
-        pub fn to_string_lam_0(p: Obj) -> Obj {
+        #[lean_obj::lean_export("Lean.Position.instToString._lam_0", boxed)]
+        pub fn to_string_lam_0(p: &Obj) -> Obj {
+            let p = p.clone();
             let p = Position::from_obj(p);
             LString::new(&format!("⟨{}, {}⟩", p.line(), p.column())).into_obj()
         }

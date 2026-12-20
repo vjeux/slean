@@ -21,7 +21,7 @@ lean_obj::import! {
     /// The attribute's `add` (`initFn._lam_0`).
     pap fn add_pap() -> Closure = "l___private_Lean_BuiltinDocAttr_0__Lean_initFn___lam__0_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2____boxed" / 6;
     /// The attribute's default `erase` (`initFn._lam_1`, over the attribute's name).
-    pap fn erase_pap(attr: Obj) -> Closure = "l___private_Lean_BuiltinDocAttr_0__Lean_initFn___lam__1_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2____boxed" / 5;
+    pap fn erase_pap(attr: Obj) -> Closure = "l___private_Lean_BuiltinDocAttr_0__Lean_initFn___lam__2_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `_private.Lean.BuiltinDocAttr.0.Lean.initFn._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2`:
@@ -144,7 +144,7 @@ pub fn add(m: &mut CoreM<'_>, decl: Obj, stx: Obj, _kind: u8) -> Result<Obj, Exc
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``
 /// (`initFn._lam_1`, over the attribute's name).
 #[lean_obj::lean_export(
-    "_private.Lean.BuiltinDocAttr.0.Lean.initFn._lam_1._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2",
+    "_private.Lean.BuiltinDocAttr.0.Lean.initFn._lam_2._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

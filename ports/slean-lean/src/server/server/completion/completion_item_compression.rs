@@ -208,17 +208,21 @@ pub fn compress_markup_content_fast(acc: LString, c: MarkupContent) -> LString {
 
 /// `Lean.Lsp.ResolvableCompletionList.compressPositionFast acc p`.
 #[lean_obj::lean_export(
-    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressPositionFast"
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressPositionFast",
+    boxed
 )]
-pub fn compress_position_fast(acc: LString, p: Position) -> LString {
+pub fn compress_position_fast(acc: LString, p: &Position) -> LString {
+    let p = p.clone();
     with_acc(acc, |s| position(s, &p))
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressRangeFast acc range`.
 #[lean_obj::lean_export(
-    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressRangeFast"
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressRangeFast",
+    boxed
 )]
-pub fn compress_range_fast(acc: LString, r: Range) -> LString {
+pub fn compress_range_fast(acc: LString, r: &Range) -> LString {
+    let r = r.clone();
     with_acc(acc, |s| range(s, &r))
 }
 

@@ -527,25 +527,14 @@ pub fn load_incr_snapshot(
     Ok(Value::from_obj(r.fst().clone()))
 }
 
-/// `runFrontend`'s `unsafe loadIncrSnapshot incrFile` (its `_unsafe_1`).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Frontend.0.Lean.Elab.runFrontend.unsafe_1",
-    io,
-    boxed
-)]
+/// `runFrontend`'s `unsafe loadIncrSnapshot incrFile` (internal helper).
 pub fn run_frontend_unsafe_1(
     incr_file: FilePath,
 ) -> Result<lean_types::lean::elab::frontend::IncrSnapshot, IoError> {
     load_incr_snapshot(incr_file)
 }
 
-/// `runFrontend`'s `unsafe Lean.runInitAttrsForModules res.cmdState.env incr.initModIdxs opts`
-/// (its `_unsafe_4`).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Frontend.0.Lean.Elab.runFrontend.unsafe_4",
-    io,
-    boxed
-)]
+/// `runFrontend`'s `unsafe Lean.runInitAttrsForModules` (internal helper).
 pub fn run_frontend_unsafe_4(
     opts: &lean_types::lean::data::options::Options,
     incr: &lean_types::lean::elab::frontend::IncrSnapshot,
@@ -559,12 +548,7 @@ pub fn run_frontend_unsafe_4(
     Ok(())
 }
 
-/// `runFrontend`'s `unsafe enableInitializersExecution` (its `_unsafe_7`).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Frontend.0.Lean.Elab.runFrontend.unsafe_7",
-    world,
-    boxed
-)]
+/// `runFrontend`'s `unsafe enableInitializersExecution` (internal helper).
 pub fn run_frontend_unsafe_7() -> Obj {
     crate::data::util::importing_flag::enable_initializers_execution()
 }

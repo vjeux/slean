@@ -57,7 +57,9 @@ pub fn dec_eq_pred_encoding(a: PredEncoding, b: PredEncoding) -> bool {
 /// The instances that are constants, built on first use and kept persistent.
 pub mod lean_consts {
     use lean_types::lean::meta::tactic::bv_decide::epr::basic::{
-        BvPredInfo, BvSortInfo, EprBvProblem, EprProblem, PredInfo, QuantifiedFact, SortInfo,
+        BvPredInfo, BvQuantifiedFact, BvSortInfo, BvUniverse, EncodedTerm, EprBvProblem,
+        EprProblem, IntroducedElement, IntroducedElements, IntroductionTemplate, PredInfo,
+        QuantifiedFact, Segment, SegmentDescr, SortInfo,
     };
     use lean_types::lean::meta::tactic::bv_decide::epr::inst_sets::{InstClass, InstSets};
     use lean_types::lean::meta::tactic::bv_decide::epr::pass::SortCandidate;
@@ -105,4 +107,30 @@ pub mod lean_consts {
         lean_obj::Value::into_obj(<SortCandidate as lean_types::derive::Inhabited>::default_value())
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.EPR.Pass.0.Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSortCandidate", module = "Lean.Meta.Tactic.BVDecide.EPR.Pass")] pub c_l_private_lean_meta_tactic_bvdecide_epr_pass_instinhabitedsortcandidate "_private.Lean.Meta.Tactic.BVDecide.EPR.Pass.0.Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSortCandidate" = { c_l_lean_meta_tactic_bvdecide_epr_instinhabitedsortcandidate_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedEncodedTerm.default", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_encoded_term_default "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedEncodedTerm.default" = { lean_obj::Value::into_obj(<EncodedTerm as lean_types::derive::Inhabited>::default_value()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedEncodedTerm", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_encoded_term "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedEncodedTerm" = { c_l_instinhabited_encoded_term_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedBvUniverse.default", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_bv_universe_default "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedBvUniverse.default" = { lean_obj::Value::into_obj(<BvUniverse as lean_types::derive::Inhabited>::default_value()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedBvUniverse", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_bv_universe "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedBvUniverse" = { c_l_instinhabited_bv_universe_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSegmentDescr.default", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_segment_descr_default "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSegmentDescr.default" = {
+        use lean_types::lean::expr::ExprApi as _;
+        let e = lean_obj::Value::into_obj(lean_types::lean::expr::Expr::bvar(lean_obj::Nat::small(0)));
+        let f = lean_obj::Value::into_obj(lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)));
+        lean_obj::Obj::new_ctor(0, [e.clone(), lean_obj::Obj::boxed(0), e, lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new()), f.clone(), f.clone(), f], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSegmentDescr", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_segment_descr "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSegmentDescr" = { c_l_instinhabited_segment_descr_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSegment.default", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_segment_default "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSegment.default" = {
+        use lean_types::lean::expr::ExprApi as _;
+        let e = lean_obj::Value::into_obj(lean_types::lean::expr::Expr::bvar(lean_obj::Nat::small(0)));
+        let f = lean_obj::Value::into_obj(lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)));
+        lean_obj::Obj::new_ctor(0, [c_l_instinhabited_segment_descr_default(), e, f.clone(), f], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSegment", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_segment "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedSegment" = { c_l_instinhabited_segment_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroducedElement.default", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_introduced_element_default "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroducedElement.default" = { lean_obj::Value::into_obj(<IntroducedElement as lean_types::derive::Inhabited>::default_value()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroducedElement", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_introduced_element "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroducedElement" = { c_l_instinhabited_introduced_element_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroducedElements.default", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_introduced_elements_default "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroducedElements.default" = { lean_obj::Value::into_obj(<IntroducedElements as lean_types::derive::Inhabited>::default_value()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroducedElements", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_introduced_elements "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroducedElements" = { c_l_instinhabited_introduced_elements_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroductionTemplate.default", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_introduction_template_default "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroductionTemplate.default" = { lean_obj::Value::into_obj(<IntroductionTemplate as lean_types::derive::Inhabited>::default_value()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroductionTemplate", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_introduction_template "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedIntroductionTemplate" = { c_l_instinhabited_introduction_template_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedBvQuantifiedFact.default", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_bv_quantified_fact_default "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedBvQuantifiedFact.default" = { lean_obj::Value::into_obj(<BvQuantifiedFact as lean_types::derive::Inhabited>::default_value()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.instInhabitedBvQuantifiedFact", module = "Lean.Meta.Tactic.BVDecide.EPR.Basic")] pub c_l_instinhabited_bv_quantified_fact "Lean.Meta.Tactic.BVDecide.EPR.instInhabitedBvQuantifiedFact" = { c_l_instinhabited_bv_quantified_fact_default() } }
 }

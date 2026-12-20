@@ -1293,7 +1293,7 @@ pub fn mk_binding_abstract_range(
 #[lean_obj::lean_export("Lean.MetavarContext.MkBinding.mkBinding", boxed)]
 pub fn mk_binding_mk_binding(
     is_lambda: bool,
-    lctx: LocalContext,
+    lctx: &LocalContext,
     xs: &LArray<Expr>,
     e: Expr,
     used_only: bool,
@@ -1303,6 +1303,7 @@ pub fn mk_binding_mk_binding(
     ctx: &lean_types::lean::metavar_context::MkBindingContext,
     s: MkBindingState,
 ) -> Res<Expr> {
+    let lctx = lctx.clone();
     use lean_types::lean::metavar_context::MkBindingContextApi;
     let xv: Vec<Expr> = xs.iter().cloned().collect();
     run(
@@ -1441,7 +1442,7 @@ pub mod helpers {
     /// calls it).
     #[lean_obj::lean_export("_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType", boxed, repr(x2 = u8))]
     pub fn mk_aux_mvar_type_entry(
-        lctx: LocalContext,
+        lctx: &LocalContext,
         xs: &LArray<Expr>,
         kind: MetavarKind,
         e: Expr,
@@ -1449,6 +1450,7 @@ pub mod helpers {
         ctx: &lean_types::lean::metavar_context::MkBindingContext,
         s: MkBindingState,
     ) -> Res<Expr> {
+        let lctx = lctx.clone();
         let xs: Vec<Expr> = xs.iter().cloned().collect();
         run_state_cache(s, ctx, |m| {
             m.mk_aux_mvar_type(&lctx, &xs, kind, &e, used_let_only)
@@ -1468,11 +1470,12 @@ pub mod helpers {
     /// `mkMVarApp lctx mvar xs kind` (`xs` borrowed).
     #[lean_obj::lean_export("_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp", boxed, repr(x3 = u8))]
     pub fn mk_mvar_app_entry(
-        lctx: LocalContext,
+        lctx: &LocalContext,
         mvar: Expr,
         xs: &LArray<Expr>,
         kind: MetavarKind,
     ) -> Expr {
+        let lctx = lctx.clone();
         let xs: Vec<Expr> = xs.iter().cloned().collect();
         super::mk_mvar_app(&lctx, mvar, &xs, kind)
     }

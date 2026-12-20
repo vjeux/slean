@@ -602,8 +602,8 @@ fn add_int_panic() {
         &LString::new(
             "_private.Std.Tactic.BVDecide.LRAT.Parser.0.Std.Tactic.BVDecide.LRAT.lratProofToBinary.addInt",
         ),
-        Nat::from_u64(400),
-        Nat::from_u64(4),
+        &Nat::from_u64(400),
+        &Nat::from_u64(4),
         &LString::new(
             "assertion violation: mapped ≤ (2^64 - 1) -- our parser \"only\" supports 64 bit literals\n    ",
         ),

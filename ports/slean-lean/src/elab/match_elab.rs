@@ -2790,16 +2790,24 @@ type PatternResult = lean_types::init::prelude::Except<
     Prod<LArray<Expr>, Expr>,
 >;
 
-/// `elabPatterns patternStxs numDiscrs matchType`: the patterns elaborated against the match
-/// type's domains (a type mismatch that refining a discriminant could fix is reported as a
-/// `PatternElabException`).
-#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabPatterns", boxed)]
+/// `elabPatterns patternStxs numDiscrs matchType`.
 pub fn elab_patterns(
     m: &mut TermM<'_>,
     pattern_stxs: LArray<Syntax>,
     num_discrs: Nat,
     match_type: Expr,
 ) -> Result<PatternResult> {
+    elab_patterns_export(m, pattern_stxs, &num_discrs, match_type)
+}
+
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabPatterns", boxed)]
+pub fn elab_patterns_export(
+    m: &mut TermM<'_>,
+    pattern_stxs: LArray<Syntax>,
+    num_discrs: &Nat,
+    match_type: Expr,
+) -> Result<PatternResult> {
+    let num_discrs = num_discrs.clone();
     use lean_types::init::prelude::ExceptApi;
     use lean_types::lean::elab::r#match::{PatternElabException, PatternElabExceptionApi};
     let ctx = m.ctx().clone().with_implicit_lambda(false);
@@ -3627,12 +3635,21 @@ fn quote_hole(m: &TermM<'_>) -> Syntax {
 
 /// `checkNumPatterns numDiscrs patternStxs`: too few patterns are logged and padded with holes,
 /// too many are an error.
-#[lean_obj::lean_export("Lean.Elab.Term.checkNumPatterns", boxed)]
 pub fn check_num_patterns(
     m: &mut TermM<'_>,
     num_discrs: Nat,
     pattern_stxs: LArray<Syntax>,
 ) -> Result<LArray<Syntax>> {
+    check_num_patterns_export(m, &num_discrs, pattern_stxs)
+}
+
+#[lean_obj::lean_export("Lean.Elab.Term.checkNumPatterns", boxed)]
+pub fn check_num_patterns_export(
+    m: &mut TermM<'_>,
+    num_discrs: &Nat,
+    pattern_stxs: LArray<Syntax>,
+) -> Result<LArray<Syntax>> {
+    let num_discrs = num_discrs.clone();
     use crate::core::rt::CoreOps;
     let n = nat_usize_m(&num_discrs);
     let size = pattern_stxs.len();

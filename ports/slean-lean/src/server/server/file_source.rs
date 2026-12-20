@@ -29,7 +29,7 @@ pub fn completion_item_get_file_source_bang(item: CompletionItem) -> LString {
                 }
             }
             JsonView::Arr { .. } => {
-                let v = match crate::data::data::json::get_arr_val_q(data.clone(), Nat::small(0))
+                let v = match crate::data::data::json::get_arr_val_q(data.clone(), &Nat::small(0))
                     .view()
                 {
                     ExceptView::Ok { a0 } => a0.clone(),

@@ -276,6 +276,7 @@ pub mod exports {
         subst: FVarSubst,
         acyclic: Obj,
         case_name: LOption<Name>,
+        _use_new_eq: bool,
     ) -> MetaResult<LOption<UnifyEqResult>> {
         let acyclic = Closure::from_obj(acyclic);
         let mut ac = |m: &mut MetaM<'_>, g: &MVarId, h: Expr| -> MetaResult<bool> {

@@ -40,9 +40,9 @@ pub fn mk_parser_error_message(ictx: InputContext, s: &ParserState, e: ParserErr
 
 /// `Lake.mkExceptionMessage ictx e`: the exception's message at its reference's range (the
 /// start of the input without a position).
-#[lean_obj::lean_export("Lake.mkExceptionMessage")]
-pub fn mk_exception_message(ictx: InputContext, e: Exception) -> Message {
-    let r = slean_lean::env::exception::get_ref(&e);
+#[lean_obj::lean_export("Lake.mkExceptionMessage", boxed)]
+pub fn mk_exception_message(ictx: InputContext, e: &Exception) -> Message {
+    let r = slean_lean::env::exception::get_ref(e);
     let fmap = ictx.file_map();
     let start = match slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false).get() {
         Some(p) => p.clone(),
@@ -60,7 +60,7 @@ pub fn mk_exception_message(ictx: InputContext, e: Exception) -> Message {
         MessageSeverity::Error,
         false,
         LString::new(""),
-        slean_lean::env::exception::to_message_data(e),
+        slean_lean::env::exception::to_message_data(e.clone()),
     )
 }
 
@@ -94,8 +94,8 @@ pub fn mk_message_string_core(
     file_name: LString,
     caption: LString,
     body: LString,
-    pos: Position,
-    end_pos: LOption<Position>,
+    pos: &Position,
+    end_pos: &LOption<Position>,
     info_with_pos: bool,
 ) -> LString {
     let mut s = body.as_str().to_string();
@@ -139,8 +139,8 @@ pub fn mk_message_string(msg: Message, include_end_pos: bool, info_with_pos: boo
         msg.file_name().clone(),
         msg.caption().clone(),
         s,
-        msg.pos().clone(),
-        end_pos,
+        msg.pos(),
+        &end_pos,
         info_with_pos,
     )
 }

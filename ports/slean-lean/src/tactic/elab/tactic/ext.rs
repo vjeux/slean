@@ -1381,7 +1381,7 @@ lean_obj::import! {
 /// The `ext` attribute's `add` (`initFn._lam_4`; its six hoisted constants first): the body at
 /// `MetaM.run' <| TermElabM.run'`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.initFn._lam_4._@.Lean.Elab.Tactic.Ext.2565641293._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.initFn._lam_5._@.Lean.Elab.Tactic.Ext.2565641293._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1425,7 +1425,7 @@ pub fn ext_attr_add(
 /// the declaration erased from `extExtension`'s state, or "Cannot erase `[ext]` attribute from
 /// …" when it is not an `@[ext]` theorem.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.initFn._lam_2._@.Lean.Elab.Tactic.Ext.2565641293._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.initFn._lam_3._@.Lean.Elab.Tactic.Ext.2565641293._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1478,9 +1478,9 @@ pub fn ext_attr_erase(
 
 lean_obj::import! {
     pap fn ext_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_initFn___lam__4_00___x40_Lean_Elab_Tactic_Ext_2565641293____hygCtx___hyg_2____boxed" / 12;
+        "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_initFn___lam__5_00___x40_Lean_Elab_Tactic_Ext_2565641293____hygCtx___hyg_2____boxed" / 12;
     pap fn ext_attr_erase_pap(inhabited: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_initFn___lam__2_00___x40_Lean_Elab_Tactic_Ext_2565641293____hygCtx___hyg_2____boxed" / 5;
+        "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_initFn___lam__3_00___x40_Lean_Elab_Tactic_Ext_2565641293____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `ext, descr := "Marks a theorem as an

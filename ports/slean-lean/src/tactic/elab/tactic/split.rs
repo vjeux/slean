@@ -455,9 +455,6 @@ pub mod exports {
     }
 
     /// `evalSplit.mkCasesHint type`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.mkCasesHint"
-    )]
     pub fn mk_cases_hint(
         ty: lean_types::lean::expr::Expr,
     ) -> lean_types::lean::message::MessageData {

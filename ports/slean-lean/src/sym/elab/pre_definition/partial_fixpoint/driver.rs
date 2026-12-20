@@ -29,8 +29,6 @@ lean_obj::import! {
     fn mk_packed_pp_rod_instance(m: &mut MetaM<'_>, insts: LArray<Expr>) -> R<Expr> = "l_Lean_Meta_mkPackedPPRodInstance"(insts, m..4);
     /// `Lean.Meta.toPartialOrder packedInst type?`.
     fn to_partial_order(m: &mut MetaM<'_>, packed_inst: Expr, ty: LOption<Expr>) -> R<Expr> = "l_Lean_Meta_toPartialOrder"(packed_inst, ty, m..4);
-    /// `Lean.Meta.mkFixOfMonFun packedType packedInst hmono`.
-    fn mk_fix_of_mon_fun(m: &mut MetaM<'_>, packed_type: Expr, packed_inst: Expr, hmono: Expr) -> R<Expr> = "l_Lean_Meta_mkFixOfMonFun"(packed_type, packed_inst, hmono, m..4);
     /// `Lean.Elab.mkInhabitantFor failedToMessage xs type`.
     fn mk_inhabitant_for(m: &mut MetaM<'_>, msg: MessageData, xs: LArray<Expr>, ty: Expr) -> R<Expr> = "l_Lean_Elab_mkInhabitantFor"(msg, xs, ty, m..4);
     /// `replaceRecApps recFnNames fixedParamPerms f e`.
@@ -759,7 +757,8 @@ fn partial_fixpoint_body(
             ::lean_obj::retype(LArray::from_vec(hmonos)),
         )?);
     let hmono = packed.snd().clone();
-    let fix = mk_fix_of_mon_fun(m.inner_mut(), packed_type.clone(), packed_inst, hmono)?;
+    let fix =
+        crate::meta::order::mk_fix_of_mon_fun(m.inner_mut(), &packed_type, &packed_inst, &hmono)?;
     let packed_value = crate::elab::pre_definition::basic::erase_rec_app_syntax_expr(
         m.inner_mut().inner_mut(),
         fix,

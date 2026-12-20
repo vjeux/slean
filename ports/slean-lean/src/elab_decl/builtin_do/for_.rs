@@ -1089,10 +1089,6 @@ pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
 }
 
 /// `checkAssertionBinders ref what binders pred?` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.checkAssertionBinders",
-    boxed
-)]
 pub fn check_assertion_binders(
     m: &mut DoElabM<'_>,
     r: &Syntax,
@@ -1100,6 +1096,21 @@ pub fn check_assertion_binders(
     binders: Nat,
     pred_q: LOption<Expr>,
 ) -> R<()> {
+    check_assertion_binders_export(m, r, what, &binders, pred_q)
+}
+
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.checkAssertionBinders",
+    boxed
+)]
+pub fn check_assertion_binders_export(
+    m: &mut DoElabM<'_>,
+    r: &Syntax,
+    what: lean_obj::LString,
+    binders: &Nat,
+    pred_q: LOption<Expr>,
+) -> R<()> {
+    let binders = binders.clone();
     let binders = binders.to_u64().unwrap_or(u64::MAX);
     if binders == 0 {
         return Ok(());

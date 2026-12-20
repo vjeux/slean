@@ -76,6 +76,7 @@ lean_obj::lean_module_init! {
             "Init.Internal.Order.Basic",
             "Init.Try",
             "Init.Task",
+            "Init.Data.Nat.BigRuntime",
         ];
         runtime [
             "Init.Prelude",
@@ -148,6 +149,7 @@ lean_obj::lean_module_init! {
             "Init.Internal.Order.Basic",
             "Init.Try",
             "Init.Task",
+            "Init.Data.Nat.BigRuntime",
         ];
         meta ["Init.Try"];
     }
@@ -207,7 +209,6 @@ lean_obj::lean_module_init! {
             exported l_Task_Priority_default,
             exported l_Task_Priority_max,
             exported l_Task_Priority_dedicated,
-            exported l_instTransIff,
             exported l_instDecidableTrue,
             exported l_instDecidableFalse,
             exported l_instInhabitedProp,
@@ -340,7 +341,7 @@ lean_obj::lean_module_init! {
         ];
         extern_boxed [
             l_ByteArray_beq___boxed = lean_sarray_dec_eq(O borrowed, O borrowed) -> u8;
-            l_ByteArray_copySlice___boxed = lean_byte_array_copy_slice(O borrowed, O, O, O, O, u8) -> O;
+            l_ByteArray_copySlice___boxed = lean_byte_array_copy_slice(O borrowed, O borrowed, O, O borrowed, O borrowed, u8) -> O;
             l_ByteArray_decEq___boxed = lean_sarray_dec_eq(O borrowed, O borrowed) -> u8;
             l_ByteArray_get___boxed = lean_byte_array_fget(O borrowed, O borrowed, void) -> u8;
             l_ByteArray_get_x21___boxed = lean_byte_array_get(O borrowed, O borrowed) -> u8;
@@ -356,6 +357,24 @@ lean_obj::lean_module_init! {
     }
     "Init.Data.ByteArray.Extra" {
         imports ["Init.Data.ByteArray.Basic", "Init.Data.String.Defs", "Init.Data.UInt.Basic"];
+        meta_steps [
+            exported l_ByteArray_ugetUInt32LE___auto__1,
+            exported l_ByteArray_usetUInt32LE___auto__1,
+            exported l_ByteArray_ugetUInt16LE___auto__1,
+            exported l_ByteArray_usetUInt16LE___auto__1,
+            exported l_ByteArray_ugetUInt64LE___auto__1,
+            exported l_ByteArray_usetUInt64LE___auto__1,
+        ];
+        extern_boxed [
+            l_ByteArray_replicate___boxed = lean_byte_array_replicate(O borrowed, u8) -> O;
+            l_ByteArray_shrink___boxed = lean_byte_array_shrink(O, O borrowed) -> O;
+            l_ByteArray_ugetUInt16LE___boxed = lean_byte_array_uget_uint16_le(O borrowed, usize, void) -> u16;
+            l_ByteArray_ugetUInt32LE___boxed = lean_byte_array_uget_uint32_le(O borrowed, usize, void) -> u32;
+            l_ByteArray_ugetUInt64LE___boxed = lean_byte_array_uget_uint64_le(O borrowed, usize, void) -> u64;
+            l_ByteArray_usetUInt16LE___boxed = lean_byte_array_uset_uint16_le(O, usize, u16, void) -> O;
+            l_ByteArray_usetUInt32LE___boxed = lean_byte_array_uset_uint32_le(O, usize, u32, void) -> O;
+            l_ByteArray_usetUInt64LE___boxed = lean_byte_array_uset_uint64_le(O, usize, u64, void) -> O;
+        ];
     }
     "Init.Data.ByteArray.Lex" {
         imports [
@@ -369,7 +388,6 @@ lean_obj::lean_module_init! {
         steps [
             exported l_ByteArray_instLT,
             exported l_ByteArray_instLE,
-            exported l___private_Init_Data_ByteArray_Lex_0__ByteArray_instTransNotLt,
             exported l_ByteArray_instLinearOrderPackage,
         ];
         extern_boxed [
@@ -387,7 +405,7 @@ lean_obj::lean_module_init! {
             "Init.RCases",
             "Init.NotationExtra",
             "Init.Data.Nat.PowMod",
-            "Init.Data.Char.Lemmas",
+            "Init.Data.UInt.Lemmas",
             "Init.Grind",
         ];
         steps [
@@ -456,6 +474,7 @@ lean_obj::lean_module_init! {
             l_Float_isNaN___boxed = lean_float_isnan(f64) -> u8;
             l_Float_le___boxed = lean_float_decLe(f64, f64) -> u8;
             l_Float_log10___boxed = log10(f64) -> f64;
+            l_Float_log1p___boxed = log1p(f64) -> f64;
             l_Float_log2___boxed = log2(f64) -> f64;
             l_Float_log___boxed = log(f64) -> f64;
             l_Float_lt___boxed = lean_float_decLt(f64, f64) -> u8;
@@ -528,6 +547,7 @@ lean_obj::lean_module_init! {
             l_Float32_isNaN___boxed = lean_float32_isnan(f32) -> u8;
             l_Float32_le___boxed = lean_float32_decLe(f32, f32) -> u8;
             l_Float32_log10___boxed = log10f(f32) -> f32;
+            l_Float32_log1p___boxed = log1pf(f32) -> f32;
             l_Float32_log2___boxed = log2f(f32) -> f32;
             l_Float32_log___boxed = logf(f32) -> f32;
             l_Float32_lt___boxed = lean_float32_decLt(f32, f32) -> u8;
@@ -789,12 +809,6 @@ lean_obj::lean_module_init! {
     }
     "Init.Data.Int.Order" {
         imports ["Init.Data.Order.Factories", "Init.Data.Bool", "Init.Data.Int.Lemmas"];
-        steps [
-            exported l_Int_instTransLe,
-            exported l_Int_instTransLtLe,
-            exported l_Int_instTransLeLt,
-            exported l_Int_instTransLt,
-        ];
     }
     "Init.Data.Int.Pow" {
         imports [
@@ -836,12 +850,6 @@ lean_obj::lean_module_init! {
     }
     "Init.Data.Nat.Basic" {
         imports ["Init.Core", "Init.Grind.Tactics"];
-        steps [
-            exported l_Nat_instTransLt,
-            exported l_Nat_instTransLe,
-            exported l_Nat_instTransLtLe,
-            exported l_Nat_instTransLeLt,
-        ];
     }
     "Init.Data.Nat.Bitwise" {
         imports ["Init.Data.Nat.Bitwise.Basic", "Init.Data.Nat.Bitwise.Lemmas"];
@@ -902,9 +910,6 @@ lean_obj::lean_module_init! {
         steps [
             exported l_Nat_instInhabitedExtendedGcdResult_default,
             exported l_Nat_instInhabitedExtendedGcdResult,
-        ];
-        extern_boxed [
-            l_Nat_extendedGcd___boxed = lean_nat_extended_gcd(O borrowed, O borrowed) -> O;
         ];
     }
     "Init.Data.Nat.Fold" {
@@ -1374,7 +1379,12 @@ lean_obj::lean_module_init! {
         ];
     }
     "Init.Data.String.Basic" {
-        imports ["Init.Data.Char.Lemmas", "Init.Data.UInt.Bitwise"];
+        imports [
+            "Init.Data.Char.Basic",
+            "Init.RCases",
+            "Init.Data.UInt.Lemmas",
+            "Init.Data.UInt.Bitwise",
+        ];
         steps [exported l_panic___at___00String_Slice_Pos_get_x21_spec__0___boxed__const__1];
         extern_boxed [
             l_ByteArray_validateUTF8___boxed = lean_string_validate_utf8(O borrowed) -> u8;
@@ -1476,7 +1486,7 @@ lean_obj::lean_module_init! {
         imports ["Init.Data.String.Basic", "Init.Data.String.OrderInstances"];
     }
     "Init.Data.String.Hashable" {
-        imports ["Init.Data.Hashable", "Init.Data.String.Defs"];
+        imports ["Init.Data.Hashable", "Init.Data.String.Defs", "Init.Data.String.Subslice"];
     }
     "Init.Data.String.Iterate" {
         imports ["Init.Data.String.Basic", "Init.Data.String.FindPos", "Init.WFExtrinsicFix"];
@@ -1495,10 +1505,7 @@ lean_obj::lean_module_init! {
     }
     "Init.Data.String.OrderInstances" {
         imports ["Init.Data.String.Defs", "Init.Data.Order.PackageFactories"];
-        steps [
-            exported l_String_Pos_Raw_instTransLe,
-            exported l_String_Pos_Raw_instLinearOrderPackage,
-        ];
+        steps [exported l_String_Pos_Raw_instLinearOrderPackage];
     }
     "Init.Data.String.Pattern.Pred" {
         imports [
@@ -1548,6 +1555,7 @@ lean_obj::lean_module_init! {
             "Init.Data.String.Iterate",
             "Init.Data.String.Slice.Pattern",
         ];
+        extern_boxed [l_String_Slice_toNat_x3f___boxed = lean_string_slice_to_nat(O) -> O];
     }
     "Init.Data.String.Slice.Pattern" {
         imports [
@@ -2338,6 +2346,7 @@ lean_obj::lean_module_init! {
             l_Array_toList___boxed = lean_array_to_list(void, O) -> O;
             l_ByteArray_data___boxed = lean_byte_array_data(O) -> O;
             l_ByteArray_emptyWithCapacity___boxed = lean_mk_empty_byte_array(O borrowed) -> O;
+            l_ByteArray_getAsNat_x21___boxed = lean_byte_array_get_as_nat(O borrowed, O borrowed) -> O;
             l_ByteArray_mk___boxed = lean_byte_array_mk(O) -> O;
             l_ByteArray_push___boxed = lean_byte_array_push(O, u8) -> O;
             l_ByteArray_size___boxed = lean_byte_array_size(O borrowed) -> O;
@@ -2389,7 +2398,7 @@ lean_obj::lean_module_init! {
             l_USize_ofNatLT___boxed = lean_usize_of_nat(O borrowed, void) -> usize;
             l_USize_toBitVec___boxed = lean_usize_to_nat(usize) -> O;
             l_getObjTagNat___boxed = lean_obj_tag_nat(void, O borrowed) -> O;
-            l_isScalarObj___boxed = lean_is_scalar(void, O) -> u8;
+            l_isScalarObj___boxed = lean_is_scalar(void, O borrowed) -> u8;
             l_mixHash32___boxed = lean_uint32_mix_hash(u32, u32) -> u32;
             l_mixHash___boxed = lean_uint64_mix_hash(u64, u64) -> u64;
             l_panicCore___boxed = lean_panic_fn_borrowed(void, O borrowed, O) -> O;
@@ -2398,12 +2407,10 @@ lean_obj::lean_module_init! {
     }
     "Init.ShareCommon" {
         imports ["Init.Data.UInt.Basic"];
-        steps [exported l_ShareCommon_StateFactoryPointed];
+        steps [exported l_ShareCommon_Internal_StateFactoryPointed];
         extern_boxed [
-            l_ShareCommon_Object_eq___boxed = lean_sharecommon_eq(O borrowed, O borrowed) -> u8;
-            l_ShareCommon_Object_hash___boxed = lean_sharecommon_hash(O borrowed) -> u64;
             l_ShareCommon_State_shareCommon___boxed = lean_state_sharecommon(void, O borrowed, O, O) -> O;
-            l_ShareCommon_shareCommon_x27___boxed = lean_sharecommon_quick(void, O borrowed) -> O;
+            l_ShareCommon_shareCommon___boxed = lean_sharecommon_quick(void, O borrowed) -> O;
         ];
     }
     "Init.Simproc" {
@@ -2491,7 +2498,7 @@ lean_obj::lean_module_init! {
             l_IO_Process_Child_takeStdin___boxed = lean_io_process_child_take_stdin(O borrowed, O, void) -> O;
             l_IO_Process_Child_tryWait___boxed = lean_io_process_child_try_wait(O borrowed, O borrowed, void) -> O;
             l_IO_Process_Child_wait___boxed = lean_io_process_child_wait(O borrowed, O borrowed, void) -> O;
-            l_IO_Process_exit___boxed = lean_io_exit(void, u8, void) -> O;
+            l_IO_Process_exit___boxed = lean_io_exit(void, u8, u32, void) -> O;
             l_IO_Process_forceExit___boxed = lean_io_force_exit(void, u8, void) -> O;
             l_IO_Process_getCurrentDir___boxed = lean_io_process_get_current_dir(void) -> O;
             l_IO_Process_getPID___boxed = lean_io_process_get_pid(void) -> u32;
@@ -2523,6 +2530,7 @@ lean_obj::lean_module_init! {
             l_Runtime_hold___boxed = lean_runtime_hold(void, O borrowed, void) -> O;
             l_Runtime_markMultiThreaded___boxed = lean_runtime_mark_multi_threaded(void, O, void) -> O;
             l_Runtime_markPersistent___boxed = lean_runtime_mark_persistent(void, O, void) -> O;
+            l_Runtime_releaseFreeMemory___boxed = lean_runtime_release_free_memory(void) -> O;
             l_System_FilePath_metadata___boxed = lean_io_metadata(O borrowed, void) -> O;
             l_System_FilePath_readDir___boxed = lean_io_read_dir(O borrowed, void) -> O;
             l_System_FilePath_symlinkMetadata___boxed = lean_io_symlink_metadata(O borrowed, void) -> O;
@@ -2672,11 +2680,6 @@ lean_obj::lean_module_init! {
             "Std.Data.TreeMap.Slice",
             "Std.Data.TreeSet.Slice",
             "Std.Tactic.Do",
-            "Std.Sat.AIG.Basic",
-            "Std.Sat.AIG.Cached",
-            "Std.Sat.AIG.CachedGates",
-            "Std.Sat.AIG.CNF",
-            "Std.Sat.AIG.If",
             "Std.Sync.Basic",
             "Std.Sync.Channel",
             "Std.Sync.RecursiveMutex",
@@ -2707,8 +2710,73 @@ lean_obj::lean_module_init! {
             "Std.Http.Data.Chunk",
             "Std.Http.Data.Body.Empty",
             "Std.Http.Protocol.H1.Parser",
+            "Std.Http.Protocol.H1.Reader",
             "Std.Http.Protocol.H1.Writer",
             "Std.Http.Protocol.H1.Redirect",
+            "Std.Http.Protocol.H1.Encode",
+            "Std.Http.Server.Handler",
+            "Std.Http.Test.Helpers",
+            "Std.Internal.Order.Heyting",
+            "Std.Internal.Order.FrameClosure",
+            "Std.WP.Triple.Basic",
+        ];
+        runtime [
+            "Std.Data.DHashMap.Basic",
+            "Init.Data.Ord.Basic",
+            "Init.Data.Ord.Array",
+            "Init.WFExtrinsicFix",
+            "Init.Data.Range.Basic",
+            "Init.Data.Array.Subarray",
+            "Std.Data.DHashMap.Internal.RawLemmas",
+            "Init.Data.Vector.Basic",
+            "Init.Internal.Order.Basic",
+            "Std.Data.Iterators.Consumers.Monadic.Set",
+            "Std.Data.Iterators.Consumers.Set",
+            "Std.Data.HashMap.Raw",
+            "Std.Data.TreeMap.Raw.Basic",
+            "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
+            "Std.Data.HashSet.Raw",
+            "Init.Data.Array.Subarray.Split",
+            "Std.Data.DTreeMap.Slice",
+            "Std.Data.TreeMap.Slice",
+            "Std.Data.TreeSet.Slice",
+            "Std.Tactic.Do",
+            "Std.Sync.Basic",
+            "Std.Sync.Channel",
+            "Std.Sync.RecursiveMutex",
+            "Std.Sync.SharedMutex",
+            "Std.Sync.Broadcast",
+            "Std.Sync.CancellationToken",
+            "Std.Sync.CancellationContext",
+            "Std.Time",
+            "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic",
+            "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure",
+            "Init.Simproc",
+            "Init.Data.ToString.Name",
+            "Std.Tactic.BVDecide.LRAT.Internal.Checker",
+            "Std.Tactic.BVDecide.LRAT.Parser",
+            "Std.Tactic.BVDecide.Reflect",
+            "Std.Tactic.BVDecide.EPR.BitVec",
+            "Std.Async.ContextAsync",
+            "Std.Async.TCP",
+            "Std.Async.Process",
+            "Std.Async.System",
+            "Init.Data.Array.QSort.Basic",
+            "Init.Data.Array.InsertionSort",
+            "Init.Data.Array.BasicAux",
+            "Init.Data.Array.Sort.Basic",
+            "Init.Data.List.Sort.Basic",
+            "Std.Http.Data.Method",
+            "Std.Http.Data.Request",
+            "Std.Http.Data.Response",
+            "Std.Http.Data.Chunk",
+            "Std.Http.Data.Body.Empty",
+            "Std.Http.Protocol.H1.Parser",
+            "Std.Http.Protocol.H1.Reader",
+            "Std.Http.Protocol.H1.Writer",
+            "Std.Http.Protocol.H1.Redirect",
+            "Std.Http.Protocol.H1.Encode",
             "Std.Http.Server.Handler",
             "Std.Http.Test.Helpers",
             "Std.Internal.Order.Heyting",
@@ -3119,7 +3187,7 @@ lean_obj::lean_module_init! {
         imports ["Std.Internal.Order.Lemmas"];
     }
     "Std.Internal.Order.PredTrans" {
-        imports ["Std.Internal.Order.Basic"];
+        imports ["Std.Internal.Order.Basic", "Std.Internal.Order.Product"];
     }
     "Std.Internal.Order.PreservesSup" {
         imports ["Std.Internal.Order.Product"];
@@ -3149,6 +3217,41 @@ lean_obj::lean_module_init! {
             "Init.Data.String.Slice.Pattern",
             "Init.Data.String.Length",
         ];
+    }
+    "Std.Internal.Sat.AIG.Basic" {
+        imports [
+            "Std.Data.HashSet.Basic",
+            "Init.WFExtrinsicFix",
+            "Init.Data.Range.Basic",
+            "Init.Data.Array.Subarray",
+            "Std.Data.HashMap.Raw",
+            "Std.Data.HashSet.Raw",
+            "Std.Data.DHashMap.Internal.RawLemmas",
+            "Init.Data.Vector.Basic",
+            "Init.Internal.Order.Basic",
+            "Std.Data.Iterators.Consumers.Monadic.Set",
+            "Std.Data.Iterators.Consumers.Set",
+            "Std.Data.TreeMap.Raw.Basic",
+            "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
+        ];
+        steps [
+            exported l_Std_Internal_Sat_AIG_instInhabitedFanin_default,
+            exported l_Std_Internal_Sat_AIG_instInhabitedFanin,
+        ];
+        meta_steps [exported l_Std_Internal_Sat_AIG_Cache_empty___auto__1];
+    }
+    "Std.Internal.Sat.AIG.CNF" {
+        imports ["Init.Data.Hashable", "Init.Data.ToString.Name", "Std.Internal.Sat.AIG.Basic"];
+    }
+    "Std.Internal.Sat.AIG.Cached" {
+        imports ["Std.Internal.Sat.AIG.Basic"];
+    }
+    "Std.Internal.Sat.AIG.CachedGates" {
+        imports ["Std.Internal.Sat.AIG.Cached"];
+    }
+    "Std.Internal.Sat.AIG.If" {
+        imports ["Std.Internal.Sat.AIG.CachedGates"];
     }
     "Std.Internal.UV.System" {
         imports ["Init.System.Promise", "Init.Data.SInt.Basic", "Std.Net.Addr"];
@@ -3182,41 +3285,6 @@ lean_obj::lean_module_init! {
             l_Std_Internal_UV_System_totalMemory___boxed = lean_uv_get_total_memory(void) -> O;
             l_Std_Internal_UV_System_uptime___boxed = lean_uv_uptime(void) -> O;
         ];
-    }
-    "Std.Sat.AIG.Basic" {
-        imports [
-            "Std.Data.HashSet.Basic",
-            "Init.WFExtrinsicFix",
-            "Init.Data.Range.Basic",
-            "Init.Data.Array.Subarray",
-            "Std.Data.HashMap.Raw",
-            "Std.Data.HashSet.Raw",
-            "Std.Data.DHashMap.Internal.RawLemmas",
-            "Init.Data.Vector.Basic",
-            "Init.Internal.Order.Basic",
-            "Std.Data.Iterators.Consumers.Monadic.Set",
-            "Std.Data.Iterators.Consumers.Set",
-            "Std.Data.TreeMap.Raw.Basic",
-            "Std.Data.TreeSet.Raw.Basic",
-            "Std.Data.DHashMap.RawLemmas",
-        ];
-        steps [
-            exported l_Std_Sat_AIG_instInhabitedFanin_default,
-            exported l_Std_Sat_AIG_instInhabitedFanin,
-        ];
-        meta_steps [exported l_Std_Sat_AIG_Cache_empty___auto__1];
-    }
-    "Std.Sat.AIG.CNF" {
-        imports ["Init.Data.Hashable", "Init.Data.ToString.Name", "Std.Sat.AIG.Basic"];
-    }
-    "Std.Sat.AIG.Cached" {
-        imports ["Std.Sat.AIG.Basic"];
-    }
-    "Std.Sat.AIG.CachedGates" {
-        imports ["Std.Sat.AIG.Cached"];
-    }
-    "Std.Sat.AIG.If" {
-        imports ["Std.Sat.AIG.CachedGates"];
     }
     "Std.Sync.Basic" {
         imports ["Init.System.IO"];
@@ -3293,6 +3361,7 @@ lean_obj::lean_module_init! {
             "Std.Sync.Mutex",
             "Init.Data.Random",
             "Init.System.Promise",
+            "Init.Data.Range.Basic",
         ];
     }
     "Std.Sync.Mutex" {
@@ -3346,15 +3415,15 @@ lean_obj::lean_module_init! {
     }
     "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Pred" {
         imports [
-            "Std.Sat.AIG.CachedGates",
+            "Std.Internal.Sat.AIG.CachedGates",
             "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic",
-            "Std.Sat.AIG.If",
+            "Std.Internal.Sat.AIG.If",
         ];
     }
     "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure" {
         imports ["Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Pred"];
         steps [
-            exported l_Std_Sat_AIG_empty___at___00Std_Tactic_BVDecide_BVLogicalExpr_bitblast_spec__0,
+            exported l_Std_Internal_Sat_AIG_empty___at___00Std_Tactic_BVDecide_BVLogicalExpr_bitblast_spec__0,
         ];
     }
     "Std.Tactic.BVDecide.EPR.BitVec" {
@@ -3387,6 +3456,8 @@ lean_obj::lean_module_init! {
             exported l_Std_Tactic_BVDecide_EPR_BitVec_maxToBvPredArity,
             exported l_Std_Tactic_BVDecide_EPR_BitVec_toBvPredBoolArity,
             exported l_Std_Tactic_BVDecide_EPR_BitVec_toBvPredPropArity,
+            exported l_Std_Tactic_BVDecide_EPR_BitVec_maxToBvFunArity,
+            exported l_Std_Tactic_BVDecide_EPR_BitVec_toBvFunArity,
         ];
     }
     "Std.Tactic.BVDecide.LRAT.Internal.Assignment" {
@@ -3859,7 +3930,7 @@ lean_obj::lean_module_init! {
     "Std.Time.Zoned.Database.Windows" {
         imports ["Init.Data.SInt.Basic", "Std.Time.Zoned.Database.Basic"];
         steps [
-            exported l_Std_Time_Database_Windows_getZoneRules___closed__3___boxed__const__1,
+            exported l_Std_Time_Database_Windows_getZoneRules___closed__5___boxed__const__1,
             exported l_Std_Time_Database_WindowsDb_default,
         ];
         extern_boxed [

@@ -113,7 +113,7 @@ fn replay_file(
         },
     );
     slean_lean::env::replay::kernel_replay(
-        &new_constants,
+        new_constants,
         slean_lean::env::environment::to_kernel_env(imported.clone()),
     )
     .map(|_| ())
@@ -972,20 +972,11 @@ fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> (Vec<Str
             v.push(Name::cast_ref(n).clone());
             v
         });
-    // `pure` for `collectAxioms`' continuation: the axioms themselves.
-    let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());
     let mut out = std::collections::BTreeSet::new();
     let mut sorry_ax = false;
     for c in names {
-        let r = slean_lean::env::collect_axioms::generic::collect_lam_0(
-            slean_lean::env::collect_axioms::generic::INST_INHABITED_STATE
-                .get()
-                .clone(),
-            c.into_obj(),
-            pure.clone().into_obj(),
-            env.clone().into_obj(),
-        );
-        for a in lean_obj::LArray::<Name>::from_obj(r).iter() {
+        let r = slean_lean::env::collect_axioms::collect_axioms_in_env(env, &c);
+        for a in r.iter() {
             let s =
                 slean_init::core_data::init::data::to_string::name::name_to_string(a.clone(), true)
                     .as_str()

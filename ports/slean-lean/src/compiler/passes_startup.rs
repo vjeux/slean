@@ -157,9 +157,9 @@ crate::static_name! {
 
 lean_obj::import! {
     /// The `cpass` attribute's `add` (`initFn._lam_0`, over the attribute's name).
-    pap fn cpass_add(attr: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Passes_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_Passes_3159741348____hygCtx___hyg_2____boxed" / 7;
+    pap fn cpass_add(attr: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Passes_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_Passes_3159741348____hygCtx___hyg_2____boxed" / 7;
     /// Its `erase`, `AttributeImpl`'s default (`initFn._lam_1`, over the attribute's name).
-    pap fn cpass_erase(attr: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Passes_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_Passes_3159741348____hygCtx___hyg_2____boxed" / 5;
+    pap fn cpass_erase(attr: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Passes_0__Lean_Compiler_LCNF_initFn___lam__2_00___x40_Lean_Compiler_LCNF_Passes_3159741348____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `cpass, descr := "compiler passes for
@@ -202,7 +202,7 @@ pub fn init_fn_cpass_attr() -> Result<Obj, IoError> {
 /// The `cpass` attribute's `add declName stx kind` (`initFn._lam_0`, over the attribute's name):
 /// no arguments, a global attribute on a `meta` declaration, then `addPass declName`.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -233,7 +233,7 @@ pub fn init_fn_cpass_lam_0(
 /// `AttributeImpl`'s default `erase`: ``throwError m!"Attribute `[{attr}]` cannot be erased"``
 /// (`initFn._lam_1`, over the attribute's name).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

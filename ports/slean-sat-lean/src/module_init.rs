@@ -20,7 +20,7 @@ lean_obj::lean_module_init! {
             "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic",
             "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure",
             "Init.Simproc",
-            "Std.Sat.AIG.CNF",
+            "Std.Internal.Sat.AIG.CNF",
         ];
     }
 }

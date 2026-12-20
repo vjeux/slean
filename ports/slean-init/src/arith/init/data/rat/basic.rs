@@ -323,9 +323,9 @@ pub fn rat_inst_min_lam(x: Obj, y: Obj) -> Obj {
 }
 
 /// `instToStringRat`'s `toString a` (`_lam_0`): `num`, or `num/den` when `den ≠ 1`.
-#[lean_obj::lean_export("instToStringRat._lam_0")]
-pub fn inst_to_string_rat_lam(a: Obj) -> Obj {
-    let a = Rat::cast_ref(&a);
+#[lean_obj::lean_export("instToStringRat._lam_0", boxed)]
+pub fn inst_to_string_rat_lam(a: &Obj) -> Obj {
+    let a = Rat::cast_ref(a);
     let num = crate::arith::init::data::int::repr::repr(a.num());
     let s = if *a.den() == Nat::small(1) {
         num.as_str().to_string()
@@ -337,9 +337,9 @@ pub fn inst_to_string_rat_lam(a: Obj) -> Obj {
 
 /// `instReprRat`'s `reprPrec a _` (`_lam_0`): `repr num`, or `(num : Rat)/den` when `den ≠ 1`.
 #[lean_obj::lean_export("instReprRat._lam_0", boxed)]
-pub fn inst_repr_rat_lam(a: Obj, _prec: &Obj) -> Obj {
+pub fn inst_repr_rat_lam(a: &Obj, _prec: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    let a = Rat::cast_ref(&a);
+    let a = Rat::cast_ref(a);
     if *a.den() == Nat::small(1) {
         return crate::arith::init::data::int::repr::int_repr_prec(a.num(), &Nat::small(0));
     }
@@ -358,7 +358,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
         pap fn p_l_instreprrat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprRat___lam__0___boxed" / 2;
-        pap fn p_l_insttostringrat_lam_0_0() -> lean_obj::closure::Closure = "l_instToStringRat___lam__0" / 1;
+        pap fn p_l_insttostringrat_lam_0_0() -> lean_obj::closure::Closure = "l_instToStringRat___lam__0___boxed" / 1;
         pap fn p_l_rat_add_0() -> lean_obj::closure::Closure = "l_Rat_add" / 2;
         pap fn p_l_rat_div_boxed_0() -> lean_obj::closure::Closure = "l_Rat_div___boxed" / 2;
         pap fn p_l_rat_instmax_lam_0_0() -> lean_obj::closure::Closure = "l_Rat_instMax___lam__0" / 2;

@@ -16,6 +16,7 @@ pub enum ComparatorOp {
 
 #[lean_obj::lean_struct("Lake.SemVerCore")]
 #[derive(LeanRepr, LeanInhabited, LeanDecidableEq, LeanOrd)]
+#[lean(borrowed(Repr))]
 #[lean(default = <SemVerCore as SemVerCoreApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
 pub struct SemVerCore {
     major: lean_obj::Nat,

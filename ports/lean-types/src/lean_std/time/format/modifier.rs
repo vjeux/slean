@@ -190,6 +190,7 @@ pub enum Modifier {
 
 #[lean_obj::lean_struct("Std.Time.Number", trivial)]
 #[derive(LeanRepr, LeanInhabited)]
+#[lean(borrowed(Repr))]
 #[lean(default = <Number as NumberApi>::mk(lean_obj::Nat::from_u64(0)))]
 pub struct Number {
     padding: lean_obj::Nat,

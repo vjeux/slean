@@ -379,7 +379,7 @@ pub mod entries4 {
 
 lean_obj::import! {
     /// `mkPanicMessageWithDecl modName declName line col msg`.
-    fn mk_panic_message_with_decl(m: &lean_obj::LString, d: &lean_obj::LString, line: lean_obj::Nat, col: lean_obj::Nat, msg: &lean_obj::LString) -> lean_obj::LString = "l_mkPanicMessageWithDecl";
+    fn mk_panic_message_with_decl(m: &lean_obj::LString, d: &lean_obj::LString, line: &lean_obj::Nat, col: &lean_obj::Nat, msg: &lean_obj::LString) -> lean_obj::LString = "l_mkPanicMessageWithDecl";
     /// `Expr.numObjs e` (IO).
     fn expr_num_objs(e: Expr) -> Result<lean_obj::Nat, lean_types::init::system::io_error::Error> = "l_Lean_Expr_numObjs";
     /// `ShareCommon.shareCommon' e`.
@@ -480,8 +480,8 @@ pub fn of_const(e: Expr) -> MessageData {
         let msg = mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.PrettyPrinter"),
             &lean_obj::LString::new("Lean.MessageData.ofConst"),
-            lean_obj::Nat::small(151),
-            lean_obj::Nat::small(4),
+            &lean_obj::Nat::small(151),
+            &lean_obj::Nat::small(4),
             &lean_obj::LString::new("not a constant"),
         );
         let inst =

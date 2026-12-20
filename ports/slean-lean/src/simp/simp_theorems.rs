@@ -1104,7 +1104,7 @@ pub fn simp_module_summary_of_entries(
             if inv {
                 backward.push(decl_name.clone());
             }
-            if crate::env::decl_keyed_map::is_owned(env.clone(), decl_name.clone()) {
+            if crate::env::decl_keyed_map::is_owned(env.clone(), &decl_name) {
                 owned.push((t.origin().clone(), lean_obj::Obj::boxed(0)));
                 continue;
             }

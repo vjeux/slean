@@ -302,7 +302,7 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         init_fn_get_param().into_obj(),
         init_fn_after_set().into_obj(),
         false,
-        init_fn_filter_export(0).into_obj(),
+        init_fn_filter_export().into_obj(),
     );
     crate::env::attributes::register_parametric_attribute(crate::compiler_ir::shared(r#impl))
         .map(Value::into_obj)
@@ -345,23 +345,20 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, _data: &Obj) -> Result<O
 }
 
 /// `externAttr`'s `filterExport := fun env n _ => env.contains (skipRealize := false) n`
-/// (`initFn._lam_2`), its `skipRealize` argument passed in.
+/// (`initFn._lam_2`).
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2",
     boxed
 )]
-pub fn init_fn_lam_2(skip_realize: u8, env: Obj, n: Obj, _param: &Obj) -> u8 {
-    crate::env::environment::contains(
-        LeanEnvironment::from_obj(env),
-        Name::from_obj(n),
-        skip_realize != 0,
-    ) as u8
+pub fn init_fn_lam_2(env: Obj, n: Obj, _param: &Obj) -> u8 {
+    crate::env::environment::contains(LeanEnvironment::from_obj(env), Name::from_obj(n), false)
+        as u8
 }
 
 lean_obj::import! {
     pap fn init_fn_get_param() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed" / 5;
     pap fn init_fn_after_set() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed" / 5;
-    pap fn init_fn_filter_export(skip_realize: u8) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__2_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed" / 4;
+    pap fn init_fn_filter_export() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__2_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed" / 3;
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

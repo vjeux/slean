@@ -363,8 +363,19 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
 }
 
 /// `TagDeclarationExtension.isTagged ext env declName asyncMode`.
-#[lean_obj::lean_export("Lean.TagDeclarationExtension.isTagged", boxed)]
 pub fn is_tagged(ext: &Obj, environment: LeanEnvironment, decl: Name, mode: &AsyncMode) -> bool {
+    is_tagged_ref(ext, &environment, &decl, mode)
+}
+
+/// Exported `TagDeclarationExtension.isTagged` (v4.38 adds `modIdx? : Option ModuleIdx`).
+#[lean_obj::lean_export("Lean.TagDeclarationExtension.isTagged", boxed)]
+pub fn is_tagged_export(
+    ext: &Obj,
+    environment: LeanEnvironment,
+    decl: Name,
+    mode: &AsyncMode,
+    _mod_idx_q: &lean_types::Option<lean_obj::Nat>,
+) -> bool {
     is_tagged_ref(ext, &environment, &decl, mode)
 }
 

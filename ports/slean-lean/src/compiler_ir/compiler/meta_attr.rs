@@ -42,10 +42,19 @@ pub fn mark_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
 }
 
 /// `Lean.isMarkedMeta`: `metaExt.isTagged env declName`.
-#[lean_obj::lean_export("Lean.isMarkedMeta", boxed)]
 pub fn is_marked_meta(env: LeanEnvironment, decl_name: Name) -> bool {
     let ext = crate::lean_globals::lean::compiler::meta_attr::META_EXT.get();
     crate::env::env_extension::is_tagged(ext, env, decl_name, &async_mode_of(ext))
+}
+
+/// Exported `Lean.isMarkedMeta` (v4.38 adds `modIdx? : Option ModuleIdx`).
+#[lean_obj::lean_export("Lean.isMarkedMeta", boxed)]
+pub fn is_marked_meta_export(
+    env: LeanEnvironment,
+    decl_name: Name,
+    _mod_idx_q: &lean_types::Option<lean_obj::Nat>,
+) -> bool {
+    is_marked_meta(env, decl_name)
 }
 
 /// `NameSet`'s `Inhabited` default (`{}`), the simple extension's state default.
@@ -113,9 +122,18 @@ pub fn set_decl_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
     )
 }
 
+/// Exported `Lean.getIRPhases` (v4.38 adds `modIdx? : Option ModuleIdx`).
+#[lean_obj::lean_export("Lean.getIRPhases", boxed, ret_repr = u8)]
+pub fn get_ir_phases_export(
+    env: LeanEnvironment,
+    decl_name: Name,
+    _mod_idx_q: &lean_types::Option<lean_obj::Nat>,
+) -> IRPhases {
+    get_ir_phases(env, decl_name)
+}
+
 /// `Lean.getIRPhases`: the IR phases of `declName` that are accessible (outside the language
 /// server's additional IR).
-#[lean_obj::lean_export("Lean.getIRPhases", boxed, ret_repr = u8)]
 pub fn get_ir_phases(env: LeanEnvironment, decl_name: Name) -> IRPhases {
     if !crate::env::environment::header(&env).is_module() {
         return IRPhases::All;

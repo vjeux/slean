@@ -27,9 +27,9 @@ pub fn string_to_format(s: LString) -> Format {
 }
 
 /// `instToFormatRaw` (`String.Pos.Raw`)'s `format p` (`_lam_0`): its byte index's digits.
-#[lean_obj::lean_export("instToFormatRaw._lam_0")]
-pub fn inst_to_format_pos_raw_lam(p: lean_obj::Obj) -> lean_obj::Obj {
-    let digits = crate::core_data::init::data::repr::nat_repr_fast(lean_obj::Nat::from_obj(p));
+#[lean_obj::lean_export("instToFormatRaw._lam_0", boxed)]
+pub fn inst_to_format_pos_raw_lam(p: &lean_obj::Obj) -> lean_obj::Obj {
+    let digits = crate::core_data::init::data::repr::nat_repr_fast(lean_obj::Nat::cast_ref(p));
     Format::text(digits).into_obj()
 }
 
@@ -70,7 +70,7 @@ pub fn inst_to_format_array(
 pub mod lean_consts {
     use lean_obj::cst::obj;
     lean_obj::import! {
-        pap fn p_l_insttoformatraw_lam_0_0() -> lean_obj::closure::Closure = "l_instToFormatRaw___lam__0" / 1;
+        pap fn p_l_insttoformatraw_lam_0_0() -> lean_obj::closure::Closure = "l_instToFormatRaw___lam__0___boxed" / 1;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("instToFormatRaw", module = "Init.Data.Format.Instances")] pub c_l_insttoformatraw "instToFormatRaw" = { obj(p_l_insttoformatraw_lam_0_0()) } }
 }

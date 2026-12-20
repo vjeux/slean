@@ -13,6 +13,7 @@ pub enum Alt {
 
 #[lean_obj::lean_enum("Lean.IR.Arg")]
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
+#[lean(borrowed(Repr))]
 #[lean(default = <Arg as ArgApi>::var(<VarId as crate::derive::Inhabited>::default_value()))]
 pub enum Arg {
     Var { id: VarId },
@@ -222,6 +223,7 @@ pub enum IRType {
 
 #[lean_obj::lean_struct("Lean.IR.JoinPointId", trivial)]
 #[derive(LeanBEq, LeanHashable, LeanRepr, LeanInhabited)]
+#[lean(borrowed(Repr))]
 #[lean(default = <JoinPointId as JoinPointIdApi>::mk(lean_obj::Nat::from_u64(0)))]
 pub struct JoinPointId {
     idx: lean_obj::Nat,
@@ -262,6 +264,7 @@ pub struct Param {
 
 #[lean_obj::lean_struct("Lean.IR.VarId", trivial)]
 #[derive(LeanBEq, LeanHashable, LeanRepr, LeanInhabited)]
+#[lean(borrowed(Repr))]
 #[lean(default = <VarId as VarIdApi>::mk(lean_obj::Nat::from_u64(0)))]
 pub struct VarId {
     idx: lean_obj::Nat,

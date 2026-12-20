@@ -929,7 +929,7 @@ pub fn be_lam_5(
 )]
 pub fn be_lam_6(
     break_here: &Obj,
-    w: Obj,
+    w: &Obj,
     inst: Obj,
     mpf: Obj,
     end_tags: Obj,
@@ -937,16 +937,16 @@ pub fn be_lam_6(
     bind: Obj,
     push_output: Obj,
     space: Obj,
-    default: &Obj,
+    default: Obj,
     gs: Obj,
 ) -> Obj {
     let Some((g, _)) = uncons(&gs) else {
-        return lean_obj::lean_h::panic_fn_borrowed(default, LString::new("unreachable"));
+        return lean_obj::lean_h::panic_fn_borrowed(&default, LString::new("unreachable"));
     };
     if !should_flatten(g.ctor().expect("a work group").field(0)) {
         return break_here.clone();
     }
-    let k = p_be_lam_4(w, inst, mpf, gs);
+    let k = p_be_lam_4(w.clone(), inst, mpf, gs);
     let k = p_be_lam_3(end_tags, tags, bind.clone(), k.into_obj());
     dict::app_bind(&bind, dict::app1(&push_output, space), k.into_obj())
 }

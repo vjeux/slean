@@ -4011,12 +4011,13 @@ pub mod exports {
     pub fn check_assignment_quick_impl(
         has_ctx_locals: bool,
         mctx: &MetavarContext,
-        lctx: LocalContext,
+        lctx: &LocalContext,
         mvar_decl: &MetavarDecl,
         mvar_id: &MVarId,
         fvars: &lean_obj::LArray<Expr>,
         e: Expr,
     ) -> bool {
+        let lctx = lctx.clone();
         let fvars: Vec<Expr> = fvars.iter().cloned().collect();
         super::check_assignment_quick(has_ctx_locals, mctx, &lctx, mvar_decl, mvar_id, &fvars, &e)
     }
@@ -4037,7 +4038,7 @@ pub mod exports {
     }
 
     /// `checkedAssignImpl mvarId val` (`@[export lean_checked_assign]`).
-    #[lean_obj::lean_export("Lean.Meta.checkedAssignImpl", symbol = "lean_checked_assign", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export("Lean.Meta.checkedAssignImpl", symbol = "lean_checked_assign", boxed)]
     pub fn checked_assign_impl(m: &mut MetaM<'_>, id: MVarId, val: Expr) -> MetaResult<bool> {
         super::checked_assign_impl(m, id, val)
     }
@@ -4061,7 +4062,6 @@ pub mod exports {
     }
 
     /// `isDefEqStringLit s t`.
-    #[lean_obj::lean_export("Lean.Meta.isDefEqStringLit", boxed, ret_repr = u8)]
     pub fn is_def_eq_string_lit(m: &mut MetaM<'_>, s: Expr, t: Expr) -> MetaResult<u8> {
         super::is_def_eq_string_lit(m, &s, &t).map(lbool_u8)
     }

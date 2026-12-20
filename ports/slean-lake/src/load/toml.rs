@@ -21,7 +21,7 @@ lean_obj::import! {
     /// `Lean.isIdRest`
     fn is_id_rest(c: u32) -> u8 = "l_Lean_isIdRest";
     /// `Lean.Syntax.decodeNatLitVal?`
-    fn decode_nat_lit_val(s: &LString) -> Obj = "l_Lean_Syntax_decodeNatLitVal_x3f";
+    fn decode_nat_lit_val(s: LString) -> Obj = "l_Lean_Syntax_decodeNatLitVal_x3f";
     /// `Lean.Name.mkStr` (`@[export lean_name_mk_string]`)
     fn name_mk_str(p: Obj, s: LString) -> Obj = "lean_name_mk_string";
     /// `Lean.Name.mkNum` (`@[export lean_name_mk_numeral]`)
@@ -98,7 +98,7 @@ fn take_name_part(s: &str, i: usize, pre: Obj) -> (usize, Option<Obj>) {
         (j, Some(name_mk_str(pre, LString::new(&s[i..j]))))
     } else if curr.is_ascii_digit() {
         let j = take_while(i + 1, &|c| c.is_ascii_digit());
-        let n = decode_nat_lit_val(&LString::new(&s[i..j]));
+        let n = decode_nat_lit_val(LString::new(&s[i..j]));
         let n = LOption::<Obj>::cast_ref(&n)
             .get()
             .cloned()
@@ -990,7 +990,7 @@ lean_obj::import! {
     /// `Lean.Syntax.getPos? stx canonicalOnly`
     fn syntax_get_pos(stx: &Obj, canonical_only: u8) -> Obj = "l_Lean_Syntax_getPos_x3f";
     /// `Lean.mkErrorStringWithPos fileName pos msg endPos? kind? name?`
-    fn mk_error_string_with_pos(file_name: LString, pos: Obj, msg: &LString, end_pos: Obj, kind: &Obj, name: Obj) -> LString = "l_Lean_mkErrorStringWithPos";
+    fn mk_error_string_with_pos(file_name: LString, pos: &Obj, msg: &LString, end_pos: &Obj, kind: &Obj, name: Obj) -> LString = "l_Lean_mkErrorStringWithPos";
     /// `Lean.MessageLog.toList` (the unreported messages, oldest first)
     fn message_log_to_list(log: &Obj) -> Obj = "l_Lean_MessageLog_toList";
     /// `Lean.Message.toString msg includeEndPos` (BaseIO)
@@ -1280,9 +1280,9 @@ fn decode_errors<T>(log: &mut Log, ictx: &Obj, errs: &LArray<Obj>) -> Result<T, 
             let pos = file_map_to_position(file_map.clone(), &pos);
             let msg = mk_error_string_with_pos(
                 file_name.clone(),
-                pos,
+                &pos,
                 LString::cast_ref(field(e, 1)),
-                Obj::boxed(0),
+                &Obj::boxed(0),
                 &Obj::boxed(0),
                 Obj::boxed(0),
             );

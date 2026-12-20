@@ -239,9 +239,10 @@ fn mk_free_var_map(
     boxed
 )]
 pub fn pick_max_fvar_q(
-    lctx: lean_types::lean::local_context::LocalContext,
+    lctx: &lean_types::lean::local_context::LocalContext,
     fvar_ids: &LArray<FVarId>,
 ) -> LOption<FVarId> {
+    let lctx = lctx.clone();
     let index = |x: &FVarId| {
         crate::data::vocab::local_context::index(&crate::data::vocab::local_context::get_bang(
             lctx.clone(),
@@ -338,7 +339,7 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
     let mut to_process = to_process;
     loop {
         let lctx = m.inner().ctx().lctx().clone();
-        let Some(fvar_id) = pick_max_fvar_q(lctx, &to_process).get().cloned() else {
+        let Some(fvar_id) = pick_max_fvar_q(&lctx, &to_process).get().cloned() else {
             return Ok(());
         };
         let (tp, fv) = (to_process.clone(), fvar_id.clone());

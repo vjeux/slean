@@ -468,8 +468,8 @@ pub mod lams {
 
     /// `instToTomlLeanVer`'s `toToml` (`_lam_0`, `⟨(toToml <| toString ·)⟩`): the version as a
     /// string (`LeanVer` is `StdVer`, whose `ToString` is `StdVer.toString`).
-    #[lean_obj::lean_export("Lake.instToTomlLeanVer._lam_0")]
-    pub fn inst_to_toml_lean_ver(v: Obj) -> Obj {
+    #[lean_obj::lean_export("Lake.instToTomlLeanVer._lam_0", boxed)]
+    pub fn inst_to_toml_lean_ver(v: &Obj) -> Obj {
         string(crate::util::version::std_ver_to_string(v))
     }
 
@@ -651,7 +651,7 @@ pub mod lean_consts {
         pap fn p_l_lake_insttotomlcacheservicekind_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlCacheServiceKind___lam__0___boxed" / 1;
         pap fn p_l_lake_insttotomldependency_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlDependency___lam__0" / 1;
         pap fn p_l_lake_insttotomlglob_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlGlob___lam__0" / 1;
-        pap fn p_l_lake_insttotomlleanver_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlLeanVer___lam__0" / 1;
+        pap fn p_l_lake_insttotomlleanver_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlLeanVer___lam__0___boxed" / 1;
         pap fn p_l_lake_toml_encodeleanoptionvalue_0() -> lean_obj::closure::Closure = "l_Lake_Toml_encodeLeanOptionValue" / 1;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instSmartInsertBackend", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_instsmartinsertbackend "Lake.instSmartInsertBackend" = { obj(p_l_lake_instsmartinsertbackend_lam_0_boxed_0()) } }

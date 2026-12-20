@@ -84,7 +84,6 @@ pub fn control_info_alternative(a: ControlInfo, b: ControlInfo) -> ControlInfo {
 }
 
 /// `InferControlInfo.ofLetOrReassign reassigned rhs? otherwise? body?`.
-#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofLetOrReassign", boxed)]
 pub fn of_let_or_reassign(
     m: &mut TermM<'_>,
     reassigned: LArray<TSyntax>,
@@ -115,7 +114,6 @@ pub fn of_let_or_reassign(
 }
 
 /// `InferControlInfo.ofSeq stx`.
-#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofSeq", boxed)]
 pub fn of_seq(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     let mut info = default_info();
     for elem in crate::parser::safe::term_preds::entries::get_do_elems(stx).iter() {
@@ -126,7 +124,6 @@ pub fn of_seq(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
 }
 
 /// `InferControlInfo.ofOptionSeq stx?`.
-#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofOptionSeq", boxed)]
 pub fn of_option_seq(m: &mut TermM<'_>, stx_q: LOption<TSyntax>) -> R<ControlInfo> {
     match stx_q.get() {
         None => Ok(default_info()),
@@ -135,13 +132,11 @@ pub fn of_option_seq(m: &mut TermM<'_>, stx_q: LOption<TSyntax>) -> R<ControlInf
 }
 
 /// `inferControlInfoSeq doSeq`.
-#[lean_obj::lean_export("Lean.Elab.Do.inferControlInfoSeq", boxed)]
 pub fn infer_control_info_seq(m: &mut TermM<'_>, do_seq: TSyntax) -> R<ControlInfo> {
     of_seq(m, do_seq)
 }
 
 /// `inferControlInfoElem doElem`.
-#[lean_obj::lean_export("Lean.Elab.Do.inferControlInfoElem", boxed)]
 pub fn infer_control_info_elem(m: &mut TermM<'_>, do_elem: TSyntax) -> R<ControlInfo> {
     of_elem(m, do_elem)
 }
@@ -280,7 +275,6 @@ fn match_alt_rhs(alt: &Syntax) -> Option<Syntax> {
 }
 
 /// `InferControlInfo.ofElem stx`: the control information of a `do` element.
-#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofElem", boxed)]
 pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     let s = Syntax::from_obj(stx.clone().into_obj());
     let env = term_env(m);
@@ -669,7 +663,6 @@ fn of_elem_default(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
 }
 
 /// `InferControlInfo.ofLetOrReassignArrow reassignment decl`.
-#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofLetOrReassignArrow", boxed)]
 pub fn of_let_or_reassign_arrow(
     m: &mut TermM<'_>,
     reassignment: bool,
@@ -900,4 +893,89 @@ pub fn mk_control_info_elem_attribute_unsafe(
         S_CONTROL_INFO_INFERENCE.get().clone(),
         r#ref,
     )
+}
+
+pub mod control_info_map_consts {
+    use super::*;
+    use lean_obj::Value as _;
+    use lean_obj::cst::boxed;
+    use lean_types::lean::elab::r#do::infer_control_info::ControlInfoCache;
+    use slean_rt::containers::PersistentHashMapExt as _;
+
+    #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofLetOrReassign", boxed)]
+    pub fn of_let_or_reassign_export(
+        m: &mut lean_types::monad::InferControlInfoM<'_>,
+        reassigned: LArray<TSyntax>,
+        rhs_q: LOption<TSyntax>,
+        otherwise_q: LOption<TSyntax>,
+        body_q: LOption<TSyntax>,
+    ) -> R<ControlInfo> {
+        of_let_or_reassign(m.inner_mut(), reassigned, rhs_q, otherwise_q, body_q)
+    }
+
+    #[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofSeq", boxed)]
+    pub fn of_seq_export(
+        m: &mut lean_types::monad::InferControlInfoM<'_>,
+        stx: TSyntax,
+    ) -> R<ControlInfo> {
+        of_seq(m.inner_mut(), stx)
+    }
+
+    #[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofOptionSeq", boxed)]
+    pub fn of_option_seq_export(
+        m: &mut lean_types::monad::InferControlInfoM<'_>,
+        stx_q: LOption<TSyntax>,
+    ) -> R<ControlInfo> {
+        of_option_seq(m.inner_mut(), stx_q)
+    }
+
+    #[lean_obj::lean_export("Lean.Elab.Do.inferControlInfoSeq", boxed)]
+    pub fn infer_control_info_seq_export(
+        m: &mut lean_types::monad::InferControlInfoM<'_>,
+        stx: TSyntax,
+    ) -> R<ControlInfo> {
+        infer_control_info_seq(m.inner_mut(), stx)
+    }
+
+    #[lean_obj::lean_export("Lean.Elab.Do.inferControlInfoElem", boxed)]
+    pub fn infer_control_info_elem_export(
+        m: &mut lean_types::monad::InferControlInfoM<'_>,
+        stx: TSyntax,
+    ) -> R<ControlInfo> {
+        infer_control_info_elem(m.inner_mut(), stx)
+    }
+
+    #[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofElem", boxed)]
+    pub fn of_elem_export(
+        m: &mut lean_types::monad::InferControlInfoM<'_>,
+        stx: TSyntax,
+    ) -> R<ControlInfo> {
+        of_elem(m.inner_mut(), stx)
+    }
+
+    #[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofLetOrReassignArrow", boxed)]
+    pub fn of_let_or_reassign_arrow_export(
+        m: &mut lean_types::monad::InferControlInfoM<'_>,
+        reassignment: bool,
+        decl: TSyntax,
+    ) -> R<ControlInfo> {
+        of_let_or_reassign_arrow(m.inner_mut(), reassignment, decl)
+    }
+    lean_obj::lean_const! {
+        #[lean_obj::lean_export("_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.ControlInfoMapPointed", module = "Lean.Elab.Do.InferControlInfo")]
+        pub c_control_info_map_pointed "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.ControlInfoMapPointed" = { boxed(0) }
+    }
+    lean_obj::lean_const! {
+        #[lean_obj::lean_export("_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.ControlInfoMap.empty.unsafe_1", module = "Lean.Elab.Do.InferControlInfo")]
+        pub c_control_info_map_empty_unsafe_1 "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.ControlInfoMap.empty.unsafe_1" = {
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<lean_types::init::prelude::Name, lean_obj::Obj>::empty().into_obj()
+        }
+    }
+    lean_obj::lean_const! {
+        #[lean_obj::lean_export("Lean.Elab.Do.ControlInfoMap.empty", module = "Lean.Elab.Do.InferControlInfo")]
+        pub c_control_info_map_empty "Lean.Elab.Do.ControlInfoMap.empty" = {
+            c_control_info_map_empty_unsafe_1()
+        }
+    }
 }

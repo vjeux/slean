@@ -46,7 +46,7 @@ lean_obj::import! {
     pap fn rce_export_entries_ex_pap() -> Closure =
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 2;
     pap fn rce_stats_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_" / 1;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 1;
     pap fn rce_replay_pap() -> Closure =
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__3_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 4;
     pap fn rce_export_entries_pap() -> Closure =
@@ -62,7 +62,7 @@ lean_obj::import! {
     pap fn add_attr_pap(status: Obj) -> Closure =
         "l___private_Lean_ReducibilityAttrs_0__Lean_addAttr___boxed" / 7;
     pap fn attr_erase_pap(attr: Obj) -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_562565324____hygCtx___hyg_2____boxed" / 5;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_562565324____hygCtx___hyg_2____boxed" / 5;
 }
 
 // ----- reducibilityCoreExt -----
@@ -150,9 +150,11 @@ pub fn rce_export_entries_ex_l(_env: &Obj, s: &Obj) -> Obj {
 /// `statsFn := fun s => "reducibility attribute core extension" ++ Format.line ++ "number of
 /// local entries: " ++ format s.size` (`_lam_2`).
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2"
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    boxed
 )]
-pub fn rce_stats_l(s: Obj) -> Obj {
+pub fn rce_stats_l(s: &Obj) -> Obj {
+    let s = s.clone();
     use lean_types::init::data::format::basic::{Format, FormatApi};
     static PREFIX: LeanLazy<Format> = LeanLazy::new(|| {
         shared(Format::append(
@@ -311,7 +313,7 @@ fn register_attr(
 /// Every reducibility attribute's default `erase` (`_lam_0` of `irreducible`'s `initFn`, given
 /// the attribute's name): ``throwError m!"Attribute `[{name}]` cannot be erased"``.
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2",
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

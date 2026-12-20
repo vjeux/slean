@@ -115,16 +115,66 @@ pub fn to_sort_aux(
         .unwrap_or_else(|| default.clone())
 }
 
-/// `instConst _quantIdx default`: `default` (an opaque constant to MBQI).
+/// `maxToBvFunArity`: the arities `declare_bv_funs` generates encodings for, `1` to this.
+pub const MAX_TO_BV_FUN_ARITY: u64 = 32;
+
+/// `toBvFunNames n`: `toBvFunₙ`, `toSortAux_toBvFunₙ_eq`, `inImage_toBvFunₙ`.
+pub fn to_bv_fun_names(n: u64) -> (Name, Name, Name) {
+    let sub = crate::core_data::init::data::repr::nat_to_subscript_string(Nat::from_u64(n));
+    let f = format!("toBvFun{}", sub.as_str());
+    (
+        ns_name(&f),
+        ns_name(&format!("toSortAux_{f}_eq")),
+        ns_name(&format!("inImage_{f}")),
+    )
+}
+
+/// `maxToBvFunArity`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.EPR.BitVec.maxToBvFunArity",
+    module = "Std.Tactic.BVDecide.EPR.BitVec"
+)]
+pub fn max_to_bv_fun_arity() -> Nat {
+    Nat::from_u64(MAX_TO_BV_FUN_ARITY)
+}
+
+/// `toBvFunArity`: the arity of each `toBvFunₙ`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.EPR.BitVec.toBvFunArity",
+    module = "Std.Tactic.BVDecide.EPR.BitVec"
+)]
+pub fn to_bv_fun_arity() -> HashMap<Name, Nat> {
+    (1..=MAX_TO_BV_FUN_ARITY).fold(HashMap::empty(), |m, i| {
+        m.insert(to_bv_fun_names(i).0, Nat::from_u64(i))
+    })
+}
+
+/// `toBvFunDecls`: each `(toBvFunₙ, toSortAux_toBvFunₙ_eq, inImage_toBvFunₙ)`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.EPR.BitVec.toBvFunDecls",
+    module = "Std.Tactic.BVDecide.EPR.BitVec"
+)]
+pub fn to_bv_fun_decls() -> LArray<Prod<Name, Prod<Name, Name>>> {
+    LArray::from_vec(
+        (1..=MAX_TO_BV_FUN_ARITY)
+            .map(|i| {
+                let (f, dec, img) = to_bv_fun_names(i);
+                Prod::new(f, Prod::new(dec, img))
+            })
+            .collect(),
+    )
+}
+
+/// `instConst w _sortIdx _varIdx : BitVec w := 0#w` (an opaque constant to MBQI).
 #[lean_obj::lean_export(
     "Std.Tactic.BVDecide.EPR.BitVec.instConst",
-    erased = [0],
     boxed,
-    red_arg(x2 borrowed),
+    red_arg(x0 borrowed),
     red_arg_boxed
 )]
-pub fn inst_const(_quant_idx: &Nat, default: &Obj) -> Obj {
-    default.clone()
+pub fn inst_const(_w: &Nat, _sort_idx: &Nat, _var_idx: &Nat) -> lean_types::init::prelude::BitVec {
+    use lean_obj::Value as _;
+    lean_types::init::prelude::BitVec::from_obj(Nat::small(0).into_obj())
 }
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.

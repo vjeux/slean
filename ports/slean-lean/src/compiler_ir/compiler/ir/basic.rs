@@ -1145,20 +1145,22 @@ fn _types(_: ExternAttrData, _: Name) {}
 // compiled original.
 
 /// `instance : ToString VarId := ⟨fun a => "x_" ++ toString a.idx⟩`: its function.
-#[lean_obj::lean_export("Lean.IR.instToStringVarId._lam_0")]
-pub fn inst_to_string_var_id_lam_0(idx: Obj) -> Obj {
+#[lean_obj::lean_export("Lean.IR.instToStringVarId._lam_0", boxed)]
+pub fn inst_to_string_var_id_lam_0(idx: &Obj) -> Obj {
+    let idx = idx.clone();
     LString::new(&format!("x_{}", Nat::from_obj(idx))).into_obj()
 }
 
 /// `instance : ToString JoinPointId := ⟨fun a => "block_" ++ toString a.idx⟩`: its function.
-#[lean_obj::lean_export("Lean.IR.instToStringJoinPointId._lam_0")]
-pub fn inst_to_string_join_point_id_lam_0(idx: Obj) -> Obj {
+#[lean_obj::lean_export("Lean.IR.instToStringJoinPointId._lam_0", boxed)]
+pub fn inst_to_string_join_point_id_lam_0(idx: &Obj) -> Obj {
+    let idx = idx.clone();
     LString::new(&format!("block_{}", Nat::from_obj(idx))).into_obj()
 }
 
 lean_obj::import! {
-    pap fn inst_to_string_var_id_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToStringVarId___lam__0" / 1;
-    pap fn inst_to_string_join_point_id_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToStringJoinPointId___lam__0" / 1;
+    pap fn inst_to_string_var_id_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToStringVarId___lam__0___boxed" / 1;
+    pap fn inst_to_string_join_point_id_pap() -> lean_obj::closure::Closure = "l_Lean_IR_instToStringJoinPointId___lam__0___boxed" / 1;
     pap fn inst_alpha_eqv_var_id_pap() -> lean_obj::closure::Closure = "l_Lean_IR_VarId_alphaEqv___boxed" / 3;
     pap fn inst_alpha_eqv_arg_pap() -> lean_obj::closure::Closure = "l_Lean_IR_Arg_alphaEqv___boxed" / 3;
     pap fn inst_alpha_eqv_array_arg_pap() -> lean_obj::closure::Closure = "l_Lean_IR_args_alphaEqv___boxed" / 3;

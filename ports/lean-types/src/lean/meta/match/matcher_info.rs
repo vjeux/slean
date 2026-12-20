@@ -4,6 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Meta.Match.AltParamInfo")]
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
+#[lean(borrowed(Repr))]
 #[lean(default = <AltParamInfo as AltParamInfoApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), false))]
 pub struct AltParamInfo {
     num_fields: lean_obj::Nat,

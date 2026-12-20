@@ -384,13 +384,17 @@ pub fn option_register(
     Ok(LeanOption::mk(name, decl.def_value().clone()))
 }
 /// `Option.getBool opts name defValue` (exported to C).
+pub fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
+    get_bool(&opts, &name, def_value)
+}
+
 #[lean_obj::lean_export(
     "_private.Lean.Data.Options.0.Lean.Option.getBool",
     symbol = "lean_options_get_bool",
     boxed
 )]
-pub fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
-    get_bool(&opts, &name, def_value)
+pub fn option_get_bool_export(opts: &Options, name: &Name, def_value: bool) -> bool {
+    get_bool(opts, name, def_value)
 }
 /// `Option.updateBool opts name val` (exported to C).
 #[lean_obj::lean_export(

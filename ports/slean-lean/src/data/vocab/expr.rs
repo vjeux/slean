@@ -256,8 +256,9 @@ pub fn literal_type(l: &Literal) -> Expr {
     }
 }
 /// `Literal.typeEx` (`lean_lit_type`).
-#[lean_obj::lean_export("Lean.Literal.typeEx", symbol = "lean_lit_type")]
-pub fn literal_type_ex(l: Literal) -> Expr {
+#[lean_obj::lean_export("Lean.Literal.typeEx", symbol = "lean_lit_type", boxed)]
+pub fn literal_type_ex(l: &Literal) -> Expr {
+    let l = l.clone();
     literal_type(&l)
 }
 /// `mkBVar idx`.

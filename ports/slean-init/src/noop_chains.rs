@@ -3641,6 +3641,106 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
+    module init_data_nat_big = "Init.Data.Nat.Big";
+    initializers runtime_initialize_Init_Data_Nat_Big, meta_initialize_Init_Data_Nat_Big, initialize_Init_Data_Nat_Big;
+    imports [
+        Init_Data_Nat_Big_Basic: runtime_initialize_Init_Data_Nat_Big_Basic, initialize_Init_Data_Nat_Big_Basic;
+        Init_Data_Nat_Big_Mul: runtime_initialize_Init_Data_Nat_Big_Mul, initialize_Init_Data_Nat_Big_Mul;
+        Init_Data_Nat_Big_Div: runtime_initialize_Init_Data_Nat_Big_Div, initialize_Init_Data_Nat_Big_Div;
+        Init_Data_Nat_Big_Int: runtime_initialize_Init_Data_Nat_Big_Int, initialize_Init_Data_Nat_Big_Int;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Big_Basic, runtime_initialize_Init_Data_Nat_Big_Mul, runtime_initialize_Init_Data_Nat_Big_Div, runtime_initialize_Init_Data_Nat_Big_Int] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module init_data_nat_bigruntime = "Init.Data.Nat.BigRuntime";
+    initializers runtime_initialize_Init_Data_Nat_BigRuntime, meta_initialize_Init_Data_Nat_BigRuntime, initialize_Init_Data_Nat_BigRuntime;
+    imports [
+        Init_Data_Nat_Big: runtime_initialize_Init_Data_Nat_Big, initialize_Init_Data_Nat_Big;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Big, runtime_initialize_Init_Data_SInt_Basic] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module init_data_nat_big_basic = "Init.Data.Nat.Big.Basic";
+    initializers runtime_initialize_Init_Data_Nat_Big_Basic, meta_initialize_Init_Data_Nat_Big_Basic, initialize_Init_Data_Nat_Big_Basic;
+    imports [
+        Init_Data_ByteArray_Lemmas: runtime_initialize_Init_Data_ByteArray_Lemmas, initialize_Init_Data_ByteArray_Lemmas;
+        Init_Data_ByteArray_Extra: runtime_initialize_Init_Data_ByteArray_Extra, initialize_Init_Data_ByteArray_Extra;
+        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_UInt_Log2: runtime_initialize_Init_Data_UInt_Log2, initialize_Init_Data_UInt_Log2;
+        Init_Data_UInt_Wide: runtime_initialize_Init_Data_UInt_Wide, initialize_Init_Data_UInt_Wide;
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+        Init_Data_Repr: runtime_initialize_Init_Data_Repr, initialize_Init_Data_Repr;
+        Init_Data_Array_Basic: runtime_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
+        Init_Data_Array_Extract: runtime_initialize_Init_Data_Array_Extract, initialize_Init_Data_Array_Extract;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+        Init_Data_UInt_Bitwise: runtime_initialize_Init_Data_UInt_Bitwise, initialize_Init_Data_UInt_Bitwise;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Data_Nat_Bitwise_Lemmas: runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, initialize_Init_Data_Nat_Bitwise_Lemmas;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+    ];
+    phases runtime [runtime_initialize_Init_Data_ByteArray_Lemmas, runtime_initialize_Init_Data_ByteArray_Extra, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_UInt_Log2, runtime_initialize_Init_Data_UInt_Wide, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_Repr, runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Array_Extract, runtime_initialize_Init_Omega, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_UInt_Bitwise, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_While] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module init_data_nat_big_div = "Init.Data.Nat.Big.Div";
+    initializers runtime_initialize_Init_Data_Nat_Big_Div, meta_initialize_Init_Data_Nat_Big_Div, initialize_Init_Data_Nat_Big_Div;
+    imports [
+        Init_Data_Nat_Big_Mul: runtime_initialize_Init_Data_Nat_Big_Mul, initialize_Init_Data_Nat_Big_Mul;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Big_Mul] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module init_data_nat_big_int = "Init.Data.Nat.Big.Int";
+    initializers runtime_initialize_Init_Data_Nat_Big_Int, meta_initialize_Init_Data_Nat_Big_Int, initialize_Init_Data_Nat_Big_Int;
+    imports [
+        Init_Data_Nat_Big_Div: runtime_initialize_Init_Data_Nat_Big_Div, initialize_Init_Data_Nat_Big_Div;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Big_Div] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module init_data_nat_big_mul = "Init.Data.Nat.Big.Mul";
+    initializers runtime_initialize_Init_Data_Nat_Big_Mul, meta_initialize_Init_Data_Nat_Big_Mul, initialize_Init_Data_Nat_Big_Mul;
+    imports [
+        Init_Data_Nat_Big_Basic: runtime_initialize_Init_Data_Nat_Big_Basic, initialize_Init_Data_Nat_Big_Basic;
+        Init_Data_ByteArray_Extra: runtime_initialize_Init_Data_ByteArray_Extra, initialize_Init_Data_ByteArray_Extra;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Big_Basic, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module init_data_nat_bitwise_hasnotbit = "Init.Data.Nat.Bitwise.HasNotBit";
+    initializers runtime_initialize_Init_Data_Nat_Bitwise_HasNotBit, meta_initialize_Init_Data_Nat_Bitwise_HasNotBit, initialize_Init_Data_Nat_Bitwise_HasNotBit;
+    imports [
+        Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
     module init_data_nat_control = "Init.Data.Nat.Control";
     initializers runtime_initialize_Init_Data_Nat_Control, meta_initialize_Init_Data_Nat_Control, initialize_Init_Data_Nat_Control;
     imports [
@@ -4268,8 +4368,20 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Data_Prod, meta_initialize_Init_Data_Prod, initialize_Init_Data_Prod;
     imports [
         Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_Prod_Lex: runtime_initialize_Init_Data_Prod_Lex, initialize_Init_Data_Prod_Lex;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Prod_Lex] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module init_data_prod_lex = "Init.Data.Prod.Lex";
+    initializers runtime_initialize_Init_Data_Prod_Lex, meta_initialize_Init_Data_Prod_Lex, initialize_Init_Data_Prod_Lex;
+    imports [
+        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Tactics] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6108,6 +6220,7 @@ lean_obj::export! {
         Init_Data_UInt_BasicAux: runtime_initialize_Init_Data_UInt_BasicAux, initialize_Init_Data_UInt_BasicAux;
         Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
         Init_Data_UInt_Modular: runtime_initialize_Init_Data_UInt_Modular, initialize_Init_Data_UInt_Modular;
+        Init_Data_UInt_Wide: runtime_initialize_Init_Data_UInt_Wide, initialize_Init_Data_UInt_Wide;
         Init_Data_UInt_Log2: runtime_initialize_Init_Data_UInt_Log2, initialize_Init_Data_UInt_Log2;
         Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
         Init_Data_UInt_Bitwise: runtime_initialize_Init_Data_UInt_Bitwise, initialize_Init_Data_UInt_Bitwise;
@@ -6115,7 +6228,7 @@ lean_obj::export! {
         Init_Data_UInt_Package: runtime_initialize_Init_Data_UInt_Package, initialize_Init_Data_UInt_Package;
         Init_Data_UInt_Decidable: runtime_initialize_Init_Data_UInt_Decidable, initialize_Init_Data_UInt_Decidable;
     ];
-    phases runtime [runtime_initialize_Init_Data_UInt_BasicAux, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_UInt_Modular, runtime_initialize_Init_Data_UInt_Log2, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_UInt_Bitwise, runtime_initialize_Init_Data_UInt_IntToBitVec, runtime_initialize_Init_Data_UInt_Package, runtime_initialize_Init_Data_UInt_Decidable] meta [];
+    phases runtime [runtime_initialize_Init_Data_UInt_BasicAux, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_UInt_Modular, runtime_initialize_Init_Data_UInt_Wide, runtime_initialize_Init_Data_UInt_Log2, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_UInt_Bitwise, runtime_initialize_Init_Data_UInt_IntToBitVec, runtime_initialize_Init_Data_UInt_Package, runtime_initialize_Init_Data_UInt_Decidable] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6160,6 +6273,20 @@ lean_obj::export! {
         Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
     ];
     phases runtime [runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Ord_UInt, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module init_data_uint_wide = "Init.Data.UInt.Wide";
+    initializers runtime_initialize_Init_Data_UInt_Wide, meta_initialize_Init_Data_UInt_Wide, initialize_Init_Data_UInt_Wide;
+    imports [
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -7041,9 +7168,10 @@ lean_obj::export! {
     imports [
         Init_BinderNameHint: runtime_initialize_Init_BinderNameHint, initialize_Init_BinderNameHint;
         Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
+        Init_Data_Prod_Lex: runtime_initialize_Init_Data_Prod_Lex, initialize_Init_Data_Prod_Lex;
         Init_Data_Nat_Basic: runtime_initialize_Init_Data_Nat_Basic, initialize_Init_Data_Nat_Basic;
     ];
-    phases runtime [runtime_initialize_Init_BinderNameHint, runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Nat_Basic] meta [];
+    phases runtime [runtime_initialize_Init_BinderNameHint, runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Prod_Lex, runtime_initialize_Init_Data_Nat_Basic] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -7113,8 +7241,10 @@ lean_obj::export! {
     imports [
         Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
         Init_While: runtime_initialize_Init_While, initialize_Init_While;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Range_Polymorphic_PRange: runtime_initialize_Init_Data_Range_Polymorphic_PRange, initialize_Init_Data_Range_Polymorphic_PRange;
     ];
-    phases runtime [runtime_initialize_Init_System_Promise, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Init_System_Promise, runtime_initialize_Init_While, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Range_Polymorphic_PRange] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -9820,16 +9950,31 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
+    module std_http_data_headers_bytes = "Std.Http.Data.Headers.Bytes";
+    initializers runtime_initialize_Std_Http_Data_Headers_Bytes, meta_initialize_Std_Http_Data_Headers_Bytes, initialize_Std_Http_Data_Headers_Bytes;
+    imports [
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+        Std_Http_Internal_Char: runtime_initialize_Std_Http_Internal_Char, initialize_Std_Http_Internal_Char;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Std_Http_Internal_Char, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
     module std_http_data_headers_name = "Std.Http.Data.Headers.Name";
     initializers runtime_initialize_Std_Http_Data_Headers_Name, meta_initialize_Std_Http_Data_Headers_Name, initialize_Std_Http_Data_Headers_Name;
     imports [
         Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
         Init_Data_LawfulHashable: runtime_initialize_Init_Data_LawfulHashable, initialize_Init_Data_LawfulHashable;
         Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
+        Std_Http_Data_Headers_Bytes: runtime_initialize_Std_Http_Data_Headers_Bytes, initialize_Std_Http_Data_Headers_Bytes;
         Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
         Init_Data_String_Iter: runtime_initialize_Init_Data_String_Iter, initialize_Init_Data_String_Iter;
+        Init_Data_String_Lemmas_Pattern_TakeDrop_Pred: runtime_initialize_Init_Data_String_Lemmas_Pattern_TakeDrop_Pred, initialize_Init_Data_String_Lemmas_Pattern_TakeDrop_Pred;
     ];
-    phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Init_Data_LawfulHashable, runtime_initialize_Std_Http_Internal, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Iter] meta [];
+    phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Init_Data_LawfulHashable, runtime_initialize_Std_Http_Internal, runtime_initialize_Std_Http_Data_Headers_Bytes, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Iter, runtime_initialize_Init_Data_String_Lemmas_Pattern_TakeDrop_Pred] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -9841,10 +9986,14 @@ lean_obj::export! {
         Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
         Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
         Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Std_Http_Data_Headers_Bytes: runtime_initialize_Std_Http_Data_Headers_Bytes, initialize_Std_Http_Data_Headers_Bytes;
         Init_Data_String_Lemmas_Pattern_TakeDrop_Pred: runtime_initialize_Init_Data_String_Lemmas_Pattern_TakeDrop_Pred, initialize_Init_Data_String_Lemmas_Pattern_TakeDrop_Pred;
         Init_Data_String_Lemmas_Search: runtime_initialize_Init_Data_String_Lemmas_Search, initialize_Init_Data_String_Lemmas_Search;
+        Init_Data_List_ToArray: runtime_initialize_Init_Data_List_ToArray, initialize_Init_Data_List_ToArray;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_Option_Lemmas: runtime_initialize_Init_Data_Option_Lemmas, initialize_Init_Data_Option_Lemmas;
     ];
-    phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Std_Http_Internal, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Lemmas_Pattern_TakeDrop_Pred, runtime_initialize_Init_Data_String_Lemmas_Search] meta [];
+    phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Std_Http_Internal, runtime_initialize_Init_Data_String_Search, runtime_initialize_Std_Http_Data_Headers_Bytes, runtime_initialize_Init_Data_String_Lemmas_Pattern_TakeDrop_Pred, runtime_initialize_Init_Data_String_Lemmas_Search, runtime_initialize_Init_Data_List_ToArray, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Option_Lemmas] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10084,8 +10233,13 @@ lean_obj::export! {
         Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
         Std_Http_Internal_Char: runtime_initialize_Std_Http_Internal_Char, initialize_Std_Http_Internal_Char;
         Init_Data_String_Csimp: runtime_initialize_Init_Data_String_Csimp, initialize_Init_Data_String_Csimp;
+        Init_Data_String_Lemmas_Search: runtime_initialize_Init_Data_String_Lemmas_Search, initialize_Init_Data_String_Lemmas_Search;
+        Init_Data_ByteArray_Lemmas: runtime_initialize_Init_Data_ByteArray_Lemmas, initialize_Init_Data_ByteArray_Lemmas;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_List_ToArray: runtime_initialize_Init_Data_List_ToArray, initialize_Init_Data_List_ToArray;
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
     ];
-    phases runtime [runtime_initialize_Init_Data_String_Lemmas_Pattern_TakeDrop_Pred, runtime_initialize_Init_Grind, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Std_Http_Internal_Char, runtime_initialize_Init_Data_String_Csimp] meta [];
+    phases runtime [runtime_initialize_Init_Data_String_Lemmas_Pattern_TakeDrop_Pred, runtime_initialize_Init_Grind, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Std_Http_Internal_Char, runtime_initialize_Init_Data_String_Csimp, runtime_initialize_Init_Data_String_Lemmas_Search, runtime_initialize_Init_Data_ByteArray_Lemmas, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_List_ToArray, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10105,8 +10259,10 @@ lean_obj::export! {
         Std_Http_Protocol_H1_Writer: runtime_initialize_Std_Http_Protocol_H1_Writer, initialize_Std_Http_Protocol_H1_Writer;
         Std_Http_Protocol_H1_Event: runtime_initialize_Std_Http_Protocol_H1_Event, initialize_Std_Http_Protocol_H1_Event;
         Std_Http_Protocol_H1_Redirect: runtime_initialize_Std_Http_Protocol_H1_Redirect, initialize_Std_Http_Protocol_H1_Redirect;
+        Std_Http_Protocol_H1_Rules: runtime_initialize_Std_Http_Protocol_H1_Rules, initialize_Std_Http_Protocol_H1_Rules;
+        Std_Http_Protocol_H1_Encode: runtime_initialize_Std_Http_Protocol_H1_Encode, initialize_Std_Http_Protocol_H1_Encode;
     ];
-    phases runtime [runtime_initialize_Std_Time, runtime_initialize_Init_Data_Array, runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Internal, runtime_initialize_Std_Http_Protocol_H1_Parser, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Std_Http_Protocol_H1_Message, runtime_initialize_Std_Http_Protocol_H1_Reader, runtime_initialize_Std_Http_Protocol_H1_Writer, runtime_initialize_Std_Http_Protocol_H1_Event, runtime_initialize_Std_Http_Protocol_H1_Redirect] meta [];
+    phases runtime [runtime_initialize_Std_Time, runtime_initialize_Init_Data_Array, runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Internal, runtime_initialize_Std_Http_Protocol_H1_Parser, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Std_Http_Protocol_H1_Message, runtime_initialize_Std_Http_Protocol_H1_Reader, runtime_initialize_Std_Http_Protocol_H1_Writer, runtime_initialize_Std_Http_Protocol_H1_Event, runtime_initialize_Std_Http_Protocol_H1_Redirect, runtime_initialize_Std_Http_Protocol_H1_Rules, runtime_initialize_Std_Http_Protocol_H1_Encode] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10119,6 +10275,21 @@ lean_obj::export! {
         Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
     ];
     phases runtime [runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Internal] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_http_protocol_h1_encode = "Std.Http.Protocol.H1.Encode";
+    initializers runtime_initialize_Std_Http_Protocol_H1_Encode, meta_initialize_Std_Http_Protocol_H1_Encode, initialize_Std_Http_Protocol_H1_Encode;
+    imports [
+        Init_Data_Array: runtime_initialize_Init_Data_Array, initialize_Init_Data_Array;
+        Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
+        Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
+        Std_Http_Protocol_H1_Message: runtime_initialize_Std_Http_Protocol_H1_Message, initialize_Std_Http_Protocol_H1_Message;
+        Std_Http_Protocol_H1_Rules: runtime_initialize_Std_Http_Protocol_H1_Rules, initialize_Std_Http_Protocol_H1_Rules;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Array, runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Internal, runtime_initialize_Std_Http_Protocol_H1_Message, runtime_initialize_Std_Http_Protocol_H1_Rules] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10157,6 +10328,30 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
+    module std_http_protocol_h1_host = "Std.Http.Protocol.H1.Host";
+    initializers runtime_initialize_Std_Http_Protocol_H1_Host, meta_initialize_Std_Http_Protocol_H1_Host, initialize_Std_Http_Protocol_H1_Host;
+    imports [
+        Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
+    ];
+    phases runtime [runtime_initialize_Std_Http_Data] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_http_protocol_h1_input = "Std.Http.Protocol.H1.Input";
+    initializers runtime_initialize_Std_Http_Protocol_H1_Input, meta_initialize_Std_Http_Protocol_H1_Input, initialize_Std_Http_Protocol_H1_Input;
+    imports [
+        Std_Internal_Parsec_ByteArray: runtime_initialize_Std_Internal_Parsec_ByteArray, initialize_Std_Internal_Parsec_ByteArray;
+        Std_Http_Protocol_H1_Config: runtime_initialize_Std_Http_Protocol_H1_Config, initialize_Std_Http_Protocol_H1_Config;
+        Std_Http_Protocol_H1_Parser: runtime_initialize_Std_Http_Protocol_H1_Parser, initialize_Std_Http_Protocol_H1_Parser;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Parsec_ByteArray, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Std_Http_Protocol_H1_Parser] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
     module std_http_protocol_h1_message = "Std.Http.Protocol.H1.Message";
     initializers runtime_initialize_Std_Http_Protocol_H1_Message, meta_initialize_Std_Http_Protocol_H1_Message, initialize_Std_Http_Protocol_H1_Message;
     imports [
@@ -10187,15 +10382,11 @@ lean_obj::export! {
     module std_http_protocol_h1_reader = "Std.Http.Protocol.H1.Reader";
     initializers runtime_initialize_Std_Http_Protocol_H1_Reader, meta_initialize_Std_Http_Protocol_H1_Reader, initialize_Std_Http_Protocol_H1_Reader;
     imports [
-        Std_Time: runtime_initialize_Std_Time, initialize_Std_Time;
         Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
-        Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
-        Std_Http_Protocol_H1_Parser: runtime_initialize_Std_Http_Protocol_H1_Parser, initialize_Std_Http_Protocol_H1_Parser;
         Std_Http_Protocol_H1_Config: runtime_initialize_Std_Http_Protocol_H1_Config, initialize_Std_Http_Protocol_H1_Config;
-        Std_Http_Protocol_H1_Message: runtime_initialize_Std_Http_Protocol_H1_Message, initialize_Std_Http_Protocol_H1_Message;
-        Std_Http_Protocol_H1_Error: runtime_initialize_Std_Http_Protocol_H1_Error, initialize_Std_Http_Protocol_H1_Error;
+        Std_Http_Protocol_H1_Input: runtime_initialize_Std_Http_Protocol_H1_Input, initialize_Std_Http_Protocol_H1_Input;
     ];
-    phases runtime [runtime_initialize_Std_Time, runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Internal, runtime_initialize_Std_Http_Protocol_H1_Parser, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Std_Http_Protocol_H1_Message, runtime_initialize_Std_Http_Protocol_H1_Error] meta [];
+    phases runtime [runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Std_Http_Protocol_H1_Input] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10214,18 +10405,30 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_http_protocol_h1_writer = "Std.Http.Protocol.H1.Writer";
-    initializers runtime_initialize_Std_Http_Protocol_H1_Writer, meta_initialize_Std_Http_Protocol_H1_Writer, initialize_Std_Http_Protocol_H1_Writer;
+    module std_http_protocol_h1_rules = "Std.Http.Protocol.H1.Rules";
+    initializers runtime_initialize_Std_Http_Protocol_H1_Rules, meta_initialize_Std_Http_Protocol_H1_Rules, initialize_Std_Http_Protocol_H1_Rules;
     imports [
-        Std_Time: runtime_initialize_Std_Time, initialize_Std_Time;
+        Init_Data_Array: runtime_initialize_Init_Data_Array, initialize_Init_Data_Array;
+        Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
         Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
-        Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
-        Std_Http_Protocol_H1_Parser: runtime_initialize_Std_Http_Protocol_H1_Parser, initialize_Std_Http_Protocol_H1_Parser;
         Std_Http_Protocol_H1_Config: runtime_initialize_Std_Http_Protocol_H1_Config, initialize_Std_Http_Protocol_H1_Config;
         Std_Http_Protocol_H1_Message: runtime_initialize_Std_Http_Protocol_H1_Message, initialize_Std_Http_Protocol_H1_Message;
         Std_Http_Protocol_H1_Error: runtime_initialize_Std_Http_Protocol_H1_Error, initialize_Std_Http_Protocol_H1_Error;
+        Std_Http_Protocol_H1_Host: runtime_initialize_Std_Http_Protocol_H1_Host, initialize_Std_Http_Protocol_H1_Host;
     ];
-    phases runtime [runtime_initialize_Std_Time, runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Internal, runtime_initialize_Std_Http_Protocol_H1_Parser, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Std_Http_Protocol_H1_Message, runtime_initialize_Std_Http_Protocol_H1_Error] meta [];
+    phases runtime [runtime_initialize_Init_Data_Array, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Protocol_H1_Config, runtime_initialize_Std_Http_Protocol_H1_Message, runtime_initialize_Std_Http_Protocol_H1_Error, runtime_initialize_Std_Http_Protocol_H1_Host] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_http_protocol_h1_writer = "Std.Http.Protocol.H1.Writer";
+    initializers runtime_initialize_Std_Http_Protocol_H1_Writer, meta_initialize_Std_Http_Protocol_H1_Writer, initialize_Std_Http_Protocol_H1_Writer;
+    imports [
+        Std_Http_Data: runtime_initialize_Std_Http_Data, initialize_Std_Http_Data;
+        Std_Http_Internal: runtime_initialize_Std_Http_Internal, initialize_Std_Http_Internal;
+    ];
+    phases runtime [runtime_initialize_Std_Http_Data, runtime_initialize_Std_Http_Internal] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10269,9 +10472,23 @@ lean_obj::export! {
         Std_Http_Transport_Outbox: runtime_initialize_Std_Http_Transport_Outbox, initialize_Std_Http_Transport_Outbox;
         Std_Http_Protocol_H1: runtime_initialize_Std_Http_Protocol_H1, initialize_Std_Http_Protocol_H1;
         Std_Http_Server_Config: runtime_initialize_Std_Http_Server_Config, initialize_Std_Http_Server_Config;
+        Std_Http_Server_Driver: runtime_initialize_Std_Http_Server_Driver, initialize_Std_Http_Server_Driver;
         Std_Http_Server_Handler: runtime_initialize_Std_Http_Server_Handler, initialize_Std_Http_Server_Handler;
+        Std_Async_Watchdog: runtime_initialize_Std_Async_Watchdog, initialize_Std_Async_Watchdog;
     ];
-    phases runtime [runtime_initialize_Std_Async_TCP, runtime_initialize_Std_Async_ContextAsync, runtime_initialize_Std_Http_Transport, runtime_initialize_Std_Http_Transport_Outbox, runtime_initialize_Std_Http_Protocol_H1, runtime_initialize_Std_Http_Server_Config, runtime_initialize_Std_Http_Server_Handler] meta [];
+    phases runtime [runtime_initialize_Std_Async_TCP, runtime_initialize_Std_Async_ContextAsync, runtime_initialize_Std_Http_Transport, runtime_initialize_Std_Http_Transport_Outbox, runtime_initialize_Std_Http_Protocol_H1, runtime_initialize_Std_Http_Server_Config, runtime_initialize_Std_Http_Server_Driver, runtime_initialize_Std_Http_Server_Handler, runtime_initialize_Std_Async_Watchdog] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_http_server_driver = "Std.Http.Server.Driver";
+    initializers runtime_initialize_Std_Http_Server_Driver, meta_initialize_Std_Http_Server_Driver, initialize_Std_Http_Server_Driver;
+    imports [
+        Std_Http_Protocol_H1: runtime_initialize_Std_Http_Protocol_H1, initialize_Std_Http_Protocol_H1;
+        Std_Http_Server_Config: runtime_initialize_Std_Http_Server_Config, initialize_Std_Http_Server_Config;
+    ];
+    phases runtime [runtime_initialize_Std_Http_Protocol_H1, runtime_initialize_Std_Http_Server_Config] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10319,8 +10536,9 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Http_Transport_Outbox, meta_initialize_Std_Http_Transport_Outbox, initialize_Std_Http_Transport_Outbox;
     imports [
         Std_Http_Transport: runtime_initialize_Std_Http_Transport, initialize_Std_Http_Transport;
+        Std_Async_Watchdog: runtime_initialize_Std_Async_Watchdog, initialize_Std_Async_Watchdog;
     ];
-    phases runtime [runtime_initialize_Std_Http_Transport] meta [];
+    phases runtime [runtime_initialize_Std_Http_Transport, runtime_initialize_Std_Async_Watchdog] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10334,9 +10552,10 @@ lean_obj::export! {
         Std_Internal_ForIn: runtime_initialize_Std_Internal_ForIn, initialize_Std_Internal_ForIn;
         Std_Internal_Order: runtime_initialize_Std_Internal_Order, initialize_Std_Internal_Order;
         Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
+        Std_Internal_Sat: runtime_initialize_Std_Internal_Sat, initialize_Std_Internal_Sat;
         Std_Internal_UV: runtime_initialize_Std_Internal_UV, initialize_Std_Internal_UV;
     ];
-    phases runtime [runtime_initialize_Std_Async, runtime_initialize_Std_Http, runtime_initialize_Std_Internal_ForIn, runtime_initialize_Std_Internal_Order, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Std_Internal_UV] meta [];
+    phases runtime [runtime_initialize_Std_Async, runtime_initialize_Std_Http, runtime_initialize_Std_Internal_ForIn, runtime_initialize_Std_Internal_Order, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Std_Internal_Sat, runtime_initialize_Std_Internal_UV] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10437,6 +10656,365 @@ lean_obj::export! {
         Std_Internal_Order_Lemmas: runtime_initialize_Std_Internal_Order_Lemmas, initialize_Std_Internal_Order_Lemmas;
     ];
     phases runtime [runtime_initialize_Std_Internal_Order_Lemmas] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat = "Std.Internal.Sat";
+    initializers runtime_initialize_Std_Internal_Sat, meta_initialize_Std_Internal_Sat, initialize_Std_Internal_Sat;
+    imports [
+        Std_Internal_Sat_AIG: runtime_initialize_Std_Internal_Sat_AIG, initialize_Std_Internal_Sat_AIG;
+        Std_Internal_Sat_CNF: runtime_initialize_Std_Internal_Sat_CNF, initialize_Std_Internal_Sat_CNF;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG, runtime_initialize_Std_Internal_Sat_CNF] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig = "Std.Internal.Sat.AIG";
+    initializers runtime_initialize_Std_Internal_Sat_AIG, meta_initialize_Std_Internal_Sat_AIG, initialize_Std_Internal_Sat_AIG;
+    imports [
+        Std_Internal_Sat_AIG_Basic: runtime_initialize_Std_Internal_Sat_AIG_Basic, initialize_Std_Internal_Sat_AIG_Basic;
+        Std_Internal_Sat_AIG_LawfulOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulOperator, initialize_Std_Internal_Sat_AIG_LawfulOperator;
+        Std_Internal_Sat_AIG_Lemmas: runtime_initialize_Std_Internal_Sat_AIG_Lemmas, initialize_Std_Internal_Sat_AIG_Lemmas;
+        Std_Internal_Sat_AIG_Cached: runtime_initialize_Std_Internal_Sat_AIG_Cached, initialize_Std_Internal_Sat_AIG_Cached;
+        Std_Internal_Sat_AIG_CachedLemmas: runtime_initialize_Std_Internal_Sat_AIG_CachedLemmas, initialize_Std_Internal_Sat_AIG_CachedLemmas;
+        Std_Internal_Sat_AIG_CachedGates: runtime_initialize_Std_Internal_Sat_AIG_CachedGates, initialize_Std_Internal_Sat_AIG_CachedGates;
+        Std_Internal_Sat_AIG_CachedGatesLemmas: runtime_initialize_Std_Internal_Sat_AIG_CachedGatesLemmas, initialize_Std_Internal_Sat_AIG_CachedGatesLemmas;
+        Std_Internal_Sat_AIG_CNF: runtime_initialize_Std_Internal_Sat_AIG_CNF, initialize_Std_Internal_Sat_AIG_CNF;
+        Std_Internal_Sat_AIG_Relabel: runtime_initialize_Std_Internal_Sat_AIG_Relabel, initialize_Std_Internal_Sat_AIG_Relabel;
+        Std_Internal_Sat_AIG_RelabelNat: runtime_initialize_Std_Internal_Sat_AIG_RelabelNat, initialize_Std_Internal_Sat_AIG_RelabelNat;
+        Std_Internal_Sat_AIG_RefVec: runtime_initialize_Std_Internal_Sat_AIG_RefVec, initialize_Std_Internal_Sat_AIG_RefVec;
+        Std_Internal_Sat_AIG_RefVecOperator: runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator, initialize_Std_Internal_Sat_AIG_RefVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_If: runtime_initialize_Std_Internal_Sat_AIG_If, initialize_Std_Internal_Sat_AIG_If;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulOperator, runtime_initialize_Std_Internal_Sat_AIG_Lemmas, runtime_initialize_Std_Internal_Sat_AIG_Cached, runtime_initialize_Std_Internal_Sat_AIG_CachedLemmas, runtime_initialize_Std_Internal_Sat_AIG_CachedGates, runtime_initialize_Std_Internal_Sat_AIG_CachedGatesLemmas, runtime_initialize_Std_Internal_Sat_AIG_CNF, runtime_initialize_Std_Internal_Sat_AIG_Relabel, runtime_initialize_Std_Internal_Sat_AIG_RelabelNat, runtime_initialize_Std_Internal_Sat_AIG_RefVec, runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Std_Internal_Sat_AIG_If] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_cachedgateslemmas = "Std.Internal.Sat.AIG.CachedGatesLemmas";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_CachedGatesLemmas, meta_initialize_Std_Internal_Sat_AIG_CachedGatesLemmas, initialize_Std_Internal_Sat_AIG_CachedGatesLemmas;
+    imports [
+        Std_Internal_Sat_AIG_CachedGates: runtime_initialize_Std_Internal_Sat_AIG_CachedGates, initialize_Std_Internal_Sat_AIG_CachedGates;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_CachedGates, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_cachedlemmas = "Std.Internal.Sat.AIG.CachedLemmas";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_CachedLemmas, meta_initialize_Std_Internal_Sat_AIG_CachedLemmas, initialize_Std_Internal_Sat_AIG_CachedLemmas;
+    imports [
+        Std_Internal_Sat_AIG_Cached: runtime_initialize_Std_Internal_Sat_AIG_Cached, initialize_Std_Internal_Sat_AIG_Cached;
+        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_Cached, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_lawfuloperator = "Std.Internal.Sat.AIG.LawfulOperator";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_LawfulOperator, meta_initialize_Std_Internal_Sat_AIG_LawfulOperator, initialize_Std_Internal_Sat_AIG_LawfulOperator;
+    imports [
+        Std_Internal_Sat_AIG_Basic: runtime_initialize_Std_Internal_Sat_AIG_Basic, initialize_Std_Internal_Sat_AIG_Basic;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_Basic, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_lawfulvecoperator = "Std.Internal.Sat.AIG.LawfulVecOperator";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, meta_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
+    imports [
+        Std_Internal_Sat_AIG_RefVec: runtime_initialize_Std_Internal_Sat_AIG_RefVec, initialize_Std_Internal_Sat_AIG_RefVec;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_RefVec, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_lemmas = "Std.Internal.Sat.AIG.Lemmas";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_Lemmas, meta_initialize_Std_Internal_Sat_AIG_Lemmas, initialize_Std_Internal_Sat_AIG_Lemmas;
+    imports [
+        Std_Internal_Sat_AIG_LawfulOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulOperator, initialize_Std_Internal_Sat_AIG_LawfulOperator;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_LawfulOperator, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_refvec = "Std.Internal.Sat.AIG.RefVec";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_RefVec, meta_initialize_Std_Internal_Sat_AIG_RefVec, initialize_Std_Internal_Sat_AIG_RefVec;
+    imports [
+        Std_Internal_Sat_AIG_CachedGatesLemmas: runtime_initialize_Std_Internal_Sat_AIG_CachedGatesLemmas, initialize_Std_Internal_Sat_AIG_CachedGatesLemmas;
+        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_CachedGatesLemmas, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_ByCases, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_refvecoperator = "Std.Internal.Sat.AIG.RefVecOperator";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator, meta_initialize_Std_Internal_Sat_AIG_RefVecOperator, initialize_Std_Internal_Sat_AIG_RefVecOperator;
+    imports [
+        Std_Internal_Sat_AIG_RefVecOperator_Map: runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator_Map, initialize_Std_Internal_Sat_AIG_RefVecOperator_Map;
+        Std_Internal_Sat_AIG_RefVecOperator_Zip: runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator_Zip, initialize_Std_Internal_Sat_AIG_RefVecOperator_Zip;
+        Std_Internal_Sat_AIG_RefVecOperator_Fold: runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator_Fold, initialize_Std_Internal_Sat_AIG_RefVecOperator_Fold;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator_Map, runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator_Zip, runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator_Fold] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_refvecoperator_fold = "Std.Internal.Sat.AIG.RefVecOperator.Fold";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator_Fold, meta_initialize_Std_Internal_Sat_AIG_RefVecOperator_Fold, initialize_Std_Internal_Sat_AIG_RefVecOperator_Fold;
+    imports [
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_refvecoperator_map = "Std.Internal.Sat.AIG.RefVecOperator.Map";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator_Map, meta_initialize_Std_Internal_Sat_AIG_RefVecOperator_Map, initialize_Std_Internal_Sat_AIG_RefVecOperator_Map;
+    imports [
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_refvecoperator_zip = "Std.Internal.Sat.AIG.RefVecOperator.Zip";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator_Zip, meta_initialize_Std_Internal_Sat_AIG_RefVecOperator_Zip, initialize_Std_Internal_Sat_AIG_RefVecOperator_Zip;
+    imports [
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_relabel = "Std.Internal.Sat.AIG.Relabel";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_Relabel, meta_initialize_Std_Internal_Sat_AIG_Relabel, initialize_Std_Internal_Sat_AIG_Relabel;
+    imports [
+        Std_Internal_Sat_AIG_Lemmas: runtime_initialize_Std_Internal_Sat_AIG_Lemmas, initialize_Std_Internal_Sat_AIG_Lemmas;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_Lemmas, runtime_initialize_Init_ByCases, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_aig_relabelnat = "Std.Internal.Sat.AIG.RelabelNat";
+    initializers runtime_initialize_Std_Internal_Sat_AIG_RelabelNat, meta_initialize_Std_Internal_Sat_AIG_RelabelNat, initialize_Std_Internal_Sat_AIG_RelabelNat;
+    imports [
+        Std_Internal_Sat_AIG_Relabel: runtime_initialize_Std_Internal_Sat_AIG_Relabel, initialize_Std_Internal_Sat_AIG_Relabel;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_Relabel, runtime_initialize_Init_ByCases, runtime_initialize_Init_Omega] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf = "Std.Internal.Sat.CNF";
+    initializers runtime_initialize_Std_Internal_Sat_CNF, meta_initialize_Std_Internal_Sat_CNF, initialize_Std_Internal_Sat_CNF;
+    imports [
+        Std_Internal_Sat_CNF_Basic: runtime_initialize_Std_Internal_Sat_CNF_Basic, initialize_Std_Internal_Sat_CNF_Basic;
+        Std_Internal_Sat_CNF_Literal: runtime_initialize_Std_Internal_Sat_CNF_Literal, initialize_Std_Internal_Sat_CNF_Literal;
+        Std_Internal_Sat_CNF_Sat: runtime_initialize_Std_Internal_Sat_CNF_Sat, initialize_Std_Internal_Sat_CNF_Sat;
+        Std_Internal_Sat_CNF_Relabel: runtime_initialize_Std_Internal_Sat_CNF_Relabel, initialize_Std_Internal_Sat_CNF_Relabel;
+        Std_Internal_Sat_CNF_RelabelFin: runtime_initialize_Std_Internal_Sat_CNF_RelabelFin, initialize_Std_Internal_Sat_CNF_RelabelFin;
+        Std_Internal_Sat_CNF_Dimacs: runtime_initialize_Std_Internal_Sat_CNF_Dimacs, initialize_Std_Internal_Sat_CNF_Dimacs;
+        Std_Internal_Sat_CNF_Entails: runtime_initialize_Std_Internal_Sat_CNF_Entails, initialize_Std_Internal_Sat_CNF_Entails;
+        Std_Internal_Sat_CNF_Unit: runtime_initialize_Std_Internal_Sat_CNF_Unit, initialize_Std_Internal_Sat_CNF_Unit;
+        Std_Internal_Sat_CNF_Negation: runtime_initialize_Std_Internal_Sat_CNF_Negation, initialize_Std_Internal_Sat_CNF_Negation;
+        Std_Internal_Sat_CNF_Redundancy: runtime_initialize_Std_Internal_Sat_CNF_Redundancy, initialize_Std_Internal_Sat_CNF_Redundancy;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Basic, runtime_initialize_Std_Internal_Sat_CNF_Literal, runtime_initialize_Std_Internal_Sat_CNF_Sat, runtime_initialize_Std_Internal_Sat_CNF_Relabel, runtime_initialize_Std_Internal_Sat_CNF_RelabelFin, runtime_initialize_Std_Internal_Sat_CNF_Dimacs, runtime_initialize_Std_Internal_Sat_CNF_Entails, runtime_initialize_Std_Internal_Sat_CNF_Unit, runtime_initialize_Std_Internal_Sat_CNF_Negation, runtime_initialize_Std_Internal_Sat_CNF_Redundancy] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_basic = "Std.Internal.Sat.CNF.Basic";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_Basic, meta_initialize_Std_Internal_Sat_CNF_Basic, initialize_Std_Internal_Sat_CNF_Basic;
+    imports [
+        Std_Internal_Sat_CNF_Literal: runtime_initialize_Std_Internal_Sat_CNF_Literal, initialize_Std_Internal_Sat_CNF_Literal;
+        Init_Data_Prod: runtime_initialize_Init_Data_Prod, initialize_Init_Data_Prod;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_Array_Bootstrap: runtime_initialize_Init_Data_Array_Bootstrap, initialize_Init_Data_Array_Bootstrap;
+        Init_Data_List_Range: runtime_initialize_Init_Data_List_Range, initialize_Init_Data_List_Range;
+        Init_Data_List_Nat_Range: runtime_initialize_Init_Data_List_Nat_Range, initialize_Init_Data_List_Nat_Range;
+        Init_Data_ByteArray_Lemmas: runtime_initialize_Init_Data_ByteArray_Lemmas, initialize_Init_Data_ByteArray_Lemmas;
+        Init_Data_List_Sublist: runtime_initialize_Init_Data_List_Sublist, initialize_Init_Data_List_Sublist;
+        Init_Data_List_TakeDrop: runtime_initialize_Init_Data_List_TakeDrop, initialize_Init_Data_List_TakeDrop;
+        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Literal, runtime_initialize_Init_Data_Prod, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Array_Bootstrap, runtime_initialize_Init_Data_List_Range, runtime_initialize_Init_Data_List_Nat_Range, runtime_initialize_Init_Data_ByteArray_Lemmas, runtime_initialize_Init_Data_List_Sublist, runtime_initialize_Init_Data_List_TakeDrop, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Omega, runtime_initialize_Init_ByCases] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_dimacs = "Std.Internal.Sat.CNF.Dimacs";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_Dimacs, meta_initialize_Std_Internal_Sat_CNF_Dimacs, initialize_Std_Internal_Sat_CNF_Dimacs;
+    imports [
+        Std_Internal_Sat_CNF_RelabelFin: runtime_initialize_Std_Internal_Sat_CNF_RelabelFin, initialize_Std_Internal_Sat_CNF_RelabelFin;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_RelabelFin] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_entails = "Std.Internal.Sat.CNF.Entails";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_Entails, meta_initialize_Std_Internal_Sat_CNF_Entails, initialize_Std_Internal_Sat_CNF_Entails;
+    imports [
+        Std_Internal_Sat_CNF_Sat: runtime_initialize_Std_Internal_Sat_CNF_Sat, initialize_Std_Internal_Sat_CNF_Sat;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Sat] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_literal = "Std.Internal.Sat.CNF.Literal";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_Literal, meta_initialize_Std_Internal_Sat_CNF_Literal, initialize_Std_Internal_Sat_CNF_Literal;
+    imports [
+        Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
+        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_negation = "Std.Internal.Sat.CNF.Negation";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_Negation, meta_initialize_Std_Internal_Sat_CNF_Negation, initialize_Std_Internal_Sat_CNF_Negation;
+    imports [
+        Std_Internal_Sat_CNF_Basic: runtime_initialize_Std_Internal_Sat_CNF_Basic, initialize_Std_Internal_Sat_CNF_Basic;
+        Std_Internal_Sat_CNF_Sat: runtime_initialize_Std_Internal_Sat_CNF_Sat, initialize_Std_Internal_Sat_CNF_Sat;
+        Std_Internal_Sat_CNF_Entails: runtime_initialize_Std_Internal_Sat_CNF_Entails, initialize_Std_Internal_Sat_CNF_Entails;
+        Std_Internal_Sat_CNF_Unit: runtime_initialize_Std_Internal_Sat_CNF_Unit, initialize_Std_Internal_Sat_CNF_Unit;
+        Init_Data_Array_MapIdx: runtime_initialize_Init_Data_Array_MapIdx, initialize_Init_Data_Array_MapIdx;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Basic, runtime_initialize_Std_Internal_Sat_CNF_Sat, runtime_initialize_Std_Internal_Sat_CNF_Entails, runtime_initialize_Std_Internal_Sat_CNF_Unit, runtime_initialize_Init_Data_Array_MapIdx] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_redundancy = "Std.Internal.Sat.CNF.Redundancy";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_Redundancy, meta_initialize_Std_Internal_Sat_CNF_Redundancy, initialize_Std_Internal_Sat_CNF_Redundancy;
+    imports [
+        Std_Internal_Sat_CNF_Negation: runtime_initialize_Std_Internal_Sat_CNF_Negation, initialize_Std_Internal_Sat_CNF_Negation;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Negation, runtime_initialize_Init_ByCases] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_relabel = "Std.Internal.Sat.CNF.Relabel";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_Relabel, meta_initialize_Std_Internal_Sat_CNF_Relabel, initialize_Std_Internal_Sat_CNF_Relabel;
+    imports [
+        Std_Internal_Sat_CNF_Basic: runtime_initialize_Std_Internal_Sat_CNF_Basic, initialize_Std_Internal_Sat_CNF_Basic;
+        Std_Internal_Sat_CNF_Sat: runtime_initialize_Std_Internal_Sat_CNF_Sat, initialize_Std_Internal_Sat_CNF_Sat;
+        Init_Data_List_Nat_Range: runtime_initialize_Init_Data_List_Nat_Range, initialize_Init_Data_List_Nat_Range;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Basic, runtime_initialize_Std_Internal_Sat_CNF_Sat, runtime_initialize_Init_Data_List_Nat_Range] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_relabelfin = "Std.Internal.Sat.CNF.RelabelFin";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_RelabelFin, meta_initialize_Std_Internal_Sat_CNF_RelabelFin, initialize_Std_Internal_Sat_CNF_RelabelFin;
+    imports [
+        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Std_Internal_Sat_CNF_Relabel: runtime_initialize_Std_Internal_Sat_CNF_Relabel, initialize_Std_Internal_Sat_CNF_Relabel;
+        Init_Data_Option_Lemmas: runtime_initialize_Init_Data_Option_Lemmas, initialize_Init_Data_Option_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
+        Init_Data_List_MinMax: runtime_initialize_Init_Data_List_MinMax, initialize_Init_Data_List_MinMax;
+        Init_Data_Array_MinMax: runtime_initialize_Init_Data_Array_MinMax, initialize_Init_Data_Array_MinMax;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Std_Internal_Sat_CNF_Relabel, runtime_initialize_Init_Data_Option_Lemmas, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Data_List_MinMax, runtime_initialize_Init_Data_Array_MinMax, runtime_initialize_Init_TacticsExtra] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_sat = "Std.Internal.Sat.CNF.Sat";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_Sat, meta_initialize_Std_Internal_Sat_CNF_Sat, initialize_Std_Internal_Sat_CNF_Sat;
+    imports [
+        Std_Internal_Sat_CNF_Basic: runtime_initialize_Std_Internal_Sat_CNF_Basic, initialize_Std_Internal_Sat_CNF_Basic;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Basic, runtime_initialize_Init_ByCases] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_speclemmas = "Std.Internal.Sat.CNF.SpecLemmas";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_SpecLemmas, meta_initialize_Std_Internal_Sat_CNF_SpecLemmas, initialize_Std_Internal_Sat_CNF_SpecLemmas;
+    imports [
+        Std_Internal_Sat_CNF_Basic: runtime_initialize_Std_Internal_Sat_CNF_Basic, initialize_Std_Internal_Sat_CNF_Basic;
+        Std_Do_Triple_SpecLemmas: runtime_initialize_Std_Do_Triple_SpecLemmas, initialize_Std_Do_Triple_SpecLemmas;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Basic, runtime_initialize_Std_Do_Triple_SpecLemmas] meta [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+lean_obj::export! {
+    module std_internal_sat_cnf_unit = "Std.Internal.Sat.CNF.Unit";
+    initializers runtime_initialize_Std_Internal_Sat_CNF_Unit, meta_initialize_Std_Internal_Sat_CNF_Unit, initialize_Std_Internal_Sat_CNF_Unit;
+    imports [
+        Std_Internal_Sat_CNF_Basic: runtime_initialize_Std_Internal_Sat_CNF_Basic, initialize_Std_Internal_Sat_CNF_Basic;
+        Std_Internal_Sat_CNF_Sat: runtime_initialize_Std_Internal_Sat_CNF_Sat, initialize_Std_Internal_Sat_CNF_Sat;
+        Std_Internal_Sat_CNF_Relabel: runtime_initialize_Std_Internal_Sat_CNF_Relabel, initialize_Std_Internal_Sat_CNF_Relabel;
+        Std_Internal_Sat_CNF_Entails: runtime_initialize_Std_Internal_Sat_CNF_Entails, initialize_Std_Internal_Sat_CNF_Entails;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Basic, runtime_initialize_Std_Internal_Sat_CNF_Sat, runtime_initialize_Std_Internal_Sat_CNF_Relabel, runtime_initialize_Std_Internal_Sat_CNF_Entails, runtime_initialize_Init_ByCases] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -10550,365 +11128,6 @@ lean_obj::export! {
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
     ];
     phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Init_Data_Vector_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat = "Std.Sat";
-    initializers runtime_initialize_Std_Sat, meta_initialize_Std_Sat, initialize_Std_Sat;
-    imports [
-        Std_Sat_AIG: runtime_initialize_Std_Sat_AIG, initialize_Std_Sat_AIG;
-        Std_Sat_CNF: runtime_initialize_Std_Sat_CNF, initialize_Std_Sat_CNF;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG, runtime_initialize_Std_Sat_CNF] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig = "Std.Sat.AIG";
-    initializers runtime_initialize_Std_Sat_AIG, meta_initialize_Std_Sat_AIG, initialize_Std_Sat_AIG;
-    imports [
-        Std_Sat_AIG_Basic: runtime_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
-        Std_Sat_AIG_LawfulOperator: runtime_initialize_Std_Sat_AIG_LawfulOperator, initialize_Std_Sat_AIG_LawfulOperator;
-        Std_Sat_AIG_Lemmas: runtime_initialize_Std_Sat_AIG_Lemmas, initialize_Std_Sat_AIG_Lemmas;
-        Std_Sat_AIG_Cached: runtime_initialize_Std_Sat_AIG_Cached, initialize_Std_Sat_AIG_Cached;
-        Std_Sat_AIG_CachedLemmas: runtime_initialize_Std_Sat_AIG_CachedLemmas, initialize_Std_Sat_AIG_CachedLemmas;
-        Std_Sat_AIG_CachedGates: runtime_initialize_Std_Sat_AIG_CachedGates, initialize_Std_Sat_AIG_CachedGates;
-        Std_Sat_AIG_CachedGatesLemmas: runtime_initialize_Std_Sat_AIG_CachedGatesLemmas, initialize_Std_Sat_AIG_CachedGatesLemmas;
-        Std_Sat_AIG_CNF: runtime_initialize_Std_Sat_AIG_CNF, initialize_Std_Sat_AIG_CNF;
-        Std_Sat_AIG_Relabel: runtime_initialize_Std_Sat_AIG_Relabel, initialize_Std_Sat_AIG_Relabel;
-        Std_Sat_AIG_RelabelNat: runtime_initialize_Std_Sat_AIG_RelabelNat, initialize_Std_Sat_AIG_RelabelNat;
-        Std_Sat_AIG_RefVec: runtime_initialize_Std_Sat_AIG_RefVec, initialize_Std_Sat_AIG_RefVec;
-        Std_Sat_AIG_RefVecOperator: runtime_initialize_Std_Sat_AIG_RefVecOperator, initialize_Std_Sat_AIG_RefVecOperator;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
-        Std_Sat_AIG_If: runtime_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_Basic, runtime_initialize_Std_Sat_AIG_LawfulOperator, runtime_initialize_Std_Sat_AIG_Lemmas, runtime_initialize_Std_Sat_AIG_Cached, runtime_initialize_Std_Sat_AIG_CachedLemmas, runtime_initialize_Std_Sat_AIG_CachedGates, runtime_initialize_Std_Sat_AIG_CachedGatesLemmas, runtime_initialize_Std_Sat_AIG_CNF, runtime_initialize_Std_Sat_AIG_Relabel, runtime_initialize_Std_Sat_AIG_RelabelNat, runtime_initialize_Std_Sat_AIG_RefVec, runtime_initialize_Std_Sat_AIG_RefVecOperator, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Std_Sat_AIG_If] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_cachedgateslemmas = "Std.Sat.AIG.CachedGatesLemmas";
-    initializers runtime_initialize_Std_Sat_AIG_CachedGatesLemmas, meta_initialize_Std_Sat_AIG_CachedGatesLemmas, initialize_Std_Sat_AIG_CachedGatesLemmas;
-    imports [
-        Std_Sat_AIG_CachedGates: runtime_initialize_Std_Sat_AIG_CachedGates, initialize_Std_Sat_AIG_CachedGates;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_CachedGates, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_cachedlemmas = "Std.Sat.AIG.CachedLemmas";
-    initializers runtime_initialize_Std_Sat_AIG_CachedLemmas, meta_initialize_Std_Sat_AIG_CachedLemmas, initialize_Std_Sat_AIG_CachedLemmas;
-    imports [
-        Std_Sat_AIG_Cached: runtime_initialize_Std_Sat_AIG_Cached, initialize_Std_Sat_AIG_Cached;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_Cached, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_lawfuloperator = "Std.Sat.AIG.LawfulOperator";
-    initializers runtime_initialize_Std_Sat_AIG_LawfulOperator, meta_initialize_Std_Sat_AIG_LawfulOperator, initialize_Std_Sat_AIG_LawfulOperator;
-    imports [
-        Std_Sat_AIG_Basic: runtime_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_Basic, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_lawfulvecoperator = "Std.Sat.AIG.LawfulVecOperator";
-    initializers runtime_initialize_Std_Sat_AIG_LawfulVecOperator, meta_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
-    imports [
-        Std_Sat_AIG_RefVec: runtime_initialize_Std_Sat_AIG_RefVec, initialize_Std_Sat_AIG_RefVec;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_RefVec, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_lemmas = "Std.Sat.AIG.Lemmas";
-    initializers runtime_initialize_Std_Sat_AIG_Lemmas, meta_initialize_Std_Sat_AIG_Lemmas, initialize_Std_Sat_AIG_Lemmas;
-    imports [
-        Std_Sat_AIG_LawfulOperator: runtime_initialize_Std_Sat_AIG_LawfulOperator, initialize_Std_Sat_AIG_LawfulOperator;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_LawfulOperator, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_refvec = "Std.Sat.AIG.RefVec";
-    initializers runtime_initialize_Std_Sat_AIG_RefVec, meta_initialize_Std_Sat_AIG_RefVec, initialize_Std_Sat_AIG_RefVec;
-    imports [
-        Std_Sat_AIG_CachedGatesLemmas: runtime_initialize_Std_Sat_AIG_CachedGatesLemmas, initialize_Std_Sat_AIG_CachedGatesLemmas;
-        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_CachedGatesLemmas, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_ByCases, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_refvecoperator = "Std.Sat.AIG.RefVecOperator";
-    initializers runtime_initialize_Std_Sat_AIG_RefVecOperator, meta_initialize_Std_Sat_AIG_RefVecOperator, initialize_Std_Sat_AIG_RefVecOperator;
-    imports [
-        Std_Sat_AIG_RefVecOperator_Map: runtime_initialize_Std_Sat_AIG_RefVecOperator_Map, initialize_Std_Sat_AIG_RefVecOperator_Map;
-        Std_Sat_AIG_RefVecOperator_Zip: runtime_initialize_Std_Sat_AIG_RefVecOperator_Zip, initialize_Std_Sat_AIG_RefVecOperator_Zip;
-        Std_Sat_AIG_RefVecOperator_Fold: runtime_initialize_Std_Sat_AIG_RefVecOperator_Fold, initialize_Std_Sat_AIG_RefVecOperator_Fold;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_RefVecOperator_Map, runtime_initialize_Std_Sat_AIG_RefVecOperator_Zip, runtime_initialize_Std_Sat_AIG_RefVecOperator_Fold] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_refvecoperator_fold = "Std.Sat.AIG.RefVecOperator.Fold";
-    initializers runtime_initialize_Std_Sat_AIG_RefVecOperator_Fold, meta_initialize_Std_Sat_AIG_RefVecOperator_Fold, initialize_Std_Sat_AIG_RefVecOperator_Fold;
-    imports [
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_refvecoperator_map = "Std.Sat.AIG.RefVecOperator.Map";
-    initializers runtime_initialize_Std_Sat_AIG_RefVecOperator_Map, meta_initialize_Std_Sat_AIG_RefVecOperator_Map, initialize_Std_Sat_AIG_RefVecOperator_Map;
-    imports [
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_refvecoperator_zip = "Std.Sat.AIG.RefVecOperator.Zip";
-    initializers runtime_initialize_Std_Sat_AIG_RefVecOperator_Zip, meta_initialize_Std_Sat_AIG_RefVecOperator_Zip, initialize_Std_Sat_AIG_RefVecOperator_Zip;
-    imports [
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_relabel = "Std.Sat.AIG.Relabel";
-    initializers runtime_initialize_Std_Sat_AIG_Relabel, meta_initialize_Std_Sat_AIG_Relabel, initialize_Std_Sat_AIG_Relabel;
-    imports [
-        Std_Sat_AIG_Lemmas: runtime_initialize_Std_Sat_AIG_Lemmas, initialize_Std_Sat_AIG_Lemmas;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_Lemmas, runtime_initialize_Init_ByCases, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_aig_relabelnat = "Std.Sat.AIG.RelabelNat";
-    initializers runtime_initialize_Std_Sat_AIG_RelabelNat, meta_initialize_Std_Sat_AIG_RelabelNat, initialize_Std_Sat_AIG_RelabelNat;
-    imports [
-        Std_Sat_AIG_Relabel: runtime_initialize_Std_Sat_AIG_Relabel, initialize_Std_Sat_AIG_Relabel;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_Relabel, runtime_initialize_Init_ByCases, runtime_initialize_Init_Omega] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf = "Std.Sat.CNF";
-    initializers runtime_initialize_Std_Sat_CNF, meta_initialize_Std_Sat_CNF, initialize_Std_Sat_CNF;
-    imports [
-        Std_Sat_CNF_Basic: runtime_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
-        Std_Sat_CNF_Literal: runtime_initialize_Std_Sat_CNF_Literal, initialize_Std_Sat_CNF_Literal;
-        Std_Sat_CNF_Sat: runtime_initialize_Std_Sat_CNF_Sat, initialize_Std_Sat_CNF_Sat;
-        Std_Sat_CNF_Relabel: runtime_initialize_Std_Sat_CNF_Relabel, initialize_Std_Sat_CNF_Relabel;
-        Std_Sat_CNF_RelabelFin: runtime_initialize_Std_Sat_CNF_RelabelFin, initialize_Std_Sat_CNF_RelabelFin;
-        Std_Sat_CNF_Dimacs: runtime_initialize_Std_Sat_CNF_Dimacs, initialize_Std_Sat_CNF_Dimacs;
-        Std_Sat_CNF_Entails: runtime_initialize_Std_Sat_CNF_Entails, initialize_Std_Sat_CNF_Entails;
-        Std_Sat_CNF_Unit: runtime_initialize_Std_Sat_CNF_Unit, initialize_Std_Sat_CNF_Unit;
-        Std_Sat_CNF_Negation: runtime_initialize_Std_Sat_CNF_Negation, initialize_Std_Sat_CNF_Negation;
-        Std_Sat_CNF_Redundancy: runtime_initialize_Std_Sat_CNF_Redundancy, initialize_Std_Sat_CNF_Redundancy;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Basic, runtime_initialize_Std_Sat_CNF_Literal, runtime_initialize_Std_Sat_CNF_Sat, runtime_initialize_Std_Sat_CNF_Relabel, runtime_initialize_Std_Sat_CNF_RelabelFin, runtime_initialize_Std_Sat_CNF_Dimacs, runtime_initialize_Std_Sat_CNF_Entails, runtime_initialize_Std_Sat_CNF_Unit, runtime_initialize_Std_Sat_CNF_Negation, runtime_initialize_Std_Sat_CNF_Redundancy] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_basic = "Std.Sat.CNF.Basic";
-    initializers runtime_initialize_Std_Sat_CNF_Basic, meta_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
-    imports [
-        Std_Sat_CNF_Literal: runtime_initialize_Std_Sat_CNF_Literal, initialize_Std_Sat_CNF_Literal;
-        Init_Data_Prod: runtime_initialize_Init_Data_Prod, initialize_Init_Data_Prod;
-        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
-        Init_Data_Array_Bootstrap: runtime_initialize_Init_Data_Array_Bootstrap, initialize_Init_Data_Array_Bootstrap;
-        Init_Data_List_Range: runtime_initialize_Init_Data_List_Range, initialize_Init_Data_List_Range;
-        Init_Data_List_Nat_Range: runtime_initialize_Init_Data_List_Nat_Range, initialize_Init_Data_List_Nat_Range;
-        Init_Data_ByteArray_Lemmas: runtime_initialize_Init_Data_ByteArray_Lemmas, initialize_Init_Data_ByteArray_Lemmas;
-        Init_Data_List_Sublist: runtime_initialize_Init_Data_List_Sublist, initialize_Init_Data_List_Sublist;
-        Init_Data_List_TakeDrop: runtime_initialize_Init_Data_List_TakeDrop, initialize_Init_Data_List_TakeDrop;
-        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Literal, runtime_initialize_Init_Data_Prod, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Array_Bootstrap, runtime_initialize_Init_Data_List_Range, runtime_initialize_Init_Data_List_Nat_Range, runtime_initialize_Init_Data_ByteArray_Lemmas, runtime_initialize_Init_Data_List_Sublist, runtime_initialize_Init_Data_List_TakeDrop, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Omega, runtime_initialize_Init_ByCases] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_dimacs = "Std.Sat.CNF.Dimacs";
-    initializers runtime_initialize_Std_Sat_CNF_Dimacs, meta_initialize_Std_Sat_CNF_Dimacs, initialize_Std_Sat_CNF_Dimacs;
-    imports [
-        Std_Sat_CNF_RelabelFin: runtime_initialize_Std_Sat_CNF_RelabelFin, initialize_Std_Sat_CNF_RelabelFin;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_RelabelFin] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_entails = "Std.Sat.CNF.Entails";
-    initializers runtime_initialize_Std_Sat_CNF_Entails, meta_initialize_Std_Sat_CNF_Entails, initialize_Std_Sat_CNF_Entails;
-    imports [
-        Std_Sat_CNF_Sat: runtime_initialize_Std_Sat_CNF_Sat, initialize_Std_Sat_CNF_Sat;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Sat] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_literal = "Std.Sat.CNF.Literal";
-    initializers runtime_initialize_Std_Sat_CNF_Literal, meta_initialize_Std_Sat_CNF_Literal, initialize_Std_Sat_CNF_Literal;
-    imports [
-        Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_negation = "Std.Sat.CNF.Negation";
-    initializers runtime_initialize_Std_Sat_CNF_Negation, meta_initialize_Std_Sat_CNF_Negation, initialize_Std_Sat_CNF_Negation;
-    imports [
-        Std_Sat_CNF_Basic: runtime_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
-        Std_Sat_CNF_Sat: runtime_initialize_Std_Sat_CNF_Sat, initialize_Std_Sat_CNF_Sat;
-        Std_Sat_CNF_Entails: runtime_initialize_Std_Sat_CNF_Entails, initialize_Std_Sat_CNF_Entails;
-        Std_Sat_CNF_Unit: runtime_initialize_Std_Sat_CNF_Unit, initialize_Std_Sat_CNF_Unit;
-        Init_Data_Array_MapIdx: runtime_initialize_Init_Data_Array_MapIdx, initialize_Init_Data_Array_MapIdx;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Basic, runtime_initialize_Std_Sat_CNF_Sat, runtime_initialize_Std_Sat_CNF_Entails, runtime_initialize_Std_Sat_CNF_Unit, runtime_initialize_Init_Data_Array_MapIdx] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_redundancy = "Std.Sat.CNF.Redundancy";
-    initializers runtime_initialize_Std_Sat_CNF_Redundancy, meta_initialize_Std_Sat_CNF_Redundancy, initialize_Std_Sat_CNF_Redundancy;
-    imports [
-        Std_Sat_CNF_Negation: runtime_initialize_Std_Sat_CNF_Negation, initialize_Std_Sat_CNF_Negation;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Negation, runtime_initialize_Init_ByCases] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_relabel = "Std.Sat.CNF.Relabel";
-    initializers runtime_initialize_Std_Sat_CNF_Relabel, meta_initialize_Std_Sat_CNF_Relabel, initialize_Std_Sat_CNF_Relabel;
-    imports [
-        Std_Sat_CNF_Basic: runtime_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
-        Std_Sat_CNF_Sat: runtime_initialize_Std_Sat_CNF_Sat, initialize_Std_Sat_CNF_Sat;
-        Init_Data_List_Nat_Range: runtime_initialize_Init_Data_List_Nat_Range, initialize_Init_Data_List_Nat_Range;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Basic, runtime_initialize_Std_Sat_CNF_Sat, runtime_initialize_Init_Data_List_Nat_Range] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_relabelfin = "Std.Sat.CNF.RelabelFin";
-    initializers runtime_initialize_Std_Sat_CNF_RelabelFin, meta_initialize_Std_Sat_CNF_RelabelFin, initialize_Std_Sat_CNF_RelabelFin;
-    imports [
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Std_Sat_CNF_Relabel: runtime_initialize_Std_Sat_CNF_Relabel, initialize_Std_Sat_CNF_Relabel;
-        Init_Data_Option_Lemmas: runtime_initialize_Init_Data_Option_Lemmas, initialize_Init_Data_Option_Lemmas;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
-        Init_Data_List_MinMax: runtime_initialize_Init_Data_List_MinMax, initialize_Init_Data_List_MinMax;
-        Init_Data_Array_MinMax: runtime_initialize_Init_Data_Array_MinMax, initialize_Init_Data_Array_MinMax;
-        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Std_Sat_CNF_Relabel, runtime_initialize_Init_Data_Option_Lemmas, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Data_List_MinMax, runtime_initialize_Init_Data_Array_MinMax, runtime_initialize_Init_TacticsExtra] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_sat = "Std.Sat.CNF.Sat";
-    initializers runtime_initialize_Std_Sat_CNF_Sat, meta_initialize_Std_Sat_CNF_Sat, initialize_Std_Sat_CNF_Sat;
-    imports [
-        Std_Sat_CNF_Basic: runtime_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Basic, runtime_initialize_Init_ByCases] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_speclemmas = "Std.Sat.CNF.SpecLemmas";
-    initializers runtime_initialize_Std_Sat_CNF_SpecLemmas, meta_initialize_Std_Sat_CNF_SpecLemmas, initialize_Std_Sat_CNF_SpecLemmas;
-    imports [
-        Std_Sat_CNF_Basic: runtime_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
-        Std_Do_Triple_SpecLemmas: runtime_initialize_Std_Do_Triple_SpecLemmas, initialize_Std_Do_Triple_SpecLemmas;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Basic, runtime_initialize_Std_Do_Triple_SpecLemmas] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_sat_cnf_unit = "Std.Sat.CNF.Unit";
-    initializers runtime_initialize_Std_Sat_CNF_Unit, meta_initialize_Std_Sat_CNF_Unit, initialize_Std_Sat_CNF_Unit;
-    imports [
-        Std_Sat_CNF_Basic: runtime_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
-        Std_Sat_CNF_Sat: runtime_initialize_Std_Sat_CNF_Sat, initialize_Std_Sat_CNF_Sat;
-        Std_Sat_CNF_Relabel: runtime_initialize_Std_Sat_CNF_Relabel, initialize_Std_Sat_CNF_Relabel;
-        Std_Sat_CNF_Entails: runtime_initialize_Std_Sat_CNF_Entails, initialize_Std_Sat_CNF_Entails;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-    ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Basic, runtime_initialize_Std_Sat_CNF_Sat, runtime_initialize_Std_Sat_CNF_Relabel, runtime_initialize_Std_Sat_CNF_Entails, runtime_initialize_Init_ByCases] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11079,10 +11298,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11116,10 +11335,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Add, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Add, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Add;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11129,11 +11348,11 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Append, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Append, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Append;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
         Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11143,10 +11362,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Clz, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Clz, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Clz;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const;
-        Std_Sat_AIG_If: runtime_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
+        Std_Internal_Sat_AIG_If: runtime_initialize_Std_Internal_Sat_AIG_If, initialize_Std_Internal_Sat_AIG_If;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const, runtime_initialize_Std_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const, runtime_initialize_Std_Internal_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11160,10 +11379,10 @@ lean_obj::export! {
         Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Extract: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Extract, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Extract;
         Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Append: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Append, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Append;
         Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend;
-        Std_Sat_AIG_If: runtime_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
+        Std_Internal_Sat_AIG_If: runtime_initialize_Std_Internal_Sat_AIG_If, initialize_Std_Internal_Sat_AIG_If;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Sub, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Extract, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Append, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend, runtime_initialize_Std_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Const, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Sub, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Extract, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Append, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend, runtime_initialize_Std_Internal_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11172,9 +11391,9 @@ lean_obj::export! {
     module std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_operations_eq = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Operations.Eq";
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Eq, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Eq, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Eq;
     imports [
-        Std_Sat_AIG_RefVecOperator: runtime_initialize_Std_Sat_AIG_RefVecOperator, initialize_Std_Sat_AIG_RefVecOperator;
+        Std_Internal_Sat_AIG_RefVecOperator: runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator, initialize_Std_Internal_Sat_AIG_RefVecOperator;
     ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_RefVecOperator] meta [];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11184,10 +11403,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Extract, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Extract, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Extract;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11196,9 +11415,9 @@ lean_obj::export! {
     module std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_operations_getlsbd = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Operations.GetLsbD";
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_GetLsbD, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_GetLsbD, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_GetLsbD;
     imports [
-        Std_Sat_AIG_RefVec: runtime_initialize_Std_Sat_AIG_RefVec, initialize_Std_Sat_AIG_RefVec;
+        Std_Internal_Sat_AIG_RefVec: runtime_initialize_Std_Internal_Sat_AIG_RefVec, initialize_Std_Internal_Sat_AIG_RefVec;
     ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_RefVec] meta [];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_RefVec] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11235,9 +11454,9 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Not, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Not, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Not;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_RefVecOperator: runtime_initialize_Std_Sat_AIG_RefVecOperator, initialize_Std_Sat_AIG_RefVecOperator;
+        Std_Internal_Sat_AIG_RefVecOperator: runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator, initialize_Std_Internal_Sat_AIG_RefVecOperator;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_RefVecOperator] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_RefVecOperator] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11247,10 +11466,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Replicate, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Replicate, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Replicate;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11260,11 +11479,11 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Reverse, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Reverse, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Reverse;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
         Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11274,10 +11493,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_RotateLeft, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_RotateLeft, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_RotateLeft;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11287,10 +11506,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_RotateRight, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_RotateRight, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_RotateRight;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11300,10 +11519,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ShiftLeft, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ShiftLeft, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ShiftLeft;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_If: runtime_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
+        Std_Internal_Sat_AIG_If: runtime_initialize_Std_Internal_Sat_AIG_If, initialize_Std_Internal_Sat_AIG_If;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11313,10 +11532,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ShiftRight, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ShiftRight, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ShiftRight;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_If: runtime_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
+        Std_Internal_Sat_AIG_If: runtime_initialize_Std_Internal_Sat_AIG_If, initialize_Std_Internal_Sat_AIG_If;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11340,10 +11559,10 @@ lean_obj::export! {
         Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Eq: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Eq, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Eq;
         Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Ult: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Ult, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Ult;
         Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend;
-        Std_Sat_AIG_If: runtime_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
+        Std_Internal_Sat_AIG_If: runtime_initialize_Std_Internal_Sat_AIG_If, initialize_Std_Internal_Sat_AIG_If;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Sub, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Eq, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Ult, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend, runtime_initialize_Std_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Sub, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Eq, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_Ult, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend, runtime_initialize_Std_Internal_Sat_AIG_If, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11376,10 +11595,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_ZeroExtend;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11389,10 +11608,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Var, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Var, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Var;
     imports [
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Std_Internal_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, initialize_Std_Internal_Sat_AIG_LawfulVecOperator;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Internal_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11415,10 +11634,10 @@ lean_obj::export! {
     module std_tactic_bvdecide_bitblast_bvexpr_circuit_lemmas_basic = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Lemmas.Basic";
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Lemmas_Basic, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Lemmas_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Lemmas_Basic;
     imports [
-        Std_Sat_AIG_Basic: runtime_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
+        Std_Internal_Sat_AIG_Basic: runtime_initialize_Std_Internal_Sat_AIG_Basic, initialize_Std_Internal_Sat_AIG_Basic;
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
     ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_Basic, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic] meta [];
+    phases runtime [runtime_initialize_Std_Internal_Sat_AIG_Basic, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11858,9 +12077,9 @@ lean_obj::export! {
     module std_tactic_bvdecide_lrat_actions = "Std.Tactic.BVDecide.LRAT.Actions";
     initializers runtime_initialize_Std_Tactic_BVDecide_LRAT_Actions, meta_initialize_Std_Tactic_BVDecide_LRAT_Actions, initialize_Std_Tactic_BVDecide_LRAT_Actions;
     imports [
-        Std_Sat_CNF: runtime_initialize_Std_Sat_CNF, initialize_Std_Sat_CNF;
+        Std_Internal_Sat_CNF: runtime_initialize_Std_Internal_Sat_CNF, initialize_Std_Internal_Sat_CNF;
     ];
-    phases runtime [runtime_initialize_Std_Sat_CNF] meta [];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11909,11 +12128,11 @@ lean_obj::export! {
     module std_tactic_bvdecide_lrat_internal_basic = "Std.Tactic.BVDecide.LRAT.Internal.Basic";
     initializers runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Basic, meta_initialize_Std_Tactic_BVDecide_LRAT_Internal_Basic, initialize_Std_Tactic_BVDecide_LRAT_Internal_Basic;
     imports [
-        Std_Sat_CNF_Basic: runtime_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
-        Std_Sat_CNF_Entails: runtime_initialize_Std_Sat_CNF_Entails, initialize_Std_Sat_CNF_Entails;
+        Std_Internal_Sat_CNF_Basic: runtime_initialize_Std_Internal_Sat_CNF_Basic, initialize_Std_Internal_Sat_CNF_Basic;
+        Std_Internal_Sat_CNF_Entails: runtime_initialize_Std_Internal_Sat_CNF_Entails, initialize_Std_Internal_Sat_CNF_Entails;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Std_Sat_CNF_Basic, runtime_initialize_Std_Sat_CNF_Entails, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Internal_Sat_CNF_Basic, runtime_initialize_Std_Internal_Sat_CNF_Entails, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11963,10 +12182,10 @@ lean_obj::export! {
         Std_Tactic_BVDecide_LRAT_Internal_Assignment: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment, initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Std_Sat_CNF_SpecLemmas: runtime_initialize_Std_Sat_CNF_SpecLemmas, initialize_Std_Sat_CNF_SpecLemmas;
+        Std_Internal_Sat_CNF_SpecLemmas: runtime_initialize_Std_Internal_Sat_CNF_SpecLemmas, initialize_Std_Internal_Sat_CNF_SpecLemmas;
         Std_Tactic_Do: runtime_initialize_Std_Tactic_Do, initialize_Std_Tactic_Do;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Basic, runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment, runtime_initialize_Init_Omega, runtime_initialize_Init_ByCases, runtime_initialize_Std_Sat_CNF_SpecLemmas, runtime_initialize_Std_Tactic_Do] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Basic, runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment, runtime_initialize_Init_Omega, runtime_initialize_Init_ByCases, runtime_initialize_Std_Internal_Sat_CNF_SpecLemmas, runtime_initialize_Std_Tactic_Do] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];

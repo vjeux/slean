@@ -942,3 +942,49 @@ pub mod rat_inst {
         e.into_obj()
     }
 }
+/// `Lean.instToExprByteArray._lam_0 bs`: `.lit (.byteArrayVal bs)`.
+#[lean_obj::lean_export("Lean.instToExprByteArray._lam_0")]
+pub fn inst_to_expr_byte_array_lam_0(bs: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::expr::{Expr, ExprApi as _, Literal, LiteralApi as _};
+    Expr::lit(Literal::byte_array_val(lean_types::ByteArray::from_obj(bs))).into_obj()
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_insttoexprbytearray_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToExprByteArray___lam__0" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprByteArray", module = "Lean.ToExpr")] pub c_l_lean_insttoexprbytearray "Lean.instToExprByteArray" = {
+        let x_1 = c_l_lean_insttoexprbytearray_closed_4();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_insttoexprbytearray_closed_0 "Lean.instToExprByteArray._closed_0" = {
+        let x_1 = obj(p_l_lean_insttoexprbytearray_lam_0_0());
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_insttoexprbytearray_closed_1 "Lean.instToExprByteArray._closed_1" = {
+        let x_1 = s("ByteArray");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_insttoexprbytearray_closed_2 "Lean.instToExprByteArray._closed_2" = {
+        let x_1 = c_l_lean_insttoexprbytearray_closed_1();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_insttoexprbytearray_closed_3 "Lean.instToExprByteArray._closed_3" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lean_insttoexprbytearray_closed_2();
+        let x_3 = f_l_lean_mkconst(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_insttoexprbytearray_closed_4 "Lean.instToExprByteArray._closed_4" = {
+        let x_1 = c_l_lean_insttoexprbytearray_closed_3();
+        let x_2 = c_l_lean_insttoexprbytearray_closed_0();
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+}

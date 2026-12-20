@@ -219,8 +219,9 @@ pub fn with_no_position(p: Obj, c: ParserContext, s: ParserState) -> ParserState
     d::with_no_position(&cl(&p), &c, s)
 }
 /// `checkIndent`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.checkIndent")]
-pub fn check_indent(col: Nat, c: ParserContext, s: ParserState) -> ParserState {
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.checkIndent", boxed)]
+pub fn check_indent(col: &Nat, c: ParserContext, s: ParserState) -> ParserState {
+    let col = col.clone();
     d::check_indent(&col, &c, s)
 }
 /// `checkIndentGe`.
@@ -311,13 +312,17 @@ pub fn longer_backticks(
     )
 }
 /// `unclosedCodeError`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unclosedCodeError")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.unclosedCodeError",
+    boxed
+)]
 pub fn unclosed_code_error(
     c: ParserContext,
     open_pos: PosRaw,
     open_stop: PosRaw,
-    count: Nat,
+    count: &Nat,
 ) -> Error {
+    let count = count.clone();
     d::unclosed_code_error(&c, &open_pos, &open_stop, usize_of(&count))
 }
 /// `unterminatedDelimiterAtEnd`.

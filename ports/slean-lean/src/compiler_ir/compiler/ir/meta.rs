@@ -128,11 +128,18 @@ pub fn infer_meta(m: &mut CoreM<'_>, decls: &LArray<Decl>) -> Res<Obj> {
 }
 
 /// `Lean.IR.evalCheckMeta` (private, `@[export lean_eval_check_meta]`).
+pub fn eval_check_meta(env: LeanEnvironment, decl_name: Name) -> Except<LString, Obj> {
+    eval_check_meta_export(&env, &decl_name)
+}
+
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.IR.Meta.0.Lean.IR.evalCheckMeta",
-    symbol = "lean_eval_check_meta"
+    symbol = "lean_eval_check_meta",
+    boxed
 )]
-pub fn eval_check_meta(env: LeanEnvironment, decl_name: Name) -> Except<LString, Obj> {
+pub fn eval_check_meta_export(env: &LeanEnvironment, decl_name: &Name) -> Except<LString, Obj> {
+    let env = env.clone();
+    let decl_name = decl_name.clone();
     if get_ir_phases(env, decl_name.clone()) == IRPhases::Runtime {
         return Except::error(LString::new(&format!(
             "Cannot evaluate constant `{}` as it is neither marked nor imported as `meta`",

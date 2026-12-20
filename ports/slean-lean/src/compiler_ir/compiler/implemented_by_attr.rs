@@ -116,7 +116,7 @@ pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
             init_fn_get_param().into_obj(),
             init_fn_after_set().into_obj(),
             false,
-            init_fn_filter_export(0).into_obj(),
+            init_fn_filter_export().into_obj(),
         );
         crate::env::attributes::register_parametric_attribute(crate::compiler_ir::shared(r#impl))
             .map(crate::compiler_ir::recast)
@@ -148,7 +148,7 @@ pub(crate) fn without_exporting<T>(
 /// `initFn`'s `getParam`: the implementation's name, which must have the declaration's universe
 /// level parameters and type.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.ImplementedByAttr.3808671820._hygCtx._hyg.2",
+    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_3._@.Lean.Compiler.ImplementedByAttr.3808671820._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -225,7 +225,7 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
 
 /// `initFn`'s `afterSet := fun _ _ _ => pure ()`.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.ImplementedByAttr.3808671820._hygCtx._hyg.2",
+    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.ImplementedByAttr.3808671820._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -233,18 +233,14 @@ pub fn init_fn_lam_2(_m: &mut CoreM<'_>, _decl: &Obj, _param: &Obj) -> Result<Ob
     Ok(Obj::boxed(0))
 }
 
-/// `initFn`'s `filterExport := fun env n _ => env.contains (skipRealize := false) n`, its
-/// `skipRealize` argument passed in.
+/// `initFn`'s `filterExport := fun env n _ => env.contains (skipRealize := false) n`.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_3._@.Lean.Compiler.ImplementedByAttr.3808671820._hygCtx._hyg.2",
+    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.ImplementedByAttr.3808671820._hygCtx._hyg.2",
     boxed
 )]
-pub fn init_fn_lam_3(skip_realize: u8, env: Obj, n: Obj, _param: &Obj) -> u8 {
-    crate::env::environment::contains(
-        LeanEnvironment::from_obj(env),
-        Name::from_obj(n),
-        skip_realize != 0,
-    ) as u8
+pub fn init_fn_lam_3(env: Obj, n: Obj, _param: &Obj) -> u8 {
+    crate::env::environment::contains(LeanEnvironment::from_obj(env), Name::from_obj(n), false)
+        as u8
 }
 
 /// `getConstInfo` at `CoreM`.
@@ -259,7 +255,7 @@ fn get_const_info(
 use crate::core::rt::monad_env::get_const_val;
 
 lean_obj::import! {
-    pap fn init_fn_get_param() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_ImplementedByAttr_3808671820____hygCtx___hyg_2____boxed" / 5;
-    pap fn init_fn_after_set() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_ImplementedByAttr_3808671820____hygCtx___hyg_2____boxed" / 5;
-    pap fn init_fn_filter_export(skip_realize: u8) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__3_00___x40_Lean_Compiler_ImplementedByAttr_3808671820____hygCtx___hyg_2____boxed" / 4;
+    pap fn init_fn_get_param() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__3_00___x40_Lean_Compiler_ImplementedByAttr_3808671820____hygCtx___hyg_2____boxed" / 5;
+    pap fn init_fn_after_set() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_ImplementedByAttr_3808671820____hygCtx___hyg_2____boxed" / 5;
+    pap fn init_fn_filter_export() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__0_00___x40_Lean_Compiler_ImplementedByAttr_3808671820____hygCtx___hyg_2____boxed" / 3;
 }

@@ -266,7 +266,7 @@ fn missing_docs_handler_attr(builtin: bool, attr_name: &str) -> Result<Obj, IoEr
 /// The missing-docs-handler attributes' default `erase` (`initFn._lam_0`): the attribute cannot
 /// be erased.
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2",
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_1._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -285,7 +285,7 @@ pub fn missing_docs_handler_attr_erase(
 /// mkHandler declName)`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2",
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_3._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -420,6 +420,6 @@ pub fn missing_docs_handler_attr_add(
 }
 
 lean_obj::import! {
-    pap fn mdh_add(lean: Obj, linter: Obj, missing_docs: Obj, builtin: Obj, anonymous: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__2_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed" / 12;
-    pap fn mdh_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__0_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed" / 5;
+    pap fn mdh_add(lean: Obj, linter: Obj, missing_docs: Obj, builtin: Obj, anonymous: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__3_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed" / 12;
+    pap fn mdh_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__1_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed" / 5;
 }

@@ -383,7 +383,7 @@ pub fn to_array(t: Obj) -> LArray<Obj> {
 
 lean_obj::import! {
     pap fn name_part_beq_pap() -> lean_obj::closure::Closure = "l_Lean_instBEqNamePart_beq___boxed" / 2;
-    pap fn name_part_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_instToStringNamePart___lam__0" / 1;
+    pap fn name_part_to_string_pap() -> lean_obj::closure::Closure = "l_Lean_instToStringNamePart___lam__0___boxed" / 1;
 }
 
 /// `instBEqNamePart`: the one-field class's object is the native closure of the derived `beq`.
@@ -403,8 +403,9 @@ pub fn inst_inhabited_name_part() -> lean_obj::Obj {
 
 /// `instToStringNamePart`'s `toString` (its `_lam_0`): a string part as is, a numeric one in
 /// decimal (`Nat.reprFast`).
-#[lean_obj::lean_export("Lean.instToStringNamePart._lam_0")]
-pub fn inst_to_string_name_part_lam_0(p: lean_obj::Obj) -> lean_obj::Obj {
+#[lean_obj::lean_export("Lean.instToStringNamePart._lam_0", boxed)]
+pub fn inst_to_string_name_part_lam_0(p: &lean_obj::Obj) -> lean_obj::Obj {
+    let p = p.clone();
     let c = p.ctor().expect("a NamePart");
     if c.tag() == 0 {
         c.field(0).clone()

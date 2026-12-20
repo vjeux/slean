@@ -1701,7 +1701,7 @@ pub fn with_catching_runtime_ex<T>(
             crate::meta::tactic_util::exports::throw_nested_tactic_ex(
                 m.meta_m(),
                 N_SIMP_TACTIC.get().clone(),
-                ex,
+                &ex,
             )?;
             unreachable!("throwNestedTacticEx returned")
         } else {
@@ -2462,11 +2462,11 @@ pub mod exports {
         simprocs: crate::simp::simproc::SimprocsArray,
         discharge_q: lean_types::Option<lean_obj::Obj>,
         s: lean_types::lean::meta::tactic::simp::types::State,
+        _use_cache: bool,
     ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::State>> {
         let (r, s) = super::meta_simp_core(m, e, ctx, simprocs, discharge_q, s)?;
         Ok(lean_types::Prod::new(r, s))
     }
-    #[lean_obj::lean_export("Lean.Meta.simp", boxed)]
     pub fn meta_simp(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2474,6 +2474,19 @@ pub mod exports {
         simprocs: crate::simp::simproc::SimprocsArray,
         discharge_q: lean_types::Option<lean_obj::Obj>,
         stats: &lean_types::lean::meta::tactic::simp::types::Stats,
+    ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::Stats>> {
+        let (r, s) = super::meta_simp(m, e, ctx, simprocs, discharge_q, stats)?;
+        Ok(lean_types::Prod::new(r, s))
+    }
+    #[lean_obj::lean_export("Lean.Meta.simp", boxed)]
+    pub fn meta_simp_export(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        ctx: Context,
+        simprocs: crate::simp::simproc::SimprocsArray,
+        discharge_q: lean_types::Option<lean_obj::Obj>,
+        stats: &lean_types::lean::meta::tactic::simp::types::Stats,
+        _use_cache: bool,
     ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::Stats>> {
         let (r, s) = super::meta_simp(m, e, ctx, simprocs, discharge_q, stats)?;
         Ok(lean_types::Prod::new(r, s))
@@ -2496,7 +2509,6 @@ pub mod exports {
     fn opt<T: lean_obj::Value>(o: Option<T>) -> lean_types::Option<T> {
         lean_types::Option::from_option(o)
     }
-    #[lean_obj::lean_export("Lean.Meta.simpTargetCore", boxed)]
     pub fn simp_target_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2505,6 +2517,28 @@ pub mod exports {
         discharge_q: Discharge,
         may_close_goal: bool,
         stats: &StatsT,
+    ) -> R<lean_types::Prod<lean_types::Option<MVarId>, StatsT>> {
+        simp_target_core_export(
+            m,
+            mvar_id,
+            ctx,
+            simprocs,
+            discharge_q,
+            may_close_goal,
+            stats,
+            true,
+        )
+    }
+    #[lean_obj::lean_export("Lean.Meta.simpTargetCore", boxed)]
+    pub fn simp_target_core_export(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        ctx: Context,
+        simprocs: SimprocsArray,
+        discharge_q: Discharge,
+        may_close_goal: bool,
+        stats: &StatsT,
+        _use_cache: bool,
     ) -> R<lean_types::Prod<lean_types::Option<MVarId>, StatsT>> {
         let (g, s) = super::simp_target_core(
             m,
@@ -2517,7 +2551,6 @@ pub mod exports {
         )?;
         Ok(lean_types::Prod::new(opt(g), s))
     }
-    #[lean_obj::lean_export("Lean.Meta.simpTarget", boxed)]
     pub fn simp_target(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2526,6 +2559,28 @@ pub mod exports {
         discharge_q: Discharge,
         may_close_goal: bool,
         stats: StatsT,
+    ) -> R<lean_types::Prod<lean_types::Option<MVarId>, StatsT>> {
+        simp_target_export(
+            m,
+            mvar_id,
+            ctx,
+            simprocs,
+            discharge_q,
+            may_close_goal,
+            stats,
+            true,
+        )
+    }
+    #[lean_obj::lean_export("Lean.Meta.simpTarget", boxed)]
+    pub fn simp_target_export(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        ctx: Context,
+        simprocs: SimprocsArray,
+        discharge_q: Discharge,
+        may_close_goal: bool,
+        stats: StatsT,
+        _use_cache: bool,
     ) -> R<lean_types::Prod<lean_types::Option<MVarId>, StatsT>> {
         let (g, s) = super::simp_target(
             m,
@@ -2538,6 +2593,7 @@ pub mod exports {
         )?;
         Ok(lean_types::Prod::new(opt(g), s))
     }
+    #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export("Lean.Meta.simpStep", boxed)]
     pub fn meta_simp_step(
         m: &mut MetaM<'_>,
@@ -2549,6 +2605,7 @@ pub mod exports {
         discharge_q: Discharge,
         may_close_goal: bool,
         stats: &StatsT,
+        _use_cache: bool,
     ) -> R<lean_types::Prod<lean_types::Option<lean_types::Prod<Expr, Expr>>, StatsT>> {
         let (r, s) = super::meta_simp_step(
             m,
@@ -2566,6 +2623,7 @@ pub mod exports {
             s,
         ))
     }
+    #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export("Lean.Meta.simpLocalDecl", boxed)]
     pub fn simp_local_decl(
         m: &mut MetaM<'_>,
@@ -2576,6 +2634,7 @@ pub mod exports {
         discharge_q: Discharge,
         may_close_goal: bool,
         stats: StatsT,
+        _use_cache: bool,
     ) -> R<lean_types::Prod<lean_types::Option<lean_types::Prod<FVarId, MVarId>>, StatsT>> {
         let (r, s) = super::simp_local_decl(
             m,
@@ -2869,7 +2928,7 @@ pub mod exports {
     use super::*;
     type Res = R<SimpResult>;
 
-    #[lean_obj::lean_export("Lean.Meta.Simp.simpImpl", symbol = "lean_simp", monad = MetaSimpM, owned_slots = [0, 1, 2, 3, 4, 5, 6], boxed)]
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpImpl", symbol = "lean_simp", monad = MetaSimpM, boxed)]
     pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_impl(m, e)
     }

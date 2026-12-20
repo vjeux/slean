@@ -134,9 +134,10 @@ pub fn inlay_hint_info_to_lsp_inlay_hint(
 pub fn apply_edit_to_hint_q(
     hint_mod: &Name,
     ihi: ih::InlayHintInfo,
-    range: SyntaxRange,
+    range: &SyntaxRange,
     new_text: &LString,
 ) -> LOption<ih::InlayHintInfo> {
+    let range = range.clone();
     let overlaps =
         |r: &SyntaxRange| crate::data::vocab::syntax::range_overlaps(&range, r, true, false);
     let is_label_loc_affected = match ihi.label().view() {
@@ -450,7 +451,7 @@ pub mod hints {
                 match crate::server::server::file_worker::inlay_hints::apply_edit_to_hint_q(
                     doc.r#mod(),
                     ihi.clone(),
-                    change_range,
+                    &change_range,
                     new_text,
                 )
                 .get()

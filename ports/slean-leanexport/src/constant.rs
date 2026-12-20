@@ -499,8 +499,7 @@ pub fn dump_deps_entry(e: Expr, ctx: &Context, s: State) -> M<lean_obj::Obj> {
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 
-/// `dumpConstant.dumpObj fields`: `IO.println (Json.mkObj fields).compress`.
-#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpObj", io, boxed, red_arg(x0 borrowed, x2, void), red_arg_boxed)]
+/// `dumpConstant.dumpObj` (v4.38 takes `DeclRec`, kept as internal Rust helper).
 pub fn dump_obj_entry(
     fields: &lean_types::List<lean_types::Prod<lean_obj::LString, Json>>,
     _ctx: &Context,

@@ -64,7 +64,7 @@ pub fn lean_widget_inst_from_json_tagged_text_from_json_red_arg<A1: lean_obj::Va
         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13)).as_str());
         match x_14 as usize { 0 => { let x_15: lean_obj::Obj = K_L_LEAN_WIDGET_INSTFROMJSONTAGGEDTEXT_FROMJSON___REDARG___CLOSED__6.get().clone();
         x_15 } 1 => { let x_16: lean_obj::Obj = lean_obj::Obj::boxed(2); let x_17: lean_obj::Obj = lean_obj::Obj::boxed(
-        0); let x_18: lean_obj::Obj = call_l_lean_json_parsectorfields(x_2.clone(), &x_13, x_16.clone(), x_17.clone());
+        0); let x_18: lean_obj::Obj = call_l_lean_json_parsectorfields(x_2.clone(), &x_13, &x_16, x_17.clone());
         match x_18.unbox().unwrap_or_else(|| usize::from(x_18.tag().expect(
         "an object"))) { 0 => { let x_19: lean_obj::Obj = x_18.ctor().expect("a constructor").field(0).clone();
         let jp_2 = |x_20: lean_obj::Obj, x_21: u8| { let jp_3 = |x_22: lean_obj::Obj| {  x_22 };
@@ -106,7 +106,7 @@ pub fn lean_widget_inst_from_json_tagged_text_from_json_red_arg<A1: lean_obj::Va
         "a constructor the case lists") } } _ => unreachable!(
         "a constructor the case lists") } } 1 => { let x_46: lean_obj::Obj = lean_obj::Obj::boxed(1);
         let x_47: lean_obj::Obj = lean_obj::Obj::boxed(0); let x_48: lean_obj::Obj = call_l_lean_json_parsectorfields(
-        x_2.clone(), &x_11, x_46.clone(), x_47.clone()); match x_48.unbox().unwrap_or_else(|| usize::from(
+        x_2.clone(), &x_11, &x_46, x_47.clone()); match x_48.unbox().unwrap_or_else(|| usize::from(
         x_48.tag().expect("an object"))) { 0 => { let x_49: lean_obj::Obj = x_48.ctor().expect("a constructor").field(
         0).clone(); let jp_8 = |x_50: lean_obj::Obj, x_51: u8| { let jp_9 = |x_52: lean_obj::Obj| {  x_52 };
         match x_51 as usize { 0 => {  jp_9(x_50.clone()) } 1 => { let x_53: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
@@ -143,7 +143,7 @@ pub fn lean_widget_inst_from_json_tagged_text_from_json_red_arg<A1: lean_obj::Va
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
         "a constructor the case lists") } } 1 => { let x_73: lean_obj::Obj = lean_obj::Obj::boxed(1);
         let x_74: lean_obj::Obj = lean_obj::Obj::boxed(0); let x_75: lean_obj::Obj = call_l_lean_json_parsectorfields(
-        x_2.clone(), &x_9, x_73.clone(), x_74.clone()); match x_75.unbox().unwrap_or_else(|| usize::from(
+        x_2.clone(), &x_9, &x_73, x_74.clone()); match x_75.unbox().unwrap_or_else(|| usize::from(
         x_75.tag().expect("an object"))) { 0 => { let x_76: lean_obj::Obj = x_75.ctor().expect("a constructor").field(
         0).clone(); let jp_15 = |x_77: lean_obj::Obj, x_78: u8| { let jp_16 = |x_79: lean_obj::Obj| {  x_79 };
         match x_78 as usize { 0 => {  jp_16(x_77.clone()) } 1 => { let x_80: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
@@ -284,7 +284,7 @@ lean_obj::import! {
     fn call_l_lean_json_getstr_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getStr_x3f";
     fn call_l_lean_json_gettag_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getTag_x3f";
     fn call_l_lean_json_mkobj(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_mkObj";
-    fn call_l_lean_json_parsectorfields(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj,
+    fn call_l_lean_json_parsectorfields(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj,
         a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_parseCtorFields";
     fn call_l_lean_json_pretty(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_pretty";
     fn call_l_lean_widget_instfromjsontaggedtext_fromjson_redarg(a0: lean_obj::Obj,

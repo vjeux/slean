@@ -352,13 +352,15 @@ pub mod rest {
     /// `DocContext.addPart ctx partLevel part`: frames closed down to the part's level, the part
     /// added there.
     #[lean_obj::lean_export(
-        "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addPart"
+        "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addPart",
+        boxed
     )]
     pub fn doc_context_add_part(
         ctx: DocContext,
-        part_level: Nat,
+        part_level: &Nat,
         part: Prt,
     ) -> Except<LString, DocContext> {
+        let part_level = part_level.clone();
         let mut ctx = ctx;
         loop {
             let level = doc_context_level(&ctx);
@@ -412,7 +414,7 @@ pub mod rest {
         };
         for s in snippet.sections().iter() {
             let (l, p) = (s.fst().clone(), s.snd().snd().clone());
-            ctx = match doc_context_add_part(ctx, l, p).view() {
+            ctx = match doc_context_add_part(ctx, &l, p).view() {
                 ExceptView::Ok { a0 } => a0.clone(),
                 ExceptView::Error { a0 } => return Except::error(a0.clone()),
                 ExceptView::_Phantom(..) => unreachable!(),

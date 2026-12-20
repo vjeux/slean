@@ -354,6 +354,8 @@ pub fn command_opt_named_prio() -> Parser {
 /// Due to unsoundness, `#eval` refuses to evaluate expressions that depend on `sorry`, even indirectly,
 /// since the presence of `sorry` can lead to runtime instability and crashes.
 /// This check can be overridden with the `#eval! e` command.
+/// The check covers the declarations of the current module and the compiled code of imported
+/// declarations, but not the proofs of imported declarations.
 ///
 /// Options:
 /// * If `eval.pp` is true (default: true) then tries to use `ToExpr` instances to make use of the
@@ -2695,4 +2697,108 @@ pub fn command_deriving() -> Parser {
         crate::lean_globals::lean::parser::basic::SKIP.get().clone()), LString::new(", "),
         crate::parser::safe::entries::symbol(LString::new(", ")), false)))))))))
 }
+}
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        fn f_l_lean_parser_andthen(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_andthen";
+        fn f_l_lean_parser_leadingnode(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_leadingNode";
+        fn f_l_lean_parser_mkantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8, a3: u8) -> lean_obj::Obj = "l_Lean_Parser_mkAntiquot";
+        fn f_l_lean_parser_nonreservedsymbol(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Parser_nonReservedSymbol";
+        fn f_l_lean_parser_symbol(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_symbol";
+        fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
+        fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_PARSER_IDENT: lean_obj::Obj = "l_Lean_Parser_ident";
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_print_closed_3 "Lean.Parser.Command.print._closed_3" = {
+        let x_1 = s("#print ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_print_closed_4 "Lean.Parser.Command.print._closed_4" = {
+        let x_1 = c_l_lean_parser_command_print_closed_3();
+        let x_2 = f_l_lean_parser_symbol(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.printRaw", module = "Lean.Parser.Command")] pub c_l_lean_parser_command_printraw "Lean.Parser.Command.printRaw" = {
+        let x_1 = c_l_lean_parser_command_printraw_closed_9();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_0 "Lean.Parser.Command.printRaw._closed_0" = {
+        let x_1 = s("printRaw");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_1 "Lean.Parser.Command.printRaw._closed_1" = {
+        let x_1 = c_l_lean_parser_command_printraw_closed_0();
+        let x_2 = c_l_lean_parser_command_quot_closed_0();
+        let x_3 = c_l_lean_parser_term_quot_closed_1();
+        let x_4 = c_l_lean_parser_term_quot_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_2 "Lean.Parser.Command.printRaw._closed_2" = {
+        let x_1 = 0u8;
+        let x_2 = 1u8;
+        let x_3 = c_l_lean_parser_command_printraw_closed_1();
+        let x_4 = c_l_lean_parser_command_printraw_closed_0();
+        let x_5 = f_l_lean_parser_mkantiquot(x_4.clone(), x_3.clone(), x_2, x_1);
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_3 "Lean.Parser.Command.printRaw._closed_3" = {
+        let x_1 = s("raw ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_4 "Lean.Parser.Command.printRaw._closed_4" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_parser_command_printraw_closed_3();
+        let x_3 = f_l_lean_parser_nonreservedsymbol(x_2.clone(), x_1);
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_5 "Lean.Parser.Command.printRaw._closed_5" = {
+        let x_1 = G_L_LEAN_PARSER_IDENT.get().clone();
+        let x_2 = c_l_lean_parser_command_printraw_closed_4();
+        let x_3 = f_l_lean_parser_andthen(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_6 "Lean.Parser.Command.printRaw._closed_6" = {
+        let x_1 = c_l_lean_parser_command_printraw_closed_5();
+        let x_2 = c_l_lean_parser_command_print_closed_4();
+        let x_3 = f_l_lean_parser_andthen(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_7 "Lean.Parser.Command.printRaw._closed_7" = {
+        let x_1 = c_l_lean_parser_command_printraw_closed_6();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_parser_command_printraw_closed_1();
+        let x_4 = f_l_lean_parser_leadingnode(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_8 "Lean.Parser.Command.printRaw._closed_8" = {
+        let x_1 = c_l_lean_parser_command_printraw_closed_7();
+        let x_2 = c_l_lean_parser_command_printraw_closed_2();
+        let x_3 = f_l_lean_parser_withantiquot(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_printraw_closed_9 "Lean.Parser.Command.printRaw._closed_9" = {
+        let x_1 = c_l_lean_parser_command_printraw_closed_8();
+        let x_2 = c_l_lean_parser_command_printraw_closed_1();
+        let x_3 = f_l_lean_parser_withcache(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_quot_closed_0 "Lean.Parser.Command.quot._closed_0" = {
+        let x_1 = s("Command");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_quot_closed_0 "Lean.Parser.Term.quot._closed_0" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_quot_closed_1 "Lean.Parser.Term.quot._closed_1" = {
+        let x_1 = s("Parser");
+        x_1
+    } }
 }

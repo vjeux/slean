@@ -86,12 +86,12 @@ fn init_state_go(
 /// `initState env cliOptions`.
 #[lean_obj::lean_export("LeanExport.initState", io, boxed)]
 pub fn init_state(
-    env: LeanEnvironment,
+    env: &LeanEnvironment,
     cli_options: &lean_types::List<LString>,
     _ctx: &Context,
     s: State,
 ) -> M<Obj> {
-    let s = init_state_go(&env, cli_options, s);
+    let s = init_state_go(env, cli_options, s);
     Ok(lean_types::Prod::new(Obj::boxed(0), s))
 }
 

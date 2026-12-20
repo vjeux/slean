@@ -408,3 +408,31 @@ pub mod lam_entries {
         st.with_raw(LArray::from_vec(raw)).into_obj()
     }
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_parser_mkatomicinfo(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_mkAtomicInfo";
+        pap fn p_l_lean_parser_bytestrlitfn_0() -> lean_obj::closure::Closure = "l_Lean_Parser_byteStrLitFn" / 2;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_bytestrlitfnaux_closed_2 "Lean.Parser.byteStrLitFnAux._closed_2" = {
+        let x_1 = s("byteStr");
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.byteStrLitNoAntiquot", module = "Lean.Parser.Basic")] pub c_l_lean_parser_bytestrlitnoantiquot "Lean.Parser.byteStrLitNoAntiquot" = {
+        let x_1 = c_l_lean_parser_bytestrlitnoantiquot_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_bytestrlitnoantiquot_closed_0 "Lean.Parser.byteStrLitNoAntiquot._closed_0" = {
+        let x_1 = c_l_lean_parser_bytestrlitfnaux_closed_2();
+        let x_2 = f_l_lean_parser_mkatomicinfo(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_bytestrlitnoantiquot_closed_1 "Lean.Parser.byteStrLitNoAntiquot._closed_1" = {
+        let x_1 = obj(p_l_lean_parser_bytestrlitfn_0());
+        let x_2 = c_l_lean_parser_bytestrlitnoantiquot_closed_0();
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+}

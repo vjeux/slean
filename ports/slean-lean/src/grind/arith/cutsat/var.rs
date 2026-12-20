@@ -165,7 +165,11 @@ type Active = PersistentArray<Boxed<bool>>;
 
 /// `mkVar e` (`mkVarImpl`, exported as `lean_grind_cutsat_mk_var`): `e`'s cutsat variable
 /// (reactivated when a backtracked case created it), made with empty constraint sets when new.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkVarImpl", symbol = "lean_grind_cutsat_mk_var", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.mkVarImpl",
+    symbol = "lean_grind_cutsat_mk_var",
+    boxed
+)]
 pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
     let key = ExprPtr::mk(e.clone());
     let s = get(g)?;

@@ -7,5 +7,5 @@ lean_obj::import! {
     pub fn display_cumulative_profiling_times() -> lean_obj::Obj = "lean_display_cumulative_profiling_times";
     /// `_private.Lean.Util.Profile.0.Lean.get_profiler`
     #[slot]
-    pub fn get_profiler(o0: lean_types::lean::data::options::Options) -> bool = "lean_get_profiler";
+    pub fn get_profiler(o0: &lean_types::lean::data::options::Options) -> bool = "lean_get_profiler";
 }

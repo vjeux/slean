@@ -25,12 +25,10 @@ fn dec_aux(m: &mut MetaM<'_>, u: &Level, can_assign: bool) -> MetaResult<Option<
         LevelView::Mvar { a0 } => {
             let mvar_id = a0.clone();
             let mctx = m.mctx().clone();
-            if let Some(v) = crate::data::vocab::metavar_context::get_level_mvar_assignment_exp(
-                mctx,
-                mvar_id.clone(),
-            )
-            .get()
-            .cloned()
+            if let Some(v) =
+                crate::data::vocab::metavar_context::get_level_mvar_assignment_exp(&mctx, &mvar_id)
+                    .get()
+                    .cloned()
             {
                 return dec_aux(m, &v, can_assign);
             }

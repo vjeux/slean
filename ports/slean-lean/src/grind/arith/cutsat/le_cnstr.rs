@@ -246,7 +246,11 @@ fn refine_with_diseq(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LeCnstr> {
 }
 
 /// `LeCnstr.assert c` (`assertImpl`, exported as `lean_grind_cutsat_assert_le`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.assertImpl", symbol = "lean_grind_cutsat_assert_le", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.LeCnstr.assertImpl",
+    symbol = "lean_grind_cutsat_assert_le",
+    boxed
+)]
 pub fn assert(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
     if inconsistent(g)? {
         return Ok(());

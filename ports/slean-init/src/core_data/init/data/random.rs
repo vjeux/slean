@@ -195,7 +195,7 @@ pub fn inst_random_gen_std_gen_lam_0(_g: &Obj) -> Obj {
 pub fn inst_repr_std_gen_lam_0(g: Obj, _prec: &Obj) -> Obj {
     let g = StdGen::from_obj(g);
     let text = |s: &str| Format::text(LString::new(s));
-    let repr = |n: &Nat| Format::text(crate::core_data::init::data::repr::nat_repr_fast(n.clone()));
+    let repr = |n: &Nat| Format::text(crate::core_data::init::data::repr::nat_repr_fast(n));
     let inner = Format::append(Format::append(repr(g.s1()), text(", ")), repr(g.s2()));
     let body = Format::append(Format::append(text("⟨"), inner), text("⟩"));
     Format::group(Format::nest(int(1), body), FlattenBehavior::AllOrNone).into_obj()

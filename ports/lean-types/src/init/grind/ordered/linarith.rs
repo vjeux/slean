@@ -18,7 +18,7 @@ pub enum Expr {
 
 #[lean_obj::lean_enum("Lean.Grind.Linarith.Poly")]
 #[derive(LeanBEq, LeanHashable, LeanRepr)]
-#[lean(skip(Hashable), skip(Elim))]
+#[lean(borrowed(Repr), skip(Hashable), skip(Elim))]
 pub enum Poly {
     Nil,
     Add {

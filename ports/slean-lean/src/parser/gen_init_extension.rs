@@ -46,13 +46,13 @@ pub fn init_fn_3431364690_2() -> Result<(), lean_types::init::system::io_error::
     Ok(())
 }
 
-/// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3496418232._hygCtx._hyg.2`
+/// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.4234069478._hygCtx._hyg.2`
 #[lean_obj::lean_export(
-    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3496418232._hygCtx._hyg.2",
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.4234069478._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_3496418232_2() -> Result<(), lean_types::init::system::io_error::Error> {
+pub fn init_fn_4234069478_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_builtin_node_kind(
         slean_init::lean_globals::init::prelude::CHOICE_KIND
             .get()

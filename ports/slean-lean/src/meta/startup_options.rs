@@ -72,7 +72,7 @@ pub fn init_fn_out_of_scope_exception_id()
 
 /// `ExprDefEq`'s `builtin_initialize registerTraceClass …` block: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2987699203._hygCtx._hyg.2",
+    "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2259385104._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -80,7 +80,7 @@ pub fn init_fn_out_of_scope_exception_id()
 pub fn init_fn_expr_def_eq_trace_classes() -> Result<Obj, IoError> {
     trace_classes(
         &["Lean", "Meta", "ExprDefEq"],
-        2987699203,
+        2259385104,
         &[
             ("Meta.isDefEq", false),
             ("Meta.isDefEq.stuck", false),

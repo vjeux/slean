@@ -399,19 +399,11 @@ pub fn entry_flatten_one(
 }
 
 /// `prenexWithExists hyp cfg`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.prenexWithExists",
-    boxed
-)]
 pub fn entry_prenex_with_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
     prenex_with_exists(s, hyp, cfg)
 }
 
 /// `prenexWithoutExists hyp cfg`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.prenexWithoutExists",
-    boxed
-)]
 pub fn entry_prenex_without_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
     prenex_without_exists(s, hyp, cfg)
 }
@@ -425,16 +417,13 @@ pub fn entry_skolemize(
     s: &mut SymM<'_>,
     g: MVarId,
     hyp: Hyp,
+    _tctx: &lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext,
 ) -> Res<lean_types::Prod<MVarId, Hyp>> {
     let (g, hyp) = skolemize(s, g, hyp)?;
     Ok(lean_types::Prod::new(g, hyp))
 }
 
 /// `skolemize.skolemStep g hyp`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.skolemize.skolemStep",
-    boxed
-)]
 pub fn entry_skolem_step(
     s: &mut SymM<'_>,
     g: MVarId,

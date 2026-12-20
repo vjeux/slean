@@ -1001,22 +1001,17 @@ fn instantiate_without_guards(d: &mut CegarM<'_>, hyp: &QuantifiedFact, args: &[
     ))
 }
 
-lean_obj::import! {
-    /// `throwError m!"Squeezing EPR proofs has not been implemented yet."`, the closure
-    /// `checkEpr` gives the EPR instances as their proofs.
-    pap fn squeeze_error_pap(ty: Obj, msg: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_throwError___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkEpr_spec__0___boxed" / 7;
-}
-
-/// `throwError msg` in `MetaM`, as `checkEpr`'s proof closures specialize it.
-#[lean_obj::lean_export(
-    "Lean.throwError._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkEpr.spec_0",
-    via = "Lean.Meta.MetaM",
-    erased = [0],
-    boxed
-)]
-pub fn throw_error_check_epr(m: &mut lean_types::monad::MetaM<'_>, msg: MessageData) -> Res<Obj> {
-    crate::meta::imports::throw_error_meta(m, msg)
+/// `throwError m!"Squeezing EPR proofs has not been implemented yet."` closure for EPR proof stub.
+fn squeeze_error_pap(_ty: Obj, msg: Obj) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(
+        0,
+        move |m, _| {
+            let msg = MessageData::from_obj(msg.clone());
+            crate::meta::imports::throw_error_meta::<Obj>(m, msg)
+                .map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj)
+        },
+    )
 }
 
 /// `Cegar.checkEpr cex`: with `epr` on, the quantified facts checked against the model (MBQI)
@@ -1093,9 +1088,43 @@ pub fn entry_check_epr(d: &mut CegarM<'_>, cex: CounterExample) -> Res<bool> {
 /// The closed constants of the compiled module: `Std.Sat.AIG.empty` at `BVBit`, as
 /// `EprM.checkQuant`'s `SubsolverT.check` specializes it.
 pub mod lean_consts {
+    lean_obj::import! {
+        fn f_lean_mk_array(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_mk_array";
+    }
+    use lean_obj::cst::{boxed, ctor, obj};
     use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit;
 
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Subsolver.0.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.liftBvSolverM._at_.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.check._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.EprM.checkQuant.spec_0.spec_0.spec_1", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr")] pub c_l_std_sat_aig_empty_at_eprm_checkquant_spec_1 "Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Subsolver.0.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.liftBvSolverM._at_.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.check._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.EprM.checkQuant.spec_0.spec_0.spec_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Subsolver.0.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.liftBvSolverM._at_.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.pushReified._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.EprM.checkQuant.spec_1.spec_2.spec_3", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr")] pub c_l_std_sat_aig_empty_at_eprm_checkquant_spec_1 "Std.Internal.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Subsolver.0.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.liftBvSolverM._at_.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.pushReified._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.EprM.checkQuant.spec_1.spec_2.spec_3" = {
         lean_obj::Value::into_obj(slean_init::sat::lean_std::sat::aig::basic::aig_empty::<BVBit>())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedRoundSortInfo.default", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr")] pub c_l_lean_meta_tactic_bvdecide_cegar_instinhabitedroundsortinfo_default "Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedRoundSortInfo.default" = {
+        let x_1 = c_l_lean_meta_tactic_bvdecide_cegar_instinhabitedroundsortinfo_default_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_tactic_bvdecide_cegar_instinhabitedroundsortinfo_default_closed_0 "Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedRoundSortInfo.default._closed_0" = {
+        let x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_tactic_bvdecide_cegar_instinhabitedroundsortinfo_default_closed_1 "Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedRoundSortInfo.default._closed_1" = {
+        let x_1 = c_l_private_lean_meta_tactic_bvdecide_prover_cegar_epr_0_lean_meta_tactic_bvdecide_cegar_funmodel_funcompletion_closed_1();
+        let x_2 = c_l_lean_meta_tactic_bvdecide_cegar_instinhabitedroundsortinfo_default_closed_0();
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_bvdecide_prover_cegar_epr_0_lean_meta_tactic_bvdecide_cegar_funmodel_funcompletion_closed_0 "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.funCompletion._closed_0" = {
+        let x_1 = boxed(0);
+        let x_2 = boxed(16);
+        let x_3 = f_lean_mk_array(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_bvdecide_prover_cegar_epr_0_lean_meta_tactic_bvdecide_cegar_funmodel_funcompletion_closed_1 "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.funCompletion._closed_1" = {
+        let x_1 = c_l_private_lean_meta_tactic_bvdecide_prover_cegar_epr_0_lean_meta_tactic_bvdecide_cegar_funmodel_funcompletion_closed_0();
+        let x_2 = boxed(0);
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedRoundSortInfo", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr")] pub c_l_private_lean_meta_tactic_bvdecide_prover_cegar_epr_0_lean_meta_tactic_bvdecide_cegar_instinhabitedroundsortinfo "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedRoundSortInfo" = {
+        let x_1 = c_l_lean_meta_tactic_bvdecide_cegar_instinhabitedroundsortinfo_default();
+        x_1
     } }
 }

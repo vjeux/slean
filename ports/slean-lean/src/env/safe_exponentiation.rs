@@ -22,7 +22,6 @@ crate::builtin_options! {
 /// above it, `false` and at most one `unsafe.exponentiation` warning in the message log. Also
 /// `false`, with its own warning, when `n` does not fit in 32 bits (the runtime's `Nat.pow`
 /// aborts on such an exponent).
-#[lean_obj::lean_export("Lean.checkExponent", boxed)]
 pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, Exception> {
     let opt = {
         lean_obj::global! {
@@ -44,6 +43,11 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
     };
     warn_once(m, warning, "exponentiation", &s)?;
     Ok(false)
+}
+
+#[lean_obj::lean_export("Lean.checkExponent", boxed)]
+pub fn check_exponent_export(m: &mut CoreM<'_>, n: &Nat, warning: bool) -> Result<bool, Exception> {
+    check_exponent(m, n.clone(), warning)
 }
 
 /// `n < UInt32.size`.
@@ -69,7 +73,6 @@ fn warn_once(m: &mut CoreM<'_>, warning: bool, kind: &str, s: &str) -> Result<()
 /// `checkShiftLeft a n warning`: `isSafeShiftLeft a n shiftLeft.threshold` (the option's access
 /// recorded unless `a` is `0`); otherwise `false` and at most one `unsafe.shiftLeft` warning in
 /// the message log.
-#[lean_obj::lean_export("Lean.checkShiftLeft", boxed)]
 pub fn check_shift_left(
     m: &mut CoreM<'_>,
     a: &Nat,
@@ -99,6 +102,16 @@ pub fn check_shift_left(
     };
     warn_once(m, warning, "shiftLeft", &s)?;
     Ok(false)
+}
+
+#[lean_obj::lean_export("Lean.checkShiftLeft", boxed)]
+pub fn check_shift_left_export(
+    m: &mut CoreM<'_>,
+    a: &Nat,
+    n: &Nat,
+    warning: bool,
+) -> Result<bool, Exception> {
+    check_shift_left(m, a, n.clone(), warning)
 }
 
 /// `isSafeBitVecWidth w`: `w < 2^32`. Most bit-vector operations compute `2^w`, and the runtime's

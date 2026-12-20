@@ -89,7 +89,7 @@ pub fn init_fn_ac_set_methods() -> IoResult {
 /// `builtin_initialize orderExt.setMethods (internalize := Order.internalize) (newEq :=
 /// Order.processNewEq)`: its `initFn`, the other handlers `setMethods`' defaults.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.3668748583._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.4088934194._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")

@@ -368,7 +368,7 @@ pub mod package_code_quality_check_attr {
     /// strings `Lean`, `Linter`, `CodeQuality`, 0, an empty `NameMap`).
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export(
-        "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_1._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2",
+        "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_2._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -389,7 +389,7 @@ pub mod package_code_quality_check_attr {
 
     /// The attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
     #[lean_obj::lean_export(
-        "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_2._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2",
+        "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_3._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -443,7 +443,7 @@ pub mod package_code_quality_check_attr {
     }
 
     lean_obj::import! {
-        pap fn package_code_quality_check_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn___lam__1_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2____boxed" / 12;
-        pap fn package_code_quality_check_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn___lam__2_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2____boxed" / 5;
+        pap fn package_code_quality_check_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn___lam__2_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2____boxed" / 12;
+        pap fn package_code_quality_check_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_CodeQuality_Frontend_0__Lean_Linter_CodeQuality_initFn___lam__3_00___x40_Lean_Linter_CodeQuality_Frontend_3402679419____hygCtx___hyg_2____boxed" / 5;
     }
 }

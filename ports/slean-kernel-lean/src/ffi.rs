@@ -13,7 +13,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 
 lean_obj::import! {
-    fn lean_elab_environment_to_kernel_env(env: Obj) -> Obj = "lean_elab_environment_to_kernel_env";
+    fn lean_elab_environment_to_kernel_env(env: &Obj) -> Obj = "lean_elab_environment_to_kernel_env";
 }
 
 lean_obj::import! {
@@ -51,7 +51,7 @@ fn cancel_tk(opt: &Obj) -> Option<&Obj> {
 
 /// `elab_environment::to_kernel_env`.
 fn to_kernel_env(elab_env: &Obj) -> Environment {
-    Environment::from_obj(lean_elab_environment_to_kernel_env(elab_env.clone()))
+    Environment::from_obj(lean_elab_environment_to_kernel_env(elab_env))
 }
 
 /// `elab_environment::add`. A checked addition may be stood in for by a valid speculative check

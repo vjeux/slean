@@ -855,7 +855,7 @@ pub fn init_fn_unification_hint_extension()
 /// UnificationHint's `unification_hint` attribute's `add` (`_lam_0`; two hoisted constants
 /// first): no arguments, then `addUnificationHint declName kind` at `MetaM.run`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2",
+    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -878,7 +878,7 @@ pub fn unification_hint_attr_add(
 /// UnificationHint's `unification_hint` attribute's `erase` (`_lam_1`; the attribute's name
 /// captured): the default.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2",
+    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -955,7 +955,7 @@ pub fn init_fn_coe_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_e
 /// CoeAttr's `coe` attribute's `add` (`_lam_1`; three hoisted constants first): global only, then
 /// `registerCoercion decl` at `MetaM.run'`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2",
+    "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -980,7 +980,7 @@ pub fn coe_attr_add(
 
 /// CoeAttr's `coe` attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2",
+    "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_3._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1024,10 +1024,10 @@ pub fn init_fn_coe_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_
 }
 
 lean_obj::import! {
-    pap fn unification_hint_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2____boxed" / 8;
-    pap fn unification_hint_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2____boxed" / 5;
-    pap fn coe_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed" / 9;
-    pap fn coe_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed" / 5;
+    pap fn unification_hint_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2____boxed" / 8;
+    pap fn unification_hint_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2____boxed" / 5;
+    pap fn coe_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed" / 9;
+    pap fn coe_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn___lam__3_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `{}` of `Instances`: the empty discrimination tree, instance-name map and erased set.
@@ -1121,7 +1121,7 @@ lean_obj::import! {
 /// Instances' `instance` attribute's `add` (`_lam_2`; two hoisted constants first): the priority
 /// from `stx[1]`, then `addInstance declName attrKind prio` at `MetaM.run`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2",
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_3._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1150,7 +1150,7 @@ pub fn instance_attr_add(
 /// captured): `Instances.erase` of `instanceExtension`'s state (an error when the declaration is
 /// no instance), written back with `modifyState`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2",
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1228,7 +1228,7 @@ pub fn init_fn_instance_attr() -> Result<lean_obj::Obj, lean_types::init::system
 /// addDefaultInstanceEntry {} es, exportEntriesFnEx? := … }`: its `initFn`. A default instance
 /// exports at the exported and server levels only when the exported environment has it.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.1412103510._hygCtx._hyg.2",
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.227947619._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -1325,7 +1325,7 @@ pub fn init_fn_default_instance_extension()
 /// Instances' `default_instance` attribute's `add` (`_lam_0`; three hoisted constants first): the
 /// priority from `stx[1]`, global only, then `addDefaultInstance declName prio` at `MetaM.run`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2",
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1361,7 +1361,7 @@ pub fn default_instance_attr_add(
 /// Instances' `default_instance` attribute's `erase` (`_lam_1`; the attribute's name captured):
 /// the default.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2",
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1412,10 +1412,10 @@ pub fn init_fn_default_instance_attr()
 }
 
 lean_obj::import! {
-    pap fn instance_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed" / 8;
-    pap fn instance_attr_erase_pap(inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed" / 5;
-    pap fn default_instance_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed" / 9;
-    pap fn default_instance_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed" / 5;
+    pap fn instance_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__3_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed" / 8;
+    pap fn instance_attr_erase_pap(inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed" / 5;
+    pap fn default_instance_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed" / 9;
+    pap fn default_instance_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Instances_397728026____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// RecursorInfo's `recursor` attribute's `getParam` (`_lam_0`): `Attribute.Recursor.getMajorPos
@@ -1441,7 +1441,7 @@ pub fn recursor_attr_get_param(
 /// RecursorInfo's `recursor` attribute's `afterSet` (`_lam_1`; a hoisted constant first):
 /// `discard <| mkRecursorInfoCore declName (some majorPos) |>.run'`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2",
+    "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1462,14 +1462,12 @@ pub fn recursor_attr_after_set(
     Ok(lean_obj::Obj::boxed(0))
 }
 
-/// RecursorInfo's `recursor` attribute's `filterExport` (`_lam_2`, the default; `skipRealize`
-/// captured): the declarations the environment has.
+/// RecursorInfo's `recursor` attribute's `filterExport` (`_lam_1`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2",
+    "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2",
     boxed
 )]
 pub fn recursor_attr_filter_export(
-    skip_realize: u8,
     env: lean_obj::Obj,
     n: lean_obj::Obj,
     _param: &lean_obj::Obj,
@@ -1477,7 +1475,7 @@ pub fn recursor_attr_filter_export(
     crate::env::environment::contains(
         lean_obj::Value::from_obj(env),
         lean_types::init::prelude::Name::from_obj(n),
-        skip_realize != 0,
+        false,
     ) as u8
 }
 
@@ -1510,7 +1508,7 @@ pub fn init_fn_recursor_attribute()
         recursor_attr_get_param_pap().into_obj(),
         recursor_attr_after_set_pap(lean_obj::Obj::boxed(1)).into_obj(),
         false,
-        recursor_attr_filter_export_pap(lean_obj::Obj::boxed(0)).into_obj(),
+        recursor_attr_filter_export_pap().into_obj(),
     );
     crate::env::attributes::register_parametric_attribute(lean_obj::Shared::new(imp).into_inner())
         .map(lean_obj::Value::into_obj)
@@ -1518,8 +1516,8 @@ pub fn init_fn_recursor_attribute()
 
 lean_obj::import! {
     pap fn recursor_attr_get_param_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 5;
-    pap fn recursor_attr_after_set_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 6;
-    pap fn recursor_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 4;
+    pap fn recursor_attr_after_set_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 6;
+    pap fn recursor_attr_filter_export_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_RecursorInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_RecursorInfo_3248140585____hygCtx___hyg_2____boxed" / 3;
 }
 
 /// MethodSpecs' `method_specs` attribute's `afterSet` (`_lam_0`, the default `fun _ _ => pure
@@ -1537,14 +1535,12 @@ pub fn method_specs_attr_after_set(
     Ok(lean_obj::Obj::boxed(0))
 }
 
-/// MethodSpecs' `method_specs` attribute's `filterExport` (`_lam_1`, the default; `skipRealize`
-/// captured): the declarations the environment has.
+/// MethodSpecs' `method_specs` attribute's `filterExport` (`_lam_1`).
 #[lean_obj::lean_export(
     "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_1._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2",
     boxed
 )]
 pub fn method_specs_attr_filter_export(
-    skip_realize: u8,
     env: lean_obj::Obj,
     n: lean_obj::Obj,
     _param: &lean_obj::Obj,
@@ -1552,7 +1548,7 @@ pub fn method_specs_attr_filter_export(
     crate::env::environment::contains(
         lean_obj::Value::from_obj(env),
         lean_obj::Value::from_obj(n),
-        skip_realize != 0,
+        false,
     ) as u8
 }
 
@@ -1624,7 +1620,7 @@ pub fn init_fn_method_specs_attr()
 lean_obj::import! {
     pap fn method_specs_get_param_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_getParam___boxed" / 5;
     pap fn method_specs_attr_after_set_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 5;
-    pap fn method_specs_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 4;
+    pap fn method_specs_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 3;
 }
 
 crate::static_name! {

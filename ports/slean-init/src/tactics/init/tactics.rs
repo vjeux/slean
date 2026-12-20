@@ -5,7 +5,7 @@
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::{ctor, nat, s};
+    use lean_obj::cst::{boxed, ctor, nat, s};
     lean_obj::import! {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
@@ -4218,5 +4218,157 @@ pub mod lean_consts {
         let v8087_x_1 = s("tacticGet_elem_tactic_trivial");
         let v8090_x_3 = f_l_lean_name_mkstr1(v8087_x_1.clone());
         ctor(3, [v8090_x_3.clone(), v8090_x_2.clone(), v8090_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_first_closed_6 "Lean.Parser.Tactic.first._closed_6" = {
+        let x_1 = s("group");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_posconfigitem_closed_5 "Lean.Parser.Tactic.posConfigItem._closed_5" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_rotateleft_closed_4 "Lean.Parser.Tactic.rotateLeft._closed_4" = {
+        let x_1 = s("optional");
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tripleNotationMacro", module = "Init.Tactics")] pub c_l_lean_parser_tactic_triplenotationmacro "Lean.Parser.Tactic.tripleNotationMacro" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_22();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_0 "Lean.Parser.Tactic.tripleNotationMacro._closed_0" = {
+        let x_1 = s("tripleNotationMacro");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_1 "Lean.Parser.Tactic.tripleNotationMacro._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_0();
+        let x_2 = c_l_lean_parser_tactic_posconfigitem_closed_3();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_2();
+        let x_4 = c_l_lean_parser_tactic_posconfigitem_closed_1();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_10 "Lean.Parser.Tactic.tripleNotationMacro._closed_10" = {
+        let x_1 = s(" ⦃ ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_11 "Lean.Parser.Tactic.tripleNotationMacro._closed_11" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_10();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_12 "Lean.Parser.Tactic.tripleNotationMacro._closed_12" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_11();
+        let x_2 = c_l_lean_parser_tactic_triplenotationmacro_closed_9();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_13 "Lean.Parser.Tactic.tripleNotationMacro._closed_13" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_4();
+        let x_2 = c_l_lean_parser_tactic_triplenotationmacro_closed_12();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_14 "Lean.Parser.Tactic.tripleNotationMacro._closed_14" = {
+        let x_1 = s("; ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_15 "Lean.Parser.Tactic.tripleNotationMacro._closed_15" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_14();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_16 "Lean.Parser.Tactic.tripleNotationMacro._closed_16" = {
+        let x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
+        let x_2 = c_l_lean_parser_tactic_triplenotationmacro_closed_15();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_17 "Lean.Parser.Tactic.tripleNotationMacro._closed_17" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_16();
+        let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_18 "Lean.Parser.Tactic.tripleNotationMacro._closed_18" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_17();
+        let x_2 = c_l_lean_parser_tactic_triplenotationmacro_closed_13();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_19 "Lean.Parser.Tactic.tripleNotationMacro._closed_19" = {
+        let x_1 = s(" ⦄");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_2 "Lean.Parser.Tactic.tripleNotationMacro._closed_2" = {
+        let x_1 = s("⦃ ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_20 "Lean.Parser.Tactic.tripleNotationMacro._closed_20" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_19();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_21 "Lean.Parser.Tactic.tripleNotationMacro._closed_21" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_20();
+        let x_2 = c_l_lean_parser_tactic_triplenotationmacro_closed_18();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_22 "Lean.Parser.Tactic.tripleNotationMacro._closed_22" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_21();
+        let x_2 = boxed(60);
+        let x_3 = c_l_lean_parser_tactic_triplenotationmacro_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_3 "Lean.Parser.Tactic.tripleNotationMacro._closed_3" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_4 "Lean.Parser.Tactic.tripleNotationMacro._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
+        let x_2 = c_l_lean_parser_tactic_first_closed_7();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_5 "Lean.Parser.Tactic.tripleNotationMacro._closed_5" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_4();
+        let x_2 = c_l_lean_parser_tactic_triplenotationmacro_closed_3();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_6 "Lean.Parser.Tactic.tripleNotationMacro._closed_6" = {
+        let x_1 = s(" ⦄ ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_7 "Lean.Parser.Tactic.tripleNotationMacro._closed_7" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_6();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_8 "Lean.Parser.Tactic.tripleNotationMacro._closed_8" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_7();
+        let x_2 = c_l_lean_parser_tactic_triplenotationmacro_closed_5();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_triplenotationmacro_closed_9 "Lean.Parser.Tactic.tripleNotationMacro._closed_9" = {
+        let x_1 = c_l_lean_parser_tactic_triplenotationmacro_closed_4();
+        let x_2 = c_l_lean_parser_tactic_triplenotationmacro_closed_8();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_valconfigitem_closed_29 "Lean.Parser.Tactic.valConfigItem._closed_29" = {
+        let x_1 = s("term");
+        x_1
     } }
 }

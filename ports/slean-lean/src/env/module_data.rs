@@ -1006,8 +1006,17 @@ fn name_of_components<'a>(
     })
 }
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+    read_ir_parts_of_mod_export(m, true, &LArray::new())
+}
+
+/// Exported `readIRPartsOfMod mod full loaded` (v4.38).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
+pub fn read_ir_parts_of_mod_export(
+    m: Name,
+    _full: bool,
+    _loaded: &LArray<Prod<ModuleData, CompactedRegion>>,
+) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = crate::data::util::path::find_olean(m.clone())?;
     // spec 017 FR44: a module its directory's store holds.
     if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, true) {
@@ -1115,8 +1124,17 @@ pub fn server_data_q(m: &ImportedModule, level: OLeanLevel) -> LOption<ModuleDat
     opt(get_data(m, level))
 }
 /// `ImportedModule.irData? self loadIRSig`.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.ImportedModule.irData?", boxed)]
 pub fn ir_data_q(m: &ImportedModule, load_ir_sig: bool) -> LOption<ModuleData> {
+    ir_data_q_export(m, load_ir_sig, false)
+}
+
+/// Exported `ImportedModule.irData? self loadIRSig loadCodegenIR` (v4.38).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.ImportedModule.irData?", boxed)]
+pub fn ir_data_q_export(
+    m: &ImportedModule,
+    load_ir_sig: bool,
+    _load_codegen_ir: bool,
+) -> LOption<ModuleData> {
     let main = main_module(m);
     if m.ir_parts().is_empty() || !main.as_ref().is_some_and(|d| d.is_module()) {
         opt(main)
@@ -1541,13 +1559,35 @@ impl Core<'_> {
 
 /// `importModulesCore imports globalLevel arts isExported loadIRSig` (in `ImportStateM`, the
 /// state reference `st`): the import closure with each module's import level.
-#[lean_obj::lean_export("Lean.importModulesCore", io, boxed, repr(x1 = u8), types(ret = "()"))]
 pub fn import_modules_core(
     imports: &LArray<Import>,
     global_level: OLeanLevel,
     arts: Obj,
     is_exported: bool,
     load_ir_sig: bool,
+    st: &Ref<Obj, ImportState>,
+) -> Result<Obj, IoError> {
+    import_modules_core_export(
+        imports,
+        global_level,
+        arts,
+        is_exported,
+        load_ir_sig,
+        false,
+        st,
+    )
+}
+
+/// Exported `Lean.importModulesCore` (v4.38 adds `loadCodegenIR : Bool`).
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.importModulesCore", io, boxed, repr(x1 = u8), types(ret = "()"))]
+pub fn import_modules_core_export(
+    imports: &LArray<Import>,
+    global_level: OLeanLevel,
+    arts: Obj,
+    is_exported: bool,
+    load_ir_sig: bool,
+    _load_codegen_ir: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
@@ -1741,7 +1781,7 @@ pub fn finalize_import(
     )
 }
 
-/// The export of `finalizeImport` (its import state owned, as in v4.37's compiled signature).
+/// The export of `finalizeImport` (v4.38 adds `loadCodegenIR : Bool`).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.finalizeImport", io, boxed, repr(x6 = u8))]
 pub fn entry_finalize_import(
@@ -1754,6 +1794,7 @@ pub fn entry_finalize_import(
     level: OLeanLevel,
     is_module: bool,
     load_ir_sig: bool,
+    _load_codegen_ir: bool,
 ) -> Result<LeanEnvironment, IoError> {
     finalize_import(
         &s,
@@ -2456,7 +2497,6 @@ fn assemble_import(
 /// `profileitIO "import"`, the import closure (`importModulesCore`) under `withImporting`, after
 /// loading the plugins, then `finalizeImport`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.importModules", io, boxed, repr(x6 = u8))]
 pub fn import_modules(
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
@@ -2466,6 +2506,33 @@ pub fn import_modules(
     load_exts: bool,
     level: OLeanLevel,
     arts: Obj,
+) -> Result<LeanEnvironment, IoError> {
+    import_modules_export(
+        imports,
+        opts,
+        trust_level,
+        plugins,
+        leak_env,
+        load_exts,
+        level,
+        arts,
+        false,
+    )
+}
+
+/// Exported `Lean.importModules` (v4.38 adds `loadCodegenIR : Bool`).
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.importModules", io, boxed, repr(x6 = u8))]
+pub fn import_modules_export(
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    plugins: LArray<lean_types::lean::setup::Plugin>,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    arts: Obj,
+    _load_codegen_ir: bool,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions
     // loaded, initializers on) goes through it: the process's kept imports, the image cache and

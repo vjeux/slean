@@ -789,9 +789,10 @@ pub mod entries {
         decls: &LArray<Name>,
         group_by_filename: bool,
         where_desc: LString,
-        num_linters: Nat,
+        num_linters: &Nat,
         use_error_format: bool,
     ) -> Result<MessageData, Exception> {
+        let num_linters = num_linters.clone();
         super::format_linter_results(
             m,
             &results,
@@ -1196,7 +1197,7 @@ pub mod builtin_env_linter_attr {
     /// strings `Lean`, `Linter`, `EnvLinter`, 0, two empty `NameMap`s, `builtin_env_linter`).
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export(
-        "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_1._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2",
+        "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_2._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -1225,7 +1226,7 @@ pub mod builtin_env_linter_attr {
 
     /// The attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
     #[lean_obj::lean_export(
-        "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_2._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2",
+        "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_3._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -1281,8 +1282,8 @@ pub mod builtin_env_linter_attr {
     }
 
     lean_obj::import! {
-        pap fn builtin_env_linter_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__1_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2____boxed" / 14;
-        pap fn builtin_env_linter_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__2_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2____boxed" / 5;
+        pap fn builtin_env_linter_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__2_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2____boxed" / 14;
+        pap fn builtin_env_linter_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__3_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2____boxed" / 5;
     }
 }
 

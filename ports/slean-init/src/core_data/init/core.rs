@@ -46,7 +46,6 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedProp", module = "Init.Core")] pub c_l_instinhabitedprop "instInhabitedProp" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedPUnit", module = "Init.Core")] pub c_l_instinhabitedpunit "instInhabitedPUnit" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedTrue", module = "Init.Core")] pub c_l_instinhabitedtrue "instInhabitedTrue" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instTransIff", module = "Init.Core")] pub c_l_insttransiff "instTransIff" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.dedicated", module = "Init.Core")] pub c_l_task_priority_dedicated "Task.Priority.dedicated" = { nat(9) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.default", module = "Init.Core")] pub c_l_task_priority_default "Task.Priority.default" = { nat(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.max", module = "Init.Core")] pub c_l_task_priority_max "Task.Priority.max" = { nat(8) } }

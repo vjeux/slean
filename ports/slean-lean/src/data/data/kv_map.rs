@@ -28,7 +28,8 @@ pub fn mk_bool_data_value_ex(b: bool) -> DataValue {
 }
 /// `DataValue.getBoolEx v` (`lean_data_value_bool`).
 #[lean_obj::lean_export("Lean.DataValue.getBoolEx", symbol = "lean_data_value_bool", boxed)]
-pub fn get_bool_ex(v: DataValue) -> bool {
+pub fn get_bool_ex(v: &DataValue) -> bool {
+    let v = v.clone();
     matches!(v.view(), DataValueView::OfBool { v: true })
 }
 /// `DataValue.sameCtor a b`.
@@ -285,9 +286,11 @@ pub fn merge_by(merge_fn: Obj, l: KVMap, r: &KVMap) -> KVMap {
 /// `DataValue.beqExp a b` (`lean_data_value_beq`): the derived `BEq`.
 #[lean_obj::lean_export("Lean.DataValue.beqExp", symbol = "lean_data_value_beq", boxed)]
 pub fn data_value_beq_exp(
-    a: lean_types::lean::data::kv_map::DataValue,
-    b: lean_types::lean::data::kv_map::DataValue,
+    a: &lean_types::lean::data::kv_map::DataValue,
+    b: &lean_types::lean::data::kv_map::DataValue,
 ) -> bool {
+    let a = a.clone();
+    let b = b.clone();
     ::lean_types::lean::data::kv_map::lean_inst_beq_data_value_beq::<crate::data::derive_rt::Rt>(
         &a, &b,
     )

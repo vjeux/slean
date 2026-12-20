@@ -542,8 +542,9 @@ pub fn to_json_file_change_type(a: u8) -> lean_obj::Obj {
     json_nat(a as u64 + 1)
 }
 /// `Lean.Lsp.instToStringPosition._lam_0`: `(line, character)`.
-#[lean_obj::lean_export("Lean.Lsp.instToStringPosition._lam_0")]
-pub fn to_string_position(p: lean_obj::Obj) -> lean_obj::Obj {
+#[lean_obj::lean_export("Lean.Lsp.instToStringPosition._lam_0", boxed)]
+pub fn to_string_position(p: &lean_obj::Obj) -> lean_obj::Obj {
+    let p = p.clone();
     use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi as _};
     let p = Position::from_obj(p);
     LString::new(&format!("({}, {})", p.line(), p.character())).into_obj()
@@ -1481,7 +1482,7 @@ pub fn file_system_watcher_delete() -> Nat {
 // nothing is copied from the compiled original.
 
 lean_obj::import! {
-    pap fn inst_to_string_position_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToStringPosition___lam__0" / 1;
+    pap fn inst_to_string_position_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToStringPosition___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToStringPosition`: its function's closure.
 #[lean_obj::lean_export("Lean.Lsp.instToStringPosition", module = "Lean.Data.Lsp.BasicAux")]

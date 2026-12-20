@@ -1215,7 +1215,6 @@ pub mod exports {
     pub fn throw_function_expected_obj(m: &mut MetaM<'_>, f: Expr) -> MetaResult<lean_obj::Obj> {
         super::throw_function_expected(m, &f)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferAppType", boxed)]
     pub fn infer_app_type(m: &mut MetaM<'_>, f: Expr, args: &LArray<Expr>) -> MetaResult<Expr> {
         super::infer_app_type(m, &f, args)
     }
@@ -1231,7 +1230,6 @@ pub mod exports {
     pub fn infer_const_type(m: &mut MetaM<'_>, c: Name, us: List<Level>) -> MetaResult<Expr> {
         super::infer_const_type(m, &c, &us)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.inferProjType", boxed)]
     pub fn infer_proj_type(
         m: &mut MetaM<'_>,
         struct_name: Name,
@@ -1353,7 +1351,7 @@ pub mod exports {
     }
 
     /// `inferTypeImp e` (`@[export lean_infer_type]`).
-    #[lean_obj::lean_export("Lean.Meta.inferTypeImp", symbol = "lean_infer_type", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export("Lean.Meta.inferTypeImp", symbol = "lean_infer_type", boxed)]
     pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::infer_type_imp(m, e)
     }

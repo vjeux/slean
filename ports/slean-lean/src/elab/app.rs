@@ -5553,7 +5553,8 @@ pub fn find_deprecated_binder_name_q(
     "_private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint._redArg._lam_0",
     boxed
 )]
-pub fn mk_tuple_hint_code_action_title(idx: Obj, s: &Obj) -> Obj {
+pub fn mk_tuple_hint_code_action_title(idx: &Obj, s: &Obj) -> Obj {
+    let idx = idx.clone();
     let idx = Nat::from_obj(idx);
     let s = LString::cast_ref(s);
     LString::new(&format!("Change projection `{}` to `{}`", idx, s.as_str())).into_obj()
@@ -6270,11 +6271,6 @@ pub fn resolve_dotted_ident_fn_go(
     via = "Lean.Meta.MetaM",
     boxed
 )]
-#[lean_obj::lean_export(
-    "Lean.throwError._at_.Lean.Elab.Term.getElabElimExprInfo.spec_1._redArg",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
 pub fn throw_error_meta_spec(
     m: &mut lean_types::monad::MetaM<'_>,
     msg: lean_obj::Obj,
@@ -6285,13 +6281,7 @@ pub fn throw_error_meta_spec(
     )
 }
 
-/// `Lean.throwNamedError` specialized in `mkProjAndCheck` (`MetaM`):
-/// the message tagged with the error name, thrown with the full context.
-#[lean_obj::lean_export(
-    "Lean.throwNamedError._at_._private.Lean.Elab.App.0.Lean.Elab.Term.mkProjAndCheck.spec_0._redArg",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
+/// `Lean.throwNamedError` specialized in `mkProjAndCheck` (`MetaM`).
 pub fn throw_named_error_meta_spec(
     m: &mut lean_types::monad::MetaM<'_>,
     name: lean_obj::Obj,
@@ -6307,12 +6297,6 @@ pub fn throw_named_error_meta_spec(
 /// `instantiateMVars` specialized in `ElabElim.mkMotive` (`MetaM`).
 #[lean_obj::lean_export(
     "Lean.instantiateMVars._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFromUserName.spec_1",
-    via = "Lean.Meta.MetaM",
-    boxed,
-    types(x0 = "lean_obj::Obj")
-)]
-#[lean_obj::lean_export(
-    "Lean.instantiateMVars._at_.Lean.Elab.Term.ElabElim.mkMotive.spec_0",
     via = "Lean.Meta.MetaM",
     boxed,
     types(x0 = "lean_obj::Obj")
@@ -6409,13 +6393,7 @@ pub fn throw_error_at_term_spec(
     })
 }
 
-/// `mkFreshBinderName` in `CoreM` (its specialization in `ElabElim.mkMotive`): `withFreshMacroScope (MonadQuotation.addMacroScope `x)`: a fresh macro scope taken
-/// from Core's counter, added to `x` in the context's quotation context.
-#[lean_obj::lean_export(
-    "Lean.Elab.Term.mkFreshBinderName._at_.Lean.Elab.Term.ElabElim.mkMotive.spec_2._redArg",
-    via = "Lean.Core.CoreM",
-    boxed
-)]
+/// `mkFreshBinderName` in `CoreM`.
 pub fn mk_fresh_binder_name_core_spec(
     m: &mut lean_types::monad::CoreM<'_>,
 ) -> core::result::Result<lean_obj::Obj, Exception> {
@@ -6624,8 +6602,13 @@ fn name_is_internal(n: &Name) -> bool {
 
 /// `reverseFieldLookup env fieldName` (private in Lean): every constant whose last component is
 /// `fieldName` and that is not internal, sorted by `Name.lt`.
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.reverseFieldLookup")]
 pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray<Name> {
+    reverse_field_lookup_export(&env, field_name)
+}
+
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.reverseFieldLookup", boxed)]
+pub fn reverse_field_lookup_export(env: &LeanEnvironment, field_name: LString) -> LArray<Name> {
+    let env = env.clone();
     // `env.constants.fold`: `ConstMap.fold`, `map₂.foldl f (map₁.foldl f init)` (Lean/ConstMap.lean).
     {
         use lean_types::init::prelude::NameView;

@@ -811,8 +811,8 @@ pub fn parse_flexible_num(size: Nat, it: It) -> ParseResult<Nat, It> {
 }
 
 /// `parseNatToBounded p` into `lo … hi` (private).
-#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNatToBounded")]
-pub fn parse_nat_to_bounded(lo: Nat, hi: Nat, p: Obj, it: It) -> ParseResult<Obj, It> {
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNatToBounded", boxed)]
+pub fn parse_nat_to_bounded(lo: &Nat, hi: &Nat, p: Obj, it: It) -> ParseResult<Obj, It> {
     let r = run_lean(&p, &it).map(|(j, v)| (j, Nat::from_obj(v)));
     let (lo, hi) = (
         lo.to_u64().unwrap_or(u64::MAX),

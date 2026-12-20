@@ -77,7 +77,7 @@ lean_obj::import! {
     /// `Lake.VerRange.test`
     fn ver_range_test(range: &Obj, ver: &Obj) -> u8 = "l_Lake_VerRange_test";
     /// `Lake.StdVer.toString`
-    fn std_ver_to_string(v: Obj) -> LString = "l_Lake_StdVer_toString";
+    fn std_ver_to_string(v: &Obj) -> LString = "l_Lake_StdVer_toString";
     /// `System.FilePath.pathExists`
     fn path_exists(p: &FilePath) -> u8 = "l_System_FilePath_pathExists";
     /// `Lean.Name.toString`
@@ -649,7 +649,7 @@ pub fn dependency_materialize(
                 };
                 lg.info(&format!(
                     "{full_name}: using version `{}` at revision `{}`",
-                    std_ver_to_string(field(&ver, 0).clone()).as_str(),
+                    std_ver_to_string(field(&ver, 0)).as_str(),
                     str_of(field(&ver, 1))
                 ));
                 Some(field(&ver, 1).clone())

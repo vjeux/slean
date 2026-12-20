@@ -14,8 +14,9 @@ use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 
 /// `Nat.toOrdinal : Nat -> String`
-#[lean_obj::lean_export("Lean.Internal.ErrorUtils.Nat.toOrdinal")]
-pub fn to_ordinal(n: Nat) -> LString {
+#[lean_obj::lean_export("Lean.Internal.ErrorUtils.Nat.toOrdinal", boxed)]
+pub fn to_ordinal(n: &Nat) -> LString {
+    let n = n.clone();
     let n = &n;
     const NAMES: [&str; 11] = [
         "zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",

@@ -866,7 +866,7 @@ impl Repr for LString {
     const ATOM: bool = true;
 }
 /// `ByteArray.quote` (Init/Data/ToString/Extra.lean, Lean v4.38).
-fn byte_array_quote(bs: &[u8]) -> String {
+pub fn byte_array_quote(bs: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bs.len() + 3);
     out.push_str("b\"");

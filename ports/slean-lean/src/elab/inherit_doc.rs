@@ -37,8 +37,8 @@ fn init_fn_name() -> Name {
 // keep their numbers and arguments.
 
 lean_obj::import! {
-    pap fn add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__0_00___x40_Lean_Elab_InheritDoc_1662202576____hygCtx___hyg_2____boxed" / 10;
-    pap fn erase_pap(attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__1_00___x40_Lean_Elab_InheritDoc_1662202576____hygCtx___hyg_2____boxed" / 5;
+    pap fn add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__1_00___x40_Lean_Elab_InheritDoc_1662202576____hygCtx___hyg_2____boxed" / 10;
+    pap fn erase_pap(attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__2_00___x40_Lean_Elab_InheritDoc_1662202576____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `inherit_doc, descr, add,
@@ -93,7 +93,7 @@ pub fn init_fn_doc_string() -> Result<Obj, IoError> {
 
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_1._@.Lean.Elab.InheritDoc.1662202576._hygCtx._hyg.2",
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_2._@.Lean.Elab.InheritDoc.1662202576._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -272,7 +272,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
 /// `decl` inherits `id`'s docstring, with a warning when `decl` has its own and (outside a module,
 /// or in the server) when `id` has none.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_0._@.Lean.Elab.InheritDoc.1662202576._hygCtx._hyg.2",
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_1._@.Lean.Elab.InheritDoc.1662202576._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

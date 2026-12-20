@@ -69,7 +69,8 @@ pub fn mk_let_decl_ex(
 }
 /// `LocalDecl.binderInfoEx d` (`lean_local_decl_binder_info`).
 #[lean_obj::lean_export("Lean.LocalDecl.binderInfoEx", symbol = "lean_local_decl_binder_info", boxed, ret_repr = u8)]
-pub fn binder_info_ex(d: LocalDecl) -> BinderInfo {
+pub fn binder_info_ex(d: &LocalDecl) -> BinderInfo {
+    let d = d.clone();
     binder_info(&d)
 }
 /// `LocalDecl.isLet d allowNondep`.
@@ -495,19 +496,28 @@ pub fn add_decl(l: LocalContext, new_decl: LocalDecl) -> LocalContext {
     add(l, set_index(new_decl, idx), None)
 }
 /// `LocalContext.find? l fvarId` (`lean_local_ctx_find`).
-#[lean_obj::lean_export("Lean.LocalContext.find?", symbol = "lean_local_ctx_find")]
 pub fn find_q(l: LocalContext, fvar_id: FVarId) -> LOption<LocalDecl> {
     LOption::from_option(map(&l).find(&fvar_id).cloned())
 }
+#[lean_obj::lean_export("Lean.LocalContext.find?", symbol = "lean_local_ctx_find", boxed)]
+pub fn find_q_export(l: &LocalContext, fvar_id: &FVarId) -> LOption<LocalDecl> {
+    LOption::from_option(map(l).find(fvar_id).cloned())
+}
 /// `LocalContext.findFVar? l e`.
-#[lean_obj::lean_export("Lean.LocalContext.findFVar?", boxed)]
 pub fn find_fvar_q(l: LocalContext, e: &Expr) -> LOption<LocalDecl> {
     find_q(l, crate::data::vocab::expr::fvar_id_bang(e))
 }
+#[lean_obj::lean_export("Lean.LocalContext.findFVar?", boxed)]
+pub fn find_fvar_q_export(l: &LocalContext, e: &Expr) -> LOption<LocalDecl> {
+    find_q_export(l, &crate::data::vocab::expr::fvar_id_bang(e))
+}
 /// `LocalContext.get! l fvarId`; unknown panics as the original does.
-#[lean_obj::lean_export("Lean.LocalContext.get!")]
 pub fn get_bang(l: LocalContext, fvar_id: FVarId) -> LocalDecl {
     get_ref(&l, &fvar_id)
+}
+#[lean_obj::lean_export("Lean.LocalContext.get!", boxed)]
+pub fn get_bang_export(l: &LocalContext, fvar_id: &FVarId) -> LocalDecl {
+    get_ref(l, fvar_id)
 }
 fn get_ref(l: &LocalContext, fvar_id: &FVarId) -> LocalDecl {
     match map(l).find(fvar_id) {
@@ -516,9 +526,12 @@ fn get_ref(l: &LocalContext, fvar_id: &FVarId) -> LocalDecl {
     }
 }
 /// `LocalContext.getFVar! l e`.
-#[lean_obj::lean_export("Lean.LocalContext.getFVar!", boxed)]
 pub fn get_fvar_bang(l: LocalContext, e: &Expr) -> LocalDecl {
     get_bang(l, crate::data::vocab::expr::fvar_id_bang(e))
+}
+#[lean_obj::lean_export("Lean.LocalContext.getFVar!", boxed)]
+pub fn get_fvar_bang_export(l: &LocalContext, e: &Expr) -> LocalDecl {
+    get_bang_export(l, &crate::data::vocab::expr::fvar_id_bang(e))
 }
 /// `LocalContext.contains l fvarId`.
 #[lean_obj::lean_export("Lean.LocalContext.contains", boxed)]
@@ -655,10 +668,13 @@ fn replace(l: LocalContext, decl: LocalDecl) -> LocalContext {
     })
 }
 /// `LocalContext.setUserName l fvarId userName`.
-#[lean_obj::lean_export("Lean.LocalContext.setUserName")]
 pub fn lctx_set_user_name(l: LocalContext, fvar_id: FVarId, n: Name) -> LocalContext {
     let decl = set_user_name(get_ref(&l, &fvar_id), n);
     replace(l, decl)
+}
+#[lean_obj::lean_export("Lean.LocalContext.setUserName", boxed)]
+pub fn lctx_set_user_name_export(l: LocalContext, fvar_id: &FVarId, n: Name) -> LocalContext {
+    lctx_set_user_name(l, fvar_id.clone(), n)
 }
 /// `LocalContext.renameUserName l fromName toName`.
 #[lean_obj::lean_export("Lean.LocalContext.renameUserName", boxed)]
@@ -679,24 +695,44 @@ fn modify(
     }
 }
 /// `LocalContext.setKind l fvarId kind`.
-#[lean_obj::lean_export("Lean.LocalContext.setKind", boxed, repr(x2 = u8))]
 pub fn lctx_set_kind(l: LocalContext, fvar_id: FVarId, k: LocalDeclKind) -> LocalContext {
     modify(l, &fvar_id, |d| set_kind(d, k))
 }
+#[lean_obj::lean_export("Lean.LocalContext.setKind", boxed, repr(x2 = u8))]
+pub fn lctx_set_kind_export(l: LocalContext, fvar_id: &FVarId, k: LocalDeclKind) -> LocalContext {
+    modify(l, fvar_id, |d| set_kind(d, k))
+}
 /// `LocalContext.setBinderInfo l fvarId bi`.
-#[lean_obj::lean_export("Lean.LocalContext.setBinderInfo", boxed, repr(x2 = u8))]
 pub fn lctx_set_binder_info(l: LocalContext, fvar_id: FVarId, bi: BinderInfo) -> LocalContext {
     modify(l, &fvar_id, |d| set_binder_info(d, bi))
 }
+#[lean_obj::lean_export("Lean.LocalContext.setBinderInfo", boxed, repr(x2 = u8))]
+pub fn lctx_set_binder_info_export(
+    l: LocalContext,
+    fvar_id: &FVarId,
+    bi: BinderInfo,
+) -> LocalContext {
+    modify(l, fvar_id, |d| set_binder_info(d, bi))
+}
 /// `LocalContext.setType l fvarId type`.
-#[lean_obj::lean_export("Lean.LocalContext.setType")]
 pub fn lctx_set_type(l: LocalContext, fvar_id: FVarId, t: Expr) -> LocalContext {
     modify(l, &fvar_id, |d| set_type(d, t))
 }
+#[lean_obj::lean_export("Lean.LocalContext.setType", boxed)]
+pub fn lctx_set_type_export(l: LocalContext, fvar_id: &FVarId, t: Expr) -> LocalContext {
+    modify(l, fvar_id, |d| set_type(d, t))
+}
 /// `LocalContext.numIndices l` (`lean_local_ctx_num_indices`).
-#[lean_obj::lean_export("Lean.LocalContext.numIndices", symbol = "lean_local_ctx_num_indices")]
 pub fn num_indices(l: LocalContext) -> Nat {
     decls(&l).size().clone()
+}
+#[lean_obj::lean_export(
+    "Lean.LocalContext.numIndices",
+    symbol = "lean_local_ctx_num_indices",
+    boxed
+)]
+pub fn num_indices_export(l: &LocalContext) -> Nat {
+    decls(l).size().clone()
 }
 /// `LocalContext.getAt? l i`: `decls[i]!` (out of range: out of bounds; held compiled, see
 /// `last_decl`).
@@ -822,9 +858,12 @@ pub mod odb_entries {
     use super::*;
 
     /// `Lean.LocalContext.modifyLocalDecl`.
-    #[lean_obj::lean_export("Lean.LocalContext.modifyLocalDecl")]
     pub fn modify_local_decl(l: LocalContext, fvar_id: FVarId, f: Obj) -> LocalContext {
         super::modify_local_decl(l, &fvar_id, &f)
+    }
+    #[lean_obj::lean_export("Lean.LocalContext.modifyLocalDecl", boxed)]
+    pub fn modify_local_decl_export(l: LocalContext, fvar_id: &FVarId, f: Obj) -> LocalContext {
+        super::modify_local_decl(l, fvar_id, &f)
     }
     /// `Lean.LocalContext.isSubPrefixOfAux`.
     #[lean_obj::lean_export("Lean.LocalContext.isSubPrefixOfAux", boxed)]
@@ -941,7 +980,6 @@ pub mod binding_entries {
     use super::*;
 
     /// `Lean.LocalContext.mkLambda`.
-    #[lean_obj::lean_export("Lean.LocalContext.mkLambda", boxed)]
     pub fn mk_lambda(
         l: LocalContext,
         xs: &lean_obj::LArray<Expr>,
@@ -951,8 +989,17 @@ pub mod binding_entries {
     ) -> Expr {
         super::mk_binding(true, &l, xs, b, used_let_only, generalize)
     }
+    #[lean_obj::lean_export("Lean.LocalContext.mkLambda", boxed)]
+    pub fn mk_lambda_export(
+        l: &LocalContext,
+        xs: &lean_obj::LArray<Expr>,
+        b: &Expr,
+        used_let_only: bool,
+        generalize: bool,
+    ) -> Expr {
+        super::mk_binding(true, l, xs, b, used_let_only, generalize)
+    }
     /// `Lean.LocalContext.mkForall`.
-    #[lean_obj::lean_export("Lean.LocalContext.mkForall", boxed)]
     pub fn mk_forall(
         l: LocalContext,
         xs: &lean_obj::LArray<Expr>,
@@ -961,6 +1008,16 @@ pub mod binding_entries {
         generalize: bool,
     ) -> Expr {
         super::mk_binding(false, &l, xs, b, used_let_only, generalize)
+    }
+    #[lean_obj::lean_export("Lean.LocalContext.mkForall", boxed)]
+    pub fn mk_forall_export(
+        l: &LocalContext,
+        xs: &lean_obj::LArray<Expr>,
+        b: &Expr,
+        used_let_only: bool,
+        generalize: bool,
+    ) -> Expr {
+        super::mk_binding(false, l, xs, b, used_let_only, generalize)
     }
 }
 
@@ -1137,8 +1194,10 @@ pub fn sort_fvars_by_context_order(
 
 /// `LocalContext.getRoundtrippingUserName? lctx fvarId` (src/Lean/LocalContext.lean): the free
 /// variable's user name when looking that name up finds the same variable.
-#[lean_obj::lean_export("Lean.LocalContext.getRoundtrippingUserName?")]
-pub fn get_roundtripping_user_name_q(l: LocalContext, fvar_id_: FVarId) -> LOption<Name> {
+#[lean_obj::lean_export("Lean.LocalContext.getRoundtrippingUserName?", boxed)]
+pub fn get_roundtripping_user_name_q(l: &LocalContext, fvar_id_: &FVarId) -> LOption<Name> {
+    let l = l.clone();
+    let fvar_id_ = fvar_id_.clone();
     let Some(d1) = find_q(l.clone(), fvar_id_).get().cloned() else {
         return LOption::none();
     };

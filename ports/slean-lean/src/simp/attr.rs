@@ -168,13 +168,13 @@ pub mod exports {
     lean_obj::import! {
         // mkSimpAttr's automation guard, add/erase functions and the erase's state replacement.
         pap fn guard_pap(c: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__0___boxed" / 7;
+            "l_Lean_Meta_mkSimpAttr___lam__1___boxed" / 7;
         pap fn add_pap(attr_name: lean_obj::Obj, leaf: lean_obj::Obj, ext: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__1___boxed" / 9;
+            "l_Lean_Meta_mkSimpAttr___lam__2___boxed" / 9;
         pap fn erase_pap(attr_name: lean_obj::Obj, ext: lean_obj::Obj, default: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__3___boxed" / 7;
+            "l_Lean_Meta_mkSimpAttr___lam__4___boxed" / 7;
         pap fn const_state_pap(s: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__2___boxed" / 2;
+            "l_Lean_Meta_mkSimpAttr___lam__3___boxed" / 2;
     }
 
     /// Runs a Rust `AttrM` (`CoreM`) body on the raw contexts a compiled caller passes.
@@ -215,7 +215,7 @@ pub mod exports {
     /// compiled closure's first argument a closed term it does not read): `false` for a simproc,
     /// `p declName` for a definition (definitions are only unfolded where they occur), and
     /// `isSimpTheoremFromConstGuardedBy p declName (inv := !stx[2].isNone)` for a theorem.
-    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_0", world, boxed)]
+    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_1", world, boxed)]
     pub fn mk_simp_attr_guard(
         _c: lean_obj::Obj,
         p: lean_obj::Obj,
@@ -265,7 +265,7 @@ pub mod exports {
     ///   priority, then `addSimpTheorem` for a proposition or `addDeclToUnfold` (an error when
     ///   neither applies).
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_1", world, boxed)]
+    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_2", world, boxed)]
     pub fn mk_simp_attr_add(
         attr_name: lean_obj::Obj,
         _leaf: lean_obj::Obj,
@@ -411,7 +411,7 @@ pub mod exports {
     }
 
     /// `mkSimpAttr`'s `fun _ => s` (`_lam_2`): the captured state.
-    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_2", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_3", boxed)]
     pub fn mk_simp_attr_lam_2(s: &lean_obj::Obj, _old: &lean_obj::Obj) -> lean_obj::Obj {
         s.clone()
     }
@@ -419,7 +419,7 @@ pub mod exports {
     /// `mkSimpAttr`'s `erase declName` (`_lam_3`): a simproc leaves the matching simproc
     /// attribute; otherwise the extension's state erases `.decl declName` (`SimpTheorems.erase` at
     /// `AttrM`: a warning when it is not there) and replaces the state.
-    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_3", world, boxed)]
+    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_4", world, boxed)]
     pub fn mk_simp_attr_erase(
         attr_name: lean_obj::Obj,
         ext: lean_obj::Obj,

@@ -277,7 +277,7 @@ pub fn init_fn_builtin_propagators_ref()
 
 /// The attribute's `add` (`initFn._lam_0`): `addBuiltin declName stx`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -295,7 +295,7 @@ pub fn propagator_attr_add(
 /// The attribute's `erase` (`initFn._lam_1`): `throwError "Not implemented yet,
 /// [-builtin_simproc]"`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_2._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -311,9 +311,9 @@ pub fn propagator_attr_erase(
 
 lean_obj::import! {
     pap fn propagator_attr_add_pap() -> lean_obj::closure::Closure =
-        "l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2____boxed" / 6;
+        "l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2____boxed" / 6;
     pap fn propagator_attr_erase_pap() -> lean_obj::closure::Closure =
-        "l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2____boxed" / 4;
+        "l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2____boxed" / 4;
 }
 
 /// `builtin_initialize registerBuiltinAttribute { ref := decl_name%, name :=

@@ -186,7 +186,7 @@ pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<Si
         };
         crate::meta_match::match_::rewrite::exports::rw_if_with(m, Expr::fvar(fv), e.clone())
     } else {
-        crate::meta_match::match_::rewrite::exports::rw_matcher(m, idx.clone(), e.clone())
+        crate::meta_match::match_::rewrite::exports::rw_matcher(m, &idx, e.clone())
     }
 }
 
@@ -195,7 +195,8 @@ pub mod exports {
     use super::*;
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.rwIfOrMatcher", boxed)]
-    pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: Nat, e: Expr) -> MetaResult<SimpResult> {
+    pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: Expr) -> MetaResult<SimpResult> {
+        let idx = idx.clone();
         crate::tactic_do::util::init();
         super::rw_if_or_matcher(m, &idx, &e)
     }

@@ -5027,7 +5027,7 @@ pub fn collect_extra_header_l_m_vars(
 
 lean_obj::import! {
     /// `elabStructureCommand`'s `mkInductiveView`: the descriptor's only closure.
-    pap fn struct_descr_mk_inductive_view_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_Structure_elabStructureCommand___lam__8___boxed" / 9;
+    pap fn struct_descr_mk_inductive_view_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_Structure_elabStructureCommand___lam__9___boxed" / 9;
 }
 
 /// `elabStructureCommand` (`@[builtin_inductive_elab Lean.Parser.Command.«structure»]`), built
@@ -5050,7 +5050,7 @@ pub fn elab_structure_command() -> lean_types::lean::elab::mutual_inductive::Ind
 /// `elabStructureCommand`'s `mkInductiveView modifiers stx` (`elabStructureCommand._lam_8`): the
 /// structure's view, and its `elabCtors`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Command.Structure.elabStructureCommand._lam_8",
+    "Lean.Elab.Command.Structure.elabStructureCommand._lam_9",
     via = "Lean.Elab.Term.TermElabM",
     boxed
 )]

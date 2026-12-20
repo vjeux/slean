@@ -232,7 +232,7 @@ pub fn bignum_from_json_q(j: Json) -> Ex<Nat> {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { a0 } => return Except::error(a0.clone()),
     };
-    match slean_init::core_data::init::meta::defs::decode_nat_lit_val_q(&s).get() {
+    match slean_init::core_data::init::meta::defs::decode_nat_lit_val_q(s.clone()).get() {
         Some(v) => Except::ok(v.clone()),
         None => err(format!(
             "expected a string-encoded number, got '{}'",
@@ -241,8 +241,9 @@ pub fn bignum_from_json_q(j: Json) -> Ex<Nat> {
     }
 }
 /// `bignumToJson n`.
-#[lean_obj::lean_export("Lean.bignumToJson")]
-pub fn bignum_to_json(n: Nat) -> Json {
+#[lean_obj::lean_export("Lean.bignumToJson", boxed)]
+pub fn bignum_to_json(n: &Nat) -> Json {
+    let n = n.clone();
     Json::str(LString::new(&n.to_string()))
 }
 fn bounded_from_json<T: Value>(j: Json, ty: &str, mk: impl FnOnce(u64) -> T) -> Ex<T> {
@@ -367,9 +368,10 @@ fn ctor_fields(payload: Json, n_fields: &Nat, names: &LOption<LArray<Name>>) -> 
 pub fn parse_tagged(
     json: Json,
     tag: &LString,
-    n_fields: Nat,
+    n_fields: &Nat,
     names: &LOption<LArray<Name>>,
 ) -> Ex<LArray<Json>> {
+    let n_fields = n_fields.clone();
     if n_fields.is_zero() {
         return match get_str_q(json).view() {
             ExceptView::Ok { a0 } => {
@@ -393,9 +395,10 @@ pub fn parse_tagged(
 pub fn parse_ctor_fields(
     json: Json,
     tag: &LString,
-    n_fields: Nat,
+    n_fields: &Nat,
     names: LOption<LArray<Name>>,
 ) -> Ex<LArray<Json>> {
+    let n_fields = n_fields.clone();
     let payload = match get_obj_val_q(json, tag).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { a0 } => return Except::error(a0.clone()),
@@ -760,7 +763,7 @@ closed_inst!(
 /// `instToJsonUSize`'s `fun v => bignumToJson v.toNat`.
 #[lean_obj::lean_export("Lean.instToJsonUSize._lam_0", boxed)]
 pub fn to_json_usize_lam_0(v: usize) -> Obj {
-    bignum_to_json(Nat::from_u64(v as u64)).into_obj()
+    bignum_to_json(&Nat::from_u64(v as u64)).into_obj()
 }
 closed_inst!(
     /// `instToJsonUSize`.
@@ -775,7 +778,7 @@ closed_inst!(
 /// `instToJsonUInt64`'s `fun v => bignumToJson v.toNat`.
 #[lean_obj::lean_export("Lean.instToJsonUInt64._lam_0", boxed)]
 pub fn to_json_uint64_lam_0(v: u64) -> Obj {
-    bignum_to_json(Nat::from_u64(v)).into_obj()
+    bignum_to_json(&Nat::from_u64(v)).into_obj()
 }
 closed_inst!(
     /// `instToJsonUInt64`.

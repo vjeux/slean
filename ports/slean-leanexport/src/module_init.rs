@@ -6,8 +6,11 @@
 
 lean_obj::lean_module_init! {
     "LeanExport.Basic" {
-        imports ["Lean"];
-        steps [exported l___private_LeanExport_Basic_0__LeanExport_exportMetadata];
+        imports ["Lean", "LeanExport.Scan.Writer"];
+        steps [
+            exported l___private_LeanExport_Basic_0__LeanExport_chunkSize,
+            exported l___private_LeanExport_Basic_0__LeanExport_exportMetadata,
+        ];
     }
     "LeanExport.Parse" {
         imports [
@@ -27,12 +30,21 @@ lean_obj::lean_module_init! {
             "Std.Data.TreeSet.Raw.Basic",
             "Std.Data.DHashMap.RawLemmas",
             "Lean.Declaration",
-            "Std.Internal.Parsec.String",
-            "Lean.Data.Json.Parser",
+            "LeanExport.Scan.Scanner",
         ];
         steps [
             exported l_LeanExport_instInhabitedExportedEnv_default,
             exported l_LeanExport_instInhabitedExportedEnv,
+            exported l___private_LeanExport_Parse_0__LeanExport_Parse_chunkSize,
         ];
+    }
+    "LeanExport.Scan.Records" {
+        imports ["Init.Data.String.Basic"];
+    }
+    "LeanExport.Scan.Scanner" {
+        imports ["LeanExport.Scan.Records", "Init.Data.String.Extra", "Init.Data.String.TakeDrop"];
+    }
+    "LeanExport.Scan.Writer" {
+        imports ["LeanExport.Scan.Records"];
     }
 }

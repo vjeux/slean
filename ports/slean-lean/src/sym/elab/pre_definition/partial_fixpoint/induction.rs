@@ -382,12 +382,18 @@ pub fn entry_mk_adm_and(
     mk_adm_and(m, &alpha, &inst, &adm1, &adm2)
 }
 
-/// `mkAdmProj packedInst i e`.
+/// `mkAdmProj packedInst n i e` (v4.38 adds `n : Nat`).
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj",
     boxed
 )]
-pub fn entry_mk_adm_proj(m: &mut MetaM<'_>, packed_inst: Expr, i: &Nat, e: Expr) -> Res<Expr> {
+pub fn entry_mk_adm_proj(
+    m: &mut MetaM<'_>,
+    packed_inst: Expr,
+    _n: &Nat,
+    i: &Nat,
+    e: Expr,
+) -> Res<Expr> {
     mk_adm_proj(m, &packed_inst, i, &e)
 }
 

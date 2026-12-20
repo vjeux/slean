@@ -14,7 +14,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 
 lean_obj::import! {
     /// `DataValue.beqExp` (`src/Lean/Data/KVMap.lean`): owned arguments.
-    fn lean_data_value_beq(a: ObjRef, b: ObjRef) -> bool = "lean_data_value_beq";
+    fn lean_data_value_beq(a: &ObjRef, b: &ObjRef) -> bool = "lean_data_value_beq";
 }
 
 /// lean.h's `LeanMPZ`, the tag of a big number object.
@@ -126,9 +126,9 @@ impl<const COMPARE_BINDER_INFO: bool> BudgetedEq<COMPARE_BINDER_INFO> {
             5 => {
                 self.charge_payload(a)
                     && self.charge_payload(b)
-                    && lean_data_value_beq(a.clone(), b.clone())
+                    && lean_data_value_beq(&a.clone(), &b.clone())
             }
-            _ => lean_data_value_beq(a.clone(), b.clone()),
+            _ => lean_data_value_beq(&a.clone(), &b.clone()),
         }
     }
 

@@ -125,12 +125,10 @@ pub mod exports {
         super::mk_string_lit_ne_proof(m, s1.as_str(), s2.as_str())
     }
 
-    #[lean_obj::lean_export("Lean.Meta.stringLitCode")]
     pub fn string_lit_code(s: LString) -> Nat {
         super::string_lit_code(s.as_str())
     }
 
-    #[lean_obj::lean_export("Lean.Meta.mkStringLitCodeProof")]
     pub fn mk_string_lit_code_proof(s: LString) -> lean_types::Prod<Expr, Expr> {
         let (n, h) = super::mk_string_lit_code_proof(s.as_str());
         lean_types::Prod::new(n, h)

@@ -64,5 +64,4 @@ pub mod lean_consts {
         ctor(0, [v8029_x_3.clone(), v8029_x_2.clone(), v8029_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_string_pos_raw_instlinearorderpackage_closed_2 "String.Pos.Raw.instLinearOrderPackage._closed_2" = { obj(p_l_string_instdecidableleraw_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Pos.Raw.instTransLe", module = "Init.Data.String.OrderInstances")] pub c_l_string_pos_raw_insttransle "String.Pos.Raw.instTransLe" = { boxed(0) } }
 }

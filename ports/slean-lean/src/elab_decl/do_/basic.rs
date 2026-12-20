@@ -524,10 +524,11 @@ pub fn with_dead_code(m: &mut DoElabM<'_>, dead_code: CodeLiveness, k: Obj) -> R
 /// reassigned relative to `rootCtx`.
 #[lean_obj::lean_export("Lean.Elab.Do.getReassignedMutVars", boxed)]
 pub fn get_reassigned_mut_vars(
-    root_ctx: LocalContext,
+    root_ctx: &LocalContext,
     mut_vars: HashSet<Name>,
     child_ctxs: &LArray<LocalContext>,
 ) -> HashSet<Name> {
+    let root_ctx = root_ctx.clone();
     let mut reassigned = HashSet::<Name>::with_capacity(mut_vars.size());
     let start = crate::data::vocab::local_context::num_indices(root_ctx);
     let inner =
@@ -1057,10 +1058,6 @@ pub(crate) fn bind_mut_vars_from_tuple_r(
 }
 
 /// `bindMutVarsFromTuple.go vars tupleVar tupleTy letFVars k`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.bindMutVarsFromTuple.go",
-    boxed
-)]
 pub fn bind_mut_vars_from_tuple_go(
     m: &mut DoElabM<'_>,
     vars: List<Name>,
@@ -1885,10 +1882,6 @@ pub(crate) fn num_args(stx: &Syntax) -> u64 {
 }
 
 /// `liftNestedActionDelimiter k`: nested actions are not lifted out of these kinds.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.liftNestedActionDelimiter",
-    boxed
-)]
 pub fn lift_nested_action_delimiter(k: &Name) -> bool {
     [
         &K_DO,
@@ -1904,10 +1897,6 @@ pub fn lift_nested_action_delimiter(k: &Name) -> bool {
 }
 
 /// `letDeclArgHasBinders letDeclArg`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.letDeclArgHasBinders",
-    boxed
-)]
 pub fn let_decl_arg_has_binders(let_decl_arg: Syntax) -> bool {
     let k = kind(&let_decl_arg);
     if dm::name_eq(&k, K_LET_PAT_DECL.get()) {
@@ -1923,16 +1912,11 @@ pub fn let_decl_arg_has_binders(let_decl_arg: Syntax) -> bool {
 }
 
 /// `letDeclHasBinders letDecl`.
-#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.letDeclHasBinders", boxed)]
 pub fn let_decl_has_binders(let_decl: &Syntax) -> bool {
     let_decl_arg_has_binders(arg(let_decl, 0))
 }
 
 /// `nestedActionForbiddenBinder stx`: lifting a nested action over `stx` is an error.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.nestedActionForbiddenBinder",
-    boxed
-)]
 pub fn nested_action_forbidden_binder(stx: Syntax) -> bool {
     let k = kind(&stx);
     if [&K_FUN, &K_MATCH_ALTS, &K_DO_LET_REC, &K_LETREC]
@@ -1948,10 +1932,6 @@ pub fn nested_action_forbidden_binder(stx: Syntax) -> bool {
 }
 
 /// `hasNestedActionsToLift stx`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.hasNestedActionsToLift",
-    boxed
-)]
 pub fn has_nested_actions_to_lift(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
@@ -1974,7 +1954,6 @@ pub fn has_nested_actions_to_lift(stx: &Syntax) -> bool {
 
 /// `expandNestedActions stx`: the nested actions `(← …)` of `stx` lifted out as `let` elements
 /// before it.
-#[lean_obj::lean_export("Lean.Elab.Do.expandNestedActions", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn expand_nested_actions(
     m: &mut DoElabM<'_>,
     _kind: &List<Name>,
@@ -1991,6 +1970,19 @@ pub fn expand_nested_actions(
         do_elems_new.clone(),
         TSyntax::from_obj(stx.clone().into_obj()),
     ))
+}
+
+/// Exported `Lean.Elab.Do.expandNestedActions` (v4.38 runs in `TermElabM`).
+#[lean_obj::lean_export("Lean.Elab.Do.expandNestedActions", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+pub fn expand_nested_actions_export(
+    m: &mut TermM<'_>,
+    kind: &List<Name>,
+    stx: TSyntax,
+) -> R<Prod<LArray<TSyntax>, TSyntax>> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_types::lean::elab::r#do::basic::Context::from_obj(Obj::boxed(0));
+    let mut dm = lean_obj::monad::ReaderLayer::new(&ctx, m.reborrow());
+    expand_nested_actions(&mut dm, kind, stx)
 }
 
 /// `withTermInfoContext' elaborator stx expectedType x` (private): `x` under a term info node.

@@ -22,6 +22,7 @@ Lean.Elab.Term.ElabAppArgs.M	ElabAppArgsM	8	-c-c-c-c
 Lean.Elab.Term.ElabElim.M	ElabElimM	8	-c-c-c-c
 # `ReaderT Do.Context TermElabM` (elab-do: Lean/Elab/Do/Basic.lean).
 Lean.Elab.Do.DoElabM	DoElabM	7	--c-c-c
+Lean.Elab.Do.InferControlInfo.InferM	InferControlInfoM	7	--c-c-c
 Lean.Elab.Term.Do.ToCodeBlock.M	ToCodeBlockM	7	--c-c-c
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstM	StructInstM	8	-c-c-c-c
 # elab-decl's monads: `StateRefT State TermElabM` (PatternVar's collector, Match's topological
@@ -88,9 +89,11 @@ Lean.Meta.Sym.Simp.SimpM	SimpM	9	--r-r-c-c
 Lean.Meta.Sym.Canon.CanonM	CanonM	7	s-r-c-c
 # `ReaderT PolyConfig (OptionT SymM)`: the `OptionT` layer adds no argument.
 Lean.Meta.Sym.Arith.PolyM	PolyM	7	--r-c-c
-# `DefEqM := ReaderT DefEqM.Context SymM` (Lean/Meta/Sym/Pattern.lean: `isDefEqMainImpl`, the
-# `lean_sym_def_eq` export).
-_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.DefEqM	DefEqM	7	--r-c-c
+# `DefEqM := ReaderT DefEqM.Context (StateRefT Bool SymM)` (Lean/Meta/Sym/Pattern.lean:
+# `isDefEqMainImpl`, the `lean_sym_def_eq` export).
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.DefEqM	DefEqM	8	-r-r-c-c
+# `SmartUnfoldingM := StateRefT (ExprStructMap Expr) (OptionT MetaM)` (Lean/Meta/WHNF.lean).
+_private.Lean.Meta.WHNF.0.Lean.Meta.SmartUnfoldingM	SmartUnfoldingM	5	r-c-c
 # `ReaderT NormM.Context (StateRefT NormM.State SymM)`: pointer-keyed state, restored.
 Lean.Meta.Sym.Arith.NormM	NormM	8	-r-r-c-c
 # bv_decide's reflection and CEGAR monads: pointer-keyed caches and the solver, restored.

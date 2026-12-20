@@ -329,7 +329,7 @@ lean_obj::import! {
         >,
     ) -> lean_types::lean_std::internal::sat::aig::cnf::State<
         lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
-    > = "l_Std_Sat_AIG_toCNF_State_empty___redArg"(aig);
+    > = "l_Std_Internal_Sat_AIG_toCNF_State_empty___redArg"(aig);
 }
 
 /// `FunState`'s `{}`: an empty congruence cache and model.
@@ -505,7 +505,9 @@ pub fn cegar_m_run(
     world,
     boxed
 )]
-pub fn entry_theory_state_new() -> TheoryState {
+pub fn entry_theory_state_new(
+    _problem: &lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
+) -> TheoryState {
     theory_state_new_rs()
 }
 
@@ -557,7 +559,7 @@ pub fn entry_cegar_m_run(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic")] pub c_l_std_sat_aig_empty_at_00_private_lean_meta_tactic_bvdecide_prover_cegar_basic_0_lean_meta_tactic_bvdecide_cegarm_theorystate_new_spec_0 "Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic")] pub c_l_std_sat_aig_empty_at_00_private_lean_meta_tactic_bvdecide_prover_cegar_basic_0_lean_meta_tactic_bvdecide_cegarm_theorystate_new_spec_0 "Std.Internal.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0" = {
         let v2177_x_1 = boxed(0);
         let v2177_x_2 = nat(16);
         let v2178_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v2177_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v2177_x_1.clone(); n])) };

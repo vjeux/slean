@@ -275,7 +275,7 @@ pub fn mk_hcongr_with_arity(
                 &mut mm,
                 decl_name.clone(),
                 us.clone(),
-                num_args.clone(),
+                &num_args,
             )?
             .get()
             .cloned();

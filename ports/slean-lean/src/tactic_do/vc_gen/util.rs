@@ -503,7 +503,6 @@ pub mod exports {
         super::process_hypotheses(v, goal)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.simpGoalTelescope", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn simp_goal_telescope(
         v: &mut VCGenM<'_>,
         goal: MVarId,

@@ -271,3 +271,20 @@ pub fn assert_or_hull(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     }
     Ok(())
 }
+
+pub mod or_hull_consts {
+    use lean_obj::Value as _;
+    use lean_types::derive::Inhabited as _;
+    lean_obj::lean_const! {
+        #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.instInhabitedBounds.default", module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.OrHull")]
+        pub c_inst_inhabited_bounds_default "Lean.Meta.Grind.Arith.Cutsat.instInhabitedBounds.default" = {
+            lean_types::lean::meta::tactic::grind::arith::cutsat::or_hull::Bounds::default_value().into_obj()
+        }
+    }
+    lean_obj::lean_const! {
+        #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.OrHull.0.Lean.Meta.Grind.Arith.Cutsat.instInhabitedBounds", module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.OrHull")]
+        pub c_inst_inhabited_bounds "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.OrHull.0.Lean.Meta.Grind.Arith.Cutsat.instInhabitedBounds" = {
+            c_inst_inhabited_bounds_default()
+        }
+    }
+}

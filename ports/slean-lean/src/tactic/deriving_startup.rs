@@ -103,27 +103,7 @@ pub fn init_fn_deriving_from_to_json() -> Result<Obj, IoError> {
     )
 }
 
-/// `src/Lean/Elab/Deriving/Hashable.lean`'s `builtin_initialize`: its `initFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Deriving.Hashable.0.Lean.Elab.Deriving.Hashable.initFn._@.Lean.Elab.Deriving.Hashable.4079464183._hygCtx._hyg.2",
-    io,
-    boxed,
-    types(ret = "()")
-)]
-pub fn init_fn_deriving_hashable() -> Result<Obj, IoError> {
-    register(
-        &[(&["Hashable"], hashable())],
-        &[("Elab.Deriving.hashable", false)],
-        || {
-            hygienic_private_name(
-                &["Lean", "Elab", "Deriving", "Hashable"],
-                &["Lean", "Elab", "Deriving", "Hashable", "initFn"],
-                4079464183,
-                2,
-            )
-        },
-    )
-}
+// `Lean.Elab.Deriving.Hashable` moved to `Lean.Elab.Deriving.Meta.Hashable` in v4.38.
 
 /// `src/Lean/Elab/Deriving/Inhabited.lean`'s `builtin_initialize`: its `initFn`.
 #[lean_obj::lean_export(
@@ -257,34 +237,13 @@ pub fn init_fn_deriving_size_of() -> Result<Obj, IoError> {
     register(&[(&["SizeOf"], size_of())], &[], || unreachable!())
 }
 
-/// `src/Lean/Elab/Deriving/ToExpr.lean`'s `builtin_initialize`: its `initFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.initFn._@.Lean.Elab.Deriving.ToExpr.1932707508._hygCtx._hyg.2",
-    io,
-    boxed,
-    types(ret = "()")
-)]
-pub fn init_fn_deriving_to_expr() -> Result<Obj, IoError> {
-    register(
-        &[(&["Lean", "ToExpr"], to_expr())],
-        &[("Elab.Deriving.toExpr", false)],
-        || {
-            hygienic_private_name(
-                &["Lean", "Elab", "Deriving", "ToExpr"],
-                &["Lean", "Elab", "Deriving", "ToExpr", "initFn"],
-                1932707508,
-                2,
-            )
-        },
-    )
-}
+// `Lean.Elab.Deriving.ToExpr` moved to `Lean.Elab.Deriving.Meta.ToExpr` in v4.38.
 
 lean_obj::import! {
     pap fn beq() -> Closure = "l___private_Lean_Elab_Deriving_BEq_0__Lean_Elab_Deriving_BEq_mkBEqInstanceHandler___boxed" / 4;
     pap fn dec_eq() -> Closure = "l___private_Lean_Elab_Deriving_DecEq_0__Lean_Elab_Deriving_DecEq_mkDecEqInstanceHandler___boxed" / 4;
     pap fn to_json() -> Closure = "l_Lean_Elab_Deriving_FromToJson_mkToJsonInstanceHandler___boxed" / 4;
     pap fn from_json() -> Closure = "l_Lean_Elab_Deriving_FromToJson_mkFromJsonInstanceHandler___boxed" / 4;
-    pap fn hashable() -> Closure = "l_Lean_Elab_Deriving_Hashable_mkHashableHandler___boxed" / 4;
     pap fn inhabited() -> Closure = "l_Lean_Elab_Deriving_mkInhabitedInstanceHandler___boxed" / 4;
     pap fn lawful_beq() -> Closure = "l___private_Lean_Elab_Deriving_LawfulBEq_0__Lean_Elab_Deriving_LawfulBEq_mkLawfulBEqInstanceHandler___boxed" / 4;
     pap fn nonempty() -> Closure = "l_Lean_Elab_Deriving_mkNonemptyInstanceHandler___boxed" / 4;
@@ -292,5 +251,4 @@ lean_obj::import! {
     pap fn refl_beq() -> Closure = "l___private_Lean_Elab_Deriving_ReflBEq_0__Lean_Elab_Deriving_ReflBEq_mkReflBEqInstanceHandler___boxed" / 4;
     pap fn repr() -> Closure = "l_Lean_Elab_Deriving_Repr_mkReprInstanceHandler___boxed" / 4;
     pap fn size_of() -> Closure = "l_Lean_Elab_Deriving_SizeOf_mkSizeOfHandler___boxed" / 4;
-    pap fn to_expr() -> Closure = "l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_mkToExprInstanceHandler___boxed" / 4;
 }

@@ -503,7 +503,9 @@ pub fn is_tracing_enabled_for(
     world,
     boxed
 )]
-pub fn is_tracing_enabled_for_export(opts: Options, cls: Name) -> bool {
+pub fn is_tracing_enabled_for_export(opts: &Options, cls: &Name) -> bool {
+    let opts = opts.clone();
+    let cls = cls.clone();
     if !opts.has_trace() {
         return false;
     }

@@ -754,9 +754,15 @@ pub fn reservoir_service(api: LString, name: LOption<Obj>) -> Obj {
     service(name, "", "", "", true, true, api.as_str())
 }
 
-/// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint hasPackageScopes`.
+/// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint hasPackageScopes sessionToken?`.
 #[lean_obj::lean_export("Lake.CacheService.uploadService", boxed)]
-pub fn upload_service(key: LString, art: LString, rev: LString, has_package_scopes: bool) -> Obj {
+pub fn upload_service(
+    key: LString,
+    art: LString,
+    rev: LString,
+    has_package_scopes: bool,
+    _session_token_q: LOption<LString>,
+) -> Obj {
     service(
         LOption::none(),
         key.as_str(),
@@ -794,9 +800,9 @@ pub fn download_arts_service(art: LString, name: LOption<Obj>, has_package_scope
     service(name, "", art.as_str(), "", has_package_scopes, false, "")
 }
 
-/// `Lake.CacheService.withKey service key`.
+/// `Lake.CacheService.withKey service key sessionToken?`.
 #[lean_obj::lean_export("Lake.CacheService.withKey")]
-pub fn with_key(s: Obj, key: LString) -> Obj {
+pub fn with_key(s: Obj, key: LString, _session_token_q: LOption<LString>) -> Obj {
     with_fields(s, |f| f[1] = key.into_obj())
 }
 
@@ -1140,7 +1146,7 @@ fn check_schema(log: &mut ELog, input_name: &str, line: &str) -> Result<(), LogF
     match ver {
         Ok(ver) => {
             if date_key(&ver) < date_key(&cache_map_schema_version()) {
-                let ver = crate::util::date::to_string_port(ver);
+                let ver = crate::util::date::to_string_port(&ver);
                 log.push(
                     WARNING,
                     &format!(
@@ -1198,9 +1204,9 @@ fn parse_entry(line: &str) -> Result<(u64, Json), String> {
 /// `parseCacheEntry.go` (private): the cache with the line's mapping.
 #[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheMap.parseCacheEntry.go", boxed)]
 pub fn parse_cache_entry_go(
-    cache: CacheMap,
     line: LString,
     platform_independent: bool,
+    cache: CacheMap,
 ) -> Except<LString, CacheMap> {
     match parse_entry(line.as_str()) {
         Ok((h, out)) => Except::ok(cache_map_insert_core(h, out, cache, platform_independent)),
@@ -1298,7 +1304,7 @@ fn parse_lines(
 pub fn cache_map_parse_loop(
     input_name: LString,
     platform_independent: bool,
-    i: Nat,
+    i: &Nat,
     cache: CacheMap,
     contents: LString,
     pos: lean_types::init::data::string::defs::StringPos,
@@ -1314,7 +1320,7 @@ pub fn cache_map_parse_loop(
         &lg,
         input_name.as_str(),
         platform_independent,
-        i,
+        i.clone(),
         cache,
         contents.as_str(),
         pos,
@@ -1582,7 +1588,7 @@ pub fn cache_map_write_file(
         log.io(lean_types::externs::init::system::io::lock(&h, true))?;
         log.io(lean_types::externs::init::system::io::rewind(&h))?;
         log.io(lean_types::externs::init::system::io::truncate(&h))?;
-        let version = crate::util::date::to_json(cache_map_schema_version());
+        let version = crate::util::date::to_json(&cache_map_schema_version());
         let line = slean_lean::data::data::json::compress(version);
         log.io(slean_init::system::init::system::io::handle_put_str_ln(
             &h, line,
@@ -1812,6 +1818,8 @@ pub fn upload_s3(
     content_type: &LString,
     url: LString,
     key: LString,
+    _session_token_q: &LOption<LString>,
+    _overwrite: bool,
     logger: &Obj,
 ) -> Result<Obj, Obj> {
     let lg = Logger(logger);
@@ -1879,6 +1887,7 @@ pub fn upload_artifact(
     art: FilePath,
     service: Obj,
     scope: Obj,
+    _overwrite: bool,
     logger: &Obj,
 ) -> Result<Obj, Obj> {
     let lg = Logger(logger);
@@ -2355,11 +2364,11 @@ fn handle_failure_in(
 )]
 pub fn monitor_transfer_handle_failure(
     cfg: Obj,
-    h_out: &Obj,
+    h_out: FilePath,
     i: Nat,
     info: Obj,
     retryable: bool,
-    code: Except<LString, Nat>,
+    code: &Except<LString, Nat>,
     out: &Raw<LString, Json>,
     line: LString,
     s: Obj,
@@ -2372,7 +2381,7 @@ pub fn monitor_transfer_handle_failure(
     let r = handle_failure_in(
         &lg,
         &cfg,
-        h_out,
+        h_out.as_obj(),
         i,
         &info,
         retryable,
@@ -2477,7 +2486,7 @@ fn handle_transfer_in(
 )]
 pub fn monitor_transfer_handle_transfer(
     cfg: Obj,
-    h_out: &Obj,
+    h_out: FilePath,
     i: Nat,
     info: Obj,
     code: Nat,
@@ -2492,7 +2501,7 @@ pub fn monitor_transfer_handle_transfer(
     let r = handle_transfer_in(
         &lg,
         &cfg,
-        h_out,
+        h_out.as_obj(),
         i,
         &info,
         &code,
@@ -2997,6 +3006,7 @@ pub fn download_artifacts(
     service: Obj,
     scope: Obj,
     force: bool,
+    _max_transfers: Nat,
     logger: &Obj,
 ) -> Result<Obj, Obj> {
     let lg = Logger(logger);
@@ -3047,6 +3057,8 @@ pub fn upload_artifacts(
     paths: &lean_types::init::data::vector::basic::Vector<FilePath>,
     service: Obj,
     scope: Obj,
+    _overwrite: bool,
+    _max_transfers: Nat,
     logger: &Obj,
 ) -> Result<Obj, Obj> {
     let lg = Logger(logger);
@@ -3232,10 +3244,10 @@ pub fn internal_no_outputs_for_rev(service: Obj, remote_scope: &Obj, rev: &LStri
 pub fn internal_no_outputs(
     service: Obj,
     remote_scope: &Obj,
-    max_revs: Nat,
+    max_revs: &Nat,
     revs: &LArray<LString>,
 ) -> LString {
-    let revisions = if max_revs.is_zero() || Nat::from_u64(revs.len() as u64) < max_revs {
+    let revisions = if max_revs.is_zero() || Nat::from_u64(revs.len() as u64) < *max_revs {
         "for any revision".to_string()
     } else {
         format!("in {max_revs} revisions from HEAD")

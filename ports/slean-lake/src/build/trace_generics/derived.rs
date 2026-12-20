@@ -66,7 +66,7 @@ pub fn lake_inst_repr_build_trace_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> 
         let i1_2: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__6.get().clone();
         let i1_3: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__7.get().clone();
         let i1_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(i1_1));
-        let i1_5: lean_obj::Obj = call_l_nat_reprfast(i1_4.clone()); let i1_6: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
+        let i1_5: lean_obj::Obj = call_l_nat_reprfast(&i1_4); let i1_6: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
         [i1_5.clone()], 0).finish(); let i1_7: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_3.clone(), i1_6.clone()],
         0).finish(); let i1_8: u8 = 0u8; let mut i1_9: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_7.clone()],
         1).finish(); i1_9.make_mut().expect("a new constructor").set_u8(0, i1_8);
@@ -123,7 +123,7 @@ pub fn lake_inst_repr_hash_repr<A1: lean_types::BoxedScalar, A2: lean_obj::Value
         let i1_2: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__6.get().clone();
         let i1_3: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__7.get().clone();
         let i1_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(i1_1));
-        let i1_5: lean_obj::Obj = call_l_nat_reprfast(i1_4.clone()); let i1_6: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
+        let i1_5: lean_obj::Obj = call_l_nat_reprfast(&i1_4); let i1_6: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
         [i1_5.clone()], 0).finish(); let i1_7: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_3.clone(), i1_6.clone()],
         0).finish(); let i1_8: u8 = 0u8; let mut i1_9: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_7.clone()],
         1).finish(); i1_9.make_mut().expect("a new constructor").set_u8(0, i1_8);
@@ -200,7 +200,7 @@ lean_obj::import! {
         a0: &lean_obj::Obj) -> lean_obj::Obj = "l_IO_FS_instReprSystemTime_repr___redArg";
     fn call_l_lake_instreprbuildtrace_repr_redarg(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instReprBuildTrace_repr___redArg";
-    fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+    fn call_l_nat_reprfast(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
     fn call_l_string_quote(a0: lean_obj::Obj) -> lean_obj::Obj = "l_String_quote";
     pap fn pap_l_lake_instreprhash_repr_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instReprHash_repr___boxed" / 2;
 }

@@ -273,7 +273,7 @@ pub fn init_fn_monotone_ext() -> Result<lean_obj::Obj, lean_types::init::system:
 /// at `MetaM.run'`, the declaration's type a lemma `x ∼ y → y ∼ x` (its conclusion reduced),
 /// then `symmExt.add (decl, key) kind` with the relation's discrimination-tree path.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_0._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_1._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -349,7 +349,7 @@ pub fn symm_attr_add(
 
 /// Symm's `symm` attribute's `erase` (`_lam_1`; the attribute's name captured): the default.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_1._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_2._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -387,14 +387,14 @@ pub fn init_fn_symm_attr() -> Result<lean_obj::Obj, lean_types::init::system::io
 }
 
 lean_obj::import! {
-    pap fn symm_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__0_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2____boxed" / 8;
-    pap fn symm_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__1_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2____boxed" / 5;
+    pap fn symm_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__1_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2____boxed" / 8;
+    pap fn symm_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Symm_0__Lean_Meta_Symm_initFn___lam__2_00___x40_Lean_Meta_Tactic_Symm_3447505512____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// ElimInfo's `induction_eliminator` attribute's `add` (`_lam_0`; two hoisted constants first):
 /// `discard <| addCustomEliminator declName attrKind (induction := true) |>.run {} {}`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -416,7 +416,7 @@ pub fn induction_eliminator_attr_add(
 /// ElimInfo's `cases_eliminator` attribute's `add` (`_lam_0`; two hoisted constants first):
 /// `discard <| addCustomEliminator declName attrKind (induction := false) |>.run {} {}`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -438,7 +438,7 @@ pub fn cases_eliminator_attr_add(
 /// ElimInfo's attributes' shared `erase` (`_lam_1` of the first; the attribute's name
 /// captured): the default.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -509,9 +509,9 @@ pub fn init_fn_cases_eliminator_attr()
 }
 
 lean_obj::import! {
-    pap fn induction_eliminator_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed" / 8;
-    pap fn cases_eliminator_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2____boxed" / 8;
-    pap fn elim_info_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed" / 5;
+    pap fn induction_eliminator_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed" / 8;
+    pap fn cases_eliminator_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2____boxed" / 8;
+    pap fn elim_info_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// NormCast's `builtin_initialize normCastExt : NormCastExtension ← pure { up := ← mkSimpExt
@@ -570,7 +570,7 @@ fn norm_cast_unreachable<T>(line: usize, col: usize) -> CoreR<T> {
 /// unreachable! ``, the priority from the numeral (default 1000), then the label's string literal
 /// (`isStrLit?`) picks `addElim`, `addMove` or `addSquash`, and none `addInfer`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_1._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_2._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -650,7 +650,7 @@ pub fn norm_cast_attr_add(
 /// NormCast's `norm_cast` attribute's `erase` (`_lam_2`; the attribute's name captured): the
 /// default.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_2._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_3._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -702,6 +702,6 @@ pub fn init_fn_norm_cast_attr() -> Result<lean_obj::Obj, lean_types::init::syste
 }
 
 lean_obj::import! {
-    pap fn norm_cast_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__1_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed" / 11;
-    pap fn norm_cast_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__2_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed" / 5;
+    pap fn norm_cast_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__2_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed" / 11;
+    pap fn norm_cast_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn___lam__3_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed" / 5;
 }

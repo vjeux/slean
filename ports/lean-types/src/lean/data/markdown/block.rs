@@ -118,6 +118,7 @@ pub enum BulletKind {
 
 #[lean_obj::lean_struct("Lean.Markdown.Columns", trivial)]
 #[derive(LeanRepr, LeanInhabited, LeanDecidableEq)]
+#[lean(borrowed(Repr))]
 #[lean(default = <Columns as ColumnsApi>::mk(lean_obj::Nat::from_u64(0)))]
 pub struct Columns {
     count: lean_obj::Nat,

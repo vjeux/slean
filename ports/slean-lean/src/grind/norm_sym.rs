@@ -159,13 +159,22 @@ pub fn mk_norm_sym_methods(
     Methods::mk(pre, post)
 }
 
-/// `mkNormSymMethods`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkNormSymMethods")]
+/// `mkNormSymMethods`'s C entry signature (v4.38 runs in `CoreM`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.mkNormSymMethods",
+    boxed,
+    red_arg(x0, x1, x3 borrowed, void),
+    red_arg_boxed
+)]
 pub fn entry_mk_norm_sym_methods(
+    _m: &mut lean_types::monad::CoreM<'_>,
     config: lean_types::init::grind::config::Config,
     thms: NormSymTheorems,
-) -> lean_types::lean::meta::sym::simp::simp_m::Methods {
-    mk_norm_sym_methods(&config, thms)
+) -> Result<
+    lean_types::lean::meta::sym::simp::simp_m::Methods,
+    lean_types::lean::exception::Exception,
+> {
+    Ok(mk_norm_sym_methods(&config, thms))
 }
 
 /// `mkNormSymDSimpMethods config thms`: the `Sym.dsimp` methods approximating the legacy `grind`

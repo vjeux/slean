@@ -2511,8 +2511,8 @@ fn lake_cache_clean_cmd(c: &mut Cli) -> R<()> {
 // ----- `lake check` (export)
 
 lean_obj::import! {
-    /// `Lean.importModules imports opts trustLevel plugins leakEnv loadExts level arts`
-    fn import_modules_raw(imports: Obj, opts: Obj, trust: u32, plugins: Obj, leak_env: u8, load_exts: u8, level: u8, arts: Obj) -> Result<Obj, IoError> = "l_Lean_importModules";
+    /// `Lean.importModules imports opts trustLevel plugins leakEnv loadExts level arts loadCodegenIR`
+    fn import_modules_raw(imports: Obj, opts: Obj, trust: u32, plugins: Obj, leak_env: u8, load_exts: u8, level: u8, arts: Obj, load_codegen_ir: u8) -> Result<Obj, IoError> = "l_Lean_importModules";
     /// `Lean.initSearchPath leanSysroot sp`
     fn init_search_path(sysroot: Obj, sp: Obj) -> Result<Obj, IoError> = "l_Lean_initSearchPath";
 }
@@ -2585,6 +2585,7 @@ fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
         0,
         2,
         Obj::boxed(1),
+        0,
     ))?;
     // slean-leanexport's port by its Rust path (by its C symbol, the reference resolved only
     // where another call happened to link the crate)
@@ -2967,16 +2968,16 @@ fn lake_cache_add_cmd(c: &mut Cli) -> R<()> {
 // ----- `lake cache put`
 
 lean_obj::import! {
-    /// `Lake.CacheService.withKey service key`
-    fn cache_service_with_key(service: Obj, key: LString) -> Obj = "l_Lake_CacheService_withKey";
+    /// `Lake.CacheService.withKey service key sessionToken?`
+    fn cache_service_with_key(service: Obj, key: LString, session_token_q: Obj) -> Obj = "l_Lake_CacheService_withKey";
     /// `Lake.GitRepo.hasDiff repo` (BaseIO)
     fn git_repo_has_diff(repo: Obj) -> bool = "l_Lake_GitRepo_hasDiff";
     /// `Lake.GitRepo.getHeadRevision repo` (LogIO)
     fn git_repo_get_head_revision(repo: Obj, log: Obj) -> Obj = "l_Lake_GitRepo_getHeadRevision";
     /// `Lake.CacheMap.collectOutputDescrs map` (LogIO)
     fn cache_map_collect_output_descrs(map: Obj, log: Obj) -> Obj = "l_Lake_CacheMap_collectOutputDescrs";
-    /// `Lake.CacheService.uploadArtifacts service descrs paths scope` (LoggerIO)
-    fn cache_upload_artifacts(n: Nat, descrs: &Obj, paths: &Obj, service: Obj, scope: Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_uploadArtifacts";
+    /// `Lake.CacheService.uploadArtifacts n descrs paths service scope overwrite maxTransfers` (LoggerIO)
+    fn cache_upload_artifacts(n: Nat, descrs: &Obj, paths: &Obj, service: Obj, scope: Obj, overwrite: bool, max_transfers: Nat, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_uploadArtifacts";
     /// `Lake.CacheService.uploadRevisionOutputs service rev outputs scope platform toolchain` (LoggerIO)
     fn cache_upload_revision_outputs(rev: &Obj, outputs: Obj, service: Obj, scope: Obj, platform: &Obj, toolchain: &Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_uploadRevisionOutputs";
 }
@@ -3044,7 +3045,11 @@ fn compute_upload_service(
         let Some(key) = key else {
             return error(MISSING_LAKE_CACHE_KEY);
         };
-        return Ok(cache_service_with_key(svc, LString::cast_ref(key).clone()));
+        return Ok(cache_service_with_key(
+            svc,
+            LString::cast_ref(key).clone(),
+            Obj::boxed(0),
+        ));
     }
     match (key, art, rev) {
         (Some(key), Some(art), Some(rev)) => Ok(cache_upload_service(
@@ -3062,6 +3067,7 @@ fn compute_upload_service(
                     Some(key) => Ok(cache_service_with_key(
                         svc.clone(),
                         LString::cast_ref(key).clone(),
+                        Obj::boxed(0),
                     )),
                     None => error(MISSING_LAKE_CACHE_KEY),
                 }
@@ -3130,7 +3136,16 @@ fn put_core(
     }
     let n = Nat::from_u64(LArray::<Obj>::cast_ref(&descrs).len() as u64);
     let paths = LArray::from_vec(paths).into_obj();
-    cache_upload_artifacts(n, &descrs, &paths, service.clone(), scope.clone(), lg)?;
+    cache_upload_artifacts(
+        n,
+        &descrs,
+        &paths,
+        service.clone(),
+        scope.clone(),
+        false,
+        Nat::from_u64(100),
+        lg,
+    )?;
     // Mappings are uploaded after artifacts, so a download can assume the mappings' artifacts
     // exist.
     cache_upload_revision_outputs(
@@ -3418,15 +3433,15 @@ lean_obj::import! {
     fn ws_cache_toolchain(ws: &Obj) -> Obj = "l_Lake_Workspace_cacheToolchain";
     /// `Lake.CacheService.name?`
     fn cache_service_name_q(service: &Obj) -> Obj = "l_Lake_CacheService_name_x3f";
-    /// `Lake.CacheService.downloadArtifacts descrs cache service scope force` (LoggerIO)
-    fn cache_download_artifacts(descrs: &Obj, cache: Obj, service: Obj, scope: Obj, force: bool, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_downloadArtifacts";
+    /// `Lake.CacheService.downloadArtifacts descrs cache service scope force maxTransfers` (LoggerIO)
+    fn cache_download_artifacts(descrs: &Obj, cache: Obj, service: Obj, scope: Obj, force: bool, max_transfers: Nat, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_downloadArtifacts";
     /// `Lake.CacheService.downloadRevisionOutputs? rev cache service localScope remoteScope
     /// platform toolchain force` (LoggerIO)
     fn cache_download_revision_outputs_q(rev: LString, cache: Obj, service: Obj, local_scope: LString, remote_scope: Obj, platform: &Obj, toolchain: &Obj, force: bool, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_downloadRevisionOutputs_x3f";
     /// `Lake.GitRepo.resolveRevision rev repo` (LogIO)
     fn git_repo_resolve_revision(rev: LString, repo: Obj, log: Obj) -> Obj = "l_Lake_GitRepo_resolveRevision";
     /// `Lake.GitRepo.getHeadRevisions repo n` (LogIO)
-    fn git_repo_get_head_revisions(repo: Obj, n: Nat, log: Obj) -> Obj = "l_Lake_GitRepo_getHeadRevisions";
+    fn git_repo_get_head_revisions(repo: Obj, n: &Nat, log: Obj) -> Obj = "l_Lake_GitRepo_getHeadRevisions";
     /// `Lake.Package.prettyName`
     fn package_pretty_name(pkg: Obj) -> LString = "l_Lake_Package_prettyName";
     /// `Lake.Package.reservoirScope?`
@@ -3517,7 +3532,7 @@ fn fetch_outputs(
             }
         }
         let n = Nat::cast_ref(field(opts, lo::MAX_REVS)).clone();
-        let revs = log_to_logger(lg, git_repo_get_head_revisions(repo, n.clone(), empty()))?;
+        let revs = log_to_logger(lg, git_repo_get_head_revisions(repo, &n, empty()))?;
         let revs = LArray::<LString>::cast_ref(&revs).clone();
         let mut found = None;
         for rev in revs.iter() {
@@ -3532,7 +3547,7 @@ fn fetch_outputs(
                 let msg = crate::config::cache::internal_no_outputs(
                     service.clone(),
                     remote_scope,
-                    n,
+                    &n,
                     &revs,
                 );
                 return logger_error(lg, msg.as_str());
@@ -3558,6 +3573,7 @@ fn fetch_outputs(
             service.clone(),
             remote_scope.clone(),
             force,
+            Nat::from_u64(100),
             lg,
         )?;
     }
@@ -3691,7 +3707,15 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
                         ),
                     )?;
                     let descrs = log_to_logger(lg, cache_map_collect_output_descrs(map, LArray::<Obj>::new().into_obj()))?;
-                    cache_download_artifacts(&descrs, cache.clone(), service, remote_scope, force, lg)
+                    cache_download_artifacts(
+                        &descrs,
+                        cache.clone(),
+                        service,
+                        remote_scope,
+                        force,
+                        Nat::from_u64(100),
+                        lg,
+                    )
                 })
                 .map(drop);
         }
@@ -4002,8 +4026,8 @@ lean_obj::import! {
     fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
     /// `Lake.Check.runCheck` (IO UInt32)
     fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
-    /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint hasPackageScopes`
-    fn cache_upload_service_c(key: LString, art: LString, rev: LString, has_package_scopes: bool) -> Obj = "l_Lake_CacheService_uploadService";
+    /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint hasPackageScopes sessionToken?`
+    fn cache_upload_service_c(key: LString, art: LString, rev: LString, has_package_scopes: bool, session_token_q: Obj) -> Obj = "l_Lake_CacheService_uploadService";
     /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint service?
     /// hasPackageScopes`
     fn cache_download_service_c(art: LString, rev: LString, service: Obj, has_package_scopes: bool) -> Obj = "l_Lake_CacheService_downloadService";
@@ -4038,7 +4062,7 @@ fn check_run_check(
     check_run_check_c(from_export, paranoid, no_sandbox, json, lean, lake, ws_dir)
 }
 fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
-    cache_upload_service_c(key, art, rev, true)
+    cache_upload_service_c(key, art, rev, true, Obj::boxed(0))
 }
 fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj {
     cache_download_service_c(art, rev, service, true)

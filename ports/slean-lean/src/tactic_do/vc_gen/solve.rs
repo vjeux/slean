@@ -1857,11 +1857,12 @@ pub mod exports {
     )]
     pub fn wp_simp_state_args_q(
         v: &mut VCGenM<'_>,
+        _scope: Scope,
         goal: MVarId,
-        info: WPApp,
+        info: &WPApp,
     ) -> MetaResult<LOption<List<MVarId>>> {
         crate::tactic_do::util::init();
-        super::wp_simp_state_args_q(v, &goal, &info)
+        super::wp_simp_state_args_q(v, &goal, info)
             .map(|r| LOption::from_option(r.map(List::from_vec)))
     }
 
@@ -2376,6 +2377,7 @@ pub mod exports {
     )]
     pub fn simp_have_value(
         v: &mut VCGenM<'_>,
+        _scope: Scope,
         goal: MVarId,
         name: Name,
         r#type: Expr,
@@ -2392,7 +2394,12 @@ pub mod exports {
         "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.rhsLet?",
         boxed
     )]
-    pub fn rhs_let_q(v: &mut VCGenM<'_>, goal: MVarId, rhs: Expr) -> MetaResult<LOption<MVarId>> {
+    pub fn rhs_let_q(
+        v: &mut VCGenM<'_>,
+        _scope: Scope,
+        goal: MVarId,
+        rhs: Expr,
+    ) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
         Ok(LOption::from_option(super::rhs_let_q(v, &goal, &rhs)?))
     }
@@ -2465,6 +2472,7 @@ pub mod exports {
     )]
     pub fn forall_intro_q(
         v: &mut VCGenM<'_>,
+        _scope: Scope,
         old_goal: MVarId,
         target: &Expr,
     ) -> MetaResult<LOption<List<MVarId>>> {
@@ -2480,6 +2488,7 @@ pub mod exports {
     )]
     pub fn wp_match_q(
         v: &mut VCGenM<'_>,
+        _scope: &Scope,
         goal: MVarId,
         info: WPApp,
     ) -> MetaResult<LOption<List<MVarId>>> {

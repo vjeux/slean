@@ -1111,12 +1111,19 @@ pub fn find_const_val_with<R>(
 
 type NameNatMap = PersistentHashMap<Name, Nat>;
 
-/// `Kernel.Environment.find? env n` (`lean_environment_find`): up to v4.36 `constants.find?'`,
-/// the imported map first (imported declarations are never overwritten); v4.37's
-/// `constants.find?`, the current module's map first (a local name would walk a trie path).
-#[lean_obj::lean_export("Lean.Kernel.Environment.find?", symbol = "lean_environment_find")]
+/// `Kernel.Environment.find? env n` (`lean_environment_find`).
 pub fn kernel_find_q(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> {
     let c = env.constants().find(&n);
+    LOption::from_option(c.cloned())
+}
+
+#[lean_obj::lean_export(
+    "Lean.Kernel.Environment.find?",
+    symbol = "lean_environment_find",
+    boxed
+)]
+pub fn kernel_find_q_export(env: &KernelEnvironment, n: &Name) -> LOption<ConstantInfo> {
+    let c = env.constants().find(n);
     LOption::from_option(c.cloned())
 }
 /// `Kernel.Environment.markQuotInit env` (`lean_environment_mark_quot_init`).
@@ -1133,7 +1140,8 @@ pub fn kernel_mark_quot_init(env: KernelEnvironment) -> KernelEnvironment {
     symbol = "lean_environment_quot_init",
     boxed
 )]
-pub fn kernel_is_quot_init(env: KernelEnvironment) -> bool {
+pub fn kernel_is_quot_init(env: &KernelEnvironment) -> bool {
+    let env = env.clone();
     env.quot_init()
 }
 /// `Kernel.Environment.add env cinfo` (`lean_environment_add`).
@@ -1152,7 +1160,8 @@ pub fn kernel_add(env: KernelEnvironment, cinfo: ConstantInfo) -> KernelEnvironm
     symbol = "lean_kernel_diag_is_enabled",
     boxed
 )]
-pub fn diag_is_enabled(d: Diagnostics) -> bool {
+pub fn diag_is_enabled(d: &Diagnostics) -> bool {
+    let d = d.clone();
     d.enabled()
 }
 /// `Kernel.Environment.enableDiag env flag`.
@@ -1195,9 +1204,11 @@ pub fn record_unfold(d: Diagnostics, n: Name) -> Diagnostics {
 /// `Kernel.Environment.getDiagnostics env` (`lean_kernel_get_diag`).
 #[lean_obj::lean_export(
     "Lean.Kernel.Environment.getDiagnostics",
-    symbol = "lean_kernel_get_diag"
+    symbol = "lean_kernel_get_diag",
+    boxed
 )]
-pub fn get_diagnostics(env: KernelEnvironment) -> Diagnostics {
+pub fn get_diagnostics(env: &KernelEnvironment) -> Diagnostics {
+    let env = env.clone();
     env.diagnostics().clone()
 }
 /// `Kernel.Environment.setDiagnostics env diag` (`lean_kernel_set_diag`).
@@ -1559,11 +1570,16 @@ fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
     })
 }
 /// `Environment.toKernelEnv env` (`lean_elab_environment_to_kernel_env`): `checked.get`.
+pub fn to_kernel_env(env: LeanEnvironment) -> KernelEnvironment {
+    env.checked().get().clone()
+}
+
 #[lean_obj::lean_export(
     "Lean.Environment.toKernelEnv",
-    symbol = "lean_elab_environment_to_kernel_env"
+    symbol = "lean_elab_environment_to_kernel_env",
+    boxed
 )]
-pub fn to_kernel_env(env: LeanEnvironment) -> KernelEnvironment {
+pub fn to_kernel_env_export(env: &LeanEnvironment) -> KernelEnvironment {
     env.checked().get().clone()
 }
 /// `Environment.setExporting env isExporting`: ignored outside the module system.
@@ -1680,8 +1696,12 @@ pub fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
     env.with_async_ctx_q(LOption::from_option(None))
 }
 /// `Environment.constants env`: the kernel's (blocks on `checked`).
-#[lean_obj::lean_export("Lean.Environment.constants")]
 pub fn constants(env: LeanEnvironment) -> ConstMap {
+    env.checked().get().constants().clone()
+}
+
+#[lean_obj::lean_export("Lean.Environment.constants", boxed)]
+pub fn constants_export(env: &LeanEnvironment) -> ConstMap {
     env.checked().get().constants().clone()
 }
 
@@ -3398,8 +3418,9 @@ pub fn promise_checked(
 #[lean_obj::lean_export("Lean.Environment.PromiseCheckedResult.commitChecked", world, boxed)]
 pub fn promise_checked_result_commit_checked(
     res: &lean_types::lean::environment::PromiseCheckedResult,
-    env: LeanEnvironment,
+    env: &LeanEnvironment,
 ) -> Obj {
+    let env = env.clone();
     use lean_types::lean::environment::PromiseCheckedResultApi;
     if env.async_ctx_q().get().is_none() {
         // `assert! env.asyncCtx?.isSome`: Lean's panic, then nothing resolved
@@ -6650,7 +6671,7 @@ pub mod lean_consts {
     use lean_obj::cst::{boxed, obj};
     lean_obj::import! {
         pap fn p_l_nat_deceq_boxed_0() -> lean_obj::closure::Closure = "l_Nat_decEq___boxed" / 2;
-        pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
+        pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast___boxed" / 1;
         pap fn p_l_uint64_ofnat_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_ofNat___boxed" / 1;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.getMaxHeight._boxed_const_1", module = "Lean.Environment")] pub c_l_lean_getmaxheight_boxed_const_1 "Lean.getMaxHeight._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
@@ -6659,7 +6680,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToStringModuleIdx", module = "Lean.Environment")] pub c_l_lean_insttostringmoduleidx "Lean.instToStringModuleIdx" = { obj(p_l_nat_reprfast_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_instimpl_lean_environment_1385329916_hygctx_hyg_23 "_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.AsyncConsts")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_insttypenameasyncconsts "_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.AsyncConsts")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.59", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_instimpl_lean_environment_2952203382_hygctx_hyg_53 "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.59" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstKey")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.39", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_instimpl_lean_environment_2952203382_hygctx_hyg_53 "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.39" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstKey")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_insttypenamerealizeconstkey "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstKey")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.35", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_instimpl_lean_environment_2375967707_hygctx_hyg_33 "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.35" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstResult")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_insttypenamerealizeconstresult "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstResult")) } }

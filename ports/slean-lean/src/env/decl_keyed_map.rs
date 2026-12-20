@@ -139,7 +139,8 @@ type Imported = ImportedDeclKeyedMap<Obj, Obj>;
 /// constant `n`, declaring it with a name that is not reserved. Constants with reserved names, such
 /// as equational theorems, may be realized by several modules.
 #[lean_obj::lean_export("Lean.ImportedDeclKeyedMap.isOwned", boxed)]
-pub fn is_owned(env: LeanEnvironment, n: Name) -> bool {
+pub fn is_owned(env: LeanEnvironment, n: &Name) -> bool {
+    let n = n.clone();
     // the private view, which `ImportedDeclKeyedMap.ofModules` looks names up in
     let private = crate::env::environment::set_exporting(env.clone(), false);
     crate::env::environment::module_idx_for(&private, &n).is_none()

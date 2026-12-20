@@ -137,7 +137,7 @@ pub fn lake_inst_repr_std_ver_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean
         let i1_5: lean_obj::Obj = K_L_LAKE_INSTREPRSEMVERCORE_REPR___REDARG___CLOSED__5.get().clone();
         let i1_6: lean_obj::Obj = K_L_LAKE_INSTREPRSEMVERCORE_REPR___REDARG___CLOSED__6.get().clone();
         let i1_7: lean_obj::Obj = K_L_LAKE_INSTREPRSEMVERCORE_REPR___REDARG___CLOSED__7.get().clone();
-        let i1_8: lean_obj::Obj = call_l_nat_reprfast(i1_2.clone()); let i1_9: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
+        let i1_8: lean_obj::Obj = call_l_nat_reprfast(&i1_2); let i1_9: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
         [i1_8.clone()], 0).finish(); let i1_10: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_7.clone(), i1_9.clone()],
         0).finish(); let i1_11: u8 = 0u8; let mut i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_10.clone()],
         1).finish(); i1_12.make_mut().expect("a new constructor").set_u8(0, i1_11);
@@ -149,7 +149,7 @@ pub fn lake_inst_repr_std_ver_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean
         let i1_18: lean_obj::Obj = K_L_LAKE_INSTREPRSEMVERCORE_REPR___REDARG___CLOSED__11.get().clone();
         let i1_19: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_17.clone(), i1_18.clone()], 0).finish();
         let i1_20: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_19.clone(), i1_5.clone()], 0).finish();
-        let i1_21: lean_obj::Obj = call_l_nat_reprfast(i1_3.clone()); let i1_22: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        let i1_21: lean_obj::Obj = call_l_nat_reprfast(&i1_3); let i1_22: lean_obj::Obj = lean_obj::Obj::new_ctor(
         3, [i1_21.clone()], 0).finish(); let i1_23: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_7.clone(),
         i1_22.clone()], 0).finish(); let mut i1_24: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_23.clone()],
         1).finish(); i1_24.make_mut().expect("a new constructor").set_u8(0, i1_11);
@@ -159,7 +159,7 @@ pub fn lake_inst_repr_std_ver_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean
         let i1_28: lean_obj::Obj = K_L_LAKE_INSTREPRSEMVERCORE_REPR___REDARG___CLOSED__13.get().clone();
         let i1_29: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_27.clone(), i1_28.clone()], 0).finish();
         let i1_30: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_29.clone(), i1_5.clone()], 0).finish();
-        let i1_31: lean_obj::Obj = call_l_nat_reprfast(i1_4.clone()); let i1_32: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        let i1_31: lean_obj::Obj = call_l_nat_reprfast(&i1_4); let i1_32: lean_obj::Obj = lean_obj::Obj::new_ctor(
         3, [i1_31.clone()], 0).finish(); let i1_33: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_7.clone(),
         i1_32.clone()], 0).finish(); let mut i1_34: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_33.clone()],
         1).finish(); i1_34.make_mut().expect("a new constructor").set_u8(0, i1_11);
@@ -250,7 +250,7 @@ pub fn lake_inst_repr_toolchain_ver_repr<A1: lean_obj::Value, A2: lean_obj::Valu
         let i1_5: lean_obj::Obj = K_L_LAKE_INSTREPRDATE_REPR___REDARG___CLOSED__5.get().clone();
         let i1_6: lean_obj::Obj = K_L_LAKE_INSTREPRDATE_REPR___REDARG___CLOSED__6.get().clone();
         let i1_7: lean_obj::Obj = K_L_LAKE_INSTREPRDATE_REPR___REDARG___CLOSED__7.get().clone();
-        let i1_8: lean_obj::Obj = call_l_nat_reprfast(i1_2.clone()); let i1_9: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
+        let i1_8: lean_obj::Obj = call_l_nat_reprfast(&i1_2); let i1_9: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
         [i1_8.clone()], 0).finish(); let i1_10: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_7.clone(), i1_9.clone()],
         0).finish(); let i1_11: u8 = 0u8; let mut i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_10.clone()],
         1).finish(); i1_12.make_mut().expect("a new constructor").set_u8(0, i1_11);
@@ -263,7 +263,7 @@ pub fn lake_inst_repr_toolchain_ver_repr<A1: lean_obj::Value, A2: lean_obj::Valu
         let i1_19: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_17.clone(), i1_18.clone()], 0).finish();
         let i1_20: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_19.clone(), i1_5.clone()], 0).finish();
         let i1_21: lean_obj::Obj = K_L_LAKE_INSTREPRDATE_REPR___REDARG___CLOSED__12.get().clone();
-        let i1_22: lean_obj::Obj = call_l_nat_reprfast(i1_3.clone()); let i1_23: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        let i1_22: lean_obj::Obj = call_l_nat_reprfast(&i1_3); let i1_23: lean_obj::Obj = lean_obj::Obj::new_ctor(
         3, [i1_22.clone()], 0).finish(); let i1_24: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_21.clone(),
         i1_23.clone()], 0).finish(); let mut i1_25: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_24.clone()],
         1).finish(); i1_25.make_mut().expect("a new constructor").set_u8(0, i1_11);
@@ -274,7 +274,7 @@ pub fn lake_inst_repr_toolchain_ver_repr<A1: lean_obj::Value, A2: lean_obj::Valu
         let i1_30: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_28.clone(), i1_29.clone()], 0).finish();
         let i1_31: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_30.clone(), i1_5.clone()], 0).finish();
         let i1_32: lean_obj::Obj = K_L_LAKE_INSTREPRDATE_REPR___REDARG___CLOSED__15.get().clone();
-        let i1_33: lean_obj::Obj = call_l_nat_reprfast(i1_4.clone()); let i1_34: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        let i1_33: lean_obj::Obj = call_l_nat_reprfast(&i1_4); let i1_34: lean_obj::Obj = lean_obj::Obj::new_ctor(
         3, [i1_33.clone()], 0).finish(); let i1_35: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_32.clone(),
         i1_34.clone()], 0).finish(); let mut i1_36: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_35.clone()],
         1).finish(); i1_36.make_mut().expect("a new constructor").set_u8(0, i1_11);
@@ -294,7 +294,7 @@ pub fn lake_inst_repr_toolchain_ver_repr<A1: lean_obj::Value, A2: lean_obj::Valu
         i1_3 } 1 => { let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
         let jp_1 = |mut i1_5: lean_obj::Obj,
         i1_6: u8| { let i1_7: lean_obj::Obj = K_L_OPTION_REPR___AT___00LAKE_INSTREPRTOOLCHAINVER_REPR_SPEC__0___CLOSED__3.get().clone();
-        let i1_8: lean_obj::Obj = call_l_nat_reprfast(i1_4.clone());
+        let i1_8: lean_obj::Obj = call_l_nat_reprfast(&i1_4);
         let jp_2 = |i1_9: lean_obj::Obj| { let i1_10: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_7.clone(),
         i1_9.clone()], 0).finish(); let i1_11: lean_obj::Obj = call_l_repr_addappparen(i1_10.clone(), &i1_2); i1_11 };
         match i1_6 as usize { 0 => { i1_5.make_mut().expect("a constructor").set_tag(3, 1, 0); i1_5.make_mut().expect(
@@ -318,7 +318,7 @@ pub fn lake_inst_repr_toolchain_ver_repr<A1: lean_obj::Value, A2: lean_obj::Valu
         "a constructor the case lists") } } 2 => { let x_40: lean_obj::Obj = x_1.ctor().expect("a constructor").field(
         1).clone(); let jp_5 = |x_41: lean_obj::Obj,
         x_42: u8| { let jp_6 = |x_43: lean_obj::Obj| { let x_44: lean_obj::Obj = K_L_LAKE_INSTREPRTOOLCHAINVER_REPR___CLOSED__10.get().clone();
-        let x_45: lean_obj::Obj = call_l_nat_reprfast(x_40.clone()); let x_46: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
+        let x_45: lean_obj::Obj = call_l_nat_reprfast(&x_40); let x_46: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
         [x_45.clone()], 0).finish(); let jp_7 = |x_47: lean_obj::Obj| { let x_48: lean_obj::Obj = lean_obj::Obj::new_ctor(
         4, [x_43.clone(), x_47.clone()], 0).finish(); let x_49: u8 = 0u8;
         let mut x_50: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_48.clone()], 1).finish(); x_50.make_mut().expect(
@@ -373,7 +373,7 @@ lean_obj::import! {
         a1: lean_obj::Obj) -> u8 = "l_Lake_instDecidableEqToolchainVer_decEq";
     fn call_l_lake_instreprstdver_repr_redarg(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instReprStdVer_repr___redArg";
-    fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+    fn call_l_nat_reprfast(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
     fn call_l_repr_addappparen(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Repr_addAppParen";
     fn call_l_string_quote(a0: lean_obj::Obj) -> lean_obj::Obj = "l_String_quote";
     pap fn pap_l_instdecidableeqnat_boxed_0() -> lean_obj::closure::Closure = "l_instDecidableEqNat___boxed" / 2;

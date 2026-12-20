@@ -769,10 +769,11 @@ mod nested_exception_paps {
 #[lean_obj::lean_export("Lean.Elab.nestedExceptionToMessageData._redArg._lam_0", boxed)]
 pub fn nested_exception_with_position(
     ex_pos: &lean_obj::Obj,
-    ex: lean_obj::Obj,
+    ex: &lean_obj::Obj,
     to_pure: lean_obj::Obj,
     file_map: lean_obj::Obj,
 ) -> lean_obj::Obj {
+    let ex = ex.clone();
     use lean_types::lean::data::position::PositionApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let p = crate::data::data::position::to_position(

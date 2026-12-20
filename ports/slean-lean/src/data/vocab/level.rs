@@ -456,7 +456,7 @@ pub fn normalize(l: &Level) -> Level {
     }
 }
 /// `Level.isEquiv u v`.
-#[lean_obj::lean_export("Lean.Level.isEquiv", boxed)]
+#[lean_obj::lean_export("Lean.Level.isEquiv", symbol = "lean_level_is_equiv", boxed)]
 pub fn is_equiv(u: &Level, v: &Level) -> bool {
     u == v || normalize(u) == normalize(v)
 }
@@ -614,9 +614,12 @@ pub fn instantiate_params(u: Level, ps: List<Name>, vs: List<Level>) -> Level {
 /// C++, all arguments owned).
 #[lean_obj::lean_export(
     "_private.Lean.Level.0.Lean.Level.instantiateParamsEx",
-    symbol = "lean_level_instantiate_params"
+    symbol = "lean_level_instantiate_params",
+    boxed
 )]
-pub fn instantiate_params_ex(u: Level, ps: List<Name>, vs: List<Level>) -> Level {
+pub fn instantiate_params_ex(u: Level, ps: &List<Name>, vs: &List<Level>) -> Level {
+    let ps = ps.clone();
+    let vs = vs.clone();
     instantiate_params(u, ps, vs)
 }
 fn geq_go(u: &Level, v: &Level) -> bool {
@@ -640,7 +643,7 @@ fn geq_go(u: &Level, v: &Level) -> bool {
     }
 }
 /// `Level.geq u v`: `u ≥ v` for every instantiation (on normal forms; incomplete).
-#[lean_obj::lean_export("Lean.Level.geq", boxed)]
+#[lean_obj::lean_export("Lean.Level.geq", symbol = "lean_level_geq", boxed)]
 pub fn geq(u: &Level, v: &Level) -> bool {
     geq_go(&normalize(u), &normalize(v))
 }

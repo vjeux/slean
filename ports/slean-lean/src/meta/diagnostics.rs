@@ -521,9 +521,10 @@ pub mod exports {
         msgs: LArray<MessageData>,
         cls: Name,
         header: LString,
-        s: DiagSummary,
+        s: &DiagSummary,
         result_summary: bool,
     ) -> LArray<MessageData> {
+        let s = s.clone();
         LArray::from_vec(super::append_section(
             msgs.iter().cloned().collect(),
             &cls,

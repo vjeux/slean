@@ -26,7 +26,7 @@ lean_obj::import! {
         val: Obj,
         non_dep: u8,
     ) -> Obj = "lean_local_ctx_mk_let_decl";
-    fn lean_local_ctx_find(lctx: Obj, name: Obj) -> Obj = "lean_local_ctx_find";
+    fn lean_local_ctx_find(lctx: &Obj, name: &Obj) -> Obj = "lean_local_ctx_find";
 }
 
 /// `local_decl`: `LocalDecl.cdecl` or `LocalDecl.ldecl`.
@@ -193,7 +193,7 @@ impl LocalCtx {
     /// `find_local_decl(n)`.
     pub(crate) fn find_local_decl(&self, n: &Name) -> Option<LocalDecl> {
         // `to_optional`: copy the payload, release the `some` cell.
-        let o = lean_local_ctx_find(self.0.clone(), n.obj().clone());
+        let o = lean_local_ctx_find(&self.0, n.obj());
         lean_types::Option::<LDecl>::cast_ref(&o)
             .get()
             .map(|d| LocalDecl(d.clone()))

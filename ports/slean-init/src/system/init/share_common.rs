@@ -7,40 +7,40 @@ use lean_types::init::core::NonScalar;
 use lean_types::init::share_common::StateFactoryBuilder;
 
 lean_obj::import! {
-    /// The closures `StateFactory.mkImpl` builds, over its ported lambdas and the sharing
+    /// The closures `StateFactory.mk` builds, over its ported lambdas and the sharing
     /// primitives' boxed entries (no Rust closures: an import image may hold a state factory).
-    pap fn ptr_eq_pap() -> Closure = "l_ShareCommon_Object_ptrEq___boxed" / 2;
-    pap fn ptr_hash_pap() -> Closure = "l_ShareCommon_StateFactory_mkImpl___lam__0___boxed" / 1;
-    pap fn object_eq_pap() -> Closure = "l_ShareCommon_Object_eq___boxed" / 2;
-    pap fn object_hash_pap() -> Closure = "l_ShareCommon_Object_hash___boxed" / 1;
-    pap fn mk_state_pap() -> Closure = "l_ShareCommon_StateFactory_mkImpl___lam__2" / 4;
+    pap fn ptr_eq_pap() -> Closure = "l___private_Init_ShareCommon_0__ShareCommon_Internal_Object_ptrEq___boxed" / 2;
+    pap fn ptr_hash_pap() -> Closure = "l_ShareCommon_StateFactory_mk___lam__0___boxed" / 1;
+    pap fn object_eq_pap() -> Closure = "l___private_Init_ShareCommon_0__ShareCommon_Internal_Object_eq___boxed" / 2;
+    pap fn object_hash_pap() -> Closure = "l___private_Init_ShareCommon_0__ShareCommon_Internal_Object_hash___boxed" / 1;
+    pap fn mk_state_pap() -> Closure = "l_ShareCommon_StateFactory_mk___lam__2" / 4;
 }
 
-/// `ShareCommon.mkStateImpl σ` (unsafe): `σ.get.mkState ()`, the fresh map and set of the factory
-/// (a `StateFactoryImpl`, whose first object field is `mkState`).
-#[lean_obj::lean_export("ShareCommon.mkStateImpl")]
+/// `ShareCommon.Internal.mkStateImpl σ` (unsafe): `σ.get.mkState ()`, the fresh map and set of the
+/// factory (a `StateFactoryImpl`, whose first object field is `mkState`).
+#[lean_obj::lean_export("_private.Init.ShareCommon.0.ShareCommon.Internal.mkStateImpl")]
 pub fn mk_state_impl(factory: Obj) -> Obj {
     let mk_state = factory.ctor().expect("a StateFactoryImpl").field(0).clone();
     Closure::from_obj(mk_state).apply1(Obj::boxed(0))
 }
 
-/// `ShareCommon.Object.ptrEq a b` (unsafe): `ptrAddrUnsafe a == ptrAddrUnsafe b`.
-#[lean_obj::lean_export("ShareCommon.Object.ptrEq", boxed)]
+/// `ShareCommon.Internal.Object.ptrEq a b` (unsafe): `ptrAddrUnsafe a == ptrAddrUnsafe b`.
+#[lean_obj::lean_export("_private.Init.ShareCommon.0.ShareCommon.Internal.Object.ptrEq", boxed)]
 pub fn object_ptr_eq(a: &NonScalar, b: &NonScalar) -> bool {
     a.as_obj().addr() == b.as_obj().addr()
 }
 
-/// `ShareCommon.Object.ptrHash a` (unsafe), `StateFactory.mkImpl`'s `_lam_0`:
+/// `ShareCommon.Internal.Object.ptrHash a` (unsafe), `StateFactory.mk`'s `_lam_0`:
 /// `ptrAddrUnsafe a |>.toUInt64`.
-#[lean_obj::lean_export("ShareCommon.StateFactory.mkImpl._lam_0", boxed)]
+#[lean_obj::lean_export("ShareCommon.StateFactory.mk._lam_0", boxed)]
 pub fn mk_impl_lam_0(a: &Obj) -> u64 {
     a.addr() as u64
 }
 
-/// `fun _ => (mkMap 1024, mkSet 1024)`, `StateFactory.mkImpl`'s `_lam_2` (the factory's
+/// `fun _ => (mkMap 1024, mkSet 1024)`, `StateFactory.mk`'s `_lam_2` (the factory's
 /// `mkState`): a pointer-keyed map (`Object.ptrEq`, the given `Object.ptrHash`) and a structural
 /// set (`Object.eq`, `Object.hash`), each of capacity 1024.
-#[lean_obj::lean_export("ShareCommon.StateFactory.mkImpl._lam_2")]
+#[lean_obj::lean_export("ShareCommon.StateFactory.mk._lam_2")]
 pub fn mk_impl_lam_2(mk_map: Obj, ptr_hash: Obj, mk_set: Obj, _unit: Obj) -> Obj {
     let erased = Obj::boxed(0);
     let capacity = Nat::small(1024).into_obj();
@@ -60,10 +60,10 @@ pub fn mk_impl_lam_2(mk_map: Obj, ptr_hash: Obj, mk_set: Obj, _unit: Obj) -> Obj
     Obj::new_ctor(0, [map, set], 0).finish()
 }
 
-/// `ShareCommon.StateFactory.mkImpl b` (unsafe): the factory over the builder's map and set types
+/// `ShareCommon.StateFactory.mk b` (unsafe): the factory over the builder's map and set types
 /// (a `StateFactoryImpl`: `mkState`, then the map's `find?` and `insert`, keyed by pointer, and the
 /// set's, by structure, each applied to its instances).
-#[lean_obj::lean_export("ShareCommon.StateFactory.mkImpl")]
+#[lean_obj::lean_export("ShareCommon.StateFactory.mk")]
 pub fn state_factory_mk_impl(b: StateFactoryBuilder) -> Obj {
     let b = b.into_obj();
     let field = |i: usize| b.ctor().expect("a StateFactoryBuilder").field(i).clone();
@@ -101,5 +101,5 @@ pub fn with_share_common(self_: Obj, a: Obj) -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("ShareCommon.StateFactoryPointed", module = "Init.ShareCommon")] pub c_l_sharecommon_statefactorypointed "ShareCommon.StateFactoryPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("ShareCommon.Internal.StateFactoryPointed", module = "Init.ShareCommon")] pub c_l_sharecommon_statefactorypointed "ShareCommon.Internal.StateFactoryPointed" = { boxed(0) } }
 }

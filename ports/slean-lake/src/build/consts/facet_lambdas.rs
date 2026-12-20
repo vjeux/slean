@@ -1302,7 +1302,7 @@ pub fn module_import_info_fetch_lam_2(
             crate::build::job_m::Store::cast_ref(store),
         );
         crate::build::module_imports::fetch_import_info(
-            file, &key, name, header, allow, fetch, pkg, stack, store, ctx, log,
+            file, &key, name, header, allow, false, false, fetch, pkg, stack, store, ctx, log,
         )
     })
 }

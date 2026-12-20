@@ -2907,7 +2907,7 @@ pub fn eval_inside_quot(decl_name: Name, p: Parser) -> Parser {
 
 lean_obj::import! {
     pap fn parser_attr_add(cat_name: Name) -> lean_obj::closure::Closure =
-        "l_Lean_Parser_mkParserAttributeImpl___lam__0___boxed" / 7;
+        "l_Lean_Parser_mkParserAttributeImpl___lam__1___boxed" / 7;
     pap fn parser_attr_erase(attr_name: Name) -> lean_obj::closure::Closure =
         "l_Lean_Parser_registerBuiltinParserAttribute___lam__0___boxed" / 5;
 }
@@ -2966,7 +2966,7 @@ pub fn top_level_command_parser_fn(c: ParserContext, s: ParserState) -> ParserSt
 
 lean_obj::import! {
     pap fn builtin_parser_attr_add(attr_name: Name, cat_name: Name) -> lean_obj::closure::Closure =
-        "l_Lean_Parser_registerBuiltinParserAttribute___lam__1___boxed" / 8;
+        "l_Lean_Parser_registerBuiltinParserAttribute___lam__2___boxed" / 8;
 }
 
 /// `s` when `n` is `Lean.Parser.Category.s`.
@@ -3201,7 +3201,7 @@ pub mod attr_lams {
     /// `registerBuiltinParserAttribute._lam_1`: `fun declName stx kind => liftM $
     /// BuiltinParserAttribute.add attrName catName declName stx kind`.
     #[lean_obj::lean_export(
-        "Lean.Parser.registerBuiltinParserAttribute._lam_1",
+        "Lean.Parser.registerBuiltinParserAttribute._lam_2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -3227,7 +3227,7 @@ pub mod attr_lams {
     /// `mkParserAttributeImpl._lam_0`: `fun declName stx attrKind => ParserAttribute.add attrName
     /// catName declName stx attrKind` (its `attrName` unused).
     #[lean_obj::lean_export(
-        "Lean.Parser.mkParserAttributeImpl._lam_0",
+        "Lean.Parser.mkParserAttributeImpl._lam_1",
         via = "Lean.Core.CoreM",
         boxed
     )]

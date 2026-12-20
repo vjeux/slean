@@ -493,10 +493,10 @@ pub fn get_array_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Exp
 
 lean_obj::import! {
     /// `Float.ofNat` (`@[export lean_float_of_nat]`).
-    fn float_of_nat(n: Nat) -> f64 = "lean_float_of_nat";
+    fn float_of_nat(n: &Nat) -> f64 = "lean_float_of_nat";
     fn float_of_scientific(m: Nat, s: u8, e: Nat) -> f64 = "l_Float_ofScientific";
     /// `Float32.ofNat` (`@[export lean_float32_of_nat]`).
-    fn float32_of_nat(n: Nat) -> f32 = "lean_float32_of_nat";
+    fn float32_of_nat(n: &Nat) -> f32 = "lean_float32_of_nat";
     fn float32_of_scientific(m: Nat, s: u8, e: Nat) -> f32 = "l_Float32_ofScientific";
 }
 
@@ -702,7 +702,7 @@ pub fn get_float_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<f64>>
             e,
             N_FLOAT.get(),
             |mant, s, exp| float_of_scientific(mant, s as u8, exp),
-            float_of_nat,
+            |n| float_of_nat(&n),
         )
     };
     if let Some(v) = lit(m, e)? {
@@ -722,7 +722,7 @@ pub fn get_float32_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<f32
             e,
             N_FLOAT32.get(),
             |mant, s, exp| float32_of_scientific(mant, s as u8, exp),
-            float32_of_nat,
+            |n| float32_of_nat(&n),
         )
     };
     if let Some(v) = lit(m, e)? {
@@ -1078,7 +1078,7 @@ pub mod exports {
             &e,
             N_FLOAT.get(),
             |mant, s, exp| super::float_of_scientific(mant, s as u8, exp),
-            super::float_of_nat,
+            |n| super::float_of_nat(&n),
         )?;
         Ok(lean_types::Option::from_option(
             r.map(lean_types::Boxed::new),
@@ -1094,7 +1094,7 @@ pub mod exports {
             &e,
             N_FLOAT32.get(),
             |mant, s, exp| super::float32_of_scientific(mant, s as u8, exp),
-            super::float32_of_nat,
+            |n| super::float32_of_nat(&n),
         )?;
         Ok(lean_types::Option::from_option(
             r.map(lean_types::Boxed::new),

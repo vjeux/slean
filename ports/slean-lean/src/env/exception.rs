@@ -17,7 +17,6 @@ pub fn has_synthetic_sorry(ex: Exception) -> bool {
 }
 
 /// `Exception.toMessageData ex`: an internal exception as `internal exception #i`.
-#[lean_obj::lean_export("Lean.Exception.toMessageData")]
 pub fn to_message_data(ex: Exception) -> lean_types::lean::message::MessageData {
     use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
     match ex.view() {
@@ -30,6 +29,11 @@ pub fn to_message_data(ex: Exception) -> lean_types::lean::message::MessageData 
         ),
         _ => unreachable!(),
     }
+}
+
+#[lean_obj::lean_export("Lean.Exception.toMessageData", boxed)]
+pub fn to_message_data_export(ex: &Exception) -> lean_types::lean::message::MessageData {
+    to_message_data(ex.clone())
 }
 /// `Exception.getRef ex`: no position for an internal exception.
 #[lean_obj::lean_export("Lean.Exception.getRef", boxed)]

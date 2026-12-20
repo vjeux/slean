@@ -32,8 +32,8 @@ fn async_mode(ext: &ScopedExt) -> lean_types::lean::environment::AsyncMode {
 
 lean_obj::import! {
     pap fn mk_label_attr_lam_0_pap(ext: Obj) -> Closure = "l_Lean_mkLabelAttr___lam__0___boxed" / 7;
-    pap fn mk_label_attr_lam_1_pap(s: Obj, decl: Obj) -> Closure = "l_Lean_mkLabelAttr___lam__1___boxed" / 3;
-    pap fn mk_label_attr_lam_2_pap(ext: Obj, inst: Obj) -> Closure = "l_Lean_mkLabelAttr___lam__2___boxed" / 6;
+    pap fn mk_label_attr_lam_1_pap(s: Obj, decl: Obj) -> Closure = "l_Lean_mkLabelAttr___lam__2___boxed" / 3;
+    pap fn mk_label_attr_lam_2_pap(ext: Obj, inst: Obj) -> Closure = "l_Lean_mkLabelAttr___lam__3___boxed" / 6;
 }
 
 /// `Inhabited (Array Name)` (its default, `#[]`): what `getState` takes.
@@ -103,8 +103,8 @@ pub fn mk_label_attr_lam_0(
     Ok(Obj::boxed(0))
 }
 
-/// `mkLabelAttr`'s state update in `erase` (`_lam_1`): `fun _ => s.erase declName`.
-#[lean_obj::lean_export("Lean.mkLabelAttr._lam_1", boxed)]
+/// `mkLabelAttr`'s state update in `erase` (`_lam_2`): `fun _ => s.erase declName`.
+#[lean_obj::lean_export("Lean.mkLabelAttr._lam_2", boxed)]
 pub fn mk_label_attr_lam_1(s: Obj, decl_name: &Obj, _old: &Obj) -> Obj {
     let s = LArray::<Name>::from_obj(s);
     let decl_name = Name::cast_ref(decl_name);
@@ -122,9 +122,9 @@ pub fn mk_label_attr_lam_1(s: Obj, decl_name: &Obj, _old: &Obj) -> Obj {
     .into_obj()
 }
 
-/// `mkLabelAttr`'s `erase` (`_lam_2`): `let s := ext.getState (← getEnv); modifyEnv fun env =>
+/// `mkLabelAttr`'s `erase` (`_lam_3`): `let s := ext.getState (← getEnv); modifyEnv fun env =>
 /// ext.modifyState env fun _ => s.erase declName`.
-#[lean_obj::lean_export("Lean.mkLabelAttr._lam_2", via = "Lean.Core.CoreM", boxed)]
+#[lean_obj::lean_export("Lean.mkLabelAttr._lam_3", via = "Lean.Core.CoreM", boxed)]
 pub fn mk_label_attr_lam_2(
     m: &mut CoreM<'_>,
     ext: Obj,

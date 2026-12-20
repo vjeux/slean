@@ -2814,10 +2814,8 @@ impl M {
         let entry_bb = llvm::append_basic_block_in_context(c, init_fn, &LString::new("entry"));
         llvm::position_builder_at_end(Obj::boxed(0), builder, entry_bb);
         let ginit_ty = crate::compiler_ir::compiler::ir::llvm_bindings::i1_type(c);
-        let mangled = crate::compiler_ir::compiler::name_mangling::name_mangle(
-            mod_name.clone(),
-            LString::new("l_"),
-        );
+        let mangled =
+            crate::compiler_ir::compiler::name_mangling::name_mangle(&mod_name, LString::new("l_"));
         let ginit_slot = get_or_add_global(
             c,
             m,
@@ -2858,7 +2856,7 @@ impl M {
                     &env, &idx,
                 );
             let mm = crate::compiler_ir::compiler::name_mangling::name_mangle(
-                module.clone(),
+                &module,
                 LString::new("l_"),
             );
             let res = self.call_mod_init_fn(
@@ -3448,10 +3446,10 @@ pub fn emit_llvm(env: LeanEnvironment, mod_name: Name, filepath: LString) -> Res
 
 /// `emitLhsSlot_ x` (Lean.Compiler.IR.EmitLLVM), exported for compiled callers: the variable's
 /// type and slot from the state's `var2val`, else `throw s!"unable to find variable {x}"`.
-#[lean_obj::lean_export("Lean.IR.EmitLLVM.emitLhsSlot_", io, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.IR.EmitLLVM.emitLhsSlot_", io, boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn emit_lhs_slot_export(
     _llvmctx: usize,
-    x: VarId,
+    x: &VarId,
     st: &lean_types::init::system::st::Ref<Obj, lean_types::lean::compiler::ir::emit_llvm::State>,
     _ctx: &lean_types::lean::compiler::ir::emit_llvm::Context,
 ) -> Result<
@@ -3461,6 +3459,7 @@ pub fn emit_lhs_slot_export(
     >,
     IoError,
 > {
+    let x = x.clone();
     use lean_types::init::prelude::{Except, ExceptApi as _};
     use lean_types::lean::compiler::ir::basic::VarIdApi as _;
     use lean_types::lean::compiler::ir::emit_llvm::StateApi as _;

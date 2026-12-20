@@ -78,6 +78,7 @@ lean_obj::lean_ports! {
     module "Lake.Config.InputFileConfig";
     module "Lake.Config.Opaque";
     module "Lake.Config.WorkspaceConfig";
+    module "Lake.CLI.Sandbox";
     module "Lake.DSL.Attributes";
     module "Lake.Util.Family";
     module "Lake.Util.OpaqueType";

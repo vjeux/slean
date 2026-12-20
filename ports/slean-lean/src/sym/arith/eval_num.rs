@@ -321,7 +321,8 @@ pub fn is_offset_q(s: &mut SymM<'_>, e: &Expr) -> Res<Option<(Expr, Nat)>> {
 
 /// `checkExp k` (`OptionT SymM Unit`).
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.checkExp", boxed)]
-pub fn entry_check_exp(s: &mut SymM<'_>, k: Nat) -> Res<LOption<lean_obj::Obj>> {
+pub fn entry_check_exp(s: &mut SymM<'_>, k: &Nat) -> Res<LOption<lean_obj::Obj>> {
+    let k = k.clone();
     Ok(LOption::from_option(
         check_exp(s, &k)?.map(|_| lean_obj::Obj::boxed(0)),
     ))

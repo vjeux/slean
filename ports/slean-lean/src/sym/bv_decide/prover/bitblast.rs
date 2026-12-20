@@ -158,7 +158,8 @@ pub fn to_reflection_proof(
                 m,
                 BV_DECIDE.get().clone(),
                 term.clone(),
-                &r,
+                r,
+                false,
             )?;
             match res.view() {
                 NativeEqTrueResultView::NotTrue => {
@@ -268,7 +269,7 @@ lean_obj::import! {
     /// `Std.Sat.AIG.toGraphviz` (Std's compiled generic, `_redArg`: the `ToString` instance of
     /// the atoms, then the entrypoint).
     fn to_graphviz_generic(inst: lean_obj::Obj, entry: lean_obj::Obj) -> LString =
-        "l_Std_Sat_AIG_toGraphviz___redArg"(inst, entry);
+        "l_Std_Internal_Sat_AIG_toGraphviz___redArg"(inst, entry);
 }
 
 /// `AIG.toGraphviz entry` at `BVBit`, as `lratBitblaster` calls it.

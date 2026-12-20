@@ -207,7 +207,9 @@ lean_obj::lean_module_init! {
             exported l_Lake_Module_transImportsFacetConfig,
             exported l_Lake_Module_precompileImportsFacetConfig,
             exported l_Lake_Module_importInfoFacetConfig,
+            exported l_Lake_Module_elabImportInfoFacetConfig,
             exported l_Lake_Module_exportInfoFacetConfig,
+            exported l_Lake_Module_irSigExportInfoFacetConfig,
             exported l_Lake_Module_metaExportInfoFacetConfig,
             exported l_Lake_Module_importArtsFacetConfig,
             exported l_Lake_Module_importAllArtsFacetConfig,
@@ -319,7 +321,6 @@ lean_obj::lean_module_init! {
             "Lake.Util.String",
             "Init.Data.String.Extra",
         ];
-        meta ["Init.Data.Nat.Fold"];
         steps [
             exported l_Lake_Hash_nil,
             exported l_Lake_Hash_instNilTrace,
@@ -396,9 +397,20 @@ lean_obj::lean_module_init! {
             "Init.Meta",
             "Init.Data.ToString.Name",
             "Lake.Version",
+            "Lake.Config.Defaults",
         ];
-        runtime ["Init.Data.ToString.Basic", "Init.Data.ToString.Name", "Lake.Version"];
-        steps [exported l_Lake_usage];
+        runtime [
+            "Init.Data.ToString.Basic",
+            "Init.Data.ToString.Name",
+            "Lake.Version",
+            "Lake.Config.Defaults",
+        ];
+        steps [
+            exported l_Lake_usage,
+            exported l___private_Lake_CLI_Help_0__Lake_helpCacheGet,
+            exported l___private_Lake_CLI_Help_0__Lake_helpCachePut,
+            exported l___private_Lake_CLI_Help_0__Lake_helpCachePutStaged,
+        ];
     }
     "Lake.CLI.Init" {
         imports ["Lake.Config.Env", "Lake.Config.Lang", "Lake.Load.Workspace"];
@@ -434,6 +446,7 @@ lean_obj::lean_module_init! {
             "Lake.CLI.Serve",
             "Lake.CLI.BuiltinLint",
             "Lake.CLI.Samply",
+            "Lake.CLI.Sandbox",
         ];
         steps [
             exported l___private_Lake_CLI_Main_0__Lake_CliStateM_runLogIO___redArg___boxed__const__1,
@@ -450,6 +463,9 @@ lean_obj::lean_module_init! {
             "Init.Data.String.Extra",
             "Init.System.Uri",
         ];
+    }
+    "Lake.CLI.Sandbox" {
+        imports ["Lake.CLI.Check", "Lake.Config.Env", "Lake.Load.Resolve"];
     }
     "Lake.CLI.Serve" {
         imports [
@@ -528,6 +544,7 @@ lean_obj::lean_module_init! {
             "Lake.Util.Git",
             "Lake.Util.Version",
             "Lake.Config.Artifact",
+            "Lake.Config.Defaults",
             "Lake.Config.InstallPath",
             "Lake.Build.Actions",
             "Lake.Util.Reservoir",
@@ -571,6 +588,8 @@ lean_obj::lean_module_init! {
             exported l_Lake_defaultTomlConfigFile,
             exported l_Lake_defaultBuildDir,
             exported l_Lake_defaultLeanLibDir,
+            exported l_Lake_defaultMaxRevs,
+            exported l_Lake_defaultMaxTransfers,
         ];
     }
     "Lake.Config.Dependency" {
@@ -1092,7 +1111,7 @@ lean_obj::lean_module_init! {
             "Lake.Load.Lean.Eval",
             "Lake.Load.Package",
         ];
-        steps [exported l___private_Lake_Load_Resolve_0__Lake_restartCode];
+        steps [exported l_Lake_restartCode];
     }
     "Lake.Load.Toml" {
         imports [

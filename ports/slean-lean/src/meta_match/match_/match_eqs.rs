@@ -2110,8 +2110,9 @@ pub mod exports {
         m: &mut MetaM<'_>,
         alt: Expr,
         heqs: LArray<Expr>,
-        num_discr_eqs: Nat,
+        num_discr_eqs: &Nat,
     ) -> R<Expr> {
+        let num_discr_eqs = num_discr_eqs.clone();
         super::mk_app_discr_eqs(m, &alt, &vec_of_array(&heqs), small(&num_discr_eqs))
     }
 
@@ -2126,7 +2127,10 @@ pub mod exports {
         super::prove_cond_eq_thm(m, &match_decl_name, &ty, &heq_pos, small(&heq_num))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.getEquationsForImpl.go", owned_slots = [0], boxed)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.getEquationsForImpl.go",
+        boxed
+    )]
     pub fn get_equations_for_impl_go(
         m: &mut MetaM<'_>,
         match_decl_name: Name,
@@ -2227,10 +2231,6 @@ pub mod exports {
         super::prove_cond_eq_thm_unfold_and_prove(m, &match_decl_name, &mvar_id)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.hasStrLitCode",
-        boxed
-    )]
     pub fn has_str_lit_code(e: &Expr) -> bool {
         super::has_str_lit_code(e)
     }
@@ -2251,7 +2251,11 @@ pub mod exports {
         nat(super::MIN_STR_LITS)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Match.genMatchCongrEqnImpl", symbol = "lean_get_congr_match_equation_for", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Match.genMatchCongrEqnImpl",
+        symbol = "lean_get_congr_match_equation_for",
+        boxed
+    )]
     pub fn gen_match_congr_eqn_impl(
         m: &mut MetaM<'_>,
         match_decl_name: Name,
@@ -2260,12 +2264,20 @@ pub mod exports {
         super::gen_match_congr_eqn_impl(m, &match_decl_name, small(&alt_idx))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Match.getEquationsForImpl", symbol = "lean_get_match_equations_for", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Match.getEquationsForImpl",
+        symbol = "lean_get_match_equations_for",
+        boxed
+    )]
     pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: Name) -> R<MatchEqns> {
         super::get_equations_for_impl(m, &match_decl_name)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Match.genMatchCongrEqnsImpl", symbol = "lean_get_congr_match_equations_for", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Match.genMatchCongrEqnsImpl",
+        symbol = "lean_get_congr_match_equations_for",
+        boxed
+    )]
     pub fn gen_match_congr_eqns_impl(m: &mut MetaM<'_>, match_decl_name: Name) -> R<LArray<Name>> {
         Ok(LArray::from_vec(super::gen_match_congr_eqns_impl(
             m,
@@ -2300,11 +2312,12 @@ pub mod private_entries {
         m: &mut MetaM<'_>,
         alt: Expr,
         heqs: LArray<Expr>,
-        num_discr_eqs: lean_obj::Nat,
+        num_discr_eqs: &lean_obj::Nat,
         e: Expr,
         ty: Expr,
         i: &lean_obj::Nat,
     ) -> R<Expr> {
+        let num_discr_eqs = num_discr_eqs.clone();
         super::mk_app_discr_eqs_go(
             m,
             &alt,

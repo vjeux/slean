@@ -122,11 +122,6 @@ fn job_of_task(task: Obj) -> Obj {
 
 /// `Module.fetchExportInfo self`: its `metaExportInfo` facet.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export(
-    "_private.Lake.Build.Module.0.Lake.Module.fetchExportInfo",
-    world,
-    boxed
-)]
 pub fn module_fetch_export_info(
     m: Obj,
     fetch: Obj,
@@ -901,6 +896,8 @@ pub fn fetch_import_info(
     mod_name: Name,
     header: &lean_types::lean::setup::ModuleHeader,
     allow_non_modules: bool,
+    _elab_only: bool,
+    _with_ir_sig: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -1362,7 +1359,7 @@ pub fn module_compute_meta_export_info(
 
 lean_obj::import! {
     /// `Lean.LeanOptionValue.asCliFlagValue v`.
-    fn as_cli_flag_value_m(v: Obj) -> LString = "l_Lean_LeanOptionValue_asCliFlagValue";
+    fn as_cli_flag_value_m(v: &Obj) -> LString = "l_Lean_LeanOptionValue_asCliFlagValue";
     /// `Lean.LeanOptions.append self new`.
     fn lean_options_append_m(a: Obj, b: Obj) -> Obj = "l_Lean_LeanOptions_append";
 }
@@ -1429,11 +1426,7 @@ fn trace_options(opts: &Obj, caption: &str) -> Obj {
             Name::cast_ref(n).clone(),
             true,
         );
-        let opt = format!(
-            "-D{}={}",
-            n.as_str(),
-            as_cli_flag_value_m(v.clone()).as_str()
-        );
+        let opt = format!("-D{}={}", n.as_str(), as_cli_flag_value_m(v).as_str());
         tmix(t, of_hash(of_hashable(string_hash(&opt)), &opt))
     })
 }
@@ -2145,6 +2138,8 @@ pub fn fetch_trans_import_arts(
     direct_imports: &LArray<Obj>,
     direct_arts: Obj,
     level: OLeanLevel,
+    _elab_only: bool,
+    _with_ir_sig: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2248,6 +2243,7 @@ fn module_setup_in(
 pub fn mk_module_setup(
     m: Obj,
     presetup: Obj,
+    _elab_only: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -5185,6 +5181,8 @@ pub fn setup_edited_module(
             Name::cast_ref(field(&m, 1)).clone(),
             &header,
             md::module_allow_non_modules(&m),
+            false,
+            false,
             fetch.clone(),
             pkg,
             stack,
@@ -5360,6 +5358,8 @@ pub fn setup_external_module(
             anon.clone(),
             &header,
             true,
+            false,
+            false,
             fetch.clone(),
             pkg,
             stack,

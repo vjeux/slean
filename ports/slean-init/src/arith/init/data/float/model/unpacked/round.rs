@@ -81,9 +81,6 @@ impl ExtendedMantissa {
 
 /// `Nat.repeatTR.loop` specialized to `ExtendedMantissa.shiftRightOne` in `shiftToExponent`
 /// (`em >>> n`).
-#[lean_obj::lean_export(
-    "_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Float.Model.UnpackedFloat.shiftToExponent.spec_0"
-)]
 pub fn repeat_tr_loop_at_shift_to_exponent(n: Obj, em: Obj) -> Obj {
     ExtendedMantissa::of_obj(&em)
         .shift_right(&Nat::from_obj(n))

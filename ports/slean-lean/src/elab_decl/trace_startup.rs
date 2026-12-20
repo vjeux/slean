@@ -88,10 +88,10 @@ pub fn init_fn_trace_structure_771155504() -> Result<Obj, IoError> {
 /// ```
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.ComputedFields.computedFieldAttr",
-    lean_src = "Lean/Elab/ComputedFields.lean:41",
+    lean_src = "Lean/Elab/ComputedFields.lean:43",
     doc,
-    range = "41:0-66:102",
-    selection = "63:19-63:36"
+    range = "43:0-68:102",
+    selection = "65:19-65:36"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2",

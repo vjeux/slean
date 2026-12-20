@@ -5833,7 +5833,7 @@ pub fn elab_to_syntax(
         LArray::from_vec(vec![
             Syntax::atom(none.clone(), LString::new("elabToSyntax% ")),
             slean_init::core_data::init::meta::defs::syntax_mk_nat_lit(
-                lean_obj::Nat::from_u64(elabs.len() as u64),
+                &lean_obj::Nat::from_u64(elabs.len() as u64),
                 none,
             )
             .raw()

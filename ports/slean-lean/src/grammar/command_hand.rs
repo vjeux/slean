@@ -28,8 +28,9 @@ pub fn end_local_scope_syntax(depth: &Nat) -> Syntax {
 }
 
 /// Port entry of `endLocalScopeSyntax`.
-#[lean_obj::lean_export("Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax")]
-pub fn end_local_scope_syntax_entry(depth: Nat) -> lean_types::init::prelude::TSyntax {
+#[lean_obj::lean_export("Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax", boxed)]
+pub fn end_local_scope_syntax_entry(depth: &Nat) -> lean_types::init::prelude::TSyntax {
+    let depth = depth.clone();
     lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(end_local_scope_syntax(
         &depth,
     )))

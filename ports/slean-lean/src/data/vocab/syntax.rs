@@ -1435,11 +1435,12 @@ fn syntax_unreachable<T: Value>(decl: &str, line: usize, col: usize, default: T)
 }
 /// `Syntax.identComponents? stx nFields?`: the components of an identifier with original source
 /// info, and the `.` atoms between them.
-#[lean_obj::lean_export("Lean.Syntax.identComponents?", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.identComponents?")]
 pub fn ident_components_q(
     stx: Syntax,
-    n_fields: &LOption<Nat>,
+    n_fields: LOption<Nat>,
 ) -> LOption<Prod<List<Syntax>, List<Syntax>>> {
+    let n_fields = &n_fields;
     let stx = &stx;
     if !matches!(stx.view(), SyntaxView::Ident { .. }) {
         // `| _ => unreachable!` (Syntax.lean): `none`
@@ -1450,9 +1451,13 @@ pub fn ident_components_q(
         ident_components_u(stx, k).map(|(c, s)| Prod::new(List::from_vec(c), List::from_vec(s))),
     )
 }
+#[lean_obj::lean_export("Lean.Syntax.identComponents")]
+pub fn ident_components_export(stx: Syntax, n_fields: LOption<Nat>) -> List<Syntax> {
+    ident_components(stx, &n_fields)
+}
+
 /// `Syntax.identComponents stx nFields?`: the components as identifiers (sharing the original
 /// span when they cannot be split from the source).
-#[lean_obj::lean_export("Lean.Syntax.identComponents", boxed)]
 pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
     let stx = &stx;
     let SyntaxView::Ident {

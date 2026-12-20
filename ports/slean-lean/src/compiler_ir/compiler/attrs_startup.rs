@@ -71,10 +71,10 @@ lean_obj::import! {
     pap fn tag_attr_validate_pap() -> Closure = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__0_00___x40_Lean_Compiler_Specialize_250634751____hygCtx___hyg_2____boxed" / 4;
     /// `specializeAttr`'s `afterSet` (`initFn._lam_0`).
     pap fn specialize_after_set_pap() -> Closure = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__0_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed" / 5;
-    /// `specializeAttr`'s `getParam` (`initFn._lam_1`, over `{}`).
-    pap fn specialize_get_param_pap(empty: Obj) -> Closure = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed" / 6;
-    /// `specializeAttr`'s `filterExport` (`initFn._lam_2`, over `false`).
-    pap fn specialize_filter_export_pap(b: Obj) -> Closure = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed" / 4;
+    /// `specializeAttr`'s `getParam` (`initFn._lam_2`, over `{}`).
+    pap fn specialize_get_param_pap(empty: Obj) -> Closure = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed" / 6;
+    /// `specializeAttr`'s `filterExport` (`initFn._lam_1`).
+    pap fn specialize_filter_export_pap() -> Closure = "l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed" / 3;
     /// `inlineAttrs`' validation (`initFn._lam_1`, over `_lam_0`, `getEnv`).
     pap fn inline_attrs_validate_pap(get_env: Obj) -> Closure = "l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_InlineAttrs_1525986753____hygCtx___hyg_2____boxed" / 6;
     /// `getEnv` in `CoreM` (`initFn._lam_0`).
@@ -192,7 +192,7 @@ pub fn init_fn_specialize_attr()
         specialize_get_param_pap(Obj::boxed(1)).into_obj(),
         specialize_after_set_pap().into_obj(),
         false,
-        specialize_filter_export_pap(Obj::boxed(0)).into_obj(),
+        specialize_filter_export_pap().into_obj(),
     );
     crate::env::attributes::register_parametric_attribute(crate::compiler_ir::shared(r#impl))
 }
@@ -207,24 +207,23 @@ pub fn specialize_after_set(_m: &mut CoreM<'_>, _decl: &Obj, _args: &Obj) -> Res
     Ok(Obj::boxed(0))
 }
 
-/// `specializeAttr`'s `filterExport b env declName _` (`initFn._lam_2`): `env.contains declName`
-/// (`skipRealize := b`).
+/// `specializeAttr`'s `filterExport env declName _` (`initFn._lam_1`): `env.contains declName`.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2",
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2",
     boxed
 )]
-pub fn specialize_filter_export(b: u8, env: Obj, decl_name: Obj, _args: &Obj) -> u8 {
+pub fn specialize_filter_export(env: Obj, decl_name: Obj, _args: &Obj) -> u8 {
     u8::from(crate::env::environment::contains(
         lean_types::lean::environment::LeanEnvironment::from_obj(env),
         Name::from_obj(decl_name),
-        b != 0,
+        false,
     ))
 }
 
-/// `specializeAttr`'s `getParam declName stx` (`initFn._lam_1`): `elabSpecArgs declName
+/// `specializeAttr`'s `getParam declName stx` (`initFn._lam_2`): `elabSpecArgs declName
 /// stx[1].getArgs |>.run'`, over `{}`'s `MetaM` context and state.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2",
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

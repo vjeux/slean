@@ -105,7 +105,11 @@ fn continue_with(d: &mut DSimpM<'_>, e2: Expr) -> Res<DResult> {
 /// `dsimpImpl e₁` (`@[export lean_sym_dsimp]`): `pre`, then (unless it is final) the
 /// structural step and `post`, each non-final step simplified again; cached by `e₁`'s
 /// address, within the step budget.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpImpl", symbol = "lean_sym_dsimp", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8], boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpImpl",
+    symbol = "lean_sym_dsimp",
+    boxed
+)]
 pub fn dsimp_impl(d: &mut DSimpM<'_>, e1: Expr) -> Res<DResult> {
     with_inc_rec_depth(d, |d| {
         let num_steps = d.inner().with_state(|st| st.num_steps().clone());

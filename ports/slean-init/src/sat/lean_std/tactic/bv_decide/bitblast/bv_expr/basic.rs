@@ -439,9 +439,9 @@ pub fn to_string_bv_bin_pred(op: BVBinPred) -> lean_obj::LString {
 }
 
 /// `BVUnOp.toString`.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVUnOp.toString")]
-pub fn to_string_bv_un_op(op: BVUnOp) -> lean_obj::LString {
-    lean_obj::LString::new(&un_op_to_string(&op))
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVUnOp.toString", boxed)]
+pub fn to_string_bv_un_op(op: &BVUnOp) -> lean_obj::LString {
+    lean_obj::LString::new(&un_op_to_string(op))
 }
 
 /// `BVPred.toString`.
@@ -519,9 +519,9 @@ pub fn bv_pred_mk_ult(w: Nat, lhs: BVExpr, rhs: BVExpr) -> BVPred {
 }
 
 /// `instToStringBVBit`'s `toString` (`instToStringBVBit._lam_0`): `x{var}[{idx}]`.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.instToStringBVBit._lam_0")]
-pub fn inst_to_string_bv_bit_lam_0(b: lean_obj::Obj) -> lean_obj::Obj {
-    lean_obj::LString::new(&bv_bit_to_string(BVBit::cast_ref(&b))).into_obj()
+#[lean_obj::lean_export("Std.Tactic.BVDecide.instToStringBVBit._lam_0", boxed)]
+pub fn inst_to_string_bv_bit_lam_0(b: &lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::LString::new(&bv_bit_to_string(BVBit::cast_ref(b))).into_obj()
 }
 
 /// `BVLogicalExpr`'s derived `Inhabited` (`.const false`), whose functions lean-types leaves out:

@@ -173,9 +173,9 @@ pub fn init_fn_spec_invariant_validate(
 
 mod imports {
     lean_obj::import! {
-        pub pap fn spec_attr_add(leaf: lean_obj::Obj, throw: lean_obj::Obj, elab: lean_obj::Obj, tactic: lean_obj::Obj, r#do: lean_obj::Obj, lean: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1___boxed" / 12;
-        pub pap fn spec_attr_throw() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__0___boxed" / 6;
-        pub pap fn spec_attr_erase(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2___boxed" / 5;
+        pub pap fn spec_attr_add(leaf: lean_obj::Obj, throw: lean_obj::Obj, elab: lean_obj::Obj, tactic: lean_obj::Obj, r#do: lean_obj::Obj, lean: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2___boxed" / 12;
+        pub pap fn spec_attr_throw() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1___boxed" / 6;
+        pub pap fn spec_attr_erase(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__3___boxed" / 5;
         /// `specInvariantAttr`'s `validate`: a pap of its `_lam_0`, which ports.txt provides.
         pub pap fn spec_invariant_validate() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn___lam__0_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2____boxed" / 4;
     }
@@ -189,7 +189,7 @@ mod imports {
 /// priority, then VCGen's simp specs), the last failure traced and reported.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_1",
+    "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -342,7 +342,7 @@ pub fn spec_attr_add(
 
 /// `mkSpecAttr`'s `erase` (`_lam_2`; the attribute's name captured): the default.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_2",
+    "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_3",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -389,7 +389,7 @@ pub fn init_fn_spec_attr() -> Result<Obj, IoError> {
 /// the generated `mkSpecAttr` constant references): `throwError "Invalid 'spec': target was
 /// neither a Hoare triple specification nor a 'simp' lemma"`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_0",
+    "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_1",
     via = "Lean.Meta.MetaM",
     boxed
 )]

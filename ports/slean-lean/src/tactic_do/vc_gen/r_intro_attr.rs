@@ -120,27 +120,11 @@ pub fn get_rintros(m: &mut MetaM<'_>) -> MetaResult<DiscrTree<RIntroEntry>> {
         ));
     let mut d =
         crate::env::typed::scoped_ext_get_state(&inst, &ext, env.clone(), &async_mode, false);
-    let entries_ref: lean_obj::monad::LeanRef<HashMap<Name, RIntroEntry>> =
-        lean_obj::monad::LeanRef::new(
-            crate::lean_globals::lean::elab::tactic::vc_gen::r_intro_attr::BUILTIN_RINTRO_ENTRIES
-                .get()
-                .clone(),
-        )
-        .expect("builtinRIntroEntries: an IO.Ref");
     for decl_name in builtin_rintros() {
         if !crate::env::environment::contains(env.clone(), decl_name.clone(), false) {
             continue;
         }
-        let cached = entries_ref.get().get(&decl_name).cloned();
-        let e = match cached {
-            Some(e) => e,
-            None => {
-                let e = mk_rintro_entry(m, &decl_name, Nat::small(PRIO_DEFAULT))?;
-                let (k, e2) = (decl_name.clone(), e.clone());
-                entries_ref.modify(|c| c.insert(k, e2));
-                e
-            }
-        };
+        let e = mk_rintro_entry(m, &decl_name, Nat::small(PRIO_DEFAULT))?;
         d = insert_entry(d, e);
     }
     Ok(d)
@@ -222,13 +206,7 @@ pub fn rintro_ext_lam_4(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }
 
-/// `builtin_initialize builtinRIntroEntries : IO.Ref (Std.HashMap Name RIntroEntry) ← IO.mkRef {}`:
-/// its `initFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.VCGen.RIntroAttr.0.Lean.Elab.Tactic.VCGen.initFn._@.Lean.Elab.Tactic.VCGen.RIntroAttr.985965299._hygCtx._hyg.2",
-    io,
-    boxed
-)]
+/// `builtin_initialize builtinRIntroEntries` (removed in v4.38).
 pub fn init_fn_builtin_rintro_entries() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use slean_rt::containers::hash_map::HashMapExt as _;
     let empty = lean_types::lean_std::data::hash_map::basic::HashMap::<Name, RIntroEntry>::empty();
@@ -268,7 +246,7 @@ pub fn init_fn_rintro_attr() -> Result<Obj, lean_types::init::system::io_error::
 /// `vcgen_rintro`'s `add := fun declName stx kind => do let prio ← getAttrParamOptPrio stx[1];
 /// let e ← (mkRIntroEntry declName prio).run'; rintroExt.add e kind` (`initFn._lam_0`).
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.VCGen.RIntroAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_0._@.Lean.Elab.Tactic.VCGen.RIntroAttr.421303122._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.VCGen.RIntroAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_1._@.Lean.Elab.Tactic.VCGen.RIntroAttr.421303122._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -307,7 +285,7 @@ pub fn rintro_attr_lam_0(
 
 /// `vcgen_rintro`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.VCGen.RIntroAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_1._@.Lean.Elab.Tactic.VCGen.RIntroAttr.421303122._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.VCGen.RIntroAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_2._@.Lean.Elab.Tactic.VCGen.RIntroAttr.421303122._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -323,8 +301,8 @@ lean_obj::import! {
     pap fn rintro_ext_finalize_import() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_RIntroAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_RIntroAttr_3122143537____hygCtx___hyg_2____boxed" / 1;
     pap fn rintro_ext_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_RIntroAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_RIntroAttr_3122143537____hygCtx___hyg_2_" / 2;
     pap fn rintro_ext_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_RIntroAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__2_00___x40_Lean_Elab_Tactic_VCGen_RIntroAttr_3122143537____hygCtx___hyg_2____boxed" / 2;
-    pap fn rintro_attr_add(c1: Obj, c2: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_RIntroAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_RIntroAttr_421303122____hygCtx___hyg_2____boxed" / 8;
-    pap fn rintro_attr_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_RIntroAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_RIntroAttr_421303122____hygCtx___hyg_2____boxed" / 5;
+    pap fn rintro_attr_add(c1: Obj, c2: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_RIntroAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_RIntroAttr_421303122____hygCtx___hyg_2____boxed" / 8;
+    pap fn rintro_attr_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_RIntroAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__2_00___x40_Lean_Elab_Tactic_VCGen_RIntroAttr_421303122____hygCtx___hyg_2____boxed" / 5;
 }
 
 // ## The declarations' compiled entries
@@ -371,11 +349,7 @@ pub fn inst_inhabited_rintro_entry() -> RIntroEntry {
     inst_inhabited_rintro_entry_default()
 }
 
-/// `builtinRIntros`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.builtinRIntros",
-    module = "Lean.Elab.Tactic.VCGen.RIntroAttr"
-)]
+/// `builtinRIntros` (internal helper; removed from IR in v4.38).
 pub fn builtin_rintros_entry() -> LArray<Name> {
     LArray::from_vec(builtin_rintros())
 }
@@ -391,7 +365,7 @@ pub fn mk_rintro_entry_entry(
 }
 
 /// `getRIntros`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.getRIntros", boxed)]
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.getRIntros", boxed, red_arg(x3 borrowed, void), red_arg_boxed)]
 pub fn get_rintros_entry(m: &mut MetaM<'_>) -> MetaResult<DiscrTree<RIntroEntry>> {
     get_rintros(m)
 }

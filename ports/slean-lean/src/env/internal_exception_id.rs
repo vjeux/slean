@@ -8,8 +8,9 @@ fn idx(id: &InternalExceptionId) -> &Nat {
 }
 
 /// `InternalExceptionId.toString id`: `internal exception #<idx>`.
-#[lean_obj::lean_export("Lean.InternalExceptionId.toString")]
-pub fn to_string(id: InternalExceptionId) -> LString {
+#[lean_obj::lean_export("Lean.InternalExceptionId.toString", boxed)]
+pub fn to_string(id: &InternalExceptionId) -> LString {
+    let id = id.clone();
     LString::new(&format!("internal exception #{}", idx(&id)))
 }
 /// The derived `BEq`: equal indices.

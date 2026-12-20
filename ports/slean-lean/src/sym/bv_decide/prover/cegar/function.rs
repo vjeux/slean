@@ -512,10 +512,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
         {
             let (f, v, p) = (fun_expr.clone(), value.clone(), fun_pattern.clone());
             crate::core::rt::trace::trace(d, &uf, move || {
-                let bv = slean_init::arith::init::data::bit_vec::basic::repr(
-                    v.w().clone(),
-                    v.bv().clone(),
-                );
+                let bv = slean_init::arith::init::data::bit_vec::basic::repr(v.w(), v.bv().clone());
                 let bv = slean_init::core_data::init::data::format::basic::pretty(
                     bv,
                     slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),

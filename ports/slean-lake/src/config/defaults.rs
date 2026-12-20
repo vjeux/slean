@@ -11,6 +11,18 @@ fn path(s: &str) -> FilePath {
     FilePath::mk(LString::new(s))
 }
 
+/// `Lake.defaultMaxRevs`: `100`.
+#[lean_obj::lean_export("Lake.defaultMaxRevs", module = "Lake.Config.Defaults")]
+pub fn default_max_revs() -> lean_obj::Nat {
+    lean_obj::Nat::small(100)
+}
+
+/// `Lake.defaultMaxTransfers`: `100`.
+#[lean_obj::lean_export("Lake.defaultMaxTransfers", module = "Lake.Config.Defaults")]
+pub fn default_max_transfers() -> lean_obj::Nat {
+    lean_obj::Nat::small(100)
+}
+
 /// `Lake.defaultLakeDir`.
 #[lean_obj::lean_export("Lake.defaultLakeDir", module = "Lake.Config.Defaults")]
 pub fn default_lake_dir() -> FilePath {

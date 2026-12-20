@@ -71,7 +71,7 @@ lean_obj::import! {
 /// (newEq := Homo.processNewEq) (newDiseq := Homo.processNewDiseq)`: its `initFn`, the other
 /// handlers `setMethods`' defaults.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.862334528._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.2925683440._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")

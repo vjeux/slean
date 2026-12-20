@@ -1090,22 +1090,7 @@ pub fn term_do_let() -> Parser {
 ///   further changes.
 /// * `LEAN_PATH` must be properly set up so the compiled program can import its origin module.
 /// * Untested on Windows and macOS.
-#[lean_obj::builtin_parser(
-    "doElem",
-    decl = "Lean.Parser.Term.doIdbg",
-    lean_src = "Lean/Parser/Do.lean:0",
-    doc
-)]
-#[lean_obj::lean_export("Lean.Parser.Term.doIdbg", module = "Lean.Parser.Do")]
-pub fn term_do_idbg() -> Parser {
-    crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doIdbg"]),
-        crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doIdbg"),
-        name(&["Lean", "Parser", "Term", "doIdbg"]), true, false), crate::parser::safe::entries::leading_node(name(
-        &["Lean", "Parser", "Term", "doIdbg"]), crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(),
-        crate::parser::safe::entries::with_position(crate::parser::safe::entries::andthen(
-        crate::parser::safe::entries::symbol(LString::new("idbg ")), crate::parser::safe::entries::term_parser(Nat::small(
-        0)))))))
-}
+// `Lean.Parser.Term.doIdbg` was removed in Lean v4.38.
 
 /// `Lean.Parser.Term.doMatch`
 #[lean_obj::builtin_parser(

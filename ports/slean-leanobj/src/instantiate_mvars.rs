@@ -16,12 +16,12 @@ use std::hash::{Hash, Hasher};
 
 lean_obj::import! {
     // `src/Lean/MetavarContext.lean` exports; arguments owned.
-    fn lean_get_lmvar_assignment(mctx: ObjRef, mid: ObjRef) -> ObjRef = "lean_get_lmvar_assignment";
+    fn lean_get_lmvar_assignment(mctx: &ObjRef, mid: &ObjRef) -> ObjRef = "lean_get_lmvar_assignment";
     fn lean_assign_lmvar(mctx: ObjRef, mid: ObjRef, val: Level) -> ObjRef = "lean_assign_lmvar";
-    fn lean_get_mvar_assignment(mctx: ObjRef, mid: ObjRef) -> ObjRef = "lean_get_mvar_assignment";
-    fn lean_get_delayed_mvar_assignment(mctx: ObjRef, mid: ObjRef) -> ObjRef = "lean_get_delayed_mvar_assignment";
-    fn lean_delayed_mvar_assignment_fvars(d: ObjRef) -> ObjRef = "lean_delayed_mvar_assignment_fvars";
-    fn lean_delayed_mvar_assignment_mvar_id_pending(d: ObjRef) -> ObjRef = "lean_delayed_mvar_assignment_mvar_id_pending";
+    fn lean_get_mvar_assignment(mctx: &ObjRef, mid: &ObjRef) -> ObjRef = "lean_get_mvar_assignment";
+    fn lean_get_delayed_mvar_assignment(mctx: &ObjRef, mid: &ObjRef) -> ObjRef = "lean_get_delayed_mvar_assignment";
+    fn lean_delayed_mvar_assignment_fvars(d: &ObjRef) -> ObjRef = "lean_delayed_mvar_assignment_fvars";
+    fn lean_delayed_mvar_assignment_mvar_id_pending(d: &ObjRef) -> ObjRef = "lean_delayed_mvar_assignment_mvar_id_pending";
     fn lean_assign_mvar(mctx: ObjRef, mid: ObjRef, val: Expr) -> ObjRef = "lean_assign_mvar";
 }
 
@@ -42,7 +42,7 @@ impl Mctx {
 
     /// C++ `get_lmvar_assignment`: an `Option Level`.
     fn get_lmvar_assignment(&self, mid: &ObjRef) -> ObjRef {
-        lean_get_lmvar_assignment(self.0.clone(), mid.clone())
+        lean_get_lmvar_assignment(&self.0.clone(), &mid.clone())
     }
 
     /// C++ `assign_mvar`.
@@ -53,12 +53,12 @@ impl Mctx {
 
     /// C++ `get_mvar_assignment`: an `Option Expr`.
     fn get_mvar_assignment(&self, mid: &ObjRef) -> ObjRef {
-        lean_get_mvar_assignment(self.0.clone(), mid.clone())
+        lean_get_mvar_assignment(&self.0.clone(), &mid.clone())
     }
 
     /// C++ `get_delayed_mvar_assignment`: an `Option DelayedMetavarAssignment`.
     fn get_delayed_mvar_assignment(&self, mid: &ObjRef) -> ObjRef {
-        lean_get_delayed_mvar_assignment(self.0.clone(), mid.clone())
+        lean_get_delayed_mvar_assignment(&self.0.clone(), &mid.clone())
     }
 }
 
@@ -73,12 +73,12 @@ fn option_val(o: &ObjRef) -> Option<ObjRef> {
 
 /// C++ `delayed_assignment_fvars`: an `Array Expr`.
 fn delayed_assignment_fvars(d: &ObjRef) -> ObjRef {
-    lean_delayed_mvar_assignment_fvars(d.clone())
+    lean_delayed_mvar_assignment_fvars(&d.clone())
 }
 
 /// C++ `delayed_assignment_mvar_id_pending`.
 fn delayed_assignment_mvar_id_pending(d: &ObjRef) -> ObjRef {
-    lean_delayed_mvar_assignment_mvar_id_pending(d.clone())
+    lean_delayed_mvar_assignment_mvar_id_pending(&d.clone())
 }
 
 fn array_size(a: &ObjRef) -> usize {

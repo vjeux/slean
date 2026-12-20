@@ -36,9 +36,9 @@ lean_obj::import! {
     pap fn provider_ext_to_array_pap() -> Closure =
         "l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_CodeActions_Basic_454587247____hygCtx___hyg_2_" / 1;
     pap fn provider_attr_erase_pap(attr: Obj) -> Closure =
-        "l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed" / 5;
+        "l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed" / 5;
     pap fn provider_attr_add_pap(builtin: Obj, async_decl: Obj, lean: Obj, server: Obj, attr: Obj) -> Closure =
-        "l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__2_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed" / 11;
+        "l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__3_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed" / 11;
     pap fn handle_code_action_pap() -> Closure = "l_Lean_Server_handleCodeAction___boxed" / 3;
     pap fn handle_code_action_resolve_pap() -> Closure =
         "l_Lean_Server_handleCodeActionResolve___boxed" / 3;
@@ -159,7 +159,7 @@ fn mk_provider_attr(builtin: bool, attr: Name) -> Result<(), IoError> {
 
 /// The attributes' default `erase` (`_lam_0`, given the attribute's name).
 #[lean_obj::lean_export(
-    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_0._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2",
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_1._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -175,7 +175,7 @@ pub fn provider_attr_erase_l(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreR
 /// `codeActionProviderExt`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_2._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2",
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_3._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

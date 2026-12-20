@@ -374,7 +374,7 @@ extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
 
 lean_obj::import! {
     /// `DataValue.beqExp` (`src/Lean/Data/KVMap.lean`): owned arguments.
-    fn lean_data_value_beq(a: ObjRef, b: ObjRef) -> bool = "lean_data_value_beq";
+    fn lean_data_value_beq(a: &ObjRef, b: &ObjRef) -> bool = "lean_data_value_beq";
 }
 
 /// C++ `literal == literal`: `natVal` (tag 0) or `strVal` (tag 1), by value.
@@ -394,7 +394,7 @@ fn data_value_eq(a: &ObjRef, b: &ObjRef) -> bool {
     if a.ptr_eq(b) {
         return true;
     }
-    lean_data_value_beq(a.clone(), b.clone())
+    lean_data_value_beq(&a.clone(), &b.clone())
 }
 
 /// C++ `kvmap == kvmap`: `list_ref` equality of `(Name × DataValue)` pairs.

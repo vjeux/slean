@@ -1565,10 +1565,6 @@ pub mod private_entries {
     }
     /// `SizeOfSpecNested.mkSizeOfAuxLemmaProof.mkSizeOf sizeOfBaseArgs sizeOfLevels ys`
     /// (`sizeOfBaseArgs` a subarray).
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.mkSizeOfAuxLemmaProof.mkSizeOf",
-        boxed
-    )]
     pub fn mk_size_of_aux_lemma_proof_mk_size_of_e(
         m: &mut SizeOfSpecNestedM<'_>,
         size_of_base_args: lean_obj::Obj,

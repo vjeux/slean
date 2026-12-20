@@ -279,7 +279,7 @@ pub fn int_to_bit_vec_attr_add(
 /// BVDecide.Attr's `int_toBitVec` attribute's `erase` (`_lam_1`; the attribute's name captured):
 /// the default.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._lam_1._@.Lean.Meta.Tactic.BVDecide.Attr.846454893._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._lam_2._@.Lean.Meta.Tactic.BVDecide.Attr.846454893._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -322,7 +322,7 @@ pub fn init_fn_int_to_bit_vec_attr()
 
 lean_obj::import! {
     pap fn int_to_bit_vec_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 6;
-    pap fn int_to_bit_vec_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__1_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 5;
+    pap fn int_to_bit_vec_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__2_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

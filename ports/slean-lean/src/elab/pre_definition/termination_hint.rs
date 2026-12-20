@@ -460,9 +460,10 @@ pub fn termination_hints_none() -> TerminationHints {
 pub fn termination_by_check_vars(
     m: &mut lean_types::monad::MetaM<'_>,
     fun_name: lean_types::init::prelude::Name,
-    extra_params: Nat,
+    extra_params: &Nat,
     tb: &lean_types::lean::elab::pre_definition::termination_hint::TerminationBy,
 ) -> Result<(), lean_types::lean::exception::Exception> {
+    let extra_params = extra_params.clone();
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::elab::pre_definition::termination_hint::TerminationByApi;
     use lean_types::lean::message::{MessageData, MessageDataApi};

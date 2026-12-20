@@ -54,8 +54,9 @@ fn cli_flag_value(v: &LeanOptionValue) -> String {
     }
 }
 /// `LeanOptionValue.asCliFlagValue v`.
-#[lean_obj::lean_export("Lean.LeanOptionValue.asCliFlagValue")]
-pub fn as_cli_flag_value(v: LeanOptionValue) -> LString {
+#[lean_obj::lean_export("Lean.LeanOptionValue.asCliFlagValue", boxed)]
+pub fn as_cli_flag_value(v: &LeanOptionValue) -> LString {
+    let v = v.clone();
     LString::new(&cli_flag_value(&v))
 }
 /// `LeanOption.asCliArg o`: `-D<name>=<value>`.

@@ -711,8 +711,9 @@ pub fn stats(r: &PArr) -> Stats {
     )
 }
 /// `Stats.toString s`.
-#[lean_obj::lean_export("Lean.PersistentArray.Stats.toString")]
-pub fn stats_to_string(s: Stats) -> LString {
+#[lean_obj::lean_export("Lean.PersistentArray.Stats.toString", boxed)]
+pub fn stats_to_string(s: &Stats) -> LString {
+    let s = s.clone();
     LString::new(&format!(
         "{{nodes := {}, depth := {}, tail size := {}}}",
         s.num_nodes(),
@@ -1058,7 +1059,7 @@ pub fn map_m_aux(inst: Monad<Obj>, f: Obj, n: PNode) -> Obj {
 }
 
 lean_obj::import! {
-    pap fn stats_to_string_pap() -> Closure = "l_Lean_PersistentArray_Stats_toString" / 1;
+    pap fn stats_to_string_pap() -> Closure = "l_Lean_PersistentArray_Stats_toString___boxed" / 1;
 }
 
 /// `instance : ToString Stats := ⟨Stats.toString⟩` (src/Lean/Data/PersistentArray.lean).

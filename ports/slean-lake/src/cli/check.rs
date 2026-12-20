@@ -360,7 +360,6 @@ pub fn step(s: Step, x: Obj, ctx: &Obj, st: &Obj) -> Result<Obj, IoError> {
 }
 
 /// `Lake.Check.whichExe exe`: `which exe`'s trimmed answer, nothing when it fails or is empty.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.whichExe", io, boxed)]
 pub fn which_exe(exe: LString) -> Result<LOption<FilePath>, IoError> {
     let args = spawn_args("which", &[exe.as_str().to_string()], None, vec![]);
     let Ok(out) = slean_init::system::init::system::io::output(args, LOption::none()) else {
@@ -505,7 +504,6 @@ fn sandbox_args(sa: &Obj, env: &[(String, String)], project_dir: &str) -> Vec<St
 }
 
 /// `Lake.Check.buildSandboxArgs spawnArgs env projectDir`: the `bwrap` command line.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.buildSandboxArgs", boxed)]
 pub fn build_sandbox_args(
     sa: Obj,
     env: &LArray<Prod<LString, LString>>,
@@ -552,13 +550,6 @@ fn sandbox_spawn(sa: &Obj, ctx: &Obj) -> SpawnArgs {
 }
 
 /// `Lake.Check.sandboxSpawnArgs spawnArgs`.
-#[lean_obj::lean_export(
-    "_private.Lake.CLI.Check.0.Lake.Check.sandboxSpawnArgs",
-    io,
-    boxed,
-    red_arg(x0, x1 borrowed, void),
-    red_arg_boxed
-)]
 pub fn sandbox_spawn_args(sa: Obj, ctx: &Obj, _st: &Obj) -> Result<SpawnArgs, IoError> {
     Ok(sandbox_spawn(&sa, ctx))
 }
@@ -1116,10 +1107,6 @@ pub fn piped_output_port(handle: Obj, args: SpawnArgs) -> Result<Prod<LString, O
 }
 
 /// `Lake.Check.forbiddenPaths`: masked with a tmpfs in every sandbox.
-#[lean_obj::lean_export(
-    "_private.Lake.CLI.Check.0.Lake.Check.forbiddenPaths",
-    module = "Lake.CLI.Check"
-)]
 pub fn forbidden_paths_array() -> LArray<FilePath> {
     LArray::from_vec(forbidden_paths())
 }
@@ -1306,12 +1293,15 @@ fn json_nat(n: u64) -> lean_types::lean::data::json::basic::Json {
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runExternalKernel", io, boxed)]
 pub fn run_external_kernel(
     kernel_name: LString,
-    kernel_command: LArray<LString>,
+    kernel: Obj,
     solution_path: FilePath,
+    _challenge_path_q: LOption<FilePath>,
     ctx: &Obj,
     st: &Obj,
 ) -> Result<LOption<LString>, IoError> {
+    use lean_types::lake::cli::check::{ExternalKernel, ExternalKernelApi as _};
     use lean_types::lean::data::json::basic::{Json, JsonApi};
+    let kernel_command = ExternalKernel::cast_ref(&kernel).command().clone();
     let name = kernel_name.as_str().to_string();
     progress_str(&format!("Running {name} kernel on solution"), ctx)?;
     with_temp_file(|config_handle, config_path| {
@@ -1446,13 +1436,26 @@ pub fn run_builtin_kernel(
         LString::new("--silent"),
         LString::new("--from-export"),
     ]);
-    run_external_kernel(builtin_kernel_name(), cmd, solution_path, ctx, st)
+    use lean_types::lake::cli::check::{ExternalKernel, ExternalKernelApi as _};
+    run_external_kernel(
+        builtin_kernel_name(),
+        ExternalKernel::mk(cmd, false).into_obj(),
+        solution_path,
+        LOption::none(),
+        ctx,
+        st,
+    )
 }
 
 /// `Lake.Check.runKernels exportPath`: every checker the context names over the export, Lean's
 /// own kernel last; the first rejection thrown.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runKernels", io, boxed)]
-pub fn run_kernels(export_path: FilePath, ctx: &Obj, st: &Obj) -> Result<(), IoError> {
+pub fn run_kernels(
+    export_path: FilePath,
+    challenge_path_q: LOption<FilePath>,
+    ctx: &Obj,
+    st: &Obj,
+) -> Result<(), IoError> {
     use lean_types::containers::ProdApi;
     use slean_rt::containers::TreeMapExt;
     let mut result: Option<LString> = None;
@@ -1462,17 +1465,24 @@ pub fn run_kernels(export_path: FilePath, ctx: &Obj, st: &Obj) -> Result<(), IoE
         v
     });
     for (name, cmd) in entries {
-        let r = run_external_kernel(name, LArray::from_obj(cmd), export_path.clone(), ctx, st)?;
+        let r = run_external_kernel(
+            name,
+            cmd,
+            export_path.clone(),
+            challenge_path_q.clone(),
+            ctx,
+            st,
+        )?;
         result = result.or(r.get().cloned());
     }
     let bundled =
-        LArray::<Prod<LString, LArray<LString>>>::cast_ref(field(ctx, ctx_field::BUNDLED_KERNELS))
-            .clone();
+        LArray::<Prod<LString, Obj>>::cast_ref(field(ctx, ctx_field::BUNDLED_KERNELS)).clone();
     for k in bundled.iter() {
         let r = run_external_kernel(
             k.fst().clone(),
             k.snd().clone(),
             export_path.clone(),
+            challenge_path_q.clone(),
             ctx,
             st,
         )?;
@@ -1603,8 +1613,8 @@ pub fn verify_match(
     ctx: &Obj,
     st: &Obj,
 ) -> Result<(), IoError> {
-    verify_compare(challenge_path, solution_path.clone(), ctx, st)?;
-    run_kernels(solution_path, ctx, st)
+    verify_compare(challenge_path.clone(), solution_path.clone(), ctx, st)?;
+    run_kernels(solution_path, LOption::some(challenge_path), ctx, st)
 }
 
 /// `Lake.Check.compareIt`: the challenge and the solution exported, then judged.
@@ -1808,14 +1818,22 @@ pub fn check_manifest(cmd: &LString, project_dir: FilePath) -> Result<LOption<Ob
     Ok(LOption::some(boxed_rc(rc)))
 }
 
-/// `Lake.Check.bundledKernels lean`: the checkers release toolchains bundle besides
+/// `Lake.Check.bundledKernels lean compare`: the checkers release toolchains bundle besides
 /// `leanchecker` (`System.FilePath.exeExtension` is empty here).
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.bundledKernels")]
-pub fn bundled_kernels(lean: Obj) -> LArray<Prod<LString, LArray<LString>>> {
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.bundledKernels", boxed)]
+pub fn bundled_kernels(
+    lean: Obj,
+    _compare: bool,
+) -> LArray<Prod<LString, lean_types::lake::cli::check::ExternalKernel>> {
+    use lean_types::lake::cli::check::{ExternalKernel, ExternalKernelApi as _};
     let bin_dir = FilePath::cast_ref(field(&lean, 6)).clone();
     let exe = |name: &str| LString::new(join(&bin_dir, name).to_string().as_str());
-    let kernel =
-        |name: &str, cmd: Vec<LString>| Prod::new(LString::new(name), LArray::from_vec(cmd));
+    let kernel = |name: &str, cmd: Vec<LString>| {
+        Prod::new(
+            LString::new(name),
+            ExternalKernel::mk(LArray::from_vec(cmd), false),
+        )
+    };
     LArray::from_vec(vec![
         kernel(
             "Lean paranoid",
@@ -1957,7 +1975,7 @@ fn context(
         return Ok(Err(rc));
     };
     let bundled = if paranoid {
-        bundled_kernels(lean.clone())
+        bundled_kernels(lean.clone(), false)
     } else {
         LArray::new()
     };
@@ -2156,7 +2174,7 @@ pub fn check_project(ctx: &Obj, st: &Obj) -> Result<(), IoError> {
     safe_check_export(ctx, st, |export_path| {
         let exported = parse_export(&export_path)?;
         check_used_axioms(lean_obj::Value::from_obj(exported), ctx, st)?;
-        run_kernels(export_path, ctx, st)
+        run_kernels(export_path, LOption::none(), ctx, st)
     })
 }
 

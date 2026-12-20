@@ -275,9 +275,9 @@ pub fn name_append_index_after(n: Name, idx: Nat) -> Name {
 }
 
 /// `appendIndexAfter`'s base function as compiled (`_lam_0 idx n`, untyped).
-#[lean_obj::lean_export("Lean.Name.appendIndexAfter._lam_0")]
-pub fn name_append_index_after_lam(idx: lean_obj::Obj, n: lean_obj::Obj) -> lean_obj::Obj {
-    append_index_after_base(&nat_to_string(&Nat::from_obj(idx)), Name::from_obj(n)).into_obj()
+#[lean_obj::lean_export("Lean.Name.appendIndexAfter._lam_0", boxed)]
+pub fn name_append_index_after_lam(idx: &lean_obj::Obj, n: lean_obj::Obj) -> lean_obj::Obj {
+    append_index_after_base(&nat_to_string(Nat::cast_ref(idx)), Name::from_obj(n)).into_obj()
 }
 
 /// `appendBefore`'s base function: `pre` before the last component.
@@ -750,9 +750,9 @@ pub fn syntax_mk_num_lit(val: LString, info: SourceInfo) -> TSyntax {
 }
 
 /// `Lean.Syntax.mkNatLit`.
-#[lean_obj::lean_export("Lean.Syntax.mkNatLit")]
-pub fn syntax_mk_nat_lit(val: Nat, info: SourceInfo) -> TSyntax {
-    syntax_mk_lit(num_lit_kind(), nat_to_string(&val), info)
+#[lean_obj::lean_export("Lean.Syntax.mkNatLit", boxed)]
+pub fn syntax_mk_nat_lit(val: &Nat, info: SourceInfo) -> TSyntax {
+    syntax_mk_lit(num_lit_kind(), nat_to_string(val), info)
 }
 
 /// `Lean.Syntax.mkScientificLit`.
@@ -857,9 +857,9 @@ fn decode_decimal_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat
 
 /// `Lean.Syntax.decodeNatLitVal? s`: a decimal, hexadecimal (`0x`), binary (`0b`) or octal
 /// (`0o`) numeral, with `_` separators.
-#[lean_obj::lean_export("Lean.Syntax.decodeNatLitVal?", boxed)]
-pub fn decode_nat_lit_val_q(s: &LString) -> LOption<Nat> {
-    LOption::from_option(decode_nat_lit_val(s))
+#[lean_obj::lean_export("Lean.Syntax.decodeNatLitVal?")]
+pub fn decode_nat_lit_val_q(s: LString) -> LOption<Nat> {
+    LOption::from_option(decode_nat_lit_val(&s))
 }
 
 fn decode_nat_lit_val(s: &LString) -> Option<Nat> {
@@ -1964,9 +1964,9 @@ pub fn inst_quote_name_lam(n: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `instQuoteNatNumLitKind`'s `quote n` (`_lam_0`): `Syntax.mkNumLit (Nat.reprFast n)`.
-#[lean_obj::lean_export("Lean.instQuoteNatNumLitKind._lam_0")]
-pub fn inst_quote_nat_lam(n: lean_obj::Obj) -> lean_obj::Obj {
-    let digits = crate::core_data::init::data::repr::nat_repr_fast(Nat::from_obj(n));
+#[lean_obj::lean_export("Lean.instQuoteNatNumLitKind._lam_0", boxed)]
+pub fn inst_quote_nat_lam(n: &lean_obj::Obj) -> lean_obj::Obj {
+    let digits = crate::core_data::init::data::repr::nat_repr_fast(Nat::cast_ref(n));
     syntax_mk_num_lit(digits, SourceInfo::none()).into_obj()
 }
 
@@ -2121,9 +2121,9 @@ pub fn syntax_decode_hex_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Na
 }
 
 /// `decodeDecimalLitAux s i val` (private).
-#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeDecimalLitAux", boxed)]
-pub fn syntax_decode_decimal_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Nat> {
-    LOption::from_option(decode_decimal_lit_aux(s, byte_idx(&i), val))
+#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeDecimalLitAux")]
+pub fn syntax_decode_decimal_lit_aux(s: LString, i: PosRaw, val: Nat) -> LOption<Nat> {
+    LOption::from_option(decode_decimal_lit_aux(&s, byte_idx(&i), val))
 }
 
 /// `isNatLitAux litKind stx` (private).
@@ -2282,7 +2282,7 @@ pub fn inst_quote_string_lam(val: lean_obj::Obj) -> lean_obj::Obj {
 pub mod lean_consts {
     use lean_obj::cst::{boxed, obj, s};
     lean_obj::import! {
-        fn f_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+        fn f_l_nat_reprfast(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
         fn f_lean_string_append(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_string_append";
         fn f_lean_version_get_is_release(a0: lean_obj::Obj) -> u8 = "lean_version_get_is_release";
         fn f_lean_version_get_major(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_version_get_major";
@@ -2293,7 +2293,7 @@ pub mod lean_consts {
         pap fn p_l_lean_instquoteboolmkstr1_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteBoolMkStr1___lam__0___boxed" / 1;
         pap fn p_l_lean_instquotecharcharlitkind_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteCharCharLitKind___lam__0___boxed" / 1;
         pap fn p_l_lean_instquotenamemkstr1_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteNameMkStr1___lam__0" / 1;
-        pap fn p_l_lean_instquotenatnumlitkind_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteNatNumLitKind___lam__0" / 1;
+        pap fn p_l_lean_instquotenatnumlitkind_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteNatNumLitKind___lam__0___boxed" / 1;
         pap fn p_l_lean_instquoterawmkstr1_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteRawMkStr1___lam__0" / 1;
         pap fn p_l_lean_instquotestringstrlitkind_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteStringStrLitKind___lam__0" / 1;
         pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
@@ -2301,6 +2301,7 @@ pub mod lean_consts {
         pap fn p_l_lean_syntax_structeq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Syntax_structEq___boxed" / 2;
         pap fn p_l_lean_tsyntax_instcoeconssyntaxnodekindnil_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil___redArg___lam__0___boxed" / 1;
         pap fn p_l_lean_tsyntax_instcoeidentterm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TSyntax_instCoeIdentTerm___lam__0___boxed" / 1;
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     }
     /// `Lean.idBeginEscape`
     #[lean_obj::lean_export("Lean.idBeginEscape", module = "Init.Meta.Defs")]
@@ -2417,13 +2418,13 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.versionStringCore", module = "Init.Meta.Defs")] pub c_l_lean_versionstringcore "Lean.versionStringCore" = {
         let v5277_x_1 = c_l_lean_version_patch();
-        let v5278_x_1 = f_l_nat_reprfast(v5277_x_1.clone());
+        let v5278_x_1 = f_l_nat_reprfast(&v5277_x_1);
         let v5276_x_1 = c_l_lean_versionstringcore_closed_1();
         let v5274_x_1 = c_l_lean_version_minor();
-        let v5275_x_1 = f_l_nat_reprfast(v5274_x_1.clone());
+        let v5275_x_1 = f_l_nat_reprfast(&v5274_x_1);
         let v5273_x_1 = c_l_lean_versionstringcore_closed_1();
         let v5272_x_1 = c_l_lean_version_major();
-        let v5273_x_2 = f_l_nat_reprfast(v5272_x_1.clone());
+        let v5273_x_2 = f_l_nat_reprfast(&v5272_x_1);
         let v5275_x_2 = f_lean_string_append(v5273_x_2.clone(), &v5273_x_1);
         let v5276_x_2 = f_lean_string_append(v5275_x_2.clone(), &v5275_x_1);
         let v5278_x_2 = f_lean_string_append(v5276_x_2.clone(), &v5276_x_1);
@@ -2441,6 +2442,23 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_2", module = "Init.Meta.Defs")] pub c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_2 "_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_2" = {
         let x_1 = 57u32;
         boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeByteStrLitTerm", module = "Init.Meta.Defs")] pub c_l_lean_tsyntax_instcoebytestrlitterm "Lean.TSyntax.instCoeByteStrLitTerm" = {
+        let x_1 = c_l_lean_tsyntax_instcoeidentterm_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.byteStrLitKind", module = "Init.Meta.Defs")] pub c_l_lean_bytestrlitkind "Lean.byteStrLitKind" = {
+        let x_1 = c_l_lean_bytestrlitkind_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_bytestrlitkind_closed_0 "Lean.byteStrLitKind._closed_0" = {
+        let x_1 = s("byteStr");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_bytestrlitkind_closed_1 "Lean.byteStrLitKind._closed_1" = {
+        let x_1 = c_l_lean_bytestrlitkind_closed_0();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
     } }
 }
 

@@ -622,10 +622,10 @@ lean_obj::import! {
 /// directly.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Term.termElabAttribute",
-    lean_src = "Lean/Elab/Term/TermElabM.lean:647",
+    lean_src = "Lean/Elab/Term/TermElabM.lean:649",
     doc,
-    range = "647:0-658:100",
-    selection = "658:19-658:36"
+    range = "649:0-660:100",
+    selection = "660:19-660:36"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.4065920628._hygCtx._hyg.2",
@@ -902,7 +902,7 @@ pub fn no_expose_attr_add(
 /// The default `erase` (`expose`'s `initFn._lam_1`, `no_expose`'s too): the attribute cannot be
 /// erased.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_1._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2",
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_2._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -917,7 +917,7 @@ pub fn mutual_def_attr_erase(
 lean_obj::import! {
     pap fn expose_add() -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed" / 6;
     pap fn no_expose_add() -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2____boxed" / 6;
-    pap fn cannot_be_erased(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed" / 5;
+    pap fn cannot_be_erased(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `src/Lean/Elab/AssertExists.lean`'s `builtin_initialize assertExistsExt :

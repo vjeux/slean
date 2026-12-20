@@ -502,7 +502,7 @@ pub mod exports {
     }
 
     /// `dsimpImpl e` (`@[export lean_dsimp]`).
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl", symbol = "lean_dsimp", monad = MetaSimpM, owned_slots = [0, 1, 2, 3, 4, 5, 6], boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl", symbol = "lean_dsimp", monad = MetaSimpM, boxed)]
     pub fn dsimp_impl(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
         super::dsimp_impl(m, e)
     }

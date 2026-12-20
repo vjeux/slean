@@ -514,16 +514,13 @@ pub fn config_file_contents(
     lang: u8,
     pkg: Name,
     root: Name,
-    ver: LOption<Obj>,
+    ver: &LOption<Obj>,
 ) -> LString {
     let (pkg, root) = (&pkg, &root);
     let pkg = dotless(pkg);
     let exe = pkg.to_ascii_lowercase();
     let rev = match ver.get() {
-        Some(v) => format!(
-            "v{}",
-            crate::util::version::std_ver_to_string(v.clone()).as_str()
-        ),
+        Some(v) => format!("v{}", crate::util::version::std_ver_to_string(v).as_str()),
         None => "master".to_string(),
     };
     let toml = lang != 0;
@@ -578,7 +575,7 @@ mod initialize {
 
     lean_obj::import! {
         /// `Lake.InitTemplate.configFileContents` (private)
-        fn config_file_contents(tmp: u8, lang: u8, name: Obj, root: Obj, lean_ver: Obj) -> LString = "l___private_Lake_CLI_Init_0__Lake_InitTemplate_configFileContents";
+        fn config_file_contents(tmp: u8, lang: u8, name: Obj, root: Obj, lean_ver: &Obj) -> LString = "l___private_Lake_CLI_Init_0__Lake_InitTemplate_configFileContents";
         /// `Lake.mathLibRootFileContents` (private)
         fn math_lib_root_file_contents(root: Obj) -> LString = "l___private_Lake_CLI_Init_0__Lake_mathLibRootFileContents";
         /// `Lake.libRootFileContents` (private)
@@ -753,8 +750,7 @@ mod initialize {
             Some(c) if c.tag() == 0 => LOption::<Obj>::some(c.field(1).clone()).into_obj(),
             _ => LOption::<Obj>::none().into_obj(),
         };
-        let contents =
-            config_file_contents(tmp, lang, name.clone(), root.clone(), lean_ver.clone());
+        let contents = config_file_contents(tmp, lang, name.clone(), root.clone(), &lean_ver);
         lg.io(write_file(&config_file, &contents))?;
         if let Some(root_file) = root_file {
             let lib_dir = with_extension(root_file.clone(), &LString::new(""));

@@ -724,13 +724,13 @@ pub fn class_extension_add_imported(es: &Obj) -> Obj {
 
 lean_obj::import! {
     /// `@[class]`'s `add` (`init._lam_0`, given the attribute's name).
-    pap fn class_attr_add_pap(attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_init___lam__0___boxed" / 7;
+    pap fn class_attr_add_pap(attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_init___lam__1___boxed" / 7;
     /// The `erase` both attributes share (`init._lam_1`, `AttributeImpl`'s default, given the
     /// attribute's name).
-    pap fn class_attr_erase_pap(attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_init___lam__1___boxed" / 5;
+    pap fn class_attr_erase_pap(attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_init___lam__2___boxed" / 5;
     /// `@[univ_out_params]`'s `add` (`initFn._lam_1`, given `modifyState`'s `asyncDecl :=
     /// .anonymous`, the loop's `0` and the attribute's name).
-    pap fn univ_out_params_add_pap(async_decl: Obj, zero: Obj, attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_4052238930____hygCtx___hyg_2____boxed" / 9;
+    pap fn univ_out_params_add_pap(async_decl: Obj, zero: Obj, attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__2_00___x40_Lean_Class_4052238930____hygCtx___hyg_2____boxed" / 9;
 }
 
 crate::static_name! {
@@ -800,7 +800,7 @@ pub fn class_attr_init() -> Result<(), IoError> {
 /// `@[class]`'s `add`: no arguments, global only, then `addClass` (its error thrown) on the
 /// environment read first.
 #[lean_obj::lean_export(
-    "_private.Lean.Class.0.Lean.init._lam_0",
+    "_private.Lean.Class.0.Lean.init._lam_1",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -842,7 +842,7 @@ pub fn class_attr_add(
 
 /// `AttributeImpl`'s default `erase`: ``throwError m!"Attribute `[{attrName}]` cannot be erased"``.
 #[lean_obj::lean_export(
-    "_private.Lean.Class.0.Lean.init._lam_1",
+    "_private.Lean.Class.0.Lean.init._lam_2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -894,7 +894,7 @@ pub fn init_fn_univ_out_params_attr() -> Result<(), IoError> {
 /// universe parameters and the class's out-parameter positions (`classExtension.addEntry (log :=
 /// .decl decl)`).
 #[lean_obj::lean_export(
-    "_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.4052238930._hygCtx._hyg.2",
+    "_private.Lean.Class.0.Lean.initFn._lam_2._@.Lean.Class.4052238930._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

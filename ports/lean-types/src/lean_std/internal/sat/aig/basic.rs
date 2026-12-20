@@ -18,6 +18,7 @@ pub enum Decl<T0> {
 
 #[lean_obj::lean_struct("Std.Internal.Sat.AIG.Fanin", trivial)]
 #[derive(LeanHashable, LeanRepr, LeanInhabited, LeanDecidableEq)]
+#[lean(borrowed(Repr))]
 #[lean(default =<Fanin as FaninApi>:: mk (lean_obj::Nat::from_u64 (0)))]
 pub struct Fanin {
     val: lean_obj::Nat,

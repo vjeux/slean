@@ -140,10 +140,8 @@ pub fn term_do_seq_indent_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N1.get().clone(),
         PP_C9.get().clone()).map(drop) }
 
-/// `Lean.Parser.Term.doIdbg.formatter`
-#[lean_obj::builtin_formatter("Lean.Parser.Term.doIdbg", decl = "Lean.Parser.Term.doIdbg.formatter",
-        lean_src = "Lean/Parser/Do.lean:284")]
-#[lean_obj::lean_export("Lean.Parser.Term.doIdbg.formatter", boxed)]
+/// `Lean.Parser.Term.doIdbg.formatter` (removed in v4.38).
+#[allow(dead_code)]
 pub fn term_do_idbg_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N2.get().clone(),
         PP_C14.get().clone()).map(drop) }
@@ -983,10 +981,8 @@ pub fn term_do_match_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N3.get().clone(),
         PP_C492.get().clone()).map(drop) }
 
-/// `Lean.Parser.Term.doIdbg.parenthesizer`
-#[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doIdbg", decl = "Lean.Parser.Term.doIdbg.parenthesizer",
-        lean_src = "Lean/Parser/Do.lean:284")]
-#[lean_obj::lean_export("Lean.Parser.Term.doIdbg.parenthesizer", boxed)]
+/// `Lean.Parser.Term.doIdbg.parenthesizer` (removed in v4.38).
+#[allow(dead_code)]
 pub fn term_do_idbg_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N2.get().clone(),
         PP_C497.get().clone()).map(drop) }

@@ -87,9 +87,18 @@ pub fn symbol_stem(env: &LeanEnvironment, decl_name: &Name) -> String {
 
 /// `Lean.getSymbolStem`: the base of the native symbol of `declName` (`l_` or its package's
 /// `lp_<pkg>_` prefix and the mangled name).
-#[lean_obj::lean_export("Lean.getSymbolStem", symbol = "lean_get_symbol_stem")]
 pub fn get_symbol_stem(env: LeanEnvironment, decl_name: Name) -> LString {
     LString::new(&symbol_stem(&env, &decl_name))
+}
+
+/// Exported `Lean.getSymbolStem` (v4.38: `l_Lean_getSymbolStem`, borrowed `declName`, `modIdx?`).
+#[lean_obj::lean_export("Lean.getSymbolStem", symbol = "l_Lean_getSymbolStem", boxed)]
+pub fn get_symbol_stem_export(
+    env: LeanEnvironment,
+    decl_name: &Name,
+    _mod_idx_q: &lean_types::Option<lean_obj::Nat>,
+) -> LString {
+    LString::new(&symbol_stem(&env, decl_name))
 }
 
 // Startup code: `registerModuleEnvExtension` and the module's `initialize` block.

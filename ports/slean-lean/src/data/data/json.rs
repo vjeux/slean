@@ -246,8 +246,9 @@ pub fn get_obj_val_q(j: Json, k: &LString) -> Except<LString, Json> {
     }
 }
 /// `Json.getArrVal? j i`.
-#[lean_obj::lean_export("Lean.Json.getArrVal?")]
-pub fn get_arr_val_q(j: Json, i: Nat) -> Except<LString, Json> {
+#[lean_obj::lean_export("Lean.Json.getArrVal?", boxed)]
+pub fn get_arr_val_q(j: Json, i: &Nat) -> Except<LString, Json> {
+    let i = i.clone();
     match j.view() {
         JsonView::Arr { elems } => match i.to_u64().and_then(|i| elems.get(i as usize)) {
             Some(v) => Except::ok(v.clone()),

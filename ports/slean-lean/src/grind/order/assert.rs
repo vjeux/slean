@@ -451,10 +451,11 @@ pub fn check_eq_true(
     m: &mut OrderM<'_>,
     u: Nat,
     v: Nat,
-    k: Weight,
+    k: &Weight,
     c: Cnstr<Nat>,
     e: Expr,
 ) -> Res<()> {
+    let k = k.clone();
     if is_already_true(m, e.clone())? {
         return Ok(());
     }
@@ -492,10 +493,11 @@ pub fn check_eq_false(
     m: &mut OrderM<'_>,
     u: Nat,
     v: Nat,
-    k: Weight,
+    k: &Weight,
     c: Cnstr<Nat>,
     e: Expr,
 ) -> Res<()> {
+    let k = k.clone();
     if is_already_false(m, e.clone())? {
         return Ok(());
     }
@@ -589,12 +591,13 @@ pub fn check_eq(m: &mut OrderM<'_>, u: Nat, v: Nat, k: &Weight) -> Res<()> {
     "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.checkToPropagate",
     boxed
 )]
-pub fn check_to_propagate(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
+pub fn check_to_propagate(m: &mut OrderM<'_>, u: Nat, v: Nat, k: &Weight) -> Res<()> {
+    let k = k.clone();
     for (c, e) in cnstrs_of(m, &u, &v)? {
-        check_eq_true(m, u.clone(), v.clone(), k.clone(), c, e)?;
+        check_eq_true(m, u.clone(), v.clone(), &k, c, e)?;
     }
     for (c, e) in cnstrs_of(m, &v, &u)? {
-        check_eq_false(m, u.clone(), v.clone(), k.clone(), c, e)?;
+        check_eq_false(m, u.clone(), v.clone(), &k, c, e)?;
     }
     check_eq(m, u, v, &k)
 }
@@ -609,7 +612,7 @@ pub fn update_if_shorter(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, w: &Nat)
         set_dist(m, u.clone(), v.clone(), k.clone())?;
         let p = get_proof(m, w, &v)?;
         set_proof(m, u.clone(), v.clone(), p)?;
-        check_to_propagate(m, u, v, k)?;
+        check_to_propagate(m, u, v, &k)?;
     }
     Ok(())
 }
@@ -685,7 +688,7 @@ pub fn add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<(
             v.clone(),
             ProofInfo::mk(u.clone(), k.clone(), h),
         )?;
-        check_to_propagate(m, u.clone(), v.clone(), k.clone())?;
+        check_to_propagate(m, u.clone(), v.clone(), &k)?;
         update(m, u, v, k)?;
         propagate_pending(m)?;
     }

@@ -208,7 +208,7 @@ fn run_hooks(
 
 /// `run_builtin_parser_attribute_hooks`'s `add` (`initFn._lam_0`, over `Name.anonymous`).
 #[lean_obj::lean_export(
-    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Extension.3646333153._hygCtx._hyg.2",
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_1._@.Lean.Parser.Extension.3646333153._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -224,7 +224,7 @@ pub fn run_builtin_hooks_attr_add(
 
 /// `run_parser_attribute_hooks`'s `add` (`initFn._lam_0`, over `Name.anonymous`).
 #[lean_obj::lean_export(
-    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Extension.3789407938._hygCtx._hyg.2",
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_1._@.Lean.Parser.Extension.3789407938._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -241,7 +241,7 @@ pub fn run_hooks_attr_add(
 /// Both hook attributes' default `erase` (`initFn._lam_1` of the first, over the attribute's
 /// name): ``throwError "Attribute `[{name}]` cannot be erased"``.
 #[lean_obj::lean_export(
-    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_1._@.Lean.Parser.Extension.3646333153._hygCtx._hyg.2",
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_2._@.Lean.Parser.Extension.3646333153._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -309,8 +309,8 @@ lean_obj::import! {
     pap fn parser_extension_add_entry() -> Closure = "l_Lean_Parser_ParserExtension_addEntryImpl" / 2;
     pap fn parser_extension_export_entry() -> Closure = "l___private_Lean_Parser_Extension_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Extension_227734417____hygCtx___hyg_2____boxed" / 2;
     pap fn parser_extension_finalize_import() -> Closure = "l___private_Lean_Parser_Extension_0__Lean_Parser_initFn___lam__1_00___x40_Lean_Parser_Extension_227734417____hygCtx___hyg_2____boxed" / 1;
-    pap fn run_builtin_hooks_add(cat: Obj) -> Closure = "l___private_Lean_Parser_Extension_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Extension_3646333153____hygCtx___hyg_2____boxed" / 7;
-    pap fn hooks_attr_erase_pap(attr: Obj) -> Closure = "l___private_Lean_Parser_Extension_0__Lean_Parser_initFn___lam__1_00___x40_Lean_Parser_Extension_3646333153____hygCtx___hyg_2____boxed" / 5;
-    pap fn run_hooks_add(cat: Obj) -> Closure = "l___private_Lean_Parser_Extension_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Extension_3789407938____hygCtx___hyg_2____boxed" / 7;
+    pap fn run_builtin_hooks_add(cat: Obj) -> Closure = "l___private_Lean_Parser_Extension_0__Lean_Parser_initFn___lam__1_00___x40_Lean_Parser_Extension_3646333153____hygCtx___hyg_2____boxed" / 7;
+    pap fn hooks_attr_erase_pap(attr: Obj) -> Closure = "l___private_Lean_Parser_Extension_0__Lean_Parser_initFn___lam__2_00___x40_Lean_Parser_Extension_3646333153____hygCtx___hyg_2____boxed" / 5;
+    pap fn run_hooks_add(cat: Obj) -> Closure = "l___private_Lean_Parser_Extension_0__Lean_Parser_initFn___lam__1_00___x40_Lean_Parser_Extension_3789407938____hygCtx___hyg_2____boxed" / 7;
     pap fn parser_attr_builder() -> Closure = "l___private_Lean_Parser_Extension_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Extension_3896994716____hygCtx___hyg_2_" / 2;
 }

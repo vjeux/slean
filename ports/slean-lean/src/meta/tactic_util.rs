@@ -411,21 +411,31 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
-    #[lean_obj::lean_export("Lean.Meta.throwNestedTacticEx", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.throwNestedTacticEx", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn throw_nested_tactic_ex(
         m: &mut MetaM<'_>,
         tactic_name: Name,
-        ex: lean_types::lean::exception::Exception,
+        ex: &lean_types::lean::exception::Exception,
     ) -> MetaResult<lean_obj::Obj> {
+        let ex = ex.clone();
         super::throw_nested_tactic_ex(m, &tactic_name, &ex)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.throwTacticEx", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn throw_tactic_ex(
         m: &mut MetaM<'_>,
         tactic_name: Name,
         mvar_id: MVarId,
         msg: lean_types::Option<MessageData>,
+    ) -> MetaResult<lean_obj::Obj> {
+        super::throw_tactic_ex(m, &tactic_name, &mvar_id, msg.get())
+    }
+
+    #[lean_obj::lean_export("Lean.Meta.throwTacticEx", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    pub fn throw_tactic_ex_export(
+        m: &mut MetaM<'_>,
+        tactic_name: Name,
+        mvar_id: MVarId,
+        msg: &lean_types::Option<MessageData>,
     ) -> MetaResult<lean_obj::Obj> {
         super::throw_tactic_ex(m, &tactic_name, &mvar_id, msg.get())
     }
@@ -460,9 +470,21 @@ pub mod exports {
         super::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.mkTacticExMsg")]
-    pub fn mk_tactic_ex_msg(tactic_name: Name, mvar_id: MVarId, msg: MessageData) -> MessageData {
-        super::mk_tactic_ex_msg(&tactic_name, &mvar_id, &msg)
+    #[lean_obj::lean_export("Lean.Meta.mkTacticExMsg", boxed)]
+    pub fn mk_tactic_ex_msg(
+        tactic_name: Name,
+        mvar_id: MVarId,
+        msg: &lean_types::Option<MessageData>,
+    ) -> MessageData {
+        match msg.get() {
+            Some(md) => super::mk_tactic_ex_msg(&tactic_name, &mvar_id, md),
+            None => m!(
+                "Tactic `",
+                &tactic_name,
+                "` failed\n\n",
+                MessageData::of_goal(mvar_id)
+            ),
+        }
     }
 
     #[lean_obj::lean_export("Lean.MVarId.checkNotAssigned", boxed)]

@@ -225,7 +225,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Expr.applySymm", boxed)]
-    pub fn expr_apply_symm(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    pub fn expr_apply_symm(m: &mut MetaM<'_>, e: Expr, _synth_instances: bool) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::expr_apply_symm(m, &e)
     }

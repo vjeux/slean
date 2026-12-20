@@ -960,8 +960,9 @@ pub mod exports {
         m: &mut MetaM<'_>,
         decl_name: Name,
         levels: lean_types::List<lean_types::lean::level::Level>,
-        num_args: Nat,
+        num_args: &Nat,
     ) -> MetaResult<lean_types::Option<CongrTheorem>> {
+        let num_args = num_args.clone();
         Ok(lean_types::Option::from_option(
             super::mk_h_congr_with_arity_for_const_q(m, decl_name, levels, &num_args)?,
         ))

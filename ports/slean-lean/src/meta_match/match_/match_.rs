@@ -2739,16 +2739,18 @@ pub mod pattern_count_entries {
     }
 
     /// `throwIncorrectNumberOfPatternsAt ref discrepancyKind expected actual pats`.
-    #[lean_obj::lean_export("Lean.Meta.Match.throwIncorrectNumberOfPatternsAt", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.Match.throwIncorrectNumberOfPatternsAt", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn throw_incorrect_number_of_patterns_at(
         m: &mut MetaM<'_>,
         inst: lean_types::lean::message::ToMessageData<lean_obj::Obj>,
         r: lean_types::init::prelude::Syntax,
         kind: lean_obj::LString,
-        expected: Nat,
-        actual: Nat,
+        expected: &Nat,
+        actual: &Nat,
         pats: lean_types::List<lean_obj::Obj>,
     ) -> R<()> {
+        let expected = expected.clone();
+        let actual = actual.clone();
         let msg = mk_incorrect_number_of_patterns_msg(
             kind.as_str(),
             small(&expected),
@@ -2759,16 +2761,18 @@ pub mod pattern_count_entries {
     }
 
     /// `logIncorrectNumberOfPatternsAt ref discrepancyKind expected actual pats` (`logErrorAt`).
-    #[lean_obj::lean_export("Lean.Meta.Match.logIncorrectNumberOfPatternsAt", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.Match.logIncorrectNumberOfPatternsAt", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn log_incorrect_number_of_patterns_at(
         m: &mut MetaM<'_>,
         inst: lean_types::lean::message::ToMessageData<lean_obj::Obj>,
         r: lean_types::init::prelude::Syntax,
         kind: lean_obj::LString,
-        expected: Nat,
-        actual: Nat,
+        expected: &Nat,
+        actual: &Nat,
         pats: lean_types::List<lean_obj::Obj>,
     ) -> R<()> {
+        let expected = expected.clone();
+        let actual = actual.clone();
         let msg = mk_incorrect_number_of_patterns_msg(
             kind.as_str(),
             small(&expected),
@@ -2805,14 +2809,16 @@ pub mod private_entries {
     }
 
     /// `mkIncorrectNumberOfPatternsMsg discrepancyKind expected actual pats` (over `ToMessageData`).
-    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.mkIncorrectNumberOfPatternsMsg", erased = [0], red_arg(x1, x2, x3, x4, x5))]
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.mkIncorrectNumberOfPatternsMsg", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5), red_arg_boxed)]
     pub fn mk_incorrect_number_of_patterns_msg_e(
         inst: ToMessageData<Obj>,
         kind: LString,
-        expected: Nat,
-        actual: Nat,
+        expected: &Nat,
+        actual: &Nat,
         pats: List<Obj>,
     ) -> MessageData {
+        let expected = expected.clone();
+        let actual = actual.clone();
         let f = lean_obj::closure::Closure::cast_ref(inst.as_obj());
         let pats: Vec<MessageData> = vec_of(&pats)
             .into_iter()

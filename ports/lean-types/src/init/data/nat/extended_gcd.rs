@@ -4,6 +4,7 @@
 
 #[lean_obj::lean_struct("Nat.ExtendedGcdResult")]
 #[derive(LeanRepr, LeanInhabited, LeanDecidableEq)]
+#[lean(borrowed(Repr))]
 #[lean(default = <ExtendedGcdResult as ExtendedGcdResultApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Int::from_i64(0), lean_obj::Int::from_i64(0)))]
 pub struct ExtendedGcdResult {
     gcd: lean_obj::Nat,

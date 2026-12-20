@@ -8,8 +8,13 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 
 lean_types::lean_items! {
-/// `Lean.instInhabitedAttributeImpl.default._lam_1`: a derived default's closure (its IR, straight-line).
-#[lean_obj::lean_export("Lean.instInhabitedAttributeImpl.default._lam_1", world, boxed)]
+/// `Lean.instInhabitedAttributeImpl.default._lam_1`: default `forwardedAttrs := fun _ => #[]`.
+#[lean_obj::lean_export("Lean.instInhabitedAttributeImpl.default._lam_1", boxed)]
+pub fn lean_inst_inhabited_attribute_impl_default_lam_1_fwd(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+}
+/// `Lean.instInhabitedAttributeImpl.default._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedAttributeImpl.default._lam_2", world, boxed)]
 pub fn lean_inst_inhabited_attribute_impl_default_lam_1(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj, x_3: &lean_obj::Obj,
         x_4: &lean_obj::Obj) -> lean_obj::Obj {
     let x_6: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();

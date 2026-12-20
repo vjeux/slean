@@ -301,7 +301,7 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
         Err(e) => Err(single(
             crate::util::message::mk_exception_message(
                 ictx.clone(),
-                lean_types::lean::exception::Exception::from_obj(e),
+                &lean_types::lean::exception::Exception::from_obj(e),
             )
             .into_obj(),
         )),

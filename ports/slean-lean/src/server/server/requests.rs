@@ -67,7 +67,8 @@ pub fn request_error_internal_error(message: LString) -> RequestError {
 
 /// `Lean.Server.RequestError.ofException e` (IO): an internal error with the exception's message.
 #[lean_obj::lean_export("Lean.Server.RequestError.ofException", io, boxed)]
-pub fn request_error_of_exception(e: Exception) -> Result<RequestError, IoError> {
+pub fn request_error_of_exception(e: &Exception) -> Result<RequestError, IoError> {
+    let e = e.clone();
     let msg = crate::data::vocab::message_format::message_to_string(
         crate::env::exception::to_message_data(e),
     );
@@ -420,7 +421,7 @@ fn lift_exception_result(r: Result<Obj, Exception>) -> Result<Obj, RequestError>
     let r = match r {
         Ok(v) => v,
         Err(e) => {
-            return Err(request_error_of_exception(e)
+            return Err(request_error_of_exception(&e)
                 .unwrap_or_else(|_| unreachable!("ofException does not throw")));
         }
     };
@@ -1514,7 +1515,7 @@ pub fn inst_monad_lift_io_request_m() -> lean_types::init::prelude::MonadLift<Ob
 pub fn inst_monad_lift_eio_exception_request_m() -> lean_types::init::prelude::MonadLift<Obj> {
     monad_lift_instance(|x, _rc| {
         decode_est_out(Closure::from_obj(x).apply1(Obj::boxed(0))).map_err(|e| {
-            match request_error_of_exception(Exception::from_obj(e)) {
+            match request_error_of_exception(&Exception::from_obj(e)) {
                 Ok(re) => re,
                 Err(io) => request_error_of_io_error(io),
             }

@@ -969,13 +969,24 @@ pub mod exports {
         super::generalize_indices(m, &mvar_id, &fvar_id)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Cases.unifyEqs?", owned_slots = [2], boxed)]
     pub fn unify_eqs_q(
         m: &mut MetaM<'_>,
         num_eqs: Nat,
         mvar_id: MVarId,
         subst: FVarSubst,
         case_name: LOption<Name>,
+    ) -> MetaResult<LOption<Prod<MVarId, FVarSubst>>> {
+        unify_eqs_q_export(m, num_eqs, mvar_id, subst, case_name, false)
+    }
+
+    #[lean_obj::lean_export("Lean.Meta.Cases.unifyEqs?", owned_slots = [2], boxed)]
+    pub fn unify_eqs_q_export(
+        m: &mut MetaM<'_>,
+        num_eqs: Nat,
+        mvar_id: MVarId,
+        subst: FVarSubst,
+        case_name: LOption<Name>,
+        _use_new_eq: bool,
     ) -> MetaResult<LOption<Prod<MVarId, FVarSubst>>> {
         crate::tactic::init_ports();
         let r = super::unify_eqs_q(m, small(&num_eqs), &mvar_id, subst, case_name.get())?;
@@ -990,6 +1001,7 @@ pub mod exports {
         given_names: LArray<AltVarNames>,
         use_nat_cases_aux_on: bool,
         interesting_ctors: LOption<LArray<Name>>,
+        _use_new_eq: bool,
     ) -> MetaResult<LArray<CasesSubgoal>> {
         crate::tactic::init_ports();
         let given: Vec<AltVarNames> = given_names.iter().cloned().collect();
@@ -1006,7 +1018,6 @@ pub mod exports {
         Ok(LArray::from_vec(r))
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.cases", boxed)]
     pub fn mvar_cases(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1022,6 +1033,28 @@ pub mod exports {
             given_names,
             use_nat_cases_aux_on,
             interesting_ctors,
+            false,
+        )
+    }
+
+    #[lean_obj::lean_export("Lean.MVarId.cases", boxed)]
+    pub fn mvar_cases_export(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        major_fvar_id: FVarId,
+        given_names: LArray<AltVarNames>,
+        use_nat_cases_aux_on: bool,
+        interesting_ctors: LOption<LArray<Name>>,
+        use_new_eq: bool,
+    ) -> MetaResult<LArray<CasesSubgoal>> {
+        cases(
+            m,
+            mvar_id,
+            major_fvar_id,
+            given_names,
+            use_nat_cases_aux_on,
+            interesting_ctors,
+            use_new_eq,
         )
     }
 

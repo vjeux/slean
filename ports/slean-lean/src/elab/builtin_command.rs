@@ -2695,7 +2695,7 @@ pub fn expand_in_cmd(
     );
     let section = node(SECTION.get(), vec![header, atom("section"), empty.clone()]);
     let end_local = Syntax::from_obj(
-        crate::grammar::command_hand::end_local_scope_syntax_entry(Nat::from_u64(1)).into_obj(),
+        crate::grammar::command_hand::end_local_scope_syntax_entry(&Nat::from_u64(1)).into_obj(),
     );
     let end = node(END.get(), vec![atom("end"), empty]);
     R::ok(
@@ -3865,7 +3865,7 @@ fn describe_options(
             DataValueView::OfNat { v } => {
                 use lean_types::init::prelude::TSyntaxApi as _;
                 slean_init::core_data::init::meta::defs::syntax_mk_nat_lit(
-                    v.clone(),
+                    v,
                     lean_types::init::prelude::SourceInfo::none(),
                 )
                 .raw()

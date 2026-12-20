@@ -177,6 +177,80 @@ pub fn term_wait_if_contains_m_var() -> Parser {
         0)))))))))
 }
 
+/// `Lean.Parser.Term.rawTermBody`: everything up to `⟧` as a single raw atom.
+#[lean_obj::lean_export("Lean.Parser.Term.rawTermBody", module = "Lean.Parser.Term")]
+pub fn term_raw_term_body() -> Parser {
+    use lean_obj::{Obj, Value as _};
+    use lean_types::lean::parser::types::{ParserApi as _, ParserInfoApi as _};
+    let pred = lean_obj::closure::Closure::from_fn(1, |args| {
+        let ch = args[0].unbox().unwrap_or(0) as u32;
+        Obj::boxed((ch == '⟧' as u32) as usize)
+    });
+    let fn_obj = lean_obj::closure::Closure::from_fn(2, |args| {
+        let p = lean_obj::closure::Closure::from_fn(1, |a| {
+            let ch = a[0].unbox().unwrap_or(0) as u32;
+            Obj::boxed((ch == '⟧' as u32) as usize)
+        })
+        .into_obj();
+        let take = lean_obj::closure::Closure::from_fn_local(2, move |a2| {
+            let c = lean_types::lean::parser::types::ParserContext::cast_ref(&a2[0]);
+            let s = lean_types::lean::parser::types::ParserState::from_obj(a2[1].clone());
+            crate::parser::safe::entries::take_until_fn(p.clone(), c, s).into_obj()
+        });
+        let c = lean_types::lean::parser::types::ParserContext::from_obj(args[0].clone());
+        let s = lean_types::lean::parser::types::ParserState::from_obj(args[1].clone());
+        crate::parser::safe::entries::raw_fn(take.into_obj(), false, c, s).into_obj()
+    });
+    Parser::mk(
+        lean_types::lean::parser::types::ParserInfo::mk(
+            lean_obj::closure::Closure::from_fn(1, |_| lean_obj::LArray::<Obj>::new().into_obj())
+                .into_obj(),
+            lean_obj::closure::Closure::from_fn(1, |_| lean_obj::LArray::<Obj>::new().into_obj())
+                .into_obj(),
+            lean_types::lean::parser::types::FirstTokens::unknown(),
+        ),
+        fn_obj.into_obj(),
+    )
+}
+
+/// `raw⟦ t ⟧` is the term `t` written in the raw term format: fully explicit, with no elaboration.
+/// Constants are written `@Name.{levels}`, applications are always parenthesized, and repeated
+/// subterms can be bound by meta-lets `raw_let $x := v; b`, which are substituted while parsing. There
+/// is no implicit argument insertion, unification, typeclass resolution or numeral elaboration; type
+/// correctness is left to the kernel (or checked right away with `set_option raw.check true`).
+/// Use `show_raw_term` to explore the syntax.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.rawTerm",
+    lean_src = "Lean/Parser/Term.lean:1191",
+    doc
+)]
+#[lean_obj::lean_export("Lean.Parser.Term.rawTerm", module = "Lean.Parser.Term")]
+pub fn term_raw_term() -> Parser {
+    crate::parser::safe::entries::with_cache(
+        name(&["Lean", "Parser", "Term", "rawTerm"]),
+        crate::parser::safe::entries::with_antiquot(
+            crate::parser::safe::entries::mk_antiquot(
+                LString::new("rawTerm"),
+                name(&["Lean", "Parser", "Term", "rawTerm"]),
+                true,
+                false,
+            ),
+            crate::parser::safe::entries::leading_node(
+                name(&["Lean", "Parser", "Term", "rawTerm"]),
+                crate::lean_globals::lean::parser::types::MAX_PREC.get().clone(),
+                crate::parser::safe::entries::andthen(
+                    crate::parser::safe::entries::andthen(
+                        crate::parser::safe::entries::symbol(LString::new("raw⟦")),
+                        term_raw_term_body(),
+                    ),
+                    crate::parser::safe::entries::symbol(LString::new("⟧")),
+                ),
+            ),
+        ),
+    )
+}
+
 /// Implementation of the `show_term` term elaborator.
 #[lean_obj::builtin_parser(
     "term",
@@ -3262,14 +3336,8 @@ pub fn term_let_decl() -> Parser {
         crate::lean_globals::lean::parser::term::LET_EQNS_DECL.get().clone())))))))
 }
 
-/// Term-level form of the interactive debugger. See the `doIdbg` do element for full documentation.
-#[lean_obj::builtin_parser(
-    "term",
-    decl = "Lean.Parser.Term.idbg",
-    lean_src = "Lean/Parser/Term.lean:0",
-    doc
-)]
-#[lean_obj::lean_export("Lean.Parser.Term.idbg", module = "Lean.Parser.Term")]
+// `Lean.Parser.Term.idbg` was removed in Lean v4.38.
+#[allow(dead_code)]
 pub fn term_idbg() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "idbg"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("idbg"), name(
@@ -3321,4 +3389,115 @@ pub fn term_tuple() -> Parser {
         crate::parser::safe::entries::symbol(LString::new(", ")), true)))))), crate::parser::safe::entries::symbol(
         LString::new(")")))))))
 }
+}
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, s};
+    lean_obj::import! {
+        fn f_l_lean_parser_andthen(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_andthen";
+        fn f_l_lean_parser_checkprec(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_checkPrec";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        fn f_l_lean_parser_leadingnode(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_leadingNode";
+        fn f_l_lean_parser_mkantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8, a3: u8) -> lean_obj::Obj = "l_Lean_Parser_mkAntiquot";
+        fn f_l_lean_parser_symbol(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_symbol";
+        fn f_l_lean_parser_termparser(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_termParser";
+        fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
+        fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_PARSER_BYTESTRLIT: lean_obj::Obj = "l_Lean_Parser_byteStrLit";
+        pub static G_L_LEAN_PARSER_MAXPREC: lean_obj::Obj = "l_Lean_Parser_maxPrec";
+        pub static G_L_LEAN_PARSER_LEADPREC: lean_obj::Obj = "l_Lean_Parser_leadPrec";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Term.byteStr", module = "Lean.Parser.Term")] pub c_l_lean_parser_term_bytestr "Lean.Parser.Term.byteStr" = {
+        let x_1 = c_l_lean_parser_term_bytestr_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_bytestr_closed_0 "Lean.Parser.Term.byteStr._closed_0" = {
+        let x_1 = G_L_LEAN_PARSER_BYTESTRLIT.get().clone();
+        let x_2 = c_l_lean_parser_term_ident_closed_0();
+        let x_3 = f_l_lean_parser_andthen(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_ident_closed_0 "Lean.Parser.Term.ident._closed_0" = {
+        let x_1 = G_L_LEAN_PARSER_MAXPREC.get().clone();
+        let x_2 = f_l_lean_parser_checkprec(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_versocommentbody_closed_0 "Lean.Parser.Command.versoCommentBody._closed_0" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_versocommentbody_closed_1 "Lean.Parser.Command.versoCommentBody._closed_1" = {
+        let x_1 = s("Parser");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_bytactic_closed_0 "Lean.Parser.Term.byTactic._closed_0" = {
+        let x_1 = s("Term");
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Term.showRawTerm", module = "Lean.Parser.Term")] pub c_l_lean_parser_term_showrawterm "Lean.Parser.Term.showRawTerm" = {
+        let x_1 = c_l_lean_parser_term_showrawterm_closed_8();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_showrawterm_closed_0 "Lean.Parser.Term.showRawTerm._closed_0" = {
+        let x_1 = s("showRawTerm");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_showrawterm_closed_1 "Lean.Parser.Term.showRawTerm._closed_1" = {
+        let x_1 = c_l_lean_parser_term_showrawterm_closed_0();
+        let x_2 = c_l_lean_parser_term_bytactic_closed_0();
+        let x_3 = c_l_lean_parser_command_versocommentbody_closed_1();
+        let x_4 = c_l_lean_parser_command_versocommentbody_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_showrawterm_closed_2 "Lean.Parser.Term.showRawTerm._closed_2" = {
+        let x_1 = 0u8;
+        let x_2 = 1u8;
+        let x_3 = c_l_lean_parser_term_showrawterm_closed_1();
+        let x_4 = c_l_lean_parser_term_showrawterm_closed_0();
+        let x_5 = f_l_lean_parser_mkantiquot(x_4.clone(), x_3.clone(), x_2, x_1);
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_showrawterm_closed_3 "Lean.Parser.Term.showRawTerm._closed_3" = {
+        let x_1 = s("show_raw_term ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_showrawterm_closed_4 "Lean.Parser.Term.showRawTerm._closed_4" = {
+        let x_1 = c_l_lean_parser_term_showrawterm_closed_3();
+        let x_2 = f_l_lean_parser_symbol(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_showrawterm_closed_5 "Lean.Parser.Term.showRawTerm._closed_5" = {
+        let x_1 = c_l_lean_parser_term_typeascription_closed_3();
+        let x_2 = c_l_lean_parser_term_showrawterm_closed_4();
+        let x_3 = f_l_lean_parser_andthen(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_showrawterm_closed_6 "Lean.Parser.Term.showRawTerm._closed_6" = {
+        let x_1 = c_l_lean_parser_term_showrawterm_closed_5();
+        let x_2 = G_L_LEAN_PARSER_LEADPREC.get().clone();
+        let x_3 = c_l_lean_parser_term_showrawterm_closed_1();
+        let x_4 = f_l_lean_parser_leadingnode(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_showrawterm_closed_7 "Lean.Parser.Term.showRawTerm._closed_7" = {
+        let x_1 = c_l_lean_parser_term_showrawterm_closed_6();
+        let x_2 = c_l_lean_parser_term_showrawterm_closed_2();
+        let x_3 = f_l_lean_parser_withantiquot(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_showrawterm_closed_8 "Lean.Parser.Term.showRawTerm._closed_8" = {
+        let x_1 = c_l_lean_parser_term_showrawterm_closed_7();
+        let x_2 = c_l_lean_parser_term_showrawterm_closed_1();
+        let x_3 = f_l_lean_parser_withcache(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_term_typeascription_closed_3 "Lean.Parser.Term.typeAscription._closed_3" = {
+        let x_1 = boxed(0);
+        let x_2 = f_l_lean_parser_termparser(x_1.clone());
+        x_2
+    } }
 }

@@ -64,7 +64,11 @@ pub fn dsimp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
 
 /// `preprocessImpl e` (`lean_grind_preprocess`): `e` normalized, its auxiliary markers and
 /// annotations erased or folded, canonicalized and shared, with the proof of the rewrite.
-#[lean_obj::lean_export("Lean.Meta.Grind.preprocessImpl", symbol = "lean_grind_preprocess", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.preprocessImpl",
+    symbol = "lean_grind_preprocess",
+    boxed
+)]
 pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let e = instantiate_mvars(meta(g), e);
     let r = simp_core(grind(g), e.clone())?;

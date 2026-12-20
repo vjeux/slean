@@ -631,18 +631,22 @@ pub fn defs_parsed_snapshot_lam_0(
     snapshot_task_transform_with(task, f, ctx)
 }
 
-/// `instToSnapshotTreeDefsParsedSnapshot._lam_1 inst g s ctx`: `⟨s.toSnapshot.transform, s.defs.mapM g⟩`.
+/// `instToSnapshotTreeDefsParsedSnapshot._lam_1 inst g f s ctx`:
+/// `⟨s.toSnapshot.transform, s.defs.mapM g ++ #[s.tacStx.transformWith f]⟩`.
 #[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeDefsParsedSnapshot._lam_1", boxed)]
 pub fn defs_parsed_snapshot_lam_1(
     inst: lean_obj::Obj,
     g: lean_obj::Obj,
+    f: lean_obj::Obj,
     s: lean_obj::Obj,
     ctx: &lean_obj::Obj,
 ) -> lean_obj::Obj {
     let c = s.ctor().expect("a DefsParsedSnapshot");
     let element = snapshot_transform(c.field(0).clone(), ctx);
     let children = map_children(&inst, &g, c.field(1).clone(), ctx);
-    snapshot_tree(element, children)
+    let extra = snapshot_task_transform_with(c.field(2).clone(), f, ctx);
+    let arr = lean_obj::LArray::<lean_obj::Obj>::from_obj(children).push(extra);
+    snapshot_tree(element, lean_obj::Value::into_obj(arr))
 }
 
 /// `instToSnapshotTreeHeaderProcessedSnapshot._lam_0 f t ctx`: `t.transformWith f`.
@@ -724,14 +728,14 @@ pub mod lean_consts {
         pap fn p_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeBodyProcessedSnapshot___lam__0___boxed" / 3;
         pap fn p_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_lam_1_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeBodyProcessedSnapshot___lam__1___boxed" / 4;
         pap fn p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot___lam__0___boxed" / 3;
-        pap fn p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_1_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot___lam__1___boxed" / 4;
+        pap fn p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_1_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot___lam__1___boxed" / 5;
         pap fn p_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeHeaderProcessedSnapshot___lam__0___boxed" / 3;
         pap fn p_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot_lam_2_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeHeaderProcessedSnapshot___lam__2___boxed" / 6;
         pap fn p_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot_go_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed" / 2;
         pap fn p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0___boxed" / 3;
         pap fn p_l_lean_language_snapshottree_transform_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTree_transform___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21", module = "Lean.Elab.DefView")] pub c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21 "Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.24", module = "Lean.Elab.DefView")] pub c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21 "Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.24" = {
         let v344_x_1 = s("DefsParsedSnapshot");
         let v344_x_2 = s("Elab");
         let v344_x_3 = s("Lean");
@@ -759,7 +763,8 @@ pub mod lean_consts {
         let v362_x_1 = obj(p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(v361_x_1.clone()));
         let v363_x_1 = obj(p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_0_boxed_1(v362_x_1.clone()));
         let v363_x_2 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
-        obj(p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_1_boxed_2(v363_x_2.clone(), v363_x_1.clone()))
+        let v363_x_3 = obj(p_l_lean_language_snapshottree_transform_boxed_0());
+        obj(p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_1_boxed_2(v363_x_2.clone(), v363_x_1.clone(), v363_x_3))
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot", module = "Lean.Elab.DefView")] pub c_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot "Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot" = {
         let v367_x_1 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_12();

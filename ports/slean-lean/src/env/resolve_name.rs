@@ -38,14 +38,18 @@ static PREDICATES_DEFAULT: LeanLazy<Obj> =
     LeanLazy::new(|| LArray::<Obj>::from_vec(Vec::new()).into_obj());
 
 /// `isReservedName env name`: one of the registered predicates holds.
-#[lean_obj::lean_export("Lean.isReservedName", symbol = "lean_is_reserved_name", boxed)]
 pub fn is_reserved_name(env: LeanEnvironment, n: Name) -> bool {
     reserved(&env, &n)
 }
-/// `reservedNamePredicatesExt.getState env`: the registered predicates.
+
+#[lean_obj::lean_export("Lean.isReservedName", symbol = "lean_is_reserved_name", boxed)]
+pub fn is_reserved_name_export(env: &LeanEnvironment, n: &Name) -> bool {
+    reserved(env, n)
+}
+/// `reservedNamePredsExt.getState env`: the registered `ReservedNamePredicate`s.
 fn reserved_name_predicates(env: &LeanEnvironment) -> Obj {
     let ext = EnvExtension::<Obj>::cast_ref(
-        crate::lean_globals::lean::resolve_name::RESERVED_NAME_PREDICATES_EXT
+        crate::lean_globals::lean::resolve_name::RESERVED_NAME_PREDS_EXT
             .get()
             .as_obj(),
     );
@@ -60,12 +64,22 @@ fn reserved_name_predicates(env: &LeanEnvironment) -> Obj {
     )
 }
 pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    use lean_types::lean::resolve_name::{ReservedNamePredicate, ReservedNamePredicateApi as _};
+    let NameView::Str { str: s, .. } = n.view() else {
+        return false;
+    };
     let ps = reserved_name_predicates(env);
     LArray::<Obj>::cast_ref(&ps).iter().any(|p| {
-        Closure::cast_ref(p)
-            .apply2(env.clone().into_obj(), n.clone().into_obj())
+        let rp = ReservedNamePredicate::cast_ref(p);
+        Closure::cast_ref(rp.is_candidate())
+            .apply1(s.clone().into_obj())
             .unbox()
             == Some(1)
+            && Closure::cast_ref(rp.is_reserved())
+                .apply2(env.clone().into_obj(), n.clone().into_obj())
+                .unbox()
+                == Some(1)
     })
 }
 
@@ -691,10 +705,6 @@ pub fn register_reserved_name_predicate(
     };
     use crate::lean_globals::lean::resolve_name as g;
     push(
-        g::RESERVED_NAME_PREDICATES_REF.get().clone(),
-        is_reserved.clone(),
-    );
-    push(
         g::RESERVED_NAME_PREDS_REF.get().clone(),
         ReservedNamePredicate::mk(is_candidate, is_reserved).into_obj(),
     );
@@ -725,15 +735,19 @@ pub mod exports {
     use super::*;
     use lean_types::lean::local_context::LocalDecl;
 
-    /// `containsDeclOrReserved env declName`.
+    /// `containsDeclOrReserved env mayBeReserved declName`.
     #[lean_obj::lean_export(
         "_private.Lean.ResolveName.0.Lean.ResolveName.containsDeclOrReserved",
         boxed
     )]
-    pub fn contains_decl_or_reserved_e(env: LeanEnvironment, n: Name) -> bool {
+    pub fn contains_decl_or_reserved_e(
+        env: LeanEnvironment,
+        _may_be_reserved: bool,
+        n: Name,
+    ) -> bool {
         contains_decl_or_reserved(&env, &n)
     }
-    /// `resolvePrivateName env opts declName`.
+    /// `resolvePrivateName env opts mayBeReserved declName`.
     #[lean_obj::lean_export(
         "_private.Lean.ResolveName.0.Lean.ResolveName.resolvePrivateName",
         boxed
@@ -741,11 +755,12 @@ pub mod exports {
     pub fn resolve_private_name_e(
         env: LeanEnvironment,
         opts: &Options,
+        _may_be_reserved: bool,
         n: Name,
     ) -> lean_types::Option<Name> {
         lean_types::Option::from_option(resolve_private_name(&env, opts, &n))
     }
-    /// `resolveQualifiedName env opts ns id`.
+    /// `resolveQualifiedName env opts mayBeReserved ns id`.
     #[lean_obj::lean_export(
         "_private.Lean.ResolveName.0.Lean.ResolveName.resolveQualifiedName",
         boxed
@@ -753,12 +768,13 @@ pub mod exports {
     pub fn resolve_qualified_name_e(
         env: LeanEnvironment,
         opts: &Options,
+        _may_be_reserved: bool,
         ns: Name,
         id: Name,
     ) -> List<Name> {
         List::from_vec(resolve_qualified_name(&env, opts, &ns, &id))
     }
-    /// `resolveUsingNamespace env opts id ns`.
+    /// `resolveUsingNamespace env opts mayBeReserved id ns`.
     #[lean_obj::lean_export(
         "_private.Lean.ResolveName.0.Lean.ResolveName.resolveUsingNamespace",
         boxed
@@ -766,25 +782,28 @@ pub mod exports {
     pub fn resolve_using_namespace_e(
         env: LeanEnvironment,
         opts: &Options,
+        _may_be_reserved: bool,
         id: Name,
         ns: Name,
     ) -> List<Name> {
         List::from_vec(resolve_using_namespace(&env, opts, &id, &ns))
     }
-    /// `resolveExact env opts id`.
+    /// `resolveExact env opts mayBeReserved id`.
     #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.ResolveName.resolveExact", boxed)]
     pub fn resolve_exact_e(
         env: LeanEnvironment,
         opts: &Options,
+        _may_be_reserved: bool,
         id: Name,
     ) -> lean_types::Option<Name> {
         lean_types::Option::from_option(resolve_exact(&env, opts, &id))
     }
-    /// `resolveOpenDecls env opts id openDecls resolvedIds`.
+    /// `resolveOpenDecls env opts mayBeReserved id openDecls resolvedIds`.
     #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.ResolveName.resolveOpenDecls", boxed)]
     pub fn resolve_open_decls_e(
         env: LeanEnvironment,
         opts: &Options,
+        _may_be_reserved: bool,
         id: Name,
         decls: List<OpenDecl>,
         resolved: List<Name>,

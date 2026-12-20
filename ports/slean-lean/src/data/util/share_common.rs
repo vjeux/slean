@@ -12,8 +12,8 @@ use lean_types::prelude::*;
 
 lean_obj::import! {
     fn state_share_common(tc: &Obj, s: Obj, a: Obj) -> Obj = "lean_state_sharecommon";
-    fn mk_state_impl(tc: Obj) -> Obj = "l_ShareCommon_mkStateImpl";
-    fn state_factory_mk_impl(b: Obj) -> Obj = "l_ShareCommon_StateFactory_mkImpl";
+    fn mk_state_impl(tc: Obj) -> Obj = "l___private_Init_ShareCommon_0__ShareCommon_Internal_mkStateImpl";
+    fn state_factory_mk_impl(b: Obj) -> Obj = "l_ShareCommon_StateFactory_mk";
     pap fn of_elam_0() -> Closure = "l_Lean_ShareCommon_objectFactory___elam__0___boxed" / 5;
     pap fn of_elam_1() -> Closure = "l_Lean_ShareCommon_objectFactory___elam__1___boxed" / 6;
     pap fn of_elam_2() -> Closure = "l_Lean_ShareCommon_objectFactory___elam__2" / 7;
@@ -314,8 +314,7 @@ pub fn p_share_common_m_run(x: Obj) -> Obj {
     run_m_at(true, x)
 }
 
-/// `Lean.ShareCommon.shareCommon a`: `(withShareCommon a : ShareCommonM α).run`.
-#[lean_obj::lean_export("Lean.ShareCommon.shareCommon", erased = [0], red_arg(x1))]
+/// `Lean.ShareCommon.shareCommon a` (internal Rust helper; v4.38 moved to `Init.ShareCommon`).
 pub fn share_common(a: Obj) -> Obj {
     let r = state_share_common(&object_factory(), initial_state(false), a);
     lean_types::Prod::<Obj, Obj>::cast_ref(&r).fst().clone()
@@ -395,4 +394,20 @@ pub fn share_common_t_run_red_arg(inst: Obj, x: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.ShareCommon.PShareCommonT.run._redArg")]
 pub fn p_share_common_t_run_red_arg(inst: Obj, x: Obj) -> Obj {
     p_share_common_t_run(Value::from_obj(inst), x)
+}
+
+#[lean_obj::lean_export(
+    "_private.Lean.Util.ShareCommon.0.Lean.ShareCommon.objectFactory.unsafe_1",
+    module = "Lean.Util.ShareCommon"
+)]
+pub fn object_factory_unsafe_1() -> Obj {
+    object_factory()
+}
+
+#[lean_obj::lean_export(
+    "_private.Lean.Util.ShareCommon.0.Lean.ShareCommon.persistentObjectFactory.unsafe_1",
+    module = "Lean.Util.ShareCommon"
+)]
+pub fn persistent_object_factory_unsafe_1() -> Obj {
+    persistent_object_factory()
 }

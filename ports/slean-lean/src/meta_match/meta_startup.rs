@@ -547,7 +547,7 @@ fn matcher_ext_add_entry(s: lean_obj::Obj, e: &lean_obj::Obj) -> lean_obj::Obj {
 /// logWrites := true, exportEntriesFnEx? := … }`: its `initFn`. A private matcher's info exports
 /// at the private level only.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.Match.Extension.initFn._@.Lean.Meta.Match.MatcherInfo.367541193._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.Match.Extension.initFn._@.Lean.Meta.Match.MatcherInfo.2587217507._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -632,7 +632,7 @@ pub fn init_fn_matcher_extension()
 /// CtorElim's `gen_constructor_elims` attribute's `add` (`_lam_1`; three hoisted constants
 /// first): global only, then `mkCtorIdx decl` and `mkCtorElim decl` at `MetaM.run'`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_1._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2",
+    "_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_2._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -663,7 +663,7 @@ pub fn gen_constructor_elims_attr_add(
 /// CtorElim's `gen_constructor_elims` attribute's `erase` (`_lam_2`; the attribute's name
 /// captured): the default.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_2._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2",
+    "_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_3._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -709,8 +709,8 @@ pub fn init_fn_gen_constructor_elims_attr()
 }
 
 lean_obj::import! {
-    pap fn gen_constructor_elims_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_CtorElim_0__Lean_initFn___lam__1_00___x40_Lean_Meta_Constructions_CtorElim_299025572____hygCtx___hyg_2____boxed" / 9;
-    pap fn gen_constructor_elims_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_CtorElim_0__Lean_initFn___lam__2_00___x40_Lean_Meta_Constructions_CtorElim_299025572____hygCtx___hyg_2____boxed" / 5;
+    pap fn gen_constructor_elims_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_CtorElim_0__Lean_initFn___lam__2_00___x40_Lean_Meta_Constructions_CtorElim_299025572____hygCtx___hyg_2____boxed" / 9;
+    pap fn gen_constructor_elims_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_CtorElim_0__Lean_initFn___lam__3_00___x40_Lean_Meta_Constructions_CtorElim_299025572____hygCtx___hyg_2____boxed" / 5;
 }
 
 crate::builtin_trace_classes! {

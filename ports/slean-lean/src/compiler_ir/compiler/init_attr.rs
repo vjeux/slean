@@ -98,7 +98,6 @@ pub fn is_io_unit(e: &Expr) -> bool {
 }
 
 /// `Lean.runModInit` (private): runs the module's native initializer, if it is linked.
-#[lean_obj::lean_export("_private.Lean.Compiler.InitAttr.0.Lean.runModInit", io, boxed, repr(x2 = u8))]
 pub fn run_mod_init(
     module: Name,
     pkg_q: &LOption<LString>,
@@ -131,7 +130,6 @@ fn init_param(env: LeanEnvironment, attr: &ParametricAttribute<Name>, fn_: Name)
 
 /// `Lean.getInitFnNameForCore?`: the initialization function, if `fn` has one (not an `IO Unit`
 /// initializer).
-#[lean_obj::lean_export("Lean.getInitFnNameForCore?", boxed)]
 pub fn get_init_fn_name_for_core_q(
     env: LeanEnvironment,
     attr: &ParametricAttribute<Name>,
@@ -141,6 +139,17 @@ pub fn get_init_fn_name_for_core_q(
         Some(n) if !matches!(n.view(), NameView::Anonymous) => LOption::some(n),
         _ => LOption::none(),
     }
+}
+
+/// Exported `Lean.getInitFnNameForCore?` (v4.38 adds `modIdx? : Option ModuleIdx`).
+#[lean_obj::lean_export("Lean.getInitFnNameForCore?", boxed)]
+pub fn get_init_fn_name_for_core_q_export(
+    env: LeanEnvironment,
+    attr: &ParametricAttribute<Name>,
+    fn_: Name,
+    _mod_idx_q: &LOption<lean_obj::Nat>,
+) -> LOption<Name> {
+    get_init_fn_name_for_core_q(env, attr, fn_)
 }
 
 /// `Lean.getBuiltinInitFnNameFor?`.
@@ -154,10 +163,7 @@ pub fn get_builtin_init_fn_name_for_q(env: LeanEnvironment, fn_: Name) -> LOptio
 }
 
 /// `Lean.getRegularInitFnNameFor?`.
-#[lean_obj::lean_export(
-    "Lean.getRegularInitFnNameFor?",
-    symbol = "lean_get_regular_init_fn_name_for"
-)]
+#[lean_obj::lean_export("Lean.getRegularInitFnNameFor?")]
 pub fn get_regular_init_fn_name_for_q(env: LeanEnvironment, fn_: Name) -> LOption<Name> {
     get_init_fn_name_for_core_q(
         env,
@@ -167,13 +173,26 @@ pub fn get_regular_init_fn_name_for_q(env: LeanEnvironment, fn_: Name) -> LOptio
 }
 
 /// `Lean.getInitFnNameFor?`: the builtin initializer, else the regular one.
-#[lean_obj::lean_export("Lean.getInitFnNameFor?", symbol = "lean_get_init_fn_name_for")]
 pub fn get_init_fn_name_for_q(env: LeanEnvironment, fn_: Name) -> LOption<Name> {
     let b = get_builtin_init_fn_name_for_q(env.clone(), fn_.clone());
     if b.get().is_some() {
         return b;
     }
     get_regular_init_fn_name_for_q(env, fn_)
+}
+
+#[lean_obj::lean_export("Lean.getInitFnNameFor?", symbol = "lean_get_init_fn_name_for", boxed)]
+pub fn get_init_fn_name_for_q_export(env: &LeanEnvironment, fn_: &Name) -> LOption<Name> {
+    get_init_fn_name_for_q(env.clone(), fn_.clone())
+}
+
+#[lean_obj::lean_export("_private.Lean.Compiler.InitAttr.0.Lean.runModInit", io, boxed, repr(x2 = u8))]
+pub fn run_mod_init_export(
+    module: &Name,
+    pkg_q: &LOption<LString>,
+    phases: IRPhases,
+) -> Result<bool, IoError> {
+    run_mod_init(module.clone(), pkg_q, phases)
 }
 
 /// `Lean.isIOUnitInitFnCore`: `fn` is an `IO Unit` initializer of `attr`.
@@ -213,9 +232,15 @@ pub fn is_io_unit_init_fn(env: LeanEnvironment, fn_: Name) -> bool {
 }
 
 /// `Lean.hasInitAttr`.
-#[lean_obj::lean_export("Lean.hasInitAttr", boxed)]
 pub fn has_init_attr(env: LeanEnvironment, fn_: Name) -> bool {
     get_init_fn_name_for_q(env, fn_).get().is_some()
+}
+
+#[lean_obj::lean_export("Lean.hasInitAttr", boxed)]
+pub fn has_init_attr_export(env: &LeanEnvironment, fn_: &Name) -> bool {
+    get_init_fn_name_for_q(env.clone(), fn_.clone())
+        .get()
+        .is_some()
 }
 
 /// `Lean.setBuiltinInitAttr`: `builtinInitAttr.setParam env declName initFnName`.
@@ -292,7 +317,7 @@ pub fn register_init_attr_unsafe(
     );
     let r#impl = ParametricAttributeImpl::<lean_obj::Obj>::mk(
         core,
-        register_init_attr_get_param().into_obj(),
+        register_init_attr_get_param(Obj::boxed(0)).into_obj(),
         register_init_attr_after_set().into_obj(),
         true,
         register_init_attr_filter_export(run_after_import as u8, 1).into_obj(),
@@ -310,6 +335,7 @@ pub fn register_init_attr_unsafe_lam_0(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Obj,
     stx: Obj,
+    _x3: Obj,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     use lean_types::lean::declaration::{ConstantInfo, ConstantValApi as _};
     let decl = init_attr_get_const_info(m, Name::from_obj(decl_name))?;
@@ -367,11 +393,12 @@ pub fn register_init_attr_unsafe_lam_0(
 #[lean_obj::lean_export("Lean.registerInitAttrUnsafe._lam_1", via = "Lean.Core.CoreM", boxed)]
 pub fn register_init_attr_unsafe_lam_1(
     m: &mut lean_types::monad::CoreM<'_>,
+    x1: Obj,
     decl_name: Obj,
     stx: Obj,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     crate::compiler_ir::compiler::implemented_by_attr::without_exporting(m, |m| {
-        register_init_attr_unsafe_lam_0(m, decl_name, stx)
+        register_init_attr_unsafe_lam_0(m, decl_name, stx, x1)
     })
 }
 
@@ -442,10 +469,10 @@ crate::static_name! {
 /// The `initialize` command should usually be preferred over using this attribute directly.
 #[lean_obj::builtin_doc(
     decl = "Lean.regularInitAttr",
-    lean_src = "Lean/Compiler/InitAttr.lean:103",
+    lean_src = "Lean/Compiler/InitAttr.lean:98",
     doc,
-    range = "103:0-116:91",
-    selection = "116:19-116:34"
+    range = "98:0-111:91",
+    selection = "111:19-111:34"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.InitAttr.0.Lean.initFn._@.Lean.Compiler.InitAttr.3980671908._hygCtx._hyg.2",
@@ -468,10 +495,10 @@ pub fn init_fn_regular_init_attr() -> Result<ParametricAttribute<Name>, IoError>
 /// should not be used otherwise.
 #[lean_obj::builtin_doc(
     decl = "Lean.builtinInitAttr",
-    lean_src = "Lean/Compiler/InitAttr.lean:118",
+    lean_src = "Lean/Compiler/InitAttr.lean:113",
     doc,
-    range = "118:0-125:100",
-    selection = "125:19-125:34"
+    range = "113:0-120:100",
+    selection = "120:19-120:34"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.InitAttr.0.Lean.initFn._@.Lean.Compiler.InitAttr.1632222590._hygCtx._hyg.2",
@@ -502,7 +529,7 @@ fn init_attr_get_const_info(
 }
 
 lean_obj::import! {
-    pap fn register_init_attr_get_param() -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__1___boxed" / 5;
+    pap fn register_init_attr_get_param(x1: Obj) -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__1___boxed" / 6;
     pap fn register_init_attr_after_set() -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__2___boxed" / 5;
     pap fn register_init_attr_filter_export(run_after_import: u8, t: u8) -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__3___boxed" / 5;
 }
@@ -571,11 +598,7 @@ pub fn declare_builtin(
 
 /// `getImportedDeclModule env declName` (private, `@[export lean_get_imported_decl_module]`,
 /// v4.37): the module defining the imported declaration, or `Name.anonymous`. C++'s interpreter
-/// asks it which module a declaration comes from; slean-ir doesn't, but the export is Lean's.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.InitAttr.0.Lean.getImportedDeclModule",
-    symbol = "lean_get_imported_decl_module"
-)]
+/// asks it which module a declaration comes from; slean-ir doesn't (removed from IR in v4.38).
 pub fn get_imported_decl_module(env: LeanEnvironment, decl_name: Name) -> Name {
     let header = crate::env::environment::header_ref(&env);
     crate::env::environment::get_module_idx_for_q(&env, &decl_name)
@@ -621,9 +644,10 @@ pub fn run_init_attr_for_mod(
     env: LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
     m: lean_types::lean::environment::EffectiveImport,
-    mod_idx: &Nat,
+    mod_idx: Nat,
     no_native: &LArray<lean_types::Boxed<bool>>,
 ) -> Result<bool, IoError> {
+    let mod_idx = &mod_idx;
     // spec 011 FR30: the extensions its initializers register are the module's
     let module = m.to_import().module().clone();
     // spec 011 FR32: a module whose initializers write a reference cell they did not create, outside
@@ -966,7 +990,13 @@ pub fn run_init_attrs_for_modules(
     let mods = crate::env::environment::header(&env).modules().clone();
     for idx in mod_idxs.iter() {
         if let Some(m) = idx.to_u64().and_then(|i| mods.get(i as usize)) {
-            run_init_attr_for_mod(env.clone(), opts, m.clone(), idx, &LArray::from_vec(vec![]))?;
+            run_init_attr_for_mod(
+                env.clone(),
+                opts,
+                m.clone(),
+                idx.clone(),
+                &LArray::from_vec(vec![]),
+            )?;
         }
     }
     Ok(())
@@ -998,7 +1028,7 @@ pub fn run_init_attrs(
             env.clone(),
             &opts,
             m.clone(),
-            &Nat::from_u64(i as u64),
+            Nat::from_u64(i as u64),
             &no_native,
         )?;
         no_native = no_native.push(lean_types::Boxed::new(none));

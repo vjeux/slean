@@ -743,7 +743,11 @@ fn int_pow(a: &Int, n: &Nat) -> Int {
 /// `propagateNonlinearTerm y x` (`propagateNonlinearTermImpl`, exported as
 /// `lean_cutsat_propagate_nonlinear`): `x`'s nonlinear term linearized now that `y` is a
 /// constant.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearTermImpl", symbol = "lean_cutsat_propagate_nonlinear", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearTermImpl",
+    symbol = "lean_cutsat_propagate_nonlinear",
+    boxed
+)]
 pub fn propagate_nonlinear_term(g: &mut GoalM<'_>, y: Nat, x: Nat) -> Res<bool> {
     if is_var_eq_const(g, &y)?.is_none() {
         return Ok(false);
@@ -1011,7 +1015,11 @@ fn elim_non_unit(g: &mut GoalM<'_>, c: EqCnstr, k: &Int, x: &Nat) -> Res<()> {
 }
 
 /// `EqCnstr.assert c` (`assertImpl`, exported as `lean_grind_cutsat_assert_eq`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assertImpl", symbol = "lean_grind_cutsat_assert_eq", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assertImpl",
+    symbol = "lean_grind_cutsat_assert_eq",
+    boxed
+)]
 pub fn eq_assert(g: &mut GoalM<'_>, c: EqCnstr) -> Res<()> {
     with_inc_rec_depth(g, |g| eq_assert_body(g, c))
 }
@@ -1678,7 +1686,11 @@ fn assert_nat_defn(g: &mut GoalM<'_>, h: Expr, e2: LinExpr, x: Nat) -> Res<()> {
 /// inactive variable `x`, which a refuted case created and backtracking kept, made active, and the
 /// constraints asserted when it was created (its facts, its definition, the `div`/`mod` facts, its
 /// natural-cast definition) asserted again.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reactivateVarImpl", symbol = "lean_grind_cutsat_reactivate_var", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.reactivateVarImpl",
+    symbol = "lean_grind_cutsat_reactivate_var",
+    boxed
+)]
 pub fn reactivate_var(g: &mut GoalM<'_>, x: Nat) -> Res<()> {
     let x2 = x.clone();
     modify(g, |s| {

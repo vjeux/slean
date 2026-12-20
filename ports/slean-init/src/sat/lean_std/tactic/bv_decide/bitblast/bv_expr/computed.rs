@@ -317,8 +317,8 @@ pub mod lean_consts {
         pap fn p_l_std_tactic_bvdecide_bvbinop_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVBinOp_toString___boxed" / 1;
         pap fn p_l_std_tactic_bvdecide_bvbinpred_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVBinPred_toString___boxed" / 1;
         pap fn p_l_std_tactic_bvdecide_bvpred_tostring_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVPred_toString" / 1;
-        pap fn p_l_std_tactic_bvdecide_bvunop_tostring_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVUnOp_toString" / 1;
-        pap fn p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instToStringBVBit___lam__0" / 1;
+        pap fn p_l_std_tactic_bvdecide_bvunop_tostring_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVUnOp_toString___boxed" / 1;
+        pap fn p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instToStringBVBit___lam__0___boxed" / 1;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinOp.instToString", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_bvbinop_insttostring "Std.Tactic.BVDecide.BVBinOp.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinop_tostring_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinPred.instToString", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_bvbinpred_insttostring "Std.Tactic.BVDecide.BVBinPred.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinpred_tostring_boxed_0()) } }

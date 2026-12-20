@@ -787,7 +787,6 @@ pub fn register_solver_extension(
 
 /// `SolverExtension.setMethods ext enabled internalize newEq newDiseq mbtc action check checkInv`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.setMethods", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7, x8, x9, void), red_arg_boxed)]
 pub fn solver_extension_set_methods(
     ext: &SolverExtension<Obj>,
     enabled: Obj,
@@ -798,6 +797,35 @@ pub fn solver_extension_set_methods(
     action: Obj,
     check: Obj,
     check_inv: Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    solver_extension_set_methods_export(
+        ext,
+        enabled,
+        internalize,
+        new_eq,
+        new_diseq,
+        mbtc,
+        action,
+        check,
+        check_inv,
+        lean_types::Option::none(),
+    )
+}
+
+/// `SolverExtension.setMethods ext enabled internalize newEq newDiseq mbtc action check checkInv isRelevantAtom?`.
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.setMethods", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7, x8, x9, x10, void), red_arg_boxed)]
+pub fn solver_extension_set_methods_export(
+    ext: &SolverExtension<Obj>,
+    enabled: Obj,
+    internalize: Obj,
+    new_eq: Obj,
+    new_diseq: Obj,
+    mbtc: Obj,
+    action: Obj,
+    check: Obj,
+    check_inv: Obj,
+    _is_relevant_atom_q: lean_types::Option<Obj>,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
     if !crate::data::util::importing_flag::initializing() {

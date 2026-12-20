@@ -92,13 +92,11 @@ pub fn init_ports() {
         elab::tactic::rename_inaccessibles::init();
         elab::tactic::show_term::init();
         elab::deriving::util::init();
-        elab::deriving::hashable::init();
         elab::deriving::nonempty::init();
         elab::deriving::refl_beq::init();
         elab::deriving::lawful_beq::init();
         elab::deriving::dec_eq::init();
         elab::deriving::from_to_json::init();
-        elab::deriving::to_expr::init();
         elab::deriving::inhabited::init();
         elab::tactic::discr_tree_key::init();
         elab::tactic::doc::init();

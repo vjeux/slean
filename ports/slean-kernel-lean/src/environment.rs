@@ -13,12 +13,12 @@ use lean_types::prelude::*;
 
 lean_obj::import! {
     fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
-    fn lean_environment_find(env: Obj, n: Obj) -> Obj = "lean_environment_find";
+    fn lean_environment_find(env: &Obj, n: &Obj) -> Obj = "lean_environment_find";
     fn lean_environment_mark_quot_init(env: Obj) -> Obj = "lean_environment_mark_quot_init";
     fn lean_kernel_record_unfold(d: Obj, n: Obj) -> Obj = "lean_kernel_record_unfold";
-    fn lean_kernel_get_diag(env: Obj) -> Obj = "lean_kernel_get_diag";
+    fn lean_kernel_get_diag(env: &Obj) -> Obj = "lean_kernel_get_diag";
     fn lean_kernel_set_diag(env: Obj, d: Obj) -> Obj = "lean_kernel_set_diag";
-    fn lean_kernel_diag_is_enabled(d: Obj) -> u8 = "lean_kernel_diag_is_enabled";
+    fn lean_kernel_diag_is_enabled(d: &Obj) -> u8 = "lean_kernel_diag_is_enabled";
 }
 
 /// `diagnostics` (a `Kernel.Diagnostics` object).
@@ -32,7 +32,7 @@ impl Diagnostics {
     }
     /// `Kernel.Diagnostics.isEnabled`.
     pub(crate) fn is_enabled(&self) -> bool {
-        lean_kernel_diag_is_enabled(self.0.clone()) != 0
+        lean_kernel_diag_is_enabled(&self.0) != 0
     }
 }
 
@@ -54,7 +54,7 @@ impl Environment {
 
     /// `get_diag`.
     pub(crate) fn get_diag(&self) -> Diagnostics {
-        Diagnostics(lean_kernel_get_diag(self.0.clone()))
+        Diagnostics(lean_kernel_get_diag(&self.0))
     }
     /// `set_diag`.
     pub(crate) fn set_diag(&self, d: &Diagnostics) -> Environment {
@@ -121,7 +121,7 @@ impl Environment {
     /// The constant `lean_environment_find` answers, copied, its `Option` cell released
     /// (`to_optional`).
     fn lookup(&self, n: &Name) -> Option<ConstantInfo> {
-        let o = lean_environment_find(self.0.clone(), n.obj().clone());
+        let o = lean_environment_find(&self.0, n.obj());
         lean_types::Option::<ConstantInfo>::cast_ref(&o)
             .get()
             .cloned()

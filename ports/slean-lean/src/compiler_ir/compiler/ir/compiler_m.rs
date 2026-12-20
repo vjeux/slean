@@ -351,9 +351,12 @@ pub fn find_env_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
 /// lookup (the server's extra IR first, then the `meta` closure's).
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDecl",
-    symbol = "lean_ir_find_env_decl"
+    symbol = "lean_ir_find_env_decl",
+    boxed
 )]
-pub fn find_interp_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
+pub fn find_interp_decl(env: &LeanEnvironment, decl_name: &Name) -> LOption<Decl> {
+    let env = env.clone();
+    let decl_name = decl_name.clone();
     let mod_idx = crate::env::environment::get_module_idx_for_q(&env, &decl_name);
     LOption::from_option(find_interp_decl_at(&env, &decl_name, mod_idx.get()))
 }
@@ -385,10 +388,6 @@ pub fn find_interp_decl_at(
 
 /// `Lean.IR.findInterpDeclBoxed` (private, `@[export lean_ir_find_env_decl_boxed]`):
 /// `findInterpDecl env (declName ++ `_boxed)`, with the module index of the base name.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDeclBoxed",
-    symbol = "lean_ir_find_env_decl_boxed"
-)]
 pub fn find_interp_decl_boxed(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
     let mod_idx = crate::env::environment::get_module_idx_for_q(&env, &decl_name);
     LOption::from_option(find_interp_decl_boxed_at(&env, &decl_name, mod_idx.get()))
@@ -415,15 +414,19 @@ pub fn find_interp_decl_boxed_at(
 }
 
 /// `Lean.IR.hasCompileError` (private, `@[export lean_has_compile_error]`).
+pub fn has_compile_error(env: LeanEnvironment, const_name: Name) -> bool {
+    has_compile_error_export(&env, &const_name)
+}
+
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError",
     symbol = "lean_has_compile_error",
     boxed
 )]
-pub fn has_compile_error(env: LeanEnvironment, const_name: Name) -> bool {
-    match crate::env::environment::get_module_idx_for_q(&env, &const_name).get() {
+pub fn has_compile_error_export(env: &LeanEnvironment, const_name: &Name) -> bool {
+    match crate::env::environment::get_module_idx_for_q(env, const_name).get() {
         Some(_) => false,
-        None => !decl_map(env).contains(&const_name),
+        None => !decl_map(env.clone()).contains(const_name),
     }
 }
 
@@ -552,9 +555,13 @@ pub fn get_decl_prime(m: &mut CoreM<'_>, n: Name, decls: &LArray<Decl>) -> Res<D
 }
 
 /// `Lean.IR.getSorryDep` (`@[export lean_decl_get_sorry_dep]`).
-#[lean_obj::lean_export("Lean.IR.getSorryDep", symbol = "lean_decl_get_sorry_dep")]
 pub fn get_sorry_dep(env: LeanEnvironment, decl_name: Name) -> LOption<Name> {
-    match find_env_decl_ref(&env, &decl_name) {
+    get_sorry_dep_export(&env, &decl_name)
+}
+
+#[lean_obj::lean_export("Lean.IR.getSorryDep", symbol = "lean_decl_get_sorry_dep", boxed)]
+pub fn get_sorry_dep_export(env: &LeanEnvironment, decl_name: &Name) -> LOption<Name> {
+    match find_env_decl_ref(env, decl_name) {
         Some(d) => match d.view() {
             DeclView::Fdecl { info, .. } => info.sorry_dep_q().clone(),
             _ => LOption::none(),

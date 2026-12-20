@@ -77,10 +77,10 @@ pub fn init_fn_trace_basic_2778424898() -> Result<Obj, IoError> {
 /// directly.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Do.doElemElabAttribute",
-    lean_src = "Lean/Elab/Do/Basic.lean:979",
+    lean_src = "Lean/Elab/Do/Basic.lean:950",
     doc,
-    range = "979:0-993:102",
-    selection = "993:19-993:38"
+    range = "950:0-964:102",
+    selection = "964:19-964:38"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.3836101110._hygCtx._hyg.2",
@@ -102,17 +102,17 @@ pub fn init_fn_do_elem_elab_attribute() -> Result<Obj, IoError> {
 
 /// Registers a `ControlInfo` inference handler for the given `doElem` syntax node kind.
 ///
-/// A handler should have type `ControlInfoHandler` (i.e. `DoElem → TermElabM ControlInfo`).
+/// A handler should have type `ControlInfoHandler` (i.e. `DoElem → InferControlInfo.InferM ControlInfo`).
 /// For pure handlers, use `fun stx => return ControlInfo.pure`.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Do.controlInfoElemAttribute",
-    lean_src = "Lean/Elab/Do/InferControlInfo.lean:119",
+    lean_src = "Lean/Elab/Do/InferControlInfo.lean:146",
     doc,
-    range = "119:0-127:39",
-    selection = "126:19-126:43"
+    range = "146:0-154:39",
+    selection = "153:19-153:43"
 )]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.InferControlInfo.1357362724._hygCtx._hyg.2",
+    "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.InferControlInfo.3103300835._hygCtx._hyg.2",
     io,
     boxed
 )]

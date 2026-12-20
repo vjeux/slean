@@ -27,8 +27,10 @@ lean_obj::import! {
     /// `attr.setDeclFor env parserDecl decl`.
     fn set_decl_for(attr: Obj, env: lean_types::lean::environment::LeanEnvironment, parser_decl: Name, decl: Name) -> lean_types::lean::environment::LeanEnvironment =
         "l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor";
-    /// `isMarkedMeta env declName`.
-    fn is_marked_meta(env: lean_types::lean::environment::LeanEnvironment, n: Name) -> bool = "l_Lean_isMarkedMeta";
+}
+
+fn is_marked_meta(env: lean_types::lean::environment::LeanEnvironment, n: Name) -> bool {
+    crate::compiler_ir::compiler::meta_attr::is_marked_meta(env, n)
 }
 
 type Ctx = PCtx<Obj>;
@@ -494,13 +496,13 @@ lean_obj::import! {
     pap fn parser_compiler_hook(empty: Obj, ctx: Obj) -> lean_obj::closure::Closure =
         "l_Lean_ParserCompiler_registerParserCompiler___redArg___lam__1___boxed" / 8;
     pap fn combinator_add_entry() -> lean_obj::closure::Closure =
-        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__2" / 2;
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__3" / 2;
     pap fn combinator_to_array() -> lean_obj::closure::Closure =
-        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__1" / 1;
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__2" / 1;
     pap fn combinator_add_imported(empty: Obj) -> lean_obj::closure::Closure =
         "l_Lean_mkStateFromImportedEntries___at___00Lean_ParserCompiler_registerCombinatorAttribute_spec__1___boxed" / 2;
     pap fn combinator_attr_add(is_meta: Obj, ext: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__4___boxed" / 8;
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__5___boxed" / 8;
     pap fn combinator_attr_erase(name: Name) -> lean_obj::closure::Closure =
         "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__0___boxed" / 5;
 }
@@ -655,14 +657,14 @@ pub mod combinator_lams {
 
     /// `registerCombinatorAttribute._lam_2`, the extension's `addEntryFn`: `fun s p => s.insert
     /// p.1 p.2` (a `NameMap Name`).
-    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_2")]
+    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_3")]
     pub fn add_entry_lam_2(s: Obj, p: Obj) -> Obj {
         let (k, v) = entry(&p);
         crate::data::data::name_map::basic::name_map_insert(s, k, v).into_obj()
     }
 
     /// `registerCombinatorAttribute._lam_1`, the extension's `toArrayFn`: `fun es => es.toArray`.
-    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_1")]
+    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_2")]
     pub fn to_array_lam_1(es: Obj) -> Obj {
         let es = lean_types::List::<Obj>::from_obj(es);
         lean_obj::LArray::from_vec(es.iter().cloned().collect()).into_obj()
@@ -776,7 +778,7 @@ fn reduce_eval_name(m: &mut MetaM<'_>, e: Expr) -> Result<Name, Exception> {
 /// `(parserDeclName, decl)` added to the extension of the environment read first (as Lean's code
 /// does, so changes the resolution made to the environment are not kept).
 #[lean_obj::lean_export(
-    "Lean.ParserCompiler.registerCombinatorAttribute._lam_4",
+    "Lean.ParserCompiler.registerCombinatorAttribute._lam_5",
     via = "Lean.Core.CoreM",
     boxed
 )]

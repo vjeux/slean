@@ -5,20 +5,20 @@
 
 use lean_obj::{LString, Obj};
 
-/// `initFn._lam_0`: the `+typeChanged` hint's `toCodeActionTitle?`, `fun _ => "Try this:
+/// `initFn._lam_1`: the `+typeChanged` hint's `toCodeActionTitle?`, `fun _ => "Try this:
 /// +typeChanged"`.
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.251821608._hygCtx._hyg.2",
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.3987940786._hygCtx._hyg.2",
     boxed
 )]
 pub fn init_fn_lam_0(_x: &Obj) -> LString {
     LString::new("Try this: +typeChanged")
 }
 
-/// `initFn._lam_1`: the attribute's `afterSet`, `ParametricAttributeImpl`'s default `fun _ _ =>
+/// `initFn._lam_2`: the attribute's `afterSet`, `ParametricAttributeImpl`'s default `fun _ _ =>
 /// pure ()`.
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.251821608._hygCtx._hyg.2",
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.3987940786._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -30,17 +30,16 @@ pub fn init_fn_lam_1(
     Ok(Obj::boxed(0))
 }
 
-/// `initFn._lam_2 b env declName _`: the extension's `filterExport`, `env.contains declName`
-/// (`skipRealize := b`).
+/// `initFn._lam_0 env declName _`: the extension's `filterExport`, `env.contains declName`.
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.251821608._hygCtx._hyg.2",
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.3987940786._hygCtx._hyg.2",
     boxed
 )]
-pub fn init_fn_lam_2(b: u8, env: Obj, decl_name: Obj, _entry: &Obj) -> u8 {
+pub fn init_fn_lam_2(env: Obj, decl_name: Obj, _entry: &Obj) -> u8 {
     u8::from(crate::env::environment::contains(
         lean_types::lean::environment::LeanEnvironment::from_obj(env),
         lean_types::init::prelude::Name::from_obj(decl_name),
-        b != 0,
+        false,
     ))
 }
 
@@ -99,7 +98,7 @@ pub(crate) fn opt_arg(
 /// (the `+typeChanged` hint's title), `false`, `{}`, the default entry and the extension.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.251821608._hygCtx._hyg.2",
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.3987940786._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

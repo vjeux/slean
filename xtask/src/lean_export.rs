@@ -1722,6 +1722,15 @@ fn unescape(s: &str) -> String {
         .unwrap_or_else(|_| s.to_string())
 }
 
+/// A single parameter borrow flip (`x: T` <-> `x: &T`) to apply to a Rust function.
+#[derive(Clone, Debug)]
+pub(crate) struct BorrowFlip {
+    pub file: PathBuf,
+    pub fn_line: usize,
+    pub rust_param_idx: usize,
+    pub want_ref: bool,
+}
+
 /// What `check_items` found: generated functions whose attributes to rewrite, and attributes that
 /// do not match the IR.
 #[derive(Default)]
@@ -1731,6 +1740,8 @@ pub(crate) struct Check {
     /// The C entries of the attributed `@[extern]` declarations checked since the last module's
     /// items ([`check_natives`]): the next module's `keep [..]` references them.
     pub native_keep: Vec<String>,
+    pub sync_borrows: bool,
+    pub borrow_flips: Vec<BorrowFlip>,
 }
 
 /// spec 016: an attributed crate's module items (`port` blocks and `global` lines abi-gen
@@ -1838,6 +1849,48 @@ pub(crate) fn check_items(
             Ok(Some(actual)) => {
                 let d = abi_differences(&expected, &actual);
                 if !d.is_empty() {
+                    if check.sync_borrows && f.inline.is_none() && f.derived_item.is_none() {
+                        // First check for pure parameter borrow flips (`T` <-> `&T`).
+                        let mut flips = Vec::new();
+                        if expected.params.len() == actual.params.len()
+                            && expected.via == actual.via
+                        {
+                            let mut rust_idx = usize::from(expected.via.is_some());
+                            for (w, g) in expected.params.iter().zip(&actual.params) {
+                                if matches!(
+                                    w.as_str(),
+                                    "_ O" | "void" | "slot" | "slot owned" | "slot scalar u8"
+                                ) {
+                                    continue;
+                                }
+                                let w_ref = w.starts_with('&');
+                                let g_ref = g.starts_with('&');
+                                let w_base = w.trim_start_matches('&');
+                                let g_base = g.trim_start_matches('&');
+                                if w_ref != g_ref && w_base == g_base {
+                                    flips.push(BorrowFlip {
+                                        file: f.file.clone(),
+                                        fn_line: f.line,
+                                        rust_param_idx: rust_idx,
+                                        want_ref: w_ref,
+                                    });
+                                }
+                                rust_idx += 1;
+                            }
+                        }
+                        if !flips.is_empty() {
+                            check.borrow_flips.extend(flips);
+                            continue;
+                        }
+                        // No parameter borrow flips: try syncing pure attribute flags
+                        // (`owned_slots`, `boxed`, `red_arg`, `red_arg_boxed`).
+                        if let Ok(a) = args_from_block(block, f, f.args())
+                            && &a != f.args()
+                        {
+                            check.fixes.push(((*f).clone(), a));
+                            continue;
+                        }
+                    }
                     check.errors.push(format!(
                         "{}:{}: #[lean_export(\"{lean}\")] on {}: {}",
                         f.file.display(),
@@ -2412,6 +2465,378 @@ pub(crate) fn check_imports(
         .collect();
     undefined.sort();
     Ok((checked, errors, undefined))
+}
+
+/// Byte offset of a 1-based `(line, col_chars)` position in `src`.
+fn line_col_to_byte(src: &str, line: usize, col: usize) -> Option<usize> {
+    let mut cur_line = 1usize;
+    let mut line_start = 0usize;
+    for (idx, ch) in src.char_indices() {
+        if cur_line == line {
+            return src[line_start..]
+                .char_indices()
+                .nth(col)
+                .map(|(off, _)| line_start + off)
+                .or(Some(src.len()));
+        }
+        if ch == '\n' {
+            cur_line += 1;
+            line_start = idx + 1;
+        }
+    }
+    if cur_line == line {
+        src[line_start..]
+            .char_indices()
+            .nth(col)
+            .map(|(off, _)| line_start + off)
+            .or(Some(src.len()))
+    } else {
+        None
+    }
+}
+
+fn find_fn_at_line<'a>(items: &'a [syn::Item], target_line: usize) -> Option<&'a syn::ItemFn> {
+    for item in items {
+        match item {
+            syn::Item::Fn(f) => {
+                let vis_line = f.vis.span().start().line;
+                let fn_line = f.sig.fn_token.span().start().line;
+                let ident_line = f.sig.ident.span().start().line;
+                if vis_line == target_line || fn_line == target_line || ident_line == target_line {
+                    return Some(f);
+                }
+            }
+            syn::Item::Mod(m) => {
+                if let Some((_, inner)) = &m.content
+                    && let Some(found) = find_fn_at_line(inner, target_line)
+                {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Apply pure parameter borrow flips (`x: T` <-> `x: &T`) to Rust functions, preserving body
+/// semantics via a leading `let x = x.clone();` / `let x = &x;` binding when the parameter is
+/// named.
+pub(crate) fn apply_borrow_flips(flips: &[BorrowFlip]) -> Result<usize, String> {
+    let mut by_file: BTreeMap<&Path, Vec<&BorrowFlip>> = BTreeMap::new();
+    for fl in flips {
+        by_file.entry(fl.file.as_path()).or_default().push(fl);
+    }
+    let mut applied = 0usize;
+    for (file, file_flips) in by_file {
+        let src = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let parsed = syn::parse_file(&src).map_err(|e| format!("{}: {e}", file.display()))?;
+        // Collect `(start_byte, end_byte, replacement)` edits.
+        let mut edits: Vec<(usize, usize, String)> = Vec::new();
+        // Group flips by `fn_line` so multiple params on the same fn insert cleanly after `{`.
+        let mut by_fn: BTreeMap<usize, Vec<&BorrowFlip>> = BTreeMap::new();
+        for fl in file_flips {
+            by_fn.entry(fl.fn_line).or_default().push(fl);
+        }
+        for (fn_line, fn_flips) in by_fn {
+            let Some(item_fn) = find_fn_at_line(&parsed.items, fn_line) else {
+                eprintln!(
+                    "  [borrow-skip] {}:{fn_line}: could not locate ItemFn",
+                    file.display()
+                );
+                continue;
+            };
+            let mut body_inserts = Vec::new();
+            let mut seen_params: std::collections::HashSet<usize> =
+                std::collections::HashSet::new();
+            for fl in fn_flips {
+                if !seen_params.insert(fl.rust_param_idx) {
+                    continue;
+                }
+                let Some(syn::FnArg::Typed(pt)) = item_fn.sig.inputs.iter().nth(fl.rust_param_idx)
+                else {
+                    continue;
+                };
+                let ty_start = pt.ty.span().start();
+                let Some(ty_byte) = line_col_to_byte(&src, ty_start.line, ty_start.column) else {
+                    continue;
+                };
+                if fl.want_ref {
+                    // Add `&` before the type; strip `mut ` on pat if present.
+                    edits.push((ty_byte, ty_byte, "&".to_string()));
+                    if let syn::Pat::Ident(pi) = &*pt.pat {
+                        let name = pi.ident.to_string();
+                        if let Some(mut_tok) = pi.mutability {
+                            let ms = mut_tok.span().start();
+                            let me = mut_tok.span().end();
+                            if let (Some(b0), Some(b1)) = (
+                                line_col_to_byte(&src, ms.line, ms.column),
+                                line_col_to_byte(&src, me.line, me.column),
+                            ) {
+                                edits.push((b0, b1, String::new()));
+                            }
+                            if !name.starts_with('_') {
+                                body_inserts.push(format!("let mut {name} = {name}.clone();"));
+                            }
+                        } else if !name.starts_with('_') {
+                            body_inserts.push(format!("let {name} = {name}.clone();"));
+                        }
+                    }
+                    applied += 1;
+                } else {
+                    // Remove leading `&` on the type.
+                    if src[ty_byte..].starts_with('&') {
+                        edits.push((ty_byte, ty_byte + 1, String::new()));
+                        if let syn::Pat::Ident(pi) = &*pt.pat {
+                            let name = pi.ident.to_string();
+                            if !name.starts_with('_') {
+                                body_inserts.push(format!("let {name} = &{name};"));
+                            }
+                        }
+                        applied += 1;
+                    }
+                }
+            }
+            if !body_inserts.is_empty() {
+                let brace_end = item_fn.block.brace_token.span.open().end();
+                if let Some(b) = line_col_to_byte(&src, brace_end.line, brace_end.column) {
+                    let ins = format!("\n        {}", body_inserts.join("\n        "));
+                    edits.push((b, b, ins));
+                }
+            }
+        }
+        if !edits.is_empty() {
+            // Sort descending by start byte so earlier offsets stay valid.
+            edits.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+            let mut out = src;
+            for (s, e, rep) in edits {
+                out.replace_range(s..e, &rep);
+            }
+            std::fs::write(file, out).map_err(|e| format!("{}: {e}", file.display()))?;
+        }
+    }
+    Ok(applied)
+}
+
+/// Synchronize `import!` / `pap` ownership mismatches (`___boxed` on `pap`, dropping ` owned(...)`
+/// on borrowed monad slots, and toggling `&` on plain `import!` `fn` parameters).
+pub(crate) fn sync_imports(
+    root: &Path,
+    env: &slean_ir::fileenv::FileEnv,
+    search: &[PathBuf],
+) -> Result<usize, String> {
+    use slean_ir::interp::Env as _;
+    use slean_ir::types::IrType;
+    let mut sites = Vec::new();
+    let mut globals = Vec::new();
+    let mut errors = Vec::new();
+    let mut crates: Vec<PathBuf> = crate::util::read_crate_dirs(&root)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    crates.sort();
+    for c in crates {
+        for f in source_files(&c.join("src")) {
+            let Ok(text) = std::fs::read_to_string(&f) else {
+                continue;
+            };
+            if !text.contains("import!") {
+                continue;
+            }
+            if let Ok(parsed) = syn::parse_file(&text) {
+                walk_imports(&parsed.items, &f, &mut sites, &mut globals, &mut errors);
+            }
+        }
+    }
+    let needed: std::collections::HashSet<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
+    let mut params: HashMap<String, Vec<(IrType, bool)>> = HashMap::new();
+    let mut declared: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for m in env.module_infos()? {
+        let Ok(ir) = crate::abi::calls::module_ir(search, &m.name.to_string()) else {
+            continue;
+        };
+        for d in &ir.decls {
+            let s = env
+                .export_name(d.name())
+                .unwrap_or_else(|| env.symbol_stem(d.name()));
+            declared.insert(s.clone());
+            if needed.contains(s.as_str()) {
+                params.insert(
+                    s,
+                    d.params()
+                        .iter()
+                        .map(|p| (p.ty.clone(), p.borrow))
+                        .collect(),
+                );
+            }
+        }
+    }
+
+    // Group failing sites by file.
+    let mut by_file: BTreeMap<&Path, Vec<(&ImportSite, &Vec<(IrType, bool)>)>> = BTreeMap::new();
+    for s in &sites {
+        let Some(ps) = params.get(&s.symbol) else {
+            continue;
+        };
+        if !import_mismatches(&s.passed, ps).is_empty() {
+            by_file.entry(s.file.as_path()).or_default().push((s, ps));
+        }
+    }
+    let mut total = 0usize;
+    for (file, file_sites) in by_file {
+        let orig = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let mut lines: Vec<String> = orig.lines().map(str::to_string).collect();
+        let trailing_nl = orig.ends_with('\n');
+        for (s, ps) in file_sites {
+            let c: Vec<&(IrType, bool)> = ps.iter().filter(|(t, _)| *t != IrType::Void).collect();
+            let idx = s.line.saturating_sub(1);
+            if idx >= lines.len() {
+                continue;
+            }
+            match &s.passed {
+                Err(_) => {
+                    // `pap`: append `___boxed` if the boxed symbol exists.
+                    let boxed_sym = format!("{}___boxed", s.symbol);
+                    if declared.contains(&boxed_sym) {
+                        let old_q = format!("\"{}\"", s.symbol);
+                        let new_q = format!("\"{boxed_sym}\"");
+                        for j in idx..(idx + 4).min(lines.len()) {
+                            if lines[j].contains(&old_q) {
+                                lines[j] = lines[j].replacen(&old_q, &new_q, 1);
+                                total += 1;
+                                break;
+                            }
+                        }
+                    }
+                }
+                Ok(passed) if passed.len() == c.len() => {
+                    // Check for ` owned(...)` on monad handle across lines idx..idx+5.
+                    let mut stmt_end = idx;
+                    while stmt_end + 1 < lines.len() && !lines[stmt_end].contains(';') {
+                        stmt_end += 1;
+                    }
+                    let stmt: String = lines[idx..=stmt_end].join("\n");
+                    if stmt.contains(" owned(") {
+                        // Strip ` owned(...)` from the line that has it.
+                        for j in idx..=stmt_end {
+                            if let Some(pos) = lines[j].find(" owned(")
+                                && let Some(end) = lines[j][pos..].find(')')
+                            {
+                                lines[j].replace_range(pos..pos + end + 1, "");
+                                total += 1;
+                                break;
+                            }
+                        }
+                        continue;
+                    }
+                    // Plain `fn name(a: T, b: U, ...) -> R = "sym";` (no `m..` monad handle):
+                    if !stmt.contains("..") && stmt.contains("fn ") {
+                        // Find parameter list between first `(` and matching `)`.
+                        if let Some(p_open) = stmt.find('(')
+                            && let Some(p_close) = find_matching_paren(&stmt, p_open)
+                        {
+                            let params_str = &stmt[p_open + 1..p_close];
+                            let parts = split_top_level_commas(params_str);
+                            if parts.len() == passed.len() {
+                                let mut new_parts = Vec::with_capacity(parts.len());
+                                let mut changed = false;
+                                for (i, part) in parts.iter().enumerate() {
+                                    let (ir_ty, ir_borrow) = c[i];
+                                    let p_kind = &passed[i];
+                                    let mut p_str = part.clone();
+                                    if !ir_ty.is_scalar()
+                                        && *ir_ty != IrType::Erased
+                                        && let Some(colon) = p_str.find(':')
+                                    {
+                                        let ty_part = p_str[colon + 1..].trim_start();
+                                        let ws_len = p_str[colon + 1..].len() - ty_part.len();
+                                        let ty_pos = colon + 1 + ws_len;
+                                        if *ir_borrow
+                                            && *p_kind == lean_abi::import::Passed::Owned
+                                            && !ty_part.starts_with('&')
+                                        {
+                                            p_str.insert(ty_pos, '&');
+                                            changed = true;
+                                        } else if !*ir_borrow
+                                            && *p_kind == lean_abi::import::Passed::Borrowed
+                                            && ty_part.starts_with('&')
+                                        {
+                                            p_str.remove(ty_pos);
+                                            changed = true;
+                                        }
+                                    }
+                                    new_parts.push(p_str);
+                                }
+                                if changed {
+                                    let mut new_stmt = String::new();
+                                    new_stmt.push_str(&stmt[..p_open + 1]);
+                                    new_stmt.push_str(&new_parts.join(","));
+                                    new_stmt.push_str(&stmt[p_close..]);
+                                    let new_lines: Vec<String> =
+                                        new_stmt.lines().map(str::to_string).collect();
+                                    if new_lines.len() == stmt_end - idx + 1 {
+                                        for (off, nl) in new_lines.into_iter().enumerate() {
+                                            lines[idx + off] = nl;
+                                        }
+                                        total += 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut out = lines.join("\n");
+        if trailing_nl {
+            out.push('\n');
+        }
+        if out != orig {
+            std::fs::write(file, out).map_err(|e| format!("{}: {e}", file.display()))?;
+        }
+    }
+    Ok(total)
+}
+
+fn find_matching_paren(s: &str, open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (i, ch) in s[open..].char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(open + i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn split_top_level_commas(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    for (i, ch) in s.char_indices() {
+        match ch {
+            '(' | '<' | '[' | '{' => depth += 1,
+            ')' | '>' | ']' | '}' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                out.push(s[start..i].to_string());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    let tail = &s[start..];
+    if !tail.trim().is_empty() {
+        out.push(tail.to_string());
+    }
+    out
 }
 
 /// What differs between what an import passes (its C arguments, or a `pap`'s arity) and its

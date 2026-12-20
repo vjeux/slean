@@ -130,7 +130,6 @@ pub mod exports {
         super::eposts(info)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.instAL", boxed)]
     pub fn inst_al(info: &WPApp) -> Expr {
         super::inst_al(info)
     }

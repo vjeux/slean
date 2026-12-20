@@ -2553,7 +2553,7 @@ lean_obj::import! {
     pub fn channel_new_<T0: lean_obj::Value>(capacity1: lean_types::Option<lean_obj::Nat>) -> lean_types::lean_std::sync::channel::Channel<T0> = "l_Std_Channel_new"(_, capacity1);
     /// `Std.Channel.forAsync`
     pub fn channel_for_async<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, f2: lean_obj::Obj, ch3: lean_types::lean_std::sync::channel::Channel<T0>, prio4: lean_obj::Nat) -> lean_types::Task<lean_obj::Obj> = "l_Std_Channel_forAsync"(_, inst1, f2, ch3, prio4);
-    fn setup_imports_c(doc: Obj, opts: Obj, chan_out: Obj, stx: Obj, ctx: &Obj) -> Obj = "l_Lean_Server_FileWorker_setupImports";
+    fn setup_imports_c(doc: Obj, opts: Obj, chan_out: Obj, st_out: Obj, stx: Obj, ctx: &Obj) -> Obj = "l_Lean_Server_FileWorker_setupImports";
     fn lean_process_c(setup_imports: Obj, old_q: Obj, ctx: &Obj) -> Obj = "l_Lean_Language_Lean_process";
 }
 
@@ -2565,6 +2565,7 @@ fn setup_imports_closure(doc: Obj, opts: Obj, chan_out: Obj) -> lean_obj::closur
             c[0].clone(),
             c[1].clone(),
             c[2].clone(),
+            Obj::boxed(0),
             a[0].clone(),
             &a[1],
         )
@@ -2939,13 +2940,14 @@ pub mod setup {
         send(chan_out, notification_message(n.method().clone(), j));
     }
 
-    /// `setupImports doc cmdlineOpts chanOut stx`: loads the header's imports once per process
+    /// `setupImports doc cmdlineOpts chanOut stOut stx`: loads the header's imports once per process
     /// (asking the watchdog for a restart otherwise), reporting the setup's progress and errors.
     #[lean_obj::lean_export("Lean.Server.FileWorker.setupImports", io, boxed)]
     pub fn setup_imports(
         doc: DocumentMeta,
         cmdline_opts: Options,
         chan_out: Channel<OutputMessage>,
+        _st_out: lean_types::lean_std::sync::mutex::Mutex<lean_types::init::system::io::Stream>,
         stx: TSyntax,
         ctx: &ProcessingContext,
     ) -> Result<Except<HeaderProcessedSnapshot, SetupImportsResult>, IoError> {

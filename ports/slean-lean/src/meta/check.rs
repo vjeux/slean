@@ -167,7 +167,7 @@ impl Checker {
                         if !m.is_def_eq(t, v_type)? {
                             return thrown(exports::throw_let_type_mismatch_message(
                                 m,
-                                x.fvar_id().clone(),
+                                x.fvar_id(),
                             ));
                         }
                         self.check(m, &v)?;
@@ -922,11 +922,12 @@ pub mod exports {
     /// `throwLetTypeMismatchMessage fvarId`: the `let` (or `have`, when nondependent) value's type
     /// against the declared type, with `addPPExplicitToExposeDiff`; Lean's `unreachable!` when the
     /// free variable is not a local definition.
-    #[lean_obj::lean_export("Lean.Meta.throwLetTypeMismatchMessage", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.throwLetTypeMismatchMessage", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_let_type_mismatch_message(
         m: &mut MetaM<'_>,
-        fvar_id: lean_types::lean::expr::FVarId,
+        fvar_id: &lean_types::lean::expr::FVarId,
     ) -> MetaResult<lean_obj::Obj> {
+        let fvar_id = fvar_id.clone();
         use lean_types::lean::local_context::LocalDeclView;
         let decl = crate::meta::meta_basic::lctx_find(m.lctx(), &fvar_id).cloned();
         if let Some(decl) = decl
@@ -976,7 +977,7 @@ pub mod exports {
         super::check_with_kernel(m, e)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.mkHasTypeButIsExpectedMsg._redArg._lam_0", via = "Lean.Meta.MetaM", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export("Lean.Meta.mkHasTypeButIsExpectedMsg._redArg._lam_0", via = "Lean.Meta.MetaM", owned_slots = [0], boxed)]
     pub fn mk_has_type_lam_0(
         m: &mut MetaM<'_>,
         config: lean_obj::Obj,

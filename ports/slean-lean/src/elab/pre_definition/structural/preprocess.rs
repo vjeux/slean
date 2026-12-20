@@ -40,10 +40,24 @@ pub fn should_beta_reduce(e: &Expr, rec_fn_names: LArray<Name>) -> bool {
         .is_some()
 }
 
+/// Exported `Lean.Elab.Structural.preprocess` (v4.38 pairs `(recFnName, numFixedParams)`).
+#[lean_obj::lean_export("Lean.Elab.Structural.preprocess", boxed)]
+pub fn preprocess_export(
+    m: &mut CoreM<'_>,
+    e: Expr,
+    rec_fns: LArray<lean_types::Prod<Name, Nat>>,
+) -> CoreResult<Expr> {
+    use lean_types::ProdApi as _;
+    let names = LArray::from_vec(rec_fns.iter().map(|p| p.fst().clone()).collect());
+    let num_fixed = rec_fns
+        .get(0)
+        .map_or_else(|| Nat::small(0), |p| p.snd().clone());
+    preprocess(m, e, names, num_fixed)
+}
+
 /// `preprocess e recFnNames numFixedParams`: auxiliary definitions over the recursive calls
 /// unfolded, redexes of the recursive functions beta-reduced, and the `RecApp` markers floated
 /// out of applications.
-#[lean_obj::lean_export("Lean.Elab.Structural.preprocess", boxed)]
 pub fn preprocess(
     m: &mut CoreM<'_>,
     e: Expr,

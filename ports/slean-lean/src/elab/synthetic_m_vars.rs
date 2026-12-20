@@ -980,7 +980,7 @@ pub fn explain_stuck_typeclass_problem(
         let ords: Vec<String> = stuck
             .iter()
             .map(|i| {
-                crate::elab::error_utils::to_ordinal(lean_obj::Nat::from_u64(i + 1))
+                crate::elab::error_utils::to_ordinal(&lean_obj::Nat::from_u64(i + 1))
                     .as_str()
                     .to_string()
             })

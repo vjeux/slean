@@ -851,10 +851,11 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.wpJump?", boxed)]
     pub fn wp_jump_q(
         v: &mut VCGenM<'_>,
-        scope: &Scope,
+        scope: Scope,
         goal: MVarId,
         info: WPApp,
     ) -> MetaResult<LOption<List<MVarId>>> {
+        let scope = &scope;
         crate::tactic_do::util::init();
         Ok(LOption::from_option(
             super::wp_jump_q(v, scope, &goal, &info)?.map(List::from_vec),
@@ -862,13 +863,14 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.finalizeJoinPoint", boxed)]
-    pub fn finalize_join_point(
-        v: &mut VCGenM<'_>,
-        jp: JoinPoint,
-        jumps: LArray<Jump>,
-    ) -> MetaResult<()> {
+    pub fn finalize_join_point(v: &mut VCGenM<'_>, rhs_goal: MVarId) -> MetaResult<()> {
         crate::tactic_do::util::init();
-        let jumps: Vec<Jump> = jumps.iter().cloned().collect();
-        super::finalize_join_point(v, &jp, &jumps)
+        use slean_rt::containers::hash_map::HashMapExt as _;
+        let entry = v.with_state(|s| s.pending_join_points().get(&rhs_goal).cloned());
+        if let Some(p) = entry {
+            let jumps: Vec<Jump> = p.snd().iter().cloned().collect();
+            super::finalize_join_point(v, p.fst(), &jumps)?;
+        }
+        Ok(())
     }
 }

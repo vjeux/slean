@@ -2684,10 +2684,8 @@ pub fn term_fun_implicit_binder_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::with_antiquot_formatter(m, PP_C1201.get().clone(),
         PP_C1204.get().clone()).map(drop) }
 
-/// `Lean.Parser.Term.idbg.parenthesizer`
-#[lean_obj::builtin_parenthesizer("Lean.Parser.Term.idbg", decl = "Lean.Parser.Term.idbg.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1136")]
-#[lean_obj::lean_export("Lean.Parser.Term.idbg.parenthesizer", boxed)]
+/// `Lean.Parser.Term.idbg.parenthesizer` (removed in v4.38).
+#[allow(dead_code)]
 pub fn term_idbg_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N151.get().clone(),
         PP_C1209.get().clone()).map(drop) }
@@ -3022,10 +3020,8 @@ pub fn term_match_alt_parenthesizer(m: &mut ParenthesizerM<'_>, rhs_parser: Obj)
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S5.get().clone()).map(drop) }) })).map(drop)) })).map(drop) }
 
-/// `Lean.Parser.Term.idbg.formatter`
-#[lean_obj::builtin_formatter("Lean.Parser.Term.idbg", decl = "Lean.Parser.Term.idbg.formatter",
-        lean_src = "Lean/Parser/Term.lean:1136")]
-#[lean_obj::lean_export("Lean.Parser.Term.idbg.formatter", boxed)]
+/// `Lean.Parser.Term.idbg.formatter` (removed in v4.38).
+#[allow(dead_code)]
 pub fn term_idbg_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N151.get().clone(),
         PP_C1359.get().clone()).map(drop) }

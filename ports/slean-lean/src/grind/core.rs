@@ -597,7 +597,11 @@ fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
 
 /// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
 /// inconsistent.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processToDoImpl", symbol = "lean_grind_process_to_do", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processToDoImpl",
+    symbol = "lean_grind_process_to_do",
+    boxed
+)]
 pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
     loop {
         if is_inconsistent(g)? {

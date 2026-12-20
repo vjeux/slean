@@ -4,6 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Meta.CoeFnInfo")]
 #[derive(LeanRepr, LeanInhabited)]
+#[lean(borrowed(Repr))]
 #[lean(default = <CoeFnInfo as CoeFnInfoApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <CoeFnType as crate::derive::Inhabited>::default_value()))]
 pub struct CoeFnInfo {
     num_args: lean_obj::Nat,

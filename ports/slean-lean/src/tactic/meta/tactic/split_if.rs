@@ -481,6 +481,7 @@ pub fn simp_if_local_decl(
             lean_types::Option::none(),
             false,
             default_stats(),
+            true,
         )?
     } else {
         let ctx = crate::tactic::meta::tactic::split_if::exports::get_simp_context(m)?;
@@ -496,6 +497,7 @@ pub fn simp_if_local_decl(
             lean_types::Option::some(d),
             false,
             default_stats(),
+            true,
         )?
     };
     Ok(r.fst()

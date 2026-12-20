@@ -23,7 +23,7 @@ type Res<T> = Result<T, Exception>;
 
 /// `Option.isSome (e.find? fun e => (smartUnfoldingMatch? e).isSome)`.
 fn contains_sunfold_match(e: &Expr) -> bool {
-    if crate::meta::whnf::exports::smart_unfolding_match_q(e)
+    if crate::meta::whnf::exports::smart_unfolding_match_q(e.clone())
         .get()
         .is_some()
     {
@@ -171,7 +171,10 @@ fn visit(m: &mut MetaM<'_>, rec_fns: &[(Name, Nat)], e: &Expr) -> Res<Expr> {
             }
             let ma2 = ma.with_alts(LArray::from_vec(alts_new));
             let ex = crate::meta_match::match_::matcher_app::basic::exports::to_expr(ma2);
-            Ok(crate::meta::whnf::exports::mark_smart_unfolding_match(ex))
+            Ok(crate::meta::whnf::exports::mark_smart_unfolding_match(
+                ex,
+                Nat::small(0),
+            ))
         }
         _ => Ok(e.clone()),
     }

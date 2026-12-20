@@ -428,7 +428,8 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Meta.rwMatcher", boxed)]
-    pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: lean_obj::Nat, e: Expr) -> R<SimpResult> {
+    pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: &lean_obj::Nat, e: Expr) -> R<SimpResult> {
+        let alt_idx = alt_idx.clone();
         super::rw_matcher(m, small(&alt_idx), &e)
     }
 }

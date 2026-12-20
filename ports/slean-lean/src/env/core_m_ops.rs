@@ -1409,7 +1409,7 @@ pub fn cd_lam_0(m: &mut CoreM<'_>, res: &Obj) -> Result<Obj, Exception> {
     let env = m.with_state(|s| s.env().clone());
     crate::env::environment::promise_checked_result_commit_checked(
         lean_types::lean::environment::PromiseCheckedResult::cast_ref(res),
-        env,
+        &env,
     );
     Ok(unit())
 }

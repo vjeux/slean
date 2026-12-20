@@ -101,13 +101,11 @@ pub fn instantiate(s: &mut SymM<'_>, fact: &QuantifiedFact, args: &[Expr]) -> Re
 // ----- C entries
 
 /// `QuantifiedFact.instantiateType fact args`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.QuantifiedFact.instantiateType", boxed)]
 pub fn entry_instantiate_type(fact: &QuantifiedFact, args: &LArray<Expr>) -> Expr {
     instantiate_type(fact, args.as_slice())
 }
 
 /// `QuantifiedFact.instantiateParts fact args`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.QuantifiedFact.instantiateParts", boxed)]
 pub fn entry_instantiate_parts(
     fact: &QuantifiedFact,
     args: &LArray<Expr>,
@@ -117,7 +115,6 @@ pub fn entry_instantiate_parts(
 }
 
 /// `QuantifiedFact.instantiate fact args`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.QuantifiedFact.instantiate", boxed)]
 pub fn entry_instantiate(s: &mut SymM<'_>, fact: QuantifiedFact, args: &LArray<Expr>) -> Res<Hyp> {
     instantiate(s, &fact, args.as_slice())
 }

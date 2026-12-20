@@ -429,9 +429,17 @@ pub type CanonM<'a> = lean_obj::monad::ScalarReaderLayer<u8, SymM<'a>>;
 /// track): the `OptionT` layer adds no argument, its `Option` is the result.
 pub type PolyM<'a> = ReaderLayer<'a, meta::sym::arith::safe_poly::PolyConfig, SymM<'a>>;
 
-/// `DefEqM := ReaderT DefEqM.Context SymM` (`Lean/Meta/Sym/Pattern.lean`, kernel-perf track):
-/// `isDefEqMainImpl`, the `lean_sym_def_eq` export `isDefEqMain`'s `@[extern]` names.
-pub type DefEqM<'a> = ReaderLayer<'a, meta::sym::pattern::DefEqMContext, SymM<'a>>;
+/// `DefEqM := ReaderT DefEqM.Context (StateRefT Bool SymM)` (`Lean/Meta/Sym/Pattern.lean`,
+/// kernel-perf track): `isDefEqMainImpl`, the `lean_sym_def_eq` export `isDefEqMain`'s `@[extern]`
+/// names.
+pub type DefEqM<'a> = Layer<'a, meta::sym::pattern::DefEqMContext, crate::Boxed<bool>, SymM<'a>>;
+
+/// `InferControlInfo.InferM := ReaderT ControlInfoCache TermElabM` (`Lean/Elab/Do/InferControlInfo.lean`).
+pub type InferControlInfoM<'a> =
+    ReaderLayer<'a, elab::r#do::infer_control_info::ControlInfoCache, TermM<'a>>;
+
+/// `SmartUnfoldingM := StateRefT (ExprStructMap Expr) (OptionT MetaM)` (`Lean/Meta/WHNF.lean`).
+pub type SmartUnfoldingM<'a> = StateLayer<'a, lean_obj::Obj, MetaM<'a>>;
 
 /// `NormM := ReaderT NormM.Context (StateRefT NormM.State SymM)` (`Lean/Meta/Sym/Arith/Norm.lean`,
 /// kernel-perf track): the state's maps are keyed by pointer, so it is restored, not compared.

@@ -118,10 +118,10 @@ pub fn prod_repr_at_list_repr_at_lean_meta_simp_arith_nat_inst_repr_poly_cnstr_l
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
     let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-    let jp_1 = |mut x_4: lean_obj::Obj, x_5: u8| { let x_6: lean_obj::Obj = call_l_nat_reprfast(x_2.clone());
+    let jp_1 = |mut x_4: lean_obj::Obj, x_5: u8| { let x_6: lean_obj::Obj = call_l_nat_reprfast(&x_2);
         let x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_6.clone()], 0).finish();
         let x_8: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let jp_2 = |x_9: lean_obj::Obj| { let x_10: lean_obj::Obj = call_l_nat_reprfast(x_3.clone());
+        let jp_2 = |x_9: lean_obj::Obj| { let x_10: lean_obj::Obj = call_l_nat_reprfast(&x_3);
         let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_10.clone()], 0).finish();
         let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_11.clone(), x_9.clone()], 0).finish();
         let x_13: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_12.clone(),);
@@ -256,7 +256,7 @@ lean_obj::import! {
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Prod_repr___at___00List_repr___at___00Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr_spec__0_spec__0_spec__1_spec__2";
     fn call_l_list_reverseaux_redarg(a0: lean_obj::Obj,
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_reverseAux___redArg";
-    fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+    fn call_l_nat_reprfast(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
     fn call_l_prod_repr_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_0_redarg(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Prod_repr___at___00List_repr___at___00Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr_spec__0_spec__0___redArg";
 }

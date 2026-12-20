@@ -190,6 +190,7 @@ pub struct RecursorVal {
 
 #[lean_obj::lean_enum("Lean.ReducibilityHints")]
 #[derive(LeanBEq, LeanInhabited)]
+#[lean(borrowed(Elim))]
 #[lean(default =<ReducibilityHints as ReducibilityHintsApi>:: opaque ())]
 pub enum ReducibilityHints {
     Opaque,

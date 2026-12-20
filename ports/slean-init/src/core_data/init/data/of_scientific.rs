@@ -62,14 +62,14 @@ pub fn float32_of_scientific(m: Nat, s: bool, e: Nat) -> f32 {
 
 /// `Float.ofNat n` (`lean_float_of_nat`): `OfScientific.ofScientific n false 0`.
 #[lean_obj::lean_export("Float.ofNat", symbol = "lean_float_of_nat", boxed)]
-pub fn float_of_nat(n: Nat) -> f64 {
-    float_of_scientific(n, false, Nat::small(0))
+pub fn float_of_nat(n: &Nat) -> f64 {
+    float_of_scientific(n.clone(), false, Nat::small(0))
 }
 
 /// `Float32.ofNat n` (`lean_float32_of_nat`): `OfScientific.ofScientific n false 0`.
 #[lean_obj::lean_export("Float32.ofNat", symbol = "lean_float32_of_nat", boxed)]
-pub fn float32_of_nat(n: Nat) -> f32 {
-    float32_of_scientific(n, false, Nat::small(0))
+pub fn float32_of_nat(n: &Nat) -> f32 {
+    float32_of_scientific(n.clone(), false, Nat::small(0))
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

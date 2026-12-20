@@ -44,7 +44,7 @@ lean_obj::import! {
     /// `Lean.Linter.EnvLinter.formatLinterResults results decls groupByFilename whereDesc
     /// numLinters useErrorFormat` (CoreM)
     #[slot]
-    fn format_linter_results(m: &mut CoreM<'_>, results: LArray<Obj>, decls: &LArray<Name>, group_by_filename: u8, where_desc: LString, num_linters: Nat, use_error_format: u8) -> Result<Obj, Obj> = "l_Lean_Linter_EnvLinter_formatLinterResults"(results, decls, group_by_filename, where_desc, num_linters, use_error_format, m..2);
+    fn format_linter_results(m: &mut CoreM<'_>, results: LArray<Obj>, decls: &LArray<Name>, group_by_filename: u8, where_desc: LString, num_linters: &Nat, use_error_format: u8) -> Result<Obj, Obj> = "l_Lean_Linter_EnvLinter_formatLinterResults"(results, decls, group_by_filename, where_desc, num_linters, use_error_format, m..2);
     /// `Lean.Linter.CodeQuality.getPackageChecks` (CoreM)
     #[slot]
     fn get_package_checks(m: &mut CoreM<'_>) -> Result<LArray<Obj>, Obj> = "l_Lean_Linter_CodeQuality_getPackageChecks"(m..2);
@@ -892,7 +892,7 @@ pub fn run_environment_linters(
                         &decls,
                         1,
                         LString::new(&format!("in {}", name_string(&m))),
-                        Nat::from_u64(num_linters as u64),
+                        &Nat::from_u64(num_linters as u64),
                         1,
                     )?;
                     core_io(print(&msg_string(&fmt)))?;
@@ -1388,7 +1388,7 @@ pub fn run_deferred_checks_port(
     )
 }
 
-/// `Lake.BuiltinLint.runTextLinters args linterOpts env mod` (private).
+/// `Lake.BuiltinLint.runTextLinters args linterOpts sp env mod` (private).
 #[lean_obj::lean_export(
     "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runTextLinters",
     io,
@@ -1397,6 +1397,7 @@ pub fn run_deferred_checks_port(
 pub fn run_text_linters_port(
     args: &Obj,
     linter_opts: &LinterOptions,
+    _sp: lean_types::List<FilePath>,
     env: &LeanEnvironment,
     m: &Name,
 ) -> Result<Obj, IoError> {

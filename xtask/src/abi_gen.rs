@@ -289,6 +289,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if args.iter().any(|a| a == "--sync-lean-types") {
         return sync_lean_types(&sysroot);
     }
+    if args.iter().any(|a| a == "--sync-ports") {
+        let krate = args
+            .windows(2)
+            .find(|w| w[0] == "--crate")
+            .map(|w| w[1].as_str());
+        return crate::sync_ports::run(&sysroot, krate);
+    }
     if args.iter().any(|a| a == "--verify" || a == "--module-init") {
         let keep_going = args.iter().any(|a| a == "--keep-going");
         // `--lean-types-only`: lean-types' check alone.
@@ -943,8 +950,13 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     // spec 002 FR29: the release's objects of Init and Std, read once a crate swaps one of their
     // modules.
     let mut init_std_objs: Option<InitStdObjects> = None;
+    let sync_borrows = args.iter().any(|a| a == "--sync-borrows");
+    if sync_borrows {
+        let n_imp = crate::lean_export::sync_imports(std::path::Path::new("."), &env, &search)?;
+        eprintln!("abi-gen --sync-borrows: updated {n_imp} import!/pap item(s)");
+    }
     // spec 016: every import!'s ownership annotations against the IR.
-    if !module_init {
+    if !module_init && !sync_borrows {
         let (n, errors, undefined) =
             crate::lean_export::check_imports(std::path::Path::new("."), &env, &search)?;
         if errors.is_empty() {
@@ -994,6 +1006,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 .map(|f| f.args().symbol())
                 .collect();
             let mut check = crate::lean_export::Check::default();
+            check.sync_borrows = sync_borrows;
             // spec 016: the declarations this crate records unreferenced keep no forward.
             let dead = unreferenced_symbols(&text);
             let krate = dir
@@ -1494,6 +1507,15 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             }
             // spec 016: a generated function's attribute follows its IR; a hand-written one that
             // does not is an error.
+            if sync_borrows {
+                let n_attr = check.fixes.len();
+                crate::lean_export::set_attributes(&check.fixes)?;
+                let n_flips = crate::lean_export::apply_borrow_flips(&check.borrow_flips)?;
+                eprintln!(
+                    "abi-gen --sync-borrows: {}: updated {n_attr} #[lean_export] attribute(s) and {n_flips} parameter borrow(s)",
+                    dir.display()
+                );
+            }
             if !check.errors.is_empty() {
                 fail(format!(
                     "{mode}: {}: {} #[lean_export] attribute(s) do not match the IR (spec 016):\n  {}",

@@ -63,8 +63,8 @@ pub fn decode_uri(uri: LString) -> LString {
             let msg = crate::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.String.Basic"),
                 &LString::new("String.fromUTF8!"),
-                Nat::small(193),
-                Nat::small(46),
+                &Nat::small(193),
+                &Nat::small(46),
                 &LString::new("invalid UTF-8 string"),
             );
             use lean_types::init::prelude::{Inhabited, InhabitedApi as _};

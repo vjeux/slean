@@ -209,7 +209,13 @@ pub mod exports {
         super::mk_inst_pi_of_insts_forall(m, &v(&xs), &inst)
     }
     #[lean_obj::lean_export("Lean.Meta.mkFixOfMonFun", boxed)]
-    pub fn mk_fix_of_mon_fun(m: &mut MetaM<'_>, t: Expr, inst: Expr, hmono: Expr) -> R<Expr> {
+    pub fn mk_fix_of_mon_fun(
+        m: &mut MetaM<'_>,
+        t: Expr,
+        inst: Expr,
+        _f: Expr,
+        hmono: Expr,
+    ) -> R<Expr> {
         super::mk_fix_of_mon_fun(m, &t, &inst, &hmono)
     }
     #[lean_obj::lean_export("Lean.Meta.toPartialOrder", boxed)]

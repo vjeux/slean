@@ -75,19 +75,19 @@ pub fn inst_to_string_prod_lam(inst_a: Obj, inst_b: Obj, p: Obj) -> Obj {
 /// `instToStringUInt16`'s `toString` (`instToStringUInt16._lam_0`): `n.toNat`'s decimal digits.
 #[lean_obj::lean_export("instToStringUInt16._lam_0", boxed)]
 pub fn inst_to_string_uint16_lam_0(n: u16) -> LString {
-    crate::core_data::init::data::repr::nat_repr_fast(Nat::small(usize::from(n)))
+    crate::core_data::init::data::repr::nat_repr_fast(&Nat::small(usize::from(n)))
 }
 
 /// `instToStringUInt32`'s `toString` (`instToStringUInt32._lam_0`): `n.toNat`'s decimal digits.
 #[lean_obj::lean_export("instToStringUInt32._lam_0", boxed)]
 pub fn inst_to_string_uint32_lam_0(n: u32) -> LString {
-    crate::core_data::init::data::repr::nat_repr_fast(Nat::small(n as usize))
+    crate::core_data::init::data::repr::nat_repr_fast(&Nat::small(n as usize))
 }
 
 /// `instToStringUInt8._lam_0 n`: `Nat.repr n.toNat` (decimal).
 #[lean_obj::lean_export("instToStringUInt8._lam_0", boxed)]
 pub fn inst_to_string_uint8_lam(n: u8) -> Obj {
-    crate::core_data::init::data::repr::nat_repr_fast(Nat::small(n as usize)).into_obj()
+    crate::core_data::init::data::repr::nat_repr_fast(&Nat::small(n as usize)).into_obj()
 }
 
 #[cfg(test)]
@@ -146,7 +146,7 @@ pub mod lean_consts {
         pap fn p_l_insttostringuint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt64___lam__0___boxed" / 1;
         pap fn p_l_insttostringuint8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt8___lam__0___boxed" / 1;
         pap fn p_l_insttostringusize_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUSize___lam__0___boxed" / 1;
-        pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
+        pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast___boxed" / 1;
         pap fn p_l_substring_raw_internal_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Substring_Raw_Internal_toString___boxed" / 1;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("instToStringBool", module = "Init.Data.ToString.Basic")] pub c_l_insttostringbool "instToStringBool" = { obj(p_l_insttostringbool_lam_0_boxed_0()) } }

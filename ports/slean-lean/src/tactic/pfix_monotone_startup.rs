@@ -46,7 +46,7 @@ pub fn init_fn_partial_fixpoint_monotone_attr() -> Result<Obj, IoError> {
 /// "`[partial_fixpoint_monotone]` attribute only applies to lemmas proving {.ofConstName
 /// ``monotone}"``.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_0._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_1._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
     via = "Lean.Meta.MetaM",
     boxed
 )]
@@ -75,7 +75,7 @@ pub fn partial_fixpoint_monotone_not_monotone(
 /// under one binder gives the discrimination-tree key, and `monotoneExt.add (decl, key) kind`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_3._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_4._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -181,7 +181,7 @@ pub fn partial_fixpoint_monotone_add(
 /// `partial_fixpoint_monotone`'s default `erase` (`initFn._lam_4`): the attribute cannot be
 /// erased.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_4._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_5._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -194,7 +194,7 @@ pub fn partial_fixpoint_monotone_erase(
 }
 
 lean_obj::import! {
-    pap fn pfm_add(zero: Obj, empty: Obj, not_monotone: Obj, lean: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_initFn___lam__3_00___x40_Lean_Elab_Tactic_Monotonicity_1250514167____hygCtx___hyg_2____boxed" / 10;
-    pap fn pfm_not_monotone(lean: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_initFn___lam__0_00___x40_Lean_Elab_Tactic_Monotonicity_1250514167____hygCtx___hyg_2____boxed" / 7;
-    pap fn pfm_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_initFn___lam__4_00___x40_Lean_Elab_Tactic_Monotonicity_1250514167____hygCtx___hyg_2____boxed" / 5;
+    pap fn pfm_add(zero: Obj, empty: Obj, not_monotone: Obj, lean: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_initFn___lam__4_00___x40_Lean_Elab_Tactic_Monotonicity_1250514167____hygCtx___hyg_2____boxed" / 10;
+    pap fn pfm_not_monotone(lean: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_initFn___lam__1_00___x40_Lean_Elab_Tactic_Monotonicity_1250514167____hygCtx___hyg_2____boxed" / 7;
+    pap fn pfm_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_initFn___lam__5_00___x40_Lean_Elab_Tactic_Monotonicity_1250514167____hygCtx___hyg_2____boxed" / 5;
 }

@@ -440,15 +440,13 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elabInvariant", boxed)]
     pub fn elab_invariant(
         s: &mut lean_types::monad::SymM<'_>,
-        invariant_alts: &lean_types::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            lean_types::init::prelude::Syntax,
-        >,
+        ctx: lean_types::lean::elab::tactic::vc_gen::context::Context,
         n: &lean_obj::Nat,
         mv: MVarId,
     ) -> MetaResult<bool> {
+        use lean_types::lean::elab::tactic::vc_gen::context::ContextApi as _;
         crate::tactic_do::util::init();
-        super::elab_invariant(s, invariant_alts, n, &mv)
+        super::elab_invariant(s, ctx.invariant_alts(), n, &mv)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.run", boxed)]
@@ -465,15 +463,16 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.emitVC", boxed)]
-    pub fn emit_vc(v: &mut VCGenM<'_>, goal: Goal, reason: &StopReason) -> MetaResult<()> {
+    pub fn emit_vc(
+        v: &mut VCGenM<'_>,
+        _scope: Scope,
+        goal: Goal,
+        reason: &StopReason,
+    ) -> MetaResult<()> {
         crate::tactic_do::util::init();
         super::emit_vc(v, &goal, reason)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Driver.0.Lean.Elab.Tactic.VCGen.simpVC",
-        boxed
-    )]
     pub fn simp_vc(
         v: &mut VCGenM<'_>,
         goal: MVarId,

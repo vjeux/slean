@@ -84,6 +84,7 @@ mod stock_exports;
 mod stock_lean;
 mod symbols;
 mod sync_engines;
+mod sync_ports;
 mod tactic_prof;
 mod unsafe_report;
 mod upstream_audit;

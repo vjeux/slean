@@ -13,7 +13,6 @@ pub fn blt(a: &Nat, b: &Nat) -> bool {
 
 /// `Nat.repeatTR.loop f n a` (private): `f` applied `n` times to `a`
 /// (`| 0, a => a | succ n, a => loop n (f a)`).
-#[lean_obj::lean_export("_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop", erased = [0], red_arg(x1, x2, x3))]
 pub fn repeat_tr_loop(f: Obj, n: Nat, a: Obj) -> Obj {
     let f = Closure::from_obj(f);
     let mut k = n;
@@ -73,8 +72,4 @@ pub mod lean_consts {
         pap fn p_l_nat_instmax_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Nat_instMax___lam__0___boxed" / 2;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instMax", module = "Init.Data.Nat.Basic")] pub c_l_nat_instmax "Nat.instMax" = { obj(p_l_nat_instmax_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLe", module = "Init.Data.Nat.Basic")] pub c_l_nat_insttransle "Nat.instTransLe" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLeLt", module = "Init.Data.Nat.Basic")] pub c_l_nat_insttranslelt "Nat.instTransLeLt" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLt", module = "Init.Data.Nat.Basic")] pub c_l_nat_insttranslt "Nat.instTransLt" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLtLe", module = "Init.Data.Nat.Basic")] pub c_l_nat_insttransltle "Nat.instTransLtLe" = { boxed(0) } }
 }

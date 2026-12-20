@@ -649,11 +649,6 @@ pub fn elab_term_for_eval(
 
 // ----- `addAndCompileExprForEval`
 
-lean_obj::import! {
-    /// `collectAxioms c` (generic: `[Monad m] [MonadEnv m]`).
-    fn collect_axioms_generic(inst_monad: lean_obj::Obj, inst_env: lean_obj::Obj, c: Name) -> lean_obj::Obj = "l_Lean_collectAxioms"(_, inst_monad, inst_env, c);
-}
-
 /// `panic msg` in TermElabM: the panic message, then `()` (`TermElabM Unit`'s default).
 fn term_panic(_m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<()> {
     let inst = <lean_types::init::prelude::Inhabited<lean_obj::Obj> as lean_obj::Value>::from_obj(
@@ -663,25 +658,11 @@ fn term_panic(_m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<()> {
     Ok(())
 }
 
-/// `collectAxioms n` in TermElabM: the generic action run at its `CoreM` layer (it reads only
-/// the environment).
+/// `collectAxioms n` in TermElabM: collects axioms from the environment.
 fn term_collect_axioms(m: &mut lean_types::monad::TermM<'_>, n: Name) -> R<lean_obj::LArray<Name>> {
-    use lean_obj::Value as _;
-    let act = collect_axioms_generic(
-        crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
-            .get()
-            .clone()
-            .into_obj(),
-        crate::lean_globals::lean::core_m::INST_MONAD_ENV_CORE_M
-            .get()
-            .clone()
-            .into_obj(),
-        n,
-    );
-    let r = lean_obj::closure::Closure::cast_ref(&act)
-        .call(m.inner_mut().inner_mut(), vec![])
-        .map_err(Exception::from_obj)?;
-    Ok(lean_obj::LArray::from_obj(r))
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    Ok(crate::env::collect_axioms::collect_axioms_in_env(&env, &n))
 }
 
 /// `def $(mkIdent (`_root_ ++ declName)) := $value` as `Parser.Command.definition` syntax (the
@@ -827,6 +808,7 @@ pub fn add_and_compile_expr_for_eval(
                         lean_obj::LArray::from_vec(vec![]),
                         scope,
                         views,
+                        lean_types::Option::none(),
                     )
                 },
             )

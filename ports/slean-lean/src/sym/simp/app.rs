@@ -1066,12 +1066,17 @@ pub fn entry_simp_interlaced(
     simp_interlaced(d, &e, &rewritable)
 }
 
-/// `simpUsingCongrThm e thm`.
+/// `simpUsingCongrThm e thm numArgs`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.simpUsingCongrThm",
     boxed
 )]
-pub fn entry_simp_using_congr_thm(d: &mut SimpM<'_>, e: Expr, thm: CongrTheorem) -> Res<SResult> {
+pub fn entry_simp_using_congr_thm(
+    d: &mut SimpM<'_>,
+    e: Expr,
+    thm: CongrTheorem,
+    _num_args: Nat,
+) -> Res<SResult> {
     simp_using_congr_thm(d, &e, &thm)
 }
 

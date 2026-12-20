@@ -53,9 +53,9 @@ lean_obj::import! {
     /// The extensions' `addImportedFn`, `fun _ => pure {}` (`_lam_5`, over `{}`).
     pap fn add_imported_pap(empty: Obj) -> Closure = "l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__5___boxed" / 4;
     /// The attribute's default `erase` (`initFn._lam_1`, over the attribute's name).
-    pap fn erase_pap(attr: Obj) -> Closure = "l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__1_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2____boxed" / 5;
+    pap fn erase_pap(attr: Obj) -> Closure = "l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__2_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2____boxed" / 5;
     /// The attribute's `add` (`initFn._lam_2`, over both extensions and its constants).
-    pap fn add_pap(i2e: Obj, anon: Obj, e2i: Obj, zero: Obj, lean: Obj, sf: Obj, attr: Obj) -> Closure = "l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__2_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2____boxed" / 13;
+    pap fn add_pap(i2e: Obj, anon: Obj, e2i: Obj, zero: Obj, lean: Obj, sf: Obj, attr: Obj) -> Closure = "l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__3_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2____boxed" / 13;
 }
 
 // ----- the two extensions -----
@@ -281,7 +281,7 @@ pub fn init_fn() -> Result<Prod<Ext, Ext>, IoError> {
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``
 /// (`initFn._lam_1`, over the attribute's name).
 #[lean_obj::lean_export(
-    "_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_1._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2",
+    "_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_2._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -348,7 +348,7 @@ fn suggest_for_ids(stx: &Syntax) -> Option<LArray<Syntax>> {
 /// constants): the alternatives recorded in both extensions.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_2._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2",
+    "_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_3._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

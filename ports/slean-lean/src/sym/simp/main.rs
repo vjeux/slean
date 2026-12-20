@@ -166,7 +166,11 @@ fn simp_step_then_post(d: &mut SimpM<'_>, e1: Expr) -> Res<SResult> {
 /// `simpImpl e₁` (`@[export lean_sym_simp]`): `pre`, then (unless it is final) the structural
 /// step and `post`, each non-final step simplified again and chained by `Eq.trans`; cached by
 /// `e₁`'s address (persistent or transient), within the step budget.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpImpl", symbol = "lean_sym_simp", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8], boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpImpl",
+    symbol = "lean_sym_simp",
+    boxed
+)]
 pub fn simp_impl(d: &mut SimpM<'_>, e1: Expr) -> Res<SResult> {
     with_inc_rec_depth(d, |d| {
         let num_steps = d.inner().with_state(|st| st.num_steps().clone());

@@ -656,7 +656,7 @@ fn fetch_artifact_cache_in(
     }
     // `getMaxRevs`: the build configuration's `maxRevs` (object 5).
     let max_revs = Nat::cast_ref(field(field(jm.ctx, 0), 5)).clone();
-    let r = crate::util::git::get_head_revisions(repo, max_revs.clone(), jm.log.take());
+    let r = crate::util::git::get_head_revisions(repo, &max_revs, jm.log.take());
     let revs = LArray::<LString>::from_obj(crate::build::common::adopt_log(jm, r)?);
     let scope = crate::config::package::cache_scope(p.clone());
     // `LoggerIO.toLogIO <| revs.findSomeM? fun rev => service.downloadRevisionOutputs? rev cache
@@ -682,7 +682,7 @@ fn fetch_artifact_cache_in(
     });
     let map = crate::build::common::adopt_log(jm, r)?;
     let Some(map) = LOption::<Obj>::cast_ref(&map).get().cloned() else {
-        let msg = cache::internal_no_outputs(service, &remote_scope, max_revs, &revs);
+        let msg = cache::internal_no_outputs(service, &remote_scope, &max_revs, &revs);
         return Err(jm.log.error(msg.as_str()));
     };
     let r = cache::write_map(

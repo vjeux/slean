@@ -333,10 +333,7 @@ pub fn module_postpone_compile(m: &Obj) -> bool {
 #[lean_obj::lean_export("Lake.Module.dynlibName")]
 pub fn module_dynlib_name(m: Obj) -> LString {
     let id = pkg_cfg::id_q(m_pkg(&m).clone());
-    slean_lean::compiler_ir::compiler::name_mangling::mk_module_initialization_stem(
-        m_name(&m).clone(),
-        &id,
-    )
+    slean_lean::compiler_ir::compiler::name_mangling::mk_module_initialization_stem(m_name(&m), &id)
 }
 
 /// `Lake.Module.dynlibFile`: `<dynlibName>.<sharedLibExt>` in the Lean library directory.

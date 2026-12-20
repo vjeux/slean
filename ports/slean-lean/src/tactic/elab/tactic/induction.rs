@@ -1321,6 +1321,7 @@ pub mod exports {
         elim_info: ElimInfo,
         targets: LArray<Expr>,
         to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+        _k: lean_types::Option<lean_obj::Obj>,
     ) -> TacticResult<()> {
         crate::tactic::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();
@@ -1341,6 +1342,7 @@ pub mod exports {
         elim_info: ElimInfo,
         targets: LArray<Expr>,
         to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+        _k: lean_types::Option<lean_obj::Obj>,
     ) -> TacticResult<()> {
         crate::tactic::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();

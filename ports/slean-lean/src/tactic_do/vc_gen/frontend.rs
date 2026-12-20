@@ -300,7 +300,7 @@ pub fn elab_remaining_invariants(
             continue;
         }
         handled = handled.insert(n.clone());
-        crate::tactic_do::vc_gen::driver::exports::elab_invariant(s, alts, &n, inv.clone())?;
+        crate::tactic_do::vc_gen::driver::elab_invariant(s, alts, &n, &inv)?;
     }
     let entries: Vec<(lean_obj::Nat, lean_types::init::prelude::Syntax)> =
         alts.fold(Vec::new(), |mut acc, k, v| {
@@ -2040,10 +2040,6 @@ pub mod exports {
         super::parse_invariant_map(m, stx).map(lean_types::Option::from_option)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabRemainingInvariants",
-        boxed
-    )]
     pub fn elab_remaining_invariants(
         s: &mut lean_types::monad::SymM<'_>,
         alts: &lean_types::lean_std::data::hash_map::basic::HashMap<
@@ -2059,10 +2055,6 @@ pub mod exports {
     }
     use lean_types::Option as LOption;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.isWPMonad",
-        boxed
-    )]
     pub fn is_wp_monad(m: &mut MetaM<'_>, mo: Expr) -> MetaResult<bool> {
         super::is_wp_monad(m, &mo)
     }

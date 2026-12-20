@@ -26,6 +26,7 @@ pub struct SplitCandidateWithAnchor {
 
 #[lean_obj::lean_enum("Lean.Meta.Grind.SplitStatus")]
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
+#[lean(borrowed(Repr))]
 #[lean(default = <SplitStatus as SplitStatusApi>::resolved())]
 pub enum SplitStatus {
     Resolved,

@@ -1733,7 +1733,11 @@ pub mod exports {
     }
 
     /// `synthPendingImp mvarId` (`@[export lean_synth_pending]`).
-    #[lean_obj::lean_export("_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp", symbol = "lean_synth_pending", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp",
+        symbol = "lean_synth_pending",
+        boxed
+    )]
     pub fn synth_pending_imp(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
         super::synth_pending(m, mvar_id)
     }

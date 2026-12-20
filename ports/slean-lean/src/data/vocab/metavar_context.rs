@@ -370,11 +370,13 @@ pub fn assign_level_mvar_exp(
 /// `DelayedMetavarAssignment.fvarsExp d` (`lean_delayed_mvar_assignment_fvars`).
 #[lean_obj::lean_export(
     "Lean.DelayedMetavarAssignment.fvarsExp",
-    symbol = "lean_delayed_mvar_assignment_fvars"
+    symbol = "lean_delayed_mvar_assignment_fvars",
+    boxed
 )]
 pub fn delayed_mvar_assignment_fvars_exp(
-    d: lean_types::lean::metavar_context::DelayedMetavarAssignment,
+    d: &lean_types::lean::metavar_context::DelayedMetavarAssignment,
 ) -> LArray<Expr> {
+    let d = d.clone();
     use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi;
     d.fvars().clone()
 }
@@ -382,11 +384,13 @@ pub fn delayed_mvar_assignment_fvars_exp(
 /// `DelayedMetavarAssignment.mvarIdPendingExp d` (`lean_delayed_mvar_assignment_mvar_id_pending`).
 #[lean_obj::lean_export(
     "Lean.DelayedMetavarAssignment.mvarIdPendingExp",
-    symbol = "lean_delayed_mvar_assignment_mvar_id_pending"
+    symbol = "lean_delayed_mvar_assignment_mvar_id_pending",
+    boxed
 )]
 pub fn delayed_mvar_assignment_mvar_id_pending_exp(
-    d: lean_types::lean::metavar_context::DelayedMetavarAssignment,
+    d: &lean_types::lean::metavar_context::DelayedMetavarAssignment,
 ) -> MVarId {
+    let d = d.clone();
     use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi;
     d.mvar_id_pending().clone()
 }
@@ -409,11 +413,17 @@ const E_ASSIGNMENT: usize = 8;
 type EAssignment = PersistentHashMap<MVarId, Expr>;
 
 /// `getLevelMVarAssignmentExp mctx mvarId` (`lean_get_lmvar_assignment`).
-#[lean_obj::lean_export("Lean.getLevelMVarAssignmentExp", symbol = "lean_get_lmvar_assignment")]
+#[lean_obj::lean_export(
+    "Lean.getLevelMVarAssignmentExp",
+    symbol = "lean_get_lmvar_assignment",
+    boxed
+)]
 pub fn get_level_mvar_assignment_exp(
-    mctx: MetavarContext,
-    m: LevelMVarId,
+    mctx: &MetavarContext,
+    m: &LevelMVarId,
 ) -> LOption<lean_types::lean::level::Level> {
+    let mctx = mctx.clone();
+    let m = m.clone();
     LOption::from_option(mctx.l_assignment().find(&m).cloned())
 }
 
@@ -426,9 +436,12 @@ pub fn get_expr_assignment_core_q(mctx: &MetavarContext, m: &MVarId) -> LOption<
 /// `MetavarContext.getExprAssignmentExp mctx mvarId` (`lean_get_mvar_assignment`).
 #[lean_obj::lean_export(
     "Lean.MetavarContext.getExprAssignmentExp",
-    symbol = "lean_get_mvar_assignment"
+    symbol = "lean_get_mvar_assignment",
+    boxed
 )]
-pub fn get_expr_assignment_exp(mctx: MetavarContext, m: MVarId) -> LOption<Expr> {
+pub fn get_expr_assignment_exp(mctx: &MetavarContext, m: &MVarId) -> LOption<Expr> {
+    let mctx = mctx.clone();
+    let m = m.clone();
     get_expr_assignment_core_q(&mctx, &m)
 }
 
@@ -444,12 +457,15 @@ pub fn get_delayed_mvar_assignment_core_q(
 /// `MetavarContext.getDelayedMVarAssignmentExp mctx mvarId` (`lean_get_delayed_mvar_assignment`).
 #[lean_obj::lean_export(
     "Lean.MetavarContext.getDelayedMVarAssignmentExp",
-    symbol = "lean_get_delayed_mvar_assignment"
+    symbol = "lean_get_delayed_mvar_assignment",
+    boxed
 )]
 pub fn get_delayed_mvar_assignment_exp(
-    mctx: MetavarContext,
-    m: MVarId,
+    mctx: &MetavarContext,
+    m: &MVarId,
 ) -> LOption<lean_types::lean::metavar_context::DelayedMetavarAssignment> {
+    let mctx = mctx.clone();
+    let m = m.clone();
     get_delayed_mvar_assignment_core_q(&mctx, &m)
 }
 
@@ -3177,7 +3193,8 @@ pub mod mk_binding_exception {
             "Lean.MetavarContext.MkBinding.instToStringException._lam_0",
             boxed
         )]
-        pub fn mkb_ex_lam_0(lctx: Obj, x: &Obj) -> Obj {
+        pub fn mkb_ex_lam_0(lctx: &Obj, x: &Obj) -> Obj {
+            let lctx = lctx.clone();
             LString::new(&quoted_user_name(
                 &LocalContext::from_obj(lctx),
                 Expr::cast_ref(x),

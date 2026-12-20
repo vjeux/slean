@@ -202,15 +202,15 @@ pub(crate) fn core_string(v: &Obj) -> String {
 }
 
 /// `Lake.SemVerCore.toString`: `major.minor.patch`.
-#[lean_obj::lean_export("Lake.SemVerCore.toString")]
-pub fn sem_ver_core_to_string(v: Obj) -> LString {
-    LString::new(&core_string(&v))
+#[lean_obj::lean_export("Lake.SemVerCore.toString", boxed)]
+pub fn sem_ver_core_to_string(v: &Obj) -> LString {
+    LString::new(&core_string(v))
 }
 
 /// `Lake.StdVer.toString`: the core, then `-descr` when there is one.
-#[lean_obj::lean_export("Lake.StdVer.toString")]
-pub fn std_ver_to_string(v: Obj) -> LString {
-    let (core, descr) = std_fields(&v);
+#[lean_obj::lean_export("Lake.StdVer.toString", boxed)]
+pub fn std_ver_to_string(v: &Obj) -> LString {
+    let (core, descr) = std_fields(v);
     let core = core_string(core);
     LString::new(&if descr.as_str().is_empty() {
         core
@@ -311,7 +311,7 @@ pub fn release_override(ver: Obj) -> Obj {
 pub fn nightly_override(date: Obj, rev: LOption<Nat>) -> Obj {
     let mut s = format!(
         "{DEFAULT_ORIGIN}:nightly-{}",
-        crate::util::date::to_string_port(date.clone()).as_str()
+        crate::util::date::to_string_port(&date).as_str()
     );
     if let Some(r) = rev.get() {
         s.push_str(&format!("-rev{r}"));
@@ -644,9 +644,9 @@ pub fn ver_comparator_test(c: &Obj, ver: &Obj) -> bool {
 }
 
 /// `Lake.VerComparator.toString`: the operator, the version, then `-` when it includes suffixes.
-#[lean_obj::lean_export("Lake.VerComparator.toString")]
-pub fn ver_comparator_to_string(c: Obj) -> LString {
-    let (ver, op, include_suffixes) = comparator_fields(&c);
+#[lean_obj::lean_export("Lake.VerComparator.toString", boxed)]
+pub fn ver_comparator_to_string(c: &Obj) -> LString {
+    let (ver, op, include_suffixes) = comparator_fields(c);
     LString::new(&format!(
         "{}{}{}",
         comparator_op_str(op),
@@ -945,7 +945,7 @@ pub fn of_clauses(clauses: LArray<LArray<Obj>>) -> Obj {
             "<empty>".to_string()
         } else {
             ands.iter()
-                .map(|c| ver_comparator_to_string(c.clone()).as_str().to_string())
+                .map(|c| ver_comparator_to_string(c).as_str().to_string())
                 .collect::<Vec<_>>()
                 .join(", ")
         }
@@ -1007,7 +1007,7 @@ fn fmt_ands_str(ands: &LArray<Obj>) -> String {
         "<empty>".to_string()
     } else {
         ands.iter()
-            .map(|c| ver_comparator_to_string(c.clone()).as_str().to_string())
+            .map(|c| ver_comparator_to_string(c).as_str().to_string())
             .collect::<Vec<_>>()
             .join(", ")
     }
@@ -1043,8 +1043,8 @@ lean_obj::import! {
     pap fn sem_ver_core_from_json_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_instFromJson___lam__0" / 1;
     pap fn sem_ver_core_max_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_instMax___lam__0___boxed" / 2;
     pap fn sem_ver_core_min_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_instMin___lam__0___boxed" / 2;
-    pap fn sem_ver_core_to_json_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_instToJson___lam__0" / 1;
-    pap fn sem_ver_core_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_toString" / 1;
+    pap fn sem_ver_core_to_json_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_instToJson___lam__0___boxed" / 1;
+    pap fn sem_ver_core_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_toString___boxed" / 1;
     pap fn sem_ver_core_ord_pap() -> lean_obj::closure::Closure = "l_Lake_instOrdSemVerCore_ord___boxed" / 2;
     pap fn repr_sem_ver_core_pap() -> lean_obj::closure::Closure = "l_Lake_instReprSemVerCore_repr___boxed" / 2;
     pap fn sem_ver_core_parse_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_parse" / 1;
@@ -1054,8 +1054,8 @@ lean_obj::import! {
     pap fn std_ver_max_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_instMax___lam__0___boxed" / 2;
     pap fn std_ver_min_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_instMin___lam__0___boxed" / 2;
     pap fn std_ver_compare_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_compare___boxed" / 2;
-    pap fn std_ver_to_json_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_instToJson___lam__0" / 1;
-    pap fn std_ver_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_toString" / 1;
+    pap fn std_ver_to_json_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_instToJson___lam__0___boxed" / 1;
+    pap fn std_ver_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_toString___boxed" / 1;
     pap fn repr_std_ver_pap() -> lean_obj::closure::Closure = "l_Lake_instReprStdVer_repr___boxed" / 2;
     pap fn std_ver_parse_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_parse" / 1;
     pap fn toolchain_ver_release_pap() -> lean_obj::closure::Closure = "l_Lake_ToolchainVer_release___override" / 1;
@@ -1064,7 +1064,7 @@ lean_obj::import! {
     pap fn toolchain_ver_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_ToolchainVer_toString___override___boxed" / 1;
     pap fn repr_toolchain_ver_pap() -> lean_obj::closure::Closure = "l_Lake_instReprToolchainVer_repr___boxed" / 2;
     pap fn toolchain_ver_decode_pap() -> lean_obj::closure::Closure = "l_Lake_instDecodeVersionToolchainVer___lam__0" / 1;
-    pap fn ver_comparator_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_VerComparator_toString" / 1;
+    pap fn ver_comparator_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_VerComparator_toString___boxed" / 1;
     pap fn repr_ver_comparator_pap() -> lean_obj::closure::Closure = "l_Lake_instReprVerComparator_repr___boxed" / 2;
     pap fn ver_range_parse_pap() -> lean_obj::closure::Closure = "l_Lake_VerRange_parse" / 1;
     pap fn ver_range_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_VerRange_instToString___lam__0___boxed" / 1;
@@ -1406,8 +1406,8 @@ pub fn sem_ver_core_inst_from_json_lam_0(j: Obj) -> Obj {
 }
 
 /// `Lake.SemVerCore.instToJson._lam_0`: `toJson v.toString`.
-#[lean_obj::lean_export("Lake.SemVerCore.instToJson._lam_0")]
-pub fn sem_ver_core_inst_to_json_lam_0(v: Obj) -> Obj {
+#[lean_obj::lean_export("Lake.SemVerCore.instToJson._lam_0", boxed)]
+pub fn sem_ver_core_inst_to_json_lam_0(v: &Obj) -> Obj {
     json_str(sem_ver_core_to_string(v))
 }
 
@@ -1418,8 +1418,8 @@ pub fn std_ver_inst_from_json_lam_0(j: Obj) -> Obj {
 }
 
 /// `Lake.StdVer.instToJson._lam_0`: `toJson v.toString`.
-#[lean_obj::lean_export("Lake.StdVer.instToJson._lam_0")]
-pub fn std_ver_inst_to_json_lam_0(v: Obj) -> Obj {
+#[lean_obj::lean_export("Lake.StdVer.instToJson._lam_0", boxed)]
+pub fn std_ver_inst_to_json_lam_0(v: &Obj) -> Obj {
     json_str(std_ver_to_string(v))
 }
 

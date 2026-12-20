@@ -330,9 +330,10 @@ pub mod entries {
     pub fn check_expected_number_of_arguments(
         m: &mut TermM<'_>,
         ctor: Name,
-        expected: lean_obj::Nat,
+        expected: &lean_obj::Nat,
         args: &Obj,
     ) -> R<()> {
+        let expected = expected.clone();
         let n = lean_obj::LArray::<Obj>::from_obj(args.clone()).len();
         super::check_expected_number_of_arguments(m, &ctor, &expected, n)
     }

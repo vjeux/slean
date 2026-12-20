@@ -10,6 +10,7 @@ pub enum CheckCoverageResult {
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.GenPatternInfo")]
 #[derive(LeanRepr)]
+#[lean(borrowed(Repr))]
 pub struct GenPatternInfo {
     heq: bool,
     h_idx: lean_obj::Nat,

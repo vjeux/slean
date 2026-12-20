@@ -138,15 +138,15 @@ fn date_string(d: &Obj) -> String {
 }
 
 /// `Lake.Date.toString`.
-#[lean_obj::lean_export("Lake.Date.toString")]
-pub fn to_string_port(d: Obj) -> LString {
-    LString::new(&date_string(&d))
+#[lean_obj::lean_export("Lake.Date.toString", boxed)]
+pub fn to_string_port(d: &Obj) -> LString {
+    LString::new(&date_string(d))
 }
 
 /// `Lake.Date.toJson`: the date's string.
-#[lean_obj::lean_export("Lake.Date.toJson")]
-pub fn to_json(d: Obj) -> Json {
-    Json::str(LString::new(&date_string(&d)))
+#[lean_obj::lean_export("Lake.Date.toJson", boxed)]
+pub fn to_json(d: &Obj) -> Json {
+    Json::str(LString::new(&date_string(d)))
 }
 
 /// `Lake.Date.fromJson?`: a JSON string holding a valid date, else `expected date`.
@@ -214,8 +214,8 @@ mod tests {
 
 lean_obj::import! {
     pap fn from_json_pap() -> lean_obj::closure::Closure = "l_Lake_Date_fromJson_x3f" / 1;
-    pap fn to_json_pap() -> lean_obj::closure::Closure = "l_Lake_Date_toJson" / 1;
-    pap fn to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Date_toString" / 1;
+    pap fn to_json_pap() -> lean_obj::closure::Closure = "l_Lake_Date_toJson___boxed" / 1;
+    pap fn to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Date_toString___boxed" / 1;
     pap fn max_pap() -> lean_obj::closure::Closure = "l_Lake_Date_instMax___lam__0___boxed" / 2;
     pap fn min_pap() -> lean_obj::closure::Closure = "l_Lake_Date_instMin___lam__0___boxed" / 2;
     pap fn ord_pap() -> lean_obj::closure::Closure = "l_Lake_instOrdDate_ord___boxed" / 2;

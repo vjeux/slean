@@ -724,10 +724,6 @@ pub fn reduce_ctor_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 
 /// `isForallOrNot? e` (private): a `∀`'s binder name, domain and body, or `¬ p` as `a : p` to
 /// `False`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.NormSymProcs.0.Lean.Meta.Grind.NormSym.isForallOrNot?",
-    boxed
-)]
 pub fn is_forall_or_not_q(
     e: &Expr,
 ) -> lean_types::Option<lean_types::Prod<Name, lean_types::Prod<Expr, Expr>>> {

@@ -19,9 +19,8 @@ use slean_rt::containers::HashSetExt;
 
 type Res<T> = Result<T, Exception>;
 
-lean_obj::import! {
-    /// `ShareCommon.shareCommon` (its reduced form).
-    fn share_common_pure(a: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_ShareCommon_shareCommon___redArg";
+fn share_common_pure(a: lean_obj::Obj) -> lean_obj::Obj {
+    crate::data::util::share_common::share_common(a)
 }
 
 const NO_HYPS: &str = "None of the hypotheses are in the supported BitVec fragment after applying preprocessing.\nThere are three potential reasons for this:\n1. If you are using custom BitVec constructs simplify them to built-in ones.\n2. If your problem is using only built-in ones it might currently be out of reach.\n   Consider expressing it in terms of different operations that are better supported.\n3. The original goal was reduced to False and is thus invalid.";

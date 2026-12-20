@@ -53,8 +53,12 @@ pub fn string_quote(s: LString) -> LString {
 }
 
 /// `Nat.reprFast n`: the decimal digits of `n`.
-#[lean_obj::lean_export("Nat.reprFast")]
-pub fn nat_repr_fast(n: Nat) -> LString {
+pub fn nat_repr_fast(n: impl std::borrow::Borrow<Nat>) -> LString {
+    LString::new(&n.borrow().to_string())
+}
+
+#[lean_obj::lean_export("Nat.reprFast", boxed)]
+pub fn nat_repr_fast_export(n: &Nat) -> LString {
     LString::new(&n.to_string())
 }
 
@@ -142,11 +146,11 @@ pub fn inst_repr_unit_lam(_x: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj:
 
 /// `instReprRaw` (`String.Pos.Raw`)'s `reprPrec p _` (`_lam_0`): `{ byteIdx := n }`.
 #[lean_obj::lean_export("instReprRaw._lam_0", boxed)]
-pub fn inst_repr_pos_raw_lam(n: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+pub fn inst_repr_pos_raw_lam(n: &lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     let f = Format::append(
         Format::append(
             Format::text(LString::new("{ byteIdx := ")),
-            Format::text(nat_repr_fast(Nat::from_obj(n))),
+            Format::text(nat_repr_fast(Nat::cast_ref(n))),
         ),
         Format::text(LString::new(" }")),
     );
@@ -185,31 +189,31 @@ pub fn inst_repr_string_lam(s: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj
 /// `instReprUInt8`'s `reprPrec` (`_lam_0`): the decimal digits.
 #[lean_obj::lean_export("instReprUInt8._lam_0", boxed)]
 pub fn inst_repr_uint8_lam(x: u8, _prec: &lean_obj::Obj) -> lean_obj::Obj {
-    text(nat_repr_fast(Nat::from_u64(x as u64)))
+    text(nat_repr_fast(&Nat::from_u64(x as u64)))
 }
 
 /// `instReprUInt16`'s `reprPrec` (`_lam_0`).
 #[lean_obj::lean_export("instReprUInt16._lam_0", boxed)]
 pub fn inst_repr_uint16_lam(x: u16, _prec: &lean_obj::Obj) -> lean_obj::Obj {
-    text(nat_repr_fast(Nat::from_u64(x as u64)))
+    text(nat_repr_fast(&Nat::from_u64(x as u64)))
 }
 
 /// `instReprUInt32`'s `reprPrec` (`_lam_0`).
 #[lean_obj::lean_export("instReprUInt32._lam_0", boxed)]
 pub fn inst_repr_uint32_lam(x: u32, _prec: &lean_obj::Obj) -> lean_obj::Obj {
-    text(nat_repr_fast(Nat::from_u64(x as u64)))
+    text(nat_repr_fast(&Nat::from_u64(x as u64)))
 }
 
 /// `instReprUInt64`'s `reprPrec` (`_lam_0`).
 #[lean_obj::lean_export("instReprUInt64._lam_0", boxed)]
 pub fn inst_repr_uint64_lam(x: u64, _prec: &lean_obj::Obj) -> lean_obj::Obj {
-    text(nat_repr_fast(Nat::from_u64(x)))
+    text(nat_repr_fast(&Nat::from_u64(x)))
 }
 
 /// `instReprUSize`'s `reprPrec` (`_lam_0`).
 #[lean_obj::lean_export("instReprUSize._lam_0", boxed)]
 pub fn inst_repr_usize_lam(x: usize, _prec: &lean_obj::Obj) -> lean_obj::Obj {
-    text(nat_repr_fast(Nat::from_u64(x as u64)))
+    text(nat_repr_fast(&Nat::from_u64(x as u64)))
 }
 
 /// `Char.quoteCore c inString`: `c` escaped as in a character literal (in a string literal with
@@ -330,8 +334,8 @@ pub fn inst_repr_prod_of_repr_tuple(
 
 /// `instReprNat`'s `reprPrec n _` (`_lam_0`): `Format.text (Nat.repr n)`.
 #[lean_obj::lean_export("instReprNat._lam_0", boxed)]
-pub fn inst_repr_nat_lam(n: Obj, _prec: &Obj) -> Obj {
-    Format::text(nat_repr_fast(Nat::from_obj(n))).into_obj()
+pub fn inst_repr_nat_lam(n: &Obj, _prec: &Obj) -> Obj {
+    Format::text(nat_repr_fast(Nat::cast_ref(n))).into_obj()
 }
 
 /// `List.mapTR.loop` specialized to `Nat.reprArray`'s `(·.toUSize.repr)` (`spec_0`):

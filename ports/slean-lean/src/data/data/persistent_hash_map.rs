@@ -604,8 +604,9 @@ pub fn stats(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &PMap) -> Stats {
     )
 }
 /// `Stats.toString s`.
-#[lean_obj::lean_export("Lean.PersistentHashMap.Stats.toString")]
-pub fn stats_to_string(s: Stats) -> LString {
+#[lean_obj::lean_export("Lean.PersistentHashMap.Stats.toString", boxed)]
+pub fn stats_to_string(s: &Stats) -> LString {
+    let s = s.clone();
     LString::new(&format!(
         "{{ nodes := {}, null := {}, collisions := {}, depth := {}}}",
         s.num_nodes(),
@@ -998,7 +999,7 @@ pub fn to_array<K: Value, V: Value>(
 pub mod lean_consts {
     use lean_obj::cst::obj;
     lean_obj::import! {
-        pap fn p_l_lean_persistenthashmap_stats_tostring_0() -> lean_obj::closure::Closure = "l_Lean_PersistentHashMap_Stats_toString" / 1;
+        pap fn p_l_lean_persistenthashmap_stats_tostring_0() -> lean_obj::closure::Closure = "l_Lean_PersistentHashMap_Stats_toString___boxed" / 1;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PersistentHashMap.instToStringStats", module = "Lean.Data.PersistentHashMap")] pub c_l_lean_persistenthashmap_insttostringstats "Lean.PersistentHashMap.instToStringStats" = { obj(p_l_lean_persistenthashmap_stats_tostring_0()) } }
 }

@@ -182,7 +182,7 @@ pub fn add(
 /// The `@[csimp]` attribute's `add` (`initFn._lam_0`, the attribute's name captured):
 /// `ensureNoArgs`, `ensureAttrDeclIsPublic`, then [`add`].
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0",
+    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -212,7 +212,7 @@ pub fn init_fn_lam_0(
 /// The `@[csimp]` attribute's `erase` (`initFn._lam_1`, the attribute's name captured): the
 /// default, ``throwError m!"Attribute `[{attr}]` cannot be erased"``.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1",
+    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -275,8 +275,8 @@ pub fn init_fn() -> Result<(), lean_types::init::system::io_error::Error> {
 }
 
 lean_obj::import! {
-    pap fn init_fn_add(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__0___boxed" / 7;
-    pap fn init_fn_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1___boxed" / 5;
+    pap fn init_fn_add(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1___boxed" / 7;
+    pap fn init_fn_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__2___boxed" / 5;
 }
 
 /// `ext`'s `exportEntry?`: the descriptor's default, the entry at every `.olean` level

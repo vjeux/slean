@@ -109,7 +109,7 @@ pub fn init_fn_congr_extension() -> Result<lean_obj::Obj, lean_types::init::syst
 /// SimpCongrTheorems' `congr` attribute's `add` (`_lam_0`; two hoisted constants first): the
 /// priority from `stx[1]`, then `addSimpCongrTheorem declName attrKind prio` at `MetaM.run`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -137,7 +137,7 @@ pub fn congr_attr_add(
 /// SimpCongrTheorems' `congr` attribute's `erase` (`_lam_1`; the attribute's name captured): the
 /// default.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -178,8 +178,8 @@ pub fn init_fn_congr_attr() -> Result<lean_obj::Obj, lean_types::init::system::i
 }
 
 lean_obj::import! {
-    pap fn congr_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2____boxed" / 8;
-    pap fn congr_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2____boxed" / 5;
+    pap fn congr_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2____boxed" / 8;
+    pap fn congr_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2____boxed" / 5;
 }
 
 // ---- Simp.Simproc (its refs and extensions are global: built `Shared`, Rust closures) ----
@@ -458,7 +458,7 @@ fn builtin_simproc_attr_add(
 
 /// `simprocBuiltinAttr`'s `add` (`_lam_1`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_1._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_2._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -476,7 +476,7 @@ pub fn simproc_builtin_attr_add(
 
 /// `sevalprocBuiltinAttr`'s `add` (`_lam_1`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_1._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_2._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -589,9 +589,9 @@ pub fn init_fn_seval_proc_builtin_attr()
 }
 
 lean_obj::import! {
-    pap fn simproc_builtin_attr_add_pap(lean: lean_obj::Obj, meta: lean_obj::Obj, simp: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__1_00___x40_Lean_Meta_Tactic_Simp_Simproc_1616411946____hygCtx___hyg_2____boxed" / 9;
+    pap fn simproc_builtin_attr_add_pap(lean: lean_obj::Obj, meta: lean_obj::Obj, simp: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__2_00___x40_Lean_Meta_Tactic_Simp_Simproc_1616411946____hygCtx___hyg_2____boxed" / 9;
     pap fn simproc_builtin_attr_erase_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__0_00___x40_Lean_Meta_Tactic_Simp_Simproc_1616411946____hygCtx___hyg_2____boxed" / 4;
-    pap fn seval_proc_builtin_attr_add_pap(lean: lean_obj::Obj, meta: lean_obj::Obj, simp: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__1_00___x40_Lean_Meta_Tactic_Simp_Simproc_1544969214____hygCtx___hyg_2____boxed" / 9;
+    pap fn seval_proc_builtin_attr_add_pap(lean: lean_obj::Obj, meta: lean_obj::Obj, simp: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__2_00___x40_Lean_Meta_Tactic_Simp_Simproc_1544969214____hygCtx___hyg_2____boxed" / 9;
     pap fn seval_proc_builtin_attr_erase_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__0_00___x40_Lean_Meta_Tactic_Simp_Simproc_1544969214____hygCtx___hyg_2____boxed" / 4;
 }
 

@@ -696,7 +696,6 @@ pub mod exports {
         super::unfold_decls_from(m, bigger_env, &e)
     }
     /// `Lean.Meta.unfoldIfArgIsAppOf`.
-    #[lean_obj::lean_export("Lean.Meta.unfoldIfArgIsAppOf", boxed)]
     pub fn unfold_if_arg_is_app_of(
         m: &mut CoreM<'_>,
         fn_names: LArray<Name>,
@@ -705,13 +704,32 @@ pub mod exports {
     ) -> CoreResult<Expr> {
         super::unfold_if_arg_is_app_of(m, &fn_names, &num_section_vars, &e)
     }
-    /// `unfoldIfArgIsAppOf.isInterestingArg`.
+
+    /// Exported `Lean.Meta.unfoldIfArgIsAppOf` (v4.38 pairs `(fnName, numSectionVars)`).
+    #[lean_obj::lean_export("Lean.Meta.unfoldIfArgIsAppOf", boxed)]
+    pub fn unfold_if_arg_is_app_of_export(
+        m: &mut CoreM<'_>,
+        fns: LArray<lean_types::Prod<Name, Nat>>,
+        e: Expr,
+    ) -> CoreResult<Expr> {
+        let names = LArray::from_vec(fns.iter().map(|p| p.fst().clone()).collect());
+        let num = fns
+            .get(0)
+            .map_or_else(|| Nat::small(0), |p| p.snd().clone());
+        super::unfold_if_arg_is_app_of(m, &names, &num, &e)
+    }
+
+    /// `unfoldIfArgIsAppOf.isInterestingArg` (v4.38 pairs `(fnName, numSectionVars)`).
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Transform.0.Lean.Meta.unfoldIfArgIsAppOf.isInterestingArg",
         boxed
     )]
-    pub fn is_interesting_arg(fn_names: &LArray<Name>, num_section_vars: &Nat, a: Expr) -> bool {
-        super::is_interesting_arg(fn_names, num_section_vars, &a)
+    pub fn is_interesting_arg(fns: &LArray<lean_types::Prod<Name, Nat>>, a: Expr) -> bool {
+        let names = LArray::from_vec(fns.iter().map(|p| p.fst().clone()).collect());
+        let num = fns
+            .get(0)
+            .map_or_else(|| Nat::small(0), |p| p.snd().clone());
+        super::is_interesting_arg(&names, &num, &a)
     }
     use super::*;
 

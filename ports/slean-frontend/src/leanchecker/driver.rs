@@ -30,11 +30,11 @@ fn kernel_replay(
     new_constants: HashMap<Name, ConstantInfo>,
     env: KernelEnvironment,
 ) -> Result<KernelEnvironment, IoError> {
-    slean_lean::env::replay::kernel_replay(&new_constants, env)
+    slean_lean::env::replay::kernel_replay(new_constants, env)
 }
 lean_obj::import! {
     /// `Lean.Kernel.Environment.find? env n` (exported as `lean_environment_find`).
-    fn kernel_find(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> = "lean_environment_find";
+    fn kernel_find(env: &KernelEnvironment, n: &Name) -> LOption<ConstantInfo> = "lean_environment_find";
     /// `Lake.Manifest.load? file`.
     fn manifest_load_q(file: FilePath) -> Result<LOption<Obj>, IoError> = "l_Lake_Manifest_load_x3f";
     /// `IO.FS.Handle.mk fn mode`.
@@ -321,10 +321,7 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
         verify.extend(quot_targets.iter().cloned());
         for target in verify {
             if let Some(info) = HashMapExt::get(&orig_const_map, &target) {
-                let Some(info2) = kernel_find(kernel_env.clone(), target.clone())
-                    .get()
-                    .cloned()
-                else {
+                let Some(info2) = kernel_find(&kernel_env, &target).get().cloned() else {
                     return Err(user_error(format!(
                         "Could not find quotient constant in final kernel env: {}",
                         name_str(&target)

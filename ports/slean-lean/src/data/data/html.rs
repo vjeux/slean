@@ -3053,7 +3053,7 @@ pub mod lean_consts {
         ctor(0, [v772_x_2.clone(), v772_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instTypeNameHtml", module = "Lean.Data.Html.Basic")] pub c_l_lean_insttypenamehtml "Lean.instTypeNameHtml" = { c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_148() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.148", module = "Lean.Data.Html.Basic")] pub c_lean_instimpl_lean_data_html_basic_2686543190_hygctx_hyg_148 "Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.148" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Html")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.122", module = "Lean.Data.Html.Basic")] pub c_lean_instimpl_lean_data_html_basic_2686543190_hygctx_hyg_148 "Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.122" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Html")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements", module = "Lean.Data.Html.Spec")] pub c_l_private_lean_data_html_spec_0_lean_html_voidelements "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements" = {
         let x_1 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_14();
         x_1

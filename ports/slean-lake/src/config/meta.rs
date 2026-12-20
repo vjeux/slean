@@ -425,7 +425,7 @@ fn push_field_info(
 pub fn mk_config_aux_decls(
     vis: lean_types::Option<TSyntax>,
     struct_id: TSyntax,
-    struct_arity: Nat,
+    struct_arity: &Nat,
     struct_ty: TSyntax,
     views: LArray<Obj>,
     ctx: &MacroContext,

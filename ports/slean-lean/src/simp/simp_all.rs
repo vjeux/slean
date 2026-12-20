@@ -133,6 +133,7 @@ fn simp_all_loop(m: &mut MetaM<'_>, s: &mut State) -> R<bool> {
                 lean_types::Option::none(),
                 true,
                 &stats,
+                true,
             )?;
             s.set_stats(r.snd());
             let Some(pair) = lean_types::OptionApi::get(r.fst()).cloned() else {

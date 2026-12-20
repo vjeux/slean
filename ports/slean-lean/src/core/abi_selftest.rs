@@ -18,7 +18,7 @@ lean_obj::export! {
 
 lean_obj::import! {
     /// `Lean.Meta.inferType`.
-    fn infer_type(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "lean_infer_type"(a0, m..4 owned(0, 1, 2, 3));
+    fn infer_type(m: &mut lean_types::monad::MetaM<'_>, a0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "lean_infer_type"(a0, m..4);
     /// `Lean.Meta.isProp`.
     fn meta_is_prop(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_isProp"(e0, m..4);
     /// `Lean.Expr.headBeta`.

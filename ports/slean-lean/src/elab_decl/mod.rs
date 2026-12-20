@@ -11,7 +11,7 @@
 
 pub mod coinductive;
 pub mod computed_fields;
-pub mod idbg;
+// `idbg` removed in Lean v4.38.
 pub mod inductive;
 pub mod mutual_inductive;
 pub mod pattern_var;

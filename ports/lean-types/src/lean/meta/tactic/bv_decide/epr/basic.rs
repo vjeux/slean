@@ -80,6 +80,7 @@ pub struct QuantifiedFact {
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.EPR.SortId", trivial)]
 #[derive(LeanHashable, LeanRepr, LeanInhabited, LeanDecidableEq)]
+#[lean(borrowed(Repr))]
 #[lean(default = <SortId as SortIdApi>::mk(lean_obj::Nat::from_u64(0)))]
 pub struct SortId {
     idx: lean_obj::Nat,

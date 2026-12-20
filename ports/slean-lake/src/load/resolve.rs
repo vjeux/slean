@@ -1398,12 +1398,9 @@ pub fn guard_by_size_impl(
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    /// `_private.Lake.Load.Resolve.0.Lake.restartCode`
-    #[lean_obj::lean_export(
-        "_private.Lake.Load.Resolve.0.Lake.restartCode",
-        module = "Lake.Load.Resolve"
-    )]
-    pub fn c_l_private_lake_load_resolve_0_lake_restartcode() -> u32 {
+    /// `Lake.restartCode`
+    #[lean_obj::lean_export("Lake.restartCode", module = "Lake.Load.Resolve")]
+    pub fn c_l_lake_restartcode() -> u32 {
         4u32
     }
 }

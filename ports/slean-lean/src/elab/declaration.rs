@@ -851,7 +851,7 @@ pub fn expand_namespaced_declaration(
     let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
     let namespace = node(NAMESPACE_KIND.get(), vec![atom("namespace"), ns_id.clone()]);
     let end_local = Syntax::from_obj(
-        crate::grammar::command_hand::end_local_scope_syntax_entry(depth).into_obj(),
+        crate::grammar::command_hand::end_local_scope_syntax_entry(&depth).into_obj(),
     );
     let end = node(
         END_KIND.get(),

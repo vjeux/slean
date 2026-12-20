@@ -150,8 +150,8 @@ pub fn quote_lean_option(opt: LeanOption) -> TSyntax {
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.LeanVer.toLean v`: `v!"…"`.
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.LeanVer.toLean")]
-pub fn lean_ver_to_lean(v: Obj) -> TSyntax {
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.LeanVer.toLean", boxed)]
+pub fn lean_ver_to_lean(v: &Obj) -> TSyntax {
     let s = crate::util::version::std_ver_to_string(v);
     let quoted = slean_init::core_data::init::data::repr::string_quote(s);
     let lit = Syntax::from_obj(
@@ -1033,7 +1033,7 @@ lean_obj::import! {
     pap fn to_lean_file_path_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanFilePathMkStr1___lam__0" / 1;
     pap fn glob_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_Glob_toLean" / 1;
     pap fn quote_lean_option_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_quoteLeanOption" / 1;
-    pap fn lean_ver_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_LeanVer_toLean" / 1;
+    pap fn lean_ver_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_LeanVer_toLean___boxed" / 1;
     pap fn partial_build_key_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_PartialBuildKey_toLean" / 1;
     pap fn str_pat_descr_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_StrPatDescr_toLean" / 1;
     pap fn to_lean_target_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanTargetMkStr1___redArg___lam__0" / 1;

@@ -258,7 +258,7 @@ pub fn frameproc_attr_add(
 
 /// `frameproc`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_1._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1192303900._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_2._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1192303900._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -278,5 +278,5 @@ lean_obj::import! {
     pap fn frame_proc_finalize_import() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed" / 1;
     pap fn frame_proc_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed" / 2;
     pap fn frameproc_add() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2____boxed" / 6;
-    pap fn frameproc_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2____boxed" / 5;
+    pap fn frameproc_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__2_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2____boxed" / 5;
 }

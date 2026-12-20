@@ -71,5 +71,4 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLT", module = "Init.Data.ByteArray.Lex")] pub c_l_bytearray_instlt "ByteArray.instLT" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instOrd", module = "Init.Data.ByteArray.Lex")] pub c_l_bytearray_instord "ByteArray.instOrd" = { c_l_bytearray_instord_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_bytearray_instord_closed_0 "ByteArray.instOrd._closed_0" = { obj(p_l_bytearray_compare_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt", module = "Init.Data.ByteArray.Lex")] pub c_l_private_init_data_bytearray_lex_0_bytearray_insttransnotlt "_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt" = { boxed(0) } }
 }

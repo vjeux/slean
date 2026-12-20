@@ -630,15 +630,24 @@ pub fn mk_instance_name_of_type(
 /// `mkInstanceNameOfType type avoid` for a compiled `avoid : Environment → Name → Bool`.
 #[lean_obj::lean_export("Lean.Elab.Command.mkInstanceNameOfType", boxed)]
 pub fn mk_instance_name_of_type_entry(
-    m: &mut lean_types::monad::TermM<'_>,
+    m: &mut lean_types::monad::MetaM<'_>,
     ty: Expr,
     avoid: lean_obj::Obj,
 ) -> Result<Name> {
     use lean_obj::Value;
     let avoid = lean_obj::closure::Closure::from_obj(avoid);
-    mk_instance_name_of_type(m, &ty, &|env, n| {
-        lean_obj::Obj::unbox(&avoid.apply2(env.clone().into_obj(), n.clone().into_obj())) == Some(1)
-    })
+    let term_ctx = crate::elab::port_util::default_term_context();
+    let term_st = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    use lean_obj::monad::MonadHandle as _;
+    let (r, _) = lean_obj::monad::Layer::run(&term_ctx, term_st, m.reborrow(), |tm| {
+        mk_instance_name_of_type(&mut tm.reborrow(), &ty, &|env, n| {
+            lean_obj::Obj::unbox(&avoid.apply2(env.clone().into_obj(), n.clone().into_obj()))
+                == Some(1)
+        })
+    });
+    r
 }
 
 // ----- `mkBaseNameCore` over `MkNameM` (`StateRefT MkNameState MetaM`, lean-types'

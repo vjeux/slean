@@ -30,7 +30,7 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_ela
         i1_3 } 1 => { let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
         let jp_1 = |mut i1_5: lean_obj::Obj,
         i1_6: u8| { let i1_7: lean_obj::Obj = K_L_OPTION_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR_SPEC__0_SPEC__0___CLOSED__3.get().clone();
-        let i1_8: lean_obj::Obj = call_l_nat_reprfast(i1_4.clone());
+        let i1_8: lean_obj::Obj = call_l_nat_reprfast(&i1_4);
         let jp_2 = |i1_9: lean_obj::Obj| { let i1_10: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_7.clone(),
         i1_9.clone()], 0).finish(); let i1_11: lean_obj::Obj = call_l_repr_addappparen(i1_10.clone(), &i1_2); i1_11 };
         match i1_6 as usize { 0 => { i1_5.make_mut().expect("a constructor").set_tag(3, 1, 0); i1_5.make_mut().expect(
@@ -52,7 +52,7 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_ela
         i2_3 } 1 => { let i2_4: lean_obj::Obj = i2_1.ctor().expect("a constructor").field(0).clone();
         let jp_1 = |mut i2_5: lean_obj::Obj,
         i2_6: u8| { let i2_7: lean_obj::Obj = K_L_OPTION_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR_SPEC__0_SPEC__0___CLOSED__3.get().clone();
-        let i2_8: lean_obj::Obj = call_l_nat_reprfast(i2_4.clone());
+        let i2_8: lean_obj::Obj = call_l_nat_reprfast(&i2_4);
         let jp_2 = |i2_9: lean_obj::Obj| { let i2_10: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i2_7.clone(),
         i2_9.clone()], 0).finish(); let i2_11: lean_obj::Obj = call_l_repr_addappparen(i2_10.clone(), &i2_2); i2_11 };
         match i2_6 as usize { 0 => { i2_5.make_mut().expect("a constructor").set_tag(3, 1, 0); i2_5.make_mut().expect(
@@ -94,7 +94,7 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_ela
         "an object"))) { 0 => {  x_2 } 1 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
         0).clone(); let x_5: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
         let jp_1 = |mut x_6: lean_obj::Obj,
-        x_7: u8| { let jp_2 = |x_8: lean_obj::Obj| { let x_9: lean_obj::Obj = call_l_nat_reprfast(x_4.clone());
+        x_7: u8| { let jp_2 = |x_8: lean_obj::Obj| { let x_9: lean_obj::Obj = call_l_nat_reprfast(&x_4);
         let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_9.clone()], 0).finish();
         let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_8.clone(), x_10.clone()], 0).finish();
         let x_12: lean_obj::Obj = call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_elab_structural_instreprrecarginfo_repr_spec_1_spec_3_spec_6_spec_8(
@@ -115,7 +115,7 @@ lean_obj::import! {
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_elab_structural_instreprrecarginfo_repr_spec_1_spec_3_spec_6_spec_8(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1_spec__3_spec__6_spec__8";
-    fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+    fn call_l_nat_reprfast(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
     fn call_l_repr_addappparen(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Repr_addAppParen";
 }
 lean_types::lean_items! {

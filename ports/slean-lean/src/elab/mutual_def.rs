@@ -463,9 +463,10 @@ pub fn type_has_rec_fun(
 #[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getFunName", boxed)]
 pub fn get_fun_name(
     m: &mut TermM<'_>,
-    fvar_id: lean_types::lean::expr::FVarId,
+    fvar_id: &lean_types::lean::expr::FVarId,
     let_recs_to_lift: &List<LetRecToLift>,
 ) -> Result<Name> {
+    let fvar_id = fvar_id.clone();
     if let Some(decl) =
         crate::meta::meta_basic::exports::fvar_id_find_decl_q(m.inner_mut(), fvar_id.clone())?.get()
     {
@@ -497,7 +498,7 @@ pub fn check_let_recs_to_lift_types(
                 .get()
                 .cloned()
         {
-            let fn_name = get_fun_name(m, fvar_id, &let_recs_to_lift)?;
+            let fn_name = get_fun_name(m, &fvar_id, &let_recs_to_lift)?;
             let msg = MessageData::compose(
                 MessageData::compose(
                     text("invalid type in `let rec`, it uses `"),
@@ -2690,7 +2691,7 @@ pub fn command_elab_mutual_def(
             let vars =
                 LArray::<Expr>::from_obj(args.into_iter().next().expect("the section variables"));
             (|| -> Result<()> {
-                term_elab_mutual_def(m, vars, sc.clone(), views.clone())?;
+                term_elab_mutual_def(m, vars, sc.clone(), views.clone(), LOption::none())?;
                 log_goals_accomplished_snapshot_task(m, views.clone(), defs_parsed_snap.clone())?;
                 Ok(())
             })()
@@ -2898,18 +2899,21 @@ pub fn log_goals_accomplished_snapshot_task(
     Ok(())
 }
 
-/// `Term.elabMutualDef vars sc views`: the definitions of a mutual block (examples without
-/// changing the environment, with their diagnostics reported).
+/// `Term.elabMutualDef vars sc views postBodySnap?`: the definitions of a mutual block (examples
+/// without changing the environment, with their diagnostics reported).
 #[lean_obj::lean_export("Lean.Elab.Term.elabMutualDef", boxed)]
 pub fn term_elab_mutual_def(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
+    post_body_snap_q: LOption<
+        lean_types::init::system::promise::Promise<lean_types::lean::language::basic::SnapshotTree>,
+    >,
 ) -> Result<()> {
     {
         if !is_example(&views) {
-            return elab_mutual_def_go(m, vars, sc, views);
+            return elab_mutual_def_go(m, vars, sc, views, post_body_snap_q);
         }
         // `withoutModifyingEnv do withSaveInfoContext do try go finally reportDiag`
         use crate::core::rt::CoreOps;
@@ -2919,7 +2923,7 @@ pub fn term_elab_mutual_def(
         // `MetaM` `modifyEnv` that resets Meta's caches as well as Core's
         crate::meta::imports::meta_modify_env(m.inner_mut(), |_| env);
         let r = crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
-            let r = elab_mutual_def_go(m, vars, sc, views);
+            let r = elab_mutual_def_go(m, vars, sc, views, post_body_snap_q);
             let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
             match (r, d) {
                 (_, Err(e)) => Err(e),
@@ -2944,6 +2948,9 @@ pub fn elab_mutual_def_go(
     vars: LArray<Expr>,
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
+    _post_body_snap_q: LOption<
+        lean_types::init::system::promise::Promise<lean_types::lean::language::basic::SnapshotTree>,
+    >,
 ) -> Result<()> {
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
     use lean_types::lean::elab::decl_modifiers::{
@@ -3135,6 +3142,7 @@ fn elab_mutual_def_go_body(
                 vars.clone(),
                 sc.clone(),
                 views.clone(),
+                LOption::none(),
                 header0,
                 view,
                 decl_id,
@@ -3980,6 +3988,9 @@ pub fn elab_mutual_def_elab_async(
     vars: LArray<Expr>,
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
+    _post_body_snap_q: LOption<
+        lean_types::init::system::promise::Promise<lean_types::lean::language::basic::SnapshotTree>,
+    >,
     header: DefViewElabHeader,
     view: DefView,
     decl_id: lean_types::lean::elab::decl_modifiers::ExpandDeclIdResult,

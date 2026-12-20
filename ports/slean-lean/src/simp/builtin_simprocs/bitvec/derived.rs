@@ -68,7 +68,7 @@ pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_re
         i1_5: u8| { let i1_6: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__5.get().clone();
         let i1_7: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__6.get().clone();
         let i1_8: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__7.get().clone();
-        let i1_9: lean_obj::Obj = call_l_nat_reprfast(i1_2.clone()); let i1_10: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
+        let i1_9: lean_obj::Obj = call_l_nat_reprfast(&i1_2); let i1_10: lean_obj::Obj = lean_obj::Obj::new_ctor(3,
         [i1_9.clone()], 0).finish(); let jp_2 = |i1_11: lean_obj::Obj| { let i1_12: u8 = 0u8;
         let mut i1_13: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_11.clone()], 1).finish(); i1_13.make_mut().expect(
         "a new constructor").set_u8(0, i1_12); let i1_14: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_7.clone(),
@@ -81,7 +81,7 @@ pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_re
         let i1_20: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_18.clone(), i1_19.clone()], 0).finish();
         let i1_21: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_20.clone(), i1_6.clone()], 0).finish();
         let i1_22: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__12.get().clone();
-        let i1_23: lean_obj::Obj = call_l_bitvec_repr(i1_2.clone(), i1_3.clone());
+        let i1_23: lean_obj::Obj = call_l_bitvec_repr(&i1_2, i1_3.clone());
         let i1_24: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_22.clone(), i1_23.clone()], 0).finish();
         let mut i1_25: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_24.clone()], 1).finish(); i1_25.make_mut().expect(
         "a new constructor").set_u8(0, i1_12); let i1_26: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_21.clone(),
@@ -104,8 +104,8 @@ pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_re
 }
 }
 lean_obj::import! {
-    fn call_l_bitvec_repr(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_BitVec_repr";
-    fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+    fn call_l_bitvec_repr(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_BitVec_repr";
+    fn call_l_nat_reprfast(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
     fn call_l_private_lean_meta_tactic_simp_builtinsimprocs_bitvec_0_bitvec_instdecidableeqliteral_deceq(
         a0: &lean_obj::Obj,
         a1: &lean_obj::Obj) -> u8 = "l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_instDecidableEqLiteral_decEq";

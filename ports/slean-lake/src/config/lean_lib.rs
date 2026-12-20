@@ -36,7 +36,7 @@ pub(crate) fn pkg_id(pkg: &Obj) -> LOption<LString> {
 
 fn stem(name: &Name, pkg: &Obj) -> LString {
     slean_lean::compiler_ir::compiler::name_mangling::mk_module_initialization_stem(
-        name.clone(),
+        name,
         &pkg_id(pkg),
     )
 }

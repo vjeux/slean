@@ -1599,7 +1599,11 @@ fn def_eq_ctx(
 
 /// `isDefEqMainImpl t s` (`@[export lean_sym_def_eq]`, which `isDefEqMain`'s `@[extern]` names)
 /// as compiled code and the interpreter call it: `DefEqM`'s context read into [`DefEq`].
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl", symbol = "lean_sym_def_eq", owned_slots = [0, 1, 2, 3, 4, 5, 6], boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl",
+    symbol = "lean_sym_def_eq",
+    boxed
+)]
 pub fn entry_is_def_eq_main_impl(
     m: &mut lean_types::monad::DefEqM<'_>,
     t: Expr,
@@ -2027,10 +2031,16 @@ pub fn entry_is_def_eq_s(
     )
 }
 
-/// `isDefEqTypes α β`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqTypes", boxed)]
-pub fn entry_is_def_eq_types(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    is_def_eq_types(m, a, b)
+/// `isDefEqTypes α β` (v4.38: runs in `DefEqM`).
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqTypes",
+    boxed,
+    red_arg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void),
+    red_arg_boxed
+)]
+pub fn entry_is_def_eq_types(m: &mut lean_types::monad::DefEqM<'_>, a: Expr, b: Expr) -> Res<bool> {
+    is_def_eq_types(m.inner_mut().inner_mut(), a, b)
 }
 
 // ----- Building patterns (`mkPatternFrom*`)

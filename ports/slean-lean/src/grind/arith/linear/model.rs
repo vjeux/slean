@@ -328,7 +328,7 @@ pub fn is_interpreted(_g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 }
 
 /// `eqAssignment a b` (private): equal values in the (linearly ordered) structure of `a` or `b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.eqAssignment", boxed, red_arg(x0, x1, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.eqAssignment", boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     let st = get_prime(g)?;
     let ids = PersistentHashMap::<ExprPtr, Nat>::cast_ref(st.expr_to_struct_id());
@@ -370,8 +370,9 @@ pub fn entry_eval_term_at_q(
     m: &mut MetaM<'_>,
     e: Expr,
     s: &Struct,
-    model: &HashMap<Expr, Rat>,
+    model: HashMap<Expr, Rat>,
 ) -> Res<LOption<Rat>> {
+    let model = &model;
     eval_term_at_q(m, &e, s, model)
 }
 
@@ -449,11 +450,15 @@ pub fn entry_mk_model(
     mk_model(m, goal, struct_id)
 }
 
-/// `getAssignmentExt?`'s C entry signature.
+/// `getAssignmentExt?`'s C entry signature (v4.38 runs in `MetaM`).
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.getAssignmentExt?",
     boxed
 )]
-pub fn entry_get_assignment_ext(s: &Struct, a: Expr) -> LOption<Rat> {
-    LOption::from_option(get_assignment_ext(s, &a))
+pub fn entry_get_assignment_ext(
+    _m: &mut lean_types::monad::MetaM<'_>,
+    s: Struct,
+    a: Expr,
+) -> Result<LOption<Rat>, lean_types::lean::exception::Exception> {
+    Ok(LOption::from_option(get_assignment_ext(&s, &a)))
 }

@@ -352,7 +352,7 @@ pub fn fetch_revision_q(repo: Obj, remote: LString, rev: LString, log: Obj) -> O
 
 /// `Lake.GitRepo.getHeadRevisions repo n`: `git rev-list HEAD [-n n]`, one revision per line.
 #[lean_obj::lean_export("Lake.GitRepo.getHeadRevisions", world, boxed)]
-pub fn get_head_revisions(repo: Obj, n: lean_obj::Nat, log: Obj) -> Obj {
+pub fn get_head_revisions(repo: Obj, n: &lean_obj::Nat, log: Obj) -> Obj {
     run(log, |log| {
         let count = n.to_string();
         let mut args = vec!["rev-list", "HEAD"];

@@ -98,8 +98,12 @@ pub fn tail(p: &Nat) -> Nat {
     }
 }
 /// `SubExpr.Pos.push p c`; a coordinate of 4 or more panics as the original does.
-#[lean_obj::lean_export("Lean.SubExpr.Pos.push", boxed)]
 pub fn push(p: &Nat, c: Nat) -> Nat {
+    push_export(p, &c)
+}
+
+#[lean_obj::lean_export("Lean.SubExpr.Pos.push", boxed)]
+pub fn push_export(p: &Nat, c: &Nat) -> Nat {
     match c.to_u64() {
         Some(c) if (c as usize) < MAX_CHILDREN => push_u(p, c as usize),
         _ => panic_at(

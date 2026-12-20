@@ -1217,7 +1217,7 @@ fn rw_if_with(m: &mut MetaM<'_>, h: &Expr, e: &Expr) -> MetaResult<SimpResult> {
 }
 
 fn rw_matcher(m: &mut MetaM<'_>, alt_idx: &Nat, e: &Expr) -> MetaResult<SimpResult> {
-    crate::meta_match::match_::rewrite::exports::rw_matcher(m, alt_idx.clone(), e.clone())
+    crate::meta_match::match_::rewrite::exports::rw_matcher(m, &alt_idx, e.clone())
 }
 
 /// The `onParams` closure of the `M2` transforms: `(foldAndCollect oldIH newIH isRecCall ·)`.
@@ -4096,7 +4096,7 @@ pub mod exports {
         super::abstract_independent_mvars(m, &v, crate::tactic::calls::nat_to_usize(&index), &e)
     }
 
-    /// v4.37's entry takes `checkTypeCorrect` too.
+    /// v4.38's entry takes `checkTypeCorrect` and `usedFVars`.
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.mkLambdaFVarsMasked",
         boxed
@@ -4106,6 +4106,7 @@ pub mod exports {
         xs: LArray<Expr>,
         e: Expr,
         check_type_correct: bool,
+        _used: &lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
     ) -> MetaResult<Prod<LArray<lean_types::Boxed<bool>>, Expr>> {
         crate::tactic_meta::init_ports();
         let v: Vec<Expr> = xs.iter().cloned().collect();

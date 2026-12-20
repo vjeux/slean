@@ -148,8 +148,9 @@ pub mod entries {
 pub fn warn_unused(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: Syntax,
-    i: Nat,
+    i: &Nat,
 ) -> Result<(), Exception> {
+    let i = i.clone();
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::init::prelude::TSyntax;
     use lean_types::lean::meta::hint::{DiffGranularity, SuggestionApi as _};

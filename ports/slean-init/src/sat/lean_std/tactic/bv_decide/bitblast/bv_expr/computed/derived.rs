@@ -94,11 +94,17 @@ pub fn std_tactic_bvdecide_inst_hashable_bvpred() -> lean_types::init::prelude::
         lean_obj::Value::into_obj(std_tactic_bvdecide_inst_hashable_bvpred_closure()))
 }
 /// `Std.Tactic.BVDecide.instReprBVBit.repr`: lean-types' `derive_hand::bv_bit_repr`.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.instReprBVBit.repr", boxed, red_arg(x0))]
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.instReprBVBit.repr",
+    boxed,
+    red_arg(x0 borrowed),
+    red_arg_boxed
+)]
 pub fn std_tactic_bvdecide_inst_repr_bvbit_repr(
-        x: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    lean_types::derive_hand::bv_bit_repr(&x, &prec)
+    x: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    lean_types::derive_hand::bv_bit_repr(x, &prec)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Tactic.BVDecide.instReprBVBit.repr`.

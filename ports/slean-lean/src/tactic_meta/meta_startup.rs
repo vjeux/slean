@@ -165,7 +165,7 @@ pub fn init_fn_cbv_eval_ext() -> Result<lean_obj::Obj, lean_types::init::system:
 /// FunInd's candidate filter for `isFunInductName` (`initFn._lam_0`): `(· matches "induct" |
 /// "induct_unfolding" | "mutual_induct" | "mutual_induct_unfolding")`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._lam_0._@.Lean.Meta.Tactic.FunInd.4281018856._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._lam_0._@.Lean.Meta.Tactic.FunInd.3999625845._hygCtx._hyg.2",
     boxed
 )]
 pub fn fun_induct_name_candidate(s: &lean_obj::LString) -> bool {
@@ -180,10 +180,10 @@ pub fn fun_induct_name_candidate(s: &lean_obj::LString) -> bool {
     )
 }
 
-/// FunInd's candidate filter for `isFunCasesName` (`initFn._lam_1`): `(· matches "fun_cases" |
+/// FunInd's candidate filter for `isFunCasesName` (`isFunCasesSuffix`): `(· matches "fun_cases" |
 /// "fun_cases_unfolding")`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._lam_1._@.Lean.Meta.Tactic.FunInd.4281018856._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.isFunCasesSuffix",
     boxed
 )]
 pub fn fun_cases_name_candidate(s: &lean_obj::LString) -> bool {
@@ -194,7 +194,7 @@ pub fn fun_cases_name_candidate(s: &lean_obj::LString) -> bool {
 /// `registerReservedNamePredicate (candidate) isFunCasesName` (both entries) and the action
 /// deriving the `induct`/`fun_cases` principles of a safe definition: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._@.Lean.Meta.Tactic.FunInd.4281018856._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._@.Lean.Meta.Tactic.FunInd.3999625845._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -237,8 +237,8 @@ pub fn init_fn_fun_ind_reserved_names()
 lean_obj::import! {
     pap fn is_fun_induct_name_pap() -> lean_obj::closure::Closure = "l_Lean_Tactic_FunInd_isFunInductName___boxed" / 2;
     pap fn is_fun_cases_name_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_isFunCasesName___boxed" / 2;
-    pap fn fun_induct_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_initFn___lam__0_00___x40_Lean_Meta_Tactic_FunInd_4281018856____hygCtx___hyg_2____boxed" / 1;
-    pap fn fun_cases_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_initFn___lam__1_00___x40_Lean_Meta_Tactic_FunInd_4281018856____hygCtx___hyg_2____boxed" / 1;
+    pap fn fun_induct_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_initFn___lam__0_00___x40_Lean_Meta_Tactic_FunInd_3999625845____hygCtx___hyg_2____boxed" / 1;
+    pap fn fun_cases_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_isFunCasesSuffix___boxed" / 1;
 }
 
 /// `ext.add b kind` at `CoreM` (`ScopedEnvExtension.add`: the entry at the current namespace).
@@ -300,7 +300,7 @@ pub fn cbv_opaque_attr_add(
 /// Cbv.Opaque's `cbv_opaque` attribute's `erase` (`_lam_2`; a hoisted constant first): the
 /// declaration erased from `cbvOpaqueExt`'s state.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._lam_2._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._lam_3._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -364,7 +364,7 @@ pub fn init_fn_cbv_opaque_attr() -> Result<lean_obj::Obj, lean_types::init::syst
 /// theorem's `cbv` rule (`inv` when `stx[1]` is present) built at `MetaM.run`, then
 /// `cbvEvalExt.add entry kind`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_1._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -396,7 +396,7 @@ pub fn cbv_eval_attr_add(
 /// Cbv.CbvEvalExt's `cbv_eval` attribute's `erase` (`_lam_2`; a hoisted constant first): the
 /// declaration's rules erased from `cbvEvalExt`'s state, or a warning when it has none.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_2._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_3._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -467,9 +467,9 @@ pub fn init_fn_cbv_eval_attr() -> Result<lean_obj::Obj, lean_types::init::system
 
 lean_obj::import! {
     pap fn cbv_opaque_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2____boxed" / 6;
-    pap fn cbv_opaque_attr_erase_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn___lam__2_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2____boxed" / 5;
-    pap fn cbv_eval_attr_add_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 7;
-    pap fn cbv_eval_attr_erase_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__2_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 5;
+    pap fn cbv_opaque_attr_erase_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn___lam__3_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2____boxed" / 5;
+    pap fn cbv_eval_attr_add_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__1_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 7;
+    pap fn cbv_eval_attr_erase_pap(x0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn___lam__3_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2____boxed" / 5;
 }
 
 // ---- Cbv.CbvSimproc (its refs and extensions are global: built `Shared`, Rust closures) ----
@@ -807,7 +807,7 @@ fn add_builtin_cbv_simproc(
 /// Cbv.CbvSimproc's `cbvSimprocBuiltinAttr`'s `add` (`_lam_0`): `addBuiltinCbvSimproc declName
 /// stx`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_1._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -829,7 +829,7 @@ pub fn cbv_simproc_builtin_attr_add(
 /// Cbv.CbvSimproc's `cbvSimprocBuiltinAttr`'s `erase` (`_lam_1`): `throwError "Not implemented
 /// yet, [-builtin_cbv_simproc]"`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_1._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -873,8 +873,8 @@ pub fn init_fn_cbv_simproc_builtin_attr()
 lean_obj::import! {
     pap fn add_cbv_simproc_attr_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_addCbvSimprocAttr___boxed" / 6;
     pap fn erase_cbv_simproc_attr_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_eraseCbvSimprocAttr___boxed" / 4;
-    pap fn cbv_simproc_builtin_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 6;
-    pap fn cbv_simproc_builtin_attr_erase_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__1_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 4;
+    pap fn cbv_simproc_builtin_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__1_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 6;
+    pap fn cbv_simproc_builtin_attr_erase_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 4;
 }
 
 /// `addBuiltinCbvSimproc declName stx` (Cbv.CbvSimproc's private function) as an entry.

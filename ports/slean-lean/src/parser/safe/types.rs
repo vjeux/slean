@@ -737,9 +737,9 @@ pub fn to_error_msg(ctx: &InputContext, s: &ParserState) -> LString {
         let position = crate::data::data::position::to_position(ctx.file_map().clone(), &pos(p));
         let msg = crate::data::vocab::message_format::mk_error_string_with_pos(
             ctx.file_name().clone(),
-            position,
+            &position,
             &LString::new(&error_to_string(&err)),
-            LOption::none(),
+            &LOption::none(),
             &LOption::none(),
             LOption::none(),
         );

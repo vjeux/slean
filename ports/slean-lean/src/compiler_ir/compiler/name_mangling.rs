@@ -179,8 +179,9 @@ pub fn name_mangle_str(n: &Name, pre: &str) -> String {
 }
 
 /// `Lean.Name.mangle`.
-#[lean_obj::lean_export("Lean.Name.mangle")]
-pub fn name_mangle(n: Name, pre: LString) -> LString {
+#[lean_obj::lean_export("Lean.Name.mangle", boxed)]
+pub fn name_mangle(n: &Name, pre: LString) -> LString {
+    let n = n.clone();
     let mut out = String::new();
     name_mangle_aux(&n, &mut out);
     pre.append(&out)
@@ -210,7 +211,8 @@ fn package_prefix(pkg_q: &LOption<LString>) -> String {
 
 /// `Lean.mkModuleInitializationStem`.
 #[lean_obj::lean_export("Lean.mkModuleInitializationStem", boxed)]
-pub fn mk_module_initialization_stem(module_name: Name, pkg_q: &LOption<LString>) -> LString {
+pub fn mk_module_initialization_stem(module_name: &Name, pkg_q: &LOption<LString>) -> LString {
+    let module_name = module_name.clone();
     LString::new(&name_mangle_str(&module_name, &package_prefix(pkg_q)))
 }
 
@@ -229,12 +231,21 @@ fn module_initialization_prefix(phases: IRPhases) -> &'static str {
 }
 
 /// `Lean.mkModuleInitializationFunctionName`.
-#[lean_obj::lean_export("Lean.mkModuleInitializationFunctionName", boxed, repr(x2 = u8))]
 pub fn mk_module_initialization_function_name(
     module_name: Name,
     pkg_q: &LOption<LString>,
     phases: IRPhases,
 ) -> LString {
+    mk_module_initialization_function_name_export(&module_name, pkg_q, phases)
+}
+
+#[lean_obj::lean_export("Lean.mkModuleInitializationFunctionName", boxed, repr(x2 = u8))]
+pub fn mk_module_initialization_function_name_export(
+    module_name: &Name,
+    pkg_q: &LOption<LString>,
+    phases: IRPhases,
+) -> LString {
+    let module_name = module_name.clone();
     let mut s = String::from(module_initialization_prefix(phases));
     s.push_str("initialize_");
     s.push_str(&name_mangle_str(&module_name, &package_prefix(pkg_q)));

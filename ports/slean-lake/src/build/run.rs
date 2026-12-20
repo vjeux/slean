@@ -281,9 +281,9 @@ fn format_time_str(ms: &Nat) -> String {
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.reportJob.formatTime ms`.
-#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.reportJob.formatTime")]
-pub fn format_time(ms: Nat) -> LString {
-    LString::new(&format_time_str(&ms))
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.reportJob.formatTime", boxed)]
+pub fn format_time(ms: &Nat) -> LString {
+    LString::new(&format_time_str(ms))
 }
 
 fn report_job_core(j: &Obj, ctx: &Ctx, s: &mut State) {
@@ -676,11 +676,11 @@ pub fn monitor_jobs(
 /// `_private.Lake.Build.Run.0.Lake.reportResult cfg out result`: the build's closing line, or
 /// its failures.
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.reportResult", world, boxed)]
-pub fn report_result(cfg: &Obj, out: Stream, result: Obj) {
-    let failures = LArray::<LString>::cast_ref(field(&result, 0));
+pub fn report_result(cfg: &Obj, out: Stream, result: &Obj) {
+    let failures = LArray::<LString>::cast_ref(field(result, 0));
     if failures.is_empty() {
         if show_progress(cfg) && byte(cfg, 5) != 0 {
-            let n = Nat::cast_ref(field(&result, 1));
+            let n = Nat::cast_ref(field(result, 1));
             if n.is_zero() {
                 print_str(&out, "Nothing to build.\n");
             } else {
@@ -1057,7 +1057,7 @@ pub fn finalize_build(
     use lean_types::init::system::io_error::ErrorApi;
     let out = Stream::cast_ref(ctor_field(&mctx, 1)).clone();
     let mres = ctor_field(&result, 0).clone();
-    report_result(&cfg, out.clone(), mres.clone());
+    report_result(&cfg, out.clone(), &mres);
     if let Some(f) = LOption::<Obj>::cast_ref(ctor_field(&cfg, 1)).get() {
         let f = lean_types::init::system::file_path::FilePath::cast_ref(f).clone();
         save_outputs(logger(mctx.clone()), bctx, out, f);

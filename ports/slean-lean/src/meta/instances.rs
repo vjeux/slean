@@ -688,7 +688,7 @@ pub fn instance_module_summary_of_entries(
     let (mut foreign_names, mut foreign_entries) = (Vec::new(), Vec::new());
     for e in es.iter() {
         if let Some(n) = e.global_name_q().get() {
-            if crate::env::decl_keyed_map::is_owned(env.clone(), n.clone()) {
+            if crate::env::decl_keyed_map::is_owned(env.clone(), &n) {
                 owned.push((n.clone(), e.clone()));
             } else {
                 foreign_names.push(n.clone());

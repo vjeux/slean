@@ -14,7 +14,6 @@ fn str_json(s: &str) -> Json {
 }
 
 /// `BinderInfo.toJson`.
-#[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.BinderInfo.toJson", boxed, repr(x0 = u8))]
 pub fn binder_info_to_json(bi: BinderInfo) -> Json {
     str_json(match bi {
         BinderInfo::Default => "default",
@@ -25,7 +24,6 @@ pub fn binder_info_to_json(bi: BinderInfo) -> Json {
 }
 
 /// `ReducibilityHints.toJson`.
-#[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.ReducibilityHints.toJson", boxed)]
 pub fn reducibility_hints_to_json(h: &ReducibilityHints) -> Json {
     match h.view() {
         ReducibilityHintsView::Opaque => str_json("opaque"),
@@ -97,7 +95,6 @@ impl NumField {
 }
 
 /// `QuotKind.toJson`.
-#[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.QuotKind.toJson", boxed, repr(x0 = u8))]
 pub fn quot_kind_to_json(k: QuotKind) -> Json {
     str_json(match k {
         QuotKind::Type => "type",
@@ -108,7 +105,6 @@ pub fn quot_kind_to_json(k: QuotKind) -> Json {
 }
 
 /// `DefinitionSafety.toJson`.
-#[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.DefinitionSafety.toJson", boxed, repr(x0 = u8))]
 pub fn definition_safety_to_json(s: DefinitionSafety) -> Json {
     str_json(match s {
         DefinitionSafety::Unsafe => "unsafe",
@@ -831,8 +827,16 @@ pub fn export_metadata() -> Json {
     )])
 }
 
+/// `LeanExport.chunkSize`: `1 <<< 20`.
+lean_obj::lean_const! {
+    #[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.chunkSize", module = "LeanExport.Basic")]
+    pub c_leanexport_chunk_size "_private.LeanExport.Basic.0.LeanExport.chunkSize" = {
+        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1u64 << 20))
+    }
+}
+
 /// `dumpMetadata`.
-#[lean_obj::lean_export("LeanExport.dumpMetadata", io, boxed, red_arg(x1, void), red_arg_boxed)]
+#[lean_obj::lean_export("LeanExport.dumpMetadata", io, boxed)]
 pub fn dump_metadata(_ctx: &Context, s: State) -> M<lean_obj::Obj> {
     let version = slean_init::lean_globals::init::meta::defs::VERSION_STRING
         .get()

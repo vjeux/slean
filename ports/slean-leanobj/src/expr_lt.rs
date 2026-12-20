@@ -10,7 +10,7 @@ use std::cmp::Ordering;
 
 lean_obj::import! {
     /// `DataValue.getBoolEx` (`src/Lean/Data/KVMap.lean`): owned argument.
-    fn lean_data_value_bool(d: ObjRef) -> bool = "lean_data_value_bool";
+    fn lean_data_value_bool(d: &ObjRef) -> bool = "lean_data_value_bool";
 }
 
 /// `String.lt` (`lean_string_lt`): UTF-8 byte order, which is code point order.
@@ -86,7 +86,7 @@ fn data_value_lt(a: &ObjRef, b: &ObjRef) -> bool {
     if a.ctor_tag() != b.ctor_tag() {
         return a.ctor_tag() < b.ctor_tag();
     }
-    let get_bool = |d: &ObjRef| lean_data_value_bool(d.clone());
+    let get_bool = |d: &ObjRef| lean_data_value_bool(&d.clone());
     match a.ctor_tag() {
         0 => string_lt(a.field(0), b.field(0)),
         1 => !get_bool(a) && get_bool(b),

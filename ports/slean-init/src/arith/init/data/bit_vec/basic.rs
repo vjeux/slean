@@ -420,11 +420,11 @@ fn to_hex(n: &Nat, x: &BitVec) -> String {
 }
 
 /// `BitVec.repr a`: `"0x" ++ (a.toHex : Format) ++ "#" ++ repr n`.
-#[lean_obj::lean_export("BitVec.repr")]
-pub fn repr(n: Nat, a: BitVec) -> Format {
+#[lean_obj::lean_export("BitVec.repr", boxed)]
+pub fn repr(n: &Nat, a: BitVec) -> Format {
     let text = |s: &str| Format::text(LString::new(s));
     Format::append(
-        Format::append(Format::append(text("0x"), text(&to_hex(&n, &a))), text("#")),
+        Format::append(Format::append(text("0x"), text(&to_hex(n, &a))), text("#")),
         text(&n.to_string()),
     )
 }

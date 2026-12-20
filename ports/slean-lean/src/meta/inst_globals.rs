@@ -45,7 +45,7 @@ crate::static_name! {
 mod paps {
     lean_obj::import! {
         pub pap fn to_string_recursor_univ_level_pos() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_instToStringRecursorUnivLevelPos___lam__0" / 1;
+            "l_Lean_Meta_instToStringRecursorUnivLevelPos___lam__0___boxed" / 1;
         pub pap fn transparency_mode_to_string() -> lean_obj::closure::Closure =
             "l_Lean_Meta_TransparencyMode_toString___boxed" / 1;
         pub pap fn key_format() -> lean_obj::closure::Closure = "l_Lean_Meta_DiscrTree_Key_format" / 1;
@@ -206,8 +206,9 @@ pub mod lams {
     use super::*;
 
     /// `instToStringRecursorUnivLevelPos._lam_0`: `fun p => toString p`.
-    #[lean_obj::lean_export("Lean.Meta.instToStringRecursorUnivLevelPos._lam_0")]
-    pub fn to_string_recursor_univ_level_pos(p: Obj) -> Obj {
+    #[lean_obj::lean_export("Lean.Meta.instToStringRecursorUnivLevelPos._lam_0", boxed)]
+    pub fn to_string_recursor_univ_level_pos(p: &Obj) -> Obj {
+        let p = p.clone();
         use lean_types::lean::meta::recursor_info::RecursorUnivLevelPos;
         univ_level_pos_string(&RecursorUnivLevelPos::from_obj(p)).into_obj()
     }

@@ -437,7 +437,12 @@ pub mod entries3 {
     }
     /// `needsExplicit`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.needsExplicit", boxed)]
-    pub fn needs_explicit(f: &Expr, num_args: Nat, kinds: LArray<ParamKind>) -> bool {
+    pub fn needs_explicit(
+        f: &Expr,
+        num_args: Nat,
+        _is_overapplied: bool,
+        kinds: LArray<ParamKind>,
+    ) -> bool {
         let v: Vec<ParamKind> = kinds.iter().cloned().collect();
         super::needs_explicit(f, num_args.to_u64().unwrap_or(u64::MAX) as usize, &v)
     }
@@ -4041,6 +4046,7 @@ pub mod entries21 {
         field_notation: bool,
         num_args: Nat,
         delab_head: Obj,
+        _is_overapplied: bool,
         param_kinds: LArray<ParamKind>,
     ) -> RS {
         let kinds: Vec<ParamKind> = param_kinds.iter().cloned().collect();
@@ -5044,14 +5050,12 @@ fn delab_params_aux<T: lean_obj::Value>(
     )
 }
 
-lean_obj::import! {
-    /// `evalSyntaxConstant env opts constName`: compiled code calls its implementation, the unsafe
-    /// `evalSyntaxConstantUnsafe`.
-    fn eval_syntax_constant(
-        env: lean_types::lean::environment::LeanEnvironment,
-        opts: &lean_types::lean::data::options::Options,
-        const_name: Name,
-    ) -> Obj = "l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_evalSyntaxConstantUnsafe";
+fn eval_syntax_constant(
+    env: lean_types::lean::environment::LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    const_name: Name,
+) -> Obj {
+    entries_sig::eval_syntax_constant_unsafe_entry(env, opts, const_name)
 }
 
 /// `ofExcept x` at `DelabM` for a `String` error: the value, or `throwError` of the message (at
@@ -5830,11 +5834,7 @@ pub mod entries_sig {
     }
 
     /// `evalSyntaxConstantUnsafe env opts constName`: `env.evalConstCheck Syntax opts ``Syntax
-    /// constName`.
-    #[lean_obj::lean_export(
-        "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.evalSyntaxConstantUnsafe",
-        boxed
-    )]
+    /// constName` (internal Rust helper; removed from IR in v4.38).
     pub fn eval_syntax_constant_unsafe_entry(
         env: lean_types::lean::environment::LeanEnvironment,
         opts: &lean_types::lean::data::options::Options,
@@ -6105,4 +6105,13 @@ pub mod entries_binders {
             Ok(TSyntax::from_obj(r))
         })
     }
+}
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.getParamKinds.MAX_EXTRA_REDUCTIONS", module = "Lean.PrettyPrinter.Delaborator.Builtins")] pub c_l_private_lean_prettyprinter_delaborator_builtins_0_lean_prettyprinter_delaborator_getparamkinds_max_extra_reductions "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.getParamKinds.MAX_EXTRA_REDUCTIONS" = {
+        let x_1 = boxed(50);
+        x_1
+    } }
 }

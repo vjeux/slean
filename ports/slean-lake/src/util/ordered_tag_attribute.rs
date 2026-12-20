@@ -114,13 +114,14 @@ pub fn get_all_entries(
 lean_obj::import! {
     pap fn rota_lam_0_pap() -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__0___boxed" / 1;
     pap fn rota_lam_1_pap() -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__1___boxed" / 1;
-    pap fn rota_lam_2_pap() -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__2___boxed" / 2;
-    pap fn rota_lam_3_pap() -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__3" / 2;
-    pap fn rota_lam_4_pap(name: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__4___boxed" / 5;
-    pap fn rota_lam_5_pap(empty: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__5___boxed" / 4;
-    pap fn rota_lam_6_pap(empty: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__6___boxed" / 2;
-    pap fn rota_lam_7_pap(ext: Obj, decl: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__7" / 3;
-    pap fn rota_lam_8_pap(ext: Obj, validate: Obj, name: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__8___boxed" / 9;
+    pap fn rota_lam_2_pap() -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__2___boxed" / 1;
+    pap fn rota_lam_3_pap() -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__3___boxed" / 2;
+    pap fn rota_lam_4_pap() -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__4" / 2;
+    pap fn rota_lam_5_pap(name: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__5___boxed" / 5;
+    pap fn rota_lam_6_pap(empty: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__6___boxed" / 4;
+    pap fn rota_lam_7_pap(empty: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__7___boxed" / 2;
+    pap fn rota_lam_8_pap(ext: Obj, decl: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__8" / 3;
+    pap fn rota_lam_9_pap(ext: Obj, validate: Obj, name: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__9___boxed" / 9;
 }
 
 /// `Lake.registerOrderedTagAttribute name descr validate ref`: a tag attribute whose entries keep
@@ -142,8 +143,8 @@ pub fn register_ordered_tag_attribute(
         r#ref.clone(),
         rota_lam_6_pap(empty()).into_obj(),
         rota_lam_5_pap(empty()).into_obj(),
+        rota_lam_4_pap().into_obj(),
         rota_lam_3_pap().into_obj(),
-        rota_lam_2_pap().into_obj(),
         rota_lam_1_pap().into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
@@ -156,7 +157,7 @@ pub fn register_ordered_tag_attribute(
         d,
     )?;
     let ext = ext.into_obj();
-    let add = rota_lam_8_pap(ext.clone(), validate, name.clone().into_obj());
+    let add = rota_lam_9_pap(ext.clone(), validate, name.clone().into_obj());
     let attr_core = AttributeImplCore::mk(
         r#ref,
         name.clone(),
@@ -166,8 +167,8 @@ pub fn register_ordered_tag_attribute(
     let attr = AttributeImpl::mk(
         attr_core,
         add.into_obj(),
-        rota_lam_4_pap(name.into_obj()).into_obj(),
-        slean_lean::env::attributes::default_forwarded_attrs(),
+        rota_lam_5_pap(name.into_obj()).into_obj(),
+        rota_lam_2_pap().into_obj(),
     );
     slean_lean::env::attributes::register_builtin_attribute(attr.clone())?;
     Ok(Obj::new_ctor(0, [attr.into_obj(), ext], 0).finish())
@@ -195,28 +196,34 @@ pub fn rota_lam_1(s: &Obj) -> Obj {
     Format::append(head, Format::text(lean_obj::LString::new(&n.to_string()))).into_obj()
 }
 
-/// `registerOrderedTagAttribute._lam_2 env es` (`exportEntriesFn`): `es` for every level.
+/// `registerOrderedTagAttribute._lam_2 _stx` (`forwardedAttrs`): `#[]`.
 #[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_2", boxed)]
-pub fn rota_lam_2(_env: &Obj, es: Obj) -> Obj {
+pub fn rota_lam_2(_stx: &Obj) -> Obj {
+    LArray::<Obj>::new().into_obj()
+}
+
+/// `registerOrderedTagAttribute._lam_3 env es` (`exportEntriesFn`): `es` for every level.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_3", boxed)]
+pub fn rota_lam_3(_env: &Obj, es: Obj) -> Obj {
     Obj::new_ctor(0, [es.clone(), es.clone(), es], 0).finish()
 }
 
-/// `registerOrderedTagAttribute._lam_3 s n` (`addEntryFn`): `s.push n`.
-#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_3")]
-pub fn rota_lam_3(s: Obj, n: Obj) -> Obj {
+/// `registerOrderedTagAttribute._lam_4 s n` (`addEntryFn`): `s.push n`.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_4")]
+pub fn rota_lam_4(s: Obj, n: Obj) -> Obj {
     let mut v: Vec<Obj> = LArray::<Obj>::from_obj(s).iter().cloned().collect();
     v.push(n);
     LArray::from_vec(v).into_obj()
 }
 
-/// `registerOrderedTagAttribute._lam_4 name decl` (`erase`): ``throwError "Attribute `[{name}]`
+/// `registerOrderedTagAttribute._lam_5 name decl` (`erase`): ``throwError "Attribute `[{name}]`
 /// cannot be erased"``.
 #[lean_obj::lean_export(
-    "Lake.registerOrderedTagAttribute._lam_4",
+    "Lake.registerOrderedTagAttribute._lam_5",
     via = "Lean.Core.CoreM",
     boxed
 )]
-pub fn rota_lam_4(
+pub fn rota_lam_5(
     m: &mut lean_types::monad::CoreM<'_>,
     name: Obj,
     _decl: &Obj,
@@ -227,36 +234,36 @@ pub fn rota_lam_4(
     )
 }
 
-/// `registerOrderedTagAttribute._lam_5 empty _ _` (`addImportedFn`): `pure {}`.
-#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_5", world, boxed)]
-pub fn rota_lam_5(empty: Obj, _a: &Obj, _ctx: &Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(empty))
-}
-
-/// `registerOrderedTagAttribute._lam_6 empty` (`mkInitial`): `pure {}`.
+/// `registerOrderedTagAttribute._lam_6 empty _ _` (`addImportedFn`): `pure {}`.
 #[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_6", world, boxed)]
-pub fn rota_lam_6(empty: Obj) -> Obj {
+pub fn rota_lam_6(empty: Obj, _a: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
-/// `registerOrderedTagAttribute._lam_7 ext decl s`: `ext.addEntry`'s update, the entry added to
+/// `registerOrderedTagAttribute._lam_7 empty` (`mkInitial`): `pure {}`.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_7", world, boxed)]
+pub fn rota_lam_7(empty: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(empty))
+}
+
+/// `registerOrderedTagAttribute._lam_8 ext decl s`: `ext.addEntry`'s update, the entry added to
 /// the state with `addEntryFn`.
-#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_7")]
-pub fn rota_lam_7(ext: Obj, decl: Obj, s: Obj) -> Obj {
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_8")]
+pub fn rota_lam_8(ext: Obj, decl: Obj, s: Obj) -> Obj {
     let add_entry = field(&ext, 3);
     let st = lean_obj::closure::Closure::cast_ref(&add_entry).apply(vec![field(&s, 1), decl]);
     Obj::new_ctor(0, [field(&s, 0), st], 0).finish()
 }
 
-/// `registerOrderedTagAttribute._lam_8 ext validate name decl stx kind` (`add`): no arguments,
+/// `registerOrderedTagAttribute._lam_9 ext validate name decl stx kind` (`add`): no arguments,
 /// global only, a declaration of this module, `validate decl`, then the entry added.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "Lake.registerOrderedTagAttribute._lam_8",
+    "Lake.registerOrderedTagAttribute._lam_9",
     via = "Lean.Core.CoreM",
     boxed
 )]
-pub fn rota_lam_8(
+pub fn rota_lam_9(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: Obj,
     validate: Obj,
@@ -288,7 +295,7 @@ pub fn rota_lam_8(
         .call(m, vec![decl.clone()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let ee = EnvExtension::<Obj>::from_obj(field(&ext, 0));
-    let f = rota_lam_7_pap(ext, decl).into_obj();
+    let f = rota_lam_8_pap(ext, decl).into_obj();
     m.modify_env(|env| {
         let env = if ee.log_writes() {
             slean_lean::env::environment::panic_unlogged_write(ee.clone(), &env)

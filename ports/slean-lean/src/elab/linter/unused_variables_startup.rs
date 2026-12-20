@@ -630,9 +630,9 @@ pub fn ext_lam_5(builtin_ref: &Obj, imported: &Obj, ctx: &Obj) -> Obj {
 lean_obj::import! {
     /// The attributes' `add` (`initFn._lam_2`, over `builtin`, `.anonymous`, `"Lean"`, `"Linter"`
     /// and the attribute's name).
-    pap fn attr_add_pap(builtin: Obj, anonymous: Obj, lean: Obj, linter: Obj, attr: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_UnusedVariables_1088826556____hygCtx___hyg_2____boxed" / 11;
+    pap fn attr_add_pap(builtin: Obj, anonymous: Obj, lean: Obj, linter: Obj, attr: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__3_00___x40_Lean_Linter_UnusedVariables_1088826556____hygCtx___hyg_2____boxed" / 11;
     /// Their `erase`, `AttributeImpl`'s default (`initFn._lam_0`, over the attribute's name).
-    pap fn attr_erase_pap(attr: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_1088826556____hygCtx___hyg_2____boxed" / 5;
+    pap fn attr_erase_pap(attr: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__1_00___x40_Lean_Linter_UnusedVariables_1088826556____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `mkAttr builtin name`: `registerBuiltinAttribute { name, descr, applicationTime :=
@@ -697,7 +697,7 @@ pub fn init_fn_ignore_fn_attrs() -> IoResult<Obj> {
 /// mkIgnoreFn decl)`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2",
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -814,7 +814,7 @@ pub fn attr_add(
 /// `AttributeImpl`'s default `erase`: ``throwError m!"Attribute `[{attr}]` cannot be erased"``
 /// (`initFn._lam_0`, over the attribute's name).
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2",
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

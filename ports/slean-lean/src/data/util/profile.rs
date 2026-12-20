@@ -61,13 +61,17 @@ static N_PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
 
 /// `get_profiler o` (private, `@[export lean_get_profiler]`): the `profiler` option (default
 /// `false`), which the runtime's timing of `profileit` reads.
+pub fn get_profiler(o: Options) -> bool {
+    crate::data::data::options::get_bool(&o, N_PROFILER.get(), false)
+}
+
 #[lean_obj::lean_export(
     "_private.Lean.Util.Profile.0.Lean.get_profiler",
     symbol = "lean_get_profiler",
     boxed
 )]
-pub fn get_profiler(o: Options) -> bool {
-    crate::data::data::options::get_bool(&o, N_PROFILER.get(), false)
+pub fn get_profiler_export(o: &Options) -> bool {
+    crate::data::data::options::get_bool(o, N_PROFILER.get(), false)
 }
 
 /// `profiler.threshold.getSecs o` (`@[export lean_get_profiler_threshold]`): the
@@ -77,7 +81,8 @@ pub fn get_profiler(o: Options) -> bool {
     symbol = "lean_get_profiler_threshold",
     boxed
 )]
-pub fn profiler_threshold_get_secs(o: Options) -> f64 {
+pub fn profiler_threshold_get_secs(o: &Options) -> f64 {
+    let o = o.clone();
     let n = crate::data::data::options::get_nat(&o, N_PROFILER_THRESHOLD.get(), 100);
     // `Nat.toFloat`: exact below 2^53, else the nearest float (a decimal parse rounds to nearest).
     let f = match n.to_u64() {

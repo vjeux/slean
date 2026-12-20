@@ -322,10 +322,6 @@ name! {
 }
 
 /// `getOrCreateBackwardRuleFromTerm term`: the term's backward rule, cached by its source range.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.getOrCreateBackwardRuleFromTerm",
-    boxed
-)]
 pub fn get_or_create_backward_rule_from_term(
     t: &mut GrindTacticM<'_>,
     term: Syntax,

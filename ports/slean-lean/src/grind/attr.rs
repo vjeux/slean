@@ -1192,18 +1192,18 @@ fn erase_body(
 
 lean_obj::import! {
     /// `mkGrindAttr`'s `erase` handler (`_lam_1`, exported below) over its captures.
-    pap fn erase_handler_pap(ext: lean_obj::Obj, empty: lean_obj::Obj, show_info: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__1___boxed" / 8;
+    pap fn erase_handler_pap(ext: lean_obj::Obj, empty: lean_obj::Obj, show_info: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__2___boxed" / 8;
     /// `mkGrindAttr`'s `add` handler (`_lam_3`, exported below) over its captures.
-    pap fn add_handler_pap(ext: lean_obj::Obj, show_info: lean_obj::Obj, min_indexable: lean_obj::Obj, attr_name: lean_obj::Obj, empty: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__3___boxed" / 11;
+    pap fn add_handler_pap(ext: lean_obj::Obj, show_info: lean_obj::Obj, min_indexable: lean_obj::Obj, attr_name: lean_obj::Obj, empty: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__4___boxed" / 11;
     /// `mkGrindAttr`'s `isGuardedBy` (`_lam_4`, exported below) over its captures.
-    pap fn is_guarded_by_pap(empty: lean_obj::Obj, ext: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__4___boxed" / 8;
+    pap fn is_guarded_by_pap(empty: lean_obj::Obj, ext: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__5___boxed" / 8;
 }
 
 /// `mkGrindAttr`'s `erase` handler (`_lam_1`, `AttrM`): `MetaM.run'` of the body, after the
 /// `[attr?]` attributes' refusal. `_empty` is the empty set the compiled code passes for the
 /// default meta context's.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_1",
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1243,7 +1243,7 @@ pub fn erase_handler(
 /// use recorded, then the body without exporting.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_3",
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_4",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1283,7 +1283,7 @@ pub fn add_handler(
 /// `mkGrindAttr`'s `isGuardedBy` (`_lam_4`, `CoreM`): `(ext.isGuardedBy p declName stx).run'`
 /// (`_empty` the empty set the compiled code passes for the default meta context's).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_4",
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_5",
     via = "Lean.Core.CoreM",
     boxed
 )]

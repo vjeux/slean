@@ -1051,8 +1051,6 @@ pub mod exports {
             boxed
         )]
         try_unfold,
-        #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.betaReduce", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-        beta_reduce,
         #[lean_obj::lean_export(
             "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.tryCbvTheorems",
             boxed
@@ -1075,8 +1073,6 @@ pub mod exports {
         handle_opaque_const,
         #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.foldLit", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
         fold_lit,
-        #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.zetaReduce", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-        zeta_reduce,
         #[lean_obj::lean_export(
             "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.handleProj",
             boxed

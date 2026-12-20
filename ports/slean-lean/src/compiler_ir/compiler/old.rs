@@ -11,8 +11,9 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi};
 
 /// `Lean.Compiler.mkEagerLambdaLiftingName`: `n._elambda_<idx>`.
-#[lean_obj::lean_export("Lean.Compiler.mkEagerLambdaLiftingName")]
-pub fn mk_eager_lambda_lifting_name(n: Name, idx: Nat) -> Name {
+#[lean_obj::lean_export("Lean.Compiler.mkEagerLambdaLiftingName", boxed)]
+pub fn mk_eager_lambda_lifting_name(n: Name, idx: &Nat) -> Name {
+    let idx = idx.clone();
     Name::str(n, LString::new(&format!("_elambda_{idx}")))
 }
 

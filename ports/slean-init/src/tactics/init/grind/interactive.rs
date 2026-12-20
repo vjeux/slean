@@ -1989,4 +1989,58 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindparam_closed_0 "Lean.Parser.Tactic.grindParam._closed_0" = { s("grindParam") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindparam_closed_3 "Lean.Parser.Tactic.grindParam._closed_3" = { let x_1 = s("orelse"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindparam_closed_5 "Lean.Parser.Tactic.grindParam._closed_5" = { let x_1 = s("atomic"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symRefine", module = "Init.Grind.Interactive")] pub c_l_lean_parser_tactic_grind_symrefine "Lean.Parser.Tactic.Grind.symRefine" = {
+        let x_1 = c_l_lean_parser_tactic_grind_symrefine_closed_5();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_symrefine_closed_0 "Lean.Parser.Tactic.Grind.symRefine._closed_0" = {
+        let x_1 = s("symRefine");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_symrefine_closed_1 "Lean.Parser.Tactic.Grind.symRefine._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_grind_symrefine_closed_0();
+        let x_2 = c_l_lean_parser_tactic_grind_grind_filter_00_closed_0();
+        let x_3 = c_l_lean_parser_tactic_anchor_closed_3();
+        let x_4 = c_l_lean_parser_tactic_anchor_closed_2();
+        let x_5 = c_l_lean_parser_tactic_anchor_closed_1();
+        let x_6 = f_l_lean_name_mkstr5(x_5.clone(), x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_6
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_symrefine_closed_2 "Lean.Parser.Tactic.Grind.symRefine._closed_2" = {
+        let x_1 = s("refine ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_symrefine_closed_3 "Lean.Parser.Tactic.Grind.symRefine._closed_3" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_parser_tactic_grind_symrefine_closed_2();
+        let x_3 = ctor(6, [x_2.clone()], 1).u8(0, x_1).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_symrefine_closed_4 "Lean.Parser.Tactic.Grind.symRefine._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_grindlemma_closed_13();
+        let x_2 = c_l_lean_parser_tactic_grind_symrefine_closed_3();
+        let x_3 = c_l_lean_parser_tactic_anchor_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_symrefine_closed_5 "Lean.Parser.Tactic.Grind.symRefine._closed_5" = {
+        let x_1 = c_l_lean_parser_tactic_grind_symrefine_closed_4();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_lean_parser_tactic_grind_symrefine_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_anchor_closed_5 "Lean.Parser.Tactic.anchor._closed_5" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindlemma_closed_11 "Lean.Parser.Tactic.grindLemma._closed_11" = {
+        let x_1 = s("term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindlemma_closed_12 "Lean.Parser.Tactic.grindLemma._closed_12" = {
+        let x_1 = c_l_lean_parser_tactic_grindlemma_closed_11();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
 }

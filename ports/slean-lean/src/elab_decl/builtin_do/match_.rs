@@ -222,9 +222,10 @@ pub fn elab_discrs(m: &mut TermM<'_>, discr_stxs: &Obj) -> R<LArray<Discr>> {
 pub fn elab_patterns(
     m: &mut TermM<'_>,
     pattern_stxs: LArray<Syntax>,
-    num_discrs: Nat,
+    num_discrs: &Nat,
     match_type: Expr,
 ) -> R<LArray<Expr>> {
+    let num_discrs = num_discrs.clone();
     use lean_types::lean::elab::term::term_elab_m::ContextApi;
     let ctx = crate::core::rt::core_m::copy_of(m.ctx()).with_implicit_lambda(false);
     let mut t = m.rebind(&ctx);
@@ -290,7 +291,7 @@ pub fn with_elaborated_lhs(
     let (ps, ls, mt) = (pattern_stxs, lhs_stx.clone(), match_type.clone());
     let elab = dm::term_closure(0, move |m, _| {
         let (ps, nd, mt) = (ps.clone(), num_discrs.clone(), mt.clone());
-        Ok(dm::term_with_ref(m, &ls, |m| elab_patterns(m, ps, nd, mt))?.into_obj())
+        Ok(dm::term_with_ref(m, &ls, |m| elab_patterns(m, ps, &nd, mt))?.into_obj())
     });
     let patterns = LArray::<Expr>::from_obj(crate::elab::synthetic_m_vars::with_synthesize_imp(
         m,

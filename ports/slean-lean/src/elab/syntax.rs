@@ -2475,8 +2475,13 @@ mod pn_imports {
         /// `Parser.resolveParserName id` (CoreM).
         pub fn resolve_parser_name(m: &mut lean_types::monad::CoreM<'_>, id: lean_types::init::prelude::Syntax) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_Parser_resolveParserName"(id, m..2);
-        /// `getIRPhases env declName` (`IRPhases.runtime` is 0).
-        pub fn get_ir_phases(env: lean_types::lean::environment::LeanEnvironment, n: lean_types::init::prelude::Name) -> u8 = "l_Lean_getIRPhases";
+    }
+    /// `getIRPhases env declName` (`IRPhases.runtime` is 0).
+    pub fn get_ir_phases(
+        env: lean_types::lean::environment::LeanEnvironment,
+        n: lean_types::init::prelude::Name,
+    ) -> u8 {
+        crate::compiler_ir::compiler::meta_attr::get_ir_phases(env, n) as u8
     }
 }
 

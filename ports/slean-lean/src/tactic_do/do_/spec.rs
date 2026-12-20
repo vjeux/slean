@@ -428,10 +428,7 @@ pub mod exports {
         super::elab_spec(t, stx.as_ref(), &wp)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Spec.0.Lean.Elab.Tactic.Do.mkProj'",
-        boxed
-    )]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Spec.0.Lean.Elab.Tactic.Do.mkProj'", boxed, red_arg(x0, x1, x2, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_proj_prime(m: &mut MetaM<'_>, n: Name, i: Nat, q: Expr) -> MetaResult<Expr> {
         super::mk_proj_prime(m, &n, &i, &q)
     }

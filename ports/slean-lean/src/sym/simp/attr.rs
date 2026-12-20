@@ -106,15 +106,15 @@ pub fn entry_add_sym_simp_decl(
 lean_obj::import! {
     /// `mkSymSimpAttr._lam_0`: the attribute's `erase`.
     pap fn erase_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__0___boxed" / 4;
-    /// `mkSymSimpAttr._lam_1`: `addSymSimpDecl`'s default `validate` (`fun _ => pure ()`).
-    pap fn validate_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__1___boxed" / 6;
+    /// `mkSymSimpAttr._lam_2`: `addSymSimpDecl`'s default `validate` (`fun _ => pure ()`).
+    pap fn validate_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed" / 6;
 }
-// spec 036 FR4: `mkSymSimpAttr._lam_2` was added in v4.34 (`slean-sym` exports 0 modules on <= v4.35).
+// spec 036 FR4: `mkSymSimpAttr._lam_3` (`add`).
 
 lean_obj::import! {
-    /// `mkSymSimpAttr._lam_2`: the attribute's `add`.
+    /// `mkSymSimpAttr._lam_3`: the attribute's `add`.
     pap fn add_pap(x: Obj, ext: Obj, validate: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed" / 9;
+        "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__3___boxed" / 9;
 }
 
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
@@ -152,9 +152,9 @@ pub fn entry_mk_sym_simp_attr_lam_0(
     Err(Exception::error(r, msg))
 }
 
-/// `mkSymSimpAttr._lam_1 _`: `pure ()`.
+/// `mkSymSimpAttr._lam_2 _`: `pure ()`.
 #[lean_obj::lean_export(
-    "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_1",
+    "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_2",
     via = "Lean.Meta.MetaM",
     boxed
 )]
@@ -162,9 +162,9 @@ pub fn entry_mk_sym_simp_attr_lam_1(_m: &mut MetaM<'_>, _decl_name: &Obj) -> Res
     Ok(Obj::boxed(0))
 }
 
-/// `mkSymSimpAttr._lam_2 declName _ attrKind`: `discard <| (addSymSimpDecl ext declName attrKind).run {} {}`.
+/// `mkSymSimpAttr._lam_3 declName _ attrKind`: `discard <| (addSymSimpDecl ext declName attrKind).run {} {}`.
 #[lean_obj::lean_export(
-    "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_2",
+    "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_3",
     via = "Lean.Core.CoreM",
     boxed
 )]

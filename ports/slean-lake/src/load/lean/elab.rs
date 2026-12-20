@@ -37,7 +37,7 @@ lean_obj::import! {
     /// `Lean.enableInitializersExecution` (`@[export lean_enable_initializer_execution]`)
     fn enable_initializers_execution() -> Obj = "lean_enable_initializer_execution";
     /// `Lean.importModules`
-    fn import_modules(imports: Obj, opts: Obj, trust: u32, plugins: Obj, leak_env: u8, load_exts: u8, level: u8, arts: Obj) -> Result<Obj, IoError> = "l_Lean_importModules";
+    fn import_modules(imports: Obj, opts: Obj, trust: u32, plugins: Obj, leak_env: u8, load_exts: u8, level: u8, arts: Obj, load_codegen_ir: u8) -> Result<Obj, IoError> = "l_Lean_importModules";
     /// `Lake.DNameMap.empty`
     fn empty_name_map(e: Obj) -> Obj = "l_Lake_DNameMap_empty";
     /// `System.FilePath.fileName`

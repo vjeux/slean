@@ -667,12 +667,14 @@ fn mk_error_string(
 #[lean_obj::lean_export("Lean.mkErrorStringWithPos", boxed)]
 pub fn mk_error_string_with_pos(
     file_name: LString,
-    pos: Position,
+    pos: &Position,
     msg: &LString,
-    end_pos: LOption<Position>,
+    end_pos: &LOption<Position>,
     kind: &LOption<LString>,
     name: LOption<Name>,
 ) -> LString {
+    let pos = pos.clone();
+    let end_pos = end_pos.clone();
     LString::new(&mk_error_string(
         file_name.as_str(),
         &pos,

@@ -95,9 +95,9 @@ fn time_string(t: &Obj) -> String {
 }
 
 /// `Lake.Toml.Time.toString`: `HH:MM:SS`, then the fraction (at least 3 digits) when non-zero.
-#[lean_obj::lean_export("Lake.Toml.Time.toString")]
-pub fn time_to_string(t: Obj) -> LString {
-    LString::new(&time_string(&t))
+#[lean_obj::lean_export("Lake.Toml.Time.toString", boxed)]
+pub fn time_to_string(t: &Obj) -> LString {
+    LString::new(&time_string(t))
 }
 
 fn date_of_str(s: &str) -> Option<Obj> {
@@ -107,9 +107,7 @@ fn date_of_str(s: &str) -> Option<Obj> {
 }
 
 fn date_string(d: &Obj) -> String {
-    crate::util::date::to_string_port(d.clone())
-        .as_str()
-        .to_string()
+    crate::util::date::to_string_port(d).as_str().to_string()
 }
 
 fn dt(tag: u8, fields: Vec<Obj>) -> Obj {
@@ -169,8 +167,8 @@ pub fn date_time_of_string_q(s: LString) -> LOption<Obj> {
 }
 
 /// `Lake.Toml.DateTime.toString`.
-#[lean_obj::lean_export("Lake.Toml.DateTime.toString")]
-pub fn date_time_to_string(d: Obj) -> LString {
+#[lean_obj::lean_export("Lake.Toml.DateTime.toString", boxed)]
+pub fn date_time_to_string(d: &Obj) -> LString {
     let c = d.ctor().expect("a DateTime");
     let s = match c.tag() {
         0 => {
@@ -196,8 +194,8 @@ pub fn date_time_to_string(d: Obj) -> LString {
 // ----- The module's closed terms, built in Rust (spec 002 FR16).
 
 lean_obj::import! {
-    pap fn date_time_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_DateTime_toString" / 1;
-    pap fn time_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Time_toString" / 1;
+    pap fn date_time_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_DateTime_toString___boxed" / 1;
+    pap fn time_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Time_toString___boxed" / 1;
     pap fn coe_date_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_instCoeDateDateTime___lam__0" / 1;
     pap fn coe_time_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_instCoeTimeDateTime___lam__0" / 1;
 }

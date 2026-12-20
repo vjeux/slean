@@ -352,7 +352,6 @@ pub fn entry_original_var_names(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Re
 }
 
 /// `mayOmitSizeOf is_mutual args x`.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.mayOmitSizeOf", boxed)]
 pub fn entry_may_omit_size_of(
     m: &mut MetaM<'_>,
     is_mutual: bool,
@@ -2654,3 +2653,40 @@ pub fn entry_solve_go_generic(
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "guess_lex/derived.rs"]
 pub mod derived;
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instInhabitedMeasureCmp", module = "Lean.Elab.PreDefinition.WF.GuessLex")] pub c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp "Lean.Elab.WF.GuessLex.instInhabitedMeasureCmp" = {
+        let x_1 = c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instInhabitedMeasureCmp.default", module = "Lean.Elab.PreDefinition.WF.GuessLex")] pub c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default "Lean.Elab.WF.GuessLex.instInhabitedMeasureCmp.default" = {
+        let x_1 = c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default_closed_3();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default_closed_0 "Lean.Elab.WF.GuessLex.instInhabitedMeasureCmp.default._closed_0" = {
+        let x_1 = s("_inhabitedExprDummy");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default_closed_1 "Lean.Elab.WF.GuessLex.instInhabitedMeasureCmp.default._closed_1" = {
+        let x_1 = c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default_closed_0();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default_closed_2 "Lean.Elab.WF.GuessLex.instInhabitedMeasureCmp.default._closed_2" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default_closed_1();
+        let x_3 = f_l_lean_expr_const_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default_closed_3 "Lean.Elab.WF.GuessLex.instInhabitedMeasureCmp.default._closed_3" = {
+        let x_1 = c_l_lean_elab_wf_guesslex_instinhabitedmeasurecmp_default_closed_2();
+        let x_2 = ctor(0, [x_1.clone()], 0).finish();
+        x_2
+    } }
+}

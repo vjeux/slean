@@ -4192,7 +4192,11 @@ pub mod exports {
         super::eval_suggest_exact_tac(t, &ctx, &tac)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl", symbol = "lean_eval_suggest_tactic", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8], boxed)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl",
+        symbol = "lean_eval_suggest_tactic",
+        boxed
+    )]
     pub fn eval_suggest_impl(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -4203,7 +4207,10 @@ pub mod exports {
         super::eval_suggest_impl(t, &ctx, &tac)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl.evalSuggestCore", owned_slots = [0, 2, 3, 4, 5, 6, 7, 8], boxed)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl.evalSuggestCore",
+        boxed
+    )]
     pub fn eval_suggest_impl_eval_suggest_core(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -4235,7 +4242,10 @@ pub mod exports {
         super::eval_suggest_impl_throw_exs(t, &tac, &failures(fs))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl.eval", owned_slots = [0, 2, 3, 4, 5, 6, 7, 8], boxed)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl.eval",
+        boxed
+    )]
     pub fn eval_suggest_impl_eval(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,

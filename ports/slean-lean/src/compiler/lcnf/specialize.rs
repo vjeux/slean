@@ -1246,7 +1246,7 @@ pub mod spec_cache_ext_startup {
 
     /// The extension's `initFn`.
     #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@.Lean.Compiler.LCNF.Specialize.2768337261._hygCtx._hyg.2",
+        "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@.Lean.Compiler.LCNF.Specialize.63387471._hygCtx._hyg.2",
         io,
         boxed
     )]

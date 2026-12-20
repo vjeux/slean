@@ -32,7 +32,7 @@ pub fn rpad_ascii(s: LString, c: char, len: &Nat) -> LString {
 
 /// `Lake.zpad n len := lpadAscii (toString n) '0' len`.
 #[lean_obj::lean_export("Lake.zpad", boxed)]
-pub fn zpad(n: Nat, len: &Nat) -> LString {
+pub fn zpad(n: &Nat, len: &Nat) -> LString {
     lpad_ascii(&LString::new(&n.to_string()), '0', len)
 }
 

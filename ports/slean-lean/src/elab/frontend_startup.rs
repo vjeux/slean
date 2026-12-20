@@ -32,8 +32,8 @@ fn builtin_incremental_init_fn_name() -> Name {
 }
 
 lean_obj::import! {
-    pap fn builtin_incremental_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Term_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_Term_2114473129____hygCtx___hyg_2____boxed" / 9;
-    pap fn builtin_incremental_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Term_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_Term_2114473129____hygCtx___hyg_2____boxed" / 5;
+    pap fn builtin_incremental_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Term_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_Term_2114473129____hygCtx___hyg_2____boxed" / 9;
+    pap fn builtin_incremental_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Term_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_Term_2114473129____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `registerBuiltinAttribute { name := `builtin_incremental, descr := s!"(builtin)
@@ -71,7 +71,7 @@ pub fn init_fn_builtin_incremental() -> Result<Obj, IoError> {
 /// arguments are the compiled closure's closed terms): no arguments, a global attribute, and
 /// `addBuiltinIncrementalElab decl` declared to run at initialization.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.Term.2114473129._hygCtx._hyg.2",
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._lam_1._@.Lean.Elab.Term.2114473129._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -105,7 +105,7 @@ pub fn builtin_incremental_add(
 
 /// `builtin_incremental`'s default `erase` (the `initFn`'s `_lam_1`).
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._lam_1._@.Lean.Elab.Term.2114473129._hygCtx._hyg.2",
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._lam_2._@.Lean.Elab.Term.2114473129._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -213,10 +213,10 @@ lean_obj::import! {
 /// See also `@[induction_eliminator]` and `@[cases_eliminator]` for registering default eliminators.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Term.elabAsElim",
-    lean_src = "Lean/Elab/App.lean:1056",
+    lean_src = "Lean/Elab/App.lean:1105",
     doc,
-    range = "1056:0-1138:19",
-    selection = "1123:19-1123:29"
+    range = "1105:0-1187:19",
+    selection = "1172:19-1172:29"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._@.Lean.Elab.App.3092713055._hygCtx._hyg.2",
@@ -281,8 +281,8 @@ fn deprecated_arg_init_fn_name() -> Name {
 }
 
 lean_obj::import! {
-    pap fn deprecated_arg_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj, c4: lean_obj::Obj, c5: lean_obj::Obj, c6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 13;
-    pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__3_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 5;
+    pap fn deprecated_arg_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj, c4: lean_obj::Obj, c5: lean_obj::Obj, c6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__3_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 13;
+    pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__4_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `deprecated_arg, descr := "mark a
@@ -319,7 +319,7 @@ pub fn init_fn_deprecated_arg_attr() -> Result<Obj, IoError> {
 
 /// `deprecated_arg`'s default `erase` (the `initFn`'s `_lam_3`).
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_3._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_4._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -333,7 +333,7 @@ pub fn deprecated_arg_erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreRe
 /// missing `since` is a warning with a hint; the entry goes to `deprecatedArgExt`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_2._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_3._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

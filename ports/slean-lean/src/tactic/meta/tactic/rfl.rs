@@ -499,7 +499,7 @@ pub mod refl_attr {
     /// The attribute's `add` (`_lam_3`; three hoisted values first: 0, the empty `NameMap`,
     /// the anonymous name).
     #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_3._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2",
+        "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_4._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -518,7 +518,7 @@ pub mod refl_attr {
     /// The attribute's `erase` (`_lam_4`; the attribute's name captured): its default,
     /// ``throwError "Attribute `[{name}]` cannot be erased"``.
     #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_4._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2",
+        "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_5._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -554,7 +554,7 @@ pub mod refl_attr {
     }
 
     lean_obj::import! {
-        pap fn refl_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__3_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2____boxed" / 9;
-        pap fn refl_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__4_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2____boxed" / 5;
+        pap fn refl_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__4_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2____boxed" / 9;
+        pap fn refl_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Rfl_0__Lean_Meta_Rfl_initFn___lam__5_00___x40_Lean_Meta_Tactic_Rfl_914023288____hygCtx___hyg_2____boxed" / 5;
     }
 }

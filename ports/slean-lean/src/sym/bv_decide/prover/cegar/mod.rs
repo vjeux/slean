@@ -165,7 +165,7 @@ fn trace_model(d: &mut CegarM<'_>, cex: &CexArray) -> Res<()> {
                 crate::core::rt::trace::trace(d, META_TACTIC_BV.get(), move || {
                     // `m!"{lhs} = {rhs.bv}"`: the bit vector through its `ToString` (`repr`).
                     let bv = slean_init::arith::init::data::bit_vec::basic::repr(
-                        rhs.w().clone(),
+                        rhs.w(),
                         rhs.bv().clone(),
                     );
                     let bv = slean_init::core_data::init::data::format::basic::pretty(

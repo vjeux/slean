@@ -525,10 +525,15 @@ pub fn str_lit() -> Parser {
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
+    lean_obj::global! {
+        pub static G_L_LEAN_PARSER_BYTESTRLITNOANTIQUOT: lean_obj::Obj = "l_Lean_Parser_byteStrLitNoAntiquot";
+    }
     use lean_obj::cst::{boxed, ctor, s};
     lean_obj::import! {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        fn f_l_lean_parser_mkantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8, a3: u8) -> lean_obj::Obj = "l_Lean_Parser_mkAntiquot";
+        fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
     }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_antiquotnestedexpr_formatter_closed_3 "Lean.Parser.antiquotNestedExpr.formatter._closed_3" = {
         let x_1 = s("(");
@@ -799,5 +804,32 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_parser_extra_0_lean_parser_ppspace_regbuiltin_lean_parser_ppspace_docstring_1_closed_0 "_private.Lean.Parser.Extra.0.Lean.Parser.ppSpace._regBuiltin.Lean.Parser.ppSpace.docString_1._closed_0" = {
         let x_1 = s("ppSpace");
         x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.byteStrLit", module = "Lean.Parser.Extra")] pub c_l_lean_parser_bytestrlit "Lean.Parser.byteStrLit" = {
+        let x_1 = c_l_lean_parser_bytestrlit_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_bytestrlit_closed_0 "Lean.Parser.byteStrLit._closed_0" = {
+        let x_1 = 0u8;
+        let x_2 = 1u8;
+        let x_3 = c_l_lean_parser_bytestrlit_formatter_closed_1();
+        let x_4 = c_l_lean_parser_bytestrlit_formatter_closed_0();
+        let x_5 = f_l_lean_parser_mkantiquot(x_4.clone(), x_3.clone(), x_2, x_1);
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_bytestrlit_closed_1 "Lean.Parser.byteStrLit._closed_1" = {
+        let x_1 = G_L_LEAN_PARSER_BYTESTRLITNOANTIQUOT.get().clone();
+        let x_2 = c_l_lean_parser_bytestrlit_closed_0();
+        let x_3 = f_l_lean_parser_withantiquot(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_bytestrlit_formatter_closed_0 "Lean.Parser.byteStrLit.formatter._closed_0" = {
+        let x_1 = s("byteStr");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_bytestrlit_formatter_closed_1 "Lean.Parser.byteStrLit.formatter._closed_1" = {
+        let x_1 = c_l_lean_parser_bytestrlit_formatter_closed_0();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
     } }
 }

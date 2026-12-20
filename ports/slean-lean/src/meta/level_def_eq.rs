@@ -468,7 +468,7 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::is_mvar_with_greater_depth(m, &v, &id)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solve", owned_slots = [0, 1, 2, 3], boxed, ret_repr = u8)]
+    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solve", boxed, ret_repr = u8)]
     pub fn solve(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<LeanLBool> {
         Ok(match super::solve(m, &u, &v)? {
             LBool::False => LeanLBool::False,
@@ -479,7 +479,11 @@ pub mod exports {
     use super::*;
 
     /// `isLevelDefEqAuxImpl lhs rhs` (`@[export lean_is_level_def_eq]`).
-    #[lean_obj::lean_export("Lean.Meta.isLevelDefEqAuxImpl", symbol = "lean_is_level_def_eq", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Meta.isLevelDefEqAuxImpl",
+        symbol = "lean_is_level_def_eq",
+        boxed
+    )]
     pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<bool> {
         super::is_level_def_eq_aux_impl(m, lhs, rhs)
     }

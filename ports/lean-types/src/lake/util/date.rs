@@ -4,6 +4,7 @@
 
 #[lean_obj::lean_struct("Lake.Date")]
 #[derive(LeanRepr, LeanInhabited, LeanDecidableEq, LeanOrd)]
+#[lean(borrowed(Repr))]
 #[lean(default = <Date as DateApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
 pub struct Date {
     year: lean_obj::Nat,

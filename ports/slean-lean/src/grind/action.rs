@@ -1219,3 +1219,32 @@ pub fn check_tactic(
     }
     Ok(r)
 }
+
+pub mod relevance_consts {
+    use lean_obj::Value as _;
+    use lean_types::derive::Inhabited as _;
+    lean_obj::lean_const! {
+        #[lean_obj::lean_export("Lean.Meta.Grind.Relevance.instInhabitedSkippedFact.default", module = "Lean.Meta.Tactic.Grind.Types")]
+        pub c_inst_inhabited_skipped_fact_default "Lean.Meta.Grind.Relevance.instInhabitedSkippedFact.default" = {
+            lean_types::lean::meta::tactic::grind::types::SkippedFact::default_value().into_obj()
+        }
+    }
+    lean_obj::lean_const! {
+        #[lean_obj::lean_export("Lean.Meta.Grind.Relevance.instInhabitedSkippedFact", module = "Lean.Meta.Tactic.Grind.Types")]
+        pub c_inst_inhabited_skipped_fact "Lean.Meta.Grind.Relevance.instInhabitedSkippedFact" = {
+            c_inst_inhabited_skipped_fact_default()
+        }
+    }
+    lean_obj::lean_const! {
+        #[lean_obj::lean_export("Lean.Meta.Grind.Relevance.instInhabitedState.default", module = "Lean.Meta.Tactic.Grind.Types")]
+        pub c_inst_inhabited_relevance_state_default "Lean.Meta.Grind.Relevance.instInhabitedState.default" = {
+            lean_types::lean::meta::tactic::grind::types::RelevanceState::default_value().into_obj()
+        }
+    }
+    lean_obj::lean_const! {
+        #[lean_obj::lean_export("Lean.Meta.Grind.Relevance.instInhabitedState", module = "Lean.Meta.Tactic.Grind.Types")]
+        pub c_inst_inhabited_relevance_state "Lean.Meta.Grind.Relevance.instInhabitedState" = {
+            c_inst_inhabited_relevance_state_default()
+        }
+    }
+}

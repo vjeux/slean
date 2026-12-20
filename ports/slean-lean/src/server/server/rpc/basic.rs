@@ -507,7 +507,7 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_encode(
     let (rf, st) = pr.view();
     let field = rpc_wire_format_ref_field_name(st.wire_format());
     // `toJson ref.p`: `bignumToJson`, the number as a string.
-    let p = crate::data::data::json_from_to::bignum_to_json(Nat::from_u64(rf.get() as u64));
+    let p = crate::data::data::json_from_to::bignum_to_json(&Nat::from_u64(rf.get() as u64));
     let j = crate::data::data::json::mk_obj(&lean_types::List::from_vec(vec![Prod::new(field, p)]));
     state_pair(j, st.clone())
 }

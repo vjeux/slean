@@ -1291,8 +1291,6 @@ pub mod lean {
                 pub static INST_INHABITED_INDUCTIVE_VIEW: lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::InductiveView> = "l_Lean_Elab_Command_instInhabitedInductiveView";
                 /// `Lean.Elab.Command.inductive.autoPromoteIndices`
                 pub static AUTO_PROMOTE_INDICES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Command_inductive_autoPromoteIndices";
-                /// `Lean.Elab.Command.bootstrap.inductiveCheckResultingUniverse`
-                pub static INDUCTIVE_CHECK_RESULTING_UNIVERSE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Command_bootstrap_inductiveCheckResultingUniverse";
             }
         }
         pub mod pre_definition {
@@ -1569,8 +1567,6 @@ pub mod lean {
                     lean_obj::global! {
                         /// `Lean.Elab.Tactic.VCGen.rintroExt`
                         pub static RINTRO_EXT: lean_obj::Obj = "l_Lean_Elab_Tactic_VCGen_rintroExt";
-                        /// `Lean.Elab.Tactic.VCGen.builtinRIntroEntries`
-                        pub static BUILTIN_RINTRO_ENTRIES: lean_obj::Obj = "l_Lean_Elab_Tactic_VCGen_builtinRIntroEntries";
                     }
                 }
                 pub mod simp_attr {
@@ -3588,14 +3584,12 @@ pub mod lean {
     }
     pub mod resolve_name {
         lean_obj::global! {
-            /// `Lean.reservedNamePredicatesExt`
-            pub static RESERVED_NAME_PREDICATES_EXT: lean_types::lean::environment::EnvExtension<lean_obj::LArray<lean_obj::Obj>> = "l_Lean_reservedNamePredicatesExt";
             /// `Lean.ResolveName.backward.privateInPublic`
             pub static PRIVATE_IN_PUBLIC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_ResolveName_backward_privateInPublic";
-            /// `Lean.reservedNamePredicatesRef`
-            pub static RESERVED_NAME_PREDICATES_REF: lean_obj::Obj = "l_Lean_reservedNamePredicatesRef";
             /// `_private.Lean.ResolveName.0.Lean.reservedNamePredsRef`
             pub static RESERVED_NAME_PREDS_REF: lean_obj::Obj = "l___private_Lean_ResolveName_0__Lean_reservedNamePredsRef";
+            /// `_private.Lean.ResolveName.0.Lean.reservedNamePredsExt`
+            pub static RESERVED_NAME_PREDS_EXT: lean_types::lean::environment::EnvExtension<lean_obj::LArray<lean_obj::Obj>> = "l___private_Lean_ResolveName_0__Lean_reservedNamePredsExt";
             /// `Lean.ResolveName.backward.privateInPublic.warn`
             pub static WARN: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_ResolveName_backward_privateInPublic_warn";
             /// `Lean.aliasExtension`

@@ -456,8 +456,16 @@ fn initial_state() -> State {
 
 // ----- entries
 
-/// `parseItem line`.
-#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.parseItem", io, boxed)]
+/// `LeanExport.Parse.chunkSize`: `1024 * 1024` (`USize`).
+#[lean_obj::lean_export(
+    "_private.LeanExport.Parse.0.LeanExport.Parse.chunkSize",
+    module = "LeanExport.Parse"
+)]
+pub fn c_leanexport_parse_chunk_size() -> usize {
+    1024 * 1024
+}
+
+/// `parseItem line` (internal helper).
 pub fn parse_item(line: LString, s: State) -> Out<Obj> {
     out(parse_item_go(line.as_str(), s))
 }

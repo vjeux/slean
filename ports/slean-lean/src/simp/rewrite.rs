@@ -1672,6 +1672,7 @@ pub fn discharge_eqn_thm_hypothesis_go_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> 
                         empty,
                         acyclic.into_obj(),
                         lean_types::Option::none(),
+                        false,
                     )?
                     .get()
                     {

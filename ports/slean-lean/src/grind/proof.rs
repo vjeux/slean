@@ -679,7 +679,11 @@ fn mk_eq_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res
 }
 
 /// `mkEqProof a b` (`mkEqProofImpl`, exported as `lean_grind_mk_eq_proof`).
-#[lean_obj::lean_export("Lean.Meta.Grind.mkEqProofImpl", symbol = "lean_grind_mk_eq_proof", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.mkEqProofImpl",
+    symbol = "lean_grind_mk_eq_proof",
+    boxed
+)]
 pub fn mk_eq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
     if !crate::grind::goal_types::has_same_type(meta(g), a.clone(), b.clone())? {
         let ta = infer_type(meta(g), a.clone())?;
@@ -702,7 +706,11 @@ pub fn mk_eq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
 }
 
 /// `mkHEqProof a b` (`mkHEqProofImpl`, exported as `lean_grind_mk_heq_proof`).
-#[lean_obj::lean_export("Lean.Meta.Grind.mkHEqProofImpl", symbol = "lean_grind_mk_heq_proof", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.mkHEqProofImpl",
+    symbol = "lean_grind_mk_heq_proof",
+    boxed
+)]
 pub fn mk_heq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
     mk_eq_proof_core(g, &a, &b, true)
 }

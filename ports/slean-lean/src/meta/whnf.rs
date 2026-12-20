@@ -562,34 +562,21 @@ pub fn mk_proj_fn(
 /// the recursor does not eliminate into large types).
 fn to_ctor_when_structure(
     m: &mut MetaM<'_>,
-    rec_val: &RecursorVal,
+    ind_val: &lean_types::lean::declaration::InductiveVal,
     major: Expr,
 ) -> MetaResult<Expr> {
-    let induct_name = &get_major_induct(rec_val);
-    if !crate::meta::meta_basic::exports::use_eta_struct(m, induct_name)? {
+    use lean_types::lean::declaration::{ConstantValApi as _, InductiveValApi as _};
+    if !ind_val.has_eta() {
         return Ok(major);
     }
-    if !crate::env::structure::is_non_rec_structure(m.env(), induct_name.clone()) {
+    let induct_name = ind_val.to_constant_val().name();
+    if !crate::meta::meta_basic::exports::use_eta_struct(m, induct_name)? {
         return Ok(major);
     }
     if crate::meta::dec_level::exports::is_constructor_app_q(m, major.clone())?
         .get()
         .is_some()
     {
-        return Ok(major);
-    }
-    // `recVal.all.head!`: the block's first type.
-    let non_nested = rec_val.all().iter().next().cloned().unwrap_or_else(|| {
-        lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
-            LString::new("PANIC at List.head! Init.Data.List.BasicAux:80:12: empty list"),
-        )
-    });
-    let non_nested_lps = crate::meta::imports::get_const_val_ref(m, &non_nested)?
-        .level_params()
-        .iter()
-        .count();
-    if rec_val.to_constant_val().level_params().iter().count() == non_nested_lps {
         return Ok(major);
     }
     let major_type = m.infer_type(major.clone())?;
@@ -685,7 +672,14 @@ fn reduce_rec(
     }
     major = to_ctor_if_lit(m, major)?;
     major = crate::meta::whnf::exports::cleanup_nat_offset_major(m, major)?;
-    major = to_ctor_when_structure(m, rec_val, major)?;
+    let induct_name = get_major_induct(rec_val);
+    if let Some(cinfo) = crate::env::environment::find_q(m.env(), induct_name, false).get() {
+        if let lean_types::lean::declaration::ConstantInfoView::InductInfo { val: ind_val } =
+            cinfo.view()
+        {
+            major = to_ctor_when_structure(m, ind_val, major)?;
+        }
+    }
     let Some(rule) = get_rec_rule_for(rec_val, &major) else {
         return Ok(None);
     };
@@ -2505,7 +2499,6 @@ pub mod exports {
             m, &d,
         )))
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.mkNullaryCtor", boxed, red_arg(x0, x1 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn mk_nullary_ctor_e(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -2527,19 +2520,30 @@ pub mod exports {
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenK", boxed)]
     pub fn to_ctor_when_k_e(
         m: &mut MetaM<'_>,
-        rec_val: RecursorVal,
+        ind_val: &lean_types::lean::declaration::InductiveVal,
+        _num_params: Nat,
         major: Expr,
     ) -> MetaResult<Expr> {
-        super::to_ctor_when_k(m, &rec_val, major)
+        let env = m.inner().with_state(|s| s.env().clone());
+        let rec_name = Name::str(
+            ind_val.to_constant_val().name().clone(),
+            LString::new("rec"),
+        );
+        if let Some(ci) = crate::env::environment::find_q(env, rec_name, false).get()
+            && let lean_types::lean::declaration::ConstantInfoView::RecInfo { val } = ci.view()
+        {
+            return super::to_ctor_when_k(m, val, major);
+        }
+        Ok(major)
     }
 
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenStructure", boxed)]
     pub fn to_ctor_when_structure_e(
         m: &mut MetaM<'_>,
-        rec_val: RecursorVal,
+        ind_val: &lean_types::lean::declaration::InductiveVal,
         major: Expr,
     ) -> MetaResult<Expr> {
-        super::to_ctor_when_structure(m, &rec_val, major)
+        super::to_ctor_when_structure(m, ind_val, major)
     }
 
     #[lean_obj::lean_export(
@@ -2571,14 +2575,14 @@ pub mod exports {
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isMajorProof", boxed)]
     pub fn is_major_proof_e(
         m: &mut MetaM<'_>,
-        rec_val: RecursorVal,
+        rec_val: &RecursorVal,
+        _ind_val: &lean_types::lean::declaration::InductiveVal,
         rec_lvls: &List<Level>,
         major: Expr,
     ) -> MetaResult<bool> {
-        super::is_major_proof(m, &rec_val, rec_lvls, &major)
+        super::is_major_proof(m, rec_val, rec_lvls, &major)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isWFRec", boxed)]
     pub fn is_wf_rec_e(n: &Name) -> bool {
         super::is_wf_rec(n)
     }
@@ -2602,20 +2606,26 @@ pub mod exports {
     }
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.go", boxed)]
     pub fn smart_unfolding_reduce_go_e(
-        m: &mut MetaM<'_>,
+        m: &mut lean_types::monad::SmartUnfoldingM<'_>,
         e: Expr,
     ) -> MetaResult<lean_types::Option<Expr>> {
-        Ok(lean_types::Option::from_option(super::su_go(m, &e)?))
+        Ok(lean_types::Option::from_option(super::su_go(
+            m.inner_mut(),
+            &e,
+        )?))
     }
     #[lean_obj::lean_export(
         "_private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.goMatch",
         boxed
     )]
     pub fn smart_unfolding_reduce_go_match_e(
-        m: &mut MetaM<'_>,
+        m: &mut lean_types::monad::SmartUnfoldingM<'_>,
         e: &Expr,
     ) -> MetaResult<lean_types::Option<Expr>> {
-        Ok(lean_types::Option::from_option(super::su_go_match(m, e)?))
+        Ok(lean_types::Option::from_option(super::su_go_match(
+            m.inner_mut(),
+            e,
+        )?))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isProjInst", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn is_proj_inst_e(m: &mut MetaM<'_>, n: Name) -> MetaResult<bool> {
@@ -2697,11 +2707,12 @@ pub mod exports {
         crate::env::environment::contains(env, super::mk_smart_unfolding_name_for(&n), true)
     }
     #[lean_obj::lean_export("Lean.Meta.markSmartUnfoldingMatch")]
-    pub fn mark_smart_unfolding_match(e: Expr) -> Expr {
+    pub fn mark_smart_unfolding_match(e: Expr, _num_args: Nat) -> Expr {
         crate::data::vocab::expr3::mk_annotation(N_SUNFOLD_MATCH.get().clone(), e)
     }
-    #[lean_obj::lean_export("Lean.Meta.smartUnfoldingMatch?", boxed)]
-    pub fn smart_unfolding_match_q(e: &Expr) -> lean_types::Option<Expr> {
+    #[lean_obj::lean_export("Lean.Meta.smartUnfoldingMatch?")]
+    pub fn smart_unfolding_match_q(e: Expr) -> lean_types::Option<Expr> {
+        let e = &e;
         lean_types::Option::from_option(super::smart_unfolding_match_q(e))
     }
     #[lean_obj::lean_export("Lean.Meta.markSmartUnfoldingMatchAlt")]
@@ -2791,7 +2802,7 @@ pub mod exports {
     }
 
     /// `whnfImp e` (`@[export lean_whnf]`).
-    #[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", boxed)]
     pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_imp(m, e)
     }
@@ -2838,6 +2849,7 @@ pub mod exports {
     pub fn smart_unfolding_reduce_q(
         m: &mut MetaM<'_>,
         e: Expr,
+        _args: &LArray<Expr>,
     ) -> MetaResult<lean_types::Option<Expr>> {
         super::smart_unfolding_reduce_q(m, &e).map(opt)
     }
@@ -2889,7 +2901,7 @@ pub mod exports {
     }
 
     /// `projectCore? e i`.
-    #[lean_obj::lean_export("Lean.Meta.projectCore?", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.projectCore?", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn project_core_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2923,7 +2935,7 @@ pub mod exports {
     }
 
     /// `e.toCtorIfLit`.
-    #[lean_obj::lean_export("Lean.Expr.toCtorIfLit", boxed)]
+    #[lean_obj::lean_export("Lean.Expr.toCtorIfLit", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::to_ctor_if_lit(m, e)
     }

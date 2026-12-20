@@ -730,7 +730,11 @@ pub fn add_split_candidates_for_funext(
 
 /// `internalizeImpl e generation parent?` (private, `lean_grind_internalize`): `e` and its
 /// subterms entered in the E-graph.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl", symbol = "lean_grind_internalize", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl",
+    symbol = "lean_grind_internalize",
+    boxed
+)]
 pub fn internalize_impl(
     g: &mut GoalM<'_>,
     e: Expr,

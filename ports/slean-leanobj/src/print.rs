@@ -16,7 +16,7 @@ lean_obj::import! {
     // arguments owned.
     fn lean_expr_mk_fvar(n: ObjRef) -> Expr = "lean_expr_mk_fvar";
     fn lean_name_append_index_after(n: ObjRef, i: Nat) -> ObjRef = "lean_name_append_index_after";
-    fn lean_data_value_bool(d: ObjRef) -> bool = "lean_data_value_bool";
+    fn lean_data_value_bool(d: &ObjRef) -> bool = "lean_data_value_bool";
     fn lean_name_mk_string(p: ObjRef, s: ObjRef) -> ObjRef = "lean_name_mk_string";
     fn lean_name_mk_numeral(p: ObjRef, n: ObjRef) -> ObjRef = "lean_name_mk_numeral";
 }
@@ -412,7 +412,7 @@ impl Printer<'_> {
             let v = kv.field(1);
             match v.ctor_tag() {
                 // `ostream << bool` without `boolalpha`.
-                1 => self.out.push(if lean_data_value_bool(v.clone()) {
+                1 => self.out.push(if lean_data_value_bool(&v.clone()) {
                     b'1'
                 } else {
                     b'0'

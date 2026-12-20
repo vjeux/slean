@@ -193,7 +193,7 @@ pub fn hoist_decl(
 #[lean_obj::lean_export("Lean.Meta.Grind.hoistDecl", boxed)]
 pub fn entry_hoist_decl(
     g: &mut GoalM<'_>,
-    depth: Nat,
+    depth: &Nat,
     key: HoistKey,
     name: Name,
     ty: Expr,
@@ -201,6 +201,7 @@ pub fn entry_hoist_decl(
     nondep: bool,
     front: bool,
 ) -> Res<FVarId> {
+    let depth = depth.clone();
     hoist_decl(
         g,
         &depth,
@@ -222,10 +223,11 @@ pub fn entry_hoist_decl(
 #[lean_obj::lean_export("Lean.Meta.Grind.reserveHoistedDecl", boxed)]
 pub fn entry_reserve_hoisted_decl(
     g: &mut GoalM<'_>,
-    depth: Nat,
+    depth: &Nat,
     key: HoistKey,
     ty: Expr,
 ) -> Res<Prod<FVarId, Nat>> {
+    let depth = depth.clone();
     let (fvar_id, idx) = reserve_hoisted_decl(g, &depth, key, ty)?;
     Ok(Prod::new(fvar_id, idx))
 }
@@ -695,7 +697,8 @@ pub fn register_initial_fvar_anchors(g: &mut GoalM<'_>) -> Res<()> {
 
 /// `getGoalAtDepth`'s C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.getGoalAtDepth", boxed)]
-pub fn entry_get_goal_at_depth(g: &mut GoalM<'_>, depth: Nat) -> Res<Goal> {
+pub fn entry_get_goal_at_depth(g: &mut GoalM<'_>, depth: &Nat) -> Res<Goal> {
+    let depth = depth.clone();
     get_goal_at_depth(g, &depth)
 }
 
@@ -703,9 +706,10 @@ pub fn entry_get_goal_at_depth(g: &mut GoalM<'_>, depth: Nat) -> Res<Goal> {
 #[lean_obj::lean_export("Lean.Meta.Grind.findHoistedDecl?", boxed)]
 pub fn entry_find_hoisted_decl_q(
     g: &mut GoalM<'_>,
-    depth: Nat,
+    depth: &Nat,
     key: &HoistKey,
 ) -> Res<LOption<FVarId>> {
+    let depth = depth.clone();
     find_hoisted_decl_q(g, &depth, key)
 }
 
@@ -713,10 +717,11 @@ pub fn entry_find_hoisted_decl_q(
 #[lean_obj::lean_export("Lean.Meta.Grind.setHoistedDeclValue", boxed)]
 pub fn entry_set_hoisted_decl_value(
     g: &mut GoalM<'_>,
-    depth: Nat,
+    depth: &Nat,
     idx: &Nat,
     value: Expr,
 ) -> Res<()> {
+    let depth = depth.clone();
     set_hoisted_decl_value(g, &depth, idx, value)
 }
 

@@ -577,7 +577,6 @@ pub fn trace_sets(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
 // ----- C entries
 
 /// `toBvAuxArg? e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.toBvAuxArg?", boxed)]
 pub fn entry_to_bv_aux_arg_q(e: &Expr) -> lean_types::Option<Expr> {
     lean_types::Option::from_option(to_bv_aux_arg_q(e))
 }
@@ -596,26 +595,45 @@ pub fn entry_to_bv_pred_app_q(e: Expr) -> lean_types::Option<Prod<Expr, LArray<E
     )
 }
 
-/// `InstSets.build problem`.
+/// `InstSets.build problem introduced`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.build", boxed)]
-pub fn entry_build(m: &mut MetaM<'_>, problem: EprBvProblem) -> Res<InstSets> {
+pub fn entry_build(
+    m: &mut MetaM<'_>,
+    problem: EprBvProblem,
+    _introduced: HashMap<
+        SortId,
+        lean_types::lean::meta::tactic::bv_decide::epr::basic::IntroducedElements,
+    >,
+) -> Res<InstSets> {
     build(m, &problem)
 }
 
-/// `InstSets.addGround sets e`.
+/// `InstSets.addGround sets introduced e`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.addGround", boxed)]
-pub fn entry_add_ground(_m: &mut MetaM<'_>, sets: InstSets, e: Expr) -> Res<InstSets> {
+pub fn entry_add_ground(
+    _m: &mut MetaM<'_>,
+    sets: InstSets,
+    _introduced: &HashMap<
+        SortId,
+        lean_types::lean::meta::tactic::bv_decide::epr::basic::IntroducedElements,
+    >,
+    e: Expr,
+) -> Res<InstSets> {
     Ok(add_ground(sets, &e))
 }
 
 /// `InstSets.traceAnalysis sets`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.traceAnalysis", boxed)]
-pub fn entry_trace_analysis(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
+pub fn entry_trace_analysis(
+    m: &mut MetaM<'_>,
+    sets: &InstSets,
+    _sort_map: lean_obj::Obj,
+) -> Res<()> {
     trace_analysis(m, sets)
 }
 
 /// `InstSets.traceSets sets`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.traceSets", boxed)]
-pub fn entry_trace_sets(m: &mut MetaM<'_>, sets: InstSets) -> Res<()> {
+pub fn entry_trace_sets(m: &mut MetaM<'_>, sets: InstSets, _sort_map: lean_obj::Obj) -> Res<()> {
     trace_sets(m, &sets)
 }

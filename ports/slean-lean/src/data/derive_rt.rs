@@ -46,7 +46,7 @@ impl JsonRt for Rt {
         let r = parse_ctor_fields(
             j.clone(),
             &LString::new(tag),
-            Nat::from_u64(n_fields as u64),
+            &Nat::from_u64(n_fields as u64),
             LOption::from_option(names),
         );
         match r.view() {

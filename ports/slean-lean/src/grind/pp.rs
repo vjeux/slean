@@ -829,13 +829,14 @@ pub fn entry_cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageD
 #[lean_obj::lean_export("Lean.Meta.Grind.goalDiagToMessageData", boxed)]
 pub fn entry_goal_diag_to_message_data(
     m: &mut MetaM<'_>,
-    goal: &Goal,
+    goal: Goal,
     config: &Config,
     rings: &Rings,
     num_branches: &Nat,
     header: LString,
     collapsed_main: bool,
 ) -> Res<MessageData> {
+    let goal = &goal;
     goal_diag_to_message_data(
         m,
         goal,

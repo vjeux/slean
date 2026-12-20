@@ -224,7 +224,8 @@ pub fn elab_native_decide_core(
         m,
         tactic_name.clone(),
         d.clone(),
-        &lean_types::Option::some(r#ref),
+        lean_types::Option::some(r#ref),
+        false,
     )?;
     use lean_types::lean::meta::native::NativeEqTrueResultView;
     match r.view() {

@@ -212,7 +212,10 @@ fn erased_projs(
 }
 
 /// `checkLetConfigInDo config` (private).
-#[lean_obj::lean_export("_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.checkLetConfigInDo", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.checkLetConfigInDo",
+    boxed
+)]
 pub fn check_let_config_in_do(m: &mut DoElabM<'_>, config: &LetConfig) -> R<()> {
     if config.postpone_value() {
         return throw_error(m, text("`+postponeValue` is not supported in `do` blocks"));

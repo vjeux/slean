@@ -816,8 +816,7 @@ fn simpa_discharged(
                             let lctx = meta(t).lctx();
                             if let Some(name) =
                                 crate::data::vocab::local_context::get_roundtripping_user_name_q(
-                                    lctx.clone(),
-                                    fvar_id.clone(),
+                                    &lctx, &fvar_id,
                                 )
                                 .get()
                                 .cloned()
