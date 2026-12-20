@@ -1,0 +1,41 @@
+-5 -5: -10 0 false true [true, false, true] [false, true, true]
+-5 -1: -6 -4 false false [false, true, true] [false, true, true]
+-5 0: -5 -5 true true [false, true, true] [true, false, true]
+-5 1: -4 -6 false false [false, true, true] [false, false, false]
+-5 7: 2 -12 false false [false, true, true] [false, false, false]
+-1 -5: -6 4 false false [false, false, false] [false, true, true]
+-1 -1: -2 0 false true [true, false, true] [false, true, true]
+-1 0: -1 -1 true true [false, true, true] [true, false, true]
+-1 1: 0 -2 true false [false, true, true] [false, false, false]
+-1 7: 6 -8 false false [false, true, true] [false, false, false]
+0 -5: -5 5 true false [false, false, false] [false, true, true]
+0 -1: -1 1 true true [false, false, false] [false, true, true]
+0 0: 0 0 true true [true, false, true] [true, false, true]
+0 1: 1 -1 true true [false, true, true] [false, false, false]
+0 7: 7 -7 true false [false, true, true] [false, false, false]
+1 -5: -4 6 false false [false, false, false] [false, true, true]
+1 -1: 0 2 true false [false, false, false] [false, true, true]
+1 0: 1 1 true true [false, false, false] [true, false, true]
+1 1: 2 0 false true [true, false, true] [false, false, false]
+1 7: 8 -6 false false [false, true, true] [false, false, false]
+7 -5: 2 12 false false [false, false, false] [false, true, true]
+7 -1: 6 8 false false [false, false, false] [false, true, true]
+7 0: 7 7 true true [false, false, false] [true, false, true]
+7 1: 8 6 false false [false, false, false] [false, false, false]
+7 7: 14 0 false true [true, false, true] [false, false, false]
+[8589934591, 8589934589, 4294967297, 11]
+2147483647 1: 2147483648 2147483646 [false, false, false] false
+2147483647 -1: 2147483646 2147483648 [false, true, true] true
+2147483647 2: 2147483649 2147483645 [false, false, false] false
+-2147483648 1: -2147483647 -2147483649 [false, false, false] true
+-2147483648 -1: -2147483649 -2147483647 [false, true, true] false
+-2147483648 2: -2147483646 -2147483650 [false, false, false] false
+2147483646 1: 2147483647 2147483645 [false, false, false] true
+2147483646 -1: 2147483645 2147483647 [false, true, true] false
+2147483646 2: 2147483648 2147483644 [false, false, false] false
+-2147483647 1: -2147483646 -2147483648 [false, false, false] false
+-2147483647 -1: -2147483648 -2147483646 [false, true, true] true
+-2147483647 2: -2147483645 -2147483649 [false, false, false] false
+4294967296 1: 4294967297 4294967295 [false, false, false] false
+4294967296 -1: 4294967295 4294967297 [false, true, true] false
+4294967296 2: 4294967298 4294967294 [false, false, false] false

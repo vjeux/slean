@@ -27,8 +27,18 @@ pub(super) fn has_inline(name: &str) -> bool {
     uint_op(name).is_some()
         || float_op(name).is_some()
         || NAT_AND_ARRAY.contains(&name)
+        || INTS.contains(&name)
         || STRINGS.contains(&name)
 }
+
+/// spec 015 FR27: `lean.h`'s small-integer fast paths.
+const INTS: &[&str] = &[
+    "lean_int_add",
+    "lean_int_sub",
+    "lean_int_dec_eq",
+    "lean_int_dec_lt",
+    "lean_int_dec_le",
+];
 
 /// spec 015 FR51: the strings' accessors and ASCII fast paths `lean.h` defines inline
 /// (`lean_string_object`: the byte size with its terminator at 8, the length in characters at 24,
@@ -840,7 +850,11 @@ impl Translator<'_, '_> {
             t.b.set_cold_block(big);
             t.b.ins().brif(small, fast, &[], big, &[]);
             t.b.switch_to_block(fast);
-            let s = t.b.ins().ishl_imm_u(v, 1);
+            // `lean_box((unsigned)((int)n))`: the number's 32 bits zero extended, the only box
+            // of a small integer (C compares two such boxes as words, `lean_int_eq`).
+            let w = t.b.ins().ireduce(types::I32, v);
+            let z = t.b.ins().uextend(types::I64, w);
+            let s = t.b.ins().ishl_imm_u(z, 1);
             let boxed = t.b.ins().bor_imm_u(s, 1);
             t.b.ins().jump(join, &[boxed.into()]);
             t.b.switch_to_block(big);
