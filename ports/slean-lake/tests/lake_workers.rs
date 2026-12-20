@@ -110,12 +110,15 @@ fn the_pre_import_is_the_statements_up_to_the_last_import_with_their_import_arti
         a.source(),
         "module\nprelude\npublic import Init\npublic import Fr6.X\npublic import Fr6.U\n"
     );
-    // The last import's own statements, a private one included, as its stub.
+    // The last import's own statements, a private one included, as its stub; the module's
+    // statements after it, walked for the flags they raise (DEC-7).
     assert_eq!(
         a.stub_json(),
         serde_json::json!({"module": "Fr6.U", "imports": [
             {"module": "Fr6.P", "isExported": true, "importAll": false, "isMeta": false},
             {"module": "Fr6.R", "isExported": false, "importAll": false, "isMeta": false},
+        ], "after": [
+            {"module": "Fr6.Y", "isExported": true, "importAll": false, "isMeta": false},
         ]})
     );
     // Its setup: the last import's, as the module's, with Fr6.X (an earlier statement, outside the

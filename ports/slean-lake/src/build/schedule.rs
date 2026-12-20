@@ -263,6 +263,9 @@ pub struct PreImport {
     pub header: Vec<Statement>,
     /// The last import's own statements (what it stands for).
     pub stub: Vec<Statement>,
+    /// The module's statements after the last import: walked for the flags they raise the
+    /// pre-import's modules to (spec 045 DEC-7).
+    pub after: Vec<Statement>,
     /// The last import's setup without its import artifacts (Lake's `--setup` file, as JSON).
     template: String,
 }
@@ -271,19 +274,19 @@ impl PreImport {
     /// The last import's stub for the `prepare` request (spec 044 FR26): its module, and its
     /// statements as Lean's `Import`s.
     pub fn stub_json(&self) -> serde_json::Value {
-        let imports: Vec<serde_json::Value> = self
-            .stub
-            .iter()
-            .map(|s| {
-                serde_json::json!({
-                    "module": s.module,
-                    "isExported": s.public,
-                    "importAll": s.all,
-                    "isMeta": s.meta,
+        let json = |sts: &[Statement]| -> Vec<serde_json::Value> {
+            sts.iter()
+                .map(|s| {
+                    serde_json::json!({
+                        "module": s.module,
+                        "isExported": s.public,
+                        "importAll": s.all,
+                        "isMeta": s.meta,
+                    })
                 })
-            })
-            .collect();
-        serde_json::json!({"module": self.last, "imports": imports})
+                .collect()
+        };
+        serde_json::json!({"module": self.last, "imports": json(&self.stub), "after": json(&self.after)})
     }
 
     /// The pre-import as the source of a file of its own, which a worker imports ahead of the
@@ -386,6 +389,7 @@ impl Waits {
             is_module: h.is_module,
             header: h.statements[..=at].to_vec(),
             stub: u.statements.clone(),
+            after: h.statements[at + 1..].to_vec(),
             template,
         })
     }

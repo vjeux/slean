@@ -332,8 +332,8 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         }
         if prepare {
             slean_lean::env::session_base::pin_imports();
-            if let Some((module, imports)) = stub {
-                slean_lean::env::session_base::set_prepare_stub(module, imports);
+            if let Some((module, imports, after)) = stub {
+                slean_lean::env::session_base::set_prepare_stub(module, imports, after);
             }
         }
         let code = slean_rt::startup::run_shell(&argv);
@@ -487,29 +487,38 @@ fn is_own_binary(lean: &str) -> bool {
     }
 }
 
-/// A prepare request's stub (spec 044 FR26): the module, and its imports with their flags
-/// (`isExported`, `importAll`, `isMeta`).
-type Stub = (String, Vec<(String, bool, bool, bool)>);
+/// A prepare request's stub (spec 044 FR26): the module, its imports with their flags
+/// (`isExported`, `importAll`, `isMeta`), and the import statements after it (spec 045 DEC-7).
+type Stub = (
+    String,
+    Vec<(String, bool, bool, bool)>,
+    Vec<(String, bool, bool, bool)>,
+);
 
 /// spec 044 FR26: a `prepare` request's stub, from its JSON (`{"module", "imports": [{"module",
-/// "isExported", "importAll", "isMeta"}, ...]}`).
+/// "isExported", "importAll", "isMeta"}, ...], "after": [...]}`, `after` none when absent).
 fn prepare_stub(s: &Json) -> Option<Stub> {
     let module = s.get("module")?.as_str()?.to_string();
     let flag = |i: &Json, k: &str| i.get(k).and_then(Json::as_bool).unwrap_or(false);
-    let imports = s
-        .get("imports")?
-        .as_array()?
-        .iter()
-        .map(|i| {
-            Some((
-                i.get("module")?.as_str()?.to_string(),
-                flag(i, "isExported"),
-                flag(i, "importAll"),
-                flag(i, "isMeta"),
-            ))
-        })
-        .collect::<Option<Vec<_>>>()?;
-    Some((module, imports))
+    let statements = |a: &Json| {
+        a.as_array()?
+            .iter()
+            .map(|i| {
+                Some((
+                    i.get("module")?.as_str()?.to_string(),
+                    flag(i, "isExported"),
+                    flag(i, "importAll"),
+                    flag(i, "isMeta"),
+                ))
+            })
+            .collect::<Option<Vec<_>>>()
+    };
+    let imports = statements(s.get("imports")?)?;
+    let after = match s.get("after") {
+        Some(a) => statements(a)?,
+        None => Vec::new(),
+    };
+    Some((module, imports, after))
 }
 
 /// spec 044 DEC-8 / spec 017 DEC-13: runs one module's `lean` directly in-process as an isolated
@@ -586,9 +595,9 @@ pub fn run_in_process(
                 eprintln!("error: {e}");
                 return (1, None);
             }
-            if let Some((module, imports)) = stub {
+            if let Some((module, imports, after)) = stub {
                 slean_lean::env::session_base::pin_imports();
-                slean_lean::env::session_base::set_prepare_stub(module, imports);
+                slean_lean::env::session_base::set_prepare_stub(module, imports, after);
             }
             let code = slean_rt::startup::run_shell(&argv_owned);
             (

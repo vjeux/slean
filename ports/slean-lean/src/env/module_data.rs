@@ -1181,9 +1181,12 @@ struct Core<'a> {
     /// The time spent loading modules' data parts and IR parts, and how many loads
     /// (`SLEAN_LOG=env-loader`).
     loads: std::cell::Cell<[(std::time::Duration, usize); 2]>,
-    /// spec 044 FR26: the module taken as a stub, and its own imports
-    /// ([`crate::env::session_base::set_prepare_stub`]).
-    stub: Option<(Name, LArray<Import>)>,
+    /// spec 044 FR26: the module taken as a stub, its own imports, and the import statements after
+    /// it ([`crate::env::session_base::set_prepare_stub`]).
+    stub: Option<(Name, LArray<Import>, LArray<Import>)>,
+    /// spec 045 DEC-7: while the statements after a stub are walked for the flags they raise, the
+    /// modules they bring that the import does not have (walked, not imported).
+    shadow: std::cell::RefCell<Option<slean_leanobj::fx::FxHashMap<NameKey, ImportedModule>>>,
 }
 
 /// A module name as a hash map key: its cached hash and `Name.beq`, without making a string of it.
@@ -1334,7 +1337,26 @@ impl Core<'_> {
         }
     }
     fn lookup(&self, m: &Name) -> Option<ImportedModule> {
-        self.st.get().module_name_map().get(m).cloned()
+        self.st.get().module_name_map().get(m).cloned().or_else(|| {
+            self.shadow
+                .borrow()
+                .as_ref()?
+                .get(&NameKey(m.clone()))
+                .cloned()
+        })
+    }
+    /// spec 045 DEC-7: records `m` under `key` in the walk's shadow when it is walked there (a
+    /// module the import does not have); `false` when it is the import's.
+    fn shadowed(&self, key: &Name, m: &ImportedModule) -> bool {
+        let mut shadow = self.shadow.borrow_mut();
+        let Some(shadow) = shadow.as_mut() else {
+            return false;
+        };
+        if self.st.get().module_name_map().get(key).is_some() {
+            return false;
+        }
+        shadow.insert(NameKey(key.clone()), m.clone());
+        true
     }
     /// `goRec mod`: the module's imports, with the flags `goRec` was defined with.
     fn go_rec(&self, m: &ImportedModule, flags: (bool, bool, bool, bool)) -> Result<(), IoError> {
@@ -1503,12 +1525,14 @@ impl Core<'_> {
                         needs_ir_trans,
                     );
                     let key = i.module().clone();
-                    self.st.modify(|s| {
-                        let names = s.module_names().clone();
-                        let map = s.module_name_map().clone();
-                        drop(s);
-                        ImportState::mk(map.insert(key, bumped), names)
-                    });
+                    if !self.shadowed(&key, &bumped) {
+                        self.st.modify(|s| {
+                            let names = s.module_names().clone();
+                            let map = s.module_name_map().clone();
+                            drop(s);
+                            ImportState::mk(map.insert(key, bumped), names)
+                        });
+                    }
                     // Bump the entire closure (from the module as it was).
                     self.go_rec(&m, flags)?;
                 }
@@ -1517,7 +1541,7 @@ impl Core<'_> {
             // A newly discovered module.
             // spec 044 FR26: the stub's own imports, imported as it imports them; the stub is left
             // out of the closure (the module it stands for is not built yet)
-            if let Some((stub, stub_imports)) = &self.stub
+            if let Some((stub, stub_imports, _)) = &self.stub
                 && stub == i.module()
             {
                 self.go(
@@ -1551,6 +1575,9 @@ impl Core<'_> {
             );
             self.go_rec(&m, flags)?;
             let key = i.module().clone();
+            if self.shadowed(&key, &m) {
+                continue;
+            }
             self.st.modify(|s| {
                 let names = s.module_names().clone();
                 let map = s.module_name_map().clone();
@@ -1590,8 +1617,21 @@ pub fn import_modules_core(
         imports: Default::default(),
         loads: Default::default(),
         stub: crate::env::session_base::prepare_stub(),
+        shadow: Default::default(),
     };
     core.go(imports, true, is_exported, true, false)?;
+    // spec 045 DEC-7: a prepare's import, its module's statements up to the last one not built yet
+    // (the stub), with the flags the statements after it raise its modules to (`go` bumping a
+    // module imported already, its closure walked again): the flags of the module's own import,
+    // which then extends it (spec 044 FR26). The modules only they bring are walked, not imported.
+    if let Some((_, _, after)) = &core.stub
+        && !after.is_empty()
+    {
+        *core.shadow.borrow_mut() = Some(Default::default());
+        let walked = core.go(after, true, is_exported, true, false);
+        *core.shadow.borrow_mut() = None;
+        walked?;
+    }
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();

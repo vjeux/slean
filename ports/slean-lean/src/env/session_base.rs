@@ -208,7 +208,7 @@ pub(crate) fn note_start(
     let start = Start {
         state: lean_obj::Shared::new(s.clone().into_obj()),
         header: lean_obj::Shared::new(header.clone()),
-        stub_imports: prepare_stub().map(|(_, imports)| lean_obj::Shared::new(imports)),
+        stub_imports: prepare_stub().map(|(_, imports, _)| lean_obj::Shared::new(imports)),
         level,
         arts: lean_obj::Shared::new(arts.clone()),
         modules: s.module_names().len(),
@@ -248,9 +248,9 @@ const PIN_TTL: std::time::Duration = std::time::Duration::from_secs(60);
 struct Pin {
     on: std::sync::atomic::AtomicBool,
     modules: std::sync::atomic::AtomicUsize,
-    /// The module the import takes as a stub ([`set_prepare_stub`]): its name and its own
-    /// imports (module, `public`, `all`, `meta`).
-    stub: std::sync::Mutex<Option<(String, Vec<(String, bool, bool, bool)>)>>,
+    /// The module the import takes as a stub ([`set_prepare_stub`]): its name, its own imports
+    /// (module, `public`, `all`, `meta`), and the import statements after it.
+    stub: std::sync::Mutex<Option<StubStatements>>,
     /// Where its import ended ([`note_start`]), for its base.
     start: std::sync::Mutex<Option<Start>>,
 }
@@ -274,18 +274,34 @@ pub fn pinned_modules() -> Option<usize> {
     )
 }
 
+/// spec 044 FR26: a stub's module, its own import statements and the statements after it, each
+/// (module, `public`, `all`, `meta`) ([`set_prepare_stub`]).
+type StubStatements = (
+    String,
+    Vec<(String, bool, bool, bool)>,
+    Vec<(String, bool, bool, bool)>,
+);
+
 /// spec 044 FR26: the bound session's import takes `module` (the last import of the module the
 /// base is for, not built yet) as a stub: `imports`, its own import statements (module, `public`,
 /// `all`, `meta`), are imported as that module imports them, so that the modules they bring get
 /// the flags they have in the module's own import, and the module itself is left out. Its header
-/// is then the module's import statements up to that one.
-pub fn set_prepare_stub(module: String, imports: Vec<(String, bool, bool, bool)>) {
-    PIN.with(|p| *p.stub.lock().unwrap_or_else(|e| e.into_inner()) = Some((module, imports)));
+/// is then the module's import statements up to that one; `after`, the module's statements after
+/// it, are walked for the flags they raise the import's modules to (spec 045 DEC-7).
+pub fn set_prepare_stub(
+    module: String,
+    imports: Vec<(String, bool, bool, bool)>,
+    after: Vec<(String, bool, bool, bool)>,
+) {
+    PIN.with(|p| {
+        *p.stub.lock().unwrap_or_else(|e| e.into_inner()) = Some((module, imports, after))
+    });
 }
 
 /// spec 044 FR26: the bound session's import stub ([`set_prepare_stub`]), as Lean values.
 pub(crate) fn prepare_stub() -> Option<(
     lean_types::init::prelude::Name,
+    LArray<lean_types::lean::setup::Import>,
     LArray<lean_types::lean::setup::Import>,
 )> {
     if !lean_obj::session::bound() {
@@ -296,14 +312,16 @@ pub(crate) fn prepare_stub() -> Option<(
     let name = |s: &str| {
         slean_init::core_data::init::meta::defs::string_to_name(lean_obj::LString::new(s))
     };
-    let imports = stub
-        .1
-        .iter()
-        .map(|(m, public, all, meta)| {
-            lean_types::lean::setup::Import::mk(name(m), *all, *public, *meta)
-        })
-        .collect::<Vec<_>>();
-    Some((name(&stub.0), LArray::from_vec(imports)))
+    let imports = |sts: &[(String, bool, bool, bool)]| {
+        LArray::from_vec(
+            sts.iter()
+                .map(|(m, public, all, meta)| {
+                    lean_types::lean::setup::Import::mk(name(m), *all, *public, *meta)
+                })
+                .collect::<Vec<_>>(),
+        )
+    };
+    Some((name(&stub.0), imports(&stub.1), imports(&stub.2)))
 }
 
 /// spec 044 FR26: the pinned bases no session took within [`PIN_TTL`] go.
