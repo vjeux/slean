@@ -21,11 +21,32 @@ thread_local! {
     /// ([`realize_here`]).
     static INTERRUPT: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
         const { std::cell::RefCell::new(None) };
+    /// `sevalGround`'s equation theorems (`getEqnsFor?`, each with `isRflTheorem` and
+    /// `isBackwardRflTheorem`), by constant, as their realization found them for the call
+    /// ([`Realize::Eqns`]), forgotten when the next top-level call starts ([`forget_ground_eqns`]).
+    static GROUND_EQNS: std::cell::RefCell<Vec<(Name, Option<Vec<(Name, bool, bool)>>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// The exception a closure the run called threw, which unwinds the engine
     /// (`slean_meta_arena::throw_lean`) to the run's caller, who throws it ([`take_thrown`]),
     /// unless a `try … catch` of Lean's simp catches it ([`forget_thrown`]).
     static THROWN: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
         const { std::cell::RefCell::new(None) };
+}
+
+/// `sevalGround`'s equation theorems of `n` ([`GROUND_EQNS`]): `None` where not realized yet.
+pub(super) fn ground_eqns(n: &Name) -> Option<Option<Vec<(Name, bool, bool)>>> {
+    GROUND_EQNS.with(|g| {
+        g.borrow()
+            .iter()
+            .rev()
+            .find(|(m, _)| m == n)
+            .map(|(_, k)| k.clone())
+    })
+}
+
+/// Forgets [`GROUND_EQNS`]: a top-level call starts (the environment may have moved on).
+pub(super) fn forget_ground_eqns() {
+    GROUND_EQNS.with(|g| g.borrow_mut().clear());
 }
 
 /// The exception a closure the run called threw ([`THROWN`]), taken: the run's caller throws it.
@@ -96,6 +117,9 @@ pub(crate) enum Realize {
     CongrSimp(Name),
     /// `Match.getEquationsFor`'s equation theorems and splitter of the matcher.
     MatchEqns(Name),
+    /// `withDefault <| getEqnsFor? n`'s equation theorems (`sevalGround`), kept for the run
+    /// ([`ground_eqns`]).
+    Eqns(Name),
 }
 
 /// The run declines for `r`: realized by Lean outside the run, where its Meta questions are the
@@ -131,6 +155,31 @@ pub(super) fn realize(
                 Realize::MatchEqns(matcher) => {
                     crate::meta_match::match_::match_eqs::get_equations_for_impl(m, matcher)?;
                 }
+                Realize::Eqns(n) => {
+                    let eqns = m
+                        .with_transparency(crate::meta::basic::TransparencyMode::Default, |m| {
+                            crate::meta::eqns::get_eqns_for_q(m, n)
+                        })?;
+                    let known = match eqns {
+                        None => None,
+                        Some(eqns) => {
+                            let mut out = Vec::with_capacity(eqns.len());
+                            for eqn in eqns {
+                                let rfl = crate::simp::simp_theorems::is_rfl_theorem(
+                                    m.inner_mut(),
+                                    &eqn,
+                                )?;
+                                let backward = crate::simp::simp_theorems::is_backward_rfl_theorem(
+                                    m.inner_mut(),
+                                    &eqn,
+                                )?;
+                                out.push((eqn, rfl, backward));
+                            }
+                            Some(out)
+                        }
+                    };
+                    GROUND_EQNS.with(|g| g.borrow_mut().push((n.clone(), known)));
+                }
             }
             Ok(true)
         },
@@ -147,7 +196,7 @@ pub(super) fn realize_here(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     r: &Realize,
 ) -> bool {
-    if in_closure() || !slean_rt::refs::leaky() {
+    if !slean_rt::refs::leaky() {
         return false;
     }
     let Some(re) = seed(chk).reentry.clone() else {
@@ -444,6 +493,19 @@ pub(super) fn methods_discharge(
         re.simp_st.modify(|s| s.with_used_theorems(used));
     }
     Ok(r)
+}
+
+/// `simpGround e` run by Lean on `e` in the context `ctx`, by [`call_with`]: its step (`seval`
+/// runs `simp` with the `seval` methods and theorems, the engine's again).
+pub(super) fn simp_ground(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    ctx: slean_meta_arena::simp::CallCtx,
+) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
+        crate::simp::rewrite::simp_ground(sm, &eo).map(|s| s.into_obj())
+    };
+    call_with(chk, e, Some(ctx), run, decode_step)
 }
 
 /// The closure `f` run by Lean on `e`, in the `SimpM` the native call answers for (at the

@@ -26,7 +26,7 @@ thread_local! {
     /// The methods `mkMethods` made (`Methods` object, its simprocs, whether its discharger is
     /// `dischargeDefault?`), newest last: a `Simp.main` call with one of them runs
     /// `preDefault`/`postDefault` over those simprocs.
-    static METHODS: RefCell<Vec<(Obj, lean_obj::LArray<Simprocs>, bool)>> = const { RefCell::new(Vec::new()) };
+    static METHODS: RefCell<Vec<(Obj, lean_obj::LArray<Simprocs>, bool, bool)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Records `methods`, made by `mkMethods simprocs` (`mkDefaultMethodsCore` when
@@ -35,6 +35,7 @@ pub(crate) fn register_methods(
     methods: &Methods,
     simprocs: &lean_obj::LArray<Simprocs>,
     default_discharge: bool,
+    seval: bool,
 ) {
     METHODS.with(|d| {
         let mut d = d.borrow_mut();
@@ -45,19 +46,20 @@ pub(crate) fn register_methods(
             methods.as_obj().clone(),
             simprocs.clone(),
             default_discharge,
+            seval,
         ));
     });
 }
 
-/// The simprocs of `methods` and whether its discharger is the default one, when `mkMethods`
-/// made them.
-fn registered_methods(methods: &Methods) -> Option<(lean_obj::LArray<Simprocs>, bool)> {
+/// The simprocs of `methods`, whether its discharger is the default one, and whether they are
+/// `mkSEvalMethods`' (else `mkMethods`'), when one of them made them.
+fn registered_methods(methods: &Methods) -> Option<(lean_obj::LArray<Simprocs>, bool, bool)> {
     METHODS.with(|d| {
         d.borrow()
             .iter()
             .rev()
             .find(|(o, ..)| o.ptr_eq(methods.as_obj()))
-            .map(|(_, s, dd)| (s.clone(), *dd))
+            .map(|(_, s, dd, se)| (s.clone(), *dd, *se))
     })
 }
 
@@ -1124,6 +1126,56 @@ impl SimpHost for MetaCtx<'_> {
         foreign::methods_step(chk, post, e, ctx)
     }
 
+    fn simp_ground(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+        ctx: slean_meta_arena::simp::CallCtx,
+    ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
+        foreign::simp_ground(chk, e, ctx)
+    }
+
+    fn simp_ground_eqns(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        n: NameId,
+    ) -> slean_kernel::R<Option<Vec<SimpThm>>> {
+        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+        let name = chk.ctx.name_obj(&chk.st, n);
+        if foreign::ground_eqns(&name).is_none() {
+            // `getEqnsFor?` may make them: the run declines for them, realized (or found
+            // missing) outside it, or Lean realizes them now where the run cannot decline.
+            let r = foreign::Realize::Eqns(name.clone());
+            if !foreign::realize_here(chk, &r) {
+                foreign::want(r);
+                return slean_meta_arena::decline("simp: sevalGround's equation theorems");
+            }
+        }
+        let Some(known) = foreign::ground_eqns(&name) else {
+            return slean_meta_arena::decline("simp: sevalGround's equation theorems");
+        };
+        let Some(eqns) = known else {
+            return Ok(None);
+        };
+        let mut out = Vec::with_capacity(eqns.len());
+        for (eqn, rfl, backward_rfl) in eqns {
+            let origin = Origin::decl(eqn.clone(), true, false);
+            let o = origin_ref(seed(chk), &origin);
+            let c = chk.ctx.name_id(&mut chk.st, &eqn);
+            let ls = chk.st.intern_levels(&[]);
+            let proof = chk.st.mk_const(c, ls);
+            out.push(SimpThm {
+                thm: ThmRef(u32::MAX),
+                level_params: Vec::new(),
+                priority: 1000,
+                perm: false,
+                rfl,
+                backward_rfl,
+                origin: OriginRef(o),
+                proof: Some(proof),
+            });
+        }
+        Ok(Some(out))
+    }
+
     fn simp_methods_dstep(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         post: bool,
@@ -1589,6 +1641,11 @@ fn promote_at(
     e: &Expr,
     entry: Entry,
 ) -> crate::meta::imports::MetaResult<Option<Box<Promoted>>> {
+    // `sevalGround`'s equation theorems realized for an earlier top-level call are found again
+    // (the environment may have moved on).
+    if !foreign::in_closure() {
+        foreign::forget_ground_eqns();
+    }
     // A constant the run declined for is realized, as Meta's call realizes it where the engine
     // met it, and the call runs again.
     for _ in 0..REALIZE_TRIES {
@@ -1763,9 +1820,9 @@ fn run(
     };
     // Methods `mkMethods` did not make (a tactic's own: `norm_num`'s, `ring_nf`'s, ...) are
     // Lean's to run, on the terms the engine hands over ([`foreign::methods_step`]).
-    let (simprocs, default_discharge, custom_methods) = match registered_methods(&methods) {
-        Some((s, d)) => (s, d, false),
-        None => (lean_obj::LArray::new(), false, true),
+    let (simprocs, default_discharge, custom_methods, seval) = match registered_methods(&methods) {
+        Some((s, d, se)) => (s, d, false, se),
+        None => (lean_obj::LArray::new(), false, true, false),
     };
     let well_behaved = {
         use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
@@ -1884,8 +1941,12 @@ fn run(
         procs: FxHashMap::default(),
     }));
     let menv = crate::env::environment::set_recording_deps(mctx_new.env.clone(), false);
-    // A constant a closure the run called added is found in the environment it left.
-    foreign::forget_added();
+    // A constant a closure the run called added is found in the environment it left. A call
+    // run inside a closure keeps the environment the closures of the run it is inside left: that
+    // run looks its constants up there once the closure returns.
+    if !foreign::in_closure() {
+        foreign::forget_added();
+    }
     let fallback = move |n: &Obj| -> Option<Obj> {
         let n = <Name as Value>::cast_ref(n);
         crate::env::environment::find(&menv, n, false)
@@ -1937,14 +1998,6 @@ fn run(
             *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
             let mut ran = false;
             let out = (|| {
-                // A configuration the engine does not model declines the call before anything is
-                // decoded.
-                {
-                    let s0 = slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg, 0);
-                    if let Err(why) = s0.supported() {
-                        return Out::Declined(why.to_string());
-                    }
-                }
                 chk.ctx.dec.begin(lctx.clone(), Some(before.mctx.clone()));
                 // A variable no local context of the question declares (one a `let` value of the
                 // context names after the context lost it) is decoded without a declaration, as
@@ -2115,6 +2168,7 @@ fn run(
                 s.custom_methods = custom_methods;
                 s.diag = diag_on;
                 s.traces = traces;
+                s.seval = seval;
                 // `diagnostics`: the declarations the run's reductions unfold are counted
                 // (`recordUnfold`), for Meta's counter.
                 if diag_on {
@@ -2132,9 +2186,6 @@ fn run(
                         },
                     );
                     s.cache_order.push(k);
-                }
-                if let Err(why) = s.supported() {
-                    return Out::Declined(why.to_string());
                 }
                 let t0 = std::time::Instant::now();
                 // The shadow's closures run from the state Meta's call started from.
@@ -2575,6 +2626,7 @@ crate::static_name! {
     TR_SIMP_CONGR = "Meta.Tactic.simp.congr";
     TR_SIMP_BACKWARD_DEFEQ = "Meta.Tactic.simp.backwardDefEq";
     TR_SIMP_HEADS = "Meta.Tactic.simp.heads";
+    TR_SIMP_GROUND = "Meta.Tactic.simp.ground";
 }
 
 /// The `trace.Meta.Tactic.simp.*` classes enabled (`isTracingEnabledFor`), whose messages the
@@ -2588,18 +2640,19 @@ fn simp_traces(c: &crate::core::rt::core_m::CoreM<'_>) -> slean_meta_arena::simp
         congr: on(c, TR_SIMP_CONGR.get()),
         backward_defeq: on(c, TR_SIMP_BACKWARD_DEFEQ.get()),
         heads: on(c, TR_SIMP_HEADS.get()),
+        ground: on(c, TR_SIMP_GROUND.get()),
     }
 }
 
 /// Whether any class of `t` is enabled.
 fn traces_on(t: &slean_meta_arena::simp::SimpTraces) -> bool {
-    t.rewrite || t.unify || t.discharge || t.congr || t.backward_defeq || t.heads
+    t.rewrite || t.unify || t.discharge || t.congr || t.backward_defeq || t.heads || t.ground
 }
 
 /// Whether the option `k` (`trace.…`) enables only simp's own classes: those the engine traces
 /// ([`simp_traces`]), the ones its run never reaches (`numSteps` and `all` are traced around it,
-/// `loopProtection` by its loop check, `ground` by a configuration the engine declines), and their
-/// parent `Meta.Tactic.simp`, which enables those of them that inherit it.
+/// `loopProtection` by its loop check), and their parent `Meta.Tactic.simp`, which enables those
+/// of them that inherit it.
 fn is_simp_trace_option(k: &Name) -> bool {
     use lean_types::init::prelude::NameView;
     let mut parts = Vec::new();
@@ -2776,6 +2829,16 @@ fn traced_messages(
                     indent_expr(&e)
                 );
                 (TR_SIMP_BACKWARD_DEFEQ.get(), msg)
+            }
+            T::GroundUnfolded { e, r } => {
+                let (e, r) = (tr.enc(chk, e), tr.enc(chk, r));
+                let msg = m!("unfolded, ", of_expr(&e), " => ", of_expr(&r));
+                (TR_SIMP_GROUND.get(), msg)
+            }
+            T::GroundDelta { e, e2 } => {
+                let (e, e2) = (tr.enc(chk, e), tr.enc(chk, e2));
+                let msg = m!("delta, ", of_expr(&e), " => ", of_expr(&e2));
+                (TR_SIMP_GROUND.get(), msg)
             }
             T::Heads { e } => {
                 let e = tr.enc(chk, e);

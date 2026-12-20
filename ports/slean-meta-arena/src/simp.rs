@@ -102,6 +102,8 @@ pub struct SimpTraces {
     pub backward_defeq: bool,
     /// `Meta.Tactic.simp.heads`
     pub heads: bool,
+    /// `Meta.Tactic.simp.ground`
+    pub ground: bool,
 }
 
 /// A simp theorem as `ppSimpTheorem` prints it: its origin, priority and `:perm`.
@@ -255,6 +257,20 @@ pub enum SimpTrace {
         origin: OriginRef,
         /// The term rewritten.
         e: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.ground] "unfolded, {e} => {result.expr}"`
+    GroundUnfolded {
+        /// The term.
+        e: ExprId,
+        /// Its rewrite by an equation theorem.
+        r: ExprId,
+    },
+    /// `trace[Meta.Tactic.simp.ground] "delta, {e} => {eNew}"`
+    GroundDelta {
+        /// The term.
+        e: ExprId,
+        /// Its unfolding.
+        e2: ExprId,
     },
     /// `trace[Meta.Tactic.simp.heads] "{repr e.toHeadIndex}"`
     Heads {
@@ -470,6 +486,16 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// The Lean exception `what`, made and kept by the host, as [`crate::throw_lean`]'s error.
     fn simp_throw(chk: &mut Checker<'_, Self>, what: SimpThrow) -> Box<slean_kernel::KernelError>;
 
+    /// `simpGround e` (`ground := true`) run by Lean in the context `ctx`: its step (`seval`'s
+    /// `simp`, the engine's again), its effects left in Lean's state. `None`: the term cannot be
+    /// handed over (the call declines).
+    fn simp_ground(chk: &mut Checker<'_, Self>, e: ExprId, ctx: CallCtx) -> R<Option<Step>>;
+
+    /// `withDefault <| getEqnsFor? n`'s equation theorems as `sevalGround` tries them (`.decl
+    /// eqn`, the constant as its proof, `rfl` by `isRflTheorem`); a decline where Lean would make
+    /// them (the run is run again once they are).
+    fn simp_ground_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Option<Vec<SimpThm>>>;
+
     /// `recordCongrTheorem n`, under `diagnostics` ([`Simp::diag`]).
     fn simp_record_congr(chk: &mut Checker<'_, Self>, n: NameId);
 
@@ -675,6 +701,9 @@ pub struct Simp {
     pub diag: bool,
     /// The trace classes the call traces ([`SimpHost::simp_trace`]).
     pub traces: SimpTraces,
+    /// The methods are `mkSEvalMethods`' (the ground evaluator `seval` runs): `pre` without
+    /// `simpUsingDecide`, `post` ending with `sevalGround`, `dischargeGround`.
+    pub seval: bool,
     /// `currRecDepth` of the call, and the most.
     depth: u64,
     max_depth: u64,
@@ -738,21 +767,13 @@ impl Simp {
             custom_methods: false,
             diag: false,
             traces: SimpTraces::default(),
+            seval: false,
             depth: 0,
             max_depth: u64::MAX,
             discharge_depth: 0,
             parent: None,
             auto_congr: FxHashMap::default(),
         }
-    }
-
-    /// Whether the configuration is one the engine models.
-    pub fn supported(&self) -> Result<(), &'static str> {
-        let c = &self.cfg;
-        if c.ground {
-            return Err("simp: ground");
-        }
-        Ok(())
     }
 }
 
@@ -3426,8 +3447,11 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
     if let Some(step) = simp_match(chk, s, e)? {
         return Ok(step);
     }
-    // `userPreSimprocs >> simpUsingDecide`
+    // `userPreSimprocs >> simpUsingDecide` (`preSEval`: `userPreSimprocs`).
     let step = simproc::user_simprocs(chk, s, e, false)?.unwrap_or(Step::Continue(None));
+    if s.seval {
+        return Ok(step);
+    }
     and_then(chk, s, e, step, |chk, s, e| {
         simproc::simp_using_decide(chk, s, e)
     })
@@ -3468,12 +3492,105 @@ fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ste
             return Ok(Step::Visit(r));
         }
     }
-    // `userPostSimprocs >> simpGround >> simpArith >> simpUsingDecide` (`ground` is off).
+    // `userPostSimprocs >> simpGround >> simpArith >> simpUsingDecide` (`postSEval`:
+    // `userPostSimprocs >> sevalGround`).
     let step = simproc::user_simprocs(chk, s, e, true)?.unwrap_or(Step::Continue(None));
+    if s.seval {
+        return and_then(chk, s, e, step, seval_ground);
+    }
+    let step = and_then(chk, s, e, step, simp_ground_step)?;
     let step = and_then(chk, s, e, step, simp_arith_step)?;
     and_then(chk, s, e, step, |chk, s, e| {
         simproc::simp_using_decide(chk, s, e)
     })
+}
+
+/// `simpGround e` as a step (`ground` off: `.continue`): Lean's, whose `seval` runs `simp` with
+/// the `seval` methods and theorems, the engine's again.
+fn simp_ground_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    if !s.cfg.ground {
+        return Ok(Step::Continue(None));
+    }
+    let ctx = s.call_ctx(false);
+    handed(C::simp_ground(chk, e, ctx)?, "simp: simpGround")
+}
+
+/// `sevalGround e`: a ground application of a constant neither erased nor a matcher, rewritten
+/// by the first of its equation theorems that applies (`getEqnsFor?`), or, without any, unfolded
+/// (its value at its levels, beta reduced with `useZeta`).
+fn seval_ground<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    if chk.st.expr(e).has_expr_mvar() || chk.st.expr(e).has_fvar() {
+        return Ok(Step::Continue(None));
+    }
+    let (f, args) = spine(chk, e);
+    let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
+        return Ok(Step::Continue(None));
+    };
+    if C::simp_decl_erased(chk, c) || C::is_matcher(chk, c) {
+        return Ok(Step::Continue(None));
+    }
+    if let Some(eqns) = C::simp_ground_eqns(chk, c)? {
+        for thm in eqns {
+            if let Some(r) = try_theorem(chk, s, e, &thm)? {
+                if s.traces.ground {
+                    let (e, r) = (inst(chk, e), inst(chk, r.expr));
+                    C::simp_trace(chk, SimpTrace::GroundUnfolded { e, r });
+                }
+                return Ok(Step::Visit(r));
+            }
+        }
+        return Ok(Step::Continue(None));
+    }
+    // `e.isConst`: a constant that takes arguments is not unfolded.
+    if args.is_empty() {
+        let t = crate::infer::infer_type(chk, e)?;
+        let mut cfg = chk.ctx.config();
+        cfg.transparency = Transparency::Default;
+        let t = with_cfg(chk, cfg, |chk| chk.whnf(t))?;
+        if matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
+            return Ok(Step::Continue(None));
+        }
+    }
+    // `info.hasValue && info.levelParams.length == lvls.length`
+    let Some(info) = chk.find_or_load_const(c) else {
+        return Ok(Step::Continue(None));
+    };
+    let lps = info.cval().level_params.clone();
+    let us: Vec<LevelId> = chk.st.levels(ls).to_vec();
+    let Some(value) = chk.constant_value(c) else {
+        return Ok(Step::Continue(None));
+    };
+    if lps.len() != us.len() {
+        return Ok(Step::Continue(None));
+    }
+    let body = crate::level::instantiate_level_params(chk, value, &lps, &us);
+    let e2 = crate::beta_rev(chk, body, &args, true);
+    if s.traces.ground {
+        let (ei, e2i) = (inst(chk, e), inst(chk, e2));
+        C::simp_trace(chk, SimpTrace::GroundDelta { e: ei, e2: e2i });
+    }
+    Ok(Step::Visit(Res::of(e2)))
+}
+
+/// `dischargeGround e`: `e` simplified (`seval`'s `simp`); at `True`, `mkOfEqTrue` of its proof.
+fn discharge_ground<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+) -> R<Option<ExprId>> {
+    let r = simp(chk, s, e)?;
+    // `r.expr.isTrue`
+    let t = crate::simp_arith::cleanup_annotations(chk, r.expr);
+    let tru = name(chk, "True");
+    if !matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == tru) {
+        return Ok(None);
+    }
+    let h = get_proof(chk, r)?;
+    // `mkOfEqTrue h`: `eq_true _ h` gives `h` back, else `mkAppM ``of_eq_true #[h]`.
+    if let Some(a) = crate::simp_arith::match_app_meta(chk, h, "eq_true", 2) {
+        return Ok(Some(a[1]));
+    }
+    mk_app_m(chk, "of_eq_true", &[h]).map(Some)
 }
 
 /// `simpArith e` as a step (`arith` off: `.continue`).
@@ -4023,7 +4140,9 @@ fn discharge_prime_core<C: SimpHost>(
     let mark = s.cache_order.len();
     s.discharge_depth += 1;
     // Another discharger (`simp (disch := tac)`, a tactic's own) is Lean's to run.
-    let r = if s.default_discharge {
+    let r = if s.seval {
+        discharge_ground(chk, s, ty)
+    } else if s.default_discharge {
         discharge_default(chk, s, ty)
     } else {
         let ctx = s.call_ctx(false);

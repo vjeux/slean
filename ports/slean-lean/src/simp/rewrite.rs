@@ -1691,7 +1691,7 @@ pub fn mk_methods(
     well_behaved_discharge: bool,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
     let methods = methods_of(s.clone(), discharge_q, well_behaved_discharge);
-    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &s, false);
+    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &s, false, false);
     methods
 }
 
@@ -1717,7 +1717,7 @@ pub fn mk_default_methods_core(
     simprocs: SimprocsArray,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
     let methods = methods_of(simprocs.clone(), discharge_default_pap().into_obj(), true);
-    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &simprocs, true);
+    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &simprocs, true, false);
     methods
 }
 
@@ -1745,14 +1745,16 @@ pub fn mk_seval_methods(
     use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
     let s = crate::simp::simproc::exports::get_seval_simprocs(m)?;
     let arr: SimprocsArray = LArray::new().push(s);
-    Ok(lean_types::lean::meta::tactic::simp::types::Methods::mk(
+    let methods = lean_types::lean::meta::tactic::simp::types::Methods::mk(
         pre_seval_pap(arr.clone()).into_obj(),
         post_seval_pap(arr.clone()).into_obj(),
         dpre_default_pap(arr.clone()).into_obj(),
-        dpost_default_pap(arr).into_obj(),
+        dpost_default_pap(arr.clone()).into_obj(),
         discharge_ground_pap().into_obj(),
         true,
-    ))
+    );
+    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &arr, false, true);
+    Ok(methods)
 }
 
 /// `mkSEvalContext`: the `seval` theorems and the congruence theorems, configuration
