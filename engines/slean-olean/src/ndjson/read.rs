@@ -1182,6 +1182,9 @@ fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<
     };
     let mut b = store.builder();
     let mut lv: Vec<LevelId> = Vec::new();
+    // The level lists of the constants interned last (a few lists, constants' universe
+    // parameters, stand for most), by their length and export ids: lists of up to four levels.
+    let mut lists: [Option<(usize, [u64; 4], u32)>; 64] = [None; 64];
     for &id in &c.fix {
         if !held.range().contains(&id) {
             return false;
@@ -1198,15 +1201,33 @@ fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<
                 if r.b != k {
                     return false;
                 }
-                lv.clear();
-                for &u in &c.ar.nums[r.c as usize..(r.c + r.d) as usize] {
-                    match maps.levels.get(u) {
-                        Some(l) => lv.push(LevelId(l)),
-                        None => return false,
-                    }
-                }
+                let us = &c.ar.nums[r.c as usize..(r.c + r.d) as usize];
+                let key = (us.len() <= 4).then(|| {
+                    let mut ids = [0u64; 4];
+                    ids[..us.len()].copy_from_slice(us);
+                    let h = ids.iter().fold(us.len() as u64, |h, &x| {
+                        (h ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                    });
+                    ((h >> 58) as usize, (us.len(), ids))
+                });
                 r.a = nm;
-                r.b = b.intern_levels(&lv).0;
+                r.b = match key.and_then(|(s, k)| lists[s].filter(|&(n, ids, _)| (n, ids) == k)) {
+                    Some((_, _, ls)) => ls,
+                    None => {
+                        lv.clear();
+                        for &u in us {
+                            match maps.levels.get(u) {
+                                Some(l) => lv.push(LevelId(l)),
+                                None => return false,
+                            }
+                        }
+                        let ls = b.intern_levels(&lv).0;
+                        if let Some((s, (n, ids))) = key {
+                            lists[s] = Some((n, ids, ls));
+                        }
+                        ls
+                    }
+                };
                 r.c = 0;
                 r.d = 0;
             }
