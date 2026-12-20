@@ -109,6 +109,12 @@ const POLL_EVERY: u32 = 4096;
 pub(crate) struct Stats {
     pub evals: u64,
     pub eval_misses: u64,
+    /// EXPERIMENT (counting only): open evaluation misses, and those a non-lossy memo keyed by
+    /// the environment's tail from the first slot the term reads (`tail_hits`), or by the slots
+    /// it reads (`proj_hits`), would have answered.
+    pub open_misses: u64,
+    pub tail_hits: u64,
+    pub proj_hits: u64,
     pub interns: u64,
     pub new_values: u64,
     pub pushes: u64,
@@ -147,6 +153,9 @@ pub(crate) struct Stats {
 impl Stats {
     pub(crate) fn add(&mut self, o: &Stats) {
         self.evals += o.evals;
+        self.open_misses += o.open_misses;
+        self.tail_hits += o.tail_hits;
+        self.proj_hits += o.proj_hits;
         self.eval_misses += o.eval_misses;
         self.interns += o.interns;
         self.new_values += o.new_values;

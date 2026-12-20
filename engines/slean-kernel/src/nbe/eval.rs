@@ -81,6 +81,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         stat!(self.misses_by_kind[(n.kind() as usize).min(15)]);
         self.guard()?;
         let v = self.eval_miss(e, n, env, sub)?;
+        #[cfg(feature = "nbe-stats")]
+        if env != EnvId::EMPTY {
+            self.count_key_hits(e, env, sub);
+        }
         if env == EnvId::EMPTY {
             self.eval_memo.insert((e.0, env.0, sub.0), v);
             self.log(super::region::Undo::EvalMemo((e.0, env.0, sub.0)));
@@ -95,6 +99,57 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.log(super::region::Undo::EvalOpen(slot as u32));
         }
         Ok(v)
+    }
+
+    /// EXPERIMENT (counting only, `--features nbe-stats`, `SLEAN_LOG=nbe-stats`): whether a
+    /// non-lossy memo keyed by the environment's tail from the first slot `e` reads, or by the
+    /// slots it reads, would have answered this open evaluation miss. Hashes of the values stand
+    /// for the keys (counting only); the sets are emptied with the session. Run with a large
+    /// EVAL_OPEN (1 << 22) to leave out capacity misses.
+    #[cfg(feature = "nbe-stats")]
+    fn count_key_hits(&mut self, e: ExprId, env: EnvId, sub: Sub) {
+        type Sets = (
+            u64,
+            rustc_hash::FxHashSet<(u32, u64, u32)>,
+            rustc_hash::FxHashSet<(u32, u64, u32)>,
+        );
+        thread_local! {
+            static SETS: std::cell::RefCell<Sets> = Default::default();
+        }
+        let mask = self.support(e);
+        if mask == u64::MAX || mask == 0 {
+            return;
+        }
+        self.stats.open_misses += 1;
+        let first = mask.trailing_zeros();
+        let (mut ht, mut i, mut c) = (0u64, 0u32, (env, 0u32));
+        while let Some((v, next)) = self.env_next(c) {
+            if i >= first {
+                ht = mix2(ht ^ (u64::from(i - first) << 40), u64::from(v.0));
+            }
+            i += 1;
+            c = next;
+        }
+        let (mut hp, mut m) = (0u64, mask);
+        while m != 0 {
+            let j = m.trailing_zeros();
+            m &= m - 1;
+            if let Ok(v) = self.env_get(env, j) {
+                hp = mix2(hp ^ (u64::from(j) << 40), u64::from(v.0));
+            }
+        }
+        let epoch = self.epoch;
+        let (t, p) = SETS.with(|s| {
+            let mut s = s.borrow_mut();
+            if s.0 != epoch {
+                s.0 = epoch;
+                s.1.clear();
+                s.2.clear();
+            }
+            (!s.1.insert((e.0, ht, sub.0)), !s.2.insert((e.0, hp, sub.0)))
+        });
+        self.stats.tail_hits += u64::from(t);
+        self.stats.proj_hits += u64::from(p);
     }
 
     /// [`Vk::eval_miss`] of an application with more arguments than the fixed spine.
