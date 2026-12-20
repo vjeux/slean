@@ -1327,6 +1327,56 @@ pub fn lean_lsp_inst_to_json_document_color_options() -> lean_types::lean::data:
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_document_color_options_closure()))
 }
+/// `Lean.Lsp.instFromJsonDocumentFormattingOptions.fromJson`: `.ok ⟨⟩` from any JSON, as the
+/// structure has no fields.
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonDocumentFormattingOptions.fromJson",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
+pub fn lean_lsp_inst_from_json_document_formatting_options_from_json(
+        _x: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::language_features::DocumentFormattingOptions> {
+    except(Ok(<lean_types::lean::data::lsp::language_features::DocumentFormattingOptions as lean_types::lean::data::lsp::language_features::DocumentFormattingOptionsApi>::mk_()))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonDocumentFormattingOptions.fromJson`.
+    pap fn lean_lsp_inst_from_json_document_formatting_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDocumentFormattingOptions_fromJson___boxed" / 1;
+}
+/// `Lean.Lsp.instFromJsonDocumentFormattingOptions`: the closure over its one method.
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonDocumentFormattingOptions",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn lean_lsp_inst_from_json_document_formatting_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::language_features::DocumentFormattingOptions> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::language_features::DocumentFormattingOptions> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::language_features::DocumentFormattingOptions>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_document_formatting_options_closure()))
+}
+/// `Lean.Lsp.instToJsonDocumentFormattingOptions.toJson`: the empty object, as the structure has
+/// no fields.
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDocumentFormattingOptions.toJson",
+    red_arg(void),
+    red_arg_boxed
+)]
+pub fn lean_lsp_inst_to_json_document_formatting_options_to_json(
+        _x: lean_types::lean::data::lsp::language_features::DocumentFormattingOptions) -> lean_types::lean::data::json::basic::Json {
+    <Rt as lean_types::derive::JsonRt>::mk_obj(vec![])
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonDocumentFormattingOptions.toJson`.
+    pap fn lean_lsp_inst_to_json_document_formatting_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentFormattingOptions_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonDocumentFormattingOptions`: the closure over its one method.
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDocumentFormattingOptions",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn lean_lsp_inst_to_json_document_formatting_options() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::language_features::DocumentFormattingOptions> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::language_features::DocumentFormattingOptions> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::language_features::DocumentFormattingOptions>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_document_formatting_options_closure()))
+}
 /// `Lean.Lsp.instFromJsonReferenceContext.fromJson`: its one field's property.
 #[lean_obj::lean_export("Lean.Lsp.instFromJsonReferenceContext.fromJson")]
 pub fn lean_lsp_inst_from_json_reference_context_from_json(

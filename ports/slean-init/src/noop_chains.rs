@@ -3667,46 +3667,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module init_data_nat_big_basic = "Init.Data.Nat.Big.Basic";
-    initializers runtime_initialize_Init_Data_Nat_Big_Basic, meta_initialize_Init_Data_Nat_Big_Basic, initialize_Init_Data_Nat_Big_Basic;
-    imports [
-        Init_Data_ByteArray_Lemmas: runtime_initialize_Init_Data_ByteArray_Lemmas, initialize_Init_Data_ByteArray_Lemmas;
-        Init_Data_ByteArray_Extra: runtime_initialize_Init_Data_ByteArray_Extra, initialize_Init_Data_ByteArray_Extra;
-        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
-        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
-        Init_Data_UInt_Log2: runtime_initialize_Init_Data_UInt_Log2, initialize_Init_Data_UInt_Log2;
-        Init_Data_UInt_Wide: runtime_initialize_Init_Data_UInt_Wide, initialize_Init_Data_UInt_Wide;
-        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
-        Init_Data_Repr: runtime_initialize_Init_Data_Repr, initialize_Init_Data_Repr;
-        Init_Data_Array_Basic: runtime_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
-        Init_Data_Array_Extract: runtime_initialize_Init_Data_Array_Extract, initialize_Init_Data_Array_Extract;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
-        Init_Data_UInt_Bitwise: runtime_initialize_Init_Data_UInt_Bitwise, initialize_Init_Data_UInt_Bitwise;
-        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
-        Init_Data_Nat_Bitwise_Lemmas: runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, initialize_Init_Data_Nat_Bitwise_Lemmas;
-        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
-        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
-    ];
-    phases runtime [runtime_initialize_Init_Data_ByteArray_Lemmas, runtime_initialize_Init_Data_ByteArray_Extra, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_UInt_Log2, runtime_initialize_Init_Data_UInt_Wide, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_Repr, runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Array_Extract, runtime_initialize_Init_Omega, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_UInt_Bitwise, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_While] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module init_data_nat_big_div = "Init.Data.Nat.Big.Div";
-    initializers runtime_initialize_Init_Data_Nat_Big_Div, meta_initialize_Init_Data_Nat_Big_Div, initialize_Init_Data_Nat_Big_Div;
-    imports [
-        Init_Data_Nat_Big_Mul: runtime_initialize_Init_Data_Nat_Big_Mul, initialize_Init_Data_Nat_Big_Mul;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Big_Mul] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module init_data_nat_big_int = "Init.Data.Nat.Big.Int";
     initializers runtime_initialize_Init_Data_Nat_Big_Int, meta_initialize_Init_Data_Nat_Big_Int, initialize_Init_Data_Nat_Big_Int;
     imports [

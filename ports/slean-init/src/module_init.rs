@@ -851,6 +851,38 @@ lean_obj::lean_module_init! {
     "Init.Data.Nat.Basic" {
         imports ["Init.Core", "Init.Grind.Tactics"];
     }
+    "Init.Data.Nat.Big.Basic" {
+        imports [
+            "Init.Data.ByteArray.Basic",
+            "Init.Data.ByteArray.Extra",
+            "Init.Data.Ord.Basic",
+            "Init.Data.UInt.Log2",
+            "Init.Data.UInt.Lemmas",
+            "Init.Data.UInt.Bitwise",
+            "Init.Data.String.Length",
+        ];
+        globals [l_Lean_Runtime_Big_renderDecimal___boxed__const__1];
+        steps [
+            exported l_Lean_Runtime_Big_maxBytes,
+            exported l_Lean_Runtime_Big_BigNat_empty,
+            exported l_Lean_Runtime_Big_BigNat_instInhabited,
+            exported l_Lean_Runtime_Big_instMonadRes,
+            constant l_Lean_Runtime_Big_renderDecimal___boxed__const__1 "Lean.Runtime.Big.renderDecimal._boxed_const_1" box u32 0,
+        ];
+        extern_boxed [
+            l_Lean_Runtime_Big_BigNat_outOfMemory___boxed = lean_bignum_panic_out_of_memory(O) -> O;
+        ];
+    }
+    "Init.Data.Nat.Big.Div" {
+        imports ["Init.Data.Nat.Big.Basic"];
+        globals [l_Lean_Runtime_Big_chunksPadded___boxed__const__1];
+        steps [
+            exported l_Lean_Runtime_Big_decimalBasecaseDigits,
+            exported l_Lean_Runtime_Big_decimalSplitDigits,
+            constant l_Lean_Runtime_Big_chunksPadded___boxed__const__1 "Lean.Runtime.Big.chunksPadded._boxed_const_1" box u32 0,
+            exported l_Lean_Runtime_Big_parseBasecaseDigits,
+        ];
+    }
     "Init.Data.Nat.Bitwise" {
         imports ["Init.Data.Nat.Bitwise.Basic", "Init.Data.Nat.Bitwise.Lemmas"];
     }

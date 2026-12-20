@@ -1221,9 +1221,9 @@ fn decode_byte_str_lit_rs(s: &LString) -> Option<Vec<u8>> {
 }
 
 /// `Lean.Syntax.decodeByteStrLit`.
-#[lean_obj::lean_export("Lean.Syntax.decodeByteStrLit", boxed)]
-pub fn decode_byte_str_lit(s: &LString) -> LOption<lean_types::ByteArray> {
-    LOption::from_option(decode_byte_str_lit_rs(s).map(|bs| {
+#[lean_obj::lean_export("Lean.Syntax.decodeByteStrLit")]
+pub fn decode_byte_str_lit(s: LString) -> LOption<lean_types::ByteArray> {
+    LOption::from_option(decode_byte_str_lit_rs(&s).map(|bs| {
         lean_types::ByteArray::from_obj(lean_obj::LByteArray::from_slice(&bs).into_obj())
     }))
 }
