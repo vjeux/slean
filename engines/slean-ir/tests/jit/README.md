@@ -38,6 +38,9 @@ are `lean --run X.lean` of Lean v4.36.0 (stdout and stderr together). A test wit
 - `string_ops.lean`: the strings' accessors and ASCII fast paths, which compiled code runs inline:
   lengths, characters (`Pos.Raw.get'`, `next'`, `atEnd`) and bytes of ASCII strings and of strings
   with two-, three- and four-byte characters, and equality (spec 015 FR51).
+- `int_small_ops.lean`: small `Int` sums, differences and comparisons, which compiled code runs
+  inline: negative results, whose box Lean's code compares as a word (`ptrAddrUnsafe` prints it),
+  and results past the small integers (spec 015 FR27).
 
 Neither runs with `--aot` here: object code raises the interpreter's error (`slean_ir_throw`),
 which then unwinds through the C++ frames of the reference toolchain's `libleanshared.so`
