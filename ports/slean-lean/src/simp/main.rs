@@ -1493,9 +1493,9 @@ pub(crate) fn in_obj_loop() -> bool {
     IN_OBJ_LOOP.with(|c| c.get())
 }
 
-/// `f` run as this port's simp loop: the `Simp.simp` calls it makes are its own recursion, which
-/// stays on it ([`simp_impl`]).
-fn on_obj_loop<T>(f: impl FnOnce() -> T) -> T {
+/// `f` run as this port's simp loop: the `Simp.simp` and `Simp.dsimp` calls it makes are its own
+/// recursion, which stays on it ([`simp_impl`], [`crate::simp::dsimp::exports::dsimp_impl`]).
+pub(crate) fn on_obj_loop<T>(f: impl FnOnce() -> T) -> T {
     let prev = IN_OBJ_LOOP.with(|c| c.replace(true));
     let r = f();
     IN_OBJ_LOOP.with(|c| c.set(prev));
@@ -1874,11 +1874,11 @@ pub fn dsimp_main_core(
                 if let Some(p) = simp_native::promote_dsimp(sm, &e)? {
                     return simp_native::apply_dsimp(sm, p);
                 }
-                return st::dsimp(sm, e);
+                return on_obj_loop(|| st::dsimp(sm, e));
             }
             let before = simp_native::Before::of(sm);
             let t0 = std::time::Instant::now();
-            let r = st::dsimp(sm, e.clone())?;
+            let r = on_obj_loop(|| st::dsimp(sm, e.clone()))?;
             let obj_ns = t0.elapsed().as_nanos() as u64;
             simp_native::shadow_dsimp(sm, &e, before, &r, obj_ns)?;
             Ok(r)
