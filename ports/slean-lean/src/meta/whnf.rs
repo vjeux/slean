@@ -615,6 +615,7 @@ fn is_wf_rec(n: &Name) -> bool {
 fn is_major_proof(
     m: &mut MetaM<'_>,
     rec_val: &RecursorVal,
+    ind_val: &lean_types::lean::declaration::InductiveVal,
     rec_lvls: &List<Level>,
     major: &Expr,
 ) -> MetaResult<bool> {
@@ -623,7 +624,14 @@ fn is_major_proof(
         LBool::True => Ok(true),
         LBool::False => Ok(false),
         LBool::Undef => {
-            let ind_info = crate::meta::imports::get_const_val_ref(m, &get_major_induct(rec_val))?;
+            if ind_val.is_impredicative() {
+                return Ok(true);
+            }
+            let head_name = match rec_val.all().view() {
+                lean_types::containers::ListView::Cons { head, .. } => head.clone(),
+                lean_types::containers::ListView::Nil => get_major_induct(rec_val).clone(),
+            };
+            let ind_info = crate::meta::imports::get_const_val_ref(m, &head_name)?;
             if ind_info.level_params().iter().count() == rec_lvls.iter().count() {
                 return Ok(true);
             }
@@ -646,23 +654,36 @@ fn is_major_proof(
 }
 
 /// `reduceRec recVal recLvls recArgs failK successK`: the reduct, or `none` for `failK`.
-fn reduce_rec(
+pub(crate) fn reduce_rec(
     m: &mut MetaM<'_>,
     rec_val: &RecursorVal,
     rec_lvls: &List<Level>,
     rec_args: &[Expr],
 ) -> MetaResult<Option<Expr>> {
+    if matches!(
+        rec_val.rules().view(),
+        lean_types::containers::ListView::Nil
+    ) {
+        return Ok(None);
+    }
+    let induct_name = get_major_induct(rec_val);
+    let ind_val = match crate::env::environment::find_q(m.env(), induct_name, false).get() {
+        Some(cinfo) => match cinfo.view() {
+            lean_types::lean::declaration::ConstantInfoView::InductInfo { val } => val.clone(),
+            _ => return Ok(None),
+        },
+        None => return Ok(None),
+    };
+    if !ind_val.has_large_elim() {
+        return Ok(None);
+    }
     let major_idx = get_major_idx(rec_val);
     if major_idx >= rec_args.len() {
         return Ok(None);
     }
     let major = rec_args[major_idx].clone();
     // A proof major premise is left as it is (its value cannot select a rule).
-    let mut major = if is_wf_rec(rec_val.to_constant_val().name())
-        && transparency(m) == TransparencyMode::Default
-    {
-        with_transparency(m, TransparencyMode::All, |m| whnf_imp(m, major))?
-    } else if !is_major_proof(m, rec_val, rec_lvls, &major)? {
+    let mut major = if !is_major_proof(m, rec_val, &ind_val, rec_lvls, &major)? {
         whnf_imp(m, major)?
     } else {
         major
@@ -672,30 +693,32 @@ fn reduce_rec(
     }
     major = to_ctor_if_lit(m, major)?;
     major = crate::meta::whnf::exports::cleanup_nat_offset_major(m, major)?;
-    let induct_name = get_major_induct(rec_val);
-    if let Some(cinfo) = crate::env::environment::find_q(m.env(), induct_name, false).get() {
-        if let lean_types::lean::declaration::ConstantInfoView::InductInfo { val: ind_val } =
-            cinfo.view()
-        {
-            major = to_ctor_when_structure(m, ind_val, major)?;
-        }
-    }
+    major = to_ctor_when_structure(m, &ind_val, major)?;
     let Some(rule) = get_rec_rule_for(rec_val, &major) else {
         return Ok(None);
     };
     let major_args = major.get_app_args();
     let lps = rec_val.to_constant_val().level_params();
-    if !same_len(rec_lvls, lps) {
+    let nfields = nat_usize(rule.nfields());
+    if !same_len(rec_lvls, lps) || nfields > major_args.len() {
         return Ok(None);
     }
-    let rhs = lean::expr_instantiate_level_params(rule.rhs(), lps, rec_lvls);
     let n = nat_usize(rec_val.num_params())
         + nat_usize(rec_val.num_motives())
         + nat_usize(rec_val.num_minors());
-    let rhs = lean::mk_app_range(rhs, 0, n, rec_args);
-    let nfields = nat_usize(rule.nfields());
-    let nparams = major_args.len().saturating_sub(nfields);
-    let rhs = lean::mk_app_range(rhs, nparams, major_args.len(), &major_args);
+    let mut rhs_args: Vec<Expr> = rec_args[..n.min(rec_args.len())].to_vec();
+    let nparams = major_args.len() - nfields;
+    rhs_args.extend_from_slice(&major_args[nparams..]);
+    let mut rhs = rule.rhs().clone();
+    for _ in 0..rhs_args.len() {
+        if let ExprView::Lam { body, .. } = rhs.view() {
+            rhs = body.clone();
+        } else {
+            break;
+        }
+    }
+    rhs = lean::expr_instantiate_level_params(&rhs, lps, rec_lvls);
+    rhs = slean_leanobj::instantiate::instantiate_rev(&rhs, &LArray::from_vec(rhs_args));
     let rhs = lean::mk_app_range(rhs, major_idx + 1, rec_args.len(), rec_args);
     Ok(Some(rhs))
 }
@@ -1084,8 +1107,95 @@ pub fn reduce_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<ReduceMatcher
 // ---------------------------------------------------------------------------------------------
 // Projections.
 
+/// `Lean.Expr.byteArrayLitData` (`Array.mk [UInt8.ofNat b₁, …]`): field 0 of a byte array literal.
+#[lean_obj::lean_export("Lean.Expr.byteArrayLitData", boxed)]
+pub fn byte_array_lit_data(v: &lean_types::ByteArray) -> Expr {
+    let u8_ty = Expr::r#const(
+        Name::str(Name::anonymous(), LString::new("UInt8")),
+        List::nil(),
+    );
+    let u8_of_nat = Expr::r#const(
+        Name::str(
+            Name::str(Name::anonymous(), LString::new("UInt8")),
+            LString::new("ofNat"),
+        ),
+        List::nil(),
+    );
+    let us0 = List::cons(Level::zero(), List::nil());
+    let nil = Expr::app(
+        Expr::r#const(
+            Name::str(
+                Name::str(Name::anonymous(), LString::new("List")),
+                LString::new("nil"),
+            ),
+            us0.clone(),
+        ),
+        u8_ty.clone(),
+    );
+    let cons = Expr::app(
+        Expr::r#const(
+            Name::str(
+                Name::str(Name::anonymous(), LString::new("List")),
+                LString::new("cons"),
+            ),
+            us0.clone(),
+        ),
+        u8_ty.clone(),
+    );
+    let bytes = lean_obj::LByteArray::cast_ref(v.as_obj()).as_slice();
+    let list = bytes.iter().rev().fold(nil, |acc, &b| {
+        let elem = Expr::app(
+            u8_of_nat.clone(),
+            crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(b as usize)),
+        );
+        Expr::app(Expr::app(cons.clone(), elem), acc)
+    });
+    Expr::app(
+        Expr::app(
+            Expr::r#const(
+                Name::str(
+                    Name::str(Name::anonymous(), LString::new("Array")),
+                    LString::new("mk"),
+                ),
+                us0,
+            ),
+            u8_ty,
+        ),
+        list,
+    )
+}
+
 /// `projectCore? e i`.
 pub fn project_core_q(m: &mut MetaM<'_>, e: Expr, i: usize) -> MetaResult<Option<Expr>> {
+    // Lean v4.38: as in the kernel, only the first field of a string or byte array literal reduces.
+    if let ExprView::Lit { a0 } = e.view() {
+        match a0.view() {
+            LiteralView::StrVal { val } => {
+                if !m.config_ref().string_lit_to_ctor() {
+                    return crate::meta::basic_misc::throw_string_lit_to_ctor();
+                }
+                if i == 0 {
+                    let ba = lean_types::ByteArray::from_obj(
+                        lean_obj::LByteArray::from_slice(val.as_bytes()).into_obj(),
+                    );
+                    return Ok(Some(Expr::lit(Literal::byte_array_val(ba))));
+                } else {
+                    return Ok(None);
+                }
+            }
+            LiteralView::ByteArrayVal { val } => {
+                if !m.config_ref().string_lit_to_ctor() {
+                    return crate::meta::basic_misc::throw_string_lit_to_ctor();
+                }
+                if i == 0 {
+                    return Ok(Some(byte_array_lit_data(val)));
+                } else {
+                    return Ok(None);
+                }
+            }
+            LiteralView::NatVal { .. } => {}
+        }
+    }
     let e = to_ctor_if_lit(m, e)?;
     // `matchConstCtor e.getAppFn`: the head and its number of parameters read in place, then
     // `e.getArg! idx` by walking the spine (no argument vector).
@@ -2096,6 +2206,45 @@ fn nat_op_hashes() -> &'static [u64] {
     })
 }
 
+/// `withByteArrayValue`: if `a` reduces to a byte array literal, returns its bytes.
+fn byte_array_value(m: &mut MetaM<'_>, a: &Expr) -> MetaResult<Option<lean_types::ByteArray>> {
+    if !a.has_expr_mvar() && a.has_fvar() {
+        return Ok(None);
+    }
+    let a = m.instantiate_mvars(a.clone());
+    if a.has_expr_mvar() || a.has_fvar() {
+        return Ok(None);
+    }
+    let a = whnf_imp(m, a)?;
+    match a.view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::ByteArrayVal { val } => Ok(Some(val.clone())),
+            _ => Ok(None),
+        },
+        _ => Ok(None),
+    }
+}
+
+fn n_byte_array_size() -> &'static Name {
+    static N: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+        Name::str(
+            Name::str(Name::anonymous(), LString::new("ByteArray")),
+            LString::new("size"),
+        )
+    });
+    N.get()
+}
+
+fn n_byte_array_get_as_nat_bang() -> &'static Name {
+    static N: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+        Name::str(
+            Name::str(Name::anonymous(), LString::new("ByteArray")),
+            LString::new("getAsNat!"),
+        )
+    });
+    N.get()
+}
+
 /// `reduceNat? e`.
 pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
     {
@@ -2113,6 +2262,14 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
                     Ok(Some(crate::data::vocab::expr::mk_raw_nat_lit(
                         a.add(&Nat::small(1)),
                     )))
+                } else if decl_name == n_byte_array_size() {
+                    let Some(ba) = byte_array_value(m, arg)? else {
+                        return Ok(None);
+                    };
+                    let sz = lean_obj::LByteArray::cast_ref(ba.as_obj()).as_slice().len() as u64;
+                    Ok(Some(crate::data::vocab::expr::mk_raw_nat_lit(
+                        Nat::from_u64(sz),
+                    )))
                 } else {
                     Ok(None)
                 }
@@ -2124,6 +2281,23 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
                 else {
                     return Ok(None);
                 };
+                if fname == n_byte_array_get_as_nat_bang() {
+                    let Some(ba) = byte_array_value(m, a1)? else {
+                        return Ok(None);
+                    };
+                    let Some(idx) = nat_value(m, arg)? else {
+                        return Ok(None);
+                    };
+                    let bs = lean_obj::LByteArray::cast_ref(ba.as_obj()).as_slice();
+                    let v = idx
+                        .to_u64()
+                        .and_then(|i| usize::try_from(i).ok())
+                        .and_then(|i| bs.get(i).copied())
+                        .unwrap_or(0);
+                    return Ok(Some(crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(
+                        v as usize,
+                    ))));
+                }
                 if !nat_op_hashes().contains(&fname.hash()) {
                     return Ok(None);
                 }
@@ -2576,11 +2750,11 @@ pub mod exports {
     pub fn is_major_proof_e(
         m: &mut MetaM<'_>,
         rec_val: &RecursorVal,
-        _ind_val: &lean_types::lean::declaration::InductiveVal,
+        ind_val: &lean_types::lean::declaration::InductiveVal,
         rec_lvls: &List<Level>,
         major: Expr,
     ) -> MetaResult<bool> {
-        super::is_major_proof(m, rec_val, rec_lvls, &major)
+        super::is_major_proof(m, rec_val, ind_val, rec_lvls, &major)
     }
 
     pub fn is_wf_rec_e(n: &Name) -> bool {

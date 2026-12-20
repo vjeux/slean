@@ -313,7 +313,7 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                 s,
                 3,
                 |s| s.cache(),
-                |c| modify_field_as(c, 3, |c| c.dsimp_state(), |m| m.insert(key, dsimp_state)),
+                |c| modify_field_as(c, 2, |c| c.dsimp_state(), |m| m.insert(key, dsimp_state)),
             )
         });
         match result.view() {

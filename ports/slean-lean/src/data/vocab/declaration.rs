@@ -73,6 +73,11 @@ pub fn is_regular(h: &ReducibilityHints) -> bool {
     matches!(h.view(), ReducibilityHintsView::Regular { .. })
 }
 
+/// `mkAxiomValEx` (`lean_mk_axiom_val`).
+#[lean_obj::lean_export("Lean.mkAxiomValEx", symbol = "lean_mk_axiom_val", boxed)]
+pub fn mk_axiom_val_ex(n: Name, level_params: List<Name>, ty: Expr, is_unsafe: bool) -> AxiomVal {
+    AxiomVal::mk(ConstantVal::mk(n, level_params, ty), is_unsafe)
+}
 /// `AxiomVal.isUnsafeEx v` (`lean_axiom_val_is_unsafe`).
 #[lean_obj::lean_export("Lean.AxiomVal.isUnsafeEx", symbol = "lean_axiom_val_is_unsafe", boxed)]
 pub fn axiom_is_unsafe_ex(v: &AxiomVal) -> bool {
@@ -114,6 +119,71 @@ pub fn mk_definition_val_ex(
         safety,
         all,
     )
+}
+/// `mkInductiveTypeEx` (`lean_mk_inductive_type`).
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.mkInductiveTypeEx", symbol = "lean_mk_inductive_type", boxed)]
+pub fn mk_inductive_type_ex(
+    n: Name,
+    ty: Expr,
+    ctors: List<lean_types::lean::declaration::Constructor>,
+    is_impredicative: bool,
+    is_k: bool,
+    has_projections: bool,
+    has_eta: bool,
+    has_large_elim: bool,
+) -> InductiveType {
+    InductiveType::mk(
+        n,
+        ty,
+        ctors,
+        is_impredicative,
+        is_k,
+        has_projections,
+        has_eta,
+        has_large_elim,
+    )
+}
+/// `InductiveType.isImpredicativeEx` (`lean_inductive_type_is_impredicative`).
+#[lean_obj::lean_export(
+    "Lean.InductiveType.isImpredicativeEx",
+    symbol = "lean_inductive_type_is_impredicative",
+    boxed
+)]
+pub fn inductive_type_is_impredicative_ex(v: &InductiveType) -> bool {
+    v.is_impredicative()
+}
+/// `InductiveType.isKEx` (`lean_inductive_type_is_k`).
+#[lean_obj::lean_export("Lean.InductiveType.isKEx", symbol = "lean_inductive_type_is_k", boxed)]
+pub fn inductive_type_is_k_ex(v: &InductiveType) -> bool {
+    v.is_k()
+}
+/// `InductiveType.hasProjectionsEx` (`lean_inductive_type_has_projections`).
+#[lean_obj::lean_export(
+    "Lean.InductiveType.hasProjectionsEx",
+    symbol = "lean_inductive_type_has_projections",
+    boxed
+)]
+pub fn inductive_type_has_projections_ex(v: &InductiveType) -> bool {
+    v.has_projections()
+}
+/// `InductiveType.hasEtaEx` (`lean_inductive_type_has_eta`).
+#[lean_obj::lean_export(
+    "Lean.InductiveType.hasEtaEx",
+    symbol = "lean_inductive_type_has_eta",
+    boxed
+)]
+pub fn inductive_type_has_eta_ex(v: &InductiveType) -> bool {
+    v.has_eta()
+}
+/// `InductiveType.hasLargeElimEx` (`lean_inductive_type_has_large_elim`).
+#[lean_obj::lean_export(
+    "Lean.InductiveType.hasLargeElimEx",
+    symbol = "lean_inductive_type_has_large_elim",
+    boxed
+)]
+pub fn inductive_type_has_large_elim_ex(v: &InductiveType) -> bool {
+    v.has_large_elim()
 }
 /// `mkInductiveDeclEs` (`lean_mk_inductive_decl`).
 #[lean_obj::lean_export("Lean.mkInductiveDeclEs", symbol = "lean_mk_inductive_decl", boxed)]

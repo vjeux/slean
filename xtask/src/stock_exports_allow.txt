@@ -11,8 +11,6 @@
 # - `computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): <Module>`: a
 #   constant of a no-op module, which the shim of the program or plugin reading it defines and
 #   computes when that module's initializer runs; it stays listed.
-lean_alloc_mpz  # GMP-only (lean.h's LEAN_USE_GMP API); slean's runtime has no mpz objects (runtime)
-lean_extract_mpz_value  # GMP-only (lean.h's LEAN_USE_GMP API); slean's runtime has no mpz objects (runtime)
 l_Lean_Parser_Category_binderPred  # pending port: Init.BinderPredicates (IR)
 l_Lean_binderPred_quot  # pending port: Init.BinderPredicates (IR)
 l_Lean_binderPred_u2208__  # pending port: Init.BinderPredicates (IR)
@@ -84,9 +82,6 @@ l_BitVec_term_____x23____  # pending port: Init.Data.BitVec.Basic (IR)
 l_BitVec_term_____x23_x27____  # pending port: Init.Data.BitVec.Basic (IR)
 l_Bool_term___x5e_x5e__  # pending port: Init.Data.Bool (IR)
 l_instNatCastNat  # pending port: Init.Data.Cast (IR)
-l_Char_leTrans  # pending port: Init.Data.Char.Lemmas (IR)
-l_Char_ltTrans  # pending port: Init.Data.Char.Lemmas (IR)
-l_Char_notLTTrans  # pending port: Init.Data.Char.Lemmas (IR)
 l_Char_instLinearOrderPackage  # pending port: Init.Data.Char.Package (IR)
 l_Dyadic_instCommRing  # pending port: Init.Data.Dyadic.Instances (IR)
 l_Float_Model_instBEqUnpackedFloat  # pending port: Init.Data.Float.Model.Unpacked.Basic (IR)
@@ -871,12 +866,10 @@ l_Std_Http_Internal_instEncodeV11Char  # computed by the executable's or plugin'
 l_Std_Http_Internal_instEncodeV11Nat  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.Encode
 l_Std_Http_Internal_instEncodeV11String  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.Encode
 l_Std_Http_Internal_instEncodeV11Version  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.Encode
-l___private_Std_Http_Protocol_H1_0__Std_Http_Protocol_H1_Machine_framingMismatchError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1
 l_Std_Http_Protocol_H1_instBEqError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Error
 l_Std_Http_Protocol_H1_instReprError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Error
 l_Std_Http_Protocol_H1_instToStringError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Error
 l_Std_Http_Protocol_H1_instBEqDirection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Message
-l___private_Std_Http_Protocol_H1_Parser_0__Std_Http_Protocol_H1_knownMethods  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Parser
 l_Std_Http_Protocol_H1_Reader_instBEqBodyState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
 l_Std_Http_Protocol_H1_Reader_instInhabitedBodyState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
 l_Std_Http_Protocol_H1_Reader_instInhabitedBodyState_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader

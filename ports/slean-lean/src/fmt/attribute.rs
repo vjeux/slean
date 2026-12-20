@@ -258,8 +258,12 @@ fn mk_persistent_ext(
 ) -> Result<Obj, IoError> {
     let export_entries_fn =
         Closure::from_fn(1, |args| args[0].ctor().expect("Prod").field(0).clone()).into_obj();
-    let export_entries_fn_ex =
-        Closure::from_fn(3, |args| args[1].ctor().expect("Prod").field(0).clone()).into_obj();
+    let export_entries_fn_ex = Closure::from_fn(2, |args| {
+        let arr = args[1].ctor().expect("Prod").field(0).clone();
+        lean_types::lean::environment::OLeanEntries::<Obj>::mk(arr.clone(), arr.clone(), arr)
+            .into_obj()
+    })
+    .into_obj();
     let stats_fn = Closure::from_fn(1, |_| Obj::boxed(0)).into_obj();
     let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         ext_name,

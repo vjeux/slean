@@ -350,9 +350,18 @@ fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<boo
             return Ok(false);
         }
         let num_params = nat_usize(ctor_val.num_params());
-        if !crate::env::structure::is_non_rec_structure(m.env(), ctor_val.induct().clone()) {
+        let has_eta = matches!(
+            crate::env::environment::find_q(m.env(), ctor_val.induct().clone(), false)
+                .get()
+                .map(|c| c.view()),
+            Some(ConstantInfoView::InductInfo { val }) if val.has_eta()
+        );
+        if !has_eta {
             trace(m, C_ETA_STRUCT.get(), |_| {
-                Ok(m!("failed, type is not a structure", indent_expr(b)))
+                Ok(m!(
+                    "failed, type is not a structure with eta",
+                    indent_expr(b)
+                ))
             })?;
             return Ok(false);
         }
@@ -458,6 +467,64 @@ fn is_def_eq_float_lit(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<LBoo
     })
 }
 
+/// `etaReduceRecursor? a` (v4.38, lean4#12520): eta-expand a partial recursor application of a
+/// K-like or eta-structure type so iota reduction can fire on the neutral major premise.
+fn eta_reduce_recursor_q(m: &mut MetaM<'_>, a: &Expr) -> MetaResult<Option<Expr>> {
+    let afn = a.get_app_fn();
+    let ExprView::Const { decl_name, us } = afn.view() else {
+        return Ok(None);
+    };
+    let Some(cinfo) = crate::env::environment::find_q(m.env(), decl_name.clone(), false)
+        .get()
+        .cloned()
+    else {
+        return Ok(None);
+    };
+    let ConstantInfoView::RecInfo { val: rec_val } = cinfo.view() else {
+        return Ok(None);
+    };
+    let major_induct = match rec_val.all().view() {
+        lean_types::containers::ListView::Cons { head, .. } => head.clone(),
+        lean_types::containers::ListView::Nil => return Ok(None),
+    };
+    let has_eta = matches!(
+        crate::env::environment::find_q(m.env(), major_induct.clone(), false)
+            .get()
+            .map(|c| c.view()),
+        Some(ConstantInfoView::InductInfo { val }) if val.has_eta()
+    );
+    if !rec_val.k() && !has_eta {
+        return Ok(None);
+    }
+    let args = a.get_app_args();
+    let major_idx = nat_usize(rec_val.num_params())
+        + nat_usize(rec_val.num_motives())
+        + nat_usize(rec_val.num_minors())
+        + nat_usize(rec_val.num_indices());
+    if args.len() > major_idx {
+        return Ok(None);
+    }
+    let n_exps = major_idx + 1 - args.len();
+    let a_type = m.infer_type(a.clone())?;
+    let rec_val = rec_val.clone();
+    let us = us.clone();
+    m.with_transparency(TransparencyMode::Default, |m| {
+        m.forall_telescope_reducing_aux(a_type, Some(n_exps), false, true, |m, xs, _| {
+            if xs.len() != n_exps {
+                return Ok(None);
+            }
+            let mut all_args = args.clone();
+            all_args.extend(xs.iter().cloned());
+            match crate::meta::whnf::reduce_rec(m, &rec_val, &us, &all_args)? {
+                Some(e) => Ok(Some(crate::meta::meta_tactic::calls::mk_lambda_fvars(
+                    m, &xs, e,
+                )?)),
+                None => Ok(None),
+            }
+        })
+    })
+}
+
 /// `isDefEqEta a b`.
 fn is_def_eq_eta(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<LBool> {
     if matches!(a.view(), ExprView::Lam { .. }) && !matches!(b.view(), ExprView::Lam { .. }) {
@@ -480,6 +547,8 @@ fn is_def_eq_eta(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<LBool> {
             }
             _ => Ok(LBool::Undef),
         }
+    } else if let Some(b2) = eta_reduce_recursor_q(m, b)? {
+        to_lbool(def_eq(m, a.clone(), b2))
     } else {
         Ok(LBool::Undef)
     }

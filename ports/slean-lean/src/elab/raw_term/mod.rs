@@ -76,7 +76,7 @@ pub fn run_tac_holes(m: &mut TermM<'_>, holes: &[TacHole]) -> TermR<()> {
             LArray::from_vec(vec![by_atom, h.tac.clone()]),
         );
         crate::elab::info_tree::main::push_info_tree(m, InfoTree::hole(h.mvar_id.clone()));
-        crate::elab::term::term_elab_m::with_ref(m, &by_tac, |m| {
+        crate::elab::term::term_elab_m::with_ref(m, &h.tac, |m| {
             crate::elab::synthetic_m_vars::run_tactic(
                 m,
                 h.mvar_id.clone(),

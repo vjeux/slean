@@ -329,6 +329,23 @@ pub fn big_size_t_to_int(n: usize) -> Int {
     of_int(&Big::from_u64(n as u64))
 }
 
+/// An `i32` (passed as `u32` bits) too big for a boxed `Int` (`lean_bignum_big_int_to_int`).
+pub fn big_int32_bits_to_int(n: u32) -> Int {
+    of_int(&Big::from_i64(n as i32 as i64))
+}
+
+/// Decimal `String` -> `Nat` (`lean_bignum_nat_of_decimal`).
+pub fn bignum_nat_of_decimal(s: lean_obj::LString) -> Nat {
+    let b = slean_rt_core::nat::parse_decimal(s.as_bytes());
+    of(&b.mag)
+}
+
+/// Decimal `String` -> `Int` (`lean_bignum_int_of_decimal`).
+pub fn bignum_int_of_decimal(s: lean_obj::LString) -> Int {
+    let b = slean_rt_core::nat::parse_decimal(s.as_bytes());
+    of_int(&b)
+}
+
 /// An `i64` too big for a boxed `Int` (`lean_big_int64_to_int`).
 pub fn big_int64_to_int(n: i64) -> Int {
     of_int(&Big::from_i64(n))

@@ -7502,7 +7502,7 @@ pub fn inst_to_snapshot_tree_tactic_finished_snapshot_lam_1(
         lean_types::lean::language::basic::SnapshotTreeTransform::cast_ref(trans),
     );
     let f = Closure::cast_ref(&f);
-    let children: Vec<Obj> = LArray::<Obj>::cast_ref(fields.field(2))
+    let children: Vec<Obj> = LArray::<Obj>::cast_ref(fields.field(3))
         .iter()
         .map(|t| f.apply2(t.clone(), trans.clone()))
         .collect();

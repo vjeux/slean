@@ -107,6 +107,7 @@ pub fn init_ports() {
         elab::deriving::ord::init();
         elab::deriving::repr::init();
         elab::deriving::beq::init();
+        elab::deriving::meta_hashable::init();
         elab::tactic::simp::init();
         elab::tactic::split::init();
         elab::tactic::guard::init();

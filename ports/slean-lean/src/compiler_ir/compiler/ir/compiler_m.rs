@@ -351,18 +351,164 @@ pub fn find_env_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
     LOption::from_option(find_env_decl_ref(&env, &decl_name))
 }
 
+fn decode_mod_idx(m: &Nat) -> Option<Nat> {
+    let n = m.to_u64().unwrap_or(0);
+    if n == 0 {
+        None
+    } else {
+        Some(Nat::from_u64(n - 1))
+    }
+}
+
 /// `Lean.IR.findInterpDecl` (private, `@[export lean_ir_find_env_decl]`): the interpreter's
-/// lookup (the server's extra IR first, then the `meta` closure's).
+/// lookup returning `(decl, modIdx + 1)` (or `(decl, 0)` for the current module).
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDecl",
     symbol = "lean_ir_find_env_decl",
     boxed
 )]
-pub fn find_interp_decl(env: &LeanEnvironment, decl_name: &Name) -> LOption<Decl> {
-    let env = env.clone();
-    let decl_name = decl_name.clone();
-    let mod_idx = crate::env::environment::get_module_idx_for_q(&env, &decl_name);
-    LOption::from_option(find_interp_decl_at(&env, &decl_name, mod_idx.get()))
+pub fn find_interp_decl(env: &LeanEnvironment, decl_name: &Name) -> LOption<Prod<Decl, Nat>> {
+    let mod_idx = crate::env::environment::get_module_idx_for_q(env, decl_name);
+    let encoded = match mod_idx.get() {
+        Some(m) => Nat::from_u64(m.to_u64().unwrap_or(0) + 1),
+        None => Nat::small(0),
+    };
+    LOption::from_option(
+        find_interp_decl_at(env, decl_name, mod_idx.get()).map(|d| Prod::new(d, encoded)),
+    )
+}
+
+/// `Lean.IR.findInterpDeclIn` (private, `@[export lean_ir_find_env_decl_in]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDeclIn",
+    symbol = "lean_ir_find_env_decl_in",
+    boxed
+)]
+pub fn find_interp_decl_in(
+    env: &LeanEnvironment,
+    mod_name: &Name,
+    decl_name: &Name,
+) -> LOption<Prod<Decl, Nat>> {
+    let mod_idx = crate::env::environment::get_module_idx_q(env, mod_name);
+    let encoded = match mod_idx.get() {
+        Some(m) => Nat::from_u64(m.to_u64().unwrap_or(0) + 1),
+        None => Nat::small(0),
+    };
+    LOption::from_option(
+        find_interp_decl_at(env, decl_name, mod_idx.get()).map(|d| Prod::new(d, encoded)),
+    )
+}
+
+/// `Lean.IR.findInterpDeclBoxedAt` (private, `@[export lean_ir_find_env_decl_boxed_at]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDeclBoxedAt",
+    symbol = "lean_ir_find_env_decl_boxed_at",
+    boxed
+)]
+pub fn find_interp_decl_boxed_at_export(
+    env: &LeanEnvironment,
+    m: &Nat,
+    decl_name: &Name,
+) -> LOption<Decl> {
+    let mod_idx = decode_mod_idx(m);
+    LOption::from_option(find_interp_decl_boxed_at(env, decl_name, mod_idx.as_ref()))
+}
+
+/// `Lean.IR.getInterpSymbolStemAt` (private, `@[export lean_ir_get_symbol_stem_at]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getInterpSymbolStemAt",
+    symbol = "lean_ir_get_symbol_stem_at",
+    boxed
+)]
+pub fn get_interp_symbol_stem_at(env: &LeanEnvironment, m: &Nat, decl_name: &Name) -> LString {
+    let mod_idx = LOption::from_option(decode_mod_idx(m));
+    crate::compiler_ir::compiler::mod_pkg_ext::get_symbol_stem_export(
+        env.clone(),
+        decl_name,
+        &mod_idx,
+    )
+}
+
+/// `Lean.IR.getModuleNameAt` (private, `@[export lean_ir_get_module_name_at]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getModuleNameAt",
+    symbol = "lean_ir_get_module_name_at",
+    boxed
+)]
+pub fn get_module_name_at(env: &LeanEnvironment, m: &Nat) -> Name {
+    let Some(idx) = decode_mod_idx(m) else {
+        return Name::anonymous();
+    };
+    let i = idx.to_u64().unwrap_or(usize::MAX as u64) as usize;
+    crate::env::environment::header(env)
+        .module_names()
+        .get(i)
+        .cloned()
+        .unwrap_or_else(Name::anonymous)
+}
+
+/// `Lean.IR.getInterpRegularInitFnNameAt` (private, `@[export lean_ir_get_regular_init_fn_name_at]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getInterpRegularInitFnNameAt",
+    symbol = "lean_ir_get_regular_init_fn_name_at",
+    boxed
+)]
+pub fn get_interp_regular_init_fn_name_at(
+    env: &LeanEnvironment,
+    m: &Nat,
+    decl_name: &Name,
+) -> LOption<Name> {
+    let mod_idx = LOption::from_option(decode_mod_idx(m));
+    crate::compiler_ir::compiler::init_attr::get_init_fn_name_for_core_q_export(
+        env.clone(),
+        crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
+        decl_name.clone(),
+        &mod_idx,
+    )
+}
+
+/// `Lean.IR.getInterpInitFnNameAt` (private, `@[export lean_ir_get_init_fn_name_at]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getInterpInitFnNameAt",
+    symbol = "lean_ir_get_init_fn_name_at",
+    boxed
+)]
+pub fn get_interp_init_fn_name_at(
+    env: &LeanEnvironment,
+    m: &Nat,
+    decl_name: &Name,
+) -> LOption<Name> {
+    let mod_idx = LOption::from_option(decode_mod_idx(m));
+    let b = crate::compiler_ir::compiler::init_attr::get_init_fn_name_for_core_q_export(
+        env.clone(),
+        crate::lean_globals::lean::compiler::init_attr::BUILTIN_INIT_ATTR.get(),
+        decl_name.clone(),
+        &mod_idx,
+    );
+    if b.get().is_some() {
+        b
+    } else {
+        crate::compiler_ir::compiler::init_attr::get_init_fn_name_for_core_q_export(
+            env.clone(),
+            crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
+            decl_name.clone(),
+            &mod_idx,
+        )
+    }
+}
+
+/// `Lean.IR.getInterpExportNameAt` (private, `@[export lean_ir_get_export_name_at]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getInterpExportNameAt",
+    symbol = "lean_ir_get_export_name_at",
+    boxed
+)]
+pub fn get_interp_export_name_at(
+    env: &LeanEnvironment,
+    _m: &Nat,
+    decl_name: &Name,
+) -> LOption<Name> {
+    crate::compiler_ir::compiler::export_attr::get_export_name_for_q(env.clone(), decl_name.clone())
 }
 
 /// [`find_interp_decl`] with the module index of `decl_name` (`env.getModuleIdxFor? declName`)

@@ -53,6 +53,7 @@ const PILES: &[(&str, &str, &[&str])] = &[
     ("tests/elab", "lean", &[]),
     ("tests/elab_bench", "lean", &[]),
     ("tests/elab_fail", "lean", &[]),
+    ("tests/fmt", "lean", &[]),
     ("tests/misc", "sh", &[]),
     ("tests/server", "lean", &[]),
     ("tests/server_interactive", "lean", &[]),

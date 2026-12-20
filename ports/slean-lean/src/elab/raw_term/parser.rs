@@ -906,9 +906,13 @@ impl<'a, 'm> Parser<'a, 'm> {
         let ps_obj = lean_obj::closure::Closure::from_obj(tac_parser.r#fn().clone())
             .apply(vec![pc.into_obj(), ps.into_obj()]);
         let ps = lean_types::lean::parser::types::ParserState::from_obj(ps_obj);
-        if ps.error_msg().get().is_some() {
+        if let Some(err) = ps.error_msg().get() {
             let err_pos = ps.pos().byte_idx().to_u64().unwrap_or(0) as usize;
-            return self.err_at(err_pos.saturating_sub(base), "cannot parse tactic");
+            let err_str = crate::parser::safe::entries::error_to_string(err.clone());
+            return self.err_at(
+                err_pos.saturating_sub(base),
+                &format!("cannot parse tactic: {}", err_str.as_str()),
+            );
         }
         let end_pos = ps.pos().byte_idx().to_u64().unwrap_or(0) as usize;
         self.pos = skip_ws(self.inp, end_pos.saturating_sub(base));

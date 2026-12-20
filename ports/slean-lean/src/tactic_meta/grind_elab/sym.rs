@@ -468,8 +468,16 @@ pub fn refine_raw_term(t: &mut GrindTacticM<'_>, e: &Syntax) -> Res<()> {
     let goal_ty = crate::meta::imports::mvar_id_get_decl(meta(t), mvar_id.clone())?
         .r#type()
         .clone();
-    if !crate::meta::imports::is_expr_def_eq(meta(t), expr_ty, goal_ty)? {
-        return throw_error(t, m!("type mismatch: raw term does not match goal type"));
+    if !crate::meta::imports::is_expr_def_eq(meta(t), expr_ty.clone(), goal_ty.clone())? {
+        return throw_error(
+            t,
+            m!(
+                "type mismatch: the raw term has type",
+                crate::core::rt::message::indent_expr(&expr_ty),
+                "\nbut the goal is",
+                crate::core::rt::message::indent_expr(&goal_ty)
+            ),
+        );
     }
     crate::tactic::calls::assign(meta(t), &mvar_id, r.expr);
     let new_goals: Vec<Goal> = r
@@ -912,7 +920,7 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                 s,
                 3,
                 |s| s.cache(),
-                |c| modify_field_as(c, 2, |c| c.simp_state(), |m| m.insert(key, simp_state)),
+                |c| modify_field_as(c, 1, |c| c.simp_state(), |m| m.insert(key, simp_state)),
             )
         });
         let mv = mvar_id.clone();
