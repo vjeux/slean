@@ -1217,7 +1217,8 @@ pub fn find_spec(
     let scope = scope.with_specs(specs);
     match result {
         Ok(thm) => Ok((scope, Ok(thm))),
-        Err(thms) => { // not a Lean exception
+        // not a Lean exception
+        Err(thms) => {
             let res = stop_or_error_on_missing_spec(v, prog, monad, &thms)?;
             Ok((scope, Err(res)))
         }
