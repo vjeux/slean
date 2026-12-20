@@ -140,6 +140,14 @@ impl IntoC for Owned {
     }
 }
 
+/// A borrowed result (`b_lean_obj_res`): an object the argument it was read from keeps alive.
+impl IntoC for Borrowed<'_> {
+    type C = b_lean_obj_res;
+    fn into_c(self) -> b_lean_obj_res {
+        self.0
+    }
+}
+
 /// `Unit`: `box(0)`.
 impl IntoC for () {
     type C = lean_obj_res;
