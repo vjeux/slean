@@ -152,14 +152,19 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     let state = lean_types::externs::init::system::st::prim_mk_ref::<Obj, ImportState>(
         empty_import_state(),
     );
-    slean_lean::env::module_data::import_modules_core(
+    let imported = slean_lean::env::module_data::import_modules_core(
         &imports,
         lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
         empty_name_map(),
         false,
         false,
         &state,
-    )?;
+    );
+    // spec 017 FR54: the packs the import opened (their memo tables) go once it read them, as
+    // `importModules`' import releases them: replayed module after module, every module's import
+    // kept them all, on every replay thread.
+    slean_lean::env::pack_read::release_open();
+    imported?;
     let s = lean_types::externs::init::system::st::r_ref_get_(&state);
     let env = slean_lean::env::module_data::finalize_import(
         &s,
