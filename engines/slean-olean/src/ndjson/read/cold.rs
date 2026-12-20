@@ -80,9 +80,6 @@ pub(super) struct HotPass {
     pub(super) decl_pos: Vec<u64>,
 }
 
-/// Every how many expression ids a line offset is kept.
-pub(super) const OFFSET_STEP: u64 = 16;
-
 /// No child.
 const NONE: u32 = u32::MAX;
 
@@ -97,8 +94,8 @@ struct Scan {
     hot: Vec<u64>,
     /// Ids before `first` that this chunk's held terms reach.
     external: Vec<u64>,
-    /// (id, line offset) of the expressions whose id is a multiple of [`OFFSET_STEP`].
-    offsets: Vec<(u64, u64)>,
+    /// Each expression's children ([`kids`]), for the marks later chunks set on them.
+    kids: Vec<[u32; 3]>,
     /// Each declaration's record: the number of expression lines of the chunk before it.
     decl_lines: Vec<u64>,
     /// A record the cold path does not read (`mdata`, ids out of range or out of order): the
@@ -192,7 +189,6 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
     };
     let end_rel = (end - read_start) as usize;
     let mut ar = crate::ndjson::Arenas::default();
-    let mut kids_of: Vec<[u32; 3]> = Vec::new();
     let mut roots: Vec<u64> = Vec::new();
     while pos < end_rel && (read_start + pos as u64) < size {
         // A line running past the buffer: read on.
@@ -210,7 +206,6 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
             s.unsupported = true;
             return s;
         };
-        let line_at = read_start + pos as u64;
         pos = nl + 1;
         match rec {
             Some(Rec::Expr { id, e }) => {
@@ -225,10 +220,7 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
                     s.unsupported = true;
                     return s;
                 }
-                if id % OFFSET_STEP == 0 {
-                    s.offsets.push((id, line_at));
-                }
-                kids_of.push(k);
+                s.kids.push(k);
                 s.n += 1;
             }
             Some(Rec::Decl(d)) => {
@@ -257,92 +249,13 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
             continue;
         }
         s.hot[w] |= 1 << b;
-        for &c in &kids_of[i as usize] {
+        for &c in &s.kids[i as usize] {
             if c != NONE {
                 stack.push(u64::from(c));
             }
         }
     }
     s
-}
-
-/// The children of export id `id`, read from its line in the file (`offsets`, [`OFFSET_STEP`]).
-struct LineReader<'a> {
-    src: &'a dyn Source,
-    size: u64,
-    offsets: &'a [u64],
-    rb: ReadBuf,
-    /// The file offset of `rb`'s first byte.
-    at: u64,
-    ar: crate::ndjson::Arenas,
-}
-
-impl<'a> LineReader<'a> {
-    fn new(src: &'a dyn Source, size: u64, offsets: &'a [u64]) -> Self {
-        LineReader {
-            src,
-            size,
-            offsets,
-            rb: ReadBuf::default(),
-            at: u64::MAX,
-            ar: crate::ndjson::Arenas::default(),
-        }
-    }
-
-    /// The record of expression `id`, its strings and level lists in [`LineReader::arenas`].
-    fn expr(&mut self, id: u64) -> Option<ERec> {
-        let k = (id / OFFSET_STEP) as usize;
-        let start = *self.offsets.get(k)?;
-        let mut next = k as u64 * OFFSET_STEP;
-        // The window: mostly the lines before the step's, which are read next (ids are read
-        // from the last to the first).
-        const WINDOW: usize = 1 << 16;
-        let mut pos =
-            if self.at != u64::MAX && start >= self.at && start < self.at + self.rb.len as u64 {
-                (start - self.at) as usize
-            } else {
-                let from = start.saturating_sub((WINDOW as u64) * 3 / 4);
-                self.rb.len = 0;
-                read_range(self.src, &mut self.rb, from, WINDOW).ok()?;
-                self.at = from;
-                (start - from) as usize
-            };
-        loop {
-            if memchr(b'\n', self.rb.bytes(), pos).is_none()
-                && self.at + (self.rb.len as u64) < self.size
-            {
-                if pos == 0 {
-                    // A line longer than the window: read more of it.
-                    let (have, more) = (self.at + self.rb.len as u64, self.rb.len.max(WINDOW));
-                    read_range(self.src, &mut self.rb, have, more).ok()?;
-                    continue;
-                }
-                // Read on from this line.
-                let from = self.at + pos as u64;
-                self.rb.len = 0;
-                read_range(self.src, &mut self.rb, from, WINDOW).ok()?;
-                self.at = from;
-                pos = 0;
-                continue;
-            }
-            if pos >= self.rb.len {
-                return None;
-            }
-            self.ar.text.clear();
-            self.ar.nums.clear();
-            let (rec, nl) = line_record(self.rb.bytes(), pos, &mut self.ar).ok()?;
-            pos = nl + 1;
-            if let Some(Rec::Expr { id: got, e }) = rec {
-                if got != next {
-                    return None;
-                }
-                if got == id {
-                    return Some(e);
-                }
-                next += 1;
-            }
-        }
-    }
 }
 
 /// Finds the expressions the store must hold: those reachable from every declaration's terms
@@ -353,7 +266,8 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
     let next = AtomicUsize::new(0);
     let (tx, rx) = mpsc::channel::<(usize, Scan)>();
     let mut bits: Vec<u64> = Vec::new();
-    let mut offsets: Vec<u64> = Vec::new();
+    // Each chunk's first id and its expressions' children, in chunk order.
+    let mut kids: Vec<(u64, Vec<[u32; 3]>)> = Vec::new();
     let mut total: u64 = 0;
     let mut external: Vec<u64> = Vec::new();
     let mut decl_pos: Vec<u64> = Vec::new();
@@ -406,10 +320,6 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
                         bits[wi + 1] |= w >> (64 - sh);
                     }
                 }
-                for &(id, off) in &s.offsets {
-                    debug_assert_eq!(id / OFFSET_STEP, offsets.len() as u64);
-                    offsets.push(off);
-                }
                 // Marks on the earlier chunks' expressions they did not set themselves.
                 for &id in &s.external {
                     let held = id < total && bits[(id / 64) as usize] >> (id % 64) & 1 == 1;
@@ -420,6 +330,9 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
                 for &before in &s.decl_lines {
                     decl_pos.push(total + before);
                 }
+                if s.n > 0 {
+                    kids.push((total, s.kids));
+                }
                 total += s.n;
             }
         }
@@ -427,11 +340,11 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
     if !ok || want != n_chunks {
         return None;
     }
-    // The marks a chunk set on an earlier one's expressions, and what those reach: from the last
-    // to the first, so that the lines are read backward through the file, each window once.
-    let mut lines = LineReader::new(src, size, &offsets);
-    let mut todo: std::collections::BinaryHeap<u64> = std::collections::BinaryHeap::new();
-    let mark = |bits: &mut Vec<u64>, id: u64, todo: &mut std::collections::BinaryHeap<u64>| {
+    // The marks a chunk set on an earlier one's expressions, and what those reach, by the
+    // children the scans kept (12 bytes an expression, until here): reading their lines again,
+    // through an offset every 16 lines, took 0.30 s of lp's read, one thread at any -j.
+    let mut todo: Vec<u64> = Vec::new();
+    let mark = |bits: &mut Vec<u64>, id: u64, todo: &mut Vec<u64>| {
         let (w, b) = ((id / 64) as usize, id % 64);
         if bits[w] >> b & 1 == 0 {
             bits[w] |= 1 << b;
@@ -445,8 +358,11 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
         mark(&mut bits, id, &mut todo);
     }
     while let Some(id) = todo.pop() {
-        let e = lines.expr(id)?;
-        for c in kids(&e)? {
+        let k = kids
+            .partition_point(|&(first, _)| first <= id)
+            .checked_sub(1)?;
+        let (first, ks) = &kids[k];
+        for &c in ks.get((id - first) as usize)? {
             if c != NONE {
                 if u64::from(c) >= id {
                     return None;
@@ -455,7 +371,7 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
             }
         }
     }
-    drop(lines);
+    drop(kids);
     Some(HotPass {
         remap: Remap::new(bits, total)?,
         decl_pos,
