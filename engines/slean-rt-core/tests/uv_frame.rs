@@ -151,9 +151,7 @@ fn the_loop_answers_and_names_resolve() {
         let _ = lean_uv_event_loop_alive();
         let (host, none) = (s("localhost"), s(""));
         let p = value(lean_uv_dns_get_info(host, none, 1));
-        assert!(resolved_within(p, 10_000), "localhost looked up");
-        let task = (*lean_to_promise(p)).m_result;
-        let got = (*task).m_value.load(core::sync::atomic::Ordering::Acquire);
+        let got = promised(p);
         // `Except.ok` (constructor 1) of a non-empty array of addresses
         assert_eq!(lean_ptr_tag(got), 1, "found");
         assert!(lean_array_size(lean_ctor_get(got, 0)) >= 1);
@@ -161,6 +159,164 @@ fn the_loop_answers_and_names_resolve() {
         assert!(!lean_io_result_is_ok(lean_uv_dns_get_info(bad, none, 0)));
         assert!(!lean_io_result_is_ok(lean_uv_dns_get_info(none, none, 0)));
         for o in [opts, host, none, p, bad] {
+            lean_dec(o);
+        }
+    }
+}
+
+/// `127.0.0.1:port` as a Lean `SocketAddress` (`.v4 { addr, port }`).
+unsafe fn loopback(port: u16) -> *mut lean_object {
+    // SAFETY: `pton`'s owned `Option IPv4Addr`, its address moved into a fresh `SocketAddressV4`
+    // (one object field and the port), held by a fresh `SocketAddress.v4`.
+    unsafe {
+        let text = slean_rt_core::string::mk_string("127.0.0.1");
+        let some = slean_rt_core::uv::net_addr::lean_uv_pton_v4(text);
+        lean_dec(text);
+        let ip = lean_ctor_get(some, 0);
+        lean_inc(ip);
+        lean_dec(some);
+        let v4 = lean_alloc_ctor(0, 1, 2);
+        lean_ctor_set(v4, 0, ip);
+        lean_ctor_set_uint16(v4, 8, port);
+        let a = lean_alloc_ctor(0, 1, 0);
+        lean_ctor_set(a, 0, v4);
+        a
+    }
+}
+
+/// The port of the `SocketAddress` `a` (borrowed).
+unsafe fn port_of(a: *mut lean_object) -> u16 {
+    // SAFETY: a live `SocketAddress`: its one field, a structure whose port follows its address.
+    unsafe { lean_ctor_get_uint16(lean_ctor_get(a, 0), 8) }
+}
+
+/// The value the promise `p` (borrowed) was resolved with, waited for.
+unsafe fn promised(p: *mut lean_object) -> *mut lean_object {
+    assert!(resolved_within(p, 10_000), "resolved");
+    // SAFETY: a resolved promise's task holds `some` of its value.
+    unsafe {
+        let some = (*(*lean_to_promise(p)).m_result)
+            .m_value
+            .load(core::sync::atomic::Ordering::Acquire);
+        assert_eq!(lean_ptr_tag(some), 1, "resolved, not dropped");
+        lean_ctor_get(some, 0)
+    }
+}
+
+/// A fresh `Array ByteArray` of one array of `b`.
+unsafe fn chunks(b: &[u8]) -> *mut lean_object {
+    // SAFETY: a fresh byte array and a fresh array holding it.
+    unsafe {
+        let ba = lean_alloc_sarray(1, b.len(), b.len());
+        core::ptr::copy_nonoverlapping(b.as_ptr(), lean_sarray_cptr(ba), b.len());
+        let arr = lean_alloc_array(1, 1);
+        *lean_array_cptr(arr) = ba;
+        arr
+    }
+}
+
+/// The bytes of `Except.ok (some bytes)` (borrowed), or `None` for `Except.ok none`.
+unsafe fn received(r: *mut lean_object) -> Option<Vec<u8>> {
+    // SAFETY: a live `Except IO.Error (Option ByteArray)`.
+    unsafe {
+        assert_eq!(lean_ptr_tag(r), 1, "Except.ok");
+        let o = lean_ctor_get(r, 0);
+        if lean_is_scalar(o) {
+            return None;
+        }
+        let ba = lean_ctor_get(o, 0);
+        Some(core::slice::from_raw_parts(lean_sarray_cptr(ba), lean_sarray_size(ba)).to_vec())
+    }
+}
+
+/// spec 003 FR19: `Std.Internal.UV.TCP.Socket`'s entries over the frame: a listener bound to an
+/// ephemeral loopback port accepts a client's connection; bytes the client sends are received; the
+/// options are set and the names read; nothing else is pending; after the client's shutdown the
+/// next receive is the end of the stream.
+#[test]
+fn tcp_sockets_connect_send_and_shut_down() {
+    use slean_rt_core::uv::tcp::*;
+    init();
+    // SAFETY: the entries' Lean signatures: borrowed sockets and addresses, owned data and results.
+    unsafe {
+        let server = value(lean_uv_tcp_new());
+        let any = loopback(0);
+        assert!(lean_io_result_is_ok(lean_uv_tcp_bind(server, any)));
+        assert!(lean_io_result_is_ok(lean_uv_tcp_listen(server, 16)));
+        let name = value(lean_uv_tcp_getsockname(server));
+        let port = port_of(name);
+        assert_ne!(port, 0);
+        let none = value(lean_uv_tcp_try_accept(server));
+        assert_eq!(lean_ptr_tag(none), 1, "Except.ok");
+        assert!(lean_is_scalar(lean_ctor_get(none, 0)), "no connection yet");
+        let client = value(lean_uv_tcp_new());
+        let there = loopback(port);
+        let connected = value(lean_uv_tcp_connect(client, there));
+        let accepting = value(lean_uv_tcp_accept(server));
+        assert_eq!(lean_ptr_tag(promised(connected)), 1, "connected");
+        let acc = promised(accepting);
+        assert_eq!(lean_ptr_tag(acc), 1, "accepted");
+        let peer = lean_ctor_get(acc, 0);
+        assert!(lean_io_result_is_ok(lean_uv_tcp_nodelay(client)));
+        assert!(lean_io_result_is_ok(lean_uv_tcp_keepalive(client, 1, 30)));
+        let peer_name = value(lean_uv_tcp_getpeername(peer));
+        assert_eq!(
+            port_of(peer_name),
+            port_of(value(lean_uv_tcp_getsockname(client)))
+        );
+        let sent = value(lean_uv_tcp_send(client, chunks(b"hello")));
+        assert_eq!(lean_ptr_tag(promised(sent)), 1, "sent");
+        let got = value(lean_uv_tcp_recv(peer, 64));
+        assert_eq!(received(promised(got)).as_deref(), Some(&b"hello"[..]));
+        let shut = value(lean_uv_tcp_shutdown(client));
+        assert_eq!(lean_ptr_tag(promised(shut)), 1, "shut down");
+        let end = value(lean_uv_tcp_recv(peer, 64));
+        assert_eq!(received(promised(end)), None, "the end of the stream");
+        assert!(lean_io_result_is_ok(lean_uv_tcp_cancel_recv(peer)));
+        assert!(lean_io_result_is_ok(lean_uv_tcp_cancel_accept(server)));
+        for o in [
+            server, any, name, none, client, there, connected, accepting, peer_name, sent, got,
+            shut, end,
+        ] {
+            lean_dec(o);
+        }
+    }
+}
+
+/// spec 003 FR19: `Std.Internal.UV.UDP.Socket`'s entries over the frame: a datagram sent from one
+/// loopback socket to another's name is received with its sender's address; the options are set.
+#[test]
+fn udp_sockets_send_and_receive() {
+    use slean_rt_core::uv::udp::*;
+    init();
+    // SAFETY: the entries' Lean signatures: borrowed sockets and addresses, owned data and results.
+    unsafe {
+        let (a, b) = (value(lean_uv_udp_new()), value(lean_uv_udp_new()));
+        let any = loopback(0);
+        assert!(lean_io_result_is_ok(lean_uv_udp_bind(a, any)));
+        assert!(lean_io_result_is_ok(lean_uv_udp_bind(b, any)));
+        let b_name = value(lean_uv_udp_getsockname(b));
+        assert!(lean_io_result_is_ok(lean_uv_udp_set_broadcast(a, 1)));
+        assert!(lean_io_result_is_ok(lean_uv_udp_set_ttl(a, 16)));
+        assert!(lean_io_result_is_ok(lean_uv_udp_set_multicast_loop(a, 1)));
+        assert!(lean_io_result_is_ok(lean_uv_udp_set_multicast_ttl(a, 2)));
+        let got = value(lean_uv_udp_recv(b, 64));
+        let to = lean_alloc_ctor(1, 1, 0);
+        lean_inc(b_name);
+        lean_ctor_set(to, 0, b_name);
+        let sent = value(lean_uv_udp_send(a, chunks(b"ping"), to));
+        assert_eq!(lean_ptr_tag(promised(sent)), 1, "sent");
+        let r = promised(got);
+        assert_eq!(lean_ptr_tag(r), 1, "Except.ok");
+        // `(ByteArray × Option SocketAddress)`
+        let pair = lean_ctor_get(r, 0);
+        let ba = lean_ctor_get(pair, 0);
+        assert_eq!(
+            core::slice::from_raw_parts(lean_sarray_cptr(ba), lean_sarray_size(ba)),
+            b"ping"
+        );
+        assert!(lean_io_result_is_ok(lean_uv_udp_cancel_recv(b)));
+        for o in [a, b, any, b_name, got, to, sent] {
             lean_dec(o);
         }
     }

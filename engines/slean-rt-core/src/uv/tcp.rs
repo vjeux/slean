@@ -11,6 +11,7 @@ use super::{
     promise_resolve, resolve_with_code,
 };
 use crate::abi;
+use crate::frame::{AsObj, Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::{c_int, c_void};
 use core::ptr::null_mut;
@@ -165,8 +166,7 @@ unsafe fn tcp_new() -> lean_obj_res {
 ///
 /// # Safety
 /// None beyond the runtime's (Lean's `IO` ABI).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_new() -> lean_obj_res {
+unsafe fn tcp_new_raw() -> lean_obj_res {
     unsafe { lean_io_result_mk_ok(tcp_new()) }
 }
 
@@ -193,11 +193,7 @@ unsafe fn on_connect(req: *mut ConnectReq, status: c_int) {
 ///
 /// # Safety
 /// `socket` is a live TCP socket object and `addr` a live `SocketAddress` (both borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_connect(
-    socket: b_lean_obj_arg,
-    addr: b_lean_obj_arg,
-) -> lean_obj_res {
+unsafe fn tcp_connect_raw(socket: b_lean_obj_arg, addr: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (ss, len) = socket_address_to_sockaddr(addr);
@@ -259,11 +255,7 @@ unsafe fn on_write(req: *mut WriteReq, status: c_int) {
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed) and `data` an owned `Array ByteArray`.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_send(
-    socket: b_lean_obj_arg,
-    data: lean_obj_arg,
-) -> lean_obj_res {
+unsafe fn tcp_send_raw(socket: b_lean_obj_arg, data: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let n = lean_array_size(data);
@@ -366,11 +358,7 @@ unsafe fn recv_read(t: *mut Tcp, nread: isize) {
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_recv(
-    socket: b_lean_obj_arg,
-    size: u64,
-) -> lean_obj_res {
+unsafe fn tcp_recv_raw(socket: b_lean_obj_arg, size: u64) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (arr, promise, r);
@@ -449,8 +437,7 @@ unsafe fn readable_read(t: *mut Tcp, nread: isize) {
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_wait_readable(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn tcp_wait_readable_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (promise, r);
@@ -485,8 +472,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_wait_readable(socket: b_lean_obj_arg
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_cancel_recv(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn tcp_cancel_recv_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (mut promise, mut arr) = (null_mut(), null_mut());
@@ -515,11 +501,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_cancel_recv(socket: b_lean_obj_arg) 
 ///
 /// # Safety
 /// `socket` is a live TCP socket object and `addr` a live `SocketAddress` (both borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_bind(
-    socket: b_lean_obj_arg,
-    addr: b_lean_obj_arg,
-) -> lean_obj_res {
+unsafe fn tcp_bind_raw(socket: b_lean_obj_arg, addr: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (ss, len) = socket_address_to_sockaddr(addr);
@@ -590,11 +572,7 @@ unsafe fn on_connection(t: *mut Tcp, status: c_int) {
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_listen(
-    socket: b_lean_obj_arg,
-    backlog: i32,
-) -> lean_obj_res {
+unsafe fn tcp_listen_raw(socket: b_lean_obj_arg, backlog: i32) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let r = {
@@ -646,8 +624,7 @@ unsafe fn parallel_accept_error() -> lean_obj_res {
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_accept(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn tcp_accept_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (client, promise, r);
@@ -691,8 +668,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_accept(socket: b_lean_obj_arg) -> le
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_try_accept(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn tcp_try_accept_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (client, r);
@@ -729,10 +705,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_try_accept(socket: b_lean_obj_arg) -
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_wait_acceptable(
-    socket: b_lean_obj_arg,
-) -> lean_obj_res {
+unsafe fn tcp_wait_acceptable_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (promise, ready);
@@ -766,8 +739,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_wait_acceptable(
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_cancel_accept(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn tcp_cancel_accept_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (mut promise, mut client) = (null_mut(), null_mut());
@@ -814,8 +786,7 @@ unsafe fn on_shutdown(req: *mut ShutdownReq, status: c_int) {
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_shutdown(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn tcp_shutdown_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (req, promise, r);
@@ -880,8 +851,7 @@ unsafe fn addr_result(
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_getpeername(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn tcp_getpeername_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -900,8 +870,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_getpeername(socket: b_lean_obj_arg) 
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_getsockname(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn tcp_getsockname_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -920,8 +889,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_getsockname(socket: b_lean_obj_arg) 
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_nodelay(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn tcp_nodelay_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -943,12 +911,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_nodelay(socket: b_lean_obj_arg) -> l
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_tcp_keepalive(
-    socket: b_lean_obj_arg,
-    enable: u8,
-    delay: u32,
-) -> lean_obj_res {
+unsafe fn tcp_keepalive_raw(socket: b_lean_obj_arg, enable: u8, delay: u32) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -1023,4 +986,233 @@ pub unsafe fn close(socket: b_lean_obj_arg) -> lean_obj_res {
         }
         lean_io_result_mk_ok(lean_box(0))
     }
+}
+
+/// spec 003 FR19: a borrowed TCP socket object (an external object of this module's class): its
+/// operations, each the audited body it had as a raw entry, over the checked object.
+#[derive(Clone, Copy)]
+struct SocketRef<'a>(Borrowed<'a>);
+
+impl<'a> SocketRef<'a> {
+    /// The socket `obj` names.
+    fn of(obj: Borrowed<'a>) -> SocketRef<'a> {
+        obj.external_data(class())
+            .expect("a Std.Internal.UV.TCP.Socket");
+        SocketRef(obj)
+    }
+
+    /// [`lean_uv_tcp_connect`].
+    fn connect(self, addr: Borrowed<'_>) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_connect_raw(self.0.obj(), addr.obj())) }
+    }
+
+    /// [`lean_uv_tcp_send`].
+    fn send(self, data: Owned) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_send_raw(self.0.obj(), data.into_raw())) }
+    }
+
+    /// [`lean_uv_tcp_recv`].
+    fn recv(self, size: u64) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_recv_raw(self.0.obj(), size)) }
+    }
+
+    /// [`lean_uv_tcp_wait_readable`].
+    fn wait_readable(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_wait_readable_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_cancel_recv`].
+    fn cancel_recv(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_cancel_recv_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_bind`].
+    fn bind(self, addr: Borrowed<'_>) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_bind_raw(self.0.obj(), addr.obj())) }
+    }
+
+    /// [`lean_uv_tcp_listen`].
+    fn listen(self, backlog: i32) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_listen_raw(self.0.obj(), backlog)) }
+    }
+
+    /// [`lean_uv_tcp_accept`].
+    fn accept(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_accept_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_try_accept`].
+    fn try_accept(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_try_accept_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_wait_acceptable`].
+    fn wait_acceptable(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_wait_acceptable_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_cancel_accept`].
+    fn cancel_accept(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_cancel_accept_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_shutdown`].
+    fn shutdown(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_shutdown_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_getpeername`].
+    fn getpeername(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_getpeername_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_getsockname`].
+    fn getsockname(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_getsockname_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_nodelay`].
+    fn nodelay(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_nodelay_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_tcp_keepalive`].
+    fn keepalive(self, enable: u8, delay: u32) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(tcp_keepalive_raw(self.0.obj(), enable, delay)) }
+    }
+}
+
+/// `Std.Internal.UV.TCP.Socket.new : IO Socket`
+#[abi(frame)]
+pub fn lean_uv_tcp_new() -> Owned {
+    // SAFETY: the raw entry's contract: none beyond the runtime's (Lean's `IO` ABI).
+    unsafe { Owned::from_raw(tcp_new_raw()) }
+}
+
+/// `Std.Internal.UV.TCP.Socket.connect (socket : @& Socket) (addr : @& SocketAddress) : IO (IO.Promise (Except IO.Error Unit))`
+#[abi(frame)]
+pub fn lean_uv_tcp_connect(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).connect(addr)
+}
+
+/// `Std.Internal.UV.TCP.Socket.send (socket : @& Socket) (data : Array ByteArray) : IO (IO.Promise (Except IO.Error Unit))`
+#[abi(frame)]
+pub fn lean_uv_tcp_send(socket: Borrowed<'_>, data: Owned) -> Owned {
+    SocketRef::of(socket).send(data)
+}
+
+/// `Std.Internal.UV.TCP.Socket.recv? (socket : @& Socket) (size : UInt64) : IO (IO.Promise (Except IO.Error (Option ByteArray)))`
+#[abi(frame)]
+pub fn lean_uv_tcp_recv(socket: Borrowed<'_>, size: u64) -> Owned {
+    SocketRef::of(socket).recv(size)
+}
+
+/// `Std.Internal.UV.TCP.Socket.waitReadable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Bool))`
+#[abi(frame)]
+pub fn lean_uv_tcp_wait_readable(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).wait_readable()
+}
+
+/// `Std.Internal.UV.TCP.Socket.cancelRecv (socket : @& Socket) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_tcp_cancel_recv(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).cancel_recv()
+}
+
+/// `Std.Internal.UV.TCP.Socket.bind (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_tcp_bind(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).bind(addr)
+}
+
+/// `Std.Internal.UV.TCP.Socket.listen (socket : @& Socket) (backlog : Int32) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_tcp_listen(socket: Borrowed<'_>, backlog: i32) -> Owned {
+    SocketRef::of(socket).listen(backlog)
+}
+
+/// `Std.Internal.UV.TCP.Socket.accept (socket : @& Socket) : IO (IO.Promise (Except IO.Error Socket))`
+#[abi(frame)]
+pub fn lean_uv_tcp_accept(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).accept()
+}
+
+/// `Std.Internal.UV.TCP.Socket.tryAccept (socket : @& Socket) : IO (Except IO.Error (Option Socket))`
+#[abi(frame)]
+pub fn lean_uv_tcp_try_accept(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).try_accept()
+}
+
+/// `Std.Internal.UV.TCP.Socket.waitAcceptable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
+#[abi(frame)]
+pub fn lean_uv_tcp_wait_acceptable(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).wait_acceptable()
+}
+
+/// `Std.Internal.UV.TCP.Socket.cancelAccept (socket : @& Socket) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_tcp_cancel_accept(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).cancel_accept()
+}
+
+/// `Std.Internal.UV.TCP.Socket.shutdown (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
+#[abi(frame)]
+pub fn lean_uv_tcp_shutdown(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).shutdown()
+}
+
+/// `Std.Internal.UV.TCP.Socket.getPeerName (socket : @& Socket) : IO SocketAddress`
+#[abi(frame)]
+pub fn lean_uv_tcp_getpeername(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).getpeername()
+}
+
+/// `Std.Internal.UV.TCP.Socket.getSockName (socket : @& Socket) : IO SocketAddress`
+#[abi(frame)]
+pub fn lean_uv_tcp_getsockname(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).getsockname()
+}
+
+/// `Std.Internal.UV.TCP.Socket.noDelay (socket : @& Socket) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_tcp_nodelay(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).nodelay()
+}
+
+/// `Std.Internal.UV.TCP.Socket.keepAlive (socket : @& Socket) (enable : Int8) (delay : UInt32) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_tcp_keepalive(socket: Borrowed<'_>, enable: u8, delay: u32) -> Owned {
+    SocketRef::of(socket).keepalive(enable, delay)
 }
