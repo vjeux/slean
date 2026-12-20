@@ -25,6 +25,10 @@ are `lean --run X.lean` of Lean v4.36.0 (stdout and stderr together). A test wit
 - `nat_add_edges.lean`: `Nat` addition at the edge of the small numbers, which compiled code adds
   on their boxed forms: sums that stay small, sums just past `LEAN_MAX_SMALL_NAT` and sums with big
   numbers (spec 015 FR43).
+- `array_get_default.lean`: `a[i]!` whose default is a constant computed once (a structure, 42),
+  which compiled code reads in the out-of-bounds path alone: the elements in bounds, the default
+  out of bounds, an empty array (spec 015 FR48; `LEAN_BACKTRACE=0` keeps the panics' messages
+  alone).
 
 Neither runs with `--aot` here: object code raises the interpreter's error (`slean_ir_throw`),
 which then unwinds through the C++ frames of the reference toolchain's `libleanshared.so`

@@ -108,6 +108,13 @@ fn uint_op(name: &str) -> Option<(ir::Type, UOp)> {
     Some((ty, op))
 }
 
+/// `a[i]!`'s default value: a value, or a variable bound to a constant computed once (spec 015
+/// FR48), read only when the index is out of bounds.
+pub(super) enum ArrayDefault {
+    Value(ir::Value),
+    Var(crate::types::VarId),
+}
+
 /// spec 047 FR3: what is known of a natural number argument of an inline primitive: its range,
 /// with the bounds the kernel types give, and its value when the IR defines it as a literal.
 #[derive(Clone, Copy, Debug)]
@@ -198,7 +205,13 @@ impl Translator<'_, '_> {
                 let i = self.b.ins().ushr_imm_u(args[1], 1);
                 self.array_elem(args[0], i, false)
             }
-            "lean_array_get" => self.array_get(args[0], args[1], args[2], true, k(2).scalar()),
+            "lean_array_get" => self.array_get(
+                ArrayDefault::Value(args[0]),
+                args[1],
+                args[2],
+                true,
+                k(2).scalar(),
+            ),
             // `lean.h`'s byte arrays (`lean_sarray_object`: the size at 8, the bytes from 24).
             "lean_byte_array_size" => {
                 let n = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
@@ -212,9 +225,13 @@ impl Translator<'_, '_> {
             }
             "lean_byte_array_get" if k(1).scalar() => self.byte_array_get_small(args[0], args[1]),
             "lean_byte_array_get" => self.byte_array_get(args[0], args[1]),
-            "lean_array_get_borrowed" => {
-                self.array_get(args[0], args[1], args[2], false, k(2).scalar())
-            }
+            "lean_array_get_borrowed" => self.array_get(
+                ArrayDefault::Value(args[0]),
+                args[1],
+                args[2],
+                false,
+                k(2).scalar(),
+            ),
             "lean_array_uset" => self.array_uset(args[0], args[1], args[2]),
             "lean_array_fset" => {
                 let i = self.b.ins().ushr_imm_u(args[1], 1);
@@ -667,10 +684,10 @@ impl Translator<'_, '_> {
 
     /// `lean_array_get` / `lean_array_get_borrowed`; `small`: the index is known small (spec 047
     /// FR3: no tag test; a big index a false proof let through is out of bounds, as its address
-    /// halved is past any size).
-    fn array_get(
+    /// halved is past any size). `def` is read in the out-of-bounds path alone (spec 015 FR48).
+    pub(super) fn array_get(
         &mut self,
-        def: ir::Value,
+        def: ArrayDefault,
         a: ir::Value,
         i: ir::Value,
         owned: bool,
@@ -697,6 +714,10 @@ impl Translator<'_, '_> {
         let v = self.array_elem(a, idx, owned);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(panic);
+        let def = match def {
+            ArrayDefault::Value(v) => v,
+            ArrayDefault::Var(x) => self.get(x),
+        };
         self.inc(def, 1, true);
         let v = self.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64);
         self.b.ins().jump(join, &[v.into()]);
