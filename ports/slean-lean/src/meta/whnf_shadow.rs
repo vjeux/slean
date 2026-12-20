@@ -4436,6 +4436,7 @@ fn run_arena_term<U, T>(
                     *dec = Dec::new(lctx.clone());
                     *session = None;
                     *imported = ImportedMemo::default();
+                    *kept_caches = None;
                     *synth_memo = None;
                 }
                 chk.ctx.synth_memo = synth_memo.take();
@@ -5888,6 +5889,7 @@ fn shadow_at(
                     *dec = Dec::new(lctx.clone());
                     *session = None;
                     *imported = ImportedMemo::default();
+                    *kept_caches = None;
                     *synth_memo = None;
                 }
                 chk.ctx.synth_memo = synth_memo.take();
