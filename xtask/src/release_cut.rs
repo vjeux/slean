@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  release cut --version X.Y.Z [--leans 4.36.0,4.37.0,...] [--platforms linux,windows,...]
-              [--local-platforms linux] [--repo OWNER/NAME] [--no-watch] [--dry-run]
+              [--local-platforms linux] [--pgo-profile-url URL] [--repo OWNER/NAME] [--no-watch]
+              [--dry-run]
       spec 035 FR25: starts the release workflow (release.yml) of each Lean version (--leans,
       default: those of the latest release) at the head of its branch (main for Lean v4.36.0,
       else lean-<version>), with the tag v<lean>-slean.X.Y.Z, that commit's full hash and
@@ -20,7 +21,10 @@ pub const USAGE: &str = "  release cut --version X.Y.Z [--leans 4.36.0,4.37.0,..
       (--no-watch: returns once the runs started). --local-platforms leaves those platforms to
       this machine (Linux x86_64's PGO build takes minutes on a large box, over an hour on
       GitHub's): it prints each version's `release build` and `release verify` steps, whose
-      archives `release ship --local` attaches. --dry-run prints the dispatches instead.
+      archives `release ship --local` attaches. --pgo-profile-url URL gives each run's PGO builds
+      that merged profile (the workflow's `pgo_profile_url`: `release build --pgo-profile-url`),
+      so they skip their instrumented build and training (FR29). --dry-run prints the dispatches
+      instead.
   release ship --version X.Y.Z [--leans 4.36.0,...] [--platforms linux,windows,...] [--repo OWNER/NAME]
                [--work DIR] [--local DIR] [--dry-run]
       spec 035 FR26: for each Lean version (--leans as for cut), downloads into DIR (default
@@ -195,8 +199,13 @@ fn platforms_json(platforms: &[Platform]) -> String {
 }
 
 /// The `gh` call that starts a dispatch's run.
-pub fn dispatch_argv(d: &Dispatch, repo: &str, platforms: &[Platform]) -> Vec<String> {
-    [
+pub fn dispatch_argv(
+    d: &Dispatch,
+    repo: &str,
+    platforms: &[Platform],
+    pgo_profile_url: Option<&str>,
+) -> Vec<String> {
+    let mut argv: Vec<String> = [
         "workflow",
         "run",
         WORKFLOW,
@@ -215,7 +224,13 @@ pub fn dispatch_argv(d: &Dispatch, repo: &str, platforms: &[Platform]) -> Vec<St
     ]
     .iter()
     .map(|s| s.to_string())
-    .collect()
+    .collect();
+    // spec 035 FR29: the runs' PGO builds take that profile.
+    if let Some(url) = pgo_profile_url {
+        argv.push("-f".into());
+        argv.push(format!("pgo_profile_url={url}"));
+    }
+    argv
 }
 
 /// The Lean version an xtask's source builds: `LEAN_VERSION` in xtask/src/release.rs, a literal,
@@ -572,13 +587,16 @@ pub fn cut(args: &Args) -> Result<(), String> {
     }
     if args.has("dry-run") {
         for d in &dispatches {
-            println!("gh {}", dispatch_argv(d, repo, &platforms).join(" "));
+            println!(
+                "gh {}",
+                dispatch_argv(d, repo, &platforms, args.value("pgo-profile-url")).join(" ")
+            );
         }
         return Ok(());
     }
     let since = utc_now();
     for d in &dispatches {
-        let argv = dispatch_argv(d, repo, &platforms);
+        let argv = dispatch_argv(d, repo, &platforms, args.value("pgo-profile-url"));
         let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
         gh(&argv)?;
     }
@@ -823,6 +841,31 @@ pub fn ship(args: &Args) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 FR29: a cut given a merged PGO profile passes it to each run
+    /// (`-f pgo_profile_url=URL`, which the workflow hands to `release build --pgo-profile-url`);
+    /// without one, the dispatch names none.
+    #[test]
+    fn a_cut_passes_a_pgo_profile_to_its_runs() {
+        let d = Dispatch {
+            lean: "4.36.0".into(),
+            branch: "main".into(),
+            commit: "a".repeat(40),
+            tag: "v4.36.0-slean.1.8.0".into(),
+        };
+        let url = "https://example.org/slean.profdata";
+        let with = dispatch_argv(&d, "o/r", &all_platforms(), Some(url));
+        assert_eq!(
+            with[with.len() - 2..],
+            ["-f".to_string(), format!("pgo_profile_url={url}")]
+        );
+        let without = dispatch_argv(&d, "o/r", &all_platforms(), None);
+        assert!(!without.iter().any(|a| a.contains("pgo_profile_url")));
+        assert_eq!(without.len() + 2, with.len());
+        let yml = include_str!("../../.github/workflows/release.yml");
+        assert!(yml.contains("pgo_profile_url:"));
+        assert!(yml.contains("--pgo-profile-url"));
+    }
+
     /// spec 035 DEC-18: a release is a minor version: `release cut` takes 1.8.0 and refuses a point
     /// release (1.7.1), naming the next minor to cut instead.
     #[test]
@@ -908,7 +951,7 @@ mod tests {
         assert_eq!(main.tag, format!("v{LEAN_VERSION}-slean.1.7.0"));
         let other = d.iter().find(|d| d.lean == "4.35.0").unwrap();
         assert_eq!(other.branch, "lean-4.35.0");
-        let argv = dispatch_argv(other, "o/r", &all_platforms()).join(" ");
+        let argv = dispatch_argv(other, "o/r", &all_platforms(), None).join(" ");
         assert_eq!(
             argv,
             format!(
