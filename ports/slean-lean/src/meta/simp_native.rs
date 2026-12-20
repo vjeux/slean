@@ -1958,7 +1958,7 @@ fn run(
         &["Meta", "Debug", "split", "congr", "diagnostics", "profiler"],
     )
     .iter()
-    .any(|k| !is_simp_trace_option(k))
+    .any(|k| !answered_trace_option(k))
     {
         return Ok(Ran::Answer(skip("traces")));
     }
@@ -2827,11 +2827,13 @@ fn traces_on(t: &slean_meta_arena::simp::SimpTraces) -> bool {
     t.rewrite || t.unify || t.discharge || t.congr || t.backward_defeq || t.heads || t.ground
 }
 
-/// Whether the option `k` (`trace.…`) enables only simp's own classes: those the engine traces
-/// ([`simp_traces`]), the ones its run never reaches (`numSteps` and `all` are traced around it,
-/// `loopProtection` by its loop check), and their parent `Meta.Tactic.simp`, which enables those
-/// of them that inherit it.
-fn is_simp_trace_option(k: &Name) -> bool {
+/// Whether the option `k` (`trace.…`) enables only classes the engine's run answers for: simp's
+/// own, those the engine traces ([`simp_traces`]), the ones its run never reaches (`numSteps` and
+/// `all` are traced around it, `loopProtection` by its loop check), and their parent
+/// `Meta.Tactic.simp`, which enables those of them that inherit it; and classes under `Meta` that no
+/// step of a simp run traces (the generic `Meta.debug`, which `grind`'s and `do`'s code use, and
+/// structural recursion's `Meta.IndPredBelow`), whose messages other code makes.
+fn answered_trace_option(k: &Name) -> bool {
     use lean_types::init::prelude::NameView;
     let mut parts = Vec::new();
     let mut cur = k.clone();
@@ -2863,6 +2865,7 @@ fn is_simp_trace_option(k: &Name) -> bool {
                 | "loopProtection"
                 | "ground"
         ),
+        ["trace", "Meta", "debug"] | ["trace", "Meta", "IndPredBelow", ..] => true,
         _ => false,
     }
 }
