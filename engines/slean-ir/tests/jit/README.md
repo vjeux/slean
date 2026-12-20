@@ -35,6 +35,9 @@ are `lean --run X.lean` of Lean v4.36.0 (stdout and stderr together). A test wit
 - `float_ops.lean`: `Float` and `Float32` arithmetic and comparisons, which compiled code runs
   inline: ordinary values, signed zeros, infinities and NaNs on either side, and a loop summing
   squares (spec 015 FR50).
+- `string_ops.lean`: the strings' accessors and ASCII fast paths, which compiled code runs inline:
+  lengths, characters (`Pos.Raw.get'`, `next'`, `atEnd`) and bytes of ASCII strings and of strings
+  with two-, three- and four-byte characters, and equality (spec 015 FR51).
 
 Neither runs with `--aot` here: object code raises the interpreter's error (`slean_ir_throw`),
 which then unwinds through the C++ frames of the reference toolchain's `libleanshared.so`
