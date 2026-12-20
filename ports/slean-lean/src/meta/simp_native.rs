@@ -1385,6 +1385,9 @@ pub(crate) struct Promoted {
     num_steps: u64,
     /// The reads the engine noted for an enclosing type class search's cache entry.
     reads: u8,
+    /// The `let` variables of the call's local context its reductions unfolded under
+    /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
+    zeta_delta: Vec<lean_types::lean::expr::FVarId>,
 }
 
 /// The engine's answer to the `Simp.main` call `simp e` of `sm`, from the state as it is; `None`:
@@ -1404,6 +1407,18 @@ pub(crate) fn promote_dsimp(
     promote_at(sm, e, Entry::Dsimp)
 }
 
+/// A call left to Meta before the engine runs, counted with `SLEAN_DEBUG=simp-native-stats`'s
+/// answers ("skipped: ...").
+fn note_skip(why: &str) {
+    if slean_base::debug("simp-native-stats") {
+        with_counts(|c| {
+            *c.decline_reasons
+                .entry(format!("skipped: {why}"))
+                .or_insert(0) += 1
+        });
+    }
+}
+
 fn promote_at(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
@@ -1411,16 +1426,8 @@ fn promote_at(
 ) -> crate::meta::imports::MetaResult<Option<Box<Promoted>>> {
     // A call a closure the engine runs makes: the engine's session is in use.
     if foreign::in_closure() {
+        note_skip("a call a closure the engine runs makes");
         return Ok(None);
-    }
-    {
-        use crate::simp::runtime::SimpOps as _;
-        use lean_types::lean::meta::basic::ContextApi as _;
-        let m = sm.meta_m();
-        // `trackZetaDelta`: an unfolded `let` variable is recorded in Meta's state.
-        if m.context().track_zeta_delta() {
-            return Ok(None);
-        }
     }
     // A constant the run declined for is realized, as Meta's call realizes it where the engine
     // met it, and the call runs again.
@@ -1495,6 +1502,7 @@ pub(crate) fn apply(
         used,
         num_steps,
         reads,
+        zeta_delta,
     } = *p;
     {
         let m = sm.meta_m();
@@ -1502,6 +1510,9 @@ pub(crate) fn apply(
         synth_shadow::LeanTiers::flush_kept(m)?;
         meta_tiers::MetaTiers::flush_kept(m);
         apply_write_back(m, None, write_back);
+        for fv in zeta_delta {
+            crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
+        }
     }
     for o in used {
         crate::simp::types::record_simp_theorem(sm, o)?;
@@ -2273,6 +2284,18 @@ fn promoted(
         reads: {
             use slean_meta_arena::ArenaCtx as _;
             chk.ctx.recorded_reads()
+        },
+        zeta_delta: {
+            let ks = std::mem::take(&mut *chk.ctx.tracked_zeta_delta.borrow_mut());
+            ks.into_iter()
+                .filter_map(|k| {
+                    chk.ctx
+                        .dec
+                        .fvar_objs
+                        .get(k as usize)
+                        .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+                })
+                .collect()
         },
     }))
 }
