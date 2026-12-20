@@ -1,6 +1,7 @@
 //! `Init.Data.Nat`.
 
 pub mod basic;
+pub mod big;
 pub mod bitwise;
 pub mod div;
 pub mod extended_gcd;
