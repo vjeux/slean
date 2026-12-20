@@ -1845,11 +1845,12 @@ pub fn segment_count() -> usize {
 /// spec 010 FR34: one heap's memory (or the segment pool's), in bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HeapUse {
-    /// Blocks handed out: live Lean objects and the Rust allocations this heap serves, plus the
-    /// blocks other threads freed into its pages that its thread has not collected yet.
+    /// Blocks handed out: live Lean objects and the Rust allocations this heap serves (a block
+    /// another thread freed onto its page's remote list is free, though its thread has not taken
+    /// the list back yet).
     pub live: usize,
-    /// Free blocks of the pages that hold blocks (freed, or carved and not handed out yet): touched
-    /// memory, resident.
+    /// Free blocks of the pages that hold blocks (freed, on a remote list included, or carved and
+    /// not handed out yet): touched memory, resident.
     pub free_in_pages: usize,
     /// The rest of those pages: never carved into blocks yet (a page is carved 4 KiB at a time),
     /// and the bytes past a page's last block. Resident only if the page was used before and not
