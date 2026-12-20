@@ -180,6 +180,8 @@ The reader parses chunks on the workers and interns names, levels and declaratio
 
 The workers intern the strings of names as they parse them, and, while the thread interning records is two rounds of chunks behind theirs, the names themselves whose prefixes some thread has already interned: names are hash-consed, so which thread interns one does not change the store (FR5). That thread was busy for the whole parse (1.75–2.05 s of names); the read takes 2.07 s instead of 2.5 s at -j4, and 1.7 s instead of 2.1 s at -j8. Rejected: the workers always interning names, which makes them the slower side at -j4 (1.95 s to parse). Dec 12, 2026.
 
+A worker parses a chunk only while it is fewer than four rounds of chunks (one a worker) past the thread interning records, which wakes the waiting workers as it goes (`AHEAD`). Unbounded, the workers ran the whole file ahead of it, holding every chunk's records and buffers until their turn (and, with cold proofs, FR26, every chunk's proof expressions until built and moved to the file): on the arena Mathlib export at -j 64 the read takes 0.90–1.02 s instead of 1.45–1.49 s, and its peak is 2.5 GB instead of 2.9 GB (3.9 GB to 2.9 GB with cold proofs); lp at -j 1 and -j 8 reads as before. Rejected: two rounds, the lag at which the workers start interning names (1.8 s). Dec 20, 2026.
+
 `slean check` reads with the expression index deferred (`slean_ndjson::ReadOptions::defer_index`): the read publishes the expressions unindexed, and the index is built (on twice the kernel's threads) beside the workers, which only overlays need (the block checkers' look terms up in the store); a lookup before it is done waits for it, or builds it. Dec 12, 2026.
 
 ### DEC-6 — Function types are instantiated along their Pi terms
