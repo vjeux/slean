@@ -646,6 +646,20 @@ impl UsedSink for LeanUsed {
     }
 }
 
+/// The variables `collectUsed` meets, as a Rust set: for a pass that only asks which variables
+/// are used.
+#[derive(Default)]
+pub(crate) struct IdSet(pub rustc_hash::FxHashSet<FKey>);
+
+impl UsedSink for IdSet {
+    fn add(&mut self, x: &FVarId) {
+        self.0.insert(FKey(x.clone()));
+    }
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+}
+
 /// `walk` putting its variables into the Lean set `s`.
 fn lean_used(s: FVarIdHashSet, walk: impl FnOnce(&mut LeanUsed)) -> FVarIdHashSet {
     let mut k = LeanUsed(Some(s));
