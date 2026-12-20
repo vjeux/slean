@@ -75,7 +75,7 @@ pub(crate) fn shareable(
     log_pos: usize,
 ) -> Option<Vec<(String, u64)>> {
     let source = lean_types::init::system::file_path::FilePath::cast_ref(
-        presetup.ctor().expect("a ModulePreSetup").field(3),
+        presetup.ctor().expect("a ModulePreSetup").field(2),
     )
     .to_string();
     let ws = jm.ctx.ctor().expect("a BuildContext").field(1).clone();

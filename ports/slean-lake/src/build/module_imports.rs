@@ -5329,7 +5329,7 @@ pub(crate) fn compile_c(
     let iat = import_all_trace(jm, m, &arts)?;
     let dep_trace = tmix(
         tmix(nil_t(&format!("{} (c)", mod_name_str(m))), iat),
-        field(presetup, 1).clone(),
+        field(presetup, 0).clone(),
     );
     let (ce, gm) = crate::build::common::file_instances_pub();
     let c_file = md::c_file(m.clone());
@@ -5337,7 +5337,7 @@ pub(crate) fn compile_c(
         c_file.clone(),
         &LString::new("trace"),
     );
-    let old = lean_types::init::system::io::SystemTime::cast_ref(field(presetup, 2)).clone();
+    let old = lean_types::init::system::io::SystemTime::cast_ref(field(presetup, 1)).clone();
     let (ms, ps) = (
         lean_obj::Shared::new(m.clone()),
         lean_obj::Shared::new(presetup.clone()),
@@ -5361,7 +5361,7 @@ pub(crate) fn compile_c(
                 .cloned()
                 .collect();
             largs.extend(md::module_lean_args(m).iter().cloned());
-            let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3)).clone();
+            let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(2)).clone();
             let pkg_dir = lean_types::init::system::file_path::FilePath::cast_ref(field(
                 field(field(m, 0), 0),
                 4,

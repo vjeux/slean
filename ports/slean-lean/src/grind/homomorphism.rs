@@ -779,19 +779,13 @@ pub fn mk_rewriter_lam_0(
 ) -> Res<Obj> {
     let e = Expr::from_obj(e);
     use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi as _, GoalStateApi as _};
-    use slean_rt::containers::PersistentHashMapExt as _;
     let thms = lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(thms);
     let r = crate::sym::simp::rewrite::theorems_rewrite(d, thms, &discharge, &e)?;
     if !crate::sym::simp::result::result_is_rfl(&r) {
         return Ok(r.into_obj());
     }
     let goal = lean_types::lean::meta::tactic::grind::types::Goal::cast_ref(goal);
-    let contains =
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<ExprPtr, Obj>::cast_ref(
-            goal.to_goal_state().enode_map(),
-        )
-        .contains(&ExprPtr::mk(e));
+    let contains = crate::grind::egraph_store::goal_contains_expr(goal, &e).unwrap_or(false);
     Ok(SResult::rfl(contains, false).into_obj())
 }
 
