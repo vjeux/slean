@@ -350,10 +350,54 @@ pub fn mk_smart_unfolding_name_for(n: &Name) -> Name {
     Name::str(n.clone(), SUNFOLD.get().clone())
 }
 
+static N_SUNFOLD_MATCH_INPUTS: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("sunfoldMatchInputs")));
+
+fn smart_unfolding_match_inputs_q(d: &lean_types::lean::data::kv_map::KVMap) -> Option<Nat> {
+    use lean_types::ProdApi as _;
+    use lean_types::containers::ListView;
+    use lean_types::lean::data::kv_map::{DataValueView, KVMapApi as _};
+    match d.entries().view() {
+        ListView::Cons { head, tail } if matches!(tail.view(), ListView::Nil) => {
+            let k = head.fst();
+            let v = head.snd();
+            if k == N_SUNFOLD_MATCH.get() && matches!(v.view(), DataValueView::OfBool { v: true }) {
+                Some(Nat::small(0))
+            } else if k == N_SUNFOLD_MATCH_INPUTS.get() {
+                if let DataValueView::OfNat { v } = v.view() {
+                    Some(v.clone())
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn mark_smart_unfolding_match_imp(e: Expr, inputs: Nat) -> Expr {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi as _, KVMap, KVMapApi as _};
+    if inputs.is_zero() {
+        crate::data::vocab::expr3::mk_annotation(N_SUNFOLD_MATCH.get().clone(), e)
+    } else {
+        let entry = lean_types::Prod::new(
+            N_SUNFOLD_MATCH_INPUTS.get().clone(),
+            DataValue::of_nat(inputs),
+        );
+        let md = KVMap::mk(List::cons(entry, List::nil()));
+        Expr::mdata(md, e)
+    }
+}
+
 fn smart_unfolding_match_q(e: &Expr) -> Option<Expr> {
-    crate::data::vocab::expr3::annotation_q(N_SUNFOLD_MATCH.get(), e)
-        .get()
-        .cloned()
+    if let ExprView::Mdata { data_0: data, expr } = e.view() {
+        if smart_unfolding_match_inputs_q(data).is_some() {
+            return Some(expr.clone());
+        }
+    }
+    None
 }
 
 fn smart_unfolding_match_alt_q(e: &Expr) -> Option<Expr> {
@@ -1465,12 +1509,123 @@ fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 // ---------------------------------------------------------------------------------------------
 // Smart unfolding.
 
-/// `smartUnfoldingReduce? e`.
-pub fn smart_unfolding_reduce_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    su_go(m, e)
+type SuCache = std::collections::HashMap<u32, Vec<(Expr, Expr)>>;
+
+fn su_cache_get(cache: &SuCache, e: &Expr) -> Option<Expr> {
+    let h = e.data() as u32;
+    cache.get(&h).and_then(|bucket| {
+        bucket
+            .iter()
+            .find(|(k, _)| slean_leanobj::expr_eq::expr_eqv(k, e))
+            .map(|(_, v)| v.clone())
+    })
 }
 
-fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+fn su_cache_insert(cache: &mut SuCache, k: Expr, v: Expr) {
+    let h = k.data() as u32;
+    cache.entry(h).or_default().push((k, v));
+}
+
+fn nat_test_bit(n: &Nat, i: usize) -> bool {
+    let shifted = crate::meta::whnf::nat_shift_right(n, &Nat::small(i));
+    !crate::meta::whnf::nat_land(&shifted, &Nat::small(1)).is_zero()
+}
+
+/// `smartUnfoldingReduce? e args` (v4.38): memoized in `ExprStructMap` and supporting
+/// `sunfoldMatchInputs` + `ForallE` + `LetE`.
+pub fn smart_unfolding_reduce_q_args(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    args: &[Expr],
+) -> MetaResult<Option<Expr>> {
+    let mut cache = SuCache::new();
+    for a in args {
+        su_cache_insert(&mut cache, a.clone(), a.clone());
+    }
+    su_go(m, &mut cache, e)
+}
+
+/// `smartUnfoldingReduce? e`.
+pub fn smart_unfolding_reduce_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    smart_unfolding_reduce_q_args(m, e, &[])
+}
+
+fn su_is_atomic(e: &Expr) -> bool {
+    matches!(
+        e.view(),
+        ExprView::Bvar { .. }
+            | ExprView::Fvar { .. }
+            | ExprView::Mvar { .. }
+            | ExprView::Sort { .. }
+            | ExprView::Const { .. }
+            | ExprView::Lit { .. }
+    )
+}
+
+fn su_go(m: &mut MetaM<'_>, cache: &mut SuCache, e: &Expr) -> MetaResult<Option<Expr>> {
+    if su_is_atomic(e) {
+        return Ok(Some(e.clone()));
+    }
+    if let Some(hit) = su_cache_get(cache, e) {
+        return Ok(Some(hit));
+    }
+    let Some(r) = su_visit(m, cache, e)? else {
+        return Ok(None);
+    };
+    su_cache_insert(cache, e.clone(), r.clone());
+    Ok(Some(r))
+}
+
+fn su_go_forall(
+    m: &mut MetaM<'_>,
+    cache: &mut SuCache,
+    xs: &mut Vec<Expr>,
+    e: &Expr,
+) -> MetaResult<Option<Expr>> {
+    match e.view() {
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let d = slean_leanobj::instantiate::instantiate_rev(binder_type, &expr_array(xs));
+            let Some(d2) = su_go(m, cache, &d)? else {
+                return Ok(None);
+            };
+            let body = body.clone();
+            m.with_local_decl(binder_name.clone(), binder_info, d2, |m, x| {
+                xs.push(x);
+                let res = su_go_forall(m, cache, xs, &body);
+                xs.pop();
+                res
+            })
+        }
+        _ => {
+            let b = slean_leanobj::instantiate::instantiate_rev(e, &expr_array(xs));
+            let Some(b2) = su_go(m, cache, &b)? else {
+                return Ok(None);
+            };
+            let r = crate::meta::binding::exports::mk_forall_fvars(
+                m,
+                &expr_array(xs),
+                b2,
+                false,
+                true,
+                true,
+                BinderInfo::Implicit,
+            )?;
+            Ok(Some(r))
+        }
+    }
+}
+
+fn su_go_let(
+    m: &mut MetaM<'_>,
+    cache: &mut SuCache,
+    xs: &mut Vec<Expr>,
+    e: &Expr,
+) -> MetaResult<Option<Expr>> {
     match e.view() {
         ExprView::LetE {
             decl_name,
@@ -1479,35 +1634,41 @@ fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
             body,
             nondep,
         } => {
-            let Some(v) = su_go(m, value)? else {
+            let v_inst = slean_leanobj::instantiate::instantiate_rev(value, &expr_array(xs));
+            let Some(v2) = su_go(m, cache, &v_inst)? else {
                 return Ok(None);
             };
+            let t_inst = slean_leanobj::instantiate::instantiate_rev(r#type, &expr_array(xs));
             let body = body.clone();
-            let mut failed = false;
-            let r =
-                m.with_let_decl(
-                    decl_name.clone(),
-                    r#type.clone(),
-                    v,
-                    nondep,
-                    0,
-                    |m, x| match su_go(m, &slean_leanobj::instantiate::instantiate1(&body, &x))? {
-                        Some(b) => crate::meta::binding::exports::mk_let_fvars(
-                            m,
-                            &expr_array(&[x]),
-                            b,
-                            true,
-                            false,
-                            BinderInfo::Implicit,
-                        ),
-                        None => {
-                            failed = true;
-                            Ok(x)
-                        }
-                    },
-                )?;
-            Ok(if failed { None } else { Some(r) })
+            m.with_let_decl(decl_name.clone(), t_inst, v2, nondep, 0, |m, x| {
+                xs.push(x);
+                let res = su_go_let(m, cache, xs, &body);
+                xs.pop();
+                res
+            })
         }
+        _ => {
+            let b = slean_leanobj::instantiate::instantiate_rev(e, &expr_array(xs));
+            let Some(b2) = su_go(m, cache, &b)? else {
+                return Ok(None);
+            };
+            let r = crate::meta::binding::exports::mk_let_fvars(
+                m,
+                &expr_array(xs),
+                b2,
+                true,
+                false,
+                BinderInfo::Implicit,
+            )?;
+            Ok(Some(r))
+        }
+    }
+}
+
+fn su_visit(m: &mut MetaM<'_>, cache: &mut SuCache, e: &Expr) -> MetaResult<Option<Expr>> {
+    match e.view() {
+        ExprView::LetE { .. } => su_go_let(m, cache, &mut Vec::new(), e),
+        ExprView::ForallE { .. } => su_go_forall(m, cache, &mut Vec::new(), e),
         ExprView::Lam { .. } => {
             let mut failed = false;
             let r = lean::lambda_telescope_imp(
@@ -1519,7 +1680,7 @@ fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
                 false,
                 None,
                 false,
-                |m, xs, b| match su_go(m, &b)? {
+                |m, xs, b| match su_go(m, cache, &b)? {
                     Some(b) => crate::meta::binding::exports::mk_lambda_fvars(
                         m,
                         &expr_array(xs),
@@ -1544,28 +1705,46 @@ fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
             // `match` may be stuck.
 
             if let Some(reduced) = reduce_smart_unfolding_cond_q(m, e)? {
-                return su_go(m, &reduced);
+                return su_go(m, cache, &reduced);
             }
 
-            let Some(f) = su_go(m, r#fn)? else {
+            let Some(f) = su_go(m, cache, r#fn)? else {
                 return Ok(None);
             };
-            let Some(a) = su_go(m, arg)? else {
+            let Some(a) = su_go(m, cache, arg)? else {
                 return Ok(None);
             };
             Ok(Some(Expr::app(f, a)))
         }
         ExprView::Proj { r#struct, .. } => {
-            let Some(s) = su_go(m, r#struct)? else {
+            let Some(s) = su_go(m, cache, r#struct)? else {
                 return Ok(None);
             };
             Ok(Some(e.update_proj(s)))
         }
-        ExprView::Mdata { expr, .. } => {
-            if let Some(mm) = smart_unfolding_match_q(e) {
-                su_go_match(m, &mm)
+        ExprView::Mdata { data_0: data, expr } => {
+            if let Some(inputs) = smart_unfolding_match_inputs_q(data) {
+                if inputs.is_zero() {
+                    su_go_match(m, cache, expr)
+                } else {
+                    let f = expr.get_app_fn().clone();
+                    let args = expr.get_app_args();
+                    let mut new_args = Vec::with_capacity(args.len());
+                    for (i, a) in args.iter().enumerate() {
+                        if nat_test_bit(&inputs, i) {
+                            let Some(a2) = su_go(m, cache, a)? else {
+                                return Ok(None);
+                            };
+                            new_args.push(a2);
+                        } else {
+                            new_args.push(a.clone());
+                        }
+                    }
+                    let rebuilt = new_args.into_iter().fold(f, Expr::app);
+                    su_go_match(m, cache, &rebuilt)
+                }
             } else {
-                let Some(b) = su_go(m, expr)? else {
+                let Some(b) = su_go(m, cache, expr)? else {
                     return Ok(None);
                 };
                 Ok(Some(e.update_mdata(b)))
@@ -1702,14 +1881,14 @@ fn reduce_smart_unfolding_cond_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Opti
     Ok(None)
 }
 
-fn su_go_match(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+fn su_go_match(m: &mut MetaM<'_>, cache: &mut SuCache, e: &Expr) -> MetaResult<Option<Expr>> {
     loop {
         match reduce_matcher_q(m, e)? {
             ReduceMatcherResult::Reduced(r) => {
                 return if let Some(alt) = smart_unfolding_match_alt_q(&r) {
                     Ok(Some(alt))
                 } else {
-                    su_go(m, &r)
+                    su_go(m, cache, &r)
                 };
             }
             ReduceMatcherResult::Stuck(e2) => {
@@ -1906,12 +2085,13 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
             });
             match aux {
                 Some(f_aux_info) => {
-                    let Some(e1) =
-                        delta_beta_definition(m, &f_aux_info, f_lvls, &get_app_rev_args(e), true)?
+                    let rev_args = get_app_rev_args(e);
+                    let Some(e1) = delta_beta_definition(m, &f_aux_info, f_lvls, &rev_args, true)?
                     else {
                         return Ok(None);
                     };
-                    let r = smart_unfolding_reduce_q(m, &e1)?;
+                    let rev_vec: Vec<Expr> = rev_args.iter().cloned().collect();
+                    let r = smart_unfolding_reduce_q_args(m, &e1, &rev_vec)?;
                     let Some(r) = r else {
                         return Ok(None);
                     };
@@ -2783,8 +2963,10 @@ pub mod exports {
         m: &mut lean_types::monad::SmartUnfoldingM<'_>,
         e: Expr,
     ) -> MetaResult<lean_types::Option<Expr>> {
+        let mut cache = super::SuCache::new();
         Ok(lean_types::Option::from_option(super::su_go(
             m.inner_mut(),
+            &mut cache,
             &e,
         )?))
     }
@@ -2796,8 +2978,10 @@ pub mod exports {
         m: &mut lean_types::monad::SmartUnfoldingM<'_>,
         e: &Expr,
     ) -> MetaResult<lean_types::Option<Expr>> {
+        let mut cache = super::SuCache::new();
         Ok(lean_types::Option::from_option(super::su_go_match(
             m.inner_mut(),
+            &mut cache,
             e,
         )?))
     }
@@ -2881,8 +3065,8 @@ pub mod exports {
         crate::env::environment::contains(env, super::mk_smart_unfolding_name_for(&n), true)
     }
     #[lean_obj::lean_export("Lean.Meta.markSmartUnfoldingMatch")]
-    pub fn mark_smart_unfolding_match(e: Expr, _num_args: Nat) -> Expr {
-        crate::data::vocab::expr3::mk_annotation(N_SUNFOLD_MATCH.get().clone(), e)
+    pub fn mark_smart_unfolding_match(e: Expr, inputs: Nat) -> Expr {
+        super::mark_smart_unfolding_match_imp(e, inputs)
     }
     #[lean_obj::lean_export("Lean.Meta.smartUnfoldingMatch?")]
     pub fn smart_unfolding_match_q(e: Expr) -> lean_types::Option<Expr> {
@@ -3023,9 +3207,10 @@ pub mod exports {
     pub fn smart_unfolding_reduce_q(
         m: &mut MetaM<'_>,
         e: Expr,
-        _args: &LArray<Expr>,
+        args: &LArray<Expr>,
     ) -> MetaResult<lean_types::Option<Expr>> {
-        super::smart_unfolding_reduce_q(m, &e).map(opt)
+        let v: Vec<Expr> = args.iter().cloned().collect();
+        super::smart_unfolding_reduce_q_args(m, &e, &v).map(opt)
     }
 
     /// `unfoldProjInst? e`.
@@ -3144,8 +3329,17 @@ fn nat_land(a: &Nat, b: &Nat) -> Nat {
 }
 
 /// `Nat.lor`.
-fn nat_lor(a: &Nat, b: &Nat) -> Nat {
+pub(crate) fn nat_lor(a: &Nat, b: &Nat) -> Nat {
     nat_bitwise(a, b, |x, y| x | y)
+}
+
+/// Returns `mask ||| (1 <<< bit)` for any `bit` index.
+pub(crate) fn nat_set_bit(mask: &Nat, bit: usize) -> Nat {
+    let limb_idx = bit / 64;
+    let mut limbs = vec![0u64; limb_idx + 1];
+    limbs[limb_idx] = 1u64 << (bit % 64);
+    let bit_nat = Nat::from_limbs(&limbs);
+    nat_lor(mask, &bit_nat)
 }
 
 /// `Nat.xor`.

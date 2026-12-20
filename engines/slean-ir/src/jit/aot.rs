@@ -377,7 +377,7 @@ impl Translator<'_, '_> {
         }
         let Some(decl) = self.jit.env.decl(f) else {
             // `load` in ir_interpreter.cpp: `lookup_symbol` raises the error.
-            self.throw_in_object(&format!("(interpreter) unknown declaration '{f}'"))?;
+            self.throw_in_object(&crate::interp::unknown_decl_msg(f))?;
             // Not reached: the error unwinds.
             return Ok(match ty {
                 types::F64 => self.b.ins().f64const(0.0),

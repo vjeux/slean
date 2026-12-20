@@ -169,11 +169,35 @@ fn visit(m: &mut MetaM<'_>, rec_fns: &[(Name, Nat)], e: &Expr) -> Res<Expr> {
                 })?;
                 alts_new.push(a);
             }
-            let ma2 = ma.with_alts(LArray::from_vec(alts_new));
+            let mut discrs_new = Vec::with_capacity(ma.discrs().len());
+            for d in ma.discrs().iter() {
+                discrs_new.push(visit(m, rec_fns, d)?);
+            }
+            let mut rem_new = Vec::with_capacity(ma.remaining().len());
+            for r in ma.remaining().iter() {
+                rem_new.push(visit(m, rec_fns, r)?);
+            }
+            // Lean v4.38: compute `smartUnfoldingInputMask` over `discrs` and `remaining`.
+            let first_discr_pos = ma.params().len() + 1;
+            let arity = first_discr_pos + discrs_new.len() + alts_new.len();
+            let mut mask = Nat::small(0);
+            for (i, d) in discrs_new.iter().enumerate() {
+                if contains_sunfold_match(d) {
+                    mask = crate::meta::whnf::nat_set_bit(&mask, first_discr_pos + i);
+                }
+            }
+            for (i, r) in rem_new.iter().enumerate() {
+                if contains_sunfold_match(r) {
+                    mask = crate::meta::whnf::nat_set_bit(&mask, arity + i);
+                }
+            }
+            let ma2 = ma
+                .with_alts(LArray::from_vec(alts_new))
+                .with_discrs(LArray::from_vec(discrs_new))
+                .with_remaining(LArray::from_vec(rem_new));
             let ex = crate::meta_match::match_::matcher_app::basic::exports::to_expr(ma2);
             Ok(crate::meta::whnf::exports::mark_smart_unfolding_match(
-                ex,
-                Nat::small(0),
+                ex, mask,
             ))
         }
         _ => Ok(e.clone()),

@@ -11,6 +11,10 @@ crate::builtin_options! {
         "allow proofs (e.g. by `native_decide`) that evaluate code like `#eval` does, following `@[implemented_by]` and `@[extern]` implementations, and assert the result as a new axiom; this axiom shows up in `#print axioms`, and makes `lake comparator` and `lake check` fail";
 }
 
+pub static NATIVE_COMPUTATION_REF_EXT: lean_obj::LeanStatic<
+    lean_types::lean::environment::EnvExtension<lean_obj::Obj>,
+> = lean_obj::LeanStatic::new();
+
 /// `builtin_initialize nativeComputationRefExt : EnvExtension (NameMap Syntax) ←
 /// registerEnvExtension (pure {}) (asyncMode := .local) (logWrites := true)`.
 #[lean_obj::lean_export(
@@ -28,15 +32,16 @@ pub fn init_fn_native_computation_ref_ext()
         lean_obj::closure::est_out(Ok(Obj::boxed(1)))
     });
     let name = crate::core::rt::names::name(&["Lean", "nativeComputationRefExt"]);
-    crate::env::environment::register_env_extension(
+    let ext = crate::env::environment::register_env_extension(
         mk_initial.into_obj(),
         LOption::none(),
         AsyncMode::local(),
         name,
         false,
         true,
-    )
-    .map(Value::into_obj)
+    )?;
+    NATIVE_COMPUTATION_REF_EXT.set(ext.clone());
+    Ok(ext.into_obj())
 }
 
 // src/Lean/DeprecatedModule.lean

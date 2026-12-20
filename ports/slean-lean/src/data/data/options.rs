@@ -1084,6 +1084,7 @@ pub fn meta_restrict_get(opts: &Options) -> bool {
 #[lean_obj::lean_export("Lean.restrictMetaIfRequested", world, boxed)]
 pub fn restrict_meta_if_requested(opts: &Options) {
     if meta_restrict_get(opts) {
+        slean_base::set_meta_restricted();
         let r = lean_obj::monad::LeanRef::<Obj>::new(
             crate::lean_globals::lean::data::options::META_RESTRICTED_REF
                 .get()

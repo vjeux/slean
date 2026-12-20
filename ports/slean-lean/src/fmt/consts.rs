@@ -30,25 +30,7 @@ pub mod lean_consts {
         acc
     }
 
-    const fn text_failure_set(is_empty: bool) -> u16 {
-        let mut acc = 0u16;
-        let mut i = 0u16;
-        while i < 16 {
-            let full_before = (i & 2) != 0;
-            let full_after = (i & 1) != 0;
-            let init_before = (i & 8) != 0;
-            let init_after = (i & 4) != 0;
-            let fail_full =
-                (!full_before && full_after) || (full_before && full_after && !is_empty);
-            let fail_init =
-                (!init_before && init_after) || (init_before && init_after && !is_empty);
-            if fail_full || fail_init {
-                acc |= 1u16 << i;
-            }
-            i += 1;
-        }
-        acc
-    }
+    use crate::fmt::core_basic::text_failure_set;
 
     fn doc_newline(f: &str) -> lean_obj::Obj {
         let empty = f.is_empty();

@@ -84,6 +84,7 @@ pub fn native_eq_true(
     tactic_name: &Name,
     e: &Expr,
     axiom_decl_range: Option<Syntax>,
+    require_trust_eval_as_axioms: bool,
 ) -> R<NativeEqTrueResult> {
     let e = m.instantiate_mvars(e.clone());
     if e.has_fvar() {
@@ -192,13 +193,23 @@ pub fn native_eq_true(
         false,
     ));
     crate::env::add_decl::add_decl(m.core_mut(), ax, false)?;
-    if let Some(r) = axiom_decl_range {
+    if let Some(r) = axiom_decl_range.clone() {
         crate::meta::declaration_range::add_declaration_ranges_from_syntax_meta(
             m,
             aux_axiom_name.clone(),
             &r,
             Syntax::missing(),
         )?;
+    }
+    if require_trust_eval_as_axioms {
+        let r = axiom_decl_range.unwrap_or_else(|| {
+            use crate::core::rt::core_m::CoreOps as _;
+            m.inner().ref_()
+        });
+        let ax_n = aux_axiom_name.clone();
+        crate::meta::imports::meta_modify_env(m, move |env| {
+            crate::env::add_decl::add_native_computation_ref(env, ax_n, r)
+        });
     }
     let us = List::from_vec(levels.into_iter().map(Level::param).collect());
     Ok(NativeEqTrueResult::success(Expr::r#const(
@@ -217,9 +228,15 @@ pub mod exports {
         tactic_name: Name,
         e: Expr,
         axiom_decl_range: lean_types::Option<Syntax>,
-        _use_kernel: bool,
+        require_trust_eval_as_axioms: bool,
     ) -> R<NativeEqTrueResult> {
-        super::native_eq_true(m, &tactic_name, &e, axiom_decl_range.get().cloned())
+        super::native_eq_true(
+            m,
+            &tactic_name,
+            &e,
+            axiom_decl_range.get().cloned(),
+            require_trust_eval_as_axioms,
+        )
     }
 }
 

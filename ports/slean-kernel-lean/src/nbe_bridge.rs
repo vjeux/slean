@@ -2159,9 +2159,14 @@ fn decode_with<B: TermsMut>(
         return Err(Verdict::Refused(m));
     }
     // A name the environment already has: Lean's kernel rejects the declaration.
-    for n in &own_names {
-        if env.find(n).is_some() {
-            return Err(Verdict::Refused(already_declared(n)));
+    // For `InductDecl`, `slean-kernel::nbe::inductive` performs Lean's exact check order
+    // (checking constructor types against axiom-declared inductives before constructor names of
+    // later types in the block; lean4#16648 / #16649).
+    if !matches!(d.view(), LDeclView::InductDecl { .. }) {
+        for n in &own_names {
+            if env.find(n).is_some() {
+                return Err(Verdict::Refused(already_declared(n)));
+            }
         }
     }
     let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.const_name(n)).collect();

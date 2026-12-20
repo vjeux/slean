@@ -21,6 +21,16 @@ use std::ffi::c_void;
 use std::mem::ManuallyDrop;
 use std::sync::{Arc, OnceLock, RwLock};
 
+pub(crate) fn unknown_decl_msg(name: impl core::fmt::Display) -> String {
+    if slean_base::is_meta_restricted() {
+        format!(
+            "(interpreter) unknown declaration '{name}'; note that code generation is disabled by `meta.restrict`"
+        )
+    } else {
+        format!("(interpreter) unknown declaration '{name}'")
+    }
+}
+
 use crate::abi::{self, Obj};
 use crate::code::*;
 use crate::decode::{Decoder, View};
@@ -324,12 +334,8 @@ pub trait Env: Send + Sync {
     /// `o` is a value [`Env::closure_decl`] of this environment returned.
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
         let f = abi::lean_unbox(o) as FnId;
-        self.code(f).unwrap_or_else(|| {
-            throw(format!(
-                "(interpreter) unknown declaration '{}'",
-                name_of(f).display_cpp()
-            ))
-        })
+        self.code(f)
+            .unwrap_or_else(|| throw(unknown_decl_msg(name_of(f).display_cpp())))
     }
 
     /// Compiles `code`, which ran often in the interpreter, and the interpreted code it calls,
@@ -1237,9 +1243,8 @@ impl Interp {
             return Ok((unsafe { &*Arc::as_ptr(&s.code) }, s.native));
         }
         let Some(code) = self.env.code(f) else {
-            return Err(fail(format!(
-                "(interpreter) unknown declaration '{}'",
-                name_of(f).display_cpp()
+            return Err(fail(crate::interp::unknown_decl_msg(
+                name_of(f).display_cpp(),
             )));
         };
         let native = self

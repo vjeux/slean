@@ -848,8 +848,268 @@ fn add_decl_core_do_add_traced(m: &mut CoreM<'_>, decl: Declaration) -> Result<O
     )
 }
 
+/// `Lean.nativeComputationAxiomPrefix? n`: `p` when `n` (erased) is `p._native.<tactic>.ax*`.
+fn native_computation_axiom_prefix_q(n: &Name) -> Option<Name> {
+    use lean_types::init::prelude::NameView;
+    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(n);
+    if let NameView::Str { pre: p1, str: s } = erased.view() {
+        if s.as_str().starts_with("ax") {
+            if let NameView::Str { pre: p2, .. } = p1.view() {
+                if let NameView::Str { pre: p, str: tag } = p2.view() {
+                    if tag.as_str() == "_native" {
+                        return Some(p.clone());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn is_native_computation_axiom_name(n: &Name) -> bool {
+    native_computation_axiom_prefix_q(n).is_some()
+}
+
+/// `Lean.addNativeComputationRef env axName ref` (`Lean/AddDecl.lean`).
+#[lean_obj::lean_export("Lean.addNativeComputationRef")]
+pub fn add_native_computation_ref(
+    env: LeanEnvironment,
+    ax_name: Name,
+    r#ref: lean_types::init::prelude::Syntax,
+) -> LeanEnvironment {
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use slean_rt::containers::TreeMapExt as _;
+    let ext = crate::env::options_startup::NATIVE_COMPUTATION_REF_EXT.get();
+    let mode = ext.async_mode().clone();
+    let f = lean_obj::closure::Closure::from_fn_with(
+        vec![ax_name.clone().into_obj(), r#ref.into_obj()],
+        1,
+        |caps, args| {
+            let map = lean_types::lean_std::data::tree_map::basic::TreeMap::<
+                Name,
+                lean_types::init::prelude::Syntax,
+            >::from_obj(args[0].clone());
+            map.insert(
+                slean_rt::containers::name::quick_cmp,
+                Name::cast_ref(&caps[0]).clone(),
+                lean_types::init::prelude::Syntax::cast_ref(&caps[1]).clone(),
+            )
+            .into_obj()
+        },
+    );
+    crate::env::environment::modify_state_core(ext.clone(), env, f.into_obj(), &mode, ax_name, true)
+}
+
+fn collect_native_comp_axioms_expr(e: &lean_types::lean::expr::Expr, out: &mut Vec<Name>) {
+    use lean_types::lean::expr::ExprView;
+    let mut stack = vec![e.clone()];
+    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    while let Some(cur) = stack.pop() {
+        if !seen.insert(cur.as_obj().addr()) {
+            continue;
+        }
+        match cur.view() {
+            ExprView::Const { decl_name, .. } => {
+                if is_native_computation_axiom_name(decl_name)
+                    && !out.iter().any(|x| x == decl_name)
+                {
+                    out.push(decl_name.clone());
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                stack.push(r#fn.clone());
+                stack.push(arg.clone());
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                stack.push(binder_type.clone());
+                stack.push(body.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                stack.push(r#type.clone());
+                stack.push(value.clone());
+                stack.push(body.clone());
+            }
+            ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+                stack.push(expr.clone());
+            }
+            _ => {}
+        }
+    }
+}
+
+fn get_native_computation_axioms(decl: &Declaration) -> Vec<Name> {
+    use lean_types::lean::declaration::{
+        AxiomValApi as _, ConstantValApi as _, ConstructorApi as _, DeclarationView,
+        DefinitionValApi as _, InductiveTypeApi as _, OpaqueValApi as _, TheoremValApi as _,
+    };
+    let mut out = Vec::new();
+    match decl.view() {
+        DeclarationView::AxiomDecl { val } => {
+            collect_native_comp_axioms_expr(val.to_constant_val().r#type(), &mut out);
+        }
+        DeclarationView::DefnDecl { val } => {
+            collect_native_comp_axioms_expr(val.to_constant_val().r#type(), &mut out);
+            collect_native_comp_axioms_expr(val.value(), &mut out);
+        }
+        DeclarationView::ThmDecl { val } => {
+            collect_native_comp_axioms_expr(val.to_constant_val().r#type(), &mut out);
+            collect_native_comp_axioms_expr(val.value(), &mut out);
+        }
+        DeclarationView::OpaqueDecl { val } => {
+            collect_native_comp_axioms_expr(val.to_constant_val().r#type(), &mut out);
+            collect_native_comp_axioms_expr(val.value(), &mut out);
+        }
+        DeclarationView::MutualDefnDecl { defns } => {
+            for d in defns.iter() {
+                collect_native_comp_axioms_expr(d.to_constant_val().r#type(), &mut out);
+                collect_native_comp_axioms_expr(d.value(), &mut out);
+            }
+        }
+        DeclarationView::InductDecl { types, .. } => {
+            for t in types.iter() {
+                collect_native_comp_axioms_expr(t.r#type(), &mut out);
+                for c in t.ctors().iter() {
+                    collect_native_comp_axioms_expr(c.r#type(), &mut out);
+                }
+            }
+        }
+        DeclarationView::QuotDecl => {}
+    }
+    out
+}
+
+/// `Lean.checkTrustEvalAsAxioms decl` (`Lean/AddDecl.lean`).
+#[lean_obj::lean_export("Lean.checkTrustEvalAsAxioms", boxed, types(ret = "()"))]
+pub fn check_trust_eval_as_axioms(
+    m: &mut CoreM<'_>,
+    decl: Declaration,
+) -> Result<Obj, CoreException> {
+    use lean_types::init::prelude::PosRawApi as _;
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use slean_rt::containers::TreeMapExt as _;
+    let opts = ad_options(m);
+    if crate::data::data::options::get_bool(
+        &opts,
+        &crate::core::rt::names::name(&["trustEvalAsAxioms"]),
+        false,
+    ) {
+        return Ok(Obj::boxed(0));
+    }
+    let axs = get_native_computation_axioms(&decl);
+    if axs.is_empty() {
+        return Ok(Obj::boxed(0));
+    }
+    let env = ad_get_env(m);
+    let ext = crate::env::options_startup::NATIVE_COMPUTATION_REF_EXT.get();
+    let mode = ext.async_mode().clone();
+    let inh = lean_types::init::prelude::Inhabited::mk(
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<
+            Name,
+            lean_types::init::prelude::Syntax,
+        >::empty()
+        .into_obj(),
+    );
+    let refs_obj =
+        crate::env::environment::get_state_unsafe(&inh, ext, env, &mode, Name::anonymous(), false);
+    let refs = lean_types::lean_std::data::tree_map::basic::TreeMap::<
+        Name,
+        lean_types::init::prelude::Syntax,
+    >::from_obj(refs_obj);
+    let names: Vec<Name> = crate::data::vocab::declaration::get_names(decl)
+        .iter()
+        .map(|n| {
+            let e = slean_init::core_data::init::prelude::name_erase_macro_scopes(n);
+            crate::core::private_name::private_to_user_name(e)
+        })
+        .collect();
+    fn name_is_prefix_of(prefix: &Name, full: &Name) -> bool {
+        if prefix == full {
+            return true;
+        }
+        match full.view() {
+            lean_types::init::prelude::NameView::Str { pre, .. }
+            | lean_types::init::prelude::NameView::Num { pre, .. } => {
+                name_is_prefix_of(prefix, pre)
+            }
+            _ => false,
+        }
+    }
+    let is_local = |ax: &Name| -> bool {
+        let Some(p) = native_computation_axiom_prefix_q(ax) else {
+            return false;
+        };
+        let pu = crate::core::private_name::private_to_user_name(p);
+        names.iter().any(|dn| name_is_prefix_of(&pu, dn))
+    };
+    let mut by_ref: Vec<(lean_types::init::prelude::Syntax, Vec<Name>)> = Vec::new();
+    for ax in axs {
+        let Some(r) = (if is_local(&ax) {
+            refs.get(slean_rt::containers::name::quick_cmp, &ax)
+                .cloned()
+        } else {
+            None
+        }) else {
+            continue;
+        };
+        let pos_of = |s: &lean_types::init::prelude::Syntax| {
+            let p1 = crate::fmt::basic::syntax_pos_q(s);
+            let p2 = crate::fmt::basic::syntax_tail_pos_q(s);
+            (p1, p2)
+        };
+        let key = pos_of(&r);
+        if key.0.is_some() {
+            if let Some(entry) = by_ref.iter_mut().find(|(er, _)| pos_of(er) == key) {
+                entry.1.push(ax);
+                continue;
+            }
+        }
+        by_ref.push((r, vec![ax]));
+    }
+    for (r, ax_list) in by_ref {
+        let mut joined = crate::m!("");
+        for (i, ax) in ax_list.iter().enumerate() {
+            if i > 0 {
+                joined = crate::m!(joined, ", ");
+            }
+            joined = crate::m!(
+                joined,
+                "`",
+                crate::data::vocab::message_format::of_const_name_port(ax.clone(), false),
+                "`"
+            );
+        }
+        let axs_msg = if ax_list.len() == 1 {
+            crate::m!("the axiom ", joined)
+        } else {
+            crate::m!("the axioms ", joined)
+        };
+        let msg = crate::m!(
+            "`",
+            crate::core::rt::message::of_syntax(&r),
+            "` uses native computation, which requires trusting the Lean compiler\n\n\
+            It proves the goal by evaluating code like `#eval` does, following `@[implemented_by]` and `@[extern]` implementations, and asserting the result as a new axiom, instead of constructing a proof that the kernel can check. Relying on such a proof means trusting the Lean compiler and all `@[implemented_by]` and `@[extern]` implementations involved, including those introduced by `unsafe` terms, in addition to the kernel. `#print axioms` lists ",
+            axs_msg,
+            " for this declaration and every declaration depending on it, and `lake comparator` and `lake check` fail on them.\n\n\
+            If this is acceptable, native computation can be allowed for a single declaration using `set_option trustEvalAsAxioms true in`, or for an entire project by setting `trustEvalAsAxioms` to `true` in the `leanOptions` of the Lake package configuration."
+        );
+        crate::core::rt::log::log_error_at(m, &r, msg)?;
+    }
+    Ok(Obj::boxed(0))
+}
+
 fn add_decl_core_do_add_body(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
     warn_if_uses_sorry(m, decl.clone())?;
+    check_trust_eval_as_axioms(m, decl.clone())?;
     let d = decl.clone();
     lean_obj::except::try_catch(
         m,

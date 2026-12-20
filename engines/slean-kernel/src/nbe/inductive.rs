@@ -468,6 +468,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         Ok(())
     };
     let mut ctor_out = Vec::new();
+    let mut restored_inds = Vec::with_capacity(d.types.len());
     for t in &d.types {
         let Some(info) = aux_get(t.name) else {
             return reject("failed to restore nested inductive types");
@@ -481,6 +482,24 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         });
         add_to_overlay(tc, ind.clone())?;
         out.push(ind);
+        restored_inds.push((t.name, iv.clone()));
+    }
+    // Lean v4.38 (issue #16736): type-check `res.aux2nested` BEFORE declaring constructors, so
+    // nested parameter expressions cannot reference constructors of the block being declared.
+    {
+        let saved_safety = tc.set_safety(safety);
+        let r = (|| -> R<()> {
+            tc.set_ambient(&res.params);
+            for &(_, nested) in &res.aux2nested {
+                tc.check(nested, &d.lparams)?;
+            }
+            tc.set_ambient(&[]);
+            Ok(())
+        })();
+        tc.set_safety(saved_safety);
+        r?;
+    }
+    for (t_name, iv) in restored_inds {
         for &cn in &iv.ctors {
             let Some(ci) = aux_get(cn) else {
                 return reject("failed to restore nested inductive types");
@@ -499,7 +518,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
             add_to_overlay(tc, c.clone())?;
             ctor_out.push(c);
         }
-        let rn = name_concat(tc.st(), t.name, rec_suffix);
+        let rn = name_concat(tc.st(), t_name, rec_suffix);
         process_rec(tc, &mut ctor_out, rn)?;
         new_rec_names.push(aux_rec_map.get(&rn).copied().unwrap_or(rn));
     }
@@ -507,15 +526,9 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         process_rec(tc, &mut ctor_out, ar)?;
         new_rec_names.push(aux_rec_map[&ar]);
     }
-    // Type check the nested occurrences and everything restore rewrote.
+    // Re-check everything restore rewrote.
     let saved_safety = tc.set_safety(safety);
     let r = (|| -> R<()> {
-        // In the local context of the parameters, as Lean's kernel checks them (spec 014 FR31:
-        // its exception's), then in an empty one.
-        tc.set_ambient(&res.params);
-        for &(_, nested) in &res.aux2nested {
-            tc.check(nested, &d.lparams)?;
-        }
         tc.set_ambient(&[]);
         for t in &d.types {
             for c in &t.ctors {
@@ -1778,12 +1791,48 @@ impl ElimState<'_> {
         let np = iv.num_params as usize;
         let i_as = tc.st().mk_apps(f, &args[..np]);
         let i_params = self.replace_params(tc, i_as, as_);
-        // Structural equality, as Lean's `==` on terms: the overlay's terms need not be
-        // the store's ids for the same term.
+        // Structural equality including BinderInfo (`is_equal(p.first, Iparams, true)` in
+        // inductive.cpp; lean4#16491).
+        fn expr_eqv_bi(st: &impl slean_term::Terms, a: ExprId, b: ExprId) -> bool {
+            if a == b {
+                return true;
+            }
+            match (st.expr_view(a), st.expr_view(b)) {
+                (ExprView::BVar(i), ExprView::BVar(j)) => i == j,
+                (ExprView::FVar(i), ExprView::FVar(j)) => i == j,
+                (ExprView::MVar(i), ExprView::MVar(j)) => i == j,
+                (ExprView::Sort(u), ExprView::Sort(v)) => u == v,
+                (ExprView::Const(n1, l1), ExprView::Const(n2, l2)) => n1 == n2 && l1 == l2,
+                (ExprView::App(f1, a1), ExprView::App(f2, a2)) => {
+                    expr_eqv_bi(st, f1, f2) && expr_eqv_bi(st, a1, a2)
+                }
+                (ExprView::Lam(_, d1, b1, bi1), ExprView::Lam(_, d2, b2, bi2))
+                | (ExprView::Pi(_, d1, b1, bi1), ExprView::Pi(_, d2, b2, bi2)) => {
+                    bi1 == bi2 && expr_eqv_bi(st, d1, d2) && expr_eqv_bi(st, b1, b2)
+                }
+                (ExprView::Let(_, t1, v1, b1, nd1), ExprView::Let(_, t2, v2, b2, nd2)) => {
+                    nd1 == nd2
+                        && expr_eqv_bi(st, t1, t2)
+                        && expr_eqv_bi(st, v1, v2)
+                        && expr_eqv_bi(st, b1, b2)
+                }
+                (ExprView::Proj(s1, i1, e1), ExprView::Proj(s2, i2, e2)) => {
+                    s1 == s2 && i1 == i2 && expr_eqv_bi(st, e1, e2)
+                }
+                (ExprView::MData(m1, e1), ExprView::MData(m2, e2)) => {
+                    m1 == m2 && expr_eqv_bi(st, e1, e2)
+                }
+                (ExprView::NatSmall(x), ExprView::NatSmall(y)) => x == y,
+                (ExprView::NatBig(x), ExprView::NatBig(y)) => x == y,
+                (ExprView::Str(x), ExprView::Str(y)) => x == y,
+                (ExprView::ByteArray(x), ExprView::ByteArray(y)) => x == y,
+                _ => false,
+            }
+        }
         if let Some(&(_, aux)) = self
             .nested_aux
             .iter()
-            .find(|p| crate::expr::expr_eqv(tc.st(), p.0, i_params))
+            .find(|p| expr_eqv_bi(tc.st(), p.0, i_params))
         {
             let c = tc.st().mk_const(aux, self.lvls);
             let c = tc.st().mk_apps(c, as_);

@@ -1161,9 +1161,7 @@ impl Jit {
                 return Ok(Callee::Unresolved);
             }
             // Raised when the call runs, as the interpreter does.
-            return Ok(Callee::Unknown(format!(
-                "(interpreter) unknown declaration '{f}'"
-            )));
+            return Ok(Callee::Unknown(crate::interp::unknown_decl_msg(f)));
         };
         if let Some((func, _)) = self.defined.get(&intern(f)) {
             // spec 015 FR12: quick code calls the functions of its own batch through their entry
@@ -1343,7 +1341,7 @@ impl Jit {
     /// its address.
     fn compile_one_unregistered(&mut self, n: &Name) -> Result<usize, String> {
         let Some(d) = self.decl(n) else {
-            return Err(format!("(interpreter) unknown declaration '{n}'"));
+            return Err(crate::interp::unknown_decl_msg(n));
         };
         self.declare_defined(&d, Linkage::Local)?;
         self.define(&d)?;

@@ -23,6 +23,19 @@ use std::ffi::OsString;
 use std::io::Read;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static META_RESTRICTED: AtomicBool = AtomicBool::new(false);
+
+/// Records that `meta.restrict` is enabled for the remainder of this process (Lean v4.38).
+pub fn set_meta_restricted() {
+    META_RESTRICTED.store(true, Ordering::Release);
+}
+
+/// Returns whether `meta.restrict` is enabled for this process.
+pub fn is_meta_restricted() -> bool {
+    META_RESTRICTED.load(Ordering::Acquire)
+}
 
 /// `$<xdg>/slean`, else `$HOME/<fallback>/slean`, `var` reading the environment; an empty value
 /// is no value (the XDG base directory rule). On Windows, also falls back to `%LOCALAPPDATA%`

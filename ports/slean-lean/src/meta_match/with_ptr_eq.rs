@@ -80,9 +80,9 @@ fn throw_unsupported<T>(m: &mut MetaM<'_>, cx: &Cx, ty: &Expr, reason: MessageDa
     let note = crate::data::vocab::message::message_note(m!(
         "`",
         with_ptr_eq.clone(),
-        "` is implemented by a pointer equality check, which is only correct if pointer-equal values are equal. This is not the case for values that contain types or type formers, since these are erased at runtime. Therefore, `",
+        "` is implemented by a pointer equality check, which is only correct if pointer-equal values are equal. This is not the case for values that contain types or type formers, since these are erased at runtime, or functions, since closures can capture erased values. Therefore, `",
         with_ptr_eq,
-        "` can only be used at types for which the compiler can check that their values do not contain types or type formers; in particular, it cannot be used polymorphically."
+        "` can only be used at types for which the compiler can check that their values do not contain types, type formers or functions; in particular, it cannot be used polymorphically."
     ));
     let hint = crate::data::vocab::message::message_hint_prime(m!(
         "In `unsafe` code, `",
@@ -101,9 +101,7 @@ fn throw_stuck(m: &mut MetaM<'_>, cx: &Cx, ty: &Expr) -> R<()> {
         m,
         cx,
         ty,
-        m!(
-            "cannot be checked since the type does not reduce to an inductive type, a function type or a quotient"
-        ),
+        m!("cannot be checked since the type does not reduce to an inductive type or a quotient"),
     )
 }
 
@@ -118,12 +116,16 @@ fn check(m: &mut MetaM<'_>, cx: &Cx, st: &mut St, ty: &Expr) -> R<()> {
         match ty_whnf.view() {
             ExprView::Sort { .. } => throw_unsupported(m, cx, ty, m!("are erased at runtime")),
             ExprView::ForallE { .. } => {
-                m.forall_telescope_reducing(ty_whnf.clone(), false, true, |m, _, codomain| {
-                    if matches!(codomain.view(), ExprView::Sort { .. }) {
-                        return throw_unsupported(m, cx, ty, m!("are erased at runtime"));
-                    }
-                    check(m, cx, st, &codomain)
-                })
+                let is_type_former =
+                    m.forall_telescope_reducing(ty_whnf.clone(), false, true, |_, _, codomain| {
+                        Ok(matches!(codomain.view(), ExprView::Sort { .. }))
+                    })?;
+                let reason = if is_type_former {
+                    m!("are erased at runtime")
+                } else {
+                    m!("are functions")
+                };
+                throw_unsupported(m, cx, ty, reason)
             }
             _ => {
                 let f = get_app_fn(&ty_whnf).clone();
