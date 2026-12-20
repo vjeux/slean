@@ -33,6 +33,8 @@ pub fn parse(text: &str) -> Result<(Vec<(String, String)>, Vec<Step>), String> {
         if let Some(rest) = line.trim_end().strip_prefix("-- incr-lake: ") {
             let mut words = rest.split_whitespace();
             match words.next() {
+                // [`scenario`]'s option: the edits' builds keep a proof cache.
+                Some("proof-cache") if files.is_empty() => {}
                 Some("edit") => {
                     let file = words.next().ok_or("an edit names its file")?.to_string();
                     let (mut cut, mut rebuilt, mut restored) = (Vec::new(), Vec::new(), Vec::new());
@@ -95,15 +97,36 @@ pub fn parse(text: &str) -> Result<(Vec<(String, String)>, Vec<Step>), String> {
 
 /// `lake build` in `ws` with the cache home `cache`, its `SLEAN_LOG=incr` diagnostics appended to
 /// `log`: its output, `Err` with it when the build fails.
-fn lake(lake: &Path, ws: &Path, cache: &Path, log: &Path, off: bool) -> Result<String, String> {
+fn lake(
+    lake: &Path,
+    ws: &Path,
+    cache: &Path,
+    log: &Path,
+    off: bool,
+    proofs: Option<&Path>,
+    oleans: bool,
+) -> Result<String, String> {
     let mut cmd = Command::new(lake);
     cmd.current_dir(ws).arg("build");
+    // A proof cache's scenario writes `.olean` files, not packs: a pack ships the entries its
+    // build stored (spec 017 FR48's second tier), which a clean build without the cache has not.
+    if oleans {
+        cmd.env("SLEAN_PACK", "0");
+    }
     cmd.env("XDG_CACHE_HOME", cache);
     cmd.env("SLEAN_LOG", format!("incr={}", log.display()));
-    // spec 017 FR48's proof cache serves a theorem's proof by its statement, syntax and scope, so
-    // that a rebuild can keep a proof a clean build elaborates otherwise (an import's new `@[simp]`
-    // lemma): off, both builds elaborate every proof.
-    cmd.env("SLEAN_PROOF_CACHE", "0");
+    // spec 017 FR48: a scenario's edits' builds keep the proofs they elaborate (every one, however
+    // fast) when it asks (`-- incr-lake: proof-cache`): a hit must give the proof a clean build
+    // elaborates. The clean builds elaborate every proof.
+    match proofs {
+        Some(dir) => {
+            cmd.env("SLEAN_PROOF_CACHE", dir);
+            cmd.env("SLEAN_TUNE", "proof-cache-min-ms=0");
+        }
+        None => {
+            cmd.env("SLEAN_PROOF_CACHE", "0");
+        }
+    }
     if off {
         cmd.env("SLEAN_OFF", "xfile-cutoff");
     } else {
@@ -255,8 +278,21 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
     }
     let cache = dir.join("cache");
     let log = dir.join("incr.log");
-    lake(lake_bin, &ws, &cache, &log, false)
-        .map_err(|e| format!("the first build failed:\n{e}"))?;
+    let proofs = text
+        .lines()
+        .any(|l| l.trim_end() == "-- incr-lake: proof-cache")
+        .then(|| dir.join("proofs"));
+    let oleans = proofs.is_some();
+    lake(
+        lake_bin,
+        &ws,
+        &cache,
+        &log,
+        false,
+        proofs.as_deref(),
+        oleans,
+    )
+    .map_err(|e| format!("the first build failed:\n{e}"))?;
     for (i, step) in steps.iter().enumerate() {
         let at = format!("edit {} ({})", i + 1, step.file);
         write(&step.file, &step.text)?;
@@ -264,7 +300,15 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
             write(path, text)?;
         }
         let _ = std::fs::remove_file(&log);
-        let built = lake(lake_bin, &ws, &cache, &log, false);
+        let built = lake(
+            lake_bin,
+            &ws,
+            &cache,
+            &log,
+            false,
+            proofs.as_deref(),
+            oleans,
+        );
         let logged = std::fs::read_to_string(&log).unwrap_or_default();
         let (cut, again, restored) = decisions(&ws, &logged);
         // The clean build of the same files, in the same directory, with a cache of its own.
@@ -273,7 +317,15 @@ pub fn scenario(lake_bin: &Path, dir: &Path, text: &str) -> Result<usize, String
         std::fs::rename(ws.join(".lake"), &kept).map_err(|e| e.to_string())?;
         let clean_cache = dir.join("clean-cache");
         let _ = std::fs::remove_dir_all(&clean_cache);
-        let clean = lake(lake_bin, &ws, &clean_cache, &dir.join("clean.log"), false);
+        let clean = lake(
+            lake_bin,
+            &ws,
+            &clean_cache,
+            &dir.join("clean.log"),
+            false,
+            None,
+            oleans,
+        );
         let clean_outs = outputs(&ws)?;
         let _ = std::fs::remove_dir_all(ws.join(".lake"));
         std::fs::rename(&kept, ws.join(".lake")).map_err(|e| e.to_string())?;
