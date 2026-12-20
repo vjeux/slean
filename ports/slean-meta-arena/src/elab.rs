@@ -796,6 +796,30 @@ fn expects_implicit_lambda<C: ArenaCtx>(
     ))
 }
 
+/// `Lean.Meta.whnfForall e` (`src/Lean/Meta/Basic.lean:1050`): reduces `e` to WHNF and keeps
+/// the reduct only when it is a `Pi`. Used by `elabAppArgs`'s `fTypeIsForall` (`App.lean:247`)
+/// even when all explicit arguments are consumed, so trailing `{x}` / `[inst]` parameters behind
+/// a `let`/`have` or type alias (e.g. `Equiv.algebra` in `TransferInstance.lean`) are applied.
+#[inline]
+fn whnf_forall<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+    match chk.st.expr_view(e) {
+        ExprView::Pi(..)
+        | ExprView::Sort(_)
+        | ExprView::BVar(_)
+        | ExprView::NatSmall(_)
+        | ExprView::NatBig(_)
+        | ExprView::Str(_)
+        | ExprView::Lam(..) => return Ok(e),
+        _ => {}
+    }
+    let w = chk.whnf(e)?;
+    Ok(if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
+        w
+    } else {
+        e
+    })
+}
+
 pub(crate) fn elab_term_go<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -1721,15 +1745,18 @@ fn elab_app_args_refs<C: ArenaCtx>(
     loop {
         f_type = inst(chk, f_type);
         if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-            if arg_idx < args.len() {
-                try_synthesize_inst_mvars(chk, es, inst_mark)?;
-                let ft_i = inst(chk, f_type);
-                f_type = chk.whnf(ft_i)?;
-                if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-                    return decline("elab_struct_inst: non-function constructor type");
+            f_type = whnf_forall(chk, f_type)?;
+            if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
+                if arg_idx < args.len() {
+                    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+                    let ft_i = inst(chk, f_type);
+                    f_type = chk.whnf(ft_i)?;
+                    if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
+                        return decline("elab_struct_inst: non-function constructor type");
+                    }
+                } else {
+                    break;
                 }
-            } else {
-                break;
             }
         }
         let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type) else {
@@ -1899,17 +1926,22 @@ fn elab_app_args_core<C: ArenaCtx>(
     loop {
         f_type = inst(chk, f_type);
         if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-            if arg_idx < args.len() || remaining_named > 0 {
-                // Normalize function type (synthesizing any pending instance mvars first so
-                // polymorphic heads like `HAdd.hAdd` / `CoeFun` expose their `Pi`).
-                try_synthesize_inst_mvars(chk, es, inst_mark)?;
-                let ft_i = inst(chk, f_type);
-                f_type = chk.whnf(ft_i)?;
-                if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-                    return decline("elab_app_args: non-function head with remaining arguments");
+            f_type = whnf_forall(chk, f_type)?;
+            if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
+                if arg_idx < args.len() || remaining_named > 0 {
+                    // Normalize function type (synthesizing any pending instance mvars first so
+                    // polymorphic heads like `HAdd.hAdd` / `CoeFun` expose their `Pi`).
+                    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+                    let ft_i = inst(chk, f_type);
+                    f_type = chk.whnf(ft_i)?;
+                    if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
+                        return decline(
+                            "elab_app_args: non-function head with remaining arguments",
+                        );
+                    }
+                } else {
+                    break;
                 }
-            } else {
-                break;
             }
         }
 
@@ -2149,17 +2181,20 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
     loop {
         f_type = inst(chk, f_type);
         if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-            if arg_idx < pre_args.len() {
-                try_synthesize_inst_mvars(chk, es, inst_mark)?;
-                let ft_i = inst(chk, f_type);
-                f_type = chk.whnf(ft_i)?;
-                if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-                    return decline(
-                        "elab_app_pre_elab_args: non-function head with remaining args",
-                    );
+            f_type = whnf_forall(chk, f_type)?;
+            if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
+                if arg_idx < pre_args.len() {
+                    try_synthesize_inst_mvars(chk, es, inst_mark)?;
+                    let ft_i = inst(chk, f_type);
+                    f_type = chk.whnf(ft_i)?;
+                    if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
+                        return decline(
+                            "elab_app_pre_elab_args: non-function head with remaining args",
+                        );
+                    }
+                } else {
+                    break;
                 }
-            } else {
-                break;
             }
         }
         let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type) else {
