@@ -25,3 +25,22 @@ pub fn summary_find_q(s: &Obj, e: &Expr) -> LOption<Obj> {
     let key = lean_types::lean::expr::ExprStructEq::from_obj(e.clone().into_obj());
     LOption::from_option(map.get(&key).cloned())
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::ctor;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.Formula.instInhabitedAdmission.default", module = "Lean.Meta.Tactic.Grind.Formula")] pub c_l_lean_meta_grind_formula_instinhabitedadmission_default "Lean.Meta.Grind.Formula.instInhabitedAdmission.default" = {
+        let x_1 = c_l_lean_meta_grind_formula_instinhabitedadmission_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_formula_instinhabitedadmission_default_closed_0 "Lean.Meta.Grind.Formula.instInhabitedAdmission.default._closed_0" = {
+        let x_1 = 2u8;
+        let x_2 = 0u8;
+        let x_3 = ctor(0, [], 2).u8(0, x_2).u8(1, x_1).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Formula.0.Lean.Meta.Grind.Formula.instInhabitedAdmission", module = "Lean.Meta.Tactic.Grind.Formula")] pub c_l_private_lean_meta_tactic_grind_formula_0_lean_meta_grind_formula_instinhabitedadmission "_private.Lean.Meta.Tactic.Grind.Formula.0.Lean.Meta.Grind.Formula.instInhabitedAdmission" = {
+        let x_1 = c_l_lean_meta_grind_formula_instinhabitedadmission_default();
+        x_1
+    } }
+}

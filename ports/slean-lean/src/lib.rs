@@ -2718,7 +2718,9 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::elab::pre_definition::termination_hint::{"Lean.Elab.DecreasingBy", "Lean.Elab.PartialFixpoint", "Lean.Elab.PartialFixpointType", "Lean.Elab.TerminationBy", "Lean.Elab.TerminationHints"} in "Lean.Elab.PreDefinition.TerminationHint";
     derived ::lean_types::lean::elab::pre_definition::termination_measure::{"Lean.Elab.TerminationMeasure"} in "Lean.Elab.PreDefinition.TerminationMeasure";
     derived ::lean_types::lean::elab::pre_definition::wf::eqns::{"Lean.Elab.WF.EqnInfo"} in "Lean.Elab.PreDefinition.WF.Eqns";
-    derived ::lean_types::lean::elab::pre_definition::wf::guess_lex::{"Lean.Elab.WF.GuessLex.BasicMeasure", "Lean.Elab.WF.GuessLex.GuessLexRel", "Lean.Elab.WF.GuessLex.MutualMeasure"} in "Lean.Elab.PreDefinition.WF.GuessLex";
+    derived ::lean_types::lean::elab::pre_definition::wf::guess_lex::{"Lean.Elab.WF.GuessLex.BasicMeasure", "Lean.Elab.WF.GuessLex.GuessLexRel", "Lean.Elab.WF.GuessLex.MutualMeasure", "Lean.Elab.WF.GuessLex.ParamWFRel"} in "Lean.Elab.PreDefinition.WF.GuessLex";
+    derived ::lean_types::lean::elab::raw_term::subst::{"Lean.Elab.RawTerm.LiftKey"} in "Lean.Elab.RawTerm.Subst";
+    derived ::lean_types::lean::util::collect_axioms::{"Lean.CollectAxioms.OnUnresolved", "Lean.CollectAxioms.Request"} in "Lean.Util.CollectAxioms";
     derived ::lean_types::lean::elab::quotation::{"Lean.Elab.Term.Quotation.HeadCheck", "Lean.Elab.Term.Quotation.MatchResult"} in "Lean.Elab.Quotation";
     derived ::lean_types::lean::elab::r#do::basic::{"Lean.Elab.Do.CodeLiveness", "Lean.Elab.Do.DoElemContKind", "Lean.Elab.Do.MutVar"} in "Lean.Elab.Do.Basic";
     derived ::lean_types::lean::elab::r#do::infer_control_info::{"Lean.Elab.Do.ControlInfo"} in "Lean.Elab.Do.InferControlInfo";

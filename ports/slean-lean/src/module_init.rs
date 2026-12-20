@@ -2849,6 +2849,7 @@ lean_obj::lean_module_init! {
             "Init.RCases",
             "Lean.Elab.BuiltinDo.Basic",
             "Std.WP.Triple.Basic",
+            "Std.WP.Monad.Instances",
         ];
         runtime ["Lean.Elab.BuiltinDo.Basic"];
         meta [
@@ -2856,6 +2857,7 @@ lean_obj::lean_module_init! {
             "Init.RCases",
             "Lean.Parser.Do",
             "Std.WP.Triple.Basic",
+            "Std.WP.Monad.Instances",
             "Std.Do.Triple.SpecLemmas",
         ];
         steps [
@@ -5352,6 +5354,7 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.FrameClosure",
             "Std.WP.Triple.Basic",
+            "Std.WP.Monad.Instances",
             "Lean.Elab.Util",
             "Lean.Elab.Command",
             "Lean.Elab.Do.Basic",
@@ -6525,7 +6528,11 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Elab.Tactic.VCGen.Entails" {
-        imports ["Lean.Elab.Tactic.VCGen.Context", "Lean.Elab.Tactic.VCGen.RuleCache"];
+        imports [
+            "Lean.Elab.Tactic.VCGen.Context",
+            "Lean.Elab.Tactic.VCGen.RuleCache",
+            "Std.WP.Monad.Instances",
+        ];
     }
     "Lean.Elab.Tactic.VCGen.ExcessArgsFrame" {
         imports ["Lean.Meta.Basic", "Lean.Meta.AppBuilder", "Std.Internal.Order.Heyting"];

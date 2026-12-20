@@ -939,5 +939,3 @@ l_Std_Net_instInhabitedSocketAddressV6  # computed by the executable's or plugin
 l_Std_Net_instInhabitedSocketAddressV6_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
 l_Std_Net_instInhabitedSocketAddress_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
 l_Std_Tactic_BVDecide_BVExpr_instHashableKey  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Expr, a no-op module (perf-jit)
-l_Std_WP_Id_instWPMonad  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.WP.Monad.Instances, a no-op module (perf-jit)
-l_Std_WP_Option_instWPMonad  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.WP.Monad.Instances, a no-op module (perf-jit)

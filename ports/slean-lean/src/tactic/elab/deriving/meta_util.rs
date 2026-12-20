@@ -3,8 +3,19 @@
 
 use crate::core::rt::names::hygienic_private_name;
 use crate::core::rt::trace::register_trace_classes;
-use lean_obj::Obj;
+use crate::data::vocab::level;
+use crate::data::vocab::message_format::{
+    of_const_name_port, of_expr_port, string_to_message_data_port,
+};
+use crate::meta::imports::MetaResult;
+use lean_obj::{LArray, LString, Nat, Obj, Value as _};
+use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::level::{Level, LevelApi as _, LevelView};
+use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::monad::MetaM;
+use lean_types::{List, ListApi as _, OptionApi as _, Prod, ProdApi as _};
 
 crate::builtin_options! {
     namespace "Lean.Meta.Deriving";
@@ -54,6 +65,263 @@ pub fn init_fn_deriving_meta_traces() -> Result<Obj, IoError> {
         ),
     )
 }
+/// `private inductive LevelConstraint` (src/Lean/Elab/Deriving/Meta/Util.lean).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum LevelConstraint {
+    Zero,
+    One,
+    Succ,
+}
+
+impl LevelConstraint {
+    /// The constraint of constructor index `v`, as compiled code passes it.
+    pub fn from_repr(v: u8) -> Self {
+        match v {
+            0 => Self::Zero,
+            1 => Self::One,
+            _ => Self::Succ,
+        }
+    }
+}
+
+/// `NameMap LevelConstraint`: the constraints `matchLevelCore` put on level parameters so far.
+type LevelAssignment = Vec<(Name, LevelConstraint)>;
+
+fn find_constraint(cur: &LevelAssignment, nm: &Name) -> Option<LevelConstraint> {
+    cur.iter().find(|(n, _)| n == nm).map(|&(_, k)| k)
+}
+
+/// `matchLevelCore` at `matchLevel`'s `EStateM`: runs `cont` on every assignment of level
+/// parameters under which `lvl` has the shape `k`, in Lean's order; `Err(())` is `cont`'s
+/// `throw ()` once `matchLevel`'s limit is reached, which ends the search.
+fn match_level_core(
+    k: LevelConstraint,
+    lvl: &Level,
+    cur: &LevelAssignment,
+    cont: &mut dyn FnMut(&LevelAssignment) -> Result<(), ()>,
+) -> Result<(), ()> {
+    match (lvl.view(), k) {
+        (LevelView::Zero, LevelConstraint::Zero) => cont(cur),
+        (LevelView::Zero, _)
+        | (LevelView::Succ { .. }, LevelConstraint::Zero)
+        | (LevelView::Mvar { .. }, _) => Ok(()),
+        (LevelView::Succ { a0: u }, LevelConstraint::One) => {
+            match_level_core(LevelConstraint::Zero, u, cur, cont)
+        }
+        (LevelView::Succ { .. }, _) => cont(cur),
+        (LevelView::Max { a0: u, a1: v }, LevelConstraint::Zero) => {
+            match_level_core(LevelConstraint::Zero, u, cur, &mut |cur| {
+                match_level_core(LevelConstraint::Zero, v, cur, cont)
+            })
+        }
+        (LevelView::Max { a0: u, a1: v }, k) => {
+            match_level_core(k, u, cur, &mut |cur| {
+                match_level_core(k, v, cur, cont)?;
+                match_level_core(LevelConstraint::Zero, v, cur, cont)
+            })?;
+            match_level_core(LevelConstraint::Zero, u, cur, &mut |cur| {
+                match_level_core(k, v, cur, cont)
+            })
+        }
+        (LevelView::Imax { a1: v, .. }, LevelConstraint::Zero) => {
+            match_level_core(LevelConstraint::Zero, v, cur, cont)
+        }
+        (LevelView::Imax { a0: u, a1: v }, k) => match_level_core(k, v, cur, &mut |cur| {
+            match_level_core(k, u, cur, cont)?;
+            match_level_core(LevelConstraint::Zero, u, cur, cont)
+        }),
+        (LevelView::Param { a0: nm }, k) => match find_constraint(cur, nm) {
+            Some(k2) if k2 == k => cont(cur),
+            Some(_) => Ok(()),
+            None => {
+                let mut next = cur.clone();
+                next.push((nm.clone(), k));
+                cont(&next)
+            }
+        },
+    }
+}
+
+/// `matchLevel k lvl levelParams limit`: each assignment of `levelParams` under which `lvl` has
+/// the shape `k` (the parameters' levels, and the parameters left free), at most `limit` of them
+/// (`0`: no limit).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.Meta.Util.0.Lean.Meta.Deriving.matchLevel",
+    boxed,
+    repr(x0 = u8)
+)]
+pub fn match_level(
+    k: LevelConstraint,
+    lvl: Level,
+    level_params: List<Name>,
+    limit: Nat,
+) -> LArray<Prod<List<Level>, List<Name>>> {
+    let mut out: Vec<Prod<List<Level>, List<Name>>> = Vec::new();
+    let mut cont = |map: &LevelAssignment| {
+        let lparams = level_params
+            .iter()
+            .map(|nm| match find_constraint(map, nm) {
+                None => Level::param(nm.clone()),
+                Some(LevelConstraint::Zero) => Level::zero(),
+                Some(LevelConstraint::One) => Level::succ(Level::zero()),
+                Some(_) => Level::succ(Level::param(nm.clone())),
+            });
+        let free = level_params
+            .iter()
+            .filter(|nm| matches!(find_constraint(map, nm), None | Some(LevelConstraint::Succ)))
+            .cloned();
+        out.push(Prod::new(
+            List::from_vec(lparams.collect()),
+            List::from_vec(free.collect()),
+        ));
+        if limit.to_small() == Some(out.len()) {
+            Err(())
+        } else {
+            Ok(())
+        }
+    };
+    // `.ok _ s | .error _ s => s`: the assignments found until the limit stopped the search.
+    let _ = match_level_core(k, &lvl, &Vec::new(), &mut cont);
+    LArray::from_vec(out)
+}
+
+/// `LevelShape.sortU.createLParams _ levelParams _`: the parameters themselves.
+#[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.sortU._lam_0", boxed)]
+pub fn sort_u_create_lparams(
+    _lvl: &Level,
+    level_params: List<Name>,
+    _limit: &Nat,
+) -> LArray<Prod<List<Level>, List<Name>>> {
+    let lparams = List::from_vec(
+        level_params
+            .iter()
+            .map(|nm| Level::param(nm.clone()))
+            .collect(),
+    );
+    LArray::from_vec(vec![Prod::new(lparams, level_params)])
+}
+
+/// `LevelShape.sortU.matchesShape _ := true`.
+#[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.sortU._lam_1", boxed)]
+pub fn sort_u_matches_shape(_l: &Level) -> bool {
+    true
+}
+
+/// `LevelShape.sortU.ensureShape l _ := return ⟨l, rfl⟩`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Deriving.LevelShape.sortU._lam_2",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+pub fn sort_u_ensure_shape(_m: &mut MetaM<'_>, l: Level, _ind_name: &Name) -> MetaResult<Level> {
+    Ok(l)
+}
+
+/// `LevelShape.typeU.matchesShape l := l matches .succ _`.
+#[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.typeU._lam_0", boxed)]
+pub fn type_u_matches_shape(l: &Level) -> bool {
+    matches!(l.view(), LevelView::Succ { .. })
+}
+
+/// `throwError "Inductive `{.ofConstName indName}`{suffix}"`, `LevelShape.ensureShape`'s errors.
+fn throw_shape_error<T>(m: &mut MetaM<'_>, ind_name: Name, suffix: &str) -> MetaResult<T> {
+    let msg = MessageData::compose(
+        MessageData::compose(
+            string_to_message_data_port(LString::new("Inductive `")),
+            of_const_name_port(ind_name, false),
+        ),
+        string_to_message_data_port(LString::new(suffix)),
+    );
+    crate::meta::synth_instance::throw_error(m, msg)
+}
+
+/// `LevelShape.typeU.ensureShape l indName`: `l`'s predecessor's successor.
+#[lean_obj::lean_export(
+    "Lean.Meta.Deriving.LevelShape.typeU._lam_1",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+pub fn type_u_ensure_shape(m: &mut MetaM<'_>, l: &Level, ind_name: Name) -> MetaResult<Level> {
+    match level::dec(l).get().cloned() {
+        Some(l) => Ok(Level::succ(l)),
+        None => throw_shape_error(
+            m,
+            ind_name,
+            "` is a predicate, expected a data-carrying inductive",
+        ),
+    }
+}
+
+/// `LevelShape.type.matchesShape l := l matches .succ .zero`.
+#[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.type._lam_0", boxed)]
+pub fn type_matches_shape(l: &Level) -> bool {
+    matches!(l.view(), LevelView::Succ { a0 } if matches!(a0.view(), LevelView::Zero))
+}
+
+/// `LevelShape.type.ensureShape l indName`: `Type`, for a level equivalent to it.
+#[lean_obj::lean_export(
+    "Lean.Meta.Deriving.LevelShape.type._lam_1",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+pub fn type_ensure_shape(m: &mut MetaM<'_>, l: &Level, ind_name: Name) -> MetaResult<Level> {
+    if level::is_always_zero(l) {
+        return throw_shape_error(
+            m,
+            ind_name,
+            "` is a predicate, expected a data-carrying inductive",
+        );
+    }
+    let one = Level::succ(Level::zero());
+    if !level::is_equiv(l, &one) {
+        return throw_shape_error(
+            m,
+            ind_name,
+            "` lives in a universe that's too high, expected `Type`",
+        );
+    }
+    Ok(one)
+}
+
+/// `LevelShape.prop.matchesShape l := l matches .zero`.
+#[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.prop._lam_0", boxed)]
+pub fn prop_matches_shape(l: &Level) -> bool {
+    matches!(l.view(), LevelView::Zero)
+}
+
+/// `LevelShape.prop.ensureShape l indName`: `Prop`, for a level that is always zero.
+#[lean_obj::lean_export(
+    "Lean.Meta.Deriving.LevelShape.prop._lam_1",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+pub fn prop_ensure_shape(m: &mut MetaM<'_>, l: &Level, ind_name: Name) -> MetaResult<Level> {
+    if !level::is_always_zero(l) {
+        return throw_shape_error(
+            m,
+            ind_name,
+            "` is a data-carrying inductive, expected a predicate",
+        );
+    }
+    Ok(Level::zero())
+}
+
+/// `instance : ToMessageData InstanceProjEquation`'s compiler-made `_lam_0`:
+/// `m!"{eqn.lhs}\n===>\n{eqn.unfolded}"`.
+#[lean_obj::lean_export("Lean.Meta.Deriving.instToMessageDataInstanceProjEquation._lam_0")]
+pub fn inst_to_message_data_instance_proj_equation_lam_0(eqn: Obj) -> MessageData {
+    let c = eqn.ctor().expect("InstanceProjEquation");
+    let lhs = Expr::cast_ref(c.field(3)).clone();
+    let unfolded = Expr::cast_ref(c.field(4)).clone();
+    MessageData::compose(
+        MessageData::compose(
+            of_expr_port(lhs),
+            string_to_message_data_port(LString::new("\n===>\n")),
+        ),
+        of_expr_port(unfolded),
+    )
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
@@ -64,6 +332,17 @@ pub mod lean_consts {
         fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_lean_meta_deriving_insttomessagedatainstanceprojequation_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_instToMessageDataInstanceProjEquation___lam__0" / 1;
+        pap fn p_match_level_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Deriving_Meta_Util_0__Lean_Meta_Deriving_matchLevel___boxed" / 4;
+        pap fn p_levelshape_sortu_lam_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_LevelShape_sortU___lam__0___boxed" / 3;
+        pap fn p_levelshape_sortu_lam_1() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_LevelShape_sortU___lam__1___boxed" / 1;
+        pap fn p_levelshape_sortu_lam_2() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_LevelShape_sortU___lam__2___boxed" / 7;
+        pap fn p_levelshape_typeu_lam_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_LevelShape_typeU___lam__0___boxed" / 1;
+        pap fn p_levelshape_typeu_lam_1() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_LevelShape_typeU___lam__1___boxed" / 7;
+        pap fn p_levelshape_type_lam_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_LevelShape_type___lam__0___boxed" / 1;
+        pap fn p_levelshape_type_lam_1() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_LevelShape_type___lam__1___boxed" / 7;
+        pap fn p_levelshape_prop_lam_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_LevelShape_prop___lam__0___boxed" / 1;
+        pap fn p_levelshape_prop_lam_1() -> lean_obj::closure::Closure = "l_Lean_Meta_Deriving_LevelShape_prop___lam__1___boxed" / 7;
     }
     lean_obj::global! {
         pub static G_L_LEAN_INSTINHABITEDLOCALCONTEXT_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedLocalContext_default";
@@ -622,5 +901,45 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Deriving.Meta.Util.0.Lean.Meta.Deriving.instInhabitedLawDerivingEntry", module = "Lean.Elab.Deriving.Meta.Util")] pub c_l_private_lean_elab_deriving_meta_util_0_lean_meta_deriving_instinhabitedlawderivingentry "_private.Lean.Elab.Deriving.Meta.Util.0.Lean.Meta.Deriving.instInhabitedLawDerivingEntry" = {
         let x_1 = c_l_lean_meta_deriving_instinhabitedlawderivingentry_default();
         x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Deriving.instInhabitedCanonicalInstanceFailure", module = "Lean.Elab.Deriving.Meta.Util")] pub c_l_lean_meta_deriving_instinhabitedcanonicalinstancefailure "Lean.Meta.Deriving.instInhabitedCanonicalInstanceFailure" = {
+        let x_1 = c_l_lean_meta_deriving_instinhabitedcanonicalinstancefailure_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Deriving.instInhabitedCanonicalInstanceFailure.default", module = "Lean.Elab.Deriving.Meta.Util")] pub c_l_lean_meta_deriving_instinhabitedcanonicalinstancefailure_default "Lean.Meta.Deriving.instInhabitedCanonicalInstanceFailure.default" = {
+        let x_1 = c_l_lean_meta_deriving_instinhabitedcanonicalinstancefailure_default_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_deriving_instinhabitedcanonicalinstancefailure_default_closed_0 "Lean.Meta.Deriving.instInhabitedCanonicalInstanceFailure.default._closed_0" = {
+        let x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_deriving_instinhabitedcanonicalinstancefailure_default_closed_1 "Lean.Meta.Deriving.instInhabitedCanonicalInstanceFailure.default._closed_1" = {
+        let x_1 = c_l_lean_meta_deriving_instinhabitedcanonicalinstancefailure_default_closed_0();
+        let x_2 = ctor(0, [x_1.clone(), x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Deriving.instToMessageDataInstanceProjEquation", module = "Lean.Elab.Deriving.Meta.Util")] pub c_l_lean_meta_deriving_insttomessagedatainstanceprojequation "Lean.Meta.Deriving.instToMessageDataInstanceProjEquation" = {
+        let x_1 = c_l_lean_meta_deriving_insttomessagedatainstanceprojequation_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_deriving_insttomessagedatainstanceprojequation_closed_0 "Lean.Meta.Deriving.instToMessageDataInstanceProjEquation._closed_0" = {
+        let x_1 = obj(p_l_lean_meta_deriving_insttomessagedatainstanceprojequation_lam_0_0());
+        x_1
+    } }
+    // `LevelShape.mk createLParams matchesShape ensureShape`
+    // (src/Lean/Elab/Deriving/Meta/Util.lean); `matchLevel`'s first argument is the
+    // `LevelConstraint` (`zero`, `one`, `succ`).
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.sortU", module = "Lean.Elab.Deriving.Meta.Util")] pub c_l_lean_meta_deriving_levelshape_sortu "Lean.Meta.Deriving.LevelShape.sortU" = {
+        ctor(0, [obj(p_levelshape_sortu_lam_0()), obj(p_levelshape_sortu_lam_1()), obj(p_levelshape_sortu_lam_2())], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.typeU", module = "Lean.Elab.Deriving.Meta.Util")] pub c_l_lean_meta_deriving_levelshape_typeu "Lean.Meta.Deriving.LevelShape.typeU" = {
+        ctor(0, [obj(p_match_level_boxed_1(boxed(2))), obj(p_levelshape_typeu_lam_0()), obj(p_levelshape_typeu_lam_1())], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.type", module = "Lean.Elab.Deriving.Meta.Util")] pub c_l_lean_meta_deriving_levelshape_type "Lean.Meta.Deriving.LevelShape.type" = {
+        ctor(0, [obj(p_match_level_boxed_1(boxed(1))), obj(p_levelshape_type_lam_0()), obj(p_levelshape_type_lam_1())], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Deriving.LevelShape.prop", module = "Lean.Elab.Deriving.Meta.Util")] pub c_l_lean_meta_deriving_levelshape_prop "Lean.Meta.Deriving.LevelShape.prop" = {
+        ctor(0, [obj(p_match_level_boxed_1(boxed(0))), obj(p_levelshape_prop_lam_0()), obj(p_levelshape_prop_lam_1())], 0).finish()
     } }
 }

@@ -250,3 +250,26 @@ file_source_instances! {
     /// `Lean.Lsp.instFileSourceCompletionItem`: `CompletionItem.getFileSource!`.
     #[lean_obj::lean_export("Lean.Lsp.instFileSourceCompletionItem", module = "Lean.Server.FileSource")] inst_file_source_completion_item: CompletionItem = |item| completion_item_get_file_source_bang(item.clone());
 }
+/// `instance : FileSource DidCloseTextDocumentParams := ⟨fun p => fileSource p.textDocument⟩`'s
+/// compiler-made `_lam_0`: both structures have one field, so the parameters are their URI.
+#[lean_obj::lean_export("Lean.Lsp.instFileSourceDidCloseTextDocumentParams._lam_0", boxed)]
+pub fn inst_file_source_did_close_text_document_params_lam_0(p: &Obj) -> Obj {
+    p.clone()
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_lsp_instfilesourcedidclosetextdocumentparams_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFileSourceDidCloseTextDocumentParams___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lean_lsp_instfilesourcedidclosetextdocumentparams_closed_0 "Lean.Lsp.instFileSourceDidCloseTextDocumentParams._closed_0" = {
+        let x_1 = obj(p_l_lean_lsp_instfilesourcedidclosetextdocumentparams_lam_0_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instFileSourceDocumentFormattingParams", module = "Lean.Server.FileSource")] pub c_l_lean_lsp_instfilesourcedocumentformattingparams "Lean.Lsp.instFileSourceDocumentFormattingParams" = {
+        let x_1 = c_l_lean_lsp_instfilesourcedidclosetextdocumentparams_closed_0();
+        x_1
+    } }
+}

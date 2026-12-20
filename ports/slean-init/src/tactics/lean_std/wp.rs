@@ -2,5 +2,6 @@
 
 #![forbid(unsafe_code)]
 pub mod e_stack;
+pub mod monad;
 pub mod tactic;
 pub mod triple;
