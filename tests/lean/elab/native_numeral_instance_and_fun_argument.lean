@@ -23,3 +23,13 @@ def t4 {m : Type → Type} [∀ γ, Inhabited (m γ)] (β : Nat → Type) :
     DF Nat (fun a => β (a+1)) m := recF fun _ => k
 set_option pp.explicit true in
 #print t4
+
+-- The same after an explicit argument at which the expected type is propagated (Lake's
+-- `recFetchMemoize`, `inline <| recFetchAcyclic keyOf fun a => …`): the next argument's domain
+-- still holds `?β`, assigned since.
+def recK {α : Type} {β : α → Type} {m : Type → Type} (_key : α → Nat) (_f : DRF α β m) :
+    DF α β m := fun _ => sorry
+def t5 {m : Type → Type} [∀ γ, Inhabited (m γ)] (β : Nat → Type) (key : Nat → Nat) :
+    DF Nat (fun a => β (key a)) m := inline <| recK key (fun _ => k)
+set_option pp.explicit true in
+#print t5

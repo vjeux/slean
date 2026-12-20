@@ -1455,6 +1455,15 @@ fn elab_term_inner<C: ArenaCtx>(
     }
 }
 
+/// Whether `t` is a `fun`, possibly parenthesized.
+fn is_fun_arg(t: &ElabTerm) -> bool {
+    match t {
+        ElabTerm::Fun { .. } => true,
+        ElabTerm::Paren { inner, .. } => is_fun_arg(inner),
+        _ => false,
+    }
+}
+
 /// `isUnknown` of `Lean.Elab.Term.Op.analyze` (`extra.rs`): whether the type `t` (instantiated) is
 /// headed by a metavariable, which `analyze` leaves out of the max type (no `hasCoe`).
 fn is_unknown_type<C: ArenaCtx>(chk: &Checker<'_, C>, mut t: ExprId) -> bool {
@@ -2245,6 +2254,11 @@ fn elab_app_args_core<C: ArenaCtx>(
     let mut result_out_param: Option<ExprId> = None;
 
     loop {
+        // The domain as it stands, metavariables in place (a `fun` argument's expected type).
+        let raw_dom = match chk.st.expr_view(f_type) {
+            ExprView::Pi(_, d, _, _) => Some(d),
+            _ => None,
+        };
         f_type = inst(chk, f_type);
         if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
             f_type = whnf_forall(chk, f_type)?;
@@ -2445,10 +2459,10 @@ fn elab_app_args_core<C: ArenaCtx>(
                 // stands. A `fun` unfolds it with its metavariables in place, so a function
                 // assigned to one is beta-reduced by `instantiateMVars` once applied
                 // (Lake's `recFetchMemoize`: `β (keyOf a)`, not `(fun a => β (keyOf a)) a`).
-                let arg_et = if matches!(args[arg_idx], ElabTerm::Fun { .. }) {
-                    dom_unwrapped
-                } else {
-                    dom_inst
+                let arg_et = match (is_fun_arg(&args[arg_idx]), raw_dom) {
+                    (true, Some(d)) => unwrap_opt_or_auto_param(chk, &es.names, d).0,
+                    (true, None) => dom_unwrapped,
+                    (false, _) => dom_inst,
                 };
                 let arg_expr = elab_term_go(chk, es, &args[arg_idx], Some(arg_et))?;
                 let arg_ty = infer::infer_type(chk, arg_expr)?;
