@@ -1018,6 +1018,21 @@ pub fn note_bound_session_env(env: &Arc<dyn Env>) {
     }
 }
 
+/// The code of `f` when `f` is `g._boxed`, found through `g` in `env` ([`Interp::boxed_via_base`]).
+fn boxed_via_base(env: &dyn Env, f: FnId) -> Option<Arc<Code>> {
+    let name = name_of(f);
+    if name.last_str() != Some("_boxed") {
+        return None;
+    }
+    env.code_boxed(intern(&name.prefix()))
+}
+
+/// spec 044 FR27: whether an interpreter on `env` finds `f`'s code, as its first call of `f` looks
+/// it up: under `f`'s own name, or, for `g._boxed`, through `g` ([`Interp::boxed_via_base`]).
+pub fn holds(env: &dyn Env, f: FnId) -> bool {
+    env.code(f).is_some() || boxed_via_base(env, f).is_some()
+}
+
 /// spec 044 FR27: the environments sessions recorded ([`session_envs`], [`last_session_env`]),
 /// for compiled code's call back for a declaration the environment it would use lacks.
 pub fn recorded_session_envs() -> Vec<Arc<SharedEnv>> {
@@ -1225,7 +1240,7 @@ pub fn with_interpreter<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    enter(env, false, decl, f)
+    enter(env, false, true, decl, f)
 }
 
 /// spec 044 FR27: runs `f` with an interpreter of its own for `env`, kept for no later call and
@@ -1255,15 +1270,17 @@ pub fn with_active_interpreter<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    enter(env, true, decl, f)
+    enter(env, true, true, decl, f)
 }
 
 /// [`with_interpreter`], or with `any_active` [`with_active_interpreter`]. `decl` is the function
 /// run, for the profiler's "interpretation of `decl` took ..." (C++'s `with_interpreter(env, opts,
-/// fn, ...)`).
+/// fn, ...)`). With `record`, a top-level run's environment is recorded as the bound session's
+/// (spec 044 FR27); a stub closure's is not ([`stub_entry`]).
 fn enter<R>(
     env: Arc<dyn Env>,
     any_active: bool,
+    record: bool,
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
@@ -1288,7 +1305,7 @@ fn enter<R>(
             .with(|c| c.borrow_mut().take())
             .filter(|i| i.env.identity() == id && i.session == session)
             .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
-        if session != 0 {
+        if record && session != 0 {
             note_session_env(session, &cached.env);
         }
         let r = {
@@ -1599,11 +1616,7 @@ impl Interp {
     /// first read): compiled code naming it (`rt::pap` of a closure over `g._boxed`) failed so on
     /// a session's thread that had not read that module's declarations yet.
     fn boxed_via_base(&self, f: FnId) -> Option<Arc<Code>> {
-        let name = name_of(f);
-        if name.last_str() != Some("_boxed") {
-            return None;
-        }
-        self.env.code_boxed(intern(&name.prefix()))
+        boxed_via_base(&*self.env, f)
     }
 
     /// The slot of `f`, resolving its code and native symbol on first use (`lookup_symbol`).
@@ -2682,10 +2695,14 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
         if !cur.is_null() && (*cur).env.identity() == (a as usize, b as usize) {
             return run(&*cur);
         }
-        // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`.
+        // C++'s `with_interpreter(env, opts, decl_fun_id(decl), ...)`. spec 044 FR27: the
+        // environment the closure was made in, not recorded as the session's: a closure in a
+        // shared state (a macro table of an import base) holds the environment of another
+        // session, or of an import's first modules, which lacks the declarations of the session's
+        // own imports, and compiled code calling back then raised `unknown declaration`.
         let env = env_from_closure(a, b);
         let decl = env.stub_code(d).id;
-        with_interpreter(env, Some(decl), run)
+        enter(env, false, false, Some(decl), run)
     }
 }
 
@@ -3016,5 +3033,23 @@ mod boxed_lookup_tests {
         assert!(i.slot(other).is_err(), "M.g has no boxed version");
         let plain = intern(&Name::from_dotted("M.f"));
         assert!(i.slot(plain).is_err(), "no declaration under its own name");
+    }
+
+    /// spec 044 FR27: an environment holds `M.f._boxed` for compiled code's call back (`rt::pap` of
+    /// a closure over it) when its interpreter finds it, through `M.f`, though the environment
+    /// finds nothing under the boxed name itself: such an environment was passed over, and Lake
+    /// building a package's modules in-process aborted on `unknown declaration
+    /// 'Mathlib.Linter.declTypeLinter._lam_0._boxed'`.
+    #[test]
+    fn an_environment_holds_a_boxed_version_its_interpreter_finds() {
+        let boxed = intern(&Name::from_dotted("M.f").str("_boxed"));
+        assert!(
+            BoxedViaBase.code(boxed).is_none(),
+            "none under its own name"
+        );
+        assert!(holds(&BoxedViaBase, boxed));
+        let other = intern(&Name::from_dotted("M.g").str("_boxed"));
+        assert!(!holds(&BoxedViaBase, other), "M.g has no boxed version");
+        assert!(!holds(&BoxedViaBase, intern(&Name::from_dotted("M.f"))));
     }
 }

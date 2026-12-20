@@ -621,7 +621,7 @@ mod rt {
         let holder = compiling
             .into_iter()
             .chain(interp::recorded_session_envs())
-            .find(|e| e.code(f).is_some());
+            .find(|e| interp::holds(&**e, f));
         match holder {
             // (an interpreter of its own: the environment is not the bound session's to record)
             Some(e) => {
