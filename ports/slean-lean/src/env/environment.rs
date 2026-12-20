@@ -1390,6 +1390,21 @@ fn env_async_find_read<R>(
     )
 }
 
+/// Whether the private and the public kernel environments share their imported constants (no
+/// `import all` gave the private one more): an imported constant then reads the same either way.
+pub(crate) fn imports_shared_by_views(env: &LeanEnvironment) -> bool {
+    let base = env.base();
+    base.private()
+        .constants()
+        .imported_obj()
+        .ptr_eq(base.public().constants().imported_obj())
+}
+
+/// Whether `n` is an imported constant (`map₁`), through the lookup memos.
+pub(crate) fn is_imported_constant(env: &LeanEnvironment, n: &Name) -> bool {
+    map1_find_memo(env, n).is_some()
+}
+
 /// `env.constants.map₁.get? n` (the imported constants' hash map, which every lookup tries
 /// first) through the per-thread [`IdMemo`]s: keyed by the environment object (a hit skips the
 /// accessor chain `env.base.private.constants.map₁`), then by the map, the same object for a whole

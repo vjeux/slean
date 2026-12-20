@@ -894,8 +894,19 @@ pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> 
     unsafe {
         let cp = c as RawLean;
         let c = lean_obj::ffi::borrow::<LObj>(&cp);
+        let __t = std::time::Instant::now();
+        let __trace = std::env::var_os("EVALCONST_TRACE").is_some();
+        let __name = if __trace { decode_name(c).to_string() } else { String::new() };
         let r = catch(|| Ok(name_id(c)))
             .and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_boxed(i, f, &mut []))));
+        if __trace {
+            let kind = match interp::scratch_is_native(name_id(c)) {
+                Some(true) => "native",
+                Some(false) => "ir",
+                None => "unresolved",
+            };
+            eprintln!("EVALCONST\t{}\t{}\t{kind}", __name, __t.elapsed().as_micros());
+        }
         match r {
             Ok(v) => {
                 let o = abi::lean_alloc_ctor(1, 1, 0);

@@ -771,6 +771,12 @@ fn native_cache() -> &'static FnSlots<std::sync::atomic::AtomicU64> {
 }
 
 /// The lookup of `f` [`native_cache`] holds, if any.
+/// Scratch: whether `f` resolved to native code (`Some(true)`), to IR (`Some(false)`), or is not
+/// resolved yet.
+pub fn scratch_is_native(f: FnId) -> Option<bool> {
+    cached_native(f).map(|n| n.is_some())
+}
+
 fn cached_native(f: FnId) -> Option<Option<Native>> {
     let v = native_cache()
         .get(f)?

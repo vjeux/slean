@@ -721,16 +721,108 @@ fn throw_meta_error(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageDa
 
 /// `toLCNFType type`: the LCNF type of a Lean type. In a `module`, the type must also be the one
 /// inferred with only exported declarations visible.
+/// Whether every constant of `e` is imported (scratch).
+fn all_consts_imported(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    e: &Expr,
+    seen: &mut slean_leanobj::fx::FxHashSet<usize>,
+) -> bool {
+    use lean_obj::Value as _;
+    if !seen.insert(e.as_obj().addr()) {
+        return true;
+    }
+    match e.view() {
+        ExprView::Const { decl_name, .. } => {
+            crate::env::environment::is_imported_constant(env, decl_name)
+        }
+        ExprView::App { r#fn, arg } => {
+            all_consts_imported(env, r#fn, seen) && all_consts_imported(env, arg, seen)
+        }
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => all_consts_imported(env, binder_type, seen) && all_consts_imported(env, body, seen),
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => {
+            all_consts_imported(env, r#type, seen)
+                && all_consts_imported(env, value, seen)
+                && all_consts_imported(env, body, seen)
+        }
+        ExprView::Mdata { expr, .. } => all_consts_imported(env, expr, seen),
+        ExprView::Proj {
+            r#struct,
+            type_name,
+            ..
+        } => {
+            crate::env::environment::is_imported_constant(env, type_name)
+                && all_consts_imported(env, r#struct, seen)
+        }
+        _ => true,
+    }
+}
+
 pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
     use crate::core::rt::core_m::CoreOps;
+    use lean_types::expr_data::ExprDataApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let shadow = std::env::var_os("LCNF_EXPORT_SHADOW").is_some();
+    let ngen = |m: &MetaM<'_>| -> u64 {
+        use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+        m.inner().with_state(|s| {
+            NameGenerator::from_obj(s.as_obj().ctor().expect("Core.State").field(2).clone())
+                .idx()
+                .to_u64()
+                .unwrap_or(u64::MAX)
+        })
+    };
+    let (n0, h0) = (ngen(m), slean_leanobj::abi::heartbeats());
     let res = to_lcnf_type_go(m, ty.clone())?;
+    let (n1, h1) = (ngen(m), slean_leanobj::abi::heartbeats());
     let env = m.inner().env();
     if !crate::env::environment::header(&env).is_module() {
         return Ok(res);
     }
+    let (cond_a, cond_b) = if shadow {
+        let a = env.is_exporting();
+        let b = !ty.has_fvar()
+            && !ty.has_expr_mvar()
+            && crate::env::environment::imports_shared_by_views(&env)
+            && all_consts_imported(&env, &ty, &mut Default::default());
+        (a, b)
+    } else {
+        (false, false)
+    };
+    if std::env::var_os("LCNF_NO_RUN2").is_some() {
+        return Ok(res);
+    }
     // `observing`: the error is a value, the state kept.
-    match crate::meta::imports::with_exporting(m, true, |m| to_lcnf_type_go(m, ty.clone())) {
+    let r2 = crate::meta::imports::with_exporting(m, true, |m| to_lcnf_type_go(m, ty.clone()));
+    let (n2, h2) = (ngen(m), slean_leanobj::abi::heartbeats());
+    if shadow {
+        let verdict = match &r2 {
+            Ok(res2) if beq(&res, res2) => "same",
+            Ok(_) => "DIFF",
+            Err(e) if caught(e) => "caught",
+            Err(_) => "uncaught",
+        };
+        eprintln!(
+            "LXSHADOW\t{}\t{}\t{verdict}\t{}\t{}\t{}\t{}",
+            cond_a as u8,
+            cond_b as u8,
+            n1.wrapping_sub(n0),
+            n2.wrapping_sub(n1),
+            h1.wrapping_sub(h0),
+            h2.wrapping_sub(h1)
+        );
+    }
+    match r2 {
         Ok(res2) if !beq(&res, &res2) => Err(module_mismatch_error(m, &ty, &res, &res2)),
         Err(e) if !caught(&e) => Err(e),
         _ => Ok(res),
