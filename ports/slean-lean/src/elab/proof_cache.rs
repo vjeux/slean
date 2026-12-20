@@ -1983,7 +1983,13 @@ fn probe_or_miss(
     {
         use crate::core::rt::CoreOps as _;
         let opts = m.inner_mut().inner_mut().options().clone();
+        // Code that reads info trees as it runs (`#eval`, `#info_trees`, `try?`, a docstring's
+        // highlighting: a [`FullInfoGuard`](crate::elab::info_tree::batch::FullInfoGuard)) would
+        // see a hit's body without its tactic info trees: subverso's highlighting, an `#eval` that
+        // runs a frontend over a theorem a command before it had elaborated, found no proof
+        // states. Every body such code reaches is elaborated.
         if NO_HITS.with(std::cell::Cell::get) > 0
+            || crate::elab::info_tree::batch::in_full_info()
             || !crate::data::data::options::get_bool(&opts, PROOF_CACHE_HITS.get(), true)
         {
             return None;
