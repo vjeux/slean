@@ -1998,7 +1998,11 @@ pub fn heap_stats() -> HeapStats {
                         PAGE_SIZE
                     };
                     if (&raw const (*pg).assigned).read_volatile() {
-                        let used = (&raw const (*pg).used).read_volatile() as usize;
+                        // the blocks other threads freed onto its remote list are free, though
+                        // `used` counts them until its owner takes the list
+                        let remote = tf_count((*pg).thread_free.load(Ordering::Relaxed)) as usize;
+                        let used = ((&raw const (*pg).used).read_volatile() as usize)
+                            .saturating_sub(remote);
                         let bsize = (&raw const (*pg).block_size).read_volatile() as usize;
                         let start = (&raw const (*pg).start).read_volatile() as usize;
                         let bump = (&raw const (*pg).bump).read_volatile() as usize;
