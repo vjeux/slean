@@ -153,7 +153,8 @@ pub(crate) struct SimpSeed {
     /// The binder names of the telescope metavariables the messages may print.
     trace_names: Vec<(ExprId, NameId)>,
     congr_none: Vec<ExprId>,
-    max_rec_depth: u64,
+    /// The caller's `currRecDepth` and the context's `maxRecDepth` ([`SimpHost::simp_rec_depth`]).
+    rec_depth: (u64, u64),
     /// `tactic.skipAssignedInstances`
     skip_assigned_instances: bool,
     /// `backward.defeqAttrib.useBackward`
@@ -951,6 +952,7 @@ impl SimpHost for MetaCtx<'_> {
 
     fn simp_thrown_caught(_chk: &mut slean_meta_arena::Checker<'_, Self>) {
         foreign::forget_thrown();
+        THROWN_RECORD.with(|r| r.borrow_mut().take());
     }
 
     fn simp_throw(
@@ -1250,8 +1252,8 @@ impl SimpHost for MetaCtx<'_> {
         foreign::reduce_matcher(chk, e)
     }
 
-    fn simp_max_rec_depth(chk: &mut slean_meta_arena::Checker<'_, Self>) -> u64 {
-        seed(chk).max_rec_depth
+    fn simp_rec_depth(chk: &mut slean_meta_arena::Checker<'_, Self>) -> (u64, u64) {
+        seed(chk).rec_depth
     }
 
     fn is_implementation_detail_fvar(
@@ -1680,6 +1682,24 @@ enum TraceNode {
 
 /// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordUnfold`,
 /// `recordInstance`), each in the order the call recorded it.
+/// What a run that threw had recorded, as Lean's state holds it when Meta's run throws there (a
+/// `StateRefT` keeps what was written before the exception): the theorems it used, its
+/// diagnostics, its traces and its step count. `checkLoops` reads the used theorems after the
+/// exception it catches, `Simp.main`'s `reportDiag` the diagnostics.
+struct Thrown {
+    used: Vec<Origin>,
+    diag: Option<Box<Diag>>,
+    traces: Option<Box<Traces>>,
+    num_steps: u64,
+}
+
+thread_local! {
+    /// The record of the run whose exception [`foreign::take_thrown`] holds ([`Thrown`]), for
+    /// [`promote_at`] to write before it throws.
+    static THROWN_RECORD: std::cell::RefCell<Option<Box<Thrown>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 struct Diag {
     /// `recordSimpTheorem`'s: a failed discharger's included.
     used: Vec<Origin>,
@@ -1786,10 +1806,24 @@ fn promote_at(
         let ran = run(sm, e, before, Mode::Promote, &entry);
         // An interrupt Lean's code met inside the run passes on now, and so does the exception a
         // closure threw: Meta's run throws it there too.
+        let record = THROWN_RECORD.with(|r| r.borrow_mut().take());
         if let Some(interrupt) = foreign::take_interrupt() {
             return Err(interrupt);
         }
         if let Some(ex) = foreign::take_thrown() {
+            if let Some(t) = record {
+                let Thrown {
+                    used,
+                    diag,
+                    traces,
+                    num_steps,
+                } = *t;
+                if let Some(t) = traces {
+                    use crate::simp::runtime::SimpOps as _;
+                    replay_traces(sm.meta_m(), *t)?;
+                }
+                apply_records(sm, used, diag, num_steps)?;
+            }
             return Err(ex);
         }
         match ran {
@@ -1894,6 +1928,34 @@ fn apply_answer(
             crate::env::safe_exponentiation::check_exponent(m.inner_mut(), n, true)?;
         }
     }
+    apply_records(sm, used, diag, num_steps)?;
+    sm.modify_simp_state(|st| {
+        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+        use slean_rt::containers::smap::SMapExt as _;
+        let mut c =
+            <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache())
+                .clone();
+        for (k, r) in cache {
+            c = c.insert(k, r);
+        }
+        let mut d = st.dsimp_cache().clone();
+        for (k, v) in &dsimp {
+            d = crate::simp::dsimp::dsimp_cache_insert(d, k, v);
+        }
+        st.with_cache(c.into_obj()).with_dsimp_cache(d)
+    });
+    Ok(answer)
+}
+
+/// A run's records written into the call's `Simp.State` and Meta's counters: the theorems it
+/// used, its diagnostics, its step count.
+fn apply_records(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    used: Vec<Origin>,
+    diag: Option<Box<Diag>>,
+    num_steps: u64,
+) -> crate::meta::imports::MetaResult<()> {
+    use crate::simp::runtime::SimpOps as _;
     if let Some(d) = diag {
         for o in &d.used {
             crate::simp::types::record_used_counter(sm, o);
@@ -1922,22 +1984,9 @@ fn apply_answer(
     }
     sm.modify_simp_state(|st| {
         use lean_types::lean::meta::tactic::simp::types::StateApi as _;
-        use slean_rt::containers::smap::SMapExt as _;
-        let mut c =
-            <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache())
-                .clone();
-        for (k, r) in cache {
-            c = c.insert(k, r);
-        }
-        let mut d = st.dsimp_cache().clone();
-        for (k, v) in &dsimp {
-            d = crate::simp::dsimp::dsimp_cache_insert(d, k, v);
-        }
-        st.with_cache(c.into_obj())
-            .with_dsimp_cache(d)
-            .with_num_steps(lean_obj::Nat::from_u64(num_steps))
+        st.with_num_steps(lean_obj::Nat::from_u64(num_steps))
     });
-    Ok(answer)
+    Ok(())
 }
 
 /// The native run of `simp e` from `before`, for `mode`: in a promotion, its answer if the engine
@@ -2009,13 +2058,13 @@ fn run(
         let opt = crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROCS.get();
         crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
     };
-    let max_rec_depth = crate::data::data::options::get_nat(
-        &m.inner().options(),
-        &Name::str(Name::anonymous(), lean_obj::LString::new("maxRecDepth")),
-        512,
-    )
-    .to_u64()
-    .unwrap_or(512);
+    let rec_depth = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let ctx = m.inner().ctx();
+        let curr = ctx.curr_rec_depth().to_u64().unwrap_or(u64::MAX);
+        let max = ctx.to_cold().max_rec_depth().to_u64().unwrap_or(0);
+        (curr, max)
+    };
     let skip_assigned_instances = {
         use lean_types::lean::data::options::OptionApi as _;
         let opt = crate::lean_globals::lean::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get();
@@ -2090,7 +2139,7 @@ fn run(
         trace: traces_on(&traces).then(Vec::new),
         trace_names: Vec::new(),
         congr_none: Vec::new(),
-        max_rec_depth,
+        rec_depth,
         skip_assigned_instances,
         use_backward_defeq,
         use_def_eq_attr,
@@ -2383,6 +2432,15 @@ fn run(
                 let (res, (r, rid, pid)) = match (res, meta) {
                     // A closure's exception, which the caller throws ([`foreign::take_thrown`]).
                     (Err(err), _) if slean_meta_arena::thrown(&err).is_some() => {
+                        if let Ok((used, diag, traces)) = records(chk, &mut s) {
+                            let t = Thrown {
+                                used,
+                                diag,
+                                traces,
+                                num_steps: s.num_steps,
+                            };
+                            THROWN_RECORD.with(|r| *r.borrow_mut() = Some(Box::new(t)));
+                        }
                         return Out::Declined(format!("thrown: {}", err.msg));
                     }
                     (Err(err), _) => return Out::Declined(err.msg.clone()),
@@ -2748,6 +2806,42 @@ fn promoted(
         let ve = enc(chk, v, "promotion: a dsimp cache result")?;
         dsimp.push((ke, ve));
     }
+    let (used, diag, traces) = records(chk, s)?;
+    Ok(Box::new(Promoted {
+        answer,
+        write_back,
+        cache,
+        dsimp,
+        used,
+        diag,
+        traces,
+        num_steps: s.num_steps,
+        reads: {
+            use slean_meta_arena::ArenaCtx as _;
+            chk.ctx.recorded_reads()
+        },
+        zeta_delta: {
+            let ks = std::mem::take(&mut *chk.ctx.tracked_zeta_delta.borrow_mut());
+            ks.into_iter()
+                .filter_map(|k| {
+                    chk.ctx
+                        .dec
+                        .fvar_objs
+                        .get(k as usize)
+                        .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+                })
+                .collect()
+        },
+        exponents: std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut()),
+    }))
+}
+
+/// The run's records as Lean's: the theorems it used, its diagnostics and its traces.
+#[allow(clippy::type_complexity)]
+fn records(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    s: &mut slean_meta_arena::simp::Simp,
+) -> Result<(Vec<Origin>, Option<Box<Diag>>, Option<Box<Traces>>), &'static str> {
     let refs = seed(chk).used.clone();
     let used = origins_of(chk, s, &refs)?;
     let diag = match seed(chk).diag.take() {
@@ -2787,33 +2881,7 @@ fn promoted(
         None => None,
         Some(evs) => Some(Box::new(traced_messages(chk, s, &evs)?)),
     };
-    Ok(Box::new(Promoted {
-        answer,
-        write_back,
-        cache,
-        dsimp,
-        used,
-        diag,
-        traces,
-        num_steps: s.num_steps,
-        reads: {
-            use slean_meta_arena::ArenaCtx as _;
-            chk.ctx.recorded_reads()
-        },
-        zeta_delta: {
-            let ks = std::mem::take(&mut *chk.ctx.tracked_zeta_delta.borrow_mut());
-            ks.into_iter()
-                .filter_map(|k| {
-                    chk.ctx
-                        .dec
-                        .fvar_objs
-                        .get(k as usize)
-                        .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
-                })
-                .collect()
-        },
-        exponents: std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut()),
-    }))
+    Ok((used, diag, traces))
 }
 
 /// The origins `refs` name: a local hypothesis's theorem (`simp +contextual`) is `.fvar x` with

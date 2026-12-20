@@ -594,8 +594,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         ctx: CallCtx,
     ) -> R<Option<Option<ExprId>>>;
 
-    /// The `maxRecDepth` option.
-    fn simp_max_rec_depth(chk: &mut Checker<'_, Self>) -> u64;
+    /// The caller's recursion depth and the context's limit (`currRecDepth`, `maxRecDepth`).
+    fn simp_rec_depth(chk: &mut Checker<'_, Self>) -> (u64, u64);
 
     /// `LocalDecl.isImplementationDetail` of the free variable `x`.
     fn is_implementation_detail_fvar(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
@@ -783,16 +783,19 @@ fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
     C::static_name(chk, dotted)
 }
 
-/// `withIncRecDepth`: the call's depth, declining past `maxRecDepth` (Meta's error).
+/// `withIncRecDepth`: the call's depth, from the caller's (`currRecDepth`), throwing Lean's
+/// exception at the context's `maxRecDepth` (`0`: no limit).
 fn with_inc_rec_depth<C: SimpHost, T>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     f: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
 ) -> R<T> {
     if s.max_depth == u64::MAX {
-        s.max_depth = C::simp_max_rec_depth(chk);
+        let (curr, max) = C::simp_rec_depth(chk);
+        s.depth = curr;
+        s.max_depth = if max == 0 { u64::MAX - 1 } else { max };
     }
-    if s.depth + 1 >= s.max_depth {
+    if s.depth == s.max_depth {
         return Err(C::simp_throw(chk, SimpThrow::MaxRecDepth));
     }
     s.depth += 1;
