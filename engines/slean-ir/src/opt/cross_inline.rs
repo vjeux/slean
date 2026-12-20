@@ -326,6 +326,71 @@ fn replace_ret_with_jmp(b: FnBody, cont_jp: JoinPointId) -> FnBody {
     FnBody { instrs, term }
 }
 
+/// If `cd` is a 0-arity `Decl::Fdecl` whose body computes a pure unboxed or small-boxed tagged
+/// scalar (never allocating a heap object, never calling any extern/function, never holding a
+/// persistent heap address), emits the 1–2 inline scalar instructions writing `dest` into `out`
+/// and returns `true`. This eliminates 3 GOT loads + `_slean_once` flag checks + register spills
+/// for Lean's `._boxed__const_*` and scalar `._closed_*` globals inside hot loops (such as `qsort`).
+fn inline_pure_scalar_const(
+    dest: VarId,
+    dest_ty: &IrType,
+    cd: &Decl,
+    next_var: &mut u32,
+    out: &mut Vec<Instr>,
+) -> bool {
+    let Decl::Fdecl { params, body, .. } = cd else {
+        return false;
+    };
+    if !params.is_empty() {
+        return false;
+    }
+    let Terminal::Ret(Arg::Var(rv)) = body.term else {
+        return false;
+    };
+    match body.instrs.as_slice() {
+        [Instr::Vdecl(v, _, Expr::Lit(LitVal::Num(Nat::Small(n)), o))] if *v == rv => {
+            out.push(Instr::Vdecl(
+                dest,
+                dest_ty.clone(),
+                Expr::Lit(LitVal::Num(Nat::Small(*n)), *o),
+            ));
+            true
+        }
+        [Instr::Vdecl(v, _, Expr::Ctor(ci, cargs))]
+            if *v == rv && !ci.is_ref() && cargs.is_empty() =>
+        {
+            out.push(Instr::Vdecl(
+                dest,
+                dest_ty.clone(),
+                Expr::Ctor(ci.clone(), Vec::new()),
+            ));
+            true
+        }
+        [
+            Instr::Vdecl(v1, t1, Expr::Lit(LitVal::Num(Nat::Small(n)), o)),
+            Instr::Vdecl(v2, _, Expr::Box(bt, p)),
+        ] if *p == *v1
+            && *v2 == rv
+            && matches!(bt, IrType::UInt8 | IrType::UInt16 | IrType::UInt32) =>
+        {
+            *next_var += 1;
+            let tmp = *next_var;
+            out.push(Instr::Vdecl(
+                tmp,
+                t1.clone(),
+                Expr::Lit(LitVal::Num(Nat::Small(*n)), *o),
+            ));
+            out.push(Instr::Vdecl(
+                dest,
+                dest_ty.clone(),
+                Expr::Box(bt.clone(), tmp),
+            ));
+            true
+        }
+        _ => false,
+    }
+}
+
 fn inline_in_body(
     caller: &Name,
     b: FnBody,
@@ -341,6 +406,13 @@ fn inline_in_body(
     while let Some(i) = it.next() {
         match i {
             Instr::Vdecl(dest, dest_ty, Expr::Fap(f, args)) => {
+                if args.is_empty()
+                    && let Some(cd) = lookup(&f)
+                    && inline_pure_scalar_const(dest, &dest_ty, &cd, next_var, &mut out)
+                {
+                    changed = true;
+                    continue;
+                }
                 if let Some(cd) = lookup(&f)
                     && let Some(cost) = is_small_inlinable_callee(caller, &cd, &args, *budget)
                     && let Decl::Fdecl { params, body, .. } = &*cd
@@ -1780,6 +1852,12 @@ impl<'a> LoopLowerCx<'a> {
                 let mut new_alts = Vec::with_capacity(alts.len());
                 for a in alts {
                     let mut child_st = st.clone();
+                    if let Alt::Ctor(c, _) = a
+                        && !c.is_ref()
+                        && c.cidx <= 255
+                    {
+                        child_st.const_u8.insert(rx, c.cidx as u8);
+                    }
                     let ab = self.lower_body(a.body(), &mut child_st);
                     new_alts.push(match a {
                         Alt::Ctor(c, _) => Alt::Ctor(c.clone(), ab),

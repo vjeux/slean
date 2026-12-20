@@ -224,7 +224,8 @@ pub fn is_single_threaded_exe(
     if !info.decls.contains(&main_name) {
         return false;
     }
-    // Conservative: programs importing the Lean compiler (`Lean.*`) run elaboration tasks/threads.
+    // Conservative: programs importing `Lean.*` call `lean_initialize()`, which initializes
+    // `libLean` globals outside `infos`.
     if info.uses_lean {
         return false;
     }
@@ -316,54 +317,310 @@ pub fn is_single_threaded_exe(
 // 2. Interprocedural Static Uniqueness (`UniqFact`) & `_uniq` Specialization
 // -----------------------------------------------------------------------------
 
-/// Static uniqueness fact for an IR variable or return value.
+/// Number of distinct constructor tags tracked with per-tag recursive field bitmasks in `UniqFact`.
+pub const MAX_UNIQ_TAGS: usize = 8;
+
+/// Static uniqueness fact for an IR variable or return value, supporting both unconditional
+/// uniqueness (`shallow == true`) and constructor-tag-aware uniqueness (`tag_mask` +
+/// `fields_of_tag`, so persistent `._closed_*` leaf constants like `Expr.Var 1` never poison
+/// uniqueness of freshly allocated internal nodes like `Expr.Add`/`Expr.Mul`!).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct UniqFact {
-    /// Value is either a tagged scalar OR a heap object with `m_rc == 1` (exclusively owned).
+    /// Value is either a tagged scalar OR a heap object with `m_rc == 1` (exclusively owned) for
+    /// EVERY constructor tag.
     pub shallow: bool,
-    /// Bit `k` (`k < 64`) is set iff whenever the value is a heap constructor, its object field `k`
-    /// recursively satisfies `UniqFact { shallow: true, fields: self.fields }`.
-    pub fields: u64,
+    /// Bit `c` (`c < 64`) is set iff whenever this value (or any recursive descendant reached via
+    /// `fields_of_tag`) is a heap object with constructor tag `c`, its `m_rc == 1`.
+    pub tag_mask: u64,
+    /// For constructor tag `c < MAX_UNIQ_TAGS`, bit `k` (`k < 64`) is set iff whenever this value
+    /// is a heap constructor with tag `c` and `m_rc == 1`, its object field `k` recursively
+    /// satisfies `UniqFact { shallow: self.tag_mask == u64::MAX, tag_mask: self.tag_mask,
+    /// fields_of_tag: self.fields_of_tag }`.
+    pub fields_of_tag: [u64; MAX_UNIQ_TAGS],
 }
 
 impl UniqFact {
     pub const NONE: Self = Self {
         shallow: false,
-        fields: 0,
+        tag_mask: 0,
+        fields_of_tag: [0; MAX_UNIQ_TAGS],
     };
     /// A tagged scalar (e.g. `leaf`, `nil`, small `Nat`, `Bool`) has no heap header and no object
     /// fields, so it acts as the identity element for `meet` on unique paths.
     pub const SCALAR: Self = Self {
         shallow: true,
-        fields: u64::MAX,
+        tag_mask: u64::MAX,
+        fields_of_tag: [u64::MAX; MAX_UNIQ_TAGS],
     };
     pub const SHALLOW: Self = Self {
         shallow: true,
-        fields: 0,
+        tag_mask: 0,
+        fields_of_tag: [0; MAX_UNIQ_TAGS],
     };
 
-    pub fn meet(self, other: Self) -> Self {
-        if !self.shallow || !other.shallow {
-            Self::NONE
-        } else {
-            Self {
-                shallow: true,
-                fields: self.fields & other.fields,
+    /// Fact for a value whose runtime constructor tag is guaranteed NOT to be any bit in
+    /// `excluded_tags` (for instance, a variable scrutinized by `Alt::Default` after explicit
+    /// `Alt::Ctor` arms, or a persistent `._closed_*` constant with a known `cidx`):
+    /// vacuously satisfies uniqueness for every tag in `excluded_tags` and claims nothing for
+    /// any other tag!
+    pub fn excluded_tags(excluded_tags: u64) -> Self {
+        Self::NONE.with_excluded_tags(excluded_tags)
+    }
+
+    /// Strengthens `self` with the knowledge that at runtime `lean_obj_tag(o)` cannot be any bit
+    /// in `excluded_tags` (e.g. inside `Alt::Default` after explicit `Alt::Ctor` arms).
+    ///
+    /// Soundness (R2-2): `tag_mask` governs BOTH `o` itself AND every descendant reached through
+    /// `fields_of_tag`. Adding any tag bit not already in `self.tag_mask` is only sound for `o`
+    /// itself — `o`'s children may still have that tag and be persistent (`m_rc == 0`) — so if
+    /// `excluded_tags` sets any new bit in `tag_mask`, every non-excluded `fields_of_tag[c]` is
+    /// cleared to `0` so no child can inherit the stronger `tag_mask`!
+    pub fn with_excluded_tags(mut self, excluded_tags: u64) -> Self {
+        if excluded_tags == 0 {
+            return self;
+        }
+        if (excluded_tags & !self.tag_mask) != 0 {
+            for c in 0..MAX_UNIQ_TAGS {
+                if (excluded_tags & (1u64 << c)) == 0 {
+                    self.fields_of_tag[c] = 0;
+                }
             }
+        }
+        self.tag_mask |= excluded_tags;
+        for c in 0..MAX_UNIQ_TAGS {
+            if (excluded_tags & (1u64 << c)) != 0 {
+                self.fields_of_tag[c] = u64::MAX;
+            }
+        }
+        self
+    }
+
+    /// Fact for a persistent `._closed_*` constant whose constructor tag is known to be `cidx`:
+    /// it is NOT unique at `cidx` (`shallow = false`, bit `cidx` cleared), and vacuously satisfies
+    /// uniqueness for all other constructor tags `c != cidx`!
+    pub fn persistent_ctor(cidx: u32) -> Self {
+        if cidx >= 64 {
+            return Self::NONE;
+        }
+        Self::excluded_tags(!(1u64 << cidx))
+    }
+
+    #[inline]
+    pub fn own_tag_mask(self) -> u64 {
+        if self.shallow {
+            u64::MAX
+        } else {
+            self.tag_mask
         }
     }
 
+    pub fn meet(self, other: Self) -> Self {
+        let shallow = self.shallow && other.shallow;
+        let mut fields_of_tag = [0u64; MAX_UNIQ_TAGS];
+        let mut any_fields = false;
+        for c in 0..MAX_UNIQ_TAGS {
+            fields_of_tag[c] = self.fields_of_tag[c] & other.fields_of_tag[c];
+            any_fields |= fields_of_tag[c] != 0;
+        }
+        let tag_mask = if any_fields {
+            self.tag_mask & other.tag_mask
+        } else {
+            self.own_tag_mask() & other.own_tag_mask()
+        };
+        if !shallow && tag_mask == 0 {
+            return Self::NONE;
+        }
+        Self {
+            shallow,
+            tag_mask,
+            fields_of_tag,
+        }
+    }
+
+    /// True iff this value is unconditionally `m_rc == 1` (or a tagged scalar) for ALL tags.
+    #[inline]
     pub fn is_unique(self) -> bool {
         self.shallow
     }
 
-    pub fn field_fact(self, k: u32) -> Self {
-        if self.shallow && k < 64 && (self.fields & (1u64 << k)) != 0 {
-            self
+    /// True iff this fact carries either unconditional uniqueness OR tag-conditional uniqueness.
+    #[inline]
+    pub fn is_useful(self) -> bool {
+        self.shallow || self.tag_mask != 0
+    }
+
+    /// True iff a caller passing a value with fact `self` soundly satisfies callee requirement `req`.
+    pub fn satisfies(self, req: Self) -> bool {
+        if req.shallow && !self.shallow {
+            return false;
+        }
+        let need_child_tm = req.fields_of_tag.iter().any(|&m| m != 0);
+        let ok_tm = if need_child_tm {
+            (self.tag_mask & req.tag_mask) == req.tag_mask
+        } else {
+            (self.own_tag_mask() & req.tag_mask) == req.tag_mask
+        };
+        if !ok_tm {
+            return false;
+        }
+        for c in 0..MAX_UNIQ_TAGS {
+            if (self.fields_of_tag[c] & req.fields_of_tag[c]) != req.fields_of_tag[c] {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Narrows `self` inside a `Case` arm known to have heap constructor tag `cidx`: upgrades
+    /// `shallow = true` iff `self` guarantees `m_rc == 1` for tag `cidx`!
+    pub fn narrow_tag(self, cidx: u32) -> Self {
+        if self.shallow || (cidx < 64 && (self.tag_mask & (1u64 << cidx)) != 0) {
+            Self {
+                shallow: true,
+                tag_mask: self.tag_mask,
+                fields_of_tag: self.fields_of_tag,
+            }
         } else {
             Self::NONE
         }
     }
+
+    /// Fact for `Expr::Proj(k, p)` given `p`'s fact `self` and optional statically known tag of `p`.
+    pub fn field_fact(self, ctor_tag: Option<u32>, k: u32) -> Self {
+        if !self.shallow || k >= 64 {
+            return Self::NONE;
+        }
+        let bit = 1u64 << k;
+        let ok = match ctor_tag {
+            Some(c) if (c as usize) < MAX_UNIQ_TAGS => (self.fields_of_tag[c as usize] & bit) != 0,
+            Some(_) => false,
+            None => self.fields_of_tag.iter().all(|&m| (m & bit) != 0),
+        };
+        if ok && self.tag_mask != 0 {
+            Self {
+                shallow: self.tag_mask == u64::MAX,
+                tag_mask: self.tag_mask,
+                fields_of_tag: self.fields_of_tag,
+            }
+        } else {
+            Self::NONE
+        }
+    }
+
+    /// Computes the `UniqFact` of a freshly allocated heap `Ctor(cidx, args)` (`m_rc == 1`).
+    pub fn from_ctor(cidx: u32, arg_facts: &[Self]) -> Self {
+        let mut my_mask = 0u64;
+        let mut tag_mask = u64::MAX;
+        let mut fields_of_tag = [u64::MAX; MAX_UNIQ_TAGS];
+        for (k, &af) in arg_facts.iter().enumerate() {
+            if k >= 64 {
+                continue;
+            }
+            if af == Self::SCALAR {
+                my_mask |= 1u64 << k;
+            } else if af.tag_mask != 0 {
+                my_mask |= 1u64 << k;
+                tag_mask &= af.tag_mask;
+                for c in 0..MAX_UNIQ_TAGS {
+                    fields_of_tag[c] &= af.fields_of_tag[c];
+                }
+            }
+        }
+        if (cidx as usize) < MAX_UNIQ_TAGS {
+            fields_of_tag[cidx as usize] &= my_mask;
+        } else {
+            fields_of_tag = [0; MAX_UNIQ_TAGS];
+        }
+        Self {
+            shallow: true,
+            tag_mask,
+            fields_of_tag,
+        }
+    }
+
+    /// Updates `self` after `Instr::Set(x, k, a)` writes a value with fact `af` into field `k`.
+    pub fn after_set(&mut self, ctor_tag: Option<u32>, k: u32, af: Self) {
+        if k >= 64 {
+            return;
+        }
+        // Soundness (R2-1): `fields_of_tag[c]` is a recursive invariant over BOTH `self` and all
+        // tag-`c` descendants of `self`. Never `|=` a `0` bit back to `1`, because another slot of
+        // `self` may still hold a tag-`c` descendant whose own slot `k` is shared! (FBIP
+        // `ExpandResetReuse` restores slot `k` via per-cell `dead_slots`, without mutating
+        // `fields_of_tag`.)
+        if af == Self::SCALAR {
+            // Scalar field preserves existing recursive invariant.
+        } else if af.tag_mask != 0 {
+            self.tag_mask &= af.tag_mask;
+            for c in 0..MAX_UNIQ_TAGS {
+                self.fields_of_tag[c] &= af.fields_of_tag[c];
+            }
+        } else {
+            match ctor_tag {
+                Some(c) if (c as usize) < MAX_UNIQ_TAGS => {
+                    self.fields_of_tag[c as usize] &= !(1u64 << k);
+                }
+                _ => {
+                    for m in &mut self.fields_of_tag {
+                        *m &= !(1u64 << k);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Updates field-uniqueness masks soundly when `Instr::SetTag(x, new_tag)` changes a cell's
+    /// constructor tag in-place (FBIP reuse, e.g. `Tree.node` <-> `Zipper.nodeR`): both `x`'s own
+    /// slots (previously governed by `old_tag`) AND any descendants of `x` that already have tag
+    /// `new_tag` must satisfy the new mask, so `fields_of_tag[new_tag]` is intersected with
+    /// `old_mask` (conservatively `0` if `old_tag` is unknown).
+    pub fn after_set_tag(&mut self, old_tag: Option<u32>, new_tag: u32) {
+        let old_mask = old_tag
+            .filter(|&c| (c as usize) < MAX_UNIQ_TAGS)
+            .map(|c| self.fields_of_tag[c as usize])
+            .unwrap_or(0);
+        if (new_tag as usize) < MAX_UNIQ_TAGS {
+            self.fields_of_tag[new_tag as usize] &= old_mask;
+        } else {
+            self.fields_of_tag = [0; MAX_UNIQ_TAGS];
+        }
+    }
+}
+
+/// Inspects a 0-arity `Decl::Fdecl` (such as a persistent `._closed_*` constant) to determine its
+/// static tag-aware `UniqFact`:
+/// - pure scalar literal / nullary ctor / small-boxed `UInt8|16|32` -> `UniqFact::SCALAR`,
+/// - persistent heap `Ctor(ci, _)` with `ci.cidx < 64` -> `UniqFact::persistent_ctor(ci.cidx)`,
+/// - anything else -> `UniqFact::NONE`.
+fn closed_const_fact(f: &Name, callee: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> UniqFact {
+    let Some(d) = callee(f) else {
+        return UniqFact::NONE;
+    };
+    let Decl::Fdecl { params, body, .. } = &*d else {
+        return UniqFact::NONE;
+    };
+    if !params.is_empty() {
+        return UniqFact::NONE;
+    }
+    let Terminal::Ret(Arg::Var(rv)) = body.term else {
+        return UniqFact::NONE;
+    };
+    for i in body.instrs.iter().rev() {
+        if let Instr::Vdecl(x, _, e) = i
+            && *x == rv
+        {
+            return match e {
+                Expr::Lit(LitVal::Num(Nat::Small(_)), _) => UniqFact::SCALAR,
+                Expr::Box(IrType::UInt8 | IrType::UInt16 | IrType::UInt32, _) => UniqFact::SCALAR,
+                Expr::Ctor(ci, _) if !ci.is_ref() => UniqFact::SCALAR,
+                Expr::Ctor(ci, _) if ci.is_ref() && ci.cidx < 64 => {
+                    UniqFact::persistent_ctor(ci.cidx)
+                }
+                _ => UniqFact::NONE,
+            };
+        }
+    }
+    UniqFact::NONE
 }
 
 /// Output of module-level uniqueness specialization.
@@ -513,6 +770,10 @@ struct UniqEnv<'a> {
     /// Variables that are known non-scalar heap objects (created by `Ctor(is_ref)`, `Reuse`,
     /// `Box(U64/USize/Float/F32)`, or scrutinized as a ref `Ctor` in `Case`).
     non_scalar: HashSet<VarId>,
+    /// Known constructor tag `cidx` for heap `Ctor`/`Reuse` variables or scrutinized `Case` arms.
+    known_tags: HashMap<VarId, u32>,
+    /// Bitmask of constructor tags a variable is guaranteed NOT to hold (inside `Alt::Default`).
+    not_tags: HashMap<VarId, u64>,
     /// Variables known to hold constant `u8` (`0` or `1`), e.g. folded `isShared` results.
     const_u8: HashMap<VarId, u8>,
     /// `v -> (parent, field_idx)` for `v := Proj(k, parent)`.
@@ -523,6 +784,12 @@ struct UniqEnv<'a> {
     moved: HashSet<VarId>,
     /// Variables with a pending `inc f` (from `proj[k] p`) waiting for `dec p` to cancel it.
     pending_parent_inc: HashMap<VarId, (VarId, u32)>,
+    /// Per-cell bitmask of field slots `k` whose ownership was released by `v_unused = proj[k] p;
+    /// dec v_unused` during `ExpandResetReuse` and not yet overwritten by `Set(p, k, _)`. Kept
+    /// separate from the recursive `fields_of_tag` invariant so `SetTag(p, _); Set(p, k, _)`
+    /// cleanly restores slot `k` without poisoning descendants, while any consumption of `p` with
+    /// a still-dead slot soundly masks out those bits.
+    dead_slots: HashMap<VarId, u64>,
     /// Join-point definitions in lexical scope (`jp -> (params, body)`).
     jps: HashMap<JoinPointId, (Vec<Param>, FnBody)>,
     /// Known return-value facts for module functions (including `_uniq` candidates).
@@ -536,22 +803,70 @@ struct UniqEnv<'a> {
 impl<'a> UniqEnv<'a> {
     fn get_fact(&self, v: VarId) -> UniqFact {
         // While `v` has a pending `inc` whose parent has not been `dec`'d yet, `v`'s runtime
-        // `m_rc >= 2` — it MUST NOT be treated as unique!
+        // `m_rc >= 2` — it MUST NOT be treated as unique at its own tag!
         if self.moved.contains(&v) || self.pending_parent_inc.contains_key(&v) {
-            return UniqFact::NONE;
+            return self
+                .not_tags
+                .get(&v)
+                .map(|&m| UniqFact::excluded_tags(m))
+                .unwrap_or(UniqFact::NONE);
         }
-        self.facts.get(&v).copied().unwrap_or(UniqFact::NONE)
+        self.facts.get(&v).copied().unwrap_or_else(|| {
+            self.not_tags
+                .get(&v)
+                .map(|&m| UniqFact::excluded_tags(m))
+                .unwrap_or(UniqFact::NONE)
+        })
+    }
+
+    /// Consumes `v` for a local join-point jump (`Jmp`), returning `(fact, dead_slots)` so a
+    /// reset-reuse cell (`v_unused = proj[k] p; dec v_unused; jmp resetjp p 0`) carries its
+    /// `dead_slots` into the join point where `Set(slot, k, _)` overwrites it — instead of
+    /// prematurely poisoning `fields_of_tag` before the `Set` runs!
+    fn consume_for_jmp(&mut self, v: VarId) -> (UniqFact, u64) {
+        if self.pending_parent_inc.contains_key(&v) {
+            self.invalidate(v);
+            let f = self
+                .not_tags
+                .get(&v)
+                .map(|&m| UniqFact::excluded_tags(m))
+                .unwrap_or(UniqFact::NONE);
+            return (f, 0);
+        }
+        let dm = self.dead_slots.get(&v).copied().unwrap_or(0);
+        let f = self.get_fact(v);
+        if f.is_useful() && (self.non_scalar.contains(&v) || f != UniqFact::SCALAR) {
+            self.moved.insert(v);
+        }
+        (f, dm)
     }
 
     fn consume(&mut self, v: VarId) -> UniqFact {
         if self.pending_parent_inc.contains_key(&v) {
             self.invalidate(v);
-            return UniqFact::NONE;
+            return self
+                .not_tags
+                .get(&v)
+                .map(|&m| UniqFact::excluded_tags(m))
+                .unwrap_or(UniqFact::NONE);
         }
-        let f = self.get_fact(v);
-        if f.is_unique() {
+        let mut f = self.get_fact(v);
+        if let Some(&dm) = self.dead_slots.get(&v)
+            && dm != 0
+        {
+            if let Some(&c) = self.known_tags.get(&v) {
+                if (c as usize) < MAX_UNIQ_TAGS {
+                    f.fields_of_tag[c as usize] &= !dm;
+                }
+            } else {
+                for m in &mut f.fields_of_tag {
+                    *m &= !dm;
+                }
+            }
+        }
+        if f.is_useful() {
             // Once moved, `v` cannot be moved a second time as unique on the same path.
-            // (Scalars can be duplicated freely!)
+            // (Scalars and pure tag-exclusion facts can be duplicated freely!)
             if self.non_scalar.contains(&v) || f != UniqFact::SCALAR {
                 self.moved.insert(v);
             }
@@ -597,9 +912,10 @@ impl<'a> UniqEnv<'a> {
                                 self.const_u8.insert(*x, info.cidx as u8);
                             }
                         } else {
-                            let fact = self.eval_ctor_args(args);
+                            let fact = self.eval_ctor_args(info.cidx, args);
                             self.facts.insert(*x, fact);
                             self.non_scalar.insert(*x);
+                            self.known_tags.insert(*x, info.cidx);
                         }
                     }
                     Expr::Reuse(slot, info, _, args) => {
@@ -607,9 +923,10 @@ impl<'a> UniqEnv<'a> {
                         if !info.is_ref() {
                             self.facts.insert(*x, UniqFact::SCALAR);
                         } else {
-                            let fact = self.eval_ctor_args(args);
+                            let fact = self.eval_ctor_args(info.cidx, args);
                             self.facts.insert(*x, fact);
                             self.non_scalar.insert(*x);
+                            self.known_tags.insert(*x, info.cidx);
                         }
                     }
                     Expr::Reset(_, p) => {
@@ -634,11 +951,14 @@ impl<'a> UniqEnv<'a> {
                     }
                     Expr::Proj(k, p) => {
                         let pf = self.get_fact(*p);
+                        let ptag = self.known_tags.get(p).copied();
                         let slot_fresh = self.projected_slots.entry(*p).or_default().insert(*k);
                         self.proj_of.insert(*x, (*p, *k));
-                        if slot_fresh {
-                            let ff = pf.field_fact(*k);
-                            if ff.is_unique() {
+                        let slot_dead = *k < 64
+                            && (self.dead_slots.get(p).copied().unwrap_or(0) & (1u64 << *k)) != 0;
+                        if slot_fresh && !slot_dead {
+                            let ff = pf.field_fact(ptag, *k);
+                            if ff.is_useful() {
                                 self.facts.insert(*x, ff);
                             }
                         }
@@ -651,8 +971,11 @@ impl<'a> UniqEnv<'a> {
                     }
                     Expr::Fap(f, args) => {
                         if args.is_empty() {
-                            // Nullary closed constants are persistent (`m_rc == 0`), NEVER unique!
-                            self.facts.insert(*x, UniqFact::NONE);
+                            // Nullary closed constants are persistent (`m_rc == 0`), so they are
+                            // NEVER unique at their own constructor tag, while vacuously satisfying
+                            // uniqueness for all other constructor tags (`persistent_ctor(cidx)`).
+                            let cf = closed_const_fact(f, self.callee);
+                            self.facts.insert(*x, cf);
                         } else {
                             let mut arg_facts = Vec::with_capacity(args.len());
                             for (j, a) in args.iter().enumerate() {
@@ -705,15 +1028,30 @@ impl<'a> UniqEnv<'a> {
                 },
                 Instr::Inc { x, n, .. } => {
                     // Check the Lean `proj[k] p; inc x; ...; dec p` ownership-transfer pattern:
-                    // if `x` is a unique field projected from a still-unique parent `p` and `n == 1`,
-                    // record a pending cancellation; if anything else happens before `dec p`, `x`
-                    // loses uniqueness.
+                    // if `x` is a unique field projected from a still-unique parent `p` and `n == 1`
+                    // and no other pending `inc` already targets `(p, k)` (R2-3: two `inc`s on
+                    // `(p, k)` raise `m_rc` to 3, which a single `dec` only drops to 2!), record
+                    // a pending cancellation. Otherwise invalidate `*x` (and any colliding entry).
                     if *n == 1
                         && let Some(&(p, k)) = self.proj_of.get(x)
                         && self.get_fact(p).is_unique()
                         && !self.pending_parent_inc.contains_key(x)
                     {
-                        self.pending_parent_inc.insert(*x, (p, k));
+                        let existing: Vec<VarId> = self
+                            .pending_parent_inc
+                            .iter()
+                            .filter(|&(_, &(pp, pk))| pp == p && pk == k)
+                            .map(|(&v, _)| v)
+                            .collect();
+                        if existing.is_empty() {
+                            self.pending_parent_inc.insert(*x, (p, k));
+                        } else {
+                            for ev in existing {
+                                self.pending_parent_inc.remove(&ev);
+                                self.invalidate(ev);
+                            }
+                            self.invalidate(*x);
+                        }
                     } else {
                         self.invalidate(*x);
                     }
@@ -722,8 +1060,30 @@ impl<'a> UniqEnv<'a> {
                     if *n == 1 && self.get_fact(*x).is_unique() {
                         // Cancel any pending `inc f` on fields projected from `x`!
                         self.pending_parent_inc.retain(|_, (p, _)| *p != *x);
-                    } else {
-                        // Any pending inc whose parent was NOT `x` stays pending; `x` itself dies.
+                    } else if *n == 1
+                        && !self.pending_parent_inc.contains_key(x)
+                        && let Some(&(p, k)) = self.proj_of.get(x)
+                        && self.get_fact(p).is_unique()
+                        && k < 64
+                        && (self.dead_slots.get(&p).copied().unwrap_or(0) & (1u64 << k)) == 0
+                    {
+                        // Lean `ExpandResetReuse` idiom (`v = proj[k] p; inc v; ...; v_unused =
+                        // proj[k] p; dec v_unused`): decrementing a distinct projection of live
+                        // slot `(p, k)` cancels the single pending `inc` on `v` (returning
+                        // `m_rc(v)` from 2 to 1 while `p` is being reset-reused), and marks `p`'s
+                        // own slot `k` in `dead_slots` until overwritten by `Set(p, k, _)`.
+                        // R2-3: require *exactly one* matching pending entry so we never
+                        // over-cancel multiple pending `inc`s.
+                        let matches: Vec<VarId> = self
+                            .pending_parent_inc
+                            .iter()
+                            .filter(|&(_, &(pp, pk))| pp == p && pk == k)
+                            .map(|(&v, _)| v)
+                            .collect();
+                        if matches.len() == 1 {
+                            self.pending_parent_inc.remove(&matches[0]);
+                            *self.dead_slots.entry(p).or_insert(0) |= 1u64 << k;
+                        }
                     }
                     self.invalidate(*x);
                 }
@@ -736,6 +1096,11 @@ impl<'a> UniqEnv<'a> {
                     // release `a`, NOT the previously projected child!).
                     if let Some(slots) = self.projected_slots.get_mut(x) {
                         slots.remove(k);
+                    }
+                    if *k < 64
+                        && let Some(dm) = self.dead_slots.get_mut(x)
+                    {
+                        *dm &= !(1u64 << *k);
                     }
                     let mut stale_pending = Vec::new();
                     self.pending_parent_inc.retain(|&v, &mut (p, pk)| {
@@ -751,20 +1116,19 @@ impl<'a> UniqEnv<'a> {
                     }
                     if let Arg::Var(v) = a {
                         let af = self.consume(*v);
-                        if let Some(xf) = self.facts.get_mut(x)
-                            && *k < 64
-                        {
-                            if af.is_unique() {
-                                if af != UniqFact::SCALAR {
-                                    xf.fields &= af.fields;
-                                }
-                            } else {
-                                xf.fields &= !(1u64 << *k);
-                            }
+                        let xtag = self.known_tags.get(x).copied();
+                        if let Some(xf) = self.facts.get_mut(x) {
+                            xf.after_set(xtag, *k, af);
                         }
                     }
                 }
-                Instr::SetTag(..) | Instr::USet(..) | Instr::SSet(..) => {}
+                Instr::SetTag(x, c) => {
+                    let old_tag = self.known_tags.insert(*x, *c);
+                    if let Some(xf) = self.facts.get_mut(x) {
+                        xf.after_set_tag(old_tag, *c);
+                    }
+                }
+                Instr::USet(..) | Instr::SSet(..) => {}
             }
         }
 
@@ -801,10 +1165,21 @@ impl<'a> UniqEnv<'a> {
                     for (p, a) in ps.iter().zip(args) {
                         match a {
                             Arg::Var(v) => {
-                                let f = child.consume(*v);
+                                let (f, dm) = child.consume_for_jmp(*v);
                                 child.facts.insert(p.x, f);
+                                if dm != 0 {
+                                    child.dead_slots.insert(p.x, dm);
+                                } else {
+                                    child.dead_slots.remove(&p.x);
+                                }
                                 if child.non_scalar.contains(v) {
                                     child.non_scalar.insert(p.x);
+                                }
+                                if let Some(&t) = child.known_tags.get(v) {
+                                    child.known_tags.insert(p.x, t);
+                                }
+                                if let Some(&nt) = child.not_tags.get(v) {
+                                    child.not_tags.insert(p.x, nt);
                                 }
                                 if let Some(&c) = child.const_u8.get(v) {
                                     child.const_u8.insert(p.x, c);
@@ -834,20 +1209,59 @@ impl<'a> UniqEnv<'a> {
                     return;
                 }
                 let is_obj = x_ty.is_obj();
+                let mut covered_tags = 0u64;
+                if is_obj {
+                    for alt in alts {
+                        if let Alt::Ctor(ci, _) = alt
+                            && ci.cidx < 64
+                        {
+                            covered_tags |= 1u64 << ci.cidx;
+                        }
+                    }
+                }
                 for alt in alts {
                     let mut child = self.clone();
-                    if let Alt::Ctor(ci, _) = alt
-                        && is_obj
-                    {
-                        if ci.is_ref() {
-                            child.non_scalar.insert(*x);
-                        } else {
-                            // Nullary constructor arm (`leaf`, `nil`, ...): `*x` is a tagged scalar,
-                            // freely duplicable and trivially unique for every field mask.
-                            child.facts.insert(*x, UniqFact::SCALAR);
-                            child.non_scalar.remove(x);
-                            child.moved.remove(x);
+                    match alt {
+                        Alt::Ctor(ci, _) if is_obj => {
+                            if ci.is_ref() {
+                                child.non_scalar.insert(*x);
+                                child.known_tags.insert(*x, ci.cidx);
+                                if child.pending_parent_inc.contains_key(x) {
+                                    // Preserve the underlying pre-`Inc` fact while `pending_parent_inc`
+                                    // keeps `get_fact(*x) == NONE` until the matching `Dec` cancels it.
+                                    if let Some(xf) = child.facts.get_mut(x) {
+                                        let narrowed = xf.narrow_tag(ci.cidx);
+                                        if narrowed.is_useful() {
+                                            *xf = narrowed;
+                                        } else {
+                                            child.facts.remove(x);
+                                        }
+                                    }
+                                } else {
+                                    let narrowed = child.get_fact(*x).narrow_tag(ci.cidx);
+                                    if narrowed.is_useful() {
+                                        child.facts.insert(*x, narrowed);
+                                    } else {
+                                        child.facts.remove(x);
+                                    }
+                                }
+                            } else {
+                                // Nullary constructor arm (`leaf`, `nil`, ...): `*x` is a tagged
+                                // scalar, freely duplicable and trivially unique for every field mask.
+                                child.facts.insert(*x, UniqFact::SCALAR);
+                                child.non_scalar.remove(x);
+                                child.known_tags.remove(x);
+                                child.moved.remove(x);
+                            }
                         }
+                        Alt::Default(_) if is_obj && covered_tags != 0 => {
+                            *child.not_tags.entry(*x).or_insert(0) |= covered_tags;
+                            let joined = child.get_fact(*x).with_excluded_tags(covered_tags);
+                            if joined.is_useful() {
+                                child.facts.insert(*x, joined);
+                            }
+                        }
+                        _ => {}
                     }
                     child.eval_body(alt.body(), call_obs, ret_acc);
                 }
@@ -855,10 +1269,7 @@ impl<'a> UniqEnv<'a> {
         }
     }
 
-    fn eval_ctor_args(&mut self, args: &[Arg]) -> UniqFact {
-        let mut mask = 0u64;
-        let mut common_fields = u64::MAX;
-        let mut any_obj_field = false;
+    fn eval_ctor_args(&mut self, cidx: u32, args: &[Arg]) -> UniqFact {
         let mut arg_facts = Vec::with_capacity(args.len());
         for a in args {
             let af = match a {
@@ -867,28 +1278,7 @@ impl<'a> UniqEnv<'a> {
             };
             arg_facts.push(af);
         }
-        // A field `k` can be in the recursive `fields` bitmask iff `af.shallow == true` and its
-        // own `af.fields` covers all bits in the resulting mask. Compute greatest submask cleanly:
-        for (k, af) in arg_facts.iter().enumerate() {
-            if k < 64 && af.is_unique() {
-                mask |= 1u64 << k;
-                if *af != UniqFact::SCALAR {
-                    common_fields &= af.fields;
-                    any_obj_field = true;
-                }
-            }
-        }
-        let fields = if any_obj_field {
-            mask & common_fields
-        } else {
-            // All fields are scalars (e.g. `node .leaf kx .leaf` where `kx` isn't unique -> mask
-            // has bits 0 and 2 set, `common_fields = u64::MAX`, so `fields = 0b101`!).
-            mask
-        };
-        UniqFact {
-            shallow: true,
-            fields,
-        }
+        UniqFact::from_ctor(cidx, &arg_facts)
     }
 }
 
@@ -1019,11 +1409,14 @@ pub fn specialize_unique_module(
             let mut env = UniqEnv {
                 facts: HashMap::new(),
                 non_scalar: HashSet::new(),
+                known_tags: HashMap::new(),
+                not_tags: HashMap::new(),
                 const_u8: HashMap::new(),
                 proj_of: HashMap::new(),
                 projected_slots: HashMap::new(),
                 moved: HashSet::new(),
                 pending_parent_inc: HashMap::new(),
+                dead_slots: HashMap::new(),
                 jps: HashMap::new(),
                 ret_facts: &ret_facts,
                 esc,
@@ -1031,7 +1424,7 @@ pub fn specialize_unique_module(
             };
             if let Some(pfs) = candidate_params.get(name) {
                 for (p, pf) in params.iter().zip(pfs) {
-                    if pf.is_unique() {
+                    if pf.is_useful() {
                         env.facts.insert(p.x, *pf);
                     }
                 }
@@ -1071,7 +1464,7 @@ pub fn specialize_unique_module(
     // contain `isShared`/`Reset`/`Dec` or call another qualifying function.
     let mut active: HashSet<Name> = candidate_params
         .iter()
-        .filter(|(_, pfs)| pfs.iter().any(|f| f.is_unique()))
+        .filter(|(_, pfs)| pfs.iter().any(|f| f.is_useful()))
         .map(|(n, _)| n.clone())
         .collect();
 
@@ -1108,7 +1501,7 @@ pub fn specialize_unique_module(
     if active.is_empty() {
         // Still compute unconditional return facts (with empty param facts) for intraprocedural
         // optimizations!
-        let base_ret = compute_unconditional_ret_facts(funcs, esc, callee);
+        let base_ret = compute_ret_facts_for(funcs, &HashMap::new(), esc, callee);
         return UniqModulePlan {
             clones: Vec::new(),
             rewritten: HashMap::new(),
@@ -1131,13 +1524,35 @@ pub fn specialize_unique_module(
     let mut clones = Vec::new();
     let mut rewritten = HashMap::new();
     let mut param_facts = HashMap::new();
-    let mut final_ret_facts = compute_unconditional_ret_facts(funcs, esc, callee);
-
+    let base_ret = compute_ret_facts_for(funcs, &HashMap::new(), esc, callee);
+    // Co-inductive greatest-fixpoint verification (R2-4):
+    // Seed `guess_ret` optimistically for clones (`clone_name -> ret_facts[orig]`) and for
+    // non-cloned functions (`!clone_names.contains_key(f)` -> `ret_facts[f]`, e.g. recursive
+    // `Expr.reassoc` whose internal calls to `appendAdd`/`appendMul` redirect to `_slean_uniq`).
+    // Each iteration builds the ACTUAL post-redirect bodies via `redirect_unique_calls`, then
+    // independently computes `verified_ret = compute_ret_facts_for(&post_funcs, ...)`. We ONLY
+    // accept once `verified_ret[f].satisfies(guess_ret[f])` holds for EVERY function `f`, proving
+    // by co-induction that zero redirect relies on a return fact stronger than what the actual
+    // emitted post-redirect code achieves!
+    let mut guess_ret: HashMap<Name, UniqFact> = base_ret;
     for (orig, clone_name) in &clone_names {
         let pfs = candidate_params[orig].clone();
         param_facts.insert(clone_name.clone(), pfs);
         if let Some(&rf) = ret_facts.get(orig) {
-            final_ret_facts.insert(clone_name.clone(), rf);
+            guess_ret.insert(clone_name.clone(), rf);
+        }
+    }
+    for d in funcs {
+        let name = d.name();
+        if !clone_names.contains_key(name)
+            && !candidate_params.contains_key(name)
+            && let Some(&rf) = ret_facts.get(name)
+            && rf.is_useful()
+        {
+            let cur = guess_ret.get(name).copied().unwrap_or(UniqFact::NONE);
+            if !cur.satisfies(rf) {
+                guess_ret.insert(name.clone(), rf);
+            }
         }
     }
 
@@ -1148,49 +1563,97 @@ pub fn specialize_unique_module(
         .map(|n| (n.clone(), candidate_params[n].clone()))
         .collect();
 
-    // Create each clone with internal calls redirected where sound.
-    for d in funcs {
-        let Decl::Fdecl { name, .. } = &**d else {
-            continue;
-        };
-        if let Some(clone_name) = clone_names.get(name) {
-            let pfs = &active_params[name];
-            let redirected = redirect_unique_calls(
+    let mut final_ret_facts = HashMap::new();
+    for _iter in 0..8 {
+        clones.clear();
+        rewritten.clear();
+        let clone_ret_by_orig: HashMap<Name, UniqFact> = clone_names
+            .iter()
+            .map(|(orig, cn)| {
+                (
+                    orig.clone(),
+                    guess_ret.get(cn).copied().unwrap_or(UniqFact::NONE),
+                )
+            })
+            .collect();
+        for d in funcs {
+            let Decl::Fdecl { name, .. } = &**d else {
+                continue;
+            };
+            if let Some(clone_name) = clone_names.get(name) {
+                let pfs = &active_params[name];
+                let redirected = redirect_unique_calls(
+                    d,
+                    Some(pfs),
+                    &active_params,
+                    &clone_names,
+                    &clone_ret_by_orig,
+                    &guess_ret,
+                    esc,
+                    callee,
+                );
+                if let Some(mut cloned) =
+                    clone_decl(&redirected, clone_name.clone(), &HashMap::new())
+                {
+                    if let Decl::Fdecl {
+                        params, body, info, ..
+                    } = &mut cloned
+                    {
+                        let (mv, mj) = recompute_max_ids(params, body);
+                        info.max_var = mv;
+                        info.max_jp = mj;
+                    }
+                    clones.push(Arc::new(cloned));
+                }
+            }
+            let orig_redirected = redirect_unique_calls(
                 d,
-                Some(pfs),
+                None,
                 &active_params,
                 &clone_names,
-                &ret_facts,
+                &clone_ret_by_orig,
+                &guess_ret,
                 esc,
                 callee,
             );
-            // Rename self-calls inside clone to `clone_name` ONLY where they were redirected.
-            if let Some(mut cloned) = clone_decl(&redirected, clone_name.clone(), &HashMap::new()) {
-                // Ensure `cloned` has accurate `DeclInfo`.
-                if let Decl::Fdecl {
-                    params, body, info, ..
-                } = &mut cloned
-                {
-                    let (mv, mj) = recompute_max_ids(params, body);
-                    info.max_var = mv;
-                    info.max_jp = mj;
-                }
-                clones.push(Arc::new(cloned));
+            if orig_redirected != **d {
+                rewritten.insert(name.clone(), orig_redirected);
             }
         }
-        // Also redirect qualifying call sites inside the original function (e.g. `RBMap.run`
-        // calling `RBMap.mkMapAux n .leaf` -> `RBMap.mkMapAux._slean_uniq n .leaf`!).
-        let orig_redirected = redirect_unique_calls(
-            d,
-            None,
-            &active_params,
-            &clone_names,
-            &final_ret_facts,
-            esc,
-            callee,
-        );
-        if orig_redirected != **d {
-            rewritten.insert(name.clone(), orig_redirected);
+
+        // Verify return facts strictly over the ACTUAL post-redirect bodies!
+        let mut post_funcs: Vec<Arc<Decl>> = funcs
+            .iter()
+            .map(|d| {
+                rewritten
+                    .get(d.name())
+                    .map(|rw| Arc::new(rw.clone()))
+                    .unwrap_or_else(|| d.clone())
+            })
+            .collect();
+        post_funcs.extend(clones.iter().cloned());
+        let post_map: HashMap<Name, Arc<Decl>> = post_funcs
+            .iter()
+            .map(|d| (d.name().clone(), d.clone()))
+            .collect();
+        let verified_ret = compute_ret_facts_for(&post_funcs, &param_facts, esc, &|f| {
+            post_map.get(f).cloned().or_else(|| callee(f))
+        });
+
+        let mut drifted = false;
+        for (n, g) in &mut guess_ret {
+            let v = verified_ret.get(n).copied().unwrap_or(UniqFact::NONE);
+            if !v.satisfies(*g) {
+                let next = g.meet(v);
+                if next != *g {
+                    *g = next;
+                    drifted = true;
+                }
+            }
+        }
+        final_ret_facts = verified_ret;
+        if !drifted {
+            break;
         }
     }
 
@@ -1267,10 +1730,12 @@ fn has_rc_opportunity(d: &Decl) -> bool {
     walk(body)
 }
 
-/// Computes unconditional return-value uniqueness facts for functions with unknown (possibly
-/// shared) parameters.
-fn compute_unconditional_ret_facts(
+/// Computes return-value uniqueness facts directly over `funcs`, assuming `known_param_facts[f]`
+/// for functions listed in `known_param_facts` (e.g. `_slean_uniq` clones) and `NONE` for every
+/// other function.
+fn compute_ret_facts_for(
     funcs: &[Arc<Decl>],
+    known_param_facts: &HashMap<Name, Vec<UniqFact>>,
     esc: &EscapeSummary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> HashMap<Name, UniqFact> {
@@ -1282,17 +1747,31 @@ fn compute_unconditional_ret_facts(
         let mut changed = false;
         let mut dummy_obs = HashMap::new();
         for d in funcs {
-            let Decl::Fdecl { name, body, .. } = &**d else {
+            let Decl::Fdecl {
+                name, params, body, ..
+            } = &**d
+            else {
                 continue;
             };
+            let mut init_facts = HashMap::new();
+            if let Some(pfs) = known_param_facts.get(name) {
+                for (p, pf) in params.iter().zip(pfs) {
+                    if pf.is_useful() {
+                        init_facts.insert(p.x, *pf);
+                    }
+                }
+            }
             let mut env = UniqEnv {
-                facts: HashMap::new(),
+                facts: init_facts,
                 non_scalar: HashSet::new(),
+                known_tags: HashMap::new(),
+                not_tags: HashMap::new(),
                 const_u8: HashMap::new(),
                 proj_of: HashMap::new(),
                 projected_slots: HashMap::new(),
                 moved: HashSet::new(),
                 pending_parent_inc: HashMap::new(),
+                dead_slots: HashMap::new(),
                 jps: HashMap::new(),
                 ret_facts: &ret_facts,
                 esc,
@@ -1315,14 +1794,68 @@ fn compute_unconditional_ret_facts(
     ret_facts
 }
 
+/// Sound lattice meet of two `UniqEnv` states at a join point (`Jdecl`).
+///
+/// Positive uniqueness / tag / scalar facts intersect (`meet`); negative invalidations (`moved`,
+/// `pending_parent_inc`) union so an outer variable moved or with a pending parent `Inc` on *any*
+/// incoming jump path is conservatively treated as non-unique inside the join point.
+fn meet_uniq_env<'a>(dst: &mut UniqEnv<'a>, src: &UniqEnv<'a>) {
+    dst.facts.retain(|k, df| {
+        if let Some(&sf) = src.facts.get(k) {
+            let m = df.meet(sf);
+            if m.is_useful() {
+                *df = m;
+                return true;
+            }
+        }
+        false
+    });
+    dst.non_scalar.retain(|k| src.non_scalar.contains(k));
+    dst.known_tags
+        .retain(|k, t| src.known_tags.get(k) == Some(t));
+    dst.not_tags.retain(|k, dm| {
+        if let Some(&sm) = src.not_tags.get(k) {
+            *dm &= sm;
+            *dm != 0
+        } else {
+            false
+        }
+    });
+    dst.const_u8.retain(|k, c| src.const_u8.get(k) == Some(c));
+    dst.moved.extend(src.moved.iter().copied());
+    for (&k, &v) in &src.pending_parent_inc {
+        dst.pending_parent_inc.entry(k).or_insert(v);
+    }
+    for (&k, &m) in &src.dead_slots {
+        *dst.dead_slots.entry(k).or_insert(0) |= m;
+    }
+    // Drop field-projection caches across join points (conservative: never rely on stale
+    // outer projection-cancellation across merges).
+    dst.proj_of.clear();
+    dst.projected_slots.clear();
+}
+
+/// Incoming abstract state accumulated across all reachable `Jmp(j, args)` targeting join point `j`.
+struct JpIncoming<'a> {
+    env: UniqEnv<'a>,
+    arg_facts: Vec<UniqFact>,
+    arg_non_scalar: Vec<bool>,
+    arg_known_tag: Vec<Option<u32>>,
+    arg_not_tags: Vec<u64>,
+    arg_const_u8: Vec<Option<u8>>,
+    arg_dead_slots: Vec<u64>,
+}
+
 /// Rewrites direct `Fap(f, args)` inside `decl` to `Fap(clone_names[f], args)` ONLY at call sites
 /// where the caller's statically proven argument facts satisfy `active_params[f]`!
+#[allow(clippy::too_many_arguments)]
 fn redirect_unique_calls(
     decl: &Decl,
     self_param_facts: Option<&[UniqFact]>,
     active_params: &HashMap<Name, Vec<UniqFact>>,
     clone_names: &HashMap<Name, Name>,
     ret_facts: &HashMap<Name, UniqFact>,
+    uncond_ret_facts: &HashMap<Name, UniqFact>,
     esc: &EscapeSummary,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> Decl {
@@ -1339,11 +1872,14 @@ fn redirect_unique_calls(
     let mut env = UniqEnv {
         facts: HashMap::new(),
         non_scalar: HashSet::new(),
+        known_tags: HashMap::new(),
+        not_tags: HashMap::new(),
         const_u8: HashMap::new(),
         proj_of: HashMap::new(),
         projected_slots: HashMap::new(),
         moved: HashSet::new(),
         pending_parent_inc: HashMap::new(),
+        dead_slots: HashMap::new(),
         jps: HashMap::new(),
         ret_facts,
         esc,
@@ -1351,12 +1887,20 @@ fn redirect_unique_calls(
     };
     if let Some(pfs) = self_param_facts {
         for (p, pf) in params.iter().zip(pfs) {
-            if pf.is_unique() {
+            if pf.is_useful() {
                 env.facts.insert(p.x, *pf);
             }
         }
     }
-    let body = redirect_body(body, &mut env, active_params, clone_names);
+    let mut jp_incoming: HashMap<JoinPointId, JpIncoming<'_>> = HashMap::new();
+    let body = redirect_body(
+        body,
+        &mut env,
+        active_params,
+        clone_names,
+        uncond_ret_facts,
+        &mut jp_incoming,
+    );
     Decl::Fdecl {
         name: name.clone(),
         params: params.clone(),
@@ -1366,25 +1910,27 @@ fn redirect_unique_calls(
     }
 }
 
-fn redirect_body(
+fn redirect_body<'a>(
     b: &FnBody,
-    env: &mut UniqEnv<'_>,
+    env: &mut UniqEnv<'a>,
     active_params: &HashMap<Name, Vec<UniqFact>>,
     clone_names: &HashMap<Name, Name>,
+    uncond_ret_facts: &HashMap<Name, UniqFact>,
+    jp_incoming: &mut HashMap<JoinPointId, JpIncoming<'a>>,
 ) -> FnBody {
+    // Lean IR `Jdecl`s are strictly lexically scoped and non-recursive: every `Jmp(j, args)` lives
+    // in the tail of `b` (or in a later `Jdecl` in `b`). Defer rewriting each `Jdecl` body until
+    // `b`'s tail and `b.term` have run and accumulated the exact meet of all reachable `Jmp(j, _)`
+    // states into `jp_incoming`, then rewrite `Jdecl`s in reverse declaration order!
     let mut instrs = Vec::with_capacity(b.instrs.len());
+    let mut deferred_jps: Vec<(usize, JoinPointId, Vec<Param>, &FnBody)> = Vec::new();
     for instr in &b.instrs {
         match instr {
             Instr::Jdecl(j, ps, jb) => {
-                // Rewrite inside join-point body conservatively using current outer `env` (without
-                // assuming facts about `ps` unless inherited via single-caller folding later).
-                let mut jenv = env.clone();
-                for p in ps {
-                    jenv.facts.remove(&p.x);
-                }
-                let jb2 = redirect_body(jb, &mut jenv, active_params, clone_names);
-                env.jps.insert(*j, (ps.clone(), jb2.clone()));
-                instrs.push(Instr::Jdecl(*j, ps.clone(), jb2));
+                let slot = instrs.len();
+                deferred_jps.push((slot, *j, ps.clone(), jb));
+                // Placeholder replaced in reverse order once all jumps to `j` have been observed.
+                instrs.push(instr.clone());
             }
             Instr::Vdecl(x, ty, Expr::Fap(f, args)) if !args.is_empty() => {
                 let mut arg_facts = Vec::with_capacity(args.len());
@@ -1402,14 +1948,14 @@ fn redirect_body(
                 let target = if let Some(req) = active_params.get(f)
                     && let Some(cname) = clone_names.get(f)
                     && req.len() == arg_facts.len()
-                    && req.iter().zip(&arg_facts).all(|(r, a)| {
-                        !r.is_unique() || (a.is_unique() && (a.fields & r.fields) == r.fields)
-                    }) {
+                    && req.iter().zip(&arg_facts).all(|(r, a)| a.satisfies(*r))
+                {
                     let rf = env.ret_facts.get(f).copied().unwrap_or(UniqFact::NONE);
                     env.facts.insert(*x, rf);
                     cname.clone()
                 } else {
-                    env.facts.insert(*x, UniqFact::NONE);
+                    let rf = uncond_ret_facts.get(f).copied().unwrap_or(UniqFact::NONE);
+                    env.facts.insert(*x, rf);
                     f.clone()
                 };
                 instrs.push(Instr::Vdecl(
@@ -1432,31 +1978,164 @@ fn redirect_body(
         }
     }
     let term = match &b.term {
+        Terminal::Jmp(j, args) => {
+            let mut arg_facts = Vec::with_capacity(args.len());
+            let mut arg_non_scalar = Vec::with_capacity(args.len());
+            let mut arg_known_tag = Vec::with_capacity(args.len());
+            let mut arg_not_tags = Vec::with_capacity(args.len());
+            let mut arg_const_u8 = Vec::with_capacity(args.len());
+            let mut arg_dead_slots = Vec::with_capacity(args.len());
+            for a in args {
+                match a {
+                    Arg::Var(v) => {
+                        arg_non_scalar.push(env.non_scalar.contains(v));
+                        arg_known_tag.push(env.known_tags.get(v).copied());
+                        arg_not_tags.push(env.not_tags.get(v).copied().unwrap_or(0));
+                        arg_const_u8.push(env.const_u8.get(v).copied());
+                        let (f, dm) = env.consume_for_jmp(*v);
+                        arg_facts.push(f);
+                        arg_dead_slots.push(dm);
+                    }
+                    Arg::Erased => {
+                        arg_non_scalar.push(false);
+                        arg_known_tag.push(None);
+                        arg_not_tags.push(0);
+                        arg_const_u8.push(None);
+                        arg_facts.push(UniqFact::SCALAR);
+                        arg_dead_slots.push(0);
+                    }
+                }
+            }
+            let mut snap = env.clone();
+            snap.proj_of.clear();
+            snap.projected_slots.clear();
+            match jp_incoming.get_mut(j) {
+                Some(inc) => {
+                    meet_uniq_env(&mut inc.env, &snap);
+                    for i in 0..inc.arg_facts.len().min(arg_facts.len()) {
+                        inc.arg_facts[i] = inc.arg_facts[i].meet(arg_facts[i]);
+                        inc.arg_non_scalar[i] &= arg_non_scalar[i];
+                        if inc.arg_known_tag[i] != arg_known_tag[i] {
+                            inc.arg_known_tag[i] = None;
+                        }
+                        inc.arg_not_tags[i] &= arg_not_tags[i];
+                        if inc.arg_const_u8[i] != arg_const_u8[i] {
+                            inc.arg_const_u8[i] = None;
+                        }
+                        inc.arg_dead_slots[i] |= arg_dead_slots[i];
+                    }
+                }
+                None => {
+                    jp_incoming.insert(
+                        *j,
+                        JpIncoming {
+                            env: snap,
+                            arg_facts,
+                            arg_non_scalar,
+                            arg_known_tag,
+                            arg_not_tags,
+                            arg_const_u8,
+                            arg_dead_slots,
+                        },
+                    );
+                }
+            }
+            Terminal::Jmp(*j, args.clone())
+        }
         Terminal::Case { tid, x, x_ty, alts } => {
             let is_obj = x_ty.is_obj();
+            let known_u8 = env.const_u8.get(x).copied();
+            let mut covered_tags = 0u64;
+            if is_obj {
+                for a in alts {
+                    if let Alt::Ctor(ci, _) = a
+                        && ci.cidx < 64
+                    {
+                        covered_tags |= 1u64 << ci.cidx;
+                    }
+                }
+            }
+            let has_matching_ctor = known_u8.is_some_and(|c| {
+                alts.iter()
+                    .any(|a| matches!(a, Alt::Ctor(ci, _) if ci.cidx == u32::from(c)))
+            });
             let alts = alts
                 .iter()
                 .map(|a| {
+                    let reachable = match (known_u8, a) {
+                        (Some(c), Alt::Ctor(ci, _)) => ci.cidx == u32::from(c),
+                        (Some(_), Alt::Default(_)) => !has_matching_ctor,
+                        (None, _) => true,
+                    };
+                    if !reachable {
+                        // Dead branch (folded away by `optimize_body_rc`): keep untouched and do
+                        // NOT pollute `jp_incoming` with unreachable jumps!
+                        return a.clone();
+                    }
                     let mut child = env.clone();
-                    if let Alt::Ctor(ci, _) = a
-                        && is_obj
-                    {
-                        if ci.is_ref() {
-                            child.non_scalar.insert(*x);
-                        } else {
-                            child.facts.insert(*x, UniqFact::SCALAR);
-                            child.non_scalar.remove(x);
-                            child.moved.remove(x);
+                    match a {
+                        Alt::Ctor(ci, _) if is_obj => {
+                            if ci.is_ref() {
+                                child.non_scalar.insert(*x);
+                                child.known_tags.insert(*x, ci.cidx);
+                                if child.pending_parent_inc.contains_key(x) {
+                                    // Preserve the underlying pre-`Inc` fact while `pending_parent_inc`
+                                    // keeps `get_fact(*x) == NONE` until the matching `Dec` cancels it.
+                                    if let Some(xf) = child.facts.get_mut(x) {
+                                        let narrowed = xf.narrow_tag(ci.cidx);
+                                        if narrowed.is_useful() {
+                                            *xf = narrowed;
+                                        } else {
+                                            child.facts.remove(x);
+                                        }
+                                    }
+                                } else {
+                                    let narrowed = child.get_fact(*x).narrow_tag(ci.cidx);
+                                    if narrowed.is_useful() {
+                                        child.facts.insert(*x, narrowed);
+                                    } else {
+                                        child.facts.remove(x);
+                                    }
+                                }
+                            } else {
+                                child.facts.insert(*x, UniqFact::SCALAR);
+                                child.non_scalar.remove(x);
+                                child.known_tags.remove(x);
+                                child.moved.remove(x);
+                            }
                         }
+                        Alt::Ctor(ci, _) if !is_obj && !ci.is_ref() && ci.cidx <= 255 => {
+                            child.const_u8.insert(*x, ci.cidx as u8);
+                        }
+                        Alt::Default(_) if is_obj && covered_tags != 0 => {
+                            *child.not_tags.entry(*x).or_insert(0) |= covered_tags;
+                            let joined = child.get_fact(*x).with_excluded_tags(covered_tags);
+                            if joined.is_useful() {
+                                child.facts.insert(*x, joined);
+                            }
+                        }
+                        _ => {}
                     }
                     match a {
                         Alt::Ctor(c, ab) => Alt::Ctor(
                             c.clone(),
-                            redirect_body(ab, &mut child, active_params, clone_names),
+                            redirect_body(
+                                ab,
+                                &mut child,
+                                active_params,
+                                clone_names,
+                                uncond_ret_facts,
+                                jp_incoming,
+                            ),
                         ),
-                        Alt::Default(ab) => {
-                            Alt::Default(redirect_body(ab, &mut child, active_params, clone_names))
-                        }
+                        Alt::Default(ab) => Alt::Default(redirect_body(
+                            ab,
+                            &mut child,
+                            active_params,
+                            clone_names,
+                            uncond_ret_facts,
+                            jp_incoming,
+                        )),
                     }
                 })
                 .collect();
@@ -1469,6 +2148,61 @@ fn redirect_body(
         }
         t => t.clone(),
     };
+
+    // Now rewrite deferred `Jdecl`s in reverse declaration order using the exact meet of all
+    // incoming reachable jumps targeting each `j`!
+    for (slot, j, ps, jb) in deferred_jps.into_iter().rev() {
+        let jb2 = if let Some(inc) = jp_incoming.remove(&j) {
+            let mut jenv = inc.env;
+            for (i, p) in ps.iter().enumerate() {
+                jenv.facts.remove(&p.x);
+                jenv.non_scalar.remove(&p.x);
+                jenv.known_tags.remove(&p.x);
+                jenv.not_tags.remove(&p.x);
+                jenv.const_u8.remove(&p.x);
+                jenv.moved.remove(&p.x);
+                jenv.pending_parent_inc.remove(&p.x);
+                jenv.dead_slots.remove(&p.x);
+                if let Some(&af) = inc.arg_facts.get(i)
+                    && af.is_useful()
+                {
+                    jenv.facts.insert(p.x, af);
+                }
+                if inc.arg_non_scalar.get(i).copied().unwrap_or(false) {
+                    jenv.non_scalar.insert(p.x);
+                }
+                if let Some(Some(t)) = inc.arg_known_tag.get(i) {
+                    jenv.known_tags.insert(p.x, *t);
+                }
+                if let Some(&m) = inc.arg_not_tags.get(i)
+                    && m != 0
+                {
+                    jenv.not_tags.insert(p.x, m);
+                }
+                if let Some(Some(c)) = inc.arg_const_u8.get(i) {
+                    jenv.const_u8.insert(p.x, *c);
+                }
+                if let Some(&dm) = inc.arg_dead_slots.get(i)
+                    && dm != 0
+                {
+                    jenv.dead_slots.insert(p.x, dm);
+                }
+            }
+            redirect_body(
+                jb,
+                &mut jenv,
+                active_params,
+                clone_names,
+                uncond_ret_facts,
+                jp_incoming,
+            )
+        } else {
+            // Unreachable join point: keep untouched.
+            jb.clone()
+        };
+        instrs[slot] = Instr::Jdecl(j, ps, jb2);
+    }
+
     FnBody { instrs, term }
 }
 
@@ -1582,11 +2316,13 @@ pub fn optimize_rc(
 struct FoldEnv<'a> {
     facts: HashMap<VarId, UniqFact>,
     non_scalar: HashSet<VarId>,
+    known_tags: HashMap<VarId, u32>,
     const_u8: HashMap<VarId, u8>,
     proj_of: HashMap<VarId, (VarId, u32)>,
     projected_slots: HashMap<VarId, HashSet<u32>>,
     moved: HashSet<VarId>,
     pending_parent_inc: HashMap<VarId, (VarId, u32)>,
+    dead_slots: HashMap<VarId, u64>,
     ret_facts: &'a HashMap<Name, UniqFact>,
     esc: &'a EscapeSummary,
     callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
@@ -1603,7 +2339,7 @@ impl<'a> FoldEnv<'a> {
         let mut facts = HashMap::new();
         if let Some(pfs) = param_facts {
             for (p, pf) in params.iter().zip(pfs) {
-                if pf.is_unique() {
+                if pf.is_useful() {
                     facts.insert(p.x, *pf);
                 }
             }
@@ -1611,11 +2347,13 @@ impl<'a> FoldEnv<'a> {
         Self {
             facts,
             non_scalar: HashSet::new(),
+            known_tags: HashMap::new(),
             const_u8: HashMap::new(),
             proj_of: HashMap::new(),
             projected_slots: HashMap::new(),
             moved: HashSet::new(),
             pending_parent_inc: HashMap::new(),
+            dead_slots: HashMap::new(),
             ret_facts,
             esc,
             callee,
@@ -1635,8 +2373,21 @@ impl<'a> FoldEnv<'a> {
             self.invalidate(v);
             return UniqFact::NONE;
         }
-        let f = self.get_fact(v);
-        if f.is_unique() && (self.non_scalar.contains(&v) || f != UniqFact::SCALAR) {
+        let mut f = self.get_fact(v);
+        if let Some(&dm) = self.dead_slots.get(&v)
+            && dm != 0
+        {
+            if let Some(&c) = self.known_tags.get(&v) {
+                if (c as usize) < MAX_UNIQ_TAGS {
+                    f.fields_of_tag[c as usize] &= !dm;
+                }
+            } else {
+                for m in &mut f.fields_of_tag {
+                    *m &= !dm;
+                }
+            }
+        }
+        if f.is_useful() && (self.non_scalar.contains(&v) || f != UniqFact::SCALAR) {
             self.moved.insert(v);
         }
         f
@@ -1698,9 +2449,10 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                                 env.const_u8.insert(*x, ci.cidx as u8);
                             }
                         } else {
-                            let f = fold_ctor_args(env, args);
+                            let f = fold_ctor_args(env, ci.cidx, args);
                             env.facts.insert(*x, f);
                             env.non_scalar.insert(*x);
+                            env.known_tags.insert(*x, ci.cidx);
                         }
                     }
                     Expr::Reuse(slot, ci, _, args) => {
@@ -1708,9 +2460,10 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                         if !ci.is_ref() {
                             env.facts.insert(*x, UniqFact::SCALAR);
                         } else {
-                            let f = fold_ctor_args(env, args);
+                            let f = fold_ctor_args(env, ci.cidx, args);
                             env.facts.insert(*x, f);
                             env.non_scalar.insert(*x);
+                            env.known_tags.insert(*x, ci.cidx);
                         }
                     }
                     Expr::Reset(_, p) => {
@@ -1734,18 +2487,22 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                     }
                     Expr::Proj(k, p) => {
                         let pf = env.get_fact(*p);
+                        let ptag = env.known_tags.get(p).copied();
                         let fresh = env.projected_slots.entry(*p).or_default().insert(*k);
                         env.proj_of.insert(*x, (*p, *k));
-                        if fresh {
-                            let ff = pf.field_fact(*k);
-                            if ff.is_unique() {
+                        let slot_dead = *k < 64
+                            && (env.dead_slots.get(p).copied().unwrap_or(0) & (1u64 << *k)) != 0;
+                        if fresh && !slot_dead {
+                            let ff = pf.field_fact(ptag, *k);
+                            if ff.is_useful() {
                                 env.facts.insert(*x, ff);
                             }
                         }
                     }
                     Expr::Fap(f, args) => {
                         if args.is_empty() {
-                            env.facts.insert(*x, UniqFact::NONE);
+                            let cf = closed_const_fact(f, env.callee);
+                            env.facts.insert(*x, cf);
                         } else {
                             for (j, a) in args.iter().enumerate() {
                                 if !is_borrowed_no_escape(f, j, env.esc, env.callee)
@@ -1786,7 +2543,21 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                     && env.get_fact(p).is_unique()
                     && !env.pending_parent_inc.contains_key(x)
                 {
-                    env.pending_parent_inc.insert(*x, (p, k));
+                    let existing: Vec<VarId> = env
+                        .pending_parent_inc
+                        .iter()
+                        .filter(|&(_, &(pp, pk))| pp == p && pk == k)
+                        .map(|(&v, _)| v)
+                        .collect();
+                    if existing.is_empty() {
+                        env.pending_parent_inc.insert(*x, (p, k));
+                    } else {
+                        for ev in existing {
+                            env.pending_parent_inc.remove(&ev);
+                            env.invalidate(ev);
+                        }
+                        env.invalidate(*x);
+                    }
                 } else {
                     env.invalidate(*x);
                 }
@@ -1795,6 +2566,23 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
             Instr::Dec { x, n, .. } => {
                 if *n == 1 && env.get_fact(*x).is_unique() {
                     env.pending_parent_inc.retain(|_, (p, _)| *p != *x);
+                } else if *n == 1
+                    && !env.pending_parent_inc.contains_key(x)
+                    && let Some(&(p, k)) = env.proj_of.get(x)
+                    && env.get_fact(p).is_unique()
+                    && k < 64
+                    && (env.dead_slots.get(&p).copied().unwrap_or(0) & (1u64 << k)) == 0
+                {
+                    let matches: Vec<VarId> = env
+                        .pending_parent_inc
+                        .iter()
+                        .filter(|&(_, &(pp, pk))| pp == p && pk == k)
+                        .map(|(&v, _)| v)
+                        .collect();
+                    if matches.len() == 1 {
+                        env.pending_parent_inc.remove(&matches[0]);
+                        *env.dead_slots.entry(p).or_insert(0) |= 1u64 << k;
+                    }
                 }
                 env.invalidate(*x);
                 instrs.push(instr.clone());
@@ -1806,6 +2594,11 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
             Instr::Set(x, k, a) => {
                 if let Some(slots) = env.projected_slots.get_mut(x) {
                     slots.remove(k);
+                }
+                if *k < 64
+                    && let Some(dm) = env.dead_slots.get_mut(x)
+                {
+                    *dm &= !(1u64 << *k);
                 }
                 let mut stale = Vec::new();
                 env.pending_parent_inc.retain(|&v, &mut (p, pk)| {
@@ -1820,7 +2613,18 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                     env.invalidate(v);
                 }
                 if let Arg::Var(v) = a {
-                    env.consume(*v);
+                    let af = env.consume(*v);
+                    let xtag = env.known_tags.get(x).copied();
+                    if let Some(xf) = env.facts.get_mut(x) {
+                        xf.after_set(xtag, *k, af);
+                    }
+                }
+                instrs.push(instr.clone());
+            }
+            Instr::SetTag(x, c) => {
+                let old_tag = env.known_tags.insert(*x, *c);
+                if let Some(xf) = env.facts.get_mut(x) {
+                    xf.after_set_tag(old_tag, *c);
                 }
                 instrs.push(instr.clone());
             }
@@ -1854,9 +2658,28 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                 if let Alt::Ctor(ci, _) = alt {
                     if is_obj && ci.is_ref() {
                         child.non_scalar.insert(*x);
+                        child.known_tags.insert(*x, ci.cidx);
+                        if child.pending_parent_inc.contains_key(x) {
+                            if let Some(xf) = child.facts.get_mut(x) {
+                                let narrowed = xf.narrow_tag(ci.cidx);
+                                if narrowed.is_useful() {
+                                    *xf = narrowed;
+                                } else {
+                                    child.facts.remove(x);
+                                }
+                            }
+                        } else {
+                            let narrowed = child.get_fact(*x).narrow_tag(ci.cidx);
+                            if narrowed.is_useful() {
+                                child.facts.insert(*x, narrowed);
+                            } else {
+                                child.facts.remove(x);
+                            }
+                        }
                     } else if is_obj {
                         child.facts.insert(*x, UniqFact::SCALAR);
                         child.non_scalar.remove(x);
+                        child.known_tags.remove(x);
                         child.moved.remove(x);
                         if ci.cidx <= 255 {
                             child.const_u8.insert(*x, ci.cidx as u8);
@@ -1885,27 +2708,16 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
     (FnBody { instrs, term }, changed)
 }
 
-fn fold_ctor_args(env: &mut FoldEnv<'_>, args: &[Arg]) -> UniqFact {
-    let mut mask = 0u64;
-    let mut common = u64::MAX;
-    let mut any_obj = false;
-    for (k, a) in args.iter().enumerate() {
+fn fold_ctor_args(env: &mut FoldEnv<'_>, cidx: u32, args: &[Arg]) -> UniqFact {
+    let mut arg_facts = Vec::with_capacity(args.len());
+    for a in args {
         let af = match a {
             Arg::Var(v) => env.consume(*v),
             Arg::Erased => UniqFact::SCALAR,
         };
-        if k < 64 && af.is_unique() {
-            mask |= 1u64 << k;
-            if af != UniqFact::SCALAR {
-                common &= af.fields;
-                any_obj = true;
-            }
-        }
+        arg_facts.push(af);
     }
-    UniqFact {
-        shallow: true,
-        fields: if any_obj { mask & common } else { mask },
-    }
+    UniqFact::from_ctor(cidx, &arg_facts)
 }
 
 // ----- Round B: Single-use join-point threading & dead join-point pruning
@@ -2119,9 +2931,11 @@ impl<'a> RcCleanCtx<'a> {
         let mut non_persistent = HashSet::new();
         if let Some(pfs) = param_facts {
             for (p, pf) in params.iter().zip(pfs) {
-                if pf.is_unique() {
+                if pf.is_useful() {
                     facts.insert(p.x, *pf);
-                    non_persistent.insert(p.x);
+                    if pf.is_unique() {
+                        non_persistent.insert(p.x);
+                    }
                 }
             }
         }
@@ -2354,31 +3168,17 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                             ctx.scalars.insert(x);
                             ctx.facts.insert(x, UniqFact::SCALAR);
                         } else {
-                            let mut mask = 0u64;
-                            let mut common = u64::MAX;
-                            let mut any_obj = false;
-                            for (k, a) in args.iter().enumerate() {
-                                let af = match a {
+                            let arg_facts: Vec<UniqFact> = args
+                                .iter()
+                                .map(|a| match a {
                                     Arg::Var(v) => {
                                         ctx.facts.get(v).copied().unwrap_or(UniqFact::NONE)
                                     }
                                     Arg::Erased => UniqFact::SCALAR,
-                                };
-                                if k < 64 && af.is_unique() {
-                                    mask |= 1u64 << k;
-                                    if af != UniqFact::SCALAR {
-                                        common &= af.fields;
-                                        any_obj = true;
-                                    }
-                                }
-                            }
-                            ctx.facts.insert(
-                                x,
-                                UniqFact {
-                                    shallow: true,
-                                    fields: if any_obj { mask & common } else { mask },
-                                },
-                            );
+                                })
+                                .collect();
+                            ctx.facts
+                                .insert(x, UniqFact::from_ctor(ci.cidx, &arg_facts));
                             ctx.non_persistent.insert(x);
                             let mut proj_vars = HashMap::new();
                             for (k, a) in args.iter().enumerate() {
@@ -2466,12 +3266,13 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                         }
                     }
                     Expr::Proj(k, p) => {
+                        let ptag = ctx.known_ctors.get(p).map(|kc| kc.info.cidx);
                         if let Some(kc) = ctx.known_ctors.get_mut(p) {
                             kc.proj_vars.insert(*k, x);
                         }
                         if let Some(pf) = ctx.facts.get(p).copied() {
-                            let ff = pf.field_fact(*k);
-                            if ff.is_unique() {
+                            let ff = pf.field_fact(ptag, *k);
+                            if ff.is_useful() {
                                 ctx.facts.insert(x, ff);
                             }
                         }
@@ -2479,6 +3280,12 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                     Expr::SProj(n, off, p) => {
                         if let Some(kc) = ctx.known_ctors.get_mut(p) {
                             kc.sproj_vars.insert((*n, *off), x);
+                        }
+                    }
+                    Expr::Fap(f, args) if args.is_empty() => {
+                        let cf = closed_const_fact(f, ctx.callee);
+                        if cf.is_useful() {
+                            ctx.facts.insert(x, cf);
                         }
                     }
                     Expr::Fap(f, args) if !args.is_empty() => {
@@ -2490,7 +3297,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                             }
                         }
                         if let Some(&rf) = ctx.ret_facts.get(f)
-                            && rf.is_unique()
+                            && rf.is_useful()
                         {
                             ctx.facts.insert(x, rf);
                         }
@@ -2561,7 +3368,16 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                         && is_obj
                         && ci.is_ref()
                     {
-                        child.non_persistent.insert(x);
+                        let cur = child.facts.get(&x).copied().unwrap_or(UniqFact::NONE);
+                        let narrowed = cur.narrow_tag(ci.cidx);
+                        if narrowed.is_useful() {
+                            child.facts.insert(x, narrowed);
+                            if narrowed.is_unique() {
+                                child.non_persistent.insert(x);
+                            }
+                        } else {
+                            child.facts.remove(&x);
+                        }
                         child.known_ctors.entry(x).or_insert_with(|| KnownCtor {
                             info: ci.clone(),
                             proj_vars: HashMap::new(),
@@ -2605,7 +3421,7 @@ impl<'a> DelReuseCtx<'a> {
         let mut facts = HashMap::new();
         if let Some(pfs) = param_facts {
             for (p, pf) in params.iter().zip(pfs) {
-                if pf.is_unique() {
+                if pf.is_useful() {
                     facts.insert(p.x, *pf);
                 }
             }
@@ -2835,12 +3651,13 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
                         );
                     }
                     Expr::Proj(k, p) => {
+                        let ptag = ctx.known_ctors.get(p).map(|kc| kc.info.cidx);
                         if let Some(kc) = ctx.known_ctors.get_mut(p) {
                             kc.proj_vars.insert(*k, x);
                         }
                         if let Some(pf) = ctx.facts.get(p).copied() {
-                            let ff = pf.field_fact(*k);
-                            if ff.is_unique() {
+                            let ff = pf.field_fact(ptag, *k);
+                            if ff.is_useful() {
                                 ctx.facts.insert(x, ff);
                             }
                         }
@@ -2848,6 +3665,12 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
                     Expr::SProj(n, off, p) => {
                         if let Some(kc) = ctx.known_ctors.get_mut(p) {
                             kc.sproj_vars.insert((*n, *off), x);
+                        }
+                    }
+                    Expr::Fap(f, args) if args.is_empty() => {
+                        let cf = closed_const_fact(f, ctx.callee);
+                        if cf.is_useful() {
+                            ctx.facts.insert(x, cf);
                         }
                     }
                     Expr::Fap(f, args) if !args.is_empty() => {
@@ -2859,7 +3682,7 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
                             }
                         }
                         if let Some(&rf) = ctx.ret_facts.get(f)
-                            && rf.is_unique()
+                            && rf.is_useful()
                         {
                             ctx.facts.insert(x, rf);
                         }
@@ -2911,6 +3734,13 @@ fn fuse_del_to_reuse(b: FnBody, ctx: &mut DelReuseCtx<'_>, ann: &mut RcOptAnnota
                         && ci.is_ref()
                     {
                         child.non_scalar.insert(x);
+                        let cur = child.facts.get(&x).copied().unwrap_or(UniqFact::NONE);
+                        let narrowed = cur.narrow_tag(ci.cidx);
+                        if narrowed.is_useful() {
+                            child.facts.insert(x, narrowed);
+                        } else {
+                            child.facts.remove(&x);
+                        }
                         child.known_ctors.entry(x).or_insert_with(|| KnownCtor {
                             info: ci.clone(),
                             proj_vars: HashMap::new(),
@@ -3686,5 +4516,369 @@ mod tests {
                 "MV-4: `{tag}` extern must disable single-threaded RC lowering!"
             );
         }
+    }
+
+    #[test]
+    fn tag_aware_uniq_fact_after_set_and_set_tag_preserve_recursive_invariant() {
+        // 1. Recursive invariant soundness for `after_set`: storing a child `af` whose own
+        //    `fields_of_tag[1]` has bit 0 = 0 into `(tag=1, slot=0)` must NOT restore bit 0!
+        let mut parent =
+            UniqFact::from_ctor(1, &[UniqFact::SCALAR, UniqFact::NONE, UniqFact::SCALAR]);
+        assert_eq!(parent.fields_of_tag[1] & 0b111, 0b101);
+        let child_with_nonuniq_slot0 =
+            UniqFact::from_ctor(1, &[UniqFact::NONE, UniqFact::SCALAR, UniqFact::SCALAR]);
+        assert_eq!(child_with_nonuniq_slot0.fields_of_tag[1] & 0b111, 0b110);
+        parent.after_set(Some(1), 0, child_with_nonuniq_slot0);
+        assert_eq!(
+            parent.fields_of_tag[1] & 0b001,
+            0,
+            "after_set must not restore bit k when stored child has non-unique grandchildren at (c, k)"
+        );
+
+        // R2-1: `after_set` must NEVER `|=` a 0 bit back to 1 (even for SCALAR or a child whose
+        // own bit `k` is 1!), because another slot of `parent` may hold a tag-1 descendant whose
+        // slot 0 is shared (`m_rc == 2`)!
+        let mut parent2 = UniqFact::from_ctor(1, &[UniqFact::NONE, child_with_nonuniq_slot0]);
+        assert_eq!(parent2.fields_of_tag[1] & 0b11, 0b10);
+        parent2.after_set(Some(1), 0, UniqFact::SCALAR);
+        assert_eq!(
+            parent2.fields_of_tag[1] & 0b01,
+            0,
+            "R2-1: after_set(SCALAR) must not restore bit 0 when another child has shared slot 0"
+        );
+        parent2.after_set(
+            Some(1),
+            0,
+            UniqFact::from_ctor(1, &[UniqFact::SCALAR, UniqFact::SCALAR]),
+        );
+        assert_eq!(
+            parent2.fields_of_tag[1] & 0b01,
+            0,
+            "R2-1: after_set(unique child) must not restore bit 0 when sibling has shared slot 0"
+        );
+
+        // R2-2: `with_excluded_tags` inside `Alt::Default` must clear non-excluded `fields_of_tag`
+        // when setting any new bit in `tag_mask`, so a persistent child (`m_rc == 0`) with tag 0
+        // inside a tag-2 parent is NEVER upgraded to `UNIQUE`!
+        let persistent_tag0 = UniqFact::persistent_ctor(0);
+        let parent_of_persistent = UniqFact::from_ctor(2, &[persistent_tag0]);
+        assert_eq!(parent_of_persistent.tag_mask & 1, 0);
+        assert_eq!(parent_of_persistent.fields_of_tag[2] & 1, 1);
+        let after_default = parent_of_persistent.with_excluded_tags(1u64 << 0);
+        let child_fact = after_default.field_fact(Some(2), 0);
+        assert!(
+            !child_fact.is_unique(),
+            "R2-2: persistent tag-0 child inside tag-2 parent must NOT become UNIQUE after with_excluded_tags(1<<0)!"
+        );
+
+        // 2. Recursive invariant soundness for `after_set_tag`: changing a `Tree.node` (tag 1,
+        //    slot 1 = Nat = non-unique, mask 0b101) to tag 0 (whose vacuous mask was u64::MAX)
+        //    must intersect `fields_of_tag[0]` with `old_mask` so slot 1 stays non-unique!
+        let mut fbip =
+            UniqFact::from_ctor(1, &[UniqFact::SCALAR, UniqFact::NONE, UniqFact::SCALAR]);
+        assert_eq!(fbip.fields_of_tag[0], u64::MAX);
+        fbip.after_set_tag(Some(1), 0);
+        assert_eq!(
+            fbip.fields_of_tag[0] & 0b111,
+            0b101,
+            "after_set_tag must intersect new tag's mask with old tag's mask"
+        );
+        // Unknown old_tag conservatively clears new tag's mask to 0.
+        let mut unknown = UniqFact::from_ctor(1, &[UniqFact::SCALAR]);
+        unknown.after_set_tag(None, 0);
+        assert_eq!(unknown.fields_of_tag[0], 0);
+    }
+
+    #[test]
+    fn join_point_redirect_and_reset_reuse_v_unused_dec_cancellation() {
+        // Models Lean's `ExpandResetReuse` double-projection idiom (`cb-rbmap-fbip` `balance`):
+        //   v1 = proj[0] p; inc v1; case v1 of Ctor(0) => {
+        //     v_unused = proj[0] p; dec v_unused; ...
+        //     -- `v1` is now back at m_rc == 1 and `isShared v1` folds to 0!
+        //   }
+        // Plus exact join-point `redirect_body` propagation: a `Jdecl` receiving unique results
+        // from both arms of a `Case` redirects calls on its join-point parameter to `_slean_uniq`.
+        let node = CtorInfo {
+            name: Name::from_dotted("T.node"),
+            cidx: 1,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let leaf = CtorInfo {
+            name: Name::from_dotted("T.leaf"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let step_name = Name::from_dotted("T.step");
+        let step = mk_fdecl(
+            "T.step",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::TObject,
+            }],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("T"),
+                    x: 1,
+                    x_ty: IrType::TObject,
+                    alts: vec![
+                        Alt::Ctor(
+                            leaf.clone(),
+                            FnBody {
+                                instrs: vec![],
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                        Alt::Ctor(
+                            node.clone(),
+                            FnBody {
+                                instrs: vec![
+                                    Instr::Vdecl(2, IrType::TObject, Expr::Proj(0, 1)),
+                                    Instr::Inc {
+                                        x: 2,
+                                        n: 1,
+                                        check: true,
+                                        persistent: false,
+                                    },
+                                ],
+                                term: Terminal::Case {
+                                    tid: Name::from_dotted("T"),
+                                    x: 2,
+                                    x_ty: IrType::TObject,
+                                    alts: vec![
+                                        Alt::Ctor(
+                                            leaf.clone(),
+                                            FnBody {
+                                                instrs: vec![Instr::Dec {
+                                                    x: 1,
+                                                    n: 1,
+                                                    check: true,
+                                                    persistent: false,
+                                                }],
+                                                term: Terminal::Ret(Arg::Var(2)),
+                                            },
+                                        ),
+                                        Alt::Ctor(
+                                            node.clone(),
+                                            FnBody {
+                                                instrs: vec![
+                                                    Instr::Vdecl(
+                                                        3,
+                                                        IrType::TObject,
+                                                        Expr::Proj(0, 1),
+                                                    ),
+                                                    Instr::Dec {
+                                                        x: 3,
+                                                        n: 1,
+                                                        check: true,
+                                                        persistent: false,
+                                                    },
+                                                    Instr::Del(1),
+                                                    Instr::Vdecl(
+                                                        4,
+                                                        IrType::UInt8,
+                                                        Expr::IsShared(2),
+                                                    ),
+                                                    Instr::Vdecl(
+                                                        5,
+                                                        IrType::TObject,
+                                                        Expr::Fap(
+                                                            step_name.clone(),
+                                                            vec![Arg::Var(2)],
+                                                        ),
+                                                    ),
+                                                ],
+                                                term: Terminal::Ret(Arg::Var(5)),
+                                            },
+                                        ),
+                                    ],
+                                },
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        // Driver passes a unique tree through a join point (`Jdecl`) before calling `T.step`.
+        let run = mk_fdecl(
+            "T.run",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::UInt8,
+            }],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![Instr::Jdecl(
+                    1,
+                    vec![Param {
+                        x: 10,
+                        borrow: false,
+                        ty: IrType::TObject,
+                    }],
+                    FnBody {
+                        instrs: vec![Instr::Vdecl(
+                            11,
+                            IrType::TObject,
+                            Expr::Fap(step_name.clone(), vec![Arg::Var(10)]),
+                        )],
+                        term: Terminal::Ret(Arg::Var(11)),
+                    },
+                )],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Bool"),
+                    x: 1,
+                    x_ty: IrType::UInt8,
+                    alts: vec![
+                        Alt::Ctor(
+                            CtorInfo {
+                                name: Name::from_dotted("Bool.false"),
+                                cidx: 0,
+                                size: 0,
+                                usize: 0,
+                                ssize: 0,
+                            },
+                            FnBody {
+                                instrs: vec![Instr::Vdecl(
+                                    2,
+                                    IrType::TObject,
+                                    Expr::Ctor(leaf.clone(), vec![]),
+                                )],
+                                term: Terminal::Jmp(1, vec![Arg::Var(2)]),
+                            },
+                        ),
+                        Alt::Ctor(
+                            CtorInfo {
+                                name: Name::from_dotted("Bool.true"),
+                                cidx: 1,
+                                size: 0,
+                                usize: 0,
+                                ssize: 0,
+                            },
+                            FnBody {
+                                instrs: vec![
+                                    Instr::Vdecl(3, IrType::TObject, Expr::Ctor(leaf, vec![])),
+                                    Instr::Vdecl(
+                                        4,
+                                        IrType::TObject,
+                                        Expr::Ctor(node, vec![Arg::Var(3)]),
+                                    ),
+                                ],
+                                term: Terminal::Jmp(1, vec![Arg::Var(4)]),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        let funcs = vec![step.clone(), run.clone()];
+        let map: HashMap<Name, Arc<Decl>> = funcs
+            .iter()
+            .map(|d| (d.name().clone(), d.clone()))
+            .collect();
+        let esc = EscapeSummary::default();
+        let plan = specialize_unique_module(&funcs, &esc, &|n| map.get(n).cloned());
+        let uniq_name = Name::from_dotted("T.step._slean_uniq");
+        assert!(
+            plan.clones.iter().any(|c| c.name() == &uniq_name),
+            "T.step._slean_uniq should be cloned when v_unused dec cancels pending inc AND Jdecl passes unique arg!"
+        );
+        // Verify `T.run`'s Jdecl body redirected to `T.step._slean_uniq`.
+        let rw_run = plan
+            .rewritten
+            .get(&Name::from_dotted("T.run"))
+            .expect("T.run should be rewritten");
+        let Decl::Fdecl { body: run_body, .. } = rw_run else {
+            panic!("expected Fdecl");
+        };
+        let mut cs = Vec::new();
+        run_body.callees(&mut cs);
+        assert!(
+            cs.contains(&uniq_name),
+            "Jdecl body in T.run must redirect T.step -> T.step._slean_uniq; callees={cs:?}"
+        );
+    }
+
+    #[test]
+    fn r2_3_double_proj_inc_is_not_over_cancelled_by_single_v_unused_dec() {
+        // R2-3 counterexample:
+        //   v1 = proj[0] p; inc v1;    // m_rc == 2
+        //   v2 = proj[0] p; inc v2;    // m_rc == 3!
+        //   v3 = proj[0] p; dec[1] v3; // m_rc == 2 (STILL SHARED!)
+        //   isShared v1                // MUST NOT fold to 0!
+        let node = CtorInfo {
+            name: Name::from_dotted("T.node"),
+            cidx: 1,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let leaf = CtorInfo {
+            name: Name::from_dotted("T.leaf"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let f = mk_fdecl(
+            "T.doubleInc",
+            vec![],
+            IrType::UInt8,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(1, IrType::TObject, Expr::Ctor(leaf, vec![])),
+                    Instr::Vdecl(
+                        2,
+                        IrType::TObject,
+                        Expr::Ctor(node.clone(), vec![Arg::Var(1)]),
+                    ),
+                    Instr::Vdecl(3, IrType::TObject, Expr::Ctor(node, vec![Arg::Var(2)])),
+                    // `p` = var 3 (unique, slot 0 = var 2 which is a heap node!).
+                    Instr::Vdecl(4, IrType::TObject, Expr::Proj(0, 3)),
+                    Instr::Inc {
+                        x: 4,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Vdecl(5, IrType::TObject, Expr::Proj(0, 3)),
+                    Instr::Inc {
+                        x: 5,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Vdecl(6, IrType::TObject, Expr::Proj(0, 3)),
+                    Instr::Dec {
+                        x: 6,
+                        n: 1,
+                        check: true,
+                        persistent: false,
+                    },
+                    Instr::Vdecl(7, IrType::UInt8, Expr::IsShared(4)),
+                ],
+                term: Terminal::Ret(Arg::Var(7)),
+            },
+        );
+        let esc = EscapeSummary::default();
+        let ret = HashMap::new();
+        let (opt_f, _) = optimize_rc(&f, None, &ret, &esc, &|_| None);
+        let Decl::Fdecl { body, .. } = opt_f else {
+            panic!("expected Fdecl");
+        };
+        let still_has_is_shared = body
+            .instrs
+            .iter()
+            .any(|i| matches!(i, Instr::Vdecl(7, _, Expr::IsShared(4))));
+        assert!(
+            still_has_is_shared,
+            "R2-3: double proj+inc (m_rc == 3) followed by single v_unused dec (m_rc == 2) MUST NOT fold isShared to 0!"
+        );
     }
 }
