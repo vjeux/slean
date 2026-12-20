@@ -5,6 +5,8 @@
 
 use slean_lean::compiler_ir::compiler::ir::llvm_natives::*;
 
+// a child's death by a signal (Unix)
+#[cfg(unix)]
 mod tests {
     use std::os::unix::process::ExitStatusExt as _;
 

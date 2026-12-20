@@ -10,6 +10,7 @@ use archive::*;
 /// and object files are removed, nothing else is (the text files Lake writes beside a library,
 /// its `.hash`, `.trace` and `.rsp`, included: an importer's trace mixes in the recorded hash), a
 /// symbolic link is removed without following it, and the marker records the URL.
+#[cfg(unix)]
 #[test]
 fn unpacked_archives_lose_their_native_binaries() {
     let root = std::env::temp_dir().join(format!("slean-archive-{}", std::process::id()));
