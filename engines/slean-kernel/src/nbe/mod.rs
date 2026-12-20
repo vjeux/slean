@@ -524,12 +524,33 @@ fn val_hash32(n: &Node) -> u32 {
 /// The hash of a frame's values (slot 0 first).
 #[inline(always)]
 fn frame_hash(vals: &[V]) -> u32 {
-    const K: u64 = 0xf135_7aea_2e62_a9c5;
-    let mut x = (0x9e37_79b9_0000_0000 | vals.len() as u64).wrapping_mul(K);
+    let mut h = FrameHasher::new(vals.len() as u32);
     for &v in vals {
-        x = (x.rotate_left(26) ^ u64::from(v.0)).wrapping_mul(K);
+        h.add(v);
     }
-    (x >> 32) as u32
+    h.finish()
+}
+
+/// [`frame_hash`] of `len` values, as they come.
+struct FrameHasher(u64);
+
+impl FrameHasher {
+    const K: u64 = 0xf135_7aea_2e62_a9c5;
+
+    #[inline(always)]
+    fn new(len: u32) -> FrameHasher {
+        FrameHasher((0x9e37_79b9_0000_0000 | u64::from(len)).wrapping_mul(Self::K))
+    }
+
+    #[inline(always)]
+    fn add(&mut self, v: V) {
+        self.0 = (self.0.rotate_left(26) ^ u64::from(v.0)).wrapping_mul(Self::K);
+    }
+
+    #[inline(always)]
+    fn finish(self) -> u32 {
+        (self.0 >> 32) as u32
+    }
 }
 
 /// The hash of a sparse frame of `len` slots holding `live` in the slots of support set `set`.
@@ -2431,12 +2452,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// on: an existing frame with those values (the appended ones are then dropped), or a
     /// new frame over them, where they are.
     fn frame_at(&mut self, start: usize) -> EnvId {
+        let h32 = frame_hash(&self.frame_vals[start..]);
+        self.frame_at_hashed(start, h32)
+    }
+
+    /// [`Vk::frame_at`] of values whose [`frame_hash`] is `h32`.
+    fn frame_at_hashed(&mut self, start: usize, h32: u32) -> EnvId {
         let len = self.frame_vals.len() - start;
         if len == 0 {
             return EnvId::EMPTY;
         }
         stat!(self.frames);
-        let h32 = frame_hash(&self.frame_vals[start..]);
         let (envs, fv) = (&self.envs, &self.frame_vals);
         let slot = match self.env_index.find_or_vacant(h32, |id| {
             let n = &envs[id as usize];
@@ -2727,6 +2753,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // The values go straight to the frame arena ([`Vk::frame_at`]).
         let start = self.frame_vals.len();
         let mut c = (env, 0);
+        // The values' `frame_hash`, as they are pushed.
+        let mut h = FrameHasher::new(k);
         for i in 0..k {
             let Some((v, next)) = self.env_next(c) else {
                 // A loose variable beyond the environment: keep it so the error surfaces.
@@ -2738,12 +2766,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             } else {
                 self.w.dummy
             };
+            h.add(x);
             self.frame_vals.push(x);
             c = next;
         }
         stat!(self.trim_builds);
         stat!(self.trim_pushes += k as usize);
-        let out = self.frame_at(start);
+        let out = self.frame_at_hashed(start, h.finish());
         self.trim_cache[slot] = (env.0, mask, out.0);
         self.log(region::Undo::Trim(slot as u32));
         out
