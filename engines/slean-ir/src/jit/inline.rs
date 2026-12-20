@@ -15,6 +15,9 @@ use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Term
 /// The largest callee inlined, in instructions and terminals (nested bodies included): a boxed
 /// wrapper, a monad instance's lambda, a projection or a small constructor function.
 const MAX_CALLEE: usize = 12;
+/// The largest function inlined into itself, once: a tree's walk or builder (BinaryTrees.make'
+/// is 13).
+const MAX_OWN: usize = 24;
 /// The most instructions inlining adds to one function.
 const MAX_GROWTH: usize = 400;
 
@@ -112,10 +115,10 @@ struct Cx<'a> {
 impl Cx<'_> {
     /// The callee of `let _ := f args` to inline, if it qualifies: a function (not a constant) of
     /// at most [`MAX_CALLEE`] instructions, fully applied, within the growth budget, that does not
-    /// call itself, or the caller itself where the call is not a `tail` call. That unrolls one
-    /// level of the caller's recursion, as clang does with Lean's C code (a tree's leaves, half
-    /// its nodes, then take no call): the copy's own calls stay calls, and a tail call stays the
-    /// jump compiled code makes of it.
+    /// call itself, or the caller itself (of at most [`MAX_OWN`]) where the call is not a `tail`
+    /// call. That unrolls one level of the caller's recursion, as clang does with Lean's C code (a
+    /// tree's leaves, half its nodes, then take no call): the copy's own calls stay calls, and a
+    /// tail call stays the jump compiled code makes of it.
     fn inlinable(&self, f: &Name, args: &[Arg], tail: bool) -> Option<Arc<Decl>> {
         let own = f == self.me;
         if (own && tail) || args.is_empty() {
@@ -129,7 +132,7 @@ impl Cx<'_> {
             return None;
         }
         let n = size(body);
-        if n > MAX_CALLEE || self.growth + n > MAX_GROWTH {
+        if n > (if own { MAX_OWN } else { MAX_CALLEE }) || self.growth + n > MAX_GROWTH {
             return None;
         }
         let mut calls = Vec::new();
@@ -801,6 +804,26 @@ mod tests {
             matches!(&body.term, Terminal::Ret(Arg::Var(_))),
             "the tail call still ends the function: {body:?}"
         );
+        // A body past the callees' limit, within the own one, is inlined into itself.
+        let mut instrs: Vec<Instr> = (4..4 + MAX_CALLEE as u32)
+            .map(|x| Instr::Vdecl(x, IrType::Object, Expr::Proj(0, 1)))
+            .collect();
+        instrs.push(call(2, 1));
+        let big = Arc::new(fdecl(
+            "M.f",
+            vec![obj(1)],
+            FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+            4 + MAX_CALLEE as u32,
+        ));
+        let Decl::Fdecl { body: big_body, .. } = &*big else {
+            unreachable!()
+        };
+        assert!(size(big_body) > MAX_CALLEE && size(big_body) <= MAX_OWN);
+        let lookup_big = |n: &Name| (n == big.name()).then(|| big.clone());
+        assert!(inline_calls(&big, &lookup_big).is_some());
         // A function whose only call of itself is a tail call is left alone.
         let tail_only = fdecl(
             "M.f",
