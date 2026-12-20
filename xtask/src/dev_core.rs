@@ -28,14 +28,17 @@ pub(crate) enum Got {
 /// `headers` (the static archives' ABI): the Lean version, those digests, the pack format and the
 /// CDN's revision (a core, like the CDN's packs, serves every binary of its pack revision: a change
 /// that leaves older packs unreadable bumps one, spec 035 FR22), what the core pack holds
-/// (`release::CORE_PACK_LAYOUT`), and the library build's definition (this module's and
-/// `library_src`'s code).
-fn key_of(stdlib: &str, headers: &str) -> String {
+/// (`release::CORE_PACK_LAYOUT`), the library build's definition (this module's and
+/// `library_src`'s code), and `compiler`, the tree digest of the compiler of the static archives'
+/// objects (spec 017 FR64: slean-ir compiles them from the modules' IR, so a change to its code
+/// generation is a change to the archives).
+fn key_of(stdlib: &str, headers: &str, compiler: &str) -> String {
     let mut h = slean_base::hash::FNV1A_OFFSET;
     for part in [
         crate::lean_src::DEFAULT_LEAN_VERSION.as_bytes(),
         stdlib.as_bytes(),
         headers.as_bytes(),
+        compiler.as_bytes(),
         &slean_pack::format::MAGIC,
         &slean_pack::format::REVISION.to_le_bytes(),
         &slean_pack::cdn::REVISION.to_le_bytes(),
@@ -49,12 +52,41 @@ fn key_of(stdlib: &str, headers: &str) -> String {
     format!("{h:016x}")
 }
 
-/// The key of the core of `toolchain`: [`key_of`] the vendored sources' digest and the
-/// toolchain's headers' (`include`).
+/// The sources of the compiler of the static archives' objects (relative to the repository):
+/// slean-ir's code generation (`jit`, whose `aot` writes ahead-of-time objects) and its object
+/// files (`exe_object`, `packobj`).
+const COMPILER: [&str; 3] = [
+    "engines/slean-ir/src/jit",
+    "engines/slean-ir/src/exe_object.rs",
+    "engines/slean-ir/src/packobj.rs",
+];
+
+/// The tree digest of [`COMPILER`]'s files in the repository at `root`.
+fn compiler_digest(root: &Path) -> Result<String, String> {
+    let mut files = Vec::new();
+    for rel in COMPILER {
+        let p = root.join(rel);
+        if p.is_dir() {
+            files.extend(
+                crate::lean_src::files_on_disk(&p)?
+                    .into_iter()
+                    .map(|(name, bytes)| (format!("{rel}/{name}"), bytes)),
+            );
+        } else {
+            let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            files.push((rel.to_string(), bytes));
+        }
+    }
+    Ok(crate::lean_src::tree_digest(files))
+}
+
+/// The key of the core of `toolchain`: [`key_of`] the vendored sources' digest, the toolchain's
+/// headers' (`include`) and the archives' compiler's ([`compiler_digest`]).
 fn key(toolchain: &Path) -> Result<String, String> {
     let headers =
         crate::lean_src::tree_digest(crate::lean_src::files_on_disk(&toolchain.join("include"))?);
-    Ok(key_of(crate::lean_src::STDLIB_DIGEST, &headers))
+    let compiler = compiler_digest(&crate::util::repo_root())?;
+    Ok(key_of(crate::lean_src::STDLIB_DIGEST, &headers, &compiler))
 }
 
 /// Whether a file of `lib/lean` (relative to it) belongs to the core: its pack, the static archives
@@ -210,11 +242,11 @@ fn install_in(toolchain: &Path, cache: &Path) -> Result<Got, String> {
 mod tests {
     use std::path::Path;
 
-    /// spec 004 FR31: a cached core is keyed by the vendored sources it is built from and the C
-    /// headers its archives are compiled against (their digests), and by nothing of the binary
-    /// that built it: other sources or headers give another key, the same the same; and a
-    /// toolchain whose key has an entry takes the core from it without a build (this test's
-    /// toolchain has no `lake` to build with).
+    /// spec 004 FR31: a cached core is keyed by the vendored sources it is built from, the C
+    /// headers its archives are compiled against and the sources of the compiler of the archives'
+    /// objects (their digests): other sources, headers or compiler give another key, the same the
+    /// same; and a toolchain whose key has an entry takes the core from it without a build (this
+    /// test's toolchain has no `lake` to build with).
     #[test]
     fn a_core_is_keyed_by_its_sources_and_taken_from_the_cache() {
         let d = std::env::temp_dir().join(format!("slean-dev-core-hit-{}", std::process::id()));
@@ -225,9 +257,27 @@ mod tests {
         std::fs::write(&header, "/* lean.h */\n").unwrap();
         let k = super::key(&tc).unwrap();
         let stdlib = crate::lean_src::STDLIB_DIGEST;
-        assert_ne!(super::key_of("0000", "h"), super::key_of(stdlib, "h"));
-        assert_ne!(super::key_of(stdlib, "h2"), super::key_of(stdlib, "h"));
-        assert_eq!(super::key_of("0000", "h"), super::key_of("0000", "h"));
+        assert_ne!(
+            super::key_of("0000", "h", "c"),
+            super::key_of(stdlib, "h", "c")
+        );
+        assert_ne!(
+            super::key_of(stdlib, "h2", "c"),
+            super::key_of(stdlib, "h", "c")
+        );
+        assert_ne!(
+            super::key_of(stdlib, "h", "c2"),
+            super::key_of(stdlib, "h", "c")
+        );
+        assert_eq!(
+            super::key_of("0000", "h", "c"),
+            super::key_of("0000", "h", "c")
+        );
+        // The compiler's digest reads its sources: a change to its code generation changes it.
+        let root = crate::util::repo_root();
+        let digest = super::compiler_digest(&root).unwrap();
+        assert_eq!(super::compiler_digest(&root).unwrap(), digest);
+        assert_eq!(digest.len(), 64);
         std::fs::write(&header, "/* lean.h, another ABI */\n").unwrap();
         assert_ne!(super::key(&tc).unwrap(), k);
         std::fs::write(&header, "/* lean.h */\n").unwrap();
