@@ -1031,7 +1031,7 @@ mod win_imp {
     }
 
     pub fn setenv(name: &CStr, value: &CStr) -> Result<(), c_int> {
-        if !crate::io::is_env_var_name(name.to_bytes()) {
+        if !crate::io::is_env_var_name(name) {
             return Err(UV_EINVAL);
         }
         let k = String::from_utf8_lossy(name.to_bytes());
@@ -1042,7 +1042,7 @@ mod win_imp {
     }
 
     pub fn unsetenv(name: &CStr) -> Result<(), c_int> {
-        if !crate::io::is_env_var_name(name.to_bytes()) {
+        if !crate::io::is_env_var_name(name) {
             return Err(UV_EINVAL);
         }
         let k = String::from_utf8_lossy(name.to_bytes());
