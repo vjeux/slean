@@ -157,6 +157,56 @@ struct Deferred {
     row: u32,
 }
 
+/// spec 044 FR8: the files each pack, by content id, was opened from in this process. A
+/// pack-held module's deferred entries are built from whichever still holds that pack, so that a
+/// server's sessions from fresh copies of one workspace, whose CDN installs link one file (spec
+/// 035 FR24), read the entries one copy's import recorded after that copy is gone.
+fn pack_paths() -> &'static std::sync::Mutex<HashMap<[u8; 32], Vec<PathBuf>>> {
+    static T: std::sync::OnceLock<std::sync::Mutex<HashMap<[u8; 32], Vec<PathBuf>>>> =
+        std::sync::OnceLock::new();
+    T.get_or_init(Default::default)
+}
+
+/// Notes that the pack of content id `id` was opened from `path` ([`pack_paths`]).
+fn note_pack_path(id: [u8; 32], path: &Path) {
+    let mut t = pack_paths().lock().unwrap_or_else(|e| e.into_inner());
+    let paths = t.entry(id).or_default();
+    if !paths.iter().any(|p| p == path) {
+        // A few: the files of the copies of a workspace the process saw last.
+        if paths.len() >= 16 {
+            paths.remove(0);
+        }
+        paths.push(path.to_path_buf());
+    }
+}
+
+/// The pack of content id `id` for this thread's builds of deferred entries: from `path`, where
+/// the import read it, else from another file this process opened it from ([`pack_paths`], the
+/// latest first); opened once a thread.
+fn deferred_pack(path: &Path, id: [u8; 32]) -> Option<Rc<PackMat>> {
+    DEFERRED_OPEN.with(|o| {
+        if let Some(p) = o.borrow().get(&id) {
+            return Some(p.clone());
+        }
+        let others: Vec<PathBuf> = pack_paths()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&id)
+            .cloned()
+            .unwrap_or_default();
+        let p = std::iter::once(path.to_path_buf())
+            .chain(others.into_iter().rev().filter(|p| p != path))
+            .find_map(|p| {
+                PackMat::load_local(&p)
+                    .ok()
+                    .filter(|m| m.pack.content_id == id)
+            })?;
+        let p = Rc::new(p);
+        o.borrow_mut().insert(id, p.clone());
+        Some(p)
+    })
+}
+
 /// The deferred entries, by their marker's address, and those built since.
 fn deferred_table() -> &'static std::sync::RwLock<HashMap<usize, Deferred>> {
     static T: std::sync::OnceLock<std::sync::RwLock<HashMap<usize, Deferred>>> =
@@ -223,17 +273,7 @@ fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
     // A pack of its own for these builds, not the importing thread's (a build of its packs may be
     // under way), opened once a thread: a compactor writing every module's deferred entries (an
     // `--incr-save` snapshot of `import Lean`: thousands of arrays) opened the pack for each.
-    let held = DEFERRED_OPEN.with(|o| {
-        if let Some(p) = o.borrow().get(&id) {
-            return Some(p.clone());
-        }
-        let p = Rc::new(PackMat::load_local(&path).ok()?);
-        if p.pack.content_id != id {
-            return None;
-        }
-        o.borrow_mut().insert(id, p.clone());
-        Some(p)
-    })?;
+    let held = deferred_pack(&path, id)?;
     // Built as the import would have built them: outside the heartbeats of the elaboration that
     // first reads them (a command's `maxHeartbeats` counts its own allocations, not the import's).
     let heartbeats = slean_rt::alloc::get_num_heartbeats();
@@ -293,17 +333,7 @@ pub fn deferred_entry(
     {
         return None;
     }
-    let held = DEFERRED_OPEN.with(|o| {
-        if let Some(p) = o.borrow().get(&id) {
-            return Some(p.clone());
-        }
-        let p = Rc::new(PackMat::load_local(&path).ok()?);
-        if p.pack.content_id != id {
-            return None;
-        }
-        o.borrow_mut().insert(id, p.clone());
-        Some(p)
-    })?;
+    let held = deferred_pack(&path, id)?;
     // Built outside the heartbeats of the elaboration that reads it, as the import builds.
     let heartbeats = slean_rt::alloc::get_num_heartbeats();
     let found = held.with(|b| {
@@ -749,6 +779,7 @@ impl PackMat {
             }
             Err(e) => return Err(fail(path, &e)),
         };
+        note_pack_path(pack.content_id, path);
         let tt = TermTables::of(&pack).map_err(|e| fail(path, &e))?;
         let [n_strs, _, n_nats, _, _] = tt.side_counts();
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
