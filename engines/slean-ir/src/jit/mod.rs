@@ -1678,6 +1678,7 @@ impl Jit {
                 ranges,
                 versions,
                 hb: 0,
+                versioned: 0,
             };
             let r = t.function(body);
             let Translator { mut b, .. } = t;
@@ -1980,6 +1981,9 @@ struct Translator<'a, 'b> {
     /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet
     /// ([`Translator::flush_heartbeats`]).
     hb: u64,
+    /// The instructions versioning duplicated in the function so far (spec 015 FR46), at most
+    /// [`MAX_VERSIONED`].
+    versioned: usize,
 }
 
 /// spec 047 FR3, FR7: the ranges of the natural numbers of the function `name` (parameters
@@ -2045,6 +2049,12 @@ struct Facts {
     /// function's ([`Translator::ranges`]).
     ranges: HashMap<VarId, crate::facts::Range>,
 }
+
+/// The most instructions versioning duplicates in one function (spec 015 FR46), as many as
+/// inlining may add ([`inline`]'s growth bound): a version of an alternative is its body again,
+/// and versions nest (a parser's bounds checks on one position after another), so a function's
+/// code would otherwise double with each check's depth.
+const MAX_VERSIONED: usize = 400;
 
 /// spec 015 FR46: a variable's definition, as loop versioning reads it.
 #[derive(Clone, Copy)]
@@ -2720,7 +2730,11 @@ impl Translator<'_, '_> {
                         // spec 015 FR46: where `a + k` is at most (below) a bound, the
                         // alternative runs in a version knowing `a` small with headroom `k` when
                         // that sum is small, in the general one otherwise.
-                        Some((sum, base, k)) if matches!(a, Alt::Ctor(i, _) if i.cidx == 1) => {
+                        Some((sum, base, k))
+                            if matches!(a, Alt::Ctor(i, _) if i.cidx == 1)
+                                && self.versioned + inline::size(a.body()) <= MAX_VERSIONED =>
+                        {
+                            self.versioned += inline::size(a.body());
                             self.b.switch_to_block(blk);
                             let sv = self.get(sum);
                             let small = self.b.ins().band_imm_u(sv, 1);
@@ -2841,6 +2855,10 @@ impl Translator<'_, '_> {
         let NatDef::Below(sum) = *self.defs.get(&c)? else {
             return None;
         };
+        // A sum already known small has only the known version.
+        if self.facts.small.contains_key(&sum) {
+            return None;
+        }
         let NatDef::Add(a, b) = *self.defs.get(&sum)? else {
             return None;
         };

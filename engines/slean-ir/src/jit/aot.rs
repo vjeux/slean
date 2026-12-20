@@ -1492,6 +1492,7 @@ fn define_c_fn(
             ranges: Default::default(),
             versions: None,
             hb: 0,
+            versioned: 0,
         };
         let r = body(&mut t, &params);
         let Translator { mut b, .. } = t;
@@ -1743,6 +1744,7 @@ fn init_fn(
             ranges: Default::default(),
             versions: None,
             hb: 0,
+            versioned: 0,
         };
         let mut f = InitFn { t, builtin };
         let r = (|| -> Result<(), String> {
@@ -1924,6 +1926,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             ranges: Default::default(),
             versions: None,
             hb: 0,
+            versioned: 0,
         };
         let mut f = InitFn { t, builtin };
         let flag_addr = f.t.data_addr(flag);
@@ -1995,6 +1998,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             ranges: Default::default(),
             versions: None,
             hb: 0,
+            versioned: 0,
         };
         for (slot, v) in &lits {
             // As `emitLit` builds them.

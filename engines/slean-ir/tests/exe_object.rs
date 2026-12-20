@@ -373,6 +373,15 @@ fn runtime_call_relocations(path: &Path) -> Vec<object::elf::RelocationType> {
 /// for `tag` with Lean's toolchain: `left` returns a field of the tree it owns, a complete case on
 /// two constructors, the node's constructor known in its alternative.
 fn tree_module_object(tag: &str) -> (PathBuf, PathBuf) {
+    module_object_of(
+        tag,
+        "inductive Tpkg.T where\n  | leaf\n  | node (l r : Tpkg.T) (n : Nat)\n\n@[noinline] def Tpkg.left : Tpkg.T → Tpkg.T\n  | .leaf => .leaf\n  | .node l _ _ => l\n",
+    )
+}
+
+/// The executable object of the module `Tpkg.T`, whose source is `src`, of a package built in a
+/// fresh directory named for `tag` with Lean's toolchain.
+fn module_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -382,10 +391,7 @@ fn tree_module_object(tag: &str) -> (PathBuf, PathBuf) {
         "lakefile.toml",
         "name = \"tpkg\"\ndefaultTargets = [\"Tpkg\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n",
     );
-    write(
-        "Tpkg/T.lean",
-        "inductive Tpkg.T where\n  | leaf\n  | node (l r : Tpkg.T) (n : Nat)\n\n@[noinline] def Tpkg.left : Tpkg.T → Tpkg.T\n  | .leaf => .leaf\n  | .node l _ _ => l\n",
-    );
+    write("Tpkg/T.lean", src);
     let path = format!(
         "{}:{}",
         sysroot.join("bin").display(),
@@ -407,6 +413,25 @@ fn tree_module_object(tag: &str) -> (PathBuf, PathBuf) {
     )
     .unwrap();
     (dir, exe)
+}
+
+/// spec 015 FR46: versioning duplicates at most 400 instructions of a function. A function of
+/// twelve nested bounds checks, each on another position as a parser's are, compiles to an object
+/// of a few kilobytes: versioning every check doubled the code at each depth, 4096 copies of the
+/// innermost body (Std.Http's parser took minutes to compile).
+#[test]
+fn nested_versions_stay_within_their_budget() {
+    let depth = 12;
+    let mut body = String::from("a.size");
+    for i in (0..depth).rev() {
+        body = format!("if p{i} + 1 ≤ a.size then ({body}) + p{i} else {i}");
+    }
+    let params: String = (0..depth).map(|i| format!(" (p{i} : Nat)")).collect();
+    let src = format!("@[noinline] def Tpkg.nest (a : ByteArray){params} : Nat :=\n  {body}\n");
+    let (dir, exe) = module_object_of("nest", &src);
+    let size = std::fs::metadata(&exe).unwrap().len();
+    assert!(size < 64 * 1024, "the object is {size} bytes");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete

@@ -87,7 +87,7 @@ pub(super) fn inline_calls_charging(
 }
 
 /// The size of a body in instructions and terminals, nested bodies included.
-fn size(b: &FnBody) -> usize {
+pub(super) fn size(b: &FnBody) -> usize {
     let nested: usize = b
         .instrs
         .iter()
