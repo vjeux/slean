@@ -129,6 +129,9 @@ pub(crate) struct EnvNode {
     pub tail: EnvId,
     pub len: u32,
     pub base: EnvId,
+    /// A node's values in slots 1 to `depth - 1` of its run (slot 0 is `head`): a lookup in the
+    /// run reads the node it starts at and no other (spec 014 FR56). Unused past the run.
+    pub run: [V; super::ENV_RUN - 1],
     pub depth: u8,
     pub open: bool,
     pub frame: bool,

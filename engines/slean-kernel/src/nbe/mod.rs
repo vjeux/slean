@@ -488,9 +488,10 @@ const FIRST_NAMED_MAX: usize = 1 << 26;
 /// Entries of the direct-mapped cache of trimmed environments.
 const TRIM_CACHE: usize = 1 << 13;
 
-/// The longest run of environment nodes over a frame: a longer one becomes a frame (spec 014
-/// FR56: four, the fewest instructions on Mathlib; eight walked twice the nodes per lookup).
-const ENV_RUN: usize = 4;
+/// The longest run of environment nodes over a frame: a longer one becomes a frame. A node
+/// carries its run's values ([`EnvNode::run`]), so a lookup reads one node (spec 014 FR56: six,
+/// with seven the fewest instructions on Mathlib, and less memory than seven).
+pub(super) const ENV_RUN: usize = 6;
 
 /// The most binders before a recursor's major premise, or rules, that a step of a recursion
 /// reads off the recursor itself; past them, what it reads is kept for the session
@@ -1315,6 +1316,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             tail: EnvId::EMPTY,
             len: 0,
             base: EnvId::EMPTY,
+            run: [V::NONE; ENV_RUN - 1],
             depth: 0,
             open: false,
             frame: false,
@@ -2381,10 +2383,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline(never)]
     fn push_new(&mut self, env: EnvId, v: V, h32: u32, slot: usize) -> EnvId {
         let t = self.envs[env.0 as usize];
-        let (base, depth) = if t.frame || t.len == 0 {
-            (env, 1)
+        let (base, depth, run) = if t.frame || t.len == 0 {
+            (env, 1, [V::NONE; ENV_RUN - 1])
         } else {
-            (t.base, t.depth + 1)
+            let mut run = [V::NONE; ENV_RUN - 1];
+            run[0] = t.head;
+            run[1..].copy_from_slice(&t.run[..ENV_RUN - 2]);
+            (t.base, t.depth + 1, run)
         };
         if usize::from(depth) > ENV_RUN {
             // A run this long becomes a frame, so lookups stay within a run of one.
@@ -2404,6 +2409,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             tail: env,
             len: t.len + 1,
             base,
+            run,
             depth,
             open: t.open || self.open(v),
             frame: false,
@@ -2452,6 +2458,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             tail: EnvId::EMPTY,
             len: len as u32,
             base: EnvId::EMPTY,
+            run: [V::NONE; ENV_RUN - 1],
             depth: 0,
             open,
             frame: true,
@@ -2510,6 +2517,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             tail: EnvId::EMPTY,
             len,
             base: EnvId::of_field(set),
+            run: [V::NONE; ENV_RUN - 1],
             depth: count as u8,
             open,
             frame: true,
@@ -2564,7 +2572,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             envs.older(e)
         };
         let (mut e, mut k) = (env, i);
-        if !n.frame && k >= u32::from(n.depth) {
+        if !n.frame {
+            if k < u32::from(n.depth) {
+                // In the run of nodes: its top node holds its values.
+                return Ok(if k == 0 {
+                    n.head
+                } else {
+                    n.run[(k - 1) as usize]
+                });
+            }
             // Below the run of nodes: index its frame.
             k -= u32::from(n.depth);
             e = n.base;
