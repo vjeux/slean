@@ -529,8 +529,10 @@ struct LowerCtx {
     /// with no elaborator (`mkTermInfo .anonymous ref`), inside the operator elaborator's node
     /// where `elabTerm` elaborated the tree.
     op_slots: rustc_hash::FxHashSet<u32>,
-    /// The slots of nodes Lean does not make, whose children belong to their parent: an
-    /// application's `e |>.f` head, which `elabAppFn` takes apart instead of elaborating.
+    /// The slots whose term nodes (not head nodes) Lean does not make, their children belonging
+    /// to their parent: an application's `e |>.f` head, which `elabAppFn` takes apart instead of
+    /// elaborating, and the identifier of `f.{u}`, which `elabExplicitUniv` elaborates as an
+    /// application's head (`elabAppFnId`'s node alone, no `elabIdent`'s around it).
     transparent_slots: rustc_hash::FxHashSet<u32>,
     node_count: u32,
     /// Deferred `nextMacroScope` increments for non-macro child terms (applied once on commit so
@@ -868,7 +870,7 @@ impl Lowered {
                 let info = &encoded_infos[i];
                 let (info_idx, parent) = (info.slot, info.parent);
                 let mut my_children = std::mem::take(&mut children[i]);
-                if info.transparent || lctx.transparent_slots.contains(&info_idx) {
+                if info.transparent || (!info.head && lctx.transparent_slots.contains(&info_idx)) {
                     // Its children, in their order, in its place among its parent's.
                     let siblings = if parent != u32::MAX && (parent as usize) < i {
                         &mut children[parent as usize]
@@ -2032,6 +2034,7 @@ fn lower_syntax_expanded(
             else {
                 return Ok(None);
             };
+            ctx.transparent_slots.insert(info_idx);
             let f = LoweredTerm::Const {
                 name,
                 levels: Some(levels),
