@@ -1949,13 +1949,14 @@ fn run(
     };
     let m = sm.meta_m();
     // A trace class the engine's own steps would report on (Meta's unification, reduction and type
-    // class search, a match's, a congruence theorem's, `isDefEq`'s `diagnostics`, simp's debug
-    // messages, the profiler's nested nodes) is left to Lean's code to trace, but simp's own
-    // classes, whose messages the engine records ([`SimpTraces`]); other classes (the
-    // elaborator's, the compiler's, `grind`'s) are not the engine's.
+    // class search, a congruence theorem's, `isDefEq`'s `diagnostics`, simp's debug messages, the
+    // profiler's nested nodes) is left to Lean's code to trace, but simp's own classes, whose
+    // messages the engine records ([`SimpTraces`]); other classes (the elaborator's, the
+    // compiler's, `grind`'s, the `split` tactic's, whose code simp's steps never run) are not the
+    // engine's.
     if crate::data::data::options::traces_on_under(
         &m.inner().options(),
-        &["Meta", "Debug", "split", "congr", "diagnostics", "profiler"],
+        &["Meta", "Debug", "congr", "diagnostics", "profiler"],
     )
     .iter()
     .any(|k| !answered_trace_option(k))
