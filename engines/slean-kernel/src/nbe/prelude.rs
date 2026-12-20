@@ -365,10 +365,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         })
     }
 
-    /// Whether the constant `c` is a definition (no axiom or opaque constant is computed).
+    /// Whether the constant `c` is a definition (no axiom or opaque constant is computed). A
+    /// loaded definition's value may be loaded only when it is unfolded ([`Vk::def_value`]).
     fn is_defn_const(&mut self, c: NameId) -> bool {
-        self.ensure_const(c).is_ok()
-            && matches!(self.decl_any(c), Some(ConstantInfo::Defn(d)) if d.value != ExprId::NONE)
+        self.ensure_const(c).is_ok() && matches!(self.decl_any(c), Some(ConstantInfo::Defn(_)))
     }
 
     /// A byte-array literal of `bytes`.
@@ -406,7 +406,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 }
 
-/// Whether `found` holds `c` as a definition with a value.
+/// Whether `found` holds `c` as a definition. A loaded definition's value may be loaded only when
+/// it is unfolded ([`Vk::def_value`]): the kernel on `addDecl` holds no value before.
 fn is_defn(found: &FxHashMap<NameId, ConstantInfo>, c: NameId) -> bool {
-    matches!(found.get(&c), Some(ConstantInfo::Defn(d)) if d.value != ExprId::NONE)
+    matches!(found.get(&c), Some(ConstantInfo::Defn(_)))
 }
