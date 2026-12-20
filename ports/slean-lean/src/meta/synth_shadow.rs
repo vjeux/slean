@@ -710,8 +710,12 @@ impl SynthHost for MetaCtx<'_> {
         }
     }
 
-    fn nested_ready(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
-        state(chk).tree.is_some()
+    fn nested_ready(_chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
+        // `global_instances` already handles re-entrant `get_unify` calls while `state(chk).tree`
+        // is temporarily taken out of `SynthState` (by querying a fresh `InstTree` handle over the
+        // same global discrimination tree), and `nested_cache` falls back to `nested_open`
+        // (fixes `FLT.Mathlib.RepresentationTheory.Homological.ContCohomology.CupProduct:198`).
+        true
     }
 
     fn nested_insert(
@@ -720,7 +724,7 @@ impl SynthHost for MetaCtx<'_> {
         key: slean_meta_arena::synth::NestedKey,
         v: (Option<AbstractResult>, u8),
     ) {
-        if closed {
+        if closed && state(chk).tree.is_some() {
             state(chk).nested_new.push(key.clone());
         }
         Self::nested_cache(chk, closed).insert(key, v);
@@ -734,10 +738,10 @@ impl SynthHost for MetaCtx<'_> {
         (Option<AbstractResult>, u8),
     > {
         let s = state(chk);
-        if !closed {
-            return &mut s.nested_open;
+        if closed && let Some(t) = s.tree.as_mut() {
+            return &mut t.memo.nested;
         }
-        &mut s.tree.as_mut().expect("the instance tree").memo.nested
+        &mut s.nested_open
     }
 
     fn lean_cache_find(

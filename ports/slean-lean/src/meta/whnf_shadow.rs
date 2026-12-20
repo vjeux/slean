@@ -2333,11 +2333,14 @@ impl ReduceCtx for MetaCtx<'_> {
     /// `maxHeartbeats` records `DefEqStop::MaxHeartbeatsWhnf`.
     fn whnf_step(chk: &mut slean_meta_arena::Checker<'_, Self>, steps: u32) -> slean_kernel::R<()> {
         // Stock Lean's `whnfImp` allocates ~300-500 objects per unfold (~567 raw heartbeats per
-        // `foo` step on `tests/elab/3554.lean`). Charging 160 raw heartbeats per `whnf_enter`/
-        // `whnf_step` (~490 raw per `foo` step) stays ~14% more generous than stock on large
-        // proofs (`PhysProofOS/BootProof`, `Stage3Sv39Ipc`) while hitting tight `maxHeartbeats 100`
-        // budgets before `maxRecDepth 512` (`tests/elab/3554.lean:16`).
-        lean_obj::charge(160);
+        // `foo` step on `tests/elab/3554.lean`). Charging 160 raw heartbeats outside typeclass
+        // synthesis (~490 raw per `foo` step) stays ~14% more generous than stock on large proofs
+        // (`PhysProofOS/BootProof`, `Stage3Sv39Ipc`) while hitting tight `maxHeartbeats 100`
+        // budgets before `maxRecDepth 512` (`tests/elab/3554.lean:16`). Inside typeclass
+        // resolution, `synth_shadow::step` already charges `HEARTBEATS_PER_STEP` + per-term
+        // heartbeats, so keep 8 to avoid double-charging `synthInstance.maxHeartbeats`
+        // (`FLT/.../CupProduct.lean:334`).
+        lean_obj::charge(if chk.ctx.synth.is_some() { 8 } else { 160 });
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
@@ -2363,7 +2366,7 @@ impl ReduceCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         depth: u32,
     ) -> slean_kernel::R<()> {
-        lean_obj::charge(160);
+        lean_obj::charge(if chk.ctx.synth.is_some() { 8 } else { 160 });
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
