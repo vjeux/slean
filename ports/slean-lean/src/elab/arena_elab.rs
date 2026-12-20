@@ -665,6 +665,10 @@ pub(crate) fn try_elab_term(
         return Ok(None);
     };
     let expr = arena.expr;
+    let run_postponed = is_app_kind(kind)
+        || lval::is_pipe_proj(kind)
+        || binders::is_forall(kind)
+        || lowered.has_univ_checkpoint();
     lowered.commit(
         m,
         arena.infos,
@@ -672,13 +676,72 @@ pub(crate) fn try_elab_term(
         arena.skipped_hole_scopes,
         &arena.lctxs,
     )?;
-    // Match `elab_app`'s, `elabPipeProj`'s, and `elabBinders`' `universeConstraintsCheckpoint`
-    // (only `elabApp`, `elabPipeProj`, `elabForall` and `elabDepArrow` run `processPostponed`, not
-    // `elabOp`/`elabTypeAscription`/`elabParen`/`elabArrow`/`elabAnonymousCtor`/`elabFun`).
-    if is_app_kind(kind) || lval::is_pipe_proj(kind) || binders::is_forall(kind) {
+    // Match `elab_app`'s, `elabPipeProj`'s, and `elabBinders`' `universeConstraintsCheckpoint`:
+    // run `processPostponed` whenever the root or any lowered subterm (e.g. an application inside
+    // `fun ... => ...`, as in `Mathlib.Data.Set.Card.le_encard_iff_exists_fin_injective`) would
+    // have entered `elabApp`, `elabPipeProj`, `elabForall`, or `elabDepArrow` in Lean's elaborator.
+    if run_postponed {
         crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
     }
     Ok(Some(expr))
+}
+
+impl Lowered {
+    /// Whether any lowered subterm would run `universeConstraintsCheckpoint` in Lean's elaborator.
+    fn has_univ_checkpoint(&self) -> bool {
+        self.term.has_univ_checkpoint()
+    }
+}
+
+impl LoweredTerm {
+    fn has_univ_checkpoint(&self) -> bool {
+        match self {
+            Self::App { .. } | Self::AppNamed { .. } | Self::LVals { .. } | Self::Forall { .. } => {
+                true
+            }
+            Self::Paren { inner, .. } => inner.has_univ_checkpoint(),
+            Self::TypeAscription { term, ty, .. } => {
+                term.has_univ_checkpoint() || ty.has_univ_checkpoint()
+            }
+            Self::Arrow { domain, body, .. } => {
+                domain.has_univ_checkpoint() || body.has_univ_checkpoint()
+            }
+            Self::AnonymousCtor { args, .. } => args.iter().any(Self::has_univ_checkpoint),
+            Self::BinOp { f, lhs, rhs, .. } | Self::BinRel { f, lhs, rhs, .. } => {
+                f.has_univ_checkpoint() || lhs.has_univ_checkpoint() || rhs.has_univ_checkpoint()
+            }
+            Self::UnOp { f, arg, .. } => f.has_univ_checkpoint() || arg.has_univ_checkpoint(),
+            Self::Fun { binders, body, .. } => {
+                body.has_univ_checkpoint() || binders.iter().any(|b| b.ty().has_univ_checkpoint())
+            }
+            Self::Let { ty, val, body, .. } => {
+                ty.has_univ_checkpoint() || val.has_univ_checkpoint() || body.has_univ_checkpoint()
+            }
+            Self::StructInst {
+                fields,
+                explicit_ty,
+                ..
+            } => {
+                fields.iter().any(|(_, t)| t.has_univ_checkpoint())
+                    || explicit_ty
+                        .as_deref()
+                        .is_some_and(Self::has_univ_checkpoint)
+            }
+            Self::FVar { .. }
+            | Self::Const { .. }
+            | Self::DotIdent { .. }
+            | Self::NatLit { .. }
+            | Self::StrLit { .. }
+            | Self::CharLit { .. }
+            | Self::Sort { .. }
+            | Self::QuotedName { .. }
+            | Self::Hole { .. }
+            | Self::SyntheticHole { .. }
+            | Self::Prop { .. }
+            | Self::Type0 { .. }
+            | Self::Bound { .. } => false,
+        }
+    }
 }
 
 /// Whether `kind` is an application's (`elabApp`, whose `universeConstraintsCheckpoint`

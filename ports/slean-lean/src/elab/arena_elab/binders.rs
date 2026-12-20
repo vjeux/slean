@@ -56,6 +56,10 @@ pub(super) struct LoweredBinder {
 }
 
 impl LoweredBinder {
+    pub(super) fn ty(&self) -> &LoweredTerm {
+        &self.ty
+    }
+
     pub(super) fn to_arena(
         &self,
         st: &mut slean_term::Local<'_>,
