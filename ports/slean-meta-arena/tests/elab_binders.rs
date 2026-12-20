@@ -3,7 +3,7 @@
 
 use slean_kernel::R;
 use slean_meta_arena::ctx::ReduceCtx;
-use slean_meta_arena::elab::{ElabTerm, NO_SCOPE, elab_term};
+use slean_meta_arena::elab::{ElabTerm, InfoKind, NO_SCOPE, elab_term};
 use slean_meta_arena::elab_binders::FunBinder;
 use slean_meta_arena::{
     ArenaCtx, Checker, Config, Flags, MCtx, NameGen, ProjInfo, ProjMode, Transparency,
@@ -251,7 +251,15 @@ fn a_fun_with_a_typed_binder_elaborates_under_its_local() {
         let infos: Vec<(u32, u32, ExprId, u32, bool)> = out
             .infos
             .iter()
-            .map(|r| (r.info_idx, r.parent, r.expr, r.scope, r.binder))
+            .map(|r| {
+                (
+                    r.info_idx,
+                    r.parent,
+                    r.expr,
+                    r.scope,
+                    r.kind == InfoKind::Binder,
+                )
+            })
             .collect();
         let root = u32::MAX;
         assert_eq!(
@@ -346,7 +354,15 @@ fn a_forall_elaborates_its_body_as_a_type_under_its_local() {
         let infos: Vec<(u32, u32, ExprId, u32, bool)> = out
             .infos
             .iter()
-            .map(|r| (r.info_idx, r.parent, r.expr, r.scope, r.binder))
+            .map(|r| {
+                (
+                    r.info_idx,
+                    r.parent,
+                    r.expr,
+                    r.scope,
+                    r.kind == InfoKind::Binder,
+                )
+            })
             .collect();
         assert_eq!(
             infos,
@@ -409,7 +425,7 @@ fn a_let_elaborates_value_and_body_under_its_local() {
                     r.parent,
                     slean_meta_arena::inst(chk, r.expr),
                     r.scope,
-                    r.binder,
+                    r.kind == InfoKind::Binder,
                 )
             })
             .collect();

@@ -106,6 +106,9 @@ pub(crate) fn elab_lvals<C: ArenaCtx>(
     let has_args = !args.is_empty();
     for (i, lval) in lvals.iter().enumerate() {
         let last = i + 1 == lvals.len();
+        if let LValSel::Field { ref_idx, .. } = lval {
+            es.record_dot_completion(*ref_idx, f, expected_ty);
+        }
         let (levels, info_idx) = match lval {
             LValSel::Field {
                 levels, info_idx, ..

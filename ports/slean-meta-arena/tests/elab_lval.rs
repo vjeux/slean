@@ -4,7 +4,7 @@
 
 use slean_kernel::R;
 use slean_meta_arena::ctx::ReduceCtx;
-use slean_meta_arena::elab::{ElabTerm, elab_term};
+use slean_meta_arena::elab::{ElabTerm, InfoKind, elab_term};
 use slean_meta_arena::elab_lval::{LValKey, LValLookup, LValSel, LValTarget};
 use slean_meta_arena::{
     ArenaCtx, Checker, Config, Flags, MCtx, NameGen, ProjInfo, ProjMode, Transparency, defeq, infer,
@@ -234,7 +234,9 @@ fn field(chk: &mut Checker<'_, Host>, name: &str, info_idx: u32) -> LValSel {
 }
 
 /// spec 027 FR29: `s.x` is the projection applied to `s` (`(self := s)` as its first explicit
-/// argument), with `TermInfo` for the head (at the expected type), the field and the term.
+/// argument), with `TermInfo` for the head (at the expected type), the access's dot completion
+/// (`addDotCompletionInfo` at the field's syntax: the head, under the term's expected type), the
+/// field and the term.
 #[test]
 fn a_structure_field_access_applies_its_projection() {
     with_host(|chk| {
@@ -253,14 +255,19 @@ fn a_structure_field_access_applies_its_projection() {
         let out = elab_term(chk, &term, Some(t), true).expect("elaborates");
         let (proj, s_c) = (konst(chk, "S.x"), konst(chk, "s"));
         assert_eq!(out.expr, chk.st.mk_app(proj, s_c));
-        let slots: Vec<(u32, ExprId, Option<ExprId>)> = out
+        let slots: Vec<(u32, ExprId, Option<ExprId>, InfoKind)> = out
             .infos
             .iter()
-            .map(|r| (r.info_idx, r.expr, r.expected_ty))
+            .map(|r| (r.info_idx, r.expr, r.expected_ty, r.kind))
             .collect();
         assert_eq!(
             slots,
-            vec![(0, s_c, Some(t)), (1, proj, None), (2, out.expr, Some(t))]
+            vec![
+                (0, s_c, Some(t), InfoKind::Term),
+                (11, s_c, Some(t), InfoKind::DotCompletion),
+                (1, proj, None, InfoKind::Term),
+                (2, out.expr, Some(t), InfoKind::Term)
+            ]
         );
     });
 }

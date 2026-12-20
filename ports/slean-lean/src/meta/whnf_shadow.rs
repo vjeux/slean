@@ -4177,17 +4177,17 @@ pub(crate) enum ArenaErr {
     PendingInst { mvar: Expr, slot: u32 },
 }
 
-/// A `TermInfo` of a native elaboration ([`ArenaElab`]): its syntax slot, its parent record
+/// An info record of a native elaboration ([`ArenaElab`]): its syntax slot, its parent record
 /// (`u32::MAX`: a root), its expression, its expected type, the binder of the term in scope
-/// ([`ArenaElab::lctxs`]; `slean_meta_arena::elab::NO_SCOPE`: none) and whether it is a binder's
-/// own (`isBinder`).
+/// ([`ArenaElab::lctxs`]; `slean_meta_arena::elab::NO_SCOPE`: none) and what it materializes as
+/// (a `TermInfo`, a binder's own, or a dot completion's).
 pub(crate) struct ArenaInfo {
     pub(crate) slot: u32,
     pub(crate) parent: u32,
     pub(crate) expr: Expr,
     pub(crate) expected: Option<Expr>,
     pub(crate) scope: u32,
-    pub(crate) binder: bool,
+    pub(crate) kind: slean_meta_arena::elab::InfoKind,
 }
 
 /// A native elaboration ([`run_arena_elab`]): its expression, its `TermInfo` records, its
@@ -4345,7 +4345,7 @@ fn encode_infos(
             expr: ex,
             expected: et,
             scope: rec.scope,
-            binder: rec.binder,
+            kind: rec.kind,
         });
     }
     Some(out)
@@ -4663,6 +4663,9 @@ fn run_arena_term<U, T>(
                         *dec = d;
                     }
                     // not a Lean exception: the native engine's.
+                    if let Err(e) = &run_res {
+                        crate::elab::arena_elab::stats::note(|| e.msg.clone());
+                    }
                     let run_out = run_res.ok()?;
 
                     // Phase 3: encode the answer once and produce `WriteBack`.

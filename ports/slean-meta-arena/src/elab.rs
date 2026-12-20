@@ -298,8 +298,20 @@ pub struct ElabInfoRecord {
     /// The innermost of the session's binders in scope ([`ElabOut::locals`]; [`NO_SCOPE`]: none):
     /// the record's local context is the session's with those binders in it.
     pub scope: u32,
+    /// What the record materializes as.
+    pub kind: InfoKind,
+}
+
+/// What an [`ElabInfoRecord`] materializes as on commit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InfoKind {
+    /// `elabTermAux`'s (or `addTermInfo`'s) `TermInfo`.
+    Term,
     /// A binder's own `TermInfo` (`addLocalVarInfo`, `isBinder := true`).
-    pub binder: bool,
+    Binder,
+    /// `addDotCompletionInfo ref f expectedType?`: the leaf `CompletionInfo.dot` (its `TermInfo`
+    /// with no elaborator) that `elabAppLValsAux` adds before resolving each field access.
+    DotCompletion,
 }
 
 /// [`ElabInfoRecord::scope`] outside every binder of the session.
@@ -571,7 +583,28 @@ impl ElabState {
                 expr,
                 expected_ty,
                 scope: self.scope,
-                binder: false,
+                kind: InfoKind::Term,
+            });
+        }
+    }
+
+    /// `addDotCompletionInfo ref f expectedType?` (spec 027 FR29): the field access at syntax slot
+    /// `ref_idx` on the head `f`, under the application's expected type.
+    pub(crate) fn record_dot_completion(
+        &mut self,
+        ref_idx: u32,
+        f: ExprId,
+        expected_ty: Option<ExprId>,
+    ) {
+        if self.record_info && ref_idx != NO_INFO {
+            let parent = self.info_stack.last().copied().unwrap_or(u32::MAX);
+            self.infos.push(ElabInfoRecord {
+                info_idx: ref_idx,
+                parent,
+                expr: f,
+                expected_ty,
+                scope: self.scope,
+                kind: InfoKind::DotCompletion,
             });
         }
     }
@@ -589,7 +622,7 @@ impl ElabState {
             expr: ExprId(0),
             expected_ty,
             scope: self.scope,
-            binder: false,
+            kind: InfoKind::Term,
         });
         self.info_stack.push(idx as u32);
         Some(idx)
@@ -615,7 +648,7 @@ impl ElabState {
                 expr: fvar,
                 expected_ty: None,
                 scope: self.scope,
-                binder: true,
+                kind: InfoKind::Binder,
             });
         }
     }

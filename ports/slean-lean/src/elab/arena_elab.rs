@@ -36,6 +36,7 @@ type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Except
 
 pub(crate) mod binders;
 pub(crate) mod lval;
+pub(crate) mod stats;
 
 static KIND_APP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "app"]));
 static KIND_EXPLICIT: LeanLazy<Name> =
@@ -645,10 +646,20 @@ pub(crate) fn try_elab_term(
     kind: &Name,
     expected_type_q: &LOption<Expr>,
 ) -> TermResult<Option<Expr>> {
+    let counting = stats::on();
     if !is_eligible_root_kind(kind) {
+        if counting {
+            stats::count("root", stats::name(kind));
+        }
         return Ok(None);
     }
+    if counting {
+        stats::take();
+    }
     let Some(lowered) = lower_term(m, stx, kind, 4)? else {
+        if counting {
+            stats::count("lower", stats::take().unwrap_or_else(|| stats::name(kind)));
+        }
         return Ok(None);
     };
     let arena_res = crate::meta::whnf_shadow::run_arena_elab(
@@ -661,9 +672,15 @@ pub(crate) fn try_elab_term(
         |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
     )?;
     let Some(arena) = arena_res else {
+        if counting {
+            stats::count("arena", stats::take().unwrap_or_else(|| "setup".into()));
+        }
         restore_macro_scope(m, lowered.saved_macro_scope);
         return Ok(None);
     };
+    if counting {
+        stats::count("native", stats::name(kind));
+    }
     let expr = arena.expr;
     lowered.commit(
         m,
@@ -790,7 +807,32 @@ impl Lowered {
                     // (so `Info.docString?` finds e.g. `Lean.Elab.Term.elabDepArrow`'s docstring
                     // on hover in `tests/server_interactive/4078.lean`), and `isDisplayableTerm`
                     // is `false` (matching `withTermInfoContext'` / `addTermInfo`).
-                    let elaborator = if info.binder {
+                    if info.kind == slean_meta_arena::elab::InfoKind::DotCompletion {
+                        // `addDotCompletionInfo ref f expectedType?`: a leaf.
+                        use lean_types::lean::elab::info_tree::types::{
+                            CompletionInfo, CompletionInfoApi as _, ElabInfo, ElabInfoApi as _,
+                            TermInfo, TermInfoApi as _,
+                        };
+                        let ti = TermInfo::mk(
+                            ElabInfo::mk(Name::anonymous(), sub_stx.clone()),
+                            scope_lctx(info.scope).unwrap_or_else(|| local_ctx.clone()),
+                            et_opt.clone(),
+                            info.expr.clone(),
+                            false,
+                            false,
+                        );
+                        let leaf = InfoTree::node(
+                            Info::of_completion_info(CompletionInfo::dot(ti, et_opt)),
+                            ::lean_obj::retype(crate::data::data::persistent_array::empty()),
+                        );
+                        if parent != u32::MAX && (parent as usize) < i {
+                            children[parent as usize].push(leaf);
+                        } else {
+                            roots.push(leaf);
+                        }
+                        continue;
+                    }
+                    let elaborator = if info.kind == slean_meta_arena::elab::InfoKind::Binder {
                         Name::anonymous()
                     } else {
                         let kind = get_kind(sub_stx.clone());
@@ -819,7 +861,7 @@ impl Lowered {
                         info.expr.clone(),
                         et_opt,
                         lctx_opt,
-                        info.binder,
+                        info.kind == slean_meta_arena::elab::InfoKind::Binder,
                         false,
                     )?;
                     let mut pa = crate::data::data::persistent_array::empty();
@@ -926,12 +968,14 @@ pub(crate) fn lower_term(
         }
     });
     if skipped {
+        stats::note(|| "inside a tree too deep or too large".into());
         return Ok(None);
     }
     if m.ctx().in_pattern()
         || crate::elab::info_tree::batch::in_full_info()
         || !crate::meta::whnf_shadow::arena_elab_ready(m.inner())
     {
+        stats::note(|| "a pattern, full info trees, or the native elaborator not ready".into());
         return Ok(None);
     }
 
@@ -974,6 +1018,7 @@ pub(crate) fn lower_term(
         return Ok(None);
     };
     if lctx.hyg_after_skippable_hole || lctx.node_count < min_nodes {
+        stats::note(|| format!("fewer than {min_nodes} nodes"));
         restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
     }
@@ -994,6 +1039,7 @@ pub(crate) fn lower_term(
             }
         }
         if has_let_fvar {
+            stats::note(|| "fewer than 12 nodes, naming a let variable".into());
             restore_macro_scope(m, saved_macro_scope);
             return Ok(None);
         }
@@ -1016,9 +1062,11 @@ fn lower_syntax(
 ) -> TermResult<Option<LoweredTerm>> {
     if depth >= MAX_LOWER_DEPTH || ctx.node_count >= MAX_LOWER_NODES {
         DEPTH_SKIP.with(|c| c.set(MAX_LOWER_DEPTH));
+        stats::note(|| "too deep or too large".into());
         return Ok(None);
     }
     if matches!(stx.view(), SyntaxView::Missing) {
+        stats::note(|| "missing syntax".into());
         return Ok(None);
     }
 
@@ -1104,7 +1152,8 @@ fn lower_syntax(
         explicit_univ_term_info(ctx, &cur_stx, &cur_kind, &mut macro_outer_slots);
     }
 
-    let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
+    let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind.clone(), depth)? else {
+        stats::note(|| format!("syntax {}", stats::name(&cur_kind)));
         return Ok(None);
     };
     for slot in macro_outer_slots.into_iter().rev() {
@@ -1231,8 +1280,9 @@ fn lower_op_operand(
         if !ctx.has_no_custom_term_elab(&cur_kind) {
             return Ok(None);
         }
-        lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)?
+        lower_syntax_expanded(m, ctx, cur_stx, cur_kind.clone(), depth)?
     }) else {
+        stats::note(|| format!("syntax {}", stats::name(&cur_kind)));
         return Ok(None);
     };
     for slot in macro_outer_slots.into_iter().rev() {
@@ -1309,6 +1359,7 @@ fn lower_syntax_expanded(
         for a in raw_args.iter() {
             let ak = get_kind(a.clone());
             if ak == *KIND_ELLIPSIS.get() {
+                stats::note(|| "app: `..`".into());
                 return Ok(None);
             }
             if ak == *KIND_NAMED_ARG.get() {
@@ -1352,6 +1403,7 @@ fn lower_syntax_expanded(
                         m.inner_mut().inner_mut(),
                         name.clone(),
                     )? {
+                        stats::note(|| "app: an eliminator's head (elab_as_elim)".into());
                         return Ok(None);
                     }
                 }
@@ -1359,6 +1411,7 @@ fn lower_syntax_expanded(
             (false, f)
         };
         if has_named && matches!(f_lowered, LoweredTerm::LVals { .. }) {
+            stats::note(|| "app: named arguments to a field".into());
             return Ok(None);
         }
         let hyg_before = ctx.hyg_events;
@@ -1384,6 +1437,7 @@ fn lower_syntax_expanded(
                         )
                     })
                 {
+                    stats::note(|| "app: a named argument dotted or repeated".into());
                     return Ok(None);
                 }
                 let val_stx = arg_at(a, 3);
@@ -1916,6 +1970,9 @@ fn lower_ident(
 
     // 0. The term's own binders, the innermost local declarations.
     if let Some(bound) = binders::lower_bound_ident(ctx, stx, &val) {
+        if bound.is_none() {
+            stats::note(|| "ident: a binder's field, or another hygiene of its name".into());
+        }
         return Ok(bound);
     }
 
@@ -1930,6 +1987,7 @@ fn lower_ident(
                     fvar_id.clone(),
                 )?;
                 if crate::data::vocab::local_context::is_aux_decl(&decl) {
+                    stats::note(|| "ident: recursive reference".into());
                     return Ok(None);
                 }
             }
@@ -1947,6 +2005,7 @@ fn lower_ident(
     // 2. Preresolved declarations from macro quotations (unambiguous single non-projected decl).
     if !preresolved.is_nil() {
         if !ctx.section_fvars_empty {
+            stats::note(|| "ident: preresolved, with section variables".into());
             return Ok(None);
         }
         let mut single: Option<Name> = None;
@@ -1954,11 +2013,15 @@ fn lower_ident(
             match p.view() {
                 PreresolvedView::Decl { n, fields } => {
                     if !fields.is_nil() || single.is_some() {
+                        stats::note(|| "ident: preresolved, projected or ambiguous".into());
                         return Ok(None);
                     }
                     single = Some(n.clone());
                 }
-                _ => return Ok(None),
+                _ => {
+                    stats::note(|| "ident: preresolved namespace".into());
+                    return Ok(None);
+                }
             }
         }
         let Some(decl_name) = single else {
@@ -1967,6 +2030,7 @@ fn lower_ident(
         if crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
             || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
         {
+            stats::note(|| "ident: preresolved, deprecated or missing".into());
             return Ok(None);
         }
         let info_idx = ctx.info_slot(stx);
@@ -1996,9 +2060,11 @@ fn lower_ident(
     );
     let mut it = candidates.iter();
     let Some(head) = it.next() else {
+        stats::note(|| "ident: unresolved".into());
         return Ok(None);
     };
     if it.next().is_some() {
+        stats::note(|| "ident: ambiguous".into());
         return Ok(None);
     }
     let n_fields = head.snd().iter().count();
@@ -2006,6 +2072,7 @@ fn lower_ident(
     if crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
         || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
     {
+        stats::note(|| "ident: deprecated or missing".into());
         return Ok(None);
     }
     if n_fields > 0 {

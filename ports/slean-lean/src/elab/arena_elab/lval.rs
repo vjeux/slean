@@ -82,9 +82,6 @@ pub(super) fn lower_proj(
     stx: &Syntax,
     depth: u32,
 ) -> TermResult<Option<LoweredTerm>> {
-    if !dot_completions_elided(ctx) {
-        return Ok(None);
-    }
     let Some((base, lvals)) = lower_head(m, ctx, stx, depth, Vec::new())? else {
         return Ok(None);
     };
@@ -104,9 +101,6 @@ pub(super) fn lower_pipe_proj(
     stx: &Syntax,
     depth: u32,
 ) -> TermResult<Option<LoweredTerm>> {
-    if !dot_completions_elided(ctx) {
-        return Ok(None);
-    }
     // Explicit `.{u}` on `|>.f` stays on `app.rs`.
     if !get_args(&arg_at(stx, 3)).is_empty() {
         return Ok(None);
@@ -156,6 +150,7 @@ fn lower_head(
     let kind = get_kind(f.clone());
     if kind == *KIND_PROJ.get() {
         let Some(mut lvals) = field_lvals(ctx, &arg_at(f, 2)) else {
+            super::stats::note(|| "proj: a field neither an index nor simple names".into());
             return Ok(None);
         };
         lvals.extend(suffix);
@@ -191,6 +186,7 @@ fn lower_head(
     }
     if !ctx.has_no_custom_term_elab(&kind) || kind == *KIND_EXPLICIT.get() {
         // `elabAppFn`'s other cases: `@f`, `.f`, `_`, choice nodes, `f.{u}`.
+        super::stats::note(|| format!("proj: head {}", super::stats::name(&kind)));
         return Ok(None);
     }
     // `elabTerm f none`.
@@ -263,9 +259,6 @@ pub(super) fn lower_ident_fields(
     head: LoweredHead,
     n_fields: usize,
 ) -> Option<LoweredTerm> {
-    if !dot_completions_elided(ctx) {
-        return None;
-    }
     let comps = crate::data::vocab::syntax::ident_components(
         stx.clone(),
         &LOption::some(Nat::from_u64(n_fields as u64)),
@@ -285,10 +278,10 @@ pub(super) fn lower_ident_fields(
         },
     };
     let lvals: Option<Vec<LoweredLVal>> = it.map(|c| field_lval(ctx, c)).collect();
-    let lvals = lvals?;
-    if lvals.len() != n_fields {
+    let Some(lvals) = lvals.filter(|l| l.len() == n_fields) else {
+        super::stats::note(|| "ident: fields not simple names".into());
         return None;
-    }
+    };
     let info_idx = ctx.info_slot(stx);
     Some(LoweredTerm::LVals {
         base: Box::new(base),
@@ -296,13 +289,6 @@ pub(super) fn lower_ident_fields(
         args: Vec::new(),
         info_idx,
     })
-}
-
-/// Each field access adds a `CompletionInfo.dot` (`addDotCompletionInfo`), which the native path
-/// does not make: only where the info tree has no such leaves (info off, or batch mode eliding
-/// them).
-fn dot_completions_elided(ctx: &LowerCtx) -> bool {
-    !ctx.info_enabled || crate::elab::info_tree::batch::elide_lsp_only_leaves()
 }
 
 /// The head of an identifier with fields.
