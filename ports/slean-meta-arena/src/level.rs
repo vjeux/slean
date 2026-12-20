@@ -50,6 +50,18 @@ pub enum LevelTraceEvent {
     },
 }
 
+/// Whether `l`, its assigned universe metavariables instantiated, has a `max` or an `imax`.
+pub(crate) fn has_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
+    let mut l = crate::inst_level(chk, l);
+    loop {
+        match chk.st.level_view(l) {
+            LevelView::Succ(a) => l = a,
+            LevelView::Max(..) | LevelView::IMax(..) => return true,
+            _ => return false,
+        }
+    }
+}
+
 /// `Level.getLevelOffset`: `l` without its `succ`s.
 fn level_offset<C: ArenaCtx>(chk: &Checker<'_, C>, mut l: LevelId) -> LevelId {
     while let LevelView::Succ(a) = chk.st.level_view(l) {

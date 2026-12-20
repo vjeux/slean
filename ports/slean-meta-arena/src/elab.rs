@@ -1500,6 +1500,15 @@ fn elab_nat_lit<C: ArenaCtx>(
         None => mk_fresh_type_mvar(chk),
     };
     let u = get_dec_level(chk, ty)?;
+    // Lean reads the level off a fresh type metavariable unified with the expected type
+    // (`mkFreshTypeMVarFor`, then `getDecLevel`), through level unification, which normalizes a
+    // `max` (`Level.normalize` sorts its arguments: parameters by name, metavariables by their
+    // numbers). Reading the expected type's own sort agrees with that except in a universe `max`
+    // (Mathlib's `GrpCat.FilteredColimits.colimit_one_eq`: `OfNat.ofNat.{max u v}` where Lean
+    // has `{max v u}`): such a literal stays on Lean's path.
+    if level::has_max(chk, u) {
+        return decline("elab_nat_lit: a universe `max` Meta's unifier normalizes");
+    }
     let us = chk.st.intern_levels(&[u]);
     let lit = chk.st.mk_nat_small(val);
     let of_nat_c = chk.st.mk_const(es.names.of_nat, us);

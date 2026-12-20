@@ -116,6 +116,7 @@ agrees everywhere, keeping every outcome but not Lean's `?m.N`/`_uniq.N` numberi
 | FR34 | slean-meta-arena `arena_elab_sort_type_and_level_simplifications`, `arena_elab_explicit_univ_const_checks_arity_and_instantiates`, `arena_elab_char_lit_builds_char_of_nat` (src/elab.rs); `oracle slean-tests` (tests/lean/elab/native_sort_univ_char.lean: Sort u, Type u, max/imax/offsets/holes, explicit universe applications, and character literals); `oracle slean-tests` (tests/lean/elab/native_explicit_univ_info.lean: each constant TermInfo and its range for heads, explicit heads, named arguments and a root explicit universe instantiation) | unit, integration |
 | FR35 | slean-meta-arena `arena_elab_dot_ident_resolves_against_expected_type_and_declines_without` (src/elab.rs); `oracle slean-tests` (tests/lean/elab/native_dot_ident.lean: standalone, applied, explicit, type-alias, and explicit-universe dotted identifiers) | unit, integration |
 | FR36 | `oracle slean-tests` (tests/lean/elab/native_hole_pipe.lean: pipe projections chained and applied, and hole binders in fun, forall, let, and have with macro-scope and unused-variable linter parity) | integration |
+| FR28 | slean-meta-arena `a_literal_whose_type_lives_in_a_universe_max_declines` (tests/elab_nat_lit.rs: a literal whose type lives in a universe max declines, one in a universe parameter's does not) | unit |
 
 ## Decision log
 
