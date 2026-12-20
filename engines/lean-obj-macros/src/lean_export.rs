@@ -20,7 +20,8 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     let Some(block) = block else {
         return expand_constant(&a, &f, item);
     };
-    let port: Port = syn::parse2(block)?;
+    let mut port: Port = syn::parse2(block)?;
+    port.from_block = false;
     let glue = if a.pending.is_some() {
         expand_pending_named(&port, &format_ident!("__lean_export_pending_{}", ident))?
     } else {

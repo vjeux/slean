@@ -388,6 +388,8 @@ pub(crate) struct Port {
     /// replaces, and whether that body takes every object argument owned (an `@[export]`
     /// function). A hook has no slot.
     hook: Option<(LitStr, Ident, bool)>,
+    /// PROTOTYPE: an `export!` block's port.
+    pub(crate) from_block: bool,
 }
 
 fn kw(input: ParseStream, word: &str) -> syn::Result<()> {
@@ -472,6 +474,7 @@ impl Parse for Port {
             boxed,
             red_arg,
             hook: None,
+            from_block: true,
         })
     }
 }
@@ -528,6 +531,7 @@ fn parse_hook(input: ParseStream) -> syn::Result<Port> {
         boxed,
         red_arg: None,
         hook: Some((module, original, owned)),
+        from_block: true,
     })
 }
 
@@ -1258,10 +1262,15 @@ pub(crate) fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tok
 pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
-    let fields = slot(port).map(|(def, fields)| {
-        out.extend(def);
-        fields
-    });
+    // PROTOTYPE: no slot for `#[lean_export]` ports (measure only).
+    let fields = if std::env::var("CARGO_PKG_NAME").is_ok_and(|n| n == "slean-lean") && port.hook.is_none() && !port.from_block {
+        None
+    } else {
+        slot(port).map(|(def, fields)| {
+            out.extend(def);
+            fields
+        })
+    };
     // The full form.
     let mut cps = Vec::new();
     let mut args = Vec::new();
