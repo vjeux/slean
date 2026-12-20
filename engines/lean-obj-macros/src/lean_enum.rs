@@ -453,9 +453,7 @@ fn inductive(
     } else {
         quote!(#(#docs)*)
     };
-    let invalid_boxed = format!("{name}: invalid boxed constructor {{}}");
-    let not_ctor = format!("{name}: not a constructor: {{:?}}");
-    let bad_ctor = format!("{name}: constructor {{}} with {{}} fields");
+    let name_str = name.to_string();
     Ok(quote! {
         #[doc = #view_doc]
         #vis enum #view<'a, #(#gs),*> {
@@ -467,17 +465,20 @@ fn inductive(
         impl<#(#gs: ::lean_obj::Value),*> ::lean_obj::Kind for kinds::#name<#(#gs),*> {
             type View<'a> = #view<'a, #(#gs),*>;
             #[allow(unreachable_code)]
+            #[inline]
             fn view(o: &::lean_obj::Obj) -> #view<'_, #(#gs),*> {
                 if let Some(i) = o.unbox() {
                     return match i {
                         #boxed_arms
-                        _ => panic!(#invalid_boxed, i),
+                        _ => ::lean_obj::obj::bad_boxed(#name_str, i),
                     };
                 }
-                let #c = o.ctor().unwrap_or_else(|| panic!(#not_ctor, o));
+                let Some(#c) = o.ctor() else {
+                    ::lean_obj::obj::not_ctor(#name_str, o)
+                };
                 match #c.tag() {
                     #ctor_arms
-                    t => panic!(#bad_ctor, t, #c.num_objs()),
+                    t => ::lean_obj::obj::bad_ctor(#name_str, t, #c.num_objs()),
                 }
             }
             fn matches(o: &::lean_obj::Obj) -> bool {

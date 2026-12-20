@@ -360,6 +360,29 @@ pub fn not_a(name: &'static str, o: &Obj) -> ! {
     panic!("{name}: not a {name}: {o:?}")
 }
 
+/// A `#[lean_enum]` view's panics, out of line like [`not_a`]: a boxed value no nullary
+/// constructor has, an object that is not a constructor, a constructor of no variant's shape.
+#[doc(hidden)]
+#[cold]
+#[inline(never)]
+pub fn bad_boxed(name: &'static str, i: usize) -> ! {
+    panic!("{name}: invalid boxed constructor {i}")
+}
+
+#[doc(hidden)]
+#[cold]
+#[inline(never)]
+pub fn not_ctor(name: &'static str, o: &Obj) -> ! {
+    panic!("{name}: not a constructor: {o:?}")
+}
+
+#[doc(hidden)]
+#[cold]
+#[inline(never)]
+pub fn bad_ctor(name: &'static str, tag: u8, num_objs: usize) -> ! {
+    panic!("{name}: constructor {tag} with {num_objs} fields")
+}
+
 /// [`Ctor::field`]'s panic, out of line so the read itself inlines into hot loops.
 #[cold]
 #[inline(never)]

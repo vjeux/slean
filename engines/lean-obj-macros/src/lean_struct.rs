@@ -836,16 +836,13 @@ fn structure(
 
         impl<#(#gs: ::lean_obj::Value),*> ::lean_obj::Kind for kinds::#name<#(#gs),*> {
             type View<'a> = #view<'a, #(#gs),*>;
+            #[inline]
             fn view(o: &::lean_obj::Obj) -> #view<'_, #(#gs),*> {
-                let #c = o
-                    .ctor()
-                    .filter(|c| c.tag() == 0 && c.has_shape(#no, #ss))
-                    .unwrap_or_else(|| {
-                        panic!(
-                            concat!(stringify!(#name), ": not a ", stringify!(#name), ": {:?}"),
-                            o
-                        )
-                    });
+                // Inlined, as the getters (spec 016 FR17).
+                let #c = match o.ctor() {
+                    Some(c) if c.tag() == 0 && c.has_shape(#no, #ss) => c,
+                    _ => ::lean_obj::obj::not_a(stringify!(#name), o),
+                };
                 #view { #(#fids: #reads,)* _p: ::core::marker::PhantomData }
             }
             fn matches(o: &::lean_obj::Obj) -> bool {
@@ -889,8 +886,8 @@ mod tests {
             }
         };
         let s = expand(opts, item).expect("expands").to_string();
-        // Each getter's definition (its trait's declaration comes first).
-        for g in ["fn a (& self)", "fn b (& self)"] {
+        // Each getter's definition (its trait's declaration comes first), and the view.
+        for g in ["fn a (& self)", "fn b (& self)", "fn view (o"] {
             let at = s.rfind(g).unwrap_or_else(|| panic!("{g}: {s}"));
             assert!(
                 s[..at].trim_end().ends_with("# [inline]"),
