@@ -395,6 +395,116 @@ fn served_runs_write_their_errors(_lean: &Path, _dir: &Path) -> Result<(), Strin
     Ok(())
 }
 
+/// The processes whose command line holds `needle` (`/proc`).
+#[cfg(target_os = "linux")]
+fn pids_with(needle: &str) -> Vec<u32> {
+    let Ok(rd) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    rd.flatten()
+        .filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok())
+        .filter(|pid| {
+            std::fs::read(format!("/proc/{pid}/cmdline"))
+                .is_ok_and(|c| String::from_utf8_lossy(&c).contains(needle))
+        })
+        .collect()
+}
+
+/// spec 044 FR9: a served run whose client is killed while its session runs compiled code (an
+/// `#eval` loop, which checks no interrupt) is stopped with its server, which takes no more runs
+/// and ends once its other sessions did; a later run of the environment starts a new one. Red
+/// first: the session went on using a core, and its server stayed, for as long as the loop ran
+/// (a checker's timed-out runs piled up in servers that never ended). In a runtime directory of
+/// its own.
+#[cfg(target_os = "linux")]
+fn a_killed_runs_session_ends_with_its_server(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-orphan-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-orphan");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let write = |name: &str, text: &str| {
+        std::fs::write(work.join(name), text).map_err(|e| format!("{name}: {e}"))
+    };
+    write("Quick.lean", "#eval 6 * 7\n")?;
+    write(
+        "Loop.lean",
+        "def loop : Nat → Nat → Nat\n  | 0, a => a\n  | n+1, a => loop n (a + n % 7)\n#eval loop 300000000000 0\n",
+    )?;
+    let lean_in = |file: &str| {
+        let mut c = Command::new(lean);
+        c.arg(file)
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("SLEAN_LOG", "session-server")
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE");
+        c
+    };
+    let servers = format!("{}/slean/session-", runtime.display());
+    let result = (|| {
+        // the environment's first run, by itself
+        lean_in("Quick.lean").output().map_err(|e| e.to_string())?;
+        let mut client = lean_in("Loop.lean")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        let started = std::time::Instant::now();
+        let server = loop {
+            if let Some(&pid) = pids_with(&servers).first()
+                && started.elapsed() > std::time::Duration::from_secs(3)
+            {
+                break pid;
+            }
+            if started.elapsed() > std::time::Duration::from_secs(60) {
+                let _ = client.kill();
+                return Err("the loop's run started no session server".to_string());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        };
+        client.kill().map_err(|e| e.to_string())?;
+        let _ = client.wait();
+        let killed = std::time::Instant::now();
+        while std::path::Path::new(&format!("/proc/{server}")).exists() {
+            if killed.elapsed() > std::time::Duration::from_secs(30) {
+                return Err(format!(
+                    "the session server {server} still runs 30 s after its run's client was killed"
+                ));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let ended_in = killed.elapsed();
+        let after = lean_in("Quick.lean").output().map_err(|e| e.to_string())?;
+        let (out, err) = (
+            String::from_utf8_lossy(&after.stdout).into_owned(),
+            String::from_utf8_lossy(&after.stderr).into_owned(),
+        );
+        if out.trim() != "42" || !err.contains("the server used") {
+            return Err(format!(
+                "the run after: {}, stdout {out:?}, stderr {err:?}",
+                after.status
+            ));
+        }
+        println!(
+            "ok: a killed run's looping session ended with its server {:.1} s after the kill; the next run started another",
+            ended_in.as_secs_f64()
+        );
+        Ok(())
+    })();
+    shut_down(&runtime.join("slean"));
+    for pid in pids_with(&servers) {
+        let _ = Command::new("kill").arg("-9").arg(pid.to_string()).status();
+    }
+    let _ = std::fs::remove_dir_all(&runtime);
+    result
+}
+
+#[cfg(not(target_os = "linux"))]
+fn a_killed_runs_session_ends_with_its_server(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
     let mut cmd = Command::new(lean);
     cmd.arg(format!("{src}.lean"))
@@ -549,6 +659,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     served_package_imports(lean, dir)?;
     session_server_runs_speculate(lean, dir)?;
     served_runs_write_their_errors(lean, dir)?;
+    a_killed_runs_session_ends_with_its_server(lean, dir)?;
     compiled_read(lean, dir)?;
     Ok(())
 }

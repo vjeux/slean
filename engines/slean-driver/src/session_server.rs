@@ -74,6 +74,11 @@ pub const MAX_SERVERS: usize = 2;
 /// How long a server was sent no run before another one's start may end it.
 pub const EVICT_IDLE: Duration = Duration::from_secs(60);
 
+/// How long a session whose client is gone has to end once interrupted (spec 044 FR9) before its
+/// server stops taking runs and ends with the other sessions, stopping it: compiled code (an
+/// `#eval` loop) checks no interrupt.
+pub const ORPHAN_GRACE: Duration = Duration::from_secs(5);
+
 /// How recent an environment's last run must be for a run of it to start its server
 /// ([`seen_recently`]).
 pub const SEEN: Duration = Duration::from_secs(IDLE_S);
@@ -105,6 +110,9 @@ pub fn main(args: &[String]) -> i32 {
 struct Server {
     /// The sessions running.
     running: AtomicUsize,
+    /// Those of them whose client is gone and which did not end when interrupted
+    /// ([`ORPHAN_GRACE`]): the process's end stops them.
+    orphans: AtomicUsize,
     /// When a session last started or ended.
     active: Mutex<Instant>,
     /// Past the memory budget, or asked to shut down: no session starts any more.
@@ -123,6 +131,38 @@ impl Server {
         self.closing.store(true, Ordering::Release);
         let _ = std::fs::remove_file(&self.socket);
     }
+}
+
+/// A connection the server accepted, counted among its running ones from its accept until it was
+/// answered: the server does not end under a client whose request it has not read yet (an idle
+/// or closing server's `exit` ended a run just accepted).
+struct Counted(Arc<Server>);
+
+impl Counted {
+    fn new(server: Arc<Server>) -> Self {
+        server.running.fetch_add(1, Ordering::AcqRel);
+        Counted(server)
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        self.0.running.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// Whether `server` ends now: no connection running but its orphans ([`Server::orphans`]), and
+/// it is closing, or idle for `idle`, or (without one) the process `parent` that started it is
+/// gone.
+fn ends(server: &Server, idle: Option<Duration>, parent: nix::unistd::Pid) -> bool {
+    if server.running.load(Ordering::Acquire) > server.orphans.load(Ordering::Acquire) {
+        return false;
+    }
+    server.closing.load(Ordering::Acquire)
+        || match idle {
+            Some(idle) => lock(&server.active).elapsed() > idle,
+            None => nix::unistd::getppid() != parent,
+        }
 }
 
 /// Serves `socket` until the server is idle for `idle` (`None`: until the process that started it
@@ -155,6 +195,7 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
     slean_base::logln!("session-server", "sessions: {global} global cells");
     let server = Arc::new(Server {
         running: AtomicUsize::new(0),
+        orphans: AtomicUsize::new(0),
         active: Mutex::new(Instant::now()),
         closing: AtomicBool::new(false),
         cwd: std::env::current_dir().map_err(|e| format!("the server's directory: {e}"))?,
@@ -169,21 +210,19 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
         let mut fds = [PollFd::new(listener.as_fd(), PollFlags::POLLIN)];
         let accept = matches!(poll(&mut fds, PollTimeout::from(1000u16)), Ok(n) if n > 0);
         if accept && let Ok((conn, _)) = listener.accept() {
-            let server = server.clone();
+            // counted before its thread reads its request
+            let counted = Counted::new(server.clone());
             let _ = std::thread::Builder::new()
                 .name("session-client".into())
-                .spawn(move || serve_client(conn, &server));
+                .spawn(move || serve_client(conn, counted));
         }
-        let idle_for = lock(&server.active).elapsed();
-        if server.running.load(Ordering::Acquire) > 0 {
-            continue;
-        }
-        let done = server.closing.load(Ordering::Acquire)
-            || match idle {
-                Some(idle) => idle_for > idle,
-                None => nix::unistd::getppid() != parent,
-            };
-        if done {
+        // the sessions whose client is gone and which went on once interrupted are no reason
+        // to stay: they end with the process
+        if ends(&server, idle, parent) {
+            if server.orphans.load(Ordering::Acquire) > 0 {
+                // their threads still run: no exit handler may race them
+                slean_rt::io::force_exit(0);
+            }
             break;
         }
     }
@@ -207,7 +246,8 @@ fn answer(mut conn: &UnixStream, v: Json) {
 }
 
 /// One client's connection: its request, run as a session, or declined.
-fn serve_client(conn: UnixStream, server: &Server) {
+fn serve_client(conn: UnixStream, counted: Counted) {
+    let server = &counted.0;
     let mut line = String::new();
     let Ok(reader) = conn.try_clone() else {
         return;
@@ -251,20 +291,30 @@ fn serve_client(conn: UnixStream, server: &Server) {
         answer(&conn, json!({"declined": why}));
         return;
     }
-    server.running.fetch_add(1, Ordering::AcqRel);
     *lock(&server.active) = Instant::now();
-    let status = run(&conn, args, &sock);
+    let orphaned = Arc::new(AtomicBool::new(false));
+    let status = run(&conn, args, &sock, server, &orphaned);
     answer(&conn, status);
     *lock(&server.active) = Instant::now();
     if anon_rss_mib().is_some_and(|mib| mib > budget_mib()) {
         server.close();
     }
-    server.running.fetch_sub(1, Ordering::AcqRel);
+    if orphaned.load(Ordering::Acquire) {
+        server.orphans.fetch_sub(1, Ordering::AcqRel);
+    }
 }
 
 /// Runs `args` as a session whose standard streams are the client's socket `sock`, answering its
-/// start on `conn`; cancels it when `conn` closes. The answer to send once it ended.
-fn run(conn: &UnixStream, args: Vec<String>, sock: &Path) -> Json {
+/// start on `conn`; cancels it when `conn` closes, and when that does not end it within
+/// [`ORPHAN_GRACE`], counts it among `server`'s orphans (`orphaned` set) and closes `server`. The
+/// answer to send once it ended.
+fn run(
+    conn: &UnixStream,
+    args: Vec<String>,
+    sock: &Path,
+    server: &Arc<Server>,
+    orphaned: &Arc<AtomicBool>,
+) -> Json {
     let connect = |tag: &[u8]| -> std::io::Result<UnixStream> {
         let mut s = UnixStream::connect(sock)?;
         s.write_all(tag)?;
@@ -282,11 +332,15 @@ fn run(conn: &UnixStream, args: Vec<String>, sock: &Path) -> Json {
         }
     }
     // spec 044 FR9: the client gone (its connection closed, or anything sent on it), the session
-    // is canceled and its streams shut, which ends a read of its standard input.
+    // is canceled and its streams shut, which ends a read of its standard input. A session that
+    // goes on (compiled code checks no interrupt) is stopped with the process: its server takes no
+    // more runs and ends once its other sessions did. A served run killed by a timeout went on
+    // using a core while its server lived, and kept the server alive.
     let ended = Arc::new(AtomicBool::new(false));
     let watcher = {
         let (conn, session, ended) = (conn.try_clone(), session.clone(), ended.clone());
         let (io, err) = (io.try_clone(), err.try_clone());
+        let (server, orphaned) = (server.clone(), orphaned.clone());
         std::thread::Builder::new()
             .name("session-watch".into())
             .spawn(move || {
@@ -304,6 +358,16 @@ fn run(conn: &UnixStream, args: Vec<String>, sock: &Path) -> Json {
                     session.interrupt();
                     for s in [io.as_ref(), err.as_ref()].into_iter().flatten() {
                         let _ = s.shutdown(std::net::Shutdown::Both);
+                    }
+                    let interrupted = Instant::now();
+                    while !ended.load(Ordering::Acquire) {
+                        if interrupted.elapsed() >= ORPHAN_GRACE {
+                            orphaned.store(true, Ordering::Release);
+                            server.orphans.fetch_add(1, Ordering::AcqRel);
+                            server.close();
+                            return;
+                        }
+                        std::thread::sleep(Duration::from_millis(50));
                     }
                     return;
                 }
@@ -473,16 +537,38 @@ impl Drop for RemoveOnDrop {
 /// The client's relay: its stdin to the session's first connection, that connection to its
 /// stdout, the second to its stderr, until the server tells how the session ended and both
 /// connections are drained; the session's exit code.
-fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
+fn relay(listener: UnixListener, control: BufReader<UnixStream>) -> i32 {
+    relay_to(
+        listener,
+        control,
+        &mut std::io::stdout(),
+        &mut std::io::stderr(),
+        Some(std::io::stdin()),
+    )
+}
+
+/// [`relay`]'s loop: the session's output written to `out`, its errors to `errors`, its input read
+/// from `stdin` (`None`: an empty input).
+fn relay_to(
+    listener: UnixListener,
+    mut control: BufReader<UnixStream>,
+    out: &mut dyn Write,
+    errors: &mut dyn Write,
+    stdin: Option<std::io::Stdin>,
+) -> i32 {
     let mut io: Option<UnixStream> = None;
     let mut err: Option<UnixStream> = None;
-    let mut stdin_open = true;
+    // A stream is done once it was accepted and drained, or its reader is gone: a status that
+    // came while a stream still waited in the listener's backlog ended the relay without it (its
+    // standard error dropped).
+    let (mut io_done, mut err_done) = (false, false);
+    let mut stdin_open = stdin.is_some();
     let mut status: Option<i32> = None;
     let mut buf = vec![0u8; 1 << 16];
-    let stdin = std::io::stdin();
     loop {
-        // Done once the session's status is known and its streams are drained (or never came).
-        if status.is_some() && io.is_none() && err.is_none() {
+        // Done once the session's status is known and its streams are drained (or, below, never
+        // came).
+        if status.is_some() && io_done && err_done {
             break;
         }
         let mut fds = vec![
@@ -497,10 +583,13 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
             fds.push(PollFd::new(s.as_fd(), PollFlags::POLLIN));
             fds.len() - 1
         });
-        let stdin_at = (stdin_open && io.is_some()).then(|| {
-            fds.push(PollFd::new(stdin.as_fd(), PollFlags::POLLIN));
-            fds.len() - 1
-        });
+        let stdin_at = match &stdin {
+            Some(input) if stdin_open && io.is_some() => {
+                fds.push(PollFd::new(input.as_fd(), PollFlags::POLLIN));
+                Some(fds.len() - 1)
+            }
+            _ => None,
+        };
         // Once the status is known, the streams get a moment to drain, not forever.
         let timeout = if status.is_some() { 1000u16 } else { 60_000 };
         match poll(&mut fds, PollTimeout::from(timeout)) {
@@ -554,27 +643,28 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
             }
         }
         if io_ready && let Some(s) = io.as_mut() {
-            match s.read(&mut buf) {
-                Ok(0) | Err(_) => io = None,
-                Ok(n) => {
-                    let mut out = std::io::stdout().lock();
-                    if out.write_all(&buf[..n]).and_then(|_| out.flush()).is_err() {
-                        io = None;
-                    }
-                }
+            let drained = match s.read(&mut buf) {
+                Ok(0) | Err(_) => true,
+                Ok(n) => out.write_all(&buf[..n]).and_then(|_| out.flush()).is_err(),
+            };
+            if drained {
+                io = None;
+                io_done = true;
             }
         }
         if err_ready && let Some(s) = err.as_mut() {
             match s.read(&mut buf) {
-                Ok(0) | Err(_) => err = None,
+                Ok(0) | Err(_) => {
+                    err = None;
+                    err_done = true;
+                }
                 Ok(n) => {
-                    let mut e = std::io::stderr().lock();
-                    let _ = e.write_all(&buf[..n]).and_then(|_| e.flush());
+                    let _ = errors.write_all(&buf[..n]).and_then(|_| errors.flush());
                 }
             }
         }
-        if stdin_ready && let Some(s) = io.as_mut() {
-            match stdin.lock().read(&mut buf) {
+        if stdin_ready && let (Some(s), Some(input)) = (io.as_mut(), stdin.as_ref()) {
+            match input.lock().read(&mut buf) {
                 Ok(0) | Err(_) => {
                     // The client's stdin ended: so does the session's.
                     stdin_open = false;
@@ -680,6 +770,17 @@ pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// The servers of `live` (the least recently used first) to end so that a new one fits: its first
+/// `excess`, or `None`, and none ends, when one of them ran something within [`EVICT_IDLE`] (the
+/// first was ended, then the run went on by itself, a server fewer for nothing).
+fn to_end(live: &[PathBuf], excess: usize) -> Option<&[PathBuf]> {
+    let oldest = &live[..excess.min(live.len())];
+    oldest
+        .iter()
+        .all(|s| last_used(s).elapsed().unwrap_or_default() >= EVICT_IDLE)
+        .then_some(oldest)
+}
+
 /// When the server of `sock` was last asked for a run (its `.used` file's time).
 fn last_used(sock: &Path) -> std::time::SystemTime {
     std::fs::metadata(sock.with_extension("used"))
@@ -706,10 +807,7 @@ fn start(sock: &Path) -> Option<()> {
     let mut live = live_servers(dir);
     live.sort_by_key(|s| last_used(s));
     let excess = (live.len() + 1).saturating_sub(MAX_SERVERS);
-    for oldest in live.iter().take(excess) {
-        if last_used(oldest).elapsed().unwrap_or_default() < EVICT_IDLE {
-            return None;
-        }
+    for oldest in to_end(&live, excess)? {
         shut_down(oldest);
     }
     let mut server = Command::new(std::env::current_exe().ok()?)
@@ -742,6 +840,117 @@ fn start(sock: &Path) -> Option<()> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// spec 044 FR23: a connection the server accepted keeps it from ending until it was
+    /// answered, its request not read yet included (an idle server's `exit` ended a run it had
+    /// just accepted); the sessions whose client is gone and which went on once interrupted keep
+    /// no closing server (spec 044 FR9).
+    #[test]
+    fn an_accepted_connection_keeps_its_server() {
+        let ago = |s| Instant::now().checked_sub(Duration::from_secs(s));
+        let server = Arc::new(Server {
+            running: AtomicUsize::new(0),
+            orphans: AtomicUsize::new(0),
+            active: Mutex::new(ago(10).unwrap_or_else(Instant::now)),
+            closing: AtomicBool::new(false),
+            cwd: PathBuf::from("/"),
+            socket: std::env::temp_dir().join(format!("slean-ends-{}.sock", std::process::id())),
+        });
+        let parent = nix::unistd::getppid();
+        let idle = Some(Duration::from_secs(1));
+        if ago(10).is_some() {
+            assert!(ends(&server, idle, parent), "idle for longer than its time");
+        }
+        let accepted = Counted::new(server.clone());
+        assert!(
+            !ends(&server, idle, parent),
+            "a connection accepted, unanswered"
+        );
+        drop(accepted);
+        let orphan = Counted::new(server.clone());
+        server.orphans.fetch_add(1, Ordering::AcqRel);
+        server.close();
+        assert!(
+            ends(&server, idle, parent),
+            "closing, with only an orphan left"
+        );
+        let live = Counted::new(server.clone());
+        assert!(
+            !ends(&server, idle, parent),
+            "closing, a live client's session running"
+        );
+        drop((live, orphan));
+    }
+
+    /// spec 044 FR23: a server ends to make room only when every one that has to end ran nothing
+    /// within `EVICT_IDLE` (the least recently used was ended, then a run within it left the new
+    /// run by itself with a server fewer).
+    #[test]
+    fn no_server_ends_unless_every_one_to_end_is_idle() {
+        let dir = std::env::temp_dir().join(format!("slean-evict-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("session-a.sock"), dir.join("session-b.sock"));
+        for (sock, ago) in [(&a, 120), (&b, 0)] {
+            let f = std::fs::File::create(sock.with_extension("used")).unwrap();
+            f.set_modified(std::time::SystemTime::now() - Duration::from_secs(ago))
+                .unwrap();
+        }
+        let live = vec![a, b];
+        assert_eq!(to_end(&live, 0), Some(&live[..0]));
+        assert_eq!(
+            to_end(&live, 1),
+            Some(&live[..1]),
+            "a ran nothing for 2 minutes"
+        );
+        assert_eq!(
+            to_end(&live, 2),
+            None,
+            "b ran something just now: neither ends"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 044 FR23: the client relays a stream that reaches its listener after the session's
+    /// status and its other stream's end (the relay ended with its status and its output's end,
+    /// dropping its standard error).
+    #[test]
+    fn a_stream_accepted_after_the_status_is_relayed() {
+        let dir = std::env::temp_dir().join(format!("slean-relay-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("run.sock");
+        let _ = std::fs::remove_file(&path);
+        let listener = UnixListener::bind(&path).unwrap();
+        let (control, client_control) = UnixStream::pair().unwrap();
+        let server = {
+            let path = path.clone();
+            std::thread::spawn(move || {
+                let mut o = UnixStream::connect(&path).unwrap();
+                o.write_all(b"oout\n").unwrap();
+                drop(o);
+                answer(&control, json!({"code": 3}));
+                std::thread::sleep(Duration::from_millis(300));
+                let mut e = UnixStream::connect(&path).unwrap();
+                e.write_all(b"eerr\n").unwrap();
+                drop(e);
+                control
+            })
+        };
+        let (mut out, mut errors) = (Vec::new(), Vec::new());
+        let code = relay_to(
+            listener,
+            BufReader::new(client_control),
+            &mut out,
+            &mut errors,
+            None,
+        );
+        drop(server.join());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(code, 3);
+        assert_eq!(out, b"out\n");
+        assert_eq!(errors, b"err\n");
+    }
+
     /// spec 042 FR8: the language server's session server is the one started with its socket
     /// alone; one a run started (`--idle`) and every other command line are not.
     #[test]

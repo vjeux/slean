@@ -1317,6 +1317,13 @@ pub fn process_exit(code: i32) -> ! {
     exit_impl(code, true, true)
 }
 
+/// Ends the process with `code` at once: no [`at_exit`] hook, no stream flushed, no exit handler
+/// of the C library (Lean's `IO.Process.forceExit`), for a process whose other threads may hold
+/// any lock.
+pub fn force_exit(code: i32) -> ! {
+    exit_impl(code, false, false)
+}
+
 fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
     if run_hooks {
         let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
@@ -1371,7 +1378,7 @@ pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
     if crate::session::end_by_exit(i32::from(code)) {
         return io_result_mk_error_str("the session exited");
     }
-    exit_impl(i32::from(code), false, false)
+    force_exit(i32::from(code))
 }
 
 /// `timeit {α : Type} (msg : @& String) (fn : IO α) : IO α`
