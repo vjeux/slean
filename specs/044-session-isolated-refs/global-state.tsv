@@ -2772,3 +2772,8 @@ slean-rt-core	session	CURRENT	thread-local	thread	the session bound to this thre
 slean-rt-core	session	LAST_SESSION	thread-local	thread	the session whose task this thread ran last, which decides when the session-switch hooks run (spec 044 FR3): the runtime's machinery
 slean-rt-core	session	LOCALS	thread-local	immutable	spec 003 FR22: each session-local's value this thread used last, with the session it is of (a session's id is never reused), used only for that session: the same value whatever ran before
 slean-rt-core	session	THREAD_TRACKING	thread-local	thread	a flag of this thread, set and cleared around its own work: the pristine phase's tracking of new cells
+slean-rt-core	session::dirs	ANY	atomic	process	spec 044 FR8: whether a session has a directory other than the process's (until one has, no thread changes its directory), set once and never observed by a module
+slean-rt-core	session::dirs	IN	thread-local	thread	spec 044 FR8: the directory this thread is in (its generation), the thread's own
+slean-rt-core	session::dirs	NEXT	atomic	process	spec 044 FR8: a counter giving each session directory its generation, which is never reused
+slean-rt-core	session::dirs	OWN	thread-local	thread	spec 044 FR8: whether this thread has a current directory of its own
+slean-rt-core	session::dirs	PROCESS	once	immutable	spec 044 FR8: the process's directory, opened before any session (enable)

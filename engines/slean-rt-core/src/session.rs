@@ -11,8 +11,16 @@
 //! cost of the one test of that mark.
 //!
 //! A session also holds the values Rust code keeps per session ([`SessionLocal`]), its standard
-//! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
-//! code [`Session::run`] returns.
+//! streams (FR7), its current directory and environment (FR8), and how it ended:
+//! `IO.Process.exit` called in it ends only it (FR10), with the code [`Session::run`] returns.
+//!
+//! A session's current directory (FR8, Linux) is the operating system's, per thread: a thread that
+//! runs a session's work, once some session has a directory other than the process's, has a
+//! current directory of its own (`unshare(CLONE_FS)`) and is in its session's ([`dirs`]), changed
+//! with the session bound to it. Every relative path any code resolves there (the runtime's file
+//! primitives, Rust's `std::fs`, `realpath`, a spawned child's directory) is then the session's,
+//! with nothing to route. A thread that runs no session's work keeps the directory of the thread
+//! that started it.
 
 use crate::lean::*;
 use std::any::Any;
@@ -71,11 +79,129 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// spec 044 FR8: a session's current directory ([`Session::set_cwd`]): the process's directory
+/// (`fd: None`, generation 1), or a directory of its own, which a thread enters by its descriptor;
+/// each directory of its own has a generation of its own, so that a thread knows whether it is in
+/// it.
+#[derive(Clone)]
+struct Dir {
+    fd: Option<Arc<std::os::fd::OwnedFd>>,
+    generation: u64,
+}
+
+/// spec 044 FR8 (Linux): the threads' current directories, each thread's its session's.
+#[cfg(target_os = "linux")]
+mod dirs {
+    use super::{Dir, Session, lock};
+    use std::cell::Cell;
+    use std::os::fd::{AsRawFd, OwnedFd};
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+    /// Whether a session has a directory other than the process's: until one has, no thread
+    /// changes its directory.
+    pub(super) static ANY: AtomicBool = AtomicBool::new(false);
+    /// The process's directory (opened by [`init`]), and its device and inode.
+    static PROCESS: OnceLock<(OwnedFd, u64, u64)> = OnceLock::new();
+    /// The next generation of a directory of a session's own (1 is the process's).
+    static NEXT: AtomicU64 = AtomicU64::new(2);
+
+    thread_local! {
+        /// The generation of the directory this thread is in: 0 when unknown (a new thread shares
+        /// the directory of the thread that started it).
+        static IN: Cell<u64> = const { Cell::new(0) };
+        /// Whether this thread has a current directory of its own (`unshare(CLONE_FS)`).
+        static OWN: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// Notes the process's directory, from a thread that shares it (the process's set-up).
+    pub(super) fn init() {
+        let _ = PROCESS.get_or_init(|| {
+            let fd = open(std::path::Path::new(".")).expect("the process's directory");
+            let (dev, ino) = identity(&fd);
+            (fd, dev, ino)
+        });
+    }
+
+    /// `path` opened as a directory to enter (`O_PATH`), relative to the calling thread's.
+    fn open(path: &std::path::Path) -> std::io::Result<OwnedFd> {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        let f = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
+            .open(path)?;
+        Ok(f.into())
+    }
+
+    /// A directory's device and inode.
+    fn identity(fd: &OwnedFd) -> (u64, u64) {
+        use std::os::unix::fs::MetadataExt as _;
+        let f = std::fs::File::from(fd.try_clone().expect("a directory's descriptor"));
+        f.metadata().map_or((0, 0), |m| (m.dev(), m.ino()))
+    }
+
+    /// The directory `path` names (relative: to the calling thread's), for a session: the
+    /// process's when it is the same directory.
+    pub(super) fn dir(path: &std::path::Path) -> std::io::Result<Dir> {
+        init();
+        let fd = open(path)?;
+        let process = PROCESS.get().map(|(_, dev, ino)| (*dev, *ino));
+        if Some(identity(&fd)) == process {
+            return Ok(Dir {
+                fd: None,
+                generation: 1,
+            });
+        }
+        ANY.store(true, Ordering::Release);
+        Ok(Dir {
+            fd: Some(std::sync::Arc::new(fd)),
+            generation: NEXT.fetch_add(1, Ordering::Relaxed),
+        })
+    }
+
+    /// Puts the calling thread in the directory of `s`: its own, else (no session, or one without
+    /// a directory of its own) the process's. Nothing until a session has a directory other than
+    /// the process's, nor when the thread is in it already.
+    pub(super) fn enter(s: Option<&Session>) {
+        if !ANY.load(Ordering::Acquire) {
+            return;
+        }
+        let target = s.and_then(|s| lock(&s.dir).clone());
+        let generation = target.as_ref().map_or(1, |d| d.generation);
+        if IN.with(Cell::get) == generation {
+            return;
+        }
+        let raw = match target.as_ref().and_then(|d| d.fd.as_ref()) {
+            Some(fd) => fd.as_raw_fd(),
+            None => match PROCESS.get() {
+                Some((fd, _, _)) => fd.as_raw_fd(),
+                None => return,
+            },
+        };
+        if !OWN.with(Cell::get) {
+            // SAFETY: gives the calling thread file-system attributes of its own (its current
+            // directory among them), a copy of those it shared; no memory is passed.
+            if unsafe { libc::unshare(libc::CLONE_FS) } != 0 {
+                return;
+            }
+            OWN.with(|o| o.set(true));
+        }
+        // SAFETY: `raw` is a directory descriptor that stays open for the call (held by `target`
+        // or by the process's `PROCESS`).
+        if unsafe { libc::fchdir(raw) } == 0 {
+            IN.with(|i| i.set(generation));
+        }
+    }
+}
+
 /// spec 044: this process runs sessions. Called before the builtin initialization, whose cells
 /// become the global ones.
 pub fn enable() {
     ENABLED.store(true, Ordering::Relaxed);
     TRACKING.store(true, Ordering::Relaxed);
+    // spec 044 FR8: the directory a thread that runs a session without one of its own is in
+    #[cfg(target_os = "linux")]
+    dirs::init();
 }
 
 /// Whether this process runs sessions.
@@ -183,8 +309,12 @@ pub struct Session {
     /// variables absent here fall through to the process environment.
     env: Mutex<HashMap<String, Option<String>>>,
     /// spec 044 FR8: the session's own current directory, once it set one
-    /// (`IO.Process.setCurrentDir`); until then the process's, which it starts in (FR23).
+    /// (`IO.Process.setCurrentDir`, or its runner's [`Session::set_cwd`]); until then the
+    /// process's, which it starts in (FR23).
     cwd: Mutex<Option<std::path::PathBuf>>,
+    /// spec 044 FR8 (Linux): that directory as the threads running the session's work enter it
+    /// ([`dirs`]); `None` with `cwd`.
+    dir: Mutex<Option<Dir>>,
     tasks_done: std::sync::Condvar,
     /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
     interrupted: AtomicBool,
@@ -218,6 +348,7 @@ impl Session {
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
             cwd: Mutex::new(None),
+            dir: Mutex::new(None),
             tasks_done: std::sync::Condvar::new(),
             interrupted: AtomicBool::new(false),
         })
@@ -233,6 +364,28 @@ impl Session {
     /// then on in its own thread and its tasks, so that its elaboration stops at the next check.
     pub fn interrupt(&self) {
         self.interrupted.store(true, Ordering::Release);
+    }
+
+    /// spec 044 FR8: the session starts in `dir` (relative: to the calling thread's), its own
+    /// directory, as if its first command were `IO.Process.setCurrentDir dir` ([`change_dir`]): its
+    /// runner's (a session server's request's directory).
+    pub fn set_cwd(&self, dir: &std::path::Path) -> std::io::Result<()> {
+        let here = std::env::current_dir()?;
+        let real = checked_dir(&here, dir).map_err(std::io::Error::from_raw_os_error)?;
+        self.enter_dir(real)
+            .map_err(std::io::Error::from_raw_os_error)
+    }
+
+    /// Makes `real` (a canonical directory name) the session's own directory, and (Linux) the one
+    /// its threads enter.
+    fn enter_dir(&self, real: std::path::PathBuf) -> Result<(), i32> {
+        #[cfg(target_os = "linux")]
+        {
+            let d = dirs::dir(&real).map_err(|e| e.raw_os_error().unwrap_or(libc::EIO))?;
+            *lock(&self.dir) = Some(d);
+        }
+        *lock(&self.cwd) = Some(real);
+        Ok(())
     }
 
     /// spec 044 FR8: overrides environment variables for this session (seen by `IO.getEnv`,
@@ -462,6 +615,8 @@ pub(crate) struct Bound(Option<Arc<Session>>);
 impl Bound {
     fn new(s: Option<Arc<Session>>) -> Bound {
         let id = s.as_ref().map_or(0, |s| s.id);
+        #[cfg(target_os = "linux")]
+        dirs::enter(s.as_deref());
         let old = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s));
         slean_base::session_cache::follow(id);
         Bound(old)
@@ -472,6 +627,8 @@ impl Drop for Bound {
     fn drop(&mut self) {
         let s = self.0.take();
         let id = s.as_ref().map_or(0, |s| s.id);
+        #[cfg(target_os = "linux")]
+        dirs::enter(s.as_deref());
         CURRENT.with(|c| *c.borrow_mut() = s);
         slean_base::session_cache::follow(id);
     }
@@ -863,36 +1020,47 @@ pub fn resolve(path: &std::path::Path) -> Option<std::path::PathBuf> {
 /// `None` when no session is bound (the caller changes the process's directory).
 pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
     let s = current()?;
-    let errno = |e: std::io::Error| e.raw_os_error().unwrap_or(libc::EIO);
     let r = (|| {
         if path.is_empty() {
             return Err(libc::ENOENT);
         }
-        let text = String::from_utf8_lossy(path);
         let here = match lock(&s.cwd).clone() {
             Some(d) => d,
-            None => std::env::current_dir().map_err(errno)?,
+            None => std::env::current_dir().map_err(errno_of)?,
         };
-        let target = here.join(text.as_ref());
-        let real = std::fs::canonicalize(&target).map_err(errno)?;
-        if !std::fs::metadata(&real).map_err(errno)?.is_dir() {
-            return Err(libc::ENOTDIR);
-        }
-        // `chdir` needs search permission on the directory
-        #[cfg(unix)]
-        {
-            use std::os::unix::ffi::OsStrExt as _;
-            let c =
-                std::ffi::CString::new(real.as_os_str().as_bytes()).map_err(|_| libc::ENOENT)?;
-            // SAFETY: `c` is a NUL-terminated path; `access` only reads it.
-            if unsafe { libc::access(c.as_ptr(), libc::X_OK) } != 0 {
-                return Err(errno(std::io::Error::last_os_error()));
-            }
-        }
-        *lock(&s.cwd) = Some(real);
+        let text = String::from_utf8_lossy(path);
+        s.enter_dir(checked_dir(&here, std::path::Path::new(text.as_ref()))?)?;
+        // (Linux) the calling thread is in it at once, the session's others at their next binding
+        #[cfg(target_os = "linux")]
+        dirs::enter(Some(&s));
         Ok(())
     })();
     Some(r)
+}
+
+/// An I/O error's `errno`.
+fn errno_of(e: std::io::Error) -> i32 {
+    e.raw_os_error().unwrap_or(libc::EIO)
+}
+
+/// `path` (relative: to `here`) checked as `chdir` checks a directory (exists, is one, may be
+/// searched: `ENOENT`, `ENOTDIR`, `EACCES`): its canonical name, as `getcwd` would report it.
+fn checked_dir(here: &std::path::Path, path: &std::path::Path) -> Result<std::path::PathBuf, i32> {
+    let real = std::fs::canonicalize(here.join(path)).map_err(errno_of)?;
+    if !std::fs::metadata(&real).map_err(errno_of)?.is_dir() {
+        return Err(libc::ENOTDIR);
+    }
+    // `chdir` needs search permission on the directory
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        let c = std::ffi::CString::new(real.as_os_str().as_bytes()).map_err(|_| libc::ENOENT)?;
+        // SAFETY: `c` is a NUL-terminated path; `access` only reads it.
+        if unsafe { libc::access(c.as_ptr(), libc::X_OK) } != 0 {
+            return Err(errno_of(std::io::Error::last_os_error()));
+        }
+    }
+    Ok(real)
 }
 
 /// spec 044 FR8: writes an environment variable override into the bound session (preventing
@@ -1121,6 +1289,57 @@ mod tests {
         let outside = crate::init::batch_elaboration();
         crate::init::set_batch_elaboration(false);
         assert_eq!((in_session, outside), (Ok(false), true));
+    }
+
+    /// spec 044 FR8 (Linux): the threads that run a session's work are in its directory, so that
+    /// any relative path resolves there, not only the runtime's primitives': two sessions their
+    /// runners started in two directories, reading `x` with Rust's `std::fs` at the same time,
+    /// each read their own, a child each spawns with `std::process` starts in its directory, and
+    /// `IO.Process.setCurrentDir` in one moves its thread at once; the process's directory stays.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_session_s_threads_and_children_are_in_its_directory() {
+        let base = std::env::temp_dir().join(format!("slean-session-cwd-{}", std::process::id()));
+        let dirs = [base.join("a"), base.join("b")];
+        for (d, text) in dirs.iter().zip(["a", "b"]) {
+            std::fs::create_dir_all(d.join("sub")).unwrap();
+            std::fs::write(d.join("x"), text).unwrap();
+            std::fs::write(d.join("sub").join("x"), format!("{text}/sub")).unwrap();
+        }
+        let process = std::env::current_dir().unwrap();
+        let runs: Vec<_> = dirs
+            .iter()
+            .zip(["a", "b"])
+            .map(|(dir, text)| {
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    let s = Session::new();
+                    s.set_cwd(&dir).unwrap();
+                    s.run(|| {
+                        for _ in 0..500 {
+                            assert_eq!(std::fs::read_to_string("x").unwrap(), text);
+                        }
+                        let pwd = std::process::Command::new("pwd").output().unwrap();
+                        assert_eq!(
+                            std::path::PathBuf::from(
+                                String::from_utf8_lossy(&pwd.stdout).trim().to_string()
+                            ),
+                            dir.canonicalize().unwrap(),
+                            "a child starts in its session's directory"
+                        );
+                        assert_eq!(change_dir(b"sub"), Some(Ok(())));
+                        assert_eq!(std::fs::read_to_string("x").unwrap(), format!("{text}/sub"));
+                    })
+                    .unwrap();
+                })
+            })
+            .collect();
+        for r in runs {
+            r.join().unwrap();
+        }
+        assert_eq!(std::env::current_dir().unwrap(), process);
+        assert_eq!(change_dir(b"sub"), None, "no session bound");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// spec 044 FR8: sessions read their own environment overrides through `IO.getEnv` without

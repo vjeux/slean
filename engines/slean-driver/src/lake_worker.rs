@@ -15,7 +15,7 @@
 //! The protocol, on the worker's standard input and output: once set up, the worker writes the line
 //! `ready`; then a request is one JSON line
 //! `{"id": N, "argv": [ARG, ...], "cwd": DIR, "env": [[NAME, VALUE], ...]}` (`argv` without the
-//! program's name); its answer, written when its session ends, one JSON line
+//! program's name; run in `DIR`, its session's own directory, spec 044 FR8); its answer, written when its session ends, one JSON line
 //! `{"id": N, "exit": CODE, "stdout": LEN, "stderr": LEN, "retire": BOOL, "inits": [], "peak": KIB}`
 //! (`peak`: the most memory the worker held so far, its `VmHWM`) followed by the standard output's
 //! `LEN` bytes and the standard error's, or `{"id": N, "declined": WHY}`, and the build runs `lean`
@@ -24,7 +24,6 @@
 //! module the build sends here next; its answer has `"base": MODULES` once kept. Declined:
 //! - a request whose `env` names a variable the worker's environment (the build's, from when the
 //!   build started it) holds otherwise;
-//! - a request whose `cwd` is not the worker's;
 //! - a command line with an option that changes the process rather than the run
 //!   ([`crate::worker_decline::PROCESS_WIDE`]), or whose setup file loads plugins or dynamic
 //!   libraries ([`crate::worker_decline::declined`]): native code with globals of its own runs in
@@ -289,10 +288,6 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd)) {
         return Err(why);
     }
-    // spec 044 FR8 (prototype): every session runs in the worker's directory, which is the build's
-    if std::env::current_dir().ok().as_deref() != Some(std::path::Path::new(cwd)) {
-        return Err(format!("{cwd} is not the worker's directory"));
-    }
     // the proof-term cache is the process's to turn off (spec 017 DEC-8)
     if argv.iter().any(|a| a == "--no-proof-cache") {
         return Err("--no-proof-cache".into());
@@ -304,6 +299,10 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     };
     let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
     let session = slean_rt::session::Session::new();
+    // spec 044 FR8: the request's directory, the session's own
+    session
+        .set_cwd(std::path::Path::new(cwd))
+        .map_err(|e| format!("{cwd}: {e}"))?;
     let has_search_path_env = env
         .iter()
         .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");

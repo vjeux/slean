@@ -137,8 +137,6 @@ struct Server {
     active: Mutex<Instant>,
     /// Past the memory budget, or asked to shut down: no session starts any more.
     closing: AtomicBool,
-    /// The server's directory, every run's.
-    cwd: PathBuf,
     /// Its socket.
     socket: PathBuf,
     /// Its socket file's identity ([`file_id`]): whether the name is still its own.
@@ -275,7 +273,6 @@ fn serve(socket: &Path, idle: Option<Duration>, warm: Option<PathBuf>) -> Result
         orphans: AtomicUsize::new(0),
         active: Mutex::new(Instant::now()),
         closing: AtomicBool::new(false),
-        cwd: std::env::current_dir().map_err(|e| format!("the server's directory: {e}"))?,
         socket: socket.to_path_buf(),
         socket_id,
     });
@@ -428,8 +425,8 @@ fn serve_client(conn: UnixStream, counted: Counted) {
     };
     let declined = if server.closing.load(Ordering::Acquire) {
         Some("the server is closing".to_string())
-    } else if cwd != server.cwd {
-        Some(format!("{} is not the server's directory", cwd.display()))
+    } else if !std::fs::metadata(&cwd).is_ok_and(|m| m.is_dir()) {
+        Some(format!("{}: not a directory", cwd.display()))
     } else if args.iter().any(|a| a == "--no-proof-cache") {
         // the proof-term cache is the process's to turn off (spec 017 DEC-8)
         Some("--no-proof-cache".to_string())
@@ -442,7 +439,7 @@ fn serve_client(conn: UnixStream, counted: Counted) {
     }
     *lock(&server.active) = Instant::now();
     let orphaned = Arc::new(AtomicBool::new(false));
-    let status = run(&conn, args, &sock, server, &orphaned);
+    let status = run(&conn, args, &cwd, &sock, server, &orphaned);
     answer(&conn, status);
     *lock(&server.active) = Instant::now();
     if anon_rss_mib().is_some_and(|mib| mib > budget_mib()) {
@@ -453,13 +450,14 @@ fn serve_client(conn: UnixStream, counted: Counted) {
     }
 }
 
-/// Runs `args` as a session whose standard streams are the client's socket `sock`, answering its
-/// start on `conn`; cancels it when `conn` closes, and when that does not end it within
-/// [`ORPHAN_GRACE`], counts it among `server`'s orphans (`orphaned` set) and closes `server`. The
-/// answer to send once it ended.
+/// Runs `args` in the directory `cwd` as a session whose standard streams are the client's socket
+/// `sock`, answering its start on `conn`; cancels it when `conn` closes, and when that does not end
+/// it within [`ORPHAN_GRACE`], counts it among `server`'s orphans (`orphaned` set) and closes
+/// `server`. The answer to send once it ended.
 fn run(
     conn: &UnixStream,
     args: Vec<String>,
+    cwd: &Path,
     sock: &Path,
     server: &Arc<Server>,
     orphaned: &Arc<AtomicBool>,
@@ -474,6 +472,12 @@ fn run(
         return json!({"code": 1});
     };
     let session = slean_rt::session::Session::new();
+    // spec 044 FR8: the run's directory, its session's own (the threads running its work are in
+    // it), whatever the server's
+    if let Err(e) = session.set_cwd(cwd) {
+        let _ = writeln!(&err, "{}: {e}", cwd.display());
+        return json!({"code": 1});
+    }
     let dup = |s: &UnixStream| s.try_clone().map(std::os::fd::OwnedFd::from);
     for (i, s) in [(0, &io), (1, &io), (2, &err)] {
         if dup(s).and_then(|fd| session.capture(i, fd)).is_err() {
@@ -1068,7 +1072,6 @@ mod tests {
             orphans: AtomicUsize::new(0),
             active: Mutex::new(ago(10).unwrap_or_else(Instant::now)),
             closing: AtomicBool::new(false),
-            cwd: PathBuf::from("/"),
             socket: std::env::temp_dir().join(format!("slean-ends-{}.sock", std::process::id())),
             socket_id: (0, 0, 0, 0),
         });
@@ -1156,7 +1159,6 @@ mod tests {
             orphans: AtomicUsize::new(0),
             active: Mutex::new(Instant::now()),
             closing: AtomicBool::new(false),
-            cwd: PathBuf::from("/"),
             socket: sock.clone(),
             socket_id,
         };
