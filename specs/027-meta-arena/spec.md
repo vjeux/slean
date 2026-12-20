@@ -124,6 +124,7 @@ agrees everywhere, keeping every outcome but not Lean's `?m.N`/`_uniq.N` numberi
 | FR28 | `oracle slean-tests` (tests/lean/elab/native_hygiene_scopes.lean: Stage 4c arena_elab matches Lean's exact nextMacroScope and _hyg numbering across type ascriptions inside binop/unop, out-of-order named arguments, skippable explicit instance holes before macros or fresh binders, and fun vs forall multi-binder groups) | integration |
 | FR28 | `oracle slean-tests` (tests/lean/elab/native_binder_universe_mvars.lean: a native binder construct keeps its body's assigned universe metavariables, so a definition's inferred universe comes out in Lean's order) | integration |
 | FR28 | `oracle slean-tests` (tests/lean/elab/native_pending_lit_instance.lean: a literal's instance its type does not determine yet stays pending after the native term, for Lean's next synthesis) | integration |
+| FR28 | `oracle slean-tests` (tests/lean/elab/native_unop_leaf_type.lean: a native unary operator takes its function's type arguments from the operand's type, not from the expected type) | integration |
 
 ## Decision log
 

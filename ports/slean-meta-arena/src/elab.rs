@@ -1293,8 +1293,37 @@ fn elab_term_inner<C: ArenaCtx>(
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
-            let one = [arg.as_ref().clone()];
-            elab_app_args(chk, es, f_expr, &one, expected_ty, false, *info_idx)
+            // `Op.elabOp` on `unop% f arg` (src/Lean/Elab/Extra.lean): the operand elaborated as a
+            // leaf, without the expected type (`toTree`, the literals as `binop%`'s here);
+            // `analyze` compares the expected type with the operand's type; then `mkUnOp f leaf`
+            // elaborates the application with no expected type, so `f`'s implicit arguments come
+            // from the operand's type, not from the expected type, whose universes may be in
+            // another order (Mathlib's `HomotopyCofiber`: `-𝟙 F` in `biprod.lift (𝟙 F) (-𝟙 F)`);
+            // finally `ensureHasType expectedType? result`. An operand whose type the expected
+            // type does not match takes `applyCoe`'s coercion: declined.
+            let concrete_et = expected_ty.and_then(|et| {
+                let t = inst(chk, et);
+                let (t, _) = unwrap_opt_or_auto_param(chk, &es.names, t);
+                (!chk.st.expr(t).has_mvar()).then_some(t)
+            });
+            let arg_e = if is_binop_poly(arg) {
+                elab_term_go(chk, es, arg, concrete_et)?
+            } else {
+                elab_term_go(chk, es, arg, None)?
+            };
+            let at_raw = infer::infer_type(chk, arg_e)?;
+            let at = inst(chk, at_raw);
+            if chk.st.expr(at).has_expr_mvar() {
+                return decline("unop: operand type contains metavariable");
+            }
+            if let Some(et) = concrete_et {
+                let cp = chk.ctx.mctx().checkpoint();
+                if !matches!(defeq::is_def_eq(chk, et, at), Ok(true)) {
+                    chk.ctx.mctx_mut().rollback(cp);
+                    return decline("unop: expected type differs from operand type");
+                }
+            }
+            elab_app_pre_elab_args(chk, es, f_expr, &[arg_e], expected_ty, *info_idx)
         }
     }
 }
