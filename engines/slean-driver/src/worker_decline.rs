@@ -22,6 +22,12 @@ pub const PROCESS_WIDE: &[&str] = &[
     // panic of any session would then end
     "-e",
     "--exitOnPanic",
+    // spec 043 FR8: a snapshot's closures are relocated against the AOT library (spec 015 FR37)
+    // that the run saving it loaded, which only a process of its own loads (a session server or a
+    // lake worker loads none): a served `--incr-load` fails to map the snapshot and elaborates
+    // the whole file again, as if it had no cut-off
+    "--incr-load",
+    "--incr-save",
 ];
 
 /// Why the command line `argv` (run in `cwd`) cannot run here, if it cannot: an option that
