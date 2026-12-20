@@ -6451,23 +6451,28 @@ const SPARE_ROOM: usize = 1 << 16;
 /// The question's starting caches: the last question's [`KeptCaches`] when the overlay, Meta's
 /// environment and options are the same (the set for this question's settings in the checker,
 /// the others parked), else emptied sets ([`MetaCtx::spare_caches`], whose room the earlier
-/// questions grew).
+/// questions grew). Inside [`rerun_with_diagnostics`], an environment whose kernel environments
+/// read the same ([`same_kernel_reads`]) and options that differ only in `diagnostics` are the
+/// same.
 fn take_kept_caches(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     kept: Option<KeptCaches>,
 ) {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let key = cache_key(&chk.ctx);
+    let rerun = DIAGNOSTICS_RERUN.with(Cell::get);
     match kept {
         Some(k)
-            if k.base.ptr_eq(chk.ctx.env.base().as_obj())
+            if (k.base.ptr_eq(chk.ctx.env.base().as_obj())
+                || rerun && same_kernel_reads(&k.base, &chk.ctx.env))
                 && k.async_consts_map
                     .ptr_eq(chk.ctx.env.async_consts_map().as_obj())
                 && k.local_realization_ctx_map
                     .ptr_eq(chk.ctx.env.local_realization_ctx_map().as_obj())
                 && k.all_realizations
                     .ptr_eq(chk.ctx.env.all_realizations().as_obj())
-                && k.options.addr() == chk.ctx.options.addr() =>
+                && (k.options.addr() == chk.ctx.options.addr()
+                    || rerun && same_options_but_diagnostics(&k.options, &chk.ctx.options)) =>
         {
             for (k2, mut c) in k.sets {
                 if chk.ctx.diag_on {
@@ -6731,6 +6736,105 @@ struct KeptCaches {
     all_realizations: Obj,
     options: Obj,
     sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
+}
+
+thread_local! {
+    /// Whether this thread's questions are `mkUnfoldAxiomsNote`'s check again
+    /// ([`rerun_with_diagnostics`]).
+    static DIAGNOSTICS_RERUN: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `f`, `mkUnfoldAxiomsNote`'s `isDefEq` again under `withSetOption diagnostics true` (to
+/// count the definitions it tries to unfold that are not exposed), on the caches the failed check
+/// left. Lean runs it in the failed check's own Meta state, whose cache (`Meta.State.cache`: the
+/// `whnf` of every closed term the check reduced) neither the option nor the kernel's diagnostics
+/// (`Kernel.enableDiag`, which `withSetOption diagnostics` switches on in the environment's kernel
+/// environment) touch: an unexposed definition the check reached only through such a term is not
+/// tried again, and not counted. Here, the engine's kept caches outlive those two changes (and
+/// only those) for `f`'s questions.
+pub fn rerun_with_diagnostics<T>(f: impl FnOnce() -> T) -> T {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            DIAGNOSTICS_RERUN.with(|c| c.set(self.0));
+        }
+    }
+    let _reset = Reset(DIAGNOSTICS_RERUN.with(|c| c.replace(true)));
+    f()
+}
+
+/// Whether the options `a` and `b` (`Lean.Options`) differ at most in `diagnostics`: the same
+/// `hasTrace`, and the same entries in key order, by identity, that one left out (setting an
+/// option shares every other entry's value).
+fn same_options_but_diagnostics(a: &Obj, b: &Obj) -> bool {
+    use lean_types::lean::data::options::{Options, OptionsApi as _};
+    if a.ptr_eq(b) {
+        return true;
+    }
+    let (a, b) = (Options::cast_ref(a), Options::cast_ref(b));
+    if a.has_trace() != b.has_trace() {
+        return false;
+    }
+    let diag = crate::meta::check::N_DIAGNOSTICS_OPT.get();
+    // An in-order walk of `Std.DTreeMap.Internal.Impl`: `inner size k v l r` (a constructor with
+    // five fields), `leaf` (a scalar).
+    let entries = |map: &Obj| -> Option<Vec<(Obj, Obj)>> {
+        let mut out = Vec::new();
+        let mut stack: Vec<(Obj, bool)> = vec![(map.clone(), false)];
+        while let Some((node, visit)) = stack.pop() {
+            if node.is_scalar() {
+                continue;
+            }
+            let c = node.ctor()?;
+            let [_, k, v, l, r] = c.fields() else {
+                return None;
+            };
+            if !visit {
+                stack.push((r.clone(), false));
+                stack.push((node.clone(), true));
+                stack.push((l.clone(), false));
+                continue;
+            }
+            if lean_types::externs::init::prelude::name_beq(
+                <lean_types::init::prelude::Name as Value>::cast_ref(k),
+                diag,
+            ) {
+                continue;
+            }
+            out.push((k.clone(), v.clone()));
+        }
+        Some(out)
+    };
+    let (Some(ea), Some(eb)) = (entries(a.map()), entries(b.map())) else {
+        return false;
+    };
+    ea.len() == eb.len()
+        && ea.iter().zip(&eb).all(|((ka, va), (kb, vb))| {
+            va.ptr_eq(vb)
+                && (ka.ptr_eq(kb)
+                    || lean_types::externs::init::prelude::name_beq(
+                        <lean_types::init::prelude::Name as Value>::cast_ref(ka),
+                        <lean_types::init::prelude::Name as Value>::cast_ref(kb),
+                    ))
+        })
+}
+
+/// Whether the kernel environments `base` (an `Environment.base`) and `env`'s read the same to a
+/// reduction: the same constants and extension states, in their private and public views. Their
+/// diagnostics may differ (`Kernel.enableDiag`, and the unfold counters a check under diagnostics
+/// moves).
+fn same_kernel_reads(base: &Obj, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+    use lean_types::lean::environment::{
+        KernelEnvironment, KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMap,
+        VisibilityMapApi as _,
+    };
+    let a = <VisibilityMap<KernelEnvironment> as Value>::cast_ref(base);
+    let b = env.base();
+    let same = |x: &KernelEnvironment, y: &KernelEnvironment| {
+        x.constants().as_obj().ptr_eq(y.constants().as_obj())
+            && x.extensions().as_obj().ptr_eq(y.extensions().as_obj())
+    };
+    same(a.private(), b.private()) && same(a.public(), b.public())
 }
 
 /// The largest room a kept cache set may have (keeping it costs its room at every question).
