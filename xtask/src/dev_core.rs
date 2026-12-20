@@ -53,10 +53,11 @@ fn key_of(stdlib: &str, headers: &str, compiler: &str) -> String {
 }
 
 /// The sources of the compiler of the static archives' objects (relative to the repository):
-/// slean-ir's code generation (`jit`, whose `aot` writes ahead-of-time objects) and its object
-/// files (`exe_object`, `packobj`).
-const COMPILER: [&str; 3] = [
+/// slean-ir's code generation (`jit`, whose `aot` writes ahead-of-time objects; `conv`, the passes
+/// over a unit's IR before it, spec 046) and its object files (`exe_object`, `packobj`).
+const COMPILER: [&str; 4] = [
     "engines/slean-ir/src/jit",
+    "engines/slean-ir/src/conv",
     "engines/slean-ir/src/exe_object.rs",
     "engines/slean-ir/src/packobj.rs",
 ];
@@ -303,6 +304,29 @@ mod tests {
             std::fs::read_to_string(lib.join("Init/Prelude.ilean")).unwrap(),
             "ilean"
         );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR31: the core's key changes with every source of its archives' compiler, the
+    /// passes over a unit's IR before code generation (`conv`, spec 046 FR3) included: a core
+    /// cached by another compiler is never taken for this one's.
+    #[test]
+    fn the_compiler_digest_covers_the_passes_over_ir() {
+        let d = std::env::temp_dir().join(format!("slean-dev-core-digest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for (rel, text) in [
+            ("engines/slean-ir/src/jit/mod.rs", "jit"),
+            ("engines/slean-ir/src/conv/mv.rs", "conv"),
+            ("engines/slean-ir/src/exe_object.rs", "exe"),
+            ("engines/slean-ir/src/packobj.rs", "pack"),
+        ] {
+            let p = d.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        let before = super::compiler_digest(&d).unwrap();
+        std::fs::write(d.join("engines/slean-ir/src/conv/mv.rs"), "conv, changed").unwrap();
+        assert_ne!(super::compiler_digest(&d).unwrap(), before);
         let _ = std::fs::remove_dir_all(&d);
     }
 
