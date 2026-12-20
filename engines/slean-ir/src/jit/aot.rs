@@ -22,7 +22,7 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default
 use cranelift_object::{ObjectBuilder, ObjectModule};
 
 use super::{
-    Backend, Callee, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_params, cl_ty, ops,
+    Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_params, cl_ty, ops,
 };
 use crate::code::{FnId, intern};
 use crate::fileenv::ModuleInfo;
@@ -1154,6 +1154,8 @@ fn define_c_fn(
             params: Vec::new(),
             header: None,
             callees: HashMap::new(),
+            defs: HashMap::new(),
+            facts: Facts::default(),
         };
         let r = body(&mut t, &params);
         let Translator { mut b, .. } = t;
@@ -1400,6 +1402,8 @@ fn init_fn(
             params: Vec::new(),
             header: None,
             callees: HashMap::new(),
+            defs: HashMap::new(),
+            facts: Facts::default(),
         };
         let mut f = InitFn { t, builtin };
         let r = (|| -> Result<(), String> {
@@ -1576,6 +1580,8 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             params: Vec::new(),
             header: None,
             callees: HashMap::new(),
+            defs: HashMap::new(),
+            facts: Facts::default(),
         };
         let mut f = InitFn { t, builtin };
         let flag_addr = f.t.data_addr(flag);
@@ -1642,6 +1648,8 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             params: Vec::new(),
             header: None,
             callees: HashMap::new(),
+            defs: HashMap::new(),
+            facts: Facts::default(),
         };
         for (slot, v) in &lits {
             // As `emitLit` builds them.
