@@ -1042,7 +1042,7 @@ pub fn check_pure_for_in(
     boxed
 )]
 pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
-    let wp = name_of(&["Std", "WP", "WPMonad"]);
+    let wp = name_of(&["Std", "WP", "MonadicWP"]);
     if !env_contains(m, &wp) {
         return Ok(LOption::none());
     }

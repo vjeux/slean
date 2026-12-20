@@ -86,7 +86,10 @@ pub fn mk_aux_lemma(
 ) -> Res<Name> {
     let env = m.inner().env();
     let key = AuxLemmaKey::mk(ty.clone(), !env.is_exporting(), defeq);
-    if cache {
+    // Lean v4.38 (`AuxLemma.lean`): bypass the cache when `value` uses a local native computation
+    // axiom so `checkTrustEvalAsAxioms` checks every use independently.
+    let uses_native = crate::env::add_decl::value_uses_native_computation_ref(&env, &value);
+    if cache && !uses_native {
         // spec 031 FR99: reads of the keys looked up only (the state is a map by key), when they
         // can be fingerprinted; else of the whole state.
         let public = key.clone().with_is_private(false);
@@ -157,6 +160,9 @@ pub fn mk_aux_lemma(
     }
     if infer_rfl {
         crate::meta::def_eq_attrib::infer_def_eq_attr(m, aux_name.clone())?;
+    }
+    if uses_native {
+        return Ok(aux_name);
     }
     // `modifyEnv fun env => auxLemmasExt.modifyState env fun ⟨lemmas⟩ => ⟨lemmas.insert key …⟩`
     // (`MonadEnv MetaM`: the core and `MetaM` caches reset). The extension may apply the

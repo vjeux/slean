@@ -866,6 +866,45 @@ fn native_computation_axiom_prefix_q(n: &Name) -> Option<Name> {
     None
 }
 
+/// `Lean.Expr.hasNativeComputationAxiom` + `nativeComputationRefExt` check (Lean v4.38 `AuxLemma.lean`).
+pub(crate) fn value_uses_native_computation_ref(
+    env: &LeanEnvironment,
+    value: &lean_types::lean::expr::Expr,
+) -> bool {
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use slean_rt::containers::TreeMapExt as _;
+    let mut axs = Vec::new();
+    collect_native_comp_axioms_expr(value, &mut axs);
+    if axs.is_empty() {
+        return false;
+    }
+    let ext = crate::env::options_startup::NATIVE_COMPUTATION_REF_EXT.get();
+    let mode = ext.async_mode().clone();
+    let inh = lean_types::init::prelude::Inhabited::mk(
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<
+            Name,
+            lean_types::init::prelude::Syntax,
+        >::empty()
+        .into_obj(),
+    );
+    let refs_obj = crate::env::environment::get_state_unsafe(
+        &inh,
+        ext,
+        env.clone(),
+        &mode,
+        Name::anonymous(),
+        false,
+    );
+    let refs = lean_types::lean_std::data::tree_map::basic::TreeMap::<
+        Name,
+        lean_types::init::prelude::Syntax,
+    >::from_obj(refs_obj);
+    axs.iter().any(|ax| {
+        refs.get(slean_rt::containers::name::quick_cmp, ax)
+            .is_some()
+    })
+}
+
 fn is_native_computation_axiom_name(n: &Name) -> bool {
     native_computation_axiom_prefix_q(n).is_some()
 }

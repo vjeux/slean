@@ -366,8 +366,11 @@ fn level_def_eq_body(m: &mut MetaM<'_>, lhs: &Level, rhs: &Level) -> MetaResult<
             == crate::data::vocab::level::get_offset(rhs));
     }
     let l2 = lean::instantiate_level_mvars(m, lhs.clone());
-    let l2 = crate::data::vocab::level::normalize(&l2);
     let r2 = lean::instantiate_level_mvars(m, rhs.clone());
+    if !l2.has_mvar() && !r2.has_mvar() {
+        return Ok(crate::data::vocab::level::is_equiv(&l2, &r2));
+    }
+    let l2 = crate::data::vocab::level::normalize(&l2);
     let r2 = crate::data::vocab::level::normalize(&r2);
     if lhs != &l2 || rhs != &r2 {
         return is_level_def_eq_aux_impl(m, l2, r2);

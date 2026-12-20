@@ -231,19 +231,25 @@ fn check_missing_formatter(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exce
 }
 
 /// `Lean.Linter.fmtMissing._lam_0` (compactable `CommandElabM Unit` entry).
-#[lean_obj::lean_export("Lean.Linter.fmtMissing._lam_0", boxed)]
-pub fn fmt_missing_run(m: &mut CommandM<'_>, cmd_stx: Syntax) -> Result<(), Exception> {
+#[lean_obj::lean_export(
+    "Lean.Linter.fmtMissing._lam_0",
+    via = "Lean.Elab.Command.CommandElabM",
+    boxed
+)]
+pub fn fmt_missing_run(m: &mut CommandM<'_>, cmd_stx: Obj) -> Result<Obj, Exception> {
     use lean_types::lean::linter::init::LinterOptionsApi as _;
+    let cmd_stx = Syntax::from_obj(cmd_stx);
     let opts = crate::core::rt::log::get_linter_options(m)
         .to_options()
         .clone();
     if !crate::data::data::options::get_bool(&opts, &name(&["linter", "fmt", "missing"]), false) {
-        return Ok(());
+        return Ok(Obj::boxed(0));
     }
     if crate::data::vocab::syntax::has_missing(&cmd_stx) {
-        return Ok(());
+        return Ok(Obj::boxed(0));
     }
-    check_missing_formatter(m, cmd_stx)
+    check_missing_formatter(m, cmd_stx)?;
+    Ok(Obj::boxed(0))
 }
 
 lean_obj::import! {

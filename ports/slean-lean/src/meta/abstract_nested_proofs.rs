@@ -278,7 +278,24 @@ impl Visitor {
         if let Some(r) = self.cache.get(&key) {
             return Ok(r.clone());
         }
-        let r = if is_non_trivial_proof(m, e)? && !has_sorry(e) {
+        let r = if crate::data::vocab::expr::is_app_of_arity(
+            e,
+            &crate::core::rt::names::name(&["PSigma", "mk"]),
+            Nat::small(4),
+        ) || crate::data::vocab::expr::is_app_of_arity(
+            e,
+            &crate::core::rt::names::name(&["PProd", "mk"]),
+            Nat::small(4),
+        ) {
+            let f = e.get_app_fn().clone();
+            let args = e.get_app_args();
+            let mut out = f;
+            for a in &args {
+                let a2 = self.visit(m, a)?;
+                out = Expr::app(out, a2);
+            }
+            out
+        } else if is_non_trivial_proof(m, e)? && !has_sorry(e) {
             let flag = self.cache_flag;
             abstract_proof(m, e, flag, &mut |m, t| self.visit(m, &t))?
         } else {

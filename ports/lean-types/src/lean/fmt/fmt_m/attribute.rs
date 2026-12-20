@@ -199,7 +199,7 @@ pub struct MetaData {
 }
 
 #[lean_obj::lean_struct("Lean.Fmt.CommentCollector.Context")]
-pub struct Context {
+pub struct CommentCollectorContext {
     env: crate::lean::environment::LeanEnvironment,
     opts: crate::lean::data::options::Options,
     line_infos: lean_obj::LArray<crate::lean::fmt::fmt_m::line_info::SyntaxLineInfo>,
@@ -230,9 +230,9 @@ pub struct CommentCollectorEntry {
 pub mod kinds {
     pub struct BacktrackableState;
     pub struct Comment;
+    pub struct CommentCollectorContext;
     pub struct CommentCollectorEntry;
     pub struct Conditional;
-    pub struct Context;
     pub struct ElseIf;
     pub struct FmtContext;
     pub struct FmtProviderEntry;

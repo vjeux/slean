@@ -2162,26 +2162,32 @@ fn decode_with<B: TermsMut>(
     // For `InductDecl`, `slean-kernel::nbe::inductive` performs Lean's exact check order
     // (checking constructor types against axiom-declared inductives before constructor names of
     // later types in the block; lean4#16648 / #16649).
-    if !matches!(d.view(), LDeclView::InductDecl { .. }) {
+    let is_induct = matches!(d.view(), LDeclView::InductDecl { .. });
+    if !is_induct {
         for n in &own_names {
             if env.find(n).is_some() {
                 return Err(Verdict::Refused(already_declared(n)));
             }
         }
     }
-    let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.const_name(n)).collect();
+    let all_ids: Vec<NameId> = own_names.iter().map(|n| dec.const_name(n)).collect();
+    let unique_ids: FxHashSet<NameId> = all_ids.iter().copied().collect();
     // A block that declares a name twice: Lean's kernel rejects it.
-    if skip.len() < own_names.len() {
+    if unique_ids.len() < own_names.len() {
         return Err(Verdict::Refused(
             "a duplicate declaration name in the block".into(),
         ));
     }
-    // A constant decoded for an earlier declaration under one of these names (one the elaborator
-    // added then took back) is out of reach; keep constants currently in `env` visible (lean4#16648).
-    for (orig, &n) in own_names.iter().zip(skip.iter()) {
-        if env.find(orig).is_none() && known.objs.remove(&n).is_some() {
-            known.env.hide(n);
-            known.builtins = false;
+    // Keep constants currently in `env` visible during `InductDecl` constructor checks (lean4#16648):
+    // only skip/hide names not currently declared in `env`.
+    let mut skip: FxHashSet<NameId> = FxHashSet::default();
+    for (orig, &n) in own_names.iter().zip(all_ids.iter()) {
+        if !is_induct || env.find(orig).is_none() {
+            skip.insert(n);
+            if known.objs.remove(&n).is_some() {
+                known.env.hide(n);
+                known.builtins = false;
+            }
         }
     }
     bring_base(env, dec, known, skip)

@@ -316,6 +316,26 @@ pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
         let stx_new = Syntax::from_obj(crate::elab::util::lift_macro_m(m, &y.into_obj())?);
         return of_elem(m, ts(stx_new));
     }
+    // Lean v4.38 (`InferControlInfo.lean`): expand nested actions before inferring control info
+    // so `ofElem` sees lifted actions and advances macro scopes identically to stock.
+    let expanded = {
+        use lean_types::ListApi as _;
+        crate::elab_decl::do_::basic::expand_nested_actions_export(
+            m,
+            &lean_types::List::nil(),
+            stx.clone(),
+        )?
+    };
+    let (lifts, stx2) = expanded.view();
+    if !lifts.is_empty() {
+        let mut info = default_info();
+        for elem in lifts.iter() {
+            let e = of_elem(m, elem.clone())?;
+            info = control_info_sequence(info, e);
+        }
+        let e = of_elem(m, stx2.clone())?;
+        return Ok(control_info_sequence(info, e));
+    }
     if let Some(info) = of_elem_match(m, &s)? {
         return Ok(info);
     }

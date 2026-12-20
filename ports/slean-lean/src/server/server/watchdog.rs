@@ -3999,8 +3999,12 @@ pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilitie
         LOption::some(signature_help),
         // `colorProvider? := some {}`.
         LOption::some(Boxed::new(false)),
-        // `documentFormattingProvider? := none`.
-        LOption::none(),
+        // `documentFormattingProvider? := some {}` (Lean v4.38).
+        LOption::some(
+            lean_types::lean::data::lsp::language_features::DocumentFormattingOptions::from_obj(
+                Obj::boxed(0),
+            ),
+        ),
         LOption::some(experimental),
     )
 }

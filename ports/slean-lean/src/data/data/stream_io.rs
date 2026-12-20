@@ -68,10 +68,34 @@ fn utf8(bytes: &ByteArray) -> IoResult<LString> {
     }
 }
 
+/// `IO.FS.Stream.readExactly h nBytes` (Lean v4.38 `Lean/Data/Json/Stream.lean`).
+fn read_exactly(h: &Stream, n_bytes: &Nat) -> IoResult<ByteArray> {
+    let target = n_bytes.to_u64().unwrap_or(0) as usize;
+    let first = read(h, n_bytes)?;
+    if first.as_slice().len() >= target {
+        return Ok(first);
+    }
+    let mut buf = first.as_slice().to_vec();
+    while buf.len() < target {
+        let rem = Nat::small(target - buf.len());
+        let chunk = read(h, &rem)?;
+        let slice = chunk.as_slice();
+        if slice.is_empty() {
+            return Err(user_error(format!(
+                "Stream was closed after {} of {} bytes",
+                buf.len(),
+                target
+            )));
+        }
+        buf.extend_from_slice(slice);
+    }
+    Ok(ByteArray::from_slice(&buf))
+}
+
 /// `IO.FS.Stream.readUTF8 h nBytes`.
 #[lean_obj::lean_export("Lean.IO.FS.Stream.readUTF8", io, boxed)]
 pub fn read_utf8(h: Stream, n_bytes: &Nat) -> IoResult<LString> {
-    utf8(&read(&h, n_bytes)?)
+    utf8(&read_exactly(&h, n_bytes)?)
 }
 /// `IO.FS.Stream.readJson h nBytes`: a parse error is `IO.ofExcept`'s user error.
 #[lean_obj::lean_export("Lean.IO.FS.Stream.readJson", io, boxed)]
@@ -79,7 +103,7 @@ pub fn read_json(h: Stream, n_bytes: &Nat) -> IoResult<Json> {
     read_json_u(&h, n_bytes)
 }
 fn read_json_u(h: &Stream, n_bytes: &Nat) -> IoResult<Json> {
-    let s = utf8(&read(h, n_bytes)?)?;
+    let s = utf8(&read_exactly(h, n_bytes)?)?;
     let parsed = crate::data::data::json_parse::parse(s);
     match parsed.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -228,7 +252,7 @@ pub fn read_lsp_message(h: Stream) -> IoResult<Message> {
 #[lean_obj::lean_export("Lean.IO.FS.Stream.readLspMessageAsString", io, boxed)]
 pub fn read_lsp_message_as_string(h: Stream) -> IoResult<LString> {
     let h = &h;
-    let r = read_lsp_header(h).and_then(|n| utf8(&read(h, &n)?));
+    let r = read_lsp_header(h).and_then(|n| utf8(&read_exactly(h, &n)?));
     r.map_err(|e| user_error(format!("Cannot read LSP message: {}", err_string(&e))))
 }
 /// `IO.FS.Stream.writeSerializedLspMessage h msg`: header and body in one `putStr`, then a flush.
