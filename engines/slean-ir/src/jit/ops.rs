@@ -1,7 +1,8 @@
 //! Inline code for `extern` functions that `lean.h` defines as static inline functions (Lean
 //! v4.36.0's `src/include/lean/lean.h`): the fixed-width integers, the floating-point numbers,
-//! `Nat` with its small-number fast paths, and array access, which compiled code runs in its inner
-//! loops. Every other extern is called through its C symbol or its boxed wrapper.
+//! `Nat` with its small-number fast paths, array access, and the strings' accessors and ASCII
+//! fast paths, which compiled code runs in its inner loops. Every other extern is called through
+//! its C symbol or its boxed wrapper.
 
 use cranelift_codegen::ir::{
     self, InstBuilder,
@@ -23,8 +24,25 @@ const UINTS: &[(&str, ir::Type)] = &[
 
 /// Whether the C function `name` has an inline lowering.
 pub(super) fn has_inline(name: &str) -> bool {
-    uint_op(name).is_some() || float_op(name).is_some() || NAT_AND_ARRAY.contains(&name)
+    uint_op(name).is_some()
+        || float_op(name).is_some()
+        || NAT_AND_ARRAY.contains(&name)
+        || STRINGS.contains(&name)
 }
+
+/// spec 015 FR51: the strings' accessors and ASCII fast paths `lean.h` defines inline
+/// (`lean_string_object`: the byte size with its terminator at 8, the length in characters at 24,
+/// the bytes from 32).
+const STRINGS: &[&str] = &[
+    "lean_string_length",
+    "lean_string_utf8_byte_size",
+    "lean_string_get_byte_fast",
+    "lean_string_uget_byte_fast",
+    "lean_string_utf8_get_fast",
+    "lean_string_utf8_next_fast",
+    "lean_string_utf8_at_end",
+    "lean_string_dec_eq",
+];
 
 /// The floating-point families' prefixes (`lean_float_add`, `lean_float32_add`, ...); an
 /// operation's type is its operands'.
@@ -266,6 +284,36 @@ impl Translator<'_, '_> {
             }
             "lean_byte_array_get" if k(1).scalar() => self.byte_array_get_small(args[0], args[1]),
             "lean_byte_array_get" => self.byte_array_get(args[0], args[1]),
+            "lean_string_length" => {
+                let n = self.b.ins().load(types::I64, NOTRAP, args[0], 24);
+                self.box_usize_small(n)
+            }
+            "lean_string_utf8_byte_size" => {
+                let size = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
+                let n = self.b.ins().iadd_imm_s(size, -1);
+                self.box_usize_small(n)
+            }
+            "lean_string_get_byte_fast" => {
+                let i = self.unbox_small(args[1]);
+                self.string_byte(args[0], i, types::I8)
+            }
+            "lean_string_uget_byte_fast" => self.string_byte(args[0], args[1], types::I8),
+            "lean_string_utf8_get_fast" => self.string_utf8_get_fast(args[0], args[1]),
+            "lean_string_utf8_next_fast" => self.string_utf8_next_fast(args[0], args[1]),
+            "lean_string_utf8_at_end" => {
+                // `!lean_is_scalar(i) || lean_unbox(i) >= lean_string_size(s) - 1`, branch free.
+                let tag = self.b.ins().band_imm_u(args[1], 1);
+                let big = self.b.ins().icmp_imm_u(IntCC::Equal, tag, 0);
+                let i = self.unbox_small(args[1]);
+                let size = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
+                let last = self.b.ins().iadd_imm_s(size, -1);
+                let end = self
+                    .b
+                    .ins()
+                    .icmp(IntCC::UnsignedGreaterThanOrEqual, i, last);
+                self.b.ins().bor(big, end)
+            }
+            "lean_string_dec_eq" => self.string_dec_eq(args[0], args[1]),
             "lean_array_get_borrowed" => self.array_get(
                 ArrayDefault::Value(args[0]),
                 args[1],
@@ -408,6 +456,94 @@ impl Translator<'_, '_> {
             FOp::DecLe => ins.fcmp(FloatCC::LessThanOrEqual, args[0], args[1]),
             FOp::DecLt => ins.fcmp(FloatCC::LessThan, args[0], args[1]),
         }
+    }
+
+    /// Byte `i` (a raw index) of string `s`, as a value of type `ty` (zero extended).
+    fn string_byte(&mut self, s: ir::Value, i: ir::Value, ty: ir::Type) -> ir::Value {
+        let p = self.b.ins().iadd(s, i);
+        if ty == types::I8 {
+            self.b.ins().load(types::I8, NOTRAP, p, 32)
+        } else {
+            self.b.ins().uload8(ty, NOTRAP, p, 32)
+        }
+    }
+
+    /// `lean_string_utf8_get_fast`: the character at byte `i` (a boxed `Nat`) of `s`, an ASCII
+    /// byte inline, any other through `lean_string_utf8_get_fast_cold`.
+    fn string_utf8_get_fast(&mut self, s: ir::Value, i: ir::Value) -> ir::Value {
+        let idx = self.unbox_small(i);
+        let c = self.string_byte(s, idx, types::I32);
+        let high = self.b.ins().band_imm_u(c, 0x80);
+        let cold = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I32);
+        self.b.set_cold_block(cold);
+        self.b.ins().brif(high, cold, &[], join, &[c.into()]);
+        self.b.switch_to_block(cold);
+        let str = self.b.ins().iadd_imm_s(s, 32);
+        let size = self.b.ins().load(types::I64, NOTRAP, s, 8);
+        let v = self.call_c(
+            "lean_string_utf8_get_fast_cold",
+            &[str, idx, size, c],
+            &[types::I64, types::I64, types::I64, types::I32],
+            types::I32,
+        );
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// `lean_string_utf8_next_fast`: the position after the character at byte `i` (a boxed
+    /// `Nat`) of `s`: `i + 1` after an ASCII byte (the box plus 2), else
+    /// `lean_string_utf8_next_fast_cold`.
+    fn string_utf8_next_fast(&mut self, s: ir::Value, i: ir::Value) -> ir::Value {
+        let idx = self.unbox_small(i);
+        let c = self.string_byte(s, idx, types::I32);
+        let high = self.b.ins().band_imm_u(c, 0x80);
+        let next = self.b.ins().iadd_imm_s(i, 2);
+        let cold = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(cold);
+        self.b.ins().brif(high, cold, &[], join, &[next.into()]);
+        self.b.switch_to_block(cold);
+        let v = self.call_c(
+            "lean_string_utf8_next_fast_cold",
+            &[idx, c],
+            &[types::I64, types::I32],
+            types::I64,
+        );
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// `lean_string_dec_eq`: the same object, or strings of the same byte size whose bytes
+    /// `lean_string_eq_cold` compares.
+    fn string_dec_eq(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
+        let same = self.b.ins().icmp(IntCC::Equal, a, b);
+        let sizes = self.b.create_block();
+        let cold = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I8);
+        let one = self.b.ins().iconst(types::I8, 1);
+        self.b.ins().brif(same, join, &[one.into()], sizes, &[]);
+        self.b.switch_to_block(sizes);
+        let sa = self.b.ins().load(types::I64, NOTRAP, a, 8);
+        let sb = self.b.ins().load(types::I64, NOTRAP, b, 8);
+        let eq = self.b.ins().icmp(IntCC::Equal, sa, sb);
+        let zero = self.b.ins().iconst(types::I8, 0);
+        self.b.ins().brif(eq, cold, &[], join, &[zero.into()]);
+        self.b.switch_to_block(cold);
+        let v = self.call_c(
+            "lean_string_eq_cold",
+            &[a, b],
+            &[types::I64, types::I64],
+            types::I8,
+        );
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
     }
 
     /// `lean_usize_to_nat`.

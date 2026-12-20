@@ -108,6 +108,9 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_nat_overflow_mul",
     "lean_obj_once_cold",
     "lean_sarray_ensure_capacity",
+    "lean_string_eq_cold",
+    "lean_string_utf8_get_fast_cold",
+    "lean_string_utf8_next_fast_cold",
     "lean_uint16_of_big_nat",
     "lean_uint16_once_cold",
     "lean_uint32_of_big_nat",
@@ -4116,6 +4119,14 @@ mod runtime_import_tests {
         "slean_jit_rc_dec_slow",
         "lean_float32_",
         "lean_float_",
+        "lean_string_dec_eq",
+        "lean_string_get_byte_fast",
+        "lean_string_length",
+        "lean_string_uget_byte_fast",
+        "lean_string_utf8_at_end",
+        "lean_string_utf8_byte_size",
+        "lean_string_utf8_get_fast",
+        "lean_string_utf8_next_fast",
     ];
 
     /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
