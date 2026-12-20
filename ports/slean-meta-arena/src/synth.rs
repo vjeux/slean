@@ -230,6 +230,23 @@ pub enum SynthTraceEvent {
         /// Combined `c.size + answer.size`.
         size: usize,
     },
+    /// `withTraceNode `Meta.synthInstance` for a nested `synthInstance?` call.
+    NestedEnter {
+        /// Instantiated goal type.
+        ty: ExprId,
+    },
+    /// `trace[Meta.synthInstance] "result {val}"` inside a nested `synthInstance?` call.
+    NestedResult {
+        /// Synthesized instance (or `None` when not found).
+        val: Option<ExprId>,
+        /// Whether the result came from the cache (`" (cached)"`).
+        cached: bool,
+    },
+    /// Matching exit of [`SynthTraceEvent::NestedEnter`].
+    NestedExit {
+        /// Outcome of the nested `synthInstance?` call.
+        outcome: SynthTraceOutcome,
+    },
     /// Matching exit of [`SynthTraceEvent::ResumeEnter`].
     ResumeExit,
 }
@@ -452,16 +469,20 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Op
         ExprView::Pi(_, _, b, _) => is_class_quick(chk, b),
         ExprView::MData(_, x) => is_class_quick(chk, x),
         ExprView::Const(n, _) => quick_const(chk, n),
-        ExprView::MVar(_) => match chk.ctx.mctx().value(e) {
-            Some(v) => is_class_quick(chk, v),
-            None => Some(None),
-        },
+        ExprView::MVar(_) => {
+            crate::ensure_mvar(chk, e);
+            match chk.ctx.mctx().value(e) {
+                Some(v) => is_class_quick(chk, v),
+                None => Some(None),
+            }
+        }
         ExprView::App(..) => {
             let f = chk.st.app_head(e);
             match chk.st.expr_view(f) {
                 ExprView::Const(n, _) => quick_const(chk, n),
                 ExprView::Lam(..) => None,
                 ExprView::MVar(_) => {
+                    crate::ensure_mvar(chk, f);
                     let Some(v) = chk.ctx.mctx().value(f) else {
                         return Some(None);
                     };
@@ -839,6 +860,7 @@ impl Abst {
                 if let Some(&x) = self.emap.get(&e) {
                     return Ok(x);
                 }
+                crate::ensure_mvar(chk, e);
                 let Some(ty) = chk.ctx.mctx().decl(e).map(|d| d.ty) else {
                     return decline("abstractMVars: a metavariable without a declaration");
                 };
@@ -2194,7 +2216,35 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     if !C::nested_ready(chk) {
         return decline("synthInstance?: nested in a lookup of the instance index");
     }
+    let tracing = C::tracing(chk);
     let ty = inst(chk, ty);
+    let enter_idx = if tracing {
+        Some(C::trace_push(chk, SynthTraceEvent::NestedEnter { ty }))
+    } else {
+        None
+    };
+    let r = synth_instance_inner(chk, ty, tracing);
+    if let Some(ei) = enter_idx {
+        let ty_after = inst(chk, ty);
+        C::trace_patch(chk, ei, |ev| {
+            *ev = SynthTraceEvent::NestedEnter { ty: ty_after };
+        });
+        let outcome = match &r {
+            Ok(Some(_)) => SynthTraceOutcome::Ok,
+            Ok(None) => SynthTraceOutcome::Fail,
+            Err(e) if crate::is_stuck(e) => SynthTraceOutcome::Stuck,
+            Err(_) => SynthTraceOutcome::Fail,
+        };
+        C::trace_push(chk, SynthTraceEvent::NestedExit { outcome });
+    }
+    r
+}
+
+fn synth_instance_inner<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    tracing: bool,
+) -> R<Option<ExprId>> {
     let (ty, key, kind) = preprocess(chk, ty)?;
     // `getRecordedOption synthInstance.maxSize`, by the enclosing search.
     chk.ctx.note_recorded_read(crate::RecordedRead::MaxSize);
@@ -2219,7 +2269,17 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     // merges the entry's dependencies), and a new one records its own.
     if cached && let Some((r, reads)) = C::nested_cache(chk, closed).get(&nkey).cloned() {
         chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
-        return apply_abstract_result(chk, ty, r);
+        let out = apply_abstract_result(chk, ty, r)?;
+        if tracing {
+            C::trace_push(
+                chk,
+                SynthTraceEvent::NestedResult {
+                    val: out,
+                    cached: true,
+                },
+            );
+        }
+        return Ok(out);
     }
     // Meta's cache, which keeps the answers of Lean's queries for the questions and the
     // declarations after: under every query's raw key, and a query without metavariables'
@@ -2230,7 +2290,17 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
         if cached {
             C::nested_insert(chk, closed, nkey, (r.clone(), reads));
         }
-        return apply_abstract_result(chk, ty, r);
+        let out = apply_abstract_result(chk, ty, r)?;
+        if tracing {
+            C::trace_push(
+                chk,
+                SynthTraceEvent::NestedResult {
+                    val: out,
+                    cached: true,
+                },
+            );
+        }
+        return Ok(out);
     }
     let outer_reads = chk.ctx.recorded_reads();
     chk.ctx.set_recorded_reads(0);
@@ -2258,7 +2328,17 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
         C::nested_insert(chk, closed, nkey, (r.clone(), reads));
     }
     C::lean_cache_add(chk, key, &r, reads);
-    apply_abstract_result(chk, ty, r)
+    let out = apply_abstract_result(chk, ty, r)?;
+    if tracing {
+        C::trace_push(
+            chk,
+            SynthTraceEvent::NestedResult {
+                val: out,
+                cached: false,
+            },
+        );
+    }
+    Ok(out)
 }
 
 /// `synthPendingImp m`: a resolution of the metavariable's class type, assigned to it.
@@ -2363,6 +2443,7 @@ fn try_synth_instance<C: SynthHost>(
 /// metavariables, to try later (`.undef`). No instance, or one that does not unify with `m`'s
 /// value, declines: Meta throws.
 pub fn synthesize_inst_mvar_core<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    crate::ensure_mvar(chk, m);
     let Some(d) = chk.ctx.mctx().decl(m) else {
         return decline("synthesizeInstMVarCore: an undeclared metavariable");
     };

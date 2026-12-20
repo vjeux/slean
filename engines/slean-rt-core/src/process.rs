@@ -4,6 +4,7 @@
 //! `std::process::Command`) on Windows.
 
 use crate::abi;
+use crate::frame::{Borrowed, Owned};
 #[cfg(unix)]
 use crate::io::errno;
 use crate::io::io_wrap_handle;
@@ -35,10 +36,9 @@ unsafe extern "C" {
     static mut environ: *mut *mut c_char;
 }
 
-unsafe fn pid_of(child: b_lean_obj_arg) -> Pid {
-    // SAFETY: `child` is a borrowed `IO.Process.Child` with three handle fields then its pid as
-    // `UInt32` at scalar offset 3 * 8.
-    unsafe { lean_ctor_get_uint32(child, 3 * 8) as Pid }
+/// A borrowed `IO.Process.Child`'s process id: its `UInt32` after its three handle fields.
+fn pid_of(child: Borrowed<'_>) -> Pid {
+    child.ctor_u32(3 * 8) as Pid
 }
 
 /// The exit code, with bash's `128 + signal` convention for a child killed by a signal.
@@ -89,172 +89,125 @@ unsafe fn win_wait_handle(handle: isize, blocking: bool) -> Result<Option<u32>, 
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_process_child_wait(
-    _: b_lean_obj_arg,
-    child: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: waits for the borrowed child's process and builds a fresh result.
+#[cfg(windows)]
+/// The exit code of the child `pid`, waited for and reaped (its process handle closed).
+fn win_child_wait(pid: Pid) -> Result<u32, c_int> {
+    let Some(h) = win_handles().lock().unwrap().remove(&pid) else {
+        return Err(libc::ECHILD);
+    };
+    // SAFETY: the child's process handle, which this call took from the table: waited on, then
+    // closed once.
     unsafe {
-        #[cfg(unix)]
-        {
-            let mut status = 0;
-            if libc::waitpid(pid_of(child), &mut status, 0) == -1 {
-                return io_error(errno());
-            }
-            lean_io_result_mk_ok(lean_box_uint32(exit_code(status)))
+        let res = win_wait_handle(h, true);
+        windows_sys::Win32::Foundation::CloseHandle(h as _);
+        match res {
+            Ok(Some(code)) => Ok(code),
+            Ok(None) => Err(libc::EIO),
+            Err(e) => Err(e),
         }
-        #[cfg(windows)]
+    }
+}
+
+#[cfg(windows)]
+/// The exit code of the child `pid` if it has exited (then reaped: its process handle closed).
+fn win_child_try_wait(pid: Pid) -> Result<Option<u32>, c_int> {
+    let Some(h) = win_handles().lock().unwrap().get(&pid).copied() else {
+        return Err(libc::ECHILD);
+    };
+    // SAFETY: the child's process handle, still in the table: polled; once it has exited, taken
+    // from the table and closed once.
+    unsafe {
+        let r = win_wait_handle(h, false)?;
+        if r.is_some()
+            && let Some(h) = win_handles().lock().unwrap().remove(&pid)
         {
-            let pid = pid_of(child);
-            let h = win_handles().lock().unwrap().remove(&pid);
-            let Some(h) = h else {
-                return io_error(libc::ECHILD);
-            };
-            let res = win_wait_handle(h, true);
             windows_sys::Win32::Foundation::CloseHandle(h as _);
-            match res {
-                Ok(Some(code)) => lean_io_result_mk_ok(lean_box_uint32(code)),
-                Ok(None) => io_error(libc::EIO),
-                Err(e) => io_error(e),
-            }
         }
+        Ok(r)
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_process_child_try_wait(
-    _: b_lean_obj_arg,
-    child: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: non-blocking exit check on the borrowed child; `some status` is fresh and set.
-    unsafe {
-        #[cfg(unix)]
-        {
-            let mut status = 0;
-            match libc::waitpid(pid_of(child), &mut status, libc::WNOHANG) {
-                -1 => io_error(errno()),
-                0 => lean_io_result_mk_ok(lean_box(0)),
-                _ => {
-                    let some = lean_alloc_ctor(1, 1, 0);
-                    lean_ctor_set(some, 0, lean_box_uint32(exit_code(status)));
-                    lean_io_result_mk_ok(some)
-                }
-            }
-        }
-        #[cfg(windows)]
-        {
-            let pid = pid_of(child);
-            let h = win_handles().lock().unwrap().get(&pid).copied();
-            let Some(h) = h else {
-                return io_error(libc::ECHILD);
-            };
-            match win_wait_handle(h, false) {
-                Err(e) => io_error(e),
-                Ok(None) => lean_io_result_mk_ok(lean_box(0)),
-                Ok(Some(code)) => {
-                    if let Some(h) = win_handles().lock().unwrap().remove(&pid) {
-                        windows_sys::Win32::Foundation::CloseHandle(h as _);
-                    }
-                    let some = lean_alloc_ctor(1, 1, 0);
-                    lean_ctor_set(some, 0, lean_box_uint32(code));
-                    lean_io_result_mk_ok(some)
-                }
-            }
-        }
+#[cfg(windows)]
+/// The child `pid` terminated (`TerminateProcess`).
+fn win_child_kill(pid: Pid) -> Result<(), c_int> {
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::System::Threading::TerminateProcess;
+    let Some(h) = win_handles().lock().unwrap().get(&pid).copied() else {
+        return Err(libc::ESRCH);
+    };
+    // SAFETY: the child's process handle, still in the table.
+    if unsafe { TerminateProcess(h as _, 1) } == 0 {
+        return Err(crate::io::win32_to_errno(unsafe { GetLastError() }));
     }
+    Ok(())
 }
 
-/// Sends `sig` to `child` (to its process group under `setsid`) on Unix, or calls
-/// `TerminateProcess` on Windows.
-///
-/// # Safety
-/// `child` is a live borrowed `IO.Process.Child`.
-#[cfg(unix)]
-unsafe fn kill_child(child: b_lean_obj_arg, sig: c_int) -> lean_obj_res {
-    // SAFETY: reads the borrowed child's pid and `setsid` flag, then signals it.
-    unsafe {
-        let pid = pid_of(child);
-        let setsid = lean_ctor_get_uint8(child, 3 * 8 + 4) != 0;
-        let r = if setsid {
-            libc::killpg(pid, sig)
-        } else {
-            libc::kill(pid, sig)
-        };
-        if r == -1 {
-            return io_error(errno());
-        }
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-/// `IO.Process.Child.kill`: `SIGKILL` on Unix, `TerminateProcess` on Windows.
-///
-/// # Safety
-/// `child` is a live borrowed `IO.Process.Child`.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_process_child_kill(
-    _: b_lean_obj_arg,
-    child: b_lean_obj_arg,
-) -> lean_obj_res {
+/// `IO.Process.Child.wait`: the child's exit code once it exits (bash's `128 + signal` for one a
+/// signal killed).
+#[abi(frame)]
+pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
     #[cfg(unix)]
-    // SAFETY: `child` satisfies `kill_child`'s contract.
-    unsafe {
-        kill_child(child, libc::SIGKILL)
-    }
+    let code =
+        crate::os::wait_child(pid_of(child), true).and_then(|s| s.map(exit_code).ok_or(libc::EIO));
     #[cfg(windows)]
-    // SAFETY: reads the borrowed child's pid and terminates its Win32 process handle.
-    unsafe {
-        use windows_sys::Win32::Foundation::GetLastError;
-        use windows_sys::Win32::System::Threading::TerminateProcess;
-        let pid = pid_of(child);
-        let h = win_handles().lock().unwrap().get(&pid).copied();
-        let Some(h) = h else {
-            return io_error(libc::ESRCH);
-        };
-        if TerminateProcess(h as _, 1) == 0 {
-            return io_error(crate::io::win32_to_errno(GetLastError()));
-        }
-        lean_io_result_mk_ok(lean_box(0))
+    let code = win_child_wait(pid_of(child));
+    match code {
+        Ok(code) => Owned::io_ok(Owned::uint32(code)),
+        Err(e) => Owned::io_os_error(e, None),
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_process_child_pid(
-    _: b_lean_obj_arg,
-    child: b_lean_obj_arg,
-) -> u32 {
-    // SAFETY: as `pid_of`.
-    unsafe { pid_of(child) as u32 }
+/// `IO.Process.Child.tryWait`: `some` exit code once the child has exited, else `none`.
+#[abi(frame)]
+pub fn lean_io_process_child_try_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
+    #[cfg(unix)]
+    let code = crate::os::wait_child(pid_of(child), false).map(|s| s.map(exit_code));
+    #[cfg(windows)]
+    let code = win_child_try_wait(pid_of(child));
+    match code {
+        Ok(Some(code)) => Owned::io_ok(Owned::some(Owned::uint32(code))),
+        Ok(None) => Owned::io_ok(Owned::none()),
+        Err(e) => Owned::io_os_error(e, None),
+    }
+}
+
+/// `IO.Process.Child.kill`: `SIGKILL` on Unix (to its process group under `setsid`: the child's
+/// `Bool` after its pid), `TerminateProcess` on Windows.
+#[abi(frame)]
+pub fn lean_io_process_child_kill(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
+    #[cfg(unix)]
+    let r = crate::os::signal_child(pid_of(child), libc::SIGKILL, child.ctor_u8(3 * 8 + 4) != 0);
+    #[cfg(windows)]
+    let r = win_child_kill(pid_of(child));
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(e, None),
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_process_child_pid(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> u32 {
+    pid_of(child) as u32
 }
 
 /// `takeStdin : Child cfg → IO (cfg.stdin.toHandleType × Child {cfg with stdin := .null})`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_process_child_take_stdin(
-    _: b_lean_obj_arg,
-    child: lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: `child2` is a fresh `Child` of the same layout (three objects, the pid and the
-    // flag); each field copied from the owned `child` takes its own reference before `child` is
-    // released; the pair is fresh and set before it is returned.
-    unsafe {
-        let child2 = lean_alloc_ctor(0, 3, 4 + 1);
-        lean_ctor_set(child2, 0, lean_box(0));
-        for i in 1..3 {
-            let h = lean_ctor_get(child, i);
-            lean_inc(h);
-            lean_ctor_set(child2, i, h);
-        }
-        lean_ctor_set_uint32(child2, 3 * 8, lean_ctor_get_uint32(child, 3 * 8));
-        lean_ctor_set_uint8(child2, 3 * 8 + 4, lean_ctor_get_uint8(child, 3 * 8 + 4));
-        let stdin = lean_ctor_get(child, 0);
-        lean_inc(stdin);
-        lean_dec(child);
-        let r = lean_alloc_ctor(0, 2, 0);
-        lean_ctor_set(r, 0, stdin);
-        lean_ctor_set(r, 1, child2);
-        lean_io_result_mk_ok(r)
-    }
+#[abi(frame)]
+pub fn lean_io_process_child_take_stdin(_cfg: Borrowed<'_>, child: Owned) -> Owned {
+    let c = child.borrow();
+    // the same layout: three handles (the first none now), the pid, the `setsid` flag
+    let mut scalars = c.ctor_u32(3 * 8).to_ne_bytes().to_vec();
+    scalars.push(c.ctor_u8(3 * 8 + 4));
+    let child2 = Owned::ctor(
+        0,
+        vec![
+            Owned::boxed(0),
+            c.field(1).to_owned(),
+            c.field(2).to_owned(),
+        ],
+        &scalars,
+    );
+    let stdin = c.field(0).to_owned();
+    Owned::io_ok(Owned::ctor(0, vec![stdin, child2], &[]))
 }
 
 #[cfg(unix)]

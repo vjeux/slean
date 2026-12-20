@@ -18,6 +18,10 @@ pub const PROCESS_WIDE: &[&str] = &[
     "-S",
     "--run",
     "--stdin",
+    // spec 044 FR12: the shell's exit on panic (`-e`, `--exitOnPanic`) is the process's, which a
+    // panic of any session would then end
+    "-e",
+    "--exitOnPanic",
 ];
 
 /// Why the command line `argv` (run in `cwd`) cannot run here, if it cannot: an option that

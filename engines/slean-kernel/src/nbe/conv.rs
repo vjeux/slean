@@ -253,14 +253,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 t = self.inst(t, x)?;
                 s = self.inst(s, x)?;
             } else {
-                let (mut tt, mut te, tsub) = (ExprId(nt.a), EnvId(nt.b), Sub(nt.c));
-                let (mut st, mut se, ssub) = (ExprId(ns.a), EnvId(ns.b), Sub(ns.c));
+                let (mut tt, mut te, tsub) = (ExprId(nt.a), EnvId::of_field(nt.b), Sub(nt.c));
+                let (mut st, mut se, ssub) = (ExprId(ns.a), EnvId::of_field(ns.b), Sub(ns.c));
                 let (mut dt, mut ds) = if lam {
                     let dt = self.eval(self.ex(tt).binder_type(), te, tsub)?;
                     let ds = self.eval(self.ex(st).binder_type(), se, ssub)?;
                     (dt, ds)
                 } else {
-                    (V(nt.d), V(ns.d))
+                    (V::of_field(nt.d), V::of_field(ns.d))
                 };
                 loop {
                     if dt != ds && !self.def_eq(dt, ds)? {
@@ -383,7 +383,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             && ns.tag == Tag::Proj
             && nt.a == ns.a
             && nt.b == ns.b
-            && self.lazy_delta_proj(V(nt.c), V(ns.c), NameId(nt.a), nt.b)?
+            && self.lazy_delta_proj(V::of_field(nt.c), V::of_field(ns.c), NameId(nt.a), nt.b)?
         {
             return Ok(true);
         }
@@ -534,7 +534,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let x = self.big(n.a) - 1u32;
                 Some(self.mk_nat_owned(x))
             }
-            Tag::App if n.c == 1 && V(n.a) == self.w.nat_succ => Some(self.arg(v, 0)),
+            Tag::App if n.c == 1 && V::of_field(n.a) == self.w.nat_succ => Some(self.arg(v, 0)),
             _ => None,
         }
     }
@@ -563,7 +563,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         match n.tag {
             Tag::Nat => n.a != 0 || n.b != 0,
             Tag::NatBig => true,
-            Tag::App => n.c == 1 && V(n.a) == self.w.nat_succ,
+            Tag::App => n.c == 1 && V::of_field(n.a) == self.w.nat_succ,
             _ => false,
         }
     }
@@ -1301,7 +1301,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if nt.tag != Tag::App || ns.tag != Tag::App || nt.c != ns.c {
             return Ok(false);
         }
-        let (ht, hs) = (V(nt.a), V(ns.a));
+        let (ht, hs) = (V::of_field(nt.a), V::of_field(ns.a));
         if !self.def_eq(ht, hs)? {
             return Ok(false);
         }
@@ -1343,7 +1343,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if !matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
             return Ok(false);
         }
-        let d = V(self.node(s_type).d);
+        let d = V::of_field(self.node(s_type).d);
         let dt = self.dom(t)?;
         if dt != d && !self.def_eq(dt, d)? {
             return Ok(false);

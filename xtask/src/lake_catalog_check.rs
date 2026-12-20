@@ -289,7 +289,7 @@ fn copy_tree(src: &Path, dst: &Path, top_only: bool) -> Result<(), String> {
         let ty = e.file_type().map_err(|e| e.to_string())?;
         if ty.is_symlink() {
             let target = std::fs::read_link(&from).map_err(|e| e.to_string())?;
-            std::os::unix::fs::symlink(target, &to).map_err(|e| e.to_string())?;
+            crate::util::symlink_any(&target, &to).map_err(|e| e.to_string())?;
         } else if ty.is_dir() {
             if !top_only && e.file_name() != ".lake" && e.file_name() != ".git" {
                 copy_tree(&from, &to, false)?;

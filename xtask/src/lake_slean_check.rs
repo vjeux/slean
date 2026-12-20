@@ -2916,8 +2916,15 @@ pub fn run(args: &Args) -> Result<(), String> {
                 o.to_string_lossy().to_string(),
                 n.to_string_lossy().to_string(),
             );
-            let same = |s: &str| s.replace(&os, &ns);
-            if (rn.code, &rn.out, &rn.err) != (ro.code, &same(&ro.out), &same(&ro.err)) {
+            // (A job's `[k/N]` aside: Lake numbers jobs as they finish, so a failing job's
+            // number depends on how many finished before it.)
+            let same = |s: &str| {
+                s.replace(&os, &ns)
+                    .lines()
+                    .map(without_job_number)
+                    .collect::<Vec<_>>()
+            };
+            if (rn.code, same(&rn.out), same(&rn.err)) != (ro.code, same(&ro.out), same(&ro.err)) {
                 shk_wrong.push(format!(
                     "{label}: natively exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
                     rn.code, rn.out, rn.err, ro.code, ro.out, ro.err
@@ -5685,16 +5692,29 @@ pub fn run(args: &Args) -> Result<(), String> {
             built.code, built.out, built.err
         ));
     } else {
+        // the environment's first run runs by itself (and notes the environment), the second
+        // starts its server
+        let first = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
         let served = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
         let alone = run_in(&ss, &lake, &["env", "lean", "B.lean"], &off)?;
-        if served.code != 0
+        if first.code != 0
+            || served.code != 0
             || alone.code != 0
+            || first.out != alone.out
             || served.out != alone.out
             || !served.out.contains('2')
         {
             ss_wrong.push(format!(
-                "served: exit {}\n{}{}\nby itself: exit {}\n{}{}",
-                served.code, served.out, served.err, alone.code, alone.out, alone.err
+                "first: exit {}\n{}{}\nserved: exit {}\n{}{}\nby itself: exit {}\n{}{}",
+                first.code,
+                first.out,
+                first.err,
+                served.code,
+                served.out,
+                served.err,
+                alone.code,
+                alone.out,
+                alone.err
             ));
         }
         // The server the run started is still there for the next run (a platform without Unix
@@ -5938,6 +5958,69 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a module's exit ends its session only (spec 044 FR10)",
         exit_wrong.is_empty(),
         exit_wrong.join("\n"),
+    );
+    // 89. A package configuration elaborated in one workspace is taken by a fresh one with the
+    // same trace (spec 031 FR120): the second workspace's `lakefile.olean` is the one the cache
+    // keeps, and both print what Lake's own configuration prints, the elaboration's warning (its
+    // file the workspace's own) included. Red first: every fresh workspace elaborated its
+    // configuration again (Mathlib's and ProofWidgets' 1.27 s of a cold `lake env true`).
+    let cfgs = scratch.join("shared-config");
+    let _ = std::fs::remove_dir_all(&cfgs);
+    let cfg_xdg = cfgs.join("xdg").to_string_lossy().into_owned();
+    let lakefile = "import Lake\nopen Lake DSL\n\npackage c\n\ndef unused (x : Nat) : Nat := 1\n\nlean_lib C\n";
+    let mut cfg_wrong = Vec::new();
+    let mut outs = Vec::new();
+    for name in ["one", "two"] {
+        // (Each in a directory of its own: outputs are compared with that directory as `<ws>`.)
+        let (ws, own_ws) = (
+            cfgs.join(name).join("w"),
+            cfgs.join(format!("{name}-own")).join("w"),
+        );
+        for w in [&ws, &own_ws] {
+            self::write(&w.join("lakefile.lean"), lakefile)?;
+            self::write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&w.join("C.lean"), "def c := 1\n")?;
+        }
+        let ours = run_in(
+            &ws,
+            &lake,
+            &["env", "true"],
+            &[("XDG_CACHE_HOME", cfg_xdg.as_str())],
+        )?;
+        let own = run_in(&own_ws, &lake, &["env", "true"], &[REFERENCE])?;
+        if comparable(&ours, &ws) != comparable(&own, &own_ws)
+            || !ours.err.contains("lakefile.lean:6:12")
+        {
+            cfg_wrong.push(format!(
+                "{name}: slean's\n{}{}\nLake's own\n{}{}",
+                ours.out, ours.err, own.out, own.err
+            ));
+        }
+        outs.push(ws);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let kept: Vec<PathBuf> = std::fs::read_dir(Path::new(&cfg_xdg).join("slean/lake-config"))
+            .map(|rd| {
+                rd.filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| p.extension().is_some_and(|x| x == "olean"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let ino = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino())).ok();
+        let two = outs[1].join(".lake/config/0/lakefile.olean");
+        if kept.len() != 1 || ino(&kept[0]).is_none() || ino(&kept[0]) != ino(&two) {
+            cfg_wrong.push(format!(
+                "the second workspace's configuration is not the one kept: kept {kept:?}"
+            ));
+        }
+    }
+    step(
+        89,
+        "a configuration elaborated once is taken by a fresh workspace (FR120)",
+        cfg_wrong.is_empty(),
+        cfg_wrong.join("\n"),
     );
     if failures.is_empty() {
         Ok(())

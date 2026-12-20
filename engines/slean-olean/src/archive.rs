@@ -1408,15 +1408,60 @@ mod damaged_tests {
 /// which a heap image's key and an import's module summaries (spec 017 FR27) record. Keyed by the
 /// path's bytes (an import key looks up every region file of the import: 55,625 for Mathlib);
 /// slean-olean-abi's reader fills it.
-pub fn read_identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>> {
-    static I: std::sync::OnceLock<std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>>> =
+pub fn read_identities() -> &'static std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
+    static I: std::sync::OnceLock<std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>>> =
         std::sync::OnceLock::new();
     I.get_or_init(Default::default)
 }
 
+/// Records `id` as the identity the region file `path` had when this process read it: a write
+/// only when it changed (the reads of an import's threads and its sessions find it recorded by an
+/// earlier read, under a shared lock).
+pub fn note_read_identity(path: &[u8], id: FileId) {
+    let key = path_key(path);
+    if read_identities()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&key)
+        == Some(&id)
+    {
+        return;
+    }
+    read_identities()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, id);
+}
+
+/// A file path's key in the process's maps of the region files it read ([`read_identities`],
+/// slean-olean-abi's shared regions): a 128-bit hash of its bytes ([`key_of`]), so that no map
+/// keeps a copy of each path (an `import Mathlib` from its loose files reads 55,625 of them, each
+/// path a hundred bytes and a block of the heap per map).
+pub fn path_key(path: &[u8]) -> u128 {
+    key_of(path)
+}
+
+/// The key of `bytes` in a map of this process that keeps no copy of them: XXH3's 128-bit hash
+/// under a seed drawn when the process starts using it, so that no file can be named, sized or
+/// dated to collide with another in it.
+pub fn key_of(bytes: &[u8]) -> u128 {
+    static SEED: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    let seed = *SEED.get_or_init(|| {
+        use std::hash::{BuildHasher as _, Hasher as _};
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u32(std::process::id());
+        h.finish()
+    });
+    xxhash_rust::xxh3::xxh3_128_with_seed(bytes, seed)
+}
+
 /// The identity of the region file `path` when this process read it, if it did.
 pub fn read_identity(path: &[u8]) -> Option<FileId> {
-    read_identities().lock().unwrap().get(path).copied()
+    read_identities()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&path_key(path))
+        .copied()
 }
 
 /// The IR region files mapped at their base address (`.ir`, `.ir.sig`), by where each starts: where
@@ -1458,10 +1503,37 @@ pub fn forget_region(start: usize) {
     if r.events.is_empty() {
         if let Ok(i) = r.regions.binary_search_by_key(&start, |x| x.0) {
             r.regions.remove(i);
+            r.compact_paths();
         }
     } else {
         r.events.push((start, None));
     }
+}
+
+impl IrRegions {
+    /// The paths of the regions forgotten dropped, once they take more room than the regions'
+    /// own: a worker importing again and again maps tens of thousands of regions each time.
+    fn compact_paths(&mut self) {
+        let live: usize = self.regions.iter().map(|x| x.3 as usize).sum();
+        if self.paths.len() <= 2 * live + 4096 {
+            return;
+        }
+        let mut paths = Vec::with_capacity(live);
+        for x in &mut self.regions {
+            let off = paths.len() as u32;
+            paths.extend_from_slice(&self.paths[x.2 as usize..x.2 as usize + x.3 as usize]);
+            x.2 = off;
+        }
+        self.paths = paths;
+    }
+}
+
+/// What the IR regions' map holds, in bytes (`SLEAN_LOG=import-census`).
+pub fn ir_regions_footprint() -> usize {
+    let r = ir_regions().lock().unwrap();
+    r.events.capacity() * std::mem::size_of::<(usize, Option<(usize, u32, u32, FileId)>)>()
+        + r.regions.capacity() * std::mem::size_of::<(usize, usize, u32, u32, FileId)>()
+        + r.paths.capacity()
 }
 
 /// The path and identity of the IR region file whose mapping holds `addr`.
@@ -1489,6 +1561,11 @@ pub fn ir_region_of(addr: usize) -> Option<(Box<[u8]>, FileId)> {
             }
         }
         regions.sort_unstable_by_key(|x| x.0);
+        // The events' room given back (an import notes its tens of thousands at once), the
+        // regions' to their number.
+        *events = Vec::new();
+        regions.shrink_to_fit();
+        r.compact_paths();
     }
     let i = r.regions.partition_point(|x| x.0 <= addr).checked_sub(1)?;
     let (_, end, off, len, id) = r.regions[i];
@@ -1502,9 +1579,8 @@ pub fn ir_region_of(addr: usize) -> Option<(Box<[u8]>, FileId)> {
 
 /// The paths and identities of the region files read (`SLEAN_LOG=import-census`), approximate bytes.
 pub fn identities_footprint() -> usize {
-    let m = read_identities().lock().unwrap();
-    m.capacity() * (std::mem::size_of::<(Box<[u8]>, FileId)>() + 1)
-        + m.keys().map(|k| k.len()).sum::<usize>()
+    let m = read_identities().read().unwrap_or_else(|e| e.into_inner());
+    m.capacity() * (std::mem::size_of::<(u128, FileId)>() + 1)
 }
 
 #[cfg(test)]
@@ -1541,5 +1617,55 @@ mod ir_region_tests {
         forget_region(base + 0x2_0000);
         assert_eq!(ir_region_of(base + 0x2_0010), None, "B forgotten");
         forget_region(base);
+    }
+
+    /// spec 017 FR27: the regions a worker's imports noted and forgot give back their room: the
+    /// events once applied, and the paths of the forgotten ones once they outweigh the others'
+    /// (a worker importing again maps tens of thousands of regions each time); the regions kept are
+    /// found as before.
+    #[test]
+    fn forgotten_regions_give_back_their_room() {
+        let id = |ino: u64| FileId {
+            ino,
+            ..FileId::default()
+        };
+        let base = 0x7ac0_0000_0000usize;
+        let path = |k: usize| format!("/a/long/package/directory/Module{k}.ir").into_bytes();
+        // Two imports' worth of regions noted, looked up and forgotten, then a smaller third's.
+        for round in 0..2 {
+            let at = |k: usize| base + (round * 2000 + k) * 0x1000;
+            for k in 0..2000 {
+                note_ir_region(at(k), 0x1000, &path(k), id(k as u64));
+            }
+            assert!(ir_region_of(at(0)).is_some());
+            for k in 0..2000 {
+                forget_region(at(k));
+            }
+        }
+        for k in 0..500 {
+            note_ir_region(base + (4000 + k) * 0x1000, 0x1000, &path(k), id(k as u64));
+        }
+        assert_eq!(
+            ir_region_of(base + 4005 * 0x1000 + 1),
+            Some((path(5).into_boxed_slice(), id(5)))
+        );
+        assert_eq!(ir_region_of(base + 5 * 0x1000), None, "forgotten");
+        {
+            let r = ir_regions().lock().unwrap();
+            assert_eq!(
+                r.events.capacity(),
+                0,
+                "the events applied give back their room"
+            );
+            let live: usize = r.regions.iter().map(|x| x.3 as usize).sum();
+            assert!(
+                r.paths.len() <= 2 * live + 4096,
+                "{} > 2 * {live}",
+                r.paths.len()
+            );
+        }
+        for k in 0..500 {
+            forget_region(base + (4000 + k) * 0x1000);
+        }
     }
 }

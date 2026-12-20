@@ -199,6 +199,9 @@ fn note_filled<V: 'static>(memo: &'static LocalKey<RefCell<IdMemo<V>>>) {
 }
 
 extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
+    // a thread that goes on after its finalizers ran (a shell run on a thread of its caller's,
+    // spec 044 FR28) registers again when it next fills a memo
+    let _ = AT_THREAD_END.try_with(|r| r.set(false));
     release_thread_memos();
 }
 

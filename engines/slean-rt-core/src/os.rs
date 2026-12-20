@@ -167,6 +167,127 @@ pub(crate) fn zeroed<T: Zeroable>() -> T {
     unsafe { core::mem::zeroed() }
 }
 
+/// The status of the child process `pid` once it has exited (`waitpid`; with `block` false, `None`
+/// while it runs): the `errno` of a failure.
+#[cfg(unix)]
+pub(crate) fn wait_child(pid: libc::pid_t, block: bool) -> Result<Option<c_int>, c_int> {
+    let mut status = 0;
+    let flags = if block { 0 } else { libc::WNOHANG };
+    // SAFETY: `waitpid` writes the local status.
+    match unsafe { libc::waitpid(pid, &mut status, flags) } {
+        -1 => Err(crate::io::errno()),
+        0 => Ok(None),
+        _ => Ok(Some(status)),
+    }
+}
+
+/// The signal `sig` sent to the process `pid`, or to its process group (`group`): the `errno` of a
+/// failure.
+#[cfg(unix)]
+pub(crate) fn signal_child(pid: libc::pid_t, sig: c_int, group: bool) -> Result<(), c_int> {
+    // SAFETY: a signal sent; no memory passes.
+    let r = unsafe {
+        if group {
+            libc::killpg(pid, sig)
+        } else {
+            libc::kill(pid, sig)
+        }
+    };
+    if r == -1 {
+        Err(crate::io::errno())
+    } else {
+        Ok(())
+    }
+}
+
+/// A new exclusive file named after `template` (a path ending in `XXXXXX` and a NUL, its X's
+/// replaced with the name made): close-on-exec (`mkostemp`); the `errno` of a failure.
+#[cfg(unix)]
+pub(crate) fn make_temp_file(template: &mut [u8]) -> Result<std::fs::File, c_int> {
+    assert_eq!(template.last(), Some(&0), "a NUL-terminated template");
+    // SAFETY: a NUL-terminated buffer `mkostemp` rewrites in place (its X's).
+    let fd = unsafe {
+        mkostemp(
+            template.as_mut_ptr() as *mut core::ffi::c_char,
+            libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        return Err(crate::io::errno());
+    }
+    // SAFETY: a fresh descriptor nothing else owns.
+    Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
+}
+
+/// A new directory named after `template` (as [`make_temp_file`]'s; `mkdtemp`): the `errno` of a
+/// failure.
+#[cfg(unix)]
+pub(crate) fn make_temp_dir(template: &mut [u8]) -> Result<(), c_int> {
+    assert_eq!(template.last(), Some(&0), "a NUL-terminated template");
+    // SAFETY: a NUL-terminated buffer `mkdtemp` rewrites in place (its X's).
+    if unsafe { libc::mkdtemp(template.as_mut_ptr() as *mut core::ffi::c_char) }.is_null() {
+        Err(crate::io::errno())
+    } else {
+        Ok(())
+    }
+}
+
+/// `buf` filled with random bytes from the system's source (`getrandom` on Linux, `getentropy` on
+/// Darwin, `BCryptGenRandom` on Windows, as Lean's io.cpp), an interrupted call retried: the
+/// `errno` of a failure.
+pub(crate) fn fill_random(buf: &mut [u8]) -> Result<(), c_int> {
+    let mut done = 0;
+    while done < buf.len() {
+        let rest = &mut buf[done..];
+        #[cfg(target_os = "linux")]
+        // SAFETY: `getrandom` writes at most `rest.len()` bytes, into `rest`.
+        let n = unsafe { libc::getrandom(rest.as_mut_ptr() as *mut c_void, rest.len(), 0) };
+        #[cfg(target_os = "macos")]
+        let n = {
+            let k = rest.len().min(256);
+            // SAFETY: `getentropy` writes `k` (at most 256) bytes, into `rest`.
+            if unsafe { libc::getentropy(rest.as_mut_ptr() as *mut c_void, k) } == 0 {
+                k as isize
+            } else {
+                -1
+            }
+        };
+        #[cfg(target_os = "windows")]
+        let n = {
+            use windows_sys::Win32::Security::Cryptography::{
+                BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
+            };
+            let k = rest.len().min(u32::MAX as usize);
+            // SAFETY: `BCryptGenRandom` writes `k` bytes, into `rest`, with the system's generator
+            // (no algorithm handle).
+            if unsafe {
+                BCryptGenRandom(
+                    core::ptr::null_mut(),
+                    rest.as_mut_ptr(),
+                    k as u32,
+                    BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+                )
+            } == 0
+            {
+                k as isize
+            } else {
+                return Err(libc::EIO);
+            }
+        };
+        if n < 0 {
+            let e = std::io::Error::last_os_error()
+                .raw_os_error()
+                .unwrap_or(libc::EIO);
+            if e != libc::EINTR {
+                return Err(e);
+            }
+        } else {
+            done += n as usize;
+        }
+    }
+    Ok(())
+}
+
 /// `pipe2(fds, O_CLOEXEC | O_NONBLOCK?)`: on Darwin, which has no `pipe2`, a `pipe` whose ends
 /// then get the flags. Returns 0 or `-errno`.
 #[cfg(unix)]

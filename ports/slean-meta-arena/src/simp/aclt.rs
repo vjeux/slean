@@ -304,7 +304,8 @@ fn lpo<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
     if steps > ACLT_LPO_STEPS {
         return decline("simp: acLt past the engine's step budget (Lean's heartbeats)");
     }
-    C::simp_check_system(chk)?;
+    // A comparison allocates little: one heartbeat.
+    C::simp_check_system(chk, 1)?;
     // Case 1: `a < b` if some child of `b` is `≥ a` (`someChildGe b a`).
     if !all_children_lt(chk, b, a)? {
         return Ok(true);

@@ -258,6 +258,46 @@ fn a_package_pack_s_parts_are_found_through_any_link() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR65: a `lean` of its own (no Lake `--setup`) reads a module from its own pack only up
+/// to the part its import reads too: the exported part alone, then the whole chain for an
+/// `import all`, the exported part built once.
+#[test]
+fn a_module_s_own_pack_is_read_only_up_to_the_part_read() {
+    use lean_obj::Value as _;
+    crate::env_fs_view::in_session(|| {
+        let dir = std::env::temp_dir().join(format!("slean-pack-own-parts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        if own_pack(&dir, "Init.Coe", "Init/Coe").is_none() {
+            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+            return;
+        }
+        let coe = fp(&dir.join("Init/Coe.olean"));
+        let read = |n: usize| {
+            slean_lean::env::native_slean::read_own_pack(&coe, false, n)
+                .expect("its own pack")
+                .expect("its parts")
+        };
+        let exported = read(1);
+        assert_eq!(exported.len(), 1, "the exported part alone");
+        let all = read(usize::MAX);
+        assert_eq!(
+            all.len(),
+            3,
+            "Init.Coe's exported, server and private parts"
+        );
+        assert!(
+            exported
+                .get(0)
+                .unwrap()
+                .as_obj()
+                .ptr_eq(all.get(0).unwrap().as_obj()),
+            "the exported part built once"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
 /// spec 017 FR65: an import builds a module's data chain only up to the part it reads: the
 /// exported part alone is one part built, and a later read of the whole chain (an `import all`)
 /// builds the server's and private parts, keeping the exported part it built first.

@@ -61,6 +61,7 @@ pub mod rows_v2;
 mod store;
 mod subst_memo;
 mod terms;
+mod zeroed;
 
 pub use bulk::{BulkExprs, BulkWriter, Held, RawExpr};
 pub use eqv_memo::EqvMemo;
@@ -81,6 +82,7 @@ pub use num_bigint::BigUint;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};
+pub use zeroed::{ZeroAtomic, zeroed_atomics};
 
 #[cfg(test)]
 mod tests;

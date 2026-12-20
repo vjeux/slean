@@ -375,6 +375,7 @@ fn open_mvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprId) -
         }
         match chk.st.expr_view(t) {
             ExprView::MVar(_) => {
+                crate::ensure_mvar(chk, t);
                 if chk.ctx.mctx().value(t).is_some() {
                     continue;
                 }

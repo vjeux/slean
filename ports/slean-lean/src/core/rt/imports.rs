@@ -72,10 +72,12 @@ fn throw_max_heartbeat_at(
 }
 
 /// `Lean.Core.checkInterrupted` (src/Lean/CoreM.lean): the interrupt exception once the
-/// context's cancellation token is set.
+/// context's cancellation token is set, or (spec 044 FR9) once the session is canceled: a served
+/// run whose client is gone stops at its next check, as the process the client was would have
+/// ended (a `lean FILE` run's commands have no token that is ever set).
 pub fn core_check_interrupted(m: &mut CoreM<'_>) -> CoreResult<()> {
     use lean_types::lean::core_m::ContextApi as _;
-    if cancel_token_set(m.ctx().to_cold()) {
+    if slean_rt::session::interrupted() || cancel_token_set(m.ctx().to_cold()) {
         return Err(interrupt_exception());
     }
     Ok(())

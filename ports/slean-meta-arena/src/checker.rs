@@ -62,14 +62,18 @@ pub(crate) enum Unfolded {
 #[derive(Default)]
 pub struct Caches {
     infer: [FxHashMap<u32, ExprId>; 2],
-    whnf_core: FxHashMap<u32, (ExprId, u32)>,
-    whnf: FxHashMap<u32, (ExprId, u32)>,
+    whnf_core: FxHashMap<u32, (ExprId, u32, u64)>,
+    whnf: FxHashMap<u32, (ExprId, u32, u64)>,
     /// spec 027 FR32: `whnf` of terms with metavariables, each result with the state it holds
     /// for ([`ReduceCtx::reduction_generation`]), the names, steps and heartbeats its computation
     /// took.
     whnf_mvars: FxHashMap<u32, KeptWhnf>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
+    /// Bitmask of maps above that currently contain at least one open (`has_fvar || has_mvar`)
+    /// entry: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`.
+    /// Lets `retain_closed` skip every untouched or closed-only map in O(1).
+    dirty_open_mask: u8,
 }
 
 /// A `whnf` result kept for one state of the metavariables ([`Caches::whnf_mvars`]).
@@ -95,25 +99,62 @@ impl Caches {
         self.whnf_mvars.clear();
         self.success.clear();
         self.failure.clear();
+        self.dirty_open_mask = 0;
     }
 
     /// Keeps only the facts about closed terms (no free variable, no metavariable of either
     /// kind): what a later session on the same overlay, environment and settings may still
     /// read (free variables are numbered per session, metavariables get assigned).
     pub fn retain_closed(&mut self, st: &impl slean_term::Terms) {
+        self.whnf_mvars.clear();
+        let mask = self.dirty_open_mask;
+        if mask == 0 {
+            return;
+        }
+        self.dirty_open_mask = 0;
         let closed = |raw: u32| {
             let n = st.expr(ExprId(raw));
             !n.has_fvar() && !n.has_mvar()
         };
-        self.infer[0].retain(|&k, _| closed(k));
-        self.infer[1].retain(|&k, _| closed(k));
-        self.whnf_core.retain(|&k, _| closed(k));
-        self.whnf.retain(|&k, _| closed(k));
+        if mask & (1 << 0) != 0 {
+            self.infer[0].retain(|&k, _| closed(k));
+        }
+        if mask & (1 << 1) != 0 {
+            self.infer[1].retain(|&k, _| closed(k));
+        }
+        if mask & (1 << 2) != 0 {
+            self.whnf_core.retain(|&k, _| closed(k));
+        }
+        if mask & (1 << 3) != 0 {
+            self.whnf.retain(|&k, _| closed(k));
+        }
+        if mask & (1 << 4) != 0 {
+            self.success
+                .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+        }
+        if mask & (1 << 5) != 0 {
+            self.failure
+                .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+        }
+    }
+
+    /// Keeps only closed-term `whnf` entries (matching Lean's `Meta.State.cache.whnf` under
+    /// `set_option diagnostics true`, where `whnfCore` and `isDefEq` caches are not persisted).
+    pub fn retain_closed_whnf(&mut self, st: &impl slean_term::Terms) {
+        self.infer[0].clear();
+        self.infer[1].clear();
+        self.whnf_core.clear();
+        if self.dirty_open_mask & (1 << 3) != 0 {
+            let closed = |raw: u32| {
+                let n = st.expr(ExprId(raw));
+                !n.has_fvar() && !n.has_mvar()
+            };
+            self.whnf.retain(|&k, _| closed(k));
+        }
         self.whnf_mvars.clear();
-        self.success
-            .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
-        self.failure
-            .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+        self.success.clear();
+        self.failure.clear();
+        self.dirty_open_mask = 0;
     }
 
     /// The most entries one of them has room for.
@@ -277,6 +318,9 @@ pub struct Checker<'a, C = Kernel> {
     /// is no verdict.
     missed: std::cell::Cell<bool>,
     depth: u32,
+    /// Active `whnf` recursion depth (matching Lean's `whnfImp`'s `withIncRecDepth`, excluding
+    /// `whnf_core` and `infer_type` frames).
+    whnf_depth: u32,
     stack_base: usize,
     stack_limit: usize,
     /// A theorem's value could not be loaded where the check would have unfolded it (spec 014
@@ -417,6 +461,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             epoch: 0,
             missed: std::cell::Cell::new(false),
             depth: 0,
+            whnf_depth: 0,
             stack_base: 0,
             stack_limit: 0,
             value_missing: false,
@@ -1392,6 +1437,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.depth -= 1;
         let r = r?;
         if cacheable && self.ctx.caches_reliable() {
+            if node.has_fvar() || node.has_mvar() {
+                self.caches.dirty_open_mask |= 1 << (infer_only as u8);
+            }
             self.caches.infer[infer_only as usize].insert(e.raw(), r);
         }
         Ok(r)
@@ -1757,14 +1805,24 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::App(..) | ExprView::Let(..) | ExprView::Proj(..) => {}
         }
         let cacheable = self.cacheable(e);
-        if cacheable && let Some(&(r, names)) = self.caches.whnf_core.get(&e.raw()) {
-            // Meta never caches `whnfCore`: it takes its names again.
+        if self.unfolds.is_none()
+            && cacheable
+            && !cheap_rec
+            && !cheap_proj
+            && let Some(&(r, names, beats)) = self.caches.whnf_core.get(&e.raw())
+        {
+            // Meta never caches `whnfCore`: replay its names and heartbeats (spec 001 FR5).
             if names != 0 {
                 self.ctx.replay_names(names);
+            }
+            if beats != 0 {
+                self.ctx.replay_heartbeats(beats);
+                C::whnf_enter(self, self.whnf_depth)?;
             }
             return Ok(r);
         }
         let before = self.ctx.name_counter();
+        let beats0 = self.ctx.heartbeats();
         self.enter()?;
         let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
         self.depth -= 1;
@@ -1776,7 +1834,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && self.ctx.caches_reliable()
             && let Some(names) = self.names_since(before)
         {
-            self.caches.whnf_core.insert(e.raw(), (r, names));
+            let beats = self.ctx.heartbeats().saturating_sub(beats0);
+            let n = self.st.expr(e);
+            if n.has_fvar() || n.has_mvar() {
+                self.caches.dirty_open_mask |= 1 << 2;
+            }
+            self.caches.whnf_core.insert(e.raw(), (r, names, beats));
         }
         Ok(r)
     }
@@ -1921,12 +1984,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             _ => {}
         }
-        let cacheable = self.cacheable(e);
-        if cacheable && let Some(&(r, names)) = self.caches.whnf.get(&e.raw()) {
-            // Meta caches `whnf` only for terms without free variables: it takes the names of
-            // another's computation again (`useWHNFCache`).
-            if names != 0 && self.st.expr(e).has_fvar() {
-                self.ctx.replay_names(names);
+        let diag = self.unfolds.is_some();
+        let cacheable = self.cacheable(e) && (!diag || !self.st.expr(e).has_fvar());
+        if cacheable && let Some(&(r, names, beats)) = self.caches.whnf.get(&e.raw()) {
+            // Meta caches `whnf` only for terms without free variables: replay names and
+            // heartbeats for fvar terms (`useWHNFCache`, spec 001 FR5).
+            if self.st.expr(e).has_fvar() {
+                if names != 0 {
+                    self.ctx.replay_names(names);
+                }
+                if beats != 0 {
+                    self.ctx.replay_heartbeats(beats);
+                    C::whnf_enter(self, self.whnf_depth)?;
+                }
             }
             return Ok(r);
         }
@@ -1935,7 +2005,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         // hit taking again the names, steps and heartbeats the computation took
         // (`getStuckMVar?`'s and the projections' `whnf` of the same instance terms, pass after
         // pass of `isDefEqArgs`, were a fifth of FLT's `NumberField.AdeleRing`).
-        let generation = if cacheable {
+        let generation = if cacheable || diag {
             None
         } else {
             self.ctx.reduction_generation()
@@ -1959,7 +2029,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let before = self.ctx.name_counter();
         let (ticks0, beats0) = (self.ticks, self.ctx.heartbeats());
         self.enter()?;
-        let r = self.whnf_loop(e);
+        let saved_whnf_depth = self.whnf_depth;
+        self.whnf_depth += 1;
+        let r = C::whnf_enter(self, self.whnf_depth).and_then(|()| self.whnf_loop(e));
+        self.whnf_depth = saved_whnf_depth;
         self.depth -= 1;
         let r = r?;
         let names = self.names_since(before);
@@ -1967,7 +2040,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && self.ctx.caches_reliable()
             && let Some(names) = names
         {
-            self.caches.whnf.insert(e.raw(), (r, names));
+            let beats = self.ctx.heartbeats().saturating_sub(beats0);
+            let n = self.st.expr(e);
+            if n.has_fvar() || n.has_mvar() {
+                self.caches.dirty_open_mask |= 1 << 3;
+            }
+            self.caches.whnf.insert(e.raw(), (r, names, beats));
         }
         if let Some(g) = generation
             && self.ctx.caches_reliable()
@@ -2003,7 +2081,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn whnf_loop(&mut self, e: ExprId) -> R<ExprId> {
         let mut t = e;
-        let mut steps = 0u32;
         loop {
             let t1 = self.whnf_core(t, false, false)?;
             let nat = match C::reduce_nat(self, t1)? {
@@ -2016,16 +2093,22 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             match C::delta(self, t1)? {
                 crate::ctx::Delta::Kernel => {
                     if let Some(next) = self.unfold_definition(t1) {
-                        steps += 1;
-                        C::whnf_step(self, steps)?;
+                        if self.unfolds.is_some() {
+                            return self.whnf(next);
+                        }
+                        self.whnf_depth += 1;
+                        C::whnf_step(self, self.whnf_depth)?;
                         t = next;
                     } else {
                         return Ok(t1);
                     }
                 }
                 crate::ctx::Delta::To(next) => {
-                    steps += 1;
-                    C::whnf_step(self, steps)?;
+                    if self.unfolds.is_some() {
+                        return self.whnf(next);
+                    }
+                    self.whnf_depth += 1;
+                    C::whnf_step(self, self.whnf_depth)?;
                     t = next;
                 }
                 crate::ctx::Delta::Stop => return Ok(t1),
@@ -3011,6 +3094,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                             return Ok(Status::Equal);
                         }
                         if self.cacheable_pair(*t_n, *s_n) && self.ctx.caches_reliable() {
+                            let nt = self.st.expr(*t_n);
+                            let ns = self.st.expr(*s_n);
+                            if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
+                                self.caches.dirty_open_mask |= 1 << 5;
+                            }
                             self.caches.failure.insert(pair_key(*t_n, *s_n));
                         }
                     }
@@ -3153,6 +3241,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.depth -= 1;
         let r = r?;
         if r && self.cacheable_pair(t, s) && self.ctx.caches_reliable() {
+            let nt = self.st.expr(t);
+            let ns = self.st.expr(s);
+            if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
+                self.caches.dirty_open_mask |= 1 << 4;
+            }
             self.caches.success.insert(pair_key(t, s));
         }
         Ok(r)

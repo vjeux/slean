@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str =
     "  lsp-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
                [--same-proof K] [--kinds K,K...] [--timeout SECS] [--arg ARG]... [--env K=V]...
-               [--compare] [--reference BIN] [--versions] [--out FILE] <file or dir>...
+               [--compare] [--reference BIN] [--versions] [--maps] [--out FILE] <file or dir>...
       Editing sessions through the language server (spec 031 FR98, B4): each file is copied
       into a scratch tree at its path relative to --root, opened in `BIN --server` (no Lake:
       LEAN_PATH, from --lean-path, finds the imports), then sent the versions of
@@ -30,6 +30,9 @@ pub const USAGE: &str =
       its log, and a full run that contradicted one fails the run.
       With --versions, each file (or each `.lean` file of a directory) holds its versions, between
       `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits.
+      With --maps, each server process's anonymous memory at the end is also shown by kind of
+      mapping (/proc's smaps: the C library's heap, anonymous mappings by size, private file
+      pages, stacks), the largest first.
       BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
@@ -223,7 +226,7 @@ impl Lsp {
     /// The server and every process below it, each with its anonymous memory in KiB, a page
     /// shared among processes counted once (`Pss_Anon` of /proc's `smaps_rollup`), its resident
     /// memory and its command line's first arguments (empty where there is no /proc).
-    pub(crate) fn tree_memory(&self) -> Vec<(u64, u64, u64, String)> {
+    pub(crate) fn tree_memory(&self) -> Vec<(u64, u64, u64, String, u32)> {
         if !cfg!(target_os = "linux") {
             return Vec::new();
         }
@@ -260,7 +263,7 @@ impl Lsp {
                     .take(1)
                     .map(|a| String::from_utf8_lossy(a).into_owned())
                     .collect();
-                (pss_anon, private, rss, args.join(" "))
+                (pss_anon, private, rss, args.join(" "), *pid)
             })
             .collect()
     }
@@ -408,6 +411,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "reference",
         "compare",
         "versions",
+        "maps",
     ])?;
     let num = |name: &str, default: u64| -> Result<u64, String> {
         args.value(name)
@@ -433,6 +437,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         None => bin.clone(),
     };
     let compare = args.has("compare") || args.value("reference").is_some();
+    let maps = args.has("maps");
     let server_args: Vec<String> = args
         .flags
         .iter()
@@ -550,7 +555,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             peak / 1024,
             tree.iter().map(|t| t.0).sum::<u64>() / 1024
         );
-        for (pss_anon, private, rss, args) in &tree {
+        for (pss_anon, private, rss, args, pid) in &tree {
             println!(
                 "lsp-replay:   {} MiB anonymous (proportional), {} MiB private, {} MiB resident: \
                  {args}",
@@ -558,6 +563,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 private / 1024,
                 rss / 1024
             );
+            if maps {
+                for (group, kib) in map_groups(*pid) {
+                    println!("lsp-replay:     {} MiB anonymous: {group}", kib / 1024);
+                }
+            }
         }
         lsp.stop();
         let mut fast_versions: BTreeMap<u64, String> = BTreeMap::new();
@@ -697,6 +707,31 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// spec 031 FR98: `--maps` shows a process's anonymous memory by kind of mapping, the
+    /// largest first, each group at least 1 MiB, adding up to no more than the process's
+    /// anonymous resident memory (positive control: a fresh 64 MiB block shows up).
+    #[test]
+    fn a_process_s_anonymous_memory_is_grouped_by_kind_of_mapping() {
+        let block = vec![1u8; 64 << 20];
+        let groups = super::map_groups(std::process::id());
+        let total: u64 = groups.iter().map(|g| g.1).sum();
+        let status = std::fs::read_to_string("/proc/self/status").unwrap();
+        let anon: u64 = status
+            .lines()
+            .find_map(|l| l.strip_prefix("RssAnon:"))
+            .and_then(|v| v.split_whitespace().next())
+            .and_then(|v| v.parse().ok())
+            .unwrap();
+        assert!(total >= 64 << 10, "{groups:?}");
+        assert!(
+            total <= anon + (1 << 10),
+            "{total} KiB over {anon} KiB: {groups:?}"
+        );
+        assert!(groups.windows(2).all(|w| w[0].1 >= w[1].1), "{groups:?}");
+        assert!(groups.iter().all(|g| g.1 >= 1024), "{groups:?}");
+        assert_eq!(block.iter().map(|&b| b as usize).sum::<usize>(), 64 << 20);
+    }
+
     /// spec 031 FR99: scenario files (tests/lsp-edits) split into their versions, the marked ones apart.
     #[test]
     fn lsp_replay_splits_scenario_versions() {
@@ -758,6 +793,46 @@ struct Proc {
 }
 
 /// Every process of /proc.
+/// The anonymous memory of process `pid` by kind of mapping (`/proc/PID/smaps`), largest first, in
+/// KiB: the C library's heap (`[heap]`), the anonymous mappings grouped by their size (the
+/// allocators' segments and arenas), private pages of mapped files, and stacks.
+fn map_groups(pid: u32) -> Vec<(String, u64)> {
+    let smaps = std::fs::read_to_string(format!("/proc/{pid}/smaps")).unwrap_or_default();
+    let mut groups: BTreeMap<String, u64> = BTreeMap::new();
+    let mut current = String::new();
+    for line in smaps.lines() {
+        let mut fields = line.split_whitespace();
+        let Some(first) = fields.next() else {
+            continue;
+        };
+        if let Some((lo, hi)) = first.split_once('-')
+            && let (Ok(lo), Ok(hi)) = (u64::from_str_radix(lo, 16), u64::from_str_radix(hi, 16))
+        {
+            let path = fields.nth(4).unwrap_or("");
+            let mib = (hi - lo) >> 20;
+            current = match path {
+                "" => format!(
+                    "anonymous mappings of {} MiB",
+                    mib.max(1).next_power_of_two()
+                ),
+                "[heap]" => "the C library's heap ([heap])".to_string(),
+                p if p.starts_with("[stack") => "stacks".to_string(),
+                p if p.starts_with('[') => p.to_string(),
+                _ => "mapped files' private pages".to_string(),
+            };
+            continue;
+        }
+        if first == "Anonymous:"
+            && let Some(kib) = fields.next().and_then(|v| v.parse::<u64>().ok())
+        {
+            *groups.entry(current.clone()).or_default() += kib;
+        }
+    }
+    let mut v: Vec<(String, u64)> = groups.into_iter().filter(|(_, k)| *k >= 1024).collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1));
+    v
+}
+
 fn proc_table() -> Vec<Proc> {
     let mut out = Vec::new();
     for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {

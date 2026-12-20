@@ -15,12 +15,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const USAGE: &str = "\
-cargo xtask canary [--slean BIN] [--filter ID]... [--rounds N]
+cargo xtask canary [--slean BIN] [--filter ID]... [--rounds N] | --memcheck [--slean BIN]
   spec 004 FR49: the default-path canary: lean-bench's big-proof (`lean BigProof.lean`),
   kernel-check (`leanchecker --fresh Mathlib.Logic.Relation`, with the oracle's Mathlib) and
   lake-parallel (a cold `lake build` of a 40-module package), with the session server on, each run
   watched whole: wall time, the tree's CPU time and its peak Pss_Anon (best of N rounds,
   default 3). BIN defaults to target/slean-toolchain/bin/lean.
+  --memcheck: spec 004 FR52's multi-session memory check instead: lake-parallel built cold by the
+  `cargo xtask slean --memcheck` toolchain (BIN defaults to target/slean-memcheck-toolchain/bin/lean)
+  with SLEAN_DEBUG=memcheck-sites, failing on any memory report.
 ";
 
 /// The canary's programs, by lean-bench name.
@@ -244,6 +247,57 @@ fn item_spec(
     Ok(Some(spec))
 }
 
+/// spec 003 FR23, spec 004 FR52: the multi-session memory check. lake-parallel's 40-module package
+/// is built cold by the `--memcheck` toolchain of `lean`, on the default path: lake's worker
+/// processes run the modules as in-process sessions. `SLEAN_DEBUG=memcheck-sites` makes a report
+/// name where the offending block was allocated and freed, so a cross-thread `inc`/`dec` or a
+/// cross-session use after free aborts at its site instead of corrupting memory later.
+/// `Ok(Ok(wall seconds))` when it built with no memory report, `Ok(Err(why))` when it failed (the
+/// report, or the end of its log), `Err` when it could not run.
+pub fn memcheck_lake(lean: &Path) -> Result<Result<f64, String>, String> {
+    let work = crate::oracle::work_dir(None);
+    let root = work.join("memcheck");
+    let logs = root.join("logs");
+    std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
+    let bench = work.join("src").join("lean-bench-canary");
+    slean_oracle::fetch::git_checkout(slean_oracle::corpora::lean_bench::URL, REV, &bench, &logs)?;
+    let cache_home = root.join("cache-home");
+    let _ = slean_oracle::fetch::remove_tree(&cache_home);
+    let dir = root.join("run");
+    let mathlib = work.join("src").join("mathlib4");
+    let mut spec = item_spec(
+        "lake-parallel",
+        lean,
+        &bench,
+        &mathlib,
+        &dir,
+        &cache_home,
+        false,
+    )?
+    .ok_or("memcheck: no lake-parallel run")?;
+    spec.env
+        .push(("SLEAN_DEBUG".into(), Some("memcheck-sites".into())));
+    spec.timeout = Duration::from_secs(1800);
+    let log = logs.join("lake-parallel.log");
+    let o = process::run(&spec, &log)?;
+    let text = std::fs::read_to_string(&log).unwrap_or_default();
+    Ok(memcheck_verdict(&o.exit, &text, &log).map(|()| o.usage.wall_s))
+}
+
+/// A memcheck run's verdict: a memory report anywhere in its output fails it, with the report; so
+/// does a run that did not exit 0, with the end of its log.
+fn memcheck_verdict(exit: &Exit, text: &str, log: &Path) -> Result<(), String> {
+    if let Some(report) = crate::batch_check::memory_report(text) {
+        return Err(format!("{} (log {})", report.trim(), log.display()));
+    }
+    if *exit != Exit::Code(0) {
+        let lines: Vec<&str> = text.lines().collect();
+        let tail = lines[lines.len().saturating_sub(12)..].join("\n");
+        return Err(format!("{exit}; log {}:\n{tail}", log.display()));
+    }
+    Ok(())
+}
+
 /// Measures `ids` (of [`ITEMS`]) with the toolchain of `lean`: [`ROUNDS`] interleaved rounds
 /// (`rounds` when given), each run watched whole; an item whose run fails is an error.
 pub fn measure(
@@ -320,13 +374,15 @@ pub fn measure(
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let mut lean = crate::util::repo_root().join("target/slean-toolchain/bin/lean");
     let mut ids: Vec<String> = vec![];
+    let mut memcheck = false;
+    let mut slean: Option<PathBuf> = None;
     let mut rounds = None;
     let mut args = args;
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--slean" => lean = args.next().ok_or("--slean needs a binary")?.into(),
+            "--slean" => slean = Some(args.next().ok_or("--slean needs a binary")?.into()),
+            "--memcheck" => memcheck = true,
             "--filter" => ids.push(args.next().ok_or("--filter needs an item")?),
             "--rounds" => {
                 rounds = Some(
@@ -342,6 +398,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             other => return Err(format!("canary: unknown argument {other}\n{USAGE}")),
         }
     }
+    let root = crate::util::repo_root();
+    if memcheck {
+        let lean = slean.unwrap_or_else(|| root.join("target/slean-memcheck-toolchain/bin/lean"));
+        return match memcheck_lake(&lean)? {
+            Ok(wall) => {
+                println!("canary: memcheck multi-session lake build PASS ({wall:.1} s)");
+                Ok(())
+            }
+            Err(why) => Err(format!(
+                "canary: memcheck multi-session lake build FAIL: {why}"
+            )),
+        };
+    }
+    let lean = slean.unwrap_or_else(|| root.join("target/slean-toolchain/bin/lean"));
     if ids.is_empty() {
         ids = ITEMS.iter().map(|s| s.to_string()).collect();
     }
@@ -359,6 +429,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 003 FR23, spec 004 FR52: a memory report fails a memcheck run whatever its exit, with
+    /// the report; a run that did not exit 0 fails with the end of its log; a clean run that exited
+    /// 0 passes (positive control).
+    #[test]
+    fn memcheck_runs_fail_on_a_report_or_a_bad_exit() {
+        let log = Path::new("/tmp/l.log");
+        let report = "built A\nslean memcheck: dec of a freed object 0x10\n";
+        let e = memcheck_verdict(&Exit::Code(0), report, log).unwrap_err();
+        assert!(
+            e.starts_with("slean memcheck: dec of a freed object"),
+            "{e}"
+        );
+        let e = memcheck_verdict(&Exit::Code(134), "a\nb\nlast line", log).unwrap_err();
+        assert!(e.ends_with("last line"), "{e}");
+        assert!(memcheck_verdict(&Exit::Code(0), "Build completed successfully", log).is_ok());
+    }
 
     /// spec 004 FR49: an item's measure keeps its fastest round's wall and CPU time, the median
     /// peak (a parallel build's peak swings both ways from round to round) and the fastest run by

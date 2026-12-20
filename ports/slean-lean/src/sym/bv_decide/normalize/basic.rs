@@ -989,7 +989,7 @@ pub fn inst_to_message_data_hyp_source() -> Obj {
 }
 
 /// `instBEqHyp._lam_0`: hypotheses are equal when their types are.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp._lam_0", boxed, slot)]
 pub fn beq_hyp(lhs: &Obj, rhs: &Obj) -> u8 {
     let (lhs, rhs) = (Hyp::cast_ref(lhs), Hyp::cast_ref(rhs));
     slean_leanobj::expr_eq::expr_eqv(lhs.r#type(), rhs.r#type()) as u8
@@ -1005,7 +1005,11 @@ pub fn inst_beq_hyp() -> Obj {
 }
 
 /// `instHashableHyp._lam_0`: the type's hash.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp._lam_0", boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp._lam_0",
+    boxed,
+    slot
+)]
 pub fn hash_hyp(hyp: &Obj) -> u64 {
     let hyp = Hyp::cast_ref(hyp);
     crate::data::vocab::expr::hash(hyp.r#type())

@@ -66,7 +66,7 @@ crate::static_name! {
 pub(crate) struct SynthState {
     local_insts: Vec<(NameId, ExprId)>,
     scope: std::rc::Rc<[u32]>,
-    user_names: FxHashMap<ExprId, NameId>,
+    pub(super) user_names: FxHashMap<ExprId, NameId>,
     canon: bool,
     env: lean_types::lean::environment::LeanEnvironment,
     erased: Obj,
@@ -594,6 +594,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn mvar_user_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> NameId {
+        chk.ctx.decode_mvar_self(&mut chk.st, m);
         state(chk)
             .user_names
             .get(&m)
@@ -602,6 +603,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
+        chk.ctx.decode_mvar_self(&mut chk.st, m);
         let depth = chk.ctx.arena.depth;
         chk.ctx.arena.decl(m).is_some_and(|d| d.depth == depth)
     }
@@ -707,6 +709,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn level_mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> bool {
+        chk.ctx.decode_level_mvar_self(&mut chk.st, l);
         chk.ctx.arena.level_depth(l) == chk.ctx.arena.depth
     }
 
@@ -987,22 +990,18 @@ pub(crate) fn native_main(
                     let cid = chk.ctx.name_id(&mut chk.st, c);
                     li.push((cid, fid));
                 }
-                let mut roots = vec![tid];
                 let lazy = state(chk).lean.is_some();
                 if !lazy {
+                    let mut roots = vec![tid];
                     roots.extend(li.iter().map(|&(_, f)| f));
+                    dec.collect_limit = None;
+                    let collected = dec.collect(&mut chk.st, &roots);
+                    if collected.is_none() {
+                        return Out::Skipped;
+                    }
                 }
-                dec.collect_limit = None;
-                dec.lazy_fvars = lazy;
-                let collected = dec.collect(&mut chk.st, &roots);
-                dec.lazy_fvars = false;
-                if collected.is_none() {
-                    return Out::Skipped;
-                }
-                // The unification hints' tree.
-                chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-                    &chk.ctx.env,
-                ));
+                // The unification hints' tree (cached by `env.base()` pointer).
+                chk.ctx.hints = Some(dec.hints_tree(&chk.ctx.env));
                 // The question's local context, ordered as Lean's (the decoded free variables numbered
                 // as decoded, the others after them): new metavariables of the ambient context get it.
                 let scope = dec.lctx_list(&mut chk.st, &lctx);
@@ -1058,6 +1057,11 @@ pub(crate) fn native_main(
                     std::mem::take(&mut dec.eassigned),
                     std::mem::take(&mut dec.lassigned),
                 );
+                if lazy {
+                    chk.ctx.arena.has_lazy_expr_assigns =
+                        !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
+                    chk.ctx.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+                }
                 for (m, da) in std::mem::take(&mut dec.delayed_assigns) {
                     chk.ctx.arena.add_delayed(m, da);
                 }
@@ -1473,6 +1477,35 @@ pub(crate) fn is_lean_stuck(e: &lean_types::lean::exception::Exception) -> bool 
 /// What a question other than a resolution keeps to run `synthPending` natively: Meta's
 /// metavariable context (a pending metavariable's local instances are its declaration's) and
 /// the options a resolution reads.
+/// Lightweight capture of the fields needed to materialize [`LeanTiers`] lazily inside
+/// `resolution_in` (only ~0.9% of `isDefEq`/`whnf` questions ever run typeclass resolution, so
+/// the other 99.1% skip allocating `Box<LeanTiers>`, `SynthInstanceCacheKey`, `Expr::bvar(0)`,
+/// `LArray::new()`, and cloning `env`/`opts`).
+pub(crate) struct LazyLeanTiers;
+
+impl LazyLeanTiers {
+    #[inline]
+    pub(crate) fn of(_m: &MetaM<'_>) -> Self {
+        Self
+    }
+
+    pub(crate) fn materialize(
+        self,
+        _env: &lean_types::lean::environment::LeanEnvironment,
+        _opts: &Obj,
+        _base_local_instances: Option<
+            &lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
+        >,
+    ) -> Box<LeanTiers> {
+        Box::new(LeanTiers { dec: None })
+    }
+}
+
+/// What a question outside a resolution (`isDefEq`, `whnf`) needs if it resolves a pending
+/// metavariable (`synthPending`): the metavariable context before it started (the local instances
+/// of a metavariable the question decoded come from its declaration there), the local instances of
+/// the question's own context (a metavariable the engine made lives there), and the options a
+/// resolution reads.
 pub(crate) struct SynthSeed {
     pub(crate) mctx: lean_types::lean::metavar_context::MetavarContext,
     pub(crate) opts: SynthOptions,
@@ -1483,11 +1516,16 @@ pub(crate) struct SynthSeed {
     /// Meta's resolution cache for the resolutions' nested queries, and what they leave there
     /// ([`LeanTiers`]), across the question's resolutions.
     pub(crate) lean: Option<Box<LeanTiers>>,
+    /// Deferred [`LeanTiers`] seed materialized only if `resolution_in` is actually entered.
+    pub(crate) lazy_lean: Option<LazyLeanTiers>,
 }
 
 impl LeanTiers {
     pub(crate) fn of(_m: &MetaM<'_>, _base_key: ()) -> Box<LeanTiers> {
         Box::new(LeanTiers { dec: None })
+    }
+    pub(crate) fn is_empty_output(&self) -> bool {
+        true
     }
     pub(crate) fn keep(self: Box<Self>) {}
     pub(crate) fn drop_kept() {}
@@ -1655,6 +1693,7 @@ pub(super) fn synth_pending_outside(
     // `SynthState` for `base_lctx` -> reuse it directly (or filter `local_insts` when `m` is an
     // engine-created auxiliary metavariable whose `lctx` is a subset of `base_lctx`, e.g. from
     // `assign::check_mvar`).
+    chk.ctx.decode_mvar_self(&mut chk.st, m);
     if let Some(s) = chk.ctx.synth.as_mut() {
         if let Some(d) = chk.ctx.arena.decl(m).cloned() {
             if *d.lctx == *s.scope {
@@ -1726,7 +1765,28 @@ fn resolution_in<T>(
 ) -> slean_kernel::R<T> {
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    if let Some(m) = m {
+        chk.ctx.decode_mvar_self(&mut chk.st, m);
+    }
     let mut seed = chk.ctx.synth_seed.take().expect("a resolution seed");
+    if seed.lean.is_none()
+        && let Some(ll) = seed.lazy_lean.take()
+    {
+        seed.lean = Some(ll.materialize(
+            &chk.ctx.env,
+            &chk.ctx.options,
+            seed.base_local_instances.as_ref(),
+        ));
+    }
+    let borrowed_lazy_dec = if let Some(l) = seed.lean.as_mut()
+        && l.dec.is_none()
+        && let Some(d) = chk.ctx.lazy_dec.take()
+    {
+        l.dec = Some(d);
+        true
+    } else {
+        false
+    };
     let r = (|| {
         if seed.opts.max_heartbeats.is_none() {
             return slean_meta_arena::decline(
@@ -1916,6 +1976,9 @@ fn resolution_in<T>(
         }
         r
     })();
+    if borrowed_lazy_dec && let Some(d) = seed.lean.as_mut().and_then(|l| l.dec.take()) {
+        chk.ctx.lazy_dec = Some(d);
+    }
     chk.ctx.synth_seed = Some(seed);
     r
 }
@@ -2203,6 +2266,16 @@ pub(super) enum EncodedArenaTrace {
     },
     ResumeSize {
         size: usize,
+    },
+    NestedEnter {
+        ty: Expr,
+    },
+    NestedResult {
+        val: Option<Expr>,
+        cached: bool,
+    },
+    NestedExit {
+        outcome: slean_meta_arena::synth::SynthTraceOutcome,
     },
     ResumeExit,
     // --- isDefEq ---
@@ -2519,6 +2592,14 @@ pub(super) fn encode_arena_trace(
                     goal_ty: encode_trace_expr(chk, dec, *goal_ty, &mut memo),
                 },
                 E::ResumeSize { size } => EncodedArenaTrace::ResumeSize { size: *size },
+                E::NestedEnter { ty } => EncodedArenaTrace::NestedEnter {
+                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                },
+                E::NestedResult { val, cached } => EncodedArenaTrace::NestedResult {
+                    val: val.map(|v| encode_trace_expr(chk, dec, v, &mut memo)),
+                    cached: *cached,
+                },
+                E::NestedExit { outcome } => EncodedArenaTrace::NestedExit { outcome: *outcome },
                 E::ResumeExit => EncodedArenaTrace::ResumeExit,
             },
             A::DefEq(ev) => match ev {
@@ -2992,6 +3073,51 @@ pub(super) fn replay_arena_trace(
                     add_trace(m, TR_RESUME.get(), m!("size: ", size))?;
                 }
             }
+            EncodedArenaTrace::NestedEnter { ty } => {
+                let ty = ty.clone();
+                *idx += 1;
+                let _: crate::meta::imports::MetaResult<Option<()>> = with_trace_node(
+                    m,
+                    TR_SYNTH.get(),
+                    crate::core::rt::trace::option_trace_result,
+                    |_, _| Ok(m!(ty.clone())),
+                    |m| {
+                        replay_arena_trace(m, evs, idx)?;
+                        let outcome = match evs.get(*idx) {
+                            Some(EncodedArenaTrace::NestedExit { outcome }) => {
+                                *idx += 1;
+                                *outcome
+                            }
+                            _ => slean_meta_arena::synth::SynthTraceOutcome::Ok,
+                        };
+                        match outcome {
+                            slean_meta_arena::synth::SynthTraceOutcome::Ok => Ok(Some(())),
+                            slean_meta_arena::synth::SynthTraceOutcome::Fail => Ok(None),
+                            slean_meta_arena::synth::SynthTraceOutcome::Stuck => {
+                                crate::meta::basic_misc::throw_is_def_eq_stuck()
+                            }
+                        }
+                    },
+                    true,
+                    "",
+                );
+            }
+            EncodedArenaTrace::NestedResult { val, cached } => {
+                let (val, cached) = (val.clone(), *cached);
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_SYNTH.get()) {
+                    let vmsg = match val {
+                        Some(v) => m!(v),
+                        None => m!("<not-available>"),
+                    };
+                    let msg = if cached {
+                        m!("result ", vmsg, " (cached)")
+                    } else {
+                        m!("result ", vmsg)
+                    };
+                    add_trace(m, TR_SYNTH.get(), msg)?;
+                }
+            }
             EncodedArenaTrace::DefEqEnter { t, s, transparency } => {
                 let (t, s, tr) = (t.clone(), s.clone(), *transparency);
                 *idx += 1;
@@ -3397,6 +3523,7 @@ pub(super) fn replay_arena_trace(
             | EncodedArenaTrace::ApplyExit { .. }
             | EncodedArenaTrace::TryResolveExit { .. }
             | EncodedArenaTrace::AnswerExit
+            | EncodedArenaTrace::NestedExit { .. }
             | EncodedArenaTrace::ResumeExit
             | EncodedArenaTrace::DefEqExit { .. }
             | EncodedArenaTrace::OnFailureExit { .. }

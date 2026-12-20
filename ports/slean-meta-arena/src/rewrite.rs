@@ -590,6 +590,7 @@ pub fn rewrite_rule<C: SynthHost>(
     // (`synthesizeAppInstMVars`' search): the ones it left unassigned are tried once more here.
     let mut pending = Vec::new();
     for m in es.take_inst_mvars() {
+        crate::ensure_mvar(chk, m);
         if chk.ctx.mctx().value(m).is_none() && !crate::synth::synthesize_inst_mvar_core(chk, m)? {
             pending.push(m);
         }

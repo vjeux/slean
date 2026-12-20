@@ -72,9 +72,12 @@ fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
         return e;
     }
     let h = clean_head(chk, e);
-    if chk.st.expr(h).kind() == slean_term::ExprKind::MVar && chk.ctx.mctx().value(h).is_some() {
-        let e = inst(chk, e);
-        return strip_mdata(chk, e);
+    if chk.st.expr(h).kind() == slean_term::ExprKind::MVar {
+        crate::ensure_mvar(chk, h);
+        if chk.ctx.mctx().value(h).is_some() {
+            let e = inst(chk, e);
+            return strip_mdata(chk, e);
+        }
     }
     e
 }
@@ -665,9 +668,10 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             }
         }
         "Nat.pow" => {
-            // `checkExponent`: above `exponentiation.threshold` Meta leaves the term unreduced.
+            // `checkExponent`: above `exponentiation.threshold` Meta warns and leaves unreduced.
             let th = C::exponent_threshold(chk);
             let Some(k) = small(&b).filter(|&k| k as u64 <= th) else {
+                C::warn_exponent(chk, &b.to_u64_digits());
                 return Ok(None);
             };
             num_traits_pow(&a, k)

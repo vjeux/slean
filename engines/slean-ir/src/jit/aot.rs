@@ -428,7 +428,8 @@ impl Translator<'_, '_> {
     fn once(&mut self, value: ir::Value, cell: DataId, init: FuncId, t: &IrType) -> ir::Value {
         let ty = cl_ty(t);
         let cell = self.data_addr(cell);
-        let state = self.b.ins().load(types::I32, NOTRAP, cell, 0);
+        // spec 015 FR38: `lean_once_cell_t.state`, at the cell's start
+        let state = super::acquire_flag(&mut self.b, types::I32, cell);
         let ready = self
             .b
             .ins()

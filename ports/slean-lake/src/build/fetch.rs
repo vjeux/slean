@@ -171,8 +171,10 @@ fn key_cmp(a: &Obj, b: &Obj) -> Ordering {
     crate::build::key::quick_cmp_ord(a, b)
 }
 
-/// The keys whose jobs fetches are creating, with the address of their build store.
-static CREATING: crate::build::creating::Creating<(usize, String)> =
+/// The keys whose jobs fetches are creating, by the address of their build store and the key's
+/// hash (spec 031 FR121: no key written out for each fetch; keys of one hash wait for each other's
+/// creations, each still finding its own job).
+static CREATING: crate::build::creating::Creating<(usize, u64)> =
     crate::build::creating::Creating::new();
 
 /// `fetchOrCreate key create` in `FetchM`: the store's job of the key, else `create` run and its
@@ -185,12 +187,7 @@ static CREATING: crate::build::creating::Creating<(usize, String)> =
 fn fetch_or_create(key: Obj, create: impl FnOnce(Obj) -> Obj, store: &Store, log: Obj) -> Obj {
     use crate::build::creating::Got;
     let r = store.as_obj();
-    let me = (
-        r.addr(),
-        crate::build::key::to_string_port(key.clone())
-            .as_str()
-            .to_string(),
-    );
+    let me = (r.addr(), crate::build::key::hash_port(&key));
     let log = std::cell::Cell::new(Some(log));
     let got = CREATING.find_or_create(
         me,

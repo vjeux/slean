@@ -373,7 +373,7 @@ pub fn dummy() -> Expr {
 }
 
 /// `instHashableAlphaKey`'s private method body, `alphaHash k.expr` (`AlphaKey` unboxed).
-#[lean_obj::lean_export("Lean.Meta.Sym.instHashableAlphaKey._private_1", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Sym.instHashableAlphaKey._private_1", boxed, slot)]
 pub fn inst_hashable_alpha_key_private_1(
     k: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey,
 ) -> u64 {
@@ -382,7 +382,7 @@ pub fn inst_hashable_alpha_key_private_1(
 }
 
 /// `instBEqAlphaKey`'s private method body, `alphaEq k₁.expr k₂.expr` (`AlphaKey` unboxed).
-#[lean_obj::lean_export("Lean.Meta.Sym.instBEqAlphaKey._private_1", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Sym.instBEqAlphaKey._private_1", boxed, slot)]
 pub fn inst_beq_alpha_key_private_1(
     k1: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey,
     k2: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey,

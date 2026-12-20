@@ -1455,6 +1455,21 @@ impl Interp {
         Ok(())
     }
 
+    /// The code of `f` when `f` is `g._boxed`, `g`'s boxed version, found through `g`
+    /// (`findInterpDeclBoxed`: in `g`'s module), for an environment that finds none under the
+    /// boxed name itself. spec 015 FR39: an imported declaration's boxed version is not a constant
+    /// of the environment, so a lookup by its own name searches the current module's declarations,
+    /// which hold an imported module's only once they are built (spec 017 FR59 builds them when
+    /// first read): compiled code naming it (`rt::pap` of a closure over `g._boxed`) failed so on
+    /// a session's thread that had not read that module's declarations yet.
+    fn boxed_via_base(&self, f: FnId) -> Option<Arc<Code>> {
+        let name = name_of(f);
+        if name.last_str() != Some("_boxed") {
+            return None;
+        }
+        self.env.code_boxed(intern(&name.prefix()))
+    }
+
     /// The slot of `f`, resolving its code and native symbol on first use (`lookup_symbol`).
     fn slot(&self, f: FnId) -> IResult<(&Code, Option<Native>)> {
         // SAFETY (both returns): slots are never removed while the interpreter lives, and the
@@ -1462,7 +1477,7 @@ impl Interp {
         if let Some(s) = self.st().slots.get(f) {
             return Ok((unsafe { &*Arc::as_ptr(&s.code) }, s.native));
         }
-        let Some(code) = self.env.code(f) else {
+        let Some(code) = self.env.code(f).or_else(|| self.boxed_via_base(f)) else {
             return Err(fail(format!(
                 "(interpreter) unknown declaration '{}'",
                 name_of(f).display_cpp()
@@ -2195,7 +2210,17 @@ impl Interp {
             for o in &all[..3] {
                 abi::lean_dec(*o);
             }
-            let r = r?;
+            let r = match r {
+                Ok(r) => r,
+                // The arguments past the stub's arity were for its result, which the failed call
+                // never gave: released, as they are owned (alloc-proof's bug IR-3: they leaked).
+                Err(e) => {
+                    for &o in &args[take..] {
+                        abi::lean_dec(o);
+                    }
+                    return Err(e);
+                }
+            };
             if take < args.len() {
                 self.apply(r, &mut args[take..])
             } else {
@@ -2717,6 +2742,35 @@ mod native_lookup_tests {
         }
     }
 
+    /// spec 015 FR29: a stub closure of the interpreter's environment applied to more arguments
+    /// than it takes, whose call fails, releases the arguments past its arity (owned, for the
+    /// result the failed call never gave): the reference the test gives one comes back (they
+    /// leaked: alloc-proof's bug IR-3).
+    #[test]
+    fn a_failed_stub_call_releases_the_arguments_past_its_arity() {
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("the toolchain's runtime");
+        let i = Interp::new(Arc::new(Asked(Mutex::new(Vec::new()))));
+        let f = intern(&Name::from_dotted("ir3FailedApply.unary"));
+        let (code, _) = i.slot(f).unwrap();
+        // SAFETY: a stub closure of `i`'s environment over `code` (one parameter, whose body
+        // fails), applied to two owned arguments: one for the parameter, one past its arity.
+        unsafe {
+            let cls = i.stub_closure(code, &mut []);
+            let param = abi::lean_alloc_ctor(0, 0, 0);
+            let extra = abi::lean_alloc_ctor(0, 0, 0);
+            abi::lean_inc(extra);
+            let r = i.apply(cls, &mut [param, extra]);
+            assert!(r.is_err(), "the call fails");
+            assert_eq!(
+                (*extra).m_rc,
+                1,
+                "the reference given with the argument past the arity is released"
+            );
+            abi::lean_dec(extra);
+        }
+    }
+
     /// spec 015 FR34: a declaration without parameters has no boxed version
     /// (`ExplicitBoxing.requiresBoxedVersion`), so the lookup of its native code neither makes
     /// nor looks up a boxed name (8,123 `ParserDescr` constants under `import Lean` each missed
@@ -2735,5 +2789,86 @@ mod native_lookup_tests {
                 ("fr34NativeLookup.unary".to_string(), true),
             ]
         );
+    }
+}
+
+#[cfg(test)]
+mod boxed_lookup_tests {
+    use super::*;
+    use crate::types::{Decl, DeclInfo, FnBody, IrType, Param, Terminal};
+
+    /// An environment that finds `M.f`'s boxed version only through `M.f` (`code_boxed`), as
+    /// Lean's finds an imported declaration's (`findInterpDeclBoxed`, in the module of `M.f`), and
+    /// no declaration by any name of its own.
+    struct BoxedViaBase;
+
+    impl Env for BoxedViaBase {
+        fn code(&self, _: FnId) -> Option<Arc<Code>> {
+            None
+        }
+        fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
+            if name_of(f) != Name::from_dotted("M.f") {
+                return None;
+            }
+            let d = Decl::Fdecl {
+                name: Name::from_dotted("M.f").str("_boxed"),
+                params: vec![Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Object,
+                }],
+                ty: IrType::Object,
+                body: FnBody {
+                    instrs: Vec::new(),
+                    term: Terminal::Unreachable,
+                },
+                info: DeclInfo {
+                    sorry_dep: None,
+                    max_jp: 0,
+                    max_var: 1,
+                },
+            };
+            Some(Arc::new(crate::code::compile(&d).unwrap()))
+        }
+        fn symbol_stem(&self, f: &Name) -> String {
+            f.mangle("l_")
+        }
+        fn export_name(&self, _: &Name) -> Option<String> {
+            None
+        }
+        fn has_init_attr(&self, _: &Name) -> bool {
+            false
+        }
+        fn regular_init_fn_name(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn sorry_dep(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn main_returns_uint32(&self) -> bool {
+            false
+        }
+        fn identity(&self) -> (usize, usize) {
+            (abi::lean_box(31) as usize, abi::lean_box(0) as usize)
+        }
+        fn closure_ctx(&self) -> (Obj, Obj) {
+            let (a, b) = self.identity();
+            (a as Obj, b as Obj)
+        }
+    }
+
+    /// spec 015 FR39: the interpreter finds `M.f._boxed`, named by its own name (compiled code's
+    /// closure over it), through `M.f` when the environment finds no declaration under the boxed
+    /// name; any other unknown name stays unknown.
+    #[test]
+    fn a_boxed_version_is_found_through_its_base() {
+        let i = Interp::new(Arc::new(BoxedViaBase));
+        let boxed = intern(&Name::from_dotted("M.f").str("_boxed"));
+        let (code, _) = i.slot(boxed).expect("M.f._boxed through M.f");
+        assert_eq!(code.params.len(), 1);
+        let other = intern(&Name::from_dotted("M.g").str("_boxed"));
+        assert!(i.slot(other).is_err(), "M.g has no boxed version");
+        let plain = intern(&Name::from_dotted("M.f"));
+        assert!(i.slot(plain).is_err(), "no declaration under its own name");
     }
 }

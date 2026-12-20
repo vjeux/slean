@@ -11,10 +11,11 @@
 //! sees only the constants declared before it.
 //!
 //! Memory safety (SAFETY.md, spec 003 FR2): a tier-1 crate with an `unsafe` budget
-//! (`cargo xtask unsafe-report --check`). Its `unsafe` is reads of the evaluation-based
-//! checker's value and environment arenas, and the zero-page allocation of the shared
-//! table of the constants each term names; every block states its invariant in a
-//! `SAFETY:` comment.
+//! (`cargo xtask unsafe-report --check`). Its `unsafe` is the evaluation-based checker's
+//! unchecked reads of its value and environment arenas, all in `nbe::arena`, whose module
+//! documentation states the invariant they rely on; the shared table of the constants each term
+//! names is
+//! [`slean_term::zeroed_atomics`]'s, and the huge-page allocator slean-rt-core's.
 
 #![warn(missing_docs)]
 #![deny(unsafe_op_in_unsafe_fn)]

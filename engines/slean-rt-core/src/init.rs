@@ -163,6 +163,17 @@ pub fn current_thread_stack_low() -> Option<usize> {
     low
 }
 
+thread_local! {
+    /// Whether this thread was started by [`spawn_lean_thread`], on Lean's stack.
+    static LEAN_STACK: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Whether the current thread runs on Lean's stack ([`spawn_lean_thread`]'s): a shell it runs needs
+/// no thread of its own (`startup::shell_run`).
+pub(crate) fn on_lean_stack() -> bool {
+    LEAN_STACK.with(|c| c.get())
+}
+
 /// The smallest stack [`spawn_lean_thread`] falls back to.
 const MIN_FALLBACK_STACK_SIZE: usize = 8 * 1024 * 1024;
 
@@ -221,6 +232,7 @@ where
             builder = builder.name(name.to_owned());
         }
         let spawned = builder.spawn(move || {
+            LEAN_STACK.with(|c| c.set(true));
             let _bound = session.map(crate::session::bind);
             // a refused spawn never runs its closure, so the one that runs finds the function
             let f = s.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -530,6 +542,21 @@ mod stack_tests {
             .join()
             .expect("the thread finishes");
         assert!(spawned);
+    }
+
+    /// spec 044 FR28: a thread `spawn_lean_thread` starts is on Lean's stack, so a shell it runs
+    /// needs no thread of its own (`startup::shell_run`); the test's thread and a standard one are
+    /// not.
+    #[test]
+    fn only_lean_threads_are_on_lean_stack() {
+        assert!(!super::on_lean_stack());
+        assert!(
+            !std::thread::spawn(super::on_lean_stack)
+                .join()
+                .expect("the thread finishes")
+        );
+        let lean = super::spawn_lean_thread(None, super::on_lean_stack).expect("a Lean thread");
+        assert!(lean.join().expect("the thread finishes"));
     }
 }
 

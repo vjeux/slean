@@ -283,14 +283,100 @@ fn seal(key: &[u8; 32], w: &[u64; 7], payload: &[u8]) -> [u8; 32] {
 struct Shard {
     /// Where the log is (`None`: no record is kept).
     file: Option<PathBuf>,
-    /// The log's bytes.
-    bytes: Vec<u8>,
-    /// Each identity's entry, checked: the payload's range in `bytes`, then the seal's offset.
-    index: FxHashMap<[u64; 7], (usize, usize, usize)>,
-    /// The summaries looked up or made by this process.
+    /// The log as it was read and checked ([`Log`]).
+    log: Log,
+    /// Each checked entry's start in the log (its length word), by the hash of its identity
+    /// ([`id_hash`]): a lookup compares the identity it finds there ([`Shard::find`]). Not a map
+    /// of whole identities to ranges (80 bytes an entry: Mathlib's library log has 44,000).
+    index: FxHashMap<u64, u32>,
+    /// The summaries made by this process ([`note`], [`note_ir`]), which the log it read lacks. An
+    /// entry of the log is decoded at each lookup, from the checked bytes, not kept twice.
     known: FxHashMap<[u64; 7], std::sync::Arc<Summary>>,
     /// The entries made since the last [`flush`], appended to the log in one write.
     pending: Vec<u8>,
+}
+
+/// A library's log as a process read it: mapped from its file when the file is the user's own and
+/// no one else may write it (its pages the page cache's, shared with the other processes reading
+/// it, not this process's heap: Mathlib's is 14 MB), else its bytes read. A mapped log's bytes are
+/// the ones its check read: its owner's processes only ever append to it, and a log started
+/// afresh or compacted is another file renamed into place ([`append`], [`compacted`]); a log
+/// someone else may write could change after its check, so it is read.
+enum Log {
+    Mapped(memmap2::Mmap),
+    Read(Vec<u8>),
+}
+
+impl Log {
+    /// The log at `file`, `None` when there is none.
+    fn open(file: &std::path::Path) -> Option<Log> {
+        let f = std::fs::File::open(file).ok()?;
+        #[cfg(unix)]
+        if let Ok(meta) = f.metadata() {
+            use std::os::unix::fs::MetadataExt as _;
+            #[allow(unsafe_code)]
+            // SAFETY: `geteuid` reads the process's effective user id.
+            let me = unsafe { libc::geteuid() };
+            if meta.len() > 0 && meta.uid() == me && meta.mode() & 0o022 == 0 {
+                #[allow(unsafe_code)]
+                // SAFETY: a file of the user's own that no one else may write, whose bytes its
+                // writers (this module) only ever append to: the mapping's bytes do not change.
+                if let Ok(m) = unsafe { memmap2::Mmap::map(&f) } {
+                    return Some(Log::Mapped(m));
+                }
+            }
+        }
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut { f }, &mut bytes).ok()?;
+        Some(Log::Read(bytes))
+    }
+
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Log::Mapped(m) => m,
+            Log::Read(v) => v,
+        }
+    }
+}
+
+/// The hash an entry's identity is indexed by ([`Shard::index`]).
+fn id_hash(w: &[u64; 7]) -> u64 {
+    let mut b = [0u8; 56];
+    for (i, x) in w.iter().enumerate() {
+        b[8 * i..8 * i + 8].copy_from_slice(&x.to_le_bytes());
+    }
+    xxhash_rust::xxh3::xxh3_64(&b)
+}
+
+/// The entry starting at `at` in a log's `bytes` (`[len: u32][identity: 7 x u64][payload][seal:
+/// 32]`): its identity, its payload's range, then its seal's offset.
+fn entry_at(bytes: &[u8], at: usize) -> Option<([u64; 7], (usize, usize, usize))> {
+    let len = u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize;
+    let body = at + 4;
+    let end = body.checked_add(len).filter(|&e| e <= bytes.len())?;
+    if len < 56 + 32 {
+        return None;
+    }
+    let w: [u64; 7] = std::array::from_fn(|i| {
+        u64::from_le_bytes(bytes[body + 8 * i..body + 8 * i + 8].try_into().unwrap())
+    });
+    Some((w, (body + 56, end - 32, end - 32)))
+}
+
+impl Shard {
+    /// The checked entry of identity `w` in the log: its payload's range, then its seal's offset.
+    fn find(&self, w: &[u64; 7]) -> Option<(usize, usize, usize)> {
+        let &at = self.index.get(&id_hash(w))?;
+        let (found, e) = entry_at(self.log.bytes(), at as usize)?;
+        (found == *w).then_some(e)
+    }
+
+    /// The summary the log holds for identity `w`.
+    fn logged(&self, w: &[u64; 7]) -> Option<Summary> {
+        let (start, end, _) = self.find(w)?;
+        // Checked when the log was read; past the path's hash.
+        decode(self.log.bytes().get(start + 8..end)?)
+    }
 }
 
 /// The process's view of the record: the key, the directory of the logs, the libraries read.
@@ -327,11 +413,7 @@ pub fn lookup_ir(path: &[u8], id: &FileId) -> Option<IrDecls> {
     if let Some(k) = s.known.get(&w) {
         return k.ir.clone();
     }
-    let (start, end, _) = *s.index.get(&w)?;
-    // Checked when the log was read; past the path's hash.
-    let sum = std::sync::Arc::new(decode(s.bytes.get(start + 8..end)?)?);
-    s.known.insert(w, sum.clone());
-    sum.ir.clone()
+    s.logged(&w)?.ir
 }
 
 /// The library a module file's summary is logged with: under a `/lib/lean/` directory, that
@@ -368,28 +450,20 @@ fn library_of(path: &[u8]) -> &[u8] {
 }
 
 /// Indexes a log's entries (`[len: u32][identity: 7 x u64][payload][seal: 32]` after the magic):
-/// the payload's range and the seal's offset by identity, the last entry of an identity winning;
-/// stops at the first malformed entry (a write cut short).
-fn index_log(bytes: &[u8]) -> FxHashMap<[u64; 7], (usize, usize, usize)> {
+/// each entry's start by its identity's hash ([`id_hash`]), the last entry of an identity winning;
+/// stops at the first malformed entry (a write cut short) or past 4 GiB.
+fn index_log(bytes: &[u8]) -> FxHashMap<u64, u32> {
     let mut index = FxHashMap::default();
     if bytes.len() < MAGIC.len() || &bytes[..MAGIC.len()] != MAGIC {
         return index;
     }
     let mut at = MAGIC.len();
-    while at + 4 <= bytes.len() {
-        let len = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
-        let body = at + 4;
-        let Some(end) = body.checked_add(len).filter(|&e| e <= bytes.len()) else {
+    while let Some((w, (_, _, seal_at))) = entry_at(bytes, at) {
+        let Ok(start) = u32::try_from(at) else {
             break;
         };
-        if len < 56 + 32 {
-            break;
-        }
-        let w: [u64; 7] = std::array::from_fn(|i| {
-            u64::from_le_bytes(bytes[body + 8 * i..body + 8 * i + 8].try_into().unwrap())
-        });
-        index.insert(w, (body + 56, end - 32, end - 32));
-        at = end;
+        index.insert(id_hash(&w), start);
+        at = seal_at + 32;
     }
     index
 }
@@ -481,8 +555,8 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
                 .collect();
             d.join(format!("{name}.v{VERSION}.log"))
         });
-        let read = file.as_ref().and_then(|f| std::fs::read(f).ok());
-        if let (None, Some(f)) = (&read, &file) {
+        let opened = file.as_ref().and_then(|f| Log::open(f));
+        if let (None, Some(f)) = (&opened, &file) {
             // A first log in this version: the directory's logs of earlier versions are not read again
             // (a version may also change which files share a library, so they go by version).
             if let Some(dir) = f.parent()
@@ -507,28 +581,33 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
                 slean_base::evict_lru(dir, slean_base::lru::module_summaries_budget(), &[]);
             }
         }
-        let mut bytes = read.unwrap_or_default();
-        let mut index = index_log(&bytes);
+        let mut log = opened.unwrap_or(Log::Read(Vec::new()));
+        let mut index = index_log(log.bytes());
         if let (Some(f), Some(key)) = (&file, key) {
             let seal_file = f.with_extension("seal");
-            let sealed = sealed_prefix(&seal_file, &bytes, &key);
+            let bytes = log.bytes();
+            let sealed = sealed_prefix(&seal_file, bytes, &key);
             if sealed < bytes.len() {
                 // The entries past the sealed bytes, each by its own seal; the log sealed again
                 // when every one is the key's.
                 let before = index.len();
-                index.retain(|w, &mut e| e.0 < sealed || verified(&bytes, e, w, &key).is_some());
-                if index.len() == before && index_log_ends_clean(&bytes) {
-                    write_seal(&seal_file, &bytes, &key);
+                index.retain(|_, &mut at| {
+                    entry_at(bytes, at as usize).is_some_and(|(w, e)| {
+                        e.0 < sealed || verified(bytes, e, &w, &key).is_some()
+                    })
+                });
+                if index.len() == before && index_log_ends_clean(bytes) {
+                    write_seal(&seal_file, bytes, &key);
                 }
             }
-            if let Some(c) = compacted(f, &seal_file, &bytes, &index, &key) {
+            if let Some(c) = compacted(f, &seal_file, bytes, &index, &key) {
                 index = index_log(&c);
-                bytes = c;
+                log = Log::Read(c);
             }
         }
         Shard {
             file,
-            bytes,
+            log,
             index,
             known: FxHashMap::default(),
             pending: Vec::new(),
@@ -544,12 +623,14 @@ fn compacted(
     log: &std::path::Path,
     seal_file: &std::path::Path,
     bytes: &[u8],
-    index: &FxHashMap<[u64; 7], (usize, usize, usize)>,
+    index: &FxHashMap<u64, u32>,
     key: &[u8; 32],
 ) -> Option<Vec<u8>> {
     let entries = count_entries(bytes);
     let mut last: FxHashMap<u64, usize> = FxHashMap::default();
-    for &(start, _, _) in index.values() {
+    for &at in index.values() {
+        // the payload's first word: its file path's hash
+        let start = at as usize + 4 + 56;
         let h = u64::from_le_bytes(bytes.get(start..start + 8)?.try_into().ok()?);
         let e = last.entry(h).or_insert(start);
         *e = (*e).max(start);
@@ -623,11 +704,7 @@ pub fn lookup(path: &[u8], id: &FileId) -> Option<std::sync::Arc<Summary>> {
     if let Some(k) = s.known.get(&w) {
         return Some(k.clone());
     }
-    let (start, end, _) = *s.index.get(&w)?;
-    // Checked when the log was read; past the path's hash.
-    let sum = std::sync::Arc::new(decode(s.bytes.get(start + 8..end)?)?);
-    s.known.insert(w, sum.clone());
-    Some(sum)
+    s.logged(&w).map(std::sync::Arc::new)
 }
 
 /// Records `s` as the summary of the module file `path` of identity `id`, written to its library's
@@ -670,14 +747,7 @@ pub fn note_ir(path: &[u8], id: &FileId, ir: IrDecls) -> std::sync::Arc<Summary>
     let sh = shard(&mut r, &ir_library(path));
     let mut s = match sh.known.get(&w) {
         Some(k) => (**k).clone(),
-        None => match sh.index.get(&w) {
-            Some(&(start, end, _)) => sh
-                .bytes
-                .get(start + 8..end)
-                .and_then(decode)
-                .unwrap_or_else(|| Summary::new(false, &[])),
-            None => Summary::new(false, &[]),
-        },
+        None => sh.logged(&w).unwrap_or_else(|| Summary::new(false, &[])),
     };
     s.ir = Some(ir);
     let s = std::sync::Arc::new(s);
@@ -721,13 +791,19 @@ pub fn footprint() -> (usize, usize) {
     let mut logs = 0;
     let mut maps = 0;
     for sh in r.shards.values() {
-        logs += sh.bytes.capacity() + sh.pending.capacity();
-        maps += sh.index.capacity() * (56 + 24 + 1) + sh.known.capacity() * (56 + 8 + 1);
+        // a mapped log's pages are the page cache's
+        if let Log::Read(v) = &sh.log {
+            logs += v.capacity();
+        }
+        logs += sh.pending.capacity();
+        maps += sh.index.capacity() * (8 + 4 + 1) + sh.known.capacity() * (56 + 8 + 1);
     }
     (logs, maps)
 }
 
-/// Appends `entry` to the log in one write (a new or oversized log starts with the magic).
+/// Appends `entry` to the log in one write. A new or oversized log is started afresh, with the
+/// magic, as another file renamed into place: a process mapping the old one keeps its bytes
+/// ([`Log`]; truncated in place, its pages past the new end would fault).
 fn append(path: &std::path::Path, entry: &[u8]) -> std::io::Result<()> {
     #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
@@ -736,17 +812,27 @@ fn append(path: &std::path::Path, entry: &[u8]) -> std::io::Result<()> {
     }
     let len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     let fresh = len == 0 || len > LOG_MAX;
+    let target = if fresh {
+        path.with_extension(format!("log.{}", std::process::id()))
+    } else {
+        path.to_path_buf()
+    };
     let mut opts = std::fs::OpenOptions::new();
     opts.create(true).write(true).append(!fresh).truncate(fresh);
     #[cfg(unix)]
     opts.mode(0o600);
-    let mut f = opts.open(path)?;
+    let mut f = opts.open(&target)?;
     let mut buf = Vec::with_capacity(MAGIC.len() + entry.len());
     if fresh {
         buf.extend_from_slice(MAGIC);
     }
     buf.extend_from_slice(entry);
-    f.write_all(&buf)
+    f.write_all(&buf)?;
+    if fresh && let Err(e) = std::fs::rename(&target, path) {
+        let _ = std::fs::remove_file(&target);
+        return Err(e);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -821,20 +907,66 @@ mod tests {
         let payload = [path_hash(b"/l/A.olean").to_le_bytes().to_vec(), payload].concat();
         let log = log_of(&[(w, &key, &payload)]);
         let index = index_log(&log);
-        assert_eq!(verified(&log, index[&w], &w, &key), Some(s));
-        assert_eq!(
-            verified(&log, index[&w], &w, &[8u8; 32]),
-            None,
-            "another key"
-        );
+        let (found, e) = entry_at(&log, index[&id_hash(&w)] as usize).unwrap();
+        assert_eq!(found, w);
+        assert_eq!(verified(&log, e, &w, &key), Some(s));
+        assert_eq!(verified(&log, e, &w, &[8u8; 32]), None, "another key");
         let mut changed = log.clone();
         let n = changed.len();
         changed[n - 40] ^= 1;
-        assert_eq!(
-            verified(&changed, index[&w], &w, &key),
-            None,
-            "a changed byte"
+        assert_eq!(verified(&changed, e, &w, &key), None, "a changed byte");
+    }
+
+    /// spec 017 FR27: a log is indexed by its identities' hashes, and a lookup takes an entry only
+    /// for the identity it holds (two identities of one hash: the other one's lookup finds
+    /// nothing). A log of the user's own, which no one else may write, is mapped, not read into
+    /// the heap; another is read.
+    #[cfg(unix)]
+    #[test]
+    fn a_log_entry_is_found_by_its_identity_alone() {
+        let key = [5u8; 32];
+        let mut payload = path_hash(b"/l/A.olean").to_le_bytes().to_vec();
+        encode(&sample(), &mut payload);
+        let (a, b): ([u64; 7], [u64; 7]) = ([1, 2, 3, 4, 5, 6, 7], [7, 6, 5, 4, 3, 2, 1]);
+        let dir = std::env::temp_dir().join(format!("slean-summary-find-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("x.v6.log");
+        {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            let mut opts = std::fs::OpenOptions::new();
+            opts.create(true).write(true).truncate(true).mode(0o600);
+            opts.open(&file)
+                .unwrap()
+                .write_all(&log_of(&[(a, &key, &payload)]))
+                .unwrap();
+        }
+        let log = Log::open(&file).unwrap();
+        assert!(
+            matches!(log, Log::Mapped(_)),
+            "the user's own log is mapped"
         );
+        let mut index = index_log(log.bytes());
+        // `b` given `a`'s entry, as a hash collision would
+        let at = index[&id_hash(&a)];
+        index.insert(id_hash(&b), at);
+        let shard = Shard {
+            file: None,
+            log,
+            index,
+            known: FxHashMap::default(),
+            pending: Vec::new(),
+        };
+        assert_eq!(shard.logged(&a), Some(sample()));
+        assert_eq!(shard.logged(&b), None, "another identity at the entry");
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o622)).unwrap();
+        }
+        assert!(
+            matches!(Log::open(&file), Some(Log::Read(_))),
+            "a log others may write is read"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 017 FR27: an IR file's declaration hashes read back with its summary.
@@ -925,10 +1057,10 @@ mod tests {
         assert_eq!(count_entries(&out), 101);
         let kept = index_log(&out);
         assert!(
-            kept.contains_key(&[999, 1, 2, 3, 4, 5, 6]),
+            kept.contains_key(&id_hash(&[999, 1, 2, 3, 4, 5, 6])),
             "the file's last version kept"
         );
-        assert!(!kept.contains_key(&[998, 1, 2, 3, 4, 5, 6]));
+        assert!(!kept.contains_key(&id_hash(&[998, 1, 2, 3, 4, 5, 6])));
         assert_eq!(std::fs::read(&log_path).unwrap(), out);
         assert_eq!(sealed_prefix(&seal_file, &out, &key), out.len(), "sealed");
         assert!(

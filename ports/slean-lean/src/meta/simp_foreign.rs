@@ -18,6 +18,16 @@ thread_local! {
     /// definition a simproc made): where the engine's loader finds them ([`added`]).
     static ADDED: std::cell::RefCell<Option<lean_types::lean::environment::LeanEnvironment>> =
         const { std::cell::RefCell::new(None) };
+    /// An interrupt Lean's code met inside the run, which the engine cannot pass on
+    /// ([`realize_here`]).
+    static INTERRUPT: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The interrupt Lean's code met inside the run ([`INTERRUPT`]), taken: the caller throws it
+/// once the run stops.
+pub(super) fn take_interrupt() -> Option<lean_types::lean::exception::Exception> {
+    INTERRUPT.with(|i| i.borrow_mut().take())
 }
 
 /// The constant `n` of the environment the run's closures left ([`ADDED`]), if any.
@@ -81,6 +91,69 @@ pub(super) fn realize(
         },
         |_, _| Ok(false),
     )
+}
+
+/// `r` realized from inside the run, by Lean, in the run's journal, the engine taking the
+/// environment it leaves ([`take_env`]): where a closure the run called spawned a task, the run's
+/// journal is leaky, and declining for `r` ([`want`]) would leave Meta a state it cannot put back.
+/// Lean's realization runs as a closure's code does (its Meta questions are Meta's). `false`
+/// where the journal is not leaky (the run declines for `r`) or the realization threw.
+pub(super) fn realize_here(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, r: &Realize) -> bool {
+    if in_closure() || !slean_rt::refs::leaky() {
+        return false;
+    }
+    let Some(re) = seed(chk).reentry.clone() else {
+        return false;
+    };
+    let journal = slean_rt::refs::journal_begin();
+    re.advance_ngen(chk.ctx.arena.ngen.idx);
+    IN_CLOSURE.with(|c| c.set(c.get() + 1));
+    DEPTH.with(|d| d.set(d.get() + 1));
+    let out = re.run(&re.meta_ctx, &re.simp_ctx, |sm| realize(sm, r));
+    DEPTH.with(|d| d.set(d.get() - 1));
+    IN_CLOSURE.with(|c| c.set(c.get() - 1));
+    let mut interrupt = None;
+    let done = match out {
+        Ok(done) => done,
+        Err(e) => {
+            interrupt = Some(e);
+            false
+        }
+    };
+    if let Some(e) = interrupt {
+        // An interrupt, which `realize` passes on: thrown once the run stops, where Meta's run
+        // would have thrown it ([`take_interrupt`]).
+        INTERRUPT.with(|i| *i.borrow_mut() = Some(e));
+    }
+    if !done {
+        let _ = journal.rollback();
+        return false;
+    }
+    journal.commit();
+    let idx = re.ngen();
+    if idx > chk.ctx.arena.ngen.idx {
+        chk.ctx.arena.ngen.idx = idx;
+    }
+    take_env(chk, &re);
+    true
+}
+
+/// The environment Lean's code the run called left: the engine's from here on, and where its
+/// loader finds the constants that code added ([`ADDED`]); Meta's run sees them from here on too.
+fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, re: &Reentry) {
+    let env = {
+        use lean_types::lean::core_m::StateApi as _;
+        re.core_st.get().env().clone()
+    };
+    if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
+        ADDED.with(|a| {
+            *a.borrow_mut() = Some(crate::env::environment::set_recording_deps(
+                env.clone(),
+                false,
+            ))
+        });
+        chk.ctx.env = env;
+    }
 }
 
 /// Whether a closure the engine handed a term to is running.
@@ -377,10 +450,14 @@ fn call_with<T>(
     };
     let e = slean_meta_arena::inst(chk, e);
     let lean_mctx = re.meta_st.get().mctx().clone();
-    if !leans_mvars_only(chk, e, &lean_mctx) {
+    if !lean_levels_only(chk, e, &lean_mctx) {
         return Ok(None);
     }
     let Some(mut locals) = Locals::of(chk, &re) else {
+        return Ok(None);
+    };
+    // The metavariables the engine made that the term names, declared to Lean with it.
+    let Some(exports) = exports_of(chk, &mut locals, &lean_mctx, e) else {
         return Ok(None);
     };
     let Some(dec) = lent_dec(chk) else {
@@ -425,6 +502,7 @@ fn call_with<T>(
     // whose own run throws it again. An interrupt, which it passes on, is kept for the code after:
     // the call is Meta's as well, and Meta's run meets it again (the cancellation token stays set).
     let out = re.run(&locals.meta_ctx, &simp_ctx, |sm| {
+        declare(sm, &exports);
         lean_obj::except::try_catch_runtime(
             sm,
             |sm| {
@@ -465,6 +543,7 @@ fn call_with<T>(
             let mctx = re.meta_st.get().mctx().clone();
             if known_mvars_unassigned(chk, &mctx) {
                 read(chk, &mctx, &locals.names, &o)
+                    .filter(|_| take_exports(chk, &mctx, &locals.names, &exports))
             } else {
                 None
             }
@@ -478,21 +557,7 @@ fn call_with<T>(
             if idx > chk.ctx.arena.ngen.idx {
                 chk.ctx.arena.ngen.idx = idx;
             }
-            // Constants the closure added (Meta's run sees them from here on, as the engine
-            // does).
-            let env = {
-                use lean_types::lean::core_m::StateApi as _;
-                re.core_st.get().env().clone()
-            };
-            if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
-                ADDED.with(|a| {
-                    *a.borrow_mut() = Some(crate::env::environment::set_recording_deps(
-                        env.clone(),
-                        false,
-                    ))
-                });
-                chk.ctx.env = env;
-            }
+            take_env(chk, &re);
             Ok(Some(a))
         }
         None => {
@@ -835,11 +900,10 @@ fn with_locals(
     Some(id)
 }
 
-/// Whether each metavariable of `e` is one Lean has, so that a closure may be handed it: one of
-/// the question's or one a closure made ([`import_mvars`]), and each universe metavariable one
-/// Lean's context `lean` declares; none the engine made. (Those the engine assigned are
-/// instantiated before.)
-fn leans_mvars_only(
+/// Whether each universe metavariable of `e` is one Lean's context `lean` declares, so that a
+/// closure may be handed it. (Those the engine assigned are instantiated before; its expression
+/// metavariables are Lean's or declared to it with the term: [`exports_of`].)
+fn lean_levels_only(
     chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
     lean: &lean_types::lean::metavar_context::MetavarContext,
@@ -848,12 +912,218 @@ fn leans_mvars_only(
     mvars_all(
         chk,
         e,
-        |chk, x| chk.ctx.mvar_ids.iter().any(|(t, _)| *t == x),
+        |_, _| true,
         |chk, n| {
             let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
             lean.l_decls().find(&id).is_some()
         },
     )
+}
+
+/// A metavariable the engine made, declared to Lean before a call hands it a term naming it
+/// ([`exports_of`]).
+struct Export {
+    term: ExprId,
+    id: lean_types::lean::expr::MVarId,
+    ty: Expr,
+    kind: lean_types::lean::metavar_context::MetavarKind,
+    num_scope_args: u32,
+    lctx: lean_types::lean::local_context::LocalContext,
+    insts: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
+    instance_typed: bool,
+}
+
+/// The metavariables of `e` the engine made, and those their types name, in the order the engine
+/// made them (each type names only earlier ones), as Lean would have them had Meta's run made
+/// them: at their local context (the call's, less the variables each lacks), their types encoded,
+/// their names the engine's (Meta's generator's). `None` where one cannot be: at another depth,
+/// delayed-assigned, under a binder the call is no longer under, or naming a universe
+/// metavariable Lean lacks.
+fn exports_of(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    locals: &mut Locals,
+    lean: &lean_types::lean::metavar_context::MetavarContext,
+    e: ExprId,
+) -> Option<Vec<Export>> {
+    use lean_types::lean::expr::ExprView as V;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use lean_types::lean::metavar_context::{LocalInstanceApi as _, MetavarKind as K};
+    use slean_meta_arena::ArenaCtx as _;
+    let mut found: Vec<(ExprId, slean_meta_arena::MVarDecl, ExprId)> = Vec::new();
+    let mut todo = vec![e];
+    while let Some(x) = todo.pop() {
+        let mut new = Vec::new();
+        mvars_all(
+            chk,
+            x,
+            |chk, m| {
+                if !chk.ctx.mvar_ids.iter().any(|(t, _)| *t == m) && !new.contains(&m) {
+                    new.push(m);
+                }
+                true
+            },
+            |_, _| true,
+        );
+        for m in new {
+            if found.iter().any(|(t, _, _)| *t == m) {
+                continue;
+            }
+            let d = chk.ctx.mctx().decl(m)?.clone();
+            let ty = slean_meta_arena::inst(chk, d.ty);
+            if !lean_levels_only(chk, ty, lean) {
+                return None;
+            }
+            todo.push(ty);
+            found.push((m, d, ty));
+        }
+    }
+    if found.is_empty() {
+        return Some(Vec::new());
+    }
+    let order: FxHashMap<ExprId, u64> = chk
+        .ctx
+        .mctx()
+        .created_mvar_indices()
+        .iter()
+        .map(|&(t, i, _)| (t, i))
+        .collect();
+    if found.iter().any(|(m, _, _)| !order.contains_key(m)) {
+        return None;
+    }
+    found.sort_by_key(|(m, _, _)| order[m]);
+    // The call's local context, by code: the question's, then the binders the engine is under.
+    let base: Vec<u32> = chk.ctx.arena.base_lctx.to_vec();
+    let open: Vec<u32> = chk
+        .ctx
+        .mctx()
+        .open_locals()
+        .iter()
+        .copied()
+        .filter(|c| c & slean_meta_arena::LOCAL_FVAR != 0)
+        .collect();
+    let mut fvars = Vec::with_capacity(base.len() + open.len());
+    for &k in base.iter().chain(open.iter()) {
+        let id = if k & slean_meta_arena::LOCAL_FVAR != 0 {
+            let x = chk.st.mk_fvar(FVarId(k & !slean_meta_arena::LOCAL_FVAR));
+            match locals.memo.get(&x)?.view() {
+                V::Fvar { fvar_id } => fvar_id.clone(),
+                _ => return None,
+            }
+        } else {
+            <lean_types::lean::expr::FVarId as Value>::cast_ref(chk.ctx.fvar_objs.get(k as usize)?)
+                .clone()
+        };
+        fvars.push((k, id));
+    }
+    let dec = lent_dec(chk)?;
+    let mut out = Vec::with_capacity(found.len());
+    for (m, d, ty) in found {
+        if chk.ctx.mctx().read_only(&d)
+            || chk.ctx.mctx().is_delayed_assigned(m)
+            || !d.lctx.iter().all(|k| fvars.iter().any(|(c, _)| c == k))
+        {
+            return None;
+        }
+        let mut lctx = locals.meta_ctx.lctx().clone();
+        for (k, id) in &fvars {
+            if !d.lctx.contains(k) {
+                lctx = crate::data::vocab::local_context::erase(lctx, id);
+            }
+        }
+        let insts = locals
+            .meta_ctx
+            .local_instances()
+            .iter()
+            .filter(|li| match li.fvar().view() {
+                V::Fvar { fvar_id } => crate::data::vocab::local_context::contains(&lctx, fvar_id),
+                _ => true,
+            })
+            .cloned()
+            .collect();
+        let ty = encode(chk, Some(dec), ty, &mut locals.memo)?;
+        let TExprView::MVar(n) = chk.st.expr_view(m) else {
+            return None;
+        };
+        out.push(Export {
+            term: m,
+            id: lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+            ty,
+            kind: match d.kind {
+                slean_meta_arena::MVarKind::Natural => K::Natural,
+                slean_meta_arena::MVarKind::Synthetic => K::Synthetic,
+                slean_meta_arena::MVarKind::SyntheticOpaque => K::SyntheticOpaque,
+            },
+            num_scope_args: d.num_scope_args,
+            lctx,
+            insts,
+            instance_typed: d.instance_typed,
+        });
+    }
+    Some(out)
+}
+
+/// `exports` declared in Meta's metavariable context (`addExprMVarDecl`, `markAsInstanceTyped`).
+fn declare(sm: &mut crate::simp::runtime::SimpM<'_>, exports: &[Export]) {
+    use crate::meta::basic::MetaOps as _;
+    use crate::simp::runtime::SimpOps as _;
+    for x in exports {
+        sm.meta_m().modify_mctx(|mctx| {
+            let mctx = crate::data::vocab::metavar_context::add_expr_mvar_decl(
+                mctx,
+                x.id.clone(),
+                Name::anonymous(),
+                x.lctx.clone(),
+                x.insts.clone(),
+                x.ty.clone(),
+                x.kind,
+                lean_obj::Nat::small(x.num_scope_args as usize),
+            );
+            if !x.instance_typed {
+                return mctx;
+            }
+            lean_types::lean::metavar_context::MetavarContext::from_obj(
+                crate::data::vocab::metavar_context::generic::lambdas::mark_instance_typed_lam_0(
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                    x.id.clone().into_obj(),
+                    mctx.into_obj(),
+                ),
+            )
+        });
+    }
+}
+
+/// The metavariables `exports` declared to Lean taken as Lean's from now on (the engine never
+/// declares them again), each value the closure gave one decoded and given it too; `false` where
+/// one cannot be (a delayed assignment, a value that does not decode), and the answer is refused.
+fn take_exports(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+    names: &FxHashMap<NameId, ExprId>,
+    exports: &[Export],
+) -> bool {
+    use slean_meta_arena::ArenaCtx as _;
+    let mut values = Vec::new();
+    for x in exports {
+        if crate::meta::meta_basic::mctx_delayed_assignment(mctx, &x.id).is_some() {
+            return false;
+        }
+        if let Some(v) =
+            crate::meta::imports::metavar_context_get_expr_assignment_core_q(mctx, &x.id).get()
+        {
+            let Some(v) = decode_term(chk, mctx, names, v) else {
+                return false;
+            };
+            values.push((x.term, v));
+        }
+    }
+    for x in exports {
+        chk.ctx.mvar_ids.push((x.term, x.id.clone()));
+    }
+    for (m, v) in values {
+        chk.ctx.mctx_mut().assign_from_lean(m, v);
+    }
+    true
 }
 
 /// Whether `ok` holds of each metavariable of `e`, and `ok_level` of each universe metavariable
@@ -922,9 +1192,9 @@ fn levels_all(
 /// once those the closure made are declared to it as Lean's: Meta's simp takes the closure's
 /// answer whatever metavariables it names (a `conv` pattern's goals), and they are in Lean's
 /// context already (the closure made them there). Their types are imported likewise. `false`
-/// where one cannot be: a universe metavariable, or one made under the engine's binders (whose
-/// variables Meta's `mkLambdaFVars` would abstract with a delayed assignment), delayed-assigned,
-/// or whose declaration does not decode in the question's local context.
+/// where one cannot be: a universe metavariable Lean does not declare, one delayed-assigned,
+/// one at a local context with a variable the closure opened, or whose declaration does not
+/// decode.
 fn import_mvars(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
@@ -981,10 +1251,7 @@ fn import_mvars(
             if chk.ctx.mctx().decl(m).is_some() {
                 continue;
             }
-            if !names.is_empty() {
-                return false;
-            }
-            let Some(ty) = import_mvar(chk, mctx, m) else {
+            let Some(ty) = import_mvar(chk, mctx, names, m) else {
                 return false;
             };
             todo.push(ty);
@@ -993,12 +1260,48 @@ fn import_mvars(
     true
 }
 
+/// The local context `lctx` of a metavariable a closure made under the engine's binders, by
+/// code: the question's variables (a prefix of its context) and the binders' (named in `names`,
+/// as [`Locals::of`] named them); `None` where it has a variable the closure opened.
+fn binder_lctx(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    names: &FxHashMap<NameId, ExprId>,
+    lctx: &lean_types::lean::local_context::LocalContext,
+) -> Option<std::rc::Rc<[u32]>> {
+    use lean_types::lean::expr::FVarIdApi as _;
+    let mut base: FxHashMap<NameId, u32> = FxHashMap::default();
+    for &k in chk.ctx.arena.base_lctx.clone().iter() {
+        let o = chk.ctx.fvar_objs.get(k as usize)?.clone();
+        let n = <lean_types::lean::expr::FVarId as Value>::cast_ref(&o)
+            .name()
+            .clone();
+        base.insert(chk.ctx.name_id(&mut chk.st, &n), k);
+    }
+    let mut codes = Vec::new();
+    for id in crate::data::vocab::local_context::get_fvar_ids(lctx).iter() {
+        let n = chk.ctx.name_id(&mut chk.st, id.name());
+        match names.get(&n) {
+            Some(&x) => {
+                let TExprView::FVar(FVarId(i)) = chk.st.expr_view(x) else {
+                    return None;
+                };
+                codes.push(i | slean_meta_arena::LOCAL_FVAR);
+            }
+            None => codes.push(*base.get(&n)?),
+        }
+    }
+    Some(codes.into())
+}
+
 /// The metavariable `m`, made by a closure, declared to the engine from its declaration in
 /// `mctx` (a metavariable of Lean's, as the question's are: the engine may assign it, and never
-/// declares it again); its type, or `None` where it cannot be (see [`import_mvars`]).
+/// declares it again); its type, or `None` where it cannot be (see [`import_mvars`]). Made under
+/// the engine's binders (`names`), its local context names their variables: the engine's
+/// `mkLambdaFVars` then reverts them as Meta's `elimMVarDeps` would.
 fn import_mvar(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
+    names: &FxHashMap<NameId, ExprId>,
     m: ExprId,
 ) -> Option<ExprId> {
     use lean_types::lean::metavar_context::{MetavarContextApi as _, MetavarDeclApi as _};
@@ -1016,20 +1319,21 @@ fn import_mvar(
         return None;
     }
     let d = crate::meta::meta_basic::mctx_find_decl(mctx, &id)?;
-    let (lctx, scope) = dec.lctx_scope(&mut chk.st, d.lctx());
-    // Its local context is the question's (or a prefix of it): no variable a closure opened.
-    let base = &chk.ctx.arena.base_lctx;
-    if !lctx.iter().all(|k| base.contains(k)) {
-        return None;
-    }
+    let (lctx, scope) = if names.is_empty() {
+        let (lctx, scope) = dec.lctx_scope(&mut chk.st, d.lctx());
+        // Its local context is the question's (or a prefix of it): no variable a closure opened.
+        let base = &chk.ctx.arena.base_lctx;
+        if !lctx.iter().all(|k| base.contains(k)) {
+            return None;
+        }
+        (lctx, scope)
+    } else {
+        let lctx = binder_lctx(chk, names, d.lctx())?;
+        let scope = slean_meta_arena::ScopeSet::new(lctx.clone());
+        (lctx, scope)
+    };
     let p = crate::meta::imports::instantiate_mvars_core(mctx.clone(), d.r#type().clone());
-    let dec = chk
-        .ctx
-        .synth_seed
-        .as_mut()
-        .and_then(|s| s.lean.as_mut())
-        .and_then(|l| l.dec.as_mut())?;
-    let ty = dec.expr(&mut chk.st, p.fst().as_obj())?;
+    let ty = with_locals(chk, names, p.fst(), &mut FxHashMap::default())?;
     chk.ctx.arena.add_decl(
         slean_meta_arena::MVarDecl {
             term: m,

@@ -283,9 +283,28 @@ pub(crate) fn tracing() -> bool {
     TRACE.with(|t| t.borrow().is_some())
 }
 
+/// Ensures expression metavariable `m` is decoded into `MCtx` (on-demand via
+/// [`ArenaCtx::decode_mvar`]); fast path is a single `by_term` lookup.
+#[inline]
+pub(crate) fn ensure_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) {
+    if chk.ctx.mctx().decl(m).is_none() {
+        C::decode_mvar(chk, m);
+    }
+}
+
+/// Ensures universe metavariable `l` is decoded into `MCtx` (on-demand via
+/// [`ArenaCtx::decode_level_mvar`]); fast path is a single `by_level` lookup.
+#[inline]
+pub(crate) fn ensure_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) {
+    if !chk.ctx.mctx().has_level_decl(l) {
+        C::decode_level_mvar(chk, l);
+    }
+}
+
 /// `MVarId.isAssignable` for metavariable `m` under the current configuration (an unknown one is
 /// not).
-pub(crate) fn is_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId) -> bool {
+pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> bool {
+    ensure_mvar(chk, m);
     let aso = chk.ctx.config().assign_synthetic_opaque;
     let mctx = chk.ctx.mctx();
     mctx.decl(m)
@@ -757,6 +776,11 @@ pub struct MCtx {
     /// (append-only, for `trace.Meta.synthInstance` / `trace.Meta.isDefEq` pretty-printing as
     /// `?m.<index>` with its declared function arity even after rollback).
     created_indices: Vec<(ExprId, u64, ExprId)>,
+    /// When true, Meta's base `MetavarContext` may hold undecoded expression/delayed assignments
+    /// or universe level assignments, so `nothing_assigned()` / `no_level_assigned()` stay false.
+    pub has_lazy_expr_assigns: bool,
+    /// See [`MCtx::has_lazy_expr_assigns`].
+    pub has_lazy_level_assigns: bool,
     /// What was assigned before the engine ran (the base): never rolled back nor restored, so
     /// that it may grow during a question ([`MCtx::add_decl`]).
     base_evalue: FxHashMap<ExprId, ExprId>,
@@ -1083,6 +1107,91 @@ impl MCtx {
         }
     }
 
+    /// Resets this `MCtx` for a fresh question while reusing its warm heap buffers (capped so one
+    /// huge question never pins excess memory) and issuing a brand-new `MCtxId`.
+    pub fn reset_for_question(
+        &mut self,
+        depth: u32,
+        level_assign_depth: u32,
+        base_lctx: std::rc::Rc<[u32]>,
+        ngen: Option<NameGen>,
+    ) {
+        const CAP: usize = 1024;
+        macro_rules! clear_vec {
+            ($v:expr) => {
+                if $v.capacity() > CAP {
+                    $v = Vec::new();
+                } else {
+                    $v.clear();
+                }
+            };
+        }
+        macro_rules! clear_map {
+            ($m:expr) => {
+                if $m.capacity() > CAP {
+                    $m = Default::default();
+                } else {
+                    $m.clear();
+                }
+            };
+        }
+        self.depth = depth;
+        self.level_assign_depth = level_assign_depth;
+        clear_vec!(self.mvars);
+        clear_vec!(self.lmvars);
+        clear_map!(self.by_term);
+        clear_map!(self.by_level);
+        clear_vec!(self.created);
+        clear_vec!(self.created_levels);
+        clear_vec!(self.created_indices);
+        self.has_lazy_expr_assigns = false;
+        self.has_lazy_level_assigns = false;
+        clear_map!(self.base_evalue);
+        clear_map!(self.base_lvalue);
+        clear_map!(self.delayed);
+        clear_map!(self.evalue);
+        clear_map!(self.lvalue);
+        clear_vec!(self.postponed);
+        clear_vec!(self.etrail);
+        clear_vec!(self.eprev);
+        clear_vec!(self.enext);
+        clear_vec!(self.ltrail);
+        clear_vec!(self.lprev);
+        clear_vec!(self.lnext);
+        self.ngen = ngen.unwrap_or_default();
+        self.mvar_counter = 0;
+        clear_map!(self.fun_info_done);
+        clear_map!(self.full_fun_info_done);
+        clear_map!(self.infer_done);
+        clear_map!(self.def_eq_perm);
+        clear_map!(self.def_eq_trans);
+        self.base_lctx = base_lctx;
+        clear_vec!(self.open_locals);
+        *self.current.get_mut() = None;
+        clear_vec!(self.scopes);
+        clear_map!(self.instance_typed);
+        clear_vec!(self.itrail);
+        self.frozen = None;
+        self.layers = 0;
+        self.snap_head = None;
+        self.snap_etrail = 0;
+        self.snap_ltrail = 0;
+        self.snap_itrail = 0;
+        clear_map!(self.lean_infer_seen);
+        clear_map!(self.lean_fun_info_seen);
+        self.silent = 0;
+        self.miss_depth = 0;
+        self.miss_names = 0;
+        clear_map!(self.match_memo);
+        self.assign_gen = 0;
+        self.id = MCtxId::default();
+        self.side_gen = 0;
+        self.inst_memo.generation = 0;
+        clear_map!(self.inst_memo.map);
+        self.inst_memo.visits = 0;
+        clear_map!(self.fvar_ngen);
+    }
+
     /// The metavariables the engine assigned (not the base), in order.
     pub fn engine_assigned(&self) -> &[ExprId] {
         debug_assert!(self.frozen.is_none(), "read at a frozen depth");
@@ -1275,10 +1384,8 @@ impl MCtx {
         d: &MVarDecl,
         assign_synthetic_opaque: bool,
     ) -> bool {
-        match d.kind {
-            MVarKind::SyntheticOpaque => !assign_synthetic_opaque,
-            _ => self.read_only(d),
-        }
+        self.read_only(d)
+            || (matches!(d.kind, MVarKind::SyntheticOpaque) && !assign_synthetic_opaque)
     }
 
     /// The metavariables the context has, in creation order.
@@ -1332,7 +1439,9 @@ impl MCtx {
 
     /// Whether nothing is assigned.
     pub fn nothing_assigned(&self) -> bool {
-        self.evalue.is_empty()
+        !self.has_lazy_expr_assigns
+            && !self.has_lazy_level_assigns
+            && self.evalue.is_empty()
             && self.lvalue.is_empty()
             && self.base_evalue.is_empty()
             && self.base_lvalue.is_empty()
@@ -1344,7 +1453,8 @@ impl MCtx {
 
     /// Whether no universe metavariable is assigned.
     fn no_level_assigned(&self) -> bool {
-        self.lvalue.is_empty()
+        !self.has_lazy_level_assigns
+            && self.lvalue.is_empty()
             && self.base_lvalue.is_empty()
             && self.frozen.as_deref().is_none_or(|f| !f.any_level)
     }
@@ -1873,6 +1983,13 @@ impl MCtx {
         self.forget_created(cp.created);
     }
 
+    /// Records `v`, which Lean's code the engine called gave the unassigned metavariable `m` the
+    /// engine had declared to it, as `m`'s value (undone by [`MCtx::rollback`] as the engine's
+    /// own assignments are).
+    pub fn assign_from_lean(&mut self, m: ExprId, v: ExprId) {
+        self.assign(m, v);
+    }
+
     fn assign(&mut self, m: ExprId, v: ExprId) {
         debug_assert!(self.value(m).is_none());
         self.assign_gen += 1;
@@ -1960,8 +2077,10 @@ pub enum RecordedRead {
 pub enum DefEqStop {
     /// `maxRecDepth` exceeded (`throwMaxRecDepthAt`).
     MaxRecDepth,
-    /// `maxHeartbeats` exceeded (`deterministic timeout`).
+    /// `maxHeartbeats` exceeded in `isDefEq` (`deterministic timeout at 'definitional equality'`).
     MaxHeartbeats,
+    /// `maxHeartbeats` exceeded in `whnf` (`deterministic timeout at 'whnf'`).
+    MaxHeartbeatsWhnf,
     /// `CancelToken` set (`interrupted`).
     Interrupted,
 }
@@ -2001,6 +2120,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// Decodes a metavariable from Meta's `MetavarContext` on demand when the question did not
     /// encounter it syntactically before starting. Returns `true` if `m` now has a declaration.
     fn decode_mvar(_chk: &mut Checker<'_, Self>, _m: ExprId) -> bool {
+        false
+    }
+
+    /// Decodes a universe metavariable from Meta's `MetavarContext` on demand. Returns `true` if
+    /// `l` now has a declaration.
+    fn decode_level_mvar(_chk: &mut Checker<'_, Self>, _l: LevelId) -> bool {
         false
     }
 
@@ -2172,6 +2297,10 @@ pub trait ArenaCtx: ReduceCtx {
     fn exponent_threshold(_chk: &mut Checker<'_, Self>) -> u64 {
         256
     }
+
+    /// Records a `Nat.pow` exponent (little-endian `u64` limbs) that exceeded
+    /// `exponentiation.threshold` (`checkExponent`), so the host emits Lean's warning.
+    fn warn_exponent(_chk: &mut Checker<'_, Self>, _exp_limbs: &[u64]) {}
 
     /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
     /// `true` when it assigned `m`. The default declines whenever Lean would run a resolution (the
@@ -2414,16 +2543,19 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
     // C++ `update_succ`/`update_max` (`lean_instantiate_level_mvars`): rebuilt only when a
     // child changed, a `max` or `imax` then through the kernel's `mk_max`/`mk_imax`.
     match chk.st.level_view(l) {
-        LevelView::MVar(_) => match chk.ctx.mctx().level_value(l) {
-            Some(v) => {
-                let w = inst_level(chk, v);
-                if w != v {
-                    chk.ctx.mctx_mut().compress_level(l, w);
+        LevelView::MVar(_) => {
+            ensure_level_mvar(chk, l);
+            match chk.ctx.mctx().level_value(l) {
+                Some(v) => {
+                    let w = inst_level(chk, v);
+                    if w != v {
+                        chk.ctx.mctx_mut().compress_level(l, w);
+                    }
+                    w
                 }
-                w
+                None => l,
             }
-            None => l,
-        },
+        }
         LevelView::Succ(a) => {
             let a2 = inst_level(chk, a);
             if a2 == a { l } else { chk.st.mk_succ(a2) }
@@ -2532,6 +2664,7 @@ fn elim_app<C: ArenaCtx>(
 ) -> ExprId {
     let mut head = f;
     while matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
+        ensure_mvar(chk, head);
         let Some(new_f) = chk.ctx.mctx().value(head) else {
             break;
         };
@@ -2571,6 +2704,7 @@ pub fn whnf_delayed_assigned<C: ArenaCtx>(
     f: ExprId,
     e: ExprId,
 ) -> slean_kernel::R<Option<ExprId>> {
+    ensure_mvar(chk, f);
     let Some(d) = chk.ctx.mctx().delayed(f).cloned() else {
         return Ok(None);
     };
@@ -2625,29 +2759,32 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
     }
     memo.visits += 1;
     let r = match chk.st.expr_view(e) {
-        ExprView::MVar(_) => match chk.ctx.mctx().value(e) {
-            Some(v) => {
-                let w = inst_rec(chk, v, memo);
-                if w != v {
-                    chk.ctx.mctx_mut().compress(e, w);
+        ExprView::MVar(_) => {
+            ensure_mvar(chk, e);
+            match chk.ctx.mctx().value(e) {
+                Some(v) => {
+                    let w = inst_rec(chk, v, memo);
+                    if w != v {
+                        chk.ctx.mctx_mut().compress(e, w);
+                    }
+                    w
                 }
-                w
-            }
-            None => {
-                if let Some(d) = chk.ctx.mctx().delayed(e).cloned()
-                    && d.fvars.is_empty()
-                {
-                    let new_val = inst_rec(chk, d.pending, memo);
-                    if !chk.st.expr(new_val).has_expr_mvar() {
-                        new_val
+                None => {
+                    if let Some(d) = chk.ctx.mctx().delayed(e).cloned()
+                        && d.fvars.is_empty()
+                    {
+                        let new_val = inst_rec(chk, d.pending, memo);
+                        if !chk.st.expr(new_val).has_expr_mvar() {
+                            new_val
+                        } else {
+                            e
+                        }
                     } else {
                         e
                     }
-                } else {
-                    e
                 }
             }
-        },
+        }
         ExprView::Sort(l) => {
             let l2 = inst_level(chk, l);
             if l2 == l { e } else { chk.st.mk_sort(l2) }
@@ -2685,6 +2822,9 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
                     first_changed = first_changed.min(i);
                     *a = a2;
                 }
+            }
+            if matches!(chk.st.expr_view(f), ExprView::MVar(_)) {
+                ensure_mvar(chk, f);
             }
             if let Some(v) = chk.ctx.mctx().value(f) {
                 let w = inst_rec(chk, v, memo);
@@ -3178,5 +3318,28 @@ mod tests {
         assert_eq!(memo.visits, 2);
         memo.generation += 1;
         assert_eq!((memo.get(m), memo.get(ty)), (None, None));
+    }
+
+    /// spec 027 FR20: a `SyntheticOpaque` metavariable from an outer `MCtx` depth remains
+    /// read-only even when `assignSyntheticOpaque` is enabled (`tests/elab/syntheticOpaqueReadOnly.lean`).
+    #[test]
+    fn synthetic_opaque_mvar_from_outer_depth_stays_read_only() {
+        let base = slean_term::Store::new().freeze();
+        let mut st = base.local();
+        let prefix = st.mk_name_from_dotted("_uniq");
+        let ty = st.mk_sort(LevelId::ZERO);
+        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        a.ngen = NameGen { prefix, idx: 1 };
+        let outer =
+            a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::SyntheticOpaque, lctx.clone(), 0);
+        a.depth = 1;
+        let inner = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::SyntheticOpaque, lctx, 0);
+        let d_outer = a.decl(outer).expect("outer decl").clone();
+        let d_inner = a.decl(inner).expect("inner decl").clone();
+        assert!(a.read_only_or_synthetic_opaque(&d_outer, false));
+        assert!(a.read_only_or_synthetic_opaque(&d_outer, true));
+        assert!(a.read_only_or_synthetic_opaque(&d_inner, false));
+        assert!(!a.read_only_or_synthetic_opaque(&d_inner, true));
     }
 }

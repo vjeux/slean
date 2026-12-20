@@ -5,6 +5,8 @@
 use slean_rt_core::io::*;
 use slean_rt_core::lean::*;
 
+mod frame_stubs;
+
 /// A fresh Lean string of `s`.
 fn s(s: &str) -> *mut lean_object {
     slean_rt_core::string::mk_string(s)
@@ -208,6 +210,315 @@ fn the_current_directory_is_read_and_set() {
     }
 }
 
+/// spec 003 FR19: the clocks, the heartbeat counter and random bytes over the frame: the monotonic
+/// clocks never go back, the wall clock is past 2020, a heartbeat count set is read back, and the
+/// random bytes asked for come back in that number; a size whose array would overflow the address
+/// space is an `IO` error, before anything is allocated (spec 010 FR42).
+#[test]
+fn clocks_heartbeats_and_random_bytes_answer() {
+    // SAFETY: the entries' Lean signatures: owned results, an owned `Nat` for the heartbeats.
+    unsafe {
+        let (a, b) = (lean_io_mono_nanos_now(), lean_io_mono_nanos_now());
+        assert!(lean_uint64_of_nat(a) <= lean_uint64_of_nat(b));
+        let (c, d) = (lean_io_mono_ms_now(), lean_io_mono_ms_now());
+        assert!(lean_uint64_of_nat(c) <= lean_uint64_of_nat(d));
+        let t = lean_get_current_time();
+        assert!(lean_io_result_is_ok(t));
+        let ts = lean_io_result_get_value(t);
+        let secs = lean_ctor_get(ts, 0);
+        assert!(lean_is_scalar(secs) && lean_scalar_to_int64(secs) > 1_577_836_800);
+        let nanos = lean_ctor_get(ts, 1);
+        assert!(lean_is_scalar(nanos) && (0..1_000_000_000).contains(&lean_scalar_to_int64(nanos)));
+        for o in [a, b, c, d, t] {
+            lean_dec(o);
+        }
+        let before = lean_io_get_num_heartbeats();
+        let set = lean_io_set_heartbeats(lean_uint64_to_nat(1 << 40));
+        assert_eq!(set, lean_box(0));
+        let now = lean_io_get_num_heartbeats();
+        let n = lean_uint64_of_nat(now);
+        assert!((1 << 40..(1 << 40) + 100_000).contains(&n), "{n}");
+        lean_dec(lean_io_set_heartbeats(before));
+        lean_dec(now);
+        for n in [0, 1, 300, 5000] {
+            let r = lean_io_get_random_bytes(n);
+            assert!(lean_io_result_is_ok(r));
+            assert_eq!(lean_sarray_size(lean_io_result_get_value(r)), n);
+            lean_dec(r);
+        }
+        assert!(
+            !ok(lean_io_get_random_bytes(usize::MAX)),
+            "an array no memory holds"
+        );
+    }
+}
+
+/// spec 003 FR19: access rights are set (a file made read-only refuses to be opened for writing,
+/// and writable again accepts), a missing file's are an `IO` error, and a path holding a NUL byte
+/// is refused.
+#[test]
+fn access_rights_are_set() {
+    let path = std::env::temp_dir().join(format!("slean-io-frame-chmod-{}", std::process::id()));
+    std::fs::write(&path, b"x").unwrap();
+    // SAFETY: as above: borrowed strings, owned results.
+    unsafe {
+        let p = s(&path.to_string_lossy());
+        assert!(ok(lean_chmod(p, 0o444)));
+        assert!(std::fs::metadata(&path).unwrap().permissions().readonly());
+        assert!(ok(lean_chmod(p, 0o644)));
+        assert!(!std::fs::metadata(&path).unwrap().permissions().readonly());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert!(ok(lean_chmod(p, 0o600)));
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        let missing = s("/no/such/file/for/slean");
+        assert!(!ok(lean_chmod(missing, 0o644)));
+        let nul = s("a\0b");
+        assert!(!ok(lean_chmod(nul, 0o644)));
+        for o in [p, missing, nul] {
+            lean_dec(o);
+        }
+    }
+    std::fs::remove_file(&path).unwrap();
+}
+
+/// `fun _ => 42`, a closure of one argument.
+fn forty_two() -> *mut lean_object {
+    extern "C-unwind" fn f(_: *mut lean_object) -> *mut lean_object {
+        lean_box(42)
+    }
+    // SAFETY: a fresh closure of a one-argument function, no fixed arguments.
+    unsafe { lean_alloc_closure(f as *mut core::ffi::c_void, 1, 0) }
+}
+
+/// spec 003 FR19: the runtime's debugging helpers and limits over the frame (`dbgTrace`,
+/// `dbgSleep`, `dbgTraceIfShared`, `dbgStackTrace`, `Runtime.markMultiThreaded`/`markPersistent`,
+/// `closureMaxArgs`, `maxSmallNat`): each helper returns what its continuation does, or its
+/// argument; a marked object is multi-threaded or persistent.
+#[test]
+fn debugging_helpers_return_their_continuations_value() {
+    use slean_rt_core::object::*;
+    // SAFETY: the entries' Lean signatures: owned strings and closures, owned results.
+    unsafe {
+        assert_eq!(lean_dbg_trace(s("trace"), forty_two()), lean_box(42));
+        assert_eq!(lean_dbg_sleep(1, forty_two()), lean_box(42));
+        assert_eq!(lean_dbg_stack_trace(forty_two()), lean_box(42));
+        let msg = s("x");
+        let a = lean_alloc_ctor(0, 0, 1);
+        assert_eq!(lean_dbg_trace_if_shared(msg, a), a, "alone");
+        lean_inc(a);
+        assert_eq!(lean_dbg_trace_if_shared(msg, a), a, "shared");
+        lean_dec(a);
+        let a = lean_runtime_mark_multi_threaded(a);
+        assert!(lean_is_mt(a));
+        lean_dec(a);
+        let p = lean_runtime_mark_persistent(lean_alloc_ctor(0, 0, 1));
+        assert!(lean_is_persistent(p));
+        assert_eq!(
+            lean_closure_max_args(lean_box(0)),
+            lean_box(LEAN_CLOSURE_MAX_ARGS as usize)
+        );
+        assert_eq!(
+            lean_max_small_nat(lean_box(0)),
+            lean_box(LEAN_MAX_SMALL_NAT)
+        );
+        lean_dec(msg);
+    }
+}
+
+/// A fresh `ByteSlice` of `b`'s bytes from `start` to `stop`.
+fn byte_slice(b: &[u8], start: usize, stop: usize) -> *mut lean_object {
+    // SAFETY: a fresh byte array of `b`'s bytes, and a fresh structure of it and two small `Nat`s.
+    unsafe {
+        let a = lean_alloc_sarray(1, b.len(), b.len());
+        core::ptr::copy_nonoverlapping(b.as_ptr(), lean_sarray_cptr(a), b.len());
+        let s = lean_alloc_ctor(0, 3, 0);
+        lean_ctor_set(s, 0, a);
+        lean_ctor_set(s, 1, lean_box(start));
+        lean_ctor_set(s, 2, lean_box(stop));
+        s
+    }
+}
+
+/// spec 003 FR19: `timeit` and `allocprof` return their action's result (printing their line),
+/// `ByteSlice`s compare by the bytes they view, and an uncaught error is shown.
+#[test]
+fn timing_byte_slices_and_errors_answer() {
+    // SAFETY: the entries' Lean signatures: borrowed strings and slices, owned actions and results.
+    unsafe {
+        let msg = s("took");
+        assert_eq!(lean_io_timeit(msg, forty_two()), lean_box(42));
+        assert_eq!(lean_io_allocprof(msg, forty_two()), lean_box(42));
+        let (a, b) = (byte_slice(b"xxabcx", 2, 5), byte_slice(b"abc", 0, 3));
+        assert_eq!(lean_byteslice_beq(a, b), 1);
+        let (c, d) = (byte_slice(b"abd", 0, 3), byte_slice(b"abc", 0, 2));
+        assert_eq!(lean_byteslice_beq(a, c), 0);
+        assert_eq!(lean_byteslice_beq(a, d), 0, "shorter");
+        assert_eq!(lean_byteslice_beq(d, d), 1);
+        let e = lean_io_result_mk_error(frame_stubs::lean_mk_io_user_error(s("boom")));
+        lean_io_result_show_error(e);
+        for o in [msg, a, b, c, d, e] {
+            lean_dec(o);
+        }
+    }
+}
+
+/// spec 003 FR19: the array and string entries over the frame: out-of-bounds `get!`/`set!` panic
+/// and return their default or array; scalar arrays compare by their bytes; `String.get!` reads
+/// the character at a byte position, and panics with the default character at a position inside
+/// a character, past the end or too large.
+#[test]
+fn array_and_string_entries_answer() {
+    use slean_rt_core::object::{lean_array_get_panic, lean_array_set_panic, lean_sarray_eq_cold};
+    use slean_rt_core::string::lean_string_utf8_get_bang;
+    // SAFETY: the entries' Lean signatures: owned defaults, arrays and values; borrowed arrays,
+    // strings and positions.
+    unsafe {
+        assert_eq!(lean_array_get_panic(lean_box(7)), lean_box(7));
+        let arr = lean_alloc_array(0, 1);
+        assert_eq!(lean_array_set_panic(arr, s("dropped")), arr);
+        lean_dec(arr);
+        let (a, b, c) = (bytes(b"abc"), bytes(b"abc"), bytes(b"abd"));
+        assert!(lean_sarray_eq_cold(a, b) != 0);
+        assert!(lean_sarray_eq_cold(a, c) == 0);
+        let t = s("h\u{e9}llo");
+        assert_eq!(lean_string_utf8_get_bang(t, lean_box(0)), 'h' as u32);
+        assert_eq!(lean_string_utf8_get_bang(t, lean_box(1)), 0xe9);
+        let default = 'A' as u32;
+        assert_eq!(
+            lean_string_utf8_get_bang(t, lean_box(2)),
+            default,
+            "inside a character"
+        );
+        assert_eq!(
+            lean_string_utf8_get_bang(t, lean_box(6)),
+            default,
+            "past the end"
+        );
+        for o in [a, b, c, t] {
+            lean_dec(o);
+        }
+    }
+}
+
+/// spec 003 FR19: the array, string, `Name` and `ST.Ref` entries over the frame: a byte array and
+/// a float array grow by pushes, a slice is copied into another array (growing it), an array of
+/// objects grows past its capacity, a string is copied into a larger one, names compare by their
+/// components, and a reference is read, set, swapped and taken.
+#[test]
+fn arrays_names_and_refs_answer() {
+    use slean_rt_core::object::*;
+    use slean_rt_core::string::lean_copy_string;
+    // SAFETY: the entries' Lean signatures: owned arrays, strings and values, borrowed names,
+    // references and sources, `Nat` offsets owned.
+    unsafe {
+        let mut ba = bytes(b"ab");
+        for b in b"cdef" {
+            ba = lean_byte_array_push(ba, *b);
+        }
+        assert_eq!(
+            core::slice::from_raw_parts(lean_sarray_cptr(ba), lean_sarray_size(ba)),
+            b"abcdef"
+        );
+        let dest = bytes(b"xyz");
+        let dest =
+            lean_byte_array_copy_slice(ba, lean_box(2), dest, lean_box(1), lean_box(3), false);
+        assert_eq!(
+            core::slice::from_raw_parts(lean_sarray_cptr(dest), lean_sarray_size(dest)),
+            b"xcde"
+        );
+        let mut fa = lean_alloc_sarray(8, 0, 0);
+        fa = lean_float_array_push(fa, 1.5);
+        fa = lean_float_array_push(fa, 2.5);
+        assert_eq!(lean_sarray_size(fa), 2);
+        let mut arr = lean_alloc_array(0, 1);
+        for i in 0..5 {
+            arr = lean_array_push(arr, lean_box(i));
+        }
+        assert_eq!(lean_array_size(arr), 5);
+        assert_eq!(lean_array_get_core(arr, 4), lean_box(4));
+        let t = lean_copy_string(s("abc"), 16);
+        assert_eq!(lean_string_bytes(t), b"abc");
+        // `Name.str` cells (prefix, component, the cached hash after them): equal names, and a
+        // different one given the same hash, so that its components are compared
+        let name = |parts: &[&str], hash: u64| {
+            let mut n = lean_box(0);
+            for p in parts {
+                let c = lean_alloc_ctor(1, 2, 8);
+                lean_ctor_set(c, 0, n);
+                lean_ctor_set(c, 1, s(p));
+                lean_ctor_set_uint64(c, 2 * 8, hash);
+                n = c;
+            }
+            n
+        };
+        let (n1, n2, n3) = (
+            name(&["Lean", "Meta"], 7),
+            name(&["Lean", "Meta"], 7),
+            name(&["Lean", "Elab"], 7),
+        );
+        assert_eq!(lean_name_eq(n1, n2), 1);
+        assert_eq!(lean_name_eq(n1, n3), 0);
+        let r = lean_st_mk_ref(lean_box(1));
+        assert_eq!(lean_st_ref_get(r), lean_box(1));
+        assert_eq!(lean_st_ref_put(r, lean_box(2)), lean_box(0));
+        assert_eq!(lean_st_ref_swap(r, lean_box(3)), lean_box(2));
+        assert_eq!(lean_st_ref_take(r), lean_box(3));
+        for o in [ba, dest, fa, arr, t, n1, n2, n3, r] {
+            lean_dec(o);
+        }
+    }
+}
+
+/// spec 003 FR5: a scalar field read through the frame checks its offset without overflowing: an
+/// offset near `usize::MAX` panics rather than reading past the object.
+#[test]
+#[should_panic(expected = "no scalar field")]
+fn a_scalar_offset_near_the_end_of_the_address_space_panics() {
+    let o = slean_rt_core::frame::Owned::ctor(0, vec![], &[1, 2, 3, 4]);
+    let _ = o.borrow().ctor_u8(usize::MAX - 3);
+}
+
+/// spec 003 FR5: the frame's `ctor_u32` checks its offset the same way.
+#[test]
+#[should_panic(expected = "no scalar field")]
+fn a_scalar_u32_offset_near_the_end_of_the_address_space_panics() {
+    let o = slean_rt_core::frame::Owned::ctor(0, vec![], &[1, 2, 3, 4]);
+    let _ = o.borrow().ctor_u32(usize::MAX - 6);
+}
+
+/// spec 003 FR5: a constructor made through the frame has a constructor's tag: a tag of another
+/// kind (an array's) panics rather than forging that kind's header.
+#[test]
+#[should_panic(expected = "constructor tag")]
+fn a_constructor_with_another_kinds_tag_panics() {
+    let _ = slean_rt_core::frame::Owned::ctor(LeanArray, vec![], &[]);
+}
+
+/// spec 003 FR5: a constructor made through the frame has at most the fields its header's byte
+/// counts.
+#[test]
+#[should_panic(expected = "256 constructor fields")]
+fn a_constructor_with_too_many_fields_panics() {
+    let fields = (0..256)
+        .map(|_| slean_rt_core::frame::Owned::boxed(0))
+        .collect();
+    let _ = slean_rt_core::frame::Owned::ctor(0, fields, &[]);
+}
+
+/// A fresh `ByteArray` of `b`.
+fn bytes(b: &[u8]) -> *mut lean_object {
+    // SAFETY: a fresh byte array of `b.len()` bytes, all written.
+    unsafe {
+        let a = lean_alloc_sarray(1, b.len(), b.len());
+        core::ptr::copy_nonoverlapping(b.as_ptr(), lean_sarray_cptr(a), b.len());
+        a
+    }
+}
+
 /// spec 003 FR19: libuv's system entries (`Std.Internal.UV.System`) over the frame: ids, CPUs, names,
 /// the environment, the current directory, random bytes in a resolved promise, resource usage.
 #[test]
@@ -332,83 +643,4 @@ fn net_addresses_round_trip() {
         assert!(loopback, "the loopback interface");
         lean_dec(r);
     }
-}
-
-// Lean's `Init` defines the `IO.Error` constructors the runtime builds errors with (`@[export]`):
-// this binary has no Lean code, so they are stand-ins, each a constructor of its own tag holding
-// the file name (when the kind has one) and the details.
-macro_rules! io_error_stubs {
-    ($($tag:literal $name:ident),* ; $($ftag:literal $fname:ident),*) => {
-        $(
-            #[unsafe(no_mangle)]
-            pub extern "C-unwind" fn $name(_e: u32, d: *mut lean_object) -> *mut lean_object {
-                // SAFETY: a fresh constructor taking the owned details.
-                unsafe {
-                    let o = lean_alloc_ctor($tag, 1, 0);
-                    lean_ctor_set(o, 0, d);
-                    o
-                }
-            }
-        )*
-        $(
-            #[unsafe(no_mangle)]
-            pub extern "C-unwind" fn $fname(
-                f: *mut lean_object,
-                _e: u32,
-                d: *mut lean_object,
-            ) -> *mut lean_object {
-                // SAFETY: a fresh constructor taking the owned name and details.
-                unsafe {
-                    let o = lean_alloc_ctor($ftag, 2, 0);
-                    lean_ctor_set(o, 0, f);
-                    lean_ctor_set(o, 1, d);
-                    o
-                }
-            }
-        )*
-    };
-}
-
-io_error_stubs!(
-    1 lean_mk_io_error_already_exists, 2 lean_mk_io_error_hardware_fault,
-    3 lean_mk_io_error_illegal_operation, 4 lean_mk_io_error_inappropriate_type,
-    5 lean_mk_io_error_invalid_argument, 6 lean_mk_io_error_no_such_thing,
-    7 lean_mk_io_error_other_error, 8 lean_mk_io_error_permission_denied,
-    9 lean_mk_io_error_protocol_error, 10 lean_mk_io_error_resource_busy,
-    11 lean_mk_io_error_resource_exhausted, 12 lean_mk_io_error_resource_vanished,
-    13 lean_mk_io_error_time_expired, 14 lean_mk_io_error_unsatisfied_constraints,
-    15 lean_mk_io_error_unsupported_operation;
-    16 lean_mk_io_error_already_exists_file, 17 lean_mk_io_error_inappropriate_type_file,
-    18 lean_mk_io_error_interrupted, 19 lean_mk_io_error_invalid_argument_file,
-    20 lean_mk_io_error_no_file_or_directory, 21 lean_mk_io_error_no_such_thing_file,
-    22 lean_mk_io_error_permission_denied_file, 23 lean_mk_io_error_resource_exhausted_file
-);
-
-#[unsafe(no_mangle)]
-pub extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
-    // SAFETY: a fresh constructor taking the owned message.
-    unsafe {
-        let o = lean_alloc_ctor(24, 1, 0);
-        lean_ctor_set(o, 0, s);
-        o
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C-unwind" fn lean_io_error_to_string(e: *mut lean_object) -> *mut lean_object {
-    // SAFETY: the owned error, released.
-    unsafe { lean_dec(e) };
-    s("an IO error")
-}
-
-#[unsafe(no_mangle)]
-pub extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
-    h
-}
-
-/// The big-integer `Int` of a value outside the scalar range (slean's big numbers, another crate's):
-/// no time here needs one.
-#[unsafe(no_mangle)]
-pub extern "C-unwind" fn lean_big_int64_to_int(n: i64) -> *mut lean_object {
-    panic!("no big Int expected here: {n}")
 }

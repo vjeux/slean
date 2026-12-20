@@ -35,7 +35,7 @@ impl InferEntry {
         e: u32::MAX,
         env: 0,
         sub: 0,
-        t: V(0),
+        t: V::of_field(0),
         tag: LevelsId::EMPTY,
         checked: false,
     };
@@ -140,7 +140,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 && c.sub == sub.0
                 && (c.checked || infer_only)
                 && (c.tag == LevelsId::EMPTY || c.tag == self.uparams)
-                && self.agree(EnvId(c.env), env, e)
+                && self.agree(EnvId::of_field(c.env), env, e)
             {
                 stat!(self.infer_proj_hits);
                 if c.tag != LevelsId::EMPTY {
@@ -482,7 +482,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 // The type of a lambda: its codomain is inferred, one argument at a time.
                 let a = rev[len - 1 - i];
                 let an = self.ex(a);
-                if !infer_only && let Err(err) = self.check_arg(a, &an, env, sub, V(pn.d)) {
+                if !infer_only && let Err(err) = self.check_arg(a, &an, env, sub, V::of_field(pn.d))
+                {
                     return self.app_mismatch(err, f, rev, i, env, sub, FnType::Value(p));
                 }
                 let x = if self.uses_arg(p) {
@@ -501,11 +502,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // instantiated at once; the domains and the result are the values the closures
             // would give (the same terms in environments that agree on every variable they
             // read).
-            let (mut tenv, s) = (EnvId(pn.b), Sub(pn.c));
+            let (mut tenv, s) = (EnvId::of_field(pn.b), Sub(pn.c));
             // The Pi term the walk is at, by its node (read once: it is the previous body).
             let mut tn_id = ExprId(pn.a);
             let mut tn = self.ex(tn_id);
-            let mut d = V(pn.d);
+            let mut d = V::of_field(pn.d);
             loop {
                 let a = rev[len - 1 - i];
                 let an = self.ex(a);
@@ -606,8 +607,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // Walk the expected type's chain of Pi terms as (term, environment) pairs beside
             // the lambda's binders, as `infer_app` does, making a value only for what is left
             // after the last binder.
-            let (mut wt, mut wenv, ws) = (ExprId(wn.a), EnvId(wn.b), Sub(wn.c));
-            let mut wd = V(wn.d);
+            let (mut wt, mut wenv, ws) = (ExprId(wn.a), EnvId::of_field(wn.b), Sub(wn.c));
+            let mut wd = V::of_field(wn.d);
             loop {
                 let Shape::Lam(t, b) = self.ex(e).shape() else {
                     unreachable!("a lambda")
@@ -718,7 +719,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::Nat | Tag::NatBig => self.w.nat,
             Tag::Str => self.w.string,
             Tag::Pi | Tag::PiTyped => {
-                let d = V(n.d);
+                let d = V::of_field(n.d);
                 let s1 = self.type_of(d)?;
                 // `infer_pi`: Lean's `typeExpected` names the domain, then the body.
                 let u = match self.ensure_sort(s1) {
@@ -741,7 +742,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::Lam => {
                 let d = self.dom(v)?;
-                let open = self.open(d) || self.env_open(EnvId(n.b));
+                let open = self.open(d) || self.env_open(EnvId::of_field(n.b));
                 self.intern(Node::new(Tag::PiTyped, open, n.a, n.b, n.c, d.0))
             }
             Tag::Const => self.const_type(NameId(n.a), LevelsId(n.b))?,
@@ -754,12 +755,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 t
             }
             Tag::Proj => {
-                let x = V(n.c);
+                let x = V::of_field(n.c);
                 let xt = self.type_of(x)?;
                 self.proj_type(NameId(n.a), n.b, x, xt)?
             }
             Tag::App => {
-                let t = self.type_of(V(n.a))?;
+                let t = self.type_of(V::of_field(n.a))?;
                 let args = self.args(v);
                 // `infer_app` (inferring only): Lean's `funExpected` names the application.
                 match self.inst_args(t, &args) {
@@ -791,7 +792,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 i += 1;
                 continue;
             }
-            let (mut t, mut tenv, s) = (ExprId(pn.a), EnvId(pn.b), Sub(pn.c));
+            let (mut t, mut tenv, s) = (ExprId(pn.a), EnvId::of_field(pn.b), Sub(pn.c));
             loop {
                 let body = self.ex(t).binder_body();
                 let bn = self.ex(body);
@@ -846,7 +847,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 return reject("invalid projection");
             }
             if self.uses_arg(r) {
-                let d = V(self.node(r).d);
+                let d = V::of_field(self.node(r).d);
                 if is_prop_type && !self.is_prop(d)? {
                     return reject("invalid projection");
                 }
@@ -860,7 +861,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
             return reject("invalid projection");
         }
-        let d = V(self.node(r).d);
+        let d = V::of_field(self.node(r).d);
         if is_prop_type && !self.is_prop(d)? {
             return reject("invalid projection");
         }

@@ -80,6 +80,8 @@ fn the_session_server_serves_workers_and_runs_without_native_code() {
     assert_eq!(served(&s(&["--worker", "file:///A.lean"]), &dir), Ok(()));
     assert!(served(&s(&["--server", "A.lean"]), &dir).is_err());
     assert!(served(&s(&["--tstack=100", "A.lean"]), &dir).is_err());
+    assert!(served(&s(&["-e", "A.lean"]), &dir).is_err());
+    assert!(served(&s(&["--exitOnPanic", "A.lean"]), &dir).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

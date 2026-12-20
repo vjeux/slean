@@ -1157,6 +1157,14 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
                     if !core && transparency(m) == TransparencyMode::All {
                         return false;
                     }
+                    // `whnfImp`'s `reduceNat?` folds `Nat.succ a` of a numeral (`Nat.succ 0`,
+                    // `Nat.succ Nat.zero`) into a literal, a constructor head notwithstanding.
+                    if !core
+                        && decl_name == N_NAT_SUCC.get()
+                        && matches!(e.view(), ExprView::App { r#fn, .. } if std::ptr::eq(r#fn, f))
+                    {
+                        return false;
+                    }
                     matches!(
                         head_const(m, decl_name),
                         HeadConst::Other | HeadConst::Missing
@@ -2382,7 +2390,7 @@ pub mod exports {
     }
 
     /// `whnfImp e` (`@[export lean_whnf]`).
-    #[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", owned_slots = [0, 1, 2, 3], boxed, slot)]
     pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_imp(m, e)
     }
