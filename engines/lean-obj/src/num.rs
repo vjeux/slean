@@ -249,17 +249,6 @@ impl std::fmt::Display for Int {
     }
 }
 
-/// A big number's object (`mpz_object`, Lean v4.36.0's layout): the header, the limb count
-/// allocated, the signed limb count, and the limbs (inline after the object on the heap, in the
-/// region for compacted ones).
-#[repr(C)]
-struct MpzObject {
-    header: lean_object,
-    alloc: i32,
-    size: i32,
-    digits: *mut u64,
-}
-
 impl Nat {
     /// The little-endian 64-bit limbs of a big number (no leading zeros); `None` for a small
     /// (boxed) one.
@@ -268,16 +257,18 @@ impl Nat {
         if o.is_scalar() {
             return None;
         }
-        // SAFETY: the header's tag is read from a heap object; an MPZ object then has the
-        // mpz_object layout, whose `digits` point at `|size|` limbs living as long as the object,
-        // which `&self` keeps alive.
+        // SAFETY: Lean v4.38 represents big numbers as `LeanScalarArray` (`elem_size == 1`,
+        // 8-byte aligned payload of little-endian 64-bit limbs) living as long as `&self`.
         unsafe {
             let p = o.as_raw();
-            assert!(lean_is_mpz(p), "Nat: not a number: {o:?}");
-            let m = p as *const MpzObject;
+            assert!(
+                lean_is_sarray(p) && lean_sarray_elem_size(p) == 1,
+                "Nat: not a number: {o:?}"
+            );
+            let n = lean_sarray_size(p) / 8;
             Some(std::slice::from_raw_parts(
-                (*m).digits,
-                (*m).size.unsigned_abs() as usize,
+                lean_sarray_cptr(p) as *const u64,
+                n,
             ))
         }
     }
@@ -295,35 +286,24 @@ impl Nat {
     }
 }
 
-/// A heap MPZ object for nonzero trimmed limbs `mag` (negative when `neg`), the limbs inline,
-/// counting one heartbeat when it is bigger than a small object (as the runtime's
-/// `alloc_mpz_limbs`).
+/// A Lean v4.38 big-number scalar array (`elem_size = 1`, `8 * mag.len()` bytes plus one trailing
+/// `1` byte when negative).
 fn alloc_mpz(neg: bool, mag: &[u64]) -> Obj {
     let n = mag.len();
     assert!(
         n > 0 && mag[n - 1] != 0,
         "alloc_mpz: limbs must be trimmed and nonzero"
     );
-    let header = std::mem::size_of::<MpzObject>();
-    let sz = header + 8 * n;
-    // SAFETY: a fresh object of the mpz_object layout with the limbs inline after it (as the
-    // runtime's own big numbers are), its header written as a heap MPZ object's (byte size the
-    // struct's, as Lean's GMP-backed objects report), and size `±n` (the sign in the size).
+    let sz = 8 * n + usize::from(neg);
+    // SAFETY: a fresh `LeanScalarArray` of `sz` bytes (`elem_size = 1`), completely initialized
+    // before it is wrapped in `Obj`.
     unsafe {
-        let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
-            lean_alloc_small_object(sz as u32)
-        } else {
-            slean_rt::alloc::lean_inc_heartbeat();
-            lean_alloc_object(sz)
-        };
-        lean_set_st_header(o, LeanMPZ as u32, 0);
-        (*o).m_cs_sz = header as u16;
-        let m = o as *mut MpzObject;
-        let digits = (o as *mut u8).add(header) as *mut u64;
-        std::ptr::copy_nonoverlapping(mag.as_ptr(), digits, n);
-        (*m).alloc = n as i32;
-        (*m).size = if neg { -(n as i32) } else { n as i32 };
-        (*m).digits = digits;
+        let o = lean_alloc_sarray(1, sz, sz);
+        let dst = lean_sarray_cptr(o);
+        std::ptr::copy_nonoverlapping(mag.as_ptr() as *const u8, dst, 8 * n);
+        if neg {
+            *dst.add(8 * n) = 1;
+        }
         Obj::from_raw(o)
     }
 }
@@ -336,16 +316,18 @@ impl Int {
         if o.is_scalar() {
             return None;
         }
-        // SAFETY: as in `Nat::limbs`: an MPZ object's `digits` point at `|size|` limbs living as
-        // long as the object; the sign is the size's.
+        // SAFETY: Lean v4.38 represents big `Int`s as `LeanScalarArray` (`elem_size == 1`):
+        // `8 * nlimbs` little-endian bytes, plus a trailing `1` byte when negative (`size & 7 == 1`).
         unsafe {
             let p = o.as_raw();
-            assert!(lean_is_mpz(p), "Int: not a number: {o:?}");
-            let m = p as *const MpzObject;
-            let size = (*m).size;
+            assert!(
+                lean_is_sarray(p) && lean_sarray_elem_size(p) == 1,
+                "Int: not a number: {o:?}"
+            );
+            let sz = lean_sarray_size(p);
             Some((
-                size < 0,
-                std::slice::from_raw_parts((*m).digits, size.unsigned_abs() as usize),
+                (sz & 7) == 1,
+                std::slice::from_raw_parts(lean_sarray_cptr(p) as *const u64, sz / 8),
             ))
         }
     }

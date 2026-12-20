@@ -42,6 +42,7 @@ enum Node {
     Nat(u64),
     Big(Box<num_bigint::BigUint>),
     Str(Box<str>),
+    Bytes(Box<[u8]>),
     Sort(LevelId),
     Proj(NameId, u32, u32),
 }
@@ -248,7 +249,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Err(Unkept::Refused);
         }
         let r = match self.tag(v) {
-            Tag::Const | Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str => v,
+            Tag::Const | Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str | Tag::ByteArray => v,
             Tag::App | Tag::Proj => {
                 let w = if self.reduces(v) {
                     self.whnf(v).map_err(|_| Unkept::Refused)?
@@ -267,7 +268,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                         }
                         f
                     }
-                    Tag::Const | Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str => w,
+                    Tag::Const | Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str | Tag::ByteArray => {
+                        w
+                    }
                     _ => return Err(Unkept::Refused),
                 }
             }
@@ -341,6 +344,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 Tag::Nat => Node::Nat(u64::from(n.a) | (u64::from(n.b) << 32)),
                 Tag::NatBig => Node::Big(Box::new(self.big(n.a).clone())),
                 Tag::Str => Node::Str(self.st.str(StrId(n.a)).into()),
+                Tag::ByteArray => Node::Bytes(self.st.bytes(BytesId(n.a)).into()),
                 Tag::Proj => {
                     let s = NameId(n.a);
                     if s.is_local() {
@@ -381,6 +385,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 Node::Nat(k) => self.st.mk_nat_small(*k),
                 Node::Big(b) => self.st.mk_nat_lit(b),
                 Node::Str(s) => self.st.mk_str_lit(s),
+                Node::Bytes(b) => self.st.mk_byte_array_lit(b),
                 Node::Sort(l) => self.st.mk_sort(*l),
                 Node::Proj(s, i, x) => self.st.mk_proj(*s, *i, ids[*x as usize]),
             };

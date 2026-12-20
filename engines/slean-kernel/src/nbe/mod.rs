@@ -142,7 +142,7 @@ pub(crate) struct Stats {
     pub support_slow: u64,
     pub support_computed: u64,
     /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
-    pub new_by_tag: [u64; 11],
+    pub new_by_tag: [u64; 12],
 }
 
 impl Stats {
@@ -732,6 +732,9 @@ struct WellKnown {
     nat_zero: V,
     nat_succ: V,
     string: V,
+    byte_array: V,
+    byte_array_size: V,
+    byte_array_get_as_nat: V,
     bool_true: V,
     bool_false: V,
     /// A placeholder for arguments nothing reads.
@@ -1049,6 +1052,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 nat_zero: V::NONE,
                 nat_succ: V::NONE,
                 string: V::NONE,
+                byte_array: V::NONE,
+                byte_array_size: V::NONE,
+                byte_array_get_as_nat: V::NONE,
                 bool_true: V::NONE,
                 bool_false: V::NONE,
                 dummy: V::NONE,
@@ -1214,6 +1220,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.w.nat_zero = self.mk_const(n.nat_zero, LevelsId::EMPTY);
         self.w.nat_succ = self.mk_const(n.nat_succ, LevelsId::EMPTY);
         self.w.string = self.mk_const(n.string, LevelsId::EMPTY);
+        self.w.byte_array = self.mk_const(n.byte_array, LevelsId::EMPTY);
+        self.w.byte_array_size = self.mk_const(n.byte_array_size, LevelsId::EMPTY);
+        self.w.byte_array_get_as_nat = self.mk_const(n.byte_array_get_as_nat, LevelsId::EMPTY);
         self.w.bool_true = self.mk_const(n.bool_true, LevelsId::EMPTY);
         self.w.bool_false = self.mk_const(n.bool_false, LevelsId::EMPTY);
         // A placeholder no declaration can be: the anonymous name, which the checkers refuse to
@@ -1764,9 +1773,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             n.bool_false,
             n.bool_true,
             n.string,
-            n.string_of_list,
-            n.char_,
-            n.char_of_nat,
+            n.byte_array,
+            n.byte_array_size,
+            n.byte_array_get_as_nat,
+            n.array,
+            n.array_mk,
+            n.uint8,
+            n.uint8_of_nat,
             n.list,
             n.list_nil,
             n.list_cons,
@@ -2049,6 +2062,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     fn mk_str(&mut self, s: StrId) -> V {
         self.intern(Node::new(Tag::Str, false, s.0, 0, 0, 0))
+    }
+
+    fn mk_bytes(&mut self, b: BytesId) -> V {
+        self.intern(Node::new(Tag::ByteArray, false, b.0, 0, 0, 0))
     }
 
     fn mk_fvar(&mut self, i: u32) -> V {
@@ -2956,6 +2973,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Nat => format!("{}", u64::from(n.a) | (u64::from(n.b) << 32)),
             Tag::NatBig => format!("{}", self.big(n.a)),
             Tag::Str => format!("{:?}", self.st.str(StrId(n.a))),
+            Tag::ByteArray => format!("b\"<{} bytes>\"", self.st.bytes(BytesId(n.a)).len()),
             Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V(n.d), depth - 1)),
             Tag::Lam => "(fun …)".into(),
             Tag::Const => self.name_str(NameId(n.a)),
@@ -3078,14 +3096,14 @@ mod buffers_tests {
         let store = slean_term::Store::new().freeze();
         let env = crate::build_env(&store, &[]).expect("an empty environment");
         let mut w: Vk<'_> = Vk::new(&store, &env);
-        // Past the session's 7 well-known constants.
-        for i in 0..10 {
+        // Past the session's 10 well-known constants.
+        for i in 0..12 {
             let n = w.mk_nat_small(i);
             let f = w.w.nat_succ;
             w.mk_app(f, n);
         }
         let kinds = w.value_kinds(3);
-        assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 7");
+        assert_eq!(kinds, "Nat.succ 1 12, Nat 12, Const 10");
     }
 
     /// spec 014 FR30: a region's rollback carries what it found about older values (a memo field
@@ -3366,8 +3384,19 @@ mod buffers_tests {
 
 /// A tag's name, by its number ([`Vk::value_kinds`]).
 fn tag_name(t: u8) -> &'static str {
-    const NAMES: [&str; 11] = [
-        "Sort", "Nat", "NatBig", "Str", "Pi", "PiTyped", "Lam", "Const", "FVar", "Proj", "App",
+    const NAMES: [&str; 12] = [
+        "Sort",
+        "Nat",
+        "NatBig",
+        "Str",
+        "ByteArray",
+        "Pi",
+        "PiTyped",
+        "Lam",
+        "Const",
+        "FVar",
+        "Proj",
+        "App",
     ];
     NAMES.get(usize::from(t)).copied().unwrap_or("?")
 }

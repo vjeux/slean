@@ -186,6 +186,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.mk_str(s)
             }
+            ExprView::ByteArray(b) => {
+                let b = if b.0 & LOCAL_BIT != 0 {
+                    b
+                } else {
+                    self.st.intern_bytes(self.base.bytes(b))
+                };
+                self.mk_bytes(b)
+            }
             ExprView::MData(_, x) => self.eval(x, env, sub)?,
             ExprView::Proj(s, i, x) => {
                 self.ensure_const(s)?;

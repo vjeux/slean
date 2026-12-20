@@ -124,8 +124,8 @@ fn githash() -> String {
 /// `data` is a live object (borrowed) that `st`'s compactor may read.
 pub unsafe fn save_part(st: &mut SaveState, data: b_lean_obj_arg) -> Result<Vec<u8>, String> {
     let c = &mut st.compactor;
-    // v4.37 (spec 036 FR3): module.cpp's `OLEAN_VERSION`.
-    let version = 4;
+    // v4.38 (spec 036 FR3): module.cpp's `OLEAN_VERSION`.
+    let version = 5;
     // The part's layout: slean-olean's, as its own parts'.
     let p = c.begin_part(version);
     let header = Header {

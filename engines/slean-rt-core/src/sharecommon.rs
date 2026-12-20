@@ -8,11 +8,11 @@
 use crate::abi;
 use crate::hash::{hash, hash_str};
 use crate::lean::*;
-use crate::nat::{mpz_is_neg, mpz_limbs};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
 const HEADER: usize = core::mem::size_of::<lean_object>();
+const SARRAY_HEADER: usize = core::mem::size_of::<lean_sarray_object>();
 
 /// # Safety
 /// `o` is a live object whose bytes `from..to` lie inside it and stay unmodified for `'a`.
@@ -35,26 +35,11 @@ pub unsafe extern "C-unwind" fn lean_sharecommon_eq(o1: b_lean_obj_arg, o2: b_le
         if tag != lean_ptr_tag(o2) || lean_ptr_other(o1) != lean_ptr_other(o2) {
             return 0;
         }
-        if tag == LeanMPZ {
-            return (mpz_is_neg(o1) == mpz_is_neg(o2) && mpz_limbs(o1) == mpz_limbs(o2)) as u8;
+        if tag == LeanScalarArray {
+            // Ignore the capacity, which differs e.g. between equal big numbers.
+            return (bytes(o1, SARRAY_HEADER, sz1) == bytes(o2, SARRAY_HEADER, sz2)) as u8;
         }
         (bytes(o1, HEADER, sz1) == bytes(o2, HEADER, sz2)) as u8
-    }
-}
-
-/// GMP's `mpz_get_si`, truncated to `unsigned` as `mpz::hash` does.
-///
-/// # Safety
-/// `o` is a live big-number object.
-unsafe fn mpz_hash(o: *mut lean_object) -> u32 {
-    unsafe {
-        let lo = mpz_limbs(o).first().copied().unwrap_or(0);
-        let si = if mpz_is_neg(o) {
-            -1 - ((lo.wrapping_sub(1)) & i64::MAX as u64) as i64
-        } else {
-            (lo & i64::MAX as u64) as i64
-        };
-        si as u32
     }
 }
 
@@ -64,12 +49,13 @@ unsafe fn mpz_hash(o: *mut lean_object) -> u32 {
 pub unsafe extern "C-unwind" fn lean_sharecommon_hash(o: b_lean_obj_arg) -> u64 {
     unsafe {
         let tag = lean_ptr_tag(o);
-        if tag == LeanMPZ {
-            return hash(tag as u64, mpz_hash(o) as u64);
-        }
         let sz = crate::object::lean_object_data_byte_size(o);
         // hash relevant parts of the header (as a C++ `unsigned`)
         let init = hash(tag as u64, lean_ptr_other(o) as u64) as u32;
+        if tag == LeanScalarArray {
+            // Ignore the capacity, as in `lean_sharecommon_eq`.
+            return hash_str(bytes(o, SARRAY_HEADER, sz), init as u64);
+        }
         hash_str(bytes(o, HEADER, sz), init as u64)
     }
 }
@@ -128,12 +114,6 @@ unsafe fn copy_string(a: *mut lean_object) -> *mut lean_object {
         core::ptr::copy_nonoverlapping(lean_string_cstr(a), lean_string_cstr(r) as *mut u8, sz);
         r
     }
-}
-
-/// # Safety
-/// `a` is a live big-number object.
-unsafe fn copy_mpz(a: *mut lean_object) -> *mut lean_object {
-    unsafe { crate::nat::alloc_mpz(&crate::nat::mpz_value(a)) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -369,7 +349,6 @@ impl ShareCommonFn {
                     LeanArray => self.visit_array(curr),
                     LeanScalarArray => self.save(curr, copy_sarray(curr)),
                     LeanString => self.save(curr, copy_string(curr)),
-                    LeanMPZ => self.save(curr, copy_mpz(curr)),
                     LeanClosure | LeanThunk | LeanTask | LeanPromise | LeanRef | LeanExternal
                     | LeanReserved => lean_internal_panic_unreachable(),
                     _ => self.visit_ctor(curr),
@@ -726,7 +705,7 @@ impl ShareCommonQuick {
                     lean_inc_ref(a);
                     a
                 }
-                LeanMPZ | LeanScalarArray | LeanString => self.visit_terminal(a),
+                LeanScalarArray | LeanString => self.visit_terminal(a),
                 LeanArray => self.visit_array(a),
                 _ => self.visit_ctor(a),
             }

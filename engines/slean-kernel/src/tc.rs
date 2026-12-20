@@ -16,7 +16,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::*;
 use slean_term::*;
 
-use crate::builtins::STRING_EXPANSION;
+use crate::builtins::BYTE_ARRAY_EXPANSION;
 use crate::ctx::{FOREIGN_FVAR, Kernel, ReduceCtx};
 use crate::env::Env;
 use crate::error::*;
@@ -175,10 +175,11 @@ struct WellKnown {
     nat_zero: ExprId,
     nat_succ: ExprId,
     string: ExprId,
-    string_of_list: ExprId,
-    char_of_nat: ExprId,
-    list_nil_char: ExprId,
-    list_cons_char: ExprId,
+    byte_array: ExprId,
+    array_mk_uint8: ExprId,
+    uint8_of_nat: ExprId,
+    list_nil_uint8: ExprId,
+    list_cons_uint8: ExprId,
     bool_true: ExprId,
     bool_false: ExprId,
     dont_care: ExprId,
@@ -188,7 +189,8 @@ impl WellKnown {
     fn new(st: &mut Local<'_>, n: &Names) -> WellKnown {
         let c = |st: &mut Local<'_>, name: NameId| st.mk_const(name, LevelsId::EMPTY);
         let zero_list = st.intern_levels(&[LevelId::ZERO]);
-        let char_ty = c(st, n.char_);
+        let uint8_ty = c(st, n.uint8);
+        let array_mk = st.mk_const(n.array_mk, zero_list);
         let nil = st.mk_const(n.list_nil, zero_list);
         let cons = st.mk_const(n.list_cons, zero_list);
         WellKnown {
@@ -196,10 +198,11 @@ impl WellKnown {
             nat_zero: c(st, n.nat_zero),
             nat_succ: c(st, n.nat_succ),
             string: c(st, n.string),
-            string_of_list: c(st, n.string_of_list),
-            char_of_nat: c(st, n.char_of_nat),
-            list_nil_char: st.mk_app(nil, char_ty),
-            list_cons_char: st.mk_app(cons, char_ty),
+            byte_array: c(st, n.byte_array),
+            array_mk_uint8: st.mk_app(array_mk, uint8_ty),
+            uint8_of_nat: c(st, n.uint8_of_nat),
+            list_nil_uint8: st.mk_app(nil, uint8_ty),
+            list_cons_uint8: st.mk_app(cons, uint8_ty),
             bool_true: c(st, n.bool_true),
             bool_false: c(st, n.bool_false),
             // A placeholder no declaration can be (the anonymous name: spec 014 FR20).
@@ -576,10 +579,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         matches!(self.find_const(n).as_deref(), Some(ConstantInfo::Ctor(_)))
     }
 
-    /// Lean's `is_non_rec_structure`.
-    pub fn is_non_rec_structure(&self, n: NameId) -> bool {
+    /// Lean v4.38 `has_eta` (`inductive.cpp`): whether `n` is an eta-expandable inductive.
+    pub fn has_eta(&self, n: NameId) -> bool {
         match self.find_const(n).as_deref() {
-            Some(ConstantInfo::Induct(v)) => v.ctors.len() == 1 && v.num_indices == 0 && !v.is_rec,
+            Some(ConstantInfo::Induct(v)) => v.has_eta,
             _ => false,
         }
     }
@@ -624,9 +627,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             n.bool_false,
             n.bool_true,
             n.string,
-            n.string_of_list,
-            n.char_,
-            n.char_of_nat,
+            n.byte_array,
+            n.byte_array_size,
+            n.byte_array_get_as_nat,
+            n.array,
+            n.array_mk,
+            n.uint8,
+            n.uint8_of_nat,
             n.list,
             n.list_nil,
             n.list_cons,
@@ -655,16 +662,23 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             .is_some_and(|i| b.nat_op(i))
     }
 
-    /// A literal's type, `Nat` or `String` (spec 014 FR20): a use of that constant as one
-    /// written (declared before the declaration, safe for it), which must be the built-in.
-    fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<ExprId> {
-        let c = if nat { self.e.nat } else { self.e.string };
+    /// A literal's type: `Nat` (0), `String` (1), or `ByteArray` (2) (spec 014 FR20).
+    fn lit_type(&mut self, kind: u8, infer_only: bool) -> R<ExprId> {
+        let (c, label) = match kind {
+            0 => (self.e.nat, "Nat"),
+            1 => (self.e.string, "String"),
+            _ => (self.e.byte_array, "ByteArray"),
+        };
         self.infer_constant(c, infer_only)?;
         let b = self.builtins();
-        if !(if nat { b.nat } else { b.string }) {
+        let ok = match kind {
+            0 => b.nat,
+            1 => b.string,
+            _ => b.byte_array,
+        };
+        if !ok {
             return reject(format!(
-                "'{}' is not the built-in type a literal needs",
-                if nat { "Nat" } else { "String" }
+                "'{label}' is not the built-in type a literal needs"
             ));
         }
         Ok(c)
@@ -755,6 +769,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             ExprView::Str(s) => {
                 let _ = write!(out, "{:?}", self.st.str(s));
+            }
+            ExprView::ByteArray(b) => {
+                let _ = write!(out, "b\"<{} bytes>\"", self.st.bytes(b).len());
             }
             ExprView::MData(_, x) => self.pp_into(x, depth, out),
             ExprView::Proj(s, i, x) => {
@@ -1142,13 +1159,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             // `infer_lit`: a numeral's size is checked as it enters the kernel.
             ExprView::NatSmall(v) => {
                 self.check_nat_size(nat_bytes(&BigUint::from(v)))?;
-                self.lit_type(true, infer_only)
+                self.lit_type(0, infer_only)
             }
             ExprView::NatBig(n) => {
                 self.check_nat_size(nat_bytes(self.st.nat(n)))?;
-                self.lit_type(true, infer_only)
+                self.lit_type(0, infer_only)
             }
-            ExprView::Str(_) => self.lit_type(false, infer_only),
+            ExprView::Str(_) => self.lit_type(1, infer_only),
+            ExprView::ByteArray(_) => self.lit_type(2, infer_only),
             ExprView::MData(_, x) => self.infer_core(x, infer_only),
             ExprView::Proj(..) => self.infer_proj(e, infer_only),
             ExprView::FVar(_) => match self.local_decl(e) {
@@ -1402,7 +1420,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ConstantInfo::Induct(i_val) = &*i_info else {
             return self.reject_at("invalid projection", Detail::InvalidProj(e));
         };
-        if i_val.ctors.len() != 1 || args.len() != (i_val.num_params + i_val.num_indices) as usize {
+        if !i_val.has_projections || args.len() != i_val.num_params as usize {
             return self.reject_at("invalid projection", Detail::InvalidProj(e));
         }
         let nparams = i_val.num_params as usize;
@@ -1417,16 +1435,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             };
             r = instantiate1(&mut self.st, b, arg);
         }
-        let is_prop_type = self.is_prop(ty)?;
         for i in 0..idx {
             r = self.whnf(r)?;
-            let ExprView::Pi(_, d, b, _) = self.view(r) else {
+            let ExprView::Pi(_, _, b, _) = self.view(r) else {
                 return self.reject_at("invalid projection", Detail::InvalidProj(e));
             };
             if self.st.expr(b).loose_bvar_range() > 0 {
-                if is_prop_type && !self.is_prop(d)? {
-                    return self.reject_at("invalid projection", Detail::InvalidProj(e));
-                }
                 let p = self.st.mk_proj(i_name, i, x);
                 r = instantiate1(&mut self.st, b, p);
             } else {
@@ -1437,9 +1451,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ExprView::Pi(_, d, _, _) = self.view(r) else {
             return self.reject_at("invalid projection", Detail::InvalidProj(e));
         };
-        if is_prop_type && !self.is_prop(d)? {
-            return self.reject_at("invalid projection", Detail::InvalidProj(e));
-        }
         Ok(d)
     }
 
@@ -1470,7 +1481,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             | ExprView::Lam(..)
             | ExprView::NatSmall(_)
             | ExprView::NatBig(_)
-            | ExprView::Str(_) => return Ok(e),
+            | ExprView::Str(_)
+            | ExprView::ByteArray(_) => return Ok(e),
             ExprView::MVar(_) => {
                 if C::MVARS
                     && let Some(v) = self.ctx.mvar_value(&mut self.st, e)
@@ -1592,7 +1604,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             | ExprView::Pi(..)
             | ExprView::NatSmall(_)
             | ExprView::NatBig(_)
-            | ExprView::Str(_) => return Ok(e),
+            | ExprView::Str(_)
+            | ExprView::ByteArray(_) => return Ok(e),
             ExprView::MVar(_) => {
                 if C::MVARS
                     && let Some(v) = self.ctx.mvar_value(&mut self.st, e)
@@ -1807,33 +1820,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         result
     }
 
-    /// A proposition is expanded too when the recursor eliminates into every universe (its
-    /// fields are then proofs; spec 014 DEC-13): the proof need not have a weak head normal
-    /// form, and by proof irrelevance it is its expansion.
+    /// `to_cnstr_when_structure` (Lean v4.38, src/kernel/inductive.h).
     fn to_cnstr_when_structure(
         &mut self,
-        rec_val: &RecursorVal,
         induct: NameId,
         e: ExprId,
         cheap_rec: bool,
         cheap_proj: bool,
     ) -> R<ExprId> {
         self.ensure(induct)?;
-        if !self.is_non_rec_structure(induct) {
-            return Ok(e);
-        }
-        // Lean v4.37: eta only for a recursor that eliminates into all universes, one with more
-        // universe parameters than the first type of its block (the major's own type may be a
-        // nested auxiliary one), whatever the major's type.
-        let first = rec_val.all.first().copied().unwrap_or(induct);
-        self.ensure(first)?;
-        let large = match self.find_const(first).as_deref() {
-            Some(ConstantInfo::Induct(v)) => {
-                rec_val.cval.level_params.len() > v.cval.level_params.len()
-            }
-            _ => false,
-        };
-        if !large {
+        if !self.has_eta(induct) {
             return Ok(e);
         }
         self.ensure_head(e)?;
@@ -1861,20 +1857,29 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.st.mk_app(self.e.nat_succ, p)
     }
 
-    /// `string_lit_to_constructor`
-    pub fn string_lit_to_constructor(&mut self, e: ExprId) -> ExprId {
+    /// `string_lit_bytes` (Lean v4.38): UTF-8 bytes of a string literal as a `ByteArray` literal.
+    pub fn string_lit_bytes(&mut self, e: ExprId) -> ExprId {
         let ExprView::Str(s) = self.view(e) else {
             unreachable!("a string literal")
         };
-        let chars: Vec<u32> = self.st.str(s).chars().map(|c| c as u32).collect();
-        let mut r = self.e.list_nil_char;
-        for &c in chars.iter().rev() {
-            let lit = self.st.mk_nat_small(u64::from(c));
-            let ch = self.st.mk_app(self.e.char_of_nat, lit);
-            let cons = self.st.mk_app(self.e.list_cons_char, ch);
+        let bytes = self.st.str(s).as_bytes().to_vec();
+        self.st.mk_byte_array_lit(&bytes)
+    }
+
+    /// `byte_array_lit_data` (Lean v4.38): `Array.mk.{0} UInt8 [UInt8.ofNat b₁, ...]`.
+    pub fn byte_array_lit_data(&mut self, e: ExprId) -> ExprId {
+        let ExprView::ByteArray(b) = self.view(e) else {
+            unreachable!("a byte-array literal")
+        };
+        let bytes = self.st.bytes(b).to_vec();
+        let mut r = self.e.list_nil_uint8;
+        for &byte in bytes.iter().rev() {
+            let lit = self.st.mk_nat_small(u64::from(byte));
+            let u8v = self.st.mk_app(self.e.uint8_of_nat, lit);
+            let cons = self.st.mk_app(self.e.list_cons_uint8, u8v);
             r = self.st.mk_app(cons, r);
         }
-        self.st.mk_app(self.e.string_of_list, r)
+        self.st.mk_app(self.e.array_mk_uint8, r)
     }
 
     fn inductive_reduce_rec(
@@ -1894,6 +1899,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ConstantInfo::Rec(rec_val) = &*info else {
             return Ok(None);
         };
+        if rec_val.rules.is_empty() {
+            return Ok(None);
+        }
+        let Some(induct) = self.major_induct(rec_val) else {
+            return Ok(None);
+        };
+        self.ensure(induct)?;
+        if !matches!(self.find_const(induct).as_deref(), Some(ConstantInfo::Induct(iv)) if iv.has_large_elim)
+        {
+            return Ok(None);
+        }
         let major_idx =
             (rec_val.num_params + rec_val.num_motives + rec_val.num_minors + rec_val.num_indices)
                 as usize;
@@ -1901,9 +1917,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(None);
         }
         let mut major = rec_args[major_idx];
-        // Lean v4.37.0's order (`inductive_reduce_rec`, src/kernel/inductive.h): a proof major
-        // premise left as it is, then structure eta for one that is not a literal
-        // ([`Self::to_cnstr_when_structure`]).
         if rec_val.k {
             major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
         }
@@ -1911,28 +1924,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if !self.is_prop(mt)? {
             major = self.whnf_major(major, cheap_rec, cheap_proj)?;
         }
-        if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit)
-            && let Some(induct) = self.major_induct(rec_val)
-        {
-            major = self.to_cnstr_when_structure(rec_val, induct, major, cheap_rec, cheap_proj)?;
-        }
-        match self.kind(major) {
-            // A literal stands for a constructor application only of the built-ins (spec 014
-            // FR20).
-            ExprKind::NatLit => {
-                if !self.builtins().nat {
-                    return Ok(None);
-                }
-                major = self.nat_lit_to_constructor(major)
+        if self.kind(major) == ExprKind::NatLit {
+            if !self.builtins().nat {
+                return Ok(None);
             }
-            ExprKind::StrLit => {
-                if !self.builtins().string_expand {
-                    return decline(STRING_EXPANSION);
-                }
-                let c = self.string_lit_to_constructor(major);
-                major = self.whnf_major(c, cheap_rec, cheap_proj)?;
-            }
-            _ => {}
+            major = self.nat_lit_to_constructor(major);
+        } else {
+            major = self.to_cnstr_when_structure(induct, major, cheap_rec, cheap_proj)?;
         }
         let (major_fn, major_args) = self.spine(major);
         let ExprView::Const(ctor, _) = self.view(major_fn) else {
@@ -1975,13 +1973,24 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.reduce_proj_core(c, sname, idx)
     }
 
-    fn reduce_proj_core(&mut self, mut c: ExprId, sname: NameId, idx: u32) -> R<Option<ExprId>> {
-        if self.kind(c) == ExprKind::StrLit {
-            if !self.builtins().string_expand {
-                return decline(STRING_EXPANSION);
+    fn reduce_proj_core(&mut self, c: ExprId, sname: NameId, idx: u32) -> R<Option<ExprId>> {
+        match self.kind(c) {
+            ExprKind::StrLit => {
+                if sname == self.names.string && idx == 0 {
+                    return Ok(Some(self.string_lit_bytes(c)));
+                }
+                return Ok(None);
             }
-            let k = self.string_lit_to_constructor(c);
-            c = self.whnf(k)?;
+            ExprKind::ByteArrayLit => {
+                if sname == self.names.byte_array && idx == 0 {
+                    if !self.builtins().byte_array_expand {
+                        return decline(BYTE_ARRAY_EXPANSION);
+                    }
+                    return Ok(Some(self.byte_array_lit_data(c)));
+                }
+                return Ok(None);
+            }
+            _ => {}
         }
         let (mk, args) = self.spine(c);
         let ExprView::Const(mk_name, _) = self.view(mk) else {
@@ -2009,8 +2018,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         let info = self.find_const(c)?;
         match &*info {
-            ConstantInfo::Defn(_) | ConstantInfo::Thm(_)
+            ConstantInfo::Defn(_)
                 if self.st.levels(ls).len() == info.cval().level_params.len()
+                    && self.ctx.unfold_ok(&self.st, &info) =>
+            {
+                Some(info)
+            }
+            // Lean v4.38: theorems are opaque in the kernel (`KERNEL_RECURSORS == true`).
+            ConstantInfo::Thm(_)
+                if !C::KERNEL_RECURSORS
+                    && self.st.levels(ls).len() == info.cval().level_params.len()
                     && self.ctx.unfold_ok(&self.st, &info) =>
             {
                 Some(info)
@@ -2174,6 +2191,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ExprView::App(f, arg) = self.view(e) else {
             return Ok(None);
         };
+        if self.is_const0(f, self.names.byte_array_size) {
+            if !self.builtins().byte_array_size {
+                return Ok(None);
+            }
+            let a = self.whnf(arg)?;
+            if let ExprView::ByteArray(b) = self.view(a) {
+                let len = self.st.bytes(b).len() as u64;
+                return Ok(Some(self.st.mk_nat_small(len)));
+            }
+            return Ok(None);
+        }
         if self.is_const0(f, self.names.nat_succ) {
             // Only the built-in `Nat.succ` (spec 014 FR20).
             if !self.builtins().nat {
@@ -2199,6 +2227,26 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         if !self.st.levels(op_ls).is_empty() {
             return Ok(None);
+        }
+        if op_c == self.names.byte_array_get_as_nat {
+            if !self.builtins().byte_array_get_as_nat {
+                return Ok(None);
+            }
+            let a1 = self.whnf(arg1)?;
+            let ExprView::ByteArray(b) = self.view(a1) else {
+                return Ok(None);
+            };
+            let a2 = self.whnf(arg)?;
+            if !self.is_nat_lit_ext(a2) {
+                return Ok(None);
+            }
+            let bytes = self.st.bytes(b);
+            let idx = self.nat_lit_ext_value(a2);
+            let byte = idx
+                .to_usize()
+                .and_then(|i| bytes.get(i).copied())
+                .unwrap_or(0);
+            return Ok(Some(self.st.mk_nat_small(u64::from(byte))));
         }
         let Some(which) = crate::builtins::nat_ops(&self.names)
             .iter()
@@ -2443,6 +2491,55 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
+    /// Lean v4.38 `eta_expand_iota_reduce_recursor`.
+    fn eta_expand_iota_reduce_recursor(&mut self, s: ExprId) -> R<Option<ExprId>> {
+        if !C::KERNEL_RECURSORS {
+            return Ok(None);
+        }
+        let (s_fn, s_args) = self.spine(s);
+        let ExprView::Const(s_fn_name, _) = self.view(s_fn) else {
+            return Ok(None);
+        };
+        self.ensure(s_fn_name)?;
+        let Some(info) = self.find_const(s_fn_name) else {
+            return Ok(None);
+        };
+        let ConstantInfo::Rec(rec_val) = &*info else {
+            return Ok(None);
+        };
+        let major_idx =
+            (rec_val.num_params + rec_val.num_motives + rec_val.num_minors + rec_val.num_indices)
+                as usize;
+        if s_args.len() > major_idx {
+            return Ok(None);
+        }
+        let Some(induct) = self.major_induct(rec_val) else {
+            return Ok(None);
+        };
+        self.ensure(induct)?;
+        if !rec_val.k && !self.has_eta(induct) {
+            return Ok(None);
+        }
+        let n_exps = major_idx + 1 - s_args.len();
+        let st = self.infer(s)?;
+        let mut s_type = self.whnf(st)?;
+        let mut fvars = Vec::with_capacity(n_exps);
+        for _ in 0..n_exps {
+            let ExprView::Pi(n, d, b, bi) = self.view(s_type) else {
+                return Ok(None);
+            };
+            let fv = self.mk_local_decl(n, d, bi);
+            fvars.push(fv);
+            let next = instantiate1(&mut self.st, b, fv);
+            s_type = self.whnf(next)?;
+        }
+        let applied = self.st.mk_apps(s, &fvars);
+        if let Some(r) = self.inductive_reduce_rec(applied, false, false)? {
+            return Ok(Some(self.mk_lambda(&fvars, r)));
+        }
+        Ok(None)
+    }
+
     fn try_eta_expansion_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
         if self.kind(t) == ExprKind::Lam && self.kind(s) != ExprKind::Lam {
             let st = self.infer(s)?;
@@ -2453,6 +2550,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let v0 = self.st.mk_bvar(0);
             let app = self.st.mk_app(s, v0);
             let new_s = self.st.mk_lam(n, d, app, bi);
+            return self.is_def_eq(t, new_s);
+        } else if let Some(new_s) = self.eta_expand_iota_reduce_recursor(s)? {
             return self.is_def_eq(t, new_s);
         }
         Ok(false)
@@ -2478,7 +2577,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if s_args.len() != num_ctor_args && !partial {
             return Ok(false);
         }
-        if !self.is_non_rec_structure(fv.induct) {
+        if !self.has_eta(fv.induct) {
             return Ok(false);
         }
         let tt = self.infer(t)?;
@@ -2709,39 +2808,53 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    fn try_string_lit_expansion_core(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
-        if self.kind(t) == ExprKind::StrLit
-            && let ExprView::App(f, _) = self.view(s)
-            && self.is_const0(f, self.names.string_of_list)
-            && self.builtins().string_expand
-        {
-            let c = self.string_lit_to_constructor(t);
-            let w = self.whnf(c)?;
-            return Ok(Some(self.is_def_eq_core(w, s)?));
+    /// Lean v4.38 `is_unit_like_core`.
+    fn is_unit_like(&mut self, t: ExprId) -> R<bool> {
+        let mut cur = self.whnf(t)?;
+        while let ExprView::Pi(n, d, b, bi) = self.view(cur) {
+            let x = self.mk_local_decl(n, d, bi);
+            let next = instantiate1(&mut self.st, b, x);
+            cur = self.whnf(next)?;
         }
-        Ok(None)
+        let (i, args) = self.spine(cur);
+        let ExprView::Const(i_name, i_levels) = self.view(i) else {
+            return Ok(false);
+        };
+        self.ensure(i_name)?;
+        if !self.has_eta(i_name) {
+            return Ok(false);
+        }
+        let ctor = match self.find_const(i_name).as_deref() {
+            Some(ConstantInfo::Induct(v)) if !v.ctors.is_empty() => v.ctors[0],
+            _ => return Ok(false),
+        };
+        let c_info = self.get_const(ctor)?;
+        let ls: Vec<LevelId> = self.st.levels(i_levels).to_vec();
+        let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
+        let mut ctor_ty = instantiate_lparams(&mut self.st, cty, &cps, &ls);
+        for _ in 0..args.len() {
+            let ExprView::Pi(_, _, b, _) = self.view(ctor_ty) else {
+                return Ok(false);
+            };
+            ctor_ty = b;
+        }
+        ctor_ty = instantiate_rev(&mut self.st, ctor_ty, &args);
+        ctor_ty = self.whnf(ctor_ty)?;
+        while let ExprView::Pi(n, hd, b, bi) = self.view(ctor_ty) {
+            if !self.is_prop(hd)? && !self.is_unit_like(hd)? {
+                return Ok(false);
+            }
+            let x = self.mk_local_decl(n, hd, bi);
+            let next = instantiate1(&mut self.st, b, x);
+            ctor_ty = self.whnf(next)?;
+        }
+        Ok(true)
     }
 
     fn is_def_eq_unit_like(&mut self, t: ExprId, s: ExprId) -> R<bool> {
         let tt = self.infer(t)?;
         let t_type = self.whnf(tt)?;
-        let i = self.st.app_head(t_type);
-        let ExprView::Const(i_name, _) = self.view(i) else {
-            return Ok(false);
-        };
-        self.ensure(i_name)?;
-        if !self.is_non_rec_structure(i_name) {
-            return Ok(false);
-        }
-        let ctor = match self.find_const(i_name).as_deref() {
-            Some(ConstantInfo::Induct(v)) => v.ctors[0],
-            _ => return Ok(false),
-        };
-        let nfields = match self.get_const(ctor)?.deref() {
-            ConstantInfo::Ctor(c) => c.num_fields,
-            _ => return reject("constructor expected"),
-        };
-        if nfields != 0 {
+        if !self.is_unit_like(t_type)? {
             return Ok(false);
         }
         let ts = self.infer(s)?;
@@ -2841,12 +2954,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         if self.try_eta_struct_core(t_n, s_n)? || self.try_eta_struct_core(s_n, t_n)? {
             return Ok(true);
-        }
-        if let Some(r) = self.try_string_lit_expansion_core(t_n, s_n)? {
-            return Ok(r);
-        }
-        if let Some(r) = self.try_string_lit_expansion_core(s_n, t_n)? {
-            return Ok(r);
         }
         if self.is_def_eq_unit_like(t_n, s_n)? {
             return Ok(true);

@@ -127,7 +127,11 @@ fn built_in_operations_may_carry_annotations() {
             num_nested: 0,
             is_rec: true,
             is_unsafe: false,
-            is_reflexive: false,
+            is_impredicative: false,
+            is_k: false,
+            has_projections: false,
+            has_eta: false,
+            has_large_elim: true,
         }),
     );
     for (c, cidx, t, fields) in [(n.nat_zero, 0, nat, 0), (n.nat_succ, 1, nat_to_nat, 1)] {

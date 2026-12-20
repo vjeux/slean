@@ -282,3 +282,19 @@ pub unsafe extern "C-unwind" fn lean_uv_event_loop_alive() -> u8 {
         alive as u8
     }
 }
+
+#[abi]
+pub extern "C-unwind" fn lean_uv_stop() -> bool {
+    true
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_uv_stop_for_exit(_grace_period_ms: u32) -> bool {
+    true
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_uv_free_closed() {}
+
+#[abi]
+pub extern "C-unwind" fn lean_uv_restart() {}

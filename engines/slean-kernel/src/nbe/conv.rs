@@ -194,7 +194,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // to `def_eq_binding`.
         let (nt, ns) = (self.node(t), self.node(s));
         let binder = |g: Tag| matches!(g, Tag::Pi | Tag::PiTyped);
-        let lit = |g: Tag| matches!(g, Tag::Nat | Tag::NatBig | Tag::Str);
+        let lit = |g: Tag| matches!(g, Tag::Nat | Tag::NatBig | Tag::Str | Tag::ByteArray);
         Ok(match (nt.tag, ns.tag) {
             (Tag::Lam, Tag::Lam) => Some(self.def_eq_binding(t, s)?),
             (a, b) if binder(a) && binder(b) => Some(self.def_eq_binding(t, s)?),
@@ -406,12 +406,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if self.eta_struct(t_n, s_n)? || self.eta_struct(s_n, t_n)? {
             return Ok(true);
         }
-        if let Some(r) = self.string_lit_expansion(t_n, s_n)? {
-            return Ok(r);
-        }
-        if let Some(r) = self.string_lit_expansion(s_n, t_n)? {
-            return Ok(r);
-        }
         self.unit_like(t_n, s_n)
     }
 
@@ -422,7 +416,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// such a type.
     fn statically_not_proof(&self, v: V) -> bool {
         match self.tag(v) {
-            Tag::Sort | Tag::Pi | Tag::PiTyped | Tag::Nat | Tag::NatBig | Tag::Str => true,
+            Tag::Sort
+            | Tag::Pi
+            | Tag::PiTyped
+            | Tag::Nat
+            | Tag::NatBig
+            | Tag::Str
+            | Tag::ByteArray => true,
             Tag::Const | Tag::App => {
                 let Some((c, _, k)) = self.const_head(v) else {
                     return false;
@@ -1046,7 +1046,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             ConstantInfo::Defn(x) if x.value != ExprId::NONE && self.nat_op(c).is_none() => {
                 Some(x.value)
             }
-            ConstantInfo::Thm(x) if x.value != ExprId::NONE => Some(x.value),
             _ => None,
         };
         if let Some(mut body) = value {
@@ -1195,29 +1194,90 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(true)
     }
 
-    /// Lambda eta: `t` a lambda, `s` not.
+    /// Lambda eta (`t` a lambda, `s` not), plus Lean v4.38 `eta_expand_iota_reduce_recursor`
+    /// (issue #12520: partial recursor application on a K-like or `has_eta` inductive).
     fn eta(&mut self, t: V, s: V) -> R<bool> {
-        if self.tag(t) != Tag::Lam || self.tag(s) == Tag::Lam {
+        if self.tag(t) == Tag::Lam && self.tag(s) != Tag::Lam {
+            let st = self.type_of(s)?;
+            let s_type = self.whnf(st)?;
+            if !matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
+                return Ok(false);
+            }
+            let d = V(self.node(s_type).d);
+            let dt = self.dom(t)?;
+            if dt != d && !self.def_eq(dt, d)? {
+                return Ok(false);
+            }
+            let x = self.open_local(d, V::NONE);
+            let r = (|| {
+                let a = self.inst(t, x)?;
+                let b = self.apply(s, &[x])?;
+                self.def_eq(a, b)
+            })();
+            self.close(x);
+            return r;
+        }
+        self.eta_expand_iota_reduce_recursor(t, s)
+    }
+
+    /// Lean v4.38 `eta_expand_iota_reduce_recursor`: if `s` is a partial application of a recursor
+    /// whose major type is K-like or has `has_eta`, eta-expand `s` up to the major premise,
+    /// iota-reduce it, and compare against `t`.
+    fn eta_expand_iota_reduce_recursor(&mut self, t: V, s: V) -> R<bool> {
+        let Some((c, ls, k)) = self.const_head(s) else {
+            return Ok(false);
+        };
+        let Some(ConstantInfo::Rec(rv)) = self.decl(c) else {
+            return Ok(false);
+        };
+        let major_idx = rv.num_params + rv.num_motives + rv.num_minors + rv.num_indices;
+        if k > major_idx {
             return Ok(false);
         }
-        let st = self.type_of(s)?;
-        let s_type = self.whnf(st)?;
-        if !matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
+        let Some(induct) = self.major_induct(rv) else {
+            return Ok(false);
+        };
+        self.ensure_const(induct)?;
+        let eligible = rv.k || self.structure_ctor(induct).is_some();
+        if !eligible {
             return Ok(false);
         }
-        let d = V(self.node(s_type).d);
-        let dt = self.dom(t)?;
-        if dt != d && !self.def_eq(dt, d)? {
-            return Ok(false);
-        }
-        let x = self.open_local(d, V::NONE);
-        let r = (|| {
-            let a = self.inst(t, x)?;
-            let b = self.apply(s, &[x])?;
-            self.def_eq(a, b)
+        let rv_clone = rv.clone();
+        let n_exps = (major_idx + 1 - k) as usize;
+        let mut s_type = self.type_of(s)?;
+        let mut t_type = self.type_of(t)?;
+        let mut fvars: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let res = (|| -> R<bool> {
+            for _ in 0..n_exps {
+                s_type = self.whnf(s_type)?;
+                if !matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
+                    return Ok(false);
+                }
+                t_type = self.whnf(t_type)?;
+                if !matches!(self.tag(t_type), Tag::Pi | Tag::PiTyped) {
+                    return Ok(false);
+                }
+                let ds = self.dom(s_type)?;
+                let dt = self.dom(t_type)?;
+                if dt != ds && !self.def_eq(dt, ds)? {
+                    return Ok(false);
+                }
+                let x = self.open_local(ds, V::NONE);
+                fvars.push(x);
+                s_type = self.inst(s_type, x)?;
+                t_type = self.inst(t_type, x)?;
+            }
+            let s_app = self.apply(s, &fvars)?;
+            let Some(reduct) = self.reduce_ind_rec(&rv_clone, ls, k + n_exps as u32, s_app)? else {
+                return Ok(false);
+            };
+            let t_app = self.apply(t, &fvars)?;
+            self.def_eq(t_app, reduct)
         })();
-        self.close(x);
-        r
+        for &x in fvars.iter().rev() {
+            self.close(x);
+        }
+        res
     }
 
     /// Structure eta: `s` an application of a non-recursive structure's constructor, to all its
@@ -1293,29 +1353,66 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(true)
     }
 
-    fn string_lit_expansion(&mut self, t: V, s: V) -> R<Option<bool>> {
-        if self.tag(t) == Tag::Str
-            && let Some((c, ls, 1)) = self.const_head(s)
-            && c == self.names.string_of_list
-            && self.st.levels(ls).is_empty()
-        {
-            let e = self.str_to_ctor(t)?;
-            let w = self.whnf(e)?;
-            return Ok(Some(self.def_eq_core(w, s)?));
+    /// Lean v4.38 `is_unit_like_core`: `A₁ → ... → Aₙ → I As` where `has_eta(I)` and every
+    /// instantiated constructor field is a proposition or itself unit-like.
+    fn is_unit_like_type(&mut self, ty: V) -> R<bool> {
+        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let res = (|| -> R<bool> {
+            let mut cur = self.whnf(ty)?;
+            while matches!(self.tag(cur), Tag::Pi | Tag::PiTyped) {
+                let d = self.dom(cur)?;
+                let x = self.open_local(d, V::NONE);
+                opened.push(x);
+                cur = self.inst(cur, x)?;
+                cur = self.whnf(cur)?;
+            }
+            let Some((i_name, i_levels, _)) = self.const_head(cur) else {
+                return Ok(false);
+            };
+            let Some(cv) = self.structure_ctor(i_name) else {
+                return Ok(false);
+            };
+            let ctor_name = cv.cval.name;
+            let nparams = cv.num_params as usize;
+            let args = self.args(cur);
+            if args.len() != nparams {
+                return Ok(false);
+            }
+            let mut ctor_ty = self.const_type(ctor_name, i_levels)?;
+            for &a in &args {
+                ctor_ty = self.whnf(ctor_ty)?;
+                if !matches!(self.tag(ctor_ty), Tag::Pi | Tag::PiTyped) {
+                    return Ok(false);
+                }
+                ctor_ty = self.inst(ctor_ty, a)?;
+            }
+            loop {
+                ctor_ty = self.whnf(ctor_ty)?;
+                if !matches!(self.tag(ctor_ty), Tag::Pi | Tag::PiTyped) {
+                    break;
+                }
+                let hd = self.dom(ctor_ty)?;
+                if !self.is_prop(hd)? && !self.is_unit_like_type(hd)? {
+                    return Ok(false);
+                }
+                let x = self.open_local(hd, V::NONE);
+                opened.push(x);
+                ctor_ty = self.inst(ctor_ty, x)?;
+            }
+            Ok(true)
+        })();
+        for &x in opened.iter().rev() {
+            self.close(x);
         }
-        Ok(None)
+        res
     }
 
-    /// `is_def_eq_unit_like`: values of a structure without fields are equal.
+    /// `is_def_eq_unit_like`: values of a unit-like type (Lean v4.38) are equal.
     fn unit_like(&mut self, t: V, s: V) -> R<bool> {
         let tt = self.type_of(t)?;
         let t_type = self.whnf(tt)?;
-        let Some((i, _, _)) = self.const_head(t_type) else {
+        if !self.is_unit_like_type(t_type)? {
             return Ok(false);
-        };
-        match self.structure_ctor(i) {
-            Some(cv) if cv.num_fields == 0 => {}
-            _ => return Ok(false),
         }
         let ts = self.type_of(s)?;
         self.def_eq_core(t_type, ts)
@@ -1604,7 +1701,11 @@ mod tests {
                         num_nested: 0,
                         is_rec: true,
                         is_unsafe: false,
-                        is_reflexive: false,
+                        is_impredicative: false,
+                        is_k: false,
+                        has_projections: false,
+                        has_eta: false,
+                        has_large_elim: true,
                     }],
                     ctors: vec![ctor(zero, e_nat, 0, 0), ctor(succ, nat_nat, 1, 1)],
                     recs: vec![],

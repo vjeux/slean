@@ -659,6 +659,11 @@ fn and_block(
         .map(|t| IndType {
             name: t.cval.name,
             ty: copy(l, t.cval.ty, &mut memo),
+            is_impredicative: t.is_impredicative,
+            is_k: t.is_k,
+            has_projections: t.has_projections,
+            has_eta: t.has_eta,
+            has_large_elim: t.has_large_elim,
             ctors: t
                 .ctors
                 .iter()

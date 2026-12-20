@@ -262,23 +262,31 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(())
     }
 
-    /// A literal's type, `Nat` or `String` (spec 014 FR20): a use of that constant as one
-    /// written ([`Vk::const_use`]), which must be the built-in.
-    fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<V> {
-        let c = if nat {
-            self.names.nat
-        } else {
-            self.names.string
+    /// A literal's type: `Nat`, `String`, or `ByteArray` (spec 014 FR20): a use of that constant
+    /// as one written ([`Vk::const_use`]), which must be the built-in.
+    fn lit_type(&mut self, kind: u8, infer_only: bool) -> R<V> {
+        let (c, label) = match kind {
+            0 => (self.names.nat, "Nat"),
+            1 => (self.names.string, "String"),
+            _ => (self.names.byte_array, "ByteArray"),
         };
         self.const_use(c, LevelsId::EMPTY, infer_only)?;
         let b = self.builtins();
-        if !(if nat { b.nat } else { b.string }) {
+        let ok = match kind {
+            0 => b.nat,
+            1 => b.string,
+            _ => b.byte_array,
+        };
+        if !ok {
             return reject(format!(
-                "'{}' is not the built-in type a literal needs",
-                if nat { "Nat" } else { "String" }
+                "'{label}' is not the built-in type a literal needs"
             ));
         }
-        Ok(if nat { self.w.nat } else { self.w.string })
+        Ok(match kind {
+            0 => self.w.nat,
+            1 => self.w.string,
+            _ => self.w.byte_array,
+        })
     }
 
     fn infer_miss(
@@ -397,13 +405,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // `infer_lit`: a numeral's size is checked as it enters the kernel, a small one's too.
             ExprView::NatSmall(_) => {
                 self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
-                self.lit_type(true, infer_only)
+                self.lit_type(0, infer_only)
             }
             ExprView::NatBig(id) => {
                 self.check_nat_size(crate::limits::nat_bytes(self.st.nat(id)))?;
-                self.lit_type(true, infer_only)
+                self.lit_type(0, infer_only)
             }
-            ExprView::Str(_) => self.lit_type(false, infer_only),
+            ExprView::Str(_) => self.lit_type(1, infer_only),
+            ExprView::ByteArray(_) => self.lit_type(2, infer_only),
             ExprView::MData(_, x) => self.infer(x, env, sub, infer_only),
             ExprView::Proj(s, i, x) => {
                 self.ensure_const(s)?;
@@ -708,6 +717,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::Nat | Tag::NatBig => self.w.nat,
             Tag::Str => self.w.string,
+            Tag::ByteArray => self.w.byte_array,
             Tag::Pi | Tag::PiTyped => {
                 let d = V(n.d);
                 let s1 = self.type_of(d)?;
@@ -816,7 +826,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let Some(ConstantInfo::Induct(i_val)) = self.decl(i_name) else {
             return reject("invalid projection");
         };
-        if i_val.ctors.len() != 1 || nargs != i_val.num_params + i_val.num_indices {
+        if !i_val.has_projections || nargs != i_val.num_params {
             return reject("invalid projection");
         }
         let nparams = i_val.num_params as usize;
@@ -830,17 +840,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             r = self.inst(r, a)?;
         }
-        let is_prop_type = self.is_prop(ty)?;
         for k in 0..idx {
             r = self.whnf(r)?;
             if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
                 return reject("invalid projection");
             }
             if self.uses_arg(r) {
-                let d = V(self.node(r).d);
-                if is_prop_type && !self.is_prop(d)? {
-                    return reject("invalid projection");
-                }
                 let p = self.proj(i_name, k, x);
                 r = self.inst(r, p)?;
             } else {
@@ -851,10 +856,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
             return reject("invalid projection");
         }
-        let d = V(self.node(r).d);
-        if is_prop_type && !self.is_prop(d)? {
-            return reject("invalid projection");
-        }
-        Ok(d)
+        Ok(V(self.node(r).d))
     }
 }

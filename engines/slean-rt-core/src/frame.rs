@@ -246,14 +246,13 @@ impl<'a> Borrowed<'a> {
         if lean_is_scalar(self.0) {
             return Some(lean_unbox(self.0).to_string());
         }
-        // SAFETY: a live heap object's header; a big `Nat` (an mpz object) holds `|m_size|` limbs,
-        // alive as long as it.
+        // SAFETY: a live heap object's header; a big `Nat` (Lean v4.38 `LeanScalarArray`, elem 1)
+        // holds little-endian 64-bit limbs, alive as long as it.
         unsafe {
-            if lean_ptr_tag(self.0) != LeanMPZ {
+            if lean_ptr_tag(self.0) != LeanScalarArray || lean_sarray_elem_size(self.0) != 1 {
                 return None;
             }
-            let m = &*(self.0 as *const crate::nat::mpz_object);
-            let limbs = core::slice::from_raw_parts(m.m_digits, m.m_size.unsigned_abs() as usize);
+            let limbs = crate::nat::mpz_limbs(self.0);
             Some(crate::nat::mag_to_decimal(limbs))
         }
     }

@@ -407,7 +407,6 @@ fn shape_name(tag: u8, other: u8, cs_sz: u16) -> String {
         LeanStructArray => "struct array".into(),
         LeanScalarArray => "scalar array".into(),
         LeanString => "string".into(),
-        LeanMPZ => "big number".into(),
         LeanThunk => "thunk".into(),
         LeanTask => "task".into(),
         LeanPromise => "promise".into(),

@@ -363,7 +363,6 @@ pub unsafe extern "C-unwind" fn lean_free_object(o: *mut lean_object) {
             LeanScalarArray => crate::alloc::dealloc(o, lean_sarray_byte_size(o)),
             LeanString => crate::alloc::dealloc(o, lean_string_byte_size(o)),
             LeanClosure => crate::alloc::dealloc(o, lean_closure_byte_size(o)),
-            LeanMPZ => crate::nat::free_mpz(o),
             _ => lean_free_small_object(o),
         }
     }
@@ -442,7 +441,6 @@ unsafe fn lean_del_core_other(
             }
             LeanScalarArray => crate::alloc::dealloc(o, lean_sarray_byte_size(o)),
             LeanString => crate::alloc::dealloc(o, lean_string_byte_size(o)),
-            LeanMPZ => crate::nat::free_mpz(o),
             LeanThunk => {
                 let t = lean_to_thunk(o);
                 let c = (*t).m_closure.load(Ordering::Relaxed);
@@ -621,7 +619,7 @@ unsafe fn push_children(
             return;
         }
         match tag {
-            LeanScalarArray | LeanString | LeanMPZ => {}
+            LeanScalarArray | LeanString => {}
             LeanExternal => {
                 let f = lean_alloc_closure(on_external as *mut c_void, 1, 0);
                 let e = lean_to_external(o);
@@ -839,7 +837,7 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
                 if tag <= LeanMaxCtorTag {
                     lean_ctor_num_objs(c) != 0
                 } else {
-                    !matches!(tag, LeanScalarArray | LeanString | LeanMPZ)
+                    !matches!(tag, LeanScalarArray | LeanString)
                 }
             };
             push_children(o, &mut todo, visit, mark_mt_fn);
@@ -916,6 +914,17 @@ pub unsafe extern "C-unwind" fn lean_array_get_panic(def_val: lean_obj_arg) -> l
             crate::string::mk_string("Error: index out of bounds"),
         )
     }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_array_get_borrowed_panic(
+    def_val: b_lean_obj_arg,
+) -> b_lean_obj_res {
+    // SAFETY: logs the panic message and returns `def_val` borrowed without taking ownership.
+    unsafe {
+        lean_panic(c"Error: index out of bounds".as_ptr(), false);
+    }
+    def_val
 }
 
 #[abi]
@@ -1078,6 +1087,68 @@ pub unsafe extern "C-unwind" fn lean_sarray_eq_cold(
 }
 
 #[abi]
+pub unsafe extern "C-unwind" fn lean_byte_array_get_panic() -> u8 {
+    // SAFETY: logs the static C string message.
+    unsafe {
+        lean_panic(c"Error: index out of bounds".as_ptr(), false);
+    }
+    0
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_byte_array_set_panic(a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O2: `a` and a fresh message pass on owned.
+    unsafe { lean_panic_fn(a, crate::string::mk_string("Error: index out of bounds")) }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_float_array_get_panic() -> f64 {
+    // SAFETY: logs the static C string message.
+    unsafe {
+        lean_panic(c"Error: index out of bounds".as_ptr(), false);
+    }
+    0.0
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_float_array_set_panic(a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O2: `a` and a fresh message pass on owned.
+    unsafe { lean_panic_fn(a, crate::string::mk_string("Error: index out of bounds")) }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_byte_array_replicate(
+    n: b_lean_obj_arg,
+    v: u8,
+) -> lean_obj_res {
+    // SAFETY: O1: allocates a fresh `ByteArray` of `sz` bytes and fills every byte with `v`.
+    unsafe {
+        if !lean_is_scalar(n) {
+            lean_internal_panic_out_of_memory();
+        }
+        let sz = lean_unbox(n);
+        let r = lean_alloc_sarray(1, sz, sz);
+        core::ptr::write_bytes(lean_sarray_cptr(r), v, sz);
+        r
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_mk_byte_array_unchecked(
+    s: *const c_char,
+    sz: usize,
+) -> lean_obj_res {
+    // SAFETY: O1: `s` points to `sz` readable bytes (caller contract); copies into fresh `ByteArray`.
+    unsafe {
+        let r = lean_alloc_sarray(1, sz, sz);
+        if sz > 0 {
+            core::ptr::copy_nonoverlapping(s as *const u8, lean_sarray_cptr(r), sz);
+        }
+        r
+    }
+}
+
+#[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_push(a: lean_obj_arg, b: u8) -> lean_obj_res {
     // SAFETY: O1, O2: the owned array comes back exclusive with room for one more byte.
     unsafe {
@@ -1096,27 +1167,27 @@ pub unsafe extern "C-unwind" fn lean_byte_array_push(a: lean_obj_arg, b: u8) -> 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_copy_slice(
     src: b_lean_obj_arg,
-    o_src_off: lean_obj_arg,
+    o_src_off: b_lean_obj_arg,
     dest: lean_obj_arg,
-    o_dest_off: lean_obj_arg,
-    o_len: lean_obj_arg,
-    exact: bool,
+    o_dest_off: b_lean_obj_arg,
+    o_len: b_lean_obj_arg,
+    exact: u8,
 ) -> lean_obj_res {
-    // SAFETY: O1, O2: the `Nat` offsets and length are read (small or big, `lean_nat_to_size_t`)
-    // and clamped to the arrays' sizes; `dest` comes back exclusive with room for `new_dsz`
-    // bytes, so the copy stays inside both arrays (a distinct `src`, or the same bytes when
-    // `dest` was `src` and got copied).
+    // SAFETY: O1, O2: the borrowed `Nat` offsets and length are clamped to the arrays' sizes;
+    // `dest` comes back exclusive with room for `new_dsz` bytes, so the copy stays inside both
+    // arrays (a distinct `src`, or the same bytes when `dest` was `src` and got copied).
     unsafe {
         let ssz = lean_sarray_size(src);
         let dsz = lean_sarray_size(dest);
-        let src_off = crate::nat::lean_nat_to_size_t(o_src_off);
+        let src_off = crate::nat::lean_nat_to_size_t_clamp(o_src_off);
         if src_off > ssz {
             return dest;
         }
-        let len = crate::nat::lean_nat_to_size_t(o_len).min(ssz - src_off);
-        let dest_off = crate::nat::lean_nat_to_size_t(o_dest_off).min(dsz);
+        let len = crate::nat::lean_nat_to_size_t_clamp(o_len).min(ssz - src_off);
+        let dest_off = crate::nat::lean_nat_to_size_t_clamp(o_dest_off).min(dsz);
         let new_dsz = dsz.max(dest_off + len);
-        let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(dest, new_dsz, exact));
+        let r =
+            lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(dest, new_dsz, exact != 0));
         (*lean_to_sarray(r)).m_size = new_dsz;
         core::ptr::copy_nonoverlapping(
             lean_sarray_cptr(src).add(src_off),
@@ -1413,6 +1484,9 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
             v
         } else {
             let v = (*lean_to_ref(r)).m_value;
+            if v.is_null() {
+                internal_panic(b"null reference read");
+            }
             lean_inc(v);
             v
         }
@@ -1430,6 +1504,9 @@ pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_
             v
         } else {
             let v = (*lean_to_ref(r)).m_value;
+            if v.is_null() {
+                internal_panic(b"null reference read");
+            }
             crate::init_snapshot::note_write(r, v);
             (*lean_to_ref(r)).m_value = core::ptr::null_mut();
             v

@@ -16,6 +16,23 @@ use crate::nat::{
     lean_isize_of_big_int, lean_nat_big_div_exact,
 };
 
+/// `lean_uint64_mul_hi`: high 64 bits of `a * b` (Lean v4.38 `lean.h`).
+#[unsafe(no_mangle)]
+pub extern "C" fn lean_uint64_mul_hi(a: u64, b: u64) -> u64 {
+    (((a as u128) * (b as u128)) >> 64) as u64
+}
+
+/// `lean_uint64_div_wide`: `(hi * 2^64 + lo) / d` wrapped to 64 bits, or 0 if `d == 0`
+/// (Lean v4.38 `lean.h`).
+#[unsafe(no_mangle)]
+pub extern "C" fn lean_uint64_div_wide(hi: u64, lo: u64, d: u64) -> u64 {
+    if d == 0 {
+        0
+    } else {
+        ((((hi as u128) << 64) | (lo as u128)) / (d as u128)) as u64
+    }
+}
+
 /// The signed fixed-width integer operations of `lean.h` over the unsigned type that carries them
 /// (`uint8_t` for `Int8`, ...): two's complement, wrapping; division by zero gives 0 and modulo by
 /// zero the dividend, `MIN / -1` gives `MIN` and `MIN % -1` gives 0; shifts take their amount
@@ -703,27 +720,81 @@ obj_exports! {
     fn lean_byte_array_get(a: b_lean_obj_arg, i: b_lean_obj_arg) -> u8 {
         if lean_is_scalar(i) {
             let idx = lean_unbox(i);
-            if idx < lean_sarray_size(a) { lean_byte_array_uget(a, idx) } else { 0 }
-        } else {
-            0
+            if idx < lean_sarray_size(a) { return lean_byte_array_uget(a, idx); }
         }
+        crate::object::lean_byte_array_get_panic()
+    }
+    fn lean_byte_array_get_as_nat(a: b_lean_obj_arg, i: b_lean_obj_arg) -> lean_obj_res {
+        if lean_is_scalar(i) {
+            let idx = lean_unbox(i);
+            if idx < lean_sarray_size(a) { return lean_box(lean_byte_array_uget(a, idx) as usize); }
+        }
+        lean_box(crate::object::lean_byte_array_get_panic() as usize)
+    }
+    fn lean_byte_array_shrink(a: lean_obj_arg, n: b_lean_obj_arg) -> lean_obj_res {
+        if !lean_is_scalar(n) || lean_unbox(n) >= lean_sarray_size(a) {
+            return a;
+        }
+        let r = lean_sarray_ensure_exclusive(a);
+        (*lean_to_sarray(r)).m_size = lean_unbox(n);
+        r
     }
     fn lean_byte_array_set(a: lean_obj_arg, i: b_lean_obj_arg, b: u8) -> lean_obj_res {
-        if !lean_is_scalar(i) || lean_unbox(i) >= lean_sarray_size(a) { a } else { lean_byte_array_uset(a, lean_unbox(i), b) }
+        if lean_is_scalar(i) {
+            let idx = lean_unbox(i);
+            if idx < lean_sarray_size(a) { return lean_byte_array_uset(a, idx, b); }
+        }
+        crate::object::lean_byte_array_set_panic(a)
     }
     fn lean_byte_array_fget(a: b_lean_obj_arg, i: b_lean_obj_arg) -> u8 { lean_byte_array_uget(a, lean_unbox(i)) }
     fn lean_byte_array_fset(a: lean_obj_arg, i: b_lean_obj_arg, b: u8) -> lean_obj_res { lean_byte_array_uset(a, lean_unbox(i), b) }
+    fn lean_byte_array_uget_uint16_le(a: b_lean_obj_arg, i: usize) -> u16 {
+        let mut buf = [0u8; 2];
+        core::ptr::copy_nonoverlapping(lean_sarray_cptr(a).add(i), buf.as_mut_ptr(), 2);
+        u16::from_le_bytes(buf)
+    }
+    fn lean_byte_array_uset_uint16_le(a: lean_obj_arg, i: usize, v: u16) -> lean_obj_res {
+        let r = lean_sarray_ensure_exclusive(a);
+        let buf = v.to_le_bytes();
+        core::ptr::copy_nonoverlapping(buf.as_ptr(), lean_sarray_cptr(r).add(i), 2);
+        r
+    }
+    fn lean_byte_array_uget_uint32_le(a: b_lean_obj_arg, i: usize) -> u32 {
+        let mut buf = [0u8; 4];
+        core::ptr::copy_nonoverlapping(lean_sarray_cptr(a).add(i), buf.as_mut_ptr(), 4);
+        u32::from_le_bytes(buf)
+    }
+    fn lean_byte_array_uset_uint32_le(a: lean_obj_arg, i: usize, v: u32) -> lean_obj_res {
+        let r = lean_sarray_ensure_exclusive(a);
+        let buf = v.to_le_bytes();
+        core::ptr::copy_nonoverlapping(buf.as_ptr(), lean_sarray_cptr(r).add(i), 4);
+        r
+    }
+    fn lean_byte_array_uget_uint64_le(a: b_lean_obj_arg, i: usize) -> u64 {
+        let mut buf = [0u8; 8];
+        core::ptr::copy_nonoverlapping(lean_sarray_cptr(a).add(i), buf.as_mut_ptr(), 8);
+        u64::from_le_bytes(buf)
+    }
+    fn lean_byte_array_uset_uint64_le(a: lean_obj_arg, i: usize, v: u64) -> lean_obj_res {
+        let r = lean_sarray_ensure_exclusive(a);
+        let buf = v.to_le_bytes();
+        core::ptr::copy_nonoverlapping(buf.as_ptr(), lean_sarray_cptr(r).add(i), 8);
+        r
+    }
     fn lean_float_array_size(a: b_lean_obj_arg) -> lean_obj_res { lean_box(lean_sarray_size(a)) }
     fn lean_float_array_get(a: b_lean_obj_arg, i: b_lean_obj_arg) -> f64 {
         if lean_is_scalar(i) {
             let idx = lean_unbox(i);
-            if idx < lean_sarray_size(a) { lean_float_array_uget(a, idx) } else { 0.0 }
-        } else {
-            0.0
+            if idx < lean_sarray_size(a) { return lean_float_array_uget(a, idx); }
         }
+        crate::object::lean_float_array_get_panic()
     }
     fn lean_float_array_set(a: lean_obj_arg, i: b_lean_obj_arg, d: f64) -> lean_obj_res {
-        if !lean_is_scalar(i) || lean_unbox(i) >= lean_sarray_size(a) { a } else { lean_float_array_uset(a, lean_unbox(i), d) }
+        if lean_is_scalar(i) {
+            let idx = lean_unbox(i);
+            if idx < lean_sarray_size(a) { return lean_float_array_uset(a, idx, d); }
+        }
+        crate::object::lean_float_array_set_panic(a)
     }
     fn lean_float_array_fget(a: b_lean_obj_arg, i: b_lean_obj_arg) -> f64 { lean_float_array_uget(a, lean_unbox(i)) }
     fn lean_float_array_fset(a: lean_obj_arg, i: b_lean_obj_arg, d: f64) -> lean_obj_res { lean_float_array_uset(a, lean_unbox(i), d) }

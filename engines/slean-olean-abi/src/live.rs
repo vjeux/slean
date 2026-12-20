@@ -141,12 +141,6 @@ impl ObjGraph for LiveGraph<'_> {
                     let bytes = std::slice::from_raw_parts(lean_string_cstr(o), sz - 1);
                     Node::String(bytes, lean_string_len(o) as u64)
                 }
-                LeanMPZ => {
-                    let m = &*(o as *const mpz_object);
-                    let n = m.m_size.unsigned_abs() as usize;
-                    let limbs = std::slice::from_raw_parts(m.m_digits, n).to_vec();
-                    Node::Mpz(m.m_size < 0, limbs)
-                }
                 // Compacting a thunk forces it, and a task waits for it, as in Lean.
                 LeanThunk => {
                     let t = &*lean_to_thunk(o);

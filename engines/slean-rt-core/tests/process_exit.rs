@@ -31,7 +31,7 @@ fn process_exit_flushes_and_returns_code_with_live_workers() {
                 }
                 slean_rt_core::io::at_exit(hook);
                 let _ = std::io::stdout().write_all(b"flushed-stdout\n");
-                let _ = slean_rt_core::io::lean_io_exit(42);
+                let _ = slean_rt_core::io::lean_io_exit(42, 0);
             }
             "force" => {
                 use std::io::Write as _;

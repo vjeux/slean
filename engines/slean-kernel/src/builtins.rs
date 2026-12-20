@@ -23,10 +23,16 @@ pub struct Builtins {
     /// `String : Type`, an inductive type without universe parameters, parameters or indices: a
     /// string literal's type.
     pub string: bool,
-    /// Besides `nat` and `string`: `Char : Type` likewise, `String.ofList : List.{0} Char →
-    /// String`, `Char.ofNat : Nat → Char`, and `List.nil` and `List.cons` constructors of `List`
-    /// (one universe parameter): what a string literal stands for.
-    pub string_expand: bool,
+    /// `ByteArray : Type`, an inductive type without universe parameters, parameters or indices:
+    /// a byte-array literal's type.
+    pub byte_array: bool,
+    /// Besides `nat` and `byte_array`: `UInt8 : Type`, `UInt8.ofNat : Nat → UInt8`, `Array.mk`,
+    /// `List.nil` and `List.cons`: what `ByteArray` literal `.1` reduces to.
+    pub byte_array_expand: bool,
+    /// `ByteArray.size : ByteArray → Nat` (native kernel reduction in v4.38).
+    pub byte_array_size: bool,
+    /// `ByteArray.getAsNat! : ByteArray → Nat → Nat` (native kernel reduction in v4.38).
+    pub byte_array_get_as_nat: bool,
     /// The `Nat` operations the kernel computes, by [`NAT_OPS`] position: with `nat`, the
     /// built-in's type (`Nat → Nat → Nat`; `Nat → Nat → Bool` for `beq` and `ble`, with `Bool`
     /// an inductive `Bool : Type` whose constructors are `Bool.false` and `Bool.true`) and no
@@ -110,30 +116,34 @@ impl Builtins {
             && ctor(n.nat_zero, nat, &is_nat)
             && ctor(n.nat_succ, nat, &|t| is_arrow(t, &is_nat, &is_nat));
         let string_ok = plain_type(n.string).is_some();
-        let (string, ch) = (n.string, n.char_);
-        let is_list_char = |t: ExprId| {
-            matches!(view(t), ExprView::App(f, a)
-                if is_const(a, ch) && matches!(view(f), ExprView::Const(l, ls)
-                    if l == n.list && st.levels(ls) == [LevelId::ZERO]))
-        };
+        let byte_array_ok = plain_type(n.byte_array).is_some();
+        let is_byte_array = |t: ExprId| is_const(t, n.byte_array);
         let list_ctor = |c: NameId| {
             matches!(get(c), Some(ConstantInfo::Ctor(v))
                 if v.induct == n.list && v.cval.level_params.len() == 1)
         };
+        let array_mk_ok = matches!(get(n.array_mk), Some(ConstantInfo::Ctor(v))
+            if v.induct == n.array && v.cval.level_params.len() == 1);
         let typed = |c: NameId, ty: &dyn Fn(ExprId) -> bool| {
             get(c).is_some_and(|x| x.cval().level_params.is_empty() && ty(x.cval().ty))
         };
-        let string_expand = string_ok
+        let byte_array_expand = byte_array_ok
             && nat_ok
-            && plain_type(ch).is_some()
-            && typed(n.string_of_list, &|t| {
-                is_arrow(t, &is_list_char, &|t| is_const(t, string))
+            && plain_type(n.uint8).is_some()
+            && typed(n.uint8_of_nat, &|t| {
+                is_arrow(t, &is_nat, &|t| is_const(t, n.uint8))
             })
-            && typed(n.char_of_nat, &|t| {
-                is_arrow(t, &is_nat, &|t| is_const(t, ch))
-            })
+            && array_mk_ok
             && list_ctor(n.list_nil)
             && list_ctor(n.list_cons);
+        let byte_array_size = byte_array_ok
+            && nat_ok
+            && typed(n.byte_array_size, &|t| is_arrow(t, &is_byte_array, &is_nat));
+        let byte_array_get_as_nat = byte_array_ok
+            && nat_ok
+            && typed(n.byte_array_get_as_nat, &|t| {
+                is_arrow(t, &is_byte_array, &|u| is_arrow(u, &is_nat, &is_nat))
+            });
         let bool_ok = plain_type(n.bool_).is_some_and(|cs| cs == [n.bool_false, n.bool_true]);
         let mut ops = 0u16;
         if nat_ok {
@@ -153,7 +163,10 @@ impl Builtins {
         Builtins {
             nat: nat_ok,
             string: string_ok,
-            string_expand,
+            byte_array: byte_array_ok,
+            byte_array_expand,
+            byte_array_size,
+            byte_array_get_as_nat,
             nat_ops: ops,
         }
     }
@@ -188,5 +201,5 @@ pub fn check_not_anonymous(name: NameId) -> crate::error::R<()> {
     Ok(())
 }
 
-/// Why a string literal was not expanded: its expansion's constants are not the built-ins.
-pub const STRING_EXPANSION: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]` only when `String`, `String.ofList`, `Char`, `Char.ofNat` and `List` are the built-ins";
+/// Why a byte-array literal was not expanded: its expansion's constants are not the built-ins.
+pub const BYTE_ARRAY_EXPANSION: &str = "a byte-array literal's `.1` projection reduces only when `ByteArray`, `Array.mk`, `UInt8`, `UInt8.ofNat` and `List` are the built-ins";

@@ -34,9 +34,8 @@ pub struct RegionView {
     pub base_addr: usize,
 }
 
-/// The `.olean` header flags of this build: persisted bignums use GMP's layout (as slean-rt and
-/// Lean's release runtime do).
-pub const FLAGS: u8 = slean_olean::header::FLAG_GMP;
+/// The `.olean` header flags of this build: Lean v4.38 has no GMP (`flags = 0`).
+pub const FLAGS: u8 = 0;
 
 /// Lean's short version string, written into headers (`get_short_version_string`).
-pub const LEAN_SHORT_VERSION: &str = "4.37.0";
+pub const LEAN_SHORT_VERSION: &str = slean_base::lean_release::VERSION;

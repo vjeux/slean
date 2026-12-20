@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
 Author: Leonardo de Moura
 */
-/* slean: the configuration of Lean v4.37.0's generated `config.h`, for slean-rt. */
+/* slean: the configuration of Lean v4.38.0-rc2's generated `config.h`, for slean-rt. */
 #pragma once
 #include <lean/version.h>
 

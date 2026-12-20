@@ -31,7 +31,7 @@ pub const LeanArray: u8 = 246;
 pub const LeanStructArray: u8 = 247;
 pub const LeanScalarArray: u8 = 248;
 pub const LeanString: u8 = 249;
-pub const LeanMPZ: u8 = 250;
+// 250 is unused, formerly `LeanMPZ` (removed in Lean v4.38; bignums are `LeanScalarArray`).
 pub const LeanThunk: u8 = 251;
 pub const LeanTask: u8 = 252;
 pub const LeanRef: u8 = 253;
@@ -439,7 +439,7 @@ macro_rules! tag_pred {
 }
 tag_pred! {
     lean_is_closure => LeanClosure, lean_is_array => LeanArray, lean_is_sarray => LeanScalarArray,
-    lean_is_string => LeanString, lean_is_mpz => LeanMPZ, lean_is_thunk => LeanThunk,
+    lean_is_string => LeanString, lean_is_thunk => LeanThunk,
     lean_is_task => LeanTask, lean_is_promise => LeanPromise, lean_is_external => LeanExternal,
     lean_is_ref => LeanRef,
 }

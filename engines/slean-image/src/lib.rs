@@ -177,13 +177,6 @@ impl Digest {
                         lean_string_size(o) - 1,
                     ));
                 }
-                LeanMPZ => {
-                    let m = &*(o as *const mpz_object);
-                    self.u64(m.m_size as i64 as u64);
-                    for i in 0..m.m_size.unsigned_abs() as usize {
-                        self.u64(*m.m_digits.add(i));
-                    }
-                }
                 t => return Err(format!("unexpected object (tag {t}) in an image key")),
             }
             Ok(())

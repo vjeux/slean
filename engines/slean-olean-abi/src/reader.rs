@@ -318,10 +318,10 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
     }
 }
 
-/// Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its `Expr`
-/// hashes). Region files and archived regions alike.
+/// Lean's `OLEAN_VERSION` check: v4.38 writes and reads only version 5 (scalar-array bignums,
+/// `flags = 0`, `ByteArray` literals). Region files and archived regions alike.
 fn known_version(version: u8) -> bool {
-    version == 4
+    version == 5
 }
 
 /// A region's header as `lean_compacted_region_read` checks it (lean4 `src/library/module.cpp`):
@@ -1365,13 +1365,6 @@ impl Reader {
                         24usize.saturating_add(cap.saturating_mul(lean_ptr_other(o) as usize))
                     }
                     LeanString => 32usize.saturating_add((*lean_to_string(o)).m_capacity),
-                    LeanMPZ => {
-                        let m = &mut *(o as *mut mpz_object);
-                        let n = m.m_size.unsigned_abs() as usize;
-                        let d = m.m_digits as usize;
-                        m.m_digits = self.begin.wrapping_add(d.wrapping_sub(self.base)) as *mut u64;
-                        24 + 8 * n
-                    }
                     LeanThunk => {
                         let t = &*lean_to_thunk(o);
                         let v = t.m_value.load(std::sync::atomic::Ordering::Relaxed);

@@ -155,11 +155,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The field of a structure value in weak head normal form (Lean's
-    /// `reduce_proj_core`).
-    pub(super) fn reduce_proj_core(&mut self, s: NameId, i: u32, mut x: V) -> R<Option<V>> {
-        if self.tag(x) == Tag::Str {
-            let c = self.str_to_ctor(x)?;
-            x = self.whnf(c)?;
+    /// `reduce_proj_core`, v4.38).
+    pub(super) fn reduce_proj_core(&mut self, s: NameId, i: u32, x: V) -> R<Option<V>> {
+        // Lean v4.38: `String` and `ByteArray` have eta, so recursors on their literals only need
+        // `.1` projection reduction; the second field of `String` (a proof) does not reduce.
+        match self.tag(x) {
+            Tag::Str => {
+                if s == self.names.string && i == 0 {
+                    return Ok(Some(self.str_lit_bytes(x)));
+                }
+                return Ok(None);
+            }
+            Tag::ByteArray => {
+                if s == self.names.byte_array && i == 0 {
+                    return Ok(Some(self.byte_array_lit_data(x)?));
+                }
+                return Ok(None);
+            }
+            _ => {}
         }
         Ok(self.proj_field(s, i, x))
     }
@@ -285,13 +298,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(r)
     }
 
-    /// The definition or theorem at the head of `v`, if it can be unfolded, with its hints.
+    /// The definition at the head of `v`, if it can be unfolded, with its hints.
+    /// Lean v4.38: theorems are opaque in kernel reduction (`declaration.h`: `has_value`).
     pub(super) fn delta_info(&self, v: V) -> Option<(&'a ConstantInfo, ReducibilityHints)> {
         let (c, ls, _) = self.const_head(v)?;
         let d = self.decl(c)?;
         let hints = match d {
             ConstantInfo::Defn(x) => x.hints,
-            ConstantInfo::Thm(_) => ReducibilityHints::Opaque,
             _ => return None,
         };
         (self.st.levels(ls).len() == d.cval().level_params.len()).then_some((d, hints))
@@ -459,7 +472,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    fn reduce_ind_rec(&mut self, r: &RecursorVal, ls: LevelsId, nargs: u32, v: V) -> R<Option<V>> {
+    pub(super) fn reduce_ind_rec(
+        &mut self,
+        r: &RecursorVal,
+        ls: LevelsId,
+        nargs: u32,
+        v: V,
+    ) -> R<Option<V>> {
+        if r.rules.is_empty() {
+            return Ok(None);
+        }
+        let Some(induct) = self.major_induct(r) else {
+            return Ok(None);
+        };
+        self.ensure_const(induct)?;
+        if !matches!(self.decl(induct), Some(ConstantInfo::Induct(iv)) if iv.has_large_elim) {
+            return Ok(None);
+        }
         let major_idx = (r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize;
         if major_idx >= nargs as usize {
             return Ok(None);
@@ -469,8 +498,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if r.k {
             major = self.ctor_when_k(r, major)?;
         }
-        // Lean v4.37's order (`inductive_reduce_rec`, src/kernel/inductive.h): a proof major
-        // premise left as it is, then structure eta for one that is not a literal.
         let mt = self.type_of(major)?;
         if !self.is_prop(mt)? {
             if self.debug {
@@ -482,28 +509,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             major = mw?;
         }
-        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
-            && let Some(induct) = self.major_induct(r)
-        {
-            major = self.ctor_when_structure(r, induct, major)?;
-        }
-        // A `Nat` literal's constructor and field are read off the literal, without making the
-        // value `Nat.succ n` (`nat_to_ctor`): one value less a step of a recursion on a literal.
+        // A `Nat` literal's constructor and field are read off the literal; any other non-constructor
+        // major (including `String` and `ByteArray` literals, which have `has_eta = true`) goes
+        // through `ctor_when_structure`.
         let mut lit: Option<Option<V>> = None;
-        match self.tag(major) {
-            // A literal stands for a constructor application only of the built-ins (spec 014
-            // FR20).
-            Tag::Nat | Tag::NatBig => {
-                if !self.builtins().nat {
-                    return Ok(None);
-                }
-                lit = Some(self.nat_lit_pred(major))
+        if matches!(self.tag(major), Tag::Nat | Tag::NatBig) {
+            if !self.builtins().nat {
+                return Ok(None);
             }
-            Tag::Str => {
-                let c = self.str_to_ctor(major)?;
-                major = self.whnf(c)?;
-            }
-            _ => {}
+            lit = Some(self.nat_lit_pred(major));
+        } else {
+            major = self.ctor_when_structure(induct, major)?;
         }
         let (ctor, k) = match lit {
             Some(None) => (self.names.nat_zero, 0),
@@ -578,12 +594,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(new_ctor)
     }
 
-    /// Lean's `is_non_rec_structure`... as `is_structure_like` with no recursion.
+    /// Lean v4.38 `has_eta` (`inductive.cpp`): the single constructor of an inductive with
+    /// `has_eta = true`.
     pub(super) fn structure_ctor(&self, i: NameId) -> Option<&ConstructorVal> {
         match self.decl(i) {
-            Some(ConstantInfo::Induct(v))
-                if v.ctors.len() == 1 && v.num_indices == 0 && !v.is_rec =>
-            {
+            Some(ConstantInfo::Induct(v)) if v.has_eta && v.ctors.len() == 1 => {
                 match self.decl(v.ctors[0]) {
                     Some(ConstantInfo::Ctor(c)) => Some(c),
                     _ => None,
@@ -593,23 +608,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// `to_cnstr_when_structure` (Lean v4.37, src/kernel/inductive.h): eta-expands a major premise
-    /// of a structure type, only for a recursor that eliminates into every universe, read off the
-    /// first type of its block (a nested auxiliary major's type may have as many universes as the
-    /// recursor), whatever the major's type.
-    fn ctor_when_structure(&mut self, r: &RecursorVal, induct: NameId, e: V) -> R<V> {
-        let first = r.all.first().copied().unwrap_or(induct);
-        self.ensure_const(first)?;
+    /// `to_cnstr_when_structure` (Lean v4.38, src/kernel/inductive.h): eta-expands a major premise
+    /// of an inductive with `has_eta = true` when it is not already a constructor application.
+    fn ctor_when_structure(&mut self, induct: NameId, e: V) -> R<V> {
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
         };
-        let large = match self.decl(first) {
-            Some(ConstantInfo::Induct(v)) => r.cval.level_params.len() > v.cval.level_params.len(),
-            _ => false,
-        };
-        if !large {
-            return Ok(e);
-        }
         let (ctor, np, nf) = (cv.cval.name, cv.num_params, cv.num_fields);
         if let Some((c, _, _)) = self.const_head(e)
             && matches!(self.decl(c), Some(ConstantInfo::Ctor(_)))
@@ -690,29 +694,38 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(self.mk_app(self.w.nat_succ, p))
     }
 
-    /// `string_lit_to_constructor`
-    pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
-        if !self.builtins().string_expand {
-            return crate::error::decline(crate::builtins::STRING_EXPANSION);
-        }
+    /// `string_lit_bytes` (Lean v4.38): UTF-8 bytes of a string literal as a `ByteArray` literal.
+    pub(super) fn str_lit_bytes(&mut self, v: V) -> V {
         let s = StrId(self.node(v).a);
-        let chars: Vec<u32> = self.st.str(s).chars().map(|c| c as u32).collect();
+        let bytes = self.st.str(s).as_bytes().to_vec();
+        let id = self.st.intern_bytes(&bytes);
+        self.mk_bytes(id)
+    }
+
+    /// `byte_array_lit_data` (Lean v4.38): `Array.mk.{0} UInt8 [UInt8.ofNat b₁, ...]`.
+    pub(super) fn byte_array_lit_data(&mut self, v: V) -> R<V> {
+        if !self.builtins().byte_array_expand {
+            return crate::error::decline(crate::builtins::BYTE_ARRAY_EXPANSION);
+        }
+        let b = BytesId(self.node(v).a);
+        let bytes: Vec<u8> = self.st.bytes(b).to_vec();
         let n = self.names.clone();
         let zero_list = self.st.intern_levels(&[LevelId::ZERO]);
-        let char_ty = self.mk_const(n.char_, LevelsId::EMPTY);
+        let uint8_ty = self.mk_const(n.uint8, LevelsId::EMPTY);
         let nil = self.mk_const(n.list_nil, zero_list);
         let cons = self.mk_const(n.list_cons, zero_list);
-        let of_nat = self.mk_const(n.char_of_nat, LevelsId::EMPTY);
-        let mut r = self.mk_app(nil, char_ty);
-        let cons_char = self.mk_app(cons, char_ty);
-        for &c in chars.iter().rev() {
-            let lit = self.mk_nat_small(u64::from(c));
-            let ch = self.mk_app(of_nat, lit);
-            let x = self.mk_app(cons_char, ch);
+        let of_nat = self.mk_const(n.uint8_of_nat, LevelsId::EMPTY);
+        let mut r = self.mk_app(nil, uint8_ty);
+        let cons_u8 = self.mk_app(cons, uint8_ty);
+        for &byte in bytes.iter().rev() {
+            let lit = self.mk_nat_small(u64::from(byte));
+            let u8v = self.mk_app(of_nat, lit);
+            let x = self.mk_app(cons_u8, u8v);
             r = self.mk_app(x, r);
         }
-        let of_list = self.mk_const(n.string_of_list, LevelsId::EMPTY);
-        Ok(self.mk_app(of_list, r))
+        let array_mk = self.mk_const(n.array_mk, zero_list);
+        let array_mk_u8 = self.mk_app(array_mk, uint8_ty);
+        Ok(self.mk_app(array_mk_u8, r))
     }
 
     fn is_nat_lit_ext(&self, v: V) -> bool {
@@ -798,6 +811,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let f = V(n.a);
         if n.c == 1 {
+            if f == self.w.byte_array_size && self.builtins().byte_array_size {
+                let a = self.whnf(self.arg(v, 0))?;
+                if self.tag(a) == Tag::ByteArray {
+                    let len = self.st.bytes(BytesId(self.node(a).a)).len() as u64;
+                    return Ok(Some(self.mk_nat_small(len)));
+                }
+                return Ok(None);
+            }
             // Only the built-in `Nat.succ` (spec 014 FR20).
             if f != self.w.nat_succ || !self.builtins().nat {
                 return Ok(None);
@@ -818,6 +839,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         if n.c != 2 {
             return Ok(None);
+        }
+        if f == self.w.byte_array_get_as_nat && self.builtins().byte_array_get_as_nat {
+            let a1 = self.whnf(self.arg(v, 0))?;
+            if self.tag(a1) != Tag::ByteArray {
+                return Ok(None);
+            }
+            let a2 = self.whnf(self.arg(v, 1))?;
+            if !self.is_nat_lit_ext(a2) {
+                return Ok(None);
+            }
+            let bytes = self.st.bytes(BytesId(self.node(a1).a));
+            let byte = if a2 == self.w.nat_zero {
+                bytes.first().copied().unwrap_or(0)
+            } else if let Some(idx) = self.nat_small(a2) {
+                bytes.get(idx as usize).copied().unwrap_or(0)
+            } else {
+                0
+            };
+            return Ok(Some(self.mk_nat_small(u64::from(byte))));
         }
         let on = self.node(f);
         if on.tag != Tag::Const || on.b != LevelsId::EMPTY.0 {

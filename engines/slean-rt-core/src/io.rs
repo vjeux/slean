@@ -408,13 +408,24 @@ pub unsafe extern "C-unwind" fn lean_decode_io_error(
     unsafe { decode_uv_error_impl(crt_to_uv_err(errnum), errnum, fname) }
 }
 
+/// Synthetic libuv error code reported when the event loop stops for shutdown (`src/runtime/io.h`).
+pub const LEAN_UV_ESTOPPED: c_int = -5000;
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_decode_uv_error(
     errnum: c_int,
     fname: b_lean_obj_arg,
 ) -> lean_obj_res {
     // SAFETY: as `lean_decode_io_error`.
-    unsafe { decode_uv_error_impl(errnum, -errnum, fname) }
+    unsafe {
+        if errnum == LEAN_UV_ESTOPPED {
+            return lean_mk_io_error_other_error(
+                (-errnum) as u32,
+                crate::string::mk_string("operation canceled, the program is finishing"),
+            );
+        }
+        decode_uv_error_impl(errnum, -errnum, fname)
+    }
 }
 
 pub(crate) fn errno() -> c_int {
@@ -1320,8 +1331,18 @@ fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
 }
 
 #[abi]
-pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
+pub extern "C-unwind" fn lean_io_exit(code: u8, _grace_period_ms: u32) -> lean_obj_res {
     exit_impl(i32::from(code), true, true)
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_finalize_for_exit_with_code(_code: c_int) {
+    flush_std_streams();
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_runtime_release_free_memory() -> lean_obj_res {
+    lean_box(0)
 }
 
 #[abi]
@@ -1433,7 +1454,10 @@ pub fn lean_io_app_path() -> Owned {
 pub fn lean_io_current_dir() -> Owned {
     match std::env::current_dir() {
         Ok(p) => Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes())),
-        Err(_) => Owned::io_user_error("failed to retrieve current working directory"),
+        Err(e) => {
+            let code = e.raw_os_error().unwrap_or(libc::ENOENT);
+            Owned::io_os_error(code, None)
+        }
     }
 }
 
@@ -2267,7 +2291,6 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                         );
                         n
                     }
-                    LeanMPZ => crate::nat::alloc_mpz(&crate::nat::mpz_value(src)),
                     LeanClosure => {
                         let num_fixed = lean_closure_num_fixed(src) as usize;
                         // the code is shared; only the captured values are copied

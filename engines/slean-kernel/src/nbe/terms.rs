@@ -91,6 +91,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let s = self.st.str(StrId(n.a)).to_owned();
                 self.st.mk_str_lit(&s)
             }
+            Tag::ByteArray => {
+                let b = self.st.bytes(BytesId(n.a)).to_vec();
+                self.st.mk_byte_array_lit(&b)
+            }
             Tag::Const => self.st.mk_const(NameId(n.a), LevelsId(n.b)),
             Tag::FVar => match rb.locals.get(&n.a) {
                 Some(&e) => e,

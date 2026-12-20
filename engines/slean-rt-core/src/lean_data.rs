@@ -141,8 +141,7 @@ pub unsafe fn lean_array_get_borrowed(def_val: b_lean_obj_arg, a: b_lean_obj_arg
                 return lean_array_get_core(a, idx);
             }
         }
-        lean_inc(def_val);
-        lean_array_get_panic(def_val)
+        lean_array_get_borrowed_panic(def_val)
     }
 }
 /// # Safety

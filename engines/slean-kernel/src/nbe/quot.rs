@@ -94,9 +94,12 @@ fn quot_type<const FLAT: bool, L: crate::loader::EnvLoader>(
     };
     let ty = match k {
         QuotKind::Type => {
-            // {α : Sort u} → (r : α → α → Prop) → Sort u
+            // Lean v4.38 (src/kernel/quot.cpp): {α : Sort u} → (r : α → α → Prop) → Sort (max 1 u)
+            let one = st.mk_succ(LevelId::ZERO);
+            let max_1_u = st.mk_max(one, u);
+            let sort_max_1_u = st.mk_sort(max_1_u);
             let r = rel_ty(st, 0);
-            let body = st.mk_pi(n.r_, r, sort_u, BinderInfo::Default);
+            let body = st.mk_pi(n.r_, r, sort_max_1_u, BinderInfo::Default);
             st.mk_pi(n.alpha, sort_u, body, BinderInfo::Implicit)
         }
         QuotKind::Ctor => {

@@ -280,7 +280,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let n = self.node(v);
         match n.tag {
-            Tag::Nat | Tag::Str | Tag::Sort | Tag::Const => Some(Carry::Node(n)),
+            Tag::Nat | Tag::Str | Tag::ByteArray | Tag::Sort | Tag::Const => Some(Carry::Node(n)),
             Tag::NatBig if n.a < m.bigs => Some(Carry::Node(n)),
             Tag::NatBig => Some(Carry::Big(n.a)),
             Tag::App => {

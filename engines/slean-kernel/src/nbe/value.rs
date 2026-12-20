@@ -51,6 +51,8 @@ pub(crate) enum Tag {
     NatBig,
     /// A string literal: `a` = `StrId`.
     Str,
+    /// A byte-array literal (`Literal.byteArrayVal`, Lean v4.38): `a` = `BytesId`.
+    ByteArray,
     /// `(x : dom) → body`: `a` = the `Pi` term, `b` = environment, `c` = substitution,
     /// `d` = the domain's value.
     Pi,

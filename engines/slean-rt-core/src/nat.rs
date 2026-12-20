@@ -1,9 +1,9 @@
 //! Arbitrary-precision `Nat` and `Int` (the `lean_nat_big_*` / `lean_int_big_*` functions).
 //!
-//! Big numbers are `LeanMPZ` objects laid out like Lean v4.37.0's GMP-based `mpz_object`
-//! (`{header; int _mp_alloc; int _mp_size; mp_limb_t *_mp_d}`, sign in `_mp_size`), with the limbs
-//! stored inline right after the object, which is also how compacted regions (.olean files) store
-//! them. Semantics follow `src/runtime/object.cpp` and `src/runtime/mpz.cpp` (Lean 4, Apache 2.0).
+//! In Lean v4.38, GMP is removed: big `Nat` values are `LeanScalarArray` (`elem_size = 1`,
+//! `m_size = 8 * nlimbs`, little-endian 64-bit limbs, no trailing zero limbs), and big `Int`
+//! values are the same followed by one trailing byte `1` if negative (`m_size & 7 == 1`).
+//! Semantics follow `Init.Data.Nat.BigRuntime` and `src/runtime/object.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
 use crate::lean::*;
@@ -11,16 +11,6 @@ use core::cmp::Ordering as Ord;
 use core::ffi::c_char;
 
 mod div;
-
-#[repr(C)]
-pub struct mpz_object {
-    pub m_header: lean_object,
-    pub m_alloc: i32,
-    pub m_size: i32,
-    pub m_digits: *mut u64,
-}
-
-const MPZ_HEADER: usize = core::mem::size_of::<mpz_object>();
 
 // ---------------------------------------------------------------------------------------------
 // Magnitudes: little-endian u64 limbs without leading zeros.
@@ -584,27 +574,27 @@ fn parse_decimal_simple(digits: &[u8]) -> Vec<u64> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// MPZ objects
+// Big-number scalar-array objects (Lean v4.38 `Init.Data.Nat.BigRuntime`)
 
 /// # Safety
-/// `o` is a live big-number object that outlives `'a`.
+/// `o` is a live big-number object (`LeanScalarArray`, `elem_size == 1`) that outlives `'a`.
 #[inline(always)]
 pub unsafe fn mpz_limbs<'a>(o: *mut lean_object) -> &'a [u64] {
     unsafe {
-        let m = o as *mut mpz_object;
-        core::slice::from_raw_parts((*m).m_digits, (*m).m_size.unsigned_abs() as usize)
+        let n = lean_sarray_size(o) / 8;
+        core::slice::from_raw_parts(lean_sarray_cptr(o) as *const u64, n)
     }
 }
 
 /// # Safety
-/// `o` is a live big-number object.
+/// `o` is a live big-number object (`LeanScalarArray`, `elem_size == 1`).
 #[inline(always)]
 pub unsafe fn mpz_is_neg(o: *mut lean_object) -> bool {
-    unsafe { (*(o as *mut mpz_object)).m_size < 0 }
+    unsafe { (lean_sarray_size(o) & 7) == 1 }
 }
 
 /// # Safety
-/// `o` is a live big-number object.
+/// `o` is a live big-number object (`LeanScalarArray`, `elem_size == 1`).
 pub unsafe fn mpz_value(o: *mut lean_object) -> Big {
     unsafe {
         Big {
@@ -614,60 +604,21 @@ pub unsafe fn mpz_value(o: *mut lean_object) -> Big {
     }
 }
 
-/// The header of a heap MPZ object: Lean's heap `mpz_object` keeps its limbs in GMP's memory, so
-/// its `m_cs_sz` (what `lean_object_byte_size` and `lean_object_data_byte_size` report) is
-/// `sizeof(mpz_object)` whatever the value, while a compacted one (.olean) records
-/// `sizeof(mpz_object) + 8 * limbs`. `lean_sharecommon_eq` compares those sizes first, so it never
-/// unifies a heap bignum with an .olean one; sharing, and the heartbeats of code that compares
-/// shared terms, depend on it (Lean's `ShareCommon.shareCommon'` of a declaration with a big
-/// literal: tests/elab/trivial_uint.lean).
-///
-/// # Safety
-/// `o` is a fresh object of at least `MPZ_HEADER` bytes being initialized, which nothing else
-/// references yet.
-#[inline(always)]
-unsafe fn set_heap_mpz_header(o: *mut lean_object) {
-    unsafe {
-        lean_set_st_header(o, LeanMPZ as u32, 0);
-        (*o).m_cs_sz = MPZ_HEADER as u16;
-    }
-}
-
-/// Allocates an MPZ object for a nonzero value with limbs inline (a zero is a scalar: callers pass
-/// none). Counts one heartbeat, like Lean's `alloc_mpz` (one small-object allocation; GMP's limb
-/// allocation does not count).
+/// Allocates a Lean v4.38 big-number scalar array (`elem_size = 1`, `8 * limbs` bytes plus one
+/// trailing `1` byte if negative).
 pub fn alloc_mpz(b: &Big) -> lean_obj_res {
-    // SAFETY: a fresh allocation of the object's size, whose header, sign, size and inline digits
-    // are written before it is returned.
+    // SAFETY: a fresh `LeanScalarArray` of `sz` bytes (`elem_size = 1`); all bytes are initialized
+    // before it is returned.
     unsafe {
         let n = b.mag.len();
-        let sz = MPZ_HEADER + 8 * n;
-        let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
-            lean_alloc_small_object(sz as u32)
-        } else {
-            crate::alloc::lean_inc_heartbeat();
-            lean_alloc_object(sz)
-        };
-        set_heap_mpz_header(o);
-        let m = o as *mut mpz_object;
-        (*m).m_alloc = n as i32;
-        (*m).m_size = if b.neg { -(n as i32) } else { n as i32 };
-        (*m).m_digits = (o as *mut u8).add(MPZ_HEADER) as *mut u64;
-        core::ptr::copy_nonoverlapping(b.mag.as_ptr(), (*m).m_digits, n);
-        o
-    }
-}
-
-/// # Safety
-/// `o` came from `alloc_mpz`, is referenced no more and was not freed before.
-pub unsafe fn free_mpz(o: *mut lean_object) {
-    unsafe {
-        let sz = MPZ_HEADER + 8 * (*(o as *mut mpz_object)).m_alloc as usize;
-        if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
-            lean_free_small_object(o)
-        } else {
-            crate::alloc::dealloc(o, sz)
+        let sz = 8 * n + usize::from(b.neg);
+        let o = lean_alloc_sarray(1, sz, sz);
+        let dst = lean_sarray_cptr(o);
+        core::ptr::copy_nonoverlapping(b.mag.as_ptr() as *const u8, dst, 8 * n);
+        if b.neg {
+            *dst.add(8 * n) = 1;
         }
+        o
     }
 }
 
@@ -724,11 +675,68 @@ pub unsafe fn int_value(o: b_lean_obj_arg) -> Big {
 /// `n` is a live big-number object (borrowed).
 pub unsafe fn nat_to_usize_or_oom(n: b_lean_obj_arg) -> usize {
     unsafe {
-        let l = mpz_limbs(n);
-        if l.len() > 1 {
+        let nbytes = lean_sarray_size(n);
+        if nbytes > core::mem::size_of::<usize>() {
             lean_internal_panic_out_of_memory();
         }
-        l.first().copied().unwrap_or(0) as usize
+        let mut v = 0usize;
+        core::ptr::copy_nonoverlapping(
+            lean_sarray_cptr(n),
+            &mut v as *mut usize as *mut u8,
+            nbytes,
+        );
+        v
+    }
+}
+
+/// Converts a borrowed `Nat` to `size_t`, clamping values above `usize::MAX` to `usize::MAX`.
+///
+/// # Safety
+/// `n` is a scalar or a live big `Nat` object (borrowed).
+pub unsafe fn lean_nat_to_size_t_clamp(n: b_lean_obj_arg) -> usize {
+    unsafe {
+        if lean_is_scalar(n) {
+            lean_unbox(n)
+        } else if lean_sarray_size(n) <= core::mem::size_of::<usize>() {
+            nat_to_usize_or_oom(n)
+        } else {
+            usize::MAX
+        }
+    }
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_bignum_panic_out_of_memory(_unit: lean_obj_arg) -> ! {
+    crate::object::out_of_memory()
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_bignum_panic_invalid_numeral(_unit: lean_obj_arg) -> ! {
+    crate::object::internal_panic(b"lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral")
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_bignum_panic_exponent_too_big(op: u8) -> ! {
+    crate::object::internal_panic(if op == 0 {
+        b"Nat.shiftl exponent is too big"
+    } else {
+        b"Nat.pow exponent is too big"
+    })
+}
+
+/// Decimal representation of a big `Nat` (`lean_nat_big_to_decimal`, Lean v4.38 `lean.h`).
+///
+/// # Safety
+/// `a` is a scalar or a live big `Nat` object (borrowed).
+#[abi]
+pub unsafe extern "C-unwind" fn lean_nat_big_to_decimal(a: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let s = if lean_is_scalar(a) {
+            lean_unbox(a).to_string()
+        } else {
+            mag_to_decimal(mpz_limbs(a))
+        };
+        crate::string::mk_string(&s)
     }
 }
 
@@ -1297,29 +1305,30 @@ mod tests {
         }
     }
 
-    /// Heap bignums report Lean's heap `mpz_object` size, so `lean_sharecommon_eq` unifies two
-    /// heap bignums of equal value but never a heap one with a compacted (.olean) one, as in Lean.
+    /// Lean v4.38 big numbers are `LeanScalarArray`s (`elem_size = 1`, `8 * limbs` bytes), and
+    /// `lean_sharecommon_eq`/`lean_sharecommon_hash` compare and hash their data bytes ignoring
+    /// `m_capacity`.
     #[cfg(feature = "abi")]
     /// spec 010 FR2: Lean's Nat and Int results and bignum sizes.
     #[test]
     fn heap_mpz_sizes_like_lean() {
-        // SAFETY: fresh MPZ objects from `alloc_mpz`, read while live and freed once at the end.
+        // SAFETY: fresh bignum scalar arrays from `alloc_mpz`, read while live and freed once.
         unsafe {
             let a = alloc_mpz(&big("18446744073709551616"));
             let b = alloc_mpz(&big("18446744073709551616"));
-            assert_eq!(crate::object::lean_object_byte_size(a), 24);
-            assert_eq!(crate::object::lean_object_data_byte_size(a), 24);
+            assert_eq!(crate::object::lean_object_byte_size(a), 24 + 16);
+            assert_eq!(crate::object::lean_object_data_byte_size(a), 24 + 16);
             assert_eq!(crate::sharecommon::lean_sharecommon_eq(a, b), 1);
-            // A compacted bignum records 24 + 8 * limbs (two limbs here).
-            let c = alloc_mpz(&big("18446744073709551616"));
-            (*c).m_cs_sz = 24 + 8 * 2;
-            assert_eq!(crate::sharecommon::lean_sharecommon_eq(a, c), 0);
+            // A scalar array with larger capacity still shares with an equal-content one.
+            let c = lean_alloc_sarray(1, 16, 32);
+            core::ptr::copy_nonoverlapping(lean_sarray_cptr(a), lean_sarray_cptr(c), 16);
+            assert_eq!(crate::sharecommon::lean_sharecommon_eq(a, c), 1);
             assert_eq!(
                 crate::sharecommon::lean_sharecommon_hash(a),
                 crate::sharecommon::lean_sharecommon_hash(c)
             );
             for o in [a, b, c] {
-                free_mpz(o);
+                crate::object::lean_free_object(o);
             }
         }
     }
