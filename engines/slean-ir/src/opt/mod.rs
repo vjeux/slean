@@ -11,7 +11,7 @@ pub mod cross_inline;
 pub mod flat_layout;
 pub mod rc_opt;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::code::{Code, FnId, name_of};
@@ -442,4 +442,102 @@ fn alpha_rename_go(
         Terminal::Unreachable => Terminal::Unreachable,
     };
     FnBody { instrs, term }
+}
+
+/// Structural IR scope verifier: checks that every `VarId` referenced in `body` is defined either
+/// in `params` or in a dominating `Instr::Vdecl` / `Instr::Jdecl` param, and every `Terminal::Jmp`
+/// targets a dominating `Instr::Jdecl`. Returns `Err(bad_var)` on the first undefined `VarId` (or
+/// `Err(u32::MAX)` on an undefined `JoinPointId`).
+pub fn verify_vars_defined(params: &[Param], body: &FnBody) -> Result<(), VarId> {
+    let mut vars: HashSet<VarId> = params.iter().map(|p| p.x).collect();
+    let mut jps: HashSet<JoinPointId> = HashSet::new();
+    verify_body_go(body, &mut vars, &mut jps)
+}
+
+fn check_var(v: VarId, vars: &HashSet<VarId>) -> Result<(), VarId> {
+    if vars.contains(&v) { Ok(()) } else { Err(v) }
+}
+
+fn check_args(args: &[Arg], vars: &HashSet<VarId>) -> Result<(), VarId> {
+    for a in args {
+        if let Arg::Var(v) = a {
+            check_var(*v, vars)?;
+        }
+    }
+    Ok(())
+}
+
+fn verify_body_go(
+    b: &FnBody,
+    vars: &mut HashSet<VarId>,
+    jps: &mut HashSet<JoinPointId>,
+) -> Result<(), VarId> {
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(x, _, e) => {
+                match e {
+                    Expr::Ctor(_, a) | Expr::Fap(_, a) | Expr::Pap(_, a) => check_args(a, vars)?,
+                    Expr::Reuse(p, _, _, a) | Expr::Ap(p, a) => {
+                        check_var(*p, vars)?;
+                        check_args(a, vars)?;
+                    }
+                    Expr::Reset(_, p)
+                    | Expr::Proj(_, p)
+                    | Expr::UProj(_, p)
+                    | Expr::SProj(_, _, p)
+                    | Expr::Box(_, p)
+                    | Expr::Unbox(p)
+                    | Expr::IsShared(p) => check_var(*p, vars)?,
+                    Expr::Lit(..) => {}
+                }
+                vars.insert(*x);
+            }
+            Instr::Jdecl(j, ps, jb) => {
+                let mut jvars = vars.clone();
+                let mut jjps = jps.clone();
+                for p in ps {
+                    jvars.insert(p.x);
+                }
+                verify_body_go(jb, &mut jvars, &mut jjps)?;
+                jps.insert(*j);
+            }
+            Instr::Set(x, _, a) => {
+                check_var(*x, vars)?;
+                if let Arg::Var(v) = a {
+                    check_var(*v, vars)?;
+                }
+            }
+            Instr::SetTag(x, _) | Instr::Del(x) | Instr::Inc { x, .. } | Instr::Dec { x, .. } => {
+                check_var(*x, vars)?;
+            }
+            Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => {
+                check_var(*x, vars)?;
+                check_var(*y, vars)?;
+            }
+        }
+    }
+    match &b.term {
+        Terminal::Ret(a) => {
+            if let Arg::Var(v) = a {
+                check_var(*v, vars)?;
+            }
+            Ok(())
+        }
+        Terminal::Jmp(j, a) => {
+            if !jps.contains(j) {
+                return Err(u32::MAX);
+            }
+            check_args(a, vars)
+        }
+        Terminal::Case { x, alts, .. } => {
+            check_var(*x, vars)?;
+            for a in alts {
+                let mut cv = vars.clone();
+                let mut cj = jps.clone();
+                verify_body_go(a.body(), &mut cv, &mut cj)?;
+            }
+            Ok(())
+        }
+        Terminal::Unreachable => Ok(()),
+    }
 }

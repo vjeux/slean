@@ -1491,7 +1491,13 @@ impl<'a> LoopLowerCx<'a> {
                     );
                 }
                 Instr::Vdecl(x, ty, Expr::Proj(k, p)) => {
-                    let rp = st.resolve_var(*p);
+                    let Arg::Var(rp) = st.resolve_arg(&Arg::Var(*p)) else {
+                        self.failed = true;
+                        return FnBody {
+                            instrs: Vec::new(),
+                            term: Terminal::Unreachable,
+                        };
+                    };
                     if let Some(VObj::Ctor { fields, .. }) = st.heap.get(&rp)
                         && let Some(fa) = fields.get(*k as usize)
                     {
@@ -1499,19 +1505,45 @@ impl<'a> LoopLowerCx<'a> {
                         st.aliases.insert(*x, rfa);
                         continue;
                     }
+                    if st.heap.contains_key(&rp) {
+                        self.failed = true;
+                        return FnBody {
+                            instrs: Vec::new(),
+                            term: Terminal::Unreachable,
+                        };
+                    }
                     out.push(Instr::Vdecl(*x, ty.clone(), Expr::Proj(*k, rp)));
                 }
                 Instr::Vdecl(x, ty, Expr::Unbox(p)) => {
-                    let rp = st.resolve_var(*p);
+                    let Arg::Var(rp) = st.resolve_arg(&Arg::Var(*p)) else {
+                        self.failed = true;
+                        return FnBody {
+                            instrs: Vec::new(),
+                            term: Terminal::Unreachable,
+                        };
+                    };
                     if let Some(VObj::Boxed { raw, .. }) = st.heap.get(&rp) {
                         let rraw = st.resolve_var(*raw);
                         st.aliases.insert(*x, Arg::Var(rraw));
                         continue;
                     }
+                    if st.heap.contains_key(&rp) {
+                        self.failed = true;
+                        return FnBody {
+                            instrs: Vec::new(),
+                            term: Terminal::Unreachable,
+                        };
+                    }
                     out.push(Instr::Vdecl(*x, ty.clone(), Expr::Unbox(rp)));
                 }
                 Instr::Vdecl(x, ty, Expr::IsShared(p)) => {
-                    let rp = st.resolve_var(*p);
+                    let Arg::Var(rp) = st.resolve_arg(&Arg::Var(*p)) else {
+                        self.failed = true;
+                        return FnBody {
+                            instrs: Vec::new(),
+                            term: Terminal::Unreachable,
+                        };
+                    };
                     if let Some(obj) = st.heap.get(&rp) {
                         let rc = match obj {
                             VObj::Ctor { rc, .. } | VObj::Boxed { rc, .. } => *rc,
@@ -1569,7 +1601,9 @@ impl<'a> LoopLowerCx<'a> {
                     check,
                     persistent,
                 } => {
-                    let rx = st.resolve_var(*x);
+                    let Arg::Var(rx) = st.resolve_arg(&Arg::Var(*x)) else {
+                        continue;
+                    };
                     if let Some(obj) = st.heap.get_mut(&rx) {
                         match obj {
                             VObj::Ctor { rc, .. } | VObj::Boxed { rc, .. } => *rc += *n,
@@ -1589,7 +1623,9 @@ impl<'a> LoopLowerCx<'a> {
                     check,
                     persistent,
                 } => {
-                    let rx = st.resolve_var(*x);
+                    let Arg::Var(rx) = st.resolve_arg(&Arg::Var(*x)) else {
+                        continue;
+                    };
                     if st.dec_virtual(rx, *n, &mut out) {
                         continue;
                     }
@@ -1601,7 +1637,9 @@ impl<'a> LoopLowerCx<'a> {
                     });
                 }
                 Instr::Del(x) => {
-                    let rx = st.resolve_var(*x);
+                    let Arg::Var(rx) = st.resolve_arg(&Arg::Var(*x)) else {
+                        continue;
+                    };
                     if let Some(obj) = st.heap.get(&rx) {
                         let rc = match obj {
                             VObj::Ctor { rc, .. } | VObj::Boxed { rc, .. } => *rc,
@@ -1845,6 +1883,13 @@ fn try_unpack_tail_loop(d: &Decl) -> Option<(Decl, Decl)> {
 
     let worker_body = cx.lower_body(body, &mut vstate);
     if cx.failed || cx.tail_rewrites == 0 {
+        return None;
+    }
+    if let Err(bad_v) = super::verify_vars_defined(&worker_params, &worker_body) {
+        slean_base::logln!(
+            "jit",
+            "cross-inline loop-unpack skipped {name}: undefined var/jp {bad_v}"
+        );
         return None;
     }
 
