@@ -197,13 +197,17 @@ impl<'b> BulkWriter<'b> {
         true
     }
 
-    /// Claims the ids `first..first + apps.len()` and writes applications there (each a
-    /// function and an argument, store ids): false if an id was claimed before or is past the
+    /// Claims the ids `first..first + run.len()` and writes the expressions `run` gives there:
+    /// each an application (a function and an argument, store ids) or, when the store keeps no
+    /// binder names ([`Store::bulk_exprs`]), a binder (`Lam` or `Pi`: its type and body, the
+    /// node [`Self::claim_write`] writes for it); false if an id was claimed before or is past the
     /// bound (some of the run's ids may then be claimed and written: the bulk load is given up,
-    /// as for any claim refused). For runs of application records, nine in ten of an export's
-    /// lines: their ids are claimed a word of the bitmap at a time.
-    pub fn claim_write_apps(&self, first: u64, apps: &[(u32, u32)]) -> bool {
-        let n = apps.len() as u64;
+    /// as for any claim refused). For runs of application and binder records, nineteen in twenty
+    /// of an export's lines: their ids are claimed a word of the bitmap at a time.
+    pub fn claim_write_run(&self, first: u64, run: &[(ExprKind, u32, u32)]) -> bool {
+        debug_assert!(run.iter().all(|&(k, _, _)| k == ExprKind::App
+            || (!self.bulk.binders && matches!(k, ExprKind::Lam | ExprKind::Pi))));
+        let n = run.len() as u64;
         if n == 0 {
             return true;
         }
@@ -232,8 +236,8 @@ impl<'b> BulkWriter<'b> {
         // Below the bound, so below the local bit.
         self.bulk.store.data.exprs.write_run(
             first as u32,
-            apps.iter()
-                .map(|&(f, a)| ExprNode::raw(ExprKind::App, false, f, a)),
+            run.iter()
+                .map(|&(kind, a, b)| ExprNode::raw(kind, false, a, b)),
         );
         // Below the bound, so below the local bit.
         let (first, end) = (first as u32, end as u32);
