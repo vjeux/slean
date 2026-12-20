@@ -320,13 +320,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.apply_head(fv, &vs[..k])?
             }
             Shape::Lam(..) => {
-                let env = self.trim(env, e);
+                let env = self.trim_node(env, e, n);
                 let open = self.env_open(env);
                 self.intern(Node::new(Tag::Lam, open, e.0, env.0, sub.0, 0))
             }
             Shape::Pi(t, _) => {
                 let d = self.eval(t, env, sub)?;
-                let env = self.trim(env, e);
+                let env = self.trim_node(env, e, n);
                 let open = self.open(d) || self.env_open(env);
                 self.intern(Node::new(Tag::Pi, open, e.0, env.0, sub.0, d.0))
             }

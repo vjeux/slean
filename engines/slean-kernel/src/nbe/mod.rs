@@ -2645,6 +2645,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline]
     fn support(&mut self, e: ExprId) -> u64 {
         let n = self.ex(e);
+        self.support_node(e, &n)
+    }
+
+    /// [`Vk::support`] of `e`, whose node `n` the caller has read.
+    #[inline]
+    fn support_node(&mut self, e: ExprId, n: &ExprNode) -> u64 {
         // A closed term, and one of range at most `SUPPORT_MAX_RANGE` without a `let`, keep
         // their support in their node.
         if let Some(m) = n.support_mask() {
@@ -2655,7 +2661,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // No loose variable, or only the innermost one.
             return u64::from(k);
         }
-        self.support_slow(e, &n, k)
+        self.support_slow(e, n, k)
     }
 
     /// [`Vk::support`] of a term whose node does not keep it.
@@ -2729,11 +2735,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// the others and nothing beyond, so closures of the same term over the same values
     /// are the same value.
     fn trim(&mut self, env: EnvId, e: ExprId) -> EnvId {
-        if self.ex(e).is_closed() {
+        let n = self.ex(e);
+        self.trim_node(env, e, &n)
+    }
+
+    /// [`Vk::trim`] for a closure of `e`, whose node `n` the caller has read.
+    pub(super) fn trim_node(&mut self, env: EnvId, e: ExprId, n: &ExprNode) -> EnvId {
+        if n.is_closed() {
             return EnvId::EMPTY;
         }
-        let mask = self.support(e);
-        let k = self.ex(e).loose_bvar_range();
+        let mask = self.support_node(e, n);
+        let k = n.loose_bvar_range();
         if mask == u64::MAX {
             return self.trim_wide(env, e, k);
         }
