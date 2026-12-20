@@ -274,7 +274,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let b = self.builtins();
         let ok = match kind {
             0 => b.nat,
-            // spec 014 FR64: a string literal needs Lean 4.38's `String`.
+            // spec 014 FR64: an export's string literal needs Lean 4.38's `String`; the kernel on
+            // `addDecl` types literals by `String`'s name, as Lean's kernel does.
+            1 if L::LOADS => b.string,
             1 => b.string_literal,
             _ => b.byte_array,
         };
