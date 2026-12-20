@@ -1214,8 +1214,10 @@ impl Frozen {
             .copied()
     }
 
+    /// The id of the store's expression `node` with cold fields `cold`, `hash` its
+    /// [`ExprNode::hash`], if the store holds it.
     #[inline]
-    pub(crate) fn find_expr(&self, node: &ExprNode, cold: Cold) -> Option<ExprId> {
+    pub(crate) fn find_expr(&self, node: &ExprNode, cold: Cold, hash: u64) -> Option<ExprId> {
         if let Some(d) = &self.deferred_exprs {
             // The deferred index holds the leaves alone: an overlay's compound terms keep
             // their own ids even where the store has the same term (spec 014 DEC-15).
@@ -1227,17 +1229,13 @@ impl Frozen {
                 .leaves
                 .get_or_init(|| crate::bulk::build_leaf_index(self, d));
             return leaves
-                .find(node.hash(), |&id| {
-                    exprs.get(id).same(Cold::default, node, cold)
-                })
+                .find(hash, |&id| exprs.get(id).same(Cold::default, node, cold))
                 .copied()
                 .map(ExprId);
         }
         let d = &self.data;
-        self.index[K_EXPR][shard_of(node.hash())]
-            .find(node.hash(), |&id| {
-                d.exprs.get(id).same(|| d.cold(id), node, cold)
-            })
+        self.index[K_EXPR][shard_of(hash)]
+            .find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), node, cold))
             .copied()
             .map(ExprId)
     }
