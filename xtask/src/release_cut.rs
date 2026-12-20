@@ -644,6 +644,28 @@ fn attachments(dir: &Path, tag: &Tag) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
+/// Waits until `read` (GitHub's releases) lists `tag`'s draft release, which GitHub lists only a
+/// while after it was made: at most `tries` reads, `pause` apart.
+fn listed_draft(
+    read: impl Fn() -> Result<crate::release::Remote, String>,
+    tag: &Tag,
+    tries: usize,
+    pause: std::time::Duration,
+) -> Result<(), String> {
+    for i in 0..tries {
+        if read()?.release(tag).is_some_and(|r| r.draft) {
+            return Ok(());
+        }
+        if i + 1 < tries {
+            std::thread::sleep(pause);
+        }
+    }
+    Err(format!(
+        "release ship: {}: GitHub does not list the draft release made for it",
+        tag.name()
+    ))
+}
+
 /// The commit an archive's verification recorded (the release's commit, spec 035 FR5, FR6).
 fn archive_commit(archive: &Path) -> Result<String, String> {
     let sidecar = PathBuf::from(format!("{}.verified.json", archive.display()));
@@ -764,6 +786,16 @@ pub fn ship(args: &Args) -> Result<(), String> {
             crate::release::publish_argv(argv)
         };
         publish(&["--draft", "--commit", &commit])?;
+        // GitHub lists a release created a moment ago only after a while (Dec 20: 1.7.0's first
+        // `--attach` found no draft): the attachments wait for the draft to be listed.
+        if !dry {
+            listed_draft(
+                || crate::release::read_remote(repo, &tag),
+                &tag,
+                30,
+                std::time::Duration::from_secs(2),
+            )?;
+        }
         for f in &files {
             publish(&["--attach", &f.display().to_string()])?;
         }
@@ -776,6 +808,43 @@ pub fn ship(args: &Args) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR26: `release ship` attaches its archives only once GitHub lists the draft it made
+    /// (1.7.0's first `--attach`, a moment after the draft, found none), and fails when GitHub never
+    /// lists it.
+    #[test]
+    fn a_ship_waits_for_github_to_list_its_draft() {
+        use crate::release::{Remote, RemoteRelease};
+        let tag = Tag {
+            lean: "4.36.0".into(),
+            version: [1, 7, 0],
+        };
+        let with = |draft: bool| Remote {
+            releases: vec![RemoteRelease {
+                tag: tag.name(),
+                draft,
+                target: String::new(),
+                body: String::new(),
+                assets: Vec::new(),
+            }],
+            ..Remote::default()
+        };
+        let reads = std::cell::Cell::new(0);
+        let late = || {
+            reads.set(reads.get() + 1);
+            Ok(if reads.get() < 3 {
+                Remote::default()
+            } else {
+                with(true)
+            })
+        };
+        assert!(listed_draft(late, &tag, 5, std::time::Duration::ZERO).is_ok());
+        assert_eq!(reads.get(), 3);
+        let never = || Ok(Remote::default());
+        assert!(listed_draft(never, &tag, 3, std::time::Duration::ZERO).is_err());
+        let published = || Ok(with(false));
+        assert!(listed_draft(published, &tag, 2, std::time::Duration::ZERO).is_err());
+    }
 
     fn sha(c: char) -> String {
         std::iter::repeat_n(c, 40).collect()

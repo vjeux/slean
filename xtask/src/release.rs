@@ -3369,7 +3369,7 @@ pub struct RemoteAsset {
 }
 
 impl Remote {
-    fn release(&self, tag: &Tag) -> Option<&RemoteRelease> {
+    pub(crate) fn release(&self, tag: &Tag) -> Option<&RemoteRelease> {
         self.releases.iter().find(|r| r.tag == tag.name())
     }
 }
@@ -3827,7 +3827,7 @@ pub(crate) fn gh(args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&o.stdout).to_string())
 }
 
-fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
+pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
     let mut remote = Remote::default();
     let jq =
         ".[] | {tag_name, draft, target_commitish, body, assets: [.assets[] | {name, digest}]}";
