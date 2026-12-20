@@ -121,9 +121,6 @@ pub(crate) struct LeanTiers {
     /// The question's raw key: the local instances, option flags, tracing and exporting of its
     /// nested queries' keys.
     base_key: lean_types::lean::meta::basic::SynthInstanceCacheKey,
-    /// The question's decoder, lent while the engine runs: an answer the cache holds is decoded
-    /// with it.
-    pub(crate) dec: Option<Dec>,
     /// The queries the cache did not hold whose searches run, innermost last (a query's search makes
     /// queries of its own): each one's key, its raw cache key (where Meta could name its variables)
     /// and its normalized cache key with the closure's variables, for its answer
@@ -224,7 +221,7 @@ impl SynthMemo {
 
 /// [`SynthMemo::nested_stamp`] for a question in `chk`'s environment and options.
 fn nested_stamp(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     canon: bool,
 ) -> (u64, u64, bool, u32, bool) {
     use slean_meta_arena::ArenaCtx as _;
@@ -245,7 +242,7 @@ thread_local! {
 }
 
 pub(super) fn decode_key(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     k: &ObjKey,
     unknown_fvars: &mut u32,
 ) -> Key {
@@ -258,6 +255,7 @@ pub(super) fn decode_key(
             let arity = a1.to_u64().unwrap_or(u64::MAX) as u32;
             let pos = chk
                 .ctx
+                .dec
                 .fvar_objs
                 .iter()
                 .position(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o) == a0);
@@ -299,7 +297,7 @@ pub(super) fn decode_key(
 }
 
 fn decode_entry(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: &lean_types::lean::meta::instances::InstanceEntry,
 ) -> InstanceEntry {
     use lean_types::lean::meta::instances::InstanceEntryApi as _;
@@ -348,7 +346,10 @@ impl InstTree {
 
 /// Lean's key for `k` (`None` for a free variable the question did not decode: no root key
 /// of Lean's tree is it).
-pub(super) fn encode_key(chk: &slean_meta_arena::Checker<'_, MetaCtx>, k: &Key) -> Option<ObjKey> {
+pub(super) fn encode_key(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    k: &Key,
+) -> Option<ObjKey> {
     use lean_types::lean::expr::{Literal, LiteralApi as _};
     use lean_types::lean::meta::discr_tree::types::KeyApi as _;
     let nat = |n: u32| lean_obj::Nat::small(n as usize);
@@ -361,7 +362,7 @@ pub(super) fn encode_key(chk: &slean_meta_arena::Checker<'_, MetaCtx>, k: &Key) 
             if i & FOREIGN_FVAR == 0 {
                 return None;
             }
-            let o = chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
+            let o = chk.ctx.dec.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
             ObjKey::fvar(
                 <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone(),
                 nat(*a),
@@ -380,13 +381,13 @@ pub(super) fn encode_key(chk: &slean_meta_arena::Checker<'_, MetaCtx>, k: &Key) 
     })
 }
 
-impl TrieSource<MetaCtx> for InstTree {
+impl TrieSource<MetaCtx<'_>> for InstTree {
     type Node = Obj;
     type Value = InstanceEntry;
 
     fn root_find(
         &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         k: &Key,
     ) -> Option<Obj> {
         if let Some(r) = self.memo.roots.get(k) {
@@ -398,7 +399,10 @@ impl TrieSource<MetaCtx> for InstTree {
         r
     }
 
-    fn root_all(&mut self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> Vec<(Key, Obj)> {
+    fn root_all(
+        &mut self,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    ) -> Vec<(Key, Obj)> {
         if self.memo.root_all.is_none() {
             let mut entries: Vec<(ObjKey, Obj)> = Vec::new();
             self.d
@@ -417,7 +421,7 @@ impl TrieSource<MetaCtx> for InstTree {
 
     fn view(
         &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         n: &Obj,
     ) -> std::rc::Rc<TrieView<Obj, InstanceEntry>> {
         type T = Trie<lean_types::lean::meta::instances::InstanceEntry>;
@@ -449,7 +453,7 @@ impl TrieSource<MetaCtx> for InstTree {
 
     fn find_child(
         &mut self,
-        _chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+        _chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         n: &Obj,
         view: &TrieView<Obj, InstanceEntry>,
         k: &Key,
@@ -470,14 +474,14 @@ impl TrieSource<MetaCtx> for InstTree {
     }
 }
 
-fn state<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx>) -> &'c mut SynthState {
+fn state<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut SynthState {
     chk.ctx
         .synth
         .as_mut()
         .expect("a type class resolution question")
 }
 
-impl SynthHost for MetaCtx {
+impl SynthHost for MetaCtx<'_> {
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
         // `SynthInstance.checkSystem` (spec 023 FR39): charges heartbeats natively and records
         // timeout / interruption in `s.stop` so `native_main` reports Lean's exact runtime error.
@@ -915,8 +919,21 @@ pub(crate) fn native_main(
         base.ctor().expect("a visibility map").field(0).clone()
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
-    let mut ctx = new_meta_ctx(m);
     let lctx = m.lctx().clone();
+    // Warm `Persist` slot (up to 2 kept per thread, so re-entrant calls from native `simp`
+    // closures reuse a warm arena + decoded `DiscrTree` instead of rebuilding from scratch).
+    let mut persist = super::take_persist(&lctx);
+    let Persist {
+        arena,
+        dec: pdec,
+        session,
+        imported,
+        kept: kept_caches,
+        synth_memo,
+        meta_locals,
+        ..
+    } = &mut persist;
+    let mut ctx = new_meta_ctx(m, pdec);
     let lean_tiers = LeanTiers::of(m, lean_key.clone());
     // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
     // caches to reproduce exact `Core.ngen` counts).
@@ -962,19 +979,6 @@ pub(crate) fn native_main(
         Declined(String),
         Skipped,
     }
-    // Warm `Persist` slot (up to 2 kept per thread, so re-entrant calls from native `simp`
-    // closures reuse a warm arena + decoded `DiscrTree` instead of rebuilding from scratch).
-    let mut persist = super::take_persist(&lctx);
-    let Persist {
-        arena,
-        dec: pdec,
-        session,
-        imported,
-        kept: kept_caches,
-        synth_memo,
-        meta_locals,
-        ..
-    } = &mut persist;
     let _locals_guard = super::guard_persist_locals(meta_locals);
     // The native answer, encoded (when promoted).
     let mut promoted: Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> = None;
@@ -1000,7 +1004,7 @@ pub(crate) fn native_main(
         ctx,
         |chk, kept| {
             if !kept {
-                *pdec = Dec::new(lctx.clone());
+                chk.ctx.dec.reset(lctx.clone());
                 // The isDefEq shadow's session and imported memos, and the instance tree's memo,
                 // were on the emptied overlay (their ids mean nothing now).
                 *session = None;
@@ -1008,24 +1012,22 @@ pub(crate) fn native_main(
                 *kept_caches = None;
                 *synth_memo = None;
             }
-            let dec = &mut *pdec;
-            let mut moved = false;
             let mut ran = false;
             // The imported constants' memos, kept between questions with the arena (the isDefEq
             // glue's [`ImportedMemo`]).
             *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
             let out = (|| {
-                dec.begin(lctx.clone(), Some(before.clone()));
-                dec.allow_foreign_fvars = true;
-                let Some(tid) = dec.expr(&mut chk.st, ty.as_obj()) else {
+                chk.ctx.dec.begin(lctx.clone(), Some(before.clone()));
+                chk.ctx.dec.allow_foreign_fvars = true;
+                let Some(tid) = chk.ctx.dec.expr(&mut chk.st, ty.as_obj()) else {
                     return Out::Skipped;
                 };
-                let Some(kid) = dec.expr(&mut chk.st, key_ty.as_obj()) else {
+                let Some(kid) = chk.ctx.dec.expr(&mut chk.st, key_ty.as_obj()) else {
                     return Out::Skipped;
                 };
                 let mut li = Vec::new();
                 for (c, fv) in &local_insts {
-                    let Some(fid) = dec.expr(&mut chk.st, fv.as_obj()) else {
+                    let Some(fid) = chk.ctx.dec.expr(&mut chk.st, fv.as_obj()) else {
                         return Out::Skipped;
                     };
                     let cid = chk.ctx.name_id(&mut chk.st, c);
@@ -1035,22 +1037,22 @@ pub(crate) fn native_main(
                 if !lazy {
                     let mut roots = vec![tid];
                     roots.extend(li.iter().map(|&(_, f)| f));
-                    dec.collect_limit = None;
-                    let collected = dec.collect(&mut chk.st, &roots);
+                    chk.ctx.dec.collect_limit = None;
+                    let collected = chk.ctx.dec.collect(&mut chk.st, &roots);
                     if collected.is_none() {
                         return Out::Skipped;
                     }
                 }
                 // The unification hints' tree (cached by `env.base()` pointer).
-                chk.ctx.hints = Some(dec.hints_tree(&chk.ctx.env));
+                chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
                 // The question's local context, ordered as Lean's (the decoded free variables numbered
                 // as decoded, the others after them): new metavariables of the ambient context get it.
-                let scope = dec.lctx_list(&mut chk.st, &lctx);
-                let mut mdecls = Vec::with_capacity(dec.mvars.len());
+                let scope = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
+                let mut mdecls = Vec::with_capacity(chk.ctx.dec.mvars.len());
                 let mut ids = Vec::new();
                 let mut user_names = FxHashMap::default();
-                for i in std::mem::take(&mut dec.mvars) {
-                    let (mlctx, mscope) = dec.lctx_scope(&mut chk.st, &i.lctx);
+                for i in std::mem::take(&mut chk.ctx.dec.mvars) {
+                    let (mlctx, mscope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
                     user_names.insert(i.term, i.user_name);
                     mdecls.push(slean_meta_arena::MVarDecl {
                         term: i.term,
@@ -1068,7 +1070,7 @@ pub(crate) fn native_main(
                     });
                     ids.push((i.term, i.id));
                 }
-                let ldecls = std::mem::take(&mut dec.lmvars)
+                let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
                     .into_iter()
                     .map(|i| slean_meta_arena::LMVarDecl {
                         level: i.level,
@@ -1079,13 +1081,7 @@ pub(crate) fn native_main(
                     before.depth().to_u64().unwrap_or(0) as u32,
                     before.level_assign_depth().to_u64().unwrap_or(0) as u32,
                 );
-                // The decoder's tables lent to the checker (after the last `lctx_list`).
-                dec.fvar_decls.resize(dec.fvar_objs.len(), None);
-                chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
-                chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
-                chk.ctx.kv_objs = std::mem::take(&mut dec.kv_objs);
-                chk.ctx.collected_fvars = std::mem::take(&mut dec.collected_fvars);
-                moved = true;
+                chk.ctx.dec.sync_fvar_decls_len();
                 ran = true;
                 // The previous question's session (the loader's constants, the names, closed
                 // FunInfos) continues while Meta's environment is the same.
@@ -1095,15 +1091,15 @@ pub(crate) fn native_main(
                     level_assign_depth,
                     mdecls,
                     ldecls,
-                    std::mem::take(&mut dec.eassigned),
-                    std::mem::take(&mut dec.lassigned),
+                    std::mem::take(&mut chk.ctx.dec.eassigned),
+                    std::mem::take(&mut chk.ctx.dec.lassigned),
                 );
                 if lazy {
                     chk.ctx.arena.has_lazy_expr_assigns =
-                        !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
-                    chk.ctx.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+                        !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
+                    chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
                 }
-                for (m, da) in std::mem::take(&mut dec.delayed_assigns) {
+                for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
                     chk.ctx.arena.add_delayed(m, da);
                 }
                 chk.ctx.mvar_ids = ids;
@@ -1129,19 +1125,12 @@ pub(crate) fn native_main(
                     s.tree = Some(tree);
                 }
                 state(chk).terms = chk.st.num_local_exprs();
-                // The decoder, lent to the engine's lookups in Meta's cache ([`lean_cache_find`]).
                 let prev_unfolds = if diag_on {
                     chk.unfolds.replace(Default::default())
                 } else {
                     None
                 };
-                if let Some(l) = state(chk).lean.as_mut() {
-                    l.dec = Some(std::mem::replace(dec, Dec::new(lctx.clone())));
-                }
                 let r = slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size);
-                if let Some(d) = state(chk).lean.as_mut().and_then(|l| l.dec.take()) {
-                    *dec = d;
-                }
                 if diag_on {
                     let cur = chk.unfolds.take();
                     chk.unfolds = prev_unfolds;
@@ -1168,8 +1157,7 @@ pub(crate) fn native_main(
                         return Out::Declined(e.msg.clone());
                     }
                 };
-                // The native answer, encoded while the free variables are lent.
-                let Some(enc) = encode_result(chk, Some(&*dec), &r) else {
+                let Some(enc) = encode_result(chk, &r) else {
                     return Out::Declined("encode: the answer".to_string());
                 };
                 promoted = Some(enc);
@@ -1177,14 +1165,6 @@ pub(crate) fn native_main(
                 Out::Answered
             })();
             *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
-            if moved {
-                // The decoder's tables back from the checker (which may have added variables).
-                dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
-                dec.kv_objs = std::mem::take(&mut chk.ctx.kv_objs);
-                dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
-                dec.fvar_decls.truncate(dec.fvar_objs.len());
-                dec.collected_fvars = std::mem::take(&mut chk.ctx.collected_fvars);
-            }
             reads = chk.ctx.recorded_reads.get();
             let (diag_ids, trace_evs) = if let Some(s) = chk.ctx.synth.as_mut() {
                 let steps = s.steps;
@@ -1212,14 +1192,8 @@ pub(crate) fn native_main(
                 }
             }
             if !trace_evs.is_empty() {
-                use lean_types::lean::expr::MVarIdApi as _;
-                let had_moved = moved;
-                if had_moved {
-                    chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
-                    chk.ctx.kv_objs = std::mem::take(&mut dec.kv_objs);
-                }
-                trace_out = encode_arena_trace(chk, Some(&*dec), &trace_evs);
-                trace_mvars = encode_trace_mvars(chk, Some(&*dec));
+                trace_out = encode_arena_trace(chk, &trace_evs);
+                trace_mvars = encode_trace_mvars(chk);
                 trace_lmvars = chk
                     .ctx
                     .arena
@@ -1232,10 +1206,6 @@ pub(crate) fn native_main(
                         _ => None,
                     })
                     .collect();
-                if had_moved {
-                    dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
-                    dec.kv_objs = std::mem::take(&mut chk.ctx.kv_objs);
-                }
             }
             if ran {
                 *session = Some(GlueSession::take(chk));
@@ -1257,8 +1227,8 @@ pub(crate) fn native_main(
                 }
                 *synth_memo = Some(t.memo);
             }
-            too_big =
-                chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
+            too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
+                || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
             out
         },
     );
@@ -1316,7 +1286,7 @@ pub(crate) fn native_main(
 
 /// Lean's universe level for `l` (the inverse of the decoding: names as Lean's).
 fn encode_level(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     l: LevelId,
 ) -> lean_types::lean::level::Level {
     use lean_types::lean::level::{Level, LevelApi as _};
@@ -1334,7 +1304,7 @@ fn encode_level(
 
 /// Lean's expression for a function head the FunInfo cache is keyed by: a constant, a decoded
 /// free variable or a decoded metavariable (`None` otherwise: Lean's cache cannot hold it).
-fn encode_head(chk: &slean_meta_arena::Checker<'_, MetaCtx>, f: ExprId) -> Option<Expr> {
+fn encode_head(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, f: ExprId) -> Option<Expr> {
     match chk.st.expr_view(f) {
         TExprView::Const(c, ls) => {
             let us: Vec<lean_types::lean::level::Level> = chk
@@ -1356,7 +1326,7 @@ fn encode_head(chk: &slean_meta_arena::Checker<'_, MetaCtx>, f: ExprId) -> Optio
             ))))
         }
         TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR != 0 => {
-            let o = chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
+            let o = chk.ctx.dec.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
             Some(Expr::fvar(
                 <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone(),
             ))
@@ -1378,19 +1348,18 @@ fn encode_head(chk: &slean_meta_arena::Checker<'_, MetaCtx>, f: ExprId) -> Optio
 /// Lean's expression for `e`: names, levels and decoded free variables and metavariables as
 /// Lean's (`None` for a term with checker-local free variables or metadata).
 fn encode_expr(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
-    encode_expr_from(chk, None, e, memo)
+    encode_expr_from(chk, e, memo)
 }
 
 /// [`encode_expr`], a term the question's decoder `dec` decoded written back as the object it was
 /// decoded from, as Lean's answer holds the question's objects (spec 002 FR27: the `.olean` writer
 /// merges equal terms, not equal big numbers held by distinct objects).
 fn encode_expr_from(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
-    dec: Option<&Dec>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
@@ -1398,7 +1367,7 @@ fn encode_expr_from(
     if let Some(x) = memo.get(&e) {
         return Some(x.clone());
     }
-    if let Some(o) = dec.and_then(|d| d.original(e)) {
+    if let Some(o) = chk.ctx.dec.original(e) {
         return Some(o);
     }
     let bi = |b: TBinderInfo| match b {
@@ -1412,26 +1381,26 @@ fn encode_expr_from(
         TExprView::FVar(_) | TExprView::MVar(_) | TExprView::Const(..) => encode_head(chk, e)?,
         TExprView::Sort(l) => Expr::sort(encode_level(chk, l)),
         TExprView::App(f, a) => Expr::app(
-            encode_expr_from(chk, dec, f, memo)?,
-            encode_expr_from(chk, dec, a, memo)?,
+            encode_expr_from(chk, f, memo)?,
+            encode_expr_from(chk, a, memo)?,
         ),
         TExprView::Lam(n, d, b, i) => Expr::lam(
             chk.ctx.name_obj(&chk.st, n),
-            encode_expr_from(chk, dec, d, memo)?,
-            encode_expr_from(chk, dec, b, memo)?,
+            encode_expr_from(chk, d, memo)?,
+            encode_expr_from(chk, b, memo)?,
             bi(i),
         ),
         TExprView::Pi(n, d, b, i) => Expr::forall_e(
             chk.ctx.name_obj(&chk.st, n),
-            encode_expr_from(chk, dec, d, memo)?,
-            encode_expr_from(chk, dec, b, memo)?,
+            encode_expr_from(chk, d, memo)?,
+            encode_expr_from(chk, b, memo)?,
             bi(i),
         ),
         TExprView::Let(n, t, v, b, nondep) => Expr::let_e(
             chk.ctx.name_obj(&chk.st, n),
-            encode_expr_from(chk, dec, t, memo)?,
-            encode_expr_from(chk, dec, v, memo)?,
-            encode_expr_from(chk, dec, b, memo)?,
+            encode_expr_from(chk, t, memo)?,
+            encode_expr_from(chk, v, memo)?,
+            encode_expr_from(chk, b, memo)?,
             nondep,
         ),
         TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
@@ -1443,11 +1412,12 @@ fn encode_expr_from(
         TExprView::Proj(n, i, x) => Expr::proj(
             chk.ctx.name_obj(&chk.st, n),
             lean_obj::Nat::small(i as usize),
-            encode_expr_from(chk, dec, x, memo)?,
+            encode_expr_from(chk, x, memo)?,
         ),
-        TExprView::MData(m, b) => {
-            Expr::mdata(super::encode_mdata(chk, m)?, encode_expr(chk, b, memo)?)
-        }
+        TExprView::MData(m, b) => Expr::mdata(
+            super::encode_mdata(chk, m)?,
+            encode_expr_from(chk, b, memo)?,
+        ),
     };
     memo.insert(e, r.clone());
     Some(r)
@@ -1455,8 +1425,7 @@ fn encode_expr_from(
 
 /// The native answer as Lean's `AbstractMVarsResult` (`None` when a part cannot be encoded).
 fn encode_result(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
-    dec: Option<&Dec>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     r: &Option<AbstractResult>,
 ) -> Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> {
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
@@ -1471,9 +1440,9 @@ fn encode_result(
     let mut memo = FxHashMap::default();
     let mut mvars = Vec::with_capacity(a.mvars.len());
     for &mv in &a.mvars {
-        mvars.push(encode_expr_from(chk, dec, mv, &mut memo)?);
+        mvars.push(encode_expr_from(chk, mv, &mut memo)?);
     }
-    let expr = encode_expr_from(chk, dec, a.expr, &mut memo)?;
+    let expr = encode_expr_from(chk, a.expr, &mut memo)?;
     Some(Some(
         lean_types::lean::meta::basic::AbstractMVarsResult::mk(
             lean_obj::LArray::from_vec(params),
@@ -1574,7 +1543,6 @@ impl LazyLeanTiers {
             env: env.clone(),
             opts: <Options as Value>::cast_ref(opts).clone(),
             base_key,
-            dec: None,
             missed: Missed(Vec::new()),
             pending: Vec::new(),
             extra_reads: Vec::new(),
@@ -1612,7 +1580,6 @@ impl LeanTiers {
             env: m.env(),
             opts: m.options().clone(),
             base_key,
-            dec: None,
             missed: Missed(Vec::new()),
             pending: Vec::new(),
             extra_reads: Vec::new(),
@@ -1699,8 +1666,8 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
 /// multi-node Stage 4c `elab_term` tree resolves all its instance metavariables without rebuilding
 /// `local_insts` / `InstTree` / `SYNTH_MEMO` on every `synth_pending` call.
 pub(super) fn with_base_synth<R>(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
-    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx>) -> R,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> R,
 ) -> R {
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     let Some(mut seed) = chk.ctx.synth_seed.take() else {
@@ -1723,8 +1690,8 @@ pub(super) fn with_base_synth<R>(
                 .ctx
                 .name_id(&mut chk.st, <Name as Value>::cast_ref(fvar_id.as_obj()));
             let mut found = None;
-            for k in 0..chk.ctx.fvar_objs.len() {
-                let o = chk.ctx.fvar_objs[k].clone();
+            for k in 0..chk.ctx.dec.fvar_objs.len() {
+                let o = chk.ctx.dec.fvar_objs[k].clone();
                 if chk.ctx.name_id(&mut chk.st, <Name as Value>::cast_ref(&o)) == want {
                     found = Some(k as u32);
                     break;
@@ -1808,7 +1775,7 @@ pub(super) fn with_base_synth<R>(
 /// context (`mvarId.withContext`: its declaration's local context and local instances, for a
 /// metavariable the question decoded), the engine's `synthPending` in it.
 pub(super) fn synth_pending_outside(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     m: ExprId,
 ) -> slean_kernel::R<bool> {
     // Fast path: caller (e.g. `with_base_synth` during Stage 4c `elab_term`) already opened a
@@ -1859,7 +1826,7 @@ pub(super) fn synth_pending_outside(
 /// types are classes. `synthInstance?`'s configuration, a stuck search no answer
 /// (`LOption.undef`, which its callers take as a failure).
 pub(super) fn synth_instance_outside(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     ty: ExprId,
 ) -> slean_kernel::R<Option<ExprId>> {
     if chk.ctx.synth_seed.is_none() {
@@ -1881,9 +1848,9 @@ pub(super) fn synth_instance_outside(
 /// Runs `k` in a resolution state for metavariable `m`'s context (`None`: the question's own
 /// context), Meta's cache and the instance tree's memo lent to it.
 fn resolution_in<T>(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     m: Option<ExprId>,
-    k: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx>) -> slean_kernel::R<T>,
+    k: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> slean_kernel::R<T>,
 ) -> slean_kernel::R<T> {
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
@@ -1900,15 +1867,6 @@ fn resolution_in<T>(
             seed.base_local_instances.as_ref(),
         ));
     }
-    let borrowed_lazy_dec = if let Some(l) = seed.lean.as_mut()
-        && l.dec.is_none()
-        && let Some(d) = chk.ctx.lazy_dec.take()
-    {
-        l.dec = Some(d);
-        true
-    } else {
-        false
-    };
     let r = (|| {
         if seed.opts.max_heartbeats.is_none() {
             return slean_meta_arena::decline(
@@ -1978,9 +1936,7 @@ fn resolution_in<T>(
                             base.iter().cloned().collect()
                         } else {
                             let base_vec: Vec<_> = base.iter().cloned().collect();
-                            if let Some(dec) = seed.lean.as_mut().and_then(|l| l.dec.as_mut()) {
-                                super::ensure_local_insts_collected(chk, dec, &base_vec);
-                            }
+                            super::ensure_local_insts_collected(chk, &base_vec);
                             use lean_types::lean::expr::ExprView as EV;
                             use lean_types::lean::metavar_context::LocalInstanceApi as _;
                             base_vec
@@ -1988,6 +1944,7 @@ fn resolution_in<T>(
                                 .filter(|li| match li.fvar().view() {
                                     EV::Fvar { fvar_id } => chk
                                         .ctx
+                                        .dec
                                         .fvar_objs
                                         .iter()
                                         .position(|o| {
@@ -2004,9 +1961,7 @@ fn resolution_in<T>(
                 }
             }
         };
-        if let Some(dec) = seed.lean.as_mut().and_then(|l| l.dec.as_mut()) {
-            super::ensure_local_insts_collected(chk, dec, &lean_insts);
-        }
+        super::ensure_local_insts_collected(chk, &lean_insts);
         let mut local_insts = Vec::new();
         for li in lean_insts.iter() {
             let ExprView::Fvar { fvar_id } = li.fvar().view() else {
@@ -2015,22 +1970,13 @@ fn resolution_in<T>(
             let want = chk
                 .ctx
                 .name_id(&mut chk.st, <Name as Value>::cast_ref(fvar_id.as_obj()));
-            // The decoded variable of that name: one per name ([`Dec::fvar_ordinal`]), looked up
-            // in the decoder lent to the resolutions when it is there. A scan of every variable
-            // decoded on the overlay so far, for each local instance of each pending problem,
-            // grew with the file.
-            let found = match seed.lean.as_ref().and_then(|l| l.dec.as_ref()) {
-                Some(d) => d
-                    .fvar_names
-                    .get(&want)
-                    .copied()
-                    .filter(|&k| (k as usize) < chk.ctx.fvar_objs.len()),
-                None => (0..chk.ctx.fvar_objs.len()).find_map(|k| {
-                    let o = chk.ctx.fvar_objs[k].clone();
-                    (chk.ctx.name_id(&mut chk.st, <Name as Value>::cast_ref(&o)) == want)
-                        .then_some(k as u32)
-                }),
-            };
+            let found = chk
+                .ctx
+                .dec
+                .fvar_names
+                .get(&want)
+                .copied()
+                .filter(|&k| (k as usize) < chk.ctx.dec.fvar_objs.len());
             let Some(k) = found else {
                 return slean_meta_arena::decline(
                     "synthPending: a local instance the question did not decode",
@@ -2104,9 +2050,6 @@ fn resolution_in<T>(
         }
         r
     })();
-    if borrowed_lazy_dec && let Some(d) = seed.lean.as_mut().and_then(|l| l.dec.take()) {
-        chk.ctx.lazy_dec = Some(d);
-    }
     chk.ctx.synth_seed = Some(seed);
     r
 }
@@ -2152,7 +2095,7 @@ pub(crate) fn log_unfold(
 /// answer rests on the unfolding decisions recorded with it. `None` (no memo) outside
 /// `isDefEqStuckEx`, where a metavariable's key depends on its depth and kind, and when a
 /// delayed-assigned metavariable is present (the engine declines on reducing one).
-fn unify_key(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, ty: ExprId) -> Option<ExprId> {
+fn unify_key(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, ty: ExprId) -> Option<ExprId> {
     use slean_meta_arena::ArenaCtx as _;
     if !chk.st.expr(ty).has_mvar() {
         return Some(ty);
@@ -2163,7 +2106,7 @@ fn unify_key(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, ty: ExprId) -> Op
     /// A free variable id no context or table key reaches.
     const STAR: u32 = slean_meta_arena::synth::TC_FVAR | (slean_meta_arena::synth::TC_FVAR - 1);
     fn go(
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         e: ExprId,
         memo: &mut FxHashMap<ExprId, ExprId>,
     ) -> Option<ExprId> {
@@ -2173,7 +2116,7 @@ fn unify_key(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, ty: ExprId) -> Op
         if let Some(&r) = memo.get(&e) {
             return Some(r);
         }
-        let level = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, u: LevelId| {
+        let level = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, u: LevelId| {
             if chk.st.level(u).has_mvar() {
                 chk.st.mk_param(NameId::ANONYMOUS)
             } else {
@@ -2182,7 +2125,7 @@ fn unify_key(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, ty: ExprId) -> Op
         };
         let r = match chk.st.expr_view(e) {
             TExprView::MVar(_) => {
-                if chk.ctx.delayed_mvars.contains(&e) {
+                if chk.ctx.dec.delayed.contains(&e) {
                     return None;
                 }
                 chk.st.mk_fvar(FVarId(STAR))
@@ -2232,7 +2175,7 @@ fn unify_key(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, ty: ExprId) -> Op
 }
 
 fn unify_holds(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     memo: &mut SynthMemo,
     ty: ExprId,
 ) -> bool {
@@ -2288,14 +2231,14 @@ pub(crate) fn record_search_deps(
 
 /// The resolution cache entries the native searches have filed for Meta so far: the mark
 /// [`env_rollback`] goes back to ([`slean_meta_arena::ArenaCtx::env_mark`]).
-pub(crate) fn env_mark(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> usize {
+pub(crate) fn env_mark(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> usize {
     pending_tiers(chk).map_or(0, |l| l.pending.len())
 }
 
 /// `checkpointDefEq`'s `s.restore` ([`slean_meta_arena::ArenaCtx::env_rollback`]): the entries
 /// filed since `mark` leave Meta's environment (its persistent tier, which `restore` resets) and
 /// stay in its transient cache (which `restore` keeps).
-pub(crate) fn env_rollback(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, mark: usize) {
+pub(crate) fn env_rollback(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, mark: usize) {
     if let Some(l) = pending_tiers(chk) {
         for (_, _, persist) in l.pending.iter_mut().skip(mark) {
             *persist = false;
@@ -2306,7 +2249,7 @@ pub(crate) fn env_rollback(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, mar
 /// The [`LeanTiers`] the native searches running file into: the resolution's, else (between the
 /// resolutions an `isDefEq` question runs) the question's.
 fn pending_tiers<'a>(
-    chk: &'a mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &'a mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
 ) -> Option<&'a mut LeanTiers> {
     if chk.ctx.synth.as_ref().is_some_and(|s| s.lean.is_some()) {
         return chk.ctx.synth.as_mut()?.lean.as_deref_mut();
@@ -2321,7 +2264,7 @@ fn pending_tiers<'a>(
 /// it rests on. `None` where Meta's cache has no entry, or one the engine cannot take (with
 /// metavariables, or over a variable the question did not decode).
 fn lean_cache_find(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     key: ExprId,
     kind: slean_meta_arena::synth::PreprocessKind,
 ) -> Option<(Option<AbstractResult>, u8)> {
@@ -2463,7 +2406,6 @@ fn lean_cache_find(
     // Decoded with the question's decoder (its variables all decoded; a metavariable by its name, an
     // abstracted one as an opening takes it: by its count), then instantiated with the closure's
     // variables where the entry is the normalized key's.
-    let mut dec = l.dec.take()?;
     let ids = crate::data::util::collect_fvars::collect_fvars(
         crate::lean_globals::lean::util::collect_f_vars::DEFAULT
             .get()
@@ -2473,19 +2415,18 @@ fn lean_cache_find(
     let known = ids.fvar_ids().iter().all(|id| {
         use lean_types::lean::expr::FVarIdApi as _;
         let n = chk.ctx.name_id(&mut chk.st, id.name());
-        dec.fvar_names.contains_key(&n)
+        chk.ctx.dec.fvar_names.contains_key(&n)
     });
     let e = if known {
-        dec.expr_lent(chk, r.expr().as_obj())
+        chk.ctx.dec.expr(&mut chk.st, r.expr().as_obj())
     } else {
         None
     };
     let mvars: Option<Vec<ExprId>> = r
         .mvars()
         .iter()
-        .map(|m| dec.expr_lent(chk, m.as_obj()))
+        .map(|m| chk.ctx.dec.expr(&mut chk.st, m.as_obj()))
         .collect();
-    state(chk).lean.as_mut()?.dec = Some(dec);
     let mut e = e?;
     let mvars = mvars?;
     if normalized {
@@ -2512,7 +2453,7 @@ fn lean_cache_find(
 /// entries: under the raw key (where Meta can name the query's variables) and, abstracted over
 /// the closure, under the normalized key.
 fn lean_cache_add(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     key: ExprId,
     r: &Option<AbstractResult>,
     reads: u8,
@@ -2548,19 +2489,15 @@ fn lean_cache_add(
             lean_types::Option::from_option(result),
         )
     };
-    // The question's decoder, lent to the engine, writes back the terms it decoded as their objects.
-    let dec = state(chk).lean.as_mut().and_then(|l| l.dec.take());
-    let raw = raw_key.and_then(|k| Some((k, value(encode_result(chk, dec.as_ref(), r)?))));
+    // The question's single decoder writes back the terms it decoded as their objects.
+    let raw = raw_key.and_then(|k| Some((k, value(encode_result(chk, r)?))));
     let norm = norm.and_then(|(k, xs)| {
         let abstracted = r.as_ref().map(|a| AbstractResult {
             expr: chk.abstract_fvars(a.expr, &xs),
             ..a.clone()
         });
-        Some((k, value(encode_result(chk, dec.as_ref(), &abstracted)?)))
+        Some((k, value(encode_result(chk, &abstracted)?)))
     });
-    if let (Some(d), Some(l)) = (dec, state(chk).lean.as_mut()) {
-        l.dec = Some(d);
-    }
     let Some(l) = state(chk).lean.as_mut() else {
         return;
     };
@@ -2906,15 +2843,14 @@ fn trace_fvar_id(i: u32) -> lean_types::lean::expr::FVarId {
 }
 
 fn encode_trace_expr(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
-    dec: Option<&Dec>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Expr {
     use lean_types::lean::expr::{
         BinderInfo as LBI, ExprApi as _, FVarIdApi as _, Literal, LiteralApi as _, MVarIdApi as _,
     };
-    if let Some(o) = dec.and_then(|d| d.original(e)) {
+    if let Some(o) = chk.ctx.dec.original(e) {
         return o;
     }
     if let Some(x) = memo.get(&e) {
@@ -2930,7 +2866,7 @@ fn encode_trace_expr(
     let r = match chk.st.expr_view(e) {
         TExprView::BVar(i) => Expr::bvar(lean_obj::Nat::small(i as usize)),
         TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR != 0 => {
-            match chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize) {
+            match chk.ctx.dec.fvar_objs.get((i & !FOREIGN_FVAR) as usize) {
                 Some(o) => {
                     Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
                 }
@@ -2945,8 +2881,8 @@ fn encode_trace_expr(
         }
         TExprView::FVar(FVarId(i)) => Expr::fvar(trace_fvar_id(i)),
         TExprView::MData(m, b) => match encode_mdata(chk, m) {
-            Some(kv) => Expr::mdata(kv, encode_trace_expr(chk, dec, b, memo)),
-            None => encode_trace_expr(chk, dec, b, memo),
+            Some(kv) => Expr::mdata(kv, encode_trace_expr(chk, b, memo)),
+            None => encode_trace_expr(chk, b, memo),
         },
         TExprView::MVar(n) => Expr::mvar(lean_types::lean::expr::MVarId::mk(name(n))),
         TExprView::Sort(l) => Expr::sort(encode_level(chk, l)),
@@ -2960,26 +2896,26 @@ fn encode_trace_expr(
             Expr::r#const(name(c), lean_types::List::from_vec(us))
         }
         TExprView::App(f, a) => Expr::app(
-            encode_trace_expr(chk, dec, f, memo),
-            encode_trace_expr(chk, dec, a, memo),
+            encode_trace_expr(chk, f, memo),
+            encode_trace_expr(chk, a, memo),
         ),
         TExprView::Lam(n, d, b, i) => Expr::lam(
             name(n),
-            encode_trace_expr(chk, dec, d, memo),
-            encode_trace_expr(chk, dec, b, memo),
+            encode_trace_expr(chk, d, memo),
+            encode_trace_expr(chk, b, memo),
             bi(i),
         ),
         TExprView::Pi(n, d, b, i) => Expr::forall_e(
             name(n),
-            encode_trace_expr(chk, dec, d, memo),
-            encode_trace_expr(chk, dec, b, memo),
+            encode_trace_expr(chk, d, memo),
+            encode_trace_expr(chk, b, memo),
             bi(i),
         ),
         TExprView::Let(n, t, v, b, nondep) => Expr::let_e(
             name(n),
-            encode_trace_expr(chk, dec, t, memo),
-            encode_trace_expr(chk, dec, v, memo),
-            encode_trace_expr(chk, dec, b, memo),
+            encode_trace_expr(chk, t, memo),
+            encode_trace_expr(chk, v, memo),
+            encode_trace_expr(chk, b, memo),
             nondep,
         ),
         TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
@@ -2991,7 +2927,7 @@ fn encode_trace_expr(
         TExprView::Proj(n, i, x) => Expr::proj(
             name(n),
             lean_obj::Nat::from_u64(i as u64),
-            encode_trace_expr(chk, dec, x, memo),
+            encode_trace_expr(chk, x, memo),
         ),
     };
     memo.insert(e, r.clone());
@@ -3010,8 +2946,7 @@ fn transparency_str(t: slean_meta_arena::Transparency) -> &'static str {
 }
 
 pub(super) fn encode_arena_trace(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
-    dec: Option<&Dec>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     evs: &[slean_meta_arena::trace::ArenaTraceEvent],
 ) -> Vec<EncodedArenaTrace> {
     use slean_meta_arena::level::LevelTraceEvent as L;
@@ -3023,17 +2958,17 @@ pub(super) fn encode_arena_trace(
             A::Synth(ev) => match ev {
                 E::Instances(vs) => EncodedArenaTrace::Instances(
                     vs.iter()
-                        .map(|&e| encode_trace_expr(chk, dec, e, &mut memo))
+                        .map(|&e| encode_trace_expr(chk, e, &mut memo))
                         .collect(),
                 ),
                 E::SubgoalEnter { key, has_instances } => EncodedArenaTrace::SubgoalEnter {
-                    key: encode_trace_expr(chk, dec, *key, &mut memo),
+                    key: encode_trace_expr(chk, *key, &mut memo),
                     has_instances: *has_instances,
                 },
                 E::SubgoalExit => EncodedArenaTrace::SubgoalExit,
                 E::ApplyEnter { inst, ty } => EncodedArenaTrace::ApplyEnter {
-                    inst: encode_trace_expr(chk, dec, *inst, &mut memo),
-                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                    inst: encode_trace_expr(chk, *inst, &mut memo),
+                    ty: encode_trace_expr(chk, *ty, &mut memo),
                 },
                 E::ApplyExit { outcome } => EncodedArenaTrace::ApplyExit { outcome: *outcome },
                 E::TryResolveEnter {
@@ -3047,56 +2982,56 @@ pub(super) fn encode_arena_trace(
                             (
                                 id,
                                 chk.ctx.name_obj(&chk.st, n),
-                                encode_trace_expr(chk, dec, ty, &mut memo),
+                                encode_trace_expr(chk, ty, &mut memo),
                             )
                         })
                         .collect(),
-                    mvar_ty: encode_trace_expr(chk, dec, *mvar_ty, &mut memo),
-                    inst_ty: encode_trace_expr(chk, dec, *inst_ty, &mut memo),
+                    mvar_ty: encode_trace_expr(chk, *mvar_ty, &mut memo),
+                    inst_ty: encode_trace_expr(chk, *inst_ty, &mut memo),
                 },
                 E::TryResolveExit { outcome } => {
                     EncodedArenaTrace::TryResolveExit { outcome: *outcome }
                 }
                 E::SkipMVarAnswer(e) => {
-                    EncodedArenaTrace::SkipMVarAnswer(encode_trace_expr(chk, dec, *e, &mut memo))
+                    EncodedArenaTrace::SkipMVarAnswer(encode_trace_expr(chk, *e, &mut memo))
                 }
                 E::AnswerTooBig { ty, size, max } => EncodedArenaTrace::AnswerTooBig {
-                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                    ty: encode_trace_expr(chk, *ty, &mut memo),
                     size: *size,
                     max: *max,
                 },
                 E::AnswerEnter { ty } => EncodedArenaTrace::AnswerEnter {
-                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                    ty: encode_trace_expr(chk, *ty, &mut memo),
                 },
                 E::AnswerExit => EncodedArenaTrace::AnswerExit,
                 E::NewAnswer { size, val } => EncodedArenaTrace::NewAnswer {
                     size: *size,
-                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                    val: encode_trace_expr(chk, *val, &mut memo),
                 },
                 E::UnusedArgs {
                     ty,
                     reduced,
                     transformer,
                 } => EncodedArenaTrace::UnusedArgs {
-                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
-                    reduced: encode_trace_expr(chk, dec, *reduced, &mut memo),
-                    transformer: encode_trace_expr(chk, dec, *transformer, &mut memo),
+                    ty: encode_trace_expr(chk, *ty, &mut memo),
+                    reduced: encode_trace_expr(chk, *reduced, &mut memo),
+                    transformer: encode_trace_expr(chk, *transformer, &mut memo),
                 },
                 E::ResumeEnter {
                     answer_ty,
                     subgoal_ty,
                     goal_ty,
                 } => EncodedArenaTrace::ResumeEnter {
-                    answer_ty: encode_trace_expr(chk, dec, *answer_ty, &mut memo),
-                    subgoal_ty: encode_trace_expr(chk, dec, *subgoal_ty, &mut memo),
-                    goal_ty: encode_trace_expr(chk, dec, *goal_ty, &mut memo),
+                    answer_ty: encode_trace_expr(chk, *answer_ty, &mut memo),
+                    subgoal_ty: encode_trace_expr(chk, *subgoal_ty, &mut memo),
+                    goal_ty: encode_trace_expr(chk, *goal_ty, &mut memo),
                 },
                 E::ResumeSize { size } => EncodedArenaTrace::ResumeSize { size: *size },
                 E::NestedEnter { ty } => EncodedArenaTrace::NestedEnter {
-                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                    ty: encode_trace_expr(chk, *ty, &mut memo),
                 },
                 E::NestedResult { val, cached } => EncodedArenaTrace::NestedResult {
-                    val: val.map(|v| encode_trace_expr(chk, dec, v, &mut memo)),
+                    val: val.map(|v| encode_trace_expr(chk, v, &mut memo)),
                     cached: *cached,
                 },
                 E::NestedExit { outcome } => EncodedArenaTrace::NestedExit { outcome: *outcome },
@@ -3104,21 +3039,21 @@ pub(super) fn encode_arena_trace(
             },
             A::DefEq(ev) => match ev {
                 D::Enter { t, s, transparency } => EncodedArenaTrace::DefEqEnter {
-                    t: encode_trace_expr(chk, dec, *t, &mut memo),
-                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    t: encode_trace_expr(chk, *t, &mut memo),
+                    s: encode_trace_expr(chk, *s, &mut memo),
                     transparency: *transparency,
                 },
                 D::Exit { outcome } => EncodedArenaTrace::DefEqExit { outcome: *outcome },
                 D::OnFailureEnter { t, s } => EncodedArenaTrace::OnFailureEnter {
-                    t: encode_trace_expr(chk, dec, *t, &mut memo),
-                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    t: encode_trace_expr(chk, *t, &mut memo),
+                    s: encode_trace_expr(chk, *s, &mut memo),
                 },
                 D::OnFailureExit { outcome } => {
                     EncodedArenaTrace::OnFailureExit { outcome: *outcome }
                 }
                 D::DeltaEnter { t, s } => EncodedArenaTrace::DeltaEnter {
-                    t: encode_trace_expr(chk, dec, *t, &mut memo),
-                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    t: encode_trace_expr(chk, *t, &mut memo),
+                    s: encode_trace_expr(chk, *s, &mut memo),
                 },
                 D::DeltaExit { outcome } => EncodedArenaTrace::DeltaExit { outcome: *outcome },
                 D::DeltaUnfold { kind, name } => EncodedArenaTrace::DeltaUnfold {
@@ -3126,21 +3061,21 @@ pub(super) fn encode_arena_trace(
                     name: chk.ctx.name_obj(&chk.st, *name),
                 },
                 D::AssignEnter { lhs, rhs } => EncodedArenaTrace::AssignEnter {
-                    lhs: encode_trace_expr(chk, dec, *lhs, &mut memo),
-                    rhs: encode_trace_expr(chk, dec, *rhs, &mut memo),
+                    lhs: encode_trace_expr(chk, *lhs, &mut memo),
+                    rhs: encode_trace_expr(chk, *rhs, &mut memo),
                 },
                 D::AssignExit { outcome } => EncodedArenaTrace::AssignExit { outcome: *outcome },
                 D::BeforeMkLambda { mvar, args, val } => EncodedArenaTrace::BeforeMkLambda {
-                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
+                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
                     args: args
                         .iter()
-                        .map(|&a| encode_trace_expr(chk, dec, a, &mut memo))
+                        .map(|&a| encode_trace_expr(chk, a, &mut memo))
                         .collect(),
-                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                    val: encode_trace_expr(chk, *val, &mut memo),
                 },
                 D::AssignTypeError { mvar, val } => EncodedArenaTrace::AssignTypeError {
-                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
-                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
+                    val: encode_trace_expr(chk, *val, &mut memo),
                 },
                 D::CheckTypesEnter {
                     mvar,
@@ -3148,10 +3083,10 @@ pub(super) fn encode_arena_trace(
                     val,
                     val_ty,
                 } => EncodedArenaTrace::CheckTypesEnter {
-                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
-                    mvar_ty: encode_trace_expr(chk, dec, *mvar_ty, &mut memo),
-                    val: encode_trace_expr(chk, dec, *val, &mut memo),
-                    val_ty: encode_trace_expr(chk, dec, *val_ty, &mut memo),
+                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
+                    mvar_ty: encode_trace_expr(chk, *mvar_ty, &mut memo),
+                    val: encode_trace_expr(chk, *val, &mut memo),
+                    val_ty: encode_trace_expr(chk, *val_ty, &mut memo),
                 },
                 D::CheckTypesExit { outcome } => {
                     EncodedArenaTrace::CheckTypesExit { outcome: *outcome }
@@ -3163,51 +3098,51 @@ pub(super) fn encode_arena_trace(
                     s,
                     s_assign,
                 } => EncodedArenaTrace::MVarPair {
-                    t: encode_trace_expr(chk, dec, *t, &mut memo),
+                    t: encode_trace_expr(chk, *t, &mut memo),
                     t_assign: *t_assign,
-                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    s: encode_trace_expr(chk, *s, &mut memo),
                     s_assign: *s_assign,
                 },
                 D::Stuck { t, s } => EncodedArenaTrace::DefEqStuck {
-                    t: encode_trace_expr(chk, dec, *t, &mut memo),
-                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    t: encode_trace_expr(chk, *t, &mut memo),
+                    s: encode_trace_expr(chk, *s, &mut memo),
                 },
                 D::StuckMVar { mvar, ty } => EncodedArenaTrace::StuckMVar {
-                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
-                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
+                    ty: encode_trace_expr(chk, *ty, &mut memo),
                 },
                 D::FoApprox { mvar, args, val } => EncodedArenaTrace::FoApprox {
-                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
+                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
                     args: args
                         .iter()
-                        .map(|&a| encode_trace_expr(chk, dec, a, &mut memo))
+                        .map(|&a| encode_trace_expr(chk, a, &mut memo))
                         .collect(),
-                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                    val: encode_trace_expr(chk, *val, &mut memo),
                 },
                 D::ConstApprox { mvar, args, val } => EncodedArenaTrace::ConstApprox {
-                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
+                    mvar: encode_trace_expr(chk, *mvar, &mut memo),
                     args: args
                         .iter()
-                        .map(|&a| encode_trace_expr(chk, dec, a, &mut memo))
+                        .map(|&a| encode_trace_expr(chk, a, &mut memo))
                         .collect(),
-                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                    val: encode_trace_expr(chk, *val, &mut memo),
                 },
                 D::HintQuery { t, s } => EncodedArenaTrace::HintQuery {
-                    t: encode_trace_expr(chk, dec, *t, &mut memo),
-                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    t: encode_trace_expr(chk, *t, &mut memo),
+                    s: encode_trace_expr(chk, *s, &mut memo),
                 },
                 D::HintCandEnter { name, t, s } => EncodedArenaTrace::HintCandEnter {
                     name: chk.ctx.name_obj(&chk.st, *name),
-                    t: encode_trace_expr(chk, dec, *t, &mut memo),
-                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    t: encode_trace_expr(chk, *t, &mut memo),
+                    s: encode_trace_expr(chk, *s, &mut memo),
                 },
                 D::HintSucceeded { name } => EncodedArenaTrace::HintSucceeded {
                     name: chk.ctx.name_obj(&chk.st, *name),
                 },
                 D::HintCandExit { ok, t, s } => EncodedArenaTrace::HintCandExit {
                     ok: *ok,
-                    t: encode_trace_expr(chk, dec, *t, &mut memo),
-                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    t: encode_trace_expr(chk, *t, &mut memo),
+                    s: encode_trace_expr(chk, *s, &mut memo),
                 },
                 D::BindingEnter { binders } => EncodedArenaTrace::BindingEnter {
                     binders: binders
@@ -3216,7 +3151,7 @@ pub(super) fn encode_arena_trace(
                             (
                                 id,
                                 chk.ctx.name_obj(&chk.st, n),
-                                encode_trace_expr(chk, dec, ty, &mut memo),
+                                encode_trace_expr(chk, ty, &mut memo),
                             )
                         })
                         .collect(),
@@ -3255,8 +3190,7 @@ fn msg_exprs_list(es: &[Expr]) -> lean_types::lean::message::MessageData {
 /// declared type (so Lean's delaborator knows its function arity and does not insert spurious `@`
 /// on `?m a b`; `tests/elab/815b.lean`).
 pub(super) fn encode_trace_mvars(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
-    dec: Option<&Dec>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
 ) -> Vec<(lean_types::lean::expr::MVarId, u64, Expr)> {
     use lean_types::lean::expr::MVarIdApi as _;
     let mut memo = FxHashMap::default();
@@ -3266,7 +3200,7 @@ pub(super) fn encode_trace_mvars(
         .iter()
         .filter_map(|&(term, idx, ty_id)| match chk.st.expr_view(term) {
             TExprView::MVar(n) => {
-                let ty = encode_trace_expr(chk, dec, ty_id, &mut memo);
+                let ty = encode_trace_expr(chk, ty_id, &mut memo);
                 Some((
                     lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
                     idx,
