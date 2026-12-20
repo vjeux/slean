@@ -1884,8 +1884,10 @@ mod tests {
                 v => panic!("case {j}: {v:?}"),
             }
             let kinds = w.vk.value_kinds(64);
+            // spec 014 DEC-21: a lazy value keeps the application (whnf's `cases_unfold` jumps);
+            // neither makes the recursor's spine.
             assert!(
-                !kinds.contains("E.casesOn") && !kinds.contains("E.rec"),
+                (w.vk.lazy || !kinds.contains("E.casesOn")) && !kinds.contains("E.rec"),
                 "case {j}: no spine of the application or of the recursor: {kinds}"
             );
         }

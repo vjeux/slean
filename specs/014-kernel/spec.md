@@ -315,6 +315,7 @@ Each of the three bolt-on forms measured below makes the whole check dearer: the
 - Conversion and weak head normal forms meet unreduced redexes that eager evaluation used to drop: more `whnf_core` work, partly memoized.
 - Redex values held for a session use memory.
 - FR45's jump table moves into `whnf`.
+- The step count changes: beta reduction counts a step only where `whnf` demands the redex, and zeta counts none (as an eager evaluation's `let` counts none). Steps make the kernel's deterministic timeout and FR52's `MEMO_OPEN_STEPS`, so a declaration near its budget can meet it at another point.
 - Every rule of conversion (lazy delta, proof irrelevance, eta, `Nat` and `String` literals) must be read again against values that are not beta-normal.
 
 **Plan.**
