@@ -220,6 +220,14 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn replay_names(&mut self, _n: u32) {}
 
+    /// Whether every hit of a cached reduction takes its computation's names again
+    /// ([`Self::replay_names`]): a context that does not follow Meta's own caches, whose names
+    /// must not depend on what its caches kept from earlier questions (spec 001 DEC-9).
+    #[inline(always)]
+    fn replays_every_hit(&self) -> bool {
+        false
+    }
+
     /// spec 027 FR32: the state a reduction of a term with metavariables reads, as a key
     /// ([`crate::MCtx::reduction_generation`]); `None`: such reductions are not kept.
     #[inline(always)]

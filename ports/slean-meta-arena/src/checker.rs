@@ -2005,11 +2005,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let cacheable = self.cacheable(e) && (!diag || !self.st.expr(e).has_fvar());
         if cacheable && let Some(&(r, names, beats)) = self.caches.whnf.get(&e.raw()) {
             // Meta caches `whnf` only for terms without free variables: replay names and
-            // heartbeats for fvar terms (`useWHNFCache`, spec 001 FR5).
+            // heartbeats for fvar terms (`useWHNFCache`, spec 001 FR5). A context that does not
+            // follow Meta's caches replays the names of every hit, its cache's hits and misses
+            // being its own ([`ReduceCtx::replays_every_hit`]).
+            if names != 0 && (self.st.expr(e).has_fvar() || self.ctx.replays_every_hit()) {
+                self.ctx.replay_names(names);
+            }
             if self.st.expr(e).has_fvar() {
-                if names != 0 {
-                    self.ctx.replay_names(names);
-                }
                 if beats != 0 {
                     self.ctx.replay_heartbeats(beats);
                     C::whnf_enter(self, self.whnf_depth)?;

@@ -1923,6 +1923,10 @@ impl ReduceCtx for MetaCtx<'_> {
         self.arena.replay_names(n);
     }
 
+    fn replays_every_hit(&self) -> bool {
+        self.meta_tiers.is_none()
+    }
+
     fn reduction_generation(&self) -> Option<[u64; 3]> {
         Some(self.arena.reduction_generation())
     }
@@ -1936,7 +1940,11 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn lean_cached_names(&mut self, n: u32) {
-        self.arena.lean_cached_names(n);
+        // Without Meta's caches followed, a hit takes the names again: a computation around it
+        // counts them ([`ReduceCtx::replays_every_hit`]).
+        if self.meta_tiers.is_some() {
+            self.arena.lean_cached_names(n);
+        }
     }
 
     fn foreign_local_decl(&mut self, st: &mut Local<'_>, fv: FVarId) -> Option<LocalDecl> {

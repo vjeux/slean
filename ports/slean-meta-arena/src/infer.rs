@@ -466,6 +466,14 @@ fn check_cache<C: ArenaCtx>(
         chk.ctx.mctx_mut().silent -= 1;
         return r;
     }
+    // A type without free variables the engine's memo keeps from question to question: worked
+    // out without names, which must not depend on what the memo kept (spec 001 DEC-9).
+    if !chk.ctx.follows_lean_caches() && !chk.st.expr(e).has_fvar() {
+        chk.ctx.mctx_mut().silent += 1;
+        let r = engine_cache(chk, e, k);
+        chk.ctx.mctx_mut().silent -= 1;
+        return r;
+    }
     engine_cache(chk, e, k)
 }
 

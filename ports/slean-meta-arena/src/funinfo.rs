@@ -73,7 +73,12 @@ pub(crate) fn fun_info<C: ArenaCtx>(
     n: usize,
 ) -> R<std::rc::Rc<[ParamInfo]>> {
     if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
-        return engine_fun_info(chk, f, n);
+        // Worked out without names: the engine's memo keeps it from question to question, and
+        // the names a question takes must not depend on what the memo kept (spec 001 DEC-9).
+        chk.ctx.mctx_mut().silent += 1;
+        let r = engine_fun_info(chk, f, n);
+        chk.ctx.mctx_mut().silent -= 1;
+        return r;
     }
     let realized = match chk.st.expr_view(f) {
         ExprView::Const(c, _) => !chk.st.expr(f).has_level_mvar() && C::realizes_values(chk, c),
