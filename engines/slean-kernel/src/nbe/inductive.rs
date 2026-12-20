@@ -1482,6 +1482,12 @@ struct ElimState<'d> {
     next_idx: u32,
 }
 
+/// The auxiliary types a nested inductive's translation makes at most (spec 014 FR66).
+const MAX_NESTED_AUX: usize = 1 << 8;
+
+/// Why a nested inductive's translation stopped.
+const NESTED_NEVER_ENDS: &str = "the nested occurrences of the inductive types need more than 256 auxiliary types (they never end when a container's constructor is not uniform in its parameters)";
+
 impl ElimNested {
     fn run<const FLAT: bool, L: crate::loader::EnvLoader>(
         tc: &mut BlockTc<'_, '_, FLAT, L>,
@@ -1507,6 +1513,13 @@ impl ElimNested {
         s.params = params;
         let mut qhead = 0;
         while qhead < s.new_types.len() {
+            // spec 014 FR66: a nested occurrence whose auxiliary types never end (`Box (Box
+            // Rose)`, … of a container whose constructor is not uniform in its parameters) is
+            // not translated forever: past `MAX_NESTED_AUX` types the check declines, and the
+            // rejection of the container, an earlier declaration, is the verdict.
+            if s.new_types.len() > MAX_NESTED_AUX {
+                return crate::error::decline(NESTED_NEVER_ENDS);
+            }
             let it = s.new_types[qhead].clone();
             let mut new_ctors = Vec::new();
             for c in &it.ctors {
