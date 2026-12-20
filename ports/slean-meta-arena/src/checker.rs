@@ -1451,7 +1451,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.infer_uncached(e, node, infer_only);
         self.depth -= 1;
         let r = r?;
-        if cacheable && self.ctx.caches_reliable() {
+        if cacheable && self.may_cache(e) {
             if node.has_fvar() || node.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << (infer_only as u8);
             }
@@ -1855,7 +1855,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && cache
             && !cheap_rec
             && !cheap_proj
-            && self.ctx.caches_reliable()
+            && self.may_cache(e)
             && let Some(names) = self.names_since(before)
         {
             let beats = self.ctx.heartbeats().saturating_sub(beats0);
@@ -1874,6 +1874,28 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     #[inline(always)]
     fn cacheable(&self, e: ExprId) -> bool {
         !C::MVARS || !self.st.expr(e).has_expr_mvar()
+    }
+
+    /// Whether a result computed for `e` may be cached now (spec 027 FR22). Always for a term with
+    /// no free variable and no metavariable, whose reduction reads neither the local context nor
+    /// an assignment (Meta's `useWHNFCache` caches exactly those); otherwise, while the context's
+    /// caches are reliable ([`ReduceCtx::caches_reliable`]: no `let` variable whose value has
+    /// metavariables was unfolded). Gating the closed terms too made every reduction after such
+    /// an unfolding uncached: an `Array.foldl` of 41 `push`es, its accumulators recomputed at
+    /// every demand, took more than 200,000 heartbeats where Lean's cached `whnf` took 469 levels
+    /// of recursion (`lean-svm`'s `ProgramDataExec.lean:401`).
+    #[inline]
+    fn may_cache(&self, e: ExprId) -> bool {
+        let n = self.st.expr(e);
+        !(n.has_fvar() || n.has_mvar()) || self.ctx.caches_reliable()
+    }
+
+    /// [`Checker::may_cache`] of a pair of terms.
+    #[inline]
+    fn may_cache_pair(&self, t: ExprId, s: ExprId) -> bool {
+        let (nt, ns) = (self.st.expr(t), self.st.expr(s));
+        !(nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar())
+            || self.ctx.caches_reliable()
     }
 
     /// The names the computation since `before` (its [`ReduceCtx::name_counter`]) took that a
@@ -2071,7 +2093,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = r?;
         let names = self.names_since(before);
         if cacheable
-            && self.ctx.caches_reliable()
+            && self.may_cache(e)
             && let Some(names) = names
         {
             let beats = self.ctx.heartbeats().saturating_sub(beats0);
@@ -2082,7 +2104,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.caches.whnf.insert(e.raw(), (r, names, beats));
         }
         if let Some(g) = generation
-            && self.ctx.caches_reliable()
+            && self.may_cache(e)
             && let Some(names) = names
             && self.ctx.reduction_generation() == Some(g)
         {
@@ -3133,7 +3155,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
                             return Ok(Status::Equal);
                         }
-                        if self.cacheable_pair(*t_n, *s_n) && self.ctx.caches_reliable() {
+                        if self.cacheable_pair(*t_n, *s_n) && self.may_cache_pair(*t_n, *s_n) {
                             let nt = self.st.expr(*t_n);
                             let ns = self.st.expr(*s_n);
                             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
@@ -3280,7 +3302,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.is_def_eq_core(t, s);
         self.depth -= 1;
         let r = r?;
-        if r && self.cacheable_pair(t, s) && self.ctx.caches_reliable() {
+        if r && self.cacheable_pair(t, s) && self.may_cache_pair(t, s) {
             let nt = self.st.expr(t);
             let ns = self.st.expr(s);
             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
