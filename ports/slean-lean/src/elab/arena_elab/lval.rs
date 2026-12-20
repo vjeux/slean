@@ -27,6 +27,15 @@ pub(super) fn is_pipe_proj(kind: &Name) -> bool {
     kind == KIND_PIPE_PROJ.get()
 }
 
+/// Whether `stx` is `e |>.f` with no universes and no arguments: an application's head
+/// `elabAppFn` takes apart (`elabFieldName e f`) rather than elaborating it, so it takes no
+/// macro scope of its own (only `e`'s `elabTerm` does, when `e` is not an identifier).
+pub(super) fn is_bare_pipe_proj(stx: &Syntax) -> bool {
+    get_kind(stx.clone()) == *KIND_PIPE_PROJ.get()
+        && get_args(&arg_at(stx, 3)).is_empty()
+        && get_args(&arg_at(stx, 4)).is_empty()
+}
+
 /// One access as lowered: its simple field name or its index, and the syntax slot of the
 /// `identProj` node around it (`addProjTermInfo`).
 #[derive(Clone, Debug)]

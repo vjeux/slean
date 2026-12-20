@@ -1480,7 +1480,8 @@ fn lower_syntax_expanded(
             let bump = fn_kind != *KIND_IDENT.get()
                 && fn_kind != *KIND_EXPLICIT_UNIV.get()
                 && fn_kind != *KIND_DOT_IDENT.get()
-                && !lval::is_proj(&fn_kind);
+                && !lval::is_proj(&fn_kind)
+                && !lval::is_bare_pipe_proj(&fn_stx);
             let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, bump)? else {
                 return Ok(None);
             };
