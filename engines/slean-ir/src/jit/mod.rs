@@ -116,6 +116,8 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_uint8_once_cold",
     "lean_usize_once_cold",
     "slean_aot_resolve",
+    "slean_aot_session_const",
+    "slean_aot_sessions",
     "slean_ir_add_heartbeats",
     "slean_ir_rt_stack_escape",
     "slean_ir_throw",
@@ -3246,7 +3248,12 @@ impl Translator<'_, '_> {
         if let Some(decl) = self.jit.decl(f) {
             let sym = self.jit.c_name(&decl);
             let p = abi::lookup_native(&sym);
-            if !p.is_null() && !self.jit.defined.contains_key(&intern(f)) {
+            // (in a process running sessions, an ahead-of-time library's variable, which its
+            // module's initializer does not set there, is not one: spec 044 OQ1)
+            if !p.is_null()
+                && !self.jit.defined.contains_key(&intern(f))
+                && !(abi::session_hooks().is_some() && abi::in_aot_library(p as usize))
+            {
                 // A native constant: its global variable, initialized by its module.
                 let addr = self.b.ins().iconst(types::I64, p as i64);
                 return Ok(self.b.ins().load(ty, NOTRAP, addr, 0));

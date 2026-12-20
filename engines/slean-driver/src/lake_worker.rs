@@ -84,12 +84,13 @@ pub(crate) fn set_up() -> Result<usize, String> {
     slean_olean_abi::reader::share_regions();
     // spec 044 FR28: the imports' maps are built on threads kept for the process, which never forks
     slean_olean_abi::import::keep_threads();
-    // What `lean` sets up before its shell (the kernel's speculative checks among it). Not the
-    // packages' native code (spec 015 FR4): its `[init]` values and module initialization flags are
-    // process-wide globals, which a later session would find set by an earlier one (spec 044 OQ1:
-    // a package's attributes and options then missing); sessions run it interpreted, or compiled
-    // just in time (FR27)
+    // What `lean` sets up before its shell (the kernel's speculative checks among it).
     slean_frontend::set_up_shell();
+    // spec 015 FR4, FR37: the packages' native code, as `lean` takes it (spec 044 OQ1: each
+    // session runs a package module's `[init]` declarations itself and reads its package
+    // constants through `slean_aot_session_const`, since a module's initializer and variables are
+    // the process's; a library a session finds a module of rebuilt since is retired)
+    crate::aot::set_up();
     // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
     // its shell without collecting its garbage).
     slean_lean::meta_match::shell::return_at_the_end();
@@ -480,6 +481,9 @@ pub fn prepare_in_process_sessions() {
     ]);
     slean_frontend::set_up_shell();
     slean_lean::meta_match::shell::return_at_the_end();
+    // spec 015 FR4, FR37: the packages' native code (spec 044 OQ1, as in `set_up`); each module
+    // build's search path is noted as its session starts ([`run_in_process`])
+    crate::aot::set_up();
 }
 
 /// spec 044 DEC-8: initializes Lean's runtime, full builtin packages, and `run_shell` state during
@@ -576,6 +580,12 @@ pub fn run_in_process(
         .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
     if !env.is_empty() {
         session.set_env(env.iter().cloned());
+    }
+    // spec 015 FR4, FR37: the libraries beside the module build's search path, which the lake
+    // process's own environment may lack
+    if let Some((_, lp)) = env.iter().find(|(k, _)| k == "LEAN_PATH") {
+        let dirs: Vec<std::path::PathBuf> = std::env::split_paths(lp).collect();
+        slean_ir::jit::aot::note_search_path(&dirs);
     }
     let null = std::fs::File::open("/dev/null").ok()?;
     let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);
