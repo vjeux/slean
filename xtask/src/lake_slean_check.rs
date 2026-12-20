@@ -27,7 +27,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       built-in facets, postponed code generation, Lean's frontend initialized only when a
       lakefile.lean needs it (spec 031 FR85), and `lean --lake-worker`'s runs (FR66): the
       initializers an earlier import skipped, no earlier run's package state, and a pre-import's
-      base with the flags its module's later statements raise (spec 044 FR26). BIN is a slean toolchain's lake (default
+      base with the flags its module's later statements raise, and a base pinned for a module kept
+      for it through another module's import (spec 044 FR26). BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
 
@@ -6180,6 +6181,131 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a pre-import's base takes the flags its module's later statements raise (spec 044 FR26)",
         pb_wrong.is_empty(),
         pb_wrong.join("\n"),
+    );
+    // 91. A pinned base is its module's (spec 044 FR26): one `lean --lake-worker` gets `A`'s
+    // pre-import (`A`'s statements up to `U`, its stub, in `A`'s setup), then `B`, whose first
+    // imports are the base's (it extends it), then `A`, which extends the base too: another
+    // module's import leaves a base pinned for `A` to `A`. Red first: "cold 3 a session imports
+    // cold [A]" (the base went with `B`'s extension; 23 of 198 pre-imports of a cold build of
+    // Lean's library so).
+    let pr = scratch.join("pre-import-reserved");
+    let _ = std::fs::remove_dir_all(&pr);
+    self::write(
+        &pr.join("lakefile.toml"),
+        "name = \"w\"\n[[lean_lib]]\nname = \"X\"\n[[lean_lib]]\nname = \"U\"\n[[lean_lib]]\nname = \"A\"\n[[lean_lib]]\nname = \"B\"\n",
+    )?;
+    self::write(&pr.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(
+        &pr.join("X.lean"),
+        &format!("{head}\npublic def x : Nat := 1\n"),
+    )?;
+    self::write(
+        &pr.join("U.lean"),
+        &format!("{head}public import X\n\npublic def u : Nat := x\n"),
+    )?;
+    for (m, v) in [("A", "a"), ("B", "b")] {
+        self::write(
+            &pr.join(format!("{m}.lean")),
+            &format!("{head}public import X\nimport U\n\npublic def {v} : Nat := x\n"),
+        )?;
+    }
+    self::write(
+        &pr.join("P.lean"),
+        &format!("{head}public import X\nimport U\n"),
+    )?;
+    let mut pr_wrong = Vec::new();
+    let built = run_in(&pr, &lake, &["build", "X", "U"], &native_env)?;
+    if built.code != 0 {
+        pr_wrong.push(format!(
+            "lake build X U: exit {}\n{}{}",
+            built.code, built.out, built.err
+        ));
+    }
+    for m in ["A", "B"] {
+        let setup = run_in(
+            &pr,
+            &lake,
+            &["setup-file", &format!("{m}.lean")],
+            &native_env,
+        )?;
+        if setup.code != 0 {
+            pr_wrong.push(format!(
+                "lake setup-file {m}.lean: exit {}\n{}",
+                setup.code, setup.err
+            ));
+        }
+        self::write(&pr.join(format!("{m}.setup.json")), &setup.out)?;
+    }
+    let log = pr.join("env-loader.log");
+    let _ = std::fs::remove_file(&log);
+    let logs = format!("env-loader={}", log.display());
+    let env = [native_env[0], ("SLEAN_LOG", logs.as_str())];
+    let stub = serde_json::json!({
+        "module": "U",
+        "imports": [st("Init.Prelude", true, false), st("X", true, false)],
+    });
+    let argv = |setup: &str, rest: &[&str]| -> Vec<String> {
+        ["--setup", setup]
+            .iter()
+            .chain(rest)
+            .map(|a| a.to_string())
+            .collect()
+    };
+    match lake_worker_requests(
+        &lake,
+        &pb_lean,
+        &pr,
+        &env,
+        &[
+            (argv("A.setup.json", &["P.lean"]), Some(stub)),
+            (argv("B.setup.json", &["-o", "B.olean", "B.lean"]), None),
+            (argv("A.setup.json", &["-o", "A.olean", "A.lean"]), None),
+        ],
+    ) {
+        Ok(answers) => {
+            for (what, a) in ["the pre-import", "B", "A"].iter().zip(&answers) {
+                match a {
+                    WorkerAnswer::Ran { exit: 0, .. } => {}
+                    WorkerAnswer::Ran {
+                        exit,
+                        stdout,
+                        stderr,
+                        ..
+                    } => pr_wrong.push(format!(
+                        "{what} in the worker: exit {exit}\n{stdout}{stderr}"
+                    )),
+                    WorkerAnswer::Declined(why) => pr_wrong.push(format!("{what} declined: {why}")),
+                }
+            }
+        }
+        Err(e) => pr_wrong.push(e),
+    }
+    let lines = std::fs::read_to_string(&log).unwrap_or_default();
+    let extended = |m: &str| {
+        lines
+            .lines()
+            .any(|l| l.starts_with("extend ") && l.ends_with(&format!("[{m}]")))
+    };
+    if !extended("B") || !extended("A") {
+        pr_wrong.push(format!(
+            "B {} the pinned base, A {} it:\n{lines}",
+            if extended("B") {
+                "extended"
+            } else {
+                "did not extend"
+            },
+            if extended("A") {
+                "extended"
+            } else {
+                "did not extend"
+            }
+        ));
+    }
+    step(
+        91,
+        "a base pinned for a module stays its module's through another's import (spec 044 FR26)",
+        pr_wrong.is_empty(),
+        pr_wrong.join("\n"),
     );
     if failures.is_empty() {
         Ok(())

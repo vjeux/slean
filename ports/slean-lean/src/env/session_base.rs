@@ -53,6 +53,9 @@ struct Base {
     /// spec 044 FR26: where a stubbed base's import ended, for the import of the module it was
     /// made for to begin there ([`start_for`]).
     start: Option<Start>,
+    /// spec 044 FR26: the module a pinned base was made for (the `prepare` session's importer,
+    /// [`set_importer`]): only that module's import releases it ([`releases`]).
+    reserved_for: Option<String>,
 }
 
 /// spec 044 FR26: where a base's import ended: its walk's state (`ImportState`: for a stubbed
@@ -225,6 +228,21 @@ static IMPORTER: lean_obj::session::SessionLocal<std::sync::Mutex<String>> =
 /// The bound session elaborates `module` ([`IMPORTER`]).
 pub fn set_importer(module: String) {
     IMPORTER.with(|m| *m.lock().unwrap_or_else(|e| e.into_inner()) = module);
+}
+
+/// The module the bound session elaborates ([`IMPORTER`]), empty when unknown.
+fn importer_name() -> String {
+    IMPORTER.with(|m| m.lock().unwrap_or_else(|e| e.into_inner()).clone())
+}
+
+/// spec 044 FR26: whether the import of `importer` (the bound session's module) releases a base
+/// that was `pinned` for `reserved_for`: an unpinned base never goes so; a pinned one goes with
+/// its own module's import (or any import when it names none). Another module's import may extend
+/// it, and leaves it for the module it was made for: a pinned base going after its first extension
+/// was taken from its module by another sharing its first imports in 23 of 198 pre-imports of a
+/// cold build of Lean's library.
+fn releases(pinned: bool, reserved_for: Option<&str>, importer: &str) -> bool {
+    pinned && reserved_for.is_none_or(|m| m == importer)
 }
 
 /// " [module]" for env-loader's lines, the bound session's [`IMPORTER`]; empty when unknown.
@@ -730,6 +748,7 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         pinned: pinned.then(std::time::Instant::now),
         stubbed,
         start: PIN.with(|p| p.start.lock().unwrap_or_else(|e| e.into_inner()).take()),
+        reserved_for: pinned.then(importer_name).filter(|m| !m.is_empty()),
     });
     drop(bases);
     // A pinned base's walk is done now, before the session it is made for asks for it.
@@ -800,7 +819,11 @@ pub fn take(
         let b = &bases[k];
         let taken = (b.env.get().clone(), b.lazy.clone(), b.registry);
         // spec 044 FR26: a pinned base is the one session's it was made for
-        if b.pinned.is_some() {
+        if releases(
+            b.pinned.is_some(),
+            b.reserved_for.as_deref(),
+            &importer_name(),
+        ) {
             bases.remove(k);
         }
         taken
@@ -883,7 +906,8 @@ pub struct Prefix {
     key: u64,
     lazy: std::sync::Arc<Lazy>,
     registry: u64,
-    /// spec 044 FR26: a pinned base, which goes once the import extended it.
+    /// spec 044 FR26: a pinned base this import releases ([`releases`]): it goes once the import
+    /// extended it, or declined to.
     pinned: bool,
 }
 
@@ -985,7 +1009,11 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
                     key: b.key,
                     lazy: b.lazy.clone(),
                     registry: b.registry,
-                    pinned: b.pinned.is_some(),
+                    pinned: releases(
+                        b.pinned.is_some(),
+                        b.reserved_for.as_deref(),
+                        &importer_name(),
+                    ),
                 },
             ));
         }
