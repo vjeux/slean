@@ -25,13 +25,21 @@
 pub(crate) use lean_obj_macros::abi;
 
 pub mod alloc;
+#[cfg(feature = "runtime")]
 pub mod apply;
+#[cfg(feature = "runtime")]
 pub mod float;
+#[cfg(feature = "runtime")]
 pub mod frame;
+#[cfg(feature = "runtime")]
 pub mod hash;
+#[cfg(feature = "runtime")]
 pub mod init;
-pub mod init_snapshot;
+#[cfg(feature = "runtime")]
+pub mod init_watch;
+#[cfg(feature = "runtime")]
 pub mod io;
+#[cfg(feature = "runtime")]
 pub mod lean;
 // spec 010 FR25: lean.h's inline functions compiled Init/Std code calls, as symbols.
 #[cfg(feature = "abi")]
@@ -40,22 +48,41 @@ pub mod lean_h_exports;
 pub mod llvm;
 #[cfg(feature = "memcheck")]
 pub mod memcheck;
+#[cfg(feature = "runtime")]
 pub mod mutex;
+#[cfg(feature = "runtime")]
 pub mod nat;
+#[cfg(feature = "runtime")]
 pub mod object;
+#[cfg(feature = "runtime")]
+pub mod observe;
+#[cfg(feature = "runtime")]
 pub(crate) mod os;
-#[cfg(windows)]
-pub use os::process_symbol_table;
+#[cfg(feature = "runtime")]
 pub use os::{lookup_process_symbol, process_exited};
+#[cfg(feature = "runtime")]
 pub mod process;
+#[cfg(feature = "runtime")]
 pub(crate) mod rc_census;
+#[cfg(feature = "runtime")]
+pub mod refs;
+#[cfg(feature = "runtime")]
+pub mod session;
+#[cfg(feature = "runtime")]
 pub mod sharecommon;
+#[cfg(feature = "runtime")]
 pub(crate) mod shell_args;
+#[cfg(feature = "runtime")]
 pub mod stack_overflow;
 #[cfg(feature = "lean-lib")]
 pub mod startup;
+#[cfg(feature = "runtime")]
 pub mod string;
+#[cfg(feature = "runtime")]
 pub mod task;
+#[cfg(feature = "runtime")]
 pub mod task_context;
+#[cfg(feature = "runtime")]
 pub mod time_task;
+#[cfg(feature = "runtime")]
 pub mod uv;

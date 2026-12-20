@@ -108,29 +108,16 @@ static BATCH_ELABORATION: AtomicBool = AtomicBool::new(false);
 /// script (`--run`, which may go on elaborating for as long as it runs). Such a process keeps what
 /// it elaborates to its end (the environment it writes), so values that live as long as it may be
 /// frozen (`object::freeze_shared`). False in every other program (the REPL, the daemon, Lake,
-/// slean's subcommands), which never call `lean_main`.
+/// slean's subcommands), which never call `lean_main`, and in a session (spec 044 OQ2): a
+/// worker's sessions elaborate file after file, and what one froze was never freed.
 pub fn batch_elaboration() -> bool {
-    BATCH_ELABORATION.load(Ordering::Relaxed)
+    BATCH_ELABORATION.load(Ordering::Relaxed) && crate::session::bound_session_id() == 0
 }
 
 // set by `lean_main` (the `lean-lib` feature)
 #[cfg_attr(not(feature = "lean-lib"), allow(dead_code))]
 pub(crate) fn set_batch_elaboration(v: bool) {
     BATCH_ELABORATION.store(v, Ordering::Relaxed);
-}
-
-/// Whether `lean_main`'s own thread waits, blocked, for the thread it runs the shell on.
-static WAITING_MAIN_THREAD: AtomicBool = AtomicBool::new(false);
-
-/// spec 011 FR15: whether this process's main thread is blocked joining the thread that runs
-/// `lean_main`'s shell (it holds no lock while it waits).
-pub fn waiting_main_thread() -> bool {
-    WAITING_MAIN_THREAD.load(Ordering::Relaxed)
-}
-
-// set by `lean_main` (the `lean-lib` feature) and `lean_run_main`
-pub(crate) fn set_waiting_main_thread(v: bool) {
-    WAITING_MAIN_THREAD.store(v, Ordering::Relaxed);
 }
 
 /// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
@@ -197,20 +184,55 @@ where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
 {
+    // spec 044 FR4: the thread runs in the session of the thread that spawns it
+    spawn_lean_thread_in(name, crate::session::current(), f)
+}
+
+/// [`spawn_lean_thread`] running with no session bound (for long-lived runner pools such as
+/// `slean-lake`'s `lake-lean-*` workers, which explicitly bind each job's session).
+pub fn spawn_lean_thread_unbound<T, F>(
+    name: Option<&str>,
+    f: F,
+) -> std::io::Result<std::thread::JoinHandle<T>>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    spawn_lean_thread_in(name, None, f)
+}
+
+/// [`spawn_lean_thread`] running in `session`, or in none (the task manager's workers, which run
+/// each task in the task's own session, spec 044 FR4).
+pub(crate) fn spawn_lean_thread_in<T, F>(
+    name: Option<&str>,
+    session: Option<std::sync::Arc<crate::session::Session>>,
+    f: F,
+) -> std::io::Result<std::thread::JoinHandle<T>>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
     // a refused spawn drops the closure it was given: the function waits here for the one that
     // succeeds
     let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(f)));
     let mut size = thread_stack_size();
     loop {
         let s = slot.clone();
+        let session = session.clone();
         let mut builder = std::thread::Builder::new().stack_size(size);
         if let Some(name) = name {
             builder = builder.name(name.to_owned());
         }
         let spawned = builder.spawn(move || {
+            let _bound = session.map(crate::session::bind);
             // a refused spawn never runs its closure, so the one that runs finds the function
             let f = s.lock().unwrap_or_else(|e| e.into_inner()).take();
-            f.expect("the function of the thread")()
+            let r = f.expect("the function of the thread")();
+            // The thread's end (`thread_main` in thread.cpp): its finalizers release what it kept
+            // for itself over Lean objects (its identity memos, slean-ir's cached interpreter),
+            // which a session's threads otherwise left behind (spec 044 OQ2).
+            run_thread_finalizers();
+            r
         });
         match spawned {
             Ok(h) => return Ok(h),
@@ -266,9 +288,6 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         return unsafe { main_fn(argc, argv) };
     }
     let args = SendPtr((main_fn, argv));
-    // spec 010 FR27: this thread only joins the stand-in, holding nothing, so a fork from the
-    // stand-in (`task::fork_runtime`: `repl --serve`, a fork server) counts it as a quiet thread
-    set_waiting_main_thread(true);
     let h = spawn_lean_thread(None, move || {
         let a = args;
         let _guard = crate::stack_overflow::StackGuard::new();
@@ -276,9 +295,7 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
     })
     .expect("failed to create thread");
-    let r = h.join();
-    set_waiting_main_thread(false);
-    match r {
+    match h.join() {
         Ok(r) => r.0,
         Err(e) => std::panic::resume_unwind(e),
     }
@@ -529,4 +546,25 @@ mod stack_tests {
             .expect("the thread finishes");
         assert!(spawned);
     }
+}
+
+/// spec 002 FR29: the initializer of a module pure Rust needs no initializer of (an Init or Std
+/// module whose initializer only computes constants nothing native reads): a pure-Rust
+/// (`xtask slean --no-stock`) link PROVIDEs each such `initialize_<M>` and
+/// `runtime_initialize_<M>` as this no-op (ports/slean-init/gen/noop-initializers.txt), and so do
+/// the test binaries of the crates below the binary (build_support/test_link.rs).
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_noop_module_initializer(_builtin: u8) -> crate::lean::lean_obj_res {
+    crate::frame::Owned::io_unit().into_raw()
+}
+
+/// spec 004 FR54: what a test binary of a crate below the `slean` binary calls in place of a
+/// function only the binary defines (its definer is a crate above the one tested, or the binary's
+/// own features: build_support/test_link.rs's `BINARY_ONLY`): it aborts, saying so.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_link_trap() -> ! {
+    eprintln!(
+        "slean: a test called a function only the slean binary defines (build_support/test_link.rs)"
+    );
+    std::process::abort()
 }

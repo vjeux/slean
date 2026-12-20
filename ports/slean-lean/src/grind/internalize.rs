@@ -122,36 +122,7 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 /// `updateIndicesFound k`.
 #[lean_obj::lean_export("Lean.Meta.Grind.updateIndicesFound", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) -> Res<()> {
-    let h = HeadIndexOps.hash(k.obj());
-    let found = g.with_state(|goal| {
-        slean_rt::containers::phash_map::raw::find_entry_aux(
-            &HeadIndexOps,
-            goal.to_goal_state().indices_found(),
-            h,
-            k.obj(),
-        )
-        .is_some()
-    });
-    if found {
-        return Ok(());
-    }
-    crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        use lean_types::lean::meta::tactic::grind::types::{GoalState, GoalStateApi};
-        gsm.modify_field(
-            crate::grind::goal_types::gs_field::INDICES_FOUND,
-            <GoalState as GoalStateApi>::indices_found,
-            |set| {
-                slean_rt::containers::phash_map::raw::insert_aux(
-                    &HeadIndexOps,
-                    set,
-                    h,
-                    1,
-                    k.into_obj(),
-                    Obj::boxed(0),
-                )
-            },
-        )
-    });
+    let _ = crate::grind::egraph_store::update_indices_found(g, k);
     Ok(())
 }
 
@@ -181,35 +152,7 @@ pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             ))
         })?;
     }
-    let h = HeadIndexOps.hash(key.obj());
-    crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        use lean_types::lean::meta::tactic::grind::types::{GoalState, GoalStateApi};
-        gsm.modify_field(
-            crate::grind::goal_types::gs_field::APP_MAP,
-            <GoalState as GoalStateApi>::app_map,
-            |map| {
-                let es = slean_rt::containers::phash_map::raw::find_entry_aux(
-                    &HeadIndexOps,
-                    &map,
-                    h,
-                    key.obj(),
-                )
-                .map(|(_, v)| List::<Expr>::cast_ref(v).clone());
-                let v = match es {
-                    Some(es) => List::cons(e, es),
-                    None => List::cons(e, List::nil()),
-                };
-                slean_rt::containers::phash_map::raw::insert_aux(
-                    &HeadIndexOps,
-                    map,
-                    h,
-                    1,
-                    key.clone().into_obj(),
-                    v.into_obj(),
-                )
-            },
-        )
-    });
+    let _ = crate::grind::egraph_store::update_app_map(g, key.clone(), e);
     crate::grind::types_misc2::entry_save_app_of(grind(g), key)?;
     Ok(())
 }

@@ -361,9 +361,6 @@ pub struct Ctx {
     pub logs: PathBuf,
     file_hashes: Mutex<HashMap<PathBuf, (u64, i128, H)>>,
     slean_tc: std::sync::OnceLock<Result<PathBuf, String>>,
-    /// A `SLEAN_LOG` area given a file of its own per item on the slean side (`--images` checks
-    /// each item's image log): the area and the directory of the files.
-    pub item_logs: Option<(String, PathBuf)>,
     /// `--keep-outputs`: each compiled module's output files are copied under
     /// `<dir>/<module>/<side>/` (spec 040 FR22).
     pub keep_outputs: Option<PathBuf>,
@@ -443,7 +440,6 @@ impl Ctx {
             logs,
             file_hashes: Mutex::new(HashMap::new()),
             slean_tc: std::sync::OnceLock::new(),
-            item_logs: None,
             keep_outputs: None,
             lake_workers: false,
             failed_first: false,
@@ -507,18 +503,6 @@ impl Ctx {
             .unwrap()
             .insert(path.to_path_buf(), (size, mtime, h));
         Ok(h)
-    }
-
-    /// The variable and value that give an item [`Ctx::item_logs`]'s area in a file of its own
-    /// (`SLEAN_LOG=<area>=<dir>/<item>.log`, spec 007 FR4).
-    pub fn item_log_of(&self, id: &str) -> Option<(String, String)> {
-        self.item_logs.as_ref().map(|(area, dir)| {
-            let file = dir.join(format!("{}.log", item_key(id)));
-            (
-                "SLEAN_LOG".to_string(),
-                format!("{area}={}", file.display()),
-            )
-        })
     }
 
     /// A fresh log file path for one run.
@@ -965,17 +949,20 @@ pub fn collect_artifacts(
     collect_artifacts_with(dir, since, stem, rewrite, &slean_parts)
 }
 
-/// The part files (suffix and bytes) a module's own `.slean` file holds (spec 017 FR45: byte for
-/// byte its `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`).
+/// The part files (suffix and bytes) a module's own `.slean` file holds, a module pack (spec 017
+/// FR45: byte for byte its `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`).
 fn slean_parts(path: &Path) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
-    let held = slean_db::native::Held::Own(path.to_path_buf());
+    let held = slean_pack::held::Held::Own(path.to_path_buf());
     let name = path
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
-    slean_db::native::module_files(&held, &name, &Vec::new)
-        .map(|files| files.as_ref().clone())
-        .map_err(|e| e.to_string())
+    let mut parts = slean_pack::held::module_files(&held, &name)?;
+    // spec 017 FR62: and its `.ilean`, which a native build keeps in it.
+    if let Some(ilean) = slean_pack::ilean::of_module_pack(path) {
+        parts.push((".ilean", ilean));
+    }
+    Ok(parts)
 }
 
 /// [`collect_artifacts`] with the `.slean` expander given.
@@ -1617,7 +1604,7 @@ pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
 /// Dec 13).
 pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
     const CLANG: (&str, &str) = ("SLEAN_TUNE", "precompile=clang");
-    const OLEAN: (&str, &str) = ("SLEAN_OLEAN", "1");
+    const OLEAN: (&str, &str) = ("SLEAN_PACK", "0");
     match (id.starts_with("tests/lake/"), OLEAN_ITEMS.contains(&id)) {
         (true, true) => &[CLANG, OLEAN],
         (true, false) => &[CLANG],
@@ -1626,10 +1613,11 @@ pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
     }
 }
 
-/// spec 040 FR53 (spec 017 FR45, DEC-6): the items of Lean's tests that assert `.olean` files by
-/// name (they `test -f`, `rm` or `cp` `M.olean`, grep `olean.private` in setup files, check
-/// Lake's `.olean`-named cache entries, or link a program reading `.olean` files at run time):
-/// slean's side writes `.olean` files for them (`SLEAN_OLEAN=1`), whatever the mode (perf-daemon,
+/// spec 040 FR53 (spec 017 FR45, DEC-6, DEC-10): the items of Lean's tests that assert `.olean`
+/// files, or a module's `.trace`, by name (they `test -f`, `rm` or `cp` `M.olean`, grep
+/// `olean.private` in setup files, check Lake's `.olean`-named cache entries, read or rewrite
+/// `M.trace`, or link a program reading `.olean` files at run time):
+/// slean's side writes `.olean` files for them (`SLEAN_PACK=0`), whatever the mode (perf-daemon,
 /// Dec 13).
 const OLEAN_ITEMS: &[&str] = &[
     "tests/pkg/rebuild",
@@ -1651,6 +1639,10 @@ const OLEAN_ITEMS: &[&str] = &[
     // Importers' IR lists name `P.ir` and `Dep.ir` files, which a native build keeps in `.slean`
     // files (its postponed modules' IR, `leanir`'s files, has `xtask lake-slean-check` step 11).
     "tests/lake/tests/moduleCodegen",
+    // They read, rewrite or remove a module's `.trace` file, which a native build keeps in the
+    // module's `.slean` (spec 017 DEC-10, spec 031 FR117; `xtask lake-slean-check` steps 3 and 10).
+    "tests/lake/tests/query",
+    "tests/lake/tests/trace",
 ];
 
 /// spec 040 FR7: how a supplied tool's link target enters a script's key. A tool the oracle built
@@ -1746,7 +1738,7 @@ pub fn reference_padding_count(ctx: &Ctx) -> u64 {
 }
 
 /// A failed slean run that produced nothing in almost no CPU time: a transient start-up failure
-/// (an import-image race under heavy load, a killed process). It is never cached, a cached one
+/// (a race under heavy load, a killed process). It is never cached, a cached one
 /// is not served, and the run is tried once more (spec 040 FR32; tactics and docstring, Dec 10:
 /// such a failure was cached and served as a permanent fail until `--rerun`).
 fn transient(is_slean: bool, r: &ScriptRun) -> bool {
@@ -1875,9 +1867,6 @@ fn run_script_once(
         std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&trace);
         spec = spec.env("SLEAN_INTERNAL_TRACE", &trace);
-        if let Some((var, file)) = ctx.item_log_of(&item.id) {
-            spec = spec.env(var, file);
-        }
         if let Some(sl) = &ctx.slean {
             spec = sl.apply_with(spec, item_env);
         }
@@ -2615,20 +2604,15 @@ fn run_cmd_side_with(
         .join(format!("{}-{key}.txt", std::process::id()));
     std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&trace);
-    let item_log = ctx.item_log_of(&item.id);
     let mk = |s: &Step| -> Result<Spec, String> {
         let spec = cmd_step_spec(t, s, &bin, &dir)?;
         Ok(match (&ctx.slean, slean_side) {
             (Some(sl), true) => {
                 // The item's own variables take padding slots (`Slean::apply_with`).
-                let mut spec = sl.apply_with(
+                sl.apply_with(
                     spec.env("SLEAN_INTERNAL_TRACE", &trace),
                     item_slean_env(&item.id),
-                );
-                if let Some((var, file)) = &item_log {
-                    spec = spec.env(var, file);
-                }
-                spec
+                )
             }
             _ => reference_padding(ctx, true)
                 .into_iter()
@@ -2889,6 +2873,7 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
         instructions: None,
         cycles: None,
         load1: None,
+        pss_anon_kb: None,
     };
     let run = match built {
         Err(e) => match decline_marker(&e) {
@@ -3185,6 +3170,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: Some(load1),
+                pss_anon_kb: None,
             },
             produced: Some("error: The SAT solver timed out".into()),
             log: String::new(),
@@ -3210,6 +3196,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
             produced: produced.map(String::from),
             log: String::new(),
@@ -3347,6 +3334,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
             produced: Some("out".to_string()),
             log: String::new(),
@@ -3375,6 +3363,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
             produced: Some(String::new()),
             log: log.to_string(),
@@ -3411,30 +3400,11 @@ mod tests {
             .unwrap()
             .id
         };
-        let a = with(&[("SLEAN_IMAGES", "0")]);
-        assert_ne!(a, with(&[("SLEAN_IMAGES", "1")]));
+        let a = with(&[("SLEAN_PACK", "1")]);
+        assert_ne!(a, with(&[("SLEAN_PACK", "0")]));
         assert_ne!(a, with(&[]));
-        assert_ne!(a, with(&[("SLEAN_IMAGES", "always")]));
-        // spec 040 FR17: the image cache a run uses is reported: off, or its directory's state.
-        let off = vec![("SLEAN_IMAGES".to_string(), "0".to_string())];
-        assert!(crate::slean::image_cache_state(&off).is_none());
-        let home = dir.join("cache-home");
-        let cache = home.join("slean").join("images");
-        std::fs::create_dir_all(&cache).unwrap();
-        std::fs::write(cache.join("k1"), [0u8; 10]).unwrap();
-        std::fs::write(cache.join("k2.seen"), b"").unwrap();
-        let on = vec![(
-            "XDG_CACHE_HOME".to_string(),
-            home.to_string_lossy().to_string(),
-        )];
-        let state = crate::slean::image_cache_state(&on).unwrap();
-        assert_eq!((state.1, state.2, state.3), (1, 10, 1));
-        assert_eq!(
-            crate::slean::image_cache_line(&state),
-            "1 image(s), 0.0 GB, 1 import set(s) seen once"
-        );
         assert_ne!(a, with(&[("SLEAN_JIT", "0")]));
-        assert_eq!(a, with(&[("SLEAN_IMAGES", "0")]));
+        assert_eq!(a, with(&[("SLEAN_PACK", "1")]));
         for (kind, v) in [("script", SCRIPT_KEY_VERSION), ("cmd", CMD_KEY_VERSION)] {
             assert_ne!(
                 harness_key(kind, v, a).finish(),

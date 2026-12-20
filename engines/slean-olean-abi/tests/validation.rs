@@ -339,7 +339,7 @@ fn freeing_a_region_advances_the_generation_of_unmapped_regions() {
     }
 }
 
-/// spec 017 FR28, spec 011 FR27: the region files validated ahead of an import (`parts_validate`, on
+/// spec 017 FR28, FR22: the region files validated ahead of an import (`parts_validate`, on
 /// the prevalidation workers) are recorded with the digests of their bytes, as the import's own walk
 /// records a file: an import key finds each digest recorded instead of reading the file again.
 #[test]
@@ -376,6 +376,52 @@ fn parts_validated_ahead_are_recorded_with_their_digests() {
             p.display()
         );
     }
+}
+
+/// spec 017 FR28: the workers find the files of the modules a module imports as the import walk
+/// does, on its search path: each imported module's `.olean` with the `.server` and `.private`
+/// parts it has, then its `.ir.sig` and `.ir`, in the order the module names its imports.
+#[test]
+fn a_modules_imports_are_found_on_the_search_path() {
+    let _serial = serial();
+    init();
+    let lib = lib_lean();
+    slean_olean::prevalidate::set_search_path(|| vec![lib.clone()]);
+    let core = lib.join("Init/Core.olean");
+    let img = slean_olean::image::Image::open_module(&core).unwrap();
+    let data = slean_olean::module::ModuleData::read(&img, img.root()).unwrap();
+    let names = slean_olean::closure::imports_of(&img, &data).unwrap();
+    assert!(!names.is_empty(), "Init.Core imports modules");
+    let text = |p: PathBuf| p.to_str().unwrap().to_string();
+    let mut expected = Vec::new();
+    for m in &names {
+        let o = lib.join(format!("{}.olean", m.join("/")));
+        let mut parts = vec![text(o.clone())];
+        for ext in ["olean.server", "olean.private"] {
+            let p = o.with_extension(ext);
+            if p.is_file() {
+                parts.push(text(p));
+            }
+        }
+        expected.push(parts);
+        let ir: Vec<String> = ["ir.sig", "ir"]
+            .iter()
+            .map(|x| o.with_extension(x))
+            .take_while(|p| p.is_file())
+            .map(text)
+            .collect();
+        if !ir.is_empty() {
+            expected.push(ir);
+        }
+    }
+    assert_eq!(
+        slean_olean::prevalidate::imported_chains(core.to_str().unwrap()),
+        expected
+    );
+    // A file that is no module file has no imports to find.
+    let junk = temp_dir().join("not-a-module.olean");
+    std::fs::write(&junk, b"not an olean").unwrap();
+    assert!(slean_olean::prevalidate::imported_chains(junk.to_str().unwrap()).is_empty());
 }
 
 /// spec 017 FR22: regions read with the same dependency list share its views (built once), and

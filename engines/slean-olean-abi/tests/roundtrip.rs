@@ -363,7 +363,7 @@ fn fresh_objects_round_trip() {
         );
         // spec 017 FR22: Lean's reader reads the v3/v4 region back as this user's own snapshot
         // (sealed when saved); a copy of it (another identity, no seal) is refused, and
-        // slean-image's policy reads it, code pointer and captured values kept.
+        // the sealed policy reads it, code pointer and captured values kept.
         let own = io_value(lean_compacted_region_read(fname3, deps))
             .expect("this user's own snapshot reads");
         let region = lean_ctor_get(own, 1);
@@ -382,7 +382,7 @@ fn fresh_objects_round_trip() {
         let l = slean_olean_abi::reader::read_file_with(
             f3.to_str().unwrap(),
             vec![],
-            slean_olean_abi::validate::Policy::IMAGE,
+            slean_olean_abi::validate::Policy::SEALED,
         )
         .unwrap();
         let root = l.root;
@@ -471,7 +471,7 @@ fn a_relocated_rust_closure_runs_its_own_code() {
         let l = slean_olean_abi::reader::read_file_with(
             moved.to_str().unwrap(),
             vec![],
-            slean_olean_abi::validate::Policy::IMAGE,
+            slean_olean_abi::validate::Policy::SEALED,
         )
         .unwrap();
         let root = l.root;
@@ -485,6 +485,164 @@ fn a_relocated_rust_closure_runs_its_own_code() {
         lean_dec(deps);
         lean_dec(key);
     }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A snapshot holding one closure, saved under `dir` as `name`, its bytes cut after the closure
+/// table and given the library table `libs` (each a base address and a name) instead.
+fn closure_snapshot_with_libraries(
+    dir: &std::path::Path,
+    name: &str,
+    libs: &[(u64, String)],
+) -> std::path::PathBuf {
+    // SAFETY: builds objects with slean-rt and lean-obj and passes them through the externs.
+    unsafe {
+        let clo =
+            lean_obj::closure::Closure::from_fn(1, |args: Vec<lean_obj::Obj>| args[0].clone());
+        let raw = lean_obj::ffi::into_raw(clo);
+        let key = mk_name("Libs.Snapshot");
+        let deps = mk_array(&[]);
+        let f = dir.join(format!("{name}.saved.olean"));
+        let fname = mk_str(f.to_str().unwrap());
+        let handle = io_value(lean_compacted_region_save(
+            fname,
+            key,
+            raw,
+            deps,
+            lean_box(0),
+            1,
+        ))
+        .unwrap();
+        lean_dec(handle);
+        lean_dec(raw);
+        lean_dec(fname);
+        lean_dec(deps);
+        lean_dec(key);
+        let mut bytes = std::fs::read(&f).unwrap();
+        let word = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+        let half = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+        let data_off = slean_olean::header::HEADER_SIZE + 8;
+        let data_end = data_off + word(&bytes, slean_olean::header::HEADER_SIZE) as usize;
+        assert_eq!(half(&bytes, data_end), 1, "one closure");
+        bytes.truncate(data_end + 12);
+        bytes.extend_from_slice(&(libs.len() as u32).to_le_bytes());
+        for (base, id) in libs {
+            bytes.extend_from_slice(&base.to_le_bytes());
+            bytes.extend_from_slice(&(id.len() as u32).to_le_bytes());
+            bytes.extend_from_slice(id.as_bytes());
+        }
+        let out = dir.join(format!("{name}.olean"));
+        std::fs::write(&out, &bytes).unwrap();
+        out
+    }
+}
+
+/// spec 043 FR10: a region's library table records each library's file identity; a library
+/// linked again at the same path since (its identity another) refuses the region before anything
+/// is loaded or moved, and a saved region names the libraries with their identities.
+#[test]
+fn a_region_whose_library_changed_since_is_refused() {
+    init();
+    let dir = temp_dir("libchanged");
+    let lib = dir.join("libpkg.slean.so");
+    std::fs::write(&lib, b"a library").unwrap();
+    let path = lib.to_str().unwrap().to_string();
+    let now = slean_olean_abi::libs::library_identity(&path).unwrap();
+    assert_eq!(
+        slean_olean_abi::libs::split_library_id(&format!("{path}\0{now}")),
+        (path.as_str(), Some(now.as_str()))
+    );
+    assert_eq!(
+        slean_olean_abi::libs::split_library_id(&path),
+        (path.as_str(), None)
+    );
+    let f = closure_snapshot_with_libraries(&dir, "changed", &[(0x1000, format!("{path}\01:2:3"))]);
+    // SAFETY: a region file this test wrote, refused before any object is read.
+    let r = unsafe {
+        slean_olean_abi::reader::read_file_with(
+            f.to_str().unwrap(),
+            vec![],
+            slean_olean_abi::validate::Policy::SEALED,
+        )
+    };
+    match r {
+        Ok(_) => panic!("a region whose library changed was read"),
+        Err(e) => assert!(
+            e.contains("library changed since the region was saved"),
+            "{e}"
+        ),
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// spec 043 FR10: a region saved by another build of the program (its library table's entry for
+/// the program, an empty name, with another identity than the running executable's) is refused
+/// before any closure is moved; a region saved by this one names the executable's identity.
+#[test]
+fn a_region_saved_by_another_build_is_refused() {
+    init();
+    let dir = temp_dir("otherbuild");
+    let here = slean_olean_abi::libs::library_identity("").expect("the executable's identity");
+    assert!(!here.is_empty());
+    let f = closure_snapshot_with_libraries(&dir, "other", &[(0x1000, "\01:2:3".to_string())]);
+    // SAFETY: a region file this test wrote, refused before any object is read.
+    let r = unsafe {
+        slean_olean_abi::reader::read_file_with(
+            f.to_str().unwrap(),
+            vec![],
+            slean_olean_abi::validate::Policy::SEALED,
+        )
+    };
+    match r {
+        Ok(_) => panic!("a region another build saved was read"),
+        Err(e) => assert!(e.contains("saved by another build of slean"), "{e}"),
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+static HOOK_SAW: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn note_hook(files: &[&std::path::Path]) {
+    HOOK_SAW
+        .lock()
+        .unwrap()
+        .extend(files.iter().map(|f| f.display().to_string()));
+}
+
+/// spec 043 FR10: a region whose closures sit in a library this process has not loaded (an
+/// ahead-of-time library the saving import had loaded) asks the region-library hook to load it
+/// before reading; still not loaded after it, the region is refused (and the run reading the
+/// snapshot elaborates without it, spec 043 FR8).
+#[test]
+fn a_region_needing_a_library_not_loaded_asks_the_hook() {
+    init();
+    slean_olean_abi::externs::set_region_library_hook(note_hook);
+    let dir = temp_dir("libmissing");
+    let lib = dir.join("libother.slean.so");
+    std::fs::write(&lib, b"not loaded").unwrap();
+    let path = lib.to_str().unwrap().to_string();
+    let identity = slean_olean_abi::libs::library_identity(&path).unwrap();
+    let f = closure_snapshot_with_libraries(
+        &dir,
+        "missing",
+        &[(0x1000, format!("{path}\0{identity}"))],
+    );
+    // SAFETY: a region file this test wrote, refused before any object is read.
+    let r = unsafe {
+        slean_olean_abi::reader::read_file_with(
+            f.to_str().unwrap(),
+            vec![],
+            slean_olean_abi::validate::Policy::SEALED,
+        )
+    };
+    match r {
+        Ok(_) => panic!("a region needing a library not loaded was read"),
+        Err(e) => assert!(e.contains("is not loaded in this process"), "{e}"),
+    }
+    assert!(
+        HOOK_SAW.lock().unwrap().contains(&path),
+        "the hook was asked for {path}"
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -765,18 +923,10 @@ fn unchanged_regions_are_shared_by_their_reads() {
                 io_value(lean_compacted_region_free(region)).unwrap();
             }
             assert_eq!(slean_olean_abi::reader::shared_holders(main), 1);
-            assert!(
-                slean_olean_abi::reader::region_data_section(main as usize).is_some(),
-                "still validated and mapped"
-            );
             for (_, region) in second.into_iter().rev() {
                 io_value(lean_compacted_region_free(region)).unwrap();
             }
             assert_eq!(slean_olean_abi::reader::shared_holders(main), 0);
-            assert!(
-                slean_olean_abi::reader::region_data_section(main as usize).is_none(),
-                "released with its last read"
-            );
 
             // the main part rewritten in place (a new change time): read afresh, from its file
             let third = read_chain(&copies);

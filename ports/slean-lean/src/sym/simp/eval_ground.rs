@@ -1402,7 +1402,153 @@ fn eval_not(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
     Ok(rfl())
 }
 
+/// Zero-allocation fast pre-filter for [`eval_ground_core`]: returns `true` iff `e` is an
+/// application whose head constant and arity match one of `eval_ground_core`'s supported arms.
+#[inline]
+pub(crate) fn is_eval_ground_candidate(e: &Expr) -> bool {
+    use lean_types::init::prelude::NameView;
+    if !matches!(e.view(), ExprView::App { .. }) {
+        return false;
+    }
+    let mut f = e;
+    let mut k = 0usize;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+        k += 1;
+    }
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return false;
+    };
+    let NameView::Str { pre, str: leaf } = decl_name.view() else {
+        return false;
+    };
+    let leaf = leaf.as_str();
+    match pre.view() {
+        NameView::Anonymous => matches!((leaf, k), ("Eq", 3) | ("Not", 1) | ("bne", 4)),
+        NameView::Str {
+            pre: p2,
+            str: parent,
+        } if matches!(p2.view(), NameView::Anonymous) => matches!(
+            (parent.as_str(), leaf, k),
+            ("HAdd", "hAdd", 6)
+                | ("HSub", "hSub", 6)
+                | ("HMul", "hMul", 6)
+                | ("HDiv", "hDiv", 6)
+                | ("HMod", "hMod", 6)
+                | ("HPow", "hPow", 6)
+                | ("HAnd", "hAnd", 6)
+                | ("HXor", "hXor", 6)
+                | ("HOr", "hOr", 6)
+                | ("HShiftLeft", "hShiftLeft", 6)
+                | ("HShiftRight", "hShiftRight", 6)
+                | ("HAppend", "hAppend", 6)
+                | ("Inv", "inv", 3)
+                | ("Neg", "neg", 3)
+                | ("Complement", "complement", 3)
+                | ("LE", "le", 4)
+                | ("LT", "lt", 4)
+                | ("Dvd", "dvd", 4)
+                | ("BEq", "beq", 4)
+                | ("GetElem", "getElem", 8)
+                | ("OfNat", "ofNat", 3)
+                | ("ToString", "toString", 3)
+                | ("Nat", "gcd", 2)
+                | ("Nat", "succ" | "log2", 1)
+                | (
+                    "Int",
+                    "gcd" | "tdiv" | "fdiv" | "tmod" | "fmod" | "bdiv" | "bmod",
+                    2
+                )
+                | ("Int", "toNat" | "natAbs", 1)
+                | ("Bool", "and" | "or", 2)
+                | ("Bool", "not", 1)
+                | (
+                    "BitVec",
+                    "append" | "sshiftRight'" | "setWidth'" | "cast" | "extractLsb'",
+                    4
+                )
+                | (
+                    "BitVec",
+                    "shiftLeft"
+                        | "ushiftRight"
+                        | "sshiftRight"
+                        | "rotateLeft"
+                        | "rotateRight"
+                        | "udiv"
+                        | "umod"
+                        | "sdiv"
+                        | "smod"
+                        | "srem"
+                        | "smtUDiv"
+                        | "smtSDiv"
+                        | "ult"
+                        | "ule"
+                        | "slt"
+                        | "sle"
+                        | "getLsbD"
+                        | "getMsbD"
+                        | "setWidth"
+                        | "zeroExtend"
+                        | "signExtend"
+                        | "shiftLeftZeroExtend"
+                        | "replicate",
+                    3
+                )
+                | (
+                    "BitVec",
+                    "abs"
+                        | "clz"
+                        | "cpop"
+                        | "toNat"
+                        | "ofNat"
+                        | "ofNatClamp"
+                        | "toInt"
+                        | "ofInt"
+                        | "toFin"
+                        | "ofFin",
+                    2
+                )
+                | ("BitVec", "allOnes", 1)
+                | (
+                    "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64",
+                    "toBitVec",
+                    1
+                )
+                | ("UInt8" | "UInt16" | "UInt32" | "UInt64", "toNat", 1)
+                | ("Fin", "last", 1)
+                | ("Fin", "succ" | "castSucc" | "rev" | "val", 2)
+                | (
+                    "Fin",
+                    "pred" | "castAdd" | "addNat" | "natAdd" | "mk" | "ofNat",
+                    3
+                )
+                | ("Fin", "castLT" | "castLE" | "subNat", 4)
+                | (
+                    "Char",
+                    "ofNat"
+                        | "toNat"
+                        | "val"
+                        | "toLower"
+                        | "toUpper"
+                        | "isWhitespace"
+                        | "isUpper"
+                        | "isLower"
+                        | "isAlpha"
+                        | "isDigit"
+                        | "isAlphanum",
+                    1
+                )
+                | ("String", "push", 2)
+                | ("String", "singleton", 1)
+        ),
+        _ => false,
+    }
+}
+
 pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
+    if !is_eval_ground_candidate(&e) {
+        return Ok(rfl());
+    }
     let (f, args) = spine(&e);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(rfl());

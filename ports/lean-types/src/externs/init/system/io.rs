@@ -23,8 +23,6 @@ lean_obj::import! {
     pub fn base_io_as_task<T0: lean_obj::Value>(act1: lean_obj::Obj, prio2: lean_obj::Nat) -> lean_types::Task<T0> = "lean_io_as_task";
     /// `IO.FS.Handle.flush`
     pub fn flush(h0: &lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_prim_handle_flush";
-    /// `_private.Init.System.IO.0.IO.eprintlnAux`
-    pub fn eprintln_aux(s0: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_eprintln";
     /// `IO.Process.Child.takeStdin`
     pub fn take_stdin(cfg0: &lean_types::init::system::io::StdioConfig, a1: lean_types::init::system::io::Child) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::init::system::io::Child>, lean_types::init::system::io_error::Error> = "lean_io_process_child_take_stdin";
     /// `IO.FS.rename`
@@ -55,8 +53,6 @@ lean_obj::import! {
     pub fn set_num_heartbeats(count0: lean_obj::Nat) -> lean_obj::Obj = "lean_io_set_heartbeats";
     /// `IO.waitAny`
     pub fn wait_any<T0: lean_obj::Value>(tasks1: &lean_types::List<lean_types::Task<T0>>) -> T0 = "lean_io_wait_any";
-    /// `IO.FS.Stream.ofHandle`
-    pub fn of_handle(h0: lean_obj::Obj) -> lean_types::init::system::io::Stream = "lean_stream_of_handle";
     /// `IO.Process.spawn`
     pub fn spawn(args0: lean_types::init::system::io::SpawnArgs) -> core::result::Result<lean_types::init::system::io::Child, lean_types::init::system::io_error::Error> = "lean_io_process_spawn";
     /// `BaseIO.mapTask`

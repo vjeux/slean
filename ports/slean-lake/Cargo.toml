@@ -16,13 +16,15 @@ slean-init = { path = "../slean-init" }
 # slean-frontend, so the build order is unchanged).
 slean-lean = { path = "../slean-lean" }
 slean-base = { path = "../../engines/slean-base" }
-# spec 035 FR16: prebuilt dependencies from the CDN (src/cdn.rs).
 # The elaborator's Rust throwError/logAt/withIsolatedStreams, for the TOML and DSL elaborators
 # (no compiled specializations of those monad-generic helpers).
-# spec 017 FR46: `SLEAN_OLEAN=1` (`slean_db::native::olean_only`) for the builtin linters' header read.
-slean-db = { path = "../../engines/slean-db" }
+# spec 035 FR16, FR22: prebuilt dependencies from the CDN (src/cdn.rs).
+slean-pack = { path = "../../engines/slean-pack" }
 slean-olean = { path = "../../engines/slean-olean" }
 serde_json = { workspace = true }
+memchr = { workspace = true }
+# spec 031 FR106: the plan recorder's maps.
+rustc-hash = { workspace = true }
 # spec 017 FR22: a module whose region files do not validate is rebuilt from its source.
 slean-olean-abi = { path = "../../engines/slean-olean-abi" }
 # `CoreM`'s runtime operations (`withRef`), for the TOML elaborator.
@@ -44,6 +46,10 @@ slean-ir = { path = "../../engines/slean-ir" }
 # LeanExport's ports: `lake` links LeanExport's modules (libLake_shared), whose ported originals are renamed.
 slean-leanexport = { path = "../slean-leanexport" }
 
+[target.'cfg(unix)'.dependencies]
+# spec 017 DEC-13: flush in-memory build packs on SIGINT/SIGTERM so partial progress is never lost.
+signal-hook = { workspace = true }
+
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.
 slean-runtime = ["slean-rt/lean-lib"]
@@ -62,8 +68,7 @@ slean-init = { path = "../slean-init" }
 # slean-rt's `abi` sets slean-rt-std's.
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 # The C entries slean-lean calls that crates above it define: the interpreter's and
-# `Lean.Dynlib`'s (slean-ir-capi), import images' (slean-image) and Lean's CaDiCaL bindings'
-# (slean-cadical), as the `slean` binary links them.
+# `Lean.Dynlib`'s (slean-ir-capi) and Lean's CaDiCaL bindings' (slean-cadical), as the `slean`
+# binary links them.
 slean-ir-capi = { path = "../slean-ir-capi" }
-slean-image = { path = "../../engines/slean-image" }
 slean-cadical = { path = "../../engines/slean-cadical" }

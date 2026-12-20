@@ -21,7 +21,7 @@ pub mod libs;
 pub mod live;
 pub mod reader;
 /// spec 017 FR22's record of validated region files: slean-olean's, so that whoever writes the
-/// compactor's output (slean-db's region cache fills, an installer) records it.
+/// compactor's output records it.
 pub use slean_olean::valid_cache;
 pub mod validate;
 

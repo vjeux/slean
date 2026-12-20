@@ -1,12 +1,12 @@
 //! Well-formed inputs for the targets, written by slean's own writers (and Lean's) so that a
 //! mutation starts from what a reader really meets: two small modules compiled by the toolchain's
 //! `lean` (one with no imports, so that its closure is itself; one with big numbers, strings,
-//! arrays, floats and derived instances), and from them region archives, value stores, a
-//! database, heap image sections and sealed images; and JSON and REPL texts.
+//! arrays, floats and derived instances), and from them region archives; and JSON and REPL
+//! texts.
 
 use std::path::{Path, PathBuf};
 
-/// A module with no imports: its closure is itself, small enough for stores and databases.
+/// A module with no imports: its closure is itself.
 pub const TINY: &str = r#"prelude
 inductive FuzzNat where
   | zero
@@ -37,9 +37,6 @@ structure FuzzS where
   deriving Repr
 theorem fuzzThm (n : Nat) : n + 0 = n := rfl
 "#;
-
-/// The key heap images are sealed with in the image targets.
-pub const IMAGE_KEY: [u8; 32] = *b"slean-fuzz image key, not secret";
 
 /// The modules [`TINY`] and [`BIG`], compiled by the `lean` of the toolchain at `sysroot` into
 /// `dir`: their directory, holding `FuzzTiny.olean` and `FuzzBig.olean`.
@@ -93,8 +90,8 @@ pub fn oleans(modules: &Path, lib: &Path) -> Result<Vec<Vec<u8>>, String> {
     ])
 }
 
-/// Region archives: one of a directory holding the compiled modules and a module of the
-/// toolchain (`slean_olean::archive::build`), and a content-addressed one of the same regions.
+/// A region archive of a directory holding the compiled modules and a module of the toolchain
+/// (`slean_olean::archive::build`).
 pub fn archives(modules: &Path, lib: &Path, scratch: &Path) -> Result<Vec<Vec<u8>>, String> {
     use slean_olean::archive;
     let d = scratch.join("archive");
@@ -109,92 +106,7 @@ pub fn archives(modules: &Path, lib: &Path, scratch: &Path) -> Result<Vec<Vec<u8
         std::fs::copy(from, d.join(to)).map_err(|e| format!("{}: {e}", from.display()))?;
     }
     archive::build(&d)?;
-    let plain = read(&d.join(archive::FILE_NAME))?;
-    let c = scratch.join("archive-content");
-    let _ = std::fs::remove_dir_all(&c);
-    std::fs::create_dir_all(&c).map_err(|e| e.to_string())?;
-    let bytes: Vec<(String, Vec<u8>)> = files
-        .iter()
-        .map(|(from, to)| Ok((to.to_string(), read(from)?)))
-        .collect::<Result<_, String>>()?;
-    let regions: Vec<(&str, &[u8])> = bytes
-        .iter()
-        .map(|(n, b)| (n.as_str(), b.as_slice()))
-        .collect();
-    archive::write_content_addressed(&c, &regions).map_err(|e| e.to_string())?;
-    let content = read(&c.join(archive::FILE_NAME))?;
-    Ok(vec![plain, content])
-}
-
-/// Value stores of the module with no imports: as shipped (sections compressed), and as a
-/// module's own local `.slean` (sections raw, packed).
-pub fn stores(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
-    use slean_db::values::{PartsModule, Profile, encode_parts, to_file, to_file_with};
-    let module = PartsModule {
-        name: vec!["FuzzTiny".into()],
-        path: modules.join("FuzzTiny.olean"),
-        parts: vec![(".olean".into(), read(&modules.join("FuzzTiny.olean"))?)],
-    };
-    let enc = encode_parts(vec![module]).map_err(|e| e.to_string())?;
-    Ok(vec![
-        to_file(enc.clone()).map_err(|e| e.to_string())?,
-        to_file_with(enc, Profile::Local).map_err(|e| e.to_string())?,
-    ])
-}
-
-/// A database of the module with no imports (`slean_db::build::build`).
-pub fn databases(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
-    use slean_olean::closure::{SearchPath, mod_name};
-    let (bytes, _) = slean_db::build::build(
-        &SearchPath::new(vec![modules.to_path_buf()]),
-        &[mod_name("FuzzTiny")],
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(vec![bytes])
-}
-
-/// Heap image data sections as [`crate::targets::image_section`] takes them: the address the
-/// section was written at, then the section (the compiled modules' regions, which an image's
-/// format extends).
-pub fn image_sections(oleans: &[Vec<u8>]) -> Vec<Vec<u8>> {
-    use slean_olean::header::HEADER_SIZE;
-    oleans
-        .iter()
-        .filter(|o| o.len() > HEADER_SIZE)
-        .map(|o| {
-            let base = u64::from_le_bytes(o[80..88].try_into().unwrap()) + HEADER_SIZE as u64;
-            let mut v = base.to_le_bytes().to_vec();
-            v.extend_from_slice(&o[HEADER_SIZE..]);
-            v
-        })
-        .collect()
-}
-
-/// Image files' tails as `slean_image::verify` reads them: a region followed by its closure code
-/// table, as written; and the same sealed under [`IMAGE_KEY`].
-pub fn image_trailers(oleans: &[Vec<u8>]) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
-    let names = [
-        "l_Lean_Elab_Term_elabTerm".to_string(),
-        "l_List_map___rarg".to_string(),
-    ];
-    let tables: Vec<Vec<u8>> = oleans
-        .iter()
-        .take(2)
-        .map(|o| {
-            let mut b = o.clone();
-            slean_image::verify::append_code_names(&mut b, &names);
-            b
-        })
-        .collect();
-    let sealed = tables
-        .iter()
-        .map(|t| {
-            let mut s = t.clone();
-            slean_image::verify::seal(&mut s, &IMAGE_KEY);
-            s
-        })
-        .collect();
-    (tables, sealed)
+    Ok(vec![read(&d.join(archive::FILE_NAME))?])
 }
 
 /// JSON texts: a language server's messages and REPL commands.

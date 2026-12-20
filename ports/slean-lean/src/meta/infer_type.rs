@@ -521,11 +521,6 @@ fn check_infer_type_cache(
         }
     };
     drop(cache);
-    crate::meta::whnf_memo::log_lookup(
-        lean::CACHE_INFER_TYPE,
-        key.as_obj(),
-        found.as_ref().map(|t| t.as_obj()),
-    );
     if let Some(t) = found {
         return Ok(t);
     }
@@ -533,7 +528,6 @@ fn check_infer_type_cache(
     let ty = infer(m)?;
     if !ty.has_mvar() {
         let t = ty.clone();
-        crate::meta::whnf_memo::log_insert(lean::CACHE_INFER_TYPE, key.as_obj(), ty.as_obj());
         lean::modify_meta_cache_field(m, lean::CACHE_INFER_TYPE, |c: InferTypeCache| {
             bc::insert(c, key, t)
         });

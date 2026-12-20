@@ -1,18 +1,18 @@
 //! `cargo xtask slean-format-check` (spec 017 FR44, FR46): the gated toolchain's `lean` writes a
-//! module as one `.slean` file holding exactly what it writes as `.olean` files, `SLEAN_OLEAN=1`
+//! module as one `.slean` file holding exactly what it writes as `.olean` files, `SLEAN_PACK=0`
 //! keeps the `.olean` files, and `leanchecker` finds and replays a module held in its own `.slean`
-//! or in a directory's store.
+//! or in a directory's package pack; `kcheck --olean --pack` checks a self-contained package pack and
+//! refuses one that is not (spec 017 FR55); runs served by the session server (spec 044 FR23).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const USAGE: &str = "  slean-format-check [--lean PATH]
       spec 017 FR44: compiles a `module` file and a plain one with `lean -o M.olean` and with
-      `lean -o M.slean`, and checks that each `.slean` (a one-module value store, or a module pack
-      under `SLEAN_TUNE=slean-writer=pack`: spec 017 DEC-9) gives back the `.olean` files byte
-      for byte, and that `SLEAN_OLEAN=1` writes `.olean`
+      `lean -o M.slean`, and checks that each `.slean` (a module pack: spec 017 DEC-9) gives back
+      the `.olean` files byte for byte, and that `SLEAN_PACK=0` writes `.olean`
       files for `-o M.slean`; spec 017 FR46: `leanchecker` replays each module from its own
-      `.slean` alone and from a directory's `.store.slean`. PATH defaults to
+      `.slean` alone. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
 
@@ -29,6 +29,9 @@ const SOURCES: [(&str, &str); 2] = [
         "/-- Twice n. -/\ndef double (n : Nat) : Nat := 2 * n\n\ntheorem double_two : double 2 = 4 := rfl\n\ninstance : Inhabited Bool := ⟨true⟩\n",
     ),
 ];
+
+/// spec 017 FR55: a module that imports nothing (`prelude`), whose package pack is self-contained.
+const PRELUDE_SOURCE: &str = "prelude\nuniverse u\ninductive E {α : Sort u} (a : α) : α → Prop where\n  | refl : E a a\ninductive N where\n  | z : N\n  | s : N → N\nnoncomputable def N.add (n m : N) : N := N.rec (motive := fun _ => N) n (fun _ ih => N.s ih) m\ntheorem N.add_z (n : N) : E (N.add n N.z) n := E.refl\ntheorem N.add_s (n m : N) : E (N.add n (N.s m)) (N.s (N.add n m)) := E.refl\n";
 
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut lean = crate::util::repo_root().join("target/slean-toolchain/bin/lean");
@@ -47,58 +50,33 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let dir = std::env::temp_dir().join(format!("slean-format-check-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    // Both writers of a module's own `.slean`: the value store, and the module pack (spec 017
-    // DEC-9) until the benchmark of every use case picks one.
-    let packs = dir.join("pack");
-    let result = check(&lean, &dir, None)
-        .and_then(|()| {
-            std::fs::create_dir_all(&packs).map_err(|e| format!("{}: {e}", packs.display()))?;
-            check(&lean, &packs, Some("slean-writer=pack"))
-        })
-        .and_then(|()| fork_server_cap(&lean, &dir));
+    let result = check(&lean, &dir).and_then(|()| session_server_cap(&lean, &dir));
     let _ = std::fs::remove_dir_all(&dir);
     result
 }
 
-/// spec 042 FR4: runs of ten environments in one runtime directory keep at most two fork servers
-/// live (`fork_server::MAX_SERVERS`): the first two start one each, the others (every server used
-/// within the last minute) run by themselves; each run answers. The servers are asked to end
-/// afterwards.
-#[cfg(unix)]
-fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
-    use std::io::{BufRead, Write};
-    let runtime = std::env::temp_dir().join(format!("slean-fsc-{}", std::process::id()));
+/// spec 044 FR23: runs of ten environments in one runtime directory keep at most two session
+/// servers live (`session_server::MAX_SERVERS`): the first two start one each, the others (every
+/// server used within the last minute) run by themselves; each run answers. The servers are asked
+/// to end afterwards.
+#[cfg(target_os = "linux")]
+fn session_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-ssc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
     std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
-    let work = dir.join("fork-server-cap");
+    let work = dir.join("session-server-cap");
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     std::fs::write(work.join("C.lean"), "#eval 20 + 22\n").map_err(|e| e.to_string())?;
     let servers = runtime.join("slean");
-    let live = || -> Vec<PathBuf> {
-        std::fs::read_dir(&servers)
-            .map(|rd| {
-                rd.flatten()
-                    .map(|e| e.path())
-                    .filter(|p| {
-                        p.file_name()
-                            .and_then(|n| n.to_str())
-                            .and_then(|n| n.strip_prefix("fork-"))
-                            .and_then(|n| n.strip_suffix(".sock"))
-                            .is_some_and(|h| h.len() == 16)
-                            && std::os::unix::net::UnixStream::connect(p).is_ok()
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
+    let live = || live_servers(&servers);
     let mut result = Ok(());
     for i in 0..10 {
         let o = Command::new(lean)
             .arg("C.lean")
             .current_dir(&work)
             .env("XDG_RUNTIME_DIR", &runtime)
-            .env("FORK_SERVER_CAP_CHECK", i.to_string())
-            .env_remove("SLEAN_INTERNAL_NO_FORK_SERVER")
+            .env("SESSION_SERVER_CAP_CHECK", i.to_string())
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
             .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -106,7 +84,7 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
         let n = live().len();
         if !o.status.success() || !out.contains("42") {
             result = Err(format!(
-                "fork server cap: run {i}: {}\n{out}{}",
+                "session server cap: run {i}: {}\n{out}{}",
                 o.status,
                 String::from_utf8_lossy(&o.stderr)
             ));
@@ -114,50 +92,252 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
         }
         if n != (i + 1).min(2) {
             result = Err(format!(
-                "fork server cap: {n} servers live after the runs of {} environments",
+                "session server cap: {n} servers live after the runs of {} environments",
                 i + 1
             ));
             break;
         }
     }
-    for s in live() {
+    shut_down(&servers);
+    let _ = std::fs::remove_dir_all(&runtime);
+    result?;
+    println!("ok: runs of 10 environments kept 2 session servers live, every run answered");
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn session_server_cap(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// The session servers of a runtime directory's `slean/` that answer
+/// (`session-<16 hex digits>.sock`).
+#[cfg(target_os = "linux")]
+fn live_servers(servers: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(servers)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    p.file_name()
+                        .and_then(|n| n.to_str())
+                        .and_then(|n| n.strip_prefix("session-"))
+                        .and_then(|n| n.strip_suffix(".sock"))
+                        .is_some_and(|h| h.len() == 16)
+                        && std::os::unix::net::UnixStream::connect(p).is_ok()
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Asks each live session server of `servers` to end, and waits for its answer.
+#[cfg(target_os = "linux")]
+fn shut_down(servers: &Path) {
+    use std::io::{BufRead, Write};
+    for s in live_servers(servers) {
         if let Ok(mut c) = std::os::unix::net::UnixStream::connect(&s) {
             let _ = writeln!(c, "{{\"shutdown\": true}}");
             let mut line = String::new();
             let _ = std::io::BufReader::new(c).read_line(&mut line);
         }
     }
+}
+
+/// spec 017 FR55: `kcheck --olean --pack=PATH` checks every declaration of a self-contained pack
+/// with slean's kernel (here the package pack of one `prelude` module, which imports nothing), and
+/// refuses a pack one of whose modules imports a module it does not hold, naming both
+/// (`pkg/Pkg.slean`, whose `M` and `P` import `Init`).
+fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
+    std::fs::write(dir.join("K.lean"), PRELUDE_SOURCE).map_err(|e| e.to_string())?;
+    compile(lean, dir, "K", "KN.slean", false)?;
+    let file = dir.join("KN.slean");
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
+    let bytes = std::fs::read(&file).map_err(|e| at(&e))?;
+    let module = slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).map_err(|e| at(&e))?;
+    let pkg = slean_pack::merge::package(&[&module]).map_err(|e| format!("merge: {e}"))?;
+    let own = dir.join("kpkg");
+    std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
+    let pack = own.join("K.slean");
+    std::fs::write(&pack, pkg).map_err(|e| e.to_string())?;
+    let kcheck = lean.with_file_name("kcheck");
+    let run = |pack: &Path| -> Result<(bool, String), String> {
+        let o = Command::new(&kcheck)
+            .arg("--olean")
+            .arg(format!("--pack={}", pack.display()))
+            .current_dir(dir)
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", kcheck.display()))?;
+        Ok((
+            o.status.success(),
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ),
+        ))
+    };
+    let (ok, out) = run(&pack)?;
+    let accepted = out
+        .lines()
+        .find_map(|l| l.strip_prefix("accepted ")?.strip_suffix(" declarations"))
+        .and_then(|n| n.parse::<usize>().ok());
+    // the inductives E and N (each with its constructors and recursor), N.add, N.add_z and N.add_s
+    // at least
+    if !ok || accepted.is_none_or(|n| n < 5) {
+        return Err(format!("kcheck --olean --pack={}:\n{out}", pack.display()));
+    }
+    let foreign = dir.join("pkg/Pkg.slean");
+    let (ok, out) = run(&foreign)?;
+    if ok || !out.contains("not self-contained") || !out.contains("imports Init") {
+        return Err(format!(
+            "kcheck --olean --pack={} (its modules import Init, which it does not hold):\n{out}",
+            foreign.display()
+        ));
+    }
+    println!(
+        "ok: kcheck --olean --pack accepted the {} declarations of a self-contained package pack, refused pkg/Pkg.slean ({})",
+        accepted.unwrap_or(0),
+        out.lines()
+            .find(|l| l.contains("not self-contained"))
+            .unwrap_or("")
+            .trim()
+    );
+    Ok(())
+}
+
+/// spec 044 FR23, spec 017 FR54: a file whose imports a package pack holds runs as a session of
+/// the session server, twice: the second run reads the parts the server built for the first one
+/// (kept for the process's later imports) and answers the same. In a runtime directory of its
+/// own, whose servers are asked to end afterwards.
+#[cfg(target_os = "linux")]
+fn served_package_imports(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-ssp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let user = dir.join("pkg-served");
+    std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
+    std::fs::write(
+        user.join("Ahead.lean"),
+        "import M\nimport P\n#eval answer + double 2\n",
+    )
+    .map_err(|e| e.to_string())?;
+    let log = dir.join("session-server.log");
+    let mut result = Ok(());
+    for run in 0..2 {
+        let o = Command::new(lean)
+            .arg("Ahead.lean")
+            .current_dir(&user)
+            .env("LEAN_PATH", dir.join("pkg"))
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("SLEAN_LOG", format!("session-server={}", log.display()))
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_PACK")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        if !o.status.success() || !String::from_utf8_lossy(&o.stdout).contains("46") {
+            result = Err(format!(
+                "a served run importing a package pack's modules (run {}): {}\n{}{}",
+                run + 1,
+                o.status,
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+            break;
+        }
+    }
+    let logged = std::fs::read_to_string(&log).unwrap_or_default();
+    shut_down(&runtime.join("slean"));
     let _ = std::fs::remove_dir_all(&runtime);
     result?;
-    println!("ok: runs of 10 environments kept 2 fork servers live, every run answered");
+    if logged.matches("the server used").count() < 2 {
+        return Err(format!(
+            "a served run importing a package pack's modules: the session server served {} of 2 runs\nlog:\n{logged}",
+            logged.matches("the server used").count()
+        ));
+    }
+    println!(
+        "ok: two runs importing M and P from pkg/Pkg.slean were sessions of one session server"
+    );
     Ok(())
 }
 
-#[cfg(not(unix))]
-fn fork_server_cap(_lean: &Path, _dir: &Path) -> Result<(), String> {
+#[cfg(not(target_os = "linux"))]
+fn served_package_imports(_lean: &Path, _dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn compile(
-    lean: &Path,
-    dir: &Path,
-    src: &str,
-    out: &str,
-    olean: bool,
-    tune: Option<&str>,
-) -> Result<(), String> {
+/// spec 044 FR23: a run served by the session server has what `lean` sets up before its shell:
+/// each declaration it adds is submitted to the kernel's speculative checks (spec 014 FR41;
+/// `SLEAN_LOG=par-kernel` logs how each real check used its speculation, never "not submitted"),
+/// where a server process once checked every declaration one after another. In a runtime
+/// directory of its own, whose servers are asked to end afterwards.
+#[cfg(target_os = "linux")]
+fn session_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-sss-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-spec");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let theorems: String = (0..8)
+        .map(|i| format!("theorem t{i} : {i} + {i} = {} := rfl\n", 2 * i))
+        .collect();
+    std::fs::write(work.join("S.lean"), format!("{theorems}#eval 20 + 22\n"))
+        .map_err(|e| e.to_string())?;
+    let log = dir.join("par-kernel.log");
+    let o = Command::new(lean)
+        .arg("S.lean")
+        .current_dir(&work)
+        .env("XDG_RUNTIME_DIR", &runtime)
+        .env(
+            "SLEAN_LOG",
+            format!("session-server,par-kernel={}", log.display()),
+        )
+        .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+        .env_remove("SLEAN_TUNE")
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()));
+    shut_down(&runtime.join("slean"));
+    let _ = std::fs::remove_dir_all(&runtime);
+    let o = o?;
+    let err = String::from_utf8_lossy(&o.stderr);
+    let logged = std::fs::read_to_string(&log).unwrap_or_default();
+    let checks = logged.lines().count();
+    if !o.status.success()
+        || !String::from_utf8_lossy(&o.stdout).contains("42")
+        || !err.contains("the server used")
+        || checks < 8
+        || logged.contains("not submitted")
+    {
+        return Err(format!(
+            "speculative checks in a session server's run: {}\n{}{err}\npar-kernel log:\n{logged}",
+            o.status,
+            String::from_utf8_lossy(&o.stdout)
+        ));
+    }
+    println!(
+        "ok: a run served by the session server submitted each of its declarations to the speculative checks ({checks} checks)"
+    );
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn session_server_runs_speculate(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
     let mut cmd = Command::new(lean);
     cmd.arg(format!("{src}.lean"))
         .arg("-o")
         .arg(out)
         .current_dir(dir)
-        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_TUNE");
-    if let Some(t) = tune {
-        cmd.env("SLEAN_TUNE", t);
-    }
     if olean {
-        cmd.env("SLEAN_OLEAN", "1");
+        cmd.env("SLEAN_PACK", "0");
     }
     let o = cmd
         .output()
@@ -173,16 +353,13 @@ fn compile(
 }
 
 /// `lean FILE` in `dir`, which is on its search path: its standard output.
-fn run_lean(lean: &Path, dir: &Path, file: &str, tune: Option<&str>) -> Result<String, String> {
+fn run_lean(lean: &Path, dir: &Path, file: &str) -> Result<String, String> {
     let mut cmd = Command::new(lean);
     cmd.arg(file)
         .current_dir(dir)
         .env("LEAN_PATH", dir)
-        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_TUNE");
-    if let Some(t) = tune {
-        cmd.env("SLEAN_TUNE", t);
-    }
     let o = cmd
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -209,16 +386,16 @@ fn parts_of(dir: &Path, stem: &str) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-fn check(lean: &Path, dir: &Path, tune: Option<&str>) -> Result<(), String> {
+fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     for (stem, text) in SOURCES {
         std::fs::write(dir.join(format!("{stem}.lean")), text).map_err(|e| e.to_string())?;
-        compile(lean, dir, stem, &format!("{stem}.olean"), false, tune)?;
+        compile(lean, dir, stem, &format!("{stem}.olean"), false)?;
         let oleans = parts_of(dir, stem);
         if oleans.is_empty() {
             return Err(format!("lean -o {stem}.olean wrote nothing"));
         }
         let native = format!("{stem}N");
-        compile(lean, dir, stem, &format!("{native}.slean"), false, tune)?;
+        compile(lean, dir, stem, &format!("{native}.slean"), false)?;
         if !parts_of(dir, &native).is_empty() {
             return Err(format!(
                 "lean -o {native}.slean left .olean files beside it"
@@ -227,22 +404,19 @@ fn check(lean: &Path, dir: &Path, tune: Option<&str>) -> Result<(), String> {
         let file = dir.join(format!("{native}.slean"));
         let at = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
         let bytes = std::fs::read(&file).map_err(|e| at(&e))?;
-        let mut got = if slean_pack::raw::is_pack(&bytes) {
-            // spec 017 DEC-9 (`SLEAN_TUNE=slean-writer=pack`): a module pack, its files written
-            // back as Lean writes them.
-            let pack =
-                slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).map_err(|e| at(&e))?;
-            slean_pack::adapter::module_files(&pack)
-                .map_err(|e| at(&e))?
-                .into_iter()
-                .filter_map(|(info, b)| {
-                    let s = slean_pack::adapter::part_suffix(info.level)?;
-                    Some((s.trim_start_matches('.').to_owned(), b))
-                })
-                .collect()
-        } else {
-            store_files(&file, &dir.join(format!("{native}-rebuilt")))?
-        };
+        // spec 017 DEC-9: a module pack, its files written back as Lean writes them.
+        if !slean_pack::raw::is_pack(&bytes) {
+            return Err(at(&"not a module pack"));
+        }
+        let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).map_err(|e| at(&e))?;
+        let mut got: Vec<(String, Vec<u8>)> = slean_pack::adapter::module_files(&pack)
+            .map_err(|e| at(&e))?
+            .into_iter()
+            .filter_map(|(info, b)| {
+                let s = slean_pack::adapter::part_suffix(info.level)?;
+                Some((s.trim_start_matches('.').to_owned(), b))
+            })
+            .collect();
         got.sort();
         let mut want = oleans.clone();
         want.sort();
@@ -266,7 +440,7 @@ fn check(lean: &Path, dir: &Path, tune: Option<&str>) -> Result<(), String> {
             want.len()
         );
         // spec 017 FR44, FR54: another file imports the module from its `.slean` alone (a module
-        // pack's objects built from its rows, a value store's regions read).
+        // pack's objects built from its rows).
         let (decl, eval) = if stem == "M" {
             ("answer", "answer + 1")
         } else {
@@ -277,71 +451,46 @@ fn check(lean: &Path, dir: &Path, tune: Option<&str>) -> Result<(), String> {
             format!("import {native}\n#check {decl}\n#eval {eval}\n"),
         )
         .map_err(|e| e.to_string())?;
-        let out = run_lean(lean, dir, &format!("Use{native}.lean"), tune)?;
+        let out = run_lean(lean, dir, &format!("Use{native}.lean"))?;
         if !out.contains(&format!("{decl} ")) {
             return Err(format!("import {native}: `#check {decl}` printed {out:?}"));
         }
         println!("ok: {stem}.lean: a file importing {native} reads it from {native}.slean");
-        // `SLEAN_OLEAN=1` keeps the `.olean` files, for stock Lean.
+        // `SLEAN_PACK=0` keeps the `.olean` files, for stock Lean.
         let forced = format!("{stem}F");
-        compile(lean, dir, stem, &format!("{forced}.slean"), true, tune)?;
+        compile(lean, dir, stem, &format!("{forced}.slean"), true)?;
         let mut kept = parts_of(dir, &forced);
         kept.sort();
         if kept != want || dir.join(format!("{forced}.slean")).exists() {
             return Err(format!(
-                "SLEAN_OLEAN=1 lean -o {forced}.slean: not the .olean files"
+                "SLEAN_PACK=0 lean -o {forced}.slean: not the .olean files"
             ));
         }
-        println!("ok: {stem}.lean: SLEAN_OLEAN=1 writes the .olean files");
+        println!("ok: {stem}.lean: SLEAN_PACK=0 writes the .olean files");
         // spec 017 FR46: `leanchecker` finds and replays the module from its own `.slean`, with no
-        // `.olean` beside it, and from a directory's store.
+        // `.olean` beside it.
         let own = dir.join(format!("{stem}-own"));
         std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
         std::fs::copy(&file, own.join(format!("{stem}.slean"))).map_err(|e| e.to_string())?;
         leanchecker(lean, dir, &own, stem)?;
         println!("ok: {stem}.lean: leanchecker {stem} replays it from {stem}.slean alone");
-        let held = dir.join(format!("{stem}-store"));
-        std::fs::create_dir_all(&held).map_err(|e| e.to_string())?;
-        // The module's own files, with the toolchain's library for its imports (left out of the store).
-        let toolchain_lib = lean
-            .parent()
-            .and_then(Path::parent)
-            .map(|t| t.join("lib/lean"))
-            .unwrap_or_default();
-        let search = slean_olean::closure::SearchPath::new(vec![dir.to_path_buf(), toolchain_lib]);
-        let closure = slean_olean::closure::open_closure(&search, &[vec![stem.to_string()]])
-            .map_err(|e| format!("{stem}.olean: {e}"))?;
-        let module: Vec<_> = closure
-            .into_iter()
-            .filter(|m| m.name == [stem.to_string()])
-            .collect();
-        let store = slean_db::values::encode(&module)
-            .and_then(slean_db::values::to_file)
-            .map_err(|e| format!("{stem}: {e}"))?;
-        std::fs::write(held.join(slean_db::native::STORE_FILE), store)
-            .map_err(|e| e.to_string())?;
-        leanchecker(lean, dir, &held, stem)?;
-        println!(
-            "ok: {stem}.lean: leanchecker {stem} replays it from a directory's {}",
-            slean_db::native::STORE_FILE
-        );
     }
-    // spec 017 FR54: under the pack writer, the modules' packs merged into one package pack, the
-    // only file of a search-path directory: a file importing a module reads it from there.
-    if tune.is_some() {
-        package_import(lean, dir)?;
-    }
-    compiled_read(lean, dir, tune.is_some())?;
+    // spec 017 FR54: the modules' packs merged into one package pack, the only file of a
+    // search-path directory: a file importing a module reads it from there.
+    package_import(lean, dir)?;
+    pack_kernel_check(lean, dir)?;
+    served_package_imports(lean, dir)?;
+    session_server_runs_speculate(lean, dir)?;
+    compiled_read(lean, dir)?;
     Ok(())
 }
 
 /// spec 017 FR57: a program compiled against slean's runtime (`lean -c`, then `leanc`; it imports
 /// Lean, as a program reading module data does) reads module data with `CompactedRegion.read`, as
-/// Lean's `readModuleDataParts` does: `M.olean`, which no file holds but `M.slean` (its value store,
-/// or under the pack writer its module pack) does; `M.slean` itself, as Lake's setup files name it;
-/// and under the pack writer `P.olean` of a directory whose package pack holds `P`. Each read
-/// answers.
-fn compiled_read(lean: &Path, dir: &Path, packs: bool) -> Result<(), String> {
+/// Lean's `readModuleDataParts` does: `M.olean`, which no file holds but `M.slean`, its module pack,
+/// does; `M.slean` itself, as Lake's setup files name it; and `P.olean` of a directory whose package
+/// pack holds `P`. Each read answers.
+fn compiled_read(lean: &Path, dir: &Path) -> Result<(), String> {
     let own = dir.join("compiled-read");
     std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
     std::fs::copy(dir.join("MN.slean"), own.join("M.slean")).map_err(|e| e.to_string())?;
@@ -356,11 +505,20 @@ fn compiled_read(lean: &Path, dir: &Path, packs: bool) -> Result<(), String> {
              IO.println s!\"read {(System.FilePath.mk a).fileName.getD a}\"\n",
     )
     .map_err(|e| e.to_string())?;
+    // The toolchain's own runtime library: `leanc` links against `LEAN_SYSROOT`'s when it is set
+    // (a shell that built with the stock toolchain's left the program on stock Lean's runtime,
+    // which reads no pack: the check failed in such shells only).
+    let sysroot = lean
+        .parent()
+        .and_then(Path::parent)
+        .ok_or("the toolchain of lean")?
+        .to_path_buf();
     let run = |program: &Path, args: &[&Path]| -> Result<String, String> {
         let o = Command::new(program)
             .args(args)
             .current_dir(&own)
-            .env_remove("SLEAN_OLEAN")
+            .env("LEAN_SYSROOT", &sysroot)
+            .env_remove("SLEAN_PACK")
             .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", program.display()))?;
@@ -385,24 +543,34 @@ fn compiled_read(lean: &Path, dir: &Path, packs: bool) -> Result<(), String> {
         &lean.with_file_name("leanc"),
         &[Path::new("-o"), Path::new("main"), Path::new("Main.c")],
     )?;
-    let mut reads = vec![own.join("M.olean"), own.join("M.slean")];
-    let mut want = "read M.olean\nread M.slean\n".to_string();
-    if packs {
-        reads.push(dir.join("pkg").join("P.olean"));
-        want.push_str("read P.olean\n");
-    }
+    let reads = [
+        own.join("M.olean"),
+        own.join("M.slean"),
+        dir.join("pkg").join("P.olean"),
+    ];
     let reads: Vec<&Path> = reads.iter().map(|p| p.as_path()).collect();
-    let out = run(&own.join("main"), &reads)?;
-    if out != want {
-        return Err(format!("a compiled program's reads: {out:?}"));
+    // A failed read is run again with the held parts' log (`SLEAN_LOG=held-parts`), which says
+    // which pack gave each file or why none did.
+    let logged = |e: String| -> String {
+        let log = own.join("held-parts.log");
+        let _ = Command::new(own.join("main"))
+            .args(&reads)
+            .current_dir(&own)
+            .env("LEAN_SYSROOT", &sysroot)
+            .env("SLEAN_LOG", format!("held-parts={}", log.display()))
+            .output();
+        format!(
+            "{e}\nheld parts:\n{}",
+            std::fs::read_to_string(&log).unwrap_or_default()
+        )
+    };
+    let out = run(&own.join("main"), &reads).map_err(logged)?;
+    if out != "read M.olean\nread M.slean\nread P.olean\n" {
+        return Err(logged(format!("a compiled program's reads: {out:?}")));
     }
-    if packs {
-        println!(
-            "ok: a compiled program reads M.olean and M.slean from M's module pack, P.olean from a package pack"
-        );
-    } else {
-        println!("ok: a compiled program reads M.olean and M.slean from M's own .slean");
-    }
+    println!(
+        "ok: a compiled program reads M.olean and M.slean from M's module pack, P.olean from a package pack"
+    );
     Ok(())
 }
 
@@ -433,7 +601,7 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
         .arg("Use.lean")
         .current_dir(&user)
         .env("LEAN_PATH", &lib)
-        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -470,7 +638,7 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
             ])
             .current_dir(&user)
             .env("LEAN_PATH", &lib)
-            .env_remove("SLEAN_OLEAN")
+            .env_remove("SLEAN_PACK")
             .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -531,7 +699,7 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// `leanchecker module` with `lib` on `LEAN_PATH` and a cache home (so region cache) under `dir`.
+/// `leanchecker module` with `lib` on `LEAN_PATH` and a cache home under `dir`.
 fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), String> {
     let checker = lean.with_file_name("leanchecker");
     // leanchecker runs `lean` itself: the toolchain's, first on PATH.
@@ -542,7 +710,7 @@ fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), 
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("LEAN_PATH", lib)
         .env("XDG_CACHE_HOME", dir.join("cache-home"))
-        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_PACK")
         .output()
         .map_err(|e| format!("{}: {e}", checker.display()))?;
     if !o.status.success() {
@@ -555,36 +723,4 @@ fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), 
         ));
     }
     Ok(())
-}
-
-/// spec 017 FR40, FR44: the files of the one-module value store at `file`, rebuilt into `rebuilt`.
-fn store_files(file: &Path, rebuilt: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let enc = slean_db::values::of_path(file)
-        .map_err(|e| format!("{}: {e}", file.display()))?
-        .ok_or_else(|| format!("{}: not a value store", file.display()))?;
-    let modules = slean_db::values::modules(&enc).map_err(|e| e.to_string())?;
-    if modules.len() != 1 {
-        return Err(format!(
-            "{}: {} modules, not one",
-            file.display(),
-            modules.len()
-        ));
-    }
-    slean_db::values::decode(&enc)
-        .and_then(|d| d.hydrate(rebuilt))
-        .map_err(|e| format!("{}: {e}", file.display()))?;
-    let mut files = Vec::new();
-    crate::util::walk(rebuilt, &mut files);
-    Ok(files
-        .iter()
-        .filter_map(|f| {
-            let name = f.file_name()?.to_str()?;
-            // `.olean` also ends `.olean.server`'s name: the longest suffix names the part.
-            let ext = PARTS
-                .iter()
-                .filter(|x| name.ends_with(&format!(".{x}")))
-                .max_by_key(|x| x.len())?;
-            Some((ext.to_string(), std::fs::read(f).ok()?))
-        })
-        .collect())
 }

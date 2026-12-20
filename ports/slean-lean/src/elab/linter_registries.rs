@@ -65,14 +65,17 @@ impl Registry {
     /// Appends the entry `f` makes from its index, tagged as [`Registry::push`] tags; returns the
     /// index.
     pub fn push_with(self, f: impl FnOnce(usize) -> Obj) -> usize {
-        participate();
-        let mut tags = self.tags().lock().unwrap_or_else(|e| e.into_inner());
         let r = self.array();
         let ls = r.get();
         let idx = ls.len();
-        // Entries added before their tag (none, through this function) count as builtin.
-        tags.resize(idx, None);
-        tags.push(initializing_module());
+        // spec 044 FR3: a session's registry is its own (a global cell): its entries are its own
+        // imports', untagged; the tags are the process's
+        if !lean_obj::session::bound() {
+            let mut tags = self.tags().lock().unwrap_or_else(|e| e.into_inner());
+            // Entries added before their tag (none, through this function) count as builtin.
+            tags.resize(idx, None);
+            tags.push(initializing_module());
+        }
         r.set(ls.push(f(idx)));
         idx
     }
@@ -81,6 +84,11 @@ impl Registry {
     /// the entries it sees, in order.
     fn view(self, env: &LeanEnvironment) -> (LArray<Obj>, Option<Vec<usize>>) {
         let all = self.array().get();
+        // spec 044 FR3: a session sees its whole registry, in the order it registered it, as a
+        // fresh process importing its modules does
+        if lean_obj::session::bound() {
+            return (all, None);
+        }
         let tags = self.tags().lock().unwrap_or_else(|e| e.into_inner());
         let order = if tags.iter().all(Option::is_none) {
             None
@@ -113,29 +121,4 @@ impl Registry {
             ),
         }
     }
-}
-
-fn participate() {
-    use lean_obj::init_snapshot::{Participant, encode_tags, participate, restore_tags};
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    fn lock(r: Registry) -> std::sync::MutexGuard<'static, Vec<Option<u64>>> {
-        r.tags().lock().unwrap_or_else(|e| e.into_inner())
-    }
-    ONCE.call_once(|| {
-        participate(Participant {
-            name: "linter-modules",
-            save: || encode_tags(&lock(Registry::Linters)),
-            restore: |b| restore_tags(&mut lock(Registry::Linters), b),
-        });
-        participate(Participant {
-            name: "module-linter-modules",
-            save: || encode_tags(&lock(Registry::Module)),
-            restore: |b| restore_tags(&mut lock(Registry::Module), b),
-        });
-        participate(Participant {
-            name: "stateful-linter-modules",
-            save: || encode_tags(&lock(Registry::Stateful)),
-            restore: |b| restore_tags(&mut lock(Registry::Stateful), b),
-        });
-    });
 }

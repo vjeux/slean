@@ -12,7 +12,7 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 /// The repository releases come from.
-pub const REPO: &str = slean_db::cdn::SLEAN_REPO;
+pub const REPO: &str = slean_pack::cdn::SLEAN_REPO;
 
 /// The release platform for `(os, arch)`, as archives name it (spec 035 FR3), if slean ships one.
 pub fn platform_for(os: &str, arch: &str) -> Option<&'static str> {
@@ -279,13 +279,13 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
     let tmp = opts.elan_home.join("tmp");
     std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
     let sums_path = tmp.join(format!("{stem}.SHA256SUMS"));
-    slean_db::cdn::curl(&opts.curl, &format!("{base}/SHA256SUMS"), &sums_path, false)?;
+    slean_pack::cdn::curl(&opts.curl, &format!("{base}/SHA256SUMS"), &sums_path, false)?;
     let sums = std::fs::read_to_string(&sums_path).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&sums_path);
     let want = sums_entry(&sums, &name).ok_or_else(|| format!("SHA256SUMS: no {name}"))?;
     let archive = tmp.join(&name);
     if !archive.is_file() || sha256_file(&archive)? != want {
-        slean_db::cdn::curl(&opts.curl, &format!("{base}/{name}"), &archive, true)?;
+        slean_pack::cdn::curl(&opts.curl, &format!("{base}/{name}"), &archive, true)?;
     }
     let got = sha256_file(&archive)?;
     if got != want {

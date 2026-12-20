@@ -68,16 +68,13 @@ pub fn lower_loose_bvars(e: &Expr, s: u32, d: u32) -> Expr {
         return e.clone();
     }
     replace_keeping(e, keep_below(s), |e, offset| {
+        if e.kind() != ExprKind::BVar {
+            return None;
+        }
         let s1 = s.wrapping_add(offset);
-        if s1 < s {
-            return Some(e.clone()); // overflow, vidx can't be >= max unsigned
-        }
-        let en = ExprNode::of(e);
-        if s1 >= en.loose_bvar_range() {
-            return Some(e.clone()); // e has no loose bound variables with idx >= s1
-        }
-        if en.kind == ExprKind::BVar && idx_ge(&en.fields[0], s1) {
-            Some(mk_bvar(&idx_offset(&en.fields[0], d, false)))
+        let vidx = e.bvar_idx();
+        if idx_ge(vidx, s1) {
+            Some(mk_bvar(&idx_offset(vidx, d, false)))
         } else {
             None
         }
@@ -90,17 +87,14 @@ pub fn lift_loose_bvars(e: &Expr, s: u32, d: u32) -> Expr {
         return e.clone();
     }
     replace_keeping(e, keep_below(s), |e, offset| {
+        if e.kind() != ExprKind::BVar {
+            return None;
+        }
         let s1 = s.wrapping_add(offset);
-        if s1 < s {
-            return Some(e.clone()); // overflow, vidx can't be >= max unsigned
-        }
-        let en = ExprNode::of(e);
-        if s1 >= en.loose_bvar_range() {
-            return Some(e.clone()); // e has no loose bound variables with idx >= s1
-        }
+        let vidx = e.bvar_idx();
         // C++ compares with `s + offset`, which is `s1`.
-        if en.kind == ExprKind::BVar && idx_ge(&en.fields[0], s1) {
-            Some(mk_bvar(&idx_offset(&en.fields[0], d, true)))
+        if idx_ge(vidx, s1) {
+            Some(mk_bvar(&idx_offset(vidx, d, true)))
         } else {
             None
         }

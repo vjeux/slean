@@ -389,7 +389,7 @@ fn tarball(version: &str, cache: &Path) -> Result<(PathBuf, &'static str), Strin
         std::process::id()
     ));
     eprintln!("upstream-audit: fetching {}", pin.url);
-    let fetched = slean_db::cdn::curl(Path::new("curl"), pin.url, &part, false)
+    let fetched = slean_pack::cdn::curl(Path::new("curl"), pin.url, &part, false)
         .and_then(|()| sha256_file(&part));
     match fetched {
         Ok(got) if got == pin.sha256 => {

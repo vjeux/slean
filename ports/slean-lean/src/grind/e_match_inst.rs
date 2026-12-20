@@ -891,12 +891,15 @@ pub fn collect_consts_with_level_mvars(
 ) -> Res<LArray<Expr>> {
     use lean_types::lean::expr::ExprView;
     use slean_rt::containers::hash_set::HashSetExt;
+    if !e.has_level_mvar() {
+        return Ok(LArray::new());
+    }
     let mut set =
         <lean_types::lean_std::data::hash_set::basic::HashSet<Expr> as HashSetExt<Expr>>::empty();
-    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    let mut seen: rustc_hash::FxHashSet<usize> = rustc_hash::FxHashSet::default();
     let mut stack: Vec<Expr> = vec![e];
     while let Some(e) = stack.pop() {
-        if !seen.insert(e.obj().addr()) {
+        if !e.has_level_mvar() || !seen.insert(e.obj().addr()) {
             continue;
         }
         let is_const = matches!(e.view(), ExprView::Const { .. });

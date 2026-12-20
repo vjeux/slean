@@ -2,11 +2,13 @@
 
 mod abi;
 mod abi_gen;
+mod alloc_stress;
 mod batch_check;
 mod builtin_attr_check;
 mod builtin_attrs;
 mod byname;
 mod c_scan;
+mod canary;
 mod catch_check;
 mod cdn;
 mod ci_watch;
@@ -16,27 +18,33 @@ mod const_emit;
 mod core_modules;
 mod core_selftest;
 mod corpus;
+mod coverage;
 mod dead_code;
 mod edit_replay;
 mod elab_prof;
+mod elab_smoke;
 mod env_check;
 mod export_diff;
 mod externs;
 mod fast_gate;
+mod global_state;
 mod glue_symbols;
 mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;
 mod ide_smoke;
-mod images_aot_check;
+mod incr_check;
 mod ir;
 mod ir_skeleton;
 mod kbench;
 mod lake_archive_check;
+mod lake_catalog_check;
 mod lake_cdn_check;
 mod lake_custom_check;
+mod lake_plan_check;
 mod lake_precompile_check;
 mod lake_slean_check;
+mod lake_smoke;
 mod lander;
 mod lean_export;
 mod lean_scan;
@@ -52,10 +60,11 @@ mod nightly;
 mod oracle;
 mod owners;
 mod pack;
-mod pack_bench;
 mod pack_package;
 mod pack_stats;
+mod pack_toolchain;
 mod panic_positions;
+
 mod pantograph;
 #[cfg(test)]
 mod pap_check;
@@ -66,16 +75,17 @@ mod post_merge;
 mod prepush;
 mod push;
 mod record_report;
+mod relay;
 mod release;
 mod release_src;
 mod repl_diff;
 mod repl_serve_mem;
 mod rt;
 mod scoreboard;
+mod send_sync_check;
+mod sessions_shuffled;
 mod shared_lib;
 mod slean_format;
-mod slean_native;
-mod slean_native_corpus;
 mod snapshot;
 mod specs;
 mod startup;
@@ -121,11 +131,8 @@ fn usage() -> String {
         pack_package::USAGE,
         pack_package::UNPACK_USAGE,
         pack_stats::USAGE,
-        pack_bench::USAGE,
         slean_format::USAGE,
-        slean_native::USAGE,
-        slean_native_corpus::USAGE,
-        slean_native_corpus::PACK_TOOLCHAIN_USAGE,
+        pack_toolchain::PACK_TOOLCHAIN_USAGE,
         upstream_audit::USAGE,
         port_drift::USAGE,
         const_check::USAGE,
@@ -135,13 +142,15 @@ fn usage() -> String {
         fast_gate::USAGE,
         post_merge::USAGE,
         perf_tests::USAGE,
-        images_aot_check::USAGE,
+        global_state::USAGE,
+        sessions_shuffled::USAGE,
         lake_archive_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
         ci_watch::USAGE,
         lake_custom_check::USAGE,
         lsp_replay::USAGE,
+        incr_check::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
         lsp_replay::OPEN_USAGE,
@@ -149,8 +158,14 @@ fn usage() -> String {
         pantograph::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
+        lake_smoke::USAGE,
+        lake_plan_check::USAGE,
+        lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
+        coverage::USAGE,
         dead_code::USAGE,
+        alloc_stress::USAGE,
+        elab_smoke::USAGE,
         nightly::USAGE,
         specs::USAGE,
         sync_engines::USAGE,
@@ -202,6 +217,7 @@ fn main() {
         Some("oracle") => oracle::run(args),
         Some("corpus") => corpus::run(args),
         Some("perf") => perf::run(args),
+        Some("canary") => canary::run(args),
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
         Some("merge-lines") => merge_lines::run(args),
@@ -214,13 +230,15 @@ fn main() {
         Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
+        Some("global-state") => global_state::run(args),
+        Some("sessions-shuffled") => sessions_shuffled::run(args),
         Some("core-modules") => core_modules::run(args),
-        Some("images-aot-check") => images_aot_check::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),
         Some("ci-watch") => ci_watch::run(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
         Some("ide-smoke") => ide_smoke::run_cmd(args),
@@ -228,9 +246,15 @@ fn main() {
         Some("pantograph") => pantograph::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
+        Some("lake-plan-check") => lake_plan_check::run_cmd(args),
+        Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
+        Some("lake-smoke") => lake_smoke::cli(args),
+        Some("coverage") => coverage::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
+        Some("alloc-stress") => alloc_stress::run_cmd(args),
+        Some("elab-smoke") => elab_smoke::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("spec-check") => specs::run(args),
         Some("sync-engines") => sync_engines::run(args),
@@ -264,11 +288,8 @@ fn main() {
         Some("pack-package") => pack_package::run(args),
         Some("pack-unpack") => pack_package::unpack(args),
         Some("pack-stats") => pack_stats::run(args),
-        Some("pack-bench") => pack_bench::run(args),
         Some("slean-format-check") => slean_format::run(args),
-        Some("slean-native-check") => slean_native::run(args),
-        Some("slean-native-corpus") => slean_native_corpus::run(args),
-        Some("slean-pack-toolchain") => slean_native_corpus::pack_toolchain(args),
+        Some("slean-pack-toolchain") => pack_toolchain::pack_toolchain(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };
     if let Err(e) = result {

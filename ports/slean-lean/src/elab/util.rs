@@ -236,12 +236,81 @@ pub fn syntax_node_kind_of_attr_param(
     core_throw_error(m, msg)
 }
 
-/// `expandMacroImpl? env stx`: the first macro registered for `stx`'s kind that does not throw
-/// `unsupportedSyntax`, with its expansion (under a fresh macro scope) or the exception it threw;
-/// a non-builtin macro that expands is recorded in `expandedMacroDecls`.
-#[lean_obj::lean_export("Lean.Elab.expandMacroImpl?", boxed)]
-pub fn expand_macro_impl_q(
+/// Direct Rust macro expansion over a precomputed `kind`: skips `lift_macro_m_with` (and all 5
+/// `macro_methods` closures) when `MACRO_ATTRIBUTE` has no entries for `kind`, and avoids the
+/// second `lift_macro_m` round-trip when expansion succeeds with `Except.ok`.
+pub(crate) fn expand_macro_r<H: MacroLiftM>(
+    h: &mut H,
     env: lean_types::lean::environment::LeanEnvironment,
+    stx: &Syntax,
+    kind: &Name,
+) -> Result<Option<(Name, Syntax)>, lean_types::lean::exception::Exception> {
+    use lean_types::init::prelude::{ExceptView, ExceptionView};
+    use lean_types::lean::exception::ExceptionApi as _;
+    use lean_types::{OptionApi as _, ProdApi as _};
+    type Ex = lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>;
+    let entries = crate::env::keyed_decls_attribute::get_entries(
+        crate::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
+        env,
+        kind,
+    );
+    if entries.is_nil() {
+        return Ok(None);
+    }
+    let expanded = lift_macro_m_with(h, |ctx, st| {
+        expand_macro_impl_q_entries(&entries, stx.clone(), &ctx, st).into_obj()
+    })?;
+    let Some(p) = lean_types::Option::<lean_types::Prod<Name, Ex>>::from_obj(expanded)
+        .get()
+        .cloned()
+    else {
+        return Ok(None);
+    };
+    let decl = p.fst().clone();
+    match p.snd().view() {
+        ExceptView::Ok { a0 } => Ok(Some((decl, a0.clone()))),
+        ExceptView::Error { a0: ex } => {
+            let text = |s: &lean_obj::LString| {
+                use lean_types::init::data::format::basic::FormatApi as _;
+                crate::data::vocab::message::message_of_format(
+                    lean_types::init::data::format::basic::Format::text(s.clone()),
+                )
+            };
+            Err(match ex.view() {
+                ExceptionView::Error { a0: r#ref, a1: msg } => {
+                    if msg.as_str()
+                        == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+                            .get()
+                            .as_str()
+                    {
+                        lean_types::lean::exception::Exception::error(
+                            r#ref.clone(),
+                            text(
+                                slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+                                    .get(),
+                            ),
+                        )
+                    } else {
+                        h.macro_error_at(r#ref.clone(), text(msg))
+                    }
+                }
+                _ => lean_types::lean::exception::Exception::internal(
+                    crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+                        .get()
+                        .clone(),
+                    <lean_types::lean::data::kv_map::KVMap as lean_types::lean::data::kv_map::KVMapApi>::mk(
+                        List::nil(),
+                    ),
+                ),
+            })
+        }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("Except has two constructors"),
+    }
+}
+
+fn expand_macro_impl_q_entries(
+    entries: &List<lean_types::lean::keyed_decls_attribute::AttributeEntry<lean_obj::Obj>>,
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
     st: lean_types::init::prelude::State,
@@ -259,12 +328,6 @@ pub fn expand_macro_impl_q(
     };
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi as _, OLeanEntryApi as _};
     type Ex = lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>;
-    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    let entries = crate::env::keyed_decls_attribute::get_entries(
-        crate::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
-        env,
-        &kind,
-    );
     let mut st = st;
     for e in entries.iter() {
         let decl_name = e.to_o_lean_entry().decl_name().clone();
@@ -306,6 +369,32 @@ pub fn expand_macro_impl_q(
         return MacroResult::ok(lean_types::Option::some(res), s);
     }
     MacroResult::ok(lean_types::Option::none(), st)
+}
+
+/// `expandMacroImpl? env stx`: the first macro registered for `stx`'s kind that does not throw
+/// `unsupportedSyntax`, with its expansion (under a fresh macro scope) or the exception it threw;
+/// a non-builtin macro that expands is recorded in `expandedMacroDecls`.
+#[lean_obj::lean_export("Lean.Elab.expandMacroImpl?", boxed)]
+pub fn expand_macro_impl_q(
+    env: lean_types::lean::environment::LeanEnvironment,
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> MacroResult<
+    lean_types::Option<
+        lean_types::Prod<
+            Name,
+            lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>,
+        >,
+    >,
+> {
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+    let entries = crate::env::keyed_decls_attribute::get_entries(
+        crate::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
+        env,
+        &kind,
+    );
+    expand_macro_impl_q_entries(&entries, stx, ctx, st)
 }
 
 static SYNTAX_NAME: lean_obj::LeanLazy<Name> =
@@ -1141,7 +1230,6 @@ pub fn check_syntax_node_kind_at_namespaces_entry(
 
 mod macro_stack_paps {
     lean_obj::import! {
-        pub pap fn while_expanding(line: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_addMacroStack___redArg___lam__0" / 3;
         pub pap fn add(inst_value_bool: lean_obj::Obj, to_pure: lean_obj::Obj, msg_data: lean_obj::Obj, macro_stack: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_addMacroStack___redArg___lam__1___boxed" / 5;
     }
 }

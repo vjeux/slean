@@ -23,10 +23,6 @@ pub struct SaveState {
     pub deps: Vec<RegionView>,
     /// The libraries loaded when the compactor was created (closure code pointers).
     pub libs: Vec<LibInfo>,
-    /// Keep unevaluated thunks unevaluated (heap images; see [`LiveGraph::lazy_thunks`]).
-    pub lazy_thunks: bool,
-    /// Which of them may stay so ([`LiveGraph::keep_lazy`]).
-    pub keep_lazy: fn(usize) -> bool,
     /// The replacements written for external objects, held as long as the compactor.
     pub replacements: crate::live::Replacements,
 }
@@ -142,8 +138,6 @@ pub unsafe fn save_part(st: &mut SaveState, data: b_lean_obj_arg) -> Result<Vec<
     };
     let graph = LiveGraph {
         deps: &st.deps,
-        lazy_thunks: st.lazy_thunks,
-        keep_lazy: st.keep_lazy,
         replacements: &st.replacements,
     };
     c.compact_root(&graph, root).map_err(|e| e.to_string())?;
@@ -162,9 +156,14 @@ pub unsafe fn save_part(st: &mut SaveState, data: b_lean_obj_arg) -> Result<Vec<
         .collect();
     let mut table = (libs.len() as u32).to_le_bytes().to_vec();
     for l in &libs {
+        // spec 043 FR10: each library's name with its file's identity.
+        let id = match crate::libs::library_identity(&l.id) {
+            Some(identity) => format!("{}\0{identity}", l.id),
+            None => l.id.clone(),
+        };
         table.extend_from_slice(&(l.base_addr as u64).to_le_bytes());
-        table.extend_from_slice(&(l.id.len() as u32).to_le_bytes());
-        table.extend_from_slice(l.id.as_bytes());
+        table.extend_from_slice(&(id.len() as u32).to_le_bytes());
+        table.extend_from_slice(id.as_bytes());
     }
     Ok(c.end_part(p, &header, &[&count, &offs, &table]))
 }
@@ -187,8 +186,6 @@ pub unsafe fn new_state(
         compactor,
         deps,
         libs: loaded_libs(),
-        lazy_thunks: false,
-        keep_lazy: |_| false,
         replacements: Default::default(),
     }
 }
@@ -315,6 +312,24 @@ pub fn note_olean_read(olean: &std::path::Path) {
     }
 }
 
+/// spec 043 FR10: called with the libraries a region's closures sit in that this process has not
+/// loaded, before the region is read: slean loads the packages' ahead-of-time libraries among them
+/// as an import of their modules would (slean-driver's `aot::set_up`: the library's compiler and
+/// seal checked). A snapshot (`--incr-load`) is read instead of importing, so nothing else loads
+/// the libraries the process that saved it had loaded for its import. Set once at startup.
+static REGION_LIBRARY_HOOK: std::sync::OnceLock<fn(&[&std::path::Path])> =
+    std::sync::OnceLock::new();
+
+/// Sets the hook called with the libraries a region read needs and this process has not loaded.
+pub fn set_region_library_hook(hook: fn(&[&std::path::Path])) {
+    let _ = REGION_LIBRARY_HOOK.set(hook);
+}
+
+/// The hook of [`set_region_library_hook`], once set.
+pub(crate) fn region_library_hook() -> Option<fn(&[&std::path::Path])> {
+    REGION_LIBRARY_HOOK.get().copied()
+}
+
 thread_local! {
     /// The regions saved on this thread while [`capture_saves`] runs: their paths and bytes.
     static CAPTURED: std::cell::RefCell<Option<Vec<(String, Vec<u8>)>>> =
@@ -343,27 +358,6 @@ fn capture_save(path: &str, bytes: Vec<u8>) -> Option<Vec<u8>> {
     })
 }
 
-/// The reader of the module part files the search path's stores hold (spec 017 FR45: slean-lean's
-/// `native_slean::held_part_bytes`, which its `install_store_hook` registers at startup).
-static HELD_PART_HOOK: OnceLock<fn(&str) -> Option<std::sync::Arc<[u8]>>> = OnceLock::new();
-
-/// Sets the reader of the module part files the search path's stores hold (the first one stays).
-pub fn set_held_part_hook(hook: fn(&str) -> Option<std::sync::Arc<[u8]>>) {
-    let _ = HELD_PART_HOOK.set(hook);
-}
-
-/// spec 017 FR45: the bytes of `path` when the file system lacks it and a search-path directory's
-/// store holds it ([`set_held_part_hook`]'s reader): [`lean_compacted_region_read`] of such a path
-/// reads them, as user code's `readModuleData (← findOLean m)` expects of a store-only release's
-/// Lean core.
-fn held_part(path: &str) -> Option<std::sync::Arc<[u8]>> {
-    let hook = HELD_PART_HOOK.get()?;
-    if std::fs::symlink_metadata(path).is_ok() {
-        return None;
-    }
-    hook(path)
-}
-
 /// `Lean.CompactedRegion.read fname depRegions : IO (α × CompactedRegion)`.
 ///
 /// # Safety
@@ -377,6 +371,14 @@ pub unsafe extern "C" fn lean_compacted_region_read(
     // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
+        // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its
+        // absence: a part a store holds is observed through the store).
+        if slean_base::observe::on() {
+            slean_base::observe::emit(&slean_base::observe::Event::Read {
+                path: path.as_bytes(),
+                stamp: slean_base::observe::Stamp::at(std::path::Path::new(&path), true),
+            });
+        }
         let deps = dep_regions(deps);
         // A module's main `.olean` (read with no earlier parts).
         if deps.is_empty()
@@ -386,30 +388,15 @@ pub unsafe extern "C" fn lean_compacted_region_read(
             hook(std::path::Path::new(&path));
         }
         let read = match read_file_with(&path, deps.clone(), crate::validate::Policy::DATA) {
-            // spec 017 FR45: a part file a store holds, the file system none; a module's own
-            // `.slean` named itself (Lake's setup files name it) is its `.olean` the store holds.
-            Err(m) => match held_part(&path).or_else(|| {
-                path.strip_suffix(".slean")
-                    .and_then(|stem| held_part(&format!("{stem}.olean")))
-            }) {
+            // spec 017 FR57: a part file a pack holds, the file system none (a program compiled
+            // against slean's runtime reading a pack-only build: its `.olean` paths, or a module
+            // pack named as its `.slean`), made from the pack's rows in memory.
+            Err(m) => match slean_pack::adapter::held_part_file(std::path::Path::new(&path)) {
                 Some(b) => {
+                    let b: std::sync::Arc<[u8]> = b.into();
                     crate::reader::read_bytes_with(&path, &b, deps, crate::validate::Policy::DATA)
                 }
-                // spec 017 FR57: a part file a pack holds (a program compiled against slean's
-                // runtime reading a pack-only build: its `.olean` paths, or a module pack named
-                // as its `.slean`), made from the pack's rows in memory.
-                None => match slean_pack::adapter::held_part_file(std::path::Path::new(&path)) {
-                    Some(b) => {
-                        let b: std::sync::Arc<[u8]> = b.into();
-                        crate::reader::read_bytes_with(
-                            &path,
-                            &b,
-                            deps,
-                            crate::validate::Policy::DATA,
-                        )
-                    }
-                    None => Err(m),
-                },
+                None => Err(m),
             },
             ok => ok,
         };

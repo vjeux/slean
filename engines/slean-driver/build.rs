@@ -3,8 +3,12 @@
 //! arguments `cargo xtask slean` writes for the multi-call binary (spec 004 FR26), whose package
 //! (slean-cli) reads them. The tools' `main`s (src/tools) call into Lake's, LeanExport's and
 //! LeanChecker's compiled code only then, so that `cargo build` and CI stay free of the Lean build.
+//! Its test binaries link as the binary's crates do (spec 004 FR54).
+
+include!("../../engines/slean-rt-core/build_support/test_link.rs");
 
 fn main() {
+    test_link("../..");
     println!("cargo::rerun-if-env-changed=SLEAN_INTERNAL_LINK_ARGS");
     for cfg in [
         "slean_lake_linked",

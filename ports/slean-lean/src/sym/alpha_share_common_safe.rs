@@ -10,13 +10,11 @@ use lean_obj::{HashEq, Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprView, kinds as expr_kinds};
-use lean_types::lean::meta::sym::alpha_share_common::{
-    AlphaKey, AlphaShareCommonState, Context, SymState,
-};
+use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context, SymState};
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
-use slean_rt::containers::{HashMapExt, Key, PersistentHashSetExt};
+use slean_rt::containers::{HashMapExt, Key};
 crate::name! {
     EQ_MATCH = "Lean.Grind.EqMatch",
     MATCH_COND = "Lean.Grind.MatchCond",
@@ -24,7 +22,6 @@ crate::name! {
 }
 
 type Cache = HashMap<ExprPtr, Expr>;
-pub(crate) type Set = lean_types::lean::data::persistent_hash_set::PersistentHashSet<AlphaKey>;
 
 // `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
 use slean_base::hash::mix_hash;
@@ -224,236 +221,21 @@ pub fn is_reducible(ctx: Context, decl_name: Name) -> bool {
     is_reducible_ref(&ctx, &decl_name)
 }
 
-fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
+pub(crate) fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
     ctx.check_reducible() && is_unfold_reducible_candidate_ref(ctx.env(), decl_name)
-}
-
-pub(crate) fn key(e: &Expr) -> AlphaKey {
-    AlphaKey::mk(e.clone())
-}
-
-/// `set.find? { expr := e }`'s stored expression (`findD … dummy` is "not found" exactly when it
-/// returns the dummy). An `AlphaKey` is its one field, so `e` is the key borrowed.
-pub(crate) fn find(set: &Set, e: &Expr) -> Option<Expr> {
-    set.find(AlphaKey::cast_ref(e.as_obj()))
-        .map(|k| k.expr().clone())
-}
-
-// ----- the updates, `e` itself when every child is pointer-equal
-
-fn update_app(e: &Expr, f: Expr, a: Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, arg } if is_same_expr(r#fn, &f) && is_same_expr(arg, &a) => e.clone(),
-        _ => Expr::app(f, a),
-    }
-}
-
-fn update_let(e: &Expr, t: Expr, v: Expr, b: Expr) -> Expr {
-    match e.view() {
-        ExprView::LetE {
-            decl_name,
-            r#type,
-            value,
-            body,
-            nondep,
-        } => {
-            if is_same_expr(r#type, &t) && is_same_expr(value, &v) && is_same_expr(body, &b) {
-                e.clone()
-            } else {
-                Expr::let_e(decl_name.clone(), t, v, b, nondep)
-            }
-        }
-        _ => unreachable!("updateLetE!"),
-    }
-}
-
-fn update_binder(e: &Expr, d: Expr, b: Expr) -> Expr {
-    match e.view() {
-        ExprView::ForallE {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } => {
-            if is_same_expr(binder_type, &d) && is_same_expr(body, &b) {
-                e.clone()
-            } else {
-                Expr::forall_e(binder_name.clone(), d, b, binder_info)
-            }
-        }
-        ExprView::Lam {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } => {
-            if is_same_expr(binder_type, &d) && is_same_expr(body, &b) {
-                e.clone()
-            } else {
-                Expr::lam(binder_name.clone(), d, b, binder_info)
-            }
-        }
-        _ => unreachable!("updateForallE!/updateLambdaE!"),
-    }
-}
-
-fn update_mdata(e: &Expr, b: Expr) -> Expr {
-    match e.view() {
-        ExprView::Mdata { data_0, expr } => {
-            if is_same_expr(expr, &b) {
-                e.clone()
-            } else {
-                Expr::mdata(data_0.clone(), b)
-            }
-        }
-        _ => unreachable!("updateMData!"),
-    }
-}
-
-fn update_proj(e: &Expr, b: Expr) -> Expr {
-    match e.view() {
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } => {
-            if is_same_expr(r#struct, &b) {
-                e.clone()
-            } else {
-                Expr::proj(type_name.clone(), idx.clone(), b)
-            }
-        }
-        _ => unreachable!("updateProj!"),
-    }
-}
-
-// ----- `go` (the private `M := ReaderT Context (EStateM Unit State)`)
-
-/// The private `State`: the visited-pointer map and the shared set.
-struct St {
-    map: Cache,
-    set: Set,
-}
-
-/// `save e r` (private).
-fn save_st(st: &mut St, e: &Expr, r: Expr) -> Expr {
-    match find(&st.set, &r) {
-        None => {
-            st.set = std::mem::replace(&mut st.set, Set::empty()).insert(key(&r));
-            let map = std::mem::replace(&mut st.map, Cache::empty());
-            st.map = map
-                .insert(ExprPtr::mk(e.clone()), r.clone())
-                .insert(ExprPtr::mk(r.clone()), r.clone());
-            r
-        }
-        Some(r) => {
-            let map = std::mem::replace(&mut st.map, Cache::empty());
-            st.map = map.insert(ExprPtr::mk(e.clone()), r.clone());
-            r
-        }
-    }
-}
-
-/// `visit e k` (private): the cached result, an already-shared term, or `k`'s result saved.
-fn visit(
-    ctx: &Context,
-    st: &mut St,
-    e: &Expr,
-    k: impl FnOnce(&Context, &mut St) -> Option<Expr>,
-) -> Option<Expr> {
-    if let Some(r) = st.map.get(ExprPtr::cast_ref(e.as_obj())) {
-        return Some(r.clone());
-    }
-    if let Some(prev) = find(&st.set, e) {
-        return Some(prev);
-    }
-    let r = k(ctx, st)?;
-    Some(save_st(st, e, r))
-}
-
-/// `go e` (private); `None` is the `throw ()` of a failed check.
-fn go_st(ctx: &Context, st: &mut St, e: &Expr) -> Option<Expr> {
-    match e.view() {
-        ExprView::Bvar { .. }
-        | ExprView::Mvar { .. }
-        | ExprView::Fvar { .. }
-        | ExprView::Sort { .. }
-        | ExprView::Lit { .. } => {
-            if let Some(r) = find(&st.set, e) {
-                return Some(r);
-            }
-            st.set = std::mem::replace(&mut st.set, Set::empty()).insert(key(e));
-            Some(e.clone())
-        }
-        ExprView::Const { decl_name, .. } => {
-            if let Some(r) = find(&st.set, e) {
-                return Some(r);
-            }
-            if is_reducible_ref(ctx, decl_name) {
-                return None;
-            }
-            st.set = std::mem::replace(&mut st.set, Set::empty()).insert(key(e));
-            Some(e.clone())
-        }
-        ExprView::App { r#fn, arg } => visit(ctx, st, e, |ctx, st| {
-            let f = go_st(ctx, st, r#fn)?;
-            let a = go_st(ctx, st, arg)?;
-            Some(update_app(e, f, a))
-        }),
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => visit(ctx, st, e, |ctx, st| {
-            let t = go_st(ctx, st, r#type)?;
-            let v = go_st(ctx, st, value)?;
-            let b = go_st(ctx, st, body)?;
-            Some(update_let(e, t, v, b))
-        }),
-        ExprView::ForallE {
-            binder_type, body, ..
-        }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => visit(ctx, st, e, |ctx, st| {
-            let d = go_st(ctx, st, binder_type)?;
-            let b = go_st(ctx, st, body)?;
-            Some(update_binder(e, d, b))
-        }),
-        ExprView::Mdata { expr, .. } => visit(ctx, st, e, |ctx, st| {
-            let b = go_st(ctx, st, expr)?;
-            Some(update_mdata(e, b))
-        }),
-        ExprView::Proj { r#struct, .. } => visit(ctx, st, e, |ctx, st| {
-            if ctx.check_proj() {
-                return None;
-            }
-            let b = go_st(ctx, st, r#struct)?;
-            Some(update_proj(e, b))
-        }),
-    }
-}
-
-fn to_st(s: &SymState) -> St {
-    St {
-        map: s.map().clone(),
-        set: Set::cast_ref(s.set()).clone(),
-    }
-}
-
-fn of_st(st: St) -> SymState {
-    SymState::mk(st.map, st.set.into_obj())
 }
 
 /// `go e` (private), on its `EStateM Unit State` result.
 #[lean_obj::lean_export("_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.go", boxed)]
 pub fn go(e: Expr, ctx: &Context, s: SymState) -> EResult<lean_obj::Obj, SymState, Expr> {
-    let mut st = to_st(&s);
+    let cache = s.map().clone();
+    let mut set_obj = s.set().clone();
     drop(s);
-    match go_st(ctx, &mut st, &e) {
-        Some(r) => EResult::ok(r, of_st(st)),
-        None => EResult::error(lean_obj::Obj::boxed(0), of_st(st)),
+    let (res, cache) = crate::sym::sym_store::alpha_share_go_obj(&mut set_obj, ctx, cache, &e);
+    let st = SymState::mk(cache, set_obj);
+    match res {
+        Some(r) => EResult::ok(r, st),
+        None => EResult::error(lean_obj::Obj::boxed(0), st),
     }
 }
 
@@ -469,10 +251,11 @@ pub fn save(
     _ctx: &Context,
     s: SymState,
 ) -> EResult<lean_obj::Obj, SymState, Expr> {
-    let mut st = to_st(&s);
+    let cache = s.map().clone();
+    let mut set_obj = s.set().clone();
     drop(s);
-    let r = save_st(&mut st, &e, r);
-    EResult::ok(r, of_st(st))
+    let (r, cache) = crate::sym::sym_store::alpha_save_st_obj(&mut set_obj, cache, &e, r);
+    EResult::ok(r, SymState::mk(cache, set_obj))
 }
 
 /// `shareCommonAlpha e cache`: `e` maximally shared up to alpha-equivalence; on a failed check,
@@ -484,114 +267,16 @@ pub fn share_common_alpha(
     ctx: &Context,
     s: AlphaShareCommonState,
 ) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    if let Some(r) = find(Set::cast_ref(s.set()), &e) {
+    if let Some(r) = crate::sym::sym_store::alpha_find_obj(s.set(), &e) {
         return EResult::ok(r, s);
     }
-    let mut st = St {
-        map: cache,
-        set: Set::cast_ref(s.set()).clone(),
-    };
+    let mut set_obj = s.set().clone();
     drop(s);
-    match go_st(ctx, &mut st, &e) {
-        Some(r) => EResult::ok(r, AlphaShareCommonState::mk(st.set.into_obj())),
-        None => EResult::error(st.map, AlphaShareCommonState::mk(st.set.into_obj())),
-    }
-}
-
-// ----- the incremental variant (`AlphaShareCommonM`, without the pointer map)
-
-/// `saveInc e` (private).
-pub(crate) fn save_inc_set(set: &mut Set, e: Expr) -> Expr {
-    match find(set, &e) {
-        None => {
-            *set = std::mem::replace(set, Set::empty()).insert(key(&e));
-            e
-        }
-        Some(prev) => prev,
-    }
-}
-
-/// `visitInc e k` (private).
-fn visit_inc(
-    ctx: &Context,
-    set: &mut Set,
-    e: &Expr,
-    k: impl FnOnce(&Context, &mut Set) -> Option<Expr>,
-) -> Option<Expr> {
-    if let Some(prev) = find(set, e) {
-        return Some(prev);
-    }
-    let r = k(ctx, set)?;
-    Some(save_inc_set(set, r))
-}
-
-/// `shareCommonAlphaInc.go e`; `None` is the `throw {}` of a failed check.
-fn go_inc(ctx: &Context, set: &mut Set, e: &Expr) -> Option<Expr> {
-    match e.view() {
-        ExprView::Bvar { .. }
-        | ExprView::Mvar { .. }
-        | ExprView::Fvar { .. }
-        | ExprView::Sort { .. }
-        | ExprView::Lit { .. } => Some(save_inc_set(set, e.clone())),
-        ExprView::Const { decl_name, .. } => {
-            if let Some(prev) = find(set, e) {
-                return Some(prev);
-            }
-            if is_reducible_ref(ctx, decl_name) {
-                return None;
-            }
-            *set = std::mem::replace(set, Set::empty()).insert(key(e));
-            Some(e.clone())
-        }
-        ExprView::App { r#fn, arg } => visit_inc(ctx, set, e, |ctx, set| {
-            let f = go_inc(ctx, set, r#fn)?;
-            let a = go_inc(ctx, set, arg)?;
-            Some(update_app(e, f, a))
-        }),
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => visit_inc(ctx, set, e, |ctx, set| {
-            let t = go_inc(ctx, set, r#type)?;
-            let v = go_inc(ctx, set, value)?;
-            let b = go_inc(ctx, set, body)?;
-            Some(update_let(e, t, v, b))
-        }),
-        ExprView::ForallE {
-            binder_type, body, ..
-        }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => visit_inc(ctx, set, e, |ctx, set| {
-            let d = go_inc(ctx, set, binder_type)?;
-            let b = go_inc(ctx, set, body)?;
-            Some(update_binder(e, d, b))
-        }),
-        ExprView::Mdata { expr, .. } => visit_inc(ctx, set, e, |ctx, set| {
-            let b = go_inc(ctx, set, expr)?;
-            Some(update_mdata(e, b))
-        }),
-        ExprView::Proj { r#struct, .. } => visit_inc(ctx, set, e, |ctx, set| {
-            if ctx.check_proj() {
-                return None;
-            }
-            let b = go_inc(ctx, set, r#struct)?;
-            Some(update_proj(e, b))
-        }),
-    }
-}
-
-fn run_inc(
-    s: AlphaShareCommonState,
-    f: impl FnOnce(&mut Set) -> Option<Expr>,
-) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    let mut set = Set::cast_ref(s.set()).clone();
-    drop(s);
-    match f(&mut set) {
-        Some(r) => EResult::ok(r, AlphaShareCommonState::mk(set.into_obj())),
-        None => EResult::error(Cache::empty(), AlphaShareCommonState::mk(set.into_obj())),
+    let res = crate::sym::sym_store::alpha_share_full_obj(&mut set_obj, ctx, cache, &e);
+    let st = AlphaShareCommonState::mk(set_obj);
+    match res {
+        Ok(r) => EResult::ok(r, st),
+        Err(c) => EResult::error(c, st),
     }
 }
 
@@ -606,7 +291,10 @@ pub fn save_inc(
     _ctx: &Context,
     s: AlphaShareCommonState,
 ) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    run_inc(s, |set| Some(save_inc_set(set, e)))
+    let mut set_obj = s.set().clone();
+    drop(s);
+    let r = crate::sym::sym_store::alpha_save_inc_obj(&mut set_obj, e);
+    EResult::ok(r, AlphaShareCommonState::mk(set_obj))
 }
 
 /// `shareCommonAlphaInc.go e` (private), on its `AlphaShareCommonM` result.
@@ -619,7 +307,17 @@ pub fn share_common_alpha_inc_go(
     ctx: &Context,
     s: AlphaShareCommonState,
 ) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    run_inc(s, |set| go_inc(ctx, set, &e))
+    if let Some(r) = crate::sym::sym_store::alpha_find_obj(s.set(), &e) {
+        return EResult::ok(r, s);
+    }
+    let mut set_obj = s.set().clone();
+    drop(s);
+    let res = crate::sym::sym_store::alpha_share_inc_obj(&mut set_obj, ctx, &e);
+    let st = AlphaShareCommonState::mk(set_obj);
+    match res {
+        Some(r) => EResult::ok(r, st),
+        None => EResult::error(Cache::empty(), st),
+    }
 }
 
 /// `shareCommonAlphaInc e`: incremental hash-consing for terms built around shared subterms.

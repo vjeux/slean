@@ -36,10 +36,9 @@ impl InfoTreeM for CoreM<'_> {
         self.with_state(|s| s.info_state().clone())
     }
     fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
-        self.state().update(|s| {
-            let i = s.info_state().clone();
-            s.with_info_state(f(i))
-        })
+        // The info state taken out of the state, so `f` updates it in place (a push onto its
+        // trees copies nothing).
+        self.state().update(|s| s.update_info_state(f))
     }
 }
 
@@ -84,21 +83,16 @@ impl InfoTreeM for CommandM<'_> {
         self.with_state(|s| s.info_state().clone())
     }
     fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
-        self.state().update(|s| {
-            let i = s.info_state().clone();
-            s.with_info_state(f(i))
-        })
+        self.state().update(|s| s.update_info_state(f))
     }
 }
 
 type Trees = PersistentArray<InfoTree>;
 
-/// `modifyInfoTrees f` (private in Lean).
+/// `modifyInfoTrees f` (private in Lean): the trees taken out of the info state, so `f` pushes
+/// onto them in place.
 fn modify_info_trees<M: InfoTreeM>(m: &mut M, f: impl FnOnce(Trees) -> Trees) {
-    m.modify_info_state(|s| {
-        let trees = s.trees().clone();
-        s.with_trees(f(trees))
-    })
+    m.modify_info_state(|s| s.update_trees(f))
 }
 
 /// `getResetInfoTrees`: the current trees, which are reset to none.
@@ -1844,9 +1838,9 @@ fn bind(to_bind: &lean_obj::Obj, x: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj
 pub fn push_info_tree_push(t: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    let s = InfoState::from_obj(s);
-    let trees = s.trees().clone().push(InfoTree::from_obj(t));
-    s.with_trees(trees).into_obj()
+    InfoState::from_obj(s)
+        .update_trees(|trees| trees.push(InfoTree::from_obj(t)))
+        .into_obj()
 }
 
 /// `pushInfoTree`'s continuation after `getInfoState` (its `_lam_1`): the update when info trees

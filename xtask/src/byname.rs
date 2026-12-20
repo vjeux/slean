@@ -80,26 +80,6 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "spec 035 FR10: `lean_initialize`'s shim initializers in a program on slean's libleanshared, the two literals its loop names (`slean_bundled_shim_initialize`, `slean_exe_shim_initialize`)",
     ),
     (
-        "engines/slean-image/src/lib.rs",
-        "dynsym::lookup",
-        "an import image's closure code (spec 003 FR14, spec 011 FR11): the names of its authenticated code table, each an exported Lean function (`l_…`, `verify::is_code_name`), resolved to check its closures",
-    ),
-    (
-        "engines/slean-image/src/lib.rs",
-        "dlsym_addr",
-        "an import image's closure code (spec 003 FR14): the same names as `dynsym::lookup` there (`l_…`, or `lp_…` for a Lake package's ahead-of-time compiled library), for a function a loaded library exports; a save names such a function only when this lookup gives back its address",
-    ),
-    (
-        "engines/slean-image/src/init_state.rs",
-        "dynsym::lookup",
-        "spec 011 FR19: an import image's initializers' state, the `l_…` names of the exported object globals whose slots held the reference cells the imports' initializers wrote (found by walking the exported slots at the save, `dynsym::object_slots`), looked up again on a hit to restore each cell",
-    ),
-    (
-        "engines/slean-image/src/init_state.rs",
-        "dlsym_addr",
-        "spec 011 FR34: the same `l_…` names of the initializers' state's globals (exported object globals' slots, from the images' Mach-O `__DATA` symbols or the Windows in-process table at the save), looked up on a hit where the ELF table is absent (macOS, Windows)",
-    ),
-    (
         "ports/slean-leanobj/src/port.rs",
         "*",
         "the port machinery's own wrappers: the name is their caller's (export! glue, macros), enumerated at the call sites",

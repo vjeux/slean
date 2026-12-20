@@ -1,4 +1,4 @@
-//! Port of Lean v4.37.0's `src/Lean/Linter/PersistentLintLog.lean` (Copyright Lean FRO,
+//! Port of Lean v4.36.0's `src/Lean/Linter/PersistentLintLog.lean` (Copyright Lean FRO,
 //! Apache 2.0) on lean-obj's safe API: reading every imported module's recorded lints and
 //! code-quality entries.
 
@@ -6,10 +6,7 @@
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
-use lean_types::init::prelude::NameApi as _;
 use lean_types::init::prelude::{Inhabited, Name};
-use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
-use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
 use lean_types::lean::linter::persistent_lint_log::LintEntry;
 // Code-quality entries are new in v4.35.
@@ -36,8 +33,7 @@ fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod
     // The state's `Inhabited` instance, as compiled `getAllLints` passes it: `#[]`.
     let inst = || Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj());
     let mut out = Vec::new();
-    for (i, m) in lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
-        .clone()
+    for (i, m) in lean_types::compat::env_header_module_names(&header)
         .iter()
         .enumerate()
     {
@@ -123,13 +119,13 @@ pub fn record_lints(
                 m.file_name().clone(),
             );
             let mode = ext.to_env_extension().async_mode().clone();
-            env = crate::env::typed::persistent_ext_add_entry(
+            env = crate::core::rt::compat::persistent_ext_add_entry(
                 ext.clone(),
                 env,
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::lean::environment::WriteLog::missing(),
+                lean_types::compat::write_log_missing(),
             );
         }
     }
@@ -160,7 +156,7 @@ pub fn log_code_quality_entry(
             caps[0].clone(),
             &mode,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
         .into_obj()
     });
@@ -221,6 +217,7 @@ fn log_ext_descr(
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
+        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
     };
     let empty = || LArray::<Obj>::new().into_obj();
     // `mkInitial := pure #[]` (`IO`: the world token).
@@ -243,7 +240,7 @@ fn log_ext_descr(
         use lean_types::init::data::format::basic::{Format, FormatApi as _};
         Format::nil().into_obj()
     });
-    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         decl_name,
         mk_initial.into_obj(),
         add_imported.into_obj(),

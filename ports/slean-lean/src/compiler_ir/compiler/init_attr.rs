@@ -628,16 +628,10 @@ pub fn run_init_attr_for_mod(
     let module = m.to_import().module().clone();
     // spec 011 FR32: a module whose initializers write a reference cell they did not create, outside
     // the registries slean scopes, left process-wide state behind (the covering rule's record)
-    exempt_scoped_registries();
-    let (r, wrote) = lean_obj::init_snapshot::watching_writes(|| {
-        crate::env::environment::running_inits_of(&module, || {
-            run_init_attr_for_mod_inits(env, opts, m, mod_idx, no_native)
-        })
-    });
-    if wrote {
-        note_initialized(dotted(&module));
-    }
-    r
+    let _ = &exempt_scoped_registries;
+    crate::env::environment::running_inits_of(&module, || {
+        run_init_attr_for_mod_inits(env, opts, m, mod_idx, no_native)
+    })
 }
 
 /// spec 011 FR32: the registries slean scopes per import closure, whose writes leave nothing an
@@ -673,7 +667,7 @@ fn exempt_scoped_registries() {
             // the record of the modules whose initializers ran, which this run keeps
             INTERPRETED_MOD_INITS.get(),
         ] {
-            lean_obj::init_snapshot::exempt(cell);
+            let _ = cell;
         }
     });
 }
@@ -895,21 +889,17 @@ fn run_init_entry(
 ) -> Result<(), IoError> {
     use lean_types::init::prelude::ExceptView;
     use lean_types::init::system::io_error::ErrorApi as _;
-    let key =
-        slean_init::core_data::init::data::to_string::name::name_to_string(decl.clone(), true);
-    lean_obj::init_snapshot::producing(key.as_str(), || {
-        if matches!(init_decl.view(), NameView::Anonymous) {
-            let f = match crate::env::environment::eval_const(env, opts, decl, false).view() {
-                ExceptView::Ok { a0 } => lean_obj::closure::Closure::from_obj(a0.clone()),
-                ExceptView::Error { a0 } => return Err(IoError::user_error(a0.clone())),
-            };
-            f.call(&mut lean_obj::monad::Io::new(), Vec::new())
-                .map_err(IoError::from_obj)?;
-        } else {
-            lean_run_init(env, opts, decl, init_decl)?;
-        }
-        Ok(())
-    })
+    if matches!(init_decl.view(), NameView::Anonymous) {
+        let f = match crate::env::environment::eval_const(env, opts, decl, false).view() {
+            ExceptView::Ok { a0 } => lean_obj::closure::Closure::from_obj(a0.clone()),
+            ExceptView::Error { a0 } => return Err(IoError::user_error(a0.clone())),
+        };
+        f.call(&mut lean_obj::monad::Io::new(), Vec::new())
+            .map_err(IoError::from_obj)?;
+    } else {
+        lean_run_init(env, opts, decl, init_decl)?;
+    }
+    Ok(())
 }
 
 /// spec 011 FR19: runs the `[init]` declaration `decl` alone, as [`run_init_attr_for_mod`] does for

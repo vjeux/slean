@@ -547,6 +547,11 @@ pub fn synth_instance_max_size_option() -> (Name, usize) {
     core_lean::nat_option(crate::lean_globals::lean::meta::synth_instance::MAX_SIZE.get())
 }
 
+/// `synthInstance.maxHeartbeats`'s name and default.
+pub fn synth_instance_max_heartbeats_option() -> (Name, usize) {
+    core_lean::nat_option(crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get())
+}
+
 /// `backward.synthInstance.canonInstances`'s name and default.
 pub fn canon_instances_option() -> (Name, bool) {
     core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES.get())
@@ -702,7 +707,7 @@ pub fn match_const_structure(
         return Ok(None);
     };
     let env = m.env();
-    let Some(info) = environment_find_q(&env, decl_name) else {
+    let Some(info) = crate::env::environment::find_non_thm(&env, decl_name, false) else {
         return Ok(None);
     };
     let ConstantInfoView::InductInfo { val } = info.view() else {
@@ -712,7 +717,7 @@ pub fn match_const_structure(
     let (Some(ctor), None) = (ctors.next(), ctors.next()) else {
         return Ok(None);
     };
-    let Some(cinfo) = environment_find_q(&env, ctor) else {
+    let Some(cinfo) = crate::env::environment::find_non_thm(&env, ctor, false) else {
         unreachable!("the constructor of an inductive type is declared")
     };
     match cinfo.view() {
@@ -1002,7 +1007,6 @@ pub const CACHE_UNFOLD: usize = 6;
 pub fn modify_meta_cache_field<T: Value>(m: &mut MetaM<'_>, i: usize, f: impl FnOnce(T) -> T) {
     // spec 027 FR12: the replay memos replay a call only when each cache write it made is one of
     // its recorded events.
-    crate::meta::whnf_memo::note_write(i);
     m.state().update(|s| {
         let mut o = s.into_obj();
         {

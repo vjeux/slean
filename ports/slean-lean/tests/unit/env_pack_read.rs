@@ -85,11 +85,19 @@ fn name(dotted: &str) -> Name {
 /// A package pack of two of stock Lean's core modules (`LEAN_SYSROOT`'s), written as `dir`'s
 /// `core.slean`; `None` without a stock Lean.
 fn core_pack(dir: &Path) -> Option<PathBuf> {
+    core_pack_of(
+        dir,
+        &[("Init.Prelude", "Init/Prelude"), ("Init.Coe", "Init/Coe")],
+    )
+}
+
+/// [`core_pack`] of the core modules `modules` (dotted name, path).
+fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
     let lib = std::env::var_os("LEAN_SYSROOT")
         .map(|p| PathBuf::from(p).join("lib/lean"))
         .filter(|l| l.join("Init/Prelude.olean").is_file())?;
     let mut packs = Vec::new();
-    for (m, rel) in [("Init.Prelude", "Init/Prelude"), ("Init.Coe", "Init/Coe")] {
+    for &(m, rel) in modules {
         let olean = lib.join(format!("{rel}.olean"));
         let img = slean_olean::image::Image::open_module(&olean).ok()?;
         let sig = olean.with_extension("ir.sig");
@@ -105,6 +113,60 @@ fn core_pack(dir: &Path) -> Option<PathBuf> {
     let path = dir.join(slean_pack::install::CORE);
     std::fs::write(&path, raw).ok()?;
     Some(path)
+}
+
+/// Module `m`'s own pack (`rel.slean` in `dir`), from stock Lean's core files (`LEAN_SYSROOT`'s):
+/// an edited module of the package pack [`core_pack`] writes; `None` without a stock Lean.
+fn own_pack(dir: &Path, m: &str, rel: &str) -> Option<PathBuf> {
+    let lib = std::env::var_os("LEAN_SYSROOT")
+        .map(|p| PathBuf::from(p).join("lib/lean"))
+        .filter(|l| l.join("Init/Prelude.olean").is_file())?;
+    let olean = lib.join(format!("{rel}.olean"));
+    let img = slean_olean::image::Image::open_module(&olean).ok()?;
+    let bytes = slean_pack::adapter::module_pack(m, &img, None, Vec::new()).ok()?;
+    let path = dir.join(format!("{rel}.slean"));
+    std::fs::create_dir_all(path.parent()?).ok()?;
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, bytes).ok()?;
+    std::fs::rename(&tmp, &path).ok()?;
+    Some(path)
+}
+
+/// spec 017 DEC-12: a module's own pack beside the package pack of its directory overrides it (an
+/// installed package's module edited in place): no package pack holds the module any more, for
+/// `lean` and for Lake, and `lean --deps` names its own pack; the package's other modules stay the
+/// package's.
+#[test]
+fn an_own_pack_overrides_the_package_pack() {
+    crate::env_fs_view::in_session(|| {
+        let dir = std::env::temp_dir().join(format!("slean-pack-dec12-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let Some(core) = core_pack(&dir) else {
+            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+            return;
+        };
+        let (coe, prelude) = (dir.join("Init/Coe.olean"), dir.join("Init/Prelude.olean"));
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        assert_eq!(holder_of(&coe), Some(core.clone()));
+        let own = own_pack(&dir, "Init.Coe", "Init/Coe").expect("Init.Coe's own pack");
+        // (the next import sees the pack written since)
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        assert_eq!(
+            holder_of(&coe),
+            None,
+            "the module's own pack overrides the package's"
+        );
+        assert_eq!(
+            deps_file(&name("Init.Coe"), &fp(&coe)).to_string().as_str(),
+            own.to_string_lossy()
+        );
+        assert_eq!(holder_of(&prelude), Some(core.clone()));
+        use slean_pack::held::{Held, find};
+        assert_eq!(find(&dir, "Init.Coe"), Some(Held::Own(own)));
+        assert_eq!(find(&dir, "Init.Prelude"), Some(Held::Package(core)));
+        let _ = std::fs::remove_dir_all(&dir);
+    });
 }
 
 /// spec 017 FR54: a directory's package pack holds its modules for every reader that asks for
@@ -161,4 +223,319 @@ fn a_package_pack_s_modules_are_its_directory_s() {
         "{found:?}"
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// spec 017 FR54: once a by-itself import has read every part, the packs it opened on its thread
+/// are let go of, their memos and mappings (`import Lean` from the core's package pack kept 860 MB
+/// of memo tables to the end of the process, Dec 18), whatever the import's path: the header's
+/// kept import as `importModules`'.
+#[test]
+fn a_by_itself_import_lets_go_of_its_packs() {
+    let dir = std::env::temp_dir().join(format!("slean-pack-release-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if core_pack(&dir).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let parts = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), false, 3)
+        .expect("the pack holds it")
+        .expect("its parts");
+    assert!(parts.len() > 0);
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 1);
+    slean_lean::elab::import::release_packs();
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR54: a thread opens a package pack once and finds it again by its path while the file
+/// is the one it opened (a header's import asks for its package's pack once per part of each module
+/// it holds: reading the pack's header each time opened the CDN pack 202,000 times for one file
+/// importing Mathlib), through a link of it in another directory too (a CDN install links its one
+/// pack into each package's), and opens a file replaced at the path again.
+#[test]
+fn a_package_pack_is_opened_once_per_file() {
+    use slean_lean::env::pack_read::PackMat;
+    let dir = std::env::temp_dir().join(format!("slean-pack-open-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("other")).unwrap();
+    let Some(core) = core_pack(&dir) else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    slean_lean::env::pack_read::release_open();
+    let a = PackMat::open(&core).unwrap();
+    assert!(std::rc::Rc::ptr_eq(&a, &PackMat::open(&core).unwrap()));
+    let link = dir.join("other").join(slean_pack::install::CORE);
+    std::fs::hard_link(&core, &link).unwrap();
+    assert!(std::rc::Rc::ptr_eq(&a, &PackMat::open(&link).unwrap()));
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 1);
+    // Replaced at the path (another pack renamed over it, as packs are written): opened again.
+    let fresh = dir.join("fresh");
+    std::fs::create_dir_all(&fresh).unwrap();
+    let other = core_pack_of(&fresh, &[("Init.Prelude", "Init/Prelude")]).unwrap();
+    std::fs::rename(&other, &core).unwrap();
+    let b = PackMat::open(&core).unwrap();
+    assert!(!std::rc::Rc::ptr_eq(&a, &b), "the new file's pack");
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 2);
+    slean_lean::env::pack_read::release_open();
+    assert_eq!(slean_lean::env::pack_read::open_packs(), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR54, FR58: the parts a process built from a package pack are found again
+/// through any link of it: Lake's `--setup` names each package's link of a CDN install's one pack,
+/// where the import's walk found the module through the first search-path directory holding it
+/// (kept by path, every part `lake build` read was built again: 18 s of a 24 s file importing
+/// Mathlib).
+#[test]
+fn a_package_pack_s_parts_are_found_through_any_link() {
+    use lean_obj::Value as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-links-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("other")).unwrap();
+    let Some(core) = core_pack(&dir) else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    std::fs::hard_link(&core, dir.join("other").join(slean_pack::install::CORE)).unwrap();
+    let read = |d: &Path| {
+        slean_lean::env::pack_read::read_package(d, &name("Init.Prelude"), false, 3)
+            .expect("the pack holds it")
+            .expect("its parts")
+    };
+    let first = read(&dir);
+    let again = read(&dir.join("other"));
+    assert!(first.len() > 0);
+    assert!(
+        first
+            .get(0)
+            .unwrap()
+            .as_obj()
+            .ptr_eq(again.get(0).unwrap().as_obj()),
+        "the parts built through the first link"
+    );
+    slean_lean::env::pack_read::release_open();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR65: an import builds a module's data chain only up to the part it reads: the
+/// exported part alone is one part built, and a later read of the whole chain (an `import all`)
+/// builds the server's and private parts, keeping the exported part it built first.
+#[test]
+fn a_module_s_private_part_is_built_only_when_read() {
+    use lean_obj::Value as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-parts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if core_pack(&dir).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let read = |n: usize| {
+        slean_lean::env::pack_read::read_package(&dir, &name("Init.Coe"), false, n)
+            .expect("the pack holds it")
+            .expect("its parts")
+    };
+    let exported = read(1);
+    assert_eq!(exported.len(), 1, "the exported part alone");
+    let all = read(3);
+    assert_eq!(
+        all.len(),
+        3,
+        "Init.Coe's exported, server and private parts"
+    );
+    assert!(
+        exported
+            .get(0)
+            .unwrap()
+            .as_obj()
+            .ptr_eq(all.get(0).unwrap().as_obj()),
+        "the exported part built once"
+    );
+    slean_lean::env::pack_read::release_open();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR59: a pack-held module's IR declarations (`declMapExt`'s entries of its `.ir` part,
+/// which `findEnvDecl` reads a module at a time) are not built at import: the part holds a deferred
+/// marker in their place, from which `getModuleIREntries` builds them when first read.
+#[test]
+fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if core_pack(&dir).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
+        .expect("the pack holds it")
+        .expect("its IR parts");
+    let Some(last) = ir.iter().last() else {
+        eprintln!("skipped: no IR parts in the stock toolchain");
+        return;
+    };
+    let markers: Vec<_> = last
+        .fst()
+        .entries()
+        .iter()
+        .filter(|e| slean_lean::env::pack_read::is_deferred_marker(e.snd()))
+        .map(|e| e.snd().clone())
+        .collect();
+    assert_eq!(markers.len(), 1, "the IR declarations alone are deferred");
+    let built = slean_lean::env::pack_read::deferred_entries(&markers[0]).expect("built");
+    assert!(!built.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module
+/// pack of the one region `saveModuleData` would write, read back as `readModuleData` reads the
+/// file: the same constants under the same names.
+#[test]
+fn a_pickle_is_a_module_pack_read_back() {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let Some(lib) = std::env::var_os("LEAN_SYSROOT")
+        .map(|p| PathBuf::from(p).join("lib/lean"))
+        .filter(|l| l.join("Init/Coe.olean").is_file())
+    else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-pickle-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let read = slean_lean::env::module_data::read_module_data(&fp(&lib.join("Init/Coe.olean")))
+        .expect("Init.Coe's data");
+    let data = read.fst();
+    let path = dir.join("state.slean");
+    slean_lean::env::native_slean::save_object(&path, &name("Init.Coe"), data).expect("saved");
+    let bytes = std::fs::read(&path).unwrap();
+    assert!(slean_pack::raw::is_pack(&bytes), "a pack");
+    let back = slean_lean::env::native_slean::read_object(&path).expect("read back");
+    // The names by their hashes (Lean's `Name.hash`, of their components).
+    let names = |d: &lean_types::lean::environment::ModuleData| -> Vec<u64> {
+        d.const_names().iter().map(|n| n.hash()).collect()
+    };
+    assert_eq!(names(back.fst()), names(data));
+    assert_eq!(back.fst().constants().len(), data.constants().len());
+    assert!(!names(data).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR54, FR58: concurrent readers opening the same package pack across threads share ONE
+/// process-wide `SharedMemo` (keyed by `content_id`, with 512-slot chunks and 8-byte cells), build
+/// each module's parts once via single-flight claiming (every thread receives the exact same
+/// persistent `ModuleData` object), and drop the `SharedMemo` completely once every reader calls
+/// `release_open()`.
+#[test]
+fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
+    use lean_obj::Value as _;
+    use slean_olean::image::{Image, Part};
+    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+
+    struct EmptyModule;
+    impl ObjGraph for EmptyModule {
+        type Id = usize;
+        fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
+            Ok(match id {
+                0 => Node::Ctor {
+                    tag: 0,
+                    fields: vec![Child::Obj(1); 5],
+                    scalars: &[0; 8],
+                },
+                _ => Node::Array(vec![]),
+            })
+        }
+    }
+
+    let make_mod = |dotted: &str, tag: u64| -> slean_pack::raw::Pack {
+        let githash = format!("{:040x}", tag + 1);
+        let bytes = Compactor::new(0x1000_0000)
+            .write_part(
+                &EmptyModule,
+                Child::Obj(0),
+                "4.36.0",
+                &githash,
+                slean_olean::header::FLAG_GMP,
+                2,
+            )
+            .unwrap();
+        let img = Image::from_parts(vec![
+            Part::from_vec(PathBuf::from(format!("{dotted}.olean")), bytes).unwrap(),
+        ])
+        .unwrap();
+        let raw = slean_pack::adapter::module_pack(dotted, &img, None, vec![]).unwrap();
+        slean_pack::raw::Pack::open(std::sync::Arc::new(raw)).unwrap()
+    };
+
+    let dir = std::env::temp_dir().join(format!("slean-shared-memo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let m1 = make_mod("SharedDemo.A", 11);
+    let m2 = make_mod("SharedDemo.B", 22);
+    let pkg_bytes = slean_pack::merge::package_with_overrides(
+        &[&m1, &m2],
+        &slean_pack::merge::MergeOptions::default(),
+    )
+    .unwrap();
+    std::fs::write(dir.join("SharedDemo.package.slean"), &pkg_bytes).unwrap();
+
+    slean_lean::env::pack_read::release_open();
+    let before_live = slean_lean::env::pack_read::live_shared_memos();
+
+    // 8 concurrent threads open the same package pack and read both modules simultaneously:
+    // barrier keeps all 8 threads holding their `PackMat` open at the same time so we verify
+    // exactly 1 `SharedMemo` is live across all 8 threads, then all 8 release and drop it to 0.
+    let threads = 8usize;
+    let barrier_open = std::sync::Arc::new(std::sync::Barrier::new(threads));
+    let barrier_checked = std::sync::Arc::new(std::sync::Barrier::new(threads));
+    let addrs: Vec<(usize, usize)> = std::thread::scope(|s| {
+        let mut hs = Vec::with_capacity(threads);
+        for tid in 0..threads {
+            let dir = dir.clone();
+            let b_open = barrier_open.clone();
+            let b_chk = barrier_checked.clone();
+            hs.push(s.spawn(move || {
+                slean_rt::init::lean_initialize_thread();
+                let a =
+                    slean_lean::env::pack_read::read_package(&dir, &name("SharedDemo.A"), false, 3)
+                        .expect("A present")
+                        .expect("A built");
+                let b =
+                    slean_lean::env::pack_read::read_package(&dir, &name("SharedDemo.B"), false, 3)
+                        .expect("B present")
+                        .expect("B built");
+                let a_addr = a.get(0).unwrap().as_obj().addr();
+                let b_addr = b.get(0).unwrap().as_obj().addr();
+                b_open.wait();
+                if tid == 0 {
+                    assert_eq!(
+                        slean_lean::env::pack_read::live_shared_memos(),
+                        before_live + 1,
+                        "all 8 concurrent threads must share ONE process-wide SharedMemo"
+                    );
+                }
+                b_chk.wait();
+                slean_lean::env::pack_read::release_open();
+                slean_rt::init::lean_finalize_thread();
+                (a_addr, b_addr)
+            }));
+        }
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+
+    // Every thread received the exact same persistent ModuleData objects (single-flight build).
+    for &(a_addr, b_addr) in &addrs[1..] {
+        assert_eq!(a_addr, addrs[0].0, "SharedDemo.A built once across threads");
+        assert_eq!(b_addr, addrs[0].1, "SharedDemo.B built once across threads");
+    }
+    assert_eq!(
+        slean_lean::env::pack_read::live_shared_memos(),
+        before_live,
+        "SharedMemo must be freed immediately once all concurrent readers release_open()"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

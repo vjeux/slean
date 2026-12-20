@@ -56,3 +56,4 @@ pub use containers::{
     Option, OptionApi, Prod, ProdApi, Task, Thunk,
 };
 pub use lean_obj::{LArray, LString, Lean, Nat, Obj, Value};
+pub mod compat;

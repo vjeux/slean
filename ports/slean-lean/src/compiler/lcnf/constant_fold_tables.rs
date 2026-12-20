@@ -25,8 +25,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___boxed" / 11;
     pap fn p_mk_binary_usize(f64: Obj, f32: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize___boxed" / 9;
-    pap fn p_left_neutral_usize(n64: Obj, n32: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutralUSize___boxed" / 9;
     pap fn p_right_neutral_usize(n64: Obj, n32: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutralUSize___boxed" / 9;
     pap fn p_left_annihilator_usize(a64: Obj, a32: Obj, z64: Obj, z32: Obj) -> Closure =

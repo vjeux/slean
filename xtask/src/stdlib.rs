@@ -38,7 +38,7 @@ const fn host_target_for(os: &str, arch: &str) -> &'static str {
 
 /// The target an `--asan`, `--lto` or PGO build names explicitly (so that its RUSTFLAGS stay off
 /// build scripts and procedural macros).
-const HOST_TARGET: &str = host_target_for(std::env::consts::OS, std::env::consts::ARCH);
+pub(crate) const HOST_TARGET: &str = host_target_for(std::env::consts::OS, std::env::consts::ARCH);
 
 /// macOS (spec 035 FR7): upstream LLVM `clang` (used for PGO so C matches rustc's LLVM version)
 /// does not implicitly discover the Xcode SDK like Apple's `/usr/bin/clang` wrapper; resolve
@@ -88,10 +88,10 @@ pub const USAGE: &str =
       `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release` with --lto): the
       multi-call binary (spec 004 FR26), every tool in one, linked with no compiled Lean code at
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
-      none of resolve to a no-op). Lean v4.37.0 only (spec 036 FR9). Then a toolchain directory target/slean-toolchain (bin/lean = slean;
+      none of resolve to a no-op). Lean v4.36.0 only (spec 036 FR9). Then a toolchain directory target/slean-toolchain (bin/lean = slean;
       bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck symbolic
       links to it; the rest from
-      --toolchain-base, default elan's v4.37.0 release if installed, else the Lean build)
+      --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`. bin/cadical is one of its links
       too (CaDiCaL's command-line App, spec 028 DEC-3). --library-from-source builds Lean's
       library (Init, Std, Lean, LeanExport, Lake, LakeMain, LeanChecker, LeanIR, Leanc) from
@@ -248,12 +248,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     )
     .iter()
     .any(|f| f == "-Crelocation-model=static");
-    let shared_mode = shared_from(
-        needs_pic_gate_shared(
-            nonpic,
-            cfg!(target_os = "linux") && (args.has("lto") || pgo != Pgo::Off),
-        ),
+    let shared_mode = shared_mode(
+        nonpic,
+        args.has("lto") || pgo != Pgo::Off,
         pgo == Pgo::Generate,
+        memcheck || asan,
     );
     let pic_shared = if shared_mode == SharedFrom::PicGate {
         Some(pic_shared_library(&args, &root)?)
@@ -332,11 +331,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         )]
     };
     // where cargo puts the binaries
-    let bin_dir = if asan || !codegen.is_empty() || cfg!(windows) {
-        target.join(HOST_TARGET).join(profile)
-    } else {
-        target.join(profile)
-    };
+    let bin_dir = bin_dir(&target, profile, &features);
     // One binary, the multi-call `slean` (spec 004 FR26): its package is the only one whose build
     // script reads the link arguments (rewritten by the gate link's retries below), so a relink
     // recompiles no library; the tools' `main` packages and every library only see whether
@@ -618,27 +613,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(b) => assemble_toolchain(&built, b, &toolchain_dir)?,
         None => assemble_standalone_toolchain(&built, &toolchain_dir)?,
     };
-    // spec 002 FR29: the link exports every module initializer in all three phases (Windows
-    // binaries look their initializers up in their own symbol table).
-    if !cfg!(windows) {
-        let mut gaps = Vec::new();
-        for p in built
-            .iter()
-            .map(|(p, _)| p.clone())
-            .chain(shared_out.clone())
-        {
-            for g in missing_phase_initializers(&p)? {
-                gaps.push(format!("{}: {g}", p.display()));
-            }
-        }
-        if !gaps.is_empty() {
-            return Err(format!(
-                "spec 002 FR29: {} module initializer(s) exported in some phases only (runModInit looks all three up by name; noop-initializers.txt lists each no-op one's three):\n  {}",
-                gaps.len(),
-                gaps.join("\n  ")
-            ));
-        }
-    }
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): its
     // libleanshared for every Lean version (this link's, or a non-PIC build's PIC one), its static
     // runtime in place of the stock static libraries for the default one.
@@ -655,10 +629,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         (None, Some(p)) => Some(p.clone()),
         (None, None) => None,
     };
-    // spec 035 FR10: slean's libleanshared gives compiled programs what stock's does.
-    if let (Some(b), Some(s), false) = (&base, &shared, cfg!(windows)) {
-        crate::stock_exports::check(&b.join("lib/lean").join(crate::shared_lib::SONAME), s)?;
-    }
     if let Some(shared) = &shared {
         let rt = Some(build_rt_static(&cargo, &root)?);
         crate::shared_lib::replace_stock_libs(&toolchain, shared, rt.as_deref())?;
@@ -709,11 +679,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(d) => PathBuf::from(d),
             None => crate::lean_src::ensure()?.join("src"),
         };
-        // `target/slean-library/<minor>`: this branch's release (`4.37` for 4.37.0).
-        let minor = crate::lean_src::DEFAULT_LEAN_VERSION
-            .rsplit_once('.')
-            .map_or(crate::lean_src::DEFAULT_LEAN_VERSION, |(m, _)| m);
-        let out = root.join("target/slean-library").join(minor);
+        let out = root.join("target/slean-library").join("4.36");
         let b = crate::library_src::build_and_install(&toolchain, &src, &out)?;
         eprintln!(
             "library: {} modules built from {} in {:.0} s (spec 004 FR31)",
@@ -736,7 +702,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     paths.extend(std::env::split_paths(&path));
     let lc_name = format!("leanchecker{}", std::env::consts::EXE_SUFFIX);
     let lib_lean = toolchain.join("lib/lean");
-    let has_init_lib = lib_lean.join(slean_db::native::STORE_FILE).is_file()
+    let has_init_lib = lib_lean.join(slean_pack::install::CORE).is_file()
         || lib_lean.join("Init/Data/Nat/Basic.slean").is_file()
         || lib_lean.join("Init/Data/Nat/Basic.olean").is_file();
     let has_leanchecker = bin.join(&lc_name).exists() && has_init_lib;
@@ -973,9 +939,8 @@ fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// Where elan installs the official Lean release this branch implements (`leanprover--lean4---v4.37.0`
-/// under `$ELAN_HOME/toolchains`), whether or not it is there.
-pub(crate) fn official_toolchain_path() -> Option<PathBuf> {
+/// Elan's install of the official Lean v4.36.0 release, if present.
+pub(crate) fn official_toolchain() -> Option<PathBuf> {
     let elan = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
         .or_else(|| {
@@ -983,20 +948,15 @@ pub(crate) fn official_toolchain_path() -> Option<PathBuf> {
                 .or_else(|| std::env::var_os("USERPROFILE"))
                 .map(|h| PathBuf::from(h).join(".elan"))
         })?;
-    Some(elan.join("toolchains").join(format!(
-        "leanprover--lean4---v{}",
-        crate::lean_src::DEFAULT_LEAN_VERSION
-    )))
-}
-
-/// Elan's install of the official Lean release this branch implements, if present.
-pub(crate) fn official_toolchain() -> Option<PathBuf> {
     let lean_bin = if cfg!(windows) {
         "bin/lean.exe"
     } else {
         "bin/lean"
     };
-    let dir = official_toolchain_path()?;
+    let dir = elan.join("toolchains").join(format!(
+        "leanprover--lean4---v{}",
+        crate::lean_src::DEFAULT_LEAN_VERSION
+    ));
     dir.join(lean_bin).exists().then_some(dir)
 }
 
@@ -1029,10 +989,35 @@ fn needs_pic_gate_shared(nonpic: bool, linux_lto: bool) -> bool {
     nonpic || linux_lto
 }
 
+/// Where cargo puts the binaries of a build given `features` (its feature and target arguments):
+/// under the host triple when they name a `--target`. The memcheck build names none, and since its
+/// codegen flags were no longer empty (`--cfg slean_no_crosscheck`), the binary was looked for
+/// under the triple: `release-debug/slean -> .../lean.tmp: No such file or directory`.
+fn bin_dir(target: &Path, profile: &str, features: &[&str]) -> PathBuf {
+    if features.contains(&"--target") {
+        target.join(HOST_TARGET).join(profile)
+    } else {
+        target.join(profile)
+    }
+}
+
+/// [`SharedFrom`] for a toolchain build: `nonpic` (static relocation model), `lto_or_pgo` (`--lto`
+/// or a PGO build), `pgo_generate` (PGO's instrumented build), `checked` (a memcheck or asan
+/// build).
+fn shared_mode(nonpic: bool, lto_or_pgo: bool, pgo_generate: bool, checked: bool) -> SharedFrom {
+    shared_from(
+        needs_pic_gate_shared(nonpic, cfg!(target_os = "linux") && lto_or_pgo),
+        pgo_generate || checked,
+    )
+}
+
 /// [`SharedFrom`] for a build (`nonpic`: its binaries cannot be re-linked into a shared library;
-/// `pgo_generate`: PGO's instrumented build) on this platform.
-fn shared_from(nonpic: bool, pgo_generate: bool) -> SharedFrom {
-    if !cfg!(any(target_os = "linux", target_os = "macos", windows)) || pgo_generate {
+/// `instrumented`: PGO's instrumented build, which only trains, or a memcheck or asan build, whose
+/// thin-LTO `release-debug` objects take local-exec thread-local storage on Linux, which no shared
+/// library can hold: `R_X86_64_TPOFF32 ... cannot be used with -shared` failed every `--memcheck`
+/// build's link) on this platform.
+fn shared_from(nonpic: bool, instrumented: bool) -> SharedFrom {
+    if !cfg!(any(target_os = "linux", target_os = "macos", windows)) || instrumented {
         SharedFrom::Stock
     } else if nonpic {
         SharedFrom::PicGate
@@ -1185,8 +1170,8 @@ fn write_pure_rust_link_args(
         lines.push("-fuse-ld=lld".into());
     }
     lines.extend(pure_rust_link_flags(Linker::host()));
-    // spec 002 FR29: the initializers of the modules pure Rust needs none of, which slean-init
-    // defines and nothing may call, kept ([`noop_initializer_args`]).
+    // spec 002 FR29: the export glue's calls to initializers pure Rust needs none of resolve to a
+    // no-op, bound only where nothing else defines them ([`noop_initializer_args`]).
     let list = crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS);
     let text = std::fs::read_to_string(&list).unwrap_or_default();
     let syms: Vec<&str> = text
@@ -1199,76 +1184,35 @@ fn write_pure_rust_link_args(
     Ok(link_file)
 }
 
-/// The link arguments that keep every initializer of `syms` (the initializers of the modules pure
-/// Rust needs none of, spec 002 FR29): slean-init's noop_chains.rs defines each, running its
-/// imports' initializers, but no code calls most of them (a compiled program or `runModInit` calls
-/// them by name), so each is made an undefined symbol of the link: an ELF linker script's `EXTERN`,
-/// written beside the link arguments in `out`; `-u` on Windows (lld's MinGW driver has no linker
-/// scripts) and on macOS (Mach-O names: a leading underscore).
+/// The no-op module initializer every initializer of `syms` (the initializers pure Rust needs
+/// none of, spec 002 FR29) resolves to when nothing else defines it: an ELF linker script's
+/// `PROVIDE`, written beside the link arguments in `out`; on Windows lld's `/alternatename`, the
+/// same rule for a COFF link (lld's MinGW driver has no linker scripts); on macOS ld64's `-alias`
+/// (Mach-O names: a leading underscore), which binds unconditionally, as no Rust code defines
+/// these initializers (abi-gen lists only those); each with the no-op pulled out of
+/// slean-rt-core's archive, which nothing else references by that name.
 fn noop_initializer_args(linker: Linker, syms: &[&str], out: &Path) -> Result<Vec<String>, String> {
+    const NOOP: &str = "slean_noop_module_initializer";
     match linker {
         Linker::Gnu => {
-            let script: String = syms.iter().map(|s| format!("EXTERN({s})\n")).collect();
+            let script: String = syms
+                .iter()
+                .map(|s| format!("PROVIDE({s} = {NOOP});\n"))
+                .collect();
             let ld = out.join("noop-initializers.ld");
             write_if_changed(&ld, &script)?;
-            Ok(vec![ld.display().to_string()])
+            Ok(vec![format!("-Wl,-u,{NOOP}"), ld.display().to_string()])
         }
-        Linker::LldMingw => Ok(syms.iter().map(|s| format!("-Wl,-u,{s}")).collect()),
-        Linker::Ld64 => Ok(syms.iter().map(|s| format!("-Wl,-u,_{s}")).collect()),
+        Linker::LldMingw => Ok(std::iter::once(format!("-Wl,-u,{NOOP}"))
+            .chain(
+                syms.iter()
+                    .map(|s| format!("-Wl,-Xlink=-alternatename:{s}={NOOP}")),
+            )
+            .collect()),
+        Linker::Ld64 => Ok(std::iter::once(format!("-Wl,-u,_{NOOP}"))
+            .chain(syms.iter().map(|s| format!("-Wl,-alias,_{NOOP},_{s}")))
+            .collect()),
     }
-}
-
-/// spec 002 FR29: the modules whose initializer the binary or library at `path` exports in some
-/// phases but not all (`runtime_initialize_<M>` without `meta_initialize_<M>`, or either without
-/// `initialize_<M>`), as `M (missing phases)`. Lean's compiled modules define all three, and
-/// `runInitAttrs` looks them up by name (`runModInit`): since v4.37 a module it finds none of in a
-/// phase makes every module importing it non-native, whose `[init]` declarations then run a second
-/// time, interpreted ("Option already exists", "environment extension … has already been used").
-/// A symbol with no `runtime_` form (`initialize_cadical`) is no Lean module's.
-fn missing_phase_initializers(path: &Path) -> Result<Vec<String>, String> {
-    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
-    let macho = matches!(file.format(), object::BinaryFormat::MachO);
-    let names: BTreeSet<String> = object::Object::exports(&file)
-        .map_err(|e| format!("{}: {e}", path.display()))?
-        .filter_map(|e| e.ok())
-        .filter_map(|e| match e.name() {
-            object::read::NameOrOrdinal::Name(n) => std::str::from_utf8(n).ok().map(String::from),
-            object::read::NameOrOrdinal::Ordinal(_) => None,
-        })
-        .map(|n| match n.strip_prefix('_') {
-            Some(rest) if macho => rest.to_string(),
-            _ => n,
-        })
-        .collect();
-    Ok(phase_gaps(&names))
-}
-
-/// [`missing_phase_initializers`] over a set of exported names.
-fn phase_gaps(names: &BTreeSet<String>) -> Vec<String> {
-    let phase =
-        |p: &str| -> BTreeSet<&str> { names.iter().filter_map(|n| n.strip_prefix(p)).collect() };
-    let (all, runtime, meta) = (
-        phase("initialize_"),
-        phase("runtime_initialize_"),
-        phase("meta_initialize_"),
-    );
-    let mut out = Vec::new();
-    for m in runtime.union(&meta) {
-        let missing: Vec<&str> = [
-            ("initialize_", all.contains(m)),
-            ("runtime_initialize_", runtime.contains(m)),
-            ("meta_initialize_", meta.contains(m)),
-        ]
-        .into_iter()
-        .filter(|(_, has)| !has)
-        .map(|(p, _)| p)
-        .collect();
-        if !missing.is_empty() {
-            out.push(format!("{m} (no {})", missing.join(", ")));
-        }
-    }
-    out
 }
 
 /// spec 004 FR31, spec 035 DEC-9: assembles a standalone slean toolchain directory with ZERO stock
@@ -1470,7 +1414,7 @@ pub const MULTICALL_TOOLS: &[&str] = &[
     "leanmake",
     // leanprover-community/repl's executable (spec 034 FR12): `lean repl`.
     "repl",
-    // Lake's module archive tool, a port of leangz v0.1.22-pre2 (slean-leantar), in place of the
+    // Lake's module archive tool, a port of leangz 0.1.20 (slean-leantar), in place of the
     // release's binary.
     "leantar",
 ];
@@ -1789,10 +1733,9 @@ impl Linker {
 }
 
 /// spec 035 FR11: the source of `win_symtab.c` for the sorted symbol names `syms`: the table
-/// `slean_win_syms` of each name and its address, the lookup by name
-/// (`slean_win_symtab_lookup`, which `dlsym_addr` calls) and, for an import image's save, the whole
-/// table and its length (`slean_win_symtab_all`, spec 011 FR33: the closure code an image names),
-/// both exported by their own object (`__declspec(dllexport)`).
+/// `slean_win_syms` of each name and its address, and the lookup by name
+/// (`slean_win_symtab_lookup`, which `dlsym_addr` calls), exported by its own object
+/// (`__declspec(dllexport)`).
 fn win_symtab_source(syms: &BTreeSet<String>) -> String {
     let mut src = String::with_capacity(syms.len() * 64 + 1024);
     src.push_str("#include <stddef.h>\n#include <string.h>\n");
@@ -1817,10 +1760,6 @@ fn win_symtab_source(syms: &BTreeSet<String>) -> String {
            if (c < 0) lo = mid + 1; else hi = mid;\n\
          }\n\
          return NULL;\n\
-         }\n\
-         __declspec(dllexport) const slean_sym_t *slean_win_symtab_all(size_t *n) {\n\
-         *n = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);\n\
-         return slean_win_syms;\n\
          }\n",
     );
     src
@@ -1906,12 +1845,12 @@ mod tests {
     fn pgo_tests_dir_finds_target_lean4_and_versioned_fallback() {
         let base = std::env::temp_dir().join(format!("slean-pgo-tests-dir-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let versioned = base.join("target/lean4-4.37/tests/elab");
+        let versioned = base.join("target/lean4-4.33/tests/elab");
         std::fs::create_dir_all(&versioned).unwrap();
-        assert_eq!(super::pgo_tests_dir(&base, "4.37.0"), versioned);
+        assert_eq!(super::pgo_tests_dir(&base, "4.33.1"), versioned);
         let primary = base.join("target/lean4/tests/elab");
         std::fs::create_dir_all(&primary).unwrap();
-        assert_eq!(super::pgo_tests_dir(&base, "4.37.0"), primary);
+        assert_eq!(super::pgo_tests_dir(&base, "4.33.1"), primary);
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -1926,11 +1865,10 @@ mod tests {
         assert_eq!(libs.len(), super::TOOLCHAIN_LIBRARIES.len());
     }
 
-    /// spec 011 FR33: the Windows symbol table exports its lookup and, for an import image's save
-    /// (which names closure code by address), the whole table with its length; the table holds each
-    /// name with its address, in order.
+    /// spec 035 FR11: the Windows symbol table exports its lookup; the table holds each name with
+    /// its address, in order.
     #[test]
-    fn the_windows_symbol_table_is_exported_whole() {
+    fn the_windows_symbol_table_exports_its_lookup() {
         let syms: std::collections::BTreeSet<String> =
             ["l_List_map", "lean_alloc_small"].map(String::from).into();
         let src = super::win_symtab_source(&syms);
@@ -1941,11 +1879,7 @@ mod tests {
         assert!(
             src.contains("__declspec(dllexport) void *slean_win_symtab_lookup(const char *name)")
         );
-        let all = &src[src
-            .find("__declspec(dllexport) const slean_sym_t *slean_win_symtab_all(size_t *n) {")
-            .expect("the whole table")..];
-        assert!(all.contains("*n = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);"));
-        assert!(all.contains("return slean_win_syms;"));
+        assert!(!src.contains("slean_win_symtab_all"));
     }
 
     /// spec 002 FR30 (DEC-15): no build path links Lean's compiled `.ir`: `cargo xtask slean` refuses the
@@ -2285,170 +2219,42 @@ mod tests {
         assert!(release_debug.contains("debug = 1"));
     }
 
-    /// spec 002 FR29: a module whose initializer a link exports in some phases but not all is
-    /// reported with the phases it lacks; a symbol with no `runtime_` form is no module's. On
-    /// Linux, a shared library's exports are read from its dynamic symbols.
-    #[test]
-    fn initializers_missing_a_phase_are_found() {
-        use super::{missing_phase_initializers, phase_gaps};
-        let names: std::collections::BTreeSet<String> = [
-            "initialize_A",
-            "runtime_initialize_A",
-            "meta_initialize_A",
-            "initialize_B",
-            "runtime_initialize_B",
-            "initialize_cadical",
-            "meta_initialize_C",
-        ]
-        .map(String::from)
-        .into();
-        assert_eq!(
-            phase_gaps(&names),
-            [
-                "B (no meta_initialize_)",
-                "C (no initialize_, runtime_initialize_)"
-            ]
-        );
-        #[cfg(target_os = "linux")]
-        {
-            let tmp = std::env::temp_dir().join(format!("slean-phases-{}", std::process::id()));
-            std::fs::create_dir_all(&tmp).unwrap();
-            let c = tmp.join("m.c");
-            std::fs::write(
-                &c,
-                "void initialize_M(void) {}\nvoid runtime_initialize_M(void) {}\n",
-            )
-            .unwrap();
-            let so = tmp.join("libm1.so");
-            let ok = std::process::Command::new("cc")
-                .args(["-shared", "-fPIC", "-o"])
-                .arg(&so)
-                .arg(&c)
-                .status()
-                .expect("cc")
-                .success();
-            assert!(ok);
-            let gaps = missing_phase_initializers(&so).unwrap();
-            let _ = std::fs::remove_dir_all(&tmp);
-            assert_eq!(gaps, ["M (no meta_initialize_)"]);
-        }
-    }
-
-    /// spec 002 FR29: the link keeps every initializer of the modules pure Rust needs none of,
-    /// which slean-init defines but nothing may call (`runModInit` and compiled programs call
-    /// them by name): an ELF linker script's `EXTERN`, `-u` on Windows and macOS. On Linux, a
-    /// binary linked with the script finds, with `dlsym`, an initializer that only an archive
-    /// member nothing references defines (positive control of the mechanism).
+    /// spec 002 FR29: the initializers pure Rust needs none of resolve to the no-op: an ELF linker
+    /// script's `PROVIDE` and lld's `/alternatename` on Windows (lld's MinGW driver has no linker
+    /// scripts) where nothing else defines them, ld64's `-alias` on macOS, with the no-op pulled out
+    /// of its archive.
     #[test]
     fn noop_initializers_resolve_where_nothing_defines_them() {
         use super::{Linker, noop_initializer_args};
         let tmp = std::env::temp_dir().join(format!("slean-noop-inits-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
-        let syms = ["initialize_Init_RCases", "meta_initialize_Init_RCases"];
+        let syms = ["initialize_Init_RCases", "runtime_initialize_Init_RCases"];
         let gnu = noop_initializer_args(Linker::Gnu, &syms, &tmp).unwrap();
-        assert_eq!(gnu.len(), 1);
+        assert_eq!(gnu[0], "-Wl,-u,slean_noop_module_initializer");
         assert_eq!(
-            std::fs::read_to_string(&gnu[0]).unwrap(),
-            "EXTERN(initialize_Init_RCases)\nEXTERN(meta_initialize_Init_RCases)\n"
+            std::fs::read_to_string(&gnu[1]).unwrap(),
+            "PROVIDE(initialize_Init_RCases = slean_noop_module_initializer);\n\
+             PROVIDE(runtime_initialize_Init_RCases = slean_noop_module_initializer);\n"
         );
         assert_eq!(
             noop_initializer_args(Linker::LldMingw, &syms, &tmp).unwrap(),
             [
-                "-Wl,-u,initialize_Init_RCases",
-                "-Wl,-u,meta_initialize_Init_RCases"
+                "-Wl,-u,slean_noop_module_initializer",
+                "-Wl,-Xlink=-alternatename:initialize_Init_RCases=slean_noop_module_initializer",
+                "-Wl,-Xlink=-alternatename:runtime_initialize_Init_RCases=\
+                 slean_noop_module_initializer",
             ]
         );
         assert_eq!(
             noop_initializer_args(Linker::Ld64, &syms, &tmp).unwrap(),
             [
-                "-Wl,-u,_initialize_Init_RCases",
-                "-Wl,-u,_meta_initialize_Init_RCases"
+                "-Wl,-u,_slean_noop_module_initializer",
+                "-Wl,-alias,_slean_noop_module_initializer,_initialize_Init_RCases",
+                "-Wl,-alias,_slean_noop_module_initializer,_runtime_initialize_Init_RCases",
             ]
         );
-        #[cfg(target_os = "linux")]
-        {
-            let run = |c: &mut std::process::Command| c.status().expect("cc/ar").success();
-            let init = tmp.join("init.c");
-            std::fs::write(
-                &init,
-                "void *meta_initialize_Init_RCases(unsigned char w) { (void)w; return 0; }\n\
-                 void *initialize_Init_RCases(unsigned char w) { (void)w; return 0; }\n",
-            )
-            .unwrap();
-            let obj = tmp.join("init.o");
-            assert!(run(std::process::Command::new("cc")
-                .args(["-c", "-fPIC", "-o"])
-                .arg(&obj)
-                .arg(&init)));
-            let lib = tmp.join("libinit.a");
-            assert!(run(std::process::Command::new("ar")
-                .arg("rcs")
-                .arg(&lib)
-                .arg(&obj)));
-            let main = tmp.join("main.c");
-            std::fs::write(
-                &main,
-                "#define _GNU_SOURCE\n#include <dlfcn.h>\n\
-                 int main(void) { return dlsym(RTLD_DEFAULT, \"meta_initialize_Init_RCases\") ? 0 : 1; }\n",
-            )
-            .unwrap();
-            let exe = tmp.join("t");
-            assert!(
-                run(std::process::Command::new("cc")
-                    .arg("-rdynamic")
-                    .arg(&main)
-                    .arg(&gnu[0])
-                    .arg(&lib)
-                    .args(["-ldl", "-o"])
-                    .arg(&exe)),
-                "the script links"
-            );
-            let found = std::process::Command::new(&exe).status().unwrap().success();
-            assert!(found, "dlsym finds an initializer nothing calls");
-        }
         let _ = std::fs::remove_dir_all(&tmp);
-    }
-
-    /// spec 004 FR18: every symbol a gate link leaves unresolved has its own trap stub, which names
-    /// it when called (bug-log #43: "called a symbol the no-LTO gate build left unresolved" named
-    /// none), the ELF script points each symbol at its stub, and the trap compiles.
-    #[test]
-    fn gate_traps_name_their_symbol() {
-        use super::{gate_ld_script, gate_trap_text};
-        let list: std::collections::BTreeSet<String> = ["initialize_Lean_Idbg", "l_Lean_foo"]
-            .map(String::from)
-            .into();
-        let text = gate_trap_text(&list);
-        assert!(
-            text.contains("void slean_gate_unresolved(const char *name)"),
-            "{text}"
-        );
-        for s in &list {
-            assert!(
-                text.contains(&format!("slean_gate_unresolved(\"{s}\")")),
-                "{text}"
-            );
-        }
-        let ld = gate_ld_script(&list);
-        assert!(ld.contains("PROVIDE_HIDDEN(initialize_Lean_Idbg = slean_gate_trap_0);\n"));
-        assert!(ld.contains("PROVIDE_HIDDEN(l_Lean_foo = slean_gate_trap_1);\n"));
-        #[cfg(unix)]
-        {
-            let tmp = std::env::temp_dir().join(format!("slean-gate-trap-{}", std::process::id()));
-            std::fs::create_dir_all(&tmp).unwrap();
-            let c = tmp.join("trap.c");
-            std::fs::write(&c, &text).unwrap();
-            let ok = std::process::Command::new("cc")
-                .args(["-c", "-Wall", "-Werror", "-o"])
-                .arg(tmp.join("trap.o"))
-                .arg(&c)
-                .status()
-                .expect("cc (the gate build compiles its trap with it)")
-                .success();
-            let _ = std::fs::remove_dir_all(&tmp);
-            assert!(ok, "the trap does not compile:\n{text}");
-        }
     }
 
     /// spec 004 FR31, spec 035 DEC-9: `--no-stock` links `slean` with host system flags only (zero
@@ -2542,6 +2348,41 @@ mod tests {
     }
 
     use super::resolve_cc_in;
+
+    /// spec 010 FR10, spec 035 FR10: a memcheck or asan build (thin-LTO `release-debug`, PIE)
+    /// keeps the stock libraries instead of re-linking its objects into a shared library, which
+    /// their local-exec thread-local storage cannot go into: the `--memcheck` build's link failed
+    /// (`R_X86_64_TPOFF32 against ... cannot be used with -shared`).
+    #[test]
+    fn a_checked_build_keeps_the_stock_libraries() {
+        use super::{SharedFrom, shared_mode};
+        // --memcheck and --asan: no --lto, not non-PIC, not PGO
+        assert_eq!(shared_mode(false, false, false, true), SharedFrom::Stock);
+        if cfg!(any(target_os = "linux", target_os = "macos")) {
+            // the gate build still links its own
+            assert_eq!(shared_mode(false, false, false, false), SharedFrom::Link);
+        }
+    }
+
+    /// spec 010 FR10: a build's binaries are looked for where cargo puts them: under the host
+    /// triple with a `--target`, else in the profile's directory (the memcheck build's).
+    #[test]
+    fn the_binaries_are_where_cargo_puts_them() {
+        use super::{HOST_TARGET, bin_dir};
+        let t = std::path::Path::new("/t");
+        assert_eq!(
+            bin_dir(
+                t,
+                "release-debug",
+                &["--features", "slean-runtime,memcheck"]
+            ),
+            t.join("release-debug")
+        );
+        assert_eq!(
+            bin_dir(t, "release", &["--features", "x", "--target", HOST_TARGET]),
+            t.join(HOST_TARGET).join("release")
+        );
+    }
 
     /// spec 035 FR10: a PIC build's libleanshared is its own link's; a non-PIC one's (thin LTO,
     /// PGO's optimized build on x86-64 Linux, spec 004 FR22) the gate build's; PGO's instrumented
@@ -2699,54 +2540,8 @@ fn cc_for_trap(args: &Args) -> String {
         .unwrap_or_else(|| "cc".into())
 }
 
-/// The trap behind every symbol a gate link leaves unresolved: a call aborts, naming the symbol
-/// (each has its own stub, [`gate_trap_stub`], bug-log #43) and the build.
-const GATE_TRAP_C: &str = "/* spec 004 FR18: the no-LTO gate build PROVIDEs every symbol its link leaves unresolved as\n   a stub of this trap naming it (generated by cargo xtask slean). */\n#include <stdio.h>\n#include <stdlib.h>\nvoid slean_gate_unresolved(const char *name) {\n  fprintf(stderr, \"slean: called %s, a symbol the no-LTO gate build left unresolved; `cargo xtask slean --lto` links it strictly\\n\", name);\n  abort();\n}\n";
-
-/// The `i`-th recorded unresolved symbol `s`'s stub: a call to it aborts naming `s`.
-fn gate_trap_stub(i: usize, s: &str) -> String {
-    format!("void slean_gate_trap_{i}(void) {{ slean_gate_unresolved(\"{s}\"); }}\n")
-}
-
-/// The gate trap's C source for the recorded unresolved symbols `list`: [`GATE_TRAP_C`], then
-/// each symbol's own stub, which names it when called (bug-log #43).
-fn gate_trap_text(list: &std::collections::BTreeSet<String>) -> String {
-    let mut t = GATE_TRAP_C.to_string();
-    for (i, s) in list.iter().enumerate() {
-        if cfg!(target_vendor = "apple") {
-            // ld64 (spec 035 FR7) takes no linker script, and `-alias` defines a symbol even in a
-            // binary that defines it itself (lake defines `runtime_initialize_LakeMain`, which
-            // leanchecker leaves unresolved): on macOS each stub is weak and its symbol is its
-            // alias in the trap's own assembly, so a real definition wins, as with
-            // `PROVIDE_HIDDEN`.
-            t.push_str(&format!("#pragma weak slean_gate_trap_{i}\n"));
-            t.push_str(&gate_trap_stub(i, s));
-            t.push_str(&format!(
-                "__asm__(\".globl _{s}\\n.set _{s}, _slean_gate_trap_{i}\");\n"
-            ));
-        } else if cfg!(windows) {
-            // COFF / MinGW lld takes no ELF `PROVIDE_HIDDEN` script (spec 035 FR11): weak C stubs
-            // under the symbols' own names, so any strong definition in Rust or C wins.
-            t.push_str(&format!(
-                "__attribute__((weak)) void {s}(void) {{ slean_gate_unresolved(\"{s}\"); }}\n"
-            ));
-        } else {
-            t.push_str(&gate_trap_stub(i, s));
-        }
-    }
-    t
-}
-
-/// The gate link's script (ELF): each recorded unresolved symbol `PROVIDE_HIDDEN` as its stub.
-fn gate_ld_script(list: &std::collections::BTreeSet<String>) -> String {
-    let mut ld = String::from(
-        "/* spec 004 FR18: symbols the no-LTO gate link leaves unresolved (cargo xtask slean). */\n",
-    );
-    for (i, s) in list.iter().enumerate() {
-        ld.push_str(&format!("PROVIDE_HIDDEN({s} = slean_gate_trap_{i});\n"));
-    }
-    ld
-}
+/// The trap every symbol a gate link leaves unresolved aliases: a call aborts, naming the build.
+const GATE_TRAP_C: &str = "/* spec 004 FR18: the no-LTO gate build PROVIDEs every symbol its link leaves unresolved as\n   this trap (generated by cargo xtask slean). */\n#include <stdio.h>\n#include <stdlib.h>\nvoid slean_gate_unresolved(void) {\n  fputs(\"slean: called a symbol the no-LTO gate build left unresolved; `cargo xtask slean --lto` links it strictly\\n\", stderr);\n  abort();\n}\n";
 
 /// Whether `ld.lld` is present on `PATH`.
 fn ld_lld_on_path() -> bool {
@@ -2771,7 +2566,32 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
     let trap_c = dir.join("slean-gate-trap.c");
     let trap_o = dir.join("slean-gate-trap.o");
     let list = gate_unresolved(dir);
-    write_if_changed(&trap_c, &gate_trap_text(&list))?;
+    // ld64 (spec 035 FR7) takes no linker script, and `-alias` defines a symbol even in a binary
+    // that defines it itself (lake defines `runtime_initialize_LakeMain`, which leanchecker leaves
+    // unresolved): on macOS the trap itself is weak and each recorded symbol is its alias in the
+    // trap's own assembly, so a real definition wins, as with `PROVIDE_HIDDEN`.
+    let trap_text = if cfg!(target_vendor = "apple") {
+        let mut t = format!("#pragma weak slean_gate_unresolved\n{GATE_TRAP_C}");
+        for s in &list {
+            t.push_str(&format!(
+                "__asm__(\".globl _{s}\\n.set _{s}, _slean_gate_unresolved\");\n"
+            ));
+        }
+        t
+    } else if cfg!(windows) {
+        // COFF / MinGW lld takes no ELF `PROVIDE_HIDDEN` script (spec 035 FR11): emit weak C
+        // stubs so any strong definition in Rust or C wins.
+        let mut t = GATE_TRAP_C.to_string();
+        for s in &list {
+            t.push_str(&format!(
+                "__attribute__((weak)) void {s}(void) {{ slean_gate_unresolved(); }}\n"
+            ));
+        }
+        t
+    } else {
+        GATE_TRAP_C.to_string()
+    };
+    write_if_changed(&trap_c, &trap_text)?;
     let stale = |o: &Path, c: &Path| -> bool {
         let m = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
         match (m(o), m(c)) {
@@ -2795,7 +2615,12 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
             return Err(format!("{cc} -c {} failed", trap_c.display()));
         }
     }
-    let ld = gate_ld_script(&list);
+    let mut ld = String::from(
+        "/* spec 004 FR18: symbols the no-LTO gate link leaves unresolved (cargo xtask slean). */\n",
+    );
+    for s in &list {
+        ld.push_str(&format!("PROVIDE_HIDDEN({s} = slean_gate_unresolved);\n"));
+    }
     let key = {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -2928,4 +2753,18 @@ fn toolchain_cargo_args(profile: &str, features: &[&str], packages: &[&str]) -> 
         }
     }
     args
+}
+
+pub(crate) fn official_toolchain_path() -> Option<PathBuf> {
+    let elan = std::env::var_os("ELAN_HOME")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .map(|h| PathBuf::from(h).join(".elan"))
+        })?;
+    Some(elan.join("toolchains").join(format!(
+        "leanprover--lean4---v{}",
+        crate::lean_src::DEFAULT_LEAN_VERSION
+    )))
 }

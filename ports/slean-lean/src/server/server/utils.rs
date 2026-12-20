@@ -327,6 +327,14 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
     if let Some(uri) = external_name_to_uri_q(mod_name.clone()).get() {
         return Ok(LOption::some(uri.clone()));
     }
+    // spec 042 FR5: inside a run of lookups, through what the run found.
+    if let Some(found) = crate::data::util::path::source_of(&mod_name) {
+        return Ok(LOption::from_option(found?.map(|real| {
+            slean_init::system::init::system::uri::path_to_uri(
+                lean_types::init::system::file_path::FilePath::mk(LString::new(&real)),
+            )
+        })));
+    }
     let sp = crate::data::util::path::get_src_search_path()?;
     static LEAN: LeanLazy<LString> = LeanLazy::new(|| LString::new("lean"));
     let Some(path) = crate::data::util::path::find_module_with_ext(sp, LEAN.get(), mod_name)?

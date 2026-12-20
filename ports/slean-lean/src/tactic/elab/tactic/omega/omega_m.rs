@@ -38,6 +38,11 @@ static NAME_FIN_IS_LT: ConstName = ConstName::new();
 static NAME_BITVEC_TO_NAT: ConstName = ConstName::new();
 static NAME_BITVEC_IS_LT: ConstName = ConstName::new();
 static NAME_NE: ConstName = ConstName::new();
+static NAME_EQ: ConstName = ConstName::new();
+static NAME_INT_INST_DECIDABLE_EQ: ConstName = ConstName::new();
+static NAME_INST_DECIDABLE_NOT: ConstName = ConstName::new();
+static NAME_INT_DEC_LT: ConstName = ConstName::new();
+static NAME_NAT_DEC_LT: ConstName = ConstName::new();
 static NAME_LT_LT: ConstName = ConstName::new();
 static NAME_INT_INST_LT_INT: ConstName = ConstName::new();
 static NAME_INST_LT_NAT: ConstName = ConstName::new();
@@ -92,6 +97,11 @@ pub fn init() {
     NAME_BITVEC_TO_NAT.set(d(&["BitVec", "toNat"]));
     NAME_BITVEC_IS_LT.set(d(&["BitVec", "isLt"]));
     NAME_NE.set(d(&["Ne"]));
+    NAME_EQ.set(d(&["Eq"]));
+    NAME_INT_INST_DECIDABLE_EQ.set(d(&["Int", "instDecidableEq"]));
+    NAME_INST_DECIDABLE_NOT.set(d(&["instDecidableNot"]));
+    NAME_INT_DEC_LT.set(d(&["Int", "decLt"]));
+    NAME_NAT_DEC_LT.set(d(&["Nat", "decLt"]));
     NAME_LT_LT.set(d(&["LT", "lt"]));
     NAME_INT_INST_LT_INT.set(d(&["Int", "instLTInt"]));
     NAME_INST_LT_NAT.set(d(&["instLTNat"]));
@@ -489,13 +499,26 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                     .into_iter()
                     .fold(ne_one, Expr::app);
                 let pos = lt(&NAME_INT, &NAME_INT_INST_LT_INT, zero(), k.clone());
-                let p1 = crate::meta::app_builder::exports::mk_decide_proof(meta(m), ne_zero)?;
+                // `Decidable (k ≠ 0)` and `Decidable (0 < k)`: the instances synthesis finds
+                // (spec 027 FR18).
+                let eq_zero = [int_ty(), k.clone(), zero()].into_iter().fold(
+                    closed!(cnst(&NAME_EQ, vec![Level::succ(Level::zero())])),
+                    Expr::app,
+                );
+                let dec_eq = app(&NAME_INT_INST_DECIDABLE_EQ, vec![], vec![k.clone(), zero()]);
+                let p1 = super::core::decide_proof(
+                    ne_zero,
+                    app(&NAME_INST_DECIDABLE_NOT, vec![], vec![eq_zero, dec_eq]),
+                );
                 let a = app(
                     &NAME_INT_MUL_EDIV_SELF_LE,
                     vec![],
                     vec![x.clone(), k.clone(), p1],
                 );
-                let p2 = crate::meta::app_builder::exports::mk_decide_proof(meta(m), pos)?;
+                let p2 = super::core::decide_proof(
+                    pos,
+                    app(&NAME_INT_DEC_LT, vec![], vec![zero(), k.clone()]),
+                );
                 let b = app(&NAME_INT_LT_MUL_EDIV_SELF_ADD, vec![], vec![x, k, p2]);
                 Ok(vec![a, b])
             }
@@ -513,7 +536,10 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                 Some(n) if n.is_zero() => Ok(Vec::new()),
                 Some(_) => {
                     let b_pos = lt(&NAME_INT, &NAME_INT_INST_LT_INT, zero(), b.clone());
-                    let p = crate::meta::app_builder::exports::mk_decide_proof(meta(m), b_pos)?;
+                    let p = super::core::decide_proof(
+                        b_pos,
+                        app(&NAME_INT_DEC_LT, vec![], vec![zero(), b.clone()]),
+                    );
                     let pow_pos = app(&NAME_OMEGA_INT_POS_POW_OF_POS, vec![], vec![b, exp, p]);
                     Ok(vec![
                         app(
@@ -557,8 +583,14 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                                 nat_to_expr(&Nat::small(0)),
                                 b.clone(),
                             );
-                            let p =
-                                crate::meta::app_builder::exports::mk_decide_proof(meta(m), b_pos)?;
+                            let p = super::core::decide_proof(
+                                b_pos,
+                                app(
+                                    &NAME_NAT_DEC_LT,
+                                    vec![],
+                                    vec![nat_to_expr(&Nat::small(0)), b.clone()],
+                                ),
+                            );
                             let pow_pos = app(&NAME_NAT_POW_POS, vec![], vec![b, exp, p]);
                             let cast_pos =
                                 app(&NAME_INT_OF_NAT_POS_OF_POS, vec![], vec![k2, pow_pos]);

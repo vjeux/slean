@@ -4,7 +4,6 @@
 
 lean_obj::import! {
     pub pap fn adapt_cacheable_context_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_adaptCacheableContextFn" / 4;
-    pub pap fn adapt_uncacheable_context_fn_lam_0_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_adaptUncacheableContextFn___lam__0" / 4;
     pub pap fn andthen_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_andthenFn" / 4;
     pub pap fn andthen_info_lam_0_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_andthenInfo___lam__0" / 3;
     pub pap fn andthen_info_lam_1_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_andthenInfo___lam__1" / 3;
@@ -26,13 +25,10 @@ lean_obj::import! {
     pub pap fn ch_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_chFn___boxed" / 4;
     pub pap fn ch_fn_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_chFn___lam__0___boxed" / 2;
     pub pap fn dbg_trace_state_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_dbgTraceStateFn" / 4;
-    pub pap fn dbg_trace_state_fn_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_dbgTraceStateFn___lam__0___boxed" / 2;
     pub pap fn eoi_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_eoiFn___boxed" / 2;
     pub pap fn error_at_saved_pos_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_errorAtSavedPosFn___boxed" / 4;
     pub pap fn error_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_errorFn___boxed" / 3;
     pub pap fn field_idx_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_fieldIdxFn" / 2;
-    pub pap fn finish_comment_block_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_finishCommentBlock___boxed" / 4;
-    pub pap fn hex_digit_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_hexDigitFn___boxed" / 2;
     pub pap fn hexnum_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_hexnumFn" / 2;
     pub pap fn hygiene_info_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_hygieneInfoFn___boxed" / 2;
     pub pap fn ident_eq_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_identEqFn" / 3;
@@ -50,7 +46,6 @@ lean_obj::import! {
     pub pap fn num_lit_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_numLitFn" / 2;
     pub pap fn optional_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_optionalFn" / 3;
     pub pap fn orelse_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_orelseFn" / 4;
-    pub pap fn quoted_string_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_quotedStringFn" / 2;
     pub pap fn recover_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_recoverFn" / 4;
     pub pap fn recover_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_recover___lam__0___boxed" / 2;
     pub pap fn recover_prime_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_recover_x27___lam__0" / 4;
@@ -61,18 +56,13 @@ lean_obj::import! {
     pub pap fn set_expected_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_setExpectedFn" / 4;
     pub pap fn set_lhs_prec_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_setLhsPrecFn___boxed" / 3;
     pub pap fn str_lit_fn_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_strLitFn" / 2;
-    pub pap fn str_lit_fn_aux_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_strLitFnAux___boxed" / 4;
     pub pap fn symbol_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_symbolFn" / 3;
-    pub pap fn symbol_fn_aux_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_symbolFnAux___lam__0___boxed" / 2;
     pub pap fn symbol_info_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_symbolInfo___lam__0" / 2;
     pub pap fn take_while_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeWhileFn___boxed" / 3;
-    pub pap fn take_while_fn_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeWhileFn___lam__0___boxed" / 2;
     pub pap fn token_with_antiquot_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_tokenWithAntiquot___lam__0" / 3;
     pub pap fn trailing_node_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_trailingNodeFn" / 4;
     pub pap fn unicode_symbol_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_unicodeSymbolFn" / 4;
-    pub pap fn unicode_symbol_fn_aux_lam_0_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_unicodeSymbolFnAux___lam__0___boxed" / 3;
     pub pap fn unicode_symbol_info_lam_0_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_unicodeSymbolInfo___lam__0" / 3;
-    pub pap fn whitespace_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_whitespace" / 2;
     pub pap fn with_antiquot_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withAntiquotFn___boxed" / 5;
     pub pap fn with_antiquot_suffix_splice_lam_0_pap(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withAntiquotSuffixSplice___lam__0" / 5;
     pub pap fn with_cache_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withCacheFn" / 4;
@@ -82,26 +72,16 @@ lean_obj::import! {
     pub pap fn with_position_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withPosition___lam__0___boxed" / 2;
     pub pap fn with_position_lam_1_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withPosition___lam__1" / 3;
     pub pap fn with_reset_cache_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withResetCacheFn" / 3;
-    pub pap fn with_reset_cache_fn_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withResetCacheFn___lam__0" / 3;
     pub pap fn with_result_of_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withResultOfFn" / 4;
     pub pap fn add_quot_depth_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Basic_0__Lean_Parser_addQuotDepth___lam__0___boxed" / 2;
     // Lean.Parser.StrInterpolation.
     pub pap fn interpolated_str_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_interpolatedStrFn" / 3;
     // Closures compiled Lean keeps as closed terms (static closures).
     pub pap fn many1_unbox_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_many1Unbox___lam__0___boxed" / 1;
-    pub pap fn whitespace_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_whitespace___lam__0___boxed" / 1;
-    pub pap fn is_quotable_char_default_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_isQuotableCharDefault___boxed" / 1;
-    pub pap fn bin_number_fn_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_binNumberFn___lam__0___boxed" / 1;
-    pub pap fn octal_number_fn_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_octalNumberFn___lam__0___boxed" / 1;
-    pub pap fn hex_number_fn_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_hexNumberFn___lam__0___boxed" / 1;
-    pub pap fn take_until_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeUntilFn___boxed" / 3;
     pub pap fn raw_ident_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_rawIdentFn___boxed" / 3;
     pub pap fn without_position_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_withoutPosition___lam__0" / 1;
     pub pap fn without_forbidden_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_withoutForbidden___lam__0" / 1;
     pub pap fn suppress_inside_quot_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_suppressInsideQuot___lam__0" / 1;
-    pub pap fn check_no_immediate_colon_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_checkNoImmediateColon___lam__0___boxed" / 2;
-    pub pap fn push_none_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_pushNone___lam__0___boxed" / 2;
-    pub pap fn skip_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Parser_skip___lam__0___boxed" / 2;
 }
 
 lean_obj::import! {

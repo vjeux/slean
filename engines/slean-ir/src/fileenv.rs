@@ -21,25 +21,6 @@ use crate::packobj::{PackObj, PackSrc};
 use crate::types::Decl;
 use slean_pack::format::Ref;
 
-/// spec 017 FR46: the cached `.olean` of the module `m` when a search-path directory holds it
-/// natively (a store, such as a release's Lean core with no `.olean` files, or the module's own
-/// `.slean`), its other parts (the `.ir` among them) beside it; `None` when no directory does or
-/// the region cache cannot be written.
-fn held_natively(search_path: &[PathBuf], m: &Name) -> Option<PathBuf> {
-    let comps: Vec<String> = m
-        .comps()
-        .iter()
-        .map(|c| match c {
-            crate::name::Comp::Str(s) => s.to_string(),
-            crate::name::Comp::Num(n) => n.to_string(),
-        })
-        .collect();
-    search_path
-        .iter()
-        .find_map(|dir| slean_db::native::resolve(search_path, dir, &comps))
-        .and_then(Result::ok)
-}
-
 /// spec 017 FR54: the pack holding module `m` and its row: a package pack of the first
 /// search-path directory that has one holding it (the top-level `*.slean` files whose header says
 /// package pack), else the module's own pack beside where its `.olean` would be.
@@ -549,6 +530,23 @@ pub struct FileEnv {
     me: OnceLock<std::sync::Weak<FileEnv>>,
 }
 
+/// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
+/// no `main`.
+fn olean_main_returns_uint32(o: &Image) -> Result<Option<bool>, String> {
+    let md = ModuleData::read(o, o.root()).map_err(|e| e.to_string())?;
+    for (i, &n) in md.const_names.iter().enumerate() {
+        if o.name_is(n, "main").map_err(|e| e.to_string())? {
+            return type_returns_uint32(FileObj {
+                img: o,
+                ptr: md.constants[i],
+            })
+            .map(Some)
+            .map_err(|e| e.to_string());
+        }
+    }
+    Ok(None)
+}
+
 fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
     move |e| format!("{}: {e}", path.display())
 }
@@ -672,14 +670,33 @@ impl FileEnv {
         Ok(env)
     }
 
+    /// spec 017 DEC-10: [`FileEnv::open_modules`] for an executable's root module `root` (loaded
+    /// last, after its imports), with whether its `main` returns `IO UInt32`: from its `.olean`, or
+    /// the pack holding it.
+    pub fn open_executable(root: &Name, search_path: &[PathBuf]) -> Result<FileEnv, String> {
+        let mut env = FileEnv::open_modules(std::slice::from_ref(root), search_path)?;
+        let m = env
+            .mods
+            .last()
+            .ok_or_else(|| format!("module {root} not found in the search path"))?;
+        let returns = match &m.olean {
+            Olean::Pack(src, row) => src.main_returns_uint32(*row)?,
+            Olean::Path(p) => {
+                let o = Image::open_chain(&[p]).map_err(err(p))?;
+                olean_main_returns_uint32(&o).map_err(err(p))?
+            }
+            Olean::Open(o) => olean_main_returns_uint32(o).map_err(|e| format!("{root}: {e}"))?,
+            Olean::Missing => None,
+        };
+        env.main_returns_uint32 = returns.unwrap_or(false);
+        Ok(env)
+    }
+
     /// Whether `search_path` has the module `m`, as [`FileEnv::open_modules`] finds it: its `.ir`
-    /// or `.olean`, or a directory's store holding it (spec 017 FR44: a release's Lean core).
+    /// or `.olean`, or a pack holding it (spec 017 FR54: a release's Lean core).
     pub fn has_module(search_path: &[PathBuf], m: &Name) -> bool {
         find_module_file(search_path, m, "ir").is_some()
             || find_module_file(search_path, m, "olean").is_some()
-            || search_path.iter().any(|dir| {
-                slean_db::native::find(dir, &m.to_string(), &|| search_path.to_vec()).is_some()
-            })
             || held_by_pack(search_path, m).is_some()
     }
 
@@ -720,17 +737,10 @@ impl FileEnv {
                 (Image::open_chain(&[main]).map_err(err(main))?, Some(olean))
             }
         };
-        if let Some(o) = &olean_img {
-            let md = ModuleData::read(o, o.root()).map_err(err(main))?;
-            for (i, &n) in md.const_names.iter().enumerate() {
-                if o.name_is(n, "main").map_err(|e| e.to_string())? {
-                    env.main_returns_uint32 = type_returns_uint32(FileObj {
-                        img: o,
-                        ptr: md.constants[i],
-                    })
-                    .map_err(err(main))?;
-                }
-            }
+        if let Some(o) = &olean_img
+            && let Some(r) = olean_main_returns_uint32(o).map_err(err(main))?
+        {
+            env.main_returns_uint32 = r;
         }
         let md = ModuleData::read(&ir_img, ir_img.root()).map_err(err(main))?;
         let mut seen = HashSet::new();
@@ -790,16 +800,11 @@ impl FileEnv {
         if !seen.insert(m.clone()) {
             return Ok(());
         }
-        let olean =
-            find_module_file(search_path, m, "olean").or_else(|| held_natively(search_path, m));
-        let ir = find_module_file(search_path, m, "ir").or_else(|| {
-            olean.as_ref().map(|o| o.with_extension("ir")).filter(|p| {
-                p.is_file() || slean_olean::archive::read_content_addressed(p).is_some()
-            })
-        });
+        let olean = find_module_file(search_path, m, "olean");
+        let ir = find_module_file(search_path, m, "ir");
         // The `.olean` is opened for its attributes when they are first asked for; it is the IR
-        // too for a file outside the module system (no `.ir`). A module neither file nor store
-        // holds may be a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.
+        // too for a file outside the module system (no `.ir`). A module no file holds may be
+        // a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.
         if olean.is_none()
             && ir.is_none()
             && let Some((src, row)) = held_by_pack(search_path, m)

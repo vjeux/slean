@@ -565,8 +565,11 @@ pub mod render {
 
     /// `MarkdownM.addFootnote name body`.
     pub fn add_footnote(m: &mut MarkdownM<'_>, name: LString, body: LString) {
-        m.state()
-            .update(|s| State::mk(s.footnotes().clone().push(Prod::new(name, body))));
+        // `State` is represented by its only field, taken by value: the push reuses the array.
+        m.state().update(|s| {
+            let footnotes: LArray<Prod<LString, LString>> = ::lean_obj::retype(s);
+            State::mk(footnotes.push(Prod::new(name, body)))
+        });
     }
 
     /// The export of `MarkdownM.addFootnote`.

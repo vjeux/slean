@@ -48,10 +48,6 @@ name! {
     LT = "LT.lt",
     HADD = "HAdd.hAdd",
     HSUB = "HSub.hSub",
-    HMUL_NT = "HMul.hMul",
-    HDIV_NT = "HDiv.hDiv",
-    HMOD_NT = "HMod.hMod",
-    HPOW_NT = "HPow.hPow",
     OF_NAT = "OfNat.ofNat",
     HSMUL = "HSMul.hSMul",
     NAT_CAST_FN = "Nat.cast",
@@ -65,6 +61,10 @@ name! {
     TOINT_LT_EQ = "Nat.ToInt.lt_eq",
     TOINT_LE_EQ = "Nat.ToInt.le_eq",
     NAT = "Nat",
+    HMUL_NT = "HMul.hMul",
+    HDIV_NT = "HDiv.hDiv",
+    HMOD_NT = "HMod.hMod",
+    HPOW_NT = "HPow.hPow",
     CLS_TERM = "grind.order.internalize.term",
     CLS_INTERNALIZE = "grind.order.internalize",
 }
@@ -642,7 +642,8 @@ pub fn adapt_nat(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     boxed
 )]
 pub fn adapt(g: &mut GoalM<'_>, alpha: Expr, e: Expr) -> Res<Prod<Expr, Expr>> {
-    if lean_glue::instances::lean_expr_eqv(alpha.obj(), konst(NAT.get(), vec![]).obj()) {
+    if matches!(alpha.view(), lean_types::lean::expr::ExprView::Const { decl_name, .. } if decl_name == NAT.get())
+    {
         let e_new = adapt_nat(g, e)?;
         let int = crate::sym::sym_m::get_int_expr(sym(g))?;
         return Ok(Prod::new(int, e_new));

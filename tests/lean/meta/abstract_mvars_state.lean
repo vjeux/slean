@@ -19,6 +19,9 @@ def showState (s : AbstractMVars.State) : String :=
   let absE ← getFn (Expr → AbstractMVars.State → Expr × AbstractMVars.State) ``AbstractMVars.abstractExprMVars
   let freshId ← getFn (AbstractMVars.State → Name × AbstractMVars.State) ``AbstractMVars.mkFreshId
   let freshFVarId ← getFn (AbstractMVars.State → FVarId × AbstractMVars.State) ``AbstractMVars.mkFreshFVarId
+  -- Reset `ngen` to a fixed prefix so `MVarId` hashes (and `emap.toList` layout order) are
+  -- independent of ambient fresh-name counts (spec 001 DEC-9).
+  modifyThe Core.State fun s => { s with ngen := { namePrefix := `fixed } }
   let u ← mkFreshLevelMVar
   let ty ← mkFreshExprMVar (mkSort (mkLevelSucc u)) (userName := `T)
   let a ← mkFreshExprMVar ty

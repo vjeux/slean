@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 /// The loose bound variables of `e`, found by a walk over its views alone (nothing a node
 /// keeps), and whether the node may keep them: a closed term always may; an open one
-/// may not when it has a variable at 31 or above, or an open child that is a `let` or
+/// may not when it has a variable at `SUPPORT_MAX_RANGE` or above, or an open child that is a `let` or
 /// may not keep its own.
 fn walk(st: &impl Terms, e: ExprId) -> (BTreeSet<u32>, bool) {
     let shift = |s: BTreeSet<u32>| -> BTreeSet<u32> {

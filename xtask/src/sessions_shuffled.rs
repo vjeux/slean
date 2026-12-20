@@ -1,0 +1,704 @@
+//! `cargo xtask sessions-shuffled` (spec 044 FR15): every module of a built Lake project compiled
+//! again, once in a fresh `lean` process each and once as sessions of one long-lived
+//! `lean --lake-worker` process running several at a time, in seeded shuffled orders; every exit
+//! code, message and reproducible artifact must be byte-identical between the two.
+//!
+//! The modules and their command lines come from the project's build traces: Lake logs each
+//! module's `lean` command line (`.> ENV=… lean <file> -o … --setup … --json`) in the module's
+//! trace (its `.trace` file, or the record its pack holds: spec 031 FR117). Every module's imports are built already, so any order is a valid one. Each
+//! run writes its artifacts (`-o`, `-i`, `-c`) under a directory of its own, with `SLEAN_PACK=0`
+//! (a `.slean` file is not reproducible from one fresh run to the next) and an empty cache
+//! directory of its own (the proof-term cache a run fills changes what a later one writes).
+
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+pub const USAGE: &str =
+    "  sessions-shuffled <project> [--seed N]... [--at-once N] [--jobs N] [--lean BIN]
+                    [--work DIR] [--filter S] [--budget-mib N]
+      spec 044 FR15: compiles every module of the built Lake project <project> again (its
+      modules' build traces hold their command lines): in a fresh `lean` process each (--jobs
+      at once, default the CPUs), then as sessions of one `lean --lake-worker` process running
+      --at-once of them at a time (default 8), in the order each --seed shuffles (default 1 and
+      2); a worker past --budget-mib (default 65536) is replaced. Exit codes, standard output
+      and error, and the artifacts (`SLEAN_PACK=0`: .olean, .olean.private, .olean.server,
+      .ir, .ir.sig, .ilean, .c) must be byte-identical; fails listing each difference. --lean
+      defaults to the `lean` of the traces' command lines; --filter keeps the modules whose
+      source path contains S; the runs go under --work (default target/sessions-shuffled).
+";
+
+/// A module's compile, as its build trace logged it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Compile {
+    /// The environment the command line set (`LEAN_PATH`, …).
+    env: Vec<(String, String)>,
+    /// The `lean` it ran.
+    lean: String,
+    /// Its arguments, the source file first.
+    args: Vec<String>,
+}
+
+/// The compile a trace's log line `message` records (`.> ENV=… lean <file> … --setup …`).
+fn parse_command_line(message: &str) -> Option<Compile> {
+    let rest = message.strip_prefix(".> ")?;
+    let mut words = rest.split_whitespace().peekable();
+    let mut env = Vec::new();
+    while let Some(w) = words.peek() {
+        match w.split_once('=') {
+            Some((k, v)) if !k.is_empty() && !k.starts_with('-') && !k.contains('/') => {
+                env.push((k.to_string(), v.to_string()));
+                words.next();
+            }
+            _ => break,
+        }
+    }
+    let lean = words.next()?.to_string();
+    let args: Vec<String> = words.map(String::from).collect();
+    if !args.iter().any(|a| a == "--setup") || !args.first()?.ends_with(".lean") {
+        return None;
+    }
+    Some(Compile { env, lean, args })
+}
+
+/// The module compiles the traces under `project` record: its own and its packages' builds.
+fn compiles(project: &Path) -> Result<Vec<Compile>, String> {
+    let mut libs = vec![project.join(".lake/build/lib/lean")];
+    if let Ok(rd) = std::fs::read_dir(project.join(".lake/packages")) {
+        for e in rd.flatten() {
+            libs.push(e.path().join(".lake/build/lib/lean"));
+        }
+    }
+    let mut texts = std::collections::BTreeMap::new();
+    for lib in &libs {
+        let mut traces = Vec::new();
+        collect_traces(lib, &mut traces);
+        for t in traces {
+            let text = std::fs::read_to_string(&t).map_err(|e| format!("{}: {e}", t.display()))?;
+            texts.insert(t, text);
+        }
+        // spec 031 FR117: a native build keeps its modules' traces in their packs.
+        for (t, r) in slean_pack::lake_traces::records_under(lib) {
+            if t.extension().is_some_and(|x| x == "trace") {
+                texts.insert(t, String::from_utf8_lossy(&r.data).into_owned());
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for text in texts.into_values() {
+        let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        let log = json.get("log").and_then(|l| l.as_array());
+        let compile = log.into_iter().flatten().find_map(|entry| {
+            entry
+                .get("message")
+                .and_then(|m| m.as_str())
+                .and_then(parse_command_line)
+        });
+        if let Some(c) = compile {
+            out.push(c);
+        }
+    }
+    Ok(out)
+}
+
+fn collect_traces(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            collect_traces(&p, out);
+        } else if p.extension().is_some_and(|x| x == "trace") {
+            out.push(p);
+        }
+    }
+}
+
+/// `args` with the artifacts it writes (`-o`, `-i`, `-c`) moved from under `project` to under
+/// `out`.
+fn redirect(args: &[String], project: &Path, out: &Path) -> Vec<String> {
+    let mut v = Vec::with_capacity(args.len());
+    let mut next_is_output = false;
+    for a in args {
+        if next_is_output {
+            let p = Path::new(a);
+            let rel = p.strip_prefix(project).unwrap_or(p);
+            let rel = rel.strip_prefix("/").unwrap_or(rel);
+            v.push(out.join(rel).to_string_lossy().into_owned());
+            next_is_output = false;
+        } else {
+            next_is_output = matches!(a.as_str(), "-o" | "-i" | "-c");
+            v.push(a.clone());
+        }
+    }
+    v
+}
+
+/// splitmix64: the shuffle's generator, the same order for the same seed on every machine.
+fn splitmix(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+/// `0..n` in the order `seed` shuffles (Fisher-Yates).
+fn shuffled(n: usize, seed: u64) -> Vec<usize> {
+    let mut v: Vec<usize> = (0..n).collect();
+    let mut s = seed;
+    for i in (1..n).rev() {
+        let j = (splitmix(&mut s) % (i as u64 + 1)) as usize;
+        v.swap(i, j);
+    }
+    v
+}
+
+/// What one compile gave: its exit code and its outputs, the run's own directory replaced by
+/// `<out>` in them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Outcome {
+    exit: i64,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+}
+
+fn normalized(bytes: &[u8], dir: &Path) -> Vec<u8> {
+    let needle = dir.to_string_lossy();
+    let text = String::from_utf8_lossy(bytes);
+    text.replace(needle.as_ref(), "<out>").into_bytes()
+}
+
+/// The answers a worker wrote on `r` (`{"id": …, "exit": …, "stdout": n, "stderr": m}` and the
+/// outputs' bytes after it, or `{"id": …, "declined": why}`), by request id; read until the
+/// stream ends.
+pub(crate) fn read_answers(r: impl Read) -> HashMap<u64, Result<(i64, Vec<u8>, Vec<u8>), String>> {
+    let mut r = BufReader::new(r);
+    let mut out = HashMap::new();
+    loop {
+        let mut line = String::new();
+        if !matches!(r.read_line(&mut line), Ok(n) if n > 0) {
+            break;
+        }
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else {
+            continue;
+        };
+        let Some(id) = v.get("id").and_then(|i| i.as_u64()) else {
+            continue;
+        };
+        if let Some(why) = v.get("declined") {
+            out.insert(id, Err(why.as_str().unwrap_or("declined").to_string()));
+            continue;
+        }
+        let len = |k: &str| v.get(k).and_then(|n| n.as_u64()).unwrap_or(0) as usize;
+        let (lo, le) = (len("stdout"), len("stderr"));
+        let mut so = vec![0u8; lo];
+        let mut se = vec![0u8; le];
+        if r.read_exact(&mut so).is_err() || r.read_exact(&mut se).is_err() {
+            break;
+        }
+        let exit = v.get("exit").and_then(|e| e.as_i64()).unwrap_or(-1);
+        out.insert(id, Ok((exit, so, se)));
+    }
+    out
+}
+
+/// The files under `dir`, by path relative to it.
+fn files_under(dir: &Path) -> BTreeMap<PathBuf, PathBuf> {
+    fn walk(base: &Path, d: &Path, out: &mut BTreeMap<PathBuf, PathBuf>) {
+        let Ok(rd) = std::fs::read_dir(d) else {
+            return;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else if let Ok(rel) = p.strip_prefix(base) {
+                out.insert(rel.to_path_buf(), p.clone());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+/// The differences between the artifacts under `a` and under `b` (`.slean` files left out: not
+/// reproducible between two fresh runs).
+fn artifact_differences(a: &Path, b: &Path) -> Vec<String> {
+    let (fa, fb) = (files_under(a), files_under(b));
+    let mut diffs = Vec::new();
+    let keep = |p: &Path| p.extension().is_none_or(|x| x != "slean");
+    for (rel, pa) in fa.iter().filter(|(r, _)| keep(r)) {
+        match fb.get(rel) {
+            None => diffs.push(format!("{}: only in the fresh run", rel.display())),
+            Some(pb) => {
+                if std::fs::read(pa).ok() != std::fs::read(pb).ok() {
+                    diffs.push(format!("{}: differs", rel.display()));
+                }
+            }
+        }
+    }
+    for rel in fb.keys().filter(|r| keep(r)) {
+        if !fa.contains_key(rel) {
+            diffs.push(format!("{}: only in the sessions' run", rel.display()));
+        }
+    }
+    diffs
+}
+
+struct Args {
+    project: PathBuf,
+    seeds: Vec<u64>,
+    at_once: usize,
+    jobs: usize,
+    lean: Option<String>,
+    work: PathBuf,
+    filter: Vec<String>,
+    budget_mib: u64,
+}
+
+fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
+    let mut a = Args {
+        project: PathBuf::new(),
+        seeds: Vec::new(),
+        at_once: 8,
+        jobs: std::thread::available_parallelism().map_or(8, |n| n.get()),
+        lean: None,
+        work: PathBuf::from("target/sessions-shuffled"),
+        filter: Vec::new(),
+        budget_mib: 65536,
+    };
+    let mut args = args.peekable();
+    let mut project = None;
+    fn value(args: &mut impl Iterator<Item = String>, name: &str) -> Result<String, String> {
+        args.next().ok_or(format!("{name} needs a value"))
+    }
+    while let Some(x) = args.next() {
+        let args = &mut args;
+        match x.as_str() {
+            "--seed" => a.seeds.push(
+                value(args, "--seed")?
+                    .parse()
+                    .map_err(|e| format!("--seed: {e}"))?,
+            ),
+            "--at-once" => {
+                a.at_once = value(args, "--at-once")?
+                    .parse()
+                    .map_err(|e| format!("--at-once: {e}"))?
+            }
+            "--jobs" => {
+                a.jobs = value(args, "--jobs")?
+                    .parse()
+                    .map_err(|e| format!("--jobs: {e}"))?
+            }
+            "--lean" => a.lean = Some(value(args, "--lean")?),
+            "--work" => a.work = PathBuf::from(value(args, "--work")?),
+            "--filter" => a.filter.push(value(args, "--filter")?),
+            "--budget-mib" => {
+                a.budget_mib = value(args, "--budget-mib")?
+                    .parse()
+                    .map_err(|e| format!("--budget-mib: {e}"))?
+            }
+            p if !p.starts_with('-') && project.is_none() => project = Some(PathBuf::from(p)),
+            other => {
+                return Err(format!(
+                    "sessions-shuffled: unknown argument {other}\n{USAGE}"
+                ));
+            }
+        }
+    }
+    a.project =
+        std::fs::canonicalize(project.ok_or(format!("sessions-shuffled: a project\n{USAGE}"))?)
+            .map_err(|e| format!("the project: {e}"))?;
+    if a.seeds.is_empty() {
+        a.seeds = vec![1, 2];
+    }
+    a.at_once = a.at_once.max(1);
+    a.jobs = a.jobs.max(1);
+    Ok(a)
+}
+
+/// The environment of a run: the compile's own, `SLEAN_PACK=0` and the run's cache directory.
+fn run_env(c: &Compile, cache: &Path) -> Vec<(String, String)> {
+    let mut env = c.env.clone();
+    env.push(("SLEAN_PACK".into(), "0".into()));
+    env.push((
+        "XDG_CACHE_HOME".into(),
+        cache.to_string_lossy().into_owned(),
+    ));
+    env
+}
+
+/// A run's own empty cache directory, beside its artifacts' (`<out>.cache`).
+fn cache_dir(out: &Path) -> Result<PathBuf, String> {
+    let mut name = out.as_os_str().to_owned();
+    name.push(".cache");
+    let cache = PathBuf::from(name);
+    fresh_dir(&cache)?;
+    Ok(cache)
+}
+
+fn fresh_dir(p: &Path) -> Result<(), String> {
+    let _ = std::fs::remove_dir_all(p);
+    std::fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+/// The output directories `args` names, created.
+fn make_parents(args: &[String]) {
+    let mut next = false;
+    for a in args {
+        if next {
+            if let Some(d) = Path::new(a).parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+        }
+        next = matches!(a.as_str(), "-o" | "-i" | "-c");
+    }
+}
+
+/// Each compile in a fresh `lean` process, `jobs` at a time, its artifacts under `out`.
+fn fresh_run(a: &Args, lean: &str, cs: &[Compile], out: &Path) -> Result<Vec<Outcome>, String> {
+    fresh_dir(out)?;
+    let cache = cache_dir(out)?;
+    let next = std::sync::Mutex::new(0usize);
+    let results = std::sync::Mutex::new(vec![None; cs.len()]);
+    std::thread::scope(|s| {
+        for _ in 0..a.jobs.min(cs.len().max(1)) {
+            s.spawn(|| {
+                loop {
+                    let i = {
+                        let mut n = next.lock().unwrap_or_else(|e| e.into_inner());
+                        let i = *n;
+                        *n += 1;
+                        i
+                    };
+                    let Some(c) = cs.get(i) else {
+                        return;
+                    };
+                    let args = redirect(&c.args, &a.project, out);
+                    make_parents(&args);
+                    let o = Command::new(lean)
+                        .args(&args)
+                        .envs(run_env(c, &cache))
+                        .current_dir(&a.project)
+                        .stdin(Stdio::null())
+                        .output();
+                    let outcome = match o {
+                        Ok(o) => Outcome {
+                            exit: o.status.code().map_or(-1, i64::from),
+                            stdout: normalized(&o.stdout, out),
+                            stderr: normalized(&o.stderr, out),
+                        },
+                        Err(e) => Outcome {
+                            exit: -1,
+                            stdout: Vec::new(),
+                            stderr: e.to_string().into_bytes(),
+                        },
+                    };
+                    results.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(outcome);
+                }
+            });
+        }
+    });
+    Ok(results
+        .into_inner()
+        .unwrap_or_else(|e| e.into_inner())
+        .into_iter()
+        .map(|o| o.expect("every compile ran"))
+        .collect())
+}
+
+/// Each compile as a session of `lean --lake-worker` processes running `at_once` at a time, in
+/// the order `order` gives; a request a worker declines (it retires past its budget) goes to the
+/// next worker. Errors name the compiles no worker ran.
+fn sessions_run(
+    a: &Args,
+    lean: &str,
+    cs: &[Compile],
+    order: &[usize],
+    out: &Path,
+) -> Result<Vec<Outcome>, String> {
+    fresh_dir(out)?;
+    let cache = cache_dir(out)?;
+    let env = run_env(&cs[0], &cache);
+    let mut results: Vec<Option<Outcome>> = vec![None; cs.len()];
+    let mut pending: VecDeque<usize> = order.iter().copied().collect();
+    let mut declined_why = HashMap::new();
+    for _worker in 0..64 {
+        if pending.is_empty() {
+            break;
+        }
+        // the trace's tuning, then the caller's (`SLEAN_TUNE=session-bases=N`: spec 044 FR17's
+        // bases)
+        let tune: Vec<String> = env
+            .iter()
+            .filter(|(k, _)| k == "SLEAN_TUNE")
+            .map(|(_, v)| v.clone())
+            .chain(std::env::var("SLEAN_TUNE").ok().filter(|v| !v.is_empty()))
+            .collect();
+        let mut child = Command::new(lean)
+            .arg("--lake-worker")
+            .arg(a.budget_mib.to_string())
+            .arg(a.at_once.to_string())
+            .envs(env.iter().cloned())
+            .env("SLEAN_TUNE", tune.join(","))
+            .current_dir(&a.project)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .map_err(|e| format!("{lean} --lake-worker: {e}"))?;
+        let mut stdin = child.stdin.take().ok_or("the worker's input")?;
+        let mut stdout = BufReader::new(child.stdout.take().ok_or("the worker's output")?);
+        let mut ready = String::new();
+        if stdout.read_line(&mut ready).map_err(|e| e.to_string())? == 0
+            || ready.trim_end() != "ready"
+        {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("the worker did not start: {ready:?}"));
+        }
+        let batch: Vec<usize> = pending.drain(..).collect();
+        let reqs: Vec<String> = batch
+            .iter()
+            .map(|&i| {
+                let args = redirect(&cs[i].args, &a.project, out);
+                make_parents(&args);
+                serde_json::json!({
+                    "id": i as u64,
+                    "argv": args,
+                    "cwd": a.project.to_string_lossy(),
+                    "env": cs[i].env.iter().map(|(k, v)| [k, v]).collect::<Vec<_>>(),
+                })
+                .to_string()
+            })
+            .collect();
+        let writer = std::thread::spawn(move || {
+            for r in reqs {
+                if writeln!(stdin, "{r}").is_err() {
+                    break;
+                }
+            }
+            // the input's end: the worker answers what it runs and ends
+        });
+        let answers = read_answers(stdout);
+        let _ = writer.join();
+        let _ = child.wait();
+        for i in batch {
+            match answers.get(&(i as u64)) {
+                Some(Ok((exit, so, se))) => {
+                    results[i] = Some(Outcome {
+                        exit: *exit,
+                        stdout: normalized(so, out),
+                        stderr: normalized(se, out),
+                    })
+                }
+                Some(Err(why)) => {
+                    declined_why.insert(i, why.clone());
+                    pending.push_back(i);
+                }
+                None => pending.push_back(i),
+            }
+        }
+        // a worker that answered nothing ran nothing: the next would not either
+        if pending.len() == order.len() {
+            break;
+        }
+    }
+    if !pending.is_empty() {
+        let names: Vec<String> = pending
+            .iter()
+            .take(10)
+            .map(|&i| {
+                format!(
+                    "{} ({})",
+                    cs[i].args[0],
+                    declined_why.get(&i).map_or("no answer", String::as_str)
+                )
+            })
+            .collect();
+        return Err(format!(
+            "{} compiles no worker ran, e.g. {}",
+            pending.len(),
+            names.join(", ")
+        ));
+    }
+    Ok(results
+        .into_iter()
+        .map(|o| o.expect("every compile answered"))
+        .collect())
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let a = parse_args(args)?;
+    let mut cs = compiles(&a.project)?;
+    if !a.filter.is_empty() {
+        cs.retain(|c| a.filter.iter().any(|f| c.args[0].contains(f.as_str())));
+    }
+    if cs.is_empty() {
+        return Err(format!(
+            "sessions-shuffled: no module compile in {}'s build traces (build it first)",
+            a.project.display()
+        ));
+    }
+    let lean = a.lean.clone().unwrap_or_else(|| cs[0].lean.clone());
+    let work = std::fs::canonicalize(".")
+        .map_err(|e| e.to_string())?
+        .join(&a.work);
+    println!(
+        "sessions-shuffled: {} modules of {}",
+        cs.len(),
+        a.project.display()
+    );
+    let t = std::time::Instant::now();
+    let fresh_out = work.join("fresh");
+    let fresh = fresh_run(&a, &lean, &cs, &fresh_out)?;
+    println!(
+        "  fresh processes: {} failed, {:.1} s",
+        fresh.iter().filter(|o| o.exit != 0).count(),
+        t.elapsed().as_secs_f64()
+    );
+    // the first failure's output, so that a run that fails everywhere says why
+    if let Some((c, o)) = cs.iter().zip(&fresh).find(|(_, o)| o.exit != 0) {
+        let text = String::from_utf8_lossy(if o.stderr.is_empty() {
+            &o.stdout
+        } else {
+            &o.stderr
+        })
+        .lines()
+        .take(5)
+        .collect::<Vec<_>>()
+        .join("\n    ");
+        println!(
+            "  first failure: {} (exit {}):\n    {text}",
+            c.args.first().map_or("?", String::as_str),
+            o.exit
+        );
+    }
+    let mut differences = Vec::new();
+    for &seed in &a.seeds {
+        let t = std::time::Instant::now();
+        let out = work.join(format!("seed-{seed}"));
+        let order = shuffled(cs.len(), seed);
+        let sess = sessions_run(&a, &lean, &cs, &order, &out)?;
+        let mut diffs: Vec<String> = Vec::new();
+        for (i, (f, s)) in fresh.iter().zip(&sess).enumerate() {
+            if f != s {
+                // the sessions' output, its start, for the report
+                let first = |b: &[u8]| {
+                    let t = String::from_utf8_lossy(b);
+                    t.chars().take(400).collect::<String>().replace('\n', " | ")
+                };
+                let what = if f.exit != s.exit {
+                    format!(
+                        "exit {} vs {}: {}{}",
+                        f.exit,
+                        s.exit,
+                        first(&s.stdout),
+                        first(&s.stderr)
+                    )
+                } else if f.stdout != s.stdout {
+                    format!("standard output: {}", first(&s.stdout))
+                } else {
+                    format!("standard error: {}", first(&s.stderr))
+                };
+                diffs.push(format!("{}: {what}", cs[i].args[0]));
+            }
+        }
+        diffs.extend(artifact_differences(&fresh_out, &out));
+        println!(
+            "  seed {seed} (sessions, {} at a time): {} differences, {:.1} s",
+            a.at_once,
+            diffs.len(),
+            t.elapsed().as_secs_f64()
+        );
+        differences.extend(diffs.into_iter().map(|d| format!("seed {seed}: {d}")));
+    }
+    if differences.is_empty() {
+        println!("sessions-shuffled: byte-identical");
+        return Ok(());
+    }
+    for d in differences.iter().take(40) {
+        println!("  {d}");
+    }
+    Err(format!(
+        "sessions-shuffled: {} differences from fresh processes (spec 044 FR15)",
+        differences.len()
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 044 FR15: a module's compile is read from its trace's log line.
+    #[test]
+    fn a_trace_command_line_is_parsed() {
+        let c = parse_command_line(
+            ".> LEAN_PATH=/p/a:/p/b SLEAN_INTERNAL_OBSERVE=/p /tc/bin/lean /p/M.lean -o /p/.lake/build/lib/lean/M.olean -i /p/.lake/build/lib/lean/M.ilean --setup /p/.lake/build/ir/M.setup.json --json",
+        )
+        .expect("a compile");
+        assert_eq!(
+            c.env,
+            vec![
+                ("LEAN_PATH".to_string(), "/p/a:/p/b".to_string()),
+                ("SLEAN_INTERNAL_OBSERVE".to_string(), "/p".to_string())
+            ]
+        );
+        assert_eq!(c.lean, "/tc/bin/lean");
+        assert_eq!(c.args[0], "/p/M.lean");
+        let r = redirect(&c.args, Path::new("/p"), Path::new("/w/run"));
+        assert_eq!(r[2], "/w/run/.lake/build/lib/lean/M.olean");
+        assert_eq!(r[4], "/w/run/.lake/build/lib/lean/M.ilean");
+        assert_eq!(r[6], "/p/.lake/build/ir/M.setup.json");
+        assert!(parse_command_line(".> cc -c x.c -o x.o").is_none());
+    }
+
+    /// spec 044 FR15: a seed's order is a permutation, the same on every run; two seeds differ.
+    #[test]
+    fn seeded_shuffles_are_permutations_and_repeat() {
+        let a = shuffled(1000, 1);
+        let mut s = a.clone();
+        s.sort();
+        assert_eq!(s, (0..1000).collect::<Vec<_>>());
+        assert_eq!(a, shuffled(1000, 1));
+        assert_ne!(a, shuffled(1000, 2));
+    }
+
+    /// spec 044 FR15: a worker's answers are read by id, outputs and declines alike.
+    #[test]
+    fn answers_are_read_by_id() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"{\"id\": 7, \"exit\": 1, \"stdout\": 3, \"stderr\": 2}\nabcde");
+        bytes.extend_from_slice(b"{\"id\": 3, \"declined\": \"the worker retires\"}\n");
+        let a = read_answers(&bytes[..]);
+        assert_eq!(a[&7], Ok((1, b"abc".to_vec(), b"de".to_vec())));
+        assert_eq!(a[&3], Err("the worker retires".to_string()));
+    }
+
+    /// spec 044 FR15: an artifact differing in one byte, or present in one run only, is a
+    /// difference; a `.slean` file is not compared.
+    #[test]
+    fn artifacts_differing_in_a_byte_are_differences() {
+        let base = std::env::temp_dir().join(format!("sessions-shuffled-{}", std::process::id()));
+        let (a, b) = (base.join("a"), base.join("b"));
+        for d in [&a, &b] {
+            std::fs::create_dir_all(d.join("M")).unwrap();
+        }
+        std::fs::write(a.join("M/X.olean"), b"same").unwrap();
+        std::fs::write(b.join("M/X.olean"), b"same").unwrap();
+        std::fs::write(a.join("M/X.slean"), b"one").unwrap();
+        std::fs::write(b.join("M/X.slean"), b"two").unwrap();
+        assert!(artifact_differences(&a, &b).is_empty());
+        std::fs::write(b.join("M/X.olean"), b"samf").unwrap();
+        std::fs::write(b.join("M/Y.ilean"), b"new").unwrap();
+        let d = artifact_differences(&a, &b);
+        let _ = std::fs::remove_dir_all(&base);
+        assert_eq!(d.len(), 2, "{d:?}");
+    }
+}

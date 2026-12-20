@@ -1,4 +1,4 @@
-//! Port of the `CoreM` bridges of Lean v4.37.0's `src/Lean/Elab/Command.lean` (Copyright
+//! Port of the `CoreM` bridges of Lean v4.36.0's `src/Lean/Elab/Command.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): `runCore`, which runs a `CoreM` action on a context and
 //! state made from the command's, and `liftCommandElabM`, which runs a `CommandElabM` action from
 //! `CoreM`, each folding the other monad's results back as Lean does. Module handed to meta-match
@@ -8,8 +8,6 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::{Layer, LeanRef, MonadHandle as _};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::core_m::ColdApi as _;
-use lean_types::lean::core_m::RecordedDepsApi as _;
 use lean_types::lean::core_m::{ContextApi as _, StateApi as _};
 use lean_types::lean::elab::command::scope::{Scope, ScopeApi};
 use lean_types::lean::elab::command::{ContextApi, StateApi};
@@ -46,6 +44,8 @@ fn phm_empty<K: Value + slean_rt::containers::Key, V: Value>()
 /// replaced by the command's), snapshot tasks and lazy assignments, and appends the info trees and
 /// messages; an exception leaves the command state as it was.
 pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
+    // version-diff 4.36..4.37 (V4_37): the Core context gets v4.37 `checkDeprecated` where it is built
+    // (`if_else_ge_4_37!`).
     run_core_with(m, |core| {
         Closure::cast_ref(&x)
             .call(core, Vec::new())
@@ -83,7 +83,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     .get();
     let flags = crate::env::core_m::option_flags_of_options(&opts);
     // `CoreM.run`'s `withOptions id`: the options and flags as they are, `maxRecDepth` from them.
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let cold = lean_types::compat::core_cold_mk(
         ctx.file_name().clone(),
         ctx.file_map().clone(),
         opts.clone(),
@@ -97,24 +97,17 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ctx.cancel_tk_q().clone(),
         Value::from_obj(inherited),
     );
-    let core_ctx = lean_types::lean::core_m::Context::mk(
+    let core_ctx = lean_types::compat::core_ctx_mk(
         cold,
         ctx.curr_rec_depth().clone(),
         ctx.r#ref().clone(),
         flags,
         ctx.suppress_elab_errors(),
-        lean_types::lean::core_m::DeprecationCheck::All,
         false,
     );
     // v4.37's `checkDeprecated := ctx.checkDeprecated`: the command's (`Command.withoutCheckDeprecated`
     // turns it off for generated code such as `declare_config_elab`'s, tests/elab/deprecated_config).
-    let core_ctx = {
-        use lean_types::lean::elab::command::ContextApi as _;
-        lean_types::lean::core_m::ContextApi::with_check_deprecated(
-            core_ctx,
-            ctx.check_deprecated(),
-        )
-    };
+    let core_ctx = core_ctx;
     let info: InfoState = s.info_state().clone();
     let core_info = InfoState::mk(
         info.enabled(),
@@ -122,7 +115,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         info.lazy_assignment().clone(),
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    let recorded_deps: Obj = lean_types::lean::core_m::RecordedDeps::mk(
+    let recorded_deps: Obj = lean_types::compat::recorded_deps_mk(
         LArray::new(),
         crate::lean_globals::lean::data::options::EMPTY
             .get()
@@ -131,18 +124,16 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         Nat::small(0),
         Nat::small(0),
         Nat::small(0),
-        lean_obj::LArray::new(),
-        lean_obj::LArray::new(),
     )
     .into_obj();
-    let core_state = lean_types::lean::core_m::State::mk(
+    let core_state = lean_types::compat::core_state_mk(
         env,
         s.next_macro_scope().clone(),
         s.ngen().clone(),
         s.aux_decl_n_gen().clone(),
         s.trace_state().clone(),
         lean_types::lean::core_m::Cache::mk(phm_empty(), phm_empty()),
-        lean_obj::Value::from_obj(recorded_deps),
+        recorded_deps,
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         core_info,
         s.snapshot_tasks().clone(),
@@ -207,7 +198,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
     let s = core.get_state();
     let ctx = core.ctx().clone();
     let cold = ctx.to_cold().clone();
-    let cmd_ctx = lean_types::lean::elab::command::Context::mk(
+    let cmd_ctx = lean_types::compat::command_context_mk(
         cold.file_name().clone(),
         cold.file_map().clone(),
         ctx.curr_rec_depth().clone(),
@@ -219,13 +210,9 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
         lean_types::Option::none(),
         cold.cancel_tk_q().clone(),
         ctx.suppress_elab_errors(),
-        lean_types::lean::core_m::DeprecationCheck::All,
     );
     // v4.37 forwards Core's `checkDeprecated` (Lean/Elab/Command.lean's `liftCommandElabMCore`).
-    let cmd_ctx = {
-        use lean_types::lean::elab::command::ContextApi as _;
-        cmd_ctx.with_check_deprecated(ctx.check_deprecated())
-    };
+    let cmd_ctx = cmd_ctx;
     let scope = Scope::mk(
         LString::new(""),
         cold.options().clone(),

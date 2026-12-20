@@ -154,8 +154,8 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
     if h.is_null() {
         return io_error(&format!("error loading library, {}", last_dl_error()));
     }
-    // its modules' native initializers run when an import runs them, also after an image hit
-    slean_image::note_native_library();
+    // (its module initializers, if any, are the process's now)
+    slean_ir::abi::note_initializers_changed();
     // SAFETY: a new external object of the library class owning the handle `h`.
     unsafe { lean_io_result_mk_ok(lean_alloc_external(classes().0, h)) }
 }

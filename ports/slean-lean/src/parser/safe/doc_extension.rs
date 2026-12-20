@@ -1,4 +1,4 @@
-//! Port of part of Lean v4.37.0's `src/Lean/DocString/Extension.lean` (Copyright Lean FRO, LLC,
+//! Port of part of Lean v4.36.0's `src/Lean/DocString/Extension.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0) on lean-obj's safe API: recognizing Verso doc comments and the nesting rules of
 //! Verso module-doc snippets.
 
@@ -126,7 +126,6 @@ pub mod rest {
     use lean_types::lean::doc_string::extension::{ElabBlock, ElabInline};
     use lean_types::lean::doc_string::types::{Block, Part, PartApi};
     use lean_types::lean::environment::LeanEnvironment;
-    use lean_types::lean::environment::WriteLogApi as _;
     use lean_types::{Option as LOption, OptionApi, Prod, ProdApi};
     use slean_rt::containers::persistent_array::PersistentArrayExt;
 
@@ -490,7 +489,7 @@ pub mod rest {
             doc.into_obj(),
             &am,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     }
 
@@ -696,7 +695,7 @@ pub mod rest {
                 snippet.into_obj(),
                 &am,
                 Name::anonymous(),
-                lean_types::lean::environment::WriteLog::missing(),
+                lean_types::compat::write_log_missing(),
             ))
         } else {
             let n = super::terminal_nesting(&docs)
@@ -726,8 +725,9 @@ fn is_comment_body(n: &Name) -> bool {
     parts == ["commentBody", "Command", "Parser", "Lean"]
 }
 
-/// The text of a Markdown doc comment (`Lean.getDocStringText`): its body's
-/// `commentBody #[.atom _ text, _]`.
+/// Version-aware extraction of a doc comment's text (`Lean.getDocStringText`):
+/// - `>= v4.36`: `commentBody #[.atom _ text, _]` -> `text`
+/// - `<= v4.35`: `.atom _ val` (or `versoCommentBody #[.atom _ val, ..]`) -> `val` with trailing `"-/"` stripped.
 pub fn extract_doc_string_text(raw: &Syntax) -> Option<LString> {
     use lean_types::init::prelude::SyntaxView;
     let body = slean_init::core_data::init::prelude::syntax_get_arg(raw, &Nat::from_u64(1));
@@ -786,7 +786,6 @@ pub mod writers {
     use lean_types::init::prelude::{Inhabited, Monad, MonadLiftT, MonadLiftTApi, Name, NameApi};
     use lean_types::lean::doc_string::extension::VersoDocString;
     use lean_types::lean::env_extension::{MapDeclarationExtension, MapDeclarationExtensionApi};
-    use lean_types::lean::environment::WriteLogApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi, LeanEnvironment, MonadEnv, MonadEnvApi,
     };
@@ -838,7 +837,7 @@ pub mod writers {
         val: T,
         allow_overwrite: bool,
     ) -> Obj {
-        crate::env::typed::map_ext_insert(
+        crate::core::rt::compat::map_ext_insert(
             ext.clone(),
             LeanEnvironment::from_obj(env),
             decl.clone(),
@@ -885,7 +884,7 @@ pub mod writers {
             &AsyncMode::main_only(),
             Name::anonymous(),
             true,
-            lean_types::lean::environment::WriteLog::missing(),
+            lean_types::compat::write_log_missing(),
         )
     }
 

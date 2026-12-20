@@ -436,7 +436,7 @@ pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     );
     let state = GoalState::mk(
         zero(),
-        phash_map(),
+        crate::grind::egraph_store::new_egraph_token(),
         parray(),
         phash_map(),
         phash_set(),

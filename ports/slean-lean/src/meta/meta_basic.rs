@@ -172,11 +172,14 @@ pub fn mk_fresh_level_mvars_for(m: &mut MetaM<'_>, info: &ConstantInfo) -> List<
 
 /// `mkConstWithFreshMVarLevels declName`.
 pub fn mk_const_with_fresh_mvar_levels(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Expr> {
-    let Some(info) = lean::environment_find_q(&m.env(), decl_name) else {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    let Some(cval) =
+        m.with_env_ref(|env| crate::env::environment::find_const_val_info(env, decl_name, false))
+    else {
         return lean::throw_unknown_constant::<lean_obj::Obj>(m, decl_name.clone())
             .map(|_| Expr::sort(Level::zero()));
     };
-    let us = mk_fresh_level_mvars_for(m, &info);
+    let us = mk_fresh_level_mvars(m, cval.level_params().iter().count());
     Ok(Expr::r#const(decl_name.clone(), us))
 }
 
@@ -479,7 +482,6 @@ pub fn checkpoint_def_eq(
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<bool>,
 ) -> MetaResult<bool> {
     let s = m.save_state()?;
-    crate::meta::whnf_memo::log_reset(lean::CACHE_DEF_EQ_TRANS);
     lean::modify_meta_cache_field(
         m,
         lean::CACHE_DEF_EQ_TRANS,
@@ -521,34 +523,10 @@ pub fn is_level_def_eq(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool
     })
 }
 
-/// `isExprDefEq t s`.
+/// `isExprDefEq t s` (`Lean.Meta.isExprDefEq`): routed directly through native
+/// `slean-meta-arena::defeq` (spec 027 FR20, spec 006 FR11).
 pub fn is_expr_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
-    crate::meta::whnf_shadow::is_def_eq(m, t, s, is_expr_def_eq_go)
-}
-
-fn is_expr_def_eq_go(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
-    let dctx = lean_types::lean::meta::basic::DefEqContext::mk(
-        t.clone(),
-        s.clone(),
-        m.lctx().clone(),
-        m.local_instances().clone(),
-    );
-    let ctx = crate::core::rt::core_m::copy_of(m.context())
-        .with_def_eq_ctx_q(lean_types::Option::some(dctx));
-    m.with_meta_ctx(&ctx, |m| {
-        crate::meta::whnf_memo::log_reset(lean::CACHE_DEF_EQ_PERM);
-        lean::modify_meta_cache_field(
-            m,
-            lean::CACHE_DEF_EQ_PERM,
-            |_: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-                lean_types::lean::meta::basic::DefEqCacheKey,
-                lean_types::Boxed<bool>,
-            >| { slean_rt::containers::PersistentHashMapExt::empty() },
-        );
-        checkpoint_def_eq(m, true, |m| {
-            crate::meta::expr_def_eq::is_expr_def_eq_aux_impl(m, t, s)
-        })
-    })
+    crate::meta::whnf_shadow::is_def_eq_native(m, t, s)
 }
 
 /// `isExprDefEqGuarded a b`.

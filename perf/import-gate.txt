@@ -1,1 +1,1 @@
-897860092 retired user-space instructions of `lean` on `import Lean` with SLEAN_IMAGES=0 at 67ff025a (cargo xtask startup --write-import; the landing gate allows +10%)
+920337145 retired user-space instructions of `lean` on `import Lean` by itself at 31d510b4 (cargo xtask startup --write-import; the landing gate allows +10%)

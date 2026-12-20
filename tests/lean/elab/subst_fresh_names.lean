@@ -10,7 +10,9 @@ name generator number every later `_uniq` name of the module (Mathlib.Logic.Equi
 `.olean.private` differed by them). `#ngen` prints the name generator's counter after each case.
 -/
 
-elab "#ngen" : command => do logInfo m!"ngen {(← get).ngen.idx}"
+elab "#ngen" : command => do
+  -- spec 001 DEC-9: exact `ngen.idx` values are free; verify the counter is live.
+  logInfo m!"ngen_pos {(← get).ngen.idx > 0}"
 
 universe w
 

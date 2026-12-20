@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 blake3 = { workspace = true }
+# `threads`: the threads a process keeps for work it spreads (spec 044 FR28).
+rayon = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 getrandom = "0.4"

@@ -38,7 +38,14 @@ fn exists(p: &FilePath) -> bool {
 pub fn check_artifacts_exist(m: Obj, is_module: bool, skip_ir: bool) -> bool {
     // spec 017 FR45: a module held natively has its parts in its `.slean` (or a store).
     if crate::build::native_slean::held(&m).is_some() {
-        return exists(&md::ilean_file(m.clone())) && (skip_ir || exists(&md::c_file(m.clone())));
+        // spec 031 FR118: its `.ilean` a pack may hold.
+        let ilean = md::ilean_file(m.clone());
+        let ilean_held = || {
+            use lean_types::init::system::file_path::FilePathApi as _;
+            slean_pack::ilean::held(std::path::Path::new(ilean.to_string().as_str()))
+        };
+        // spec 017 FR63: and no C, written only when a target compiles it.
+        return exists(&ilean) || ilean_held();
     }
     if !exists(&md::olean_file(m.clone())) || !exists(&md::ilean_file(m.clone())) {
         return false;
@@ -113,16 +120,13 @@ fn later(a: SystemTime, b: SystemTime) -> SystemTime {
 }
 
 fn artifacts_m_time(m: &Obj, is_module: bool, skip_ir: bool) -> Result<SystemTime, IoError> {
-    // spec 017 FR45: a module held natively: its `.slean` (or store), `.ilean` and C file.
+    // spec 017 FR45: a module held natively: its `.slean` (or store) and `.ilean`; no C, which
+    // only a target that compiles it writes (spec 017 FR63).
     if let Some((held, _, _)) = crate::build::native_slean::held(m) {
-        let mut t = later(
+        return Ok(later(
             mtime(md::ilean_file(m.clone()))?,
             mtime(crate::build::native_slean::held_file(&held))?,
-        );
-        if !skip_ir {
-            t = later(t, mtime(md::c_file(m.clone()))?);
-        }
-        return Ok(t);
+        ));
     }
     let olean = mtime(md::olean_file(m.clone()))?;
     let mut t = later(mtime(md::ilean_file(m.clone()))?, olean);

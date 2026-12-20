@@ -5,11 +5,10 @@
 //! - `slean` (the toolchain under test, from the stock release: spec 002 FR28), `slean build --aot` in the oracle's
 //!   Mathlib (the ahead-of-time library, loaded by default: spec 015 FR4);
 //! - `oracle mathlib` (Mathlib's export: kernel and declarations);
-//! - `oracle mathlib-modules` (every module recompiled, messages and outputs; images on with the
-//!   oracle's warm cache; AOT on), then its interpreter variant (`--variant SLEAN_JIT=0`: no
-//!   code compiled just in time, the modules elaborated interpreted over their imports' ahead-of-time
-//!   library, which is always loaded: spec 015 FR4) and
-//!   its images passes (`--images`: off, a cold cache saving every image, then loading them);
+//! - `oracle mathlib-modules` (every module recompiled, messages and outputs; AOT on), then its
+//!   interpreter variant (`--variant SLEAN_JIT=0`: no code compiled just in time, the modules
+//!   elaborated interpreted over their imports' ahead-of-time library, which is always loaded:
+//!   spec 015 FR4);
 //! - `batch-check --asan --force` (lean-tests-smoke under AddressSanitizer) and
 //!   `batch-check --full --force` (all of lean-tests under memcheck).
 
@@ -20,7 +19,7 @@ use std::time::Instant;
 pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-j N]
       The nightly run: slean (the profile-guided toolchain, xtask slean --pgo), the AOT
       library, oracle mathlib, mathlib-modules
-      (default with AOT, interpreter variant, images passes), ASan smoke, the full memcheck suite;
+      (default with AOT, interpreter variant), ASan smoke, the full memcheck suite;
       each step timed,
       its summary lines kept, and the whole compared with the previous night
       (<oracle work>/nightly/<date>.json). -j bounds the mathlib-modules passes (default 20).
@@ -60,18 +59,6 @@ const STEPS: &[(&str, &[&str])] = &[
             "SLEAN_JIT=0",
         ],
     ),
-    (
-        "mathlib-modules-images",
-        &[
-            "oracle",
-            "mathlib-modules",
-            "--slean",
-            "{lean}",
-            "-j",
-            "{jobs}",
-            "--images",
-        ],
-    ),
     ("asan-smoke", &["batch-check", "--asan", "--force"]),
     ("memcheck-full", &["batch-check", "--full", "--force"]),
 ];
@@ -86,7 +73,6 @@ pub fn summary_lines(output: &str) -> Vec<String> {
                 || l.starts_with("| decls ")
                 || l.starts_with("results:")
                 || l.starts_with("cost:")
-                || l.starts_with("note: import images")
                 || l.starts_with("note: prepared")
                 || l.starts_with("batch-check")
                 || l.starts_with("memory report")
@@ -274,7 +260,7 @@ mod tests {
 
     #[test]
     fn nightly_keeps_the_summary_lines() {
-        let out = "oracle: checking\n| elab | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 10/10 |\nresults: slean 0 cached / 10 run\nnote: import images on, cache x\nnoise\n";
+        let out = "oracle: checking\n| elab | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 10/10 |\nresults: slean 0 cached / 10 run\nnote: prepared in 1 s\nnoise\n";
         assert_eq!(summary_lines(out).len(), 3);
         assert!(STEPS.iter().any(|(n, _)| *n == "mathlib-modules-interp"));
     }

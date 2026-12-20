@@ -1,4 +1,4 @@
-//! The IR interpreter: a port of `src/library/ir_interpreter.cpp` (Lean v4.37.0) over compiled
+//! The IR interpreter: a port of `src/library/ir_interpreter.cpp` (Lean v4.36.0) over compiled
 //! [`Code`].
 //!
 //! Values live in a homogeneous stack of 64-bit slots holding either an unboxed scalar or an object
@@ -216,9 +216,8 @@ pub mod cxx {
             ErrorKind::Throwable => "lean::throwable",
         };
         let Some(abi) = abi() else {
-            // spec 015 FR29: as stock Lean's C++ runtime, libc++ on every platform, reports an
-            // uncaught exception (`std::terminate`'s libc++abi message).
-            eprintln!("libc++abi: terminating due to uncaught exception of type {class}: {msg}");
+            // As libstdc++'s `std::terminate` reports an uncaught exception.
+            eprintln!("terminate called after throwing an instance of '{class}'\n  what():  {msg}");
             std::process::abort()
         };
         let c = CString::new(msg.replace('\0', " ")).unwrap_or_default();
@@ -250,7 +249,12 @@ pub type KnownCodes = crate::code::FxMap<FnId, (Arc<Code>, bool)>;
 /// functions through `@[export]`s). For heartbeat parity with Lean, an environment over Lean
 /// objects answers each query by calling Lean exactly when `ir_interpreter.cpp` does: what Lean
 /// allocates counts in heartbeats.
-pub trait Env: Send + Sync {
+///
+/// spec 003 FR21: an environment is not `Send` or `Sync` as such: one over the objects of the
+/// thread that made it (borrowed for a call, or held with counts that are not atomic) stays on
+/// that thread. What another thread may use is a [`SharedEnv`] ([`Env::shared`]), which the
+/// compiler checks: handing a thread's environment to another one does not compile.
+pub trait Env {
     /// The code of `f` (`findInterpDecl`); `None` if `f` is unknown. Called once per
     /// interpreter and function, as `get_decl` in `lookup_symbol`.
     fn code(&self, f: FnId) -> Option<Arc<Code>>;
@@ -356,12 +360,24 @@ pub trait Env: Send + Sync {
     }
 
     /// A copy of this environment holding references to the objects it reads, for an
-    /// interpreter kept past the call that made it ([`with_interpreter`]); `None` when this one
-    /// already keeps them alive (a registered environment).
+    /// interpreter kept past the call that made it ([`with_interpreter`]) on the same thread;
+    /// `None` when this one already keeps them alive (a registered environment).
     fn owned(&self) -> Option<Arc<dyn Env>> {
         None
     }
+
+    /// This environment for any thread: [`Env::owned`] with the objects it reads marked
+    /// multi-threaded (atomic counts), for compiled code (which any thread runs) and the copy
+    /// other threads of a session use ([`session_env`]: compiled code's calls back into the
+    /// interpreter on a task's thread). `None` when it cannot be shared.
+    fn shared(&self) -> Option<Arc<SharedEnv>> {
+        None
+    }
 }
+
+/// spec 003 FR21: an environment any thread may use: one holding no object of a thread, or holding
+/// them marked multi-threaded (lean-obj's `Shared`).
+pub type SharedEnv = dyn Env + Send + Sync;
 
 /// Whether module `m` is one of the libraries stock Lean's `lean` links natively (its
 /// libleanshared): Init, Std or Lean.
@@ -373,9 +389,10 @@ pub fn stock_library_module(m: &Name) -> bool {
 /// Whether hot interpreted code is compiled to native code: unless `SLEAN_JIT=0` (spec 015
 /// FR3); heartbeats then differ from Lean's interpreter (fewer, FR2).
 pub fn jit_enabled() -> bool {
-    static E: OnceLock<bool> = OnceLock::new();
-    *E.get_or_init(|| jit_enabled_by(std::env::var_os("SLEAN_JIT").as_deref()))
+    *JIT.get_or_init(|| jit_enabled_by(std::env::var_os("SLEAN_JIT").as_deref()))
 }
+
+static JIT: OnceLock<bool> = OnceLock::new();
 
 /// spec 015 FR3: the JIT switch for a value of `SLEAN_JIT`: off only when it is `0`.
 fn jit_enabled_by(v: Option<&std::ffi::OsStr>) -> bool {
@@ -472,6 +489,26 @@ mod reuse_tests {
             with_interpreter(env(2), None, |inner| assert!(!std::ptr::eq(outer, inner)));
         });
         assert_eq!(made.load(SeqCst), 4);
+    }
+
+    /// spec 010 FR24 (spec 044 OQ2): releasing this thread's interpreter, as an idle worker does,
+    /// drops the cached one and the environment it holds: the next top-level call on that
+    /// environment makes a new interpreter.
+    #[test]
+    fn releasing_the_threads_interpreter_drops_its_environment() {
+        let made = Arc::new(AtomicUsize::new(0));
+        let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
+        let first = env(21);
+        let held = Arc::downgrade(&first);
+        with_interpreter(first, None, |_| ());
+        assert!(
+            held.upgrade().is_some(),
+            "the cached interpreter holds its environment"
+        );
+        release_thread_interpreter();
+        assert!(held.upgrade().is_none(), "released with it");
+        with_interpreter(env(21), None, |_| ());
+        assert_eq!(made.load(SeqCst), 2);
     }
 
     /// spec 015 FR10: compiled code's calls back into the interpreter run on the interpreter
@@ -724,17 +761,176 @@ struct Native {
 unsafe impl Send for Native {}
 unsafe impl Sync for Native {}
 
-/// Native symbol lookups, successes and failures (`g_native_symbol_cache`); native code is never
-/// unloaded once the interpreter runs.
-fn native_cache() -> &'static RwLock<FxMap<FnId, Option<Native>>> {
-    static C: OnceLock<RwLock<FxMap<FnId, Option<Native>>>> = OnceLock::new();
+/// Native symbol lookups, successes and failures (`g_native_symbol_cache`), by function id, read
+/// without a lock ([`FnSlots`]): 0 for none yet, 1 for a lookup that found nothing, else the
+/// address shifted left once and whether it is the boxed version (a symbol is never at address
+/// 0). Native code is never unloaded once the interpreter runs.
+fn native_cache() -> &'static FnSlots<std::sync::atomic::AtomicU64> {
+    static C: OnceLock<FnSlots<std::sync::atomic::AtomicU64>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
-/// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`).
-fn init_globals() -> &'static RwLock<FxMap<FnId, usize>> {
-    static C: OnceLock<RwLock<FxMap<FnId, usize>>> = OnceLock::new();
+/// The lookup of `f` [`native_cache`] holds, if any.
+fn cached_native(f: FnId) -> Option<Option<Native>> {
+    let v = native_cache()
+        .get(f)?
+        .load(std::sync::atomic::Ordering::Acquire);
+    match v {
+        0 => None,
+        1 => Some(None),
+        v => Some(Some(Native {
+            addr: (v >> 1) as usize as *mut c_void,
+            boxed: v & 1 == 1,
+        })),
+    }
+}
+
+/// Records the lookup of `f` in [`native_cache`].
+fn cache_native(f: FnId, n: Option<Native>) {
+    let v = n.map_or(1, |n| ((n.addr as usize as u64) << 1) | u64::from(n.boxed));
+    if let Some(s) = native_cache().slot(f) {
+        s.store(v, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Held while a native symbol is looked up, so that each is looked up once.
+fn native_lookups() -> &'static std::sync::Mutex<()> {
+    static L: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    &L
+}
+
+/// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
+/// the session that ran the initializer (spec 044 FR5: 0 outside any session) and declaration.
+fn init_globals() -> &'static RwLock<FxMap<(u64, FnId), usize>> {
+    static C: OnceLock<RwLock<FxMap<(u64, FnId), usize>>> = OnceLock::new();
     C.get_or_init(Default::default)
+}
+
+/// The value [`run_init`] stored for `f`: the bound session's, else the one stored outside any
+/// session.
+fn init_global(f: FnId) -> Option<usize> {
+    let g = init_globals().read().unwrap();
+    let s = abi::session_id();
+    g.get(&(s, f))
+        .or_else(|| if s != 0 { g.get(&(0, f)) } else { None })
+        .copied()
+}
+
+/// spec 044 OQ2: forgets the values [`run_init`] stored for the session `session`, which has
+/// ended (it held their references, `SessionHooks::hold`), the constants compiled code read in it
+/// ([`session_const`]) and its environment ([`session_env`]).
+pub fn forget_session(session: u64) {
+    if session != 0 {
+        init_globals()
+            .write()
+            .unwrap()
+            .retain(|k, _| k.0 != session);
+        session_consts()
+            .write()
+            .unwrap()
+            .retain(|k, _| k.0 != session);
+        session_envs().write().unwrap().remove(&session);
+    }
+}
+
+/// spec 044 OQ1: the environment each session's interpreter last ran on at top level, for
+/// compiled code calling back into the interpreter on a thread with none active (a task's): the
+/// calling session's, not the environment of the session that compiled the code (which may be in
+/// use on another thread, or gone).
+fn session_envs() -> &'static RwLock<FxMap<u64, Arc<SharedEnv>>> {
+    static C: OnceLock<RwLock<FxMap<u64, Arc<SharedEnv>>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// The environment the bound session's interpreter last ran on at top level ([`session_envs`]),
+/// `None` outside any session.
+pub fn session_env() -> Option<Arc<SharedEnv>> {
+    let s = abi::session_id();
+    if s == 0 {
+        return None;
+    }
+    session_envs().read().unwrap().get(&s).cloned()
+}
+
+slean_base::session_cache! {
+    /// The environment identity this thread last recorded for the bound session
+    /// ([`note_session_env`]; spec 003 FR22: a session's own, starting over in each session).
+    static NOTED_ENV: Cell<Option<(usize, usize)>> = Cell::new(None);
+}
+
+/// Records `env` as session `s`'s environment ([`session_envs`]), unless it is already.
+fn note_session_env(s: u64, env: &Arc<dyn Env>) {
+    let id = env.identity();
+    if NOTED_ENV.with(|n| n.fresh().replace(Some(id))) == Some(id) {
+        return;
+    }
+    if session_envs()
+        .read()
+        .unwrap()
+        .get(&s)
+        .is_some_and(|e| e.identity() == id)
+    {
+        return;
+    }
+    // Other threads of the session take references to its objects (spec 044 FR27): their counts
+    // must be atomic, or two threads updating one at once lose updates and free it early (spec 003
+    // FR21: only a `SharedEnv` goes in the map).
+    if let Some(shared) = env.shared() {
+        *last_session_env().write().unwrap() = Some(shared.clone());
+        session_envs().write().unwrap().insert(s, shared);
+    }
+}
+
+/// spec 044 FR27: the environment a session recorded last ([`note_session_env`]), kept past the
+/// end of that session: for compiled code run by a session that recorded none (none of its code
+/// entered the interpreter at top level, its initializers all native) once the environment the
+/// code was compiled in is gone. The constants such code reads and the functions it calls back are
+/// the compiled code's own callees, declarations every recorded environment's imports hold; the
+/// values of `[init]` declarations stay the running session's (keyed by session, not environment).
+fn last_session_env() -> &'static RwLock<Option<Arc<SharedEnv>>> {
+    static C: RwLock<Option<Arc<SharedEnv>>> = RwLock::new(None);
+    &C
+}
+
+/// The environment a session recorded last ([`last_session_env`]), if any session recorded one.
+pub fn any_session_env() -> Option<Arc<SharedEnv>> {
+    last_session_env().read().unwrap().clone()
+}
+
+/// spec 044 OQ1: the values of constants compiled code read in a process running sessions, by
+/// session (0 for none bound) and declaration: a session's constants are its own, since they may
+/// hold its `[init]` values (FR5), and code compiled in one session runs in every other.
+fn session_consts() -> &'static RwLock<FxMap<(u64, FnId), u64>> {
+    static C: OnceLock<RwLock<FxMap<(u64, FnId), u64>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+slean_base::session_cache! {
+    /// This thread's copy of the bound session's [`session_consts`] (spec 003 FR22: starting over
+    /// in each session).
+    static SESSION_CONSTS: RefCell<FxMap<FnId, u64>> = RefCell::new(FxMap::default());
+}
+
+/// The value (borrowed) of the constant `f` for the bound session ([`session_consts`]), computed
+/// by `compute` the first time: an owned slot value the session takes (`SessionHooks::hold`: it
+/// is released when the session ends), or which lives as long as the process outside any session.
+/// A value two threads of a session compute at once is the first one's; the other's stays held.
+pub fn session_const(f: FnId, compute: impl FnOnce() -> u64) -> u64 {
+    let s = abi::session_id();
+    let cached = SESSION_CONSTS.with(|c| c.fresh().borrow().get(&f).copied());
+    if let Some(v) = cached {
+        return v;
+    }
+    let shared = session_consts().read().unwrap().get(&(s, f)).copied();
+    let v = match shared {
+        Some(v) => v,
+        None => {
+            let v = compute();
+            *session_consts().write().unwrap().entry((s, f)).or_insert(v)
+        }
+    };
+    SESSION_CONSTS.with(|c| c.fresh().borrow_mut().insert(f, v));
+    v
 }
 
 /// spec 015 FR30: the values [`run_init`] stored for `[init]` declarations without native code, by
@@ -742,11 +938,13 @@ fn init_globals() -> &'static RwLock<FxMap<FnId, usize>> {
 /// what the imports' initializers did). A declaration with native code keeps its value in its
 /// exported data global instead, which the image's symbol scan covers.
 pub fn init_global_entries() -> Vec<(Name, Obj)> {
+    let s = abi::session_id();
     init_globals()
         .read()
         .unwrap()
         .iter()
-        .map(|(&f, &o)| (name_of(f), o as Obj))
+        .filter(|((sid, _), _)| *sid == s)
+        .map(|(&(_, f), &o)| (name_of(f), o as Obj))
         .collect()
 }
 
@@ -755,7 +953,7 @@ pub fn init_global_entries() -> Vec<(Name, Obj)> {
 /// restoring what [`init_global_entries`] returned. A value already stored under the name is
 /// kept, and the call refused.
 pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
-    let f = intern(name);
+    let f = (abi::session_id(), intern(name));
     let mut g = init_globals().write().unwrap();
     if g.contains_key(&f) {
         return Err(format!(
@@ -774,8 +972,7 @@ pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
     Ok(())
 }
 
-/// `LEAN_MANUAL_ROOT`, which the interpreter's messages link to.
-const MANUAL_ROOT: &str = slean_base::lean_release::MANUAL_ROOT;
+const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
 
 struct Slot {
     code: Arc<Code>,
@@ -839,6 +1036,9 @@ pub struct Interp {
     env: Arc<dyn Env>,
     prefer_native: bool,
     st: UnsafeCell<State>,
+    /// The session it was made in (spec 044 FR5: its constants may hold that session's `[init]`
+    /// values), 0 for none.
+    session: u64,
 }
 
 thread_local! {
@@ -861,6 +1061,19 @@ thread_local! {
 extern "C" fn drop_cached(_: *mut c_void) {
     CACHED_FINALIZER.with(|r| r.set(false));
     let cached = CACHED.with(|c| c.borrow_mut().take());
+    drop(cached);
+}
+
+/// spec 010 FR24: drops this thread's cached interpreter, and the references to the environment and
+/// options it holds, as a task manager worker goes idle: an idle worker otherwise kept the
+/// environment of the last module it interpreted for (each session of a `lake build` worker left
+/// its module's, until that worker interpreted for another session, spec 044 OQ2). The thread's
+/// finalizer stays registered, for a later cache.
+pub fn release_thread_interpreter() {
+    let cached = CACHED
+        .try_with(|c| c.try_borrow_mut().ok().and_then(|mut c| c.take()))
+        .ok()
+        .flatten();
     drop(cached);
 }
 
@@ -926,10 +1139,14 @@ fn enter<R>(
     fresh(env, decl, |env| {
         let id = env.identity();
         // Out of the cell while `f` runs; another environment's interpreter is dropped now.
+        let session = abi::session_id();
         let cached = CACHED
             .with(|c| c.borrow_mut().take())
-            .filter(|i| i.env.identity() == id)
+            .filter(|i| i.env.identity() == id && i.session == session)
             .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
+        if session != 0 {
+            note_session_env(session, &cached.env);
+        }
         let r = {
             let _restore = Restore(CURRENT.with(|c| c.replace(&*cached)));
             f(&cached)
@@ -1156,6 +1373,7 @@ impl Interp {
                 frames: Vec::new(),
                 slots: SlotTable::default(),
             }),
+            session: abi::session_id(),
         }
     }
 
@@ -1261,12 +1479,12 @@ impl Interp {
     /// The native code of `code`, called by the function `caller` (none at an entry point), if
     /// this process has it.
     fn resolve_native(&self, code: &Code, caller: Option<FnId>) -> Option<Native> {
-        crate::jit::aot::ensure_loaded();
-        if let Some(&n) = native_cache().read().unwrap().get(&code.id) {
+        if let Some(n) = cached_native(code.id) {
             return n;
         }
-        let mut cache = native_cache().write().unwrap();
-        if let Some(&n) = cache.get(&code.id) {
+        crate::jit::aot::ensure_loaded();
+        let mut lookups = native_lookups().lock().unwrap();
+        if let Some(n) = cached_native(code.id) {
             return n;
         }
         let mut r = None;
@@ -1323,7 +1541,7 @@ impl Interp {
         // which calls the extern's C function directly (outside the lock: compiling looks up
         // other symbols).
         if r.is_none() && code.is_extern && self.env.stock_links(&code.name) {
-            drop(cache);
+            drop(lookups);
             r = self.env.extern_boxed(code).map(|addr| Native {
                 addr: addr as *mut c_void,
                 boxed: true,
@@ -1331,8 +1549,8 @@ impl Interp {
             if r.is_some() {
                 missed = None;
             }
-            cache = native_cache().write().unwrap();
-            if let Some(&n) = cache.get(&code.id) {
+            lookups = native_lookups().lock().unwrap();
+            if let Some(n) = cached_native(code.id) {
                 return n;
             }
         }
@@ -1347,7 +1565,8 @@ impl Interp {
                 "interp",
             );
         }
-        cache.insert(code.id, r);
+        cache_native(code.id, r);
+        drop(lookups);
         r
     }
 
@@ -1832,7 +2051,7 @@ impl Interp {
         {
             return Ok(v);
         }
-        if let Some(&o) = init_globals().read().unwrap().get(&f) {
+        if let Some(o) = init_global(f) {
             // Persistent, so no `inc` needed.
             // SAFETY: a value stored by `run_init`.
             return Ok(if t.is_scalar() {
@@ -2033,6 +2252,66 @@ impl Drop for Interp {
     }
 }
 
+/// `init!`'s constant evaluator (spec 002 FR5): the value (owned, as an address) of the nullary
+/// declaration `decl` of `module`, computed from its IR in the running toolchain's `.ir` files,
+/// for a module whose compiled initializer `init!` replaces. Binaries register it with
+/// `slean_leanobj::port::set_constant_evaluator` before Lean's initializers run.
+pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String> {
+    // Lean's initializers run before anything else binds the interpreter to the runtime.
+    abi::load_process()?;
+    // spec 002 FR5: the module's own import closure, loaded at its first interpreted constant,
+    // and one interpreter over it whose constant cache its steps share. A later module inside an
+    // already-loaded closure reuses that environment and interpreter. (One environment per package
+    // root made a single interpreted startup constant load all of `Lean`'s IR: 1.9 s, 1.1 GB.)
+    type Loaded = (std::rc::Rc<Interp>, std::collections::HashSet<String>);
+    thread_local! {
+        static INTERPS: std::cell::RefCell<Vec<Loaded>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let found = INTERPS.with(|v| {
+        v.borrow()
+            .iter()
+            .find(|(_, mods)| mods.contains(module))
+            .map(|(i, _)| i.clone())
+    });
+    let interp = match found {
+        Some(i) => i,
+        None => {
+            let env = crate::fileenv::FileEnv::open_modules(
+                &[Name::from_dotted(module)],
+                &[init_lib_dir()?],
+            )?;
+            let mods = env
+                .module_order
+                .iter()
+                .map(|(m, _)| m.to_string())
+                .collect();
+            // Registered, so that the closures its constants make (stub closures) find it.
+            let env: Arc<dyn Env> = env.into_env();
+            let i = std::rc::Rc::new(Interp::new(env));
+            INTERPS.with(|v| v.borrow_mut().push((i.clone(), mods)));
+            i
+        }
+    };
+    let f = intern(&Name::parse_escaped(decl));
+    let v = interp.catch(|| interp.eval_body(f))?;
+    Ok(v as usize)
+}
+
+/// The running toolchain's `lib/lean`: beside the executable (`<prefix>/bin/lean`), holding Lean's
+/// core as `.olean` files or as a package pack (a release, spec 035 FR8: no `.olean` in it), else
+/// `$LEAN_SYSROOT`'s (or the reference toolchain's).
+fn init_lib_dir() -> Result<std::path::PathBuf, String> {
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(prefix) = exe.parent().and_then(|b| b.parent())
+    {
+        let lib = prefix.join("lib").join("lean");
+        if lib.join("Init.olean").exists() || lib.join(slean_pack::install::CORE).exists() {
+            return Ok(lib);
+        }
+    }
+    Ok(abi::toolchain_dir()?.join("lib").join("lean"))
+}
+
 /// Runs the initializer `init_decl` of `decl` and stores its value for global access
 /// (`run_init`). Returns an `IO Unit` result.
 pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
@@ -2043,13 +2322,26 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
             let r = interp.call_boxed(init_decl, &mut args)?;
             Ok(if abi::lean_io_result_is_ok(r) {
                 let o = abi::lean_io_result_get_value(r);
-                abi::lean_mark_persistent(o);
-                abi::lean_dec_ref(r);
                 let (_, native) = interp.slot(decl)?;
+                let session = abi::session_id();
+                match abi::session_hooks() {
+                    // spec 044 OQ2: a session's value, shared by its threads and released when
+                    // the session ends (the map forgets it then, [`forget_session`])
+                    Some(hooks) if session != 0 && native.is_none() => {
+                        abi::lean_inc(o);
+                        abi::lean_mark_mt(o);
+                        (hooks.hold)(o as usize);
+                    }
+                    _ => abi::lean_mark_persistent(o),
+                }
+                abi::lean_dec_ref(r);
                 match native {
                     Some(n) => *(n.addr as *mut Obj) = o,
                     None => {
-                        init_globals().write().unwrap().insert(decl, o as usize);
+                        init_globals()
+                            .write()
+                            .unwrap()
+                            .insert((session, decl), o as usize);
                     }
                 }
                 abi::lean_io_result_mk_ok(abi::lean_box(0))
@@ -2112,14 +2404,14 @@ pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
 // --- Finding the environment of a stub closure ---
 
 /// Environments whose stub closures refer to them by index (environments loaded from files).
-fn env_registry() -> &'static RwLock<Vec<Arc<dyn Env>>> {
-    static R: OnceLock<RwLock<Vec<Arc<dyn Env>>>> = OnceLock::new();
+fn env_registry() -> &'static RwLock<Vec<Arc<SharedEnv>>> {
+    static R: OnceLock<RwLock<Vec<Arc<SharedEnv>>>> = OnceLock::new();
     R.get_or_init(Default::default)
 }
 
 /// Registers an environment for the rest of the process; its closure context is
 /// `(box(i), box(0))` with the returned `i`.
-pub fn register_env(env: Arc<dyn Env>) -> usize {
+pub fn register_env(env: Arc<SharedEnv>) -> usize {
     let mut r = env_registry().write().unwrap();
     r.push(env);
     r.len() - 1
@@ -2177,8 +2469,8 @@ fn env_from_closure(a: Obj, b: Obj) -> Arc<dyn Env> {
 /// [`Env::closure_decl`]), then the function's arguments, all owned; `n` is their total number
 /// when the stub knows it statically (`stub_m_aux`).
 unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
-    // spec 011 FR19: a stub closure restored with an import image can be the process's first
-    // evaluation, before any initializer or C entry point bound the runtime (an OnceLock check).
+    // spec 015 FR31: a stub closure can be the process's first evaluation, before any initializer
+    // or C entry point bound the runtime (an OnceLock check).
     abi::load_process().expect("the Lean runtime symbols of this process");
     // The context and declaration arguments are released when the call ends, as the C++ stub's
     // object wrappers do.
@@ -2283,11 +2575,9 @@ fn stub_closure_fn(n: usize) -> *mut c_void {
 
 #[cfg(test)]
 mod env_factory_tests {
-    /// spec 015 FR31: a stub closure restored with an import image can be the process's first
-    /// evaluation (olean/db's control, Dec 15: the hit skipped the initializers that bind the
-    /// runtime, and the first restored closure panicked): the stub entry binds the runtime before
-    /// any runtime call. Checked in the source (test binaries cannot link slean-ir-capi's entries,
-    /// which need the Lean crate).
+    /// spec 015 FR31: a stub closure can be the process's first evaluation, before any initializer
+    /// bound the runtime (olean/db's control, Dec 15: the first such closure panicked): the stub
+    /// entry binds the runtime before any runtime call. Checked in the source.
     #[test]
     fn the_stub_entry_binds_the_runtime_first() {
         let src = include_str!("interp.rs");
@@ -2295,9 +2585,6 @@ mod env_factory_tests {
         let bind = body.find("abi::load_process()").expect("the binding");
         assert!(bind < body.find("abi::lean_dec(").expect("a release"));
         assert!(bind < body.find("stub_code(").expect("the code"));
-        let capi = include_str!("../../../ports/slean-ir-capi/src/lib.rs");
-        let ready = &capi[capi.find("fn slean_ir_ensure_ready").expect("the hook")..];
-        assert!(ready[..ready.find("\n}").expect("its end")].contains("init();"));
         let set = &src[src
             .find("pub fn set_init_global(")
             .expect("set_init_global")..];

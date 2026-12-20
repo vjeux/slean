@@ -21,9 +21,9 @@
 //! kept: the kernel asks for one when a check unfolds the constant ([`Loader`]'s
 //! `EnvLoader::value`), decoded into the checker's overlay for that check.
 //!
-//! The stores are shared by the threads that check ([`KNOWNS`]): a check takes one and gives it
-//! back after, so that there are as many as checks run at once, not one per thread that ever
-//! checked.
+//! The stores are shared by the threads that check one session's declarations ([`KNOWNS`]): a
+//! check takes one and gives it back after, so that there are as many as checks run at once, not
+//! one per thread that ever checked.
 
 use crate::environment::Environment;
 use crate::exception::R;
@@ -607,7 +607,20 @@ impl KvTable {
             (objs.len() - 1) as u64
         })
     }
+
+    /// The metadata object stored at `slot`, if any.
+    fn get(&self, slot: u64) -> Option<Obj> {
+        if slot & LOCAL_KV != 0 {
+            return None;
+        }
+        self.objs.get(slot as usize).map(|o| o.get().clone())
+    }
 }
+
+/// Shared handle to a store's [`KvTable`] so Meta queries (`with_meta_checker` /
+/// `with_persistent_meta_checker`) can resolve loaded-constant metadata markers without
+/// holding a mutable borrow on [`Known`].
+type SharedKvTable = std::sync::Arc<std::sync::Mutex<KvTable>>;
 
 /// The bit of the markers of a check's own metadata objects ([`Dec::mdatas`]): the others are
 /// [`KvTable`]'s.
@@ -634,6 +647,8 @@ struct Memo {
     /// allocation: a name made for a lookup and dropped gave its id to another name), marked
     /// multi-threaded: the stores are shared by the threads that check ([`KNOWNS`]).
     keep: Vec<SharedObj>,
+    /// How many objects [`Memo::collect`] left in `keep`.
+    collected: usize,
 }
 
 impl Memo {
@@ -644,7 +659,82 @@ impl Memo {
             self.keep.push(lean_obj::Shared::new(o.clone()));
         }
     }
+
+    /// [`Memo::collect`] once `keep` holds twice what the last one left (and at least
+    /// [`COLLECT_MIN`] objects): each pass looks at every kept object, once for as many kept since.
+    fn collect_grown(&mut self) {
+        if self.keep.len() >= 2 * self.collected.max(COLLECT_MIN) {
+            self.collect();
+        }
+    }
+
+    /// Forgets the objects only the memo holds and releases them (spec 014 FR15): a long-lived
+    /// process (the language server's file workers) decodes each version of its files anew, its
+    /// constants new objects of terms the store holds already, and the memo kept every version's
+    /// objects, by address, for the store's life. Newest first: decoding keeps a term after the
+    /// parts it holds, so once a term is released, the parts that only it and the memo held are
+    /// the memo's alone when the pass reaches them.
+    fn collect(&mut self) {
+        for i in (0..self.keep.len()).rev() {
+            let o = self.keep[i].get();
+            if !o.is_likely_unshared() {
+                continue;
+            }
+            let addr = o.addr();
+            self.names.remove(&addr);
+            self.levels.remove(&addr);
+            self.exprs.remove(&addr);
+            // released now, so that its parts are only the memo's when the pass reaches them; a
+            // scalar stands in until the pass ends (a kept object is never one)
+            drop(std::mem::replace(
+                &mut self.keep[i],
+                lean_obj::Shared::new(Obj::boxed(0)),
+            ));
+        }
+        self.keep.retain(|o| !o.get().is_scalar());
+        self.collected = self.keep.len();
+    }
+
+    /// An empty memo for a scratch decode ([`Dec::scratch`]: a constant's load, a value, the
+    /// declaration's own terms), with the room the thread's last one grew ([`SCRATCH_MEMO`]): each
+    /// such decode has a memo of its own, its entries gone with it, and a new table regrown entry
+    /// by entry for each constant cost more than the decode's own inserts.
+    fn scratch() -> Memo {
+        SCRATCH_MEMO.with(|m| std::mem::take(&mut *m.borrow_mut()))
+    }
+
+    /// Gives a scratch decode's memo back to [`SCRATCH_MEMO`], emptied; one grown past
+    /// [`SCRATCH_ROOM`] entries is dropped instead (a large constant's room is not kept).
+    fn give_back(mut self) {
+        let room = self
+            .names
+            .capacity()
+            .max(self.levels.capacity())
+            .max(self.exprs.capacity());
+        if room > SCRATCH_ROOM {
+            return;
+        }
+        self.names.clear();
+        self.levels.clear();
+        self.exprs.clear();
+        self.fvars.clear();
+        self.mdata = None;
+        self.keep.clear();
+        SCRATCH_MEMO.with(|m| *m.borrow_mut() = self);
+    }
 }
+
+/// The fewest kept objects a store's memo looks through for the ones only it holds
+/// ([`Memo::collect_grown`]).
+const COLLECT_MIN: usize = 1 << 12;
+
+thread_local! {
+    /// The last scratch decode's memo, emptied ([`Memo::scratch`]).
+    static SCRATCH_MEMO: std::cell::RefCell<Memo> = std::cell::RefCell::new(Memo::default());
+}
+
+/// The most entries a table of a memo kept for the next scratch decode has room for.
+const SCRATCH_ROOM: usize = 1 << 16;
 
 struct Dec<'s, B: TermsMut> {
     b: &'s mut B,
@@ -653,8 +743,9 @@ struct Dec<'s, B: TermsMut> {
     theorems: bool,
     /// The deepest expression decoded (its nesting).
     max_depth: usize,
-    /// Decoding the declaration's own terms: their memo entries are dropped after it, so the
-    /// objects need not be kept.
+    /// A decoding into a checker's overlay (a declaration's own terms, a loaded constant's): its
+    /// memo is dropped after it, and the objects it decodes outlive it (the declaration or the
+    /// environment holds them), so they need not be kept.
     scratch: bool,
     /// Definitions' values too: a constant loaded or kept for later checks leaves them out, for
     /// the kernel to ask when it unfolds one ([`Loader`], slean-kernel's `EnvLoader::value`).
@@ -687,9 +778,18 @@ struct Dec<'s, B: TermsMut> {
     mdatas: Option<(Vec<Obj>, FxHashMap<usize, u64>)>,
     /// The store's and the loaded constants' metadata objects ([`KvTable`]): their terms' metadata
     /// gets markers there, for the terms the fast kernel gives back.
-    kvt: Option<&'s std::cell::RefCell<KvTable>>,
+    kvt: Option<&'s SharedKvTable>,
     /// [`ANONYMOUS_STAND_IN`]'s id, once asked for ([`Dec::stand_in`]).
     stand_in: Option<NameId>,
+    /// The memo of the store a scratch decoding's overlay is over ([`Known::memo`], read only):
+    /// a name or level it holds an id for has that id in the overlay too (the overlay interns
+    /// over the store, `slean_term::Local`), so it is not decoded again (spec 014 FR15).
+    base: Option<&'s Memo>,
+    /// [`Dec::base`]'s expressions too: for a decoding that marks metadata as the store's does
+    /// ([`Dec::kvt`], a loaded constant's terms), whose terms the store's ids are then; not for a
+    /// declaration's own terms, whose metadata are its own ([`Dec::mdatas`]) and whose nesting is
+    /// measured ([`Dec::max_depth`]).
+    base_exprs: bool,
 }
 
 impl<'s, B: TermsMut> Dec<'s, B> {
@@ -710,7 +810,44 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             kvt: None,
             mdatas: None,
             stand_in: None,
+            base: None,
+            base_exprs: false,
         }
+    }
+
+    /// The id of the name object at `addr`, in this decoding's memo or the store's.
+    #[inline]
+    fn memo_name(&self, addr: usize) -> Option<NameId> {
+        self.m
+            .names
+            .get(&addr)
+            .or_else(|| self.base.and_then(|b| b.names.get(&addr)))
+            .copied()
+    }
+
+    /// The id of the level object at `addr`, in this decoding's memo or the store's.
+    #[inline]
+    fn memo_level(&self, addr: usize) -> Option<LevelId> {
+        self.m
+            .levels
+            .get(&addr)
+            .or_else(|| self.base.and_then(|b| b.levels.get(&addr)))
+            .copied()
+    }
+
+    /// The id of the expression object at `addr`, in this decoding's memo or (with
+    /// [`Dec::base_exprs`]) the store's.
+    #[inline]
+    fn memo_expr(&self, addr: usize) -> Option<ExprId> {
+        self.m
+            .exprs
+            .get(&addr)
+            .or_else(|| {
+                self.base
+                    .filter(|_| self.base_exprs)
+                    .and_then(|b| b.exprs.get(&addr))
+            })
+            .copied()
     }
 
     /// A variable's or projection's index, or a block's parameter count (a natural number
@@ -743,21 +880,21 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         if is_anonymous(n) {
             return NameId::ANONYMOUS;
         }
-        if let Some(&id) = self.m.names.get(&n.obj().addr()) {
+        if let Some(id) = self.memo_name(n.obj().addr()) {
             return id;
         }
-        // The chain of prefixes, outermost last.
-        let mut chain: Vec<&Name> = vec![n];
+        // The chain of prefixes, outermost last, down to one decoded already.
+        let mut chain: smallvec::SmallVec<[&Name; 8]> = smallvec::smallvec![n];
         let mut p = prefix(n);
-        while !is_anonymous(p) && !self.m.names.contains_key(&p.obj().addr()) {
+        let mut id = NameId::ANONYMOUS;
+        while !is_anonymous(p) {
+            if let Some(known) = self.memo_name(p.obj().addr()) {
+                id = known;
+                break;
+            }
             chain.push(p);
             p = prefix(p);
         }
-        let mut id = if is_anonymous(p) {
-            NameId::ANONYMOUS
-        } else {
-            self.m.names[&p.obj().addr()]
-        };
         for c in chain.into_iter().rev() {
             id = match c.view() {
                 LNameView::Str { str, .. } => {
@@ -775,8 +912,16 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
                 _ => unreachable!("a prefix of a name"),
             };
-            self.m.names.insert(c.obj().addr(), id);
-            self.m.retain(c.obj());
+            // A name decoded since something unsupported was met is not remembered: its id
+            // may stand for another name ([`Dec::unsupported`]: a number past 2^64), and a later
+            // decoding that found it in a memo would not be refused ([`Dec::base`]).
+            if self.unsupported.is_none() {
+                self.m.names.insert(c.obj().addr(), id);
+                // A scratch decoding's objects outlive its memo ([`Dec::scratch`]).
+                if !self.scratch {
+                    self.m.retain(c.obj());
+                }
+            }
         }
         id
     }
@@ -813,7 +958,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     }
 
     fn level(&mut self, l: &Level) -> LevelId {
-        if let Some(&id) = self.m.levels.get(&l.obj().addr()) {
+        if let Some(id) = self.memo_level(l.obj().addr()) {
             return id;
         }
         let v = match l.view() {
@@ -831,31 +976,37 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             _ => LevelView::Zero,
         };
         let id = self.b.intern_level(v);
-        self.m.levels.insert(l.obj().addr(), id);
-        self.m.retain(l.obj());
+        // As a name's ([`Dec::name`]).
+        if self.unsupported.is_none() {
+            self.m.levels.insert(l.obj().addr(), id);
+            if !self.scratch {
+                self.m.retain(l.obj());
+            }
+        }
         id
     }
 
     /// Children first, with an explicit stack; a node's children's ids are the last ones on the
-    /// `done` stack when it is built. A node with one reference (Lean's `is_likely_unshared`) has
-    /// one parent, so a walk reaches it once: it is neither looked up nor entered in the memo.
+    /// `done` stack when it is built, a leaf (a variable, sort, constant or literal) built when it
+    /// is first reached. A node with one reference (Lean's `is_likely_unshared`) has one parent,
+    /// so a walk reaches it once: it is neither looked up nor entered in the memo.
     fn expr(&mut self, root: &Expr) -> ExprId {
-        if let Some(&id) = self.m.exprs.get(&root.obj().addr()) {
+        if let Some(id) = self.memo_expr(root.obj().addr()) {
             return id;
         }
         let mut stack: Vec<(&Expr, bool)> = vec![(root, false)];
         let mut done: Vec<ExprId> = Vec::new();
         while let Some((e, expanded)) = stack.pop() {
-            if !expanded {
+            let v = if !expanded {
                 self.max_depth = self.max_depth.max(stack.len() + 1);
                 if !e.obj().is_likely_unshared()
-                    && let Some(&id) = self.m.exprs.get(&e.obj().addr())
+                    && let Some(id) = self.memo_expr(e.obj().addr())
                 {
                     done.push(id);
                     continue;
                 }
-                stack.push((e, true));
-                let kids: [Option<&Expr>; 3] = match e.view() {
+                let view = e.view();
+                let kids: [Option<&Expr>; 3] = match view {
                     LExprView::App { r#fn, arg } => [Some(r#fn), Some(arg), None],
                     LExprView::Lam {
                         binder_type, body, ..
@@ -873,132 +1024,21 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     LExprView::Proj { r#struct, .. } => [Some(r#struct), None, None],
                     _ => [None, None, None],
                 };
-                for k in kids.into_iter().flatten().rev() {
-                    stack.push((k, false));
-                }
-                continue;
-            }
-            let view = e.view();
-            let n = match view {
-                LExprView::App { .. } | LExprView::Lam { .. } | LExprView::ForallE { .. } => 2,
-                LExprView::LetE { .. } => 3,
-                LExprView::Mdata { .. } | LExprView::Proj { .. } => 1,
-                _ => 0,
-            };
-            let base = done.len() - n;
-            let mut k = [ExprId::NONE; 3];
-            k[..n].copy_from_slice(&done[base..]);
-            done.truncate(base);
-            let v = match view {
-                LExprView::Bvar { de_bruijn_index } => ExprView::BVar(self.index(de_bruijn_index)),
-                LExprView::Fvar { fvar_id } => {
-                    let n = self.name(id_name(fvar_id));
-                    if self.query && !self.m.fvars.contains_key(&n) {
-                        // A variable the query's context does not declare: one the checker knows
-                        // nothing of, as Lean's kernel takes it (reduced around, reported when its
-                        // type is needed).
-                        let id = OUTSIDE_FVARS + self.m.fvars.len() as u32;
-                        self.outside.push((id, e.clone()));
-                        self.m.fvars.insert(n, id);
+                if kids[0].is_none() {
+                    self.leaf(e, view)
+                } else {
+                    stack.push((e, true));
+                    for k in kids.into_iter().flatten().rev() {
+                        stack.push((k, false));
                     }
-                    let next = self.m.fvars.len() as u32;
-                    ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
+                    continue;
                 }
-                LExprView::Mvar { mvar_id } => {
-                    if self.query {
-                        self.unsupported.get_or_insert(QUERY_MVAR);
-                    }
-                    ExprView::MVar(self.name(id_name(mvar_id)))
-                }
-                LExprView::Sort { u } => ExprView::Sort(self.level(u)),
-                LExprView::Const { decl_name, us } => {
-                    let n = self.const_name(decl_name);
-                    if self.queued.insert(n) {
-                        self.pending.push(decl_name.clone());
-                    }
-                    let ls: Vec<LevelId> = us.iter().map(|l| self.level(l)).collect();
-                    ExprView::Const(n, self.b.intern_levels(&ls))
-                }
-                LExprView::App { .. } => ExprView::App(k[0], k[1]),
-                LExprView::Lam {
-                    binder_name,
-                    binder_info,
-                    ..
-                } => {
-                    let n = self.name(binder_name);
-                    ExprView::Lam(n, k[0], k[1], tbinder(binder_info))
-                }
-                LExprView::ForallE {
-                    binder_name,
-                    binder_info,
-                    ..
-                } => {
-                    let n = self.name(binder_name);
-                    ExprView::Pi(n, k[0], k[1], tbinder(binder_info))
-                }
-                LExprView::LetE {
-                    decl_name, nondep, ..
-                } => {
-                    let n = self.name(decl_name);
-                    ExprView::Let(n, k[0], k[1], k[2], nondep)
-                }
-                LExprView::Lit { a0 } => match a0.view() {
-                    LiteralView::NatVal { val } => match val.limbs() {
-                        None => ExprView::NatSmall(small(val) as u64),
-                        Some(_)
-                            if lean_obj::Int::cast_ref(val.as_obj())
-                                .parts()
-                                .is_some_and(|(neg, _)| neg) =>
-                        {
-                            self.unsupported.get_or_insert(NEGATIVE_LITERAL);
-                            ExprView::NatSmall(0)
-                        }
-                        // Below 2^64 (a big number object from 2^63 on): the store's literals
-                        // below 2^64 are small ones, as the kernel's arithmetic makes them, so
-                        // that equal literals are one term.
-                        Some(&[v]) => ExprView::NatSmall(v),
-                        Some(limbs) => ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs))),
-                    },
-                    LiteralView::StrVal { val } => ExprView::Str(self.b.intern_str(val.as_str())),
-                    _ => unreachable!("a literal"),
-                },
-                LExprView::Mdata { data_0, .. } => {
-                    let kv = data_0.obj();
-                    if let Some((objs, slots)) = &mut self.mdatas {
-                        let slot = *slots.entry(kv.addr()).or_insert_with(|| {
-                            objs.push(kv.clone());
-                            (objs.len() - 1) as u64
-                        });
-                        let m = self.b.intern_mdata(kv_marker(LOCAL_KV | slot));
-                        ExprView::MData(m, k[0])
-                    } else if let Some(t) = self.kvt {
-                        let slot = t.borrow_mut().slot(kv);
-                        let m = self.b.intern_mdata(kv_marker(slot));
-                        ExprView::MData(m, k[0])
-                    } else {
-                        // The kernel reads through metadata: its contents never matter.
-                        let m = match self.m.mdata {
-                            Some(m) => m,
-                            None => {
-                                let m = self.b.intern_mdata(KVMap(Vec::new()));
-                                self.m.mdata = Some(m);
-                                m
-                            }
-                        };
-                        ExprView::MData(m, k[0])
-                    }
-                }
-                LExprView::Proj { type_name, idx, .. } => {
-                    let s = self.const_name(type_name);
-                    if self.queued.insert(s) {
-                        self.pending.push(type_name.clone());
-                    }
-                    ExprView::Proj(s, self.proj_index(idx), k[0])
-                }
-                _ => unreachable!("an expression"),
+            } else {
+                self.interior(e, &mut done)
             };
             let id = self.b.intern_expr(v);
-            if !e.obj().is_likely_unshared() {
+            // As a name's ([`Dec::name`]).
+            if !e.obj().is_likely_unshared() && self.unsupported.is_none() {
                 self.m.exprs.insert(e.obj().addr(), id);
                 if !self.scratch {
                     self.m.retain(e.obj());
@@ -1010,6 +1050,137 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             done.push(id);
         }
         done.pop().expect("the root's id")
+    }
+
+    /// The view of an expression with children, whose ids are the last ones on `done`
+    /// ([`Dec::expr`]).
+    fn interior(&mut self, e: &Expr, done: &mut Vec<ExprId>) -> ExprView {
+        let view = e.view();
+        let n = match view {
+            LExprView::App { .. } | LExprView::Lam { .. } | LExprView::ForallE { .. } => 2,
+            LExprView::LetE { .. } => 3,
+            _ => 1,
+        };
+        let base = done.len() - n;
+        let mut k = [ExprId::NONE; 3];
+        k[..n].copy_from_slice(&done[base..]);
+        done.truncate(base);
+        match view {
+            LExprView::App { .. } => ExprView::App(k[0], k[1]),
+            LExprView::Lam {
+                binder_name,
+                binder_info,
+                ..
+            } => {
+                let n = self.name(binder_name);
+                ExprView::Lam(n, k[0], k[1], tbinder(binder_info))
+            }
+            LExprView::ForallE {
+                binder_name,
+                binder_info,
+                ..
+            } => {
+                let n = self.name(binder_name);
+                ExprView::Pi(n, k[0], k[1], tbinder(binder_info))
+            }
+            LExprView::LetE {
+                decl_name, nondep, ..
+            } => {
+                let n = self.name(decl_name);
+                ExprView::Let(n, k[0], k[1], k[2], nondep)
+            }
+            LExprView::Mdata { data_0, .. } => {
+                let kv = data_0.obj();
+                if let Some((objs, slots)) = &mut self.mdatas {
+                    let slot = *slots.entry(kv.addr()).or_insert_with(|| {
+                        objs.push(kv.clone());
+                        (objs.len() - 1) as u64
+                    });
+                    let m = self.b.intern_mdata(kv_marker(LOCAL_KV | slot));
+                    ExprView::MData(m, k[0])
+                } else if let Some(t) = self.kvt {
+                    let slot = t.lock().unwrap_or_else(|e| e.into_inner()).slot(kv);
+                    let m = self.b.intern_mdata(kv_marker(slot));
+                    ExprView::MData(m, k[0])
+                } else {
+                    // The kernel reads through metadata: its contents never matter.
+                    let m = match self.m.mdata {
+                        Some(m) => m,
+                        None => {
+                            let m = self.b.intern_mdata(KVMap(Vec::new()));
+                            self.m.mdata = Some(m);
+                            m
+                        }
+                    };
+                    ExprView::MData(m, k[0])
+                }
+            }
+            LExprView::Proj { type_name, idx, .. } => {
+                let s = self.const_name(type_name);
+                if self.queued.insert(s) {
+                    self.pending.push(type_name.clone());
+                }
+                ExprView::Proj(s, self.proj_index(idx), k[0])
+            }
+            _ => unreachable!("an expression with children"),
+        }
+    }
+
+    /// A leaf expression's view: a variable, sort, constant or literal.
+    fn leaf(&mut self, e: &Expr, view: LExprView<'_>) -> ExprView {
+        match view {
+            LExprView::Bvar { de_bruijn_index } => ExprView::BVar(self.index(de_bruijn_index)),
+            LExprView::Fvar { fvar_id } => {
+                let n = self.name(id_name(fvar_id));
+                if self.query && !self.m.fvars.contains_key(&n) {
+                    // A variable the query's context does not declare: one the checker knows
+                    // nothing of, as Lean's kernel takes it (reduced around, reported when its
+                    // type is needed).
+                    let id = OUTSIDE_FVARS + self.m.fvars.len() as u32;
+                    self.outside.push((id, e.clone()));
+                    self.m.fvars.insert(n, id);
+                }
+                let next = self.m.fvars.len() as u32;
+                ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
+            }
+            LExprView::Mvar { mvar_id } => {
+                if self.query {
+                    self.unsupported.get_or_insert(QUERY_MVAR);
+                }
+                ExprView::MVar(self.name(id_name(mvar_id)))
+            }
+            LExprView::Sort { u } => ExprView::Sort(self.level(u)),
+            LExprView::Const { decl_name, us } => {
+                let n = self.const_name(decl_name);
+                if self.queued.insert(n) {
+                    self.pending.push(decl_name.clone());
+                }
+                let ls: smallvec::SmallVec<[LevelId; 4]> =
+                    us.iter().map(|l| self.level(l)).collect();
+                ExprView::Const(n, self.b.intern_levels(&ls))
+            }
+            LExprView::Lit { a0 } => match a0.view() {
+                LiteralView::NatVal { val } => match val.limbs() {
+                    None => ExprView::NatSmall(small(val) as u64),
+                    Some(_)
+                        if lean_obj::Int::cast_ref(val.as_obj())
+                            .parts()
+                            .is_some_and(|(neg, _)| neg) =>
+                    {
+                        self.unsupported.get_or_insert(NEGATIVE_LITERAL);
+                        ExprView::NatSmall(0)
+                    }
+                    // Below 2^64 (a big number object from 2^63 on): the store's literals
+                    // below 2^64 are small ones, as the kernel's arithmetic makes them, so
+                    // that equal literals are one term.
+                    Some(&[v]) => ExprView::NatSmall(v),
+                    Some(limbs) => ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs))),
+                },
+                LiteralView::StrVal { val } => ExprView::Str(self.b.intern_str(val.as_str())),
+                _ => unreachable!("a literal"),
+            },
+            _ => unreachable!("a leaf expression"),
+        }
     }
 
     fn queue_name(&mut self, n: &Name) {
@@ -1236,10 +1407,15 @@ struct Loader<'e> {
     /// Their constants (name, constant), for the store after the check.
     asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
     /// The metadata objects of the loaded constants' terms ([`Known::kvt`]).
-    kvt: &'e std::cell::RefCell<KvTable>,
+    kvt: &'e SharedKvTable,
+    /// The store's memo ([`Known::memo`], [`Dec::base`]).
+    memo: &'e Memo,
     /// Where a constant the kernel environment lacks is looked up next (a Meta context's
     /// environment, whose constants the kernel has not received yet: [`with_meta_checker`]).
     fallback: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
+    /// This file's constants loaded (and those whose values were), with the objects they were
+    /// decoded from ([`take_meta_locals`]).
+    locals_loaded: std::cell::RefCell<Vec<(NameId, Obj)>>,
 }
 
 impl Loader<'_> {
@@ -1260,10 +1436,12 @@ impl<'e> Loader<'e> {
         serials: &'e FxHashMap<NameId, u64>,
         objs: &'e FxHashMap<NameId, SharedObj>,
         names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
-        kvt: &'e std::cell::RefCell<KvTable>,
+        kvt: &'e SharedKvTable,
+        memo: &'e Memo,
     ) -> Loader<'e> {
         Loader {
             kvt,
+            memo,
             env,
             theorems,
             skip,
@@ -1277,6 +1455,7 @@ impl<'e> Loader<'e> {
             values: Default::default(),
             asked: Default::default(),
             fallback: None,
+            locals_loaded: Default::default(),
         }
     }
 }
@@ -1330,22 +1509,32 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             && let Some((o, c)) = self.held.get(&name)
             && o.get().ptr_eq(ci.obj())
         {
+            self.locals_loaded
+                .borrow_mut()
+                .push((name, ci.obj().clone()));
             if let Some(&s) = self.serials.get(&name) {
                 self.vouched.borrow_mut().insert(name, s);
             }
             return Ok(Some(c.clone()));
         }
-        // A memo of this load's own: the overlay's ids may not outlive the session.
-        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        // A memo of this load's own: the overlay's ids may not outlive the session. What the
+        // store's memo holds has the store's ids, which every session's overlay has.
+        let mut dec = Dec::new(local, Memo::scratch(), self.theorems);
         dec.scratch = true;
         dec.values = false;
         dec.kvt = Some(self.kvt);
+        dec.base = Some(self.memo);
+        dec.base_exprs = true;
         let c = dec.constant(&ci);
-        if let Some(why) = dec.unsupported {
+        let unsupported = dec.unsupported;
+        std::mem::take(&mut dec.m).give_back();
+        if let Some(why) = unsupported {
             return Err(why.into());
         }
         if local_const {
-            self.fresh.borrow_mut().push((n.into_obj(), ci.into_obj()));
+            let ci = ci.into_obj();
+            self.locals_loaded.borrow_mut().push((name, ci.clone()));
+            self.fresh.borrow_mut().push((n.into_obj(), ci));
         } else {
             // An imported constant is the same for the life of the process.
             self.vouched.borrow_mut().insert(name, 0);
@@ -1381,15 +1570,23 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let Some(value) = info_value(&ci) else {
             return Err("a value of a constant without one".into());
         };
-        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        let mut dec = Dec::new(local, Memo::scratch(), self.theorems);
         dec.scratch = true;
         dec.kvt = Some(self.kvt);
+        dec.base = Some(self.memo);
+        dec.base_exprs = true;
         let e = dec.expr(value);
-        if let Some(why) = dec.unsupported {
+        let unsupported = dec.unsupported;
+        std::mem::take(&mut dec.m).give_back();
+        if let Some(why) = unsupported {
             return Err(why.into());
         }
         self.values.set(self.values.get() + 1);
-        self.asked.borrow_mut().push((n.into_obj(), ci.into_obj()));
+        let ci = ci.into_obj();
+        if ci.rc() != 0 {
+            self.locals_loaded.borrow_mut().push((name, ci.clone()));
+        }
+        self.asked.borrow_mut().push((n.into_obj(), ci));
         Ok(e)
     }
 }
@@ -1435,6 +1632,11 @@ const BUILTINS: &[&[&str]] = &[
 /// next (the imports a file's declarations name are decoded once), with the slean-kernel
 /// environment over them: every constant at order 0, the declaration checked after them.
 struct Known {
+    /// Unique to this store's life ([`MetaArena`]).
+    id: u64,
+    /// The number of times the store was thawed: an overlay made before a thaw may hold
+    /// objects the store gained since, under other ids ([`MetaArena`]).
+    thaws: u64,
     /// Frozen between checks; thawed to decode more.
     store: Option<Frozen>,
     /// Theorems are decoded with their values.
@@ -1473,7 +1675,7 @@ struct Known {
     imports: Option<SharedObj>,
     /// The metadata objects of the store's and the loaded constants' terms, for the terms the fast
     /// kernel gives back ([`KvTable`]).
-    kvt: std::cell::RefCell<KvTable>,
+    kvt: SharedKvTable,
 }
 
 /// How many times regions were freed (`Environment.freeRegions`, slean-lean's `env::free_regions`
@@ -1501,7 +1703,9 @@ impl Drop for Known {
             std::mem::forget(std::mem::take(&mut self.values_next));
             std::mem::forget(std::mem::take(self.names.get_mut()));
             std::mem::forget(self.imports.take());
-            std::mem::forget(self.kvt.take());
+            std::mem::forget(std::mem::take(
+                &mut *self.kvt.lock().unwrap_or_else(|e| e.into_inner()),
+            ));
         }
     }
 }
@@ -1546,28 +1750,48 @@ thread_local! {
 /// as many as checks have run at once, not one per thread that ever checked (up to 8 elaboration
 /// and 8 speculation threads, each with its own copy of what the file's checks load). The Lean
 /// objects a store holds are multi-threaded or persistent ([`SharedObj`]).
-static KNOWNS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
+/// Boxed: a store is taken and given back at every check (each Step 3 question too), and moving
+/// a box moves a pointer, not the store.
+///
+/// spec 044 FR3: each session has its own (the process's outside any session), dropped with the
+/// session: a store holds one set of imports' constants and starts afresh for another
+/// ([`adopt_imports`]), so the sessions of one process (a Lake worker's 8 files at once, each of its
+/// imports) taking each other's stores emptied one at nearly every check and decoded its imported
+/// constants again.
+static KNOWNS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
+    lean_obj::session::SessionLocal::new();
 
 /// The stores of the checks that load theorems' values (a rejection checked again, [`check`]),
 /// kept apart from [`KNOWNS`]: a store made for each such check and dropped after it took a
 /// Mathlib-heavy file's checks a tenth of its page faults (10 of its 116 checks, perf-daemon).
-static KNOWNS_THEOREMS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
+static KNOWNS_THEOREMS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
+    lean_obj::session::SessionLocal::new();
 
 /// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
 /// unless it grew past [`Known::too_big`].
 fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
-    with_known_in(&KNOWNS, false, f)
+    with_known_in(&KNOWNS.get(), false, None, f)
 }
 
-/// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`.
+/// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`:
+/// the store numbered `prefer` when it is free (a Step 3 arena's overlay is on it,
+/// [`with_persistent_meta_checker`]), else the last given back.
 fn with_known_in<T>(
-    pool: &Mutex<Vec<Known>>,
+    pool: &Mutex<Vec<Box<Known>>>,
     theorems: bool,
+    prefer: Option<u64>,
     f: impl FnOnce(&mut Known) -> T,
 ) -> T {
-    let free = pool.lock().unwrap_or_else(|e| e.into_inner()).pop();
-    let mut known = free.unwrap_or_else(|| Known::new(theorems));
+    let free = {
+        let mut p = pool.lock().unwrap_or_else(|e| e.into_inner());
+        match prefer.and_then(|id| p.iter().position(|k| k.id == id)) {
+            Some(i) => Some(p.swap_remove(i)),
+            None => p.pop(),
+        }
+    };
+    let mut known = free.unwrap_or_else(|| Box::new(Known::new(theorems)));
     let r = f(&mut known);
+    known.memo.collect_grown();
     if known.too_big() {
         if let Some(t) = log_all() {
             t.write(&format!(
@@ -1585,9 +1809,10 @@ fn with_known_in<T>(
 /// The most expressions a pooled store holds, and the most objects of this file its memo keeps
 /// alive, before it is dropped for a new one: a long-lived process (the language server's file
 /// workers, the REPL) elaborates version after version of its files, whose constants the checks
-/// load and keep, and would otherwise keep every version's to the end. A batch elaboration's
-/// stores stay far below (lean-bench generated-data-heavy: 0.57 M expressions over all its
-/// stores; Mathlib's `RingTheory.LaurentSeries`: 0.12 M).
+/// load and keep (its memo lets go of the objects only it holds, [`Memo::collect`], but not the
+/// terms decoded into the store). A batch elaboration's stores stay far below (lean-bench
+/// generated-data-heavy: 0.57 M expressions over all its stores; Mathlib's
+/// `RingTheory.LaurentSeries`: 0.12 M).
 const STORE_EXPRS_MAX: u32 = 1 << 22;
 const KEPT_MAX: usize = 1 << 20;
 
@@ -1603,8 +1828,12 @@ impl Known {
 }
 impl Known {
     fn new(theorems: bool) -> Known {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Known {
-            store: Some(Store::new().freeze()),
+            id: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            thaws: 0,
+            // With the kernel's names, which every checker on it then copies (spec 014 FR58).
+            store: Some(slean_kernel::names::Names::new_store().freeze()),
             theorems,
             memo: Memo::default(),
             kvt: Default::default(),
@@ -1647,7 +1876,7 @@ pub(crate) fn check(env: &Environment, d: &LDecl) -> Verdict {
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS, true, |known| {
+        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS.get(), true, None, |known| {
             check_with(known, env, d, kind)
         }),
         v => v,
@@ -1676,6 +1905,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
         &known.objs,
         &known.names,
         &known.kvt,
+        &known.memo,
     ));
     let buffers = known.buffers.take().unwrap_or_else(|| {
         // spec 014 FR23: a closed constant's value one check computed, for the checks after it.
@@ -1717,7 +1947,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                             w.add_quot()
                         } else {
                             w.add_inductive_decoded(|local| {
-                                decode_own_into(d, theorems, local, &depth)
+                                decode_own_into(d, theorems, &known.memo, local, &depth)
                                     .1
                                     .expect("an inductive block")
                             })
@@ -1749,6 +1979,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                     let r = w.check_decoded(|local| {
                         let mut dec = Dec::new(local, Memo::default(), theorems);
                         dec.scratch = true;
+                        dec.base = Some(&known.memo);
                         dec.mdatas = Some((Vec::new(), FxHashMap::default()));
                         let (own, _) = decode_own(d, &mut dec);
                         depth.set(depth.get().max(dec.max_depth));
@@ -1846,14 +2077,13 @@ fn decode(
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
     let mut b = store.builder();
-    let kvt = std::cell::RefCell::new(known.kvt.take());
+    let kvt = known.kvt.clone();
     let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
     dec.values = false;
     dec.kvt = Some(&kvt);
     let r = decode_with(env, d, &mut dec, known);
     known.memo = std::mem::take(&mut dec.m);
     drop(dec);
-    known.kvt = kvt;
     // The builder reserved blocks of ids (up to 1,024 expressions): what this check did not use
     // goes back, so that the frozen store keeps no zeroed slots for it.
     b.give_back();
@@ -1982,19 +2212,22 @@ fn decode_own<B: TermsMut>(
 fn decode_own_into(
     d: &LDecl,
     theorems: bool,
+    base: &Memo,
     local: &mut slean_term::Local<'_>,
     depth: &std::cell::Cell<usize>,
 ) -> (
     Vec<ExportDecl>,
     Option<slean_kernel::nbe::inductive::IndDecl>,
 ) {
-    let mut dec = Dec::new(local, Memo::default(), theorems);
+    let mut dec = Dec::new(local, Memo::scratch(), theorems);
     dec.scratch = true;
+    dec.base = Some(base);
     let r = decode_own(d, &mut dec);
     depth.set(depth.get().max(dec.max_depth));
     if let Some(why) = dec.unsupported {
         UNSUPPORTED.with(|c| c.set(Some(why)));
     }
+    std::mem::take(&mut dec.m).give_back();
     r
 }
 
@@ -2276,7 +2509,7 @@ struct Enc<'t, T: Terms> {
     /// The metadata objects of the decoded terms, by the markers [`Dec::mdatas`] gave them.
     mdatas: Vec<Obj>,
     /// The store's and the loaded constants' metadata objects ([`KvTable`]).
-    kvt: Option<&'t std::cell::RefCell<KvTable>>,
+    kvt: Option<&'t SharedKvTable>,
     /// The types Lean's kernel stores for an inductive block's types and constructors, by name
     /// ([`stored_block_types`]): given back instead of the checker's terms.
     stored: Vec<(Name, Expr)>,
@@ -2463,7 +2696,10 @@ impl<'t, T: Terms> Enc<'t, T> {
                         let kv = if k & LOCAL_KV != 0 {
                             self.mdatas.get((k & !LOCAL_KV) as usize)?.clone()
                         } else {
-                            self.kvt?.borrow().objs.get(*k as usize)?.get().clone()
+                            self.kvt?
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .get(*k)?
                         };
                         Expr::mdata(lean_obj::Value::from_obj(kv), get(&self.exprs, x)?)
                     }
@@ -2574,18 +2810,18 @@ impl<'t, T: Terms> Enc<'t, T> {
     }
 }
 
-/// Step 3 P2 (spec 014 FR18): runs `f` with a reference checker under `ctx` over the fast kernel's
+/// Step 3 P2 (spec 027 FR22): runs `f` with a reference checker under `ctx` over the fast kernel's
 /// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), a
 /// fresh overlay, and a loader that decodes `env`'s other constants when the checker needs them,
 /// asking `fallback` for a constant `env` lacks (one Meta's environment has that the kernel has
 /// not received yet).
 /// Nothing `f` decodes outlives it: the store is left as it was (nothing thawed, nothing kept for
 /// the next check), and goes back to the pool. Used by slean-meta's shadow of its `whnf`.
-pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
+pub fn with_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     env: &Environment,
     fallback: &dyn Fn(&Obj) -> Option<Obj>,
     ctx: C,
-    f: impl FnOnce(&mut slean_kernel::Checker<'_, C>) -> R,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>) -> R,
 ) -> R {
     with_known(|known| {
         reset_for(known, env);
@@ -2604,15 +2840,110 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
             &known.objs,
             &known.names,
             &known.kvt,
+            &known.memo,
         );
         loader.fallback = Some(fallback);
         let loading = slean_kernel::Loading::new(loader);
-        let mut chk = slean_kernel::Checker::with_ctx(frozen, &known.env, ctx);
+        let mut chk = slean_meta_arena::Checker::with_ctx(frozen, &known.env, ctx);
         chk.set_loader(&loading);
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
         chk.set_stack_room(room);
+        let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
         f(&mut chk)
+    })
+}
+
+/// The room an emptied arena keeps for the next store's terms ([`with_persistent_meta_checker`]).
+const ARENA_ROOM: usize = 1 << 16;
+
+/// The Meta engine's arena between [`with_persistent_meta_checker`] calls: the checker's overlay
+/// (the terms decoded or made in earlier calls) and the store it is on.
+#[derive(Default)]
+pub struct MetaArena {
+    store: (u64, u64),
+    parts: Option<(slean_term::LocalParts, slean_meta_arena::CheckerSeed)>,
+}
+
+impl MetaArena {
+    /// The store the overlay is on, and its thaws (0: none yet). A caller's record of overlay
+    /// ids holds while this stays the same.
+    pub fn store_id(&self) -> (u64, u64) {
+        self.store
+    }
+}
+
+/// [`with_meta_checker`] on the overlay `arena` kept from earlier calls on the same store (a new
+/// one when the store is another, was reset, or was thawed since: interning finds an object in
+/// the store first, so an overlay must not hold what the store gained): what earlier calls
+/// interned stays, with its ids.
+/// `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are void).
+pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
+    env: &Environment,
+    fallback: &dyn Fn(&Obj) -> Option<Obj>,
+    arena: &mut MetaArena,
+    ctx: C,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>, bool) -> R,
+) -> R {
+    // The store the arena's overlay is on, when free: the overlay and the caller's records of it
+    // are kept (another store empties them, and checks on other threads take and give back
+    // stores between questions).
+    let prefer = arena.parts.is_some().then_some(arena.store.0);
+    with_known_in(&KNOWNS.get(), false, prefer, |known| {
+        reset_for(known, env);
+        if known.store.is_none() {
+            *known = Known::new(known.theorems);
+            known.imports = Some(lean_obj::Shared::new(env.imports_identity()));
+        }
+        let skip = FxHashSet::default();
+        let frozen = known.store.as_ref().expect("a frozen store");
+        let mut loader = Loader::new(
+            env,
+            known.theorems,
+            &skip,
+            &known.locals_held,
+            &known.serials,
+            &known.objs,
+            &known.names,
+            &known.kvt,
+            &known.memo,
+        );
+        loader.fallback = Some(fallback);
+        let loading = slean_kernel::Loading::new(loader);
+        let same = arena.store == (known.id, known.thaws);
+        let (kept, st, seed) = match arena.parts.take() {
+            Some((p, seed)) if same => (true, slean_term::Local::from_parts(frozen, p), Some(seed)),
+            // Another store's overlay: its ids mean nothing here. It is emptied (its room kept, up
+            // to a bound) rather than dropped and made again.
+            Some((p, _)) => {
+                let mut st = slean_term::Local::from_parts(frozen, p);
+                st.clear_and_shrink(ARENA_ROOM);
+                (false, st, None)
+            }
+            None => (false, frozen.local(), None),
+        };
+        meta_locals_follow_overlay(kept);
+        let mut chk = slean_meta_arena::Checker::with_ctx_on(st, &known.env, ctx, seed);
+        chk.set_loader(&loading);
+        let room =
+            crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
+        chk.set_stack_room(room);
+        let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
+        let r = f(&mut chk, kept);
+        drop(_kvt_guard);
+        let (st, seed) = chk.into_local();
+        arena.parts = Some((st.into_parts(), seed));
+        arena.store = (known.id, known.thaws);
+        // The imported constants and the values this call decoded into the overlay go to the store
+        // at the next check's thaw (which empties the overlay): the overlays after it find them
+        // there instead of decoding them again.
+        let locals = std::mem::take(&mut *loading.loader().locals_loaded.borrow_mut());
+        META_LOCALS.with(|v| v.borrow_mut().extend(locals));
+        let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
+        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
+        drop(loading);
+        known.keep_loaded(imported, Vec::new(), asked);
+        r
     })
 }
 
@@ -2640,6 +2971,7 @@ fn prepare(known: &mut Known, env: &Environment, d: &LDecl) -> Result<FxHashSet<
 /// is of other imports, this file's constants the last check decoded dropped.
 fn thaw_for(known: &mut Known, env: &Environment) -> Store {
     reset_for(known, env);
+    known.thaws += 1;
     match known.store.take().map(Frozen::thaw) {
         Some(Ok(s)) => s,
         _ => {
@@ -2798,6 +3130,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             &known.objs,
             &known.names,
             &known.kvt,
+            &known.memo,
         ));
         let buffers = known.buffers.take().unwrap_or_else(|| {
             let mut b = slean_kernel::nbe::Buffers::small();
@@ -2826,8 +3159,9 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             // with a `match`, its recursor's minor premise).
             let mut kvs: Vec<Obj> = Vec::new();
             let decode = |local: &mut slean_term::Local<'_>| {
-                let mut dec = Dec::new(local, Memo::default(), theorems);
+                let mut dec = Dec::new(local, Memo::scratch(), theorems);
                 dec.scratch = true;
+                dec.base = Some(&known.memo);
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
                 let (_, ind) = decode_own(d, &mut dec);
                 depth.set(depth.get().max(dec.max_depth));
@@ -2835,6 +3169,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                     UNSUPPORTED.with(|c| c.set(Some(why)));
                 }
                 kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                std::mem::take(&mut dec.m).give_back();
                 ind.expect("an inductive block")
             };
             let r = if kind == DeclKind::Quot {
@@ -3031,6 +3366,7 @@ pub(crate) fn kernel_query(
             &known.objs,
             &known.names,
             &known.kvt,
+            &known.memo,
         ));
         let theorems = known.theorems;
         let kvt = &known.kvt;
@@ -3066,6 +3402,7 @@ pub(crate) fn kernel_query(
             let answer = w.query(kind, |local| {
                 let mut dec = Dec::new(local, Memo::default(), theorems);
                 dec.scratch = true;
+                dec.base = Some(&known.memo);
                 dec.query = true;
                 dec.by_id = Some(FxHashMap::default());
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
@@ -3216,14 +3553,13 @@ fn decode_query(
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
     let mut b = store.builder();
-    let kvt = std::cell::RefCell::new(known.kvt.take());
+    let kvt = known.kvt.clone();
     let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
     dec.values = false;
     dec.kvt = Some(&kvt);
     let r = bring_base(env, &mut dec, known, FxHashSet::default());
     known.memo = std::mem::take(&mut dec.m);
     drop(dec);
-    known.kvt = kvt;
     b.give_back();
     r
 }
@@ -3277,11 +3613,7 @@ fn encode_rejection<T: Terms>(
     t: &T,
     msg: &str,
     rej: &slean_kernel::error::Rejection,
-    (by_id, kvs, kvt): (
-        FxHashMap<ExprId, Expr>,
-        Vec<Obj>,
-        &std::cell::RefCell<KvTable>,
-    ),
+    (by_id, kvs, kvt): (FxHashMap<ExprId, Expr>, Vec<Obj>, &SharedKvTable),
     base: Option<(&Obj, FxHashMap<u32, Expr>)>,
 ) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
@@ -3399,6 +3731,87 @@ pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
 mod tests {
     use super::*;
 
+    /// spec 014 FR15, spec 044 FR3: the checks of one session take back the stores it gave back,
+    /// and another session's checks get stores of their own (a store holds one set of imports'
+    /// constants: sharing them across a Lake worker's sessions emptied one at nearly every check).
+    #[test]
+    fn each_session_checks_with_its_own_stores() {
+        let take = || with_known(|known| known.id);
+        let (a, b) = (
+            slean_rt::session::Session::new(),
+            slean_rt::session::Session::new(),
+        );
+        let first = a.run(take).expect("a session's check");
+        let again = a.run(take).expect("a session's check");
+        let other = b.run(take).expect("another session's check");
+        assert_eq!(first, again);
+        assert_ne!(first, other);
+        assert_ne!(take(), first);
+    }
+
+    /// spec 014 FR19: a scratch decode's memo starts empty, with the room the thread's last one
+    /// grew; one grown past `SCRATCH_ROOM` entries is not kept.
+    #[test]
+    fn a_scratch_memo_starts_empty_with_the_last_ones_room() {
+        let mut m = Memo::scratch();
+        for a in 0..1000 {
+            m.names.insert(a, NameId::ANONYMOUS);
+        }
+        let room = m.names.capacity();
+        m.give_back();
+        let m = Memo::scratch();
+        assert!(m.names.is_empty() && m.names.capacity() >= room);
+        let mut big = Memo::default();
+        big.names.reserve(SCRATCH_ROOM + 1);
+        big.give_back();
+        assert!(Memo::scratch().names.capacity() <= SCRATCH_ROOM);
+    }
+
+    /// spec 014 FR15: a store's memo forgets and releases the objects only it holds, a term's
+    /// parts in the same pass as the term, and keeps the objects held elsewhere; it looks again
+    /// only once it has doubled since.
+    #[test]
+    fn a_memo_lets_go_of_the_objects_only_it_holds() {
+        let s = |x: &str| LString::new(x);
+        let part = Name::str(Name::anonymous(), s("part"));
+        let whole = Name::str(part.clone(), s("whole"));
+        let held = Name::str(Name::anonymous(), s("held"));
+        let addrs = [part.obj().addr(), whole.obj().addr(), held.obj().addr()];
+        let mut m = Memo::default();
+        // as decoding keys them: a term's parts first
+        for n in [&part, &whole, &held] {
+            m.names.insert(n.obj().addr(), NameId::ANONYMOUS);
+            m.retain(n.obj());
+        }
+        drop(part);
+        drop(whole);
+        m.collect();
+        assert_eq!(m.keep.len(), 1);
+        assert!(m.keep[0].get().ptr_eq(held.obj()));
+        assert!(!m.names.contains_key(&addrs[0]) && !m.names.contains_key(&addrs[1]));
+        assert!(m.names.contains_key(&addrs[2]));
+        // the next pass waits for the memo to double
+        let first = Name::str(Name::anonymous(), s("first"));
+        m.names.insert(first.obj().addr(), NameId::ANONYMOUS);
+        m.retain(first.obj());
+        drop(first);
+        m.collected = COLLECT_MIN;
+        m.collect_grown();
+        assert_eq!(m.keep.len(), 2);
+        m.collected = 1;
+        m.collect_grown();
+        assert_eq!(m.keep.len(), 2, "below COLLECT_MIN");
+        m.collected = 0;
+        for i in 0..2 * COLLECT_MIN {
+            let n = Name::str(Name::anonymous(), s(&format!("n{i}")));
+            m.names.insert(n.obj().addr(), NameId::ANONYMOUS);
+            m.retain(n.obj());
+        }
+        m.collect_grown();
+        assert_eq!(m.keep.len(), 1);
+        assert_eq!(m.collected, 1);
+    }
+
     /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
     /// steps a deterministic timeout, cancelled an interruption, out of stack or too deep
     /// `deepRecursion`), no other decline or rejection is, and the port keeps only a small buffer
@@ -3490,4 +3903,106 @@ mod tests {
         adopt_imports(&mut known, Obj::boxed(2));
         assert_eq!(known.next_serial, 0, "other imports: afresh");
     }
+
+    /// spec 014 FR15: the Meta checker's loaded constants are named by its overlay's ids: a check on
+    /// an emptied overlay drops those of the overlay before (a later session looked them up in the
+    /// new overlay, out of its bounds), a check on the kept overlay keeps them.
+    #[test]
+    fn an_emptied_overlay_drops_the_constants_loaded_on_the_one_before() {
+        let local = (NameId(0x8000_002c), Obj::boxed(0));
+        META_LOCALS.with(|v| v.borrow_mut().push(local.clone()));
+        meta_locals_follow_overlay(true);
+        assert_eq!(take_meta_locals().len(), 1, "the kept overlay keeps them");
+        META_LOCALS.with(|v| v.borrow_mut().push(local));
+        meta_locals_follow_overlay(false);
+        assert!(
+            take_meta_locals().is_empty(),
+            "an emptied overlay drops them"
+        );
+    }
+
+    /// spec 027 FR20: `meta_kv_obj` resolves loaded-constant metadata markers
+    /// `[(NameId::ANONYMOUS, Nat(slot))]` from the active Meta store's `KvTable` and rejects
+    /// local-only or out-of-range slots.
+    #[test]
+    fn meta_kv_obj_resolves_loaded_constant_mdata_slots() {
+        assert!(meta_kv_obj(0).is_none(), "inactive outside meta checker");
+        let kvt: SharedKvTable = Default::default();
+        let kv0 = Obj::boxed(11);
+        let kv1 = Obj::boxed(29);
+        let slot0 = kvt.lock().unwrap().slot(&kv0);
+        let slot1 = kvt.lock().unwrap().slot(&kv1);
+        let _guard = MetaKvtGuard::enter(kvt);
+        assert_eq!(meta_kv_obj(slot0).unwrap().addr(), kv0.addr());
+        assert_eq!(meta_kv_obj(slot1).unwrap().addr(), kv1.addr());
+        assert!(meta_kv_obj(LOCAL_KV | slot0).is_none());
+        assert!(meta_kv_obj(999).is_none());
+        drop(_guard);
+        assert!(meta_kv_obj(slot0).is_none(), "restored on guard drop");
+    }
+}
+
+thread_local! {
+    /// This file's constants the Meta checker loaded since [`take_meta_locals`] last ran, with the
+    /// objects they were decoded from.
+    static META_LOCALS: std::cell::RefCell<Vec<(NameId, Obj)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The active Meta checker store's [`KvTable`], set while [`with_meta_checker`] or
+    /// [`with_persistent_meta_checker`] runs on this thread.
+    static ACTIVE_META_KVT: std::cell::RefCell<Option<SharedKvTable>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+struct MetaKvtGuard(Option<SharedKvTable>);
+
+impl MetaKvtGuard {
+    fn enter(kvt: SharedKvTable) -> Self {
+        let prev = ACTIVE_META_KVT.with(|c| c.borrow_mut().replace(kvt));
+        Self(prev)
+    }
+}
+
+impl Drop for MetaKvtGuard {
+    fn drop(&mut self) {
+        ACTIVE_META_KVT.with(|c| *c.borrow_mut() = self.0.take());
+    }
+}
+
+/// Looks up the original Lean `KVMap` object recorded in the active Meta store's [`KvTable`] for a
+/// loaded constant's `[(NameId::ANONYMOUS, Nat(slot))]` marker (`with_meta_checker` /
+/// `with_persistent_meta_checker`). Returns `None` outside a Meta checker call or for local/unknown
+/// slots.
+pub fn meta_kv_obj(slot: u64) -> Option<Obj> {
+    if slot & LOCAL_KV != 0 {
+        return None;
+    }
+    ACTIVE_META_KVT.with(|c| {
+        let guard = c.borrow();
+        let kvt = guard.as_ref()?;
+        kvt.lock().unwrap_or_else(|e| e.into_inner()).get(slot)
+    })
+}
+
+/// The constants [`take_meta_locals`] gives are named by the overlay's ids: a check on an emptied
+/// overlay (another store's, or none kept) drops those of the overlay before, which a session
+/// continued later would otherwise look up in the new one (a check that leaves before taking them,
+/// a declined question, hands them on).
+fn meta_locals_follow_overlay(kept: bool) {
+    if !kept {
+        META_LOCALS.with(|v| v.borrow_mut().clear());
+    }
+}
+
+/// This file's constants (and constants' values) the Meta checker loaded on this thread since
+/// the last call, by the overlay's names, with the objects they were decoded from: a session
+/// that keeps them for another environment checks that it holds the same objects.
+pub fn take_meta_locals() -> Vec<(NameId, Obj)> {
+    META_LOCALS.with(|v| std::mem::take(&mut *v.borrow_mut()))
+}
+
+/// Replaces this thread's `META_LOCALS` buffer with `locals`, returning the previous buffer.
+/// Used by `Persist` so re-entrant Meta arena overlays on the same thread never mix their
+/// overlay-local `NameId`s into another overlay's `GlueSession`.
+pub fn swap_meta_locals(locals: Vec<(NameId, Obj)>) -> Vec<(NameId, Obj)> {
+    META_LOCALS.with(|v| std::mem::replace(&mut *v.borrow_mut(), locals))
 }

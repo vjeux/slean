@@ -232,8 +232,6 @@ pub fn add_quot_depth_lam_0(i: &Obj, c: Obj) -> Obj {
 }
 
 lean_obj::import! {
-    /// `String.instHashableRaw.hash` (Init's derived instance).
-    fn string_pos_raw_hash(p: &lean_types::init::prelude::PosRaw) -> u64 = "l_String_instHashableRaw_hash";
     /// `instHashableParserCacheKey`'s `hash` as a native closure.
     pap fn parser_cache_key_hash_pap() -> Closure =
         "l_Lean_Parser_instHashableParserCacheKey___lam__0___boxed" / 1;
@@ -242,11 +240,7 @@ lean_obj::import! {
 /// `instHashableParserCacheKey`'s `hash k := hash (k.pos, k.parserName)`.
 #[lean_obj::lean_export("Lean.Parser.instHashableParserCacheKey._lam_0", boxed)]
 pub fn parser_cache_key_hash(k: &Obj) -> u64 {
-    let k = ParserCacheKey::cast_ref(k);
-    lean_types::hash_eq::mix_hash(
-        string_pos_raw_hash(k.pos()),
-        slean_rt::containers::key::Key::key_hash(k.parser_name()),
-    )
+    <lean_types::lean::parser::types::kinds::ParserCacheKey as lean_obj::HashEq>::lean_hash(k)
 }
 
 /// `instHashableParserCacheKey` (spec 016: the native closure of the exported `hash`).

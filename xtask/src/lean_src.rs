@@ -2,7 +2,7 @@
 //! (spec 036 FR7).
 //!
 //! Downloads the pinned GitHub source tarball for any supported [`LeanMinor`] via
-//! [`slean_db::cdn::curl`], verifies its SHA-256 against [`LeanMinor::source_tarball`] before
+//! [`slean_pack::cdn::curl`], verifies its SHA-256 against [`LeanMinor::source_tarball`] before
 //! extracting, and unpacks only `LICENSE`, `src/Init*`, `src/Std*`, `src/Lean*`, and `src/lake/**`
 //! into `~/.cache/slean/lean-src/<version>/` — with zero `elan` and zero stock `lean` binary.
 //! Once verified on disk, subsequent calls stay completely offline.
@@ -290,7 +290,7 @@ fn ensure_from(
     let part = cache_root.join(format!(".{}.{pid}.tar.gz.part", pin.version));
     let _ = std::fs::remove_file(&part);
     eprintln!("lean-src: fetching {} -> {}", pin.url, dest.display());
-    if let Err(e) = slean_db::cdn::curl(curl, pin.url, &part, true) {
+    if let Err(e) = slean_pack::cdn::curl(curl, pin.url, &part, true) {
         let _ = std::fs::remove_file(&part);
         return Err(e);
     }
@@ -648,7 +648,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&repo);
     }
 
-    /// spec 036 FR7: fetches a pinned archive via `slean_db::cdn::curl`, verifies SHA-256, extracts
+    /// spec 036 FR7: fetches a pinned archive via `slean_pack::cdn::curl`, verifies SHA-256, extracts
     /// only `LICENSE`, `src/Init*`, `src/Std*`, `src/Lean*`, and `src/lake/**`, and stays
     /// completely offline on cache hit.
     #[test]

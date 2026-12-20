@@ -23,3 +23,4 @@ pub mod views;
 
 pub use core_m::{CoreM, CoreOps, CoreResult};
 pub use message::{MessageData, ToMessageData};
+pub mod compat;

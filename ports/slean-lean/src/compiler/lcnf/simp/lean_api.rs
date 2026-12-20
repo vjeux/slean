@@ -69,6 +69,15 @@ impl Simp {
             acc.insert(ExprKey(k.clone()), v.clone());
             acc
         });
+        for k in s.discr.ctor_discr_map.keys() {
+            let f = crate::data::vocab::expr::get_app_fn(&k.0);
+            if let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() {
+                *s.discr
+                    .ctor_heads
+                    .entry(NameKey(decl_name.clone()))
+                    .or_insert(0) += 1;
+            }
+        }
         s.subst = HashMap::from_obj(st.subst().clone());
         s.used = st.used().foldl(FxHashSet::default(), |mut acc, k| {
             acc.insert(FKey(k.clone()));

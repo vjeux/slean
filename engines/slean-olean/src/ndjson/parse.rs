@@ -149,11 +149,63 @@ pub struct MetaRec {
 
 #[derive(Debug)]
 pub enum Rec {
-    Name { id: u64, pre: u64, comp: Comp },
-    Level { id: u64, l: LRec },
-    Expr { id: u64, e: ERec },
+    Name {
+        id: u64,
+        pre: u64,
+        comp: Comp,
+    },
+    Level {
+        id: u64,
+        l: LRec,
+    },
+    Expr {
+        id: u64,
+        e: ERec,
+    },
     Decl(Box<DRec>),
+    /// A theorem or a definition read by the declaration fast path.
+    FastDecl(FastDecl),
     Meta(Box<MetaRec>),
+}
+
+/// A theorem's or a definition's record as the declaration fast path reads it
+/// ([`crate::ndjson::fast::decl_line`]): its lists in the chunk's arenas ([`Arenas::nums`]), so
+/// that reading one allocates nothing (Mathlib's export has 712 K).
+#[derive(Clone, Copy, Debug)]
+pub struct FastDecl {
+    pub name: u64,
+    pub lps: NumSpan,
+    pub ty: u64,
+    pub value: u64,
+    pub all: NumSpan,
+    /// A definition's hints and safety; `None` for a theorem.
+    pub def: Option<(ReducibilityHints, DefinitionSafety)>,
+}
+
+impl FastDecl {
+    /// The record the general parser gives for the same line.
+    pub fn drec(&self, ar: &Arenas) -> DRec {
+        let cval = CVal {
+            name: self.name,
+            lps: ar.nums(self.lps).to_vec(),
+            ty: self.ty,
+        };
+        let all = ar.nums(self.all).to_vec();
+        match self.def {
+            Some((hints, safety)) => DRec::Def {
+                cval,
+                value: self.value,
+                hints,
+                safety,
+                all,
+            },
+            None => DRec::Thm {
+                cval,
+                value: self.value,
+                all,
+            },
+        }
+    }
 }
 
 /// A record of the kinds the fast path parses ([`crate::ndjson::fast`]): no heap data, so moving one
@@ -247,7 +299,13 @@ fn need<T>(p: &P<'_>, v: Option<T>, what: &str) -> JResult<T> {
 }
 
 fn u64_list(p: &mut P<'_>) -> JResult<Vec<u64>> {
-    let mut v = Vec::new();
+    // An empty list allocates nothing; the others (level parameters, a block's names: a few
+    // ids) get room for four at once rather than growing one id at a time.
+    let mut v = if p.peek_after(b'[') == Some(b']') {
+        Vec::new()
+    } else {
+        Vec::with_capacity(4)
+    };
     p.u64_array(&mut v)?;
     Ok(v)
 }

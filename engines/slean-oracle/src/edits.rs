@@ -745,6 +745,7 @@ fn run_sequence(
         instructions: None,
         cycles: None,
         load1: None,
+        pss_anon_kb: None,
     };
     let mut build = |name: &str, one_thread: bool| -> Result<(Exit, String), String> {
         let log = logs.join(format!("{name}.log"));

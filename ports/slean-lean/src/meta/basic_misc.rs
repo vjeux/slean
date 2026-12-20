@@ -143,7 +143,7 @@ pub fn is_inductive_predicate_q(
     decl_name: &Name,
 ) -> MetaResult<Option<InductiveVal>> {
     let env = m.env();
-    match crate::meta::imports::environment_find_q(&env, decl_name) {
+    match crate::env::environment::find_non_thm(&env, decl_name, false) {
         Some(c) => match c.view() {
             ConstantInfoView::InductInfo { val } => {
                 let val = val.clone();
@@ -193,12 +193,14 @@ pub fn sort_fvar_ids(m: &MetaM<'_>, fvar_ids: &LArray<FVarId>) -> Vec<FVarId> {
 
 /// `getParamNames declName`: the user names of the type's telescope (reducing).
 pub fn get_param_names(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Vec<Name>> {
-    let c: lean_types::lean::declaration::ConstantInfo =
-        match crate::meta::imports::environment_find_q(&m.env(), decl_name) {
-            Some(c) => c,
-            None => crate::meta::imports::throw_unknown_constant(m, decl_name.clone())?,
-        };
-    let ty = crate::data::vocab::declaration::ci_type(&c);
+    use lean_types::lean::declaration::ConstantValApi as _;
+    let c = match m
+        .with_env_ref(|env| crate::env::environment::find_const_val_info(env, decl_name, false))
+    {
+        Some(c) => c,
+        None => crate::meta::imports::throw_unknown_constant(m, decl_name.clone())?,
+    };
+    let ty = c.r#type().clone();
     let names: LArray<Name> = m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
         let mut out = Vec::new();
         for x in xs {
@@ -249,7 +251,7 @@ pub fn get_def_info_temp(m: &MetaM<'_>, info: &ConstantInfo) -> Option<ConstantI
 
 /// `getConstTemp? constName`: theorems are hidden, definitions by transparency.
 pub fn get_const_temp_q(m: &mut MetaM<'_>, const_name: &Name) -> MetaResult<Option<ConstantInfo>> {
-    match crate::meta::imports::environment_find_q(&m.env(), const_name) {
+    match crate::env::environment::find_meta(&m.env(), const_name, false) {
         Some(c) => Ok(match c.view() {
             ConstantInfoView::ThmInfo { .. } => None,
             ConstantInfoView::DefnInfo { .. } => get_def_info_temp(m, &c),

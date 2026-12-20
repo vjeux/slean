@@ -817,8 +817,7 @@ pub fn build_side(
     let log = compare::normalize_log(&text, &reps);
     // FR9: a successful build is followed by two no-op rebuilds in the same tree, which must write
     // nothing; the second measures what Lake itself costs (loading, planning, checking every
-    // trace), the first having done what a process does once after a build (slean saves its
-    // import images then, in the background: spec 011 FR15).
+    // trace), the first having done what a process does once after a build.
     let noop = if o.exit == Exit::Code(0) {
         let mut changed: Vec<String> = Vec::new();
         let mut first_exit = None;
@@ -1317,6 +1316,7 @@ mod reuse_tests {
                 instructions,
                 cycles: None,
                 load1: None,
+                pss_anon_kb: None,
             },
             log: NormalizedLog::default(),
             outputs: BTreeMap::new(),

@@ -218,6 +218,9 @@ pub fn inst_b_eq_cacheable_parser_context_unsafe_2(
     x0: &CacheableParserContext,
     x1: &CacheableParserContext,
 ) -> bool {
+    if Value::as_obj(x0).ptr_eq(Value::as_obj(x1)) {
+        return true;
+    }
     x0.prec() == x1.prec()
         && x0.quot_depth() == x1.quot_depth()
         && x0.suppress_inside_quot() == x1.suppress_inside_quot()
@@ -226,13 +229,13 @@ pub fn inst_b_eq_cacheable_parser_context_unsafe_2(
             (Some(a), Some(b)) => a.byte_idx() == b.byte_idx(),
             _ => false,
         }
-        && Value::as_obj(x0.forbidden_tks()).ptr_eq(Value::as_obj(x1.forbidden_tks()))
-        || (x0.forbidden_tks().len() == x1.forbidden_tks().len()
-            && x0
-                .forbidden_tks()
-                .iter()
-                .zip(x1.forbidden_tks().iter())
-                .all(|(a, b)| a.as_bytes() == b.as_bytes()))
+        && (Value::as_obj(x0.forbidden_tks()).ptr_eq(Value::as_obj(x1.forbidden_tks()))
+            || (x0.forbidden_tks().len() == x1.forbidden_tks().len()
+                && x0
+                    .forbidden_tks()
+                    .iter()
+                    .zip(x1.forbidden_tks().iter())
+                    .all(|(a, b)| a.as_bytes() == b.as_bytes())))
 }
 
 /// `instBEqError.beq` (derived).
@@ -250,12 +253,12 @@ pub fn inst_b_eq_error_beq(x0: &Error, x1: &Error) -> bool {
 }
 
 /// `instBEqParserCacheKey.beq` (derived).
+#[inline]
 pub fn inst_b_eq_parser_cache_key_beq(x0: &ParserCacheKey, x1: &ParserCacheKey) -> bool {
-    inst_b_eq_cacheable_parser_context_unsafe_2(
-        x0.to_cacheable_parser_context(),
-        x1.to_cacheable_parser_context(),
-    ) && x0.parser_name() == x1.parser_name()
-        && x0.pos().byte_idx() == x1.pos().byte_idx()
+    <lean_types::lean::parser::types::kinds::ParserCacheKey as lean_obj::HashEq>::lean_beq(
+        Value::as_obj(x0),
+        Value::as_obj(x1),
+    )
 }
 
 /// `Lean.Parser.mkAtom`.

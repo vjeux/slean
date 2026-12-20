@@ -265,15 +265,11 @@ pub fn structural_is_inst_h_mod_nat(m: &mut lean_types::monad::MetaM<'_>, e: &Ex
 use crate::m;
 use lean_obj::{Obj, Value};
 use lean_types::init::grind::config::ConfigApi;
-use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::homomorphism::{State, StateApi};
-use lean_types::lean::meta::tactic::grind::types::{
-    EMatchDiagSource, GoalApi, GoalStateApi, SplitSource,
-};
+use lean_types::lean::meta::tactic::grind::types::{EMatchDiagSource, SplitSource};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
-use slean_rt::containers::phash_set::PersistentHashSetExt;
 use slean_rt::containers::tree_set::TreeSetExt;
 
 crate::name! {
@@ -432,16 +428,9 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
     if is_forbidden(&e) {
         return Ok(());
     }
-    let key = ExprPtr::mk(e.clone());
-    let internalized = PersistentHashSet::<ExprPtr>::from_obj(get_state(g)?.internalized().clone());
-    if internalized.contains(&key) {
+    if crate::grind::egraph_store::hom_mark_internalized(g, &e) == Some(false) {
         return Ok(());
     }
-    modify_with(g, |s| {
-        let set = PersistentHashSet::<ExprPtr>::from_obj(s.internalized().clone());
-        let s = s.with_internalized(Obj::boxed(0));
-        s.with_internalized(set.insert(key).into_obj())
-    });
     mark_source_term(g, &e)?;
     let generation = crate::grind::goal_types::get_generation(g, &e)?;
     let r = apply_homo_q(g, e.clone())?;
@@ -1044,28 +1033,56 @@ lean_obj::import! {
     /// `mkRewriter`'s rewriter closure (`_lam_0`) over the goal, a hoisted `false`, the
     /// `evalGround` configuration and the theorems.
     pap fn mk_rewriter_lam_0_pap(goal: Obj, b: Obj, config: Obj, thms: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mkRewriter___redArg___lam__0___boxed" / 15;
-    pap fn simproc_or_else(f: Obj, g: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Simproc_orElse___boxed" / 13;
-    pap fn sym_eval_ground(config: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_evalGround___boxed" / 12;
-    pap fn sym_theorems_rewrite(thms: Obj, d: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
     pap fn sym_discharge_none() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
 }
 
-fn and_mask_simproc_pap() -> lean_obj::closure::Closure {
-    {
-        lean_obj::import! {
-            pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_andMaskSimproc___boxed" / 11;
-        }
-        p()
+/// Direct Rust 4-step homomorphism rewriter (`evalGround <|> thms.rewrite <|> andMaskSimproc <|>
+/// mulLargeCoeffSimproc`), replacing the 6 per-call PAP allocations and dynamic `or_else` chain.
+fn rw_homo_step(
+    d: &mut SimpM<'_>,
+    config: &lean_types::lean::meta::sym::simp::eval_ground::EvalStepConfig,
+    thms: &lean_types::lean::meta::sym::simp::theorems::Theorems,
+    e: &Expr,
+) -> Res<SResult> {
+    let r = crate::sym::simp::eval_ground::eval_ground_core(d, config, e.clone())?;
+    if !crate::sym::simp::result::result_is_rfl(&r) {
+        return Ok(r);
     }
+    let r =
+        crate::sym::simp::rewrite::theorems_rewrite(d, thms, &sym_discharge_none().into_obj(), e)?;
+    if !crate::sym::simp::result::result_is_rfl(&r) {
+        return Ok(r);
+    }
+    let r = and_mask_simproc(d, e)?;
+    if !crate::sym::simp::result::result_is_rfl(&r) {
+        return Ok(r);
+    }
+    mul_large_coeff_simproc(d, e)
 }
 
-fn mul_large_coeff_simproc_pap() -> lean_obj::closure::Closure {
+/// Returns `true` iff `thms` (both primary and fallback discrimination trees) has zero matching
+/// theorems for `e`.
+#[inline]
+fn thms_has_no_match(
+    thms: &lean_types::lean::meta::sym::simp::theorems::Theorems,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+    e: &Expr,
+) -> bool {
+    use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
+    use lean_types::lean::meta::sym::simp::theorems::TheoremsApi as _;
+    use slean_rt::containers::PersistentHashMapExt as _;
+    if !thms.thms().root().is_empty()
+        && !crate::sym::simp::theorems::theorems_get_match_with_extra(thms, mctx, e).is_empty()
     {
-        lean_obj::import! {
-            pap fn p() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mulLargeCoeffSimproc___boxed" / 11;
-        }
-        p()
+        return false;
     }
+    if !thms.fallback().root().is_empty()
+        && !crate::sym::simp::theorems::theorems_get_fallback_match_with_extra(thms, mctx, e)
+            .is_empty()
+    {
+        return false;
+    }
+    true
 }
 
 /// `mkRewriter`'s `_lam_0`: `evalGround { bitVecOfNat := false } <|> thms.rewrite <|>
@@ -1085,32 +1102,20 @@ pub fn mk_rewriter_lam_0(
     e: Obj,
 ) -> Res<Obj> {
     let e = Expr::from_obj(e);
+    use lean_types::lean::meta::sym::simp::eval_ground::EvalStepConfig;
     use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi as _, GoalStateApi as _};
-    use slean_rt::containers::PersistentHashMapExt as _;
-    let rest = simproc_or_else(
-        sym_theorems_rewrite(thms.clone(), sym_discharge_none().into_obj()).into_obj(),
-        simproc_or_else(
-            and_mask_simproc_pap().into_obj(),
-            mul_large_coeff_simproc_pap().into_obj(),
-        )
-        .into_obj(),
-    );
-    let r = crate::sym::simp::simproc::or_else(
+    use lean_types::lean::meta::sym::simp::theorems::Theorems;
+    let r = rw_homo_step(
         d,
-        &sym_eval_ground(config.clone()).into_obj(),
-        &rest.into_obj(),
-        e.clone(),
+        EvalStepConfig::cast_ref(config),
+        Theorems::cast_ref(thms),
+        &e,
     )?;
     if !crate::sym::simp::result::result_is_rfl(&r) {
         return Ok(r.into_obj());
     }
     let goal = lean_types::lean::meta::tactic::grind::types::Goal::cast_ref(goal);
-    let contains =
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<ExprPtr, Obj>::cast_ref(
-            goal.to_goal_state().enode_map(),
-        )
-        .contains(&ExprPtr::mk(e));
+    let contains = crate::grind::egraph_store::goal_contains_expr(goal, &e).unwrap_or(false);
     Ok(SResult::rfl(contains, false).into_obj())
 }
 
@@ -1135,11 +1140,27 @@ fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
 /// `(e', h)` when a rule applied.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.applyHomo?", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn apply_homo_q(g: &mut GoalM<'_>, e: Expr) -> Res<lean_types::Option<Prod<Expr, Expr>>> {
+    use crate::meta::basic::MetaOps as _;
     use lean_types::lean::meta::sym::simp::simp_m::{
         Config, ConfigApi as _, Methods, MethodsApi as _, ResultView, State as SState,
         StateApi as _,
     };
     use slean_rt::containers::PersistentHashMapExt as _;
+    // Fast path for already-internalized terms: when `e` is in `enode_map` and neither
+    // `evalGround` (which covers `andMaskSimproc`/`mulLargeCoeffSimproc` heads too) nor any
+    // `[grind hom]` theorem matches `e`, `pre(e)` is guaranteed to return `.rfl (done := true)`
+    // immediately without recursing into subterms. Skip allocating `Methods`, `Closure`, and
+    // `Simp.State` altogether.
+    let goal = crate::grind::handles::get_goal(g);
+    let in_egraph = crate::grind::egraph_store::goal_contains_expr(&goal, &e).unwrap_or(false);
+    if in_egraph && !crate::sym::simp::eval_ground::is_eval_ground_candidate(&e) {
+        let thms = get_thms(g)?;
+        let mctx = crate::grind::handles::meta(g).mctx();
+        if thms_has_no_match(&thms, &mctx, &e) {
+            return Ok(lean_types::Option::none());
+        }
+    }
+    drop(goal);
     let rw = mk_rewriter(g)?;
     let methods = Methods::mk(rw.clone(), rw);
     let persistent_cache = get_state(g)?.cache().clone();

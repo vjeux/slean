@@ -22,7 +22,7 @@ pub const LOCAL: &[(&str, &[&str])] = &[
     ("slean-cadical", &["bv_decide", "sat"]),
     ("slean-kernel", &["kernel", "defeq", "tests/elab_bench/"]),
     ("slean-olean", &["export", "ndjson"]),
-    ("slean-db", &["snapshot"]),
+    ("slean-snapshot", &["snapshot"]),
     ("slean-oracle", &[]),
 ];
 
@@ -541,17 +541,17 @@ mod tests {
     /// `slean-runtime`) runs with them.
     #[test]
     fn each_crates_unit_tests_run_alone() {
-        let (a, b) = ("slean-db".to_string(), "slean-ir".to_string());
+        let (a, b) = ("slean-pack".to_string(), "slean-ir".to_string());
         assert_eq!(
             lib_test_runs(&[&a, &b]),
             [
-                v(&["test", "--lib", "-p", "slean-db"]),
+                v(&["test", "--lib", "-p", "slean-pack"]),
                 v(&["test", "--lib", "-p", "slean-ir"])
             ]
         );
         assert_eq!(
             lib_test_runs(&[&a]),
-            [v(&["test", "--lib", "-p", "slean-db"])]
+            [v(&["test", "--lib", "-p", "slean-pack"])]
         );
         let driver = "slean-driver".to_string();
         assert_eq!(

@@ -61,7 +61,9 @@ pub mod except;
 pub mod external;
 pub mod ffi;
 pub mod graph;
-pub mod init_snapshot;
+pub mod init_watch;
+/// spec 044: sessions (slean-rt-core's).
+pub use slean_rt::session;
 pub mod lean_export;
 pub mod lean_h;
 pub mod lean_main;
@@ -83,7 +85,7 @@ pub use obj::{
 pub use ptrmap::{PtrMap, PtrSet};
 pub use sarray::{LByteArray, LFloat32Array, LFloatArray, LScalarArray};
 pub use statics::{LeanLazy, LeanLazyWith, LeanStatic};
-pub use threads::{Persistent, Shared};
+pub use threads::{Persistent, PersistentCell, Shared};
 
 /// Charges `n` heartbeats (Rust-native state at the Lean source's allocation points, never more
 /// than Lean).

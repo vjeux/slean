@@ -43,7 +43,7 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
 
 /// The modules a plugin imports, read from the module initializers it calls
 /// (`initialize_<module>`, each `_` a `.`), where the search path has them: as files, or held in a
-/// directory's store (a release's Lean core, spec 017 FR44), read from the region cache.
+/// directory's package pack (a release's Lean core, spec 017 FR56).
 fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> {
     undefined
         .iter()
@@ -479,8 +479,8 @@ fn constants_by_module(
 
 /// The search path for the toolchain's IR: `$LEAN_PATH`, then the toolchain's `lib/lean`
 /// (`$LEAN_SYSROOT`'s, else that of the toolchain this binary runs from: `slean-ir aot` and its
-/// tests run outside one), whose modules are files or held in its store (a release, spec 035
-/// FR8), which [`FileEnv`] reads from the region cache module by module.
+/// tests run outside one), whose modules are files or held in its package pack (a release, spec 035
+/// FR8), which [`FileEnv`] reads module by module.
 pub(crate) fn search_path() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
         .map(|p| std::env::split_paths(&p).collect())
@@ -731,50 +731,6 @@ mod tests {
         let implib = import_library(&d.join("SleanExeShim_ab.dll"));
         assert_eq!(implib, d.join("SleanExeShim_ab.dll.a"));
         assert_eq!(args[1], format!("-Wl,--out-implib,{}", implib.display()));
-        let _ = std::fs::remove_dir_all(&d);
-    }
-
-    /// spec 015 FR18, FR34: a toolchain whose `lib/lean` holds its core as a store and no module
-    /// files (a release, spec 035 FR8) has its modules found and their declarations read from the
-    /// region cache, module by module: nothing else is written out (the shims wrote every
-    /// module's IR, 389 MB for Lean's, into a cache of their own before anything compiled).
-    #[test]
-    fn a_core_stores_modules_are_read_where_they_are_held() {
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
-            return;
-        };
-        let stock = sysroot.join("lib").join("lean");
-        let d = std::env::temp_dir().join(format!("slean-store-ir-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let lib = d.join("lib");
-        std::fs::create_dir_all(&lib).unwrap();
-        let search = slean_olean::closure::SearchPath::new(vec![stock.clone()]);
-        let roots = [slean_olean::closure::mod_name("Init.Prelude")];
-        let closure = slean_olean::closure::open_closure(&search, &roots).unwrap();
-        let enc = slean_db::values::encode(&closure).unwrap();
-        let packed = slean_db::values::to_file(enc).unwrap();
-        std::fs::write(lib.join(slean_db::native::STORE_FILE), packed).unwrap();
-        let prelude = Name::from_dotted("Init.Prelude");
-        let search = vec![lib.clone()];
-        assert!(FileEnv::has_module(&search, &prelude));
-        assert!(!FileEnv::has_module(
-            &search,
-            &Name::from_dotted("Init.Missing")
-        ));
-        let env = FileEnv::open_modules(&[prelude], &search).expect("the store's modules");
-        let names = env.decl_names().unwrap();
-        assert!(names.len() > 100, "{} declarations", names.len());
-        for n in &names {
-            assert!(env.decl(n).is_some(), "{n} is found by its hash");
-        }
-        let written: Vec<_> = std::fs::read_dir(&lib)
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        assert_eq!(
-            written,
-            [std::ffi::OsString::from(slean_db::native::STORE_FILE)]
-        );
         let _ = std::fs::remove_dir_all(&d);
     }
 

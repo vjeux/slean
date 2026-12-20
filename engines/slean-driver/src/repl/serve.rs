@@ -186,18 +186,13 @@ pub(super) fn run_session(stream: ReplStream, read: Vec<u8>) {
     let mut reader = BufReader::new(input);
     let mut first = String::new();
     let _ = std::io::BufRead::read_line(&mut reader, &mut first);
-    let rest: Box<dyn std::io::BufRead + Send> = match first
-        .strip_prefix(END_MARK)
-        .and_then(|l| l.strip_prefix("cwd "))
-    {
-        Some(dir) => {
-            super::set_client_dir(Some(std::path::PathBuf::from(dir.trim_end_matches('\n'))));
-            Box::new(reader)
-        }
-        None => Box::new(BufReader::new(std::io::Read::chain(
+    let rest: Box<dyn std::io::BufRead + Send> = if begin_client(&first) {
+        Box::new(reader)
+    } else {
+        Box::new(BufReader::new(std::io::Read::chain(
             std::io::Cursor::new(first.into_bytes()),
             reader,
-        ))),
+        )))
     };
     let mut state = State::default();
     let r = pipeline::session_loop(&mut state, rest, &out);
@@ -208,6 +203,19 @@ pub(super) fn run_session(stream: ReplStream, read: Vec<u8>) {
     let mut o = out.lock().unwrap_or_else(|e| e.into_inner());
     let _ = o.write_all(line.as_bytes());
     let _ = o.flush();
+}
+
+/// Starts a client's session on this thread from its first line: the client's directory when the
+/// line tells it (`true`: the line is consumed), else none, so that a client never finds files in
+/// the directory of an earlier client this thread served (spec 034 FR6).
+fn begin_client(first: &str) -> bool {
+    let dir = first
+        .strip_prefix(END_MARK)
+        .and_then(|l| l.strip_prefix("cwd "))
+        .map(|d| std::path::PathBuf::from(d.trim_end_matches('\n')));
+    let told = dir.is_some();
+    super::set_client_dir(dir);
+    told
 }
 
 /// How a session ended, as its client reads it from the last line.
@@ -233,6 +241,17 @@ pub fn parse_end(line: &str) -> Option<End> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 034 FR6: each client's session sets its thread's client directory, so a client
+    /// without a `cwd` line finds files as it names them, not in the directory of an earlier
+    /// client the same thread served.
+    #[test]
+    fn a_client_session_does_not_inherit_an_earlier_clients_directory() {
+        assert!(begin_client(&format!("{END_MARK}cwd /tmp/a\n")));
+        assert_eq!(super::super::client_path("x.lean"), "/tmp/a/x.lean");
+        assert!(!begin_client("{\"cmd\": \"def x := 1\"}\n"));
+        assert_eq!(super::super::client_path("x.lean"), "x.lean");
+    }
 
     /// spec 034 FR13: a session's last line tells an exit code (with an uncaught exception's
     /// message); any other line is a response's.

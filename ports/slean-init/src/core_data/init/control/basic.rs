@@ -21,9 +21,6 @@ lean_obj::import! {
     pap fn p_control_t_lam_2() -> Closure = "l_instMonadControlTOfMonadControl___redArg___lam__2" / 3;
     pap fn p_control_t_lam_3() -> Closure = "l_instMonadControlTOfMonadControl___redArg___lam__3" / 4;
     pap fn p_control_t_lam_4() -> Closure = "l_instMonadControlTOfMonadControl___redArg___lam__4" / 4;
-    pap fn p_control_pure_lam_0_boxed() -> Closure = "l_instMonadControlTOfPure___redArg___lam__0___boxed" / 2;
-    pap fn p_control_pure_lam_1() -> Closure = "l_instMonadControlTOfPure___redArg___lam__1" / 3;
-    pap fn p_control_pure_lam_2() -> Closure = "l_instMonadControlTOfPure___redArg___lam__2" / 3;
     pap fn p_optional_lam_0() -> Closure = "l_optional___redArg___lam__0" / 1;
     pap fn p_optional_lam_1() -> Closure = "l_optional___redArg___lam__1" / 2;
 }

@@ -9,10 +9,9 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::compat::{env_ext_name, write_log_decl};
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::env_extension::MapDeclarationExtension;
-use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
-use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     AsyncMode, LeanEnvironment, OLeanLevel, PersistentEnvExtension,
 };
@@ -34,9 +33,7 @@ fn simple(ext: &Obj) -> &Simple {
 
 /// The recording key of a persistent extension (its `EnvExtension`'s name).
 fn ext_fp<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>) -> slean_record::Fp {
-    slean_record::keyed::ext_fp(
-        &lean_types::lean::environment::EnvExtensionApi::name(ext.to_env_extension()).clone(),
-    )
+    slean_record::keyed::ext_fp(&env_ext_name(ext.to_env_extension()))
 }
 /// A keyed read of `ext` at `decl`. The extension's fingerprint (a blake3 hash of its name) is
 /// computed only while a frame records: computed on every call it was 1% of core/simp in plain
@@ -263,7 +260,7 @@ fn modify_pair(ext: Obj, environment: LeanEnvironment, f: Obj) -> LeanEnvironmen
         &mode,
         Name::anonymous(),
         true,
-        lean_types::lean::environment::WriteLog::missing(),
+        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -324,7 +321,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
         return panic_env(
             environment,
             "Lean.TagDeclarationExtension.tag",
-            233,
+            120,
             4,
             "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    -- Only the state visible on this branch, as in `MapDeclarationExtension.insert`: a tag added on\n    -- the still-running branch of `declName` is missed, which only costs a superfluous log entry.\n    ",
         );
@@ -357,7 +354,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
             decl.clone().into_obj(),
             &mode,
             decl.clone(),
-            lean_types::lean::environment::WriteLog::decl(decl),
+            lean_types::compat::write_log_decl(decl),
         )
     })
 }
@@ -388,7 +385,6 @@ pub fn is_tagged_ref(
         Some(m) => {
             let entries =
                 module_entries(tag_default(), pext, environment, &m, OLeanLevel::Exported);
-            // v4.37's `containsSortedName`: `binSearchContains … Name.quickLt`'s probes.
             bin_search(
                 &entries,
                 |a| quick_lt(Name::cast_ref(a), decl),
@@ -424,7 +420,7 @@ pub fn map_insert(
         return panic_env(
             environment,
             "Lean.MapDeclarationExtension.insert",
-            292,
+            179,
             4,
             &msg,
         );
@@ -447,7 +443,7 @@ pub fn map_insert(
             return panic_env(
                 environment,
                 "Lean.MapDeclarationExtension.insert",
-                299,
+                186,
                 4,
                 &msg,
             );
@@ -464,14 +460,12 @@ pub fn map_insert(
             ::lean_obj::retype(entry),
             &mode,
             decl.clone(),
-            lean_types::lean::environment::WriteLog::decl(decl),
+            write_log_decl(decl),
         )
     })
 }
 
-/// The entry of `decl` in an imported module's sorted entries, by `Name.quickLt` on the keys:
-/// v4.37's `findSortedByName?` (the probes of v4.36's `binSearch … Name.quickLt`, one
-/// `Name.quickCmp` each).
+/// The entry of `decl` in an imported module's sorted entries, by `Name.quickLt` on the keys.
 fn find_imported<'a>(
     entries: &'a LArray<Prod<Name, Obj>>,
     decl: &Name,
@@ -485,9 +479,8 @@ fn find_imported<'a>(
 
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.
 /// `MapDeclarationExtension.find?` over any view of the value (spec 016: callers hold typed views,
-/// the export glue instantiates `Obj`; the same objects). v4.37 borrows the unused `Inhabited`
-/// instance and drops it from the `_redArg` form.
-#[lean_obj::lean_export("Lean.MapDeclarationExtension.find?", erased = [0], boxed, red_arg(x2 borrowed, x3, x4, x5 borrowed, x6), red_arg_boxed, repr(x6 = u8), types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>"))]
+/// the export glue instantiates `Obj`; the same objects).
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.find?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6), red_arg_boxed, repr(x6 = u8), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>"))]
 pub fn map_find<T: lean_obj::Value>(
     inst: impl std::borrow::Borrow<Inhabited<T>>,
     ext: &MapDeclarationExtension<T>,
@@ -552,9 +545,8 @@ pub fn map_find_with<R>(
     }
 }
 
-/// `MapDeclarationExtension.contains ext env declName asyncMode` (v4.37: the `Inhabited` instance
-/// borrowed, and dropped from the `_redArg` form).
-#[lean_obj::lean_export("Lean.MapDeclarationExtension.contains", erased = [0], boxed, red_arg(x2 borrowed, x3, x4, x5 borrowed), red_arg_boxed, types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
+/// `MapDeclarationExtension.contains ext env declName asyncMode`.
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.contains", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed), red_arg_boxed, types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn map_contains(
     inst: impl std::borrow::Borrow<Inhabited<Obj>>,
     ext: &MapDeclarationExtension<Obj>,
@@ -740,6 +732,7 @@ pub fn register_simple_persistent_env_extension(
     use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi;
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
+        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
     };
     let export_ex_none = descr.export_entries_fn_ex_q().get().is_none();
     let nil = List::<Obj>::nil().into_obj();
@@ -755,7 +748,7 @@ pub fn register_simple_persistent_env_extension(
         Some(r) => lean_types::Option::some(rspe_replay_lam_pap(r.clone()).into_obj()),
     };
     let log_writes = descr.log_writes();
-    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         descr.name().clone(),
         mk_initial.into_obj(),
         rspe_add_imported_lam_pap(descr.add_imported_fn().clone(), nil).into_obj(),
@@ -834,13 +827,16 @@ pub fn mk_tag_declaration_extension(
     lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
     lean_types::init::system::io_error::Error,
 > {
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi,
+    };
     let replay = replay_of_filter_pap(
         Obj::boxed(0),
         Obj::boxed(0),
         mtde_not_contains_lam_pap().into_obj(),
         name_set_insert_pap().into_obj(),
     );
-    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         name,
         name_set_insert_pap().into_obj(),
         mtde_add_imported_lam_pap().into_obj(),
@@ -954,10 +950,11 @@ pub fn mk_map_declaration_extension(
 > {
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
+        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
     };
     use slean_rt::containers::TreeMapExt;
     let empty = || DeclMap::empty().into_obj();
-    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,
         mmde_mk_initial_lam_pap(empty()).into_obj(),
         mmde_add_imported_lam_pap(empty()).into_obj(),

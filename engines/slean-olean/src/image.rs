@@ -94,16 +94,7 @@ pub struct Part {
 
 impl Part {
     pub fn open(path: &Path) -> Result<Part> {
-        let file = match std::fs::File::open(path) {
-            Ok(f) => f,
-            // spec 017 DEC-7: a region cache entry's parts live in its content-addressed archive.
-            Err(e) => {
-                return match crate::archive::read_content_addressed(path) {
-                    Some(bytes) => Part::from_vec(path.to_path_buf(), bytes),
-                    None => Err(Error::Io(path.to_path_buf(), e)),
-                };
-            }
-        };
+        let file = std::fs::File::open(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
         // SAFETY: the map is read-only. Modifying an .olean while it is mapped is undefined
         // behavior, the same assumption Lean makes when it maps them.
         #[allow(unsafe_code)]

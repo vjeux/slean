@@ -139,6 +139,102 @@ fn simproc_keys(keys: &[&str]) -> lean_obj::LArray<lean_types::lean::meta::discr
     ))
 }
 
+/// Maps a built-in `TermElab` declaration name to its direct Rust function so
+/// `elab_using_elab_fns_aux` can call it without packing monad args through `Closure::call`.
+fn direct_term_elab_for(decl: &str) -> Option<crate::elab::term::term_elab_m::DirectTermElab> {
+    use crate::elab::term::term_elab_m::DirectTermElab;
+    Some(match decl {
+        "Lean.Elab.Term.elabApp" => crate::elab::app::elab_app as DirectTermElab,
+        "Lean.Elab.Term.elabIdent" => crate::elab::app::elab_ident as DirectTermElab,
+        "Lean.Elab.Term.elabNamedPattern" => crate::elab::app::elab_named_pattern as DirectTermElab,
+        "Lean.Elab.Term.elabDotIdent" => crate::elab::app::elab_dot_ident as DirectTermElab,
+        "Lean.Elab.Term.elabExplicitUniv" => crate::elab::app::elab_explicit_univ as DirectTermElab,
+        "Lean.Elab.Term.elabChoice" => crate::elab::app::elab_choice as DirectTermElab,
+        "Lean.Elab.Term.elabProj" => crate::elab::app::elab_proj as DirectTermElab,
+        "Lean.Elab.Term.elabExplicit" => crate::elab::app::elab_explicit as DirectTermElab,
+        "Lean.Elab.Term.elabPipeProj" => crate::elab::app::elab_pipe_proj as DirectTermElab,
+        "Lean.Elab.Term.elabFun" => crate::elab::binders::elab_fun as DirectTermElab,
+        "Lean.Elab.Term.elabArrow" => {
+            (|m, s, e| crate::elab::binders::elab_arrow(m, s, &e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabForall" => {
+            (|m, s, e| crate::elab::binders::elab_forall(m, s, &e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabLetDecl" => crate::elab::binders::elab_let_decl as DirectTermElab,
+        "Lean.Elab.Term.elabHaveDecl" => crate::elab::binders::elab_have_decl as DirectTermElab,
+        "Lean.Elab.Term.elabLetFunDecl" => {
+            crate::elab::binders::elab_let_fun_decl as DirectTermElab
+        }
+        "Lean.Elab.Term.elabLetRec" => {
+            (|m, s, e| crate::elab::let_rec::elab_let_rec(m, &s, e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabMatch" => crate::elab::match_elab::elab_match as DirectTermElab,
+        "Lean.Elab.Term.elabNoMatch" => crate::elab::match_elab::elab_no_match as DirectTermElab,
+        "Lean.Elab.Term.elabNoFun" => crate::elab::match_elab::elab_no_fun as DirectTermElab,
+        "Lean.Elab.Term.elabDo" => crate::elab_decl::do_::switch::elab_do as DirectTermElab,
+        "Lean.Elab.Term.StructInst.elabStructInst" => {
+            crate::elab::struct_inst::elab_struct_inst as DirectTermElab
+        }
+        "Lean.Elab.Term.Op.elabBinOp" => crate::elab::extra::elab_bin_op as DirectTermElab,
+        "Lean.Elab.Term.Op.elabBinOpLazy" => crate::elab::extra::elab_bin_op_lazy as DirectTermElab,
+        "Lean.Elab.Term.Op.elabBinRel" => crate::elab::extra::elab_bin_rel as DirectTermElab,
+        "Lean.Elab.Term.Op.elabBinRelNoProp" => {
+            crate::elab::extra::elab_bin_rel_no_prop as DirectTermElab
+        }
+        "Lean.Elab.Term.Op.elabUnOp" => crate::elab::extra::elab_un_op as DirectTermElab,
+        "Lean.Elab.Term.elabNumLit" => crate::elab::builtin_term::elab_num_lit as DirectTermElab,
+        "Lean.Elab.Term.elabStrLit" => {
+            (|m, s, e| crate::elab::builtin_term::elab_str_lit(m, &s, &e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabRawNatLit" => {
+            (|m, s, e| crate::elab::builtin_term::elab_raw_nat_lit(m, &s, &e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabCharLit" => {
+            (|m, s, e| crate::elab::builtin_term::elab_char_lit(m, &s, &e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabQuotedName" => {
+            (|m, s, e| crate::elab::builtin_term::elab_quoted_name(m, &s, &e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabHole" => crate::elab::builtin_term::elab_hole as DirectTermElab,
+        "Lean.Elab.Term.elabSyntheticHole" => {
+            crate::elab::builtin_term::elab_synthetic_hole as DirectTermElab
+        }
+        "Lean.Elab.Term.elabProp" => {
+            (|m, s, e| crate::elab::builtin_term::elab_prop(m, &s, &e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabSort" => {
+            (|m, s, e| crate::elab::builtin_term::elab_sort(m, &s, &e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabTypeStx" => {
+            (|m, s, e| crate::elab::builtin_term::elab_type_stx(m, &s, &e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabByTactic" => {
+            crate::elab::builtin_term::elab_by_tactic as DirectTermElab
+        }
+        "Lean.Elab.Term.elabNoImplicitLambda" => {
+            (|m, s, e| crate::elab::builtin_term::elab_no_implicit_lambda(m, &s, e))
+                as DirectTermElab
+        }
+        "Lean.Elab.Term.elabTypeAscription" => {
+            crate::elab::builtin_notation::elab_type_ascription as DirectTermElab
+        }
+        "Lean.Elab.Term.elabAnonymousCtor" => {
+            crate::elab::builtin_notation::elab_anonymous_ctor as DirectTermElab
+        }
+        "Lean.Elab.Term.elabCoe" => {
+            (|m, s, e| crate::elab::builtin_notation::elab_coe(m, &s, e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabBorrowed" => {
+            crate::elab::builtin_notation::elab_borrowed as DirectTermElab
+        }
+        "Lean.Elab.Term.elabSorry" => {
+            (|m, s, e| crate::elab::builtin_notation::elab_sorry(m, &s, e)) as DirectTermElab
+        }
+        "Lean.Elab.Term.elabShow" => crate::elab::builtin_notation::elab_show as DirectTermElab,
+        _ => return None,
+    })
+}
+
 /// Performs the entry's registration (`Err`: the `IO.Error`).
 pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
     let decl = shared(name(e.decl));
@@ -155,6 +251,11 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             } else {
                 shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj()
             };
+            if matches!(t, BuiltinTable::TermElab)
+                && let Some(f) = direct_term_elab_for(e.decl)
+            {
+                crate::elab::term::term_elab_m::register_direct_term_elab(value.addr(), f);
+            }
             add_builtin(table(*t), shared(name(key)), decl, value).map(drop)
         }
         BuiltinData::DocString { doc } => {

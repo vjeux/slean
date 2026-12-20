@@ -24,67 +24,21 @@ pub fn mod_name_string(m: &ModName) -> String {
     m.join(".")
 }
 
-/// spec 017 FR46: finds a module held in a `.slean` file or store in a search-path directory (`dir`,
-/// the module): the `.olean` its parts are mapped from, `None` when `dir` holds it as `.olean` files
-/// or not at all. slean-db's `native::search_path` provides it (this crate cannot read stores).
-pub type Resolver = std::sync::Arc<
-    dyn Fn(&Path, &ModName) -> Option<std::result::Result<PathBuf, String>> + Send + Sync,
->;
-
-/// Directories searched for `.olean` files, in order (Lean's `LEAN_PATH` / search path), and how
-/// modules held natively in them are found (spec 017 FR46).
-#[derive(Clone, Default)]
+/// Directories searched for `.olean` files, in order (Lean's `LEAN_PATH` / search path).
+#[derive(Clone, Debug, Default)]
 pub struct SearchPath {
     pub roots: Vec<PathBuf>,
-    resolver: Option<Resolver>,
-}
-
-impl std::fmt::Debug for SearchPath {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SearchPath")
-            .field("roots", &self.roots)
-            .field("resolver", &self.resolver.is_some())
-            .finish()
-    }
 }
 
 impl SearchPath {
     pub fn new(roots: Vec<PathBuf>) -> SearchPath {
-        SearchPath {
-            roots,
-            resolver: None,
-        }
+        SearchPath { roots }
     }
 
-    /// spec 017 FR46: this search path, finding `.slean` modules through `r` as well.
-    pub fn with_resolver(mut self, r: Resolver) -> SearchPath {
-        self.resolver = Some(r);
-        self
-    }
-
-    /// The module `m` in the first root that holds it, as `.olean` files or, through the
-    /// resolver, in a `.slean` (spec 017 FR44's order within a root): the `.olean` its parts are
-    /// read from.
+    /// The module `m` in the first root that holds it as `.olean` files: the `.olean` its parts
+    /// are read from (a module a pack holds is read from the pack's rows, spec 017 FR54).
     pub fn find_module(&self, m: &ModName) -> Result<Option<PathBuf>> {
-        for r in &self.roots {
-            if let Some(found) = self.resolver.as_ref().and_then(|f| f(r, m)) {
-                return found.map(Some).map_err(|e| {
-                    Error::Io(
-                        r.clone(),
-                        std::io::Error::new(std::io::ErrorKind::InvalidData, e),
-                    )
-                });
-            }
-            let mut p = r.clone();
-            for c in m {
-                p.push(c);
-            }
-            let p = add_extension(&p, "olean");
-            if p.is_file() {
-                return Ok(Some(p));
-            }
-        }
-        Ok(None)
+        Ok(self.find_olean(m))
     }
 
     /// The `.olean` of `m` in the first root that has one.

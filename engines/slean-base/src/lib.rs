@@ -10,11 +10,22 @@
 #![forbid(unsafe_code)]
 
 pub mod env;
+pub mod fsgate;
 pub mod hash;
 pub mod lean_release;
 pub mod lru;
 pub mod mem;
+pub mod natives;
+/// spec 031 FR106: what the process observes, for a recorder.
+pub mod observe;
 pub mod panic;
+/// spec 031 FR106: slean-lake's `lake build` plans and their file.
+pub mod plan_file;
+pub mod replace;
+pub mod session_cache;
+/// spec 031 FR106: file stamps.
+pub mod stamp;
+pub mod threads;
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
 
@@ -44,6 +55,20 @@ fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -
     base.map(|d| d.join("slean"))
 }
 
+/// spec 017 FR44, spec 007 DEC-3: `SLEAN_PACK=0` (`--olean`): modules are read from `.olean` files
+/// only, never from a pack.
+pub fn olean_only() -> bool {
+    static O: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *O.get_or_init(|| packs_off(std::env::var_os("SLEAN_PACK").as_deref()))
+}
+
+/// spec 007 DEC-3: whether `SLEAN_PACK`'s value `v` turns slean's packs off (`0`, `off` or
+/// `false`): Lean's and Lake's loose files, as stock Lean writes them.
+pub fn packs_off(v: Option<&std::ffi::OsStr>) -> bool {
+    v.and_then(|v| v.to_str())
+        .is_some_and(|v| matches!(v, "0" | "off" | "false"))
+}
+
 /// spec 007 FR1: the root of slean's caches: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`
 /// (`None` with neither).
 pub fn cache_root() -> Option<PathBuf> {
@@ -70,8 +95,6 @@ pub fn config_root() -> Option<PathBuf> {
 /// A key: 32 bytes.
 pub type Key = [u8; 32];
 
-/// The purpose of the key that authenticates import images (slean-image).
-pub const IMAGE_KEY: &str = "slean 2026-12-14 import image MAC";
 /// The purpose of the key that seals the shared libraries slean-ir caches (AOT libraries,
 /// plugin shims).
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
@@ -84,7 +107,7 @@ pub fn key_path() -> Option<PathBuf> {
     config_root().map(|c| c.join("key"))
 }
 
-/// spec 007 FR2: the key of `purpose` ([`IMAGE_KEY`], [`SEAL_KEY`]), derived from this user's
+/// spec 007 FR2: the key of `purpose` ([`SEAL_KEY`], [`OLEAN_VALIDATED_KEY`]), derived from this user's
 /// secret, which is made when there is none (32 bytes of the system's randomness, readable by
 /// its owner only). Keys of different purposes are unrelated, so that what one authenticates
 /// never passes for another's.
@@ -237,10 +260,10 @@ mod tests {
             let mode = std::fs::metadata(&path).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
         }
-        let image = derive(IMAGE_KEY, &s);
+        let validated = derive(OLEAN_VALIDATED_KEY, &s);
         let seal = derive(SEAL_KEY, &s);
-        assert_ne!(image, seal);
-        assert_ne!(image, s);
+        assert_ne!(validated, seal);
+        assert_ne!(validated, s);
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -276,5 +299,22 @@ mod tests {
         });
         assert!(keys.windows(2).all(|w| w[0] == w[1]));
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod pack_tests {
+    /// spec 007 DEC-3: `SLEAN_PACK` turns slean's packs off with `0`, `off` or `false`; unset or
+    /// any other value keeps them on (the default).
+    #[test]
+    fn slean_pack_turns_packs_off_with_0_off_or_false() {
+        use std::ffi::OsStr;
+        for v in ["0", "off", "false"] {
+            assert!(super::packs_off(Some(OsStr::new(v))), "{v}");
+        }
+        for v in ["1", "on", "true", ""] {
+            assert!(!super::packs_off(Some(OsStr::new(v))), "{v}");
+        }
+        assert!(!super::packs_off(None));
     }
 }

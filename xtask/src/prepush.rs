@@ -94,6 +94,49 @@ fn rt_static_check() -> Result<(), String> {
     Ok(())
 }
 
+/// spec 010 FR51: slean-rt-core's heap alone (`--no-default-features`, slean-kcheck's allocator)
+/// type-checked when the commits change slean-rt-core: the workspace's build turns its `runtime`
+/// feature on, and a heap-only build broke unseen (Dec 19: c6ff2806c). In a target directory of
+/// its own, beside the workspace's build; seconds.
+fn rt_heap_only_check(changed: &[String]) -> Result<(), String> {
+    if !touches_rt_core(changed) {
+        return Ok(());
+    }
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let root = repo_root();
+    let args = ["check", "-p", "slean-rt-core", "--no-default-features"];
+    eprintln!("pre-push: cargo {}", args.join(" "));
+    let budget =
+        std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
+    let status = crate::lander::wait_with_budget(
+        Command::new(&cargo)
+            .args(args)
+            .current_dir(&root)
+            .env(
+                "CARGO_TARGET_DIR",
+                root.join("target").join("prepush-rt-heap"),
+            )
+            .env_remove("RUSTFLAGS")
+            .env_remove("CARGO_ENCODED_RUSTFLAGS"),
+        budget,
+    )
+    .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
+    if !status.success() {
+        return Err(format!(
+            "`cargo {}` failed (slean-rt-core's heap alone, spec 010 FR51): fix it before pushing",
+            args.join(" ")
+        ));
+    }
+    Ok(())
+}
+
+/// Whether any of the changed files is slean-rt-core's.
+fn touches_rt_core(changed: &[String]) -> bool {
+    changed
+        .iter()
+        .any(|f| f.starts_with("engines/slean-rt-core/"))
+}
+
 /// A `cargo build` command line as the `cargo check` of the same packages and features.
 fn check_args(build: impl Iterator<Item = String>) -> Vec<String> {
     build
@@ -332,6 +375,8 @@ struct Phases {
     cur: Option<(&'static str, std::time::Instant)>,
     done: Vec<(&'static str, f64)>,
     ok: bool,
+    /// Where the phase and timings files go (`target/`).
+    dir: std::path::PathBuf,
 }
 
 /// spec 004 FR19: the running phase's time budget in seconds, bounding each command it runs.
@@ -359,6 +404,22 @@ pub fn phase_budget(name: &str) -> u64 {
 }
 
 impl Phases {
+    /// A run's phases, from its setup on, its files in `dir`.
+    fn new(dir: std::path::PathBuf) -> Self {
+        Phases {
+            cur: Some(("setup", std::time::Instant::now())),
+            done: vec![],
+            ok: false,
+            dir,
+        }
+    }
+
+    /// The run ended well: its timings name no failed phase (spec 004 FR13; Dec 18, a retry
+    /// that needed no build landed with `setup=2 failed=setup` in push's summary).
+    fn finish(&mut self) {
+        self.ok = true;
+    }
+
     fn start(&mut self, name: &'static str) {
         if let Some((n, t)) = self.cur.take() {
             self.done.push((n, t.elapsed().as_secs_f64()));
@@ -371,7 +432,7 @@ impl Phases {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
         let _ = std::fs::write(
-            repo_root().join("target/prepush-phase.txt"),
+            self.dir.join("prepush-phase.txt"),
             format!("{name} {now} {budget}\n"),
         );
     }
@@ -389,20 +450,13 @@ impl Drop for Phases {
         if let Some(f) = failed {
             line.push(format!("failed={f}"));
         }
-        let _ = std::fs::write(
-            repo_root().join("target/prepush-timings.txt"),
-            line.join(" "),
-        );
+        let _ = std::fs::write(self.dir.join("prepush-timings.txt"), line.join(" "));
     }
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["retry-incoming", "batch-sides", "base"])?;
-    let mut phases = Phases {
-        cur: Some(("setup", std::time::Instant::now())),
-        done: vec![],
-        ok: false,
-    };
+    let mut phases = Phases::new(repo_root().join("target"));
     // The main the checks compare with (`--base REF`, default origin/main: the merge queue's
     // merger names its remote's).
     let base_ref = args.value("base").unwrap_or("origin/main").to_string();
@@ -501,6 +555,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 println!(
                     "pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}"
                 );
+                phases.finish();
                 return Ok(());
             }
             Some(why) => eprintln!("pre-push: the retry builds: {why}"),
@@ -530,6 +585,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 println!(
                     "pre-push: OK, the batch ({head}) is ready to land onto origin/main {main}"
                 );
+                phases.finish();
                 return Ok(());
             }
             Some(why) => eprintln!("pre-push: the batch builds: {why}"),
@@ -549,10 +605,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if changed.lines().any(|f| f.starts_with("specs/")) {
             eprintln!("pre-push: documentation only: spec-check");
             crate::specs::run(std::iter::empty())?;
+            if changed.lines().any(|f| f == GLOBAL_STATE_TSV) {
+                eprintln!("pre-push: global-state --thread-locals");
+                thread_locals_gate()?;
+            }
         } else {
             eprintln!("pre-push: documentation only (no spec changed): nothing to check");
         }
-        phases.ok = true;
+        phases.finish();
         return Ok(());
     }
     phases.start("fmt");
@@ -563,6 +623,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // land's wall time), and the push fails on either. specs/README.md "The check" (a citation
     // that doesn't resolve, an Active spec with an open requirement): CI runs it too.
     phases.start("spec");
+    let touched: Vec<String> = changed.lines().map(str::to_string).collect();
+    let thread_locals = touches_thread_locals(&base_ref, &touched);
     let checks = std::thread::spawn(move || -> Result<(), String> {
         eprintln!("pre-push: spec-check");
         crate::specs::run(std::iter::empty())?;
@@ -581,8 +643,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 002 FR19: what the ports' builtin attributes register is the release's (seconds).
         eprintln!("pre-push: builtin-attrs");
         crate::builtin_attr_check::run(std::iter::empty())?;
+        // spec 003 FR22: no thread_local! the global-state table leaves unlisted, when the
+        // commits change a file that declares one (the whole workspace's scan, about 40 s).
+        if thread_locals {
+            eprintln!("pre-push: global-state --thread-locals");
+            thread_locals_gate()?;
+        }
+
         // spec 004 FR1: the toolchain's runtime archive with its own features.
         rt_static_check()?;
+        // spec 010 FR51: slean-rt-core's heap alone, when the commits change slean-rt-core.
+        rt_heap_only_check(&touched)?;
         // spec 016: every #[lean_export] and every import!'s ownership against the IR, and
         // every lean_ports! table's marks against the attributes (spec 004 FR20).
         eprintln!("pre-push: abi-verify");
@@ -598,12 +669,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // and CI builds the result after the push.
     phases.start("build");
     // The lander type-checks (SLEAN_CHECK_ONLY, spec 004 FR19): agents' gates build and run the
-    // tests, CI builds main; a union needs no code generation or linking.
-    let built = if incoming.is_some()
-        || sides.is_some()
-        || args.has("check-only")
-        || std::env::var_os("SLEAN_CHECK_ONLY").is_some()
-    {
+    // tests, CI builds main; a union needs no code generation or linking beyond its toolchain
+    // (the Lake smoke check, spec 004 FR53).
+    let check_only = args.has("check-only") || std::env::var_os("SLEAN_CHECK_ONLY").is_some();
+    // spec 004 FR53: the lander's union builds its toolchain and runs a new package through Lake
+    // before it lands (a break no type-check sees stops there), beside the type-check: the gate
+    // profile builds in its own target directory, so neither waits on the other and the check
+    // takes no longer (Dec 19: the type-check 245 s, the toolchain after a slean-lean change 126 s).
+    let smoke = (check_only && incoming.is_none() && sides.is_none()).then(|| {
+        let root = repo_root();
+        std::thread::spawn(move || crate::lake_smoke::run(&root))
+    });
+    let built = if incoming.is_some() || sides.is_some() || check_only {
         cargo(&["check", "--workspace", "--all-targets"])
     } else {
         cargo(&["build", "--workspace", "--all-targets"])
@@ -612,6 +689,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .join()
         .map_err(|_| "pre-push: the checks beside the build panicked".to_string())??;
     built?;
+    // spec 004 DEC-12: the elaborator's fifteen-second smoke check when the commits touch its
+    // sources, not on the lander's type-check (which stays under 30 seconds) nor its retries.
+    phases.start("lake-smoke");
+    if let Some(s) = smoke {
+        s.join()
+            .map_err(|_| "pre-push: the Lake smoke check panicked".to_string())??;
+    }
+    phases.start("elab-smoke");
+    if !check_only && incoming.is_none() && sides.is_none() {
+        let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")])?;
+        let files: Vec<&str> = changed.lines().collect();
+        crate::elab_smoke::pre_push(&repo_root(), &files)?;
+    }
     phases.start("tests");
     if args.has("tests") && incoming.is_none() && sides.is_none() {
         let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
@@ -628,9 +718,44 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             cargo(&a.iter().map(|s| s.as_str()).collect::<Vec<_>>())?;
         }
     }
-    phases.ok = true;
+    phases.finish();
     println!("pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}");
     Ok(())
+}
+
+/// The global-state table, which the thread-locals' gate reads.
+const GLOBAL_STATE_TSV: &str = "specs/044-session-isolated-refs/global-state.tsv";
+
+/// spec 003 FR22: whether the commits since `base` (changing `files`) change what the
+/// thread-locals' gate reads: global-state.tsv, or a Rust file that declares a thread-local
+/// before or after them.
+fn touches_thread_locals(base: &str, files: &[String]) -> bool {
+    files.iter().any(|f| {
+        f == GLOBAL_STATE_TSV
+            || f.ends_with(".rs") && {
+                let now = std::fs::read_to_string(repo_root().join(f)).unwrap_or_default();
+                let before = git(&["show", &format!("{base}:{f}")]).unwrap_or_default();
+                declares_thread_locals(&now) || declares_thread_locals(&before)
+            }
+    })
+}
+
+/// Whether Rust source `text` declares a thread-local (or a macro that writes one).
+fn declares_thread_locals(text: &str) -> bool {
+    text.contains("thread_local!") || text.contains("session_cache!")
+}
+
+/// spec 003 FR22's gate (`global-state --thread-locals`).
+fn thread_locals_gate() -> Result<(), String> {
+    let failures = crate::global_state::thread_local_check(&crate::util::repo_root())?;
+    if failures.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "global-state --thread-locals (spec 003 FR22): {} failure(s):\n  {}",
+        failures.len(),
+        failures.join("\n  ")
+    ))
 }
 
 /// spec 004 DEC-7: `cargo fmt --check` on the packages whose Rust files the commits since `base`
@@ -751,9 +876,47 @@ fn resurrected_files<'a>(
 #[cfg(test)]
 mod tests {
     use super::{
-        check_args, check_unique_swaps, clean_index, resurrected_files, retry_build_reason,
-        untracked_sources,
+        Phases, check_args, check_unique_swaps, clean_index, declares_thread_locals,
+        resurrected_files, retry_build_reason, untracked_sources,
     };
+
+    /// spec 003 FR22: pre-push runs the thread-locals' gate when a changed Rust file declares a
+    /// thread-local, as an entry of `thread_local!` or `session_cache!` (or a macro writing one),
+    /// and not for a file that declares none.
+    #[test]
+    fn pre_push_checks_thread_locals_only_where_they_are_declared() {
+        assert!(declares_thread_locals(
+            "thread_local! {\n    static X: Cell<u32> = const { Cell::new(0) };\n}"
+        ));
+        assert!(declares_thread_locals(
+            "slean_base::session_cache! { static Y: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }"
+        ));
+        assert!(!declares_thread_locals(
+            "static Z: AtomicBool = AtomicBool::new(false);"
+        ));
+    }
+
+    /// spec 004 FR13: a run's timings name the phase it failed in, and a run that ended well (a
+    /// retry or batch that needed no build included) names none (Dec 18: a landed retry read
+    /// `setup=2 failed=setup`). Positive control: a run dropped in its fmt phase names it.
+    #[test]
+    fn a_run_that_ends_well_names_no_failed_phase() {
+        let dir = std::env::temp_dir().join(format!("slean-phases-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let timings = || std::fs::read_to_string(dir.join("prepush-timings.txt")).unwrap();
+        {
+            let mut p = Phases::new(dir.clone());
+            p.start("fmt");
+        }
+        assert!(timings().contains("failed=fmt"), "{}", timings());
+        {
+            let mut p = Phases::new(dir.clone());
+            p.finish();
+        }
+        assert!(timings().starts_with("setup="), "{}", timings());
+        assert!(!timings().contains("failed"), "{}", timings());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 004 FR1: the toolchain's runtime archive is type-checked as `xtask slean` builds it:
     /// the same package and features, without code generation (positive control: a command line
@@ -993,5 +1156,23 @@ mod tests {
         let ir = manifest("slean-ir");
         assert!(!names(&ir, "slean-lean =") && !names(&ir, "lean-obj ="));
         assert!(names(&manifest("slean-ir-capi"), "slean-lean ="));
+    }
+    /// spec 010 FR51: a push that changes slean-rt-core gets the heap-only check; others pay nothing.
+    #[test]
+    fn rt_core_changes_get_the_heap_only_check() {
+        let v = |fs: &[&str]| fs.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(super::touches_rt_core(&v(&[
+            "engines/slean-rt-core/src/alloc.rs"
+        ])));
+        assert!(super::touches_rt_core(&v(&[
+            "specs/010-runtime/spec.md",
+            "engines/slean-rt-core/Cargo.toml"
+        ])));
+        assert!(!super::touches_rt_core(&v(&[
+            "engines/slean-rt/src/lib.rs"
+        ])));
+        assert!(!super::touches_rt_core(&v(&[
+            "ports/slean-lean/src/meta/whnf.rs"
+        ])));
     }
 }

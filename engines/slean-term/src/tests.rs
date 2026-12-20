@@ -50,7 +50,7 @@ fn hash_consing_and_metadata() {
     let lam = b.mk_lam(x, s, app, BinderInfo::Implicit);
     assert_eq!(b.expr(lam).loose_bvar_range(), 1);
     assert!(b.expr(lam).has_level_param());
-    assert_eq!(b.expr(lam).binder_info(), BinderInfo::Implicit);
+    assert_eq!(b.binder_info(lam), BinderInfo::Implicit);
     // Binder info and names are part of identity.
     let lam2 = b.mk_lam(x, s, app, BinderInfo::Default);
     assert_ne!(lam, lam2);
@@ -72,23 +72,112 @@ fn hash_consing_and_metadata() {
     }
 }
 
+/// spec 014 DEC-20: a binder's name and info, a `let`'s name, body and flag, and a projection's
+/// structure are kept beside the nodes, and read back alike from a store, the same store frozen
+/// (a table by rank), thawed, and an overlay on it.
 #[test]
-fn hashes_do_not_depend_on_ids_or_order() {
-    let build = |order: bool| {
-        let store = Store::new();
-        let mut b = store.builder();
-        if order {
-            b.mk_name_from_dotted("Unrelated.stuff");
-            b.mk_bvar(42);
-        }
-        let n = b.mk_name_from_dotted("Nat");
-        let c = b.mk_const(n, LevelsId::EMPTY);
-        let x = b.mk_name_from_dotted("x");
-        let v = b.mk_bvar(0);
-        let e = b.mk_pi(x, c, v, BinderInfo::Default);
-        b.expr(e).hash()
+fn cold_fields_are_kept_beside_the_nodes() {
+    let store = Store::new();
+    let mut b = store.builder();
+    let (x, y, s) = (
+        b.mk_name_from_dotted("x"),
+        b.mk_name_from_dotted("y"),
+        b.mk_name_from_dotted("Prod"),
+    );
+    let ty = b.mk_sort(LevelId::ZERO);
+    let v0 = b.mk_bvar(0);
+    let lam = b.mk_lam(x, ty, v0, BinderInfo::Implicit);
+    let pi = b.mk_pi(y, ty, v0, BinderInfo::InstImplicit);
+    let let_ = b.mk_let(y, ty, lam, v0, true);
+    let proj = b.mk_proj(s, 1, lam);
+    let terms = [lam, pi, let_, proj];
+    let views: Vec<ExprView> = terms.iter().map(|&e| b.expr_view(e)).collect();
+    assert_eq!(views[0], ExprView::Lam(x, ty, v0, BinderInfo::Implicit));
+    assert_eq!(views[2], ExprView::Let(y, ty, lam, v0, true));
+    assert_eq!(b.binder_name(pi), y);
+    assert_eq!(b.binder_info(pi), BinderInfo::InstImplicit);
+    assert_eq!((b.let_body(let_), b.let_nondep(let_)), (v0, true));
+    assert_eq!(b.proj_struct(proj), s);
+    b.give_back();
+    drop(b);
+    let frozen = store.freeze();
+    for (&e, v) in terms.iter().zip(&views) {
+        assert_eq!(&frozen.expr_view(e), v, "frozen");
+    }
+    {
+        let mut l = frozen.local();
+        let z = l.mk_name_str(NameId::ANONYMOUS, "z");
+        let local = l.mk_lam(z, ty, lam, BinderInfo::StrictImplicit);
+        assert_eq!(
+            l.expr_view(local),
+            ExprView::Lam(z, ty, lam, BinderInfo::StrictImplicit)
+        );
+        // A term of the store is found there, its cold fields included.
+        assert_eq!(l.mk_lam(x, ty, v0, BinderInfo::Implicit), lam);
+        assert_ne!(l.mk_lam(x, ty, v0, BinderInfo::Default), lam);
+    }
+    let thawed = frozen
+        .thaw()
+        .unwrap_or_else(|_| panic!("a store built in memory thaws"));
+    for (&e, v) in terms.iter().zip(&views) {
+        assert_eq!(&thawed.expr_view(e), v, "thawed");
+    }
+}
+
+/// spec 014 FR55: a store frozen and thawed again and again (one declaration at a time, as
+/// `lean` checks a file) keeps the cold fields of what it interned in each round, beside the
+/// nodes, and those of a bulk load in its table.
+#[test]
+fn cold_fields_survive_freezes_and_thaws() {
+    let store = Store::new();
+    let mut store = {
+        let bulk = store.bulk_exprs(4, false);
+        let w = bulk.writer();
+        let raw = |kind, a, b, c, d| RawExpr {
+            kind,
+            bits: 0,
+            a,
+            b,
+            c,
+            d,
+        };
+        assert!(w.claim_write(0, raw(ExprKind::Sort, 0, 0, 0, 0)));
+        assert!(w.claim_write(1, raw(ExprKind::BVar, 0, 0, 0, 0)));
+        assert!(w.claim_write(2, raw(ExprKind::Let, 0, 0, 1, 1)));
+        assert!(w.claim_write(3, raw(ExprKind::Lam, 0, 0, 1, 0)));
+        let held = w.finish().expect("one range").expect("ids claimed");
+        assert!(bulk.publish(held));
+        drop(bulk);
+        store.bulk_finish_exprs(4, 1).expect("built");
+        store
     };
-    assert_eq!(build(false), build(true));
+    let mut made: Vec<(ExprId, ExprView)> = Vec::new();
+    for round in 0..4u32 {
+        let mut b = store.builder();
+        let x = b.mk_name_str(NameId::ANONYMOUS, &format!("x{round}"));
+        let ty = b.mk_sort(LevelId::ZERO);
+        let v0 = b.mk_bvar(0);
+        let lam = b.mk_lam(x, ty, v0, BinderInfo::Implicit);
+        let inner = b.mk_pi(x, ty, lam, BinderInfo::InstImplicit);
+        for e in [lam, inner] {
+            made.push((e, b.expr_view(e)));
+        }
+        b.give_back();
+        drop(b);
+        let frozen = store.freeze();
+        // The bulk load's `let` keeps its body, its binder no name.
+        assert_eq!(frozen.let_body(ExprId(2)), ExprId(1));
+        assert_eq!(frozen.binder_name(ExprId(3)), NameId::ANONYMOUS);
+        for (e, v) in &made {
+            assert_eq!(&frozen.expr_view(*e), v, "round {round}, frozen");
+        }
+        store = frozen
+            .thaw()
+            .unwrap_or_else(|_| panic!("a store built in memory thaws"));
+        for (e, v) in &made {
+            assert_eq!(&store.expr_view(*e), v, "round {round}, thawed");
+        }
+    }
 }
 
 #[test]
@@ -272,23 +361,11 @@ fn every_node_rebuilds_from_its_structural_fields() {
         fn e(&self, e: ExprId) -> ExprNode {
             self.exprs[e.0 as usize]
         }
-        fn name_hash(&self, n: NameId) -> u64 {
-            self.names[n.0 as usize].hash()
-        }
         fn level_info(&self, l: LevelId) -> (u64, u8) {
             self.levels[l.0 as usize]
         }
         fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
             levels_hash_flags_with(self.t.levels(ls).iter().map(|l| self.levels[l.0 as usize]))
-        }
-        fn str_hash(&self, s: StrId) -> u64 {
-            hash::lean_string_hash(self.t.str(s))
-        }
-        fn nat_hash(&self, n: NatId) -> u64 {
-            big_nat_hash(self.t.nat(n))
-        }
-        fn mdata_hash(&self, m: MDataId) -> u64 {
-            self.t.mdata_hash(m)
         }
     }
     let mut r = Rebuilt {
@@ -321,9 +398,51 @@ fn every_node_rebuilds_from_its_structural_fields() {
     }
     for i in 0..counts.exprs {
         let stored = *f.expr(ExprId(i));
-        let e = ExprNode::build(f.expr_view(ExprId(i)), &r);
+        let (e, cold) = ExprNode::build(f.expr_view(ExprId(i)), &r);
         assert_eq!(e.to_le_bytes(), stored.to_le_bytes(), "expr {i}");
+        if e.has_cold() {
+            assert_eq!(cold, f.cold(ExprId(i)), "expr {i}'s cold fields");
+        }
         r.exprs.push(e);
     }
     assert!(counts.exprs >= 10 && counts.names >= 6);
+}
+
+/// spec 014 FR46: an overlay keeps the substitutions done on its terms, each kind apart, carried
+/// with its parts, until its terms go.
+#[test]
+fn an_overlay_keeps_its_substitutions_until_its_terms_go() {
+    let base = Store::new().freeze();
+    let mut l = base.local();
+    let u = l.mk_name_str(NameId::ANONYMOUS, "u");
+    let pu = l.mk_param(u);
+    let s = l.mk_sort(pu);
+    let one = l.mk_succ(LevelId::ZERO);
+    let r = l.mk_sort(one);
+    fn memo<'m>(l: &'m mut Local<'_>) -> &'m mut SubstMemo {
+        l.subst_memo().expect("an overlay keeps them")
+    }
+    let (ps, ls) = ([u.raw()], [one.raw()]);
+    let k = Subst::LParams(false);
+    assert_eq!(memo(&mut l).get(s, k, &ps, &ls), None);
+    memo(&mut l).insert(s, k, &ps, &ls, r);
+    assert_eq!(memo(&mut l).get(s, k, &ps, &ls), Some(r));
+    // Another kind, other levels, other parameters: none kept.
+    assert_eq!(memo(&mut l).get(s, Subst::LParams(true), &ps, &ls), None);
+    assert_eq!(memo(&mut l).get(s, Subst::MetaLParams, &ps, &ls), None);
+    assert_eq!(memo(&mut l).get(s, k, &ps, &[LevelId::ZERO.raw()]), None);
+    assert_eq!(memo(&mut l).get(s, k, &[], &ls), None);
+    // A term's bound variables by terms, apart from the levels.
+    let b0 = l.mk_bvar(0);
+    memo(&mut l).insert(b0, Subst::Rev, &[r.raw()], &[], r);
+    assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[r.raw()], &[]), Some(r));
+    assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[s.raw()], &[]), None);
+    // Kept with the overlay's parts for its next session.
+    let parts = l.into_parts();
+    let mut l = Local::from_parts(&base, parts);
+    assert_eq!(memo(&mut l).get(s, k, &ps, &ls), Some(r));
+    // Its terms cleared, the results (which may be its terms) go with them.
+    l.clear_terms();
+    assert_eq!(memo(&mut l).get(s, k, &ps, &ls), None);
+    assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[r.raw()], &[]), None);
 }

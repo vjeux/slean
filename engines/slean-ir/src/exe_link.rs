@@ -150,8 +150,8 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         let cache = crate::jit::shim::cache_dir().ok_or("no cache directory for shims")?;
         let key = crate::jit::seal::key()?;
         let what = exe.display().to_string();
-        // The toolchain's IR: its `lib/lean`'s module files, or a release's store holding them,
-        // read module by module from the region cache (spec 015 FR34).
+        // The toolchain's IR: its `lib/lean`'s module files, or a release's package pack holding
+        // them, read module by module (spec 015 FR34, spec 017 FR56).
         let search: Vec<PathBuf> = vec![lib_dir.clone()];
         // On Windows the shim links against slean's DLLs through their import libraries.
         let link = if cfg!(windows) {
@@ -621,4 +621,99 @@ mod tests {
             strs(&["-lm", "-Wl,--start-group", "-lfoo", "-Wl,--end-group"])
         );
     }
+}
+
+/// spec 017 DEC-10: the link `args` of an executable (a C compiler driver's: `-o`, objects and
+/// archives, `-L`, `-l`, `-Wl,`, `--sysroot`, `-fuse-ld=lld`, `-pthread`, `-rdynamic`) as the
+/// toolchain's own `ld.lld` (beside its C compiler `cc`) runs it, as its clang runs it on Linux
+/// (what `clang -###` prints): a position-independent executable over the sysroot's C start files
+/// (`Scrt1.o`, `crti.o`, `crtn.o`) and the compiler runtime's (`crtbegin`, `crtend`, builtins),
+/// all the toolchain's. `None` for a link it does not know (another system or architecture, a
+/// shared library, a flag outside these, no `--sysroot`, a toolchain without `ld.lld` or those
+/// files), which the C compiler links.
+pub fn lld_link(cc: &Path, args: &[String]) -> Option<Vec<String>> {
+    let (emulation, loader) = match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("linux", "x86_64") => ("elf_x86_64", "/lib64/ld-linux-x86-64.so.2"),
+        ("linux", "aarch64") => ("aarch64linux", "/lib/ld-linux-aarch64.so.1"),
+        _ => return None,
+    };
+    let (mut out, mut sysroot, mut pthread, mut rdynamic) = (None, None, false, false);
+    let (mut dirs, mut inputs) = (Vec::new(), Vec::new());
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "-o" => out = Some(it.next()?.clone()),
+            "--sysroot" => sysroot = Some(it.next()?.clone()),
+            "-L" => dirs.push(it.next()?.clone()),
+            "-pthread" => pthread = true,
+            "-fuse-ld=lld" => {}
+            "-rdynamic" => rdynamic = true,
+            s if s.starts_with("--sysroot=") => sysroot = Some(s["--sysroot=".len()..].to_string()),
+            s if s.starts_with("-L") => dirs.push(s[2..].to_string()),
+            s if s.starts_with("-l") => inputs.push(s.to_string()),
+            s if s.starts_with("-Wl,") => inputs.extend(s[4..].split(',').map(str::to_string)),
+            s if s.starts_with('-') || s.starts_with('@') => return None,
+            s => inputs.push(s.to_string()),
+        }
+    }
+    let (out, sysroot) = (out?, sysroot?);
+    // The driver's own directory, its links followed (where clang finds `ld.lld` and its runtime).
+    let cc = std::fs::canonicalize(cc).ok()?;
+    let bin = cc.parent()?;
+    let lld = bin.join("ld.lld");
+    let lib = Path::new(&sysroot).join("lib");
+    // The compiler runtime's directory: `lib/clang/<version>/lib/<triple>`.
+    let rt = std::fs::read_dir(bin.parent()?.join("lib").join("clang"))
+        .ok()?
+        .flatten()
+        .map(|v| {
+            v.path()
+                .join("lib")
+                .join(format!("{}-unknown-linux-gnu", std::env::consts::ARCH))
+        })
+        .find(|d| d.join("clang_rt.crtbegin.o").is_file())?;
+    let files = [
+        lib.join("Scrt1.o"),
+        lib.join("crti.o"),
+        lib.join("crtn.o"),
+        rt.join("clang_rt.crtbegin.o"),
+        rt.join("clang_rt.crtend.o"),
+        rt.join("libclang_rt.builtins.a"),
+    ];
+    if !lld.is_file() || files.iter().any(|f| !f.is_file()) {
+        return None;
+    }
+    let s = |p: &Path| p.to_string_lossy().into_owned();
+    let [scrt1, crti, crtn, crtbegin, crtend, builtins] = files.map(|f| s(&f));
+    let mut argv = vec![
+        s(&lld),
+        format!("--sysroot={sysroot}"),
+        "--hash-style=gnu".to_string(),
+        "--eh-frame-hdr".to_string(),
+        "-m".to_string(),
+        emulation.to_string(),
+    ];
+    if rdynamic {
+        argv.push("-export-dynamic".to_string());
+    }
+    argv.extend([
+        "-pie".to_string(),
+        "-dynamic-linker".to_string(),
+        loader.to_string(),
+        "-o".to_string(),
+        out,
+        scrt1,
+        crti,
+        crtbegin,
+    ]);
+    argv.extend(dirs.iter().map(|d| format!("-L{d}")));
+    argv.push(format!("-L{}", s(&rt)));
+    argv.push(format!("-L{}", s(&lib)));
+    argv.extend(inputs);
+    argv.push(builtins.clone());
+    if pthread {
+        argv.push("-lpthread".to_string());
+    }
+    argv.extend(["-lc".to_string(), builtins, crtend, crtn]);
+    Some(argv)
 }

@@ -1171,6 +1171,158 @@ pub(crate) mod ilean_json {
         Ok(m)
     }
 
+    /// spec 031 FR118: the `Ilean` of a held `.ilean`'s tree ([`slean_pack::ilean::Tree`]), built
+    /// as `Json.parse` then `fromJson? : Ilean` would build it from its text (the same objects, maps
+    /// filled in the same order), without the text: none for any shape that path would refuse or
+    /// read otherwise, which then reads the text.
+    pub(crate) fn ilean_of_tree(
+        t: &slean_pack::ilean::Tree<'_>,
+    ) -> Option<lean_types::lean::server::references::Ilean> {
+        use slean_pack::ilean::{Tree, TreeKey};
+        let Tree::Obj(fields) = t else {
+            return None;
+        };
+        // `getObjValAs?`: the field of that name (the last, as the parse keeps it).
+        let get = |name: &str| {
+            fields.iter().rev().find_map(|(k, v)| match k {
+                TreeKey::Str(n) if *n == name => Some(v),
+                _ => None,
+            })
+        };
+        let nat = |v: &Tree<'_>| match v {
+            Tree::Nat(n) => Some(Nat::from_u64(*n)),
+            _ => None,
+        };
+        let version = nat(get("version")?)?;
+        let Tree::Str(module) = get("module")? else {
+            return None;
+        };
+        let module = res(crate::data::data::json_from_to::name_from_json_q(
+            Json::str(LString::new(module)),
+        ))
+        .ok()?;
+        let Tree::Arr(imports) = get("directImports")? else {
+            return None;
+        };
+        let mut direct_imports = Vec::with_capacity(imports.len());
+        for i in imports {
+            let Tree::Arr(i) = i else { return None };
+            let [Tree::Str(m), Tree::Bool(p), Tree::Bool(a), Tree::Bool(me)] = &i[..] else {
+                return None;
+            };
+            direct_imports.push(lean_types::lean::data::lsp::internal::ImportInfo::mk(
+                LString::new(m),
+                *p,
+                *a,
+                *me,
+            ));
+        }
+        // `toLocation`: four positions, then the parent declaration's name when there is one.
+        let location = |v: &Tree<'_>| -> Option<Location> {
+            let (n, parent): (&[u64], &str) = match v {
+                Tree::Nats(n) if n.len() == 4 => (&n[..], ""),
+                Tree::Arr(a) if a.len() == 5 => {
+                    let mut n = [0u64; 4];
+                    for (x, v) in n.iter_mut().zip(a) {
+                        let Tree::Nat(v) = v else { return None };
+                        *x = *v;
+                    }
+                    let Tree::Str(p) = &a[4] else { return None };
+                    return Some(Location::mk(
+                        Nat::from_u64(n[0]),
+                        Nat::from_u64(n[1]),
+                        Nat::from_u64(n[2]),
+                        Nat::from_u64(n[3]),
+                        LString::new(p),
+                    ));
+                }
+                _ => return None,
+            };
+            Some(Location::mk(
+                Nat::from_u64(n[0]),
+                Nat::from_u64(n[1]),
+                Nat::from_u64(n[2]),
+                Nat::from_u64(n[3]),
+                LString::new(parent),
+            ))
+        };
+        let Tree::Obj(refs) = get("references")? else {
+            return None;
+        };
+        let mut references = slean_rt::containers::tree_map::raw::empty();
+        for (k, v) in refs {
+            let ident = match k {
+                TreeKey::Const { module, name } => {
+                    RefIdent::r#const(LString::new(module), LString::new(name))
+                }
+                TreeKey::Fvar { id, module } => {
+                    RefIdent::fvar(LString::new(module), LString::new(id))
+                }
+                TreeKey::Str(_) => return None,
+            };
+            let Tree::Obj(info) = v else { return None };
+            let field = |name: &str| {
+                info.iter().rev().find_map(|(k, v)| match k {
+                    TreeKey::Str(n) if *n == name => Some(v),
+                    _ => None,
+                })
+            };
+            let definition = match field("definition") {
+                None | Some(Tree::Null) => lean_types::Option::none(),
+                Some(d) => lean_types::Option::some(location(d)?),
+            };
+            let Tree::Arr(us) = field("usages")? else {
+                return None;
+            };
+            let mut usages = Vec::with_capacity(us.len());
+            for u in us {
+                usages.push(location(u)?);
+            }
+            let info = RefInfo::mk(definition, LArray::from_vec(usages));
+            references = slean_rt::containers::tree_map::raw::insert(
+                &ref_ident_cmp,
+                references,
+                ident.into_obj(),
+                info.into_obj(),
+            );
+        }
+        let Tree::Obj(ds) = get("decls")? else {
+            return None;
+        };
+        let mut decls = slean_rt::containers::tree_map::raw::empty();
+        for (k, v) in ds {
+            let TreeKey::Str(name) = k else { return None };
+            let Tree::Nats(n) = v else { return None };
+            let [a, b, c, d, e, f, g, h] = n[..] else {
+                return None;
+            };
+            let n = Nat::from_u64;
+            let info = lean_types::lean::data::lsp::internal::DeclInfo::mk(
+                n(a),
+                n(b),
+                n(c),
+                n(d),
+                n(e),
+                n(f),
+                n(g),
+                n(h),
+            );
+            decls = slean_rt::containers::tree_map::raw::insert(
+                &str_cmp,
+                decls,
+                LString::new(name).into_obj(),
+                info.into_obj(),
+            );
+        }
+        Some(lean_types::lean::server::references::Ilean::mk(
+            version,
+            module,
+            LArray::from_vec(direct_imports),
+            Value::from_obj(references),
+            Value::from_obj(decls),
+        ))
+    }
+
     pub(super) fn closure(f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> Obj {
         crate::data::data::lsp::closure_fn(1, move |a| f(a[0].clone())).into_obj()
     }

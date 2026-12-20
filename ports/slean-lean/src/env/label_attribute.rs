@@ -3,8 +3,8 @@
 //! extension's callbacks are Rust closures; the attribute's are paps of this module's exported
 //! lambdas.
 
+use crate::core::rt::core_m::CoreOps as _;
 use crate::env::attributes::register_builtin_attribute;
-use crate::env::core_m_ops::core_modify_env;
 use crate::env::scoped_env_extension as sx;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -97,9 +97,7 @@ pub fn mk_label_attr_lam_0(
     let kind = AttributeKind::from_repr(kind);
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let ns = m.ctx().to_cold().curr_namespace().clone();
-    core_modify_env(m, |env| {
-        sx::add_core(env, ScopedExt::from_obj(ext), decl_name, kind, ns)
-    });
+    m.modify_env(|env| sx::add_core(env, ScopedExt::from_obj(ext), decl_name, kind, ns));
     Ok(Obj::boxed(0))
 }
 
@@ -137,7 +135,7 @@ pub fn mk_label_attr_lam_2(
     let mode = async_mode(&ext);
     let s = sx::get_state(Inhabited::<Obj>::cast_ref(inst), &ext, env, &mode, false);
     let f = mk_label_attr_lam_1_pap(s, decl_name).into_obj();
-    core_modify_env(m, |env| sx::modify_state(ext, env, f));
+    m.modify_env(|env| sx::modify_state(ext, env, f));
     Ok(Obj::boxed(0))
 }
 

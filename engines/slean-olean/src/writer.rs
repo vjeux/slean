@@ -43,9 +43,9 @@ pub enum Node<'a, Id> {
     /// Sign and little-endian 64-bit limbs (GMP layout).
     Mpz(bool, Vec<u64>),
     Thunk(Child<Id>),
-    /// An unevaluated thunk (heap images only; Lean's compactor forces thunks): its closure,
-    /// written as `m_closure` with `m_value` null and never deduplicated, since evaluating it
-    /// is observable.
+    /// An unevaluated thunk (as a region read back holds one; Lean's compactor forces thunks): its
+    /// closure, written as `m_closure` with `m_value` null and never deduplicated, since evaluating
+    /// it is observable.
     LazyThunk(Child<Id>),
     Task(Child<Id>),
     Ref(Child<Id>),
@@ -94,11 +94,6 @@ pub struct Compactor<Id> {
     mpz_values: FxHashMap<(bool, Vec<u64>), usize>,
     /// Whether closures may be compacted (format v3).
     pub allow_closures: bool,
-    /// The graph is maximally shared already: two distinct objects never have the same bytes (a
-    /// value store's, its objects deduplicated whole, spec 017 FR40), so that an object is laid
-    /// out without looking for an equal earlier copy (none in a full fill of the Lean core or of
-    /// Mathlib, Dec 14).
-    pub max_shared: bool,
     /// Buffer offsets of the code pointers of the closures compacted since the last
     /// [`Compactor::take_closure_offsets`].
     closure_offsets: Vec<usize>,
@@ -118,7 +113,6 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
             share_mpz: false,
             mpz_values: FxHashMap::default(),
             allow_closures: false,
-            max_shared: false,
             closure_offsets: Vec::new(),
         }
     }
@@ -163,9 +157,6 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
 
     /// `save_max_sharing`: reuse identical earlier bytes, dropping the copy at `off`.
     fn save_max_sharing(&mut self, id: Id, off: usize, size: usize) -> u64 {
-        if self.max_shared {
-            return self.save(id, off);
-        }
         let h = self.bytes_hash(off, size);
         let buf = &self.buf;
         let found = self

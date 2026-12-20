@@ -1,0 +1,285 @@
+//! `cargo xtask elab-smoke` (spec 004 DEC-12): a fifteen-second check of the elaborator before a
+//! push of elaborator or meta-arena changes. Four stdlib modules and Lake's command line
+//! elaborated from their sources (binder inference, `isDefEq`, `elabApp`; stdlib `simp`;
+//! `Init.Classical`, the array lemmas) and seven of Lean's tests (native `isDefEq` write-back,
+//! `binop%`, `Bool` simp lemmas, `conv` arguments, a type class loop that must end), in parallel,
+//! each within 15 seconds, with the toolchain the workspace built. `cargo xtask pre-push` runs it when the
+//! commits it checks touch those crates' sources, a toolchain built from them is there, and the
+//! push is not the lander's (`--check-only`, which stays under 30 seconds).
+
+use slean_oracle::process::{Exit, Spec, run};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+pub const USAGE: &str = "  elab-smoke [--lean BIN]
+      spec 004 DEC-12: the elaborator's fifteen-second smoke check, with BIN (default
+      target/slean-toolchain/bin/lean): stdlib's Std/Data/Internal/List/Associative.lean,
+      Init/Data/Slice/InternalLemmas.lean, Init/Classical.lean and Init/Data/Array/Lemmas.lean
+      elaborated from their sources (`--root=stdlib/src`), Lake/CLI/Main.lean from Lake's,
+      and Lean's tests/elab grind_11545, grind_t1, hmul2, newfrontend5, bool_simp and conv_arg
+      (from target/lean4, those present) succeed, and tests/elab_fail/tcloop ends, each within
+      15 s, all at once.
+      pre-push runs it (not with --check-only) when the commits touch ports/slean-meta-arena
+      or slean-lean's elab, elab_decl, meta, simp, tactic, tactic_meta or grind sources and the
+      toolchain was built from the tree.
+";
+
+/// Each check's limit.
+const LIMIT: Duration = Duration::from_secs(15);
+
+/// The sources whose changes the check guards: ports/slean-meta-arena, and these directories of
+/// slean-lean's sources.
+const ELAB_DIRS: [&str; 7] = [
+    "elab",
+    "elab_decl",
+    "meta",
+    "simp",
+    "tactic",
+    "tactic_meta",
+    "grind",
+];
+
+/// Whether any of the changed `files` (paths from the repository's root) is the check's.
+pub fn touches_elab(files: &[&str]) -> bool {
+    files.iter().any(|f| {
+        f.starts_with("ports/slean-meta-arena/")
+            || f.strip_prefix("ports/slean-lean/src/").is_some_and(|rest| {
+                rest.split_once('/')
+                    .is_some_and(|(dir, _)| ELAB_DIRS.contains(&dir))
+            })
+    })
+}
+
+/// One check: what it runs, where, and whether it must succeed (else it must only end).
+struct Check {
+    name: String,
+    cwd: PathBuf,
+    args: Vec<String>,
+    must_succeed: bool,
+}
+
+/// The checks, those whose files exist under `root`; the stdlib ones run in `scratch` (where a
+/// timed-out run's stacks are written, never the checkout).
+fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
+    let mut out = Vec::new();
+    let src = root.join("stdlib/src");
+    for m in [
+        "Std/Data/Internal/List/Associative.lean",
+        "Init/Data/Slice/InternalLemmas.lean",
+        "Init/Classical.lean",
+        "Init/Data/Array/Lemmas.lean",
+    ] {
+        let file = src.join(m);
+        if file.is_file() {
+            out.push(Check {
+                name: format!("stdlib/src/{m}"),
+                cwd: scratch.to_path_buf(),
+                args: vec![
+                    format!("--root={}", src.display()),
+                    file.display().to_string(),
+                ],
+                must_succeed: true,
+            });
+        }
+    }
+    // Lake's command line (Lake/CLI/Main.lean, with Lake's own root): the elaborator on Lake's
+    // largest module.
+    let lake = root.join("stdlib/src/lake");
+    let cli = lake.join("Lake/CLI/Main.lean");
+    if cli.is_file() {
+        out.push(Check {
+            name: "stdlib/src/lake/Lake/CLI/Main.lean".into(),
+            cwd: scratch.to_path_buf(),
+            args: vec![
+                format!("--root={}", lake.display()),
+                cli.display().to_string(),
+            ],
+            must_succeed: true,
+        });
+    }
+    // Lean's tests as tests/elab's run_test.sh runs them (tests/elab_fail's without the
+    // compiler option), from their directory.
+    let tests = root.join("target/lean4/tests");
+    let lean_args = |dir: &str| -> Vec<String> {
+        let mut a: Vec<String> = [
+            "--root=..",
+            "-DprintMessageEndPos=true",
+            "-Dlinter.all=false",
+            "-DElab.inServer=true",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        if dir == "elab" {
+            a.push("-Dcompiler.postponeCompile=false".into());
+        }
+        a
+    };
+    for (dir, file, must_succeed) in [
+        ("elab", "grind_11545.lean", true),
+        ("elab", "grind_t1.lean", true),
+        ("elab", "hmul2.lean", true),
+        ("elab", "newfrontend5.lean", true),
+        ("elab", "bool_simp.lean", true),
+        ("elab", "conv_arg.lean", true),
+        ("elab_fail", "tcloop.lean", false),
+    ] {
+        let d = tests.join(dir);
+        if d.join(file).is_file() {
+            let mut args = lean_args(dir);
+            args.push(file.into());
+            out.push(Check {
+                name: format!("tests/{dir}/{file}"),
+                cwd: d,
+                args,
+                must_succeed,
+            });
+        }
+    }
+    out
+}
+
+/// Runs the checks with `lean`, all at once; `Err` lists those that failed or did not end.
+pub fn smoke(root: &Path, lean: &Path) -> Result<(), String> {
+    let logs = root.join("target/elab-smoke");
+    std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
+    let checks = checks(root, &logs);
+    let results: Vec<(String, Result<String, String>)> = std::thread::scope(|s| {
+        let handles: Vec<_> = checks
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let log = logs.join(format!("{i}.log"));
+                s.spawn(move || {
+                    let spec = Spec::new(lean, &c.cwd).args(&c.args).timeout(LIMIT);
+                    let r = run(&spec, &log).and_then(|o| {
+                        let wall = format!("{:.1} s", o.usage.wall_s);
+                        match o.exit {
+                            Exit::Code(0) => Ok(wall),
+                            Exit::Code(_) | Exit::Signal(_) if !c.must_succeed => Ok(wall),
+                            Exit::Timeout => {
+                                // spec 040 FR62: the stacks the run's timeout took, kept with its
+                                // log (out of the directory it ran in).
+                                let stacks = c.cwd.join(slean_oracle::process::TIMEOUT_STACKS_FILE);
+                                let kept = log.with_extension("stacks");
+                                let top = std::fs::rename(&stacks, &kept)
+                                    .ok()
+                                    .map(|_| slean_oracle::process::tail(&kept, 12))
+                                    .unwrap_or_default();
+                                Err(format!(
+                                    "did not end in {} s (log {}){}{top}",
+                                    LIMIT.as_secs(),
+                                    log.display(),
+                                    if top.is_empty() {
+                                        ""
+                                    } else {
+                                        ", its stacks:\n"
+                                    }
+                                ))
+                            }
+                            e => Err(format!(
+                                "{e} in {wall}, log {}:\n{}",
+                                log.display(),
+                                slean_oracle::process::tail(&log, 15)
+                            )),
+                        }
+                    });
+                    (c.name.clone(), r)
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| ("?".into(), Err("the check panicked".into())))
+            })
+            .collect()
+    });
+    let mut failed = Vec::new();
+    for (name, r) in &results {
+        match r {
+            Ok(wall) => eprintln!("elab-smoke: ok {wall:>7}  {name}"),
+            Err(e) => {
+                eprintln!("elab-smoke: FAILED  {name}: {e}");
+                failed.push(name.clone());
+            }
+        }
+    }
+    if failed.is_empty() {
+        eprintln!("elab-smoke: {} checks passed", results.len());
+        Ok(())
+    } else {
+        Err(format!(
+            "elab-smoke (spec 004 DEC-12): {} of {} checks failed: {}",
+            failed.len(),
+            results.len(),
+            failed.join(", ")
+        ))
+    }
+}
+
+pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    let root = crate::util::repo_root();
+    let mut lean = root.join("target/slean-toolchain/bin/lean");
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--lean" => lean = PathBuf::from(args.next().ok_or("--lean: a path")?),
+            other => return Err(format!("elab-smoke: unknown argument {other}\n{USAGE}")),
+        }
+    }
+    if !lean.is_file() {
+        return Err(format!(
+            "elab-smoke: {} is missing: run `cargo xtask slean` first",
+            lean.display()
+        ));
+    }
+    smoke(&root, &lean)
+}
+
+/// pre-push's part (spec 004 DEC-12): the check, when the commits since `base` touch the
+/// elaborator's sources and `target/slean-toolchain` was built from this tree; a note otherwise.
+pub fn pre_push(root: &Path, changed: &[&str]) -> Result<(), String> {
+    if !touches_elab(changed) {
+        return Ok(());
+    }
+    let toolchain = root.join("target/slean-toolchain");
+    // Built from this tree, as the oracle requires of what it tests (spec 040 FR19).
+    let fresh = crate::util::source_key(root)
+        .and_then(|k| crate::util::check_build_stamp(&toolchain, &k))
+        .is_ok();
+    if !fresh {
+        eprintln!(
+            "pre-push: elab-smoke skipped: the commits touch the elaborator, and {} is not built from this tree (`cargo xtask slean`, then `cargo xtask elab-smoke`)",
+            toolchain.display()
+        );
+        return Ok(());
+    }
+    eprintln!("pre-push: elab-smoke (spec 004 DEC-12)");
+    smoke(root, &toolchain.join("bin/lean"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 004 DEC-12: the commits that get the smoke check are those touching the meta arena or
+    /// slean-lean's elaborator, meta, simp, tactic and grind sources; others do not.
+    #[test]
+    fn elaborator_changes_get_the_smoke_check() {
+        assert!(touches_elab(&["ports/slean-meta-arena/src/defeq.rs"]));
+        assert!(touches_elab(&[
+            "xtask/src/main.rs",
+            "ports/slean-lean/src/meta/whnf.rs"
+        ]));
+        assert!(touches_elab(&[
+            "ports/slean-lean/src/tactic_meta/elab/tactic/try.rs"
+        ]));
+        assert!(!touches_elab(&["ports/slean-lean/src/env/pack_read.rs"]));
+        assert!(!touches_elab(&["ports/slean-lean/src/metaprogram.rs"]));
+        assert!(!touches_elab(&[
+            "engines/slean-kernel/src/nbe/mod.rs",
+            "specs/004/spec.md"
+        ]));
+    }
+}

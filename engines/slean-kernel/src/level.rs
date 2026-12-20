@@ -3,9 +3,10 @@
 //! Ported from Lean 4's `src/kernel/level.cpp` (v4.37.0).
 
 use slean_term::*;
+use smallvec::SmallVec;
 
 /// Universe level operations on a store.
-pub(crate) trait LevelOps: TermsMut {
+pub trait LevelOps: TermsMut {
     /// `succ^k l` decomposed as `(l, k)` with `l` not a successor.
     fn to_offset(&self, mut l: LevelId) -> (LevelId, u32) {
         let mut k = 0;
@@ -147,7 +148,7 @@ pub(crate) trait LevelOps: TermsMut {
     }
 
     /// Pushes the arguments of nested `max` applications.
-    fn push_max_args(&self, l: LevelId, out: &mut Vec<LevelId>) {
+    fn push_max_args(&self, l: LevelId, out: &mut SmallVec<[LevelId; 8]>) {
         if let LevelView::Max(a, b) = self.level_view(l) {
             self.push_max_args(a, out);
             self.push_max_args(b, out);
@@ -184,9 +185,10 @@ pub(crate) trait LevelOps: TermsMut {
                 self.mk_succ_n(im, k)
             }
             LevelView::Max(_, _) => {
-                let mut todo = Vec::new();
+                // spec 014 FR53: on the stack up to eight arguments.
+                let mut todo: SmallVec<[LevelId; 8]> = SmallVec::new();
                 self.push_max_args(r, &mut todo);
-                let mut args = Vec::new();
+                let mut args: SmallVec<[LevelId; 8]> = SmallVec::new();
                 for a in todo {
                     let na = self.normalize(a);
                     self.push_max_args(na, &mut args);
@@ -201,7 +203,7 @@ pub(crate) trait LevelOps: TermsMut {
                         std::cmp::Ordering::Equal
                     }
                 });
-                let mut rargs: Vec<LevelId> = Vec::new();
+                let mut rargs: SmallVec<[LevelId; 8]> = SmallVec::new();
                 let mut i = 0;
                 if self.is_explicit(args[i]) {
                     while i + 1 < args.len() && self.is_explicit(args[i + 1]) {
@@ -312,9 +314,59 @@ pub(crate) trait LevelOps: TermsMut {
         }
     }
 
-    /// Replaces universe parameters `ps[i]` by `ls[i]` (Lean's `instantiate` on levels,
-    /// which rebuilds with the simplifying `mk_max`/`mk_imax`).
-    fn instantiate_level(&mut self, l: LevelId, ps: &[NameId], ls: &[LevelId]) -> LevelId {
+    /// `mkLevelMax' u v` (Lean/Level.lean's `mkLevelMaxCore`): Meta's cheap simplifications,
+    /// which differ from [`LevelOps::mk_max_simp`]'s (`max 1 (u+1)` is `u+1` here, an explicit
+    /// level being subsumed by any offset at least its own).
+    fn mk_level_max_prime(&mut self, u: LevelId, v: LevelId) -> LevelId {
+        let subsumes = |st: &Self, u: LevelId, v: LevelId| {
+            if st.is_explicit(v) && st.to_offset(u).1 >= st.to_offset(v).1 {
+                return true;
+            }
+            matches!(st.level_view(u), LevelView::Max(u1, u2) if v == u1 || v == u2)
+        };
+        if u == v {
+            u
+        } else if u == LevelId::ZERO {
+            v
+        } else if v == LevelId::ZERO || subsumes(self, u, v) {
+            u
+        } else if subsumes(self, v, u) {
+            v
+        } else {
+            let ((bu, ku), (bv, kv)) = (self.to_offset(u), self.to_offset(v));
+            if bu == bv {
+                if ku >= kv { u } else { v }
+            } else {
+                self.mk_max(u, v)
+            }
+        }
+    }
+
+    /// `mkLevelIMax' u v` (Lean/Level.lean's `mkLevelIMaxCore`).
+    fn mk_level_imax_prime(&mut self, u: LevelId, v: LevelId) -> LevelId {
+        if self.is_not_zero(v) {
+            self.mk_level_max_prime(u, v)
+        } else if v == LevelId::ZERO || u == LevelId::ZERO {
+            v
+        } else if u == v {
+            u
+        } else {
+            self.mk_imax(u, v)
+        }
+    }
+
+    /// Replaces universe parameters `ps[i]` by `ls[i]`: the kernel's `instantiate` on levels,
+    /// which rebuilds a changed `max`/`imax` with the simplifying `mk_max`/`mk_imax`, or with
+    /// `meta` Meta's `Level.substParams` (Lean/Level.lean), whose `updateMax!`/`updateIMax!`
+    /// simplify every `max`/`imax` with a parameter (`mkLevelMax'`, or `simpLevelMax'` keeping
+    /// the level when neither side changed: the same level).
+    fn instantiate_level(
+        &mut self,
+        l: LevelId,
+        ps: &[NameId],
+        ls: &[LevelId],
+        meta: bool,
+    ) -> LevelId {
         let n = *self.level(l);
         if !n.has_param() {
             return l;
@@ -325,15 +377,17 @@ pub(crate) trait LevelOps: TermsMut {
                 _ => l,
             },
             LevelView::Succ(a) => {
-                let a2 = self.instantiate_level(a, ps, ls);
+                let a2 = self.instantiate_level(a, ps, ls, meta);
                 if a2 == a { l } else { self.mk_succ(a2) }
             }
             LevelView::Max(a, b) => {
                 let (a2, b2) = (
-                    self.instantiate_level(a, ps, ls),
-                    self.instantiate_level(b, ps, ls),
+                    self.instantiate_level(a, ps, ls, meta),
+                    self.instantiate_level(b, ps, ls, meta),
                 );
-                if a2 == a && b2 == b {
+                if meta {
+                    self.mk_level_max_prime(a2, b2)
+                } else if a2 == a && b2 == b {
                     l
                 } else {
                     self.mk_max_simp(a2, b2)
@@ -341,10 +395,12 @@ pub(crate) trait LevelOps: TermsMut {
             }
             LevelView::IMax(a, b) => {
                 let (a2, b2) = (
-                    self.instantiate_level(a, ps, ls),
-                    self.instantiate_level(b, ps, ls),
+                    self.instantiate_level(a, ps, ls, meta),
+                    self.instantiate_level(b, ps, ls, meta),
                 );
-                if a2 == a && b2 == b {
+                if meta {
+                    self.mk_level_imax_prime(a2, b2)
+                } else if a2 == a && b2 == b {
                     l
                 } else {
                     self.mk_imax_simp(a2, b2)
@@ -356,6 +412,16 @@ pub(crate) trait LevelOps: TermsMut {
 }
 
 impl<T: TermsMut> LevelOps for T {}
+
+/// `mkLevelMax' u v` on a store ([`LevelOps::mk_level_max_prime`]), for Meta's engine.
+pub fn mk_level_max_prime<T: TermsMut>(st: &mut T, u: LevelId, v: LevelId) -> LevelId {
+    st.mk_level_max_prime(u, v)
+}
+
+/// `mkLevelIMax' u v` on a store ([`LevelOps::mk_level_imax_prime`]), for Meta's engine.
+pub fn mk_level_imax_prime<T: TermsMut>(st: &mut T, u: LevelId, v: LevelId) -> LevelId {
+    st.mk_level_imax_prime(u, v)
+}
 
 #[cfg(test)]
 mod tests {
@@ -392,5 +458,38 @@ mod tests {
         let m3 = s.mk_max(one, su);
         assert!(s.level_equiv(m3, su));
         assert!(!s.level_equiv(pu, pv));
+    }
+
+    /// spec 027 FR20: Meta instantiates universe parameters with `mkLevelMax'`, the kernel with
+    /// C++'s `mk_max`: `max 1 v` at `v := u+1` is `u+1` for Meta and stays `max 1 (u+1)` for the
+    /// kernel; `max v w` with neither instantiated stays as it was for both, and `max v v` with
+    /// neither instantiated is `v` for Meta (`simpLevelMax'`).
+    #[test]
+    fn meta_level_instantiation() {
+        let store = Store::new();
+        let frozen = store.freeze();
+        let mut s = frozen.local();
+        let (u, v, w) = (
+            s.mk_name_from_dotted("u"),
+            s.mk_name_from_dotted("v"),
+            s.mk_name_from_dotted("w"),
+        );
+        let (pu, pv, pw) = (s.mk_param(u), s.mk_param(v), s.mk_param(w));
+        let one = s.mk_succ(LevelId::ZERO);
+        let su = s.mk_succ(pu);
+        let m = s.mk_max(one, pv);
+        let raw = s.mk_max(one, su);
+        assert_eq!(s.instantiate_level(m, &[v], &[su], true), su);
+        assert_eq!(s.instantiate_level(m, &[v], &[su], false), raw);
+        let kept = s.mk_max(pv, pw);
+        assert_eq!(s.instantiate_level(kept, &[u], &[one], true), kept);
+        let twice = s.mk_max(pv, pv);
+        assert_eq!(s.instantiate_level(twice, &[u], &[one], true), pv);
+        assert_eq!(s.instantiate_level(twice, &[u], &[one], false), twice);
+        // `mkLevelIMax'`: a never-zero right side makes it a `max`.
+        let im = s.mk_imax(pw, pv);
+        let im2 = s.instantiate_level(im, &[v], &[su], true);
+        let mx = s.mk_max(pw, su);
+        assert_eq!(im2, mx);
     }
 }

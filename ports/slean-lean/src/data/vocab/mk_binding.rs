@@ -165,54 +165,204 @@ impl Cache {
         }
     }
 }
-/// An `ExprSet`: `Expr` equality (`eqv`) on equal hashes. A hash's first expression is stored in
-/// place, as in `StructCache`.
-///
-/// spec 001 FR5: Lean's `DependsOn` records each node it visits in its state's `ExprSet` (in
-/// `StateM`), at least two small objects per node (the bucket's `AssocList.cons` and the visit's
-/// `(result, state)` pair); this set allocates no Lean object, so each node it records charges 2
-/// heartbeats when the set is dropped. Without it, a doomed `simp` reverting over a large local
-/// context ran several times longer than Lean before `maxHeartbeats` stopped it.
-#[derive(Default)]
-struct ExprSet(FxHashMap<u64, SetBucket>, usize);
-impl Drop for ExprSet {
-    fn drop(&mut self) {
-        slean_leanobj::abi::add_heartbeats(2 * self.1 as u64);
+/// Flat generation-stamped open-addressed `ExprSet` pooled per thread (matching `ReplaceCache`):
+/// keeps exact `expr_eqv` distinct-node count for spec 001 FR5 heartbeats while eliminating
+/// per-call `FxHashMap` allocations and `RawTable::drop` overhead.
+struct ExprSetTable {
+    slots: Vec<ExprSetSlot>,
+    shift: u32,
+    generation: u32,
+    vals: Vec<(u64, Expr)>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct ExprSetSlot {
+    hash: u64,
+    generation: u32,
+    val_idx: u32,
+}
+
+impl ExprSetTable {
+    const MIN_SLOTS: usize = 64;
+
+    fn new() -> Self {
+        ExprSetTable {
+            slots: vec![ExprSetSlot::default(); Self::MIN_SLOTS],
+            shift: 64 - Self::MIN_SLOTS.trailing_zeros(),
+            generation: 1,
+            vals: Vec::with_capacity(32),
+        }
+    }
+
+    #[inline]
+    fn index(&self, h: u64) -> usize {
+        (h.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> self.shift) as usize
+    }
+
+    #[inline]
+    fn insert(&mut self, h: u64, e: &Expr) -> bool {
+        if 4 * (self.vals.len() + 1) > 3 * self.slots.len() {
+            self.grow();
+        }
+        let mask = self.slots.len() - 1;
+        let live = self.generation;
+        let mut i = self.index(h);
+        loop {
+            let s = &mut self.slots[i];
+            if s.generation != live {
+                let val_idx = self.vals.len() as u32;
+                self.vals.push((h, e.clone()));
+                *s = ExprSetSlot {
+                    hash: h,
+                    generation: live,
+                    val_idx,
+                };
+                return true;
+            }
+            if s.hash == h {
+                let k = &self.vals[s.val_idx as usize].1;
+                if k.ptr_eq(e) || slean_leanobj::expr_eq::expr_eqv(k, e) {
+                    return false;
+                }
+            }
+            i = (i + 1) & mask;
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn grow(&mut self) {
+        let n = self.slots.len() * 2;
+        self.slots = vec![ExprSetSlot::default(); n];
+        self.shift = 64 - n.trailing_zeros();
+        self.generation = 1;
+        let mask = n - 1;
+        for (idx, &(h, _)) in self.vals.iter().enumerate() {
+            let mut i = self.index(h);
+            while self.slots[i].generation == 1 {
+                i = (i + 1) & mask;
+            }
+            self.slots[i] = ExprSetSlot {
+                hash: h,
+                generation: 1,
+                val_idx: idx as u32,
+            };
+        }
+    }
+
+    #[inline]
+    fn clear(&mut self) {
+        if !self.vals.is_empty() {
+            self.vals.clear();
+        }
+        self.generation = self.generation.wrapping_add(1);
+        if self.generation == 0 {
+            self.slots.fill(ExprSetSlot::default());
+            self.generation = 1;
+        }
     }
 }
-enum SetBucket {
-    One(Expr),
-    Many(Vec<Expr>),
+
+std::thread_local! {
+    static EXPR_SET_POOL: std::cell::RefCell<Vec<ExprSetTable>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
+
+const POOLED_EXPR_SET_SLOTS: usize = 1 << 16;
+
+#[cold]
+#[inline(never)]
+fn take_expr_set_table() -> ExprSetTable {
+    EXPR_SET_POOL
+        .try_with(|p| p.borrow_mut().pop())
+        .ok()
+        .flatten()
+        .unwrap_or_else(ExprSetTable::new)
+}
+
+#[cold]
+#[inline(never)]
+fn return_expr_set_table(mut t: ExprSetTable) {
+    if t.slots.len() <= POOLED_EXPR_SET_SLOTS {
+        t.clear();
+        let _ = EXPR_SET_POOL.try_with(|p| p.borrow_mut().push(t));
+    }
+}
+
+/// An `ExprSet`: `Expr` equality (`eqv`) on equal hashes. Tiny visits (<= 4 nodes) stay on the
+/// stack; larger visits spill into a pooled generation-stamped table.
+///
+/// spec 001 FR5: charges 2 heartbeats per distinct visited node on drop, matching Lean's `DependsOn`.
+struct ExprSet {
+    small_len: usize,
+    small: [(u64, Option<Expr>); 4],
+    table: Option<ExprSetTable>,
+    count: usize,
+}
+
+impl Default for ExprSet {
+    #[inline]
+    fn default() -> Self {
+        ExprSet {
+            small_len: 0,
+            small: [(0, None), (0, None), (0, None), (0, None)],
+            table: None,
+            count: 0,
+        }
+    }
+}
+
+impl Drop for ExprSet {
+    #[inline]
+    fn drop(&mut self) {
+        if let Some(t) = self.table.take() {
+            return_expr_set_table(t);
+        }
+        if self.count != 0 {
+            slean_leanobj::abi::add_heartbeats(2 * self.count as u64);
+        }
+    }
+}
+
 impl ExprSet {
     /// Inserts `e`; `false` when it was already there.
+    #[inline]
     fn insert(&mut self, e: &Expr) -> bool {
-        use std::collections::hash_map::Entry;
-        match self.0.entry(expr_hash(e)) {
-            Entry::Vacant(slot) => {
-                slot.insert(SetBucket::One(e.clone()));
-                self.1 += 1;
-                true
+        let h = expr_hash(e);
+        if let Some(table) = &mut self.table {
+            let inserted = table.insert(h, e);
+            if inserted {
+                self.count += 1;
             }
-            Entry::Occupied(mut slot) => match slot.get_mut() {
-                SetBucket::One(k) if slean_leanobj::expr_eq::expr_eqv(k, e) => false,
-                SetBucket::One(k) => {
-                    let k = k.clone();
-                    *slot.get_mut() = SetBucket::Many(vec![k, e.clone()]);
-                    self.1 += 1;
-                    true
-                }
-                SetBucket::Many(b) => {
-                    if b.iter().any(|k| slean_leanobj::expr_eq::expr_eqv(k, e)) {
-                        false
-                    } else {
-                        b.push(e.clone());
-                        self.1 += 1;
-                        true
-                    }
-                }
-            },
+            return inserted;
         }
+        for i in 0..self.small_len {
+            let (sh, ref se) = self.small[i];
+            if sh == h {
+                let k = se.as_ref().expect("populated small slot");
+                if k.ptr_eq(e) || slean_leanobj::expr_eq::expr_eqv(k, e) {
+                    return false;
+                }
+            }
+        }
+        if self.small_len < self.small.len() {
+            self.small[self.small_len] = (h, Some(e.clone()));
+            self.small_len += 1;
+            self.count += 1;
+            return true;
+        }
+        let mut table = take_expr_set_table();
+        for i in 0..self.small_len {
+            let (sh, se) = (self.small[i].0, self.small[i].1.take().expect("populated"));
+            let _ = table.insert(sh, &se);
+        }
+        self.small_len = 0;
+        let inserted = table.insert(h, e);
+        if inserted {
+            self.count += 1;
+        }
+        self.table = Some(table);
+        inserted
     }
 }
 
@@ -288,6 +438,9 @@ impl Dep<'_> {
             } => self.visit(r#type) || self.visit(value) || self.visit(body),
             ExprView::Mdata { expr, .. } => self.visit(expr),
             ExprView::App { .. } => {
+                if !has_mvar(e) {
+                    return self.visit_app(e);
+                }
                 let f = get_app_fn(e);
                 if let Some(fm) = is_mvar(&f) {
                     let e2 = self.instantiate(e);
@@ -518,27 +671,40 @@ impl Mk<'_> {
         } else {
             Vec::new()
         };
+        let mut init_set: rustc_hash::FxHashSet<FVarId> = rustc_hash::FxHashSet::default();
+        let mut revert_set: rustc_hash::FxHashSet<FVarId> = rustc_hash::FxHashSet::default();
+        if self.ctx.preserve_order {
+            init_set.reserve(to_revert.len());
+            revert_set.reserve(to_revert.len());
+            for x in to_revert {
+                let fid = fvar_id_bang(x);
+                init_set.insert(fid.clone());
+                revert_set.insert(fid);
+            }
+        }
+        let orig_set: rustc_hash::FxHashSet<FVarId> = if self.ctx.preserve_order {
+            rustc_hash::FxHashSet::default()
+        } else {
+            to_revert.iter().map(fvar_id_bang).collect()
+        };
         let first = smallest_idx_decl(lctx, to_revert);
-        let init_size = new_to_revert.len();
         let start = decl_index(&first).to_u64().unwrap_or(0) as usize;
         let decls = pa::elems(&pa_of(lctx));
         for d in decls.iter().skip(start) {
             let Some(decl) = LOption::<LocalDecl>::cast_ref(d).get() else {
                 continue;
             };
-            let fid = &decl_fvar_id(decl);
-            if new_to_revert[..init_size]
-                .iter()
-                .any(|x| fvar_id_bang(x) == *fid)
-            {
+            let fid = decl_fvar_id(decl);
+            if !init_set.is_empty() && init_set.contains(&fid) {
                 continue;
-            } else if to_revert.iter().any(|x| fvar_id_bang(x) == *fid) {
+            } else if orig_set.contains(&fid) {
                 new_to_revert.push(Expr::fvar(fid.clone()));
-            } else {
-                let current = new_to_revert.clone();
-                let pf = |f: &FVarId| current.iter().any(|x| fvar_id_bang(x) == *f);
+                revert_set.insert(fid);
+            } else if !revert_set.is_empty() {
+                let pf = |f: &FVarId| revert_set.contains(f);
                 if find_local_decl_depends_on(&mut self.st.mctx, decl, &pf, generalize_nondep_let) {
                     new_to_revert.push(Expr::fvar(fid.clone()));
+                    revert_set.insert(fid);
                 }
             }
         }

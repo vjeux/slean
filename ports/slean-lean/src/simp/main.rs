@@ -147,9 +147,9 @@ fn reduce_proj_fn_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     let Some(name) = e.get_app_fn().const_name().cloned() else {
         return Ok(None);
     };
-    // `matchConst e.getAppFn`: the constant must exist.
+    // `matchConst e.getAppFn`: the constant must exist (no proof body needed).
     if m.meta_m()
-        .with_env_ref(|env| crate::meta::imports::environment_find_q(env, &name))
+        .with_env_ref(|env| crate::env::environment::find_const_val_info(env, &name, false))
         .is_none()
     {
         return Ok(None);
@@ -261,7 +261,8 @@ pub(crate) fn reduce_fvar(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
 
 /// `isMatchDef declName`.
 fn is_match_def(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
-    let Some(info) = m.with_env_ref(|env| crate::meta::imports::environment_find_q(env, decl_name))
+    let Some(info) =
+        m.with_env_ref(|env| crate::env::environment::find_meta(env, decl_name, false))
     else {
         return crate::meta::imports::throw_unknown_constant::<lean_obj::Obj>(m, decl_name.clone())
             .map(|_| false);
@@ -341,7 +342,7 @@ fn unfold_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
         } else {
             let Some(cinfo) = m
                 .meta_m()
-                .with_env_ref(|env| crate::meta::imports::environment_find_q(env, &f_name))
+                .with_env_ref(|env| crate::env::environment::find_non_thm(env, &f_name, false))
             else {
                 return Ok(None);
             };
@@ -1778,7 +1779,22 @@ pub fn main_core(
     lean_types::lean::meta::tactic::simp::types::State,
 )> {
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
-        with_catching_runtime_ex(sm, |sm| st::simp(sm, e))
+        with_catching_runtime_ex(sm, |sm| {
+            use crate::meta::whnf_shadow::simp_native;
+            if !simp_native::shadow_enabled() {
+                // The native engine answers when it runs the call to the end (spec 027 FR27).
+                if let Some(p) = simp_native::promote(sm, &e)? {
+                    return simp_native::apply(sm, p);
+                }
+                return st::simp(sm, e);
+            }
+            let before = simp_native::Before::of(sm);
+            let t0 = std::time::Instant::now();
+            let r = st::simp(sm, e.clone())?;
+            let obj_ns = t0.elapsed().as_nanos() as u64;
+            simp_native::shadow(sm, &e, before, &r, obj_ns)?;
+            Ok(r)
+        })
     })?;
     record_simp_uses(m, &s)?;
     Ok((r, s))
@@ -1808,7 +1824,22 @@ pub fn dsimp_main_core(
     methods: lean_types::lean::meta::tactic::simp::types::Methods,
 ) -> R<(Expr, lean_types::lean::meta::tactic::simp::types::State)> {
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
-        with_catching_runtime_ex(sm, |sm| st::dsimp(sm, e))
+        with_catching_runtime_ex(sm, |sm| {
+            use crate::meta::whnf_shadow::simp_native;
+            if !simp_native::shadow_enabled() {
+                // The native engine answers when it runs the call to the end (spec 027 FR27).
+                if let Some(p) = simp_native::promote_dsimp(sm, &e)? {
+                    return simp_native::apply_dsimp(sm, p);
+                }
+                return st::dsimp(sm, e);
+            }
+            let before = simp_native::Before::of(sm);
+            let t0 = std::time::Instant::now();
+            let r = st::dsimp(sm, e.clone())?;
+            let obj_ns = t0.elapsed().as_nanos() as u64;
+            simp_native::shadow_dsimp(sm, &e, before, &r, obj_ns)?;
+            Ok(r)
+        })
     })?;
     record_simp_uses(m, &s)?;
     Ok((r, s))

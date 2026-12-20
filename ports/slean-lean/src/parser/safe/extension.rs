@@ -337,14 +337,79 @@ pub fn leading_ident_behavior(
 
 use lean_types::lean::environment::LeanEnvironment;
 
-/// `parserExtension.getState env`.
-pub fn ext_state(env: &LeanEnvironment) -> State {
+/// `parserExtension.getState env` without the scoped TLS cache.
+fn ext_state_uncached(env: &LeanEnvironment) -> State {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
     let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION.get();
     let inh = crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE.get();
     let async_mode = ext.ext().to_env_extension().async_mode();
     crate::env::typed::scoped_ext_get_state(inh, ext, env.clone(), async_mode, false)
+}
+
+struct CachedCat {
+    name: Name,
+    cat: ParserCategory,
+    antiquot: Closure,
+}
+
+struct ScopedParserCache {
+    env_addr: usize,
+    state: State,
+    cats: Vec<CachedCat>,
+}
+
+std::thread_local! {
+    /// Active `parse_command` scoped caches (innermost last): `env_addr` is kept alive by the
+    /// enclosing `parse_command` borrow and popped on `Drop`, so no `LeanEnvironment` is retained
+    /// after parsing finishes.
+    static PARSER_ENV_CACHE: std::cell::RefCell<Vec<ScopedParserCache>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` with `env`'s `parserExtension` state and resolved parser categories cached in a
+/// scoped thread-local slot for the duration of `parse_command`.
+pub(crate) fn with_cached_env<R>(env: &LeanEnvironment, f: impl FnOnce() -> R) -> R {
+    let env_addr = env.as_obj().addr();
+    let already_top = PARSER_ENV_CACHE.with(|c| {
+        c.borrow()
+            .last()
+            .is_some_and(|top| top.env_addr == env_addr)
+    });
+    if already_top {
+        return f();
+    }
+    let state = ext_state_uncached(env);
+    PARSER_ENV_CACHE.with(|c| {
+        c.borrow_mut().push(ScopedParserCache {
+            env_addr,
+            state,
+            cats: Vec::with_capacity(8),
+        })
+    });
+    struct Pop;
+    impl Drop for Pop {
+        fn drop(&mut self) {
+            PARSER_ENV_CACHE.with(|c| {
+                c.borrow_mut().pop();
+            });
+        }
+    }
+    let _pop = Pop;
+    f()
+}
+
+/// `parserExtension.getState env`.
+pub fn ext_state(env: &LeanEnvironment) -> State {
+    let env_addr = env.as_obj().addr();
+    if let Some(st) = PARSER_ENV_CACHE.with(|c| {
+        let c = c.borrow();
+        let top = c.last()?;
+        (top.env_addr == env_addr).then(|| top.state.clone())
+    }) {
+        return st;
+    }
+    ext_state_uncached(env)
 }
 
 /// `getTokenTable env`.
@@ -450,33 +515,69 @@ pub fn category_parser_fn_impl(
     s: ParserState,
 ) -> ParserState {
     // temporary Hack
-    let cat_name = if cat_name == SYNTAX_CAT.get() {
-        STX_CAT.get().clone()
+    let cat_name_ref = if cat_name == SYNTAX_CAT.get() {
+        STX_CAT.get()
     } else {
-        cat_name.clone()
+        cat_name
     };
     let env = ctx
         .to_parser_context_core()
         .to_parser_module_context()
         .env();
-    let st = ext_state(env);
-    match st.categories().find(&cat_name) {
-        Some(cat) => {
-            let antiquot = category_antiquot_fn(&cat_name);
-            b::pratt_parser(
-                &cat_name,
-                cat.tables(),
-                b::LeadingIdentBehavior::of(cat.behavior() as u8),
-                &antiquot,
-                ctx,
-                s,
-            )
+    let env_addr = env.as_obj().addr();
+    // Fast path: resolve `(ParserCategory, antiquot Closure)` from the scoped `parse_command` cache
+    // without touching `scoped_env_extension`, `PersistentHashMap`, or `CATEGORY_ANTIQUOT_FNS`'s
+    // global mutex.
+    let cached = PARSER_ENV_CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        let top = c.last_mut()?;
+        if top.env_addr != env_addr {
+            return None;
         }
+        if let Some(entry) = top
+            .cats
+            .iter()
+            .find(|e| e.name.as_obj().ptr_eq(cat_name_ref.as_obj()) || &e.name == cat_name_ref)
+        {
+            return Some(Some((entry.cat.clone(), entry.antiquot.clone())));
+        }
+        match top.state.categories().find(cat_name_ref) {
+            Some(cat) => {
+                let cat = cat.clone();
+                let antiquot = category_antiquot_fn(cat_name_ref);
+                top.cats.push(CachedCat {
+                    name: cat_name_ref.clone(),
+                    cat: cat.clone(),
+                    antiquot: antiquot.clone(),
+                });
+                Some(Some((cat, antiquot)))
+            }
+            None => Some(None),
+        }
+    });
+    let resolved = match cached {
+        Some(r) => r,
+        None => {
+            let st = ext_state_uncached(env);
+            st.categories()
+                .find(cat_name_ref)
+                .map(|cat| (cat.clone(), category_antiquot_fn(cat_name_ref)))
+        }
+    };
+    match resolved {
+        Some((cat, antiquot)) => b::pratt_parser(
+            cat_name_ref,
+            cat.tables(),
+            b::LeadingIdentBehavior::of(cat.behavior() as u8),
+            &antiquot,
+            ctx,
+            s,
+        ),
         None => super::types::mk_unexpected_error(
             s,
             LString::new(&format!(
                 "unknown parser category '{}'",
-                name_to_string(&cat_name)
+                name_to_string(cat_name_ref)
             )),
             List::nil(),
             true,
@@ -1423,9 +1524,8 @@ pub fn get_parser_alias_info(
 
 // spec 011 FR32: the module whose initializers registered each parser alias (`registerAlias`), so
 // that an environment resolves only its imports' aliases.
-crate::env::environment::keyed_tags! {
-    static PARSER_ALIAS_TAGS = "parser-alias-modules";
-}
+static PARSER_ALIAS_TAGS: crate::env::environment::KeyedTags =
+    crate::env::environment::KeyedTags::new();
 
 /// `registerAlias aliasName declName p kind? info`, tagged with the module whose initializers
 /// register it (spec 011 FR32).

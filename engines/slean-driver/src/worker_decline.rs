@@ -47,6 +47,14 @@ pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
         .map(|k| format!("its setup file loads {k}"))
 }
 
+/// spec 044 FR23: why the session server cannot run the command line `argv` (run in `cwd`) as a
+/// session, if it cannot: what a lake worker declines ([`declined`]), but `--worker`, a language
+/// server's file worker, whose standard streams are its session's.
+pub fn served(argv: &[String], cwd: &Path) -> Result<(), String> {
+    let argv: Vec<String> = argv.iter().filter(|a| *a != "--worker").cloned().collect();
+    declined(&argv, cwd).map_or(Ok(()), Err)
+}
+
 /// The setup file of the command line `argv` run in `cwd` (`--setup FILE` or `--setup=FILE`).
 fn setup_path(argv: &[String], cwd: &Path) -> Option<PathBuf> {
     let setup = argv

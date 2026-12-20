@@ -473,6 +473,8 @@ thread_local! {
 /// `f` on this thread's memo: a fresh one when none is kept yet or regions were unmapped since
 /// (the stale one is forgotten, never released).
 fn with_global_name_memo<R>(f: impl FnOnce(&mut Vec<GlobalNameMemo>) -> R) -> R {
+    static IDLE: std::sync::Once = std::sync::Once::new();
+    IDLE.call_once(|| slean_rt::task::on_worker_idle(release_global_name_memo));
     GLOBAL_NAME_MEMO.with(|m| {
         let mut kept = m.borrow_mut();
         if kept.get_mut().is_none() {
@@ -480,6 +482,19 @@ fn with_global_name_memo<R>(f: impl FnOnce(&mut Vec<GlobalNameMemo>) -> R) -> R 
         }
         f(kept.get_mut().expect("a memo is kept"))
     })
+}
+
+/// spec 010 FR24: releases this thread's memo, whose scopes hold the environments they answer for,
+/// as a task manager worker goes idle: an idle worker otherwise kept the environments of the last
+/// scopes it resolved names in (each session of a `lake build` worker left its module's, spec 044
+/// OQ2).
+fn release_global_name_memo() {
+    let old = GLOBAL_NAME_MEMO
+        .try_with(|m| m.try_borrow_mut().ok().map(|mut m| m.take()))
+        .ok()
+        .flatten();
+    // released outside the borrow (`take` forgot a stale memo)
+    drop(old);
 }
 
 /// A name as a hash-map key: `Name.hash` and `Name.beq`.

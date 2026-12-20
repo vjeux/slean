@@ -39,7 +39,7 @@ struct PerfArgs {
     /// Rounds: each side runs this many times per item, alternating; the best is kept.
     #[arg(long, default_value_t = 3)]
     runs: u32,
-    /// Extra environment of slean's measured runs, `KEY=VALUE` (repeatable), e.g. `SLEAN_IMAGES=1`.
+    /// Extra environment of slean's measured runs, `KEY=VALUE` (repeatable), e.g. `SLEAN_JIT=0`.
     #[arg(long)]
     slean_env: Vec<String>,
     /// The slean binary (default: build `slean` in release mode).
@@ -66,6 +66,12 @@ struct PerfArgs {
     /// Print the table without writing perf/.
     #[arg(long)]
     no_write: bool,
+    /// spec 004 FR49: measure the default path: the session server on (no FR48 variable), each run
+    /// watched whole (wall time, the tree's CPU time and peak `Pss_Anon`, the session server it
+    /// starts included) instead of counted with `perf stat`.
+    /// Writes nothing under perf/ (its numbers are no instruction counts).
+    #[arg(long)]
+    default_path: bool,
     /// Parallel jobs for the oracle checks that come first (measurements run one at a time).
     #[arg(long, short)]
     jobs: Option<usize>,
@@ -84,6 +90,14 @@ fn git(args: &[&str]) -> String {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default()
 }
+
+/// spec 004 FR48: the environment every measured `lean` gets unless the caller sets it: a `lean`
+/// that runs by itself, not the session server's client (post-merge cycle 317, Dec 18: core/simp
+/// read 8 M instructions instead of 47 G, core/structural 8 M instead of 70 G).
+pub const MEASURED_ENV: &[(&str, &str)] = &[NO_SESSION_SERVER];
+
+/// spec 004 FR48: spec 044 FR23's variable for a `lean` that runs by itself.
+pub const NO_SESSION_SERVER: (&str, &str) = ("SLEAN_INTERNAL_NO_SESSION_SERVER", "1");
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask perf".to_string()).chain(args);
@@ -125,7 +139,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(p) => p,
             None => build_slean()?,
         };
-        // `--slean-env KEY=VALUE`: measured with that environment (e.g. SLEAN_IMAGES=1).
+        // `--slean-env KEY=VALUE`: measured with that environment (e.g. SLEAN_JIT=0).
         let env = a
             .slean_env
             .iter()
@@ -135,11 +149,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .ok_or_else(|| format!("--slean-env {kv}: expected KEY=VALUE"))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        // Timing A/B: import images off unless asked (spec 040 FR17), so no measured run saves
-        // or loads an image.
         let mut env = env;
-        if !env.iter().any(|(k, _)| k == "SLEAN_IMAGES") {
-            env.push(("SLEAN_IMAGES".to_string(), "0".to_string()));
+        // spec 004 FR48: a measured `lean` runs by itself: one the session server serves (spec 044
+        // FR23, the default) retires its client's few million instructions whatever the work.
+        for (k, v) in MEASURED_ENV.iter().filter(|_| !a.default_path) {
+            if !env.iter().any(|(e, _)| e == k) {
+                env.push((k.to_string(), v.to_string()));
+            }
         }
         Some(Slean::with_env(&bin, env)?)
     };
@@ -204,6 +220,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         &commit,
         perf::describe_machine(a.machine_id),
         !a.slean_only,
+        a.default_path,
     )?;
     ctx.save_file_hashes()?;
     let dir = repo_root().join("perf");
@@ -216,7 +233,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         eprintln!("perf: wrote {}", out.display());
     }
     let page = page(Some(&report))?;
-    if a.no_write {
+    if a.no_write || a.default_path {
         println!("{page}");
         return Ok(());
     }
@@ -269,6 +286,13 @@ pub fn page(new: Option<&PerfReport>) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR48: every measured `lean` runs by itself (the session server's client retires a
+    /// few million instructions whatever the item's work), unless the caller sets the variable.
+    #[test]
+    fn measured_runs_run_lean_by_itself() {
+        assert!(MEASURED_ENV.contains(&("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")));
+    }
 
     /// spec 004 FR44: no hostname or home path anywhere under perf/, whose results the gates
     /// write and commit.

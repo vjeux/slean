@@ -23,24 +23,70 @@ fn rebuild<T: TermsMut>(s: &mut T, v: ExprView, kids: &[ExprId]) -> ExprId {
     }
 }
 
-type Memo = FxHashMap<(u32, u32), ExprId>;
+type MemoMap = FxHashMap<(u32, u32), ExprId>;
 
 thread_local! {
-    /// Memo tables reused across traversals (a traversal may start another one inside
-    /// its callback, so this is a pool rather than a single table).
-    static MEMO_POOL: std::cell::RefCell<Vec<Memo>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Emptied memo tables, reused by the next traversals (a traversal may start another one
+    /// inside its callback, so this is a pool rather than a single table).
+    static MEMO_POOL: std::cell::RefCell<Vec<MemoMap>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// Runs `f` with an empty memo table from the pool.
-fn with_memo<R>(f: impl FnOnce(&mut Memo) -> R) -> R {
-    let mut m = MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default();
-    let r = f(&mut m);
-    // A table that grew large would make every later `clear` expensive: drop it.
-    if m.capacity() <= 1 << 10 {
-        m.clear();
-        MEMO_POOL.with(|p| p.borrow_mut().push(m));
+/// A traversal's memo on `(expr, offset)`, made only after its first visits, from
+/// [`MEMO_POOL`]. Most traversals are small, and a table taken (and cleared) for each one
+/// hashed every node they visited for nothing; a large one grew a fresh table again, as a
+/// table past 1024 entries was not kept (`instantiate_rev` and `instantiate_from` under the
+/// native Meta engine: their memo inserts were 0.75% of Mathlib's Algebra/Field/Basic). A
+/// node visited twice before the memo exists is rebuilt twice, to the same term.
+pub(crate) struct Memo {
+    visits: u32,
+    map: Option<MemoMap>,
+}
+
+impl Memo {
+    /// Visits made before the memo exists.
+    const UNRECORDED: u32 = 64;
+    /// The most tables the pool keeps, and the largest room a kept one may have.
+    const POOLED: usize = 4;
+    const POOLED_ROOM: usize = 1 << 16;
+
+    fn new() -> Memo {
+        Memo {
+            visits: 0,
+            map: None,
+        }
     }
-    r
+
+    #[inline]
+    fn get(&self, k: (u32, u32)) -> Option<ExprId> {
+        self.map.as_ref().and_then(|m| m.get(&k).copied())
+    }
+
+    #[inline]
+    fn insert(&mut self, k: (u32, u32), r: ExprId) {
+        self.visits += 1;
+        if self.visits <= Self::UNRECORDED {
+            return;
+        }
+        self.map
+            .get_or_insert_with(|| MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default())
+            .insert(k, r);
+    }
+}
+
+impl Drop for Memo {
+    fn drop(&mut self) {
+        if let Some(mut m) = self.map.take()
+            && m.capacity() <= Self::POOLED_ROOM
+        {
+            m.clear();
+            MEMO_POOL.with(|p| {
+                let mut p = p.borrow_mut();
+                if p.len() < Self::POOLED {
+                    p.push(m);
+                }
+            });
+        }
+    }
 }
 
 /// Generic replace with an offset (number of binders crossed), memoized on
@@ -52,7 +98,7 @@ pub(crate) fn replace<T: TermsMut>(
     offset: u32,
     f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
 ) -> ExprId {
-    with_memo(|cache| replace_rec(s, e, offset, f, cache))
+    replace_rec(s, e, offset, f, &mut Memo::new())
 }
 
 /// Generic replace with an offset (number of binders crossed), memoized on
@@ -62,13 +108,13 @@ pub(crate) fn replace_rec<T: TermsMut>(
     e: ExprId,
     offset: u32,
     f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
-    cache: &mut FxHashMap<(u32, u32), ExprId>,
+    cache: &mut Memo,
 ) -> ExprId {
     if let Some(r) = f(s, e, offset) {
         return r;
     }
     let key = (e.raw(), offset);
-    if let Some(&r) = cache.get(&key) {
+    if let Some(r) = cache.get(key) {
         return r;
     }
     let v = s.expr_view(e);
@@ -112,7 +158,7 @@ pub(crate) fn replace_rec<T: TermsMut>(
 }
 
 /// Lifts loose bound variables `>= s` by `d`.
-pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
+pub fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
     if d == 0 || s >= st.expr(e).loose_bvar_range() {
         return e;
     }
@@ -122,7 +168,7 @@ pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u3
         if s1 >= n.loose_bvar_range() {
             return Some(m);
         }
-        if let ExprView::BVar(i) = n.view()
+        if let Shape::BVar(i) = n.shape()
             && i >= s1
         {
             return Some(st.mk_bvar(i + d));
@@ -132,7 +178,7 @@ pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u3
 }
 
 /// Lowers loose bound variables `>= s` by `d` (requires `s >= d`).
-pub(crate) fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
+pub fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
     if d == 0 || s >= st.expr(e).loose_bvar_range() {
         return e;
     }
@@ -142,7 +188,7 @@ pub(crate) fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u
         if s1 >= n.loose_bvar_range() {
             return Some(m);
         }
-        if let ExprView::BVar(i) = n.view()
+        if let Shape::BVar(i) = n.shape()
             && i >= s1
         {
             return Some(st.mk_bvar(i - d));
@@ -169,7 +215,7 @@ pub(crate) fn instantiate_from<T: TermsMut>(
         if s1 >= node.loose_bvar_range() {
             return Some(m);
         }
-        if let ExprView::BVar(vidx) = node.view()
+        if let Shape::BVar(vidx) = node.shape()
             && vidx >= s1
         {
             return Some(if vidx - s1 < n {
@@ -184,22 +230,31 @@ pub(crate) fn instantiate_from<T: TermsMut>(
 }
 
 /// `instantiate(e, v)` for a single value: bound variable 0 becomes `v`.
-pub(crate) fn instantiate1<T: TermsMut>(st: &mut T, e: ExprId, v: ExprId) -> ExprId {
+pub fn instantiate1<T: TermsMut>(st: &mut T, e: ExprId, v: ExprId) -> ExprId {
     instantiate_from(st, e, 0, &[v])
 }
 
 /// `instantiate_rev(e, subst)`: bound variable `i` becomes `subst[n - 1 - i]`.
-pub(crate) fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> ExprId {
+pub fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> ExprId {
     let n = subst.len() as u32;
     if n == 0 || st.expr(e).loose_bvar_range() == 0 {
         return e;
     }
-    replace(st, e, 0, &mut |st, m, off| {
+    // The store keeps the results: the same body is instantiated at the same terms again and
+    // again (three calls in four in Mathlib's `Module.FinitePresentation`).
+    let raw: smallvec::SmallVec<[u32; 8]> = subst.iter().map(|a| a.raw()).collect();
+    if let Some(r) = st
+        .subst_memo()
+        .and_then(|m| m.get(e, slean_term::Subst::Rev, &raw, &[]))
+    {
+        return r;
+    }
+    let r = replace(st, e, 0, &mut |st, m, off| {
         let node = st.expr(m);
         if off >= node.loose_bvar_range() {
             return Some(m);
         }
-        if let ExprView::BVar(vidx) = node.view()
+        if let Shape::BVar(vidx) = node.shape()
             && vidx >= off
         {
             return Some(if vidx - off < n {
@@ -210,12 +265,16 @@ pub(crate) fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprI
             });
         }
         None
-    })
+    });
+    if let Some(m) = st.subst_memo() {
+        m.insert(e, slean_term::Subst::Rev, &raw, &[], r);
+    }
+    r
 }
 
 /// Replaces the free variables `fvars[i]` by bound variables, the last one becoming
 /// `#0` (Lean's `abstract`).
-pub(crate) fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId]) -> ExprId {
+pub fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId]) -> ExprId {
     let n = fvars.len() as u32;
     if n == 0 || !st.expr(e).has_fvar() {
         return e;
@@ -240,7 +299,7 @@ pub(crate) fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId
 }
 
 /// Whether bound variable `i` occurs loose in `e`.
-pub(crate) fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
+pub fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
     fn go<T: Terms>(st: &T, e: ExprId, i: u32, seen: &mut FxHashMap<(u32, u32), ()>) -> bool {
         let n = st.expr(e);
         if i >= n.loose_bvar_range() {
@@ -253,51 +312,61 @@ pub(crate) fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
         if seen.insert((e.raw(), i), ()).is_some() {
             return false;
         }
-        match n.view() {
-            ExprView::BVar(v) => v == i,
-            ExprView::App(f, a) => go(st, f, i, seen) || go(st, a, i, seen),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                go(st, t, i, seen) || go(st, b, i + 1, seen)
+        match n.shape() {
+            Shape::BVar(v) => v == i,
+            Shape::App(f, a) => go(st, f, i, seen) || go(st, a, i, seen),
+            Shape::Lam(t, b) | Shape::Pi(t, b) => go(st, t, i, seen) || go(st, b, i + 1, seen),
+            Shape::Let(t, v) => {
+                go(st, t, i, seen) || go(st, v, i, seen) || go(st, st.let_body(e), i + 1, seen)
             }
-            ExprView::Let(_, t, v, b, _) => {
-                go(st, t, i, seen) || go(st, v, i, seen) || go(st, b, i + 1, seen)
-            }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(st, x, i, seen),
+            Shape::MData(_, x) | Shape::Proj(_, x) => go(st, x, i, seen),
             _ => false,
         }
     }
     go(st, e, i, &mut FxHashMap::default())
 }
 
-/// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`.
-pub(crate) fn instantiate_lparams<T: TermsMut>(
+/// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`, rebuilding universes as
+/// the kernel does or, with `meta`, as Meta's `Expr.instantiateLevelParams` does
+/// ([`crate::level::LevelOps::instantiate_level`]).
+pub fn instantiate_lparams<T: TermsMut>(
     st: &mut T,
     e: ExprId,
     ps: &[NameId],
     ls: &[LevelId],
+    meta: bool,
 ) -> ExprId {
     if ps.is_empty() || !st.expr(e).has_level_param() {
         return e;
     }
+    let kind = slean_term::Subst::LParams(meta);
+    let ps_raw: smallvec::SmallVec<[u32; 8]> = ps.iter().map(|p| p.raw()).collect();
+    let ls_raw: smallvec::SmallVec<[u32; 8]> = ls.iter().map(|l| l.raw()).collect();
+    if let Some(r) = st
+        .subst_memo()
+        .and_then(|m| m.get(e, kind, &ps_raw, &ls_raw))
+    {
+        return r;
+    }
     let mut lcache: FxHashMap<u32, LevelsId> = FxHashMap::default();
-    replace(st, e, 0, &mut |st, m, _| {
+    let r = replace(st, e, 0, &mut |st, m, _| {
         let node = st.expr(m);
         if !node.has_level_param() {
             return Some(m);
         }
-        match node.view() {
-            ExprView::Sort(l) => {
-                let l2 = st.instantiate_level(l, ps, ls);
+        match node.shape() {
+            Shape::Sort(l) => {
+                let l2 = st.instantiate_level(l, ps, ls, meta);
                 Some(st.mk_sort(l2))
             }
-            ExprView::Const(c, us) => {
+            Shape::Const(c, us) => {
                 let us2 = if let Some(&r) = lcache.get(&us.raw()) {
                     r
                 } else {
                     let old: Vec<LevelId> = st.levels(us).to_vec();
                     let new: Vec<LevelId> = old
                         .iter()
-                        .map(|&l| st.instantiate_level(l, ps, ls))
+                        .map(|&l| st.instantiate_level(l, ps, ls, meta))
                         .collect();
                     let r = st.intern_levels(&new);
                     lcache.insert(us.raw(), r);
@@ -307,11 +376,15 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
             }
             _ => None,
         }
-    })
+    });
+    if let Some(m) = st.subst_memo() {
+        m.insert(e, kind, &ps_raw, &ls_raw, r);
+    }
+    r
 }
 
 /// Lean's `cheap_beta_reduce`.
-pub(crate) fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
+pub fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
     if st.expr(e).kind() != ExprKind::App {
         return e;
     }
@@ -328,7 +401,7 @@ pub(crate) fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
     let fnode = st.expr(f);
     if fnode.loose_bvar_range() == 0 {
         st.mk_apps(f, &args[i..])
-    } else if let ExprView::BVar(v) = fnode.view()
+    } else if let Shape::BVar(v) = fnode.shape()
         && (v as usize) < i
     {
         // A variable bound outside the consumed lambdas (a term with loose variables) is left
@@ -378,22 +451,24 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
         if seen.insert((a.raw(), b.raw()), ()).is_some() {
             return true;
         }
-        match (na.view(), nb.view()) {
-            (ExprView::App(f1, a1), ExprView::App(f2, a2)) => {
+        match (na.shape(), nb.shape()) {
+            (Shape::App(f1, a1), Shape::App(f2, a2)) => {
                 go(st, f1, f2, seen) && go(st, a1, a2, seen)
             }
-            (ExprView::Lam(_, t1, b1, _), ExprView::Lam(_, t2, b2, _))
-            | (ExprView::Pi(_, t1, b1, _), ExprView::Pi(_, t2, b2, _)) => {
+            (Shape::Lam(t1, b1), Shape::Lam(t2, b2)) | (Shape::Pi(t1, b1), Shape::Pi(t2, b2)) => {
                 go(st, t1, t2, seen) && go(st, b1, b2, seen)
             }
-            (ExprView::Let(_, t1, v1, b1, n1), ExprView::Let(_, t2, v2, b2, n2)) => {
-                n1 == n2 && go(st, t1, t2, seen) && go(st, v1, v2, seen) && go(st, b1, b2, seen)
+            (Shape::Let(t1, v1), Shape::Let(t2, v2)) => {
+                na.let_nondep() == nb.let_nondep()
+                    && go(st, t1, t2, seen)
+                    && go(st, v1, v2, seen)
+                    && go(st, st.let_body(a), st.let_body(b), seen)
             }
-            (ExprView::MData(_, x1), ExprView::MData(_, x2)) => go(st, x1, x2, seen),
-            (ExprView::Proj(s1, i1, x1), ExprView::Proj(s2, i2, x2)) => {
-                s1 == s2 && i1 == i2 && go(st, x1, x2, seen)
+            (Shape::MData(_, x1), Shape::MData(_, x2)) => go(st, x1, x2, seen),
+            (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
+                st.proj_struct(a) == st.proj_struct(b) && i1 == i2 && go(st, x1, x2, seen)
             }
-            (va, vb) => va == vb,
+            (sa, sb) => sa == sb,
         }
     }
     go(st, a, b, &mut FxHashMap::default())
@@ -452,15 +527,13 @@ pub(crate) fn find<T: Terms>(
         if p(e, n) {
             return true;
         }
-        match n.view() {
-            ExprView::App(f, a) => go(st, f, p, seen) || go(st, a, p, seen),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                go(st, t, p, seen) || go(st, b, p, seen)
+        match n.shape() {
+            Shape::App(f, a) => go(st, f, p, seen) || go(st, a, p, seen),
+            Shape::Lam(t, b) | Shape::Pi(t, b) => go(st, t, p, seen) || go(st, b, p, seen),
+            Shape::Let(t, v) => {
+                go(st, t, p, seen) || go(st, v, p, seen) || go(st, st.let_body(e), p, seen)
             }
-            ExprView::Let(_, t, v, b, _) => {
-                go(st, t, p, seen) || go(st, v, p, seen) || go(st, b, p, seen)
-            }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(st, x, p, seen),
+            Shape::MData(_, x) | Shape::Proj(_, x) => go(st, x, p, seen),
             _ => false,
         }
     }

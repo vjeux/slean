@@ -161,10 +161,9 @@ fn flush_pending(table_ref: &Obj) {
 }
 
 /// Inserts every builtin entry still waiting (spec 017 FR24) into its table, through the table's
-/// reference. An import image's snapshot of the `[init]` effects (slean-image) calls it at the
-/// edges of the window it records: the window's table writes then go through their references,
-/// which the snapshot sees, and a process that restores the snapshot starts from the same tables
-/// as the one that made it (rather than inserting entries already in the restored tables).
+/// reference: the environment loader calls it before and after the modules' initializers run
+/// (finalizing an import, extending a kept one), so that their table writes go through the
+/// tables' references.
 pub fn flush_all_pending() {
     let tables: Vec<Obj> = PENDING
         .lock()

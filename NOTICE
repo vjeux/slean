@@ -35,3 +35,7 @@ at v0.1.22-pre2 by https://github.com/Kha/leangz), Copyright (c) Mario Carneiro,
 Apache License, Version 2.0: slean's `leantar` (engines/slean-olean/src/leantar), with its trained
 zstd dictionary and, as test data, leangz's test modules and a module of Plausible
 (https://github.com/leanprover-community/plausible), licensed under the Apache License, Version 2.0.
+
+This product includes, as test data, the TOML files of toml-test (https://github.com/toml-lang/toml-test),
+Copyright (c) 2018 TOML authors, licensed under the MIT license, as Lean 4 v4.36.0 carries them
+(tests/lake/tests/toml): ports/slean-lake/tests/data/toml-golden.tsv.

@@ -16,8 +16,6 @@ use slean_init as _;
 #[cfg(test)]
 use slean_cadical as _;
 #[cfg(test)]
-use slean_image as _;
-#[cfg(test)]
 use slean_ir_capi as _;
 
 #[cfg(test)]
@@ -39,6 +37,8 @@ mod link_tests {
 pub mod cdn;
 /// `lake`'s `main` (`LakeMain`): compiled `Lake.cli` run as Lean's generated C `main` runs it.
 pub mod lake_main;
+/// spec 031 FR106: `lake build`'s plan cache.
+pub mod plan;
 /// spec 017 FR45: modules held in `.slean` files, as Lake's builds and the CDN see them.
 pub mod slean_files;
 /// The toolchain a workspace builds with: `lean`, its sysroot and its version line.

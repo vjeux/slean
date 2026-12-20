@@ -6,6 +6,7 @@
 //! functions by C symbol ([`resolve`], spec 002 FR22): the ports' `#[lean_export]` entries, which
 //! any crate of the binary can define.
 
+use slean_rt::lean::*;
 use std::ffi::{CString, c_void};
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
@@ -70,7 +71,6 @@ macro_rules! module_init {
                 $(
                     pub fn $imp_init(builtin: u8) -> *mut $crate::__lean::lean_object;
                 )*
-                pub fn lean_initialize_runtime_module();
             }
             pub mod rt {
                 unsafe extern "C" {
@@ -86,234 +86,248 @@ macro_rules! module_init {
                     )*
                 }
             }
-            pub static mut RUNTIME: bool = false;
-            pub static mut META: bool = false;
-            pub static mut INIT: bool = false;
-            // spec 031 FR85: skipped while initializers are deferred (`port::begin_deferral`).
-            pub static mut DEFERRED: bool = false;
+            pub static STATE: $crate::port::ModuleState = $crate::port::ModuleState::new();
         }
 
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $rt(builtin: u8) -> *mut $crate::__lean::lean_object {
+            // The body's names (lean.h's functions) as the compiled initializer's.
+            #[allow(unused_imports)]
             use $crate::__lean::*;
-            let body: fn(u8) -> Option<*mut lean_object> = $runtime;
-            // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
-            // compiled initializer it replaces.
+            // SAFETY: called by Lean's module initialization with the `builtin` flag, as the
+            // compiled initializer it replaces; the imports' initializers have its C signature.
             unsafe {
-                if __module_init::RUNTIME {
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                // spec 031 FR85: a deferred module, by name or as an importer of one, is left
-                // uninitialized for a later call.
-                if $crate::port::deferring()
-                    && (__module_init::DEFERRED || $crate::port::defer_by_name($module))
-                {
-                    __module_init::DEFERRED = true;
-                    $crate::port::note_deferred();
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                __module_init::RUNTIME = true;
-                let __deferred = $crate::port::deferred_count();
-                __module_init::lean_initialize_runtime_module();
-                $(
-                    let res = __module_init::rt::$rimp(builtin);
-                    if lean_io_result_is_error(res) {
-                        return res;
-                    }
-                    lean_dec_ref(res);
-                )*
-                if $crate::port::deferring()
-                    && $crate::port::deferred_count() != __deferred
-                    && !$crate::port::init_independent($module)
-                {
-                    __module_init::RUNTIME = false;
-                    __module_init::DEFERRED = true;
-                    $crate::port::note_deferred();
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                if let Some(err) = $crate::port::with_init_module($module, || body(builtin)) {
-                    return err;
-                }
-                // spec 035 FR10: the constants of this module an executable's shim defines.
-                $crate::port::run_shim_constants($module, false);
-                lean_io_result_mk_ok(lean_box(0))
+                $crate::port::run_runtime(
+                    &__module_init::STATE,
+                    $module,
+                    builtin,
+                    &[$(__module_init::rt::$rimp),*],
+                    $runtime,
+                )
             }
         }
 
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $meta(builtin: u8) -> *mut $crate::__lean::lean_object {
+            #[allow(unused_imports)]
             use $crate::__lean::*;
-            let body: fn(u8) -> Option<*mut lean_object> = $meta_body;
-            // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
-            // compiled initializer it replaces.
+            // SAFETY: as the runtime initializer's.
             unsafe {
-                if __module_init::META {
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                __module_init::META = true;
-                $(
-                    let res = __module_init::meta::$mimp(builtin);
-                    if lean_io_result_is_error(res) {
-                        return res;
-                    }
-                    lean_dec_ref(res);
-                )*
-                if let Some(err) = $crate::port::with_init_module($module, || body(builtin)) {
-                    return err;
-                }
-                // spec 035 FR10: this module's `meta` constants an executable's shim defines.
-                $crate::port::run_shim_constants($module, true);
-                lean_io_result_mk_ok(lean_box(0))
+                $crate::port::run_meta(
+                    &__module_init::STATE,
+                    $module,
+                    builtin,
+                    &[$(__module_init::meta::$mimp),*],
+                    $meta_body,
+                )
             }
         }
 
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $init(builtin: u8) -> *mut $crate::__lean::lean_object {
-            use $crate::__lean::*;
-            type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
-            // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
-            // compiled initializer it replaces; the initializers called as `Init` have that C
-            // signature.
+            // SAFETY: as the runtime initializer's; `$rt` and `$meta` are this module's.
             unsafe {
-                if __module_init::INIT {
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                // spec 031 FR85: as the runtime initializer, while initializers are deferred.
-                if $crate::port::deferring()
-                    && (__module_init::DEFERRED || $crate::port::defer_by_name($module))
-                {
-                    __module_init::DEFERRED = true;
-                    $crate::port::note_deferred();
-                    return lean_io_result_mk_ok(lean_box(0));
-                }
-                __module_init::INIT = true;
-                $(
-                    let res = __module_init::$imp_init(builtin);
-                    if lean_io_result_is_error(res) {
-                        return res;
-                    }
-                    lean_dec_ref(res);
-                )*
-                for step in [$rt as Init, $meta] {
-                    let res = step(builtin);
-                    if lean_io_result_is_error(res) {
-                        return res;
-                    }
-                    lean_dec_ref(res);
-                }
-                lean_io_result_mk_ok(lean_box(0))
+                $crate::port::run_init(
+                    &__module_init::STATE,
+                    $module,
+                    builtin,
+                    &[$(__module_init::$imp_init),*],
+                    [$rt, $meta],
+                )
             }
         }
     };
 }
 
-/// An entry of an executable's shim's table of the constants it defines of this library's
-/// modules (spec 035 FR10; slean-ir's AOT writes it, `module_constants_table`): the module's
-/// name, NUL-terminated (null ends the table), its phase (1: `meta`) and the function computing
-/// them, each through its once-cell.
-#[repr(C)]
-struct ShimConstants {
-    module: *const std::ffi::c_char,
-    meta: u64,
-    compute: Option<unsafe extern "C" fn()>,
+/// A module initializer's C signature (`initialize_<M>`, `runtime_initialize_<M>`, ...).
+pub type InitFn = unsafe extern "C" fn(u8) -> *mut lean_object;
+
+/// A ported module's initialization state ([`module_init!`]): which of its initializers ran, and
+/// whether one was deferred (spec 031 FR85). Initializers run on one thread, as Lean's.
+pub struct ModuleState {
+    runtime: std::sync::atomic::AtomicBool,
+    meta: std::sync::atomic::AtomicBool,
+    init: std::sync::atomic::AtomicBool,
+    deferred: std::sync::atomic::AtomicBool,
 }
 
-/// The executable's shim's table (slean-ir's `shim::EXE_SHIM_CONSTANTS`), if the process has an
-/// executable's shim: looked up once, as the shim is loaded with the executable.
-fn shim_constants_table() -> *const ShimConstants {
-    static TABLE: OnceLock<usize> = OnceLock::new();
-    *TABLE.get_or_init(|| find_symbol(b"slean_exe_shim_module_constants") as usize)
-        as *const ShimConstants
-}
-
-/// spec 035 FR10: computes the constants of `module` (of its `meta` phase if `meta`) that the
-/// executable's shim defines, once the module's imports are initialized, as Lean's compiled
-/// initializer of the module computes its constants then. The shim's own initializer runs only
-/// from `lean_initialize`, which a program on `Init` and `Std` never calls, and the program's
-/// code reads these constants (`Std.Http.Response.ok`) after initializing its imports.
-pub fn run_shim_constants(module: &str, meta: bool) {
-    let table = shim_constants_table();
-    if table.is_null() {
-        return;
+impl ModuleState {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> ModuleState {
+        use std::sync::atomic::AtomicBool;
+        ModuleState {
+            runtime: AtomicBool::new(false),
+            meta: AtomicBool::new(false),
+            init: AtomicBool::new(false),
+            deferred: AtomicBool::new(false),
+        }
     }
-    // SAFETY: the shim's table, as its AOT wrote it: entries of `ShimConstants`' layout up to a
-    // null name, each name NUL-terminated, each function taking and returning nothing.
-    unsafe { run_table(table, module, meta) }
 }
 
-/// Runs the functions of the table `e` for `module`'s `meta` phase (or its runtime one).
+unsafe extern "C" {
+    fn lean_initialize_runtime_module();
+}
+
+/// Runs `inits` in order with `builtin`: the first error's IO result, or `None`.
 ///
 /// # Safety
-/// `e` points to entries of [`ShimConstants`] ended by one with a null name, each other name a
-/// NUL-terminated string and each function one taking and returning nothing.
-unsafe fn run_table(mut e: *const ShimConstants, module: &str, meta: bool) {
-    // SAFETY: the caller's contract: every entry read precedes the end marker.
-    unsafe {
-        while !(*e).module.is_null() {
-            let entry = &*e;
-            if (entry.meta != 0) == meta
-                && std::ffi::CStr::from_ptr(entry.module).to_bytes() == module.as_bytes()
-                && let Some(f) = entry.compute
-            {
-                f();
+/// Each of `inits` is a module initializer.
+unsafe fn run_all(inits: &[InitFn], builtin: u8) -> Option<*mut lean_object> {
+    for f in inits {
+        // SAFETY: a module initializer (the caller's contract); its result is an owned IO result.
+        unsafe {
+            let res = f(builtin);
+            if lean_io_result_is_error(res) {
+                return Some(res);
             }
-            e = e.add(1);
+            lean_dec_ref(res);
         }
     }
+    None
 }
 
-#[cfg(test)]
-mod shim_constants_tests {
-    use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+/// The IO result `ok ()`.
+fn io_ok() -> *mut lean_object {
+    // SAFETY: a boxed scalar, wrapped in a fresh IO result.
+    unsafe { lean_io_result_mk_ok(lean_box(0)) }
+}
 
-    static RUNTIME_RUNS: AtomicUsize = AtomicUsize::new(0);
-    static META_RUNS: AtomicUsize = AtomicUsize::new(0);
-
-    unsafe extern "C" fn runtime_constants() {
-        RUNTIME_RUNS.fetch_add(1, Ordering::SeqCst);
+/// spec 031 FR85: whether `module`'s initializer is deferred now (by its name, or as the importer
+/// of a deferred module): marks it so and counts it.
+fn defer_now(st: &ModuleState, module: &str) -> bool {
+    if deferring() && (st.deferred.load(Ordering::Relaxed) || defer_by_name(module)) {
+        st.deferred.store(true, Ordering::Relaxed);
+        note_deferred();
+        return true;
     }
+    false
+}
 
-    unsafe extern "C" fn meta_constants() {
-        META_RUNS.fetch_add(1, Ordering::SeqCst);
+/// `runtime_initialize_<M>` ([`module_init!`]): once, the runtime module, the imports' runtime
+/// initializers (`imports`), then `body`, unless deferred (spec 031 FR85).
+///
+/// # Safety
+/// Called by Lean's module initialization; each of `imports` is a module initializer.
+#[doc(hidden)]
+pub unsafe fn run_runtime(
+    st: &ModuleState,
+    module: &'static str,
+    builtin: u8,
+    imports: &[InitFn],
+    body: fn(u8) -> Option<*mut lean_object>,
+) -> *mut lean_object {
+    if st.runtime.load(Ordering::Relaxed) || defer_now(st, module) {
+        return io_ok();
     }
-
-    /// spec 035 FR10: a module's initializer computes the constants an executable's shim defines
-    /// of it, those of its phase only, and no other module's.
-    #[test]
-    fn shim_constants_run_for_their_module_and_phase() {
-        let table = [
-            ShimConstants {
-                module: c"Std.Http.Data.Response".as_ptr(),
-                meta: 0,
-                compute: Some(runtime_constants),
-            },
-            ShimConstants {
-                module: c"Std.Http.Data.Response".as_ptr(),
-                meta: 1,
-                compute: Some(meta_constants),
-            },
-            ShimConstants {
-                module: std::ptr::null(),
-                meta: 0,
-                compute: None,
-            },
-        ];
-        // SAFETY: a table of that layout, ended by a null name.
-        unsafe {
-            run_table(table.as_ptr(), "Std.Http.Data.Response", false);
-            run_table(table.as_ptr(), "Std.Http.Data", false);
-            run_table(table.as_ptr(), "Std.Http.Data.Response.Extra", false);
+    st.runtime.store(true, Ordering::Relaxed);
+    let deferred = deferred_count();
+    // SAFETY: the runtime's own initializer, idempotent; then the imports' (the caller's
+    // contract).
+    unsafe {
+        lean_initialize_runtime_module();
+        if let Some(err) = run_all(imports, builtin) {
+            return err;
         }
-        assert_eq!(RUNTIME_RUNS.load(Ordering::SeqCst), 1);
-        assert_eq!(META_RUNS.load(Ordering::SeqCst), 0);
-        // SAFETY: as above.
-        unsafe { run_table(table.as_ptr(), "Std.Http.Data.Response", true) };
-        assert_eq!(META_RUNS.load(Ordering::SeqCst), 1);
-        assert_eq!(RUNTIME_RUNS.load(Ordering::SeqCst), 1);
-        // A process without an executable's shim has no table: nothing runs.
-        run_shim_constants("Std.Http.Data.Response", false);
-        assert_eq!(RUNTIME_RUNS.load(Ordering::SeqCst), 1);
+    }
+    // spec 031 FR85: an import was deferred: this module waits for it, unless independent.
+    if deferring() && deferred_count() != deferred && !init_independent(module) {
+        st.runtime.store(false, Ordering::Relaxed);
+        st.deferred.store(true, Ordering::Relaxed);
+        note_deferred();
+        return io_ok();
+    }
+    if let Some(err) = with_init_module(module, || body(builtin)) {
+        return err;
+    }
+    io_ok()
+}
+
+/// `meta_initialize_<M>` ([`module_init!`]): once, the `meta` imports' runtime initializers
+/// (`imports`), then `body`.
+///
+/// # Safety
+/// As [`run_runtime`].
+#[doc(hidden)]
+pub unsafe fn run_meta(
+    st: &ModuleState,
+    module: &'static str,
+    builtin: u8,
+    imports: &[InitFn],
+    body: fn(u8) -> Option<*mut lean_object>,
+) -> *mut lean_object {
+    if st.meta.load(Ordering::Relaxed) {
+        return io_ok();
+    }
+    st.meta.store(true, Ordering::Relaxed);
+    // SAFETY: the caller's contract.
+    if let Some(err) = unsafe { run_all(imports, builtin) } {
+        return err;
+    }
+    if let Some(err) = with_init_module(module, || body(builtin)) {
+        return err;
+    }
+    io_ok()
+}
+
+/// `initialize_<M>` ([`module_init!`]): once, every import's initializer (`imports`), then the
+/// module's runtime and meta initializers (`own`), unless deferred (spec 031 FR85).
+///
+/// # Safety
+/// As [`run_runtime`]; `own` are this module's runtime and meta initializers.
+#[doc(hidden)]
+pub unsafe fn run_init(
+    st: &ModuleState,
+    module: &'static str,
+    builtin: u8,
+    imports: &[InitFn],
+    own: [InitFn; 2],
+) -> *mut lean_object {
+    if st.init.load(Ordering::Relaxed) || defer_now(st, module) {
+        return io_ok();
+    }
+    st.init.store(true, Ordering::Relaxed);
+    // SAFETY: the caller's contract.
+    unsafe {
+        if let Some(err) = run_all(imports, builtin) {
+            return err;
+        }
+        if let Some(err) = run_all(&own, builtin) {
+            return err;
+        }
+    }
+    io_ok()
+}
+
+/// The evaluator of a nullary declaration's IR body (slean-ir's interpreter), which a binary
+/// registers before Lean's initializers run: an `init!` step computes with it a constant of a
+/// module whose ported constants the compiled initializer would register (spec 002 FR5).
+static CONSTANT_EVALUATOR: OnceLock<fn(&str, &str) -> Result<usize, String>> = OnceLock::new();
+
+/// Registers the constant evaluator (the first registration wins).
+pub fn set_constant_evaluator(f: fn(&str, &str) -> Result<usize, String>) {
+    let _ = CONSTANT_EVALUATOR.set(f);
+}
+
+/// The value (owned) of the nullary declaration `decl` of `module`, computed from its IR by the
+/// registered evaluator (`init!`).
+pub fn eval_constant(module: &str, decl: &str) -> *mut lean_object {
+    eval_constant_bits(module, decl) as usize as *mut lean_object
+}
+
+/// As [`eval_constant`], for a declaration of a scalar type: its value's bits.
+pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
+    let Some(f) = CONSTANT_EVALUATOR.get() else {
+        eprintln!(
+            "slean: init! of {module} computes {decl} with the interpreter, which this binary did not register (port::set_constant_evaluator)"
+        );
+        std::process::abort();
+    };
+    match f(module, decl) {
+        Ok(p) => p as u64,
+        Err(e) => {
+            eprintln!("slean: init! of {module}: {decl}: {e}");
+            std::process::abort();
+        }
     }
 }
 
@@ -429,4 +443,114 @@ pub fn with_init_module<R>(module: &'static str, f: impl FnOnce() -> R) -> R {
     let r = f();
     CURRENT_INIT_MODULE.with(|c| c.set(prev));
     r
+}
+
+/// An entry of an executable's shim's table of the constants it defines of this library's
+/// modules (spec 035 FR10; slean-ir's AOT writes it, `module_constants_table`): the module's
+/// name, NUL-terminated (null ends the table), its phase (1: `meta`) and the function computing
+/// them, each through its once-cell.
+#[repr(C)]
+struct ShimConstants {
+    module: *const std::ffi::c_char,
+    meta: u64,
+    compute: Option<unsafe extern "C" fn()>,
+}
+
+/// The executable's shim's table (slean-ir's `shim::EXE_SHIM_CONSTANTS`), if the process has an
+/// executable's shim: looked up once, as the shim is loaded with the executable.
+fn shim_constants_table() -> *const ShimConstants {
+    static TABLE: OnceLock<usize> = OnceLock::new();
+    *TABLE.get_or_init(|| find_symbol(b"slean_exe_shim_module_constants") as usize)
+        as *const ShimConstants
+}
+
+/// spec 035 FR10: computes the constants of `module` (of its `meta` phase if `meta`) that the
+/// executable's shim defines, once the module's imports are initialized, as Lean's compiled
+/// initializer of the module computes its constants then. The shim's own initializer runs only
+/// from `lean_initialize`, which a program on `Init` and `Std` never calls, and the program's
+/// code reads these constants (`Std.Http.Response.ok`) after initializing its imports.
+pub fn run_shim_constants(module: &str, meta: bool) {
+    let table = shim_constants_table();
+    if table.is_null() {
+        return;
+    }
+    // SAFETY: the shim's table, as its AOT wrote it: entries of `ShimConstants`' layout up to a
+    // null name, each name NUL-terminated, each function taking and returning nothing.
+    unsafe { run_table(table, module, meta) }
+}
+
+/// Runs the functions of the table `e` for `module`'s `meta` phase (or its runtime one).
+///
+/// # Safety
+/// `e` points to entries of [`ShimConstants`] ended by one with a null name, each other name a
+/// NUL-terminated string and each function one taking and returning nothing.
+unsafe fn run_table(mut e: *const ShimConstants, module: &str, meta: bool) {
+    // SAFETY: the caller's contract: every entry read precedes the end marker.
+    unsafe {
+        while !(*e).module.is_null() {
+            let entry = &*e;
+            if (entry.meta != 0) == meta
+                && std::ffi::CStr::from_ptr(entry.module).to_bytes() == module.as_bytes()
+                && let Some(f) = entry.compute
+            {
+                f();
+            }
+            e = e.add(1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod shim_constants_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static RUNTIME_RUNS: AtomicUsize = AtomicUsize::new(0);
+    static META_RUNS: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "C" fn runtime_constants() {
+        RUNTIME_RUNS.fetch_add(1, Ordering::SeqCst);
+    }
+
+    unsafe extern "C" fn meta_constants() {
+        META_RUNS.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// spec 035 FR10: a module's initializer computes the constants an executable's shim defines
+    /// of it, those of its phase only, and no other module's.
+    #[test]
+    fn shim_constants_run_for_their_module_and_phase() {
+        let table = [
+            ShimConstants {
+                module: c"Std.Http.Data.Response".as_ptr(),
+                meta: 0,
+                compute: Some(runtime_constants),
+            },
+            ShimConstants {
+                module: c"Std.Http.Data.Response".as_ptr(),
+                meta: 1,
+                compute: Some(meta_constants),
+            },
+            ShimConstants {
+                module: std::ptr::null(),
+                meta: 0,
+                compute: None,
+            },
+        ];
+        // SAFETY: a table of that layout, ended by a null name.
+        unsafe {
+            run_table(table.as_ptr(), "Std.Http.Data.Response", false);
+            run_table(table.as_ptr(), "Std.Http.Data", false);
+            run_table(table.as_ptr(), "Std.Http.Data.Response.Extra", false);
+        }
+        assert_eq!(RUNTIME_RUNS.load(Ordering::SeqCst), 1);
+        assert_eq!(META_RUNS.load(Ordering::SeqCst), 0);
+        // SAFETY: as above.
+        unsafe { run_table(table.as_ptr(), "Std.Http.Data.Response", true) };
+        assert_eq!(META_RUNS.load(Ordering::SeqCst), 1);
+        assert_eq!(RUNTIME_RUNS.load(Ordering::SeqCst), 1);
+        // A process without an executable's shim has no table: nothing runs.
+        run_shim_constants("Std.Http.Data.Response", false);
+        assert_eq!(RUNTIME_RUNS.load(Ordering::SeqCst), 1);
+    }
 }

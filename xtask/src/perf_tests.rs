@@ -8,10 +8,8 @@
 //!
 //! `--sample N` measures N files spread evenly over the sorted list. A run that exceeds
 //! `--timeout` seconds (default 300) or gives no count is left out of the ranking and listed.
-//! slean runs `--runs` times per file (default 3) and the fewest instructions count: slean-image
-//! writes an import set's image on its second miss, so a first run after a new build or a cold
-//! cache costs up to 3x (conv1.lean: 2.5G instructions cold, 0.78G warm, the reference 0.77G).
-//! `--no-images` runs slean with `SLEAN_IMAGES=0` (every import read from the `.olean` files).
+//! slean runs `--runs` times per file (default 3) and the fewest instructions count: a first run
+//! after a new build or with a cold cache costs more than the warm ones.
 //! Both sides run in a minimal environment (`PATH`, `HOME`, `TMPDIR`, `USER`; `--inherit-env`
 //! keeps this process's).
 
@@ -19,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-pub const USAGE: &str = "  perf-tests [--slean BIN] [--reference BIN] [--dir DIR] [--sample N] [--jobs N] [--runs N] [--reference-runs N] [--event E] [--no-images] [--inherit-env] [--min-ratio R] [--timeout S] [--out FILE]
+pub const USAGE: &str = "  perf-tests [--slean BIN] [--reference BIN] [--dir DIR] [--sample N] [--jobs N] [--runs N] [--reference-runs N] [--event E] [--inherit-env] [--min-ratio R] [--timeout S] [--out FILE]
       slean's and the reference's retired user-space instructions (--event: another perf event,
       e.g. cycles:u) on each .lean file of a Lean test directory (default
       target/lean4/tests/elab), ranked by their ratio; rounds interleave the sides, each keeping
@@ -57,7 +55,6 @@ fn measure(
     timeout: u64,
     out: &Path,
     inherit_env: bool,
-    env: &[(&str, &str)],
     event: &str,
 ) -> Option<u64> {
     let _ = std::fs::remove_file(out);
@@ -82,7 +79,6 @@ fn measure(
         .map(|d| d.display().to_string())
         .unwrap_or_default();
     cmd.env("PATH", format!("{dir_of_bin}:{path}"));
-    cmd.envs(env.iter().copied());
     let status = cmd
         .arg(timeout.to_string())
         .args(["perf", "stat", "-x,", "-e", event, "-o"])
@@ -139,7 +135,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or(300);
     // `--inherit-env`: run both sides in this process's environment (to compare with the minimal one).
     let inherit_env = args.iter().any(|a| a == "--inherit-env");
-    // `--runs N` (default 3): slean runs per file, the fewest instructions kept (warm images).
+    // `--runs N` (default 3): slean runs per file, the fewest instructions kept (warm).
     let runs: usize = value("--runs")
         .and_then(|s| s.parse().ok())
         .unwrap_or(3)
@@ -152,12 +148,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .max(1);
     // `--event E` (default `instructions:u`): the `perf stat` event counted, e.g. `cycles:u`.
     let event: String = value("--event").unwrap_or_else(|| "instructions:u".to_string());
-    // `--no-images`: slean with `SLEAN_IMAGES=0` (every import from the `.olean` files).
-    let slean_env: Vec<(&'static str, &'static str)> = if args.iter().any(|a| a == "--no-images") {
-        vec![("SLEAN_IMAGES", "0")]
-    } else {
-        vec![]
-    };
     for (what, p) in [("slean", &slean), ("the reference", &reference)] {
         if !p.is_file() {
             return Err(format!(
@@ -197,7 +187,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let (queue, rows) = (queue.clone(), rows.clone());
         let (slean, reference, dir, tmp) =
             (slean.clone(), reference.clone(), dir.clone(), tmp.clone());
-        let slean_env = slean_env.clone();
         let event = event.clone();
         handles.push(std::thread::spawn(move || {
             let out = tmp.join(format!("perf-{w}.txt"));
@@ -205,36 +194,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 let Some(file) = queue.lock().unwrap().pop() else {
                     break;
                 };
-                // Rounds interleave the sides, each keeping its fewest: slean's import images
-                // (slean-image) are written on an import set's second miss, so the fewest of
-                // `runs` runs is the warm count (with `--no-images`, every run imports anew);
-                // `--reference-runs` does the same for a reference that is another slean build.
+                // Rounds interleave the sides, each keeping its fewest: the fewest of `runs` runs
+                // is the warm count; `--reference-runs` does the same for a reference that is
+                // another slean build.
                 let (mut r, mut s): (Option<u64>, Option<u64>) = (None, None);
                 for round in 0..runs.max(reference_runs) {
                     if round < reference_runs {
-                        let n = measure(
-                            &reference,
-                            &file,
-                            &dir,
-                            timeout,
-                            &out,
-                            inherit_env,
-                            &[],
-                            &event,
-                        );
+                        let n =
+                            measure(&reference, &file, &dir, timeout, &out, inherit_env, &event);
                         r = min_of(r, n);
                     }
                     if round < runs {
-                        let n = measure(
-                            &slean,
-                            &file,
-                            &dir,
-                            timeout,
-                            &out,
-                            inherit_env,
-                            &slean_env,
-                            &event,
-                        );
+                        let n = measure(&slean, &file, &dir, timeout, &out, inherit_env, &event);
                         s = min_of(s, n);
                     }
                 }

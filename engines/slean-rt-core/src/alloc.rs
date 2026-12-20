@@ -12,6 +12,7 @@
 //! `src/runtime/alloc.cpp` and `src/runtime/mimalloc.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
+#[cfg(feature = "runtime")]
 use crate::lean::*;
 use core::cell::Cell;
 use core::ptr::null_mut;
@@ -73,6 +74,11 @@ struct Page {
     in_full: AtomicBool,
     /// The page is on its heap's `remote_pages` list.
     in_remote: AtomicBool,
+    /// Threads inside [`free_remote`] for a block of this page: from before the block is on
+    /// `thread_free` until they are done with the page. The owner frees the page only when none
+    /// is (spec 010 FR4): it can collect a block, and find the page empty, while the thread that
+    /// freed it is still about to read `in_full` and push the page on its heap's list.
+    remote_busy: core::sync::atomic::AtomicU32,
     assigned: bool,
     /// The page's memory was given back to the system (`MADV_DONTNEED`) while it was free; it
     /// faults back in, zeroed, when the page is assigned again (owner thread only).
@@ -160,6 +166,7 @@ static EMPTY_PAGE: SyncCell<Page> = SyncCell(Page {
     bin: 0,
     in_full: AtomicBool::new(false),
     in_remote: AtomicBool::new(false),
+    remote_busy: core::sync::atomic::AtomicU32::new(0),
     assigned: false,
     purged: false,
     free_since: 0,
@@ -255,7 +262,7 @@ fn heap_key() -> libc::pthread_key_t {
     unsafe {
         let mut key: libc::pthread_key_t = 0;
         if libc::pthread_key_create(&mut key, Some(abandon_at_exit)) != 0 {
-            crate::object::internal_panic(b"pthread_key_create failed");
+            internal_panic(b"pthread_key_create failed");
         }
         match HEAP_KEY.compare_exchange(0, key as usize + 1, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => key,
@@ -279,7 +286,7 @@ fn heap_key() -> u32 {
     unsafe {
         let key = FlsAlloc(Some(abandon_at_exit_win));
         if key == FLS_OUT_OF_INDEXES {
-            crate::object::internal_panic(b"FlsAlloc failed");
+            internal_panic(b"FlsAlloc failed");
         }
         match HEAP_KEY.compare_exchange(0, key as usize + 1, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => key,
@@ -385,12 +392,14 @@ pub fn add_heartbeats(count: u64) {
     TLS.with(|t| t.heartbeat.set(t.heartbeat.get().wrapping_add(count)));
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub extern "C-unwind" fn lean_inc_heartbeat() {
     add_heartbeats(1);
 }
 
 /// Adds `n` heartbeats at once (for code that charges the heartbeats of allocations it elides).
+#[cfg(feature = "runtime")]
 #[abi]
 pub extern "C-unwind" fn lean_add_heartbeats(n: u64) {
     add_heartbeats(n);
@@ -430,7 +439,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
             0,
         );
         if p == libc::MAP_FAILED {
-            crate::object::out_of_memory();
+            out_of_memory();
         }
         let start = p as usize;
         let aligned = (start + SEG_SIZE - 1) & !(SEG_SIZE - 1);
@@ -465,7 +474,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
             PAGE_READWRITE,
         );
         if p.is_null() {
-            crate::object::out_of_memory();
+            out_of_memory();
         }
         if (p as usize) & (SEG_SIZE - 1) == 0 {
             return p as *mut Segment;
@@ -474,7 +483,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
         for _ in 0..64 {
             let probe = VirtualAlloc(null_mut(), 2 * SEG_SIZE, MEM_RESERVE, PAGE_READWRITE);
             if probe.is_null() {
-                crate::object::out_of_memory();
+                out_of_memory();
             }
             let aligned = ((probe as usize) + SEG_SIZE - 1) & !(SEG_SIZE - 1);
             VirtualFree(probe, 0, MEM_RELEASE);
@@ -488,7 +497,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
                 return seg as *mut Segment;
             }
         }
-        crate::object::out_of_memory()
+        out_of_memory()
     }
 }
 
@@ -508,7 +517,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
         };
         if !pooled.is_null() {
             (*pooled).owner.store((*heap).tid, Ordering::SeqCst);
-            // under the registry's lock, which `for_each_segment` reads `heap` under
+            // under the registry's lock, which the census reads `heap` under
             {
                 let _registry = SEGMENTS.lock();
                 (*pooled).heap = heap;
@@ -522,10 +531,11 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
             return pooled;
         }
         let seg = os_alloc_segment();
-        register_segment(seg as usize);
-        // mmap'd memory is zeroed: all page fields start null/0/false.
+        // mmap'd memory is zeroed: all page fields start null/0/false. Its owner and heap are
+        // written before the registry publishes it (the census reads `heap` under its lock).
         (*seg).owner = AtomicUsize::new((*heap).tid);
         (*seg).heap = heap;
+        register_segment(seg as usize);
         let mut free = null_mut();
         for i in (0..PAGES_PER_SEG).rev() {
             let pg = &raw mut (*seg).pages[i];
@@ -676,15 +686,62 @@ unsafe fn collect_thread_free(pg: *mut Page) {
     // SAFETY: I2, I4: the owner takes the whole remote list with one swap (its Acquire pairs with
     // the freeing threads' CAS); every block on it is a block of this page.
     unsafe {
-        let mut b = (*pg).thread_free.swap(null_mut(), Ordering::Acquire);
-        while !b.is_null() {
-            let next = (*b).next;
-            (*b).next = (*pg).free;
-            (*pg).free = b;
-            (*pg).used -= 1;
-            b = next;
+        // Most pages a sweep visits have no remote frees: a load, where a swap would take the
+        // page header's line from the threads freeing into it. A block pushed after the load is
+        // still counted as used, and collected later.
+        // (SeqCst: after `drain_remote_pages`' clearing of `in_remote`, this load must not be
+        // answered before that store is visible, or a free pushing a block then would find the
+        // page still on the stack and not push it again: the store-load pair a Dekker exchange
+        // needs, which Relaxed lets an ARM64 processor reorder)
+        if (*pg).thread_free.load(Ordering::SeqCst).is_null() {
+            return;
         }
+        let head = (*pg).thread_free.swap(null_mut(), Ordering::Acquire);
+        if head.is_null() {
+            return;
+        }
+        // The list goes onto the free list whole: its blocks, last written by the threads that
+        // freed them, are read to find its tail and count them, and only the tail is written.
+        let mut tail = head;
+        let mut n = 1;
+        while !(*tail).next.is_null() {
+            tail = (*tail).next;
+            n += 1;
+        }
+        (*tail).next = (*pg).free;
+        (*pg).free = head;
+        (*pg).used -= n;
     }
+}
+
+/// spec 010 FR4: whether the owner may free the emptied page `pg`: no thread is inside
+/// [`free_remote`] for it ([`remote_busy`]), read first, and then none pushed it on the heap's
+/// remote page stack (`in_remote`), which `drain_remote_pages` takes it off. In the other order a
+/// thread could finish between the two reads (set `in_remote`, push the page, leave): the owner
+/// saw `in_remote` clear, then no thread inside, and freed a page still on the stack, which a heap
+/// would drain after the segment went to another heap. Read in this order, a thread done with the
+/// page is seen done (`remote_busy`'s Release decrement, this SeqCst load) with its `in_remote`
+/// set; and once none is inside with every block back, none can start (it would need a block).
+#[inline]
+unsafe fn may_free(pg: *mut Page) -> bool {
+    // SAFETY: I2: the owner reads its page's atomics.
+    unsafe {
+        if remote_busy(pg) {
+            return false;
+        }
+        #[cfg(test)]
+        tests::between_may_free_reads(pg);
+        !(*pg).in_remote.load(Ordering::SeqCst)
+    }
+}
+
+/// Whether a thread freeing a block of `pg` may still touch the page ([`Page::remote_busy`]): the
+/// owner frees a page only when not, after collecting its remote frees ([`may_free`]).
+#[inline]
+unsafe fn remote_busy(pg: *mut Page) -> bool {
+    // SAFETY: I2: the owner reads its page's atomic counter; its SeqCst load pairs with the
+    // freeing threads' Release decrement, so their reads and writes of the page come before.
+    unsafe { (*pg).remote_busy.load(Ordering::SeqCst) != 0 }
 }
 
 /// Carves up to a batch of never-used blocks into the free list.
@@ -890,7 +947,7 @@ unsafe fn free_local_slow(seg: *mut Segment, pg: *mut Page) {
             && !(*pg).in_remote.load(Ordering::SeqCst)
         {
             collect_thread_free(pg);
-            if (*pg).used == 0 {
+            if (*pg).used == 0 && may_free(pg) {
                 queue_remove(heap, pg);
                 free_page(heap, pg);
             }
@@ -904,6 +961,8 @@ unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
     // `in_remote` swap admits one thread), its `remote_next` link, published by the
     // `remote_pages` CAS; I3: the segment's heap stays live.
     unsafe {
+        // announced before the block is visible: the owner, collecting the block, sees this
+        (*pg).remote_busy.fetch_add(1, Ordering::SeqCst);
         let mut head = (*pg).thread_free.load(Ordering::Relaxed);
         loop {
             (*b).next = head;
@@ -933,6 +992,8 @@ unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
                 }
             }
         }
+        // done with the page: its owner may free it once it has collected the block
+        (*pg).remote_busy.fetch_sub(1, Ordering::Release);
     }
 }
 
@@ -1014,7 +1075,7 @@ unsafe fn init_heap() -> *mut Heap {
             // from the C library: this allocator can be Rust's global allocator
             let h = libc::malloc(core::mem::size_of::<Heap>()) as *mut Heap;
             if h.is_null() {
-                crate::object::out_of_memory();
+                out_of_memory();
             }
             h.write(Heap {
                 direct: [empty_page(); NBINS],
@@ -1041,7 +1102,7 @@ unsafe fn init_heap() -> *mut Heap {
         // The heap is abandoned when the thread exits, after its thread-local destructors.
         #[cfg(unix)]
         if libc::pthread_setspecific(heap_key(), heap as *const libc::c_void) != 0 {
-            crate::object::internal_panic(b"pthread_setspecific failed");
+            internal_panic(b"pthread_setspecific failed");
         }
         #[cfg(windows)]
         if windows_sys::Win32::System::Threading::FlsSetValue(
@@ -1049,56 +1110,32 @@ unsafe fn init_heap() -> *mut Heap {
             heap as *const core::ffi::c_void,
         ) == 0
         {
-            crate::object::internal_panic(b"FlsSetValue failed");
+            internal_panic(b"FlsSetValue failed");
         }
         heap
     }
 }
 
-/// Segments of a heap: we track them through their pages' queues is not enough, so we keep a
-/// global registry of all segments with their heap: a list through the segments themselves (the
-/// allocator allocates nothing for its own bookkeeping, as it can be Rust's global allocator).
+/// Every segment mapped, with its heap: a list through the segments themselves (the allocator
+/// allocates nothing for its own bookkeeping, as it can be Rust's global allocator), which the
+/// census walks ([`heap_stats`]); a heap's own segments are its list (`Heap::segments`).
 static SEGMENTS: WordLock = WordLock::new(0);
 
+/// Calls `f` on each segment of `heap`, by the heap's own list (`Heap::segments`: every segment
+/// whose `heap` is this one, as `new_segment` and `sweep_heap` keep it), on the thread that owns
+/// the heap or is taking it over (abandoning it at its exit, adopting it): no other thread's lock,
+/// and only the heap's segments, where the registry holds every heap's.
 unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
-    let head = SEGMENTS.lock();
-    let mut seg = head.get() as *mut Segment;
-    while !seg.is_null() {
-        // SAFETY: I1: the registry, walked under its lock, links live segments only.
-        unsafe {
-            if (*seg).heap == heap {
-                f(seg);
-            }
-            seg = (*seg).registered_next;
+    // SAFETY: I2: the heap's segment list is its owner's, read by the thread that owns it or that
+    // alone holds it (off the abandoned list); I1: it links live segments.
+    unsafe {
+        let mut seg = (*heap).segments;
+        while !seg.is_null() {
+            let next = (*seg).heap_next;
+            f(seg);
+            seg = next;
         }
     }
-}
-
-/// spec 011 FR15: `fork(2)` with this allocator's process-wide locks held across it, so that the
-/// child, in which only the calling thread lives on, finds none of them held forever by a thread
-/// that is gone. The child allocates from the calling thread's heap (its own copy); blocks of other
-/// threads' heaps it frees are only ever pushed onto their pages' remote lists.
-///
-/// # Safety
-/// As `fork` in a multi-threaded process: until it exits, the child must not wait for anything
-/// another thread of the parent may have held at the fork (a lock of another library, a task).
-#[cfg(unix)]
-pub unsafe fn fork_with_allocator() -> libc::pid_t {
-    let abandoned = ABANDONED.lock();
-    let segments = SEGMENTS.lock();
-    let pool = SEGMENT_POOL.lock();
-    // SAFETY: the caller's contract; the locks this allocator takes are held, and released on both
-    // sides below (the child's copies are its own).
-    let pid = unsafe { libc::fork() };
-    drop(pool);
-    drop(segments);
-    drop(abandoned);
-    if pid == 0 {
-        // spec 010 FR49: while the child has one thread, its descriptor table is sized as the
-        // driver sizes a new process's (a fork copies only what the open descriptors need).
-        crate::init::reserve_fd_table();
-    }
-    pid
 }
 
 /// spec 010 FR16: gives back what the calling thread's heap holds and no longer uses: the blocks
@@ -1120,14 +1157,38 @@ pub fn collect() -> bool {
     unsafe { sweep_heap(heap, Purge::Old) }
 }
 
+/// spec 010 FR18: [`collect`], every free page's and empty segment's memory given back now, not
+/// only what stayed free past the purge delay: `task::collect_all`'s, between a long-lived
+/// process's requests (a language server's file worker between document versions), where what
+/// was just freed is not about to be used again. With the delay, a file worker kept 46 MiB of
+/// free pages resident across 16 edits of a Mathlib file (frontend's `heap_stats` census).
+pub fn collect_all_free() -> bool {
+    let heap = TLS.with(|t| t.heap.get());
+    if heap == empty_heap() {
+        return false;
+    }
+    // SAFETY: I3: the calling thread's own live heap.
+    unsafe { sweep_heap(heap, Purge::All) }
+}
+
 /// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
 /// `malloc_trim(0)`, which returns every arena's free pages, those between live blocks included.
 /// This allocator holds Lean's small objects; Rust's own allocations (vectors, strings, maps) and
 /// large blocks come from glibc, whose per-thread arenas keep what is freed into them. A warm Lake
 /// daemon on 166 CPUs held 870 MiB for 7 MiB live, in 191 arenas (perf-sat's census), after this
 /// heap had stayed flat. Called once per `task::collect_all` (a long-lived process between
-/// requests); a no-op without glibc.
+/// requests); a no-op without glibc. Not while a session of the process is alive (spec 010 FR19,
+/// spec 044): a trim walks every arena under its lock and gives the pages back with `madvise`,
+/// which interrupts every processor running another of the process's threads, and the next
+/// sessions fault the same pages in again (a worker running 48 sessions trimmed after each one's
+/// import: 19.2M minor faults and 47.7 s for 124 Mathlib modules; untrimmed, 9.1M and 35.9 s, and
+/// a lower peak).
 pub fn trim_system_heap() {
+    // (a heap-only build runs no session)
+    #[cfg(feature = "runtime")]
+    if crate::session::running() {
+        return;
+    }
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: `malloc_trim` takes each arena's lock itself and gives back only free memory: any
     // thread may call it at any time, as glibc documents.
@@ -1138,16 +1199,23 @@ pub fn trim_system_heap() {
 
 /// spec 010 FR38: the C library's heap tuned for slean's own processes (the driver calls this first,
 /// before anything allocates much): Rust's allocations above this allocator's blocks, and Lean's
-/// large arrays, go to glibc. Its mmap threshold grows to 32 MiB once a large block is freed, which
-/// then pulls large buffers into the arenas, where their memory stays as fragmentation after they
-/// are freed (Order/Filter/Basic, olean/db's census, Dec 15: 145 MiB of arenas, 60 MiB of it
-/// free); a fixed threshold of 256 KiB sends them to their own mappings, given back on free, a trim
-/// threshold of 128 KiB gives an arena's top back sooner, and two arenas bound the per-thread
-/// arenas' spread (max RSS 797 MB -> 746-753 MB on that module, no wall time cost). Each setting is
-/// `SLEAN_TUNE`'s (`glibc-arena-max`, `glibc-mmap-threshold-kib`, `glibc-trim-threshold-kib`; 0 keeps
-/// glibc's default), and glibc's own environment settings (`MALLOC_ARENA_MAX`,
-/// `MALLOC_MMAP_THRESHOLD_`, `MALLOC_TRIM_THRESHOLD_`, `GLIBC_TUNABLES`' malloc ones) win when set.
-/// Compiled Lean programs keep glibc's defaults: only slean's driver calls this.
+/// large arrays, go to glibc. Its mmap threshold is fixed at 32 MiB, the ceiling its growing
+/// default reaches: blocks up to that size come from the arenas, which keep them for reuse once
+/// freed, and only larger ones get mappings of their own. A lower fixed threshold sends every
+/// larger block to a mapping of its own, unmapped when it is freed (and moved by `mremap` when it
+/// grows): in a process with many threads, each unmapping interrupts every CPU that runs one of
+/// them to flush its TLB. On rattle's X86User/Proofs/Load.lean (12 threads; the kernel's buffers
+/// are freed and grown again for each declaration), a threshold of 256 KiB spent 17.5% of the
+/// process's cycles in those interrupts (2,956 munmaps and 431 mremaps in 3.7 s, 340k TLB
+/// flushes); at 32 MiB, 2% (13.4 s -> 12.2 s of CPU). The trim threshold of 4 MiB gives an arena's
+/// top back once that much of it is free (128 KiB trimmed it at nearly every large free: another
+/// unmapping each time). The arenas' fragmentation glibc's growing threshold caused on
+/// Order/Filter/Basic (Dec 15: max RSS 797 MB) does not come back with a fixed one (644 MB ->
+/// 632 MB there). Two arenas bound the per-thread arenas' spread. Each setting is `SLEAN_TUNE`'s
+/// (`glibc-arena-max`, `glibc-mmap-threshold-kib`, `glibc-trim-threshold-kib`; 0 keeps glibc's
+/// default), and glibc's own environment settings (`MALLOC_ARENA_MAX`, `MALLOC_MMAP_THRESHOLD_`,
+/// `MALLOC_TRIM_THRESHOLD_`, `GLIBC_TUNABLES`' malloc ones) win when set. Compiled Lean programs
+/// keep glibc's defaults: only slean's driver calls this.
 pub fn tune_system_heap() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
@@ -1168,12 +1236,20 @@ pub fn tune_system_heap() {
             ),
             (
                 libc::M_MMAP_THRESHOLD,
-                knob("glibc-mmap-threshold-kib", 256, "MALLOC_MMAP_THRESHOLD_"),
+                knob(
+                    "glibc-mmap-threshold-kib",
+                    32 << 10,
+                    "MALLOC_MMAP_THRESHOLD_",
+                ),
                 1024,
             ),
             (
                 libc::M_TRIM_THRESHOLD,
-                knob("glibc-trim-threshold-kib", 128, "MALLOC_TRIM_THRESHOLD_"),
+                knob(
+                    "glibc-trim-threshold-kib",
+                    4 << 10,
+                    "MALLOC_TRIM_THRESHOLD_",
+                ),
                 1024,
             ),
         ];
@@ -1350,7 +1426,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                     continue;
                 }
                 collect_thread_free(pg);
-                if (*pg).used == 0 && !(*pg).in_remote.load(Ordering::SeqCst) {
+                if (*pg).used == 0 && may_free(pg) {
                     if (*pg).in_full.load(Ordering::Relaxed) {
                         // a full page is in no queue
                         (*pg).in_full.store(false, Ordering::Relaxed);
@@ -1488,10 +1564,52 @@ unsafe fn abandon_heap(heap: *mut Heap) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Fatal errors
+
+/// Writes `b` straight to file descriptor 2 (no allocation, no lock).
+fn write_stderr(b: &[u8]) {
+    // SAFETY: writes `b.len()` bytes of a live buffer to file descriptor 2.
+    unsafe {
+        #[cfg(unix)]
+        libc::write(2, b.as_ptr() as *const libc::c_void, b.len());
+        #[cfg(windows)]
+        libc::write(2, b.as_ptr() as *const libc::c_void, b.len() as u32);
+    }
+}
+
+/// Out of memory (spec 010 FR14): Lean's message (`lean_internal_panic_out_of_memory`), written
+/// straight to file descriptor 2, then the process ends at once with status 1, as Lean's does. Nothing
+/// on this path allocates, takes a lock or unwinds: an allocation that fails while a lock is held
+/// (the task manager's; std's backtrace lock while a panic symbolizes its backtrace, which allocates)
+/// would otherwise wait forever for that same lock, and so would every thread after it.
+pub fn out_of_memory() -> ! {
+    write_stderr(b"INTERNAL PANIC: out of memory\n");
+    // SAFETY: `_exit` ends the process without running anything else.
+    unsafe { libc::_exit(1) }
+}
+
+/// Lean's internal panic: the runtime's (`crate::object::internal_panic`, which also flushes
+/// the standard streams), or, for the heap alone (spec 010 FR51), its message and status 1.
+fn internal_panic(msg: &[u8]) -> ! {
+    #[cfg(feature = "runtime")]
+    {
+        crate::object::internal_panic(msg)
+    }
+    #[cfg(not(feature = "runtime"))]
+    {
+        write_stderr(b"INTERNAL PANIC: ");
+        write_stderr(msg);
+        write_stderr(b"\n");
+        std::process::exit(1)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Entry points
 
 /// A fresh block of at least `sz` bytes (any size: this allocator's up to `MEDIUM_MAX`, the C
 /// library's above), uninitialized; never null.
+#[cfg(feature = "runtime")]
 #[inline(always)]
 fn raw_alloc(sz: usize) -> *mut lean_object {
     // SAFETY: a block of at least `sz` bytes from this allocator or the C library (null checked).
@@ -1501,7 +1619,7 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
         } else {
             let p = libc::malloc(sz) as *mut lean_object;
             if p.is_null() {
-                crate::object::out_of_memory();
+                out_of_memory();
             }
             #[cfg(feature = "memcheck")]
             crate::memcheck::on_alloc(p as *mut u8);
@@ -1512,6 +1630,7 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
 
 /// Allocates a small object of `sz` bytes (a multiple of 8, at most 4096), counts a heartbeat
 /// and stores `sz` in `m_cs_sz`.
+#[cfg(feature = "runtime")]
 #[inline(always)]
 pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
     // SAFETY: as `alloc_block_now`; the header's size field is written into the fresh block of at
@@ -1538,6 +1657,7 @@ pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
 }
 
 /// Frees an object allocated by `alloc_small`. Does not read `m_cs_sz`.
+#[cfg(feature = "runtime")]
 #[inline(always)]
 pub unsafe fn free_small(o: *mut lean_object) {
     // SAFETY: I5: `o` came from `alloc_small` (the caller's contract).
@@ -1545,6 +1665,7 @@ pub unsafe fn free_small(o: *mut lean_object) {
 }
 
 /// Frees an object of `sz` bytes allocated by `lean_alloc_object`.
+#[cfg(feature = "runtime")]
 #[inline(always)]
 pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
     // SAFETY: I5: `sz` is the size `o` was allocated with, which names the allocator that served
@@ -1558,18 +1679,21 @@ pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
     }
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_small_object_core(sz: u32) -> *mut lean_object {
     // SAFETY: `alloc_small` has no precondition beyond its size range, which `lean.h` keeps.
     unsafe { alloc_small(sz as usize) }
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn lean_free_small_object_core(o: *mut lean_object) {
     // SAFETY: I5: `lean.h` frees here only objects of `lean_alloc_small_object_core`.
     unsafe { free_small(o) }
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object {
     // SAFETY: a fresh block of `sz` bytes, at least an object header (`lean.h`'s callers).
@@ -1584,6 +1708,7 @@ pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object
 /// The allocation entry points that Lean's own `lean.h` (built with mimalloc) inlines into compiled
 /// code, so objects compiled against it also link with slean-rt. Lean's header only uses them for
 /// small objects.
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
     raw_alloc(sz) as *mut libc::c_void
@@ -1592,11 +1717,13 @@ pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
 /// `mi_malloc` for at most `MI_SMALL_SIZE_MAX` bytes: what the `lean.h` of Lean v4.33 and v4.34
 /// calls for small objects (v4.35 on calls `mi_malloc`), so that plugins and other objects
 /// compiled against those headers load on slean (spec 010 FR1, spec 036).
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_malloc_small(sz: usize) -> *mut libc::c_void {
     raw_alloc(sz) as *mut libc::c_void
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
     // SAFETY: I5: Lean's `lean.h` frees here only the small objects it got from `mi_malloc`.
@@ -1815,7 +1942,7 @@ pub fn heap_stats() -> HeapStats {
 
 /// glibc's `mallinfo2` (looked up at run time: glibc 2.33 and later), `None` elsewhere.
 fn malloc_use() -> Option<MallocUse> {
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[cfg(all(target_os = "linux", target_env = "gnu", feature = "runtime"))]
     {
         // SAFETY: glibc's `mallinfo2`, found by its NUL-terminated name: no argument, the struct
         // returned by value, each arena read under its lock.
@@ -1835,7 +1962,7 @@ fn malloc_use() -> Option<MallocUse> {
             free: m.fordblks,
         })
     }
-    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    #[cfg(not(all(target_os = "linux", target_env = "gnu", feature = "runtime")))]
     None
 }
 
@@ -1869,13 +1996,26 @@ pub(crate) fn register_segment(seg: usize) {
 }
 
 /// slean-rt's heap as Rust's global allocator, for binaries whose runtime is slean-rt: blocks of
-/// up to `MEDIUM_MAX` bytes aligned to at most 8 come from the runtime's heap, without counting
+/// up to `MEDIUM_MAX` bytes aligned to at most 16 come from the runtime's heap, without counting
 /// heartbeats (Lean counts only its own objects); larger or more aligned ones from the C library.
 pub struct RustAlloc;
 
+/// spec 010 FR52: whether a block of `size` bytes aligned to `align` comes from the heap: up to
+/// `MEDIUM_MAX` bytes aligned to at most 16. Hash tables are 16-aligned (hashbrown's 16-byte
+/// control groups), as are 128-bit integers: sent to the C library, whose arenas are few
+/// (`glibc-arena-max`, spec 010 FR38), every thread's tables serialized on their locks.
 #[inline(always)]
 fn from_heap(size: usize, align: usize) -> bool {
-    align <= 8 && size <= MEDIUM_MAX
+    align <= 16 && size <= MEDIUM_MAX
+}
+
+/// The size class a heap block of `size` bytes aligned to `align` is taken from: a 16-aligned
+/// block's size rounded up to a multiple of 16, whose class's blocks are all 16-aligned (a page's
+/// blocks start at its start, 256-aligned, and lie a class size apart: the sizes of 16 to 1024
+/// bytes in steps of 8, then multiples of 128).
+#[inline(always)]
+fn heap_size(size: usize, align: usize) -> usize {
+    if align > 8 { (size + 15) & !15 } else { size }
 }
 
 #[cfg(windows)]
@@ -1902,7 +2042,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
         // SAFETY: as the impl states.
         unsafe {
             if from_heap(l.size(), l.align()) {
-                alloc_block(l.size())
+                alloc_block(heap_size(l.size(), l.align()))
             } else {
                 #[cfg(unix)]
                 let p = {
@@ -1910,7 +2050,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                     // spec 010 FR14: out of memory ends the process here, never through Rust's
                     // allocation error handler (whose report takes std's backtrace lock)
                     if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
-                        crate::object::out_of_memory();
+                        out_of_memory();
                     }
                     p as *mut u8
                 };
@@ -1924,7 +2064,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                         _aligned_malloc(l.size().max(1), l.align())
                     };
                     if p.is_null() {
-                        crate::object::out_of_memory();
+                        out_of_memory();
                     }
                     p as *mut u8
                 };
@@ -1947,7 +2087,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 // `alloc` plus a memset made every page resident at once)
                 let p = libc::calloc(1, l.size().max(1)) as *mut u8;
                 if p.is_null() {
-                    crate::object::out_of_memory();
+                    out_of_memory();
                 }
                 return p;
             }
@@ -1990,7 +2130,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
             {
                 let q = libc::realloc(p as *mut libc::c_void, new_size) as *mut u8;
                 if q.is_null() {
-                    crate::object::out_of_memory();
+                    out_of_memory();
                 }
                 return q;
             }
@@ -2009,6 +2149,96 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 mod tests {
     use super::*;
 
+    thread_local! {
+        /// What happens between [`may_free`]'s two reads, in a test that stages it.
+        static BETWEEN: Cell<Option<unsafe fn(*mut Page)>> = const { Cell::new(None) };
+    }
+
+    /// [`may_free`]'s hook between its two reads (tests only).
+    pub(super) unsafe fn between_may_free_reads(pg: *mut Page) {
+        if let Some(f) = BETWEEN.with(|b| b.take()) {
+            // SAFETY: the staging test's own step, on its own page.
+            unsafe { f(pg) }
+        }
+    }
+
+    /// Another thread's `free_remote` finishing: the page pushed on its heap's stack, the thread
+    /// done with it.
+    unsafe fn finish_remote_free(pg: *mut Page) {
+        // SAFETY: as `free_remote`'s end, for a page of this thread's heap.
+        unsafe {
+            assert!(!(*pg).in_remote.swap(true, Ordering::SeqCst));
+            let heap = (*segment_of(pg as *mut u8)).heap;
+            (*pg).remote_next = (*heap).remote_pages.load(Ordering::SeqCst);
+            (*heap).remote_pages.store(pg, Ordering::SeqCst);
+            (*pg).remote_busy.fetch_sub(1, Ordering::Release);
+        }
+    }
+
+    /// Whether `p` lies in one of this allocator's segments (the registry, walked under its lock;
+    /// `p` itself is not read).
+    fn in_segment(p: *mut u8) -> bool {
+        let head = SEGMENTS.lock();
+        let want = p as usize & !(SEG_SIZE - 1);
+        let mut seg = head.get() as *mut Segment;
+        while !seg.is_null() {
+            if seg as usize == want {
+                return true;
+            }
+            // SAFETY: I1: the registry, walked under its lock, links live segments only.
+            seg = unsafe { (*seg).registered_next };
+        }
+        false
+    }
+
+    /// spec 010 FR52: Rust's 16-aligned blocks (hash tables', 128-bit integers') of up to
+    /// `MEDIUM_MAX` bytes come from the heap, 16-aligned, in each size class; more aligned or larger
+    /// ones from the C library; a block that grows past `MEDIUM_MAX` and shrinks back keeps its bytes.
+    #[test]
+    fn sixteen_aligned_blocks_come_from_the_heap() {
+        use core::alloc::{GlobalAlloc, Layout};
+        let sizes = (1..=64).chain([100, 1000, 1024, 1025, 1100, 4000, 20000, MEDIUM_MAX]);
+        for size in sizes {
+            let l = Layout::from_size_align(size, 16).unwrap();
+            // SAFETY: blocks of `l`, written within their size and freed with `l`.
+            unsafe {
+                let ps: Vec<*mut u8> = (0..40).map(|_| RustAlloc.alloc(l)).collect();
+                for &p in &ps {
+                    assert_eq!(p as usize % 16, 0, "size {size}");
+                    assert!(in_segment(p), "size {size} from the heap");
+                    core::ptr::write_bytes(p, 0xab, size);
+                }
+                for p in ps {
+                    RustAlloc.dealloc(p, l);
+                }
+            }
+        }
+        for l in [
+            Layout::from_size_align(64, 32).unwrap(),
+            Layout::from_size_align(MEDIUM_MAX + 1, 16).unwrap(),
+        ] {
+            // SAFETY: a block of `l`, freed with `l`.
+            unsafe {
+                let p = RustAlloc.alloc(l);
+                assert_eq!(p as usize % l.align(), 0);
+                assert!(!in_segment(p), "{l:?} from the C library");
+                RustAlloc.dealloc(p, l);
+            }
+        }
+        // SAFETY: a 16-aligned block resized past `MEDIUM_MAX` and back, read within its size.
+        unsafe {
+            let l = Layout::from_size_align(48, 16).unwrap();
+            let p = RustAlloc.alloc(l);
+            core::ptr::write_bytes(p, 7, 48);
+            let q = RustAlloc.realloc(p, l, MEDIUM_MAX + 64);
+            assert!(!in_segment(q) && *q.add(47) == 7);
+            let big = Layout::from_size_align(MEDIUM_MAX + 64, 16).unwrap();
+            let r = RustAlloc.realloc(q, big, 32);
+            assert!(in_segment(r) && r as usize % 16 == 0 && *r.add(31) == 7);
+            RustAlloc.dealloc(r, Layout::from_size_align(32, 16).unwrap());
+        }
+    }
+
     /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
     fn bins_cover_sizes() {
@@ -2021,6 +2251,70 @@ mod tests {
             }
         }
         assert_eq!(bin_size(NBINS - 1), MEDIUM_MAX);
+    }
+
+    /// spec 010 FR4: a page whose last blocks another thread freed is not freed by its owner's
+    /// sweep while that thread may still touch it: between putting a block on the page's remote
+    /// list and reading `in_full` (to push the page on its heap's list), the owner can collect
+    /// the block and find the page empty. Freed then, the page could be reassigned, even to
+    /// another heap, before that thread pushed it: two threads then carved one page (blocks
+    /// handed out twice, corrupt remote lists: segmentation faults in `sweep_heap` and
+    /// `collect_thread_free` with 192 sessions in one process). The remote free is staged here
+    /// at that point, on this thread, and finishes (pushing the page on its heap's stack) between
+    /// the owner's two reads of whether it may free the page ([`may_free`]): reading `in_remote`
+    /// before `remote_busy`, the owner freed a page still on the stack (alloc-proof's model).
+    #[test]
+    fn a_page_outlives_the_remote_free_of_its_last_block() {
+        // SAFETY: blocks of this thread's heap, each freed once (the first two through the remote
+        // list, as `free_remote` puts them there, the rest by `free_small`); the page header is
+        // read and its atomic fields written as `free_remote` does.
+        unsafe {
+            let size = MEDIUM_MAX;
+            let blocks: Vec<*mut u8> = (0..8).map(|_| alloc_small(size) as *mut u8).collect();
+            // two blocks of one page that is full: the allocations moved on to another page
+            let page = |p: *mut u8| page_of(segment_of(p), p);
+            let k = (0..blocks.len() - 2)
+                .find(|&i| {
+                    page(blocks[i]) == page(blocks[i + 1])
+                        && (*page(blocks[i])).in_full.load(Ordering::SeqCst)
+                })
+                .expect("a full page of two blocks");
+            let (a, b) = (blocks[k], blocks[k + 1]);
+            let pg = page(a);
+            assert_eq!((*pg).used, 2);
+            // another thread's `free_remote`, at the point of having put both blocks on the list
+            (*pg).remote_busy.fetch_add(1, Ordering::SeqCst);
+            for blk in [a, b] {
+                let blk = blk as *mut Block;
+                (*blk).next = (*pg).thread_free.load(Ordering::Relaxed);
+                (*pg).thread_free.store(blk, Ordering::SeqCst);
+            }
+            // and finishing (it read `in_full` set: it pushes the page on the heap's stack) just
+            // between the owner's two reads of whether it may free the emptied page
+            BETWEEN.with(|b| b.set(Some(finish_remote_free)));
+            collect();
+            assert!(
+                (*pg).assigned,
+                "a page freed under a remote free still at work"
+            );
+            assert_eq!((*pg).used, 0);
+            // that thread done with the page (if it did not finish between the reads): the next
+            // sweep takes the page off the stack and frees it
+            if BETWEEN.with(|b| b.take()).is_some() {
+                finish_remote_free(pg);
+            }
+            assert!((*pg).assigned, "a page on its heap's stack is not freed");
+            collect();
+            assert!(
+                !(*pg).assigned,
+                "an empty page no remote free touches is freed"
+            );
+            for (i, p) in blocks.into_iter().enumerate() {
+                if i != k && i != k + 1 {
+                    free_small(p as *mut lean_object);
+                }
+            }
+        }
     }
 
     /// spec 010 FR29: a thread's identity (the thread pointer on Linux) is never 0, the same

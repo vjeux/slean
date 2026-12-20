@@ -649,19 +649,38 @@ fn missing_names(
     let mut names = BTreeSet::new();
     let mut test_locs: BTreeMap<PathBuf, BTreeSet<String>> = BTreeMap::new();
     let mut errors = Vec::new();
-    for f in features {
-        let mut cmd = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
-        cmd.args([
-            "check",
-            "-p",
-            krate,
-            "--all-targets",
-            "--message-format=json",
-        ])
-        .current_dir(root);
-        if let Some(f) = f {
-            cmd.args(["--features", f]);
+    let crate_dir = crate::util::crate_dir(root, krate);
+    let cited = spec_cited_names(root);
+    // The crate under each feature set, then, once those check, the whole workspace: an item the
+    // crate's own compilations never use may be another crate's (lean-types' extern wrappers,
+    // slean-init's), which rustc's lint for this crate cannot see.
+    let mut checks: Vec<Vec<String>> = features
+        .iter()
+        .map(|f| {
+            let mut a: Vec<String> = ["check", "-p", krate, "--all-targets"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            if let Some(f) = f {
+                a.extend(["--features".to_string(), f.clone()]);
+            }
+            a
+        })
+        .collect();
+    checks.push(
+        ["check", "--workspace", "--all-targets"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+    );
+    for (i, check) in checks.iter().enumerate() {
+        if i + 1 == checks.len() && !errors.is_empty() {
+            break;
         }
+        let mut cmd = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
+        cmd.args(check)
+            .arg("--message-format=json")
+            .current_dir(root);
         let out = cmd.output().map_err(|e| format!("cargo check: {e}"))?;
         for line in String::from_utf8_lossy(&out.stdout).lines() {
             let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
@@ -683,10 +702,11 @@ fn missing_names(
                     (s["file_name"].as_str(), s["line_start"].as_u64())
             {
                 let path = root.join(file);
-                if is_test_code(&path, line as usize) {
-                    if let Some(head) = item_head_at(&path, line as usize) {
-                        test_locs.entry(path).or_default().insert(head);
-                    }
+                if is_test_code(&path, line as usize)
+                    && let Some(head) = item_head_at(&path, line as usize)
+                    && test_item_goes(&head, path.starts_with(&crate_dir), &cited)
+                {
+                    test_locs.entry(path).or_default().insert(head);
                     continue;
                 }
             }
@@ -779,6 +799,38 @@ fn missing_names(
         }
     }
     Ok((names, test_locs, errors))
+}
+
+/// The names the specs cite in backticks (their tests, spec 006 FR4): a test one cites protects
+/// what it tests, and stays.
+fn spec_cited_names(root: &Path) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("specs")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("spec.md")) else {
+            continue;
+        };
+        for (i, part) in text.split('`').enumerate() {
+            if i % 2 == 1 {
+                out.insert(part.rsplit("::").next().unwrap_or(part).to_string());
+            }
+        }
+    }
+    out
+}
+
+/// Whether a test item that names a deleted item goes with it: only a test of the crate being
+/// cleaned (another crate's tests are that crate's), and none a spec cites (`head` is the item's
+/// head line, `fn name(…`).
+fn test_item_goes(head: &str, in_crate: bool, cited: &BTreeSet<String>) -> bool {
+    let name = head
+        .split("fn ")
+        .nth(1)
+        .and_then(|r| r.split(['(', '<', ' ']).next())
+        .unwrap_or("");
+    in_crate && !cited.contains(name)
 }
 
 /// The module a source file is: its stem, or its directory's name for a `mod.rs`.
@@ -1472,5 +1524,30 @@ mod tests {
             "{out}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+    /// spec 006 FR11: a test that names a deleted item goes with it only in the crate being cleaned,
+    /// and never when a spec cites it: there the item it tests stays (`MachineLanes::held`, read only
+    /// by spec 031 FR104's `concurrent_builds_share_the_machines_lanes`).
+    #[test]
+    fn a_test_a_spec_cites_or_of_another_crate_stays() {
+        let cited: std::collections::BTreeSet<String> =
+            ["concurrent_builds_share_the_machines_lanes".to_string()]
+                .into_iter()
+                .collect();
+        assert!(!super::test_item_goes(
+            "fn concurrent_builds_share_the_machines_lanes() {",
+            true,
+            &cited
+        ));
+        assert!(super::test_item_goes(
+            "fn tests_only_the_dead_one() {",
+            true,
+            &cited
+        ));
+        assert!(!super::test_item_goes(
+            "fn tests_only_the_dead_one() {",
+            false,
+            &cited
+        ));
     }
 }

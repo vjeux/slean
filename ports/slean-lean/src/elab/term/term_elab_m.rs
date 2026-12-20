@@ -5675,9 +5675,8 @@ fn derivable_ref() -> lean_obj::monad::LeanRef<NameSet> {
 
 // spec 011 FR32: the modules whose initializers registered each derivable class (builtin ones stay
 // visible everywhere), so that an environment sees only its imports' deriving handlers.
-crate::env::environment::keyed_tags! {
-    static DERIVABLE_TAGS = "derivable-class-modules";
-}
+static DERIVABLE_TAGS: crate::env::environment::KeyedTags =
+    crate::env::environment::KeyedTags::new();
 
 /// `hasDerivingHandler className`: whether `className` was registered as derivable (an `IO` caller
 /// has no environment: every registration counts).
@@ -8003,4 +8002,39 @@ pub mod lean_consts {
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed", module = "Lean.Elab.Term.TermElabM")] pub c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpointed "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed" = { boxed(0) } }
+}
+
+pub(crate) type DirectTermElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>) -> TermResult<Expr>;
+
+static DIRECT_TERM_ELABS: std::sync::RwLock<rustc_hash::FxHashMap<usize, DirectTermElab>> =
+    std::sync::RwLock::new(rustc_hash::FxHashMap::with_hasher(
+        rustc_hash::FxBuildHasher,
+    ));
+static DIRECT_TERM_ELABS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+std::thread_local! {
+    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, rustc_hash::FxHashMap<usize, DirectTermElab>)> =
+        std::cell::RefCell::new((0, rustc_hash::FxHashMap::default()));
+}
+
+/// Records the exact `Shared` closure object address of a built-in Rust `TermElab` so
+/// `elab_using_elab_fns_aux` can call it directly without packing monad args through `Closure::call`.
+pub(crate) fn register_direct_term_elab(closure_addr: usize, f: DirectTermElab) {
+    let mut map = DIRECT_TERM_ELABS.write().unwrap_or_else(|e| e.into_inner());
+    map.insert(closure_addr, f);
+    DIRECT_TERM_ELABS_GEN.fetch_add(1, std::sync::atomic::Ordering::Release);
+}
+
+#[inline]
+fn lookup_direct_term_elab(closure_addr: usize) -> Option<DirectTermElab> {
+    let ver = DIRECT_TERM_ELABS_GEN.load(std::sync::atomic::Ordering::Acquire);
+    TLS_DIRECT_TERM_ELABS.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        if guard.0 != ver {
+            let map = DIRECT_TERM_ELABS.read().unwrap_or_else(|e| e.into_inner());
+            guard.1 = map.clone();
+            guard.0 = ver;
+        }
+        guard.1.get(&closure_addr).copied()
+    })
 }

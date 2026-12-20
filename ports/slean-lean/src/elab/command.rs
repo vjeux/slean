@@ -136,10 +136,8 @@ pub fn log_snapshot_task(
         lean_types::lean::language::basic::SnapshotTree,
     >,
 ) -> CommandResult<()> {
-    m.state().update(|s| {
-        let tasks = s.snapshot_tasks().clone().push(task);
-        s.with_snapshot_tasks(tasks)
-    });
+    m.state()
+        .update(|s| s.update_snapshot_tasks(|tasks| tasks.push(task)));
     Ok(())
 }
 
@@ -935,10 +933,9 @@ pub fn inst_monad_trace_command_elab_m() -> lean_types::lean::util::trace::Monad
     boxed
 )]
 pub fn inst_monad_trace_modify_trace_state(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
+    // The field taken out of the state, so `f` gets it exclusive (as Lean's `modify` does).
     m.state().update(|s| {
-        let ts = s.trace_state().clone();
-        let ts = Value::from_obj(Closure::cast_ref(&f).apply1(ts.into_obj()));
-        s.with_trace_state(ts)
+        s.update_trace_state(|ts| Value::from_obj(Closure::cast_ref(&f).apply1(ts.into_obj())))
     });
     Ok(Obj::boxed(0))
 }
@@ -1060,12 +1057,14 @@ pub fn inst_monad_env_get_env(m: &mut CommandM<'_>) -> CommandResult<Obj> {
     boxed
 )]
 pub fn inst_monad_env_modify_env(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
+    // The environment taken out of the state, so `f` gets it exclusive and updates it (its
+    // extension array included) in place.
     m.state().update(|s| {
-        let env = s.env().clone();
-        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
-            Closure::cast_ref(&f).apply1(env.into_obj()),
-        );
-        s.with_env(env)
+        s.update_env(|env| {
+            lean_types::lean::environment::LeanEnvironment::from_obj(
+                Closure::cast_ref(&f).apply1(env.into_obj()),
+            )
+        })
     });
     Ok(Obj::boxed(0))
 }
@@ -1238,11 +1237,11 @@ pub fn inst_monad_info_tree_get_info_state(m: &mut CommandM<'_>) -> CommandResul
 )]
 pub fn inst_monad_info_tree_modify_info_state(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
     m.state().update(|s| {
-        let info = s.info_state().clone();
-        let info = lean_types::lean::elab::info_tree::types::InfoState::from_obj(
-            Closure::cast_ref(&f).apply1(info.into_obj()),
-        );
-        s.with_info_state(info)
+        s.update_info_state(|info| {
+            lean_types::lean::elab::info_tree::types::InfoState::from_obj(
+                Closure::cast_ref(&f).apply1(info.into_obj()),
+            )
+        })
     });
     Ok(Obj::boxed(0))
 }
@@ -2343,10 +2342,8 @@ pub fn with_trace_node_cmd<T>(
     }
     let traces = |m: &mut CommandM<'_>| m.with_state(|s| s.trace_state().traces().clone());
     let set_traces = |m: &mut CommandM<'_>, t| {
-        m.state().update(|s| {
-            let ts = s.trace_state().clone();
-            s.with_trace_state(ts.with_traces(t))
-        })
+        m.state()
+            .update(|s| s.update_trace_state(|ts| ts.with_traces(t)))
     };
     // `getResetTraces`
     let old = traces(m);

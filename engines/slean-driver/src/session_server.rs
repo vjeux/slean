@@ -1,0 +1,719 @@
+//! spec 044 FR23: the session server, which runs `lean FILE.lean` runs and the language server's
+//! file workers as sessions of one long-lived process (spec 044 FR1 to FR5), on Linux with slean's
+//! runtime; elsewhere every `lean` runs by itself. Nothing is forked: what a run's elaboration
+//! changes ends with its session, as with a `lean` of its own.
+//!
+//! The server, `lean --slean-session-server <socket> [--idle <seconds>]`, sets Lean's runtime up
+//! once, as a lake worker does ([`crate::lake_worker::set_up`]), writes `ready` on its standard
+//! output and serves its socket. A client listens on a socket of its own and sends one JSON line,
+//! `{"args": [ARG, ...], "cwd": DIR, "sock": PATH}` (`args` without the program's name). The server
+//! answers `{"pid": N}` once the run's session starts, connects to the client's socket twice (the
+//! session's standard input and output on the first connection, tagged `o`, its standard error on
+//! the second, tagged `e`), and answers `{"code": N, "user_us": N, "sys_us": N, "maxrss_kb": N}`
+//! once the session ended; or `{"declined": WHY}` before anything, and the client runs by itself.
+//! A client whose connection closes (the language server killed its worker) cancels its session
+//! (FR9). `{"shutdown": true}` ends the server once its sessions did.
+//!
+//! A run of a file (one of its arguments a `.lean` file) asks the server of its environment
+//! ([`client`]): its socket is named after the `lean` binary (path, size and modification time),
+//! the directory and the environment (every variable but the shell's `PWD`, `OLDPWD`, `SHLVL` and
+//! `_`; and `SLEAN_INTERNAL_NATIVE_IMPORTS`, spec 015 FR21: a session runs no package's native
+//! code, as in a lake worker), so a run only ever runs in a server its own command would have
+//! started. The first run
+//! starts the server under a lock; at most [`MAX_SERVERS`] live in a user's runtime directory, and
+//! a server ends after [`IDLE_S`] seconds without a run. The language server starts one for its
+//! workers ([`ENV`]), which ends with it. Declined, and run by the client itself: an option that
+//! changes the process, plugins or dynamic libraries (on the command line or through the setup
+//! file: native code with globals of its own, FR12), `--no-proof-cache`, and any run once the
+//! server holds more than its memory budget (it then ends when its sessions did).
+
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+use serde_json::{Value as Json, json};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::fd::AsFd;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// `lean --slean-session-server <socket> [--idle <seconds>]`.
+pub const FLAG: &str = "--slean-session-server";
+
+/// `--idle <seconds>`: a server started by a run, kept while it is used; without it, the server
+/// ends with the process that started it (the language server).
+pub const IDLE_FLAG: &str = "--idle";
+
+/// The variable that makes `lean --worker` ask the session server of its socket for its run: the
+/// language server gives it to its workers.
+pub const ENV: &str = "SLEAN_INTERNAL_SESSION_SERVER";
+
+/// The variable that makes a `lean` run by itself what it would ask the session server for.
+pub const OFF: &str = "SLEAN_INTERNAL_NO_SESSION_SERVER";
+
+/// spec 015 FR21: the variable naming a run's native imports, which no session links (no
+/// package's native code runs in a process of sessions: its `[init]` values and module
+/// initialization flags are process-wide), so it names no server.
+const NATIVE_IMPORTS: &str = "SLEAN_INTERNAL_NATIVE_IMPORTS";
+
+/// Seconds a server started by a run is kept without a run.
+pub const IDLE_S: u64 = 1800;
+
+/// The most servers a user's runtime directory keeps at once (each holds the packs' parts its runs
+/// import, gigabytes for Mathlib's): a run of another environment ends the one used longest ago,
+/// once it ran nothing for [`EVICT_IDLE`]; with none such, the run runs by itself.
+pub const MAX_SERVERS: usize = 2;
+
+/// How long a server was sent no run before another one's start may end it.
+pub const EVICT_IDLE: Duration = Duration::from_secs(60);
+
+// ----- the server -----
+
+/// `lean --slean-session-server <socket> [--idle <seconds>]`; returns the exit code.
+pub fn main(args: &[String]) -> i32 {
+    let (socket, idle) = match args {
+        [socket] => (socket, None),
+        [socket, flag, secs] if flag == IDLE_FLAG && secs.parse::<u64>().is_ok() => {
+            (socket, secs.parse().ok().map(Duration::from_secs))
+        }
+        _ => {
+            eprintln!("usage: lean {FLAG} <socket> [{IDLE_FLAG} <seconds>]");
+            return 2;
+        }
+    };
+    match serve(Path::new(socket), idle) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("slean session server: {e}");
+            1
+        }
+    }
+}
+
+/// What the server's connections share.
+struct Server {
+    /// The sessions running.
+    running: AtomicUsize,
+    /// When a session last started or ended.
+    active: Mutex<Instant>,
+    /// Past the memory budget, or asked to shut down: no session starts any more.
+    closing: AtomicBool,
+    /// The server's directory, every run's.
+    cwd: PathBuf,
+    /// Its socket.
+    socket: PathBuf,
+}
+
+impl Server {
+    /// Takes no more runs: its socket goes at once, so that no client asks it again and a
+    /// runtime directory's count of live servers ([`MAX_SERVERS`]) leaves it out while its last
+    /// sessions end.
+    fn close(&self) {
+        self.closing.store(true, Ordering::Release);
+        let _ = std::fs::remove_file(&self.socket);
+    }
+}
+
+/// Serves `socket` until the server is idle for `idle` (`None`: until the process that started it
+/// is gone), or closing with no session left.
+fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
+    let parent = nix::unistd::getppid();
+    // The open files a run may hold are the server's limit, which outlives the shell that started
+    // it (perf-db: a server started under `ulimit -n 256` kept it for every later run): the soft
+    // limit raised to the hard one, at most 65,536.
+    {
+        use nix::sys::resource::{Resource, getrlimit, setrlimit};
+        if let Ok((soft, hard)) = getrlimit(Resource::RLIMIT_NOFILE) {
+            let want = hard.min(65_536);
+            if soft < want {
+                let _ = setrlimit(Resource::RLIMIT_NOFILE, want, hard);
+            }
+        }
+    }
+    let global = crate::lake_worker::set_up()?;
+    slean_base::logln!("session-server", "sessions: {global} global cells");
+    let _ = std::fs::remove_file(socket);
+    let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    let server = Arc::new(Server {
+        running: AtomicUsize::new(0),
+        active: Mutex::new(Instant::now()),
+        closing: AtomicBool::new(false),
+        cwd: std::env::current_dir().map_err(|e| format!("the server's directory: {e}"))?,
+        socket: socket.to_path_buf(),
+    });
+    {
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "ready");
+        let _ = out.flush();
+    }
+    loop {
+        let mut fds = [PollFd::new(listener.as_fd(), PollFlags::POLLIN)];
+        let accept = matches!(poll(&mut fds, PollTimeout::from(1000u16)), Ok(n) if n > 0);
+        if accept && let Ok((conn, _)) = listener.accept() {
+            let server = server.clone();
+            let _ = std::thread::Builder::new()
+                .name("session-client".into())
+                .spawn(move || serve_client(conn, &server));
+        }
+        let idle_for = lock(&server.active).elapsed();
+        if server.running.load(Ordering::Acquire) > 0 {
+            continue;
+        }
+        let done = server.closing.load(Ordering::Acquire)
+            || match idle {
+                Some(idle) => idle_for > idle,
+                None => nix::unistd::getppid() != parent,
+            };
+        if done {
+            break;
+        }
+    }
+    // (a closing server removed its socket already, which a server started since may hold)
+    if !server.closing.load(Ordering::Acquire) {
+        let _ = std::fs::remove_file(socket);
+    }
+    // The sessions' threads and tasks are done; the process ends without collecting its heap.
+    std::process::exit(0)
+}
+
+/// Locks `m`, whatever a panic left in it.
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Writes the JSON line `v` on `conn`.
+fn answer(mut conn: &UnixStream, v: Json) {
+    let _ = writeln!(conn, "{v}");
+    let _ = conn.flush();
+}
+
+/// One client's connection: its request, run as a session, or declined.
+fn serve_client(conn: UnixStream, server: &Server) {
+    let mut line = String::new();
+    let Ok(reader) = conn.try_clone() else {
+        return;
+    };
+    if BufReader::new(reader).read_line(&mut line).is_err() {
+        return;
+    }
+    let Ok(req) = serde_json::from_str::<Json>(&line) else {
+        return;
+    };
+    if req.get("shutdown").and_then(Json::as_bool) == Some(true) {
+        server.close();
+        answer(&conn, json!({"ok": true}));
+        return;
+    }
+    let strings = |v: Option<&Json>| -> Option<Vec<String>> {
+        v?.as_array()?
+            .iter()
+            .map(|a| a.as_str().map(String::from))
+            .collect()
+    };
+    let (Some(args), Some(cwd), Some(sock)) = (
+        strings(req.get("args")),
+        req.get("cwd").and_then(Json::as_str).map(PathBuf::from),
+        req.get("sock").and_then(Json::as_str).map(PathBuf::from),
+    ) else {
+        answer(&conn, json!({"declined": "a malformed request"}));
+        return;
+    };
+    let declined = if server.closing.load(Ordering::Acquire) {
+        Some("the server is closing".to_string())
+    } else if cwd != server.cwd {
+        Some(format!("{} is not the server's directory", cwd.display()))
+    } else if args.iter().any(|a| a == "--no-proof-cache") {
+        // the proof-term cache is the process's to turn off (spec 017 DEC-8)
+        Some("--no-proof-cache".to_string())
+    } else {
+        crate::worker_decline::served(&args, &cwd).err()
+    };
+    if let Some(why) = declined {
+        answer(&conn, json!({"declined": why}));
+        return;
+    }
+    server.running.fetch_add(1, Ordering::AcqRel);
+    *lock(&server.active) = Instant::now();
+    let status = run(&conn, args, &sock);
+    answer(&conn, status);
+    *lock(&server.active) = Instant::now();
+    if anon_rss_mib().is_some_and(|mib| mib > budget_mib()) {
+        server.close();
+    }
+    server.running.fetch_sub(1, Ordering::AcqRel);
+}
+
+/// Runs `args` as a session whose standard streams are the client's socket `sock`, answering its
+/// start on `conn`; cancels it when `conn` closes. The answer to send once it ended.
+fn run(conn: &UnixStream, args: Vec<String>, sock: &Path) -> Json {
+    let connect = |tag: &[u8]| -> std::io::Result<UnixStream> {
+        let mut s = UnixStream::connect(sock)?;
+        s.write_all(tag)?;
+        Ok(s)
+    };
+    answer(conn, json!({"pid": std::process::id()}));
+    let (Ok(io), Ok(err)) = (connect(b"o"), connect(b"e")) else {
+        return json!({"code": 1});
+    };
+    let session = slean_rt::session::Session::new();
+    let dup = |s: &UnixStream| s.try_clone().map(std::os::fd::OwnedFd::from);
+    for (i, s) in [(0, &io), (1, &io), (2, &err)] {
+        if dup(s).and_then(|fd| session.capture(i, fd)).is_err() {
+            return json!({"code": 1});
+        }
+    }
+    // spec 044 FR9: the client gone (its connection closed, or anything sent on it), the session
+    // is canceled and its streams shut, which ends a read of its standard input.
+    let ended = Arc::new(AtomicBool::new(false));
+    let watcher = {
+        let (conn, session, ended) = (conn.try_clone(), session.clone(), ended.clone());
+        let (io, err) = (io.try_clone(), err.try_clone());
+        std::thread::Builder::new()
+            .name("session-watch".into())
+            .spawn(move || {
+                let Ok(conn) = conn else { return };
+                while !ended.load(Ordering::Acquire) {
+                    let mut fds = [PollFd::new(conn.as_fd(), PollFlags::POLLIN)];
+                    match poll(&mut fds, PollTimeout::from(200u16)) {
+                        Ok(0) => continue,
+                        Err(nix::errno::Errno::EINTR) => continue,
+                        _ => {}
+                    }
+                    if ended.load(Ordering::Acquire) {
+                        return;
+                    }
+                    session.interrupt();
+                    for s in [io.as_ref(), err.as_ref()].into_iter().flatten() {
+                        let _ = s.shutdown(std::net::Shutdown::Both);
+                    }
+                    return;
+                }
+            })
+            .ok()
+    };
+    let before = usage();
+    let ran =
+        crate::lake_worker::run_session(&session, move || slean_rt::startup::run_shell(&args));
+    ended.store(true, Ordering::Release);
+    let code = match ran {
+        Ok(Ok(code)) | Ok(Err(slean_rt::session::Ended::Exit(code))) => code,
+        Ok(Err(slean_rt::session::Ended::Panic(msg))) | Err(msg) => {
+            let _ = writeln!(&err, "{msg}");
+            1
+        }
+    };
+    drop(session);
+    // the client reads both streams to their end
+    for s in [&io, &err] {
+        let _ = s.shutdown(std::net::Shutdown::Write);
+    }
+    if let Some(w) = watcher {
+        let _ = w.join();
+    }
+    let after = usage();
+    json!({
+        "code": code,
+        "user_us": after.0.saturating_sub(before.0),
+        "sys_us": after.1.saturating_sub(before.1),
+        "maxrss_kb": after.2,
+    })
+}
+
+/// The process's user and system time (µs) and its peak resident memory (KiB).
+fn usage() -> (i64, i64, i64) {
+    match nix::sys::resource::getrusage(nix::sys::resource::UsageWho::RUSAGE_SELF) {
+        Ok(u) => {
+            let us = |t: nix::sys::time::TimeVal| t.tv_sec() * 1_000_000 + t.tv_usec();
+            (us(u.user_time()), us(u.system_time()), u.max_rss())
+        }
+        Err(_) => (0, 0, 0),
+    }
+}
+
+/// The anonymous memory the server holds, in MiB (`RssAnon` of /proc/self/status).
+fn anon_rss_mib() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kib: u64 = status
+        .lines()
+        .find_map(|l| l.strip_prefix("RssAnon:"))?
+        .trim()
+        .trim_end_matches("kB")
+        .trim()
+        .parse()
+        .ok()?;
+    Some(kib / 1024)
+}
+
+/// The anonymous memory (MiB) past which the server takes no more runs: a quarter of the
+/// machine's memory, at least 4 GiB.
+fn budget_mib() -> u64 {
+    let total = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|m| {
+            m.lines()
+                .find_map(|l| l.strip_prefix("MemTotal:"))?
+                .trim()
+                .trim_end_matches("kB")
+                .trim()
+                .parse::<u64>()
+                .ok()
+        })
+        .unwrap_or(16 << 20);
+    (total / 1024 / 4).max(4096)
+}
+
+// ----- the clients -----
+
+/// `Some(exit code)` once a run of `args` (without the program's name) ran in the session server
+/// of its environment; `None` when this process runs it itself (not a file's run, [`OFF`] set, or
+/// no server could take it: nothing was read from standard input yet).
+pub fn client(args: &[String]) -> Option<i32> {
+    if std::env::var_os(OFF).is_some() {
+        return None;
+    }
+    // A file's run: Lake's module runs name the file before their output options.
+    if !args.iter().any(|a| a.ends_with(".lean")) {
+        return None;
+    }
+    let cwd = std::env::current_dir().ok()?;
+    crate::worker_decline::served(args, &cwd).ok()?;
+    let sock = socket_path(&cwd)?;
+    if UnixStream::connect(&sock).is_err() {
+        start(&sock)?;
+    }
+    // When it was last used, for the cap of `MAX_SERVERS`.
+    if let Ok(f) = std::fs::File::create(sock.with_extension("used")) {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
+    run_in(&sock, args)
+}
+
+/// `lean --worker <rest>` started with the server's socket in [`ENV`] (by the language server):
+/// its run in the server, as [`client`]'s; `None` without a server, or when it declined.
+pub fn shim(args: &[String]) -> Option<i32> {
+    let server = std::env::var_os(ENV)?;
+    run_in(Path::new(&server), args)
+}
+
+/// Asks the server of `server` to run `args`, relaying this process's standard streams to the
+/// session until it ends: its exit code; `None` when the server cannot be reached or declined.
+fn run_in(server: &Path, args: &[String]) -> Option<i32> {
+    let cwd = std::env::current_dir().ok()?;
+    let sock = own_socket_path(server);
+    let _ = std::fs::remove_file(&sock);
+    let listener = UnixListener::bind(&sock).ok()?;
+    let _cleanup = RemoveOnDrop(sock.clone());
+    let mut control = UnixStream::connect(server).ok()?;
+    let req = json!({
+        "args": args,
+        "cwd": cwd.to_string_lossy(),
+        "sock": sock.to_string_lossy(),
+    });
+    writeln!(control, "{req}").ok()?;
+    let mut control = BufReader::new(control);
+    let mut line = String::new();
+    control.read_line(&mut line).ok()?;
+    let first: Json = serde_json::from_str(&line).ok()?;
+    first.get("pid")?.as_i64()?;
+    Some(relay(listener, control))
+}
+
+/// The client's socket: next to the server's, named after this process.
+fn own_socket_path(server: &Path) -> PathBuf {
+    let dir = server.parent().unwrap_or(Path::new("/tmp"));
+    dir.join(format!("slean-run-{}.sock", std::process::id()))
+}
+
+/// Removes a file when dropped.
+struct RemoveOnDrop(PathBuf);
+
+impl Drop for RemoveOnDrop {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// The client's relay: its stdin to the session's first connection, that connection to its
+/// stdout, the second to its stderr, until the server tells how the session ended and both
+/// connections are drained; the session's exit code.
+fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
+    let mut io: Option<UnixStream> = None;
+    let mut err: Option<UnixStream> = None;
+    let mut stdin_open = true;
+    let mut status: Option<i32> = None;
+    let mut buf = vec![0u8; 1 << 16];
+    let stdin = std::io::stdin();
+    loop {
+        // Done once the session's status is known and its streams are drained (or never came).
+        if status.is_some() && io.is_none() && err.is_none() {
+            break;
+        }
+        let mut fds = vec![
+            PollFd::new(listener.as_fd(), PollFlags::POLLIN),
+            PollFd::new(control.get_ref().as_fd(), PollFlags::POLLIN),
+        ];
+        let io_at = io.as_ref().map(|s| {
+            fds.push(PollFd::new(s.as_fd(), PollFlags::POLLIN));
+            fds.len() - 1
+        });
+        let err_at = err.as_ref().map(|s| {
+            fds.push(PollFd::new(s.as_fd(), PollFlags::POLLIN));
+            fds.len() - 1
+        });
+        let stdin_at = (stdin_open && io.is_some()).then(|| {
+            fds.push(PollFd::new(stdin.as_fd(), PollFlags::POLLIN));
+            fds.len() - 1
+        });
+        // Once the status is known, the streams get a moment to drain, not forever.
+        let timeout = if status.is_some() { 1000u16 } else { 60_000 };
+        match poll(&mut fds, PollTimeout::from(timeout)) {
+            Ok(0) if status.is_some() => break,
+            Ok(_) => {}
+            Err(nix::errno::Errno::EINTR) => continue,
+            Err(_) => break,
+        }
+        let ready = |i: usize| fds[i].revents().is_some_and(|r| !r.is_empty());
+        let (accept, control_ready) = (ready(0), ready(1));
+        let (io_ready, err_ready, stdin_ready) = (
+            io_at.is_some_and(ready),
+            err_at.is_some_and(ready),
+            stdin_at.is_some_and(ready),
+        );
+        drop(fds);
+        if accept && let Ok((mut s, _)) = listener.accept() {
+            let mut tag = [0u8; 1];
+            if s.read_exact(&mut tag).is_ok() {
+                match &tag {
+                    b"o" => io = Some(s),
+                    b"e" => err = Some(s),
+                    _ => {}
+                }
+            }
+        }
+        if control_ready {
+            let mut line = String::new();
+            match control.read_line(&mut line) {
+                Ok(0) | Err(_) => {
+                    // The server is gone without a status: the session died with it.
+                    status.get_or_insert(128 + nix::sys::signal::Signal::SIGKILL as i32);
+                }
+                Ok(_) => {
+                    if let Ok(v) = serde_json::from_str::<Json>(&line) {
+                        if let Some(u) = v.get("user_us").and_then(Json::as_i64) {
+                            let n = |k: &str| v.get(k).and_then(Json::as_i64).unwrap_or(0);
+                            slean_base::logln!(
+                                "session-server",
+                                "the server used {:.3} s user, {:.3} s system while the run ran, peak {} KB",
+                                u as f64 / 1e6,
+                                n("sys_us") as f64 / 1e6,
+                                n("maxrss_kb")
+                            );
+                        }
+                        if let Some(c) = v.get("code").and_then(Json::as_i64) {
+                            status = Some(c as i32);
+                        }
+                    }
+                }
+            }
+        }
+        if io_ready && let Some(s) = io.as_mut() {
+            match s.read(&mut buf) {
+                Ok(0) | Err(_) => io = None,
+                Ok(n) => {
+                    let mut out = std::io::stdout().lock();
+                    if out.write_all(&buf[..n]).and_then(|_| out.flush()).is_err() {
+                        io = None;
+                    }
+                }
+            }
+        }
+        if err_ready && let Some(s) = err.as_mut() {
+            match s.read(&mut buf) {
+                Ok(0) | Err(_) => err = None,
+                Ok(n) => {
+                    let mut e = std::io::stderr().lock();
+                    let _ = e.write_all(&buf[..n]).and_then(|_| e.flush());
+                }
+            }
+        }
+        if stdin_ready && let Some(s) = io.as_mut() {
+            match stdin.lock().read(&mut buf) {
+                Ok(0) | Err(_) => {
+                    // The client's stdin ended: so does the session's.
+                    stdin_open = false;
+                    let _ = s.shutdown(std::net::Shutdown::Write);
+                }
+                Ok(n) => {
+                    if s.write_all(&buf[..n]).is_err() {
+                        stdin_open = false;
+                    }
+                }
+            }
+        }
+    }
+    status.unwrap_or(1)
+}
+
+/// The server's socket for this process's `lean` binary, directory `cwd` and environment, in the
+/// user's runtime directory (`$XDG_RUNTIME_DIR/slean`, else `/tmp/slean-<uid>`, made private).
+fn socket_path(cwd: &Path) -> Option<PathBuf> {
+    use std::hash::{Hash, Hasher};
+    use std::os::unix::fs::DirBuilderExt;
+    let private = |dir: &Path| {
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir)
+            .ok()
+    };
+    let uid = nix::unistd::getuid().as_raw();
+    let dir = match std::env::var_os("XDG_RUNTIME_DIR") {
+        Some(d) => PathBuf::from(d).join("slean"),
+        None => PathBuf::from(format!("/tmp/slean-{uid}")),
+    };
+    private(&dir)?;
+    let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
+    let meta = std::fs::metadata(&exe).ok()?;
+    // `DefaultHasher::new` hashes with fixed keys: the same name in every process.
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    exe.hash(&mut h);
+    meta.len().hash(&mut h);
+    meta.modified().ok()?.hash(&mut h);
+    cwd.hash(&mut h);
+    let mut env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os()
+        .filter(|(k, _)| {
+            !["PWD", "OLDPWD", "SHLVL", "_", NATIVE_IMPORTS]
+                .iter()
+                .any(|s| k == s)
+        })
+        .collect();
+    env.sort();
+    env.hash(&mut h);
+    let name = format!("session-{:016x}.sock", h.finish());
+    // A socket's path holds at most 107 bytes, and a client's socket is named longer beside it: a
+    // runtime directory too deep for them falls back to `/tmp`'s.
+    if dir.join(&name).as_os_str().len() > 90 {
+        let tmp = PathBuf::from(format!("/tmp/slean-{uid}"));
+        private(&tmp)?;
+        return Some(tmp.join(name));
+    }
+    Some(dir.join(name))
+}
+
+/// Asks the server of `sock` to end once its sessions did.
+pub fn shut_down(sock: &Path) {
+    if let Ok(mut c) = UnixStream::connect(sock) {
+        let _ = writeln!(c, "{}", json!({ "shutdown": true }));
+        let mut line = String::new();
+        let _ = BufReader::new(c).read_line(&mut line);
+    }
+}
+
+/// The live servers of `dir`, the stale sockets removed.
+pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return out;
+    };
+    for e in rd.flatten() {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        let Some(hex) = name
+            .strip_prefix("session-")
+            .and_then(|n| n.strip_suffix(".sock"))
+        else {
+            continue;
+        };
+        if hex.len() != 16 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            continue;
+        }
+        let path = e.path();
+        if UnixStream::connect(&path).is_ok() {
+            out.push(path);
+        } else {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    out
+}
+
+/// When the server of `sock` was last asked for a run (its `.used` file's time).
+fn last_used(sock: &Path) -> std::time::SystemTime {
+    std::fs::metadata(sock.with_extension("used"))
+        .and_then(|m| m.modified())
+        .unwrap_or(std::time::UNIX_EPOCH)
+}
+
+/// Starts the server of `sock` (unless another process just did), detached in a process group of
+/// its own, and waits until it is ready; `None` when it could not start.
+fn start(sock: &Path) -> Option<()> {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let lock = std::fs::File::create(sock.with_extension("lock")).ok()?;
+    let _held = nix::fcntl::Flock::lock(lock, nix::fcntl::FlockArg::LockExclusive).ok()?;
+    if UnixStream::connect(sock).is_ok() {
+        return Some(());
+    }
+    // At most `MAX_SERVERS` servers in the directory, its starts one at a time: the ones used
+    // longest ago end (a server asked to end removes its socket at once) until there is room.
+    let dir = sock.parent()?;
+    let all = std::fs::File::create(dir.join("servers.lock")).ok()?;
+    let _all = nix::fcntl::Flock::lock(all, nix::fcntl::FlockArg::LockExclusive).ok()?;
+    let mut live = live_servers(dir);
+    live.sort_by_key(|s| last_used(s));
+    let excess = (live.len() + 1).saturating_sub(MAX_SERVERS);
+    for oldest in live.iter().take(excess) {
+        if last_used(oldest).elapsed().unwrap_or_default() < EVICT_IDLE {
+            return None;
+        }
+        shut_down(oldest);
+    }
+    let mut server = Command::new(std::env::current_exe().ok()?)
+        .arg(FLAG)
+        .arg(sock)
+        .arg(IDLE_FLAG)
+        .arg(IDLE_S.to_string())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .ok()?;
+    let mut line = String::new();
+    BufReader::new(server.stdout.take()?)
+        .read_line(&mut line)
+        .ok()?;
+    // The server outlives this process (its parent once this one exits is the system's).
+    (line.trim() == "ready").then_some(())
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 044 FR23: a worker started without the server's socket runs itself, and so does one
+    /// whose socket nothing listens on (declined before touching its standard streams).
+    #[test]
+    fn a_run_without_a_server_runs_itself() {
+        if std::env::var_os(super::ENV).is_none() {
+            assert_eq!(
+                super::shim(&["--worker".into(), "file:///x.lean".into()]),
+                None
+            );
+        }
+        let dir = std::env::temp_dir().join(format!("slean-session-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let missing = dir.join("no-server.sock");
+        assert_eq!(super::run_in(&missing, &["--worker".into()]), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 044 FR23: a server's socket is named after the directory, so that every run in it
+    /// shares the server's.
+    #[test]
+    fn a_server_is_named_after_its_directory() {
+        let a = super::socket_path(std::path::Path::new("/a"));
+        let b = super::socket_path(std::path::Path::new("/b"));
+        assert!(a.is_some());
+        assert_ne!(a, b);
+        assert_eq!(a, super::socket_path(std::path::Path::new("/a")));
+    }
+}

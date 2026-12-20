@@ -122,7 +122,7 @@ pub fn eta_struct_q(
         return Ok(None);
     };
     use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
-    let Some(ci) = crate::meta::imports::environment_find_q(&m.env(), ctor) else {
+    let Some(ci) = crate::env::environment::find_non_thm(&m.env(), ctor, false) else {
         return Ok(None);
     };
     let ConstantInfoView::CtorInfo { val: fval } = ci.view() else {

@@ -39,7 +39,7 @@ impl CTy {
     }
     fn tokens(self) -> Tokens {
         match self {
-            CTy::O => quote!(*mut ::slean_rt::lean::lean_object),
+            CTy::O => quote!(::lean_obj::ffi::O),
             CTy::U8 => quote!(u8),
             CTy::U16 => quote!(u16),
             CTy::U32 => quote!(u32),
@@ -994,8 +994,7 @@ fn entry(port: &Port, symbol: &Ident, cps: &[(Ident, CTy)], body: Tokens) -> syn
         pub unsafe extern "C" fn #symbol(#(#decl),*) -> #c_ret_t {
             // SAFETY: each argument is what the IR declares (owned or borrowed per its flags); the
             // handle borrows the trailing arguments for the call.
-            let rust = move || { #body };
-            rust()
+            #body
         }
     })
 }
@@ -1020,7 +1019,7 @@ fn boxed(
             } else {
                 n.clone()
             };
-            quote!(#n: *mut ::slean_rt::lean::lean_object)
+            quote!(#n: ::lean_obj::ffi::O)
         })
         .collect();
     let args: Vec<Tokens> = params
@@ -1054,12 +1053,12 @@ fn boxed(
                 } else {
                     n.clone()
                 };
-                quote!(let #n: *mut ::slean_rt::lean::lean_object = unsafe { *args.add(#i) };)
+                quote!(let #n: ::lean_obj::ffi::O = unsafe { *args.add(#i) };)
             })
             .collect();
         return Ok(quote! {
             #[unsafe(no_mangle)]
-            pub unsafe extern "C" fn #bsym(args: *mut *mut ::slean_rt::lean::lean_object) -> *mut ::slean_rt::lean::lean_object {
+            pub unsafe extern "C" fn #bsym(args: *mut ::lean_obj::ffi::O) -> ::lean_obj::ffi::O {
                 // SAFETY: the boxed calling convention past 16 parameters: `args` points to the
                 // owned arguments, one per parameter in order; the direct form takes the unboxed
                 // values, and the borrowed objects are released after it.
@@ -1072,7 +1071,7 @@ fn boxed(
     }
     Ok(quote! {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn #bsym(#(#decl),*) -> *mut ::slean_rt::lean::lean_object {
+        pub unsafe extern "C" fn #bsym(#(#decl),*) -> ::lean_obj::ffi::O {
             // SAFETY: the boxed calling convention: every argument an owned object; the direct
             // form takes the unboxed values, and the borrowed objects are released after it.
             let r = unsafe { #sym(#(#args),*) };
@@ -1868,10 +1867,13 @@ mod tests {
             )
         };
         let s = expanded(&port(17));
-        assert!(s.contains("l_f___boxed (args : * mut * mut"), "{s}");
+        assert!(
+            s.contains("l_f___boxed (args : * mut :: lean_obj :: ffi :: O)"),
+            "{s}"
+        );
         assert!(s.contains("args . add (16usize)"), "{s}");
         let s = expanded(&port(16));
-        assert!(!s.contains("args : * mut * mut"), "{s}");
+        assert!(!s.contains("args : * mut"), "{s}");
     }
 
     /// spec 016: an enumeration in an `EST.Out` (`eio u8 as Enum`, grind's `satisfied`

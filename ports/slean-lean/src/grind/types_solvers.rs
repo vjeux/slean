@@ -831,3 +831,17 @@ pub fn solver_extension_set_methods(
     });
     Ok(())
 }
+
+static BUILTIN_SOLVER_IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub(crate) fn register_builtin_solver_extension(
+    mk_initial: Obj,
+) -> Result<SolverExtension<Obj>, lean_types::init::system::io_error::Error> {
+    let ext = register_solver_extension(mk_initial)?;
+    if let Some(i) = ext.id().to_u64()
+        && i < 64
+    {
+        BUILTIN_SOLVER_IDS.fetch_or(1u64 << i, std::sync::atomic::Ordering::Relaxed);
+    }
+    Ok(ext)
+}

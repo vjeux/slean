@@ -128,6 +128,9 @@ pub struct Best {
     pub sys_s: f64,
     pub max_rss_kb: u64,
     pub major_faults: u64,
+    /// spec 004 FR49: the whole tree's peak `Pss_Anon` (KiB), for watched runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pss_anon_kb: Option<u64>,
 }
 
 /// A run with more major page faults than this read the program from disk: it is not a
@@ -155,6 +158,7 @@ impl Best {
             sys_s: minf(|u| u.sys_s),
             max_rss_kb: minu(|u| u.max_rss_kb),
             major_faults: minu(|u| u.major_faults),
+            pss_anon_kb: runs.iter().filter_map(|u| u.pss_anon_kb).min(),
         })
     }
 }
@@ -235,8 +239,8 @@ pub fn utc(secs: u64) -> String {
     )
 }
 /// A measured command's environment on one side, as the oracle's check gives it
-/// (corpus::run_cmd_side): slean's own (its `--slean-env` switches, SLEAN_IMAGES=0 for timing, its
-/// padding), or the reference's padding.
+/// (corpus::run_cmd_side): slean's own (its `--slean-env` switches, its padding), or the
+/// reference's padding.
 fn side_env(
     slean: Option<&crate::slean::Slean>,
     reference_padding: &[(String, String)],
@@ -284,8 +288,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
             let (bin, _) = corpus::cmd_side(ctx, slean_side)?;
             let dir = corpus::cmd_dir(ctx, item, t, slean_side)?;
             // The environment the oracle's check gives each side (corpus::run_cmd_side): slean's
-            // switches (`--slean-env`, SLEAN_IMAGES=0 for timing) and both sides' padding.
-            // Without it a measured slean ran with import images on, whatever --slean-env said.
+            // switches (`--slean-env`) and both sides' padding.
             let padding = corpus::reference_padding(ctx, true);
             let side_env = |spec: Spec| side_env(ctx.slean.as_ref(), &padding, spec, slean_side);
             let setup = t
@@ -332,12 +335,14 @@ pub fn measure(
     commit: &str,
     machine: Machine,
 ) -> Result<PerfReport, String> {
-    measure_sides(ctx, items, runs, commit, machine, true)
+    measure_sides(ctx, items, runs, commit, machine, true, false)
 }
 
 /// [`measure`], measuring the reference only when `reference` (`xtask perf --slean-only`: a
 /// slean-against-slean comparison, such as batch-check's instruction deltas, needs no reference
 /// runs).
+/// With `tree` (spec 004 FR49), each run is watched whole ([`process::Spec::tree`]) instead of
+/// counted with `perf stat`: its wall time, its tree's CPU time and peak `Pss_Anon`.
 pub fn measure_sides(
     ctx: &Ctx,
     items: &[(String, Item)],
@@ -345,6 +350,7 @@ pub fn measure_sides(
     commit: &str,
     machine: Machine,
     measure_reference: bool,
+    tree: bool,
 ) -> Result<PerfReport, String> {
     // The oracle decides which sides may be compared.
     let jobs: Vec<crate::pool::Job<&Item>> = items
@@ -441,7 +447,8 @@ pub fn measure_sides(
             if let Some(sl) = &ctx.slean {
                 warm_file(&sl.bin);
             }
-            spec.perf = true;
+            spec.perf = !tree;
+            spec.tree = tree;
             let o = process::run(&spec, &log)?;
             if o.exit != Exit::Code(expected) {
                 // The log's path inside the oracle's work directory: results are committed, and
@@ -731,6 +738,7 @@ mod tests {
             instructions: Some((wall * 1e9) as u64),
             cycles: None,
             load1: None,
+            pss_anon_kb: None,
         }
     }
 
