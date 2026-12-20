@@ -191,3 +191,87 @@ fn literals_are_built_at_first_use_without_the_initializer() {
     assert_eq!(b, 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 015 FR2: a library's object charges the reference interpreter's boxing heartbeats of a
+/// straight-line run with one call. `Hb.mix` runs five `UInt64` operations, each boxing two
+/// arguments and a result in the interpreter (3 heartbeats): its library imports
+/// `slean_ir_add_heartbeats` (one call of 15) and no longer `lean_inc_heartbeat` (15 calls), and
+/// ten calls charge exactly 150 heartbeats.
+#[test]
+fn a_librarys_straight_line_run_charges_its_heartbeats_at_once() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
+    let dir = std::env::temp_dir().join(format!("slean-ir-aot-hb-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Hb.lean"),
+        "@[noinline, export slean_test_aot_mix] def Hb.mix (x : UInt64) : UInt64 :=\n  \
+         ((x * (3 : UInt64) + (7 : UInt64)) ^^^ (x >>> (2 : UInt64))) * (5 : UInt64)\n",
+    )
+    .unwrap();
+    run(Command::new(sysroot.join("bin").join("lean"))
+        .arg("-o")
+        .arg(dir.join("Hb.olean"))
+        .arg("Hb.lean")
+        .current_dir(&dir)
+        .env("LEAN_PATH", &dir));
+    let olean = dir.join("Hb.olean").to_string_lossy().into_owned();
+    let lib = dir.join("hb.so");
+    run(Command::new(&slean_ir)
+        .arg("aot")
+        .arg("--lean-path")
+        .arg(&dir)
+        .args(["--jobs", "1", "--out"])
+        .arg(dir.join("o"))
+        .arg("--lib")
+        .arg(&lib)
+        .args(["--file", &olean])
+        .env("LEAN_SYSROOT", &sysroot));
+    #[cfg(target_os = "linux")]
+    {
+        use cranelift_object::object::read::{Object, ObjectSymbol};
+        let data = std::fs::read(&lib).unwrap();
+        let f = cranelift_object::object::File::parse(&*data).unwrap();
+        let imports: Vec<String> = f
+            .dynamic_symbols()
+            .filter(|s| s.is_undefined())
+            .filter_map(|s| s.name().ok().map(str::to_string))
+            .collect();
+        assert!(
+            imports.iter().any(|s| s == "slean_ir_add_heartbeats"),
+            "{imports:?}"
+        );
+        assert!(
+            !imports.iter().any(|s| s == "lean_inc_heartbeat"),
+            "{imports:?}"
+        );
+    }
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_library(&lib).expect("load the library");
+    let mix = slean_ir::abi::lookup_symbol("slean_test_aot_mix");
+    // The runtime's `lean::get_num_heartbeats()` (C++: Lean's and slean's runtimes both export it).
+    let count = slean_ir::abi::lookup_symbol("_ZN4lean18get_num_heartbeatsEv");
+    assert!(!mix.is_null() && !count.is_null());
+    // SAFETY: `Hb.mix` takes and returns a `UInt64`; `lean::get_num_heartbeats` takes nothing and
+    // returns the thread's count.
+    let (before, after, r) = unsafe {
+        type Mix = extern "C" fn(u64) -> u64;
+        type Count = extern "C" fn() -> usize;
+        let mix: Mix = std::mem::transmute(mix);
+        let read: Count = std::mem::transmute(count);
+        let before = read();
+        let mut x = 1u64;
+        for _ in 0..10 {
+            x = mix(x);
+        }
+        (before, read(), x)
+    };
+    let mut want = 1u64;
+    for _ in 0..10 {
+        want = ((want.wrapping_mul(3).wrapping_add(7)) ^ (want >> 2)).wrapping_mul(5);
+    }
+    assert_eq!(r, want);
+    assert_eq!(after - before, 150);
+    let _ = std::fs::remove_dir_all(&dir);
+}
