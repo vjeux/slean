@@ -1107,15 +1107,24 @@ pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
 // `whnfCore`.
 
 /// Fast 5-ns check for expressions already in WHNF after `whnf_easy_cases`:
-/// avoids entering `slean-meta-arena` only for heads that can never reduce in `whnf` or
-/// `whnfCore` (`Induct`, `Ctor`, `Thm`, `Missing`, `Opaque` when `transparency != All`, `Sort`,
-/// `ForallE`, `Lit`, `cdecl` `FVar`, and unassigned non-delayed `MVar`). `Defn` heads (which
-/// include aux recursors like `List.casesOn`/`recOn`/`noConfusion`, matchers, projections, Nat
-/// ops, and reducible definitions) always route through `whnf_native`.
+/// avoids entering `slean-meta-arena` for heads that can never reduce in `whnf` or `whnfCore`
+/// (`Induct`, `Ctor`, `Thm`, `Missing`, `Opaque` when `transparency != All`, `Sort`, `ForallE`,
+/// `Lit`, `cdecl` `FVar`, and unassigned non-delayed `MVar`), and for `whnfCore` what its own
+/// cases leave as it is (`whnfCore.go`, Lean/Meta/WHNF.lean): a bare constant (`.const .. => pure
+/// e`), and an application of a definition that is neither a matcher (`reduceMatcher?`) nor an
+/// auxiliary recursor (`isAuxDef`: `List.casesOn`, `Eq.ndrec`, `deltaBetaDefinition`). Every other
+/// `Defn` head (and every one for `whnf`: delta, projections, Nat operations) goes through
+/// `whnf_native`. Without the `whnfCore` cases, the evaluation of a `LazyDiscrTree` node
+/// (`pushArgs`: `whnfCore` of each entry's argument) entered the native engine once per argument,
+/// most of them applications of definitions already in `whnfCore` form: 3.2 s of serial work in
+/// `exact?`'s first search over `import Mathlib`.
 #[inline]
 fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
     match e.view() {
         ExprView::Const { decl_name, .. } => {
+            if core {
+                return true;
+            }
             if m.context().custom_can_unfold_predicate_q().get().is_some() {
                 return false;
             }
@@ -1165,10 +1174,14 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
                     {
                         return false;
                     }
-                    matches!(
-                        head_const(m, decl_name),
-                        HeadConst::Other | HeadConst::Missing
-                    )
+                    match head_const(m, decl_name) {
+                        HeadConst::Other | HeadConst::Missing => true,
+                        HeadConst::Defn if core => {
+                            m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name).is_none())
+                                && !is_aux_def(m, decl_name)
+                        }
+                        _ => false,
+                    }
                 }
                 _ => false,
             }
