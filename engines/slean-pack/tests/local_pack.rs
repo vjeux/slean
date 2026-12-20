@@ -488,3 +488,49 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
 
     let _ = std::fs::remove_dir_all(&ws);
 }
+
+/// spec 017 FR61, DEC-13: mixed `/` and `\` Windows separators match `package_of_slean`, and
+/// `compact_package` invalidates `adapter::DIR_PACKS_CACHE` before renaming `<Pkg>.package.slean`
+/// so cached mapped handles never block atomic replacement or overlay deletion on Windows.
+#[test]
+fn windows_mixed_separators_and_cached_dir_packs_compact_cleanly() {
+    let mixed = PathBuf::from(r"C:\work\projc\.lake\build/lib/lean\SmokeCompact/M65.slean");
+    let (lib_dir, pkg_name) = local_pack::package_of_slean(&mixed).expect("mixed separators");
+    assert_eq!(pkg_name, "projc");
+    assert_eq!(
+        lib_dir,
+        PathBuf::from(r"C:\work\projc\.lake\build/lib/lean")
+    );
+
+    let win = PathBuf::from(r"C:\work\projc\.lake\build\lib\lean\SmokeCompact\M65.slean");
+    let (win_lib, win_pkg) = local_pack::package_of_slean(&win).expect("windows separators");
+    assert_eq!(win_pkg, "projc");
+    assert_eq!(
+        win_lib,
+        PathBuf::from(r"C:\work\projc\.lake\build\lib\lean")
+    );
+
+    let ws = tmp_dir("cached-compact");
+    let lib = ws.join("Proj/.lake/build/lib/lean");
+    std::fs::create_dir_all(&lib).unwrap();
+    let (b1, _) = make_module_pack("Proj.A", 1, None, None);
+    let p1 = Pack::open(Arc::new(b1)).unwrap();
+    let s1 = local_pack::compact_package(&lib, "Proj", &[&p1], &Records::new()).unwrap();
+    assert_eq!(s1.in_memory_merged, 1);
+
+    // Populate `adapter::DIR_PACKS_CACHE` with a mapped handle on `Proj.package.slean`.
+    assert!(adapter::held_part_file(&lib.join("Proj/A.olean")).is_some());
+
+    // Now write an overlay and re-compact: `compact_package` must evict cached mapped handles
+    // before `atomic_write` / `remove_file`, and the fresh pack must serve the updated module.
+    let (b2, _) = make_module_pack("Proj.A", 2, None, None);
+    let overlay = lib.join("Proj/A.slean");
+    std::fs::create_dir_all(overlay.parent().unwrap()).unwrap();
+    std::fs::write(&overlay, &b2).unwrap();
+    let s2 = local_pack::compact_package(&lib, "Proj", &[], &Records::new()).unwrap();
+    assert_eq!(s2.overlays_compacted, 1);
+    assert!(local_pack::list_loose_overlays(&lib).is_empty());
+    assert!(adapter::held_part_file(&lib.join("Proj/A.olean")).is_some());
+
+    let _ = std::fs::remove_dir_all(&ws);
+}

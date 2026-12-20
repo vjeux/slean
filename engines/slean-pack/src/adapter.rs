@@ -1427,15 +1427,17 @@ type DirListing = (
 static DIR_PACKS_CACHE: std::sync::Mutex<Option<FxHashMap<std::path::PathBuf, DirListing>>> =
     std::sync::Mutex::new(None);
 
-/// Drops the cached package-pack listing for `dir` (spec 017 DEC-13: called right after flushing
-/// or compacting `<Pkg>.package.slean` so subsequent lookups see the new pack immediately).
+/// Drops the cached package-pack listing for `dir` (spec 017 DEC-13: called before and after
+/// compacting `<Pkg>.package.slean` so mapped handles are released before Windows rename and
+/// subsequent lookups see the new pack immediately). Compares normalized path components so mixed
+/// `/` and `\` separators on Windows still match.
 pub fn invalidate_dir(dir: &std::path::Path) {
     if let Some(d) = DIR_PACKS_CACHE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .as_mut()
     {
-        d.remove(dir);
+        d.retain(|k, _| k.components().ne(dir.components()));
     }
 }
 

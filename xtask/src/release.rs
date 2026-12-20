@@ -2071,6 +2071,87 @@ const SMOKE_META_MAIN: &str = "import Lean\nopen Lean\n\ndef main : IO Unit := d
 const SMOKE_LAKEFILE_LEAN: &str =
     "import Lake\nopen Lake DSL\n\npackage smokelean\n\n@[default_target]\nlean_lib SmokeLean\n";
 
+/// `Smoke.lean` of `proj`: defines both `Smoke.answer` (for the native executable) and
+/// `@[noinline] def Smoke.jitLoop` (imported by [`SMOKE_RUNTIME_LEAN`] so its IR is loaded from a
+/// compiled module and Cranelift JIT compiles it deterministically past `jit-threshold = 1536`,
+/// catching macOS arm64 `MAP_JIT`/`W^X` and Windows x64 JIT bugs on every release).
+const SMOKE_PROJ_LIB: &str = r#"def Smoke.answer : Nat := 6 * 7
+
+@[noinline] def Smoke.jitLoop : Nat → Nat → Nat
+  | 0, acc => acc
+  | i + 1, acc => Smoke.jitLoop i (acc + (i + 1) % 7)
+"#;
+
+/// Cross-platform `1.7.0` runtime smoke (`#eval` Cranelift JIT + multi-threaded `IO.asTask` /
+/// `Task.spawn` + `Task.get`, spec 035 FR5):
+/// - `Smoke.jitLoop 4000 0` crosses default `jit-threshold = 1536` (`571 * 21 + 6 = 11997`),
+///   logging `slean-ir jit: Smoke.jitLoop (` under `SLEAN_LOG=jit`.
+/// - 8 dedicated `IO.asTask` workers (`8 * 6000 + 28 = 48028`) and 8 pooled `Task.spawn` workers
+///   (`8 * 1497 + 28 = 12004`) execute concurrently and join via `Task.get`, exercising ARM64
+///   `Acquire`/`Release` ordering and Windows thread/task runtime.
+const SMOKE_RUNTIME_LEAN: &str = r#"import Smoke
+
+#eval IO.println s!"slean smoke jit: {Smoke.jitLoop 4000 0}"
+
+def smokeTasks : IO Unit := do
+  let tasks ← (List.range 8).mapM fun i =>
+    IO.asTask (prio := .dedicated) (pure (Smoke.jitLoop 2000 i))
+  let mut dedicated := 0
+  for t in tasks do
+    match t.get with
+    | .ok v => dedicated := dedicated + v
+    | .error e => throw e
+  let pooled := (List.range 8).map fun i =>
+    Task.spawn fun _ => Smoke.jitLoop 500 i
+  let pooledSum := pooled.foldl (fun acc t => acc + t.get) 0
+  IO.println s!"slean smoke tasks: {dedicated} {pooledSum}"
+
+#eval smokeTasks
+"#;
+
+const SMOKE_COMPACT_LAKEFILE: &str = r#"name = "projc"
+defaultTargets = ["SmokeCompact"]
+
+[[lean_lib]]
+name = "SmokeCompact"
+"#;
+
+/// Populates a compact-threshold test workspace (`> COMPACT_THRESHOLD` modules: 64 zero-import
+/// `prelude` leaves + 1 value module + 1 root importing all 65) so cold `lake build` triggers live
+/// post-build DEC-13 compaction (`projc.package.slean`) in ~1-2 s on every platform.
+fn write_dec13_workspace(projc: &Path) -> Result<(), String> {
+    let sub = projc.join("SmokeCompact");
+    std::fs::create_dir_all(&sub).map_err(|e| format!("{}: {e}", sub.display()))?;
+    let w =
+        |p: PathBuf, s: &str| std::fs::write(&p, s).map_err(|e| format!("{}: {e}", p.display()));
+    w(projc.join("lakefile.toml"), SMOKE_COMPACT_LAKEFILE)?;
+    let n_leaves = slean_pack::local_pack::COMPACT_THRESHOLD; // 64
+    let mut root = String::new();
+    for i in 1..=n_leaves {
+        w(
+            sub.join(format!("M{i:02}.lean")),
+            &format!("prelude\ntheorem SmokeCompact.M{i:02} (p : Prop) (h : p) : p := h\n"),
+        )?;
+        root.push_str(&format!("import SmokeCompact.M{i:02}\n"));
+    }
+    let val_idx = n_leaves + 1;
+    w(
+        sub.join(format!("M{val_idx:02}.lean")),
+        "def SmokeCompact.val : Nat := 65\n",
+    )?;
+    root.push_str(&format!("import SmokeCompact.M{val_idx:02}\n"));
+    root.push_str(
+        "theorem SmokeCompact.check : True := SmokeCompact.M01 True trivial\n\
+         def SmokeCompact.answer : Nat := SmokeCompact.val + 1\n",
+    );
+    w(projc.join("SmokeCompact.lean"), &root)?;
+    w(
+        projc.join("ReadCompact.lean"),
+        "import SmokeCompact\n#eval IO.println s!\"slean smoke compact: {SmokeCompact.answer}\"\n",
+    )?;
+    Ok(())
+}
+
 /// A smoke step: its label, program, arguments, directory, expected output (on stdout or stderr),
 /// environment and bar.
 type SmokeStep<'a> = (
@@ -2372,7 +2453,8 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     w(elab.join("Smoke.lean"), SMOKE_LEAN)?;
     w(elab.join("ImportLean.lean"), "import Lean\n")?;
     w(proj.join("lakefile.toml"), SMOKE_LAKEFILE)?;
-    w(proj.join("Smoke.lean"), "def Smoke.answer : Nat := 6 * 7\n")?;
+    w(proj.join("Smoke.lean"), SMOKE_PROJ_LIB)?;
+    w(proj.join("SmokeRuntime.lean"), SMOKE_RUNTIME_LEAN)?;
     // spec 017 FR44: the `.olean` opt-out, `SLEAN_PACK=0` (`lake build --olean`), in a project of its own.
     w(projo.join("lakefile.toml"), SMOKE_LAKEFILE)?;
     w(
@@ -2420,6 +2502,13 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         ".lake/build/bin/smokemeta{}",
         std::env::consts::EXE_SUFFIX
     ));
+    let proj_lib_s = proj
+        .join(".lake")
+        .join("build")
+        .join("lib")
+        .join("lean")
+        .display()
+        .to_string();
     let (lean_path, home256_s) = (
         bin_tool("lean").display().to_string(),
         home256.display().to_string(),
@@ -2490,6 +2579,23 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             proj.as_path(),
             vec![],
             vec![],
+            None,
+        ),
+        (
+            "lean SmokeRuntime.lean (#eval Cranelift JIT + Task.spawn)",
+            bin_tool("lean"),
+            vec!["SmokeRuntime.lean"],
+            proj.as_path(),
+            vec![
+                "slean-ir jit: Smoke.jitLoop (".into(),
+                "slean smoke jit: 11997".into(),
+                "slean smoke tasks: 48028 12004".into(),
+            ],
+            vec![
+                ("LEAN_PATH", proj_lib_s.as_str()),
+                ("SLEAN_LOG", "jit"),
+                (SERVER_OFF, "1"),
+            ],
             None,
         ),
         (
@@ -2586,95 +2692,244 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             None,
         ),
     ]);
+    let run_step = |step: SmokeStep<'_>, out: &mut Vec<String>| -> Result<(), String> {
+        let (label, program, args, cwd, expect, env, bar) = step;
+        let t0 = Instant::now();
+        let mut cmd = Command::new(&program);
+        cmd.args(&args)
+            .current_dir(cwd)
+            .env_clear()
+            .env("PATH", &path)
+            .env("HOME", &home)
+            .env("TMPDIR", &tmp);
+        if cfg!(windows) {
+            if let Ok(sr) = std::env::var("SystemRoot") {
+                cmd.env("SystemRoot", sr);
+            }
+            cmd.env("USERPROFILE", &home)
+                .env("LOCALAPPDATA", &home)
+                .env("TEMP", &tmp)
+                .env("TMP", &tmp);
+        }
+        cmd.envs(env).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = crate::util::own_process_group(&mut cmd)
+            .spawn()
+            .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
+        let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
+        let reader = std::thread::spawn(move || {
+            let mut s = String::new();
+            let _ = se.read_to_string(&mut s);
+            s
+        });
+        // A step that hangs is killed, with its process group, after 15 minutes. A watchdog does it,
+        // not a poll after stdout's end: a hung child keeps stdout open (the 256-file hang of Dec 14
+        // held the smoke until it was killed by hand).
+        let pid = child.id() as i32;
+        let (done, wait_done) = std::sync::mpsc::channel::<()>();
+        let watchdog = std::thread::spawn(move || {
+            let expired = matches!(
+                wait_done.recv_timeout(Duration::from_secs(900)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            );
+            if expired {
+                slean_oracle::process::kill_group(pid);
+            }
+            expired
+        });
+        let mut stdout = String::new();
+        let _ = so.read_to_string(&mut stdout);
+        // Reaped with its resource usage (on Unix its waited-for children's included; on Windows the
+        // process's own, `lean` running none).
+        let (reaped, user_s, rss_mb) = {
+            use wait4::Wait4;
+            match child.wait4() {
+                Ok(r) => (
+                    Ok(r.status),
+                    r.rusage.utime.as_secs_f64(),
+                    r.rusage.maxrss >> 20,
+                ),
+                Err(e) => (Err(e), 0.0, 0),
+            }
+        };
+        let _ = done.send(());
+        let timed_out = watchdog.join().unwrap_or(false);
+        let stderr = reader.join().unwrap_or_default();
+        if timed_out {
+            return Err(format!(
+                "smoke `{label}`: timed out after 15 minutes\nstdout:\n{stdout}\nstderr:\n{stderr}"
+            ));
+        }
+        let st = reaped.map_err(|e| format!("smoke `{label}`: wait: {e}"))?;
+        let missing: Vec<&String> = expect
+            .iter()
+            .filter(|e| !stdout.contains(e.as_str()) && !stderr.contains(e.as_str()))
+            .collect();
+        if !st.success() || !missing.is_empty() || stdout.contains("error:") {
+            return Err(format!(
+                "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
+            ));
+        }
+        // spec 044 FR23: a served run's user time is its session's in the server too.
+        let user_s = user_s + server_user_s(&stderr);
+        let secs = t0.elapsed().as_secs_f64();
+        out.push(match bar {
+            None => format!("ok: {label} ({secs:.1} s)"),
+            Some(bar) => under_bar(label, secs, user_s, rss_mb, bar, &machine)?,
+        });
+        Ok(())
+    };
     let mut out = Vec::new();
     // A failing step's error is followed by the steps that passed before it, the barred ones with
     // their measured user time and memory (the Windows dry run of Dec 17 failed at its image save
     // and showed nothing of its cold fill's).
     let ran = (|| -> Result<(), String> {
-        for (label, program, args, cwd, expect, env, bar) in steps {
-            let t0 = Instant::now();
-            let mut cmd = Command::new(&program);
-            cmd.args(&args)
-                .current_dir(cwd)
-                .env_clear()
-                .env("PATH", &path)
-                .env("HOME", &home)
-                .env("TMPDIR", &tmp);
-            if cfg!(windows) {
-                if let Ok(sr) = std::env::var("SystemRoot") {
-                    cmd.env("SystemRoot", sr);
-                }
-                cmd.env("USERPROFILE", &home)
-                    .env("LOCALAPPDATA", &home)
-                    .env("TEMP", &tmp)
-                    .env("TMP", &tmp);
-            }
-            cmd.envs(env).stdout(Stdio::piped()).stderr(Stdio::piped());
-            let mut child = crate::util::own_process_group(&mut cmd)
-                .spawn()
-                .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
-            let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
-            let reader = std::thread::spawn(move || {
-                let mut s = String::new();
-                let _ = se.read_to_string(&mut s);
-                s
-            });
-            // A step that hangs is killed, with its process group, after 15 minutes. A watchdog does it,
-            // not a poll after stdout's end: a hung child keeps stdout open (the 256-file hang of Dec 14
-            // held the smoke until it was killed by hand).
-            let pid = child.id() as i32;
-            let (done, wait_done) = std::sync::mpsc::channel::<()>();
-            let watchdog = std::thread::spawn(move || {
-                let expired = matches!(
-                    wait_done.recv_timeout(Duration::from_secs(900)),
-                    Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-                );
-                if expired {
-                    slean_oracle::process::kill_group(pid);
-                }
-                expired
-            });
-            let mut stdout = String::new();
-            let _ = so.read_to_string(&mut stdout);
-            // Reaped with its resource usage (on Unix its waited-for children's included; on Windows the
-            // process's own, `lean` running none).
-            let (reaped, user_s, rss_mb) = {
-                use wait4::Wait4;
-                match child.wait4() {
-                    Ok(r) => (
-                        Ok(r.status),
-                        r.rusage.utime.as_secs_f64(),
-                        r.rusage.maxrss >> 20,
-                    ),
-                    Err(e) => (Err(e), 0.0, 0),
-                }
-            };
-            let _ = done.send(());
-            let timed_out = watchdog.join().unwrap_or(false);
-            let stderr = reader.join().unwrap_or_default();
-            if timed_out {
-                return Err(format!(
-                    "smoke `{label}`: timed out after 15 minutes\nstdout:\n{stdout}\nstderr:\n{stderr}"
-                ));
-            }
-            let st = reaped.map_err(|e| format!("smoke `{label}`: wait: {e}"))?;
-            let missing: Vec<&String> = expect
-                .iter()
-                .filter(|e| !stdout.contains(e.as_str()) && !stderr.contains(e.as_str()))
-                .collect();
-            if !st.success() || !missing.is_empty() || stdout.contains("error:") {
-                return Err(format!(
-                    "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
-                ));
-            }
-            // spec 044 FR23: a served run's user time is its session's in the server too.
-            let user_s = user_s + server_user_s(&stderr);
-            let secs = t0.elapsed().as_secs_f64();
-            out.push(match bar {
-                None => format!("ok: {label} ({secs:.1} s)"),
-                Some(bar) => under_bar(label, secs, user_s, rss_mb, bar, &machine)?,
-            });
+        for step in steps {
+            run_step(step, &mut out)?;
         }
+        // spec 017 FR61, DEC-13 + spec 035 FR5: live post-build `.slean` compaction (`> 64`
+        // modules -> `projc.package.slean`), active mapped reader held across an edit +
+        // incremental rebuild (`Own > Package` overlay + Windows `\` path trace keys), and
+        // re-compaction after in-process `adapter::DIR_PACKS_CACHE` population (catching Windows
+        // open-file `MapViewOfFile` rename locking).
+        let projc = work.join("projc");
+        write_dec13_workspace(&projc)?;
+        let projc_lib = projc.join(".lake").join("build").join("lib").join("lean");
+        let projc_lib_s = projc_lib.display().to_string();
+        run_step(
+            (
+                "lake build (DEC-13 live post-build compaction, 66 modules)",
+                bin_tool("lake"),
+                vec!["build"],
+                projc.as_path(),
+                vec![],
+                vec![],
+                None,
+            ),
+            &mut out,
+        )?;
+        let pkg_pack = slean_pack::local_pack::package_pack_path(&projc_lib, "projc");
+        if !pkg_pack.is_file() {
+            return Err(format!(
+                "DEC-13 smoke: cold 66-module `lake build` did not create {}",
+                pkg_pack.display()
+            ));
+        }
+        let leftover = slean_pack::local_pack::list_loose_overlays(&projc_lib);
+        if !leftover.is_empty() {
+            return Err(format!(
+                "DEC-13 smoke: {} loose overlay(s) left after post-build compaction (e.g. {})",
+                leftover.len(),
+                leftover[0].display()
+            ));
+        }
+        if projc_lib.join("SmokeCompact").exists() {
+            return Err(format!(
+                "DEC-13 smoke: empty subdir {} was not pruned after compaction",
+                projc_lib.join("SmokeCompact").display()
+            ));
+        }
+        // Hold a live mapped reader (`MapViewOfFile` on Windows, `mmap` on Unix) on
+        // `projc.package.slean` across an edit + incremental rebuild + no-op rebuild.
+        let active_reader = slean_pack::adapter::open_mapped(&pkg_pack)
+            .ok_or_else(|| format!("DEC-13 smoke: could not map {}", pkg_pack.display()))?;
+        run_step(
+            (
+                "lean ReadCompact.lean (from compacted projc.package.slean)",
+                bin_tool("lean"),
+                vec!["ReadCompact.lean"],
+                projc.as_path(),
+                vec!["slean smoke compact: 66".into()],
+                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
+                None,
+            ),
+            &mut out,
+        )?;
+        let val_idx = slean_pack::local_pack::COMPACT_THRESHOLD + 1;
+        let val_file = projc
+            .join("SmokeCompact")
+            .join(format!("M{val_idx:02}.lean"));
+        std::fs::write(&val_file, "def SmokeCompact.val : Nat := 650\n")
+            .map_err(|e| format!("{}: {e}", val_file.display()))?;
+        run_step(
+            (
+                "lake build (DEC-13 incremental rebuild with active reader)",
+                bin_tool("lake"),
+                vec!["build"],
+                projc.as_path(),
+                vec![],
+                vec![],
+                None,
+            ),
+            &mut out,
+        )?;
+        let val_overlay = projc_lib
+            .join("SmokeCompact")
+            .join(format!("M{val_idx:02}.slean"));
+        if !val_overlay.is_file() {
+            return Err(format!(
+                "DEC-13 smoke: incremental edit did not write overlay {}",
+                val_overlay.display()
+            ));
+        }
+        run_step(
+            (
+                "lean ReadCompact.lean (overlay over actively mapped package pack)",
+                bin_tool("lean"),
+                vec!["ReadCompact.lean"],
+                projc.as_path(),
+                vec!["slean smoke compact: 651".into()],
+                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
+                None,
+            ),
+            &mut out,
+        )?;
+        run_step(
+            (
+                "lake build (DEC-13 no-op trace check with active reader)",
+                bin_tool("lake"),
+                vec!["build"],
+                projc.as_path(),
+                vec![],
+                vec![],
+                None,
+            ),
+            &mut out,
+        )?;
+        drop(active_reader);
+        // Populate `adapter::DIR_PACKS_CACHE` in-process and re-compact overlays back into
+        // `projc.package.slean`, verifying cached mapped handles are evicted before Windows rename.
+        if slean_pack::adapter::held_part_identity(
+            &projc_lib.join("SmokeCompact").join("M01.olean"),
+        )
+        .is_none()
+        {
+            return Err("DEC-13 smoke: adapter::held_part_identity missed SmokeCompact.M01".into());
+        }
+        let stats = slean_pack::local_pack::compact_package(
+            &projc_lib,
+            "projc",
+            &[],
+            &slean_pack::lake_traces::Records::new(),
+        )?;
+        if stats.overlays_compacted < 2
+            || !slean_pack::local_pack::list_loose_overlays(&projc_lib).is_empty()
+        {
+            return Err(format!(
+                "DEC-13 smoke: re-compaction expected >=2 overlays compacted and 0 remaining, got {stats:?}"
+            ));
+        }
+        run_step(
+            (
+                "lean ReadCompact.lean (after re-compaction)",
+                bin_tool("lean"),
+                vec!["ReadCompact.lean"],
+                projc.as_path(),
+                vec!["slean smoke compact: 651".into()],
+                vec![("LEAN_PATH", projc_lib_s.as_str()), (SERVER_OFF, "1")],
+                None,
+            ),
+            &mut out,
+        )?;
         Ok(())
     })();
     if let Err(e) = ran {
@@ -4214,6 +4469,62 @@ mod tests {
         assert!(!dest.exists());
         assert!(work.join("release-assets/SHA256SUMS").is_file());
         let _ = std::fs::remove_dir_all(&work);
+    }
+
+    /// spec 035 FR5: the cross-platform release smoke (`SMOKE_RUNTIME_LEAN` + `SMOKE_PROJ_LIB`)
+    /// exercises `#eval` Cranelift JIT past default `jit-threshold = 1536` (`Smoke.jitLoop 4000 0`
+    /// = 11997) and concurrent `IO.asTask` + `Task.spawn` + `Task.get` (`48028`, `12004`).
+    #[test]
+    fn smoke_runtime_exercises_jit_and_multithreaded_tasks() {
+        let jit_loop = |n: u64, mut acc: u64| -> u64 {
+            for k in (1..=n).rev() {
+                acc += k % 7;
+            }
+            acc
+        };
+        assert_eq!(jit_loop(4000, 0), 11997);
+        let dedicated: u64 = (0..8).map(|i| jit_loop(2000, i)).sum();
+        let pooled: u64 = (0..8).map(|i| jit_loop(500, i)).sum();
+        assert_eq!(dedicated, 48028);
+        assert_eq!(pooled, 12004);
+        assert!(SMOKE_PROJ_LIB.contains("@[noinline] def Smoke.jitLoop"));
+        assert!(SMOKE_RUNTIME_LEAN.contains("Smoke.jitLoop 4000 0"));
+        assert!(SMOKE_RUNTIME_LEAN.contains("IO.asTask"));
+        assert!(SMOKE_RUNTIME_LEAN.contains("Task.spawn"));
+        assert!(SMOKE_RUNTIME_LEAN.contains("t.get"));
+    }
+
+    /// spec 035 FR5, spec 017 FR61: `write_dec13_workspace` creates more than `COMPACT_THRESHOLD`
+    /// modules (64 zero-import `prelude` leaves + 1 value module + 1 root importing all 65) so cold
+    /// `lake build` triggers live post-build DEC-13 compaction into `projc.package.slean`.
+    #[test]
+    fn smoke_dec13_workspace_exceeds_compact_threshold() {
+        let dir = std::env::temp_dir().join(format!("slean-dec13-smoke-ws-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        write_dec13_workspace(&dir).unwrap();
+        let n_leaves = slean_pack::local_pack::COMPACT_THRESHOLD;
+        assert!(dir.join("lakefile.toml").is_file());
+        assert!(dir.join("SmokeCompact.lean").is_file());
+        assert!(dir.join("ReadCompact.lean").is_file());
+        for i in 1..=n_leaves {
+            let p = dir.join("SmokeCompact").join(format!("M{i:02}.lean"));
+            assert!(p.is_file(), "missing {}", p.display());
+            assert!(
+                std::fs::read_to_string(&p)
+                    .unwrap()
+                    .starts_with("prelude\n")
+            );
+        }
+        let val_mod = dir
+            .join("SmokeCompact")
+            .join(format!("M{:02}.lean", n_leaves + 1));
+        assert!(val_mod.is_file());
+        let root = std::fs::read_to_string(dir.join("SmokeCompact.lean")).unwrap();
+        assert_eq!(
+            root.lines().filter(|l| l.starts_with("import ")).count(),
+            n_leaves + 1
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a core

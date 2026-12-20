@@ -43,18 +43,22 @@ pub fn package_pack_path(lib_dir: &Path, pkg_name: &str) -> PathBuf {
 }
 
 /// Extracts `(lib_dir, pkg_name)` from a module pack path `<pkg>/.lake/build/lib/lean/<Mod>.slean`.
+/// Handles Unix `/`, Windows `\`, and mixed separators alike.
 pub fn package_of_slean(out: &Path) -> Option<(PathBuf, String)> {
     let s = out.to_str()?;
-    let marker = ["/.lake/build/lib/lean/", "\\.lake\\build\\lib\\lean\\"]
-        .iter()
-        .filter_map(|m| s.rfind(m).map(|at| (at, m.len())))
-        .max()?;
-    let pkg_dir = &s[..marker.0];
-    let pkg_name = pkg_dir.rsplit(['/', '\\']).next()?.to_owned();
+    let norm: std::borrow::Cow<'_, str> = if s.contains('\\') {
+        std::borrow::Cow::Owned(s.replace('\\', "/"))
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    };
+    const MARKER: &str = "/.lake/build/lib/lean/";
+    let at = norm.rfind(MARKER)?;
+    let pkg_dir = &norm[..at];
+    let pkg_name = pkg_dir.rsplit('/').next()?.to_owned();
     if pkg_name.is_empty() {
         return None;
     }
-    let lib_dir = PathBuf::from(&s[..marker.0 + marker.1 - 1]);
+    let lib_dir = PathBuf::from(&s[..at + MARKER.len() - 1]);
     Some((lib_dir, pkg_name))
 }
 
@@ -238,10 +242,14 @@ pub fn compact_package(
     };
     let merged = merge::package_with_overrides(&sources, &opts)
         .map_err(|e| format!("{}: merge failed: {e}", dst.display()))?;
-    // Drop mapped handles before removing overlays / renaming on platforms that lock open files.
+    // Drop mapped handles (local and process-wide caches) before renaming / removing overlays on
+    // platforms that lock memory-mapped files (Windows `MapViewOfFile` blocks rename/delete).
     drop(sources);
     drop(overlay_packs);
     drop(base_pack);
+    adapter::invalidate_dir(lib_dir);
+    crate::lake_traces::invalidate_dir(lib_dir);
+    crate::ilean::invalidate_dir(lib_dir);
 
     let bytes_written = merged.len();
     atomic_write(&dst, &merged)?;

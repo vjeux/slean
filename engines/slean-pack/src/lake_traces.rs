@@ -432,19 +432,23 @@ fn split(path: &Path) -> Option<(PathBuf, String, String)> {
 }
 
 /// [`split`] for a file of the build directory that `accept` takes (by its path there).
+/// Handles Unix `/`, Windows `\`, and mixed separators alike.
 pub(crate) fn split_if(path: &Path, accept: fn(&str) -> bool) -> Option<(PathBuf, String, String)> {
     let s = path.to_str()?;
-    let (at, len) = ["/.lake/build/", "\\.lake\\build\\"]
-        .iter()
-        .filter_map(|b| s.rfind(b).map(|at| (at, b.len())))
-        .max()?;
-    let rel = s[at + len..].replace('\\', "/");
+    let norm: std::borrow::Cow<'_, str> = if s.contains('\\') {
+        std::borrow::Cow::Owned(s.replace('\\', "/"))
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    };
+    const MARKER: &str = "/.lake/build/";
+    let at = norm.rfind(MARKER)?;
+    let rel = norm[at + MARKER.len()..].to_string();
     if !accept(&rel) {
         return None;
     }
-    let pkg_dir = &s[..at];
-    let pkg = pkg_dir.rsplit(['/', '\\']).next()?.to_string();
-    Some((PathBuf::from(&s[..at + len - 1]), pkg, rel))
+    let pkg_dir = &norm[..at];
+    let pkg = pkg_dir.rsplit('/').next()?.to_string();
+    Some((PathBuf::from(&s[..at + MARKER.len() - 1]), pkg, rel))
 }
 
 /// The module a record belongs to (`lib/lean/A/B.trace`, `ir/A/B.c.hash`: `A/B`).
@@ -462,9 +466,15 @@ pub(crate) fn module_of(rel: &str) -> Option<&str> {
 /// the `.ilean` files' [`crate::ilean`]): the module's own `.slean` overlay, then the local
 /// `<pkg>.package.slean`, then the package's CDN pack `cdn.package.slean`.
 pub(crate) fn packs_of(build: &Path, pkg: &str, module: &str) -> [Holder; 3] {
-    let lib = build.join("lib/lean");
+    let lib = build.join("lib").join("lean");
+    let mut own = lib.clone();
+    for comp in module.split('/') {
+        own.push(comp);
+    }
+    let mut own_os = own.into_os_string();
+    own_os.push(".slean");
     [
-        Holder::Own(lib.join(format!("{module}.slean"))),
+        Holder::Own(PathBuf::from(own_os)),
         Holder::Package(crate::local_pack::package_pack_path(&lib, pkg)),
         Holder::Package(lib.join(crate::cdn::install::PACK_FILE)),
     ]
