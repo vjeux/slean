@@ -1068,18 +1068,26 @@ fn pic_shared_library(args: &Args, root: &Path) -> Result<PathBuf, String> {
 /// compiled around it (three to four registers saved on every allocation and free). The flag is
 /// unstable, so this one build sets RUSTC_BOOTSTRAP, in a target directory of its own
 /// (`target/rt-static`) so that its flags never rebuild the tree's other release builds.
-fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
-    let (mut cmd, target) = rt_static_command(cargo, root);
+/// `xtask rt-tests` and `rt-bench` build and link this same archive (spec 010 FR30), so that they
+/// measure the runtime the toolchain ships.
+pub(crate) fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
+    let (mut cmd, _) = rt_static_command(cargo, root);
     let st = cmd.status().map_err(|e| format!("{cargo}: {e}"))?;
     if !st.success() {
         return Err("cargo build -p slean-rt-static failed".into());
     }
+    Ok(rt_static_archive(root))
+}
+
+/// [`build_rt_static`]'s archive in the tree at `root`.
+pub(crate) fn rt_static_archive(root: &Path) -> PathBuf {
+    let target = root.join("target").join("rt-static");
     let out_dir = if cfg!(windows) {
         target.join(HOST_TARGET).join("release")
     } else {
         target.join("release")
     };
-    Ok(out_dir.join(crate::shared_lib::RT_STATIC))
+    out_dir.join(crate::shared_lib::RT_STATIC)
 }
 
 /// [`build_rt_static`]'s cargo command and target directory.
@@ -1735,6 +1743,27 @@ mod tests {
         assert_eq!(panic_of("xtask").as_deref(), Some("unwind"));
         // dev (and so test) keeps cargo's default, unwind.
         assert_eq!(panic_of("dev"), None);
+    }
+
+    /// spec 010 FR30: `xtask rt-tests` and `rt-bench` link the archive the toolchain build writes
+    /// (the initial-exec build's, in its own target directory), never one of their own: they
+    /// built `cargo build --release -p slean-rt-static` into `target/release`, without the flag, and
+    /// so measured position-independent thread-local accesses the shipped runtime does not make.
+    #[test]
+    fn the_runtime_tests_link_the_archive_the_toolchain_ships() {
+        let root = std::path::Path::new("/tree");
+        let (cmd, target) = super::rt_static_command("cargo", root);
+        let dir = cmd
+            .get_envs()
+            .find(|(k, _)| *k == "CARGO_TARGET_DIR")
+            .and_then(|(_, v)| v)
+            .map(std::path::PathBuf::from);
+        assert_eq!(dir.as_deref(), Some(target.as_path()));
+        assert!(super::rt_static_archive(root).starts_with(&target));
+        assert!(
+            !include_str!("rt.rs").contains("\"slean-rt-static\""),
+            "xtask rt builds a runtime archive of its own"
+        );
     }
 
     /// spec 010 FR30: on Linux the static runtime archive builds with initial-exec thread-local

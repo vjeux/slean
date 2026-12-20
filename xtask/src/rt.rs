@@ -436,23 +436,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     let root = repo_root();
+    // spec 010 FR30: the archive the toolchain ships (initial-exec thread-local storage on Linux)
     if runtime_slean {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-        let st = Command::new(cargo)
-            .args([
-                "build",
-                "--release",
-                "-p",
-                "slean-rt-static",
-                "--features",
-                "abi",
-            ])
-            .current_dir(&root)
-            .status()
-            .map_err(|e| e.to_string())?;
-        if !st.success() {
-            return Err("building slean-rt-static failed".to_string());
-        }
+        crate::stdlib::build_rt_static(&cargo, &root)?;
     }
     let tmp = match args.value("keep") {
         Some(d) => PathBuf::from(d),
@@ -464,7 +451,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .unwrap_or_else(|| lean_src.join("tests").join(&pile)),
         toolchain: toolchain_dir()?,
         runtime_slean,
-        rt_lib: root.join("target/release/libslean_rt_static.a"),
+        rt_lib: crate::stdlib::rt_static_archive(&root),
         include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: args.has("bench"),
@@ -660,21 +647,8 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or(5);
     let root = repo_root();
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-    let st = Command::new(cargo)
-        .args([
-            "build",
-            "--release",
-            "-p",
-            "slean-rt-static",
-            "--features",
-            "abi",
-        ])
-        .current_dir(&root)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !st.success() {
-        return Err("building slean-rt-static failed".to_string());
-    }
+    // spec 010 FR30: the archive the toolchain ships, as rt-tests
+    let rt_lib = crate::stdlib::build_rt_static(&cargo, &root)?;
     let keep = args.value("keep").map(PathBuf::from);
     let tmp = keep.clone().unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-rt-bench-{}", std::process::id()))
@@ -683,7 +657,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         pile: lean_src.join("tests").join(pile),
         toolchain: toolchain_dir()?,
         runtime_slean: true,
-        rt_lib: root.join("target/release/libslean_rt_static.a"),
+        rt_lib,
         include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: true,
