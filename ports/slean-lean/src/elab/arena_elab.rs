@@ -1042,6 +1042,11 @@ fn lower_syntax(
     if !ctx.has_no_custom_term_elab(&cur_kind) {
         return Ok(None);
     }
+    // `f.{u}` elaborated as a term of its own (the root, or a child `elabTerm` elaborates) has
+    // `elabTermAux`'s `TermInfo` around its identifier's.
+    if depth == 0 || bump_scope {
+        explicit_univ_term_info(ctx, &cur_stx, &cur_kind, &mut macro_outer_slots);
+    }
 
     let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
         return Ok(None);
@@ -1162,6 +1167,7 @@ fn lower_op_operand(
     if !is_nested_op {
         // Real leaf (`processLeaf` -> `elabTerm`): exactly one macro scope bump.
         ctx.pending_scope_bumps += 1;
+        explicit_univ_term_info(ctx, &cur_stx, &cur_kind, &mut macro_outer_slots);
     }
     let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
         return Ok(None);
@@ -1173,6 +1179,20 @@ fn lower_op_operand(
         };
     }
     Ok(Some(term))
+}
+
+/// spec 027 FR34: the `TermInfo` `elabTermAux` gives `f.{u}` when it is elaborated as a term of
+/// its own (not as an application's head, which `elabAppFn` elaborates without `elabTerm`), around
+/// the constant's own at the identifier: an outer slot, as a macro expansion's.
+fn explicit_univ_term_info(
+    ctx: &mut LowerCtx,
+    stx: &Syntax,
+    kind: &Name,
+    outer_slots: &mut Vec<u32>,
+) {
+    if ctx.info_enabled && *kind == *KIND_EXPLICIT_UNIV.get() {
+        outer_slots.push(ctx.info_slot(stx));
+    }
 }
 
 fn lower_syntax_expanded(
@@ -1699,9 +1719,13 @@ fn lower_syntax_expanded(
             };
             levels.push(l);
         }
-        let info_idx = ctx.info_slot(&cur_stx);
         if head_kind == *KIND_IDENT.get() {
-            let Some(LoweredTerm::Const { name, .. }) = lower_ident(m, ctx, &head)? else {
+            // spec 027 FR34: `elabAppFnId` records the constant's `TermInfo` at its identifier
+            // (`fIdent`), not at `f.{u}`: an application's head `f.{u} a` has only that one, and
+            // `f.{u}` as a term of its own also has `elabTermAux`'s around it
+            // ([`explicit_univ_term_info`]).
+            let Some(LoweredTerm::Const { name, info_idx, .. }) = lower_ident(m, ctx, &head)?
+            else {
                 return Ok(None);
             };
             return Ok(Some(LoweredTerm::Const {
@@ -1710,6 +1734,7 @@ fn lower_syntax_expanded(
                 info_idx,
             }));
         }
+        let info_idx = ctx.info_slot(&cur_stx);
         if head_kind == *KIND_DOT_IDENT.get() && !ctx.info_enabled {
             let id = arg_at(&head, 1);
             if get_kind(id.clone()) != *KIND_IDENT.get() {
