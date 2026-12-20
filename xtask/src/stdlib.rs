@@ -84,7 +84,7 @@ fn apply_macos_deployment_target(cmd: &mut Command) {
 }
 
 pub const USAGE: &str =
-    "  slean [--toolchain-base DIR] [--out DIR] [--jobs N] [--memcheck | --asan]
+    "  slean [--toolchain-base DIR] [--out DIR] [--jobs N] [--memcheck | --asan | --elab-shadow]
       `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release` with --lto): the
       multi-call binary (spec 004 FR26), every tool in one, linked with no compiled Lean code at
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
@@ -113,6 +113,9 @@ pub const USAGE: &str =
       The thin-LTO builds have no debug info (the `release` profile); --debuginfo (with --lto
       or --pgo) builds them with line tables (`release-debug`, for perf annotate or a symbolized
       backtrace), as are the --memcheck and --asan builds.
+      --elab-shadow builds target/slean-shadow-toolchain (spec 027 FR37): each term Stage 4c's
+      native elaborator answers is elaborated again by the ported elaborator from the same
+      state, the outcomes compared, every difference an `elab-shadow: MISMATCH` line.
 ";
 
 fn mtime(p: &Path) -> Option<SystemTime> {
@@ -162,6 +165,7 @@ const SLEAN_FLAGS: &[&str] = &[
 const SLEAN_SWITCHES: &[&str] = &[
     "memcheck",
     "asan",
+    "elab-shadow",
     "lto",
     "pgo-generate",
     "pgo",
@@ -215,11 +219,25 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--runtime: slean-rt is the only runtime (Lean's C++ runtime was removed)".into(),
         );
     }
-    let features: &[&str] = &["--features", "slean-runtime"];
+    // spec 027 FR37: the shadow build compares Stage 4c's native elaborator with the ported one.
+    let shadow = args.has("elab-shadow");
+    if shadow && (memcheck || asan || pgo != Pgo::Off || args.has("lto")) {
+        return Err(
+            "--elab-shadow is a gate build of its own, without --memcheck, --asan, --lto or PGO"
+                .into(),
+        );
+    }
+    let features: &[&str] = if shadow {
+        &["--features", "slean-runtime,elab-shadow"]
+    } else {
+        &["--features", "slean-runtime"]
+    };
     // spec 040 FR19: the build stamp goes first, so a build that fails anywhere below leaves a
     // toolchain the oracle refuses; it is written last.
     let root = util::repo_root();
-    let tc_name = if memcheck {
+    let tc_name = if shadow {
+        "target/slean-shadow-toolchain".to_string()
+    } else if memcheck {
         "target/slean-memcheck-toolchain".to_string()
     } else if asan {
         "target/slean-asan-toolchain".to_string()
@@ -267,9 +285,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::remove_dir_all(&toolchain_dir)
             .map_err(|e| format!("{}: {e}", toolchain_dir.display()))?;
     }
-    // A memcheck or PGO build has its own Cargo target directory and toolchain, beside the normal
-    // ones.
-    let target = root.join(if memcheck {
+    // A memcheck, PGO or shadow build has its own Cargo target directory and toolchain, beside the
+    // normal ones.
+    let target = root.join(if shadow {
+        "target/shadow"
+    } else if memcheck {
         "target/memcheck"
     } else if asan {
         "target/asan"
@@ -1551,7 +1571,9 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
 /// The output directory: `--out`, default `target/slean`.
 fn out_dir(args: &Args) -> PathBuf {
     args.value("out").map(PathBuf::from).unwrap_or_else(|| {
-        let base = if args.has("memcheck") {
+        let base = if args.has("elab-shadow") {
+            "target/slean-shadow"
+        } else if args.has("memcheck") {
             "target/slean-memcheck"
         } else if args.has("asan") {
             "target/slean-asan"
