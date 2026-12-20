@@ -7472,8 +7472,15 @@ struct Dec {
     /// absent from the ambient `LocalContext` (e.g. from another metavariable's local context or
     /// cleared macro binders) still get an ordinal with no local declaration instead of skipping.
     pub(crate) allow_foreign_fvars: bool,
-    names: FxHashMap<usize, NameId>,
-    levels: FxHashMap<usize, LevelId>,
+    /// Names and universe levels by address, each with its object, kept alive while the table keys
+    /// it: a name or level object decoded on its own (a delayed assignment's pending metavariable,
+    /// a level given apart from any term) is freed once Meta drops it, and the next object
+    /// allocated at its address would read the freed one's id (`Int.mul_comm` decoded as
+    /// `H1.w.mul_comm`, spec 027 FR20).
+    names: FxHashMap<usize, (Obj, NameId)>,
+    levels: FxHashMap<usize, (Obj, LevelId)>,
+    /// Terms by address: the objects are reached from [`Dec::roots`] ([`Dec::expr`] keeps each
+    /// root, and a term keeps its subterms).
     exprs: FxHashMap<usize, ExprId>,
     /// Free variable (by address, and by name) -> index; the variables in order.
     fvars: FxHashMap<usize, u32>,
@@ -8610,7 +8617,7 @@ impl Dec {
         if n.is_scalar() {
             return NameId::ANONYMOUS;
         }
-        if let Some(&id) = self.names.get(&n.addr()) {
+        if let Some(&(_, id)) = self.names.get(&n.addr()) {
             return id;
         }
         let nn = <Name as Value>::cast_ref(n);
@@ -8626,7 +8633,7 @@ impl Dec {
                 st.intern_name(TNameView::Num(p, i.to_u64().unwrap_or(u64::MAX)))
             }
         };
-        self.names.insert(n.addr(), id);
+        self.names.insert(n.addr(), (n.clone(), id));
         id
     }
 
@@ -8634,7 +8641,7 @@ impl Dec {
         if l.as_obj().is_scalar() {
             return LevelId::ZERO;
         }
-        if let Some(&id) = self.levels.get(&l.as_obj().addr()) {
+        if let Some(&(_, id)) = self.levels.get(&l.as_obj().addr()) {
             return id;
         }
         let v = match l.view() {
@@ -8646,7 +8653,8 @@ impl Dec {
                 let (a, b) = (self.level(st, a0), self.level(st, a1));
                 if !self.lsubst.is_empty() && l.has_param() {
                     let id = slean_kernel::mk_level_max_prime(st, a, b);
-                    self.levels.insert(l.as_obj().addr(), id);
+                    self.levels
+                        .insert(l.as_obj().addr(), (l.as_obj().clone(), id));
                     return id;
                 }
                 TLevelView::Max(a, b)
@@ -8655,7 +8663,8 @@ impl Dec {
                 let (a, b) = (self.level(st, a0), self.level(st, a1));
                 if !self.lsubst.is_empty() && l.has_param() {
                     let id = slean_kernel::mk_level_imax_prime(st, a, b);
-                    self.levels.insert(l.as_obj().addr(), id);
+                    self.levels
+                        .insert(l.as_obj().addr(), (l.as_obj().clone(), id));
                     return id;
                 }
                 TLevelView::IMax(a, b)
@@ -8663,7 +8672,8 @@ impl Dec {
             LevelView::Param { a0 } => {
                 if let Some((_, id)) = self.lsubst.iter().find(|(n, _)| n == a0) {
                     let id = *id;
-                    self.levels.insert(l.as_obj().addr(), id);
+                    self.levels
+                        .insert(l.as_obj().addr(), (l.as_obj().clone(), id));
                     return id;
                 }
                 TLevelView::Param(self.name(st, a0.as_obj()))
@@ -8675,7 +8685,8 @@ impl Dec {
             }
         };
         let id = st.intern_level(v);
-        self.levels.insert(l.as_obj().addr(), id);
+        self.levels
+            .insert(l.as_obj().addr(), (l.as_obj().clone(), id));
         id
     }
 
