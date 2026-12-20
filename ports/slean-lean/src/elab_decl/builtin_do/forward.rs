@@ -129,6 +129,35 @@ pub fn try_elab_forward_app_q(
                 ),
             );
         }
+        // Lean v4.38 (`Forward.lean`, lean4#17048): reject shadowing mutable variables in `do←` binders.
+        let mut shadowed_check: Vec<TSyntax> = Vec::new();
+        for b in binders.iter() {
+            if matches!(
+                b.view(),
+                lean_types::init::prelude::SyntaxView::Ident { .. }
+            ) {
+                shadowed_check.push(TSyntax::from_obj(b.clone().into_obj()));
+            } else {
+                let a1 = slean_init::core_data::init::prelude::syntax_get_arg(
+                    b,
+                    &lean_obj::Nat::small(1),
+                );
+                for sub in slean_init::core_data::init::prelude::syntax_get_args(&a1).iter() {
+                    if matches!(
+                        sub.view(),
+                        lean_types::init::prelude::SyntaxView::Ident { .. }
+                    ) {
+                        shadowed_check.push(TSyntax::from_obj(sub.clone().into_obj()));
+                    }
+                }
+            }
+        }
+        if !shadowed_check.is_empty() {
+            crate::elab_decl::do_::basic::check_mut_vars_for_shadowing(
+                m,
+                &LArray::from_vec(shadowed_check),
+            )?;
+        }
         (
             binders.clone(),
             LOption::some(::lean_obj::retype(slot_type)),

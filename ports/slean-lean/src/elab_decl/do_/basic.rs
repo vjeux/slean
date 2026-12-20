@@ -735,6 +735,54 @@ fn is_pure_app_q(ops: &DoOps, e: Expr) -> Option<Expr> {
 /// `DoElemCont.mkBindUnlessPure dec e`: `e >>= fun x => dec.k`, contracting `e >>= pure` to `e`
 /// and `pure e >>= k` (for a duplicable `e : PUnit`) to `k` with `e` in place of `x`
 /// (`body.replaceFVarsM #[xFVar] #[eRes]`).
+fn let_recs_len(m: &mut DoElabM<'_>) -> usize {
+    crate::elab::term::term_elab_m::get_let_recs_to_lift(dm::term(m))
+        .map(|l| l.iter().count())
+        .unwrap_or(0)
+}
+
+fn assign_expr_mvar(m: &mut DoElabM<'_>, mvar_id: lean_types::lean::expr::MVarId, val: Expr) {
+    use lean_types::lean::meta::basic::StateApi as _;
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    use slean_rt::containers::PersistentHashMapExt as _;
+    dm::meta(m).state().update(|s| {
+        let mctx = s.mctx().clone();
+        let a = mctx.e_assignment().clone().insert(mvar_id, val);
+        s.with_mctx(mctx.with_e_assignment(a))
+    });
+}
+
+/// `Lean.Elab.Do.mkLambdaFVarsLazily` (Lean v4.38 `Lean/Elab/Do/Basic.lean`): uses a delayed
+/// assignment when `e` contains metavariables and no `let rec` was declared, avoiding O(d^2)
+/// metavariable reversion across nested `do` continuations (`tests/elab/do_scaling.lean`).
+fn mk_lambda_fvars_lazily(
+    m: &mut DoElabM<'_>,
+    xs: &LArray<Expr>,
+    e: Expr,
+    ty: Expr,
+    declares_let_rec: bool,
+) -> R<Expr> {
+    let opts = crate::env::core_m_ops::checked_options(dm::core_ctx(m));
+    let eager = crate::data::data::options::get_bool(
+        &opts,
+        &name_of(&["debug", "do", "eagerAbstraction"]),
+        false,
+    );
+    if !crate::data::vocab::expr::has_expr_mvar(&e) || declares_let_rec || eager {
+        return mk_lambda_fvars(m, xs, e);
+    }
+    let body = crate::tactic::meta::tactic::util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+        dm::meta(m),
+        ty,
+        Name::anonymous(),
+    )?;
+    let lam = mk_lambda_fvars(m, xs, body.clone())?;
+    let mvar_id = crate::data::vocab::expr::mvar_id_bang(&body);
+    assign_expr_mvar(m, mvar_id, e);
+    Ok(lam)
+}
+
+/// `Lean.Elab.Do.DoElemCont.mkBindUnlessPure` (Lean v4.38).
 #[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.mkBindUnlessPure", boxed)]
 pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e: Expr) -> R<Expr> {
     {
@@ -751,7 +799,9 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
             e_result_ty.clone(),
             decl_kind,
             |m, x_fvar| {
+                let n_before = let_recs_len(m);
                 let body = Expr::from_obj(dm::run(m, &k, vec![])?);
+                let declares_let_rec = let_recs_len(m) != n_before;
                 let body_p = crate::data::vocab::expr::consume_mdata(&body);
                 let ops = ops(m);
                 // First try to contract `e >>= pure` into `e`.
@@ -776,6 +826,10 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
                         Ok((is_pure, is_duplicable))
                     })?;
                     if is_pure && is_duplicable {
+                        let body = crate::elab::term::term_elab_m::instantiate_mvars_spec(
+                            dm::term(m),
+                            body,
+                        )?;
                         return crate::meta::basic_misc::replace_fvars_m(
                             dm::meta(m),
                             body,
@@ -785,8 +839,16 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
                     }
                 }
                 let m_k = mk_monad_app(m, k_result_ty.clone())?;
-                let body = ensure_has_type(m, m_k, body)?;
-                let k = mk_lambda_fvars(m, &LArray::new().push(x_fvar), body)?;
+                let body = ensure_has_type(m, m_k.clone(), body)?;
+                let body =
+                    crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), body)?;
+                let k = mk_lambda_fvars_lazily(
+                    m,
+                    &LArray::new().push(x_fvar),
+                    body,
+                    m_k,
+                    declares_let_rec,
+                )?;
                 mk_bind_app(m, e_result_ty.clone(), k_result_ty.clone(), e.clone(), k)
             },
         )
@@ -1433,31 +1495,35 @@ pub(crate) fn with_duplicable_cont_r(
                             let erased: Vec<MutVar> =
                                 mut_vars.iter().filter(|mv| mv.erased()).cloned().collect();
                             let dk = dead.k().clone();
+                            let n_before = let_recs_len(m);
                             let e = with_erased_projs_r(m, &erased, true, &move |m| {
                                 Ok(Expr::from_obj(dm::run(m, &dk, vec![])?))
                             })?;
+                            let declares_let_rec = let_recs_len(m) != n_before;
+                            let e = crate::elab::term::term_elab_m::instantiate_mvars_spec(
+                                dm::term(m),
+                                e,
+                            )?;
                             let mut xs = vec![r.clone()];
                             xs.extend(muts.iter().cloned());
-                            mk_lambda_fvars(m, &larray(xs), e)
+                            if caller_info.num_regular_exits() > &Nat::small(1) {
+                                mk_lambda_fvars_lazily(
+                                    m,
+                                    &larray(xs),
+                                    e,
+                                    m_gamma.clone(),
+                                    declares_let_rec,
+                                )
+                            } else {
+                                mk_lambda_fvars(m, &larray(xs), e)
+                            }
                         })
                     },
                 )
             })?;
-            if !crate::meta::expr_def_eq::exports::checked_assign_impl(
-                dm::meta(m),
-                mvar_id.clone(),
-                join_rhs.clone(),
-            )? {
-                return dm::mvar_with_context(m, &mvar_id, |m| {
-                    let msg = msg(vec![
-                        text("Bug in a `do` elaborator. Failed to assign join point RHS"),
-                        crate::data::vocab::message_format::indent_expr_port(join_rhs.clone()),
-                        text("\nto metavariable\n"),
-                        MessageData::of_goal(mvar_id.clone()),
-                    ]);
-                    throw_error(m, msg)
-                });
-            }
+            // Lean v4.38 (`Basic.lean`): `joinRhs` is checked as part of the enclosing delayed
+            // join point body or whole `do` block (fixes `issue12826.lean` & `do_scaling.lean`).
+            assign_expr_mvar(m, mvar_id.clone(), join_rhs.clone());
             let body = match body_q {
                 Some(b) => b,
                 None => {
@@ -1474,6 +1540,7 @@ pub(crate) fn with_duplicable_cont_r(
                     )?)
                 }
             };
+            let body = crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), body)?;
             if caller_info.num_regular_exits() > &Nat::small(1) {
                 mk_let_fvars(m, &LArray::new().push(jp), body, true, false)
             } else {
@@ -2473,11 +2540,11 @@ pub fn elab_do_with(
     crate::elab::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let ctx = mk_context(m, expected_type_q, ops)?;
     let cont = do_elem_cont_mk_pure(m, ctx.do_block_result_type().clone())?;
-    let res = {
+    let res = crate::elab_decl::do_::infer_control_info::with_control_info_cache(|| {
         let mut d =
             lean_obj::monad::ReaderLayer::new(&ctx, lean_obj::monad::MonadHandle::reborrow(m));
-        elab_do_seq(&mut d, do_seq, cont, true)?
-    };
+        elab_do_seq(&mut d, do_seq, cont, true)
+    })?;
     if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), ELAB_DO.get()) {
         let r = ::lean_obj::retype(crate::elab::term::term_elab_m::instantiate_mvars_spec(
             m,

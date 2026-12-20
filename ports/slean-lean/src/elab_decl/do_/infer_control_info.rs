@@ -113,13 +113,39 @@ pub fn of_let_or_reassign(
     Ok(info.with_reassigns(reassigns))
 }
 
+thread_local! {
+    static CONTROL_INFO_CACHE: std::cell::RefCell<Option<std::collections::HashMap<usize, ControlInfo>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `k` with a fresh `ControlInfoCache` (`Lean.Elab.Do.ControlInfoCache`, Lean v4.38) active
+/// for the `do` block so `of_seq` visits each `doSeq` pointer at most once.
+pub(crate) fn with_control_info_cache<T>(k: impl FnOnce() -> T) -> T {
+    let prev =
+        CONTROL_INFO_CACHE.with(|c| c.borrow_mut().replace(std::collections::HashMap::new()));
+    let res = k();
+    CONTROL_INFO_CACHE.with(|c| *c.borrow_mut() = prev);
+    res
+}
+
 /// `InferControlInfo.ofSeq stx`.
 pub fn of_seq(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
+    let key = stx.as_obj().addr();
+    if let Some(hit) =
+        CONTROL_INFO_CACHE.with(|c| c.borrow().as_ref().and_then(|map| map.get(&key).cloned()))
+    {
+        return Ok(hit);
+    }
     let mut info = default_info();
     for elem in crate::parser::safe::term_preds::entries::get_do_elems(stx).iter() {
         let e = of_elem(m, elem.clone())?;
         info = control_info_sequence(info, e);
     }
+    CONTROL_INFO_CACHE.with(|c| {
+        if let Some(map) = c.borrow_mut().as_mut() {
+            map.insert(key, info.clone());
+        }
+    });
     Ok(info)
 }
 

@@ -1136,6 +1136,219 @@ fn derive_partial_correctness_body(
                 adms.push(mk_option_adm(m, motive)?);
             }
             let e = mk_app_n(e, &adms);
+            // Lean v4.38 (`PartialFixpoint/Induction.lean`): state `g ⊑ f` hypotheses in terms of
+            // `∀ ys r, g ys = some r → f ys = some r` (`mkSomeLeHyp`).
+            let e = {
+                fn is_rel_hyp_q(
+                    m: &mut MetaM<'_>,
+                    approxs: &[Expr],
+                    hle: &Expr,
+                ) -> Res<Option<(Expr, Expr)>> {
+                    let ty = m.infer_type(hle.clone())?;
+                    let Some(args) = crate::meta::expr_match::safe::app_args(
+                        &ty,
+                        PARTIAL_ORDER_REL.get(),
+                        4,
+                    ) else {
+                        return Ok(None);
+                    };
+                    let (g, f) = (args[2].clone(), args[3].clone());
+                    if approxs
+                        .iter()
+                        .any(|a| slean_leanobj::expr_eq::expr_eqv(a, &g))
+                    {
+                        Ok(Some((g, f)))
+                    } else {
+                        Ok(None)
+                    }
+                }
+                fn mk_some_le(m: &mut MetaM<'_>, g: &Expr, f: &Expr) -> Res<Expr> {
+                    let g_ty = m.infer_type(g.clone())?;
+                    let (g, f) = (g.clone(), f.clone());
+                    m.forall_telescope_reducing(g_ty, false, false, |m, ys, ty| {
+                        let w = m.whnf(ty)?;
+                        let Some(oargs) =
+                            crate::meta::expr_match::safe::app_args(&w, OPTION.get(), 1)
+                        else {
+                            return throw(
+                                m,
+                                c(of_str("Expected `Option`, got:"), indent_expr(&w)),
+                            );
+                        };
+                        let gamma = oargs[0].clone();
+                        let r_name = slean_init::core_data::init::prelude::name_mk_simple(
+                            lean_obj::LString::new("r"),
+                        );
+                        m.with_local_decl(
+                            r_name,
+                            lean_types::lean::expr::BinderInfo::Default,
+                            gamma,
+                            |m, r| {
+                                let some_r = crate::meta::app_builder::exports::mk_app_m(
+                                    m,
+                                    OPTION_SOME.get().clone(),
+                                    LArray::from_vec(vec![r.clone()]),
+                                )?;
+                                let eq1 = crate::meta::app_builder::exports::mk_eq(
+                                    m,
+                                    mk_app_n(g.clone(), ys),
+                                    some_r.clone(),
+                                )?;
+                                let eq2 = crate::meta::app_builder::exports::mk_eq(
+                                    m,
+                                    mk_app_n(f.clone(), ys),
+                                    some_r,
+                                )?;
+                                let arr = crate::env::core_m_ops::mk_arrow(m.inner_mut(), eq1, eq2)?;
+                                let mut all = ys.to_vec();
+                                all.push(r);
+                                mk_forall_fvars(m, &all, arr)
+                            },
+                        )
+                    })
+                }
+                fn mk_some_le_of_le(
+                    m: &mut MetaM<'_>,
+                    g: &Expr,
+                    f: &Expr,
+                    hle: &Expr,
+                ) -> Res<Expr> {
+                    let g_ty = m.infer_type(g.clone())?;
+                    let (g, f, hle) = (g.clone(), f.clone(), hle.clone());
+                    m.forall_telescope_reducing(g_ty, false, false, |m, ys, ty| {
+                        let w = m.whnf(ty)?;
+                        let Some(oargs) =
+                            crate::meta::expr_match::safe::app_args(&w, OPTION.get(), 1)
+                        else {
+                            return throw(
+                                m,
+                                c(of_str("Expected `Option`, got:"), indent_expr(&w)),
+                            );
+                        };
+                        let gamma = oargs[0].clone();
+                        let u = crate::meta::dec_level::get_dec_level(m, &gamma)?;
+                        let r_name = slean_init::core_data::init::prelude::name_mk_simple(
+                            lean_obj::LString::new("r"),
+                        );
+                        let h_name = slean_init::core_data::init::prelude::name_mk_simple(
+                            lean_obj::LString::new("h"),
+                        );
+                        m.with_local_decl(
+                            r_name,
+                            lean_types::lean::expr::BinderInfo::Default,
+                            gamma.clone(),
+                            |m, r| {
+                                let some_r = crate::meta::app_builder::exports::mk_app_m(
+                                    m,
+                                    OPTION_SOME.get().clone(),
+                                    LArray::from_vec(vec![r.clone()]),
+                                )?;
+                                let eq1 = crate::meta::app_builder::exports::mk_eq(
+                                    m,
+                                    mk_app_n(g.clone(), ys),
+                                    some_r,
+                                )?;
+                                m.with_local_decl(
+                                    h_name,
+                                    lean_types::lean::expr::BinderInfo::Default,
+                                    eq1,
+                                    |m, h| {
+                                        let eq_some_of_rel = Expr::r#const(
+                                            crate::core::rt::names::name(&[
+                                                "Option",
+                                                "eq_some_of_rel",
+                                            ]),
+                                            lean_types::List::from_vec(vec![u.clone()]),
+                                        );
+                                        let app = mk_app_n(
+                                            eq_some_of_rel,
+                                            &[
+                                                gamma.clone(),
+                                                mk_app_n(g.clone(), ys),
+                                                mk_app_n(f.clone(), ys),
+                                                r.clone(),
+                                                mk_app_n(hle.clone(), ys),
+                                                h.clone(),
+                                            ],
+                                        );
+                                        let mut all = ys.to_vec();
+                                        all.push(r.clone());
+                                        all.push(h);
+                                        mk_lambda_fvars(m, &all, app)
+                                    },
+                                )
+                            },
+                        )
+                    })
+                }
+                let e_ty = m.infer_type(e.clone())?;
+                let h_specs: Vec<(Expr, Expr)> = m.forall_telescope_reducing_aux(
+                    e_ty,
+                    Some(n_infos),
+                    false,
+                    false,
+                    |m, hs, _| {
+                        let mut out = Vec::with_capacity(hs.len());
+                        for h in hs {
+                            let ht = m.infer_type(h.clone())?;
+                            let ht = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ht)?;
+                            let ht2 = m.forall_telescope(ht.clone(), false, |m, args, body| {
+                                let mut hles = Vec::new();
+                                let mut new_decls = Vec::new();
+                                for arg in args {
+                                    if let Some((g, f)) = is_rel_hyp_q(m, args, arg)? {
+                                        hles.push(arg.clone());
+                                        new_decls.push((HLE_NAME.get().clone(), mk_some_le(m, &g, &f)?));
+                                    }
+                                }
+                                with_local_decls_d(m, &new_decls, 0, Vec::new(), &mut |m, new_hles| {
+                                    let args2: Vec<Expr> = args
+                                        .iter()
+                                        .map(|arg| {
+                                            if let Some(pos) = hles.iter().position(|x| {
+                                                slean_leanobj::expr_eq::expr_eqv(x, arg)
+                                            }) {
+                                                new_hles[pos].clone()
+                                            } else {
+                                                arg.clone()
+                                            }
+                                        })
+                                        .collect();
+                                    let f2 = mk_forall_fvars(m, &args2, body.clone())?;
+                                    crate::meta::transform::exports::beta_reduce(m.inner_mut(), f2)
+                                })
+                            })?;
+                            out.push((ht, ht2));
+                        }
+                        Ok(out)
+                    },
+                )?;
+                let h_names: Vec<Name> =
+                    number_names(&nat(n_infos), "h").iter().cloned().collect();
+                let h_decls: Vec<(Name, Expr)> = h_names
+                    .into_iter()
+                    .zip(h_specs.iter().map(|(_, ht2)| ht2.clone()))
+                    .collect();
+                with_local_decls_d(m, &h_decls, 0, Vec::new(), &mut |m, hs2| {
+                    let mut hs_orig = Vec::with_capacity(hs2.len());
+                    for ((ht, _), h2) in h_specs.iter().zip(hs2.iter()) {
+                        let h2 = h2.clone();
+                        let prf = m.forall_telescope(ht.clone(), false, |m, args, _| {
+                            let mut args2 = Vec::with_capacity(args.len());
+                            for arg in args {
+                                if let Some((g, f)) = is_rel_hyp_q(m, args, arg)? {
+                                    args2.push(mk_some_le_of_le(m, &g, &f, arg)?);
+                                } else {
+                                    args2.push(arg.clone());
+                                }
+                            }
+                            mk_lambda_fvars(m, args, mk_app_n(h2.clone(), &args2))
+                        })?;
+                        hs_orig.push(prf);
+                    }
+                    mk_lambda_fvars(m, hs2, mk_app_n(e.clone(), &hs_orig))
+                })?
+            };
             let e = mk_lambda_fvars(m, motives, e)?;
             let e = crate::meta::binding::exports::mk_lambda_fvars(
                 m,
