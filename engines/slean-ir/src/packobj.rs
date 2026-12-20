@@ -116,37 +116,6 @@ impl PackSrc {
             .filter(|p| p.module == row && p.level < 3)
             .min_by_key(|p| p.level)
     }
-
-    /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as
-    /// `interp::type_returns_uint32` reads a `.olean`'s: its type, past one arrow, applied to
-    /// `UInt32`; `None` when it has no `main`.
-    pub fn main_returns_uint32(&self, row: u32) -> std::result::Result<Option<bool>, String> {
-        use slean_term::ExprView;
-        let Some(part) = self.olean_part(row) else {
-            return Ok(None);
-        };
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
-        let consts = self.pack.consts().map_err(|x| e(&x))?;
-        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
-        let main = Name::from_dotted("main");
-        for i in part.consts.0..part.consts.1 {
-            let c = consts.get(i).map_err(|x| e(&x))?;
-            if !name_is(&tt, c.name, &main)? {
-                continue;
-            }
-            let mut ty = tt.expr(c.ty).map_err(|x| e(&x))?;
-            if let ExprView::Pi(_, _, body, _) = ty {
-                ty = tt.expr(body.0).map_err(|x| e(&x))?;
-            }
-            if let ExprView::App(_, arg) = ty
-                && let ExprView::Const(n, _) = tt.expr(arg.0).map_err(|x| e(&x))?
-            {
-                return name_is(&tt, n.0, &Name::from_dotted("UInt32")).map(Some);
-            }
-            return Ok(Some(false));
-        }
-        Ok(None)
-    }
 }
 
 /// Whether the pack's name `id` is `m`, compared component by component from the last.
