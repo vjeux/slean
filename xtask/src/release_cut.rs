@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  release cut --version X.Y.Z [--leans 4.36.0,4.37.0,...] [--platforms linux,windows,...]
-              [--local-platforms linux] [--pgo-profile-url URL] [--repo OWNER/NAME] [--no-watch]
-              [--dry-run]
+              [--local-platforms linux] [--pgo-profile-url URL | --pgo-profiles-from X.Y.Z]
+              [--repo OWNER/NAME] [--no-watch] [--dry-run]
       spec 035 FR25: starts the release workflow (release.yml) of each Lean version (--leans,
       default: those of the latest release) at the head of its branch (main for Lean v4.36.0,
       else lean-<version>), with the tag v<lean>-slean.X.Y.Z, that commit's full hash and
@@ -23,8 +23,9 @@ pub const USAGE: &str = "  release cut --version X.Y.Z [--leans 4.36.0,4.37.0,..
       GitHub's): it prints each version's `release build` and `release verify` steps, whose
       archives `release ship --local` attaches. --pgo-profile-url URL gives each run's PGO builds
       that merged profile (the workflow's `pgo_profile_url`: `release build --pgo-profile-url`),
-      so they skip their instrumented build and training (FR29). --dry-run prints the dispatches
-      instead.
+      so they skip their instrumented build and training (FR29); --pgo-profiles-from X.Y.Z gives
+      each Lean version's run the profiles its X.Y.Z release made (`release ship` keeps them in the
+      CDN repository's pgo-profiles release). --dry-run prints the dispatches instead.
   release ship --version X.Y.Z [--leans 4.36.0,...] [--platforms linux,windows,...] [--repo OWNER/NAME]
                [--work DIR] [--local DIR] [--dry-run]
       spec 035 FR26: for each Lean version (--leans as for cut), downloads into DIR (default
@@ -566,6 +567,30 @@ pub fn cut(args: &Args) -> Result<(), String> {
         .into_iter()
         .filter(|p| !local.contains(p))
         .collect();
+    // spec 035 FR29: a profile for the runs' PGO builds: one URL, or each Lean version's from an
+    // earlier release.
+    let profiles_from = match (
+        args.value("pgo-profile-url"),
+        args.value("pgo-profiles-from"),
+    ) {
+        (Some(_), Some(_)) => {
+            return Err("release cut: --pgo-profile-url or --pgo-profiles-from, not both".into());
+        }
+        (_, Some(v)) => Some(parse_version(v)?),
+        _ => None,
+    };
+    let profile_url = |d: &Dispatch| -> Option<String> {
+        match profiles_from {
+            Some(version) => Some(shipped_profiles_url(
+                slean_pack::cdn::CDN_REPO,
+                &Tag {
+                    lean: d.lean.clone(),
+                    version,
+                },
+            )),
+            None => args.value("pgo-profile-url").map(str::to_string),
+        }
+    };
     let tags = read_tags(repo)?;
     let leans = leans_arg(args, &tags)?;
     let branches: Vec<String> = leans.iter().map(|l| branch_of(l)).collect();
@@ -589,14 +614,14 @@ pub fn cut(args: &Args) -> Result<(), String> {
         for d in &dispatches {
             println!(
                 "gh {}",
-                dispatch_argv(d, repo, &platforms, args.value("pgo-profile-url")).join(" ")
+                dispatch_argv(d, repo, &platforms, profile_url(d).as_deref()).join(" ")
             );
         }
         return Ok(());
     }
     let since = utc_now();
     for d in &dispatches {
-        let argv = dispatch_argv(d, repo, &platforms, args.value("pgo-profile-url"));
+        let argv = dispatch_argv(d, repo, &platforms, profile_url(d).as_deref());
         let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
         gh(&argv)?;
     }
@@ -628,6 +653,40 @@ pub fn cut(args: &Args) -> Result<(), String> {
 /// The artifact a release workflow run uploads for a tag's platform (release.yml).
 pub fn artifact_name(tag: &str, p: Platform) -> String {
     format!("slean-{tag}-{}", p.informal())
+}
+
+/// spec 035 FR29: the platforms the release workflow builds with PGO (release.yml's `PROFILE`), whose
+/// builds make or take a merged profile.
+fn pgo_platforms() -> [Platform; 3] {
+    [
+        Platform::Linux,
+        Platform::LinuxAarch64,
+        Platform::DarwinAarch64,
+    ]
+}
+
+/// spec 035 FR29: the artifact holding the PGO profile a run's build of a tag's platform made
+/// (release.yml).
+pub fn profile_artifact_name(tag: &str, p: Platform) -> String {
+    format!("slean-pgo-profile-{tag}-{}", p.informal())
+}
+
+/// spec 035 FR29: the CDN repository's release holding the shipped releases' PGO profiles, each an
+/// asset `<tag>-<platform>.profdata`.
+pub const PROFILES_RELEASE: &str = "pgo-profiles";
+
+/// spec 035 FR29: the asset of [`PROFILES_RELEASE`] holding a tag's platform's profile.
+pub fn profile_asset_name(tag: &str, p: Platform) -> String {
+    format!("{tag}-{}.profdata", p.informal())
+}
+
+/// spec 035 FR29: the profile URL (`{platform}` for each build's) a cut passes to a Lean version's run
+/// to reuse the profiles its release `from` shipped.
+pub fn shipped_profiles_url(cdn: &str, from: &Tag) -> String {
+    format!(
+        "https://github.com/{cdn}/releases/download/{PROFILES_RELEASE}/{}-{{platform}}.profdata",
+        from.name()
+    )
 }
 
 /// spec 035 FR26: the newest run (`runs` newest first, with their artifacts' names) that has an
@@ -835,7 +894,80 @@ pub fn ship(args: &Args) -> Result<(), String> {
         }
         let list: Vec<&str> = shipped.iter().map(|p| p.informal()).collect();
         publish(&["--finalize", "--platforms", &list.join(",")])?;
+        // spec 035 FR29: the run's PGO profiles, which the next cut's runs can take
+        // (`--pgo-profiles-from`). The release is out already: a failure here is reported, not fatal.
+        if !dry && let Err(e) = publish_profiles(repo, &run, &names, &t, &dir) {
+            eprintln!("release ship: {t}: its PGO profiles were not published: {e}");
+        }
     }
+    Ok(())
+}
+
+/// spec 035 FR29: the PGO profiles of `tag`'s run (its artifacts `names`), downloaded into `dir`
+/// and uploaded to the CDN repository's [`PROFILES_RELEASE`] (made the first time), each as
+/// [`profile_asset_name`].
+fn publish_profiles(
+    repo: &str,
+    run: &Run,
+    names: &[String],
+    tag: &str,
+    dir: &Path,
+) -> Result<(), String> {
+    let cdn = slean_pack::cdn::CDN_REPO;
+    let mut files = Vec::new();
+    for p in pgo_platforms() {
+        let name = profile_artifact_name(tag, p);
+        if !names.contains(&name) {
+            continue;
+        }
+        let into = dir.join("pgo").join(p.informal());
+        gh(&[
+            "run",
+            "download",
+            &run.id.to_string(),
+            "--repo",
+            repo,
+            "-n",
+            &name,
+            "-D",
+            &into.display().to_string(),
+        ])?;
+        let asset = dir.join("pgo").join(profile_asset_name(tag, p));
+        std::fs::rename(into.join("slean.profdata"), &asset)
+            .map_err(|e| format!("{}: {e}", into.display()))?;
+        files.push(asset.display().to_string());
+    }
+    if files.is_empty() {
+        return Ok(());
+    }
+    if gh(&["release", "view", PROFILES_RELEASE, "--repo", cdn]).is_err() {
+        gh(&[
+            "release",
+            "create",
+            PROFILES_RELEASE,
+            "--repo",
+            cdn,
+            "--prerelease",
+            "--title",
+            "PGO profiles of slean's releases",
+            "--notes",
+            "Each asset is the merged PGO profile a release's build of a platform made (spec 035 FR29): `release cut --pgo-profiles-from X.Y.Z` lets the next release's PGO builds take it.",
+        ])?;
+    }
+    let mut argv = vec![
+        "release",
+        "upload",
+        PROFILES_RELEASE,
+        "--repo",
+        cdn,
+        "--clobber",
+    ];
+    argv.extend(files.iter().map(String::as_str));
+    gh(&argv)?;
+    println!(
+        "release ship: {tag}: {} PGO profile(s) in {cdn}'s {PROFILES_RELEASE}",
+        files.len()
+    );
     Ok(())
 }
 
@@ -864,6 +996,37 @@ mod tests {
         let yml = include_str!("../../.github/workflows/release.yml");
         assert!(yml.contains("pgo_profile_url:"));
         assert!(yml.contains("--pgo-profile-url"));
+    }
+
+    /// spec 035 FR29: the profiles a release's PGO builds made are kept as its run's artifacts
+    /// (release.yml's name) and shipped to the CDN repository's pgo-profiles release, one asset per
+    /// tag and platform, where a later cut's runs take them (`{platform}` filled in by each build);
+    /// the PGO platforms are release.yml's.
+    #[test]
+    fn a_cut_takes_the_profiles_an_earlier_release_shipped() {
+        let from = Tag {
+            lean: "4.35.0".into(),
+            version: [1, 8, 0],
+        };
+        assert_eq!(
+            shipped_profiles_url("o/cdn", &from),
+            "https://github.com/o/cdn/releases/download/pgo-profiles/v4.35.0-slean.1.8.0-{platform}.profdata"
+        );
+        assert_eq!(
+            profile_asset_name(&from.name(), Platform::LinuxAarch64),
+            "v4.35.0-slean.1.8.0-linux_aarch64.profdata"
+        );
+        assert_eq!(
+            profile_artifact_name(&from.name(), Platform::Linux),
+            "slean-pgo-profile-v4.35.0-slean.1.8.0-linux"
+        );
+        let yml = include_str!("../../.github/workflows/release.yml");
+        assert!(yml.contains("name: slean-pgo-profile-${{ env.TAG }}-${{ matrix.platform }}"));
+        assert!(yml.contains(
+            "PROFILE: ${{ (matrix.platform == 'darwin' || matrix.platform == 'windows') && 'release' || 'pgo' }}"
+        ));
+        let pgo: Vec<&str> = pgo_platforms().iter().map(|p| p.informal()).collect();
+        assert_eq!(pgo, ["linux", "linux_aarch64", "darwin_aarch64"]);
     }
 
     /// spec 035 DEC-18: a release is a minor version: `release cut` takes 1.8.0 and refuses a point
