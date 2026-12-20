@@ -615,6 +615,11 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
     crate::aot::load_from_env();
     slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
+    // spec 017 FR48, spec 023 FR8: the files are elaborated as the command line elaborates a
+    // module (`run_frontend`'s batch elaboration): a theorem's body is served from the proof-term
+    // cache and stored there, and info trees no linter reads are dropped (a file's result is its
+    // messages, which nothing here takes from an info tree).
+    let _batch = slean_lean::elab::info_tree::batch::enter_batch(false, true);
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
     let code = lean_obj::lean_main::run_lean_main_with_args(cargs, init, worker_main);
     let job = JOB

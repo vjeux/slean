@@ -140,6 +140,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR63 | slean-pack `objects_install_as_a_package_pack_for_native_builds` (no module's C, nor its hash, in the package's build directory); `xtask lake-slean-check` (step 2: a native library build writes no .c; step 24: lake exe compiles its modules' C and runs as Lake's own build's) | unit, integration |
 | FR64 | slean-ir `ld_lld_runs_the_link_clang_would_run` (the toolchain's clang's own link command for a link of Lean's static flags, -rpath, -rdynamic and -pthread); `xtask lake-slean-check` (step 2: a native build writes no .c; step 24: lake exe runs as stock Lake's; step 25: a static library's monitor as stock Lake's) | unit, integration |
 | FR65 | slean-lean `a_module_s_private_part_is_built_only_when_read`, `a_module_s_own_pack_is_read_only_up_to_the_part_read`, `the_build_ahead_builds_the_parts_its_import_reads` (unit env_pack_read.rs); `xtask slean-format-check`; `xtask slean --library-from-source` (the library's modules imported all) | unit, integration |
+| FR48 | `xtask verify-batch` (its proof-term cache check: verify-batch elaborates its files as a batch run does, so a second batch over the same file is served the entry the first one stored, with the same verdict) | integration |
 
 ## Decision log
 
