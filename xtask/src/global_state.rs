@@ -71,8 +71,10 @@
 //! starting `lean_`, `l_`, `initialize_` or `slean_`). Its key is `file<TAB>function<TAB>path`
 //! (the function: the items enclosing the use in its file, `-` at its top level), and
 //! `os-surface.tsv` lists it, under the same rules, as `session` (the note starts with the session
-//! field the use will read: `cwd`, `env`, `stdout`, …), `subprocess-only` or `process` (the
-//! pristine phase only, the note saying why).
+//! field the use will read: `cwd`, `env`, `stdout`, …), `subprocess-only` or `process` (no state
+//! a session has its own of: the process's memory, threads, signals, clocks and event loop, which
+//! every session shares by design; an object the run holds, a handle or a socket; or the pristine
+//! phase; the note says which).
 
 use proc_macro2::{Span, TokenStream, TokenTree};
 use quote::ToTokens;
@@ -1763,7 +1765,7 @@ const OS: Format = Format {
     classes: OS_CLASSES,
     header: "# spec 044 FR14: every operating-system primitive slean-rt-core, slean-rt and slean-init use (`cargo xtask global-state`).
 # file<TAB>function<TAB>path<TAB>class<TAB>note (xtask/src/global_state.rs says what a use is).
-# class: session (the note starts with the session field the use will read: stdin, stdout, stderr, cwd, env, heartbeats, cancel, interrupt, exit, panic, rng), subprocess-only, or process (the pristine phase only, the note saying why).
+# class: session (the note starts with the session field the use will read: stdin, stdout, stderr, cwd, env, heartbeats, cancel, interrupt, exit, panic, rng), subprocess-only, or process (no state a session has its own of: the process's memory, threads, signals, clocks and event loop, which every session shares by design; an object the run holds, a handle or a socket; or the pristine phase; the note says which).
 # TODO lines are still to class.
 ",
 };

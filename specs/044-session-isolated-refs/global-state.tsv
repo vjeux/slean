@@ -34,6 +34,7 @@ slean-lake	build::path_free::content_hash	SEEN	lock	process	lake's own orchestra
 slean-lake	cdn	DECIDED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED_CV	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	STAGED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	config::config_target	FOUND	lock	process	lake's own orchestration, outside the module sessions it runs: the module lookups of the workspace last asked, kept with that workspace's object (spec 031 FR122, spec 044 DEC-8)
 slean-lake	lake_main	IN_PROCESS_ACTIVE	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	lake_main	IN_PROCESS_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lake	lake_main::ensure_frontend_core	DONE	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
