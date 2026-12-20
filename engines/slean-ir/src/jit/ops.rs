@@ -1,9 +1,13 @@
 //! Inline code for `extern` functions that `lean.h` defines as static inline functions (Lean
-//! v4.36.0's `src/include/lean/lean.h`): the fixed-width integers, `Nat` with its small-number
-//! fast paths, and array access, which compiled code runs in its inner loops. Every other extern
-//! is called through its C symbol or its boxed wrapper.
+//! v4.36.0's `src/include/lean/lean.h`): the fixed-width integers, the floating-point numbers,
+//! `Nat` with its small-number fast paths, and array access, which compiled code runs in its inner
+//! loops. Every other extern is called through its C symbol or its boxed wrapper.
 
-use cranelift_codegen::ir::{self, InstBuilder, condcodes::IntCC, types};
+use cranelift_codegen::ir::{
+    self, InstBuilder,
+    condcodes::{FloatCC, IntCC},
+    types,
+};
 
 use super::{NOTRAP, Translator};
 use crate::facts::{MAX_SMALL, Range};
@@ -19,7 +23,41 @@ const UINTS: &[(&str, ir::Type)] = &[
 
 /// Whether the C function `name` has an inline lowering.
 pub(super) fn has_inline(name: &str) -> bool {
-    uint_op(name).is_some() || NAT_AND_ARRAY.contains(&name)
+    uint_op(name).is_some() || float_op(name).is_some() || NAT_AND_ARRAY.contains(&name)
+}
+
+/// The floating-point families' prefixes (`lean_float_add`, `lean_float32_add`, ...); an
+/// operation's type is its operands'.
+const FLOATS: &[&str] = &["lean_float32_", "lean_float_"];
+
+/// An operation of a floating-point family, as `lean.h` defines it: IEEE arithmetic, and C's
+/// comparisons, false when either operand is a NaN.
+#[derive(Clone, Copy)]
+enum FOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Negate,
+    Beq,
+    DecLe,
+    DecLt,
+}
+
+/// spec 015 FR50: the floating-point operation the C function `name` is.
+fn float_op(name: &str) -> Option<FOp> {
+    let rest = FLOATS.iter().find_map(|p| name.strip_prefix(p))?;
+    Some(match rest {
+        "add" => FOp::Add,
+        "sub" => FOp::Sub,
+        "mul" => FOp::Mul,
+        "div" => FOp::Div,
+        "negate" => FOp::Negate,
+        "beq" => FOp::Beq,
+        "decLe" => FOp::DecLe,
+        "decLt" => FOp::DecLt,
+        _ => return None,
+    })
 }
 
 const NAT_AND_ARRAY: &[&str] = &[
@@ -149,6 +187,9 @@ impl Translator<'_, '_> {
     ) -> Option<ir::Value> {
         if let Some((ty, op)) = uint_op(name) {
             return Some(self.uint(ty, op, args));
+        }
+        if let Some(op) = float_op(name) {
+            return Some(self.float(op, args));
         }
         let k = |i: usize| known.get(i).copied().unwrap_or(Known::ANY);
         Some(match name {
@@ -350,6 +391,22 @@ impl Translator<'_, '_> {
         match self.facts.unboxed.get(&v) {
             Some(&n) => n,
             None => self.b.ins().ushr_imm_u(v, 1),
+        }
+    }
+
+    /// spec 015 FR50: a floating-point operation (`lean_float_add`, ...) on `args`, inline as
+    /// `lean.h` defines it.
+    fn float(&mut self, op: FOp, args: &[ir::Value]) -> ir::Value {
+        let ins = self.b.ins();
+        match op {
+            FOp::Add => ins.fadd(args[0], args[1]),
+            FOp::Sub => ins.fsub(args[0], args[1]),
+            FOp::Mul => ins.fmul(args[0], args[1]),
+            FOp::Div => ins.fdiv(args[0], args[1]),
+            FOp::Negate => ins.fneg(args[0]),
+            FOp::Beq => ins.fcmp(FloatCC::Equal, args[0], args[1]),
+            FOp::DecLe => ins.fcmp(FloatCC::LessThanOrEqual, args[0], args[1]),
+            FOp::DecLt => ins.fcmp(FloatCC::LessThan, args[0], args[1]),
         }
     }
 

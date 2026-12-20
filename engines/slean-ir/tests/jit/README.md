@@ -32,6 +32,9 @@ are `lean --run X.lean` of Lean v4.36.0 (stdout and stderr together). A test wit
 - `uint_box_roundtrip.lean`: small numbers compiled code boxed from a `UInt8`, `UInt16` or
   `UInt32`, which it unboxes as the value it boxed: an index and arithmetic at each type's largest
   values, whose top bit is set (spec 015 FR49).
+- `float_ops.lean`: `Float` and `Float32` arithmetic and comparisons, which compiled code runs
+  inline: ordinary values, signed zeros, infinities and NaNs on either side, and a loop summing
+  squares (spec 015 FR50).
 
 Neither runs with `--aot` here: object code raises the interpreter's error (`slean_ir_throw`),
 which then unwinds through the C++ frames of the reference toolchain's `libleanshared.so`
