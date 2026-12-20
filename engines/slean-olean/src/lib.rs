@@ -35,6 +35,7 @@ pub mod prevalidate;
 pub mod print;
 pub mod summary;
 pub mod term;
+mod text;
 pub mod valid_cache;
 pub mod writer;
 

@@ -669,6 +669,20 @@ fn parse_chunk<const COLD: bool>(
             pos += nl + 1;
             continue;
         }
+        // Names (one line in eighteen) read in a window of bytes, their strings interned straight
+        // from the line (spec 014 FR11).
+        if let Some((b, p)) = names.as_mut()
+            && let Some((id, pre, comp, nl)) = fast::name_line(&rb.bytes()[pos..])
+        {
+            chunk.lines += 1;
+            let comp = match comp {
+                fast::NameComp::Str(s) => Comp::Sid(b.intern_str(s).0),
+                fast::NameComp::Num(v) => Comp::Num(v),
+            };
+            name_rec(&mut chunk, b, p, help, id, pre, comp);
+            pos += nl + 1;
+            continue;
+        }
         // The common records parse straight from the buffer, finding their newline as
         // they end; any other line is found with a scan and parsed in full.
         if let Some((r, nl)) = fast::fast_record(&rb.bytes()[pos..], &mut chunk.ar) {
@@ -677,31 +691,12 @@ fn parse_chunk<const COLD: bool>(
                 FastRec::Expr { id, e } if placer.is_some() => {
                     place::<COLD>(placer.expect("checked"), id, e, &mut chunk);
                 }
-                // The fast path interns the string of a name here, in parallel. While the
-                // thread interning records in file order is behind (`help`), it interns the
-                // name too when its prefix is already interned (by any thread), and leaves
-                // the rest to that thread.
                 FastRec::Name { id, pre, comp } if let Some((b, p)) = names.as_mut() => {
                     let comp = match comp {
                         Comp::Str(s) => Comp::Sid(b.intern_str(chunk.ar.str(s)).0),
                         c => c,
                     };
-                    match p.maps.names.get(pre).filter(|_| help) {
-                        Some(prefix) => {
-                            let n = match comp {
-                                Comp::Sid(s) => {
-                                    b.intern_name(NameView::Str(NameId(prefix), StrId(s)))
-                                }
-                                Comp::Num(v) => b.intern_name(NameView::Num(NameId(prefix), v)),
-                                Comp::Str(_) => unreachable!("interned above"),
-                            };
-                            if !p.maps.names.insert(id, n.0) {
-                                // Defined twice: the slow path reads the file and reports it.
-                                chunk.fallback = true;
-                            }
-                        }
-                        None => chunk.recs.push(Rec::Name { id, pre, comp }),
-                    }
+                    name_rec(&mut chunk, b, p, help, id, pre, comp);
                 }
                 r => push_rec(&mut chunk, r.into()),
             }
@@ -747,6 +742,35 @@ fn parse_chunk<const COLD: bool>(
         pos = line_end + 1;
     }
     chunk
+}
+
+/// A name record read by a parser, its string interned (`Comp::Sid`) or a number. While the
+/// thread interning records in file order is behind (`help`), the parser interns the name too
+/// when its prefix is already interned (by any thread), and leaves the rest to that thread.
+#[inline(always)]
+fn name_rec(
+    chunk: &mut Chunk,
+    b: &mut slean_term::Builder<'_>,
+    p: &Placer<'_>,
+    help: bool,
+    id: u64,
+    pre: u64,
+    comp: Comp,
+) {
+    match p.maps.names.get(pre).filter(|_| help) {
+        Some(prefix) => {
+            let n = match comp {
+                Comp::Sid(s) => b.intern_name(NameView::Str(NameId(prefix), StrId(s))),
+                Comp::Num(v) => b.intern_name(NameView::Num(NameId(prefix), v)),
+                Comp::Str(_) => unreachable!("interned by the caller"),
+            };
+            if !p.maps.names.insert(id, n.0) {
+                // Defined twice: the slow path reads the file and reports it.
+                chunk.fallback = true;
+            }
+        }
+        None => chunk.recs.push(Rec::Name { id, pre, comp }),
+    }
 }
 
 /// Keeps a record for the thread interning records in file order; for a declaration, with the
