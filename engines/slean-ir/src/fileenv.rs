@@ -454,7 +454,10 @@ impl Module {
             // A pack finds its constants through its own index (`PackSrc::kernel_facts`).
             Olean::Missing | Olean::Pack(..) => return Ok(Kernel::default()),
             Olean::Open(_) => None,
-            Olean::Path(p) => Some(Image::open_chain(&[p]).map_err(err(p))?),
+            // A module of the module system exports only some definitions' values in its
+            // `.olean` (the others as opaque); its `.olean.private` part holds every constant
+            // as declared (spec 047 FR10 reads `DefinitionVal.safety`).
+            Olean::Path(p) => Some(Image::open_module(p).map_err(err(p))?),
         };
         let o = match (&opened, &self.olean) {
             (Some(img), _) | (None, Olean::Open(img)) => img,
@@ -481,30 +484,13 @@ impl Module {
         if let Olean::Pack(src, _) = &self.olean {
             return src.kernel_facts(f, arity);
         }
-        let k = self.kernel()?;
-        let img = match (&k.img, &self.olean) {
-            (Some(img), _) | (None, Olean::Open(img)) => img,
-            _ => return Ok(None),
-        };
-        for &i in k.by_hash.get(&f.lean_hash()).into_iter().flatten() {
-            let name = FileObj {
-                img,
-                ptr: k.names[i as usize],
-            };
-            if !name_obj_is(name, f) {
-                continue;
-            }
-            let ci = FileObj {
-                img,
-                ptr: k.consts[i as usize],
-            };
+        let r = self.with_constant(f, |ci| {
             let mut dec = Decoder::new();
-            let r = crate::facts::constant_type(ci).and_then(|ty| {
+            crate::facts::constant_type(ci).and_then(|ty| {
                 crate::facts::decl_facts(&mut crate::facts::Objs::new(&mut dec), ty, arity)
-            });
-            return r.map_err(|e| format!("{}: {f}: {e}", self.name));
-        }
-        Ok(None)
+            })
+        })?;
+        Ok(r.flatten())
     }
 
     /// spec 047 FR10: whether the module's constant `f` is a safe definition.
@@ -512,28 +498,53 @@ impl Module {
         if let Olean::Pack(src, _) = &self.olean {
             return src.safe_def(f);
         }
-        let k = self.kernel()?;
-        let img = match (&k.img, &self.olean) {
-            (Some(img), _) | (None, Olean::Open(img)) => img,
-            _ => return Ok(false),
-        };
-        for &i in k.by_hash.get(&f.lean_hash()).into_iter().flatten() {
-            if name_obj_is(
-                FileObj {
-                    img,
-                    ptr: k.names[i as usize],
-                },
-                f,
-            ) {
-                let ci = FileObj {
-                    img,
-                    ptr: k.consts[i as usize],
-                };
-                return crate::facts::is_safe_def(ci)
-                    .map_err(|e| format!("{}: {f}: {e}", self.name));
-            }
+        Ok(self
+            .with_constant(f, |ci| crate::facts::is_safe_def(ci))?
+            .unwrap_or(false))
+    }
+
+    /// spec 047 FR10: which of the module's constant `f`'s first `arity` binders are types or
+    /// type formers.
+    fn type_binders(&self, f: &Name, arity: usize) -> Result<Option<Vec<bool>>, String> {
+        if let Olean::Pack(src, _) = &self.olean {
+            return src.type_binders(f, arity);
         }
-        Ok(false)
+        self.with_constant(f, |ci| {
+            let mut dec = Decoder::new();
+            crate::facts::constant_type(ci).and_then(|ty| {
+                crate::facts::type_binders(&mut crate::facts::Objs::new(&mut dec), ty, arity)
+            })
+        })
+    }
+
+    /// `k` of the `ConstantInfo` of the module's constant `f` in its `.olean`; `None` without one.
+    fn with_constant<T>(
+        &self,
+        f: &Name,
+        k: impl FnOnce(FileObj<'_>) -> Result<T, crate::decode::DecodeError>,
+    ) -> Result<Option<T>, String> {
+        let kernel = self.kernel()?;
+        let img = match (&kernel.img, &self.olean) {
+            (Some(img), _) | (None, Olean::Open(img)) => img,
+            _ => return Ok(None),
+        };
+        for &i in kernel.by_hash.get(&f.lean_hash()).into_iter().flatten() {
+            let name = FileObj {
+                img,
+                ptr: kernel.names[i as usize],
+            };
+            if !name_obj_is(name, f) {
+                continue;
+            }
+            let ci = FileObj {
+                img,
+                ptr: kernel.consts[i as usize],
+            };
+            return k(ci)
+                .map(Some)
+                .map_err(|e| format!("{}: {f}: {e}", self.name));
+        }
+        Ok(None)
     }
 
     fn read_attrs(&self) -> Result<Attrs, String> {
@@ -1282,6 +1293,10 @@ impl crate::facts::Callees for FileEnv {
         self.module_of(f)
             .is_some_and(|m| m.safe_def(f).unwrap_or(false))
     }
+
+    fn type_binders(&self, f: &Name, arity: usize) -> Option<Vec<bool>> {
+        self.module_of(f)?.type_binders(f, arity).ok().flatten()
+    }
 }
 
 impl Env for FileEnv {
@@ -1440,6 +1455,25 @@ mod tests {
         assert!(
             !env.facts(&head).is_some_and(|f| f.pure),
             "List.head! panics"
+        );
+        // `List.head l h` takes a proof that `l` is not empty: its code is a bare projection.
+        let basic = Name::from_dotted("Init.Data.List.Basic");
+        let sci = Name::from_dotted("Init.Data.OfScientific");
+        let env = FileEnv::open_modules(&[basic, sci], std::slice::from_ref(&lib)).unwrap();
+        let head = Name::from_dotted("List.head");
+        assert!(
+            crate::jit::JitEnv::decl(&env, &head).is_some(),
+            "List.head is compiled"
+        );
+        assert!(
+            !env.facts(&head).is_some_and(|f| f.pure),
+            "List.head takes a proof"
+        );
+        // `Float.ofScientific m s e` takes none; its code reads a table at an index it proved.
+        let of_sci = Name::from_dotted("Float.ofScientific");
+        assert!(
+            env.facts(&of_sci).is_some_and(|f| f.pure),
+            "Float.ofScientific is pure"
         );
     }
 

@@ -146,9 +146,9 @@ pub struct DeclFacts {
     /// Whether each parameter is instance-implicit (`[inst : C α]`: a type class dictionary);
     /// empty when none is.
     pub insts: Vec<bool>,
-    /// spec 047 FR10: a call has no effect but its result: it terminates, panics never, and
-    /// touches no state ([`is_pure`]). Not that it is cheap: a call hoisted out of a loop that
-    /// may run no iteration runs when the loop would not have.
+    /// spec 047 FR10: a call has no effect but its result, wherever it runs: it terminates,
+    /// panics never, touches no state, and takes no proof ([`is_pure`]). Not that it is cheap: a
+    /// call hoisted out of a loop that may run no iteration runs when the loop would not have.
     pub pure: bool,
 }
 
@@ -239,6 +239,8 @@ pub enum Node<E> {
     Nat(Option<u128>),
     /// `mdata _ e`
     MData(E),
+    /// `Sort u`
+    Sort,
     /// Anything else.
     Other,
 }
@@ -252,6 +254,7 @@ pub trait Exprs {
 
 /// `Lean.Expr` constructor tags (`src/Lean/Expr.lean`).
 const BVAR: u8 = 0;
+const SORT: u8 = 3;
 const CONST: u8 = 4;
 const APP: u8 = 5;
 const LAM: u8 = 6;
@@ -285,6 +288,7 @@ impl<V: View> Exprs for Objs<'_, V> {
                 Some(i) => Node::BVar(i),
                 None => Node::Other,
             },
+            SORT => Node::Sort,
             CONST => Node::Const(self.dec.name(e.field(0)?)?.to_string()),
             APP => Node::App(e.field(0)?, e.field(1)?),
             LAM => Node::Lam(e.field(1)?, e.field(2)?),
@@ -527,6 +531,34 @@ pub fn constant_type<V: View>(cinfo: V) -> Result<V> {
     cinfo.field(0)?.field(0)?.field(2)
 }
 
+/// spec 047 FR10: whether each of a declaration's first `arity` binders, by its kernel type `ty`,
+/// is a type or a type former (`Sort u`, or a Π into one). The compiler erases those and proofs:
+/// an erased parameter that is not one is a proof.
+pub fn type_binders<X: Exprs>(x: &mut X, ty: X::E, arity: usize) -> Result<Vec<bool>> {
+    let mut out = Vec::with_capacity(arity);
+    let mut t = ty;
+    while out.len() < arity {
+        let (_, Node::Pi(dom, body, _)) = strip(x, t)? else {
+            break;
+        };
+        out.push(sort_former(x, dom)?);
+        t = body;
+    }
+    out.resize(arity, false);
+    Ok(out)
+}
+
+/// Whether a type is `Sort u` or a Π into one.
+fn sort_former<X: Exprs>(x: &mut X, mut e: X::E) -> Result<bool> {
+    loop {
+        match strip(x, e)?.1 {
+            Node::Sort => return Ok(true),
+            Node::Pi(_, body, _) => e = body,
+            _ => return Ok(false),
+        }
+    }
+}
+
 /// Whether a `ConstantInfo` object is a safe definition (`defnInfo`, tag 1, whose
 /// `DefinitionVal.safety` is `safe`, 1: the byte after its four object fields), neither `unsafe`
 /// nor `partial` (an `opaqueInfo`): its recursion is well founded, so it terminates on every input.
@@ -545,6 +577,9 @@ pub trait Callees {
     fn ir(&self, f: &Name) -> Option<std::sync::Arc<crate::types::Decl>>;
     /// Whether `f`'s constant is a safe definition ([`is_safe_def`]).
     fn safe_def(&self, f: &Name) -> bool;
+    /// Which of `f`'s first `arity` parameters its constant's kernel type makes types or type
+    /// formers ([`type_binders`]); `None` without a constant.
+    fn type_binders(&self, f: &Name, arity: usize) -> Option<Vec<bool>>;
 }
 
 /// The most declarations one purity question explores; past it, the answer is no.
@@ -552,7 +587,7 @@ const PURITY_BUDGET: usize = 512;
 
 /// The C functions of `lean.h` and the runtime that compute their result and nothing else, and
 /// never panic: natural number, integer, fixed-width and float arithmetic, comparisons and
-/// conversions (`x / 0 = 0`), and sizes.
+/// conversions (`x / 0 = 0`), sizes, and reads at indices proofs bound.
 fn pure_extern(sym: &str) -> bool {
     const PREFIXES: &[&str] = &[
         "lean_nat_",
@@ -571,6 +606,16 @@ fn pure_extern(sym: &str) -> bool {
         "lean_float32_",
     ];
     const EXACT: &[&str] = &[
+        // Reads whose index a proof bounds: the proof is the caller's, and a pure declaration
+        // takes none (`takes_no_proof`), so its own code established it.
+        "lean_array_fget",
+        "lean_array_fget_borrowed",
+        "lean_array_uget",
+        "lean_array_uget_borrowed",
+        "lean_byte_array_fget",
+        "lean_byte_array_uget",
+        "lean_float_array_fget",
+        "lean_float_array_uget",
         "lean_array_get_size",
         "lean_array_size",
         "lean_byte_array_size",
@@ -616,13 +661,40 @@ fn code_root(f: &Name) -> Option<Name> {
     (end > 0).then(|| Name::from_comps(comps[..end].to_vec()))
 }
 
-/// Whether a call of `f` has no effect but its result ([`DeclFacts::pure`]): `f`, and every
-/// declaration its code may call, is an `extern` of [`pure_extern`] or a body made from a safe
-/// definition ([`code_root`], [`Callees::safe_def`]) that applies no closure (its callee
-/// unknown), reaches no `unreachable` and calls only such declarations; a constant (a nullary
-/// declaration with a body) is read, not run. Past [`PURITY_BUDGET`] declarations, the answer is
-/// no. `memo` keeps the answers across questions.
+/// Whether a call of `f` has no effect but its result, wherever it runs ([`DeclFacts::pure`]):
+/// `f` takes no proof ([`takes_no_proof`]), and `f`, and every declaration its code may call, is
+/// an `extern` of [`pure_extern`] or a body made from a safe definition ([`code_root`],
+/// [`Callees::safe_def`]) that applies no closure (its callee unknown), reaches no `unreachable`
+/// and calls only such declarations; a constant (a nullary declaration with a body) is read, not
+/// run. Past [`PURITY_BUDGET`] declarations, the answer is no. `memo` keeps the answers across
+/// questions.
 pub fn is_pure(env: &dyn Callees, f: &Name, memo: &mut HashMap<Name, bool>) -> bool {
+    effect_free(env, f, memo) && takes_no_proof(env, f)
+}
+
+/// Whether `f` takes no proof: each parameter the compiler erased is a type or a type former by
+/// its constant's kernel type ([`Callees::type_binders`]), and an auxiliary declaration of the
+/// compiler (no constant of its own) erased none. A call of a declaration taking a proof is only
+/// safe where the proof holds (`List.head l h` is a bare projection of `l`, `Array.get a i h` an
+/// unchecked read): moved out of the branch or loop that established it, it is not.
+fn takes_no_proof(env: &dyn Callees, f: &Name) -> bool {
+    let Some(d) = env.ir(f) else {
+        return false;
+    };
+    let params = d.params();
+    let erased: Vec<usize> = (0..params.len())
+        .filter(|&i| matches!(params[i].ty, IrType::Erased | IrType::Void))
+        .collect();
+    if erased.is_empty() {
+        return true;
+    }
+    env.type_binders(f, params.len())
+        .is_some_and(|t| erased.iter().all(|&i| t.get(i) == Some(&true)))
+}
+
+/// Whether every declaration `f`'s code may call is pure but for its parameters ([`is_pure`]'s
+/// reachability walk). `memo` keeps the answers across questions.
+fn effect_free(env: &dyn Callees, f: &Name, memo: &mut HashMap<Name, bool>) -> bool {
     if let Some(&b) = memo.get(f) {
         return b;
     }
@@ -1837,6 +1909,16 @@ mod tests {
         fn safe_def(&self, f: &Name) -> bool {
             self.safe.contains(f)
         }
+        fn type_binders(&self, f: &Name, arity: usize) -> Option<Vec<bool>> {
+            // `T.typed`'s first parameter is a type; no other constant has one.
+            self.safe.contains(f).then(|| {
+                let mut t = vec![false; arity];
+                if f.to_string() == "T.typed" {
+                    t[0] = true;
+                }
+                t
+            })
+        }
     }
 
     fn ext(name: &str, sym: &str) -> (Name, std::sync::Arc<crate::types::Decl>) {
@@ -1849,6 +1931,35 @@ mod tests {
                 Name::from_dotted("all"),
                 sym.into(),
             )],
+        };
+        (n, std::sync::Arc::new(d))
+    }
+
+    /// A declaration whose parameter `which` (1 or 2) is erased.
+    fn erased(
+        name: &str,
+        instrs: Vec<Instr>,
+        which: u32,
+    ) -> (Name, std::sync::Arc<crate::types::Decl>) {
+        let n = Name::from_dotted(name);
+        let p = |x: u32| Param {
+            x,
+            borrow: false,
+            ty: if x == which {
+                IrType::Erased
+            } else {
+                IrType::TObject
+            },
+        };
+        let d = crate::types::Decl::Fdecl {
+            name: n.clone(),
+            params: vec![p(1), p(2)],
+            ty: IrType::TObject,
+            body: FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+            info: Default::default(),
         };
         (n, std::sync::Arc::new(d))
     }
@@ -1901,6 +2012,16 @@ mod tests {
             fdecl("T.partial", vec![fap(3, "Nat.add", &[1, 2])], ret()),
             fdecl("T.unknown", vec![fap(3, "Missing", &[1, 2])], ret()),
             fdecl("T.unreachable", vec![], Terminal::Unreachable),
+            // `(α : Type) (x : α)`, then `(x : Nat) (h : x ≠ 0)`: an erased type, an erased proof.
+            erased("T.typed", vec![fap(3, "Nat.add", &[2, 2])], 1),
+            erased("T.proved", vec![fap(3, "Nat.add", &[1, 1])], 2),
+            erased(
+                "T.add._redArg._lambda_1",
+                vec![fap(3, "Nat.add", &[2, 2])],
+                1,
+            ),
+            ext("Array.get", "lean_array_fget"),
+            fdecl("T.reads", vec![fap(3, "Array.get", &[1, 2])], ret()),
         ]);
         let safe = [
             "T.add",
@@ -1911,6 +2032,9 @@ mod tests {
             "T.unknown",
             "T.unreachable",
             "T.loop",
+            "T.typed",
+            "T.proved",
+            "T.reads",
         ]
         .iter()
         .map(|s| Name::from_dotted(s))
@@ -1929,6 +2053,13 @@ mod tests {
         assert!(!pure(&mut memo, "T.partial"));
         assert!(!pure(&mut memo, "T.unknown"));
         assert!(!pure(&mut memo, "T.unreachable"));
+        // An erased type is no proof; an erased proof, or an erased parameter of an auxiliary
+        // declaration, may be.
+        assert!(pure(&mut memo, "T.typed"));
+        assert!(!pure(&mut memo, "T.proved"));
+        assert!(!pure(&mut memo, "T.add._redArg._lambda_1"));
+        // A read a proof bounds is pure inside code taking no proof.
+        assert!(pure(&mut memo, "T.reads"));
         assert_eq!(
             code_root(&Name::from_dotted("A.b._at_.C.d.spec_0._redArg")),
             Some(Name::from_dotted("A.b"))

@@ -855,6 +855,15 @@ impl slean_ir::facts::Callees for LeanEnv<SharedObjs> {
         o.get()
             .is_some_and(|ci| slean_ir::facts::is_safe_def(LiveObj(raw(ci))).unwrap_or(false))
     }
+
+    fn type_binders(&self, f: &Name, arity: usize) -> Option<Vec<bool>> {
+        let kenv = slean_lean::env::environment::to_kernel_env(self.env().clone());
+        let o = slean_lean::env::environment::kernel_find_q(kenv, name_obj(intern(f)));
+        let ci = o.get()?;
+        let ty = slean_ir::facts::constant_type(LiveObj(raw(ci))).ok()?;
+        let mut dec = Decoder::new();
+        slean_ir::facts::type_binders(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity).ok()
+    }
 }
 
 /// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects, until

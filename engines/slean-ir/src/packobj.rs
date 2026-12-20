@@ -120,32 +120,49 @@ impl PackSrc {
         f: &Name,
         arity: usize,
     ) -> std::result::Result<Option<crate::facts::DeclFacts>, String> {
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
-        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
-        let consts = self.pack.consts().map_err(|x| e(&x))?;
-        for row in self.const_rows(f, &tt, &consts) {
-            let c = consts.get(row).map_err(|x| e(&x))?;
-            if name_is(&tt, c.name, f)? {
-                return crate::facts::decl_facts(&mut PackExprs(&tt), c.ty, arity)
-                    .map_err(|x| e(&x.0));
-            }
-        }
-        Ok(None)
+        let r = self.with_constant(f, |tt, c| {
+            crate::facts::decl_facts(&mut PackExprs(tt), c.ty, arity)
+        })?;
+        Ok(r.flatten())
     }
 
     /// spec 047 FR10: whether the pack's constant `f` is a safe definition (a definition row whose
     /// flags say `safe`).
     pub fn safe_def(&self, f: &Name) -> std::result::Result<bool, String> {
+        let r = self.with_constant(f, |_, c| {
+            Ok(c.kind == slean_pack::format::const_kind::DEFN && c.flags == 1)
+        })?;
+        Ok(r.unwrap_or(false))
+    }
+
+    /// spec 047 FR10: which of the pack's constant `f`'s first `arity` binders are types or type
+    /// formers.
+    pub fn type_binders(
+        &self,
+        f: &Name,
+        arity: usize,
+    ) -> std::result::Result<Option<Vec<bool>>, String> {
+        self.with_constant(f, |tt, c| {
+            crate::facts::type_binders(&mut PackExprs(tt), c.ty, arity)
+        })
+    }
+
+    /// `k` of the pack's constant row `f`; `None` without one.
+    fn with_constant<T>(
+        &self,
+        f: &Name,
+        k: impl FnOnce(&TermTables<'_>, &slean_pack::format::ConstRow) -> Result<T>,
+    ) -> std::result::Result<Option<T>, String> {
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         for row in self.const_rows(f, &tt, &consts) {
             let c = consts.get(row).map_err(|x| e(&x))?;
             if name_is(&tt, c.name, f)? {
-                return Ok(c.kind == slean_pack::format::const_kind::DEFN && c.flags == 1);
+                return k(&tt, &c).map(Some).map_err(|x| e(&x.0));
             }
         }
-        Ok(false)
+        Ok(None)
     }
 
     /// The constant rows whose names have `f`'s hash: through a package pack's INDEX, else a
@@ -271,6 +288,7 @@ impl crate::facts::Exprs for PackExprs<'_, '_> {
                 Node::Nat(u128::try_from(n).ok())
             }
             ExprView::MData(_, b) => Node::MData(b.0),
+            ExprView::Sort(_) => Node::Sort,
             _ => Node::Other,
         })
     }
