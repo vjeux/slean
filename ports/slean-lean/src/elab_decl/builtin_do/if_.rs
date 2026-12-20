@@ -189,6 +189,15 @@ pub fn elab_do_if_elab_dite(
         Syntax::from_obj(h.into_obj()),
         Syntax::from_obj(cond.clone().into_obj()),
     );
+    if matches!(
+        h.view(),
+        lean_types::init::prelude::SyntaxView::Ident { .. }
+    ) {
+        crate::elab_decl::do_::basic::check_mut_vars_for_shadowing(
+            m,
+            &lean_obj::LArray::new().push(t(h.clone())),
+        )?;
+    }
     elab_if_branches(
         m,
         &cond,

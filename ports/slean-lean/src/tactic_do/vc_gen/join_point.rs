@@ -38,9 +38,17 @@ use lean_types::prelude::*;
 
 tactic_do_name! {
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
+    PARTIAL_ORDER = "Lean.Order.PartialOrder",
+    COMPLETE_LATTICE = "Lean.Order.CompleteLattice",
+    COMPLETE_LATTICE_TO_PARTIAL_ORDER = "Lean.Order.CompleteLattice.toPartialOrder",
+    INST_PARTIAL_ORDER_PROP = "Std.Internal.Order.instPartialOrderProp",
+    INST_COMPLETE_LATTICE_PROP = "Std.Internal.Order.instCompleteLatticeProp",
+    INST_PARTIAL_ORDER_UNIT = "Lean.Order.instPartialOrderUnit",
+    INST_COMPLETE_LATTICE_UNIT = "Lean.Order.instCompleteLatticeUnit",
+    INST_ORDER_PI = "Lean.Order.instOrderPi",
     INST_COMPLETE_LATTICE_PI = "Lean.Order.instCompleteLatticePi",
-    ASSERTION_TO_COMPLETE_LATTICE = "Std.WP.Assertion.toCompleteLattice",
-    ASSERTION_MK = "Std.WP.Assertion.mk",
+    INST_PARTIAL_ORDER_PROD = "Lean.Order.instPartialOrderProd",
+    INST_COMPLETE_LATTICE_PROD = "Lean.Order.instCompleteLatticeProd",
     TOP = "Lean.Order.top",
     DO_JP_SPEC = "__do_jp_spec",
     H = "h",
@@ -130,31 +138,131 @@ fn with_lctx_v<R>(
     with_meta_ctx_v(v, &ctx, k)
 }
 
-/// `baseInstance? instCL ss`: the lattice instance of `B`, for `Pred = ∀ s₁ … sₙ, B` and the states
-/// `ss`, read off the instance `instCL` of `Pred`, which nests one `instCompleteLatticePi` per
-/// state; an `Assertion.toCompleteLattice (.mk c)` is `c`, as the goals of `vcgen` state `⌜·⌝`.
-fn base_instance_q(s: &mut SymM<'_>, inst_cl: &Expr, ss: &[Expr]) -> MetaResult<Option<Expr>> {
-    let mut inst = inst_cl.clone();
-    for st in ss {
-        let Some(args) = match_expr(&inst, INST_COMPLETE_LATTICE_PI.get(), 3) else {
+/// `Lean.Elab.Tactic.VCGen.isJoinPointName` (Lean v4.38): `__do_jp` or `__vcgen_jp` with optional
+/// decimal suffix.
+pub fn is_join_point_name(n: &Name) -> bool {
+    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(n);
+    if let lean_types::init::prelude::NameView::Str { pre, str: s } = erased.view() {
+        if matches!(pre.view(), lean_types::init::prelude::NameView::Anonymous) {
+            let s = s.as_str();
+            for p in ["__do_jp", "__vcgen_jp"] {
+                if let Some(rest) = s.strip_prefix(p) {
+                    if rest.chars().all(|c| c.is_ascii_digit()) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+/// `latticeOfOrder? instPO` (Lean v4.38 `VCGen/JoinPoint.lean`): finds the `CompleteLattice`
+/// instance whose order is `instPO`.
+fn lattice_of_order_q(s: &mut SymM<'_>, inst_po: &Expr) -> MetaResult<Option<Expr>> {
+    if let Some(args) = match_expr(inst_po, COMPLETE_LATTICE_TO_PARTIAL_ORDER.get(), 2) {
+        return Ok(Some(args[1].clone()));
+    }
+    if match_expr(inst_po, INST_PARTIAL_ORDER_PROP.get(), 0).is_some() {
+        return Ok(Some(mk_const_s(
+            s,
+            INST_COMPLETE_LATTICE_PROP.get().clone(),
+            List::nil(),
+        )?));
+    }
+    if match_expr(inst_po, INST_PARTIAL_ORDER_UNIT.get(), 0).is_some() {
+        return Ok(Some(mk_const_s(
+            s,
+            INST_COMPLETE_LATTICE_UNIT.get().clone(),
+            List::nil(),
+        )?));
+    }
+    if let Some(args) = match_expr(inst_po, INST_ORDER_PI.get(), 3) {
+        let ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = args[2].view()
+        else {
             return Ok(None);
         };
-        inst = crate::sym::instantiate_s::beta_s(s, &args[2], &LArray::from_vec(vec![st.clone()]))?;
+        let Some(lat) = lattice_of_order_q(s, body)? else {
+            return Ok(None);
+        };
+        let pi = mk_const_s(
+            s,
+            INST_COMPLETE_LATTICE_PI.get().clone(),
+            head_levels(inst_po),
+        )?;
+        let lam = crate::sym::alpha_share_builder::mk_lambda_s(
+            s,
+            binder_name.clone(),
+            binder_info,
+            binder_type.clone(),
+            lat,
+        )?;
+        return Ok(Some(mk_app_n_s(
+            s,
+            pi,
+            &LArray::from_vec(vec![args[0].clone(), args[1].clone(), lam]),
+        )?));
     }
-    let Some(a) = match_expr(&inst, ASSERTION_TO_COMPLETE_LATTICE.get(), 2) else {
-        return Ok(Some(inst));
+    if let Some(args) = match_expr(inst_po, INST_PARTIAL_ORDER_PROD.get(), 4) {
+        let Some(la) = lattice_of_order_q(s, &args[2])? else {
+            return Ok(None);
+        };
+        let Some(lb) = lattice_of_order_q(s, &args[3])? else {
+            return Ok(None);
+        };
+        let prod = mk_const_s(
+            s,
+            INST_COMPLETE_LATTICE_PROD.get().clone(),
+            head_levels(inst_po),
+        )?;
+        return Ok(Some(mk_app_n_s(
+            s,
+            prod,
+            &LArray::from_vec(vec![args[0].clone(), args[1].clone(), la, lb]),
+        )?));
+    }
+    if crate::data::vocab::expr::has_loose_bvars(inst_po) {
+        return Ok(None);
+    }
+    let order_ty = crate::sym::infer_type::infer_type(s, inst_po.clone())?;
+    let Some(po_args) = match_expr(&order_ty, PARTIAL_ORDER.get(), 1) else {
+        return Ok(None);
     };
-    let Some(c) = match_expr(&a[1], ASSERTION_MK.get(), 2) else {
-        return Ok(Some(inst));
+    let b = po_args[0].clone();
+    let us = head_levels(&order_ty);
+    let cl_c = mk_const_s(s, COMPLETE_LATTICE.get().clone(), us.clone())?;
+    let cl_ty = mk_app_n_s(s, cl_c, &LArray::from_vec(vec![b.clone()]))?;
+    let synth = crate::meta::synth_instance::exports::try_synth_instance(
+        s.inner_mut(),
+        cl_ty,
+        lean_types::Option::none(),
+    )?;
+    let lean_types::lean::data::l_option::LOptionView::Some { a0: inst_cl } = synth.view() else {
+        return Ok(None);
     };
-    Ok(Some(c[1].clone()))
+    let inst_cl = crate::sym::sym_m::share_common(s, inst_cl.clone())?;
+    let to_po_c = mk_const_s(s, COMPLETE_LATTICE_TO_PARTIAL_ORDER.get().clone(), us)?;
+    let order = mk_app_n_s(s, to_po_c, &LArray::from_vec(vec![b, inst_cl.clone()]))?;
+    let eq = crate::meta::basic::MetaOps::with_transparency(
+        s.inner_mut(),
+        lean_types::init::meta_types::TransparencyMode::Instances,
+        |m| crate::meta::basic_misc::exports::is_def_eq(m, order, inst_po.clone()),
+    )?;
+    if !eq {
+        return Ok(None);
+    }
+    Ok(Some(inst_cl))
 }
 
 /// `registerJoinPoint scope goal jp val info`: the join point `jp := val` that `wpLet?` introduced
 /// into `goal : pre ⊑ wp⟦…⟧ post eposts ss` registered: `scope` with `jp`, `goal` with
 /// `__do_jp_spec : ∀ xs ss, ?H xs ss → ⊤ ⊑ wp⟦jp xs⟧ post eposts ss`, and the goal
-/// `∀ xs ss, ?H xs ss → ⊤ ⊑ wp⟦val xs⟧ post eposts ss` of the join RHS. `none` unless `jp` is a
-/// `__do_jp` with a lambda RHS under `+jp` whose states have a base lattice instance.
+/// `∀ xs ss, ?H xs ss → ⊤ ⊑ wp⟦val xs⟧ post eposts ss` of the join RHS.
 pub fn register_join_point(
     v: &mut VCGenM<'_>,
     scope: &Scope,
@@ -171,7 +279,7 @@ pub fn register_join_point(
             )
         };
         if !(v.ctx().use_jp()
-            && crate::tactic_do::do_::vc_gen::basic::is_jp(&user_name)
+            && is_join_point_name(&user_name)
             && matches!(val.view(), ExprView::Lam { .. }))
         {
             return Ok(None);
@@ -188,25 +296,6 @@ pub fn register_join_point(
             &jp_ty,
             &super::wp_app::prog_ty(info),
         )?;
-        // `Assertion` is a class abbreviation: `instAL` is `Assertion.mk instCL`, where `instCL` is
-        // the lattice instance of every elaborated `⌜·⌝`, or it is a local instance.
-        let inst_al = super::wp_app::inst_al(info);
-        let inst_cl = match match_expr(&inst_al, ASSERTION_MK.get(), 2) {
-            Some(args) => args[1].clone(),
-            None => {
-                let al_ty = crate::sym::infer_type::infer_type(sym_v(v), inst_al.clone())?;
-                let c = mk_const_s(
-                    sym_v(v),
-                    ASSERTION_TO_COMPLETE_LATTICE.get().clone(),
-                    head_levels(&al_ty),
-                )?;
-                mk_app_n_s(
-                    sym_v(v),
-                    c,
-                    &LArray::from_vec(vec![super::wp_app::pred(info), inst_al.clone()]),
-                )?
-            }
-        };
         let lctx = meta_v(v).lctx().clone();
         let local_insts = meta_v(v).local_instances().clone();
         let num_states = info.excess_args().len();
@@ -226,7 +315,7 @@ pub fn register_join_point(
                         ss2.push(crate::sym::sym_m::share(sym_v(v), st)?);
                     }
                     let b = crate::sym::sym_m::share(sym_v(v), b)?;
-                    let Some(inst_b) = base_instance_q(sym_v(v), &inst_cl, &ss2)? else {
+                    let Some(inst_b) = lattice_of_order_q(sym_v(v), &inst)? else {
                         return Ok(None);
                     };
                     let lvl = crate::sym::infer_type::get_level(sym_v(v), b.clone())?;

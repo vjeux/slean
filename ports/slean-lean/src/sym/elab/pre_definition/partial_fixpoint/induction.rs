@@ -1255,6 +1255,8 @@ fn derive_partial_correctness_body(
                                     |m, h| {
                                         let eq_some_of_rel = Expr::r#const(
                                             crate::core::rt::names::name(&[
+                                                "Lean",
+                                                "Order",
                                                 "Option",
                                                 "eq_some_of_rel",
                                             ]),

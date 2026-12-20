@@ -189,7 +189,12 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     let xs_stx = arg(&decl, 3);
     let body_stx = t(arg(&s, 5));
     let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
-    check_mut_vars_for_shadowing(m, &LArray::new().push(x.clone()))?;
+    let mut shadow_check = Vec::new();
+    if let Some(h) = &h_q {
+        shadow_check.push(t(h.clone()));
+    }
+    shadow_check.push(x.clone());
+    check_mut_vars_for_shadowing(m, &LArray::from_vec(shadow_check))?;
     let u_alpha = crate::meta::meta_basic::exports::mk_fresh_level_mvar(dm::meta(m))?;
     let u_rho = crate::meta::meta_basic::exports::mk_fresh_level_mvar(dm::meta(m))?;
     let sort = |u: &Level| {

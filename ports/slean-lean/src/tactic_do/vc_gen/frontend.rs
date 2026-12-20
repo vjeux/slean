@@ -16,7 +16,7 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
 tactic_do_name! {
-    WP_MONAD = "Std.WP.WPMonad",
+    WP_MONAD = "Std.WP.MonadicWP",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     TRIPLE = "Std.WP.Triple",
 }

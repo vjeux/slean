@@ -864,6 +864,23 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
         return Ok(crate::elab::term::term_elab_m::mk_save_info_annotation(e));
     }
 
+    // Lean v4.38 (`BuiltinDo/Match.lean`, lean4#17048): reject shadowing mutable variables in
+    // `match h : e with ...` discriminant equation binders.
+    let mut discr_hs: Vec<TSyntax> = Vec::new();
+    for d in discrs.iter() {
+        if let Some((Some(h), _)) = match_discr(d) {
+            if matches!(
+                h.view(),
+                lean_types::init::prelude::SyntaxView::Ident { .. }
+            ) {
+                discr_hs.push(TSyntax::from_obj(h.into_obj()));
+            }
+        }
+    }
+    if !discr_hs.is_empty() {
+        crate::elab_decl::do_::basic::check_mut_vars_for_shadowing(m, &LArray::from_vec(discr_hs))?;
+    }
+
     // Expand simple matches to `let`
     // `(matchAltExpr| | $y:ident => $seq)`
     let alt0 = alts.iter().next().cloned().unwrap_or_else(Syntax::missing);

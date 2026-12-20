@@ -755,6 +755,85 @@ fn assign_expr_mvar(m: &mut DoElabM<'_>, mvar_id: lean_types::lean::expr::MVarId
 /// `Lean.Elab.Do.mkLambdaFVarsLazily` (Lean v4.38 `Lean/Elab/Do/Basic.lean`): uses a delayed
 /// assignment when `e` contains metavariables and no `let rec` was declared, avoiding O(d^2)
 /// metavariable reversion across nested `do` continuations (`tests/elab/do_scaling.lean`).
+fn enclosing_closed_term(x: &Expr, x_id: &FVarId, e: &Expr) -> Expr {
+    let children: Vec<Expr> = match e.view() {
+        ExprView::App { r#fn, arg } => vec![r#fn.clone(), arg.clone()],
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => vec![binder_type.clone(), body.clone()],
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => vec![r#type.clone(), value.clone(), body.clone()],
+        ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+            vec![expr.clone()]
+        }
+        _ => Vec::new(),
+    };
+    for c in children {
+        if !slean_leanobj::expr_eq::expr_eqv(&c, x)
+            && !crate::data::vocab::expr::has_loose_bvars(&c)
+            && crate::data::vocab::expr2::contains_fvar(&c, x_id)
+        {
+            return enclosing_closed_term(x, x_id, &c);
+        }
+    }
+    e.clone()
+}
+
+fn find_unscoped_fvar(
+    lctx: &lean_types::lean::local_context::LocalContext,
+    e: &Expr,
+) -> Option<(Expr, FVarId)> {
+    let mut stack = vec![e.clone()];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(cur) = stack.pop() {
+        if !crate::data::vocab::expr::has_fvar(&cur) || !seen.insert(cur.as_obj().addr()) {
+            continue;
+        }
+        match cur.view() {
+            ExprView::Fvar { fvar_id } => {
+                if !crate::data::vocab::local_context::contains(lctx, fvar_id) {
+                    return Some((cur.clone(), fvar_id.clone()));
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                stack.push(arg.clone());
+                stack.push(r#fn.clone());
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                stack.push(body.clone());
+                stack.push(binder_type.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                stack.push(body.clone());
+                stack.push(value.clone());
+                stack.push(r#type.clone());
+            }
+            ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+                stack.push(expr.clone());
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 fn mk_lambda_fvars_lazily(
     m: &mut DoElabM<'_>,
     xs: &LArray<Expr>,
@@ -777,6 +856,23 @@ fn mk_lambda_fvars_lazily(
         Name::anonymous(),
     )?;
     let lam = mk_lambda_fvars(m, xs, body.clone())?;
+    // Lean v4.38 (`Basic.lean` `checkScoped`, issue #12826): verify `e` refers only to fvars in scope.
+    let lctx = {
+        use lean_types::lean::meta::basic::ContextApi as _;
+        dm::meta(m).ctx().lctx().clone()
+    };
+    if let Some((x, x_id)) = find_unscoped_fvar(&lctx, &e) {
+        let encl = enclosing_closed_term(&x, &x_id, &e);
+        return throw_error(
+            m,
+            msg(vec![
+                text("Bug in a `do` elaborator. The free variable `"),
+                dm::of_expr(&x),
+                text("` is not in scope in"),
+                crate::data::vocab::message_format::indent_expr_port(encl),
+            ]),
+        );
+    }
     let mvar_id = crate::data::vocab::expr::mvar_id_bang(&body);
     assign_expr_mvar(m, mvar_id, e);
     Ok(lam)
