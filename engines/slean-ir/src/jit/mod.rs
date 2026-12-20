@@ -32,7 +32,7 @@ use crate::name::{Name, mangled_boxed_name};
 use crate::types::*;
 
 pub mod aot;
-mod escape;
+pub(crate) mod escape;
 mod inline;
 mod ops;
 mod perf_map;
@@ -889,6 +889,11 @@ pub struct Jit {
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
     /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
     alloc_charges: std::collections::HashSet<VarId>,
+    /// Whole-program single-threadedness flag (no `Task` / `UV` / unknown extern reachable from
+    /// `main` or module `[init]`s): drops MT `slow`/`atomic` (`lock xadd`) paths in `inc`/`dec`.
+    single_threaded: bool,
+    /// Per-function static uniqueness / RC lowering annotations from `opt::rc_opt`.
+    rc_ann: crate::opt::rc_opt::RcOptAnnotations,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -976,9 +981,16 @@ enum RcAmount {
 
 /// `lean_inc_n` (`check`: `o` may be a tagged scalar), as `lean.h`'s `lean_inc_ref_n`:
 /// single-threaded counts are incremented (wrapping into the sticky range on overflow),
-/// thread-shared counts above `LEAN_RC_STICKY` atomically decremented, persistent and stuck ones
+/// thread-shared counts above `LEAN_RC_STICKY` atomically decremented (omitted when
+/// `single_threaded` proves no MT object can exist in the program), persistent and stuck ones
 /// left alone.
-fn emit_inc(b: &mut FunctionBuilder, o: ir::Value, n: RcAmount, check: bool) {
+fn emit_inc(
+    b: &mut FunctionBuilder,
+    o: ir::Value,
+    n: RcAmount,
+    check: bool,
+    single_threaded: bool,
+) {
     let done = b.create_block();
     if check {
         let obj_blk = b.create_block();
@@ -989,6 +1001,21 @@ fn emit_inc(b: &mut FunctionBuilder, o: ir::Value, n: RcAmount, check: bool) {
     let rc = b.ins().load(types::I32, NOTRAP, o, 0);
     let st = b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 0);
     let fast = b.create_block();
+    if single_threaded {
+        // Whole-program Task-free proof: no object ever enters the negative MT refcount range;
+        // `rc > 0` increments in place and `rc == 0` (persistent) / `rc < 0` (overflow-sticky)
+        // both jump straight to `done` with zero atomic RMW instructions.
+        b.ins().brif(st, fast, &[], done, &[]);
+        b.switch_to_block(fast);
+        let rc2 = match n {
+            RcAmount::Const(n) => b.ins().iadd_imm_s(rc, n as i64),
+            RcAmount::Var(n) => b.ins().iadd(rc, n),
+        };
+        b.ins().store(NOTRAP, rc2, o, 0);
+        b.ins().jump(done, &[]);
+        b.switch_to_block(done);
+        return;
+    }
     let slow = b.create_block();
     let atomic = b.create_block();
     b.set_cold_block(slow);
@@ -1144,7 +1171,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         let o = b.block_params(entry)[0];
         if inc {
             let n = b.block_params(entry)[1];
-            emit_inc(&mut b, o, RcAmount::Var(n), check);
+            emit_inc(&mut b, o, RcAmount::Var(n), check, false);
         } else {
             emit_dec(&mut b, o, check, slow_ref);
         }
@@ -1217,6 +1244,8 @@ impl Jit {
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
+            single_threaded: false,
+            rc_ann: Default::default(),
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -2327,7 +2356,7 @@ impl Translator<'_, '_> {
                         self.set(*x, v);
                         continue;
                     }
-                    let v = self.expr(e, t)?;
+                    let v = self.expr(*x, e, t)?;
                     self.set(*x, v);
                     if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
                         && i.is_ref()
@@ -2566,7 +2595,13 @@ impl Translator<'_, '_> {
             self.b.ins().call_indirect(sig, f, &[o, nv]);
             return;
         }
-        emit_inc(&mut self.b, o, RcAmount::Const(n), check);
+        emit_inc(
+            &mut self.b,
+            o,
+            RcAmount::Const(n),
+            check,
+            self.jit.single_threaded,
+        );
     }
 
     /// `lean_dec` (`check`: `o` may be a tagged scalar): inline, or a call of the shared helper
@@ -2683,8 +2718,20 @@ impl Translator<'_, '_> {
         self.c_call("lean_free_object", &[types::I64], types::INVALID, &[o]);
         self.b.ins().jump(done, &[]);
         self.b.switch_to_block(shared);
-        self.dec(o, false);
-        self.b.ins().jump(done, &[]);
+        if self.jit.single_threaded {
+            // Whole-program Task-free proof: `rc != 1` is either `rc > 1` (ST decrement) or
+            // `rc == 0` (persistent) / sticky (no-op) — zero second load, zero cold call.
+            let gt1 = self.b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 1);
+            let dec_st = self.b.create_block();
+            self.b.ins().brif(gt1, dec_st, &[], done, &[]);
+            self.b.switch_to_block(dec_st);
+            let rc2 = self.b.ins().iadd_imm_s(rc, -1);
+            self.b.ins().store(NOTRAP, rc2, o, 0);
+            self.b.ins().jump(done, &[]);
+        } else {
+            self.dec(o, false);
+            self.b.ins().jump(done, &[]);
+        }
         self.b.switch_to_block(done);
     }
 
@@ -3141,11 +3188,31 @@ impl Translator<'_, '_> {
         })
     }
 
-    fn expr(&mut self, e: &Expr, t: &IrType) -> Result<ir::Value, String> {
+    fn expr(&mut self, dest: VarId, e: &Expr, t: &IrType) -> Result<ir::Value, String> {
         Ok(match e {
             Expr::Ctor(i, ys) => self.ctor(i, ys),
             Expr::Reset(n, x) => {
                 let o = self.get(*x);
+                if self.jit.rc_ann.branchless_resets.contains(&dest) {
+                    let skip_mask = self
+                        .jit
+                        .rc_ann
+                        .reset_skip_fields
+                        .get(&dest)
+                        .copied()
+                        .unwrap_or(0);
+                    for k in 0..*n {
+                        if k < 64 && (skip_mask & (1u64 << k)) != 0 {
+                            continue;
+                        }
+                        let off = (8 + 8 * k) as i32;
+                        let fld = self.b.ins().load(types::I64, NOTRAP, o, off);
+                        self.dec(fld, true);
+                        let boxed0 = self.b.ins().iconst(types::I64, 1);
+                        self.b.ins().store(NOTRAP, boxed0, o, off);
+                    }
+                    return Ok(o);
+                }
                 let excl = self.is_exclusive(o);
                 let yes = self.b.create_block();
                 let no = self.b.create_block();
@@ -3172,6 +3239,27 @@ impl Translator<'_, '_> {
             }
             Expr::Reuse(x, i, upd, ys) => {
                 let o = self.get(*x);
+                if self.jit.rc_ann.branchless_reuses.contains(&dest) {
+                    let skip_mask = self
+                        .jit
+                        .rc_ann
+                        .reuse_skip_fields
+                        .get(&dest)
+                        .copied()
+                        .unwrap_or(0);
+                    if *upd {
+                        let tv = self.b.ins().iconst(types::I8, i.cidx as i64);
+                        self.b.ins().store(NOTRAP, tv, o, 7);
+                    }
+                    for (k, a) in ys.iter().enumerate() {
+                        if k < 64 && (skip_mask & (1u64 << k)) != 0 {
+                            continue;
+                        }
+                        let v = self.arg(a);
+                        self.b.ins().store(NOTRAP, v, o, (8 + 8 * k) as i32);
+                    }
+                    return Ok(o);
+                }
                 let scalar = self.b.ins().band_imm_u(o, 1);
                 let fresh = self.b.create_block();
                 let reuse = self.b.create_block();

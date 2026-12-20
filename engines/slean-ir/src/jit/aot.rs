@@ -599,7 +599,7 @@ pub fn compile_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None, false)
+    compile_module_opts(env, info, out, None, false, &[])
 }
 
 /// spec 017 DEC-10: [`compile_module`] for an executable (`lean_exe`): the linker binds the
@@ -610,7 +610,18 @@ pub fn compile_executable_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, None, true)
+    compile_module_opts(env, info, out, None, true, &[])
+}
+
+/// [`compile_executable_module`], with the `[init]` roots of imported modules so whole-program
+/// `Task`-freeness inspects every initializer that runs before `main`.
+pub fn compile_executable_module_with_inits(
+    env: Arc<dyn JitEnv>,
+    info: Arc<ModuleInfo>,
+    extra_inits: &[Name],
+    out: &Path,
+) -> Result<Stats, String> {
+    compile_module_opts(env, info, out, None, true, extra_inits)
 }
 
 /// [`compile_module`] with the escape summary of the batch it compiles in (spec 015 FR24), for an
@@ -621,13 +632,14 @@ fn compile_module_opts(
     out: &Path,
     summary: Option<Arc<super::escape::Summary>>,
     executable: bool,
+    extra_inits: &[Name],
 ) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
         inner: env.clone(),
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats = compile_module_with(rec.clone(), info, out, summary, executable)?;
+    let mut stats = compile_module_with(rec.clone(), info, out, summary, executable, extra_inits)?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -642,7 +654,10 @@ fn compile_module_with(
     out: &Path,
     batch_summary: Option<Arc<super::escape::Summary>>,
     executable: bool,
+    extra_inits: &[Name],
 ) -> Result<Stats, String> {
+    let single_threaded = executable
+        && crate::opt::rc_opt::is_single_threaded_exe(&info, extra_inits, &|f: &Name| env.decl(f));
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
         .map_err(|e| e.to_string())?;
@@ -678,6 +693,8 @@ fn compile_module_with(
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
+        single_threaded,
+        rc_ann: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -747,8 +764,57 @@ fn compile_module_with(
     } else {
         Arc::new(super::escape::analyze(&funcs, &|f: &Name| env.decl(f)))
     };
-    for d in &funcs {
+    // Deliverable 1 (`opt::rc_opt`): interprocedural static uniqueness + `Linkage::Local` `_uniq`
+    // specialization for executable modules (original exported symbols keep their exact ABI).
+    let uniq_plan = if executable {
+        Some(crate::opt::rc_opt::specialize_unique_module(
+            &funcs,
+            &summary,
+            &|f: &Name| env.decl(f),
+        ))
+    } else {
+        None
+    };
+    let clone_map: HashMap<Name, Arc<Decl>> = uniq_plan
+        .as_ref()
+        .map(|p| {
+            p.clones
+                .iter()
+                .map(|c| (c.name().clone(), c.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    if !clone_map.is_empty() {
+        jit.env = Arc::new(crate::opt::OverlayEnv::new(
+            jit.env.clone(),
+            clone_map.clone(),
+        ));
+    }
+    if let Some(plan) = &uniq_plan {
+        for clone in &plan.clones {
+            jit.declare_defined(clone, Linkage::Local)?;
+        }
+    }
+    let mut all_funcs: Vec<Arc<Decl>> = funcs
+        .iter()
+        .map(|d| {
+            uniq_plan
+                .as_ref()
+                .and_then(|p| p.rewritten.get(d.name()))
+                .map(|rw| Arc::new(rw.clone()))
+                .unwrap_or_else(|| d.clone())
+        })
+        .collect();
+    if let Some(plan) = &uniq_plan {
+        all_funcs.extend(plan.clones.iter().cloned());
+    }
+    let empty_ret: HashMap<Name, crate::opt::rc_opt::UniqFact> = HashMap::new();
+    let ret_facts = uniq_plan.as_ref().map_or(&empty_ret, |p| &p.ret_facts);
+    for d in &all_funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
+            if let Some(c) = clone_map.get(f) {
+                return Some(c.clone());
+            }
             if !module_fns.contains(f) {
                 return None;
             }
@@ -758,24 +824,42 @@ fn compile_module_with(
         if let Some((_, charges)) = &inlined {
             jit.alloc_charges = charges.clone();
         }
-        let d: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
-        let planned = super::stack_alloc::plan(d, &summary, &|f: &Name| env.decl(f));
-        let d = match planned {
+        let d_inlined: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
+        let planned = super::stack_alloc::plan(d_inlined, &summary, &|f: &Name| env.decl(f));
+        let d_stacked = match planned {
             // The escape analysis's check: allocated as usual, asserted exclusive where they die.
             Some((_, stack)) if slean_base::env::debug("stack-sentinel") => {
                 jit.stack_checks = stack;
-                std::borrow::Cow::Borrowed(d)
+                std::borrow::Cow::Borrowed(d_inlined)
             }
             Some((pd, stack)) => {
                 jit.stack_ctors = stack;
                 std::borrow::Cow::Owned(pd)
             }
-            None => std::borrow::Cow::Borrowed(d),
+            None => std::borrow::Cow::Borrowed(d_inlined),
         };
-        let r = jit.define(&d);
+        let d_final = if executable {
+            let pfacts = uniq_plan
+                .as_ref()
+                .and_then(|p| p.param_facts.get(d.name()))
+                .map(Vec::as_slice);
+            let (opt_d, rc_ann) = crate::opt::rc_opt::optimize_rc(
+                &d_stacked,
+                pfacts,
+                ret_facts,
+                &summary,
+                &|f: &Name| clone_map.get(f).cloned().or_else(|| env.decl(f)),
+            );
+            jit.rc_ann = rc_ann;
+            std::borrow::Cow::Owned(opt_d)
+        } else {
+            d_stacked
+        };
+        let r = jit.define(&d_final);
         jit.stack_ctors.clear();
         jit.stack_checks.clear();
         jit.alloc_charges.clear();
+        jit.rc_ann = Default::default();
         r?;
         stats.functions += 1;
     }
@@ -1729,7 +1813,14 @@ pub fn compile_modules(
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
-                        compile_module_opts(env.clone(), m.clone(), &out, summary.clone(), false)
+                        compile_module_opts(
+                            env.clone(),
+                            m.clone(),
+                            &out,
+                            summary.clone(),
+                            false,
+                            &[],
+                        )
                     })
                     .unwrap_or_else(|p| {
                         Err(p

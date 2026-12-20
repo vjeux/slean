@@ -66,11 +66,11 @@ pub(super) const PRIMITIVES: &[&str] = &[
 ];
 
 /// Per function compiled together, per parameter: whether it is borrowed and never escapes.
-pub(super) type Summary = HashMap<Name, Vec<bool>>;
+pub(crate) type Summary = HashMap<Name, Vec<bool>>;
 
 /// The summary of `fns` (the functions compiled together); `callee` gives the IR of any other
 /// function a body calls, for its extern names.
-pub(super) fn analyze(fns: &[Arc<Decl>], callee: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Summary {
+pub(crate) fn analyze(fns: &[Arc<Decl>], callee: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Summary {
     let mut s: Summary = fns
         .iter()
         .filter_map(|d| match &**d {
@@ -104,7 +104,7 @@ pub(super) fn analyze(fns: &[Arc<Decl>], callee: &dyn Fn(&Name) -> Option<Arc<De
 }
 
 /// Whether argument `j` of a call of `f` may escape it.
-pub(super) fn arg_escapes(
+pub(crate) fn arg_escapes(
     f: &Name,
     j: usize,
     s: &Summary,

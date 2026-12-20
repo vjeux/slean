@@ -13,6 +13,7 @@ pub mod interp;
 pub mod jit;
 pub mod load;
 pub mod name;
+pub mod opt;
 pub mod packobj;
 pub mod precompile;
 pub mod probe;
