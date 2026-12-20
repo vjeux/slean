@@ -2228,10 +2228,11 @@ const SERVER_USED: &str = "the server used ";
 /// off Linux, and any `lean` no server serves), the first under the cold bar, on Unix (`unix`)
 /// under a shell's open-file limit (256, launchd's default on macOS: a fill once kept a file open
 /// per module and failed with "Too many open files", olean/db, Dec 14), the second under the
-/// by-itself bar; with a session server (`served`: Linux's, on by default there), two more through
-/// it, each expecting the server's usage (`SLEAN_LOG=session-server`): the first starts the
-/// server, the second is served, under the warm bar, the server's user time counted. `lean` is the
-/// toolchain's, `lean_path` its path for the shell.
+/// by-itself bar; with a session server (`served`: Linux's, on by default there), three more in its
+/// environment (`SLEAN_LOG=session-server`): the environment's first run, by itself (it notes the
+/// environment and starts no server, spec 044 FR23), then two expecting the server's usage: the
+/// first starts the server, the second is served, under the warm bar, the server's user time
+/// counted. `lean` is the toolchain's, `lean_path` its path for the shell.
 fn import_runs<'a>(
     unix: bool,
     served: bool,
@@ -2285,6 +2286,15 @@ fn import_runs<'a>(
         ),
     ];
     if served {
+        runs.push((
+            "lean ImportLean.lean (its environment's first run, by itself)",
+            lean.clone(),
+            vec!["ImportLean.lean"],
+            elab,
+            vec![],
+            with("SLEAN_LOG", "session-server"),
+            None,
+        ));
         runs.push((
             "lean ImportLean.lean (starting its session server)",
             lean.clone(),
@@ -4080,9 +4090,11 @@ mod tests {
 
     /// spec 035 FR8, spec 044 FR23, spec 017 DEC-7: `release verify` runs `import Lean` of the core
     /// pack twice by itself on every platform, Windows included (the cold bar, then the by-itself
-    /// bar: the import's whole cost with no session server), and, with a session server, twice
-    /// more through it (starting it, then served under the warm bar), each served run expecting
-    /// the server's usage; all with the same cache of their own. No run expects an import image's event
+    /// bar: the import's whole cost with no session server), and, with a session server, three
+    /// times more in its environment: the environment's first run by itself (it starts no server,
+    /// spec 044 FR23: `release verify` failed on the run that expected to start it), then through
+    /// the server (starting it, then served under the warm bar), each served run expecting the
+    /// server's usage; all with the same cache of their own. No run expects an import image's event
     /// (a core pack has no image: v4.36.0-slean.1.6.0's first dry run waited for one, Dec 18).
     #[test]
     fn every_platform_bars_its_imports_of_the_core_pack() {
@@ -4115,6 +4127,7 @@ mod tests {
                 (vec![], Some(16.0), vec![(SERVER_OFF, "1")]),
             ];
             if served {
+                want.push((vec![], None, vec![("SLEAN_LOG", "session-server")]));
                 want.push((
                     vec![SERVER_USED.to_string()],
                     None,
