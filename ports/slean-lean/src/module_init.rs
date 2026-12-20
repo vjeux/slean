@@ -7005,6 +7005,275 @@ lean_obj::lean_module_init! {
             init l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_4259277863____hygCtx___hyg_2_,
         ];
     }
+    "Lean.Fmt.Core" {
+        imports ["Lean.Fmt.Core.Basic", "Lean.Fmt.Core.Formatter", "Lean.Fmt.Core.LawfulCost"];
+    }
+    "Lean.Fmt.Core.Basic" {
+        imports [
+            "Init.Data.Hashable",
+            "Init.Data.Ord.Basic",
+            "Std.Data.HashMap.Basic",
+            "Init.Data.Nat.ExtendedGcd",
+            "Init.Data.Nat.Internal.SOM",
+            "Init.Data.Nat.Compare",
+            "Init.Data.Nat.Fold",
+            "Init.Data.String.Basic",
+            "Init.Data.String.Length",
+            "Init.Data.Order.PackageFactories",
+            "Init.Data.Int.DivMod",
+            "Init.Data.Char.Ordinal",
+            "Init.Data.Char.Package",
+            "Init.Data.String.Extra",
+            "Init.Data.String.Modify",
+            "Init.Data.String.TakeDrop",
+            "Init.Data.String.Lemmas.SliceOrder",
+            "Init.Data.Range.Basic",
+            "Init.Data.Array.Subarray",
+            "Init.Data.String.Hashable",
+            "Init.Data.List.Sort.Basic",
+            "Init.Data.List.Sort.Impl",
+            "Init.Data.Int.Package",
+            "Init.Data.Array.QSort.Basic",
+            "Init.Data.Array.InsertionSort",
+            "Init.Data.Array.BasicAux",
+            "Init.Data.Array.Range",
+            "Init.Data.Array.Sort.Basic",
+            "Init.Data.ByteArray.Extra",
+            "Init.Data.FloatArray.Basic",
+            "Init.Data.UInt.Log2",
+            "Init.Data.UInt.IntToBitVec",
+            "Init.Data.Float.Float32",
+            "Init.Data.SInt.IntToBitVec",
+            "Init.Data.SInt.Package",
+            "Init.Data.Float",
+            "Init.Data.Random",
+            "Init.Data.ToString.Name",
+            "Init.Data.OfScientific",
+            "Init.Data.Format.Instances",
+            "Init.Data.Format.Syntax",
+            "Init.Data.Vector.OfFn",
+            "Init.Data.Vector.Range",
+            "Init.Data.Range.Polymorphic.Fin",
+            "Init.Data.Range.Polymorphic.Char",
+            "Init.Data.Range.Polymorphic.UInt",
+            "Init.Data.Range.Polymorphic.SInt",
+            "Init.Data.Rat",
+            "Init.Data.Dyadic.Basic",
+        ];
+        steps [
+            exported l_Lean_Fmt_instInhabitedFullnessState___aux__1,
+            exported l_Lean_Fmt_instInhabitedFullnessState,
+            exported l_Lean_Fmt_newlineFailureSet,
+            exported l___private_Lean_Fmt_Core_Basic_0__Lean_Fmt_textFailureSet_emptyTextFailureSet,
+            exported l___private_Lean_Fmt_Core_Basic_0__Lean_Fmt_textFailureSet_nonEmptyTextFailureSet,
+            exported l_Lean_Fmt_instInhabitedTagId___aux__1,
+            exported l_Lean_Fmt_instInhabitedTagId,
+        ];
+    }
+    "Lean.Fmt.Core.Formatter" {
+        imports [
+            "Lean.Fmt.Core.Basic",
+            "Lean.Syntax",
+            "Init.ShareCommon",
+            "Std.Data.HashSet.Raw",
+            "Std.Data.Iterators.Consumers.Set",
+        ];
+        globals [
+            l___private_Lean_Fmt_Core_Formatter_0__Lean_Fmt_MeasureSet_resolveCore___redArg___lam__1___closed__1___boxed__const__1,
+        ];
+        steps [
+            exported l_Lean_Fmt_instInhabitedFormattingError_default,
+            exported l_Lean_Fmt_instInhabitedFormattingError,
+            constant l___private_Lean_Fmt_Core_Formatter_0__Lean_Fmt_MeasureSet_resolveCore___redArg___lam__1___closed__1___boxed__const__1 "_private.Lean.Fmt.Core.Formatter.0.Lean.Fmt.MeasureSet.resolveCore._redArg._lam_1._closed_1._boxed_const_1" box u32 32,
+        ];
+    }
+    "Lean.Fmt.Core.LawfulCost" {
+        imports ["Lean.Fmt.Core.Formatter", "Init"];
+    }
+    "Lean.Fmt.FmtM" {
+        imports [
+            "Lean.Fmt.FmtM.Attribute",
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.FmtM.CommonFormatters",
+            "Lean.Fmt.FmtM.Main",
+        ];
+    }
+    "Lean.Fmt.FmtM.Attribute" {
+        imports [
+            "Lean.KeyedDeclsAttribute",
+            "Lean.Util.ShareCommon",
+            "Lean.Fmt.FmtM.LineInfo",
+            "Lean.Fmt.Util.Module",
+        ];
+        globals [
+            l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_builtinFmtProvidersRef,
+            l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_fmtProvidersExt,
+            l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_builtinCommentCollectorsRef,
+            l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_commentCollectorsExt,
+            l_Lean_Fmt_fmtAttribute,
+            l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_builtinStickyTermFnsRef,
+            l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_stickyTermFnsExt,
+            l_Lean_Fmt_infixFmtAttribute,
+            l_Lean_Fmt_conditionalFmtAttribute,
+            l_Lean_Fmt_quantifierFmtAttribute,
+        ];
+        steps [
+            exported l_Lean_Fmt_instInhabitedRangeKind_default,
+            exported l_Lean_Fmt_instInhabitedRangeKind,
+            exported l_Lean_Fmt_instInhabitedBacktrackableState_default,
+            exported l_Lean_Fmt_instInhabitedBacktrackableState,
+            exported l_Lean_Fmt_instInhabitedState_default,
+            exported l_Lean_Fmt_instInhabitedState,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_4196091313____hygCtx___hyg_2_ -> l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_builtinFmtProvidersRef,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_107089426____hygCtx___hyg_2_ -> l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_fmtProvidersExt,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_960770660____hygCtx___hyg_2_,
+            exported l_Lean_Fmt_Comment_instInhabitedWhitespace_default,
+            exported l_Lean_Fmt_Comment_instInhabitedWhitespace,
+            exported l_Lean_Fmt_Comment_instInhabitedPlacement_default,
+            exported l_Lean_Fmt_Comment_instInhabitedPlacement,
+            exported l_Lean_Fmt_Comment_instInhabitedKind_default,
+            exported l_Lean_Fmt_Comment_instInhabitedKind,
+            exported l_Lean_Fmt_instInhabitedComment_default,
+            exported l_Lean_Fmt_instInhabitedComment,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_4242651859____hygCtx___hyg_2_ -> l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_builtinCommentCollectorsRef,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_3985394414____hygCtx___hyg_2_ -> l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_commentCollectorsExt,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_3853185248____hygCtx___hyg_2_,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_3053846778____hygCtx___hyg_2_ -> l_Lean_Fmt_fmtAttribute,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_1541401052____hygCtx___hyg_2_ -> l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_builtinStickyTermFnsRef,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_177588460____hygCtx___hyg_2_ -> l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_stickyTermFnsExt,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_1916596973____hygCtx___hyg_2_,
+            exported l_Lean_Fmt_instInhabitedInfixOperationAssociativity_default,
+            exported l_Lean_Fmt_instInhabitedInfixOperationAssociativity,
+            exported l_Lean_Fmt_instInhabitedInfixOperation_default,
+            exported l_Lean_Fmt_instInhabitedInfixOperation,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_32652951____hygCtx___hyg_2_ -> l_Lean_Fmt_infixFmtAttribute,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_74447876____hygCtx___hyg_2_ -> l_Lean_Fmt_conditionalFmtAttribute,
+            init l___private_Lean_Fmt_FmtM_Attribute_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Attribute_3375112485____hygCtx___hyg_2_ -> l_Lean_Fmt_quantifierFmtAttribute,
+        ];
+    }
+    "Lean.Fmt.FmtM.Basic" {
+        imports ["Lean.Fmt.FmtM.Layouts", "Lean.Fmt.Util.RangeTree", "Lean.Fmt.FmtM.Comments"];
+        meta ["Lean.Parser.Term.Basic"];
+        steps [
+            init l___private_Lean_Fmt_FmtM_Basic_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Basic_3446410055____hygCtx___hyg_2_,
+            init l___private_Lean_Fmt_FmtM_Basic_0__Lean_Fmt_initFn_00___x40_Lean_Fmt_FmtM_Basic_1359926795____hygCtx___hyg_2_,
+        ];
+    }
+    "Lean.Fmt.FmtM.Comments" {
+        imports [
+            "Lean.Syntax",
+            "Lean.Fmt.FmtM.Error",
+            "Lean.Fmt.Util.RangeTree",
+            "Lean.Fmt.FmtM.LineInfo",
+            "Lean.Environment",
+            "Lean.Fmt.FmtM.Primitives",
+        ];
+        globals [l_panic___at___00Lean_Fmt_insertComments_spec__1___boxed__const__1];
+        steps [
+            exported l_Lean_Fmt_instInhabitedPendingComment_default,
+            exported l___private_Lean_Fmt_FmtM_Comments_0__Lean_Fmt_instInhabitedPendingComment,
+            constant l_panic___at___00Lean_Fmt_insertComments_spec__1___boxed__const__1 "panic._at_.Lean.Fmt.insertComments.spec_1._boxed_const_1" box u32 65,
+        ];
+    }
+    "Lean.Fmt.FmtM.CommonFormatters" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Parser.Term.Basic", "Lean.Parser.Term", "Lean.Parser.Command"];
+        steps [
+            exported l___private_Lean_Fmt_FmtM_CommonFormatters_0__Lean_Fmt_instInhabitedBinderKind,
+            exported l_Lean_Fmt_instInhabitedPendingBinderGroup_default,
+            exported l___private_Lean_Fmt_FmtM_CommonFormatters_0__Lean_Fmt_instInhabitedPendingBinderGroup,
+            exported l___private_Lean_Fmt_FmtM_CommonFormatters_0__Lean_Fmt_PendingBinderGroup_empty,
+            exported l_Lean_Fmt_instInhabitedBinderKind_default,
+        ];
+        meta_steps [
+            exported l_Lean_Fmt_explicitBinderF,
+            exported l_Lean_Fmt_implicitBinderF,
+            exported l_Lean_Fmt_strictImplicitBinderF,
+        ];
+    }
+    "Lean.Fmt.FmtM.Error" {
+        imports [
+            "Init.Data.ToString.Basic",
+            "Init.Meta",
+            "Init.Data.ToString.Name",
+            "Lean.Fmt.Core.Basic",
+            "Lean.Fmt.Core.Formatter",
+        ];
+        runtime [
+            "Init.Data.ToString.Basic",
+            "Init.Data.ToString.Name",
+            "Lean.Fmt.Core.Basic",
+            "Lean.Fmt.Core.Formatter",
+        ];
+        steps [
+            exported l_Lean_Fmt_instInhabitedInternalError_default,
+            exported l_Lean_Fmt_instInhabitedInternalError,
+        ];
+    }
+    "Lean.Fmt.FmtM.Layouts" {
+        imports ["Lean.Fmt.FmtM.Primitives"];
+        steps [
+            exported l_Lean_Fmt_Layouts_Types_instInhabitedBlock_default,
+            exported l_Lean_Fmt_Layouts_Types_instInhabitedBlock,
+        ];
+    }
+    "Lean.Fmt.FmtM.LineInfo" {
+        imports ["Lean.Fmt.FmtM.Error"];
+    }
+    "Lean.Fmt.FmtM.Main" {
+        imports [
+            "Lean.Environment",
+            "Lean.Fmt.FmtM.Error",
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Language.Lean.Types",
+            "Lean.Language.Lean.Util",
+            "Lean.Language.Lean",
+            "Std.Sync.Channel",
+        ];
+        steps [
+            exported l_Lean_Fmt_instInhabitedSyntaxRanges_default,
+            exported l___private_Lean_Fmt_FmtM_Main_0__Lean_Fmt_instInhabitedSyntaxRanges,
+            exported l_Lean_Fmt_instInhabitedUnitMismatch_default,
+            exported l_Lean_Fmt_instInhabitedUnitMismatch,
+            exported l_Lean_Fmt_instInhabitedRenderingCheckFailure_default,
+            exported l_Lean_Fmt_instInhabitedRenderingCheckFailure,
+        ];
+    }
+    "Lean.Fmt.FmtM.Primitives" {
+        imports ["Lean.Fmt.FmtM.Attribute"];
+        steps [
+            exported l_Lean_Fmt_multiLineRawTagId,
+            exported l_Lean_Fmt_firstSyntaxTagId,
+            exported l_Lean_Fmt_TaggedDoc_failure,
+            exported l_Lean_Fmt_TaggedDoc_nl,
+            exported l_Lean_Fmt_TaggedDoc_break,
+            exported l_Lean_Fmt_TaggedDoc_hardNl,
+            exported l_Lean_Fmt_TaggedDoc_empty,
+            exported l_Lean_Fmt_TaggedDoc_space,
+            exported l_Lean_Fmt_TaggedDoc_softSpace,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedStickynessKind_default,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedStickynessKind,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedSticky_default,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedSticky,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedSelfDelimited_default,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedSelfDelimited,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedRawFallback_default,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedRawFallback,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedPseudoAligned_default,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedPseudoAligned,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedPseudoDedented_default,
+            exported l_Lean_Fmt_TaggedDoc_instInhabitedPseudoDedented,
+        ];
+    }
+    "Lean.Fmt.Util" {
+        imports ["Lean.Fmt.Util.Module", "Lean.Fmt.Util.RangeTree"];
+    }
+    "Lean.Fmt.Util.Module" {
+        imports ["Lean.Fmt.FmtM.Error", "Lean.Parser.Module.Syntax", "Lean.Parser.Module"];
+    }
+    "Lean.Fmt.Util.RangeTree" {
+        imports ["Lean.Syntax", "Init.Data.Array.QSort.Basic"];
+    }
     "Lean.HeadIndex" {
         imports ["Lean.Expr"];
     }

@@ -678,6 +678,42 @@ pub fn builtin_inductive_elab(args: TokenStream, item: TokenStream) -> TokenStre
         .into()
 }
 
+/// spec 002 FR19: `#[builtin_fmt("<kind>", decl = "Lean.Fmt.fmtX", lean_src = "…")]`
+/// (`Lean.Fmt.fmtAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_fmt(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_fmt", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_infix_fmt("<kind>", decl = "Lean.Fmt.…", lean_src = "…")]`
+/// (`Lean.Fmt.infixFmtAttribute`, arity 0 constant).
+#[proc_macro_attribute]
+pub fn builtin_infix_fmt(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_infix_fmt", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_conditional_fmt("<kind>", decl = "Lean.Fmt.…", lean_src = "…")]`
+/// (`Lean.Fmt.conditionalFmtAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_conditional_fmt(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_conditional_fmt", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_quantifier_fmt("<kind>", decl = "Lean.Fmt.…", lean_src = "…")]`
+/// (`Lean.Fmt.quantifierFmtAttribute`).
+#[proc_macro_attribute]
+pub fn builtin_quantifier_fmt(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_quantifier_fmt", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
 /// spec 002 FR19: `#[builtin_registrar("<Lean registrar>", names = "…", [arity = "N"], decl = …,
 /// lean_src = …, [ordinal = "N"], [doc], [range, selection])]` on a ported declaration registers
 /// what a builtin attribute without a keyed table does through its registrar

@@ -51,6 +51,14 @@ fn keyed(attr: &str) -> Option<(Tokens, u32)> {
         "builtin_try_tactic" => (quote!(::lean_obj::builtin::BuiltinTable::TryTactic), 11),
         // Descriptors, not closures: the declaration's constant (arity 0).
         "builtin_inductive_elab" => (quote!(::lean_obj::builtin::BuiltinTable::InductiveElab), 0),
+        // `Lean.Fmt` attributes (`Lean/Fmt/FmtM/Attribute.lean`):
+        // `Fmt := Syntax → FmtM TaggedDoc` (arity 3), `InfixOperation` (constant, arity 0),
+        // `ConditionalFmt := Syntax → FmtM (Option Conditional)` (arity 3),
+        // `QuantifierFmt := Syntax → Option QuantifierComponents` (arity 1).
+        "builtin_fmt" => (quote!(::lean_obj::builtin::BuiltinTable::Fmt), 3),
+        "builtin_infix_fmt" => (quote!(::lean_obj::builtin::BuiltinTable::InfixFmt), 0),
+        "builtin_conditional_fmt" => (quote!(::lean_obj::builtin::BuiltinTable::ConditionalFmt), 3),
+        "builtin_quantifier_fmt" => (quote!(::lean_obj::builtin::BuiltinTable::QuantifierFmt), 1),
         _ => return None,
     })
 }

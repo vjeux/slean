@@ -18,6 +18,8 @@ Lean.Elab.Tactic.Grind.GrindTacticM	GrindTacticM	8	-r-c-c-c
 # `MacroM := ReaderT Macro.Context (EStateM Macro.Exception Macro.State)`: the context, then
 # the state as a value the call consumes and returns (`v`, spec 016).
 Lean.MacroM	MacroM	2	-v
+# `FmtM := ReaderT Fmt.Context (EStateM Fmt.Error Fmt.State)` (Lean/Fmt/FmtM/Attribute.lean).
+Lean.FmtM	FmtM	2	-v
 Lean.Elab.Term.ElabAppArgs.M	ElabAppArgsM	8	-c-c-c-c
 Lean.Elab.Term.ElabElim.M	ElabElimM	8	-c-c-c-c
 # `ReaderT Do.Context TermElabM` (elab-do: Lean/Elab/Do/Basic.lean).

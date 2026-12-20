@@ -170,10 +170,34 @@ pub struct MetaData {
     propagate: lean_obj::Obj,
 }
 
+#[lean_obj::lean_struct("Lean.Fmt.Context")]
+pub struct Context {
+    env: crate::lean::environment::LeanEnvironment,
+    text: crate::lean::data::position::FileMap,
+    resolve_choice_node: lean_obj::Obj,
+    opts: crate::lean::data::options::Options,
+    line_infos: lean_obj::LArray<crate::lean::fmt::fmt_m::line_info::SyntaxLineInfo>,
+}
+
+#[lean_obj::lean_struct("Lean.Fmt.FmtProviderEntry")]
+pub struct FmtProviderEntry {
+    priority: lean_obj::Nat,
+    provider: lean_obj::Obj,
+}
+
+#[lean_obj::lean_struct("Lean.Fmt.CommentCollectorEntry")]
+pub struct CommentCollectorEntry {
+    priority: lean_obj::Nat,
+    collector: lean_obj::Obj,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct BacktrackableState;
     pub struct Comment;
+    pub struct CommentCollectorEntry;
+    pub struct Context;
+    pub struct FmtProviderEntry;
     pub struct FormattedWhitespace;
     pub struct InfixOperation;
     pub struct InfixOperationPrecs;

@@ -1,0 +1,7 @@
+//! Ports of Lean v4.38.0-rc2's `Lean.Fmt` (`src/Lean/Fmt/`, Copyright Lean FRO, Apache 2.0):
+//! the Lean 4 auto-formatter attributes, extensions, core engine, and FmtM monad.
+
+#![forbid(unsafe_code)]
+
+pub mod attribute;
+pub mod consts;

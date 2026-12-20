@@ -78,6 +78,14 @@ pub enum BuiltinTable {
     /// `Lean.Elab.Command.inductiveElabAttr` (`@[builtin_inductive_elab]`): its values are
     /// descriptors (the declaration's constant), not closures.
     InductiveElab,
+    /// `Lean.Fmt.fmtAttribute` (`@[builtin_fmt]`).
+    Fmt,
+    /// `Lean.Fmt.infixFmtAttribute` (`@[builtin_infix_fmt]`): `InfixOperation` constants (arity 0).
+    InfixFmt,
+    /// `Lean.Fmt.conditionalFmtAttribute` (`@[builtin_conditional_fmt]`).
+    ConditionalFmt,
+    /// `Lean.Fmt.quantifierFmtAttribute` (`@[builtin_quantifier_fmt]`).
+    QuantifierFmt,
 }
 
 /// A position of a declaration range: line, column and UTF-16 column.

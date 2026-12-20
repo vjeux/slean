@@ -42,12 +42,13 @@ pub use lean_obj_macros::lean_module_init;
 /// declarations (spec 016).
 pub use lean_obj_macros::lean_ports;
 pub use lean_obj_macros::{
-    builtin_category_parenthesizer, builtin_cbv_simproc, builtin_command_elab, builtin_delab,
-    builtin_do_elem_control_info, builtin_do_elem_elab, builtin_doc, builtin_dsimproc,
-    builtin_formatter, builtin_grind_propagator, builtin_grind_tactic, builtin_inductive_elab,
-    builtin_macro, builtin_parenthesizer, builtin_parser, builtin_quot_precheck, builtin_registrar,
-    builtin_simproc, builtin_sym_discharger, builtin_sym_dsimproc, builtin_sym_simproc,
-    builtin_tactic, builtin_term_elab, builtin_try_tactic,
+    builtin_category_parenthesizer, builtin_cbv_simproc, builtin_command_elab,
+    builtin_conditional_fmt, builtin_delab, builtin_do_elem_control_info, builtin_do_elem_elab,
+    builtin_doc, builtin_dsimproc, builtin_fmt, builtin_formatter, builtin_grind_propagator,
+    builtin_grind_tactic, builtin_inductive_elab, builtin_infix_fmt, builtin_macro,
+    builtin_parenthesizer, builtin_parser, builtin_quantifier_fmt, builtin_quot_precheck,
+    builtin_registrar, builtin_simproc, builtin_sym_discharger, builtin_sym_dsimproc,
+    builtin_sym_simproc, builtin_tactic, builtin_term_elab, builtin_try_tactic,
 };
 /// spec 016: Lean structures and inductives written as Rust items (lean-types' modules).
 pub use lean_obj_macros::{lean_enum, lean_struct};

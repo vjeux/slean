@@ -106,6 +106,105 @@ impl lean_obj::monad::ValueStateHandle for MacroM<'_> {
         ));
     }
 }
+
+/// `FmtM := ReaderT Fmt.Context (EStateM Fmt.Error Fmt.State)` (`Lean/Fmt/FmtM/Attribute.lean`):
+/// the context borrowed and the state a value threaded through each call (same `-v` shape as
+/// [`MacroM`]).
+pub struct FmtM<'a> {
+    ctx: &'a crate::lean::fmt::fmt_m::attribute::Context,
+    st: Option<crate::lean::fmt::fmt_m::attribute::State>,
+}
+
+impl<'a> FmtM<'a> {
+    /// A handle over `ctx` and the state `st`.
+    pub fn new(
+        ctx: &'a crate::lean::fmt::fmt_m::attribute::Context,
+        st: crate::lean::fmt::fmt_m::attribute::State,
+    ) -> Self {
+        FmtM { ctx, st: Some(st) }
+    }
+
+    /// The context (`read`).
+    pub fn ctx(&self) -> &crate::lean::fmt::fmt_m::attribute::Context {
+        self.ctx
+    }
+
+    /// The state (`get`).
+    pub fn state(&self) -> &crate::lean::fmt::fmt_m::attribute::State {
+        self.st.as_ref().expect("FmtM: the state is out for a call")
+    }
+
+    /// Replaces the state (`set`).
+    pub fn set_state(&mut self, s: crate::lean::fmt::fmt_m::attribute::State) {
+        self.st = Some(s);
+    }
+
+    /// Updates the state (`modify`).
+    pub fn modify_state(
+        &mut self,
+        f: impl FnOnce(
+            crate::lean::fmt::fmt_m::attribute::State,
+        ) -> crate::lean::fmt::fmt_m::attribute::State,
+    ) {
+        let s = self.take_state();
+        self.st = Some(f(s));
+    }
+
+    /// The state, moved out for a call into compiled Lean, which consumes it;
+    /// [`FmtM::finish`] puts the next one back.
+    pub fn take_state(&mut self) -> crate::lean::fmt::fmt_m::attribute::State {
+        self.st.take().expect("FmtM: the state is out for a call")
+    }
+
+    /// Decodes a compiled call's `EStateM.Result`, keeping its state as the handle's.
+    pub fn finish<A: lean_obj::Value>(
+        &mut self,
+        r: lean_obj::Obj,
+    ) -> Result<A, crate::lean::fmt::fmt_m::error::Error> {
+        let c = r.ctor().expect("EStateM.Result: a constructor object");
+        assert!(
+            c.has_shape(2, 0) && c.tag() <= 1,
+            "EStateM.Result: ok or error with two fields"
+        );
+        let ok = c.tag() == 0;
+        let v = c.field(0).clone();
+        self.st = Some(crate::lean::fmt::fmt_m::attribute::State::from_obj(
+            c.field(1).clone(),
+        ));
+        if ok {
+            Ok(A::from_obj(v))
+        } else {
+            Err(crate::lean::fmt::fmt_m::error::Error::from_obj(v))
+        }
+    }
+
+    /// The `EStateM.Result` a compiled caller gets for `r`, with this handle's state.
+    pub fn result<A: lean_obj::Value>(
+        mut self,
+        r: Result<A, crate::lean::fmt::fmt_m::error::Error>,
+    ) -> lean_obj::Obj {
+        let s = self.take_state().into_obj();
+        match r {
+            Ok(a) => lean_obj::Obj::new_ctor(0, [a.into_obj(), s], 0).finish(),
+            Err(e) => lean_obj::Obj::new_ctor(1, [e.into_obj(), s], 0).finish(),
+        }
+    }
+}
+
+/// `import!`'s `m..2 value` slots (spec 016).
+impl lean_obj::monad::ValueStateHandle for FmtM<'_> {
+    fn ctx_obj(&self) -> &lean_obj::Obj {
+        lean_obj::Value::as_obj(self.ctx)
+    }
+
+    fn take_state_obj(&mut self) -> lean_obj::Obj {
+        lean_obj::Value::into_obj(self.take_state())
+    }
+
+    fn put_state_obj(&mut self, s: lean_obj::Obj) {
+        self.set_state(<crate::lean::fmt::fmt_m::attribute::State as lean_obj::Value>::from_obj(s));
+    }
+}
 /// `CompilerM := ReaderT CompilerM.Context (StateRefT CompilerM.State CoreM)` (LCNF).
 pub type CompilerM<'a> = Layer<
     'a,

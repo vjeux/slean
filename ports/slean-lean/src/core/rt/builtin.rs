@@ -82,6 +82,18 @@ fn table(t: BuiltinTable) -> &'static KeyedDeclsAttribute<Obj> {
                     .as_obj(),
             )
         }
+        BuiltinTable::Fmt => KeyedDeclsAttribute::<Obj>::cast_ref(
+            crate::fmt::attribute::FMT_ATTRIBUTE.get(),
+        ),
+        BuiltinTable::InfixFmt => KeyedDeclsAttribute::<Obj>::cast_ref(
+            crate::fmt::attribute::INFIX_FMT_ATTRIBUTE.get(),
+        ),
+        BuiltinTable::ConditionalFmt => KeyedDeclsAttribute::<Obj>::cast_ref(
+            crate::fmt::attribute::CONDITIONAL_FMT_ATTRIBUTE.get(),
+        ),
+        BuiltinTable::QuantifierFmt => KeyedDeclsAttribute::<Obj>::cast_ref(
+            crate::fmt::attribute::QUANTIFIER_FMT_ATTRIBUTE.get(),
+        ),
     }
 }
 
