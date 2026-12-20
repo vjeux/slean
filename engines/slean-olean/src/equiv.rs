@@ -127,7 +127,10 @@ pub fn equivalent_with(
         ),
     ] {
         if xs.len() != ys.len() || !cmp.all_same(xs, ys)? {
-            return Err(differ(format!("their {what}")));
+            return Err(differ(format!(
+                "their {what}{}",
+                names_apart(reference, slean, xs, ys)
+            )));
         }
     }
     if a.constants.len() != b.constants.len() {
@@ -273,7 +276,10 @@ pub fn equivalent_with(
         }
         if UNORDERED.contains(&ext.as_str()) {
             if !same_as_multisets(reference, slean, ex, ey)? {
-                return Err(differ(format!("the entries of {ext}")));
+                return Err(differ(format!(
+                    "the entries of {ext}{}",
+                    multisets_apart(reference, slean, ex, ey)
+                )));
             }
             out.reordered.push(ext);
             continue;
@@ -539,6 +545,103 @@ fn same_as_multisets(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
         return Ok(false);
     }
     Ok(true)
+}
+
+/// Where two modules' name lists part, for a difference's message: their counts when they differ,
+/// the names each side alone has (five of each at most), or, with the same names, the first
+/// position where their orders part.
+fn names_apart(a: &Image, b: &Image, xs: &[Ptr], ys: &[Ptr]) -> String {
+    let names = |img: &Image, ps: &[Ptr]| -> Vec<String> {
+        ps.iter()
+            .map(|&p| img.name_string(p).unwrap_or_else(|_| "?".into()))
+            .collect()
+    };
+    let (nx, ny) = (names(a, xs), names(b, ys));
+    let set = |v: &[String]| -> FxHashSet<String> { v.iter().cloned().collect() };
+    let (sx, sy) = (set(&nx), set(&ny));
+    let only = |v: &[String], other: &FxHashSet<String>| -> Vec<String> {
+        v.iter()
+            .filter(|s| !other.contains(*s))
+            .take(5)
+            .cloned()
+            .collect()
+    };
+    let (ox, oy) = (only(&nx, &sy), only(&ny, &sx));
+    let mut parts = Vec::new();
+    if nx.len() != ny.len() {
+        parts.push(format!("{} in the reference, {} here", nx.len(), ny.len()));
+    }
+    if !ox.is_empty() {
+        parts.push(format!("only in the reference: {}", ox.join(", ")));
+    }
+    if !oy.is_empty() {
+        parts.push(format!("only here: {}", oy.join(", ")));
+    }
+    if ox.is_empty()
+        && oy.is_empty()
+        && let Some(i) = nx.iter().zip(&ny).position(|(x, y)| x != y)
+    {
+        parts.push(format!(
+            "the same names in another order, first apart at #{i}: {} | {}",
+            nx[i], ny[i]
+        ));
+    }
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", parts.join("; "))
+    }
+}
+
+/// Which of [`UNORDERED`]'s entries one side alone has, for a difference's message: each by its
+/// first name and its scalar bytes (an `ExtraModUse`: its module, `isExported` and `isMeta`), five of
+/// each side at most, with the counts when they differ.
+fn multisets_apart(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> String {
+    let (Ok(xs), Ok(ys)) = (a.array(ex), b.array(ey)) else {
+        return String::new();
+    };
+    let xs: Vec<Ptr> = xs.collect();
+    let mut ys: Vec<Option<Ptr>> = ys.map(Some).collect();
+    let (nx, ny) = (xs.len(), ys.len());
+    let mut cmp = Cmp {
+        a,
+        b,
+        equal: FxHashSet::default(),
+        uniq: None,
+    };
+    let mut only_x = Vec::new();
+    'x: for x in xs {
+        for slot in ys.iter_mut() {
+            if let Some(y) = *slot
+                && cmp.same(x, y).unwrap_or(false)
+            {
+                *slot = None;
+                continue 'x;
+            }
+        }
+        only_x.push(x);
+    }
+    let text = |img: &Image, p: Ptr| {
+        let scalars = img.obj(p).map(|o| o.scalars().to_vec()).unwrap_or_default();
+        format!("{} {scalars:?}", entry_label(img, p))
+    };
+    let mut parts = Vec::new();
+    if nx != ny {
+        parts.push(format!("{nx} in the reference, {ny} here"));
+    }
+    let ox: Vec<String> = only_x.iter().take(5).map(|&p| text(a, p)).collect();
+    let oy: Vec<String> = ys.iter().flatten().take(5).map(|&p| text(b, p)).collect();
+    if !ox.is_empty() {
+        parts.push(format!("only in the reference: {}", ox.join(", ")));
+    }
+    if !oy.is_empty() {
+        parts.push(format!("only here: {}", oy.join(", ")));
+    }
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", parts.join("; "))
+    }
 }
 
 /// `exportedAxiomsExt`'s entries, `(declaration, axioms)` pairs: the same declarations, each
