@@ -509,7 +509,8 @@ pub(crate) struct Vk<
     own_consts: FxHashMap<NameId, (&'a ConstantInfo, u32)>,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
     builtins: Option<crate::builtins::Builtins>,
-    /// The native operations' verdicts, kept across sessions (spec 014 FR63).
+    /// The native operations' verdicts, kept across sessions and, with the buffers, across checks
+    /// (spec 014 FR63).
     verified: Option<prelude::Verified>,
     /// Tests: the native operations are the built-ins whatever their definitions.
     #[cfg(test)]
@@ -827,6 +828,8 @@ pub struct Buffers {
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Closed constants' values kept from one check to the next (spec 014 FR23).
     closed: closed::ClosedValues,
+    /// The native operations' verdicts kept from one check to the next (spec 014 FR63).
+    verified: Option<prelude::Verified>,
 }
 
 impl Default for Buffers {
@@ -874,6 +877,7 @@ impl Buffers {
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
             closed: closed::ClosedValues::default(),
+            verified: None,
         }
     }
 
@@ -902,6 +906,7 @@ impl Buffers {
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
             closed: closed::ClosedValues::default(),
+            verified: None,
         }
     }
 
@@ -1073,7 +1078,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             related_done: Default::default(),
             own_consts: FxHashMap::default(),
             builtins: None,
-            verified: None,
+            verified: b.verified,
             #[cfg(test)]
             trusted: false,
             epoch: 0,
@@ -1333,6 +1338,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             support_cache: self.support_cache,
             trim_cache: self.trim_cache,
             closed: self.closed,
+            verified: self.verified,
         }
     }
 
