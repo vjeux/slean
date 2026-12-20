@@ -744,12 +744,67 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
     }
 }
 
+/// Whether `term` blocks implicit lambda introduction (`Lean.Elab.Term.blockImplicitLambda`,
+/// `src/Lean/Elab/Term/TermElabM.lean`).
+#[inline]
+fn blocks_implicit_lambda(term: &ElabTerm) -> bool {
+    match term {
+        ElabTerm::Paren { inner, .. } => blocks_implicit_lambda(inner),
+        ElabTerm::App { explicit: true, .. }
+        | ElabTerm::AppNamed { explicit: true, .. }
+        | ElabTerm::Hole { .. }
+        | ElabTerm::SyntheticHole { .. }
+        | ElabTerm::TypeAscription { .. }
+        | ElabTerm::Expr { .. } => true,
+        ElabTerm::Fun { binders, .. } => binders
+            .iter()
+            .any(|b| matches!(b.bi, BinderInfo::Implicit | BinderInfo::InstImplicit)),
+        _ => false,
+    }
+}
+
+/// Whether `expected_ty` reduces to a `forall` whose binder triggers `useImplicitLambda`
+/// (`BinderInfo::Implicit | BinderInfo::InstImplicit`, matching `TermElabM.lean:1779`).
+#[inline]
+fn expects_implicit_lambda<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    expected_ty: Option<ExprId>,
+) -> R<bool> {
+    let Some(et) = expected_ty else {
+        return Ok(false);
+    };
+    let et = inst(chk, et);
+    match chk.st.expr_view(et) {
+        ExprView::Pi(_, _, _, bi) => {
+            return Ok(matches!(
+                bi,
+                BinderInfo::Implicit | BinderInfo::InstImplicit
+            ));
+        }
+        ExprView::Sort(_)
+        | ExprView::BVar(_)
+        | ExprView::NatSmall(_)
+        | ExprView::NatBig(_)
+        | ExprView::Str(_)
+        | ExprView::Lam(..) => return Ok(false),
+        _ => {}
+    }
+    let w = chk.whnf(et)?;
+    Ok(matches!(
+        chk.st.expr_view(w),
+        ExprView::Pi(_, _, _, bi) if matches!(bi, BinderInfo::Implicit | BinderInfo::InstImplicit)
+    ))
+}
+
 pub(crate) fn elab_term_go<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     term: &ElabTerm,
     expected_ty: Option<ExprId>,
 ) -> R<ExprId> {
+    if !blocks_implicit_lambda(term) && expects_implicit_lambda(chk, expected_ty)? {
+        return decline("elab_term: expected type opens implicit lambda");
+    }
     let scope = es.enter_info(compound_info_idx(term), expected_ty);
     let res = elab_term_inner(chk, es, term, expected_ty);
     es.leave_info(scope, &res);
