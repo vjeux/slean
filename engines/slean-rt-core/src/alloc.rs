@@ -487,10 +487,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
         if tail > 0 {
             libc::munmap((aligned + SEG_SIZE) as *mut libc::c_void, tail);
         }
-        // Transparent huge pages where the system leaves them to madvise (as mimalloc gets
-        // them): one fault per 2 MiB instead of per 4 KiB.
-        #[cfg(target_os = "linux")]
-        libc::madvise(aligned as *mut libc::c_void, SEG_SIZE, libc::MADV_HUGEPAGE);
+        // (transparent huge pages: `huge_pages_for`, by the heap that takes the segment)
         aligned as *mut Segment
     }
 }
@@ -538,6 +535,35 @@ unsafe fn os_alloc_segment() -> *mut Segment {
     }
 }
 
+/// spec 010 FR55: how many segments a heap holds before the next ones it takes are backed by
+/// transparent huge pages (2: 8 MiB). With 4, a cold in-process Mathlib cone faulted 55% more
+/// pages and took 2% more CPU time (its worker heaps' hot pages on 4 KiB pages); with 2, its CPU
+/// time stayed as it was.
+pub const HUGE_AFTER_SEGMENTS: usize = 2;
+
+/// spec 010 FR55: asks for transparent huge pages on `seg` (one fault per 2 MiB, fewer TLB misses)
+/// when its heap already holds [`HUGE_AFTER_SEGMENTS`] segments, and for none otherwise: a huge
+/// page makes its whole 2 MiB resident at its first touch, so a small heap's partly carved pages
+/// and free pages cost their whole ranges. A parallel build's ~170 worker heaps hold 2 to 3
+/// segments each, whose untouched page tails were resident (lake-parallel: 565 MiB "untouched"
+/// in assigned pages, and 447 MiB of free pages); a heap that grows past 8 MiB (an elaboration's
+/// main heap) gets huge pages for the rest, as before. A segment taken from the pool is advised
+/// again for its new heap.
+unsafe fn huge_pages_for(heap: *mut Heap, seg: *mut Segment) {
+    #[cfg(target_os = "linux")]
+    // SAFETY: `seg` is a whole mapped segment (I1); advice only changes how the kernel backs it.
+    unsafe {
+        let advice = if (*heap).seg_count >= HUGE_AFTER_SEGMENTS {
+            libc::MADV_HUGEPAGE
+        } else {
+            libc::MADV_NOHUGEPAGE
+        };
+        libc::madvise(seg as *mut libc::c_void, SEG_SIZE, advice);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (heap, seg);
+}
+
 unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
     // SAFETY: I1, I2: an empty segment of the pool (every page free, on its free page list, no
     // heap's: `sweep_heap` put it there under the pool's lock) or a fresh zeroed one, for `heap`,
@@ -553,6 +579,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
             seg
         };
         if !pooled.is_null() {
+            huge_pages_for(heap, pooled);
             (*pooled).owner.store((*heap).tid, Ordering::SeqCst);
             // under the registry's lock, which the census reads `heap` under
             {
@@ -568,6 +595,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
             return pooled;
         }
         let seg = os_alloc_segment();
+        huge_pages_for(heap, seg);
         // mmap'd memory is zeroed: all page fields start null/0/false. Its owner and heap are
         // written before the registry publishes it (the census reads `heap` under its lock).
         (*seg).owner = AtomicUsize::new((*heap).tid);
