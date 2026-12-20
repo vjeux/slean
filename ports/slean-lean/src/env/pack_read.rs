@@ -26,7 +26,7 @@ use lean_types::lean::declaration::{
     RecursorRule, RecursorRuleApi, RecursorVal, RecursorValApi, ReducibilityHints,
     ReducibilityHintsApi, TheoremVal, TheoremValApi,
 };
-use lean_types::lean::environment::ModuleData;
+use lean_types::lean::environment::{ModuleData, OLeanLevel};
 use lean_types::lean::expr::{
     BinderInfo, Expr, FVarId, FVarIdApi, Literal, LiteralApi, MVarId, MVarIdApi,
 };
@@ -1873,27 +1873,40 @@ fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts, complete: bool) {
 /// spec 017 FR58: the modules of an import's closure whose parts [`preload_imports`] builds, found
 /// (on this thread, nothing built) by [`plan_imports`] and built by [`Preload::build`] (spec 017
 /// FR59: their IR declarations stay deferred).
-#[derive(Default)]
 pub struct Preload {
     /// (pack, module row) of each module a pack holds, not built yet.
     jobs: Vec<(PathBuf, u32)>,
     /// The header's imports and search path, recorded once they are built (`None`: built already
     /// in this process).
     done_key: Option<Vec<String>>,
+    /// The import's level, which decides the parts it reads ([`reads_ahead`]).
+    level: OLeanLevel,
 }
 
 /// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
 static PRELOADED: std::sync::Mutex<Vec<Vec<String>>> = std::sync::Mutex::new(Vec::new());
 
-/// spec 017 FR58: the modules `imports` (and `Init`), the search path already set: the parts of
-/// their closure's modules a pack holds, built ahead (a large closure on threads sharing each
-/// pack's memo) and kept for the import that reads them.
-pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
-    plan_imports(imports)?.build()
+/// spec 017 FR58: the modules `imports` (and `Init`) of an import at `level`, the search path
+/// already set: the parts of their closure's modules a pack holds, built ahead (a large closure
+/// on threads sharing each pack's memo) and kept for the import that reads them.
+pub fn preload_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<usize, IoError> {
+    plan_imports(imports, level)?.build()
+}
+
+/// spec 017 FR65: how many of the `total` parts of a module's data chain an import at `level`
+/// reads (`loadData`'s parts, as `module_data` reads them): the exported part; the server's too in
+/// the server; every part, the private one with the module's proofs, at the private level (a
+/// file that is not a `module` imports everything).
+pub fn reads_ahead(level: OLeanLevel, total: usize) -> usize {
+    match level {
+        OLeanLevel::Private => total,
+        OLeanLevel::Server => total.min(2),
+        OLeanLevel::Exported => total.min(1),
+    }
 }
 
 /// spec 017 FR58: [`preload_imports`]'s closure of `imports` (and `Init`), nothing built yet.
-pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
+pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, IoError> {
     let mut todo = imports;
     // A header whose imports were built ahead already in this process (with the same search
     // path) needs no walk again: the parts are kept by pack content id, so a pack replaced since
@@ -1904,6 +1917,8 @@ pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
         .collect();
     done_key.sort();
     done_key.extend(crate::data::util::path::search_path_dirs());
+    // spec 017 FR65: built ahead for a level, the parts it reads.
+    done_key.push(format!("\0level {}", level as u8));
     if PRELOADED
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -1912,6 +1927,7 @@ pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
         return Ok(Preload {
             jobs: Vec::new(),
             done_key: None,
+            level,
         });
     }
     todo.push(c::name_str(c::name_anonymous(), LString::new("Init")));
@@ -1957,13 +1973,14 @@ pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
             }
         };
         todo.extend(walked.imports.iter().cloned());
-        if preloaded_parts(walked.id, walked.row, false, 0).is_none() {
+        if preloaded_parts(walked.id, walked.row, false, reads_ahead(level, usize::MAX)).is_none() {
             jobs.push((walked.path, walked.row));
         }
     }
     Ok(Preload {
         jobs,
         done_key: Some(done_key),
+        level,
     })
 }
 
@@ -1981,11 +1998,15 @@ impl Preload {
     /// Builds the parts of its modules (a large closure on threads sharing each pack's memo) and
     /// keeps them for the import that reads them: the number of modules built.
     pub fn build(self) -> Result<usize, IoError> {
-        let Preload { jobs, done_key } = self;
+        let Preload {
+            jobs,
+            done_key,
+            level,
+        } = self;
         let Some(done_key) = done_key else {
             return Ok(0);
         };
-        build_jobs(jobs, done_key)
+        build_jobs(jobs, done_key, level)
     }
 }
 
@@ -2107,7 +2128,11 @@ impl Drop for HelperSlots {
 }
 
 /// [`Preload::build`] of `jobs`, `done_key` recorded once they are built.
-fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize, IoError> {
+fn build_jobs(
+    jobs: Vec<(PathBuf, u32)>,
+    done_key: Vec<String>,
+    level: OLeanLevel,
+) -> Result<usize, IoError> {
     let n = jobs.len();
     // A few modules (a request adding a header's own after an earlier one's) are built here,
     // from the packs this thread keeps open across requests: their rows shared with the modules
@@ -2120,11 +2145,11 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
                 let Some(_flight) = try_claim_part((id, *row, ir)) else {
                     continue;
                 };
-                // spec 017 FR65: a module's data chain ahead up to its exported part, which an
-                // import reads unless it imports the module `all` (the private part, with the
-                // module's proofs) or serves the editor (the server's part).
+                // spec 017 FR65: a module's data chain ahead up to the parts the import reads:
+                // its exported part, the server's in the server, and every part at the private
+                // level (a file that is not a `module`), the private one with its proofs.
                 let total = held.part_count(*row, ir);
-                let ahead = if ir { total } else { total.min(1) };
+                let ahead = if ir { total } else { reads_ahead(level, total) };
                 let parts = held.parts_of(*row, ir, ahead).map_err(|e| fail(path, &e))?;
                 keep_parts(id, *row, ir, &parts, ahead >= total);
             }
@@ -2158,9 +2183,9 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
                     let Some(_flight) = try_claim_part((id, *row, ir)) else {
                         continue;
                     };
-                    // spec 017 FR65: up to the exported part, as above.
+                    // spec 017 FR65: up to the parts the import reads, as above.
                     let total = held.part_count(*row, ir);
-                    let ahead = if ir { total } else { total.min(1) };
+                    let ahead = if ir { total } else { reads_ahead(level, total) };
                     let parts = held.parts_of(*row, ir, ahead)?;
                     keep_parts(id, *row, ir, &parts, ahead >= total);
                 }

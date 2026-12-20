@@ -336,6 +336,20 @@ fn a_module_s_private_part_is_built_only_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR65: the build ahead (FR58) builds the parts its import reads: the exported part for
+/// a `module`'s import, the server's too in the server, and every part at the private level (a
+/// file that is not a `module` imports everything, its imports' proofs included).
+#[test]
+fn the_build_ahead_builds_the_parts_its_import_reads() {
+    use lean_types::lean::environment::OLeanLevel;
+    use slean_lean::env::pack_read::reads_ahead;
+    assert_eq!(reads_ahead(OLeanLevel::Exported, 3), 1);
+    assert_eq!(reads_ahead(OLeanLevel::Server, 3), 2);
+    assert_eq!(reads_ahead(OLeanLevel::Private, 3), 3);
+    assert_eq!(reads_ahead(OLeanLevel::Server, 1), 1);
+    assert_eq!(reads_ahead(OLeanLevel::Private, usize::MAX), usize::MAX);
+}
+
 /// spec 017 FR59: a pack-held module's IR declarations (`declMapExt`'s entries of its `.ir` part,
 /// which `findEnvDecl` reads a module at a time) are not built at import: the part holds a deferred
 /// marker in their place, from which `getModuleIREntries` builds them when first read.

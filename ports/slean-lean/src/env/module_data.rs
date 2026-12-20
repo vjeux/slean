@@ -1579,6 +1579,7 @@ pub fn import_modules_core(
     let t0 = std::time::Instant::now();
     let _ = crate::env::pack_read::preload_imports(
         imports.iter().map(|i| i.module().clone()).collect(),
+        global_level,
     );
     let t_preload = t0.elapsed();
     let core = Core {
