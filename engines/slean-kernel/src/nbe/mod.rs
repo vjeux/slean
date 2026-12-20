@@ -51,6 +51,7 @@ mod heavy;
 pub mod inductive;
 mod infer;
 mod memomap;
+mod prelude;
 mod quot;
 mod region;
 mod terms;
@@ -677,6 +678,12 @@ pub(crate) struct Vk<
     own_consts: FxHashMap<NameId, (&'a ConstantInfo, u32)>,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
     builtins: Option<crate::builtins::Builtins>,
+    /// The native operations' verdicts, kept across sessions and, with the buffers, across checks
+    /// (spec 014 FR63).
+    verified: Option<prelude::Verified>,
+    /// Tests: the native operations are the built-ins whatever their definitions.
+    #[cfg(test)]
+    trusted: bool,
     /// Sessions started (a decoded declaration's terms last until the next).
     pub(crate) epoch: u64,
     /// This session's number, no other session's (of any worker): theorem value sources key what
@@ -993,6 +1000,8 @@ pub struct Buffers {
     /// The memo maps, emptied by the next session rather than made again for each worker (spec
     /// 014 FR60).
     memos: MemoMaps,
+    /// The native operations' verdicts kept from one check to the next (spec 014 FR63).
+    verified: Option<prelude::Verified>,
 }
 
 /// A worker's memo maps ([`Buffers::memos`]).
@@ -1056,6 +1065,7 @@ impl Buffers {
             trim_cache: table((u32::MAX, 0, 0)),
             closed: closed::ClosedValues::default(),
             memos: MemoMaps::new(),
+            verified: None,
         }
     }
 
@@ -1083,6 +1093,7 @@ impl Buffers {
             trim_cache: table((u32::MAX, 0, 0)),
             closed: closed::ClosedValues::default(),
             memos: MemoMaps::new(),
+            verified: None,
         }
     }
 
@@ -1252,6 +1263,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             related_done: Default::default(),
             own_consts: FxHashMap::default(),
             builtins: None,
+            verified: b.verified,
+            #[cfg(test)]
+            trusted: false,
             epoch: 0,
             session_key: 0,
             missed: std::cell::Cell::new(false),
@@ -1516,6 +1530,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 deq: self.deq_memo,
                 deq_fail: self.deq_fail,
             },
+            verified: self.verified,
         }
     }
 
@@ -1978,6 +1993,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             n.bool_true,
             n.string,
             n.string_of_list,
+            n.string_of_byte_array,
+            n.byte_array,
+            n.byte_array_mk,
+            n.byte_array_is_valid_utf8,
+            n.byte_array_is_valid_utf8_intro,
+            n.nat_pred,
             n.char_,
             n.char_of_nat,
             n.list,
@@ -1995,6 +2016,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         }
         let b = crate::builtins::Builtins::of(&self.st, &n, &|c| found.get(&c).cloned());
+        // spec 014 FR63: a native operation only once its definition is checked to be Lean's.
+        let b = self.verify_builtins(b, &found);
         self.builtins = Some(b);
         b
     }

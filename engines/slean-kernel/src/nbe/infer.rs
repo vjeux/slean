@@ -75,7 +75,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         };
         self.const_use(c, LevelsId::EMPTY, infer_only)?;
         let b = self.builtins();
-        if !(if nat { b.nat } else { b.string }) {
+        // spec 014 FR64: an export's string literal needs Lean's `String`; the kernel on `addDecl`
+        // types literals by `String`'s name, as Lean's kernel does.
+        let string = if L::LOADS { b.string } else { b.string_literal };
+        if !(if nat { b.nat } else { string }) {
             return reject(format!(
                 "'{}' is not the built-in type a literal needs",
                 if nat { "Nat" } else { "String" }
