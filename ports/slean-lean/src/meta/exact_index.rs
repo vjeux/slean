@@ -118,12 +118,22 @@ fn policy() -> Option<&'static Policy> {
     .as_ref()
 }
 
-/// A process that stays up while its user works: a server's file worker (`lean --worker`), the
-/// server (`--server`), or `slean serve`.
+/// Whether this process stays up while its user works ([`long_lived_args`] of its arguments).
 fn long_lived() -> bool {
     let args: Vec<String> = std::env::args().collect();
-    args.iter().any(|a| a == "--worker" || a == "--server")
+    long_lived_args(&args)
+}
+
+/// Whether the process with these arguments (its program name first) stays up while its user
+/// works: a server's file worker (`lean --worker`), the session server that runs the file
+/// workers' elaboration for the language server (`lean --slean-session-server <socket>`, without
+/// the `--idle` of a server a command-line run started), the server (`--server`), `slean serve`,
+/// or a REPL server (`slean repl --serve <socket>`) or worker (`slean repl --worker`).
+pub fn long_lived_args(args: &[String]) -> bool {
+    args.iter()
+        .any(|a| a == "--worker" || a == "--server" || a == "--serve")
         || args.get(1).is_some_and(|a| a == "serve")
+        || matches!(args, [_, flag, _socket] if flag == "--slean-session-server")
 }
 
 /// slean-config's cache `exact-index` (spec 007 FR1).
