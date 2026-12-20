@@ -2923,7 +2923,7 @@ pub(super) enum EncodedArenaTrace {
     },
 }
 
-fn trace_fvar_id(i: u32) -> lean_types::lean::expr::FVarId {
+pub(super) fn trace_fvar_id(i: u32) -> lean_types::lean::expr::FVarId {
     use lean_types::lean::expr::FVarIdApi as _;
     lean_types::lean::expr::FVarId::mk(Name::num(
         N_SLEAN_TR.get().clone(),
@@ -2931,7 +2931,7 @@ fn trace_fvar_id(i: u32) -> lean_types::lean::expr::FVarId {
     ))
 }
 
-fn encode_trace_expr(
+pub(super) fn encode_trace_expr(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
@@ -3311,6 +3311,19 @@ pub(super) fn replay_arena_trace_with_mvars(
     if evs.is_empty() {
         return Ok(());
     }
+    let trace_mctx = trace_mctx(m, trace_mvars, trace_lmvars, user_names);
+    let mut idx = 0;
+    m.with_mctx(trace_mctx, |m| replay_arena_trace(m, evs, &mut idx))
+}
+
+/// Meta's metavariable context with the metavariables a traced native run made declared (at the
+/// current local context, named as `user_names` says), for its messages.
+pub(super) fn trace_mctx(
+    m: &mut MetaM<'_>,
+    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    user_names: &[(lean_types::lean::expr::MVarId, Name)],
+) -> lean_types::lean::metavar_context::MetavarContext {
     let mut trace_mctx = m.mctx();
     let lctx_tr = m.lctx().clone();
     let insts_tr = m.local_instances().clone();
@@ -3340,8 +3353,7 @@ pub(super) fn replay_arena_trace_with_mvars(
     for id in trace_lmvars {
         trace_mctx = crate::data::vocab::metavar_context::add_level_mvar_decl(trace_mctx, id);
     }
-    let mut idx = 0;
-    m.with_mctx(trace_mctx, |m| replay_arena_trace(m, evs, &mut idx))
+    trace_mctx
 }
 
 pub(super) fn replay_arena_trace(

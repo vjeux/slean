@@ -120,17 +120,21 @@ pub fn erase(o: Options, k: &Name) -> Options {
         .with_map(m.into_obj())
         .with_has_trace(has_trace)
 }
-/// Whether an option `trace.…` set to `true` names a trace class under one of `roots`
+/// The options `trace.…` set to `true` that name a trace class under one of `roots`
 /// (`trace.Meta` and `trace.Meta.isDefEq.assign` both do for the root `Meta`).
-pub fn trace_on_under(o: &Options, roots: &[&str]) -> bool {
+pub fn traces_on_under(o: &Options, roots: &[&str]) -> Vec<Name> {
     if !o.has_trace() {
-        return false;
+        return Vec::new();
     }
     let trace = N_TRACE.get();
-    map(o).foldl(false, |acc, k, v| {
-        acc || (matches!(v.view(), DataValueView::OfBool { v: true })
+    map(o).foldl(Vec::new(), |mut acc, k, v| {
+        if matches!(v.view(), DataValueView::OfBool { v: true })
             && is_prefix_of(trace, k)
-            && second_component(k).is_some_and(|s| roots.contains(&s.as_str())))
+            && second_component(k).is_some_and(|s| roots.contains(&s.as_str()))
+        {
+            acc.push(k.clone());
+        }
+        acc
     })
 }
 

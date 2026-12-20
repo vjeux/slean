@@ -142,6 +142,11 @@ pub(crate) struct SimpSeed {
     used: Vec<OriginRef>,
     /// Under `diagnostics`, what the call recorded for the counters (`modifyDiag`).
     diag: Option<SeedDiag>,
+    /// Under a `trace.Meta.Tactic.simp.*` class, the messages the call traced, in order, each
+    /// with where it was traced.
+    trace: Option<Vec<(slean_meta_arena::simp::SimpTrace, TraceAt)>>,
+    /// The binder names of the telescope metavariables the messages may print.
+    trace_names: Vec<(ExprId, NameId)>,
     congr_none: Vec<ExprId>,
     max_rec_depth: u64,
     /// `tactic.skipAssignedInstances`
@@ -855,6 +860,24 @@ impl SimpHost for MetaCtx<'_> {
         seed(chk).record_used(o);
     }
 
+    fn simp_trace(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        ev: slean_meta_arena::simp::SimpTrace,
+    ) {
+        use slean_meta_arena::ArenaCtx as _;
+        let at = TraceAt {
+            locals: chk.ctx.mctx().open_locals().to_vec(),
+            mvars: chk.ctx.arena.created_mvar_indices().len(),
+        };
+        if let Some(t) = &mut seed(chk).trace {
+            t.push((ev, at));
+        }
+    }
+
+    fn simp_trace_mvar_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId, n: NameId) {
+        seed(chk).trace_names.push((m, n));
+    }
+
     fn simp_record_tried(chk: &mut slean_meta_arena::Checker<'_, Self>, o: OriginRef) {
         if let Some(d) = &mut seed(chk).diag {
             d.tried.push(o);
@@ -1420,12 +1443,58 @@ pub(crate) struct Promoted {
     used: Vec<Origin>,
     /// Under `diagnostics`, what the call adds to Meta's and the simp state's counters.
     diag: Option<Box<Diag>>,
+    /// Under simp's trace classes, the messages the call traced.
+    traces: Option<Box<Traces>>,
     num_steps: u64,
     /// The reads the engine noted for an enclosing type class search's cache entry.
     reads: u8,
     /// The `let` variables of the call's local context its reductions unfolded under
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
+}
+
+/// The messages a promoted call traced, each with its class, and the context they print in: the
+/// metavariables the run made (named by their binders where a telescope made them), and the
+/// variables of the binders the run was under.
+struct Traces {
+    nodes: Vec<TraceNode>,
+    /// The metavariables the run made, in order.
+    mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    names: Vec<(lean_types::lean::expr::MVarId, Name)>,
+    /// The engine's binders' variables the messages' contexts hold, by their numbers.
+    locals: FxHashMap<u32, TraceLocal>,
+}
+
+/// A variable of the engine's binders, declared in a message's local context.
+struct TraceLocal {
+    id: lean_types::lean::expr::FVarId,
+    name: Name,
+    ty: Expr,
+    value: Option<Expr>,
+    bi: lean_types::lean::expr::BinderInfo,
+}
+
+/// Where a message was traced: the engine's binders open (their variables' numbers, outermost
+/// first) and how many metavariables the run had made (Lean's message keeps the contexts of
+/// that moment: a variable of a binder closed since, or a later metavariable of the same name,
+/// is not there).
+#[derive(Clone)]
+struct TraceAt {
+    locals: Vec<u32>,
+    mvars: usize,
+}
+
+/// A traced message, or a trace node and the messages traced under it.
+enum TraceNode {
+    /// `trace[cls] msg`
+    Msg(Name, lean_types::lean::message::MessageData, TraceAt),
+    /// `discharge?'`'s `withTraceNode `Meta.Tactic.simp.discharge`: its message, where it was
+    /// built (after the discharger), its children.
+    Discharge(
+        lean_types::lean::message::MessageData,
+        TraceAt,
+        Vec<TraceNode>,
+    ),
 }
 
 /// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordUnfold`,
@@ -1535,6 +1604,7 @@ pub(crate) fn apply(
         dsimp,
         used,
         diag,
+        traces,
         num_steps,
         reads,
         zeta_delta,
@@ -1544,6 +1614,10 @@ pub(crate) fn apply(
         synth_shadow::record_search_deps(m.inner_mut(), reads)?;
         synth_shadow::LeanTiers::flush_kept(m)?;
         meta_tiers::MetaTiers::flush_kept(m);
+        // The messages, in the context they were traced in: before the run's assignments.
+        if let Some(t) = traces {
+            replay_traces(m, *t)?;
+        }
         apply_write_back(m, None, write_back);
         for fv in zeta_delta {
             crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
@@ -1634,14 +1708,18 @@ fn run(
         methods.well_behaved_discharge()
     };
     let m = sm.meta_m();
-    // A trace class the engine's own steps would report on (simp's, Meta's unification,
-    // reduction and type class search, a match's, a congruence theorem's, `isDefEq`'s
-    // `diagnostics`, the profiler's nested nodes) is left to Lean's code to trace; other classes
-    // (the elaborator's, the compiler's, `grind`'s) are not the engine's.
-    if crate::data::data::options::trace_on_under(
+    // A trace class the engine's own steps would report on (Meta's unification, reduction and type
+    // class search, a match's, a congruence theorem's, `isDefEq`'s `diagnostics`, simp's debug
+    // messages, the profiler's nested nodes) is left to Lean's code to trace, but simp's own
+    // classes, whose messages the engine records ([`SimpTraces`]); other classes (the
+    // elaborator's, the compiler's, `grind`'s) are not the engine's.
+    if crate::data::data::options::traces_on_under(
         &m.inner().options(),
         &["Meta", "Debug", "split", "congr", "diagnostics", "profiler"],
-    ) {
+    )
+    .iter()
+    .any(|k| !is_simp_trace_option(k))
+    {
         return Ok(Ran::Answer(skip("traces")));
     }
     let cfg = simp_config(ctx.config());
@@ -1698,6 +1776,7 @@ fn run(
     } = &mut persist;
     let mut mctx_new = new_meta_ctx(m, pdec);
     let diag_on = mctx_new.diag_on;
+    let traces = simp_traces(m.inner());
     let base_cfg = mctx_new.acfg;
     let meta_cfg = arena_config(&ctx.meta_config().config(), base_cfg);
     let index_cfg = arena_config(&ctx.index_config().config(), base_cfg);
@@ -1726,6 +1805,8 @@ fn run(
         erased: FxHashMap::default(),
         used: Vec::new(),
         diag: diag_on.then(SeedDiag::default),
+        trace: traces_on(&traces).then(Vec::new),
+        trace_names: Vec::new(),
         congr_none: Vec::new(),
         max_rec_depth,
         skip_assigned_instances,
@@ -1969,6 +2050,7 @@ fn run(
                 s.well_behaved_discharge = well_behaved;
                 s.custom_methods = custom_methods;
                 s.diag = diag_on;
+                s.traces = traces;
                 // `diagnostics`: the declarations the run's reductions unfold are counted
                 // (`recordUnfold`), for Meta's counter.
                 if diag_on {
@@ -2352,6 +2434,10 @@ fn promoted(
                 .collect(),
         })),
     };
+    let traces = match seed(chk).trace.take() {
+        None => None,
+        Some(evs) => Some(Box::new(traced_messages(chk, s, &evs)?)),
+    };
     Ok(Box::new(Promoted {
         result,
         write_back,
@@ -2359,6 +2445,7 @@ fn promoted(
         dsimp,
         used,
         diag,
+        traces,
         num_steps: s.num_steps,
         reads: {
             use slean_meta_arena::ArenaCtx as _;
@@ -2401,6 +2488,557 @@ fn origins_of(
         }
     }
     Ok(out)
+}
+
+crate::static_name! {
+    TR_SIMP_REWRITE = "Meta.Tactic.simp.rewrite";
+    TR_SIMP_UNIFY = "Meta.Tactic.simp.unify";
+    TR_SIMP_DISCHARGE = "Meta.Tactic.simp.discharge";
+    TR_SIMP_CONGR = "Meta.Tactic.simp.congr";
+    TR_SIMP_BACKWARD_DEFEQ = "Meta.Tactic.simp.backwardDefEq";
+    TR_SIMP_HEADS = "Meta.Tactic.simp.heads";
+}
+
+/// The `trace.Meta.Tactic.simp.*` classes enabled (`isTracingEnabledFor`), whose messages the
+/// engine records.
+fn simp_traces(c: &crate::core::rt::core_m::CoreM<'_>) -> slean_meta_arena::simp::SimpTraces {
+    use crate::core::rt::trace::is_tracing_enabled_for as on;
+    slean_meta_arena::simp::SimpTraces {
+        rewrite: on(c, TR_SIMP_REWRITE.get()),
+        unify: on(c, TR_SIMP_UNIFY.get()),
+        discharge: on(c, TR_SIMP_DISCHARGE.get()),
+        congr: on(c, TR_SIMP_CONGR.get()),
+        backward_defeq: on(c, TR_SIMP_BACKWARD_DEFEQ.get()),
+        heads: on(c, TR_SIMP_HEADS.get()),
+    }
+}
+
+/// Whether any class of `t` is enabled.
+fn traces_on(t: &slean_meta_arena::simp::SimpTraces) -> bool {
+    t.rewrite || t.unify || t.discharge || t.congr || t.backward_defeq || t.heads
+}
+
+/// Whether the option `k` (`trace.…`) enables only simp's own classes: those the engine traces
+/// ([`simp_traces`]), the ones its run never reaches (`numSteps` and `all` are traced around it,
+/// `loopProtection` by its loop check, `ground` by a configuration the engine declines), and their
+/// parent `Meta.Tactic.simp`, which enables those of them that inherit it.
+fn is_simp_trace_option(k: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    let mut parts = Vec::new();
+    let mut cur = k.clone();
+    loop {
+        let pre = match cur.view() {
+            NameView::Str { pre, str } => {
+                parts.push(str.as_str().to_string());
+                pre.clone()
+            }
+            NameView::Num { .. } => return false,
+            NameView::Anonymous => break,
+        };
+        cur = pre;
+    }
+    parts.reverse();
+    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    match parts.as_slice() {
+        ["trace", "Meta", "Tactic", "simp"] => true,
+        ["trace", "Meta", "Tactic", "simp", c] => matches!(
+            *c,
+            "rewrite"
+                | "unify"
+                | "discharge"
+                | "congr"
+                | "backwardDefEq"
+                | "heads"
+                | "numSteps"
+                | "all"
+                | "loopProtection"
+                | "ground"
+        ),
+        _ => false,
+    }
+}
+
+/// The messages `evs` the run traced, as Lean's simp builds them (Simp/Rewrite.lean, Main.lean,
+/// Types.lean), their terms as they were recorded, with the context they print in.
+fn traced_messages(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    s: &slean_meta_arena::simp::Simp,
+    evs: &[(slean_meta_arena::simp::SimpTrace, TraceAt)],
+) -> Result<Traces, &'static str> {
+    use crate::core::rt::message::{indent_expr, of_expr, of_format, of_name, of_text_string};
+    use crate::m;
+    use slean_meta_arena::simp::{DischargeOutcome as D, SimpTrace as T, TracedOrigin};
+    let mut tr = TraceEnc {
+        memo: FxHashMap::default(),
+        roots: Vec::new(),
+    };
+    // The messages of each open `discharge?'` node, the outermost level first.
+    let mut levels: Vec<Vec<TraceNode>> = vec![Vec::new()];
+    for (ev, at) in evs {
+        for &i in &at.locals {
+            let x = chk.st.mk_fvar(FVarId(i));
+            tr.roots.push(x);
+        }
+        let start = tr.roots.len();
+        let (cls, msg) = match *ev {
+            T::DischargeEnter => {
+                levels.push(Vec::new());
+                continue;
+            }
+            T::DischargeExit {
+                origin,
+                ty,
+                outcome,
+            } => {
+                let o = tr.origin_msg(chk, s, origin)?;
+                let ty = tr.enc(chk, ty);
+                use crate::lean_globals::lean::util::trace::{CHECK_EMOJI, CROSS_EMOJI};
+                let check = || of_text_string(CHECK_EMOJI.get().clone());
+                let cross = || of_text_string(CROSS_EMOJI.get().clone());
+                let msg = match outcome {
+                    D::Proved => m!(o, " discharge ", check(), indent_expr(&ty)),
+                    D::NotProved => m!(o, " discharge ", cross(), indent_expr(&ty)),
+                    D::MaxDepth => m!(o, " discharge ", cross(), " max depth", indent_expr(&ty)),
+                    D::FailedAssign => m!(
+                        o,
+                        " discharge ",
+                        cross(),
+                        " failed to assign proof",
+                        indent_expr(&ty)
+                    ),
+                };
+                let at = with_locals_of(chk, at, &tr.roots[start..]);
+                let children = levels.pop().expect("a discharge node's messages");
+                let Some(parent) = levels.last_mut() else {
+                    return Err("promotion: a discharge trace node without its start");
+                };
+                parent.push(TraceNode::Discharge(msg, at, children));
+                continue;
+            }
+            T::Rewrite { thm, e, rhs } => {
+                let t = tr.thm_msg(chk, s, &thm)?;
+                let (e, rhs) = (tr.enc(chk, e), tr.enc(chk, rhs));
+                let msg = m!(t, ":", indent_expr(&e), "\n==>", indent_expr(&rhs));
+                (TR_SIMP_REWRITE.get(), msg)
+            }
+            T::PermRejected { thm, e, rhs } => {
+                let t = tr.thm_msg(chk, s, &thm)?;
+                let (e, rhs) = (tr.enc(chk, e), tr.enc(chk, rhs));
+                let msg = m!(t, ", perm rejected ", of_expr(&e), " ==> ", of_expr(&rhs));
+                (TR_SIMP_REWRITE.get(), msg)
+            }
+            T::UnassignedProof { thm } => {
+                let t = tr.thm_msg(chk, s, &thm)?;
+                let msg = m!(t, ", has unassigned metavariables after unification");
+                (TR_SIMP_REWRITE.get(), msg)
+            }
+            T::UnassignedResult { thm } => {
+                let t = tr.thm_msg(chk, s, &thm)?;
+                let msg = m!(t, ", resulting expression has unassigned metavariables");
+                (TR_SIMP_REWRITE.get(), msg)
+            }
+            T::Unfold { f, e, e2 } => {
+                let (f, e, e2) = (tr.enc(chk, f), tr.enc(chk, e), tr.enc(chk, e2));
+                let msg = m!(
+                    "unfold ",
+                    crate::pp::pretty_printer::entries5::of_const(f),
+                    ", ",
+                    of_expr(&e),
+                    " ==> ",
+                    of_expr(&e2)
+                );
+                (TR_SIMP_REWRITE.get(), msg)
+            }
+            T::Unify { thm, lhs, e } => {
+                let t = tr.thm_msg(chk, s, &thm)?;
+                let (lhs, e) = (tr.enc(chk, lhs), tr.enc(chk, e));
+                let msg = m!(
+                    t,
+                    ", failed to unify",
+                    indent_expr(&lhs),
+                    "\nwith",
+                    indent_expr(&e)
+                );
+                (TR_SIMP_UNIFY.get(), msg)
+            }
+            T::InstanceNotDefEq { origin, ty, val, x } => {
+                let o = tr.origin_msg(chk, s, origin)?;
+                let (ty, val, x) = (tr.enc(chk, ty), tr.enc(chk, val), tr.enc(chk, x));
+                let msg = m!(
+                    o,
+                    ", failed to assign instance",
+                    indent_expr(&ty),
+                    "\nsynthesized value",
+                    indent_expr(&val),
+                    "\nis not definitionally equal to",
+                    indent_expr(&x)
+                );
+                (TR_SIMP_DISCHARGE.get(), msg)
+            }
+            T::InstanceFailed { origin, ty } => {
+                let o = tr.origin_msg(chk, s, origin)?;
+                let ty = tr.enc(chk, ty);
+                let msg = m!(o, ", failed to synthesize instance", indent_expr(&ty));
+                (TR_SIMP_DISCHARGE.get(), msg)
+            }
+            T::DischargeRfl { e } => {
+                let e = tr.enc(chk, e);
+                (
+                    TR_SIMP_DISCHARGE.get(),
+                    m!("Discharging with rfl: ", of_expr(&e)),
+                )
+            }
+            T::BackwardDefEq { origin, e } => {
+                let o = tr.origin_msg(chk, s, TracedOrigin::Simp(origin))?;
+                let e = tr.enc(chk, e);
+                let msg = m!(
+                    "used `[backward_defeq]` theorem ",
+                    o,
+                    " to rewrite",
+                    indent_expr(&e)
+                );
+                (TR_SIMP_BACKWARD_DEFEQ.get(), msg)
+            }
+            T::Heads { e } => {
+                let e = tr.enc(chk, e);
+                let h = crate::core::head_index::to_head_index(e);
+                let msg = of_format(
+                    ::lean_types::lean::head_index::lean_inst_repr_head_index_repr::<
+                        crate::data::derive_rt::Rt,
+                    >(h, &lean_obj::Nat::small(0)),
+                );
+                (TR_SIMP_HEADS.get(), msg)
+            }
+            T::CongrHypothesisFailed { name, h_ty } => {
+                let n = chk.ctx.name_obj(&chk.st, name);
+                let h_ty = tr.enc(chk, h_ty);
+                let msg = m!(
+                    "processCongrHypothesis ",
+                    of_name(&n),
+                    " failed ",
+                    of_expr(&h_ty)
+                );
+                (TR_SIMP_CONGR.get(), msg)
+            }
+            T::CongrNotModified { name } => {
+                let n = chk.ctx.name_obj(&chk.st, name);
+                (TR_SIMP_CONGR.get(), m!(of_name(&n), " not modified"))
+            }
+            T::CongrSynthesizeArgsFailed { name } => {
+                let n = chk.ctx.name_obj(&chk.st, name);
+                (
+                    TR_SIMP_CONGR.get(),
+                    m!(of_name(&n), " synthesizeArgs failed"),
+                )
+            }
+            T::CongrUnassigned { name } => {
+                let n = chk.ctx.name_obj(&chk.st, name);
+                let msg = m!(of_name(&n), " has unassigned metavariables");
+                (TR_SIMP_CONGR.get(), msg)
+            }
+            T::CongrInstanceFailed { cls } => {
+                let cls = tr.enc(chk, cls);
+                let msg = m!("failed to synthesize instance", indent_expr(&cls));
+                (TR_SIMP_CONGR.get(), msg)
+            }
+        };
+        let at = with_locals_of(chk, at, &tr.roots[start..]);
+        levels
+            .last_mut()
+            .expect("the outermost level")
+            .push(TraceNode::Msg(cls.clone(), msg, at));
+    }
+    let nodes = match <[_; 1]>::try_from(levels) {
+        Ok([nodes]) => nodes,
+        Err(_) => return Err("promotion: a discharge trace node without its end"),
+    };
+    let TraceEnc { mut memo, roots } = tr;
+    // The variables of the engine's binders the messages print, with those their declarations
+    // name, in the order the engine opened them.
+    let locals = local_decls_of(chk, roots)
+        .into_iter()
+        .map(|(i, d)| {
+            let bi = match d.bi {
+                slean_term::BinderInfo::Default => lean_types::lean::expr::BinderInfo::Default,
+                slean_term::BinderInfo::Implicit => lean_types::lean::expr::BinderInfo::Implicit,
+                slean_term::BinderInfo::StrictImplicit => {
+                    lean_types::lean::expr::BinderInfo::StrictImplicit
+                }
+                slean_term::BinderInfo::InstImplicit => {
+                    lean_types::lean::expr::BinderInfo::InstImplicit
+                }
+            };
+            let local = TraceLocal {
+                id: synth_shadow::trace_fvar_id(i),
+                name: chk.ctx.name_obj(&chk.st, d.name),
+                ty: synth_shadow::encode_trace_expr(chk, d.ty, &mut memo),
+                value: d
+                    .value
+                    .map(|v| synth_shadow::encode_trace_expr(chk, v, &mut memo)),
+                bi,
+            };
+            (i, local)
+        })
+        .collect();
+    let names = seed(chk)
+        .trace_names
+        .clone()
+        .into_iter()
+        .filter_map(|(mv, n)| match chk.st.expr_view(mv) {
+            slean_term::ExprView::MVar(id) => Some((
+                lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, id)),
+                chk.ctx.name_obj(&chk.st, n),
+            )),
+            _ => None,
+        })
+        .collect();
+    Ok(Traces {
+        nodes,
+        mvars: synth_shadow::encode_trace_mvars(chk),
+        names,
+        locals,
+    })
+}
+
+/// The encoding of a traced call's messages: their terms as recorded (`encode_trace_expr`), and
+/// every term encoded, whose variables of the engine's binders the messages' contexts declare.
+struct TraceEnc {
+    memo: FxHashMap<ExprId, Expr>,
+    roots: Vec<ExprId>,
+}
+
+impl TraceEnc {
+    /// `x` encoded as recorded.
+    fn enc(&mut self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x: ExprId) -> Expr {
+        self.roots.push(x);
+        synth_shadow::encode_trace_expr(chk, x, &mut self.memo)
+    }
+
+    /// The origin `o`: a local hypothesis's (`simp +contextual`) is its variable, declared where
+    /// the message prints it.
+    fn origin(
+        &mut self,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        s: &slean_meta_arena::simp::Simp,
+        o: OriginRef,
+    ) -> Result<Origin, &'static str> {
+        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+        if o.0 & slean_meta_arena::simp::LOCAL_ORIGIN != 0
+            && let Some(x) = s.local_origin_fvar(o)
+            && let slean_term::ExprView::FVar(FVarId(i)) = chk.st.expr_view(x)
+        {
+            self.roots.push(x);
+            return Ok(Origin::fvar(synth_shadow::trace_fvar_id(i)));
+        }
+        origins_of(chk, s, &[o]).map(|mut v| v.remove(0))
+    }
+
+    /// `ppOrigin` of `o`.
+    fn origin_msg(
+        &mut self,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        s: &slean_meta_arena::simp::Simp,
+        o: slean_meta_arena::simp::TracedOrigin,
+    ) -> Result<lean_types::lean::message::MessageData, &'static str> {
+        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+        let o = match o {
+            slean_meta_arena::simp::TracedOrigin::Simp(r) => self.origin(chk, s, r)?,
+            slean_meta_arena::simp::TracedOrigin::Decl(n) => {
+                Origin::decl(chk.ctx.name_obj(&chk.st, n), true, false)
+            }
+        };
+        Ok(crate::simp::simp_theorems::pp_origin(&o))
+    }
+
+    /// `ppSimpTheorem` of `t`: `ppOrigin s.origin`, `:{s.priority}`, `:perm`.
+    fn thm_msg(
+        &mut self,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        s: &slean_meta_arena::simp::Simp,
+        t: &slean_meta_arena::simp::TracedThm,
+    ) -> Result<lean_types::lean::message::MessageData, &'static str> {
+        use crate::m;
+        let o = self.origin(chk, s, t.origin)?;
+        let perm = if t.perm { ":perm" } else { "" };
+        let prio = crate::core::rt::message::of_text(&t.priority.to_string());
+        Ok(m!(
+            crate::simp::simp_theorems::pp_origin(&o),
+            m!(":", prio),
+            perm
+        ))
+    }
+}
+
+/// The variables of the engine's binders in `roots`, with those their declarations name, by
+/// their numbers (the order the engine opened them).
+fn local_decls_of(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    roots: Vec<ExprId>,
+) -> std::collections::BTreeMap<u32, slean_kernel::error::LocalDecl> {
+    let mut locals = std::collections::BTreeMap::new();
+    let mut todo = roots;
+    let mut seen = rustc_hash::FxHashSet::default();
+    while let Some(x) = todo.pop() {
+        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            slean_term::ExprView::FVar(FVarId(i))
+                if i & FOREIGN_FVAR == 0 && i & slean_meta_arena::synth::TC_FVAR == 0 =>
+            {
+                if let std::collections::btree_map::Entry::Vacant(v) = locals.entry(i)
+                    && let Some(d) = chk.local_decl(x)
+                {
+                    todo.push(d.ty);
+                    todo.extend(d.value);
+                    v.insert(d);
+                }
+            }
+            slean_term::ExprView::App(f, a) => todo.extend([f, a]),
+            slean_term::ExprView::Lam(_, d, b, _) | slean_term::ExprView::Pi(_, d, b, _) => {
+                todo.extend([d, b])
+            }
+            slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
+            slean_term::ExprView::MData(_, b) => todo.push(b),
+            slean_term::ExprView::Proj(_, _, b) => todo.push(b),
+            _ => {}
+        }
+    }
+    locals
+}
+
+/// `at` with the engine's variables its message's terms `roots` name added (a variable of a
+/// binder `open_locals` does not hold, the engine's telescopes'), in the engine's order.
+fn with_locals_of(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    at: &TraceAt,
+    roots: &[ExprId],
+) -> TraceAt {
+    let mut locals = at.locals.clone();
+    for i in local_decls_of(chk, roots.to_vec()).into_keys() {
+        if !locals.contains(&i) {
+            locals.push(i);
+        }
+    }
+    locals.sort_unstable();
+    TraceAt {
+        locals,
+        mvars: at.mvars,
+    }
+}
+
+/// The messages of `t` traced in Meta's state, each in its context: the run's metavariables made
+/// by then declared, unassigned (Meta's own as they were before the run), and the variables of
+/// the engine's binders open then declared.
+fn replay_traces(m: &mut MetaM<'_>, t: Traces) -> crate::meta::imports::MetaResult<()> {
+    let Traces {
+        nodes,
+        mvars,
+        names,
+        locals,
+    } = t;
+    let ctx = std::cell::RefCell::new(ReplayCtx {
+        mctx: m.mctx(),
+        lctx: m.lctx().clone(),
+        mvars: mvars.into_iter(),
+        made: 0,
+        names,
+        locals,
+    });
+    replay_nodes(m, &ctx, nodes)
+}
+
+/// The contexts [`replay_traces`] traces in.
+struct ReplayCtx {
+    /// Meta's metavariable context with the run's metavariables declared so far.
+    mctx: lean_types::lean::metavar_context::MetavarContext,
+    /// Meta's local context.
+    lctx: lean_types::lean::local_context::LocalContext,
+    mvars: std::vec::IntoIter<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    made: usize,
+    names: Vec<(lean_types::lean::expr::MVarId, Name)>,
+    locals: FxHashMap<u32, TraceLocal>,
+}
+
+impl ReplayCtx {
+    /// The contexts of a message traced at `at`.
+    fn at(
+        &mut self,
+        m: &mut MetaM<'_>,
+        at: &TraceAt,
+    ) -> (
+        lean_types::lean::metavar_context::MetavarContext,
+        lean_types::lean::local_context::LocalContext,
+    ) {
+        if at.mvars > self.made {
+            let more: Vec<_> = self.mvars.by_ref().take(at.mvars - self.made).collect();
+            self.made = at.mvars;
+            let base = self.mctx.clone();
+            self.mctx = m.with_mctx(base, |m| {
+                synth_shadow::trace_mctx(m, more, Vec::new(), &self.names)
+            });
+        }
+        let mut lctx = self.lctx.clone();
+        for i in &at.locals {
+            let Some(l) = self.locals.get(i) else {
+                continue;
+            };
+            let kind = lean_types::lean::local_context::LocalDeclKind::Default;
+            lctx = match &l.value {
+                Some(v) => crate::data::vocab::local_context::mk_let_decl(
+                    lctx,
+                    l.id.clone(),
+                    l.name.clone(),
+                    l.ty.clone(),
+                    v.clone(),
+                    false,
+                    kind,
+                ),
+                None => crate::data::vocab::local_context::mk_local_decl(
+                    lctx,
+                    l.id.clone(),
+                    l.name.clone(),
+                    l.ty.clone(),
+                    l.bi,
+                    kind,
+                ),
+            };
+        }
+        (self.mctx.clone(), lctx)
+    }
+}
+
+/// `nodes` traced in order, each in its contexts, a node's children under it.
+fn replay_nodes(
+    m: &mut MetaM<'_>,
+    ctx: &std::cell::RefCell<ReplayCtx>,
+    nodes: Vec<TraceNode>,
+) -> crate::meta::imports::MetaResult<()> {
+    use crate::core::rt::trace::{TraceM as _, add_trace, default_trace_result, with_trace_node};
+    for n in nodes {
+        match n {
+            TraceNode::Msg(cls, msg, at) => {
+                let (mctx, lctx) = ctx.borrow_mut().at(m, &at);
+                m.with_mctx(mctx, |m| m.with_lctx(lctx, |m| add_trace(m, &cls, msg)))?;
+            }
+            TraceNode::Discharge(msg, at, children) => {
+                // The node's message is built after its children, in the contexts of then.
+                with_trace_node(
+                    m,
+                    TR_SIMP_DISCHARGE.get(),
+                    default_trace_result,
+                    |m, _: &Result<(), _>| {
+                        let (mctx, lctx) = ctx.borrow_mut().at(m, &at);
+                        m.with_mctx(mctx, |m| m.with_lctx(lctx, |m| m.add_message_context(msg)))
+                    },
+                    |m| replay_nodes(m, ctx, children),
+                    true,
+                    "",
+                )?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Whether `e` has a free variable of the checker's own (a binder's the engine opened).
