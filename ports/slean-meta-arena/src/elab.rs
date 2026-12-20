@@ -1309,7 +1309,7 @@ fn elab_term_inner<C: ArenaCtx>(
             let lt = inst(chk, lt_raw);
             let rt_raw = infer::infer_type(chk, re)?;
             let rt = inst(chk, rt_raw);
-            if !op_types_comparable(chk, lt, rt) {
+            if !op_types_comparable(chk, &es.names, lt, rt) {
                 return decline("binrel: operand types Lean's analyze compares through hasCoe");
             }
             // `analyze` finds no maximal type when both sides' types are unknown: the default
@@ -1433,7 +1433,7 @@ fn elab_term_inner<C: ArenaCtx>(
             }
             if let Some(et) = et
                 && !is_unknown_type(chk, et)
-                && !op_types_comparable(chk, et, at)
+                && !op_types_comparable(chk, &es.names, et, at)
             {
                 return decline("unop: expected type differs from operand type");
             }
@@ -1467,17 +1467,30 @@ fn is_unknown_type<C: ArenaCtx>(chk: &Checker<'_, C>, mut t: ExprId) -> bool {
 /// inserted: `card o₁ ≤ card o₂` over `{o₁ o₂ : OrderType}`, whose types differ by universe
 /// metavariables only, records `Init.Coe` (the identity `instCoeT`). When this is false the native
 /// operator declines, so that Lean's elaborator runs `analyze`, `hasCoe` and `applyCoe`.
-fn op_types_comparable<C: ArenaCtx>(chk: &mut Checker<'_, C>, lt: ExprId, rt: ExprId) -> bool {
+fn op_types_comparable<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    names: &ElabNames,
+    lt: ExprId,
+    rt: ExprId,
+) -> bool {
     if lt == rt {
         return true;
     }
     // An operand of unknown type (a numeral's `?α`) is left out of `analyze`'s comparison, and
     // `applyCoe` unifies it with the other's (`isDefEqGuarded maxType type`), no `hasCoe` asked:
-    // unify the two here (a failure being where Lean coerces).
-    let unknown = is_unknown_type(chk, lt) || is_unknown_type(chk, rt);
+    // unify the two here (a failure being where Lean coerces). The maximal type is the known
+    // side's `withReducible whnf`: its metadata and `optParam` peeled (`den : Nat := 1`'s
+    // `optParam Nat 1` gives the numeral of `den ≠ 0` the type `Nat`).
+    let (l_unknown, r_unknown) = (is_unknown_type(chk, lt), is_unknown_type(chk, rt));
+    let unknown = l_unknown || r_unknown;
     if !unknown && (chk.st.expr(lt).has_mvar() || chk.st.expr(rt).has_mvar()) {
         return false;
     }
+    let (lt, rt) = match (l_unknown, r_unknown) {
+        (true, false) => (lt, cleanup_annotations(chk, names, rt)),
+        (false, true) => (cleanup_annotations(chk, names, lt), rt),
+        _ => (lt, rt),
+    };
     let cp = chk.ctx.mctx().checkpoint();
     let comparable = matches!(defeq::is_def_eq(chk, lt, rt), Ok(true));
     if !comparable {
@@ -3762,23 +3775,24 @@ mod tests {
     #[test]
     fn arena_elab_binrel_declines_on_types_that_differ_by_metavariables() {
         with_test_checker(|chk| {
+            let names = ElabNames::intern(&mut chk.st);
             let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
             let v = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
             let su = chk.st.mk_sort(u);
             let sv = chk.st.mk_sort(v);
-            assert!(!op_types_comparable(chk, su, sv));
+            assert!(!op_types_comparable(chk, &names, su, sv));
             assert_eq!(inst(chk, sv), sv, "no universe metavariable assigned");
-            assert!(op_types_comparable(chk, su, su));
+            assert!(op_types_comparable(chk, &names, su, su));
             let t_nm = chk.st.mk_name_from_dotted("T");
             let u_nm = chk.st.mk_name_from_dotted("U");
             let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
             let u_ty = chk.st.mk_const(u_nm, LevelsId::EMPTY);
-            assert!(op_types_comparable(chk, t_ty, t_ty));
-            assert!(!op_types_comparable(chk, t_ty, u_ty));
+            assert!(op_types_comparable(chk, &names, t_ty, t_ty));
+            assert!(!op_types_comparable(chk, &names, t_ty, u_ty));
             // An operand of unknown type (a numeral's `?α`) is unified with the other's, as
             // `applyCoe` does, with no `hasCoe`.
             let alpha = mk_fresh_type_mvar(chk);
-            assert!(op_types_comparable(chk, alpha, t_ty));
+            assert!(op_types_comparable(chk, &names, alpha, t_ty));
             assert_eq!(inst(chk, alpha), t_ty);
         });
     }
