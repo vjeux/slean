@@ -2167,6 +2167,9 @@ fn elab_app_args_core<C: ArenaCtx>(
     let mut propagated = false;
     let cur_lctx = chk.ctx.mctx().current_lctx();
     let mut implicits = Vec::new();
+    // `resultTypeOutParam?`: the implicit argument the result type is, when it is an output
+    // parameter of a later instance argument.
+    let mut result_out_param: Option<ExprId> = None;
 
     loop {
         f_type = inst(chk, f_type);
@@ -2257,6 +2260,14 @@ fn elab_app_args_core<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
+                // `addImplicitArg`'s `isNextOutParamOfLocalInstanceAndResult`: the result type is
+                // this argument, an output parameter of a later instance argument (`γ` of
+                // `HShiftLeft.hShiftLeft`): the expected type is not propagated (it would assign
+                // the output parameter before its instance, e.g. as `@& Nat`'s `mdata`).
+                if result_out_param.is_none() && is_next_out_param_result(chk, &es.names, body) {
+                    result_out_param = Some(m);
+                    propagated = true;
+                }
                 implicits.push(m);
                 f = chk.st.mk_app(f, m);
                 note_arg(chk, es, m, bname);
@@ -2377,6 +2388,16 @@ fn elab_app_args_core<C: ArenaCtx>(
     // `eType ← inferType e` (not unfolded `f_type`), synthesize ready instances before and after
     // `isDefEq expectedType eType`.
     let e_ty = infer::infer_type(chk, f)?;
+    if let Some(om) = result_out_param {
+        // `finalize` with `resultTypeOutParam?`: the instances synthesized, the result is not
+        // unified with the expected type (the caller's `ensureHasType` is).
+        try_synthesize_inst_mvars(chk, es, inst_mark)?;
+        let v = inst(chk, om);
+        if matches!(chk.st.expr_view(v), ExprView::MVar(_)) {
+            return decline("elab_app_args: output parameter result type not synthesized");
+        }
+        return Ok(f);
+    }
     if let Some(et) = expected_ty {
         try_synthesize_inst_mvars(chk, es, inst_mark)?;
         let e_ty = inst(chk, e_ty);
@@ -2388,6 +2409,69 @@ fn elab_app_args_core<C: ArenaCtx>(
     try_synthesize_inst_mvars(chk, es, inst_mark)?;
 
     Ok(f)
+}
+
+/// `isNextOutParamOfLocalInstanceAndResult` (`Lean.Elab.Term.ElabAppArgs`): `body`, the function
+/// type under the implicit binder just taken (bound variable 0 there), ends in that binder
+/// (`isResultType`), and a later instance binder's class takes it as an output parameter
+/// (`isOutParamOfLocalInstance`).
+fn is_next_out_param_result<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    names: &ElabNames,
+    body: ExprId,
+) -> bool {
+    let mut t = body;
+    let mut depth = 0u32;
+    let mut out_param = false;
+    loop {
+        match chk.st.expr_view(t) {
+            ExprView::Pi(_, dom, b, bi) => {
+                if bi == BinderInfo::InstImplicit && !out_param {
+                    out_param = is_out_param_of(chk, names, dom, depth);
+                }
+                t = b;
+                depth += 1;
+            }
+            ExprView::BVar(i) => return out_param && i == depth,
+            _ => return false,
+        }
+    }
+}
+
+/// `isOutParamOf x 0 args cType` for an instance binder's type `C args`: bound variable `depth`
+/// (the implicit binder, seen from that type) is an argument at one of `C`'s output parameters.
+fn is_out_param_of<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    names: &ElabNames,
+    inst_ty: ExprId,
+    depth: u32,
+) -> bool {
+    let mut args = Vec::new();
+    let mut h = inst_ty;
+    while let ExprView::App(f, a) = chk.st.expr_view(h) {
+        args.push(a);
+        h = f;
+    }
+    args.reverse();
+    let ExprView::Const(c, _) = chk.st.expr_view(h) else {
+        return false;
+    };
+    let Some(ci) = chk.find_or_load_const(c) else {
+        return false;
+    };
+    let mut c_ty = ci.cval().ty;
+    for a in args {
+        let ExprView::Pi(_, d, b, _) = chk.st.expr_view(c_ty) else {
+            return false;
+        };
+        let is_out = matches!(chk.st.expr_view(d), ExprView::App(op, _)
+            if matches!(chk.st.expr_view(op), ExprView::Const(n, _) if n == names.out_param));
+        if is_out && matches!(chk.st.expr_view(a), ExprView::BVar(i) if i == depth) {
+            return true;
+        }
+        c_ty = b;
+    }
+    false
 }
 
 /// Applies `f` to already-elaborated positional arguments `pre_args` (used by `BinOp`), inserting
