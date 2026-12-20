@@ -71,6 +71,8 @@ pub struct SimpConfig {
     pub congr_consts: bool,
     /// `instances`
     pub instances: bool,
+    /// `warnExponents`
+    pub warn_exponents: bool,
 }
 
 /// A simp theorem the host gives (`SimpTheorem`), by its handle.

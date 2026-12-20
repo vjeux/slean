@@ -1294,6 +1294,7 @@ fn simp_config(c: &lean_types::init::meta_types::SimpConfig) -> SimpConfig {
         let_to_have: c.let_to_have(),
         congr_consts: c.congr_consts(),
         instances: c.instances(),
+        warn_exponents: c.warn_exponents(),
     }
 }
 
@@ -1596,6 +1597,9 @@ pub(crate) struct Promoted {
     /// The `let` variables of the call's local context its reductions unfolded under
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
+    /// The exponents past `exponentiation.threshold` the call met where `checkExponent` warns (a
+    /// reduction's, a `reducePow` simproc's under `warnExponents`), as little-endian limbs.
+    exponents: Vec<Vec<u64>>,
 }
 
 /// The messages a promoted call traced, each with its class, and the context they print in: the
@@ -1829,6 +1833,7 @@ fn apply_answer(
         num_steps,
         reads,
         zeta_delta,
+        exponents,
     } = *p;
     {
         let m = sm.meta_m();
@@ -1842,6 +1847,11 @@ fn apply_answer(
         apply_write_back(m, None, write_back);
         for fv in zeta_delta {
             crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
+        }
+        // `checkExponent`'s warning, logged once (`logMessageKind`) as Meta's run logs it.
+        for limbs in exponents {
+            let n = lean_obj::Nat::from_limbs(&limbs);
+            crate::env::safe_exponentiation::check_exponent(m.inner_mut(), n, true)?;
         }
     }
     if let Some(d) = diag {
@@ -2759,6 +2769,7 @@ fn promoted(
                 })
                 .collect()
         },
+        exponents: std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut()),
     }))
 }
 
