@@ -2319,6 +2319,15 @@ pub trait ArenaCtx: ReduceCtx {
         default_synth_pending(chk, m)
     }
 
+    /// `synthesizeInstMVarCore m`: the elaborator's synthesis of the instance metavariable `m`
+    /// (`mkInstMVar`, `synthesizeAppInstMVars`, `synthesizeSyntheticMVars`), `true` when it
+    /// assigned `m`. Unlike [`ArenaCtx::synth_pending`], at the current `synthPendingDepth`
+    /// ([`crate::synth::synth_inst_mvar`]); a host whose `synth_pending` resolves nothing deeper
+    /// keeps the default, which is it.
+    fn synth_inst_mvar(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
+        Self::synth_pending(chk, m)
+    }
+
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:
     /// `_inaccessible`, `_patWithRef`).
     fn is_pattern_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId) -> bool;

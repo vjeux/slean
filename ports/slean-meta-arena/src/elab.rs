@@ -1908,7 +1908,7 @@ fn elab_nat_lit<C: ArenaCtx>(
     // revert does (Mathlib's `RiemannMapping`: the hypothesis it then depends on stays).
     let inst_ty_i = inst(chk, inst_ty);
     let synthesized =
-        C::synth_pending(chk, inst_mvar)? && unassigned_target_mvar(chk, inst_mvar).is_none();
+        C::synth_inst_mvar(chk, inst_mvar)? && unassigned_target_mvar(chk, inst_mvar).is_none();
     if !synthesized {
         if !chk.st.expr(inst_ty_i).has_expr_mvar() {
             return decline("elab_nat_lit: no OfNat instance");
@@ -2944,7 +2944,7 @@ fn try_synthesize_inst_mvars<C: ArenaCtx>(
         if let Some(target) = unassigned_target_mvar(chk, m) {
             // If `assign::check_mvar` redirected `m := ?n` at a smaller lctx, synthesize `?n` (not
             // the already-assigned `m`).
-            if C::synth_pending(chk, target)? && unassigned_target_mvar(chk, target).is_none() {
+            if C::synth_inst_mvar(chk, target)? && unassigned_target_mvar(chk, target).is_none() {
                 es.inst_resolved[i] = true;
                 progress = true;
             }
@@ -2968,7 +2968,7 @@ fn try_synthesize_inst_mvars<C: ArenaCtx>(
                     d.lctx,
                     0,
                 );
-                if C::synth_pending(chk, probe)? && unassigned_target_mvar(chk, probe).is_none() {
+                if C::synth_inst_mvar(chk, probe)? && unassigned_target_mvar(chk, probe).is_none() {
                     let old_val = inst(chk, m);
                     let val = inst(chk, probe);
                     if defeq::is_def_eq(chk, old_val, val)? {
@@ -3022,7 +3022,7 @@ pub(crate) fn synthesize_lit_insts<C: ArenaCtx>(
     for i in from..es.lit_insts.len() {
         let m = es.lit_insts[i];
         if let Some(target) = unassigned_target_mvar(chk, m) {
-            C::synth_pending(chk, target)?;
+            C::synth_inst_mvar(chk, target)?;
         }
         if unassigned_target_mvar(chk, m).is_some() {
             return decline("synthesize_lit_insts: a literal's instance left unassigned");

@@ -1426,18 +1426,13 @@ fn try_hint_candidate<C: ArenaCtx>(
                 return Ok(false);
             }
         }
+        // `trySynthInstance (← inferType x)`, then `isDefEq x val`: at the current
+        // `synthPendingDepth`, as the elaborator synthesizes ([`ArenaCtx::synth_inst_mvar`]).
         for (&x, &bi) in xs.iter().zip(bis.iter()) {
             if bi == BinderInfo::InstImplicit {
-                let synth_cfg = {
-                    let mut c = chk.ctx.config();
-                    if c.synth_pending_depth >= c.max_synth_pending_depth {
-                        c.synth_pending_depth = 0;
-                    }
-                    c
-                };
                 crate::ensure_mvar(chk, x);
                 if chk.ctx.mctx().value(x).is_none() {
-                    let ok = C::with_config(chk, synth_cfg, |chk| C::synth_pending(chk, x))?;
+                    let ok = C::synth_inst_mvar(chk, x)?;
                     if !ok || chk.ctx.mctx().value(x).is_none() {
                         return Ok(false);
                     }
@@ -1451,7 +1446,7 @@ fn try_hint_candidate<C: ArenaCtx>(
                         lctx,
                         0,
                     );
-                    let ok = C::with_config(chk, synth_cfg, |chk| C::synth_pending(chk, tmp))?;
+                    let ok = C::synth_inst_mvar(chk, tmp)?;
                     if !ok || chk.ctx.mctx().value(tmp).is_none() {
                         return Ok(false);
                     }

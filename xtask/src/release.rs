@@ -1584,8 +1584,10 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// unfolds its expected type with them (spec 027 FR28); 6 since that holds after an argument the
 /// expected type was propagated at (Lake's `recFetchMemoize`); 7 since a `binop%` numeral operand's
 /// instance stays pending as Lean leaves it (the core's hygienic names, `FileMap.toPosition`'s
-/// matcher among them).
-pub(crate) const CORE_PACK_LAYOUT: u32 = 7;
+/// matcher among them); 8 since the elaborator synthesizes an instance argument at the current
+/// `synthPendingDepth`, as Lean's `synthesizeInstMVarCore` does (an instance whose application
+/// resolves two levels of pending instances answers first).
+pub(crate) const CORE_PACK_LAYOUT: u32 = 8;
 
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock

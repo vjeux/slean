@@ -2357,6 +2357,22 @@ pub fn synth_instance_config(outer: Config) -> Config {
 /// `synthPending m`: resolves the instance a synthetic metavariable `m` stands for, whether it
 /// was assigned.
 pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    synth_mvar(chk, m, true)
+}
+
+/// `synthesizeInstMVarCore m` (the elaborator's `mkInstMVar`, `synthesizeAppInstMVars` and
+/// `synthesizeSyntheticMVars`): [`synth_pending`] at the current `synthPendingDepth`, without
+/// `withIncSynthPending` or its bound (spec 023 FR34). Its search may still resolve instances
+/// pending in its unifications (`synthPending`, at depth 1): run one level deeper, a search that
+/// needs one (`Algebra.to_smulCommClass`'s `Algebra` instance) failed, and a later instance that
+/// needs none answered instead.
+pub fn synth_inst_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    synth_mvar(chk, m, false)
+}
+
+/// [`synth_pending`] (`pending`: `synthPendingImp`, under `withIncSynthPending`) or
+/// [`synth_inst_mvar`].
+fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) -> R<bool> {
     crate::trace(|| format!("synthPending {}", chk.pp(m)));
     if chk.ctx.mctx().decl(m).is_none() {
         C::decode_mvar(chk, m);
@@ -2371,17 +2387,20 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     if is_class(chk, ty)?.is_none() {
         return Ok(false);
     }
-    // `getRecordedOption maxSynthPendingDepth`
-    chk.ctx
-        .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
-    let outer = chk.ctx.config();
-    if outer.synth_pending_depth > outer.max_synth_pending_depth {
-        // `recordSynthPendingFailure`: only an error message's detail.
-        return Ok(false);
+    if pending {
+        // `getRecordedOption maxSynthPendingDepth`
+        chk.ctx
+            .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
+        let outer = chk.ctx.config();
+        if outer.synth_pending_depth > outer.max_synth_pending_depth {
+            // `recordSynthPendingFailure`: only an error message's detail.
+            return Ok(false);
+        }
     }
-    // `withIncSynthPending`, then `synthInstance?`; a stuck search answers none
-    // (`catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`).
-    let Some(Some(v)) = try_synth_instance(chk, ty, Some(&scope), Some(lctx), true)? else {
+    // `withIncSynthPending` (`synthPending` only), then `synthInstance?`; a stuck search answers
+    // none (`catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`,
+    // `trySynthInstance`'s `.undef`: tried again later).
+    let Some(Some(v)) = try_synth_instance(chk, ty, Some(&scope), Some(lctx), pending)? else {
         return Ok(false);
     };
     crate::trace(|| {

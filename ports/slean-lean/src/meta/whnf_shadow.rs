@@ -709,7 +709,20 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         if chk.ctx.synth.is_some() {
             slean_meta_arena::synth::synth_pending(chk, m)
         } else if chk.ctx.synth_seed.is_some() {
-            synth_shadow::synth_pending_outside(chk, m)
+            synth_shadow::synth_pending_outside(chk, m, true)
+        } else {
+            slean_meta_arena::default_synth_pending(chk, m)
+        }
+    }
+
+    fn synth_inst_mvar(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        m: ExprId,
+    ) -> slean_kernel::R<bool> {
+        if chk.ctx.synth.is_some() {
+            slean_meta_arena::synth::synth_inst_mvar(chk, m)
+        } else if chk.ctx.synth_seed.is_some() {
+            synth_shadow::synth_pending_outside(chk, m, false)
         } else {
             slean_meta_arena::default_synth_pending(chk, m)
         }

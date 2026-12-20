@@ -1809,13 +1809,22 @@ pub(super) fn with_base_synth<R>(
     r
 }
 
-/// `synthPendingImp m` in a question other than a resolution: a resolution state in `m`'s
-/// context (`mvarId.withContext`: its declaration's local context and local instances, for a
-/// metavariable the question decoded), the engine's `synthPending` in it.
+/// `synthPendingImp m` (`pending`), or the elaborator's `synthesizeInstMVarCore m`, in a question
+/// other than a resolution: a resolution state in `m`'s context (`mvarId.withContext`: its
+/// declaration's local context and local instances, for a metavariable the question decoded), the
+/// engine's `synthPending` ([`slean_meta_arena::synth::synth_inst_mvar`]) in it.
 pub(super) fn synth_pending_outside(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     m: ExprId,
+    pending: bool,
 ) -> slean_kernel::R<bool> {
+    let synth = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>| {
+        if pending {
+            slean_meta_arena::synth::synth_pending(chk, m)
+        } else {
+            slean_meta_arena::synth::synth_inst_mvar(chk, m)
+        }
+    };
     // Fast path: caller (e.g. `with_base_synth` during Stage 4c `elab_term`) already opened a
     // `SynthState` for `base_lctx` -> reuse it directly (or filter `local_insts` when `m` is an
     // engine-created auxiliary metavariable whose `lctx` is a subset of `base_lctx`, e.g. from
@@ -1827,7 +1836,7 @@ pub(super) fn synth_pending_outside(
                 s.steps = 0;
                 s.heartbeats_start = slean_leanobj::abi::heartbeats();
                 s.terms = chk.st.num_local_exprs();
-                return slean_meta_arena::synth::synth_pending(chk, m);
+                return synth(chk);
             }
             if d.lctx.iter().all(|k| s.scope.contains(k)) {
                 let saved_insts = s.local_insts.clone();
@@ -1842,7 +1851,7 @@ pub(super) fn synth_pending_outside(
                 s.steps = 0;
                 s.heartbeats_start = slean_leanobj::abi::heartbeats();
                 s.terms = chk.st.num_local_exprs();
-                let res = slean_meta_arena::synth::synth_pending(chk, m);
+                let res = synth(chk);
                 if let Some(s2) = chk.ctx.synth.as_mut() {
                     s2.local_insts = saved_insts;
                     s2.scope = saved_scope;
@@ -1854,9 +1863,7 @@ pub(super) fn synth_pending_outside(
     if chk.ctx.synth_seed.is_none() {
         return slean_meta_arena::default_synth_pending(chk, m);
     }
-    resolution_in(chk, Some(m), |chk| {
-        slean_meta_arena::synth::synth_pending(chk, m)
-    })
+    resolution_in(chk, Some(m), synth)
 }
 
 /// `trySynthInstance ty` in a question other than a resolution, at the current position: the
