@@ -1923,6 +1923,11 @@ struct Translator<'a, 'b> {
 /// Join points in scope: their block and parameters.
 type JpScope = HashMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 
+/// spec 015 FR42: the variables whose constructor the code knows where it runs (Lean's RC pass's
+/// `ctorInfo`, `ExplicitRC.addDec`), with that constructor's number of object fields: one a heap
+/// constructor made (`ctor`, `reuse`), and a `case`'s discriminant in its constructor's alternative.
+type Known = HashMap<VarId, u32>;
+
 pub(crate) const NOTRAP: MemFlagsData = MemFlagsData::trusted();
 
 /// spec 015 FR38: the flag at `addr` saying a value computed once is there (a once-cell's state in
@@ -2136,11 +2141,11 @@ impl Translator<'_, '_> {
         if let Some(counter) = self.jit.counter {
             self.count_run(counter);
         }
-        let mut work: Vec<(ir::Block, &FnBody, JpScope)> = Vec::new();
-        self.body(body, JpScope::new(), &mut work)?;
-        while let Some((blk, b, scope)) = work.pop() {
+        let mut work: Vec<(ir::Block, &FnBody, JpScope, Known)> = Vec::new();
+        self.body(body, JpScope::new(), Known::new(), &mut work)?;
+        while let Some((blk, b, scope, known)) = work.pop() {
             self.b.switch_to_block(blk);
-            self.body(b, scope, &mut work)?;
+            self.body(b, scope, known, &mut work)?;
         }
         Ok(())
     }
@@ -2216,7 +2221,8 @@ impl Translator<'_, '_> {
         &mut self,
         b: &'f FnBody,
         mut scope: JpScope,
-        work: &mut Vec<(ir::Block, &'f FnBody, JpScope)>,
+        mut known: Known,
+        work: &mut Vec<(ir::Block, &'f FnBody, JpScope, Known)>,
     ) -> Result<(), String> {
         for (k, instr) in b.instrs.iter().enumerate() {
             match instr {
@@ -2249,10 +2255,15 @@ impl Translator<'_, '_> {
                     }
                     let v = self.expr(e, t)?;
                     self.set(*x, v);
+                    if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
+                        && i.is_ref()
+                    {
+                        known.insert(*x, i.size);
+                    }
                 }
                 Instr::Jdecl(j, xs, v) => {
                     let blk = self.b.create_block();
-                    work.push((blk, v, scope.clone()));
+                    work.push((blk, v, scope.clone(), known.clone()));
                     scope.insert(*j, (blk, xs.iter().map(|p| p.x).collect()));
                 }
                 Instr::Set(x, i, y) => {
@@ -2261,6 +2272,8 @@ impl Translator<'_, '_> {
                     self.b.ins().store(NOTRAP, v, o, (8 + 8 * i) as i32);
                 }
                 Instr::SetTag(x, c) => {
+                    // Another constructor of the type, whose object fields may be others.
+                    known.remove(x);
                     let o = self.get(*x);
                     let v = self.b.ins().iconst(types::I8, *c as i64);
                     self.b.ins().store(NOTRAP, v, o, 7);
@@ -2295,9 +2308,17 @@ impl Translator<'_, '_> {
                         self.b.ins().jump(ok, &[]);
                         self.b.switch_to_block(ok);
                     }
-                    for _ in 0..*n {
-                        let o = self.get(*x);
-                        self.dec(o, *check);
+                    match known.get(x) {
+                        Some(&objs) if *n == 1 && self.jit.inline_rc => {
+                            let o = self.get(*x);
+                            self.dec_ref_known(o, objs);
+                        }
+                        _ => {
+                            for _ in 0..*n {
+                                let o = self.get(*x);
+                                self.dec(o, *check);
+                            }
+                        }
                     }
                 }
                 Instr::Del(x) => {
@@ -2332,6 +2353,18 @@ impl Translator<'_, '_> {
             }
             Terminal::Case { x, x_ty, alts, .. } => {
                 let v = self.get(*x);
+                // What an alternative knows of the discriminant: its constructor (an object's).
+                let object = cl_ty(x_ty) == types::I64 && !x_ty.is_scalar();
+                let known_in = |a: &Alt| {
+                    let mut k = known.clone();
+                    if let Alt::Ctor(i, _) = a
+                        && object
+                        && i.is_ref()
+                    {
+                        k.insert(*x, i.size);
+                    }
+                    k
+                };
                 let tag = if cl_ty(x_ty) == types::I64 && !x_ty.is_scalar() {
                     self.obj_tag(v)
                 } else if cl_ty(x_ty) == types::I64 {
@@ -2349,8 +2382,8 @@ impl Translator<'_, '_> {
                     let second = self.b.create_block();
                     let is = self.b.ins().icmp_imm_u(IntCC::Equal, tag, i.cidx as i64);
                     self.b.ins().brif(is, first, &[], second, &[]);
-                    work.push((first, alts[0].body(), scope.clone()));
-                    work.push((second, other.body(), scope.clone()));
+                    work.push((first, alts[0].body(), scope.clone(), known_in(&alts[0])));
+                    work.push((second, other.body(), scope.clone(), known_in(other)));
                     return Ok(());
                 }
                 let last_is_default =
@@ -2374,7 +2407,7 @@ impl Translator<'_, '_> {
                             }
                         }
                     }
-                    work.push((blk, a.body(), scope.clone()));
+                    work.push((blk, a.body(), scope.clone(), known_in(a)));
                 }
                 let (otherwise, incomplete) = match default {
                     Some(d) => (d, false),
@@ -2455,6 +2488,29 @@ impl Translator<'_, '_> {
         }
         let cold = self.c_func("lean_dec_ref_cold", &[types::I64], types::INVALID);
         emit_dec(&mut self.b, o, check, cold);
+    }
+
+    /// spec 015 FR42: `lean_dec_ref_known(o, objs)`, a heap object whose constructor has `objs`
+    /// object fields: exclusive, each field's `lean_dec` and the object freed
+    /// (`lean_free_object`) here; otherwise `lean_dec_ref`.
+    fn dec_ref_known(&mut self, o: ir::Value, objs: u32) {
+        let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);
+        let excl = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
+        let free = self.b.create_block();
+        let shared = self.b.create_block();
+        let done = self.b.create_block();
+        self.b.ins().brif(excl, free, &[], shared, &[]);
+        self.b.switch_to_block(free);
+        for i in 0..objs {
+            let f = self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32);
+            self.dec(f, true);
+        }
+        self.c_call("lean_free_object", &[types::I64], types::INVALID, &[o]);
+        self.b.ins().jump(done, &[]);
+        self.b.switch_to_block(shared);
+        self.dec(o, false);
+        self.b.ins().jump(done, &[]);
+        self.b.switch_to_block(done);
     }
 
     /// `lean_alloc_ctor` (mimalloc configuration of `lean.h`).
