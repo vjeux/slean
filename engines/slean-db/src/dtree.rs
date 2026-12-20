@@ -168,10 +168,7 @@ pub fn key_hash(t: &impl Terms, k: &KeyRec) -> u64 {
     let name = |n: u32| t.name(NameId(n)).hash();
     match k.kind {
         K_CONST => lean_mix_hash(5237, lean_mix_hash(name(k.a), u64::from(k.b))),
-        K_FVAR => lean_mix_hash(
-            3541,
-            lean_mix_hash(lean_mix_hash(0, name(k.a)), u64::from(k.b)),
-        ),
+        K_FVAR => lean_mix_hash(3541, lean_mix_hash(name(k.a), u64::from(k.b))),
         K_LIT => {
             let h = match k.lit {
                 2 => lean_string_hash(t.str(StrId(k.a))),

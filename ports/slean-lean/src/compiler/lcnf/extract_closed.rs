@@ -361,7 +361,7 @@ impl Extract<'_> {
     ) -> Res<bool> {
         match v.view() {
             LetValueView::Lit { value } => Ok(match value.view() {
-                LitValueView::Str { .. } => true,
+                LitValueView::Str { .. } | LitValueView::ByteArray { .. } => true,
                 LitValueView::Nat { val: n } => !is_root || *n >= Nat::from_u64(1u64 << 63),
                 _ => !is_root,
             }),

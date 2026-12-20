@@ -477,6 +477,11 @@ impl Detect<'_> {
         match e.view() {
             LetValueView::Lit { value } => match value.view() {
                 LitValueView::Str { val } => Some(SimpleGroundExpr::string(val.clone())),
+                LitValueView::ByteArray { val } => {
+                    let bs = lean_obj::LByteArray::cast_ref(val.as_obj()).as_slice();
+                    let arr = LArray::from_iter(bs.iter().map(|&b| lean_types::Boxed::new(b)));
+                    Some(SimpleGroundExpr::byte_array(arr))
+                }
                 _ => None,
             },
             LetValueView::Ctor { i, args } => {

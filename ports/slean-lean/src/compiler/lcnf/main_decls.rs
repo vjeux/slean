@@ -410,6 +410,9 @@ pub fn main(
     decl_names: lean_obj::LArray<Name>,
     base_opts: lean_types::lean::data::options::Options,
 ) -> Res<()> {
+    if crate::data::data::options::is_meta_restricted() {
+        return Ok(());
+    }
     let cls = name(&["Compiler"]);
     let names = decl_names.clone();
     crate::core::rt::trace::with_trace_node(

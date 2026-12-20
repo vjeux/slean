@@ -866,10 +866,10 @@ pub(crate) mod exprish {
         pack_expr_data(mix_hash(11, h as u64), 0, 0, bits << 2)
     }
     pub(crate) const fn expr_fvar_data(hash: u64) -> u64 {
-        pack_expr_data(mix_hash(13, mix_hash(0, hash)), 0, 0, 1)
+        pack_expr_data(mix_hash(13, hash), 0, 0, 1)
     }
     pub(crate) const fn expr_mvar_data(hash: u64) -> u64 {
-        pack_expr_data(mix_hash(17, mix_hash(0, hash)), 0, 0, 2)
+        pack_expr_data(mix_hash(17, hash), 0, 0, 2)
     }
     // The functions taking `v2` compute the hashes introduced in Lean 4.37 (leanprover/lean4#16107)
     // if it is set, and the older ones otherwise.

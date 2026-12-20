@@ -84,7 +84,7 @@ pub fn init() {
     NAME_AND.set(names::simple("And"));
     NAME_NAT.set(names::simple("Nat"));
     NAME_NAT_CASES_AUX_ON.set(dotted(&["Nat", "casesAuxOn"]));
-    NAME_NAT_HAS_NOT_BIT.set(dotted(&["Nat", "hasNotBit"]));
+    NAME_NAT_HAS_NOT_BIT.set(dotted(&["Lean", "HasNotBit"]));
     NAME_IS_TRUE.set(names::simple("isTrue"));
     NAME_IS_FALSE.set(names::simple("isFalse"));
     NAME_CLASSICAL_BY_CASES.set(dotted(&["Classical", "byCases"]));

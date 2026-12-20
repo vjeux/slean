@@ -11,7 +11,7 @@ use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
 
 crate::meta_match_name! {
     NAT = "Nat",
-    NAT_HAS_NOT_BIT = "Nat.hasNotBit",
+    NAT_HAS_NOT_BIT = "Lean.HasNotBit",
     IDX = "idx",
     HIDX = "hidx",
     H = "h",

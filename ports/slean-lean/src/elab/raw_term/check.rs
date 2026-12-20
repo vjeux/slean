@@ -58,12 +58,39 @@ fn syntax_of_pos(off: usize) -> Syntax {
     crate::data::vocab::syntax::of_range(r, false)
 }
 
+fn lit_hint(a: &Expr, ty: &Expr) -> MessageData {
+    use lean_types::lean::expr::LiteralView;
+    if let ExprView::Lit { a0 } = a.view() {
+        if let LiteralView::NatVal { val } = a0.view() {
+            let is_nat = matches!(
+                ty.view(),
+                ExprView::Const { decl_name, .. }
+                if *decl_name == Name::str(Name::anonymous(), LString::new("Nat"))
+            );
+            if !is_nat {
+                let n = val.to_string();
+                let hint_body = crate::m!(
+                    "`",
+                    n.as_str(),
+                    "` is a raw `Nat` literal (`Expr.lit`), not a numeral of type",
+                    crate::core::rt::message::indent_expr(ty),
+                    "\nNumerals are written `(@OfNat.ofNat.{u} T ",
+                    n.as_str(),
+                    " inst)`, typically through a meta-let such as `raw_let $n := fun (k : @Nat) => (@OfNat.ofNat.{u} T k (?[] : (@OfNat.ofNat.{u} T k)));`"
+                );
+                return crate::data::vocab::message::message_hint_prime(hint_body);
+            }
+        }
+    }
+    string_to_message_data_port(LString::new(""))
+}
+
 fn fail_at(
     m: &mut MetaM<'_>,
     src_offset: usize,
     via: Option<&(Name, usize)>,
     p: usize,
-    msg: &str,
+    msg: MessageData,
 ) -> MetaR<()> {
     let note = if let Some((n, def_pos)) = via {
         let fmap = m.core().context().to_cold().file_map().clone();
@@ -73,18 +100,28 @@ fn fail_at(
         );
         let ns =
             slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true);
-        format!(
-            "\nNote: This term comes from the meta-let `${}` defined at line {}, column {}.",
+        let note_body = crate::m!(
+            "This term comes from the meta-let `$",
             ns.as_str(),
-            pos.line(),
-            pos.column()
-        )
+            "` defined at line ",
+            pos.line().to_string().as_str(),
+            ", column ",
+            pos.column().to_string().as_str(),
+            "."
+        );
+        crate::data::vocab::message::message_note(note_body)
     } else {
-        String::new()
+        string_to_message_data_port(LString::new(""))
     };
-    let full = format!("raw: this term is not type correct:\n  {msg}{note}");
-    let md: MessageData = string_to_message_data_port(LString::new(&full));
-    Err(Exception::error(syntax_of_pos(src_offset + p), md))
+    let full = crate::m!(
+        "raw: this term is not type correct:",
+        crate::core::rt::message::indent_d(msg),
+        note
+    );
+    let full = crate::meta::specializations::add_message_context_full(m, full.into_obj())
+        .map(MessageData::from_obj)
+        .unwrap_or_else(|_| crate::m!("raw: this term is not type correct"));
+    Err(Exception::error(syntax_of_pos(src_offset + p), full))
 }
 
 /// Locate the innermost ill-typed subterm of `e`, throwing at its recorded position.
@@ -182,18 +219,35 @@ fn locate_go(
                         binder_type, body, ..
                     } => (binder_type.clone(), body.clone()),
                     _ => {
-                        return fail_at(
-                            m,
-                            src_offset,
-                            via.as_ref(),
-                            p,
-                            &format!("function expected (argument #{i})"),
+                        let app_prefix = args1[..i]
+                            .iter()
+                            .fold(f1.clone(), |acc, a| Expr::app(acc, a.clone()));
+                        let msg = crate::m!(
+                            "function expected",
+                            crate::core::rt::message::indent_expr(&app_prefix),
+                            "\nof type",
+                            crate::core::rt::message::indent_expr(&fty)
                         );
+                        return fail_at(m, src_offset, via.as_ref(), p, msg);
                     }
                 };
                 let aty = infer_type(m, a1.clone())?;
-                if !is_expr_def_eq(m, dom, aty)? {
-                    return fail_at(m, src_offset, via.as_ref(), p, "application type mismatch");
+                if !is_expr_def_eq(m, dom.clone(), aty.clone())? {
+                    let app = args1[..=i]
+                        .iter()
+                        .fold(f1.clone(), |acc, a| Expr::app(acc, a.clone()));
+                    let msg = crate::m!(
+                        "application type mismatch",
+                        crate::core::rt::message::indent_expr(&app),
+                        "\nargument",
+                        crate::core::rt::message::indent_expr(a1),
+                        "\nhas type",
+                        crate::core::rt::message::indent_expr(&aty),
+                        "\nbut is expected to have type",
+                        crate::core::rt::message::indent_expr(&dom),
+                        lit_hint(a1, &dom)
+                    );
+                    return fail_at(m, src_offset, via.as_ref(), p, msg);
                 }
                 fty = instantiate1(&body, a1);
             }
@@ -240,7 +294,13 @@ fn locate_go(
             let ty_of_t1 = infer_type(m, t1.clone())?;
             let s = whnf(m, ty_of_t1)?;
             if !matches!(s.view(), ExprView::Sort { .. }) {
-                return fail_at(m, src_offset, via.as_ref(), p, "type expected");
+                let msg = crate::m!(
+                    "type expected, got",
+                    crate::core::rt::message::indent_expr(t1),
+                    "\nof type",
+                    crate::core::rt::message::indent_expr(&s)
+                );
+                return fail_at(m, src_offset, via.as_ref(), p, msg);
             }
             let fid = fresh_fvar(m);
             let new_lctx = crate::data::vocab::local_context::mk_local_decl(
@@ -302,11 +362,26 @@ fn locate_go(
             let ty_of_t1 = infer_type(m, t1.clone())?;
             let s = whnf(m, ty_of_t1)?;
             if !matches!(s.view(), ExprView::Sort { .. }) {
-                return fail_at(m, src_offset, via.as_ref(), p, "type expected");
+                let msg = crate::m!(
+                    "type expected, got",
+                    crate::core::rt::message::indent_expr(t1),
+                    "\nof type",
+                    crate::core::rt::message::indent_expr(&s)
+                );
+                return fail_at(m, src_offset, via.as_ref(), p, msg);
             }
             let vty = infer_type(m, v1.clone())?;
-            if !is_expr_def_eq(m, t1.clone(), vty)? {
-                return fail_at(m, src_offset, via.as_ref(), p, "let value type mismatch");
+            if !is_expr_def_eq(m, t1.clone(), vty.clone())? {
+                let msg = crate::m!(
+                    "let value",
+                    crate::core::rt::message::indent_expr(v1),
+                    "\nhas type",
+                    crate::core::rt::message::indent_expr(&vty),
+                    "\nbut is expected to have type",
+                    crate::core::rt::message::indent_expr(t1),
+                    lit_hint(v1, t1)
+                );
+                return fail_at(m, src_offset, via.as_ref(), p, msg);
             }
             let fid = fresh_fvar(m);
             let new_lctx = crate::data::vocab::local_context::mk_let_decl(
@@ -341,8 +416,13 @@ fn locate_go(
                 p,
             )?;
             if let Err(ex) = infer_type(m, e1.clone()) {
-                let msg = format!("{ex:?}");
-                return fail_at(m, src_offset, via.as_ref(), p, &msg);
+                return fail_at(
+                    m,
+                    src_offset,
+                    via.as_ref(),
+                    p,
+                    crate::env::exception::to_message_data(ex),
+                );
             }
             Ok(())
         }
@@ -351,8 +431,13 @@ fn locate_go(
         ),
         _ => {
             if let Err(ex) = infer_type(m, e1.clone()) {
-                let msg = format!("{ex:?}");
-                return fail_at(m, src_offset, via.as_ref(), p, &msg);
+                return fail_at(
+                    m,
+                    src_offset,
+                    via.as_ref(),
+                    p,
+                    crate::env::exception::to_message_data(ex),
+                );
             }
             Ok(())
         }

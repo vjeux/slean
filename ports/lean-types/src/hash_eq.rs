@@ -34,7 +34,7 @@ macro_rules! name_id_hash_eq {
             // The name's cached hash read in place (the anonymous name, `box(0)`, hashes to 1723).
             #[inline]
             fn lean_hash(o: &Obj) -> u64 {
-                mix_hash(0, o.ctor().map_or(1723, |c| c.u64(0)))
+                o.ctor().map_or(1723, |c| c.u64(0))
             }
             // The same object first, then the runtime's `lean_name_eq`, as `Name`'s own `HashEq`.
             #[inline]

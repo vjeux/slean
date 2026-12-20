@@ -87,10 +87,10 @@ fn name_hash(n: &Name) -> u64 {
 }
 
 /// The derived `Hashable` of a one-field structure over a `Name` (`FVarId`, `MVarId`,
-/// `LevelMVarId`, represented as the name): `mixHash 0 (hash name)`.
+/// `LevelMVarId`, represented as the name): in Lean v4.38, `hash name` directly (no `mixHash 0`).
 #[inline]
 fn name_id_hash(o: &Obj) -> u64 {
-    mix_hash(0, o.ctor().map_or(1723, |c| c.u64(0)))
+    o.ctor().map_or(1723, |c| c.u64(0))
 }
 
 /// `UInt64.ofNat n` (`hash n`): the low 64 bits.

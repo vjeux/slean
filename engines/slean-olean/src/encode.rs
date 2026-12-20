@@ -318,7 +318,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
             LevelView::MVar(n) => {
                 let cn = self.name(n);
                 // `hash (mvarId : LMVarId)` is the derived `mixHash 0 (hash name)`.
-                let h = mix_hash(2237, mix_hash(0, self.t.name_hash(n)));
+                let h = mix_hash(2237, self.t.name_hash(n));
                 let d = level_mk_data(h, 0, true, false)?;
                 (self.ctor(5, vec![cn], d.to_le_bytes().to_vec()), d)
             }
@@ -388,13 +388,13 @@ impl<'t, T: Terms> Encoder<'t, T> {
             ExprView::FVar(f) => {
                 let n = NameId(f.0);
                 let cn = self.name(n);
-                let h = mix_hash(13, mix_hash(0, self.t.name_hash(n)));
+                let h = mix_hash(13, self.t.name_hash(n));
                 let d = expr_mk_data(h, 0, 0, true, false, false, false)?;
                 (self.ctor(1, vec![cn], data_only(d)), d)
             }
             ExprView::MVar(n) => {
                 let cn = self.name(n);
-                let h = mix_hash(17, mix_hash(0, self.t.name_hash(n)));
+                let h = mix_hash(17, self.t.name_hash(n));
                 let d = expr_mk_data(h, 0, 0, false, true, false, false)?;
                 (self.ctor(2, vec![cn], data_only(d)), d)
             }

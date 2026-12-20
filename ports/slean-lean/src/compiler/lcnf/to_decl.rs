@@ -294,11 +294,16 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     let env = m.inner().env().clone();
     if crate::compiler_ir::compiler::export_attr::is_export(env, decl.to_signature().name().clone())
         && decl.to_signature().params().iter().any(|p| p.borrow())
+        && !crate::core::rt::options::get_bool(
+            &opts,
+            &name(&["compiler", "exportBorrowAnnotation"]),
+            false,
+        )
     {
         let msg = crate::m!(
             " Declaration ",
             decl.to_signature().name().clone(),
-            " is marked as `export` but some of its parameters have borrow annotations.\n Consider using `set_option compiler.ignoreBorrowAnnotation true in` to suppress the borrow annotations in its type.\n If the declaration is part of an `export`/`extern` pair make sure to also suppress the annotations at the `extern` declaration."
+            " is marked as `export` but some of its parameters have borrow annotations.\n Consider using `set_option compiler.ignoreBorrowAnnotation true in` to suppress the borrow annotations in its type,\n or `set_option compiler.exportBorrowAnnotation true in` to make them part of its exported ABI.\n If the declaration is part of an `export`/`extern` pair make sure to mirror the annotations at the `extern` declaration."
         );
         return throw(m, msg);
     }

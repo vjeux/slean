@@ -897,13 +897,17 @@ fn hashable(info: &Info) -> Tokens {
     let rt = quote!(crate::derive);
     let body = match &info.shape {
         Shape::Structure { raw, .. } => {
-            let steps = raw
-                .iter()
-                .map(|g| quote!(#h = #rt::mix_hash(#h, #rt::hash(&self.#g()));));
-            quote! {
-                let mut #h: u64 = 0;
-                #(#steps)*
-                #h
+            if let Some((first, rest)) = raw.split_first() {
+                let steps = rest
+                    .iter()
+                    .map(|g| quote!(#h = #rt::mix_hash(#h, #rt::hash(&self.#g()));));
+                quote! {
+                    let mut #h: u64 = #rt::hash(&self.#first());
+                    #(#steps)*
+                    #h
+                }
+            } else {
+                quote!(0u64)
             }
         }
         Shape::Inductive { ctors, .. } => {

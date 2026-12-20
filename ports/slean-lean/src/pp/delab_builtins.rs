@@ -99,11 +99,26 @@ pub fn maybe_add_block_implicit(
     }
 }
 
-/// `delabFVar`: the local's user name, else `_fvar.<id>` or `_fvar._`.
-pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+/// `addBlockImplicit stx`: wraps `stx` in `@` unless already explicit.
+fn add_block_implicit(m: &DelabM<'_>, stx: TSyntax) -> TSyntax {
+    let explicit = term_kind("explicit");
+    if is_kind(stx.raw(), &explicit) {
+        stx
+    } else {
+        let info = ref_info(m);
+        TSyntax::mk(node(
+            &info,
+            explicit,
+            vec![atom(&info, "@"), stx.raw().clone()],
+        ))
+    }
+}
+
+/// `delabFVarCore`: the local's user name, else `_fvar.<id>` or `_fvar._` (without `@` insertion).
+pub fn delab_fvar_core(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     let fvar_id = match get_expr(m).view() {
         ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabFVar", 46, 35),
+        _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabFVarCore", 53, 35),
     };
     let id2 = fvar_id.clone();
     lean_obj::except::try_catch(
@@ -131,6 +146,29 @@ pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
             Ok(TSyntax::mk(maybe_add_block_implicit(m, id.raw().clone())?))
         },
     )
+}
+
+/// `delabFVar` (v4.38): delaborator for unapplied fvars; inserts `@` when `needsExplicit` holds.
+pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
+    let e = get_expr(m);
+    let fvar_id = match e.view() {
+        ExprView::Fvar { fvar_id } => fvar_id.clone(),
+        _ => return delab_fvar_core(m),
+    };
+    if crate::meta::meta_basic::exports::fvar_id_find_decl_q(m.inner_mut(), fvar_id)?
+        .get()
+        .is_none()
+    {
+        return delab_fvar_core(m);
+    }
+    let (complete, kinds) = get_param_kinds_ex(m.inner_mut(), &e, &[])?;
+    let insert_explicit = needs_explicit_ex(&e, 0, complete, &kinds);
+    let stx = delab_fvar_core(m)?;
+    Ok(if insert_explicit {
+        add_block_implicit(m, stx)
+    } else {
+        stx
+    })
 }
 
 /// `delabSort`: `Prop`, `Type`, `Type u` or `Sort u`.
@@ -403,16 +441,13 @@ pub fn is_regular_explicit(p: &ParamKind) -> bool {
     p.b_info() == BinderInfo::Default && !p.is_auto_param() && p.def_val().get().is_none()
 }
 
-/// `needsExplicit f numArgs paramKinds`: whether the application must print with `@`.
-pub fn needs_explicit(f: &Expr, num_args: usize, kinds: &[ParamKind]) -> bool {
-    if kinds.is_empty() && 0 < num_args {
-        if let ExprView::Const { us, .. } = f.view() {
-            if us.iter().next().is_none() {
-                return false;
-            }
-        }
+/// `needsExplicit f numArgs paramKindsComplete paramKinds` (v4.38).
+pub fn needs_explicit_ex(f: &Expr, num_args: usize, complete: bool, kinds: &[ParamKind]) -> bool {
+    if matches!(f.view(), ExprView::Const { .. }) && !complete && kinds.is_empty() {
+        return false;
     }
     kinds.len() < num_args
+        || !complete
         || kinds[..num_args.min(kinds.len())]
             .iter()
             .any(|p| p.b_info() != BinderInfo::Default)
@@ -424,6 +459,11 @@ pub fn needs_explicit(f: &Expr, num_args: usize, kinds: &[ParamKind]) -> bool {
         || kinds[num_args.min(kinds.len())..]
             .iter()
             .any(|p| p.b_info() == BinderInfo::Default && !is_regular_explicit(p))
+}
+
+/// `needsExplicit f numArgs paramKinds` (legacy 3-arg helper assuming `complete = true`).
+pub fn needs_explicit(f: &Expr, num_args: usize, kinds: &[ParamKind]) -> bool {
+    needs_explicit_ex(f, num_args, true, kinds)
 }
 
 /// Port entries of the parameter-kind helpers.
@@ -440,11 +480,16 @@ pub mod entries3 {
     pub fn needs_explicit(
         f: &Expr,
         num_args: Nat,
-        _is_overapplied: bool,
+        param_kinds_complete: bool,
         kinds: LArray<ParamKind>,
     ) -> bool {
         let v: Vec<ParamKind> = kinds.iter().cloned().collect();
-        super::needs_explicit(f, num_args.to_u64().unwrap_or(u64::MAX) as usize, &v)
+        super::needs_explicit_ex(
+            f,
+            num_args.to_u64().unwrap_or(u64::MAX) as usize,
+            param_kinds_complete,
+            &v,
+        )
     }
 }
 
@@ -1824,17 +1869,29 @@ pub mod entries10 {
 
 /// `getParamKinds f args`: the binder of each parameter of `f`, through the supplied arguments and
 /// past them; `#[]` when the type cannot be followed.
+/// `getParamKinds f args` (v4.38): returns `(complete, paramKinds)`.
+pub fn get_param_kinds_ex(
+    m: &mut lean_types::monad::MetaM<'_>,
+    f: &Expr,
+    args: &[Expr],
+) -> Result<(bool, Vec<ParamKind>), Exception> {
+    if crate::data::vocab::expr::has_loose_bvars(f) {
+        return Ok((false, Vec::new()));
+    }
+    let args_arr = LArray::from_vec(args.to_vec());
+    lean_obj::except::try_catch(
+        m,
+        |m| get_param_kinds_core_ex(m, f, args, &args_arr),
+        |_, _| Ok((false, Vec::new())),
+    )
+}
+
 pub fn get_param_kinds(
     m: &mut lean_types::monad::MetaM<'_>,
     f: &Expr,
     args: &[Expr],
 ) -> Result<Vec<ParamKind>, Exception> {
-    let args_arr = LArray::from_vec(args.to_vec());
-    lean_obj::except::try_catch(
-        m,
-        |m| get_param_kinds_core(m, f, args, &args_arr),
-        |_, _| Ok(Vec::new()),
-    )
+    Ok(get_param_kinds_ex(m, f, args)?.1)
 }
 
 fn param_kind(n: Name, bi: BinderInfo, def_val: Option<Expr>, auto: bool) -> ParamKind {
@@ -1845,51 +1902,17 @@ fn param_kind(n: Name, bi: BinderInfo, def_val: Option<Expr>, auto: bool) -> Par
     ParamKind::mk(n, bi, dv, auto)
 }
 
-fn get_param_kinds_core(
+fn collect_extra_params(
     m: &mut lean_types::monad::MetaM<'_>,
-    f: &Expr,
-    args: &[Expr],
-    args_arr: &LArray<Expr>,
-) -> Result<Vec<ParamKind>, Exception> {
+    mut result: Vec<ParamKind>,
+    n: usize,
+    fn_type: Expr,
+) -> Result<(bool, Vec<ParamKind>), Exception> {
     use crate::meta::basic::MetaOps;
-    let mut result: Vec<ParamKind> = Vec::with_capacity(args.len());
-    let mut fn_type = m.infer_type(f.clone())?;
-    let mut j = 0usize;
-    let rev = |e: &Expr, a: usize, b: usize| {
-        slean_leanobj::instantiate::instantiate_rev_range(
-            e,
-            &Nat::small(a),
-            &Nat::small(b),
-            args_arr,
-        )
-    };
-    for i in 0..args.len() {
-        if !matches!(fn_type.view(), ExprView::ForallE { .. }) {
-            let t = rev(&fn_type, j, i);
-            fn_type =
-                m.with_transparency(crate::meta::basic::TransparencyMode::All, |m| m.whnf(t))?;
-            j = i;
-        }
-        let ExprView::ForallE {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } = fn_type.view()
-        else {
-            // `failure`, caught as an ordinary exception
-            return Ok(Vec::new());
-        };
-        let def_val = crate::data::vocab::expr2::get_opt_param_default_q(binder_type)
-            .get()
-            .map(|d| rev(d, j, i));
-        let auto = crate::data::vocab::expr2::is_auto_param(binder_type);
-        result.push(param_kind(binder_name.clone(), binder_info, def_val, auto));
-        let b = body.clone();
-        fn_type = b;
+    if n >= 50 {
+        return Ok((false, result));
     }
-    let fn_type = rev(&fn_type, j, args.len());
-    m.forall_telescope_reducing(fn_type, false, false, |m, xs, _| {
+    m.forall_telescope(fn_type, false, |m, xs, fn_type2| {
         for x in xs {
             let fvar_id = crate::data::vocab::expr::fvar_id_bang(x);
             let l = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
@@ -1905,8 +1928,88 @@ fn get_param_kinds_core(
                 crate::data::vocab::expr2::is_auto_param(&ty),
             ));
         }
-        Ok(result)
+        let fn_type2 = crate::meta::whnf::whnf_core(m, fn_type2)?;
+        if matches!(fn_type2.view(), ExprView::ForallE { .. }) {
+            collect_extra_params(m, result, n, fn_type2)
+        } else if let Some(u) = crate::meta::whnf::unfold_definition_q(m, &fn_type2, false)? {
+            collect_extra_params(m, result, n + 1, u)
+        } else {
+            Ok((true, result))
+        }
     })
+}
+
+fn get_param_kinds_core_ex(
+    m: &mut lean_types::monad::MetaM<'_>,
+    f: &Expr,
+    args: &[Expr],
+    args_arr: &LArray<Expr>,
+) -> Result<(bool, Vec<ParamKind>), Exception> {
+    use crate::meta::basic::MetaOps;
+    let mut result: Vec<ParamKind> = Vec::with_capacity(args.len());
+    let mut fn_type = match lean_obj::except::try_catch(
+        m,
+        |m| m.infer_type(f.clone()).map(Some),
+        |_, _| Ok(None),
+    )? {
+        Some(t) => t,
+        None => return Ok((false, Vec::new())),
+    };
+    let mut j = 0usize;
+    let rev = |e: &Expr, a: usize, b: usize| {
+        slean_leanobj::instantiate::instantiate_rev_range(
+            e,
+            &Nat::small(a),
+            &Nat::small(b),
+            args_arr,
+        )
+    };
+    for i in 0..args.len() {
+        if !matches!(fn_type.view(), ExprView::ForallE { .. }) {
+            let t = rev(&fn_type, j, i);
+            if crate::data::vocab::expr::has_loose_bvars(&t) {
+                return Ok((false, result));
+            }
+            fn_type = match lean_obj::except::try_catch(
+                m,
+                |m| {
+                    m.with_transparency(crate::meta::basic::TransparencyMode::All, |m| m.whnf(t))
+                        .map(Some)
+                },
+                |_, _| Ok(None),
+            )? {
+                Some(t) => t,
+                None => return Ok((false, result)),
+            };
+            j = i;
+        }
+        let ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = fn_type.view()
+        else {
+            return Ok((false, result));
+        };
+        let def_val = crate::data::vocab::expr2::get_opt_param_default_q(binder_type)
+            .get()
+            .map(|d| rev(d, j, i));
+        let auto = crate::data::vocab::expr2::is_auto_param(binder_type);
+        result.push(param_kind(binder_name.clone(), binder_info, def_val, auto));
+        let b = body.clone();
+        fn_type = b;
+    }
+    let fn_type = rev(&fn_type, j, args.len());
+    if crate::data::vocab::expr::has_loose_bvars(&fn_type) {
+        return Ok((false, result));
+    }
+    let fallback = result.clone();
+    lean_obj::except::try_catch(
+        m,
+        |m| collect_extra_params(m, result, 0, fn_type),
+        |_, _| Ok((false, fallback)),
+    )
 }
 
 /// Port entries of `getParamKinds`.
@@ -1919,9 +2022,13 @@ pub mod entries11 {
         m: &mut lean_types::monad::MetaM<'_>,
         f: Expr,
         args: &LArray<Expr>,
-    ) -> Result<LArray<ParamKind>, Exception> {
+    ) -> Result<lean_types::Prod<lean_types::Boxed<bool>, LArray<ParamKind>>, Exception> {
         let v: Vec<Expr> = args.iter().cloned().collect();
-        Ok(LArray::from_vec(super::get_param_kinds(m, &f, &v)?))
+        let (complete, ks) = super::get_param_kinds_ex(m, &f, &v)?;
+        Ok(lean_types::Prod::new(
+            lean_types::Boxed::new(complete),
+            LArray::from_vec(ks),
+        ))
     }
 }
 
@@ -2368,7 +2475,76 @@ fn forall_group(
             )
         }
         BinderInfo::Default => {
-            if dependent {
+            let domain = match e.view() {
+                ExprView::ForallE { binder_type, .. } => binder_type.clone(),
+                _ => unreachable!(),
+            };
+            if crate::data::vocab::expr2::is_opt_param(&domain) {
+                let (stx_t, stx_v) = with_binding_domain(m, |m| {
+                    let stx_v = crate::pp::delab_basic::with_app_arg(m, delab)?;
+                    let stx_t = crate::pp::delab_basic::with_app_fn(m, |m| {
+                        crate::pp::delab_basic::with_app_arg(m, delab)
+                    })?;
+                    Ok((stx_t, stx_v))
+                })?;
+                node(
+                    &info,
+                    term_kind("explicitBinder"),
+                    vec![
+                        atom(&info, "("),
+                        names(),
+                        type_spec(&stx_t),
+                        null_node(
+                            &info,
+                            vec![node(
+                                &info,
+                                term_kind("binderDefault"),
+                                vec![atom(&info, ":="), stx_v.raw().clone()],
+                            )],
+                        ),
+                        atom(&info, ")"),
+                    ],
+                )
+            } else if let Some(tactic_decl) =
+                crate::data::vocab::expr2::get_auto_param_tactic_q(&domain)
+                    .get()
+                    .and_then(|t| match t.view() {
+                        ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
+                        _ => None,
+                    })
+            {
+                let (stx_t, tac_stx) = with_binding_domain(m, |m| {
+                    let env = crate::pp::delab_basic::env(m);
+                    let opts = {
+                        use lean_types::lean::core_m::ColdApi as _;
+                        m.inner().inner().ctx().to_cold().options().clone()
+                    };
+                    let res = eval_syntax_constant(env, &opts, tactic_decl);
+                    let tac_stx = of_except_delab_params_aux(m, res)?;
+                    let stx_t = crate::pp::delab_basic::with_app_fn(m, |m| {
+                        crate::pp::delab_basic::with_app_arg(m, delab)
+                    })?;
+                    Ok((stx_t, tac_stx))
+                })?;
+                node(
+                    &info,
+                    term_kind("explicitBinder"),
+                    vec![
+                        atom(&info, "("),
+                        names(),
+                        type_spec(&stx_t),
+                        null_node(
+                            &info,
+                            vec![node(
+                                &info,
+                                term_kind("binderTactic"),
+                                vec![atom(&info, ":="), atom(&info, "by"), tac_stx],
+                            )],
+                        ),
+                        atom(&info, ")"),
+                    ],
+                )
+            } else if dependent {
                 if prop
                     && !opt(m, crate::pp::delab_options::get_pp_pi_binder_types)?
                     && opt(m, crate::pp::delab_options::get_pp_foralls)?
@@ -2628,6 +2804,9 @@ fn lam_group(
                             &TSyntax::mk(n.clone()),
                         );
                         crate::data::vocab::syntax::has_ident(&id, &body)
+                            || binders
+                                .iter()
+                                .any(|b| crate::data::vocab::syntax::has_ident(&id, b))
                     });
                 let t = with_binding_domain(m, delab)?;
                 let id = if named {
@@ -3610,19 +3789,20 @@ fn head_allows(
     })
 }
 
-/// `delabAppExplicitCore fieldNotation numArgs delabHead paramKinds`.
-pub fn delab_app_explicit_core(
+/// `delabAppExplicitCore fieldNotation numArgs delabHead paramKindsComplete paramKinds` (v4.38).
+pub fn delab_app_explicit_core_ex(
     m: &mut DelabM<'_>,
     field_notation: bool,
     num_args: usize,
     delab_head: &mut dyn FnMut(&mut DelabM<'_>, bool) -> RS,
+    param_kinds_complete: bool,
     kinds: &[ParamKind],
 ) -> RS {
     use crate::pp::delab_basic::{annotate_term_info, delab, with_bounded_app_fn};
     use lean_types::lean::pretty_printer::delaborator::builtins::ParamKindApi;
     let e = get_expr(m);
     let f = crate::data::vocab::expr::get_bounded_app_fn(Nat::small(num_args), &e);
-    let insert_explicit = needs_explicit(&f, num_args, kinds);
+    let insert_explicit = needs_explicit_ex(&f, num_args, param_kinds_complete, kinds);
     let field_notation = field_notation
         && !insert_explicit
         && opt(m, crate::pp::delab_options::get_pp_field_notation)?
@@ -3963,39 +4143,42 @@ pub fn delab_app_core(
         .iter()
         .cloned()
         .collect();
-    let kinds = get_param_kinds(m.inner_mut(), &f, &args)?;
-    if use_app_explicit(m, args.len(), &kinds)? {
-        delab_app_explicit_core(m, unexpand && !tag_app_fn, args.len(), &mut head2, &kinds)
+    let (complete, kinds) = get_param_kinds_ex(m.inner_mut(), &f, &args)?;
+    if !complete || use_app_explicit(m, args.len(), &kinds)? {
+        delab_app_explicit_core_ex(
+            m,
+            unexpand && !tag_app_fn,
+            args.len(),
+            &mut head2,
+            complete,
+            &kinds,
+        )
     } else {
         delab_app_implicit_core(m, unexpand, args.len(), &mut |m| head2(m, false), &kinds)
     }
 }
 
-/// `delabApp`'s head: the constant (through its mdata options), `@` when it must be explicit.
+/// `delabApp`'s head: the constant or fvar (through its mdata options), `@` when it must be explicit.
 fn delab_app_fn(m: &mut DelabM<'_>, insert_explicit: bool) -> RS {
     let e = get_expr(m);
-    let is_const = matches!(
-        crate::data::vocab::expr::consume_mdata(&e).view(),
-        ExprView::Const { .. }
-    );
-    let use_const = is_const
-        && !(crate::data::vocab::expr::is_mdata(&e)
-            && opt(m, crate::pp::delab_options::get_pp_mdata)?);
-    let stx = if use_const {
+    let inner = crate::data::vocab::expr::consume_mdata(&e);
+    let hide_mdata = !(crate::data::vocab::expr::is_mdata(&e)
+        && opt(m, crate::pp::delab_options::get_pp_mdata)?);
+    let stx = if matches!(inner.view(), ExprView::Const { .. }) && hide_mdata {
         crate::pp::delab_basic::with_mdatas_options(m, delab_const)?
+    } else if matches!(inner.view(), ExprView::Fvar { .. }) && hide_mdata {
+        crate::pp::delab_basic::with_mdatas_options(m, |m| {
+            let stx = delab_fvar_core(m)?;
+            crate::pp::delab_basic::annotate_term_info_unless_annotated(m, stx)
+        })?
     } else {
         crate::pp::delab_basic::delab(m)?
     };
-    let explicit = term_kind("explicit");
-    if insert_explicit && !is_kind(stx.raw(), &explicit) {
-        let info = ref_info(m);
-        return Ok(TSyntax::mk(node(
-            &info,
-            explicit,
-            vec![atom(&info, "@"), stx.raw().clone()],
-        )));
+    if insert_explicit {
+        Ok(add_block_implicit(m, stx))
+    } else {
+        Ok(stx)
     }
-    Ok(stx)
 }
 
 /// `delabApp`: the default application delaborator.
@@ -4046,16 +4229,17 @@ pub mod entries21 {
         field_notation: bool,
         num_args: Nat,
         delab_head: Obj,
-        _is_overapplied: bool,
+        param_kinds_complete: bool,
         param_kinds: LArray<ParamKind>,
     ) -> RS {
         let kinds: Vec<ParamKind> = param_kinds.iter().cloned().collect();
         let n = num_args.to_small().unwrap_or(usize::MAX);
-        super::delab_app_explicit_core(
+        super::delab_app_explicit_core_ex(
             m,
             field_notation,
             n,
             &mut |m, b| run_head_closure(m, &delab_head, b),
+            param_kinds_complete,
             &kinds,
         )
     }

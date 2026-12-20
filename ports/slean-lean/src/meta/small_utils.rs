@@ -15,7 +15,7 @@ use slean_leanobj::fx::FxHashSet;
 type R<T> = MetaResult<T>;
 
 crate::static_name! {
-    N_NAT_HAS_NOT_BIT = "Nat.hasNotBit";
+    N_NAT_HAS_NOT_BIT = "Lean.HasNotBit";
     N_NAT_NE_OF_BEQ_EQ_FALSE = "Nat.ne_of_beq_eq_false";
     N_NAT_EQ_OF_BEQ_EQ_TRUE = "Nat.eq_of_beq_eq_true";
     N_EQ_REFL = "Eq.refl";
