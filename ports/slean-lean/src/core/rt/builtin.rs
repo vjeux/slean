@@ -17,13 +17,28 @@ use lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute;
 /// The `Name` of a printed name (a component of digits only is a number, as Lean prints one).
 fn name(s: &str) -> Name {
     let mut n = Name::anonymous();
-    for p in s.split('.') {
+    let mut rest = s;
+    loop {
+        // A component in `«»` is taken verbatim, dots included (`Std.«term_..._»`).
+        let (p, escaped, tail) = match rest.strip_prefix('«') {
+            Some(r) => {
+                let end = r.find('»').expect("an escaped name component closes");
+                (&r[..end], true, &r[end + '»'.len_utf8()..])
+            }
+            None => match rest.find('.') {
+                Some(i) => (&rest[..i], false, &rest[i..]),
+                None => (rest, false, ""),
+            },
+        };
         n = match p.parse::<u64>() {
-            Ok(k) if !p.is_empty() => Name::num(n, Nat::from_u64(k)),
+            Ok(k) if !escaped && !p.is_empty() => Name::num(n, Nat::from_u64(k)),
             _ => Name::str(n, LString::new(p)),
         };
+        match tail.strip_prefix('.') {
+            Some(t) => rest = t,
+            None => return n,
+        }
     }
-    n
 }
 
 /// The attribute's `KeyedDeclsAttribute`.
@@ -293,6 +308,9 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                 }
             };
             match *registrar {
+                "Lean.Fmt.addBuiltinStickyTermFn" => {
+                    crate::fmt::attribute::add_builtin_sticky_term_fn(value()).map(drop)
+                }
                 "Lean.Elab.addBuiltinIncrementalElab" => {
                     crate::elab::term::elab_term::add_builtin_incremental_elab(n(0)).map(drop)
                 }

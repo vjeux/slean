@@ -11,6 +11,7 @@ pub mod consts;
 pub mod core_basic;
 pub mod core_formatter;
 pub mod error;
+pub mod formatters;
 pub mod layouts;
 pub mod line_info;
 pub mod main;

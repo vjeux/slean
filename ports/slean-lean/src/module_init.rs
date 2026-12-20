@@ -7005,6 +7005,9 @@ lean_obj::lean_module_init! {
             init l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_4259277863____hygCtx___hyg_2_,
         ];
     }
+    "Lean.Fmt" {
+        imports ["Lean.Fmt.Core", "Lean.Fmt.FmtM", "Lean.Fmt.Formatters", "Lean.Fmt.Util"];
+    }
     "Lean.Fmt.Core" {
         imports ["Lean.Fmt.Core.Basic", "Lean.Fmt.Core.Formatter", "Lean.Fmt.Core.LawfulCost"];
     }
@@ -7263,6 +7266,2207 @@ lean_obj::lean_module_init! {
             exported l_Lean_Fmt_TaggedDoc_instInhabitedPseudoAligned,
             exported l_Lean_Fmt_TaggedDoc_instInhabitedPseudoDedented_default,
             exported l_Lean_Fmt_TaggedDoc_instInhabitedPseudoDedented,
+        ];
+    }
+    "Lean.Fmt.Formatters" {
+        imports [
+            "Lean.Fmt.Formatters.Init",
+            "Lean.Fmt.Formatters.Std",
+            "Lean.Fmt.Formatters.Lean",
+        ];
+    }
+    "Lean.Fmt.Formatters.Init" {
+        imports [
+            "Lean.Fmt.Formatters.Init.Notation",
+            "Lean.Fmt.Formatters.Init.NotationExtra",
+            "Lean.Fmt.Formatters.Init.Tactics",
+            "Lean.Fmt.Formatters.Init.TacticsExtra",
+            "Lean.Fmt.Formatters.Init.ByCases",
+            "Lean.Fmt.Formatters.Init.Meta",
+            "Lean.Fmt.Formatters.Init.RCases",
+            "Lean.Fmt.Formatters.Init.Core",
+            "Lean.Fmt.Formatters.Init.GetElem",
+            "Lean.Fmt.Formatters.Init.Ext",
+            "Lean.Fmt.Formatters.Init.WFTactics",
+            "Lean.Fmt.Formatters.Init.BinderPredicates",
+            "Lean.Fmt.Formatters.Init.MacroTrace",
+            "Lean.Fmt.Formatters.Init.System",
+            "Lean.Fmt.Formatters.Init.Data",
+            "Lean.Fmt.Formatters.Init.Conv",
+            "Lean.Fmt.Formatters.Init.Guard",
+            "Lean.Fmt.Formatters.Init.Grind",
+            "Lean.Fmt.Formatters.Init.CbvSimproc",
+            "Lean.Fmt.Formatters.Init.Sym",
+            "Lean.Fmt.Formatters.Init.Try",
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.BinderPredicates" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Parser.Term"];
+        meta ["Init.BinderPredicates"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtSatisfiesBinderPred___regBuiltin_Lean_Fmt_fmtSatisfiesBinderPred__1 "Lean.Fmt.fmtSatisfiesBinderPred" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredGt___regBuiltin_Lean_Fmt_fmtBinderPredGt__1 "Lean.Fmt.fmtBinderPredGt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredGe___regBuiltin_Lean_Fmt_fmtBinderPredGe__1 "Lean.Fmt.fmtBinderPredGe" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredLt___regBuiltin_Lean_Fmt_fmtBinderPredLt__1 "Lean.Fmt.fmtBinderPredLt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredLe___regBuiltin_Lean_Fmt_fmtBinderPredLe__1 "Lean.Fmt.fmtBinderPredLe" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredNe___regBuiltin_Lean_Fmt_fmtBinderPredNe__1 "Lean.Fmt.fmtBinderPredNe" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredMem___regBuiltin_Lean_Fmt_fmtBinderPredMem__1 "Lean.Fmt.fmtBinderPredMem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredNotMem___regBuiltin_Lean_Fmt_fmtBinderPredNotMem__1 "Lean.Fmt.fmtBinderPredNotMem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredSubset___regBuiltin_Lean_Fmt_fmtBinderPredSubset__1 "Lean.Fmt.fmtBinderPredSubset" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredSSubset___regBuiltin_Lean_Fmt_fmtBinderPredSSubset__1 "Lean.Fmt.fmtBinderPredSSubset" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredSuperset___regBuiltin_Lean_Fmt_fmtBinderPredSuperset__1 "Lean.Fmt.fmtBinderPredSuperset" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtBinderPredSSuperset___regBuiltin_Lean_Fmt_fmtBinderPredSSuperset__1 "Lean.Fmt.fmtBinderPredSSuperset" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtForallBinderPred___regBuiltin_Lean_Fmt_fmtForallBinderPred__1 "Lean.Fmt.fmtForallBinderPred" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_BinderPredicates_0__Lean_Fmt_fmtExistsBinderPred___regBuiltin_Lean_Fmt_fmtExistsBinderPred__1 "Lean.Fmt.fmtExistsBinderPred" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.ByCases" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Grind.Tactics"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_ByCases_0__Lean_Fmt_fmtByCases___regBuiltin_Lean_Fmt_fmtByCases__1 "Lean.Fmt.fmtByCases" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.CbvSimproc" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Init.Simproc", "Init.CbvSimproc"];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Init.Simproc"];
+        meta ["Init.CbvSimproc"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_CbvSimproc_0__Lean_Fmt_fmtCbvSimproc___regBuiltin_Lean_Fmt_fmtCbvSimproc__1 "Lean.Fmt.fmtCbvSimproc" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_CbvSimproc_0__Lean_Fmt_fmtCbvSimprocDecl___regBuiltin_Lean_Fmt_fmtCbvSimprocDecl__1 "Lean.Fmt.fmtCbvSimprocDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_CbvSimproc_0__Lean_Fmt_fmtBuiltinCbvSimproc___regBuiltin_Lean_Fmt_fmtBuiltinCbvSimproc__1 "Lean.Fmt.fmtBuiltinCbvSimproc" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_CbvSimproc_0__Lean_Fmt_fmtBuiltinCbvSimprocDecl___regBuiltin_Lean_Fmt_fmtBuiltinCbvSimprocDecl__1 "Lean.Fmt.fmtBuiltinCbvSimprocDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_CbvSimproc_0__Lean_Fmt_fmtCbvSimprocPattern___regBuiltin_Lean_Fmt_fmtCbvSimprocPattern__1 "Lean.Fmt.fmtCbvSimprocPattern" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_CbvSimproc_0__Lean_Fmt_fmtBuiltinCbvSimprocPattern___regBuiltin_Lean_Fmt_fmtBuiltinCbvSimprocPattern__1 "Lean.Fmt.fmtBuiltinCbvSimprocPattern" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_CbvSimproc_0__Lean_Fmt_fmtCbvSimprocAttr___regBuiltin_Lean_Fmt_fmtCbvSimprocAttr__1 "Lean.Fmt.fmtCbvSimprocAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_CbvSimproc_0__Lean_Fmt_fmtBuiltinCbvSimprocAttr___regBuiltin_Lean_Fmt_fmtBuiltinCbvSimprocAttr__1 "Lean.Fmt.fmtBuiltinCbvSimprocAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Conv" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Init.Tactics"];
+        meta ["Init.Conv"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvSeq1Indented___regBuiltin_Lean_Fmt_fmtConvSeq1Indented__1 "Lean.Fmt.fmtConvSeq1Indented" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvSeqBracketed___regBuiltin_Lean_Fmt_fmtConvSeqBracketed__1 "Lean.Fmt.fmtConvSeqBracketed" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvSeq___regBuiltin_Lean_Fmt_fmtConvSeq__1 "Lean.Fmt.fmtConvSeq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvOccsIndexed___regBuiltin_Lean_Fmt_fmtConvOccsIndexed__1 "Lean.Fmt.fmtConvOccsIndexed" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvOccs___regBuiltin_Lean_Fmt_fmtConvOccs__1 "Lean.Fmt.fmtConvOccs" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvArgArg___regBuiltin_Lean_Fmt_fmtConvArgArg__1 "Lean.Fmt.fmtConvArgArg" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvWithAnnotateState___regBuiltin_Lean_Fmt_fmtConvWithAnnotateState__1 "Lean.Fmt.fmtConvWithAnnotateState" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvArgTactic___regBuiltin_Lean_Fmt_fmtConvArgTactic__1 "Lean.Fmt.fmtConvArgTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvExt___regBuiltin_Lean_Fmt_fmtConvExt__1 "Lean.Fmt.fmtConvExt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvChange___regBuiltin_Lean_Fmt_fmtConvChange__1 "Lean.Fmt.fmtConvChange" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvDelta___regBuiltin_Lean_Fmt_fmtConvDelta__1 "Lean.Fmt.fmtConvDelta" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvUnfold___regBuiltin_Lean_Fmt_fmtConvUnfold__1 "Lean.Fmt.fmtConvUnfold" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvClear___regBuiltin_Lean_Fmt_fmtConvClear__1 "Lean.Fmt.fmtConvClear" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvIntro___regBuiltin_Lean_Fmt_fmtConvIntro__1 "Lean.Fmt.fmtConvIntro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvApply___regBuiltin_Lean_Fmt_fmtConvApply__1 "Lean.Fmt.fmtConvApply" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvNestedTacticCore___regBuiltin_Lean_Fmt_fmtConvNestedTacticCore__1 "Lean.Fmt.fmtConvNestedTacticCore" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvNestedTactic___regBuiltin_Lean_Fmt_fmtConvNestedTactic__1 "Lean.Fmt.fmtConvNestedTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvTacticInTactic___regBuiltin_Lean_Fmt_fmtConvTacticInTactic__1 "Lean.Fmt.fmtConvTacticInTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvConvSeq___regBuiltin_Lean_Fmt_fmtConvConvSeq__1 "Lean.Fmt.fmtConvConvSeq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvNestedConv___regBuiltin_Lean_Fmt_fmtConvNestedConv__1 "Lean.Fmt.fmtConvNestedConv" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvParen___regBuiltin_Lean_Fmt_fmtConvParen__1 "Lean.Fmt.fmtConvParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvAllGoals___regBuiltin_Lean_Fmt_fmtConvAllGoals__1 "Lean.Fmt.fmtConvAllGoals" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvAnyGoals___regBuiltin_Lean_Fmt_fmtConvAnyGoals__1 "Lean.Fmt.fmtConvAnyGoals" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvFocus___regBuiltin_Lean_Fmt_fmtConvFocus__1 "Lean.Fmt.fmtConvFocus" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvFailIfSuccess___regBuiltin_Lean_Fmt_fmtConvFailIfSuccess__1 "Lean.Fmt.fmtConvFailIfSuccess" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvTry___regBuiltin_Lean_Fmt_fmtConvTry__1 "Lean.Fmt.fmtConvTry" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvRepeat___regBuiltin_Lean_Fmt_fmtConvRepeat__1 "Lean.Fmt.fmtConvRepeat" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvCase___regBuiltin_Lean_Fmt_fmtConvCase__1 "Lean.Fmt.fmtConvCase" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvCase_x27___regBuiltin_Lean_Fmt_fmtConvCase_x27__1 "Lean.Fmt.fmtConvCase'" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvNext___regBuiltin_Lean_Fmt_fmtConvNext__1 "Lean.Fmt.fmtConvNext" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvDot___regBuiltin_Lean_Fmt_fmtConvDot__1 "Lean.Fmt.fmtConvDot" Declare,
+            exported l_Lean_Fmt_fmtConvSeqFocus,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvSeqFocus___regBuiltin_Lean_Fmt_fmtConvSeqFocus__1 "Lean.Fmt.fmtConvSeqFocus" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvRw___regBuiltin_Lean_Fmt_fmtConvRw__1 "Lean.Fmt.fmtConvRw" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvErw___regBuiltin_Lean_Fmt_fmtConvErw__1 "Lean.Fmt.fmtConvErw" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvRewrite___regBuiltin_Lean_Fmt_fmtConvRewrite__1 "Lean.Fmt.fmtConvRewrite" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvSimp___regBuiltin_Lean_Fmt_fmtConvSimp__1 "Lean.Fmt.fmtConvSimp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvDSimp___regBuiltin_Lean_Fmt_fmtConvDSimp__1 "Lean.Fmt.fmtConvDSimp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvSimpTrace___regBuiltin_Lean_Fmt_fmtConvSimpTrace__1 "Lean.Fmt.fmtConvSimpTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvDSimpTrace___regBuiltin_Lean_Fmt_fmtConvDSimpTrace__1 "Lean.Fmt.fmtConvDSimpTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvPattern___regBuiltin_Lean_Fmt_fmtConvPattern__1 "Lean.Fmt.fmtConvPattern" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvExtractLets___regBuiltin_Lean_Fmt_fmtConvExtractLets__1 "Lean.Fmt.fmtConvExtractLets" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvLiftLets___regBuiltin_Lean_Fmt_fmtConvLiftLets__1 "Lean.Fmt.fmtConvLiftLets" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvEnterPattern___regBuiltin_Lean_Fmt_fmtConvEnterPattern__1 "Lean.Fmt.fmtConvEnterPattern" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvEnterArg___regBuiltin_Lean_Fmt_fmtConvEnterArg__1 "Lean.Fmt.fmtConvEnterArg" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvEnter___regBuiltin_Lean_Fmt_fmtConvEnter__1 "Lean.Fmt.fmtConvEnter" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvFirst___regBuiltin_Lean_Fmt_fmtConvFirst__1 "Lean.Fmt.fmtConvFirst" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Conv_0__Lean_Fmt_fmtConvTactic___regBuiltin_Lean_Fmt_fmtConvTactic__1 "Lean.Fmt.fmtConvTactic" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Core" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Core"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Core_0__Lean_Fmt_fmtEmptyBraces___regBuiltin_Lean_Fmt_fmtEmptyBraces__1 "Lean.Fmt.fmtEmptyBraces" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data" {
+        imports [
+            "Lean.Fmt.Formatters.Init.Data.Range",
+            "Lean.Fmt.Formatters.Init.Data.BitVec",
+            "Lean.Fmt.Formatters.Init.Data.Array",
+            "Lean.Fmt.Formatters.Init.Data.Format",
+            "Lean.Fmt.Formatters.Init.Data.Int",
+            "Lean.Fmt.Formatters.Init.Data.List",
+            "Lean.Fmt.Formatters.Init.Data.SInt",
+            "Lean.Fmt.Formatters.Init.Data.ToString",
+            "Lean.Fmt.Formatters.Init.Data.UInt",
+            "Lean.Fmt.Formatters.Init.Data.Vector",
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Array" {
+        imports [
+            "Lean.Fmt.Formatters.Init.Data.Array.Basic",
+            "Lean.Fmt.Formatters.Init.Data.Array.Subarray",
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Array.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Data.Array.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Array_Basic_0__Lean_Fmt_fmtArrayLiteral___regBuiltin_Lean_Fmt_fmtArrayLiteral__1 "Lean.Fmt.fmtArrayLiteral" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Array.Subarray" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Data.Array.Subarray"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Array_Subarray_0__Lean_Fmt_fmtSubarrayBounds___regBuiltin_Lean_Fmt_fmtSubarrayBounds__1 "Lean.Fmt.fmtSubarrayBounds" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Array_Subarray_0__Lean_Fmt_fmtSubarrayLowerBound___regBuiltin_Lean_Fmt_fmtSubarrayLowerBound__1 "Lean.Fmt.fmtSubarrayLowerBound" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Array_Subarray_0__Lean_Fmt_fmtSubarrayUpperBound___regBuiltin_Lean_Fmt_fmtSubarrayUpperBound__1 "Lean.Fmt.fmtSubarrayUpperBound" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.BitVec" {
+        imports ["Lean.Fmt.Formatters.Init.Data.BitVec.Basic"];
+    }
+    "Lean.Fmt.Formatters.Init.Data.BitVec.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Data.BitVec.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_BitVec_Basic_0__Lean_Fmt_fmtBitVecLit___regBuiltin_Lean_Fmt_fmtBitVecLit__1 "Lean.Fmt.fmtBitVecLit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_BitVec_Basic_0__Lean_Fmt_fmtBitVecLitLT___regBuiltin_Lean_Fmt_fmtBitVecLitLT__1 "Lean.Fmt.fmtBitVecLitLT" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Format" {
+        imports ["Lean.Fmt.Formatters.Init.Data.Format.Macro"];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Format.Macro" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Notation"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Format_Macro_0__Lean_Fmt_fmtFormatInterpolation___regBuiltin_Lean_Fmt_fmtFormatInterpolation__1 "Lean.Fmt.fmtFormatInterpolation" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Int" {
+        imports ["Lean.Fmt.Formatters.Init.Data.Int.Basic"];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Int.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Data.Int.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Int_Basic_0__Lean_Fmt_fmtIntNegSucc___regBuiltin_Lean_Fmt_fmtIntNegSucc__1 "Lean.Fmt.fmtIntNegSucc" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.List" {
+        imports ["Lean.Fmt.Formatters.Init.Data.List.Notation"];
+    }
+    "Lean.Fmt.Formatters.Init.Data.List.Notation" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Notation"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_List_Notation_0__Lean_Fmt_fmtListLit___regBuiltin_Lean_Fmt_fmtListLit__1 "Lean.Fmt.fmtListLit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_List_Notation_0__Lean_Fmt_fmtListTreeLit___regBuiltin_Lean_Fmt_fmtListTreeLit__1 "Lean.Fmt.fmtListTreeLit" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Range" {
+        imports [
+            "Lean.Fmt.Formatters.Init.Data.Range.Basic",
+            "Lean.Fmt.Formatters.Init.Data.Range.Polymorphic",
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Range.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Data.Range.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Basic_0__Lean_Fmt_fmtLegacyRangeUpperBound___regBuiltin_Lean_Fmt_fmtLegacyRangeUpperBound__1 "Lean.Fmt.fmtLegacyRangeUpperBound" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Basic_0__Lean_Fmt_fmtLegacyRangeBounds___regBuiltin_Lean_Fmt_fmtLegacyRangeBounds__1 "Lean.Fmt.fmtLegacyRangeBounds" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Basic_0__Lean_Fmt_fmtLegacyRangeUpperBoundWithStep___regBuiltin_Lean_Fmt_fmtLegacyRangeUpperBoundWithStep__1 "Lean.Fmt.fmtLegacyRangeUpperBoundWithStep" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Basic_0__Lean_Fmt_fmtLegacyRangeBoundsWithStep___regBuiltin_Lean_Fmt_fmtLegacyRangeBoundsWithStep__1 "Lean.Fmt.fmtLegacyRangeBoundsWithStep" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Range.Polymorphic" {
+        imports ["Lean.Fmt.Formatters.Init.Data.Range.Polymorphic.PRange"];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Range.Polymorphic.PRange" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Core", "Init.NotationExtra", "Init.RCases", "Init.Data.Bool"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRco___regBuiltin_Lean_Fmt_fmtRangeRco__1 "Lean.Fmt.fmtRangeRco" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRcoExcl___regBuiltin_Lean_Fmt_fmtRangeRcoExcl__1 "Lean.Fmt.fmtRangeRcoExcl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRcc___regBuiltin_Lean_Fmt_fmtRangeRcc__1 "Lean.Fmt.fmtRangeRcc" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRoo___regBuiltin_Lean_Fmt_fmtRangeRoo__1 "Lean.Fmt.fmtRangeRoo" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRooExcl___regBuiltin_Lean_Fmt_fmtRangeRooExcl__1 "Lean.Fmt.fmtRangeRooExcl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRoc___regBuiltin_Lean_Fmt_fmtRangeRoc__1 "Lean.Fmt.fmtRangeRoc" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRio___regBuiltin_Lean_Fmt_fmtRangeRio__1 "Lean.Fmt.fmtRangeRio" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRioExcl___regBuiltin_Lean_Fmt_fmtRangeRioExcl__1 "Lean.Fmt.fmtRangeRioExcl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRic___regBuiltin_Lean_Fmt_fmtRangeRic__1 "Lean.Fmt.fmtRangeRic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRci___regBuiltin_Lean_Fmt_fmtRangeRci__1 "Lean.Fmt.fmtRangeRci" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Range_Polymorphic_PRange_0__Lean_Fmt_fmtRangeRoi___regBuiltin_Lean_Fmt_fmtRangeRoi__1 "Lean.Fmt.fmtRangeRoi" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.SInt" {
+        imports [
+            "Lean.Fmt.Formatters.Init.Data.SInt.Bitwise",
+            "Lean.Fmt.Formatters.Init.Data.SInt.Decidable",
+            "Lean.Fmt.Formatters.Init.Data.SInt.Lemmas",
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.SInt.Bitwise" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Data.SInt.Bitwise"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_SInt_Bitwise_0__Lean_Fmt_fmtDeclareBitwiseIntTheorems___regBuiltin_Lean_Fmt_fmtDeclareBitwiseIntTheorems__1 "Lean.Fmt.fmtDeclareBitwiseIntTheorems" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.SInt.Decidable" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Data.SInt.Basic", "Init.Data.BitVec.Bootstrap"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_SInt_Decidable_0__Lean_Fmt_fmtDeclareDecidableIntQuantifiers___regBuiltin_Lean_Fmt_fmtDeclareDecidableIntQuantifiers__1 "Lean.Fmt.fmtDeclareDecidableIntQuantifiers" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.SInt.Lemmas" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Data.SInt.Lemmas"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_SInt_Lemmas_0__Lean_Fmt_fmtDeclareIntTheorems___regBuiltin_Lean_Fmt_fmtDeclareIntTheorems__1 "Lean.Fmt.fmtDeclareIntTheorems" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.ToString" {
+        imports ["Lean.Fmt.Formatters.Init.Data.ToString.Macro"];
+    }
+    "Lean.Fmt.Formatters.Init.Data.ToString.Macro" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Notation"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_ToString_Macro_0__Lean_Fmt_fmtStringInterpolation___regBuiltin_Lean_Fmt_fmtStringInterpolation__1 "Lean.Fmt.fmtStringInterpolation" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.UInt" {
+        imports [
+            "Lean.Fmt.Formatters.Init.Data.UInt.Bitwise",
+            "Lean.Fmt.Formatters.Init.Data.UInt.Decidable",
+            "Lean.Fmt.Formatters.Init.Data.UInt.Lemmas",
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.UInt.Bitwise" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Data.UInt.Bitwise"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_UInt_Bitwise_0__Lean_Fmt_fmtDeclareBitwiseUIntTheorems___regBuiltin_Lean_Fmt_fmtDeclareBitwiseUIntTheorems__1 "Lean.Fmt.fmtDeclareBitwiseUIntTheorems" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.UInt.Decidable" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Data.UInt.Basic", "Init.Data.BitVec.Bootstrap"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_UInt_Decidable_0__Lean_Fmt_fmtDeclareDecidableUIntQuantifiers___regBuiltin_Lean_Fmt_fmtDeclareDecidableUIntQuantifiers__1 "Lean.Fmt.fmtDeclareDecidableUIntQuantifiers" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.UInt.Lemmas" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Data.UInt.Lemmas"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_UInt_Lemmas_0__Lean_Fmt_fmtDeclareUIntTheorems___regBuiltin_Lean_Fmt_fmtDeclareUIntTheorems__1 "Lean.Fmt.fmtDeclareUIntTheorems" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Vector" {
+        imports ["Lean.Fmt.Formatters.Init.Data.Vector.Basic"];
+    }
+    "Lean.Fmt.Formatters.Init.Data.Vector.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Data.Vector.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Data_Vector_Basic_0__Lean_Fmt_fmtVectorLit___regBuiltin_Lean_Fmt_fmtVectorLit__1 "Lean.Fmt.fmtVectorLit" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Ext" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.RCases"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Ext_0__Lean_Fmt_fmtExtIff___regBuiltin_Lean_Fmt_fmtExtIff__1 "Lean.Fmt.fmtExtIff" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Ext_0__Lean_Fmt_fmtExtFlat___regBuiltin_Lean_Fmt_fmtExtFlat__1 "Lean.Fmt.fmtExtFlat" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Ext_0__Lean_Fmt_fmtExtAttr___regBuiltin_Lean_Fmt_fmtExtAttr__1 "Lean.Fmt.fmtExtAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Ext_0__Lean_Fmt_fmtTacticExt___regBuiltin_Lean_Fmt_fmtTacticExt__1 "Lean.Fmt.fmtTacticExt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Ext_0__Lean_Fmt_fmtTacticExt1___regBuiltin_Lean_Fmt_fmtTacticExt1__1 "Lean.Fmt.fmtTacticExt1" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.GetElem" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.GetElem"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_GetElem_0__Lean_Fmt_fmtGetElem___regBuiltin_Lean_Fmt_fmtGetElem__1 "Lean.Fmt.fmtGetElem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_GetElem_0__Lean_Fmt_fmtGetElemQuestion___regBuiltin_Lean_Fmt_fmtGetElemQuestion__1 "Lean.Fmt.fmtGetElemQuestion" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_GetElem_0__Lean_Fmt_fmtGetElemExclamation___regBuiltin_Lean_Fmt_fmtGetElemExclamation__1 "Lean.Fmt.fmtGetElemExclamation" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_GetElem_0__Lean_Fmt_fmtGetElemProof___regBuiltin_Lean_Fmt_fmtGetElemProof__1 "Lean.Fmt.fmtGetElemProof" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Grind" {
+        imports [
+            "Lean.Fmt.Formatters.Init.Grind.Attr",
+            "Lean.Fmt.Formatters.Init.Grind.Annotated",
+            "Lean.Fmt.Formatters.Init.Grind.Interactive",
+            "Lean.Fmt.Formatters.Init.Grind.Tactics",
+            "Lean.Fmt.Formatters.Init.Grind.Lint",
+            "Lean.Fmt.Formatters.Init.Grind.Propagator",
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Grind.Annotated" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Grind.Annotated"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Annotated_0__Lean_Fmt_fmtGrindAnnotated___regBuiltin_Lean_Fmt_fmtGrindAnnotated__1 "Lean.Fmt.fmtGrindAnnotated" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Grind.Attr" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Grind.Attr"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindEq___regBuiltin_Lean_Fmt_fmtGrindEq__1 "Lean.Fmt.fmtGrindEq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindEqRhs___regBuiltin_Lean_Fmt_fmtGrindEqRhs__1 "Lean.Fmt.fmtGrindEqRhs" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindEqBoth___regBuiltin_Lean_Fmt_fmtGrindEqBoth__1 "Lean.Fmt.fmtGrindEqBoth" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindEqBwd___regBuiltin_Lean_Fmt_fmtGrindEqBwd__1 "Lean.Fmt.fmtGrindEqBwd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindBwd___regBuiltin_Lean_Fmt_fmtGrindBwd__1 "Lean.Fmt.fmtGrindBwd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindDef___regBuiltin_Lean_Fmt_fmtGrindDef__1 "Lean.Fmt.fmtGrindDef" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindCasesEager___regBuiltin_Lean_Fmt_fmtGrindCasesEager__1 "Lean.Fmt.fmtGrindCasesEager" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindHomFallback___regBuiltin_Lean_Fmt_fmtGrindHomFallback__1 "Lean.Fmt.fmtGrindHomFallback" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindNorm___regBuiltin_Lean_Fmt_fmtGrindNorm__1 "Lean.Fmt.fmtGrindNorm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindSym___regBuiltin_Lean_Fmt_fmtGrindSym__1 "Lean.Fmt.fmtGrindSym" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindMod___regBuiltin_Lean_Fmt_fmtGrindMod__1 "Lean.Fmt.fmtGrindMod" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindAttr___regBuiltin_Lean_Fmt_fmtGrindAttr__1 "Lean.Fmt.fmtGrindAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindBangAttr___regBuiltin_Lean_Fmt_fmtGrindBangAttr__1 "Lean.Fmt.fmtGrindBangAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindQuestionAttr___regBuiltin_Lean_Fmt_fmtGrindQuestionAttr__1 "Lean.Fmt.fmtGrindQuestionAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtGrindBangQuestionAttr___regBuiltin_Lean_Fmt_fmtGrindBangQuestionAttr__1 "Lean.Fmt.fmtGrindBangQuestionAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtLiaAttr___regBuiltin_Lean_Fmt_fmtLiaAttr__1 "Lean.Fmt.fmtLiaAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtLiaBangAttr___regBuiltin_Lean_Fmt_fmtLiaBangAttr__1 "Lean.Fmt.fmtLiaBangAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtLiaQuestionAttr___regBuiltin_Lean_Fmt_fmtLiaQuestionAttr__1 "Lean.Fmt.fmtLiaQuestionAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Attr_0__Lean_Fmt_fmtLiaBangQuestionAttr___regBuiltin_Lean_Fmt_fmtLiaBangQuestionAttr__1 "Lean.Fmt.fmtLiaBangQuestionAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Grind.Interactive" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Init.Tactics"];
+        meta ["Init.Grind.Interactive"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindAnchor___regBuiltin_Lean_Fmt_fmtGrindAnchor__1 "Lean.Fmt.fmtGrindAnchor" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindLemma___regBuiltin_Lean_Fmt_fmtGrindLemma__1 "Lean.Fmt.fmtGrindLemma" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindLemmaMin___regBuiltin_Lean_Fmt_fmtGrindLemmaMin__1 "Lean.Fmt.fmtGrindLemmaMin" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindErase___regBuiltin_Lean_Fmt_fmtGrindErase__1 "Lean.Fmt.fmtGrindErase" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindParam___regBuiltin_Lean_Fmt_fmtGrindParam__1 "Lean.Fmt.fmtGrindParam" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindThmNs___regBuiltin_Lean_Fmt_fmtGrindThmNs__1 "Lean.Fmt.fmtGrindThmNs" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindThm___regBuiltin_Lean_Fmt_fmtGrindThm__1 "Lean.Fmt.fmtGrindThm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterIdent___regBuiltin_Lean_Fmt_fmtGrindFilterIdent__1 "Lean.Fmt.fmtGrindFilterIdent" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterGenLt___regBuiltin_Lean_Fmt_fmtGrindFilterGenLt__1 "Lean.Fmt.fmtGrindFilterGenLt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterGenEq___regBuiltin_Lean_Fmt_fmtGrindFilterGenEq__1 "Lean.Fmt.fmtGrindFilterGenEq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterGenNe___regBuiltin_Lean_Fmt_fmtGrindFilterGenNe__1 "Lean.Fmt.fmtGrindFilterGenNe" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterGenLe___regBuiltin_Lean_Fmt_fmtGrindFilterGenLe__1 "Lean.Fmt.fmtGrindFilterGenLe" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterGenLeAscii___regBuiltin_Lean_Fmt_fmtGrindFilterGenLeAscii__1 "Lean.Fmt.fmtGrindFilterGenLeAscii" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterGenGt___regBuiltin_Lean_Fmt_fmtGrindFilterGenGt__1 "Lean.Fmt.fmtGrindFilterGenGt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterGenGe___regBuiltin_Lean_Fmt_fmtGrindFilterGenGe__1 "Lean.Fmt.fmtGrindFilterGenGe" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterGenGeAscii___regBuiltin_Lean_Fmt_fmtGrindFilterGenGeAscii__1 "Lean.Fmt.fmtGrindFilterGenGeAscii" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterParen___regBuiltin_Lean_Fmt_fmtGrindFilterParen__1 "Lean.Fmt.fmtGrindFilterParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterAnd___regBuiltin_Lean_Fmt_fmtGrindFilterAnd__1 "Lean.Fmt.fmtGrindFilterAnd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterOr___regBuiltin_Lean_Fmt_fmtGrindFilterOr__1 "Lean.Fmt.fmtGrindFilterOr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilterNot___regBuiltin_Lean_Fmt_fmtGrindFilterNot__1 "Lean.Fmt.fmtGrindFilterNot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFilter___regBuiltin_Lean_Fmt_fmtGrindFilter__1 "Lean.Fmt.fmtGrindFilter" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindRefAnchor___regBuiltin_Lean_Fmt_fmtGrindRefAnchor__1 "Lean.Fmt.fmtGrindRefAnchor" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindRefAnchordOrd___regBuiltin_Lean_Fmt_fmtGrindRefAnchordOrd__1 "Lean.Fmt.fmtGrindRefAnchordOrd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindRefTerm___regBuiltin_Lean_Fmt_fmtGrindRefTerm__1 "Lean.Fmt.fmtGrindRefTerm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindStep___regBuiltin_Lean_Fmt_fmtGrindStep__1 "Lean.Fmt.fmtGrindStep" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSeq1Indented___regBuiltin_Lean_Fmt_fmtGrindSeq1Indented__1 "Lean.Fmt.fmtGrindSeq1Indented" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSeqBracketed___regBuiltin_Lean_Fmt_fmtGrindSeqBracketed__1 "Lean.Fmt.fmtGrindSeqBracketed" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSeq___regBuiltin_Lean_Fmt_fmtGrindSeq__1 "Lean.Fmt.fmtGrindSeq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindShowAsserted___regBuiltin_Lean_Fmt_fmtGrindShowAsserted__1 "Lean.Fmt.fmtGrindShowAsserted" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindShowTrue___regBuiltin_Lean_Fmt_fmtGrindShowTrue__1 "Lean.Fmt.fmtGrindShowTrue" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindShowFalse___regBuiltin_Lean_Fmt_fmtGrindShowFalse__1 "Lean.Fmt.fmtGrindShowFalse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindShowEqcs___regBuiltin_Lean_Fmt_fmtGrindShowEqcs__1 "Lean.Fmt.fmtGrindShowEqcs" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindShowCases___regBuiltin_Lean_Fmt_fmtGrindShowCases__1 "Lean.Fmt.fmtGrindShowCases" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindShowState___regBuiltin_Lean_Fmt_fmtGrindShowState__1 "Lean.Fmt.fmtGrindShowState" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindCasesTrace___regBuiltin_Lean_Fmt_fmtGrindCasesTrace__1 "Lean.Fmt.fmtGrindCasesTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindShowTerm___regBuiltin_Lean_Fmt_fmtGrindShowTerm__1 "Lean.Fmt.fmtGrindShowTerm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindTacticCases___regBuiltin_Lean_Fmt_fmtGrindTacticCases__1 "Lean.Fmt.fmtGrindTacticCases" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindWithAnnotateState___regBuiltin_Lean_Fmt_fmtGrindWithAnnotateState__1 "Lean.Fmt.fmtGrindWithAnnotateState" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFail___regBuiltin_Lean_Fmt_fmtGrindFail__1 "Lean.Fmt.fmtGrindFail" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindRenameI___regBuiltin_Lean_Fmt_fmtGrindRenameI__1 "Lean.Fmt.fmtGrindRenameI" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindApply___regBuiltin_Lean_Fmt_fmtGrindApply__1 "Lean.Fmt.fmtGrindApply" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindInternalize___regBuiltin_Lean_Fmt_fmtGrindInternalize__1 "Lean.Fmt.fmtGrindInternalize" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindExact___regBuiltin_Lean_Fmt_fmtGrindExact__1 "Lean.Fmt.fmtGrindExact" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindInstantiate___regBuiltin_Lean_Fmt_fmtGrindInstantiate__1 "Lean.Fmt.fmtGrindInstantiate" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindUse___regBuiltin_Lean_Fmt_fmtGrindUse__1 "Lean.Fmt.fmtGrindUse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFinish___regBuiltin_Lean_Fmt_fmtGrindFinish__1 "Lean.Fmt.fmtGrindFinish" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFinishTrace___regBuiltin_Lean_Fmt_fmtGrindFinishTrace__1 "Lean.Fmt.fmtGrindFinishTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindHave___regBuiltin_Lean_Fmt_fmtGrindHave__1 "Lean.Fmt.fmtGrindHave" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindHaveSilent___regBuiltin_Lean_Fmt_fmtGrindHaveSilent__1 "Lean.Fmt.fmtGrindHaveSilent" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindNestedTacticCore___regBuiltin_Lean_Fmt_fmtGrindNestedTacticCore__1 "Lean.Fmt.fmtGrindNestedTacticCore" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindAllGoals___regBuiltin_Lean_Fmt_fmtGrindAllGoals__1 "Lean.Fmt.fmtGrindAllGoals" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindCase___regBuiltin_Lean_Fmt_fmtGrindCase__1 "Lean.Fmt.fmtGrindCase" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindAnyGoals___regBuiltin_Lean_Fmt_fmtGrindAnyGoals__1 "Lean.Fmt.fmtGrindAnyGoals" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFocus___regBuiltin_Lean_Fmt_fmtGrindFocus__1 "Lean.Fmt.fmtGrindFocus" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFailIfSuccess___regBuiltin_Lean_Fmt_fmtGrindFailIfSuccess__1 "Lean.Fmt.fmtGrindFailIfSuccess" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindTry___regBuiltin_Lean_Fmt_fmtGrindTry__1 "Lean.Fmt.fmtGrindTry" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindRepeat___regBuiltin_Lean_Fmt_fmtGrindRepeat__1 "Lean.Fmt.fmtGrindRepeat" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindNext___regBuiltin_Lean_Fmt_fmtGrindNext__1 "Lean.Fmt.fmtGrindNext" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindDot___regBuiltin_Lean_Fmt_fmtGrindDot__1 "Lean.Fmt.fmtGrindDot" Declare,
+            exported l_Lean_Fmt_fmtGrindSeqFocus,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSeqFocus___regBuiltin_Lean_Fmt_fmtGrindSeqFocus__1 "Lean.Fmt.fmtGrindSeqFocus" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindFirst___regBuiltin_Lean_Fmt_fmtGrindFirst__1 "Lean.Fmt.fmtGrindFirst" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindParen___regBuiltin_Lean_Fmt_fmtGrindParen__1 "Lean.Fmt.fmtGrindParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSetOption___regBuiltin_Lean_Fmt_fmtGrindSetOption__1 "Lean.Fmt.fmtGrindSetOption" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSetConfig___regBuiltin_Lean_Fmt_fmtGrindSetConfig__1 "Lean.Fmt.fmtGrindSetConfig" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSymIntro___regBuiltin_Lean_Fmt_fmtGrindSymIntro__1 "Lean.Fmt.fmtGrindSymIntro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSymIntroLight___regBuiltin_Lean_Fmt_fmtGrindSymIntroLight__1 "Lean.Fmt.fmtGrindSymIntroLight" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSymIntros___regBuiltin_Lean_Fmt_fmtGrindSymIntros__1 "Lean.Fmt.fmtGrindSymIntros" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSymIntrosLight___regBuiltin_Lean_Fmt_fmtGrindSymIntrosLight__1 "Lean.Fmt.fmtGrindSymIntrosLight" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindSimp___regBuiltin_Lean_Fmt_fmtGrindSimp__1 "Lean.Fmt.fmtGrindSimp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindDSimp___regBuiltin_Lean_Fmt_fmtGrindDSimp__1 "Lean.Fmt.fmtGrindDSimp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindRw___regBuiltin_Lean_Fmt_fmtGrindRw__1 "Lean.Fmt.fmtGrindRw" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindBvNormalize___regBuiltin_Lean_Fmt_fmtGrindBvNormalize__1 "Lean.Fmt.fmtGrindBvNormalize" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindBvDecide___regBuiltin_Lean_Fmt_fmtGrindBvDecide__1 "Lean.Fmt.fmtGrindBvDecide" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindBvTrace___regBuiltin_Lean_Fmt_fmtGrindBvTrace__1 "Lean.Fmt.fmtGrindBvTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindBvCheck___regBuiltin_Lean_Fmt_fmtGrindBvCheck__1 "Lean.Fmt.fmtGrindBvCheck" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Interactive_0__Lean_Fmt_fmtGrindBvDecidePush___regBuiltin_Lean_Fmt_fmtGrindBvDecidePush__1 "Lean.Fmt.fmtGrindBvDecidePush" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Grind.Lint" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Grind.Lint"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Lint_0__Lean_Fmt_fmtGrindLintCheck___regBuiltin_Lean_Fmt_fmtGrindLintCheck__1 "Lean.Fmt.fmtGrindLintCheck" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Lint_0__Lean_Fmt_fmtGrindLintInspect___regBuiltin_Lean_Fmt_fmtGrindLintInspect__1 "Lean.Fmt.fmtGrindLintInspect" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Lint_0__Lean_Fmt_fmtGrindLintMute___regBuiltin_Lean_Fmt_fmtGrindLintMute__1 "Lean.Fmt.fmtGrindLintMute" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Lint_0__Lean_Fmt_fmtGrindLintSkip___regBuiltin_Lean_Fmt_fmtGrindLintSkip__1 "Lean.Fmt.fmtGrindLintSkip" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Grind.Propagator" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Init.Simproc"];
+        meta ["Init.Grind.Propagator"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Propagator_0__Lean_Fmt_fmtGrindPropagator___regBuiltin_Lean_Fmt_fmtGrindPropagator__1 "Lean.Fmt.fmtGrindPropagator" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Propagator_0__Lean_Fmt_fmtBuiltinGrindPropagator___regBuiltin_Lean_Fmt_fmtBuiltinGrindPropagator__1 "Lean.Fmt.fmtBuiltinGrindPropagator" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Propagator_0__Lean_Fmt_fmtGrindPropagatorBuiltinAttr___regBuiltin_Lean_Fmt_fmtGrindPropagatorBuiltinAttr__1 "Lean.Fmt.fmtGrindPropagatorBuiltinAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Grind.Tactics" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Grind.Tactics"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Tactics_0__Lean_Fmt_fmtGrindTactic___regBuiltin_Lean_Fmt_fmtGrindTactic__1 "Lean.Fmt.fmtGrindTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Tactics_0__Lean_Fmt_fmtGrindTraceTactic___regBuiltin_Lean_Fmt_fmtGrindTraceTactic__1 "Lean.Fmt.fmtGrindTraceTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Tactics_0__Lean_Fmt_fmtSymTactic___regBuiltin_Lean_Fmt_fmtSymTactic__1 "Lean.Fmt.fmtSymTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Tactics_0__Lean_Fmt_fmtCutsat___regBuiltin_Lean_Fmt_fmtCutsat__1 "Lean.Fmt.fmtCutsat" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Tactics_0__Lean_Fmt_fmtLiaTactic___regBuiltin_Lean_Fmt_fmtLiaTactic__1 "Lean.Fmt.fmtLiaTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Tactics_0__Lean_Fmt_fmtGrindOrder___regBuiltin_Lean_Fmt_fmtGrindOrder__1 "Lean.Fmt.fmtGrindOrder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Tactics_0__Lean_Fmt_fmtGrindLinarithTactic___regBuiltin_Lean_Fmt_fmtGrindLinarithTactic__1 "Lean.Fmt.fmtGrindLinarithTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Grind_Tactics_0__Lean_Fmt_fmtGrobner___regBuiltin_Lean_Fmt_fmtGrobner__1 "Lean.Fmt.fmtGrobner" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Guard" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Conv"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardColon___regBuiltin_Lean_Fmt_fmtGuardColon__1 "Lean.Fmt.fmtGuardColon" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardColonEq___regBuiltin_Lean_Fmt_fmtGuardColonEq__1 "Lean.Fmt.fmtGuardColonEq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardEqual___regBuiltin_Lean_Fmt_fmtGuardEqual__1 "Lean.Fmt.fmtGuardEqual" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardExpr___regBuiltin_Lean_Fmt_fmtGuardExpr__1 "Lean.Fmt.fmtGuardExpr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardExprConv___regBuiltin_Lean_Fmt_fmtGuardExprConv__1 "Lean.Fmt.fmtGuardExprConv" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardExprCmd___regBuiltin_Lean_Fmt_fmtGuardExprCmd__1 "Lean.Fmt.fmtGuardExprCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardTarget___regBuiltin_Lean_Fmt_fmtGuardTarget__1 "Lean.Fmt.fmtGuardTarget" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardTargetConv___regBuiltin_Lean_Fmt_fmtGuardTargetConv__1 "Lean.Fmt.fmtGuardTargetConv" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardHyp___regBuiltin_Lean_Fmt_fmtGuardHyp__1 "Lean.Fmt.fmtGuardHyp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardHypConv___regBuiltin_Lean_Fmt_fmtGuardHypConv__1 "Lean.Fmt.fmtGuardHypConv" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Guard_0__Lean_Fmt_fmtGuardCmd___regBuiltin_Lean_Fmt_fmtGuardCmd__1 "Lean.Fmt.fmtGuardCmd" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.MacroTrace" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Notation"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_MacroTrace_0__Lean_Fmt_fmtMacroTrace___regBuiltin_Lean_Fmt_fmtMacroTrace__1 "Lean.Fmt.fmtMacroTrace" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Meta" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Meta"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtEvalPrec___regBuiltin_Lean_Fmt_fmtEvalPrec__1 "Lean.Fmt.fmtEvalPrec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtEvalPrio___regBuiltin_Lean_Fmt_fmtEvalPrio__1 "Lean.Fmt.fmtEvalPrio" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtErw___regBuiltin_Lean_Fmt_fmtErw__1 "Lean.Fmt.fmtErw" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtSimpAllKind___regBuiltin_Lean_Fmt_fmtSimpAllKind__1 "Lean.Fmt.fmtSimpAllKind" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtDsimpKind___regBuiltin_Lean_Fmt_fmtDsimpKind__1 "Lean.Fmt.fmtDsimpKind" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtDeclareSimpLikeTactic___regBuiltin_Lean_Fmt_fmtDeclareSimpLikeTactic__1 "Lean.Fmt.fmtDeclareSimpLikeTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtSimpAutoUnfold___regBuiltin_Lean_Fmt_fmtSimpAutoUnfold__1 "Lean.Fmt.fmtSimpAutoUnfold" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtSimpArith___regBuiltin_Lean_Fmt_fmtSimpArith__1 "Lean.Fmt.fmtSimpArith" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtSimpArithBang___regBuiltin_Lean_Fmt_fmtSimpArithBang__1 "Lean.Fmt.fmtSimpArithBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtSimpAllAutoUnfold___regBuiltin_Lean_Fmt_fmtSimpAllAutoUnfold__1 "Lean.Fmt.fmtSimpAllAutoUnfold" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtSimpAllArith___regBuiltin_Lean_Fmt_fmtSimpAllArith__1 "Lean.Fmt.fmtSimpAllArith" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtSimpAllArithBang___regBuiltin_Lean_Fmt_fmtSimpAllArithBang__1 "Lean.Fmt.fmtSimpAllArithBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Meta_0__Lean_Fmt_fmtDSimpAutoUnfold___regBuiltin_Lean_Fmt_fmtDSimpAutoUnfold__1 "Lean.Fmt.fmtDSimpAutoUnfold" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Notation" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Parser.Term"];
+        meta ["Init.Notation"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtPrecParen___regBuiltin_Lean_Fmt_fmtPrecParen__1 "Lean.Fmt.fmtPrecParen" Declare,
+            exported l_Lean_Fmt_fmtAddPrec,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtAddPrec___regBuiltin_Lean_Fmt_fmtAddPrec__1 "Lean.Fmt.fmtAddPrec" Declare,
+            exported l_Lean_Fmt_fmtSubPrec,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtSubPrec___regBuiltin_Lean_Fmt_fmtSubPrec__1 "Lean.Fmt.fmtSubPrec" Declare,
+            exported l_Lean_Fmt_fmtAddPrio,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtAddPrio___regBuiltin_Lean_Fmt_fmtAddPrio__1 "Lean.Fmt.fmtAddPrio" Declare,
+            exported l_Lean_Fmt_fmtSubPrio,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtSubPrio___regBuiltin_Lean_Fmt_fmtSubPrio__1 "Lean.Fmt.fmtSubPrio" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtPrioParen___regBuiltin_Lean_Fmt_fmtPrioParen__1 "Lean.Fmt.fmtPrioParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtStxPostfix___regBuiltin_Lean_Fmt_fmtStxPostfix__1 "Lean.Fmt.fmtStxPostfix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtStxPostfix___regBuiltin_Lean_Fmt_fmtStxPostfix__3 "Lean.Fmt.fmtStxPostfix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtStxPostfix___regBuiltin_Lean_Fmt_fmtStxPostfix__5 "Lean.Fmt.fmtStxPostfix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtStxPostfix___regBuiltin_Lean_Fmt_fmtStxPostfix__7 "Lean.Fmt.fmtStxPostfix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtStxPostfix___regBuiltin_Lean_Fmt_fmtStxPostfix__9 "Lean.Fmt.fmtStxPostfix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtStxPostfix___regBuiltin_Lean_Fmt_fmtStxPostfix__11 "Lean.Fmt.fmtStxPostfix" Declare,
+            exported l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_instInhabitedEndsInIdent,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtStxOptional___regBuiltin_Lean_Fmt_fmtStxOptional__1 "Lean.Fmt.fmtStxOptional" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtStxNotFollowedBy___regBuiltin_Lean_Fmt_fmtStxNotFollowedBy__1 "Lean.Fmt.fmtStxNotFollowedBy" Declare,
+            exported l_Lean_Fmt_fmtStxOrelse,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtStxOrelse___regBuiltin_Lean_Fmt_fmtStxOrelse__1 "Lean.Fmt.fmtStxOrelse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermNot___regBuiltin_Lean_Fmt_fmtTermNot__1 "Lean.Fmt.fmtTermNot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermNot___regBuiltin_Lean_Fmt_fmtTermNot__3 "Lean.Fmt.fmtTermNot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermNeg___regBuiltin_Lean_Fmt_fmtTermNeg__1 "Lean.Fmt.fmtTermNeg" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermInv___regBuiltin_Lean_Fmt_fmtTermInv__1 "Lean.Fmt.fmtTermInv" Declare,
+            exported l_Lean_Fmt_fmtTermMem,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermMem___regBuiltin_Lean_Fmt_fmtTermMem__1 "Lean.Fmt.fmtTermMem" Declare,
+            exported l_Lean_Fmt_fmtTermNotMem,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermNotMem___regBuiltin_Lean_Fmt_fmtTermNotMem__1 "Lean.Fmt.fmtTermNotMem" Declare,
+            exported l_Lean_Fmt_fmtTermLe,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermLe___regBuiltin_Lean_Fmt_fmtTermLe__1 "Lean.Fmt.fmtTermLe" Declare,
+            exported l_Lean_Fmt_fmtTermGe,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermGe___regBuiltin_Lean_Fmt_fmtTermGe__1 "Lean.Fmt.fmtTermGe" Declare,
+            exported l_Lean_Fmt_fmtTermAnd,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermAnd___regBuiltin_Lean_Fmt_fmtTermAnd__1 "Lean.Fmt.fmtTermAnd" Declare,
+            exported l_Lean_Fmt_fmtTermOr,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermOr___regBuiltin_Lean_Fmt_fmtTermOr__1 "Lean.Fmt.fmtTermOr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermPipeLeft___regBuiltin_Lean_Fmt_fmtTermPipeLeft__1 "Lean.Fmt.fmtTermPipeLeft" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermPipeRight___regBuiltin_Lean_Fmt_fmtTermPipeRight__1 "Lean.Fmt.fmtTermPipeRight" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTermDollar___regBuiltin_Lean_Fmt_fmtTermDollar__1 "Lean.Fmt.fmtTermDollar" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtRawNatLit___regBuiltin_Lean_Fmt_fmtRawNatLit__1 "Lean.Fmt.fmtRawNatLit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtBinderIdent___regBuiltin_Lean_Fmt_fmtBinderIdent__1 "Lean.Fmt.fmtBinderIdent" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtCaseArg___regBuiltin_Lean_Fmt_fmtCaseArg__1 "Lean.Fmt.fmtCaseArg" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtIfThenElse___regBuiltin_Lean_Fmt_fmtIfThenElse__1 "Lean.Fmt.fmtIfThenElse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtDepIfThenElse___regBuiltin_Lean_Fmt_fmtDepIfThenElse__1 "Lean.Fmt.fmtDepIfThenElse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtIfLet___regBuiltin_Lean_Fmt_fmtIfLet__1 "Lean.Fmt.fmtIfLet" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtBoolIfThenElse___regBuiltin_Lean_Fmt_fmtBoolIfThenElse__1 "Lean.Fmt.fmtBoolIfThenElse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtSubtype___regBuiltin_Lean_Fmt_fmtSubtype__1 "Lean.Fmt.fmtSubtype" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtWithoutExpectedType___regBuiltin_Lean_Fmt_fmtWithoutExpectedType__1 "Lean.Fmt.fmtWithoutExpectedType" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtModCast___regBuiltin_Lean_Fmt_fmtModCast__1 "Lean.Fmt.fmtModCast" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtIncludeStr___regBuiltin_Lean_Fmt_fmtIncludeStr__1 "Lean.Fmt.fmtIncludeStr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtWithAnnotateTerm___regBuiltin_Lean_Fmt_fmtWithAnnotateTerm__1 "Lean.Fmt.fmtWithAnnotateTerm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtByElab___regBuiltin_Lean_Fmt_fmtByElab__1 "Lean.Fmt.fmtByElab" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtDeprecated___regBuiltin_Lean_Fmt_fmtDeprecated__1 "Lean.Fmt.fmtDeprecated" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtDeprecatedArg___regBuiltin_Lean_Fmt_fmtDeprecatedArg__1 "Lean.Fmt.fmtDeprecatedArg" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtSuggestFor___regBuiltin_Lean_Fmt_fmtSuggestFor__1 "Lean.Fmt.fmtSuggestFor" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtUnivOutParams___regBuiltin_Lean_Fmt_fmtUnivOutParams__1 "Lean.Fmt.fmtUnivOutParams" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtCommandCodeAction___regBuiltin_Lean_Fmt_fmtCommandCodeAction__1 "Lean.Fmt.fmtCommandCodeAction" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtBuiltinCommandCodeAction___regBuiltin_Lean_Fmt_fmtBuiltinCommandCodeAction__1 "Lean.Fmt.fmtBuiltinCommandCodeAction" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtRunCmd___regBuiltin_Lean_Fmt_fmtRunCmd__1 "Lean.Fmt.fmtRunCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtRunElab___regBuiltin_Lean_Fmt_fmtRunElab__1 "Lean.Fmt.fmtRunElab" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtRunMeta___regBuiltin_Lean_Fmt_fmtRunMeta__1 "Lean.Fmt.fmtRunMeta" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtReduceCmd___regBuiltin_Lean_Fmt_fmtReduceCmd__1 "Lean.Fmt.fmtReduceCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtSetLibrarySuggestions___regBuiltin_Lean_Fmt_fmtSetLibrarySuggestions__1 "Lean.Fmt.fmtSetLibrarySuggestions" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtDiscrTreeKeyCmd___regBuiltin_Lean_Fmt_fmtDiscrTreeKeyCmd__1 "Lean.Fmt.fmtDiscrTreeKeyCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtDiscrTreeSimpKeyCmd___regBuiltin_Lean_Fmt_fmtDiscrTreeSimpKeyCmd__1 "Lean.Fmt.fmtDiscrTreeSimpKeyCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtSeal___regBuiltin_Lean_Fmt_fmtSeal__1 "Lean.Fmt.fmtSeal" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtUnseal___regBuiltin_Lean_Fmt_fmtUnseal__1 "Lean.Fmt.fmtUnseal" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtTimeCmd___regBuiltin_Lean_Fmt_fmtTimeCmd__1 "Lean.Fmt.fmtTimeCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtCheckTactic___regBuiltin_Lean_Fmt_fmtCheckTactic__1 "Lean.Fmt.fmtCheckTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtCheckTacticFailure___regBuiltin_Lean_Fmt_fmtCheckTacticFailure__1 "Lean.Fmt.fmtCheckTacticFailure" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtCheckSimp___regBuiltin_Lean_Fmt_fmtCheckSimp__1 "Lean.Fmt.fmtCheckSimp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtCheckSimpFailure___regBuiltin_Lean_Fmt_fmtCheckSimpFailure__1 "Lean.Fmt.fmtCheckSimpFailure" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtGuardMsgsFilter___regBuiltin_Lean_Fmt_fmtGuardMsgsFilter__1 "Lean.Fmt.fmtGuardMsgsFilter" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtGuardMsgsWhitespace___regBuiltin_Lean_Fmt_fmtGuardMsgsWhitespace__1 "Lean.Fmt.fmtGuardMsgsWhitespace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtGuardMsgsOrdering___regBuiltin_Lean_Fmt_fmtGuardMsgsOrdering__1 "Lean.Fmt.fmtGuardMsgsOrdering" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtGuardMsgsPositions___regBuiltin_Lean_Fmt_fmtGuardMsgsPositions__1 "Lean.Fmt.fmtGuardMsgsPositions" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtGuardMsgsSubstring___regBuiltin_Lean_Fmt_fmtGuardMsgsSubstring__1 "Lean.Fmt.fmtGuardMsgsSubstring" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtGuardMsgsSpecElt___regBuiltin_Lean_Fmt_fmtGuardMsgsSpecElt__1 "Lean.Fmt.fmtGuardMsgsSpecElt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtGuardMsgsSpec___regBuiltin_Lean_Fmt_fmtGuardMsgsSpec__1 "Lean.Fmt.fmtGuardMsgsSpec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtGuardMsgsCmd___regBuiltin_Lean_Fmt_fmtGuardMsgsCmd__1 "Lean.Fmt.fmtGuardMsgsCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtGuardPanicCmd___regBuiltin_Lean_Fmt_fmtGuardPanicCmd__1 "Lean.Fmt.fmtGuardPanicCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Notation_0__Lean_Fmt_fmtInfoTreesCmd___regBuiltin_Lean_Fmt_fmtInfoTreesCmd__1 "Lean.Fmt.fmtInfoTreesCmd" Declare,
+            exported l_Lean_Fmt_instInhabitedEndsInIdent_default,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.NotationExtra" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Parser.Term"];
+        meta ["Init.NotationExtra"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtTermMatches___regBuiltin_Lean_Fmt_fmtTermMatches__1 "Lean.Fmt.fmtTermMatches" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtUnbracketedExplicitBinders___regBuiltin_Lean_Fmt_fmtUnbracketedExplicitBinders__1 "Lean.Fmt.fmtUnbracketedExplicitBinders" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtBracketedExplicitBinders___regBuiltin_Lean_Fmt_fmtBracketedExplicitBinders__1 "Lean.Fmt.fmtBracketedExplicitBinders" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtExists___regBuiltin_Lean_Fmt_fmtExists__1 "Lean.Fmt.fmtExists" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtExistsKeyword___regBuiltin_Lean_Fmt_fmtExistsKeyword__1 "Lean.Fmt.fmtExistsKeyword" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtSigma___regBuiltin_Lean_Fmt_fmtSigma__1 "Lean.Fmt.fmtSigma" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtPSigma___regBuiltin_Lean_Fmt_fmtPSigma__1 "Lean.Fmt.fmtPSigma" Declare,
+            exported l_Lean_Fmt_fmtTimes,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtTimes___regBuiltin_Lean_Fmt_fmtTimes__1 "Lean.Fmt.fmtTimes" Declare,
+            exported l_Lean_Fmt_fmtSigmaTimes,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtSigmaTimes___regBuiltin_Lean_Fmt_fmtSigmaTimes__1 "Lean.Fmt.fmtSigmaTimes" Declare,
+            exported l_Lean_Fmt_fmtTimes_x27,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtTimes_x27___regBuiltin_Lean_Fmt_fmtTimes_x27__1 "Lean.Fmt.fmtTimes'" Declare,
+            exported l_Lean_Fmt_fmtPSigmaTimes,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtPSigmaTimes___regBuiltin_Lean_Fmt_fmtPSigmaTimes__1 "Lean.Fmt.fmtPSigmaTimes" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtSetNotation___regBuiltin_Lean_Fmt_fmtSetNotation__1 "Lean.Fmt.fmtSetNotation" Declare,
+            exported l_Lean_Fmt_fmtUnifConstraint,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtUnifConstraint___regBuiltin_Lean_Fmt_fmtUnifConstraint__1 "Lean.Fmt.fmtUnifConstraint" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtUnifHint___regBuiltin_Lean_Fmt_fmtUnifHint__1 "Lean.Fmt.fmtUnifHint" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtClassAbbrev___regBuiltin_Lean_Fmt_fmtClassAbbrev__1 "Lean.Fmt.fmtClassAbbrev" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtFunext___regBuiltin_Lean_Fmt_fmtFunext__1 "Lean.Fmt.fmtFunext" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtCdotTactic___regBuiltin_Lean_Fmt_fmtCdotTactic__1 "Lean.Fmt.fmtCdotTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtSolve___regBuiltin_Lean_Fmt_fmtSolve__1 "Lean.Fmt.fmtSolve" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtCalcFirstStep___regBuiltin_Lean_Fmt_fmtCalcFirstStep__1 "Lean.Fmt.fmtCalcFirstStep" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtCalcStep___regBuiltin_Lean_Fmt_fmtCalcStep__1 "Lean.Fmt.fmtCalcStep" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtCalcTerm___regBuiltin_Lean_Fmt_fmtCalcTerm__1 "Lean.Fmt.fmtCalcTerm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtCalcTactic___regBuiltin_Lean_Fmt_fmtCalcTactic__1 "Lean.Fmt.fmtCalcTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_NotationExtra_0__Lean_Fmt_fmtConvCalc___regBuiltin_Lean_Fmt_fmtConvCalc__1 "Lean.Fmt.fmtConvCalc" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.RCases" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.RCases"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtRCasesPatMed___regBuiltin_Lean_Fmt_fmtRCasesPatMed__1 "Lean.Fmt.fmtRCasesPatMed" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtRCasesPatLo___regBuiltin_Lean_Fmt_fmtRCasesPatLo__1 "Lean.Fmt.fmtRCasesPatLo" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtRCasesPatOne___regBuiltin_Lean_Fmt_fmtRCasesPatOne__1 "Lean.Fmt.fmtRCasesPatOne" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtRCasesPatExplicit___regBuiltin_Lean_Fmt_fmtRCasesPatExplicit__1 "Lean.Fmt.fmtRCasesPatExplicit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtRCasesPatTuple___regBuiltin_Lean_Fmt_fmtRCasesPatTuple__1 "Lean.Fmt.fmtRCasesPatTuple" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtRCasesPatParen___regBuiltin_Lean_Fmt_fmtRCasesPatParen__1 "Lean.Fmt.fmtRCasesPatParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtRIntroPatOne___regBuiltin_Lean_Fmt_fmtRIntroPatOne__1 "Lean.Fmt.fmtRIntroPatOne" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtRIntroPatBinder___regBuiltin_Lean_Fmt_fmtRIntroPatBinder__1 "Lean.Fmt.fmtRIntroPatBinder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtTacticRCases___regBuiltin_Lean_Fmt_fmtTacticRCases__1 "Lean.Fmt.fmtTacticRCases" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtTacticObtain___regBuiltin_Lean_Fmt_fmtTacticObtain__1 "Lean.Fmt.fmtTacticObtain" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_RCases_0__Lean_Fmt_fmtTacticRIntro___regBuiltin_Lean_Fmt_fmtTacticRIntro__1 "Lean.Fmt.fmtTacticRIntro" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Simproc" {
+        imports ["Lean.Fmt.FmtM.Basic", "Init.Simproc", "Lean.Fmt.FmtM.CommonFormatters"];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Simproc", "Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtSimproc___regBuiltin_Lean_Fmt_fmtSimproc__1 "Lean.Fmt.fmtSimproc" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtDSimproc___regBuiltin_Lean_Fmt_fmtDSimproc__1 "Lean.Fmt.fmtDSimproc" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtSimprocDecl___regBuiltin_Lean_Fmt_fmtSimprocDecl__1 "Lean.Fmt.fmtSimprocDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtDSimprocDecl___regBuiltin_Lean_Fmt_fmtDSimprocDecl__1 "Lean.Fmt.fmtDSimprocDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtBuiltinSimproc___regBuiltin_Lean_Fmt_fmtBuiltinSimproc__1 "Lean.Fmt.fmtBuiltinSimproc" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtBuiltinDSimproc___regBuiltin_Lean_Fmt_fmtBuiltinDSimproc__1 "Lean.Fmt.fmtBuiltinDSimproc" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtBuiltinSimprocDecl___regBuiltin_Lean_Fmt_fmtBuiltinSimprocDecl__1 "Lean.Fmt.fmtBuiltinSimprocDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtBuiltinDSimprocDecl___regBuiltin_Lean_Fmt_fmtBuiltinDSimprocDecl__1 "Lean.Fmt.fmtBuiltinDSimprocDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtSimprocPattern___regBuiltin_Lean_Fmt_fmtSimprocPattern__1 "Lean.Fmt.fmtSimprocPattern" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtBuiltinSimprocPattern___regBuiltin_Lean_Fmt_fmtBuiltinSimprocPattern__1 "Lean.Fmt.fmtBuiltinSimprocPattern" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtSimprocAttr___regBuiltin_Lean_Fmt_fmtSimprocAttr__1 "Lean.Fmt.fmtSimprocAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtSevalprocAttr___regBuiltin_Lean_Fmt_fmtSevalprocAttr__1 "Lean.Fmt.fmtSevalprocAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtBuiltinSimprocAttr___regBuiltin_Lean_Fmt_fmtBuiltinSimprocAttr__1 "Lean.Fmt.fmtBuiltinSimprocAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Simproc_0__Lean_Fmt_fmtBuiltinSevalprocAttr___regBuiltin_Lean_Fmt_fmtBuiltinSevalprocAttr__1 "Lean.Fmt.fmtBuiltinSevalprocAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Sym" {
+        imports ["Lean.Fmt.Formatters.Init.Sym.DSimp", "Lean.Fmt.Formatters.Init.Sym.Simp"];
+    }
+    "Lean.Fmt.Formatters.Init.Sym.DSimp" {
+        imports ["Lean.Fmt.Formatters.Init.Sym.DSimp.DSimprocDSL"];
+    }
+    "Lean.Fmt.Formatters.Init.Sym.DSimp.DSimprocDSL" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Init.Sym.DSimp.DSimprocDSL",
+            "Lean.Fmt.FmtM.CommonFormatters",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Sym.DSimp.DSimprocDSL"];
+        steps [
+            exported l_Lean_Fmt_fmtSymDSimprocAndThen,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_DSimp_DSimprocDSL_0__Lean_Fmt_fmtSymDSimprocAndThen___regBuiltin_Lean_Fmt_fmtSymDSimprocAndThen__1 "Lean.Fmt.fmtSymDSimprocAndThen" Declare,
+            exported l_Lean_Fmt_fmtSymDSimprocOrElse,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_DSimp_DSimprocDSL_0__Lean_Fmt_fmtSymDSimprocOrElse___regBuiltin_Lean_Fmt_fmtSymDSimprocOrElse__1 "Lean.Fmt.fmtSymDSimprocOrElse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_DSimp_DSimprocDSL_0__Lean_Fmt_fmtSymDSimpRewriteInline___regBuiltin_Lean_Fmt_fmtSymDSimpRewriteInline__1 "Lean.Fmt.fmtSymDSimpRewriteInline" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_DSimp_DSimprocDSL_0__Lean_Fmt_fmtSymDSimprocParen___regBuiltin_Lean_Fmt_fmtSymDSimprocParen__1 "Lean.Fmt.fmtSymDSimprocParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_DSimp_DSimprocDSL_0__Lean_Fmt_fmtSymDSimpFieldPre___regBuiltin_Lean_Fmt_fmtSymDSimpFieldPre__1 "Lean.Fmt.fmtSymDSimpFieldPre" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_DSimp_DSimprocDSL_0__Lean_Fmt_fmtSymDSimpFieldPost___regBuiltin_Lean_Fmt_fmtSymDSimpFieldPost__1 "Lean.Fmt.fmtSymDSimpFieldPost" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_DSimp_DSimprocDSL_0__Lean_Fmt_fmtSymDSimpFieldMaxSteps___regBuiltin_Lean_Fmt_fmtSymDSimpFieldMaxSteps__1 "Lean.Fmt.fmtSymDSimpFieldMaxSteps" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_DSimp_DSimprocDSL_0__Lean_Fmt_fmtRegisterSymDSimp___regBuiltin_Lean_Fmt_fmtRegisterSymDSimp__1 "Lean.Fmt.fmtRegisterSymDSimp" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Sym.Simp" {
+        imports ["Lean.Fmt.Formatters.Init.Sym.Simp.SimprocDSL"];
+    }
+    "Lean.Fmt.Formatters.Init.Sym.Simp.SimprocDSL" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Init.Sym.Simp.SimprocDSL",
+            "Lean.Fmt.FmtM.CommonFormatters",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Sym.Simp.SimprocDSL"];
+        steps [
+            exported l_Lean_Fmt_fmtSymSimprocAndThen,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimprocAndThen___regBuiltin_Lean_Fmt_fmtSymSimprocAndThen__1 "Lean.Fmt.fmtSymSimprocAndThen" Declare,
+            exported l_Lean_Fmt_fmtSymSimprocOrElse,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimprocOrElse___regBuiltin_Lean_Fmt_fmtSymSimprocOrElse__1 "Lean.Fmt.fmtSymSimprocOrElse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimpRewriteSet___regBuiltin_Lean_Fmt_fmtSymSimpRewriteSet__1 "Lean.Fmt.fmtSymSimpRewriteSet" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimpRewriteInline___regBuiltin_Lean_Fmt_fmtSymSimpRewriteInline__1 "Lean.Fmt.fmtSymSimpRewriteInline" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimpArith___regBuiltin_Lean_Fmt_fmtSymSimpArith__1 "Lean.Fmt.fmtSymSimpArith" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimprocParen___regBuiltin_Lean_Fmt_fmtSymSimprocParen__1 "Lean.Fmt.fmtSymSimprocParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymDischargerParen___regBuiltin_Lean_Fmt_fmtSymDischargerParen__1 "Lean.Fmt.fmtSymDischargerParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimpFieldPre___regBuiltin_Lean_Fmt_fmtSymSimpFieldPre__1 "Lean.Fmt.fmtSymSimpFieldPre" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimpFieldPost___regBuiltin_Lean_Fmt_fmtSymSimpFieldPost__1 "Lean.Fmt.fmtSymSimpFieldPost" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimpFieldDischarger___regBuiltin_Lean_Fmt_fmtSymSimpFieldDischarger__1 "Lean.Fmt.fmtSymSimpFieldDischarger" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimpFieldMaxSteps___regBuiltin_Lean_Fmt_fmtSymSimpFieldMaxSteps__1 "Lean.Fmt.fmtSymSimpFieldMaxSteps" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtSymSimpFieldMaxDischargeDepth___regBuiltin_Lean_Fmt_fmtSymSimpFieldMaxDischargeDepth__1 "Lean.Fmt.fmtSymSimpFieldMaxDischargeDepth" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Sym_Simp_SimprocDSL_0__Lean_Fmt_fmtRegisterSymSimp___regBuiltin_Lean_Fmt_fmtRegisterSymSimp__1 "Lean.Fmt.fmtRegisterSymSimp" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.System" {
+        imports ["Lean.Fmt.Formatters.Init.System.IO"];
+    }
+    "Lean.Fmt.Formatters.Init.System.IO" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.System.IO"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_System_IO_0__Lean_Fmt_fmtPrintln___regBuiltin_Lean_Fmt_fmtPrintln__1 "Lean.Fmt.fmtPrintln" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Tactics" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Parser.Term"];
+        meta ["Init.Tactics"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticPosConfigItem___regBuiltin_Lean_Fmt_fmtTacticPosConfigItem__1 "Lean.Fmt.fmtTacticPosConfigItem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticNegConfigItem___regBuiltin_Lean_Fmt_fmtTacticNegConfigItem__1 "Lean.Fmt.fmtTacticNegConfigItem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticValConfigItem___regBuiltin_Lean_Fmt_fmtTacticValConfigItem__1 "Lean.Fmt.fmtTacticValConfigItem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticConfig___regBuiltin_Lean_Fmt_fmtTacticConfig__1 "Lean.Fmt.fmtTacticConfig" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticDischarger___regBuiltin_Lean_Fmt_fmtTacticDischarger__1 "Lean.Fmt.fmtTacticDischarger" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticConfigItem___regBuiltin_Lean_Fmt_fmtTacticConfigItem__1 "Lean.Fmt.fmtTacticConfigItem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtLocation___regBuiltin_Lean_Fmt_fmtLocation__1 "Lean.Fmt.fmtLocation" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtWithAnnotateState___regBuiltin_Lean_Fmt_fmtWithAnnotateState__1 "Lean.Fmt.fmtWithAnnotateState" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtIntro___regBuiltin_Lean_Fmt_fmtIntro__1 "Lean.Fmt.fmtIntro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtIntros___regBuiltin_Lean_Fmt_fmtIntros__1 "Lean.Fmt.fmtIntros" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRevert___regBuiltin_Lean_Fmt_fmtRevert__1 "Lean.Fmt.fmtRevert" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticClear___regBuiltin_Lean_Fmt_fmtTacticClear__1 "Lean.Fmt.fmtTacticClear" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtClearValue___regBuiltin_Lean_Fmt_fmtClearValue__1 "Lean.Fmt.fmtClearValue" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticSubst___regBuiltin_Lean_Fmt_fmtTacticSubst__1 "Lean.Fmt.fmtTacticSubst" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtApply___regBuiltin_Lean_Fmt_fmtApply__1 "Lean.Fmt.fmtApply" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtExact___regBuiltin_Lean_Fmt_fmtExact__1 "Lean.Fmt.fmtExact" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRefine___regBuiltin_Lean_Fmt_fmtRefine__1 "Lean.Fmt.fmtRefine" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRefine_x27___regBuiltin_Lean_Fmt_fmtRefine_x27__1 "Lean.Fmt.fmtRefine'" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtConstructor___regBuiltin_Lean_Fmt_fmtConstructor__1 "Lean.Fmt.fmtConstructor" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtConstructorBang___regBuiltin_Lean_Fmt_fmtConstructorBang__1 "Lean.Fmt.fmtConstructorBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTrace___regBuiltin_Lean_Fmt_fmtTrace__1 "Lean.Fmt.fmtTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRotateLeft___regBuiltin_Lean_Fmt_fmtRotateLeft__1 "Lean.Fmt.fmtRotateLeft" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRotateRight___regBuiltin_Lean_Fmt_fmtRotateRight__1 "Lean.Fmt.fmtRotateRight" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtFail___regBuiltin_Lean_Fmt_fmtFail__1 "Lean.Fmt.fmtFail" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtInjections___regBuiltin_Lean_Fmt_fmtInjections__1 "Lean.Fmt.fmtInjections" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRefineLift___regBuiltin_Lean_Fmt_fmtRefineLift__1 "Lean.Fmt.fmtRefineLift" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRefineLift_x27___regBuiltin_Lean_Fmt_fmtRefineLift_x27__1 "Lean.Fmt.fmtRefineLift'" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRenameI___regBuiltin_Lean_Fmt_fmtRenameI__1 "Lean.Fmt.fmtRenameI" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticDbgTrace___regBuiltin_Lean_Fmt_fmtTacticDbgTrace__1 "Lean.Fmt.fmtTacticDbgTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSleep___regBuiltin_Lean_Fmt_fmtSleep__1 "Lean.Fmt.fmtSleep" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtCongr___regBuiltin_Lean_Fmt_fmtCongr__1 "Lean.Fmt.fmtCongr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSpecialize___regBuiltin_Lean_Fmt_fmtSpecialize__1 "Lean.Fmt.fmtSpecialize" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtNormCastAddElim___regBuiltin_Lean_Fmt_fmtNormCastAddElim__1 "Lean.Fmt.fmtNormCastAddElim" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtShowTermElab___regBuiltin_Lean_Fmt_fmtShowTermElab__1 "Lean.Fmt.fmtShowTermElab" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtAsAuxLemma___regBuiltin_Lean_Fmt_fmtAsAuxLemma__1 "Lean.Fmt.fmtAsAuxLemma" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRename___regBuiltin_Lean_Fmt_fmtRename__1 "Lean.Fmt.fmtRename" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtNext___regBuiltin_Lean_Fmt_fmtNext__1 "Lean.Fmt.fmtNext" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtAllGoals___regBuiltin_Lean_Fmt_fmtAllGoals__1 "Lean.Fmt.fmtAllGoals" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtAnyGoals___regBuiltin_Lean_Fmt_fmtAnyGoals__1 "Lean.Fmt.fmtAnyGoals" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtFocus___regBuiltin_Lean_Fmt_fmtFocus__1 "Lean.Fmt.fmtFocus" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtFailIfSuccess___regBuiltin_Lean_Fmt_fmtFailIfSuccess__1 "Lean.Fmt.fmtFailIfSuccess" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtWithReducible___regBuiltin_Lean_Fmt_fmtWithReducible__1 "Lean.Fmt.fmtWithReducible" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtWithReducibleAndInstances___regBuiltin_Lean_Fmt_fmtWithReducibleAndInstances__1 "Lean.Fmt.fmtWithReducibleAndInstances" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtWithImplicit___regBuiltin_Lean_Fmt_fmtWithImplicit__1 "Lean.Fmt.fmtWithImplicit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtWithUnfoldingAll___regBuiltin_Lean_Fmt_fmtWithUnfoldingAll__1 "Lean.Fmt.fmtWithUnfoldingAll" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtWithUnfoldingNone___regBuiltin_Lean_Fmt_fmtWithUnfoldingNone__1 "Lean.Fmt.fmtWithUnfoldingNone" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTry___regBuiltin_Lean_Fmt_fmtTry__1 "Lean.Fmt.fmtTry" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRepeat___regBuiltin_Lean_Fmt_fmtRepeat__1 "Lean.Fmt.fmtRepeat" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRepeat_x27___regBuiltin_Lean_Fmt_fmtRepeat_x27__1 "Lean.Fmt.fmtRepeat'" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRepeat1_x27___regBuiltin_Lean_Fmt_fmtRepeat1_x27__1 "Lean.Fmt.fmtRepeat1'" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRunTac___regBuiltin_Lean_Fmt_fmtRunTac__1 "Lean.Fmt.fmtRunTac" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtShowTerm___regBuiltin_Lean_Fmt_fmtShowTerm__1 "Lean.Fmt.fmtShowTerm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtClassical___regBuiltin_Lean_Fmt_fmtClassical__1 "Lean.Fmt.fmtClassical" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtStop___regBuiltin_Lean_Fmt_fmtStop__1 "Lean.Fmt.fmtStop" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtUnhygienic___regBuiltin_Lean_Fmt_fmtUnhygienic__1 "Lean.Fmt.fmtUnhygienic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtFirst___regBuiltin_Lean_Fmt_fmtFirst__1 "Lean.Fmt.fmtFirst" Declare,
+            exported l_Lean_Fmt_fmtSeqFocus,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSeqFocus___regBuiltin_Lean_Fmt_fmtSeqFocus__1 "Lean.Fmt.fmtSeqFocus" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticParen___regBuiltin_Lean_Fmt_fmtTacticParen__1 "Lean.Fmt.fmtTacticParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpAttr___regBuiltin_Lean_Fmt_fmtSimpAttr__1 "Lean.Fmt.fmtSimpAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtWfPreprocessAttr___regBuiltin_Lean_Fmt_fmtWfPreprocessAttr__1 "Lean.Fmt.fmtWfPreprocessAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtMethodSpecsSimpAttr___regBuiltin_Lean_Fmt_fmtMethodSpecsSimpAttr__1 "Lean.Fmt.fmtMethodSpecsSimpAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpLemma___regBuiltin_Lean_Fmt_fmtSimpLemma__1 "Lean.Fmt.fmtSimpLemma" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpErase___regBuiltin_Lean_Fmt_fmtSimpErase__1 "Lean.Fmt.fmtSimpErase" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimp___regBuiltin_Lean_Fmt_fmtSimp__1 "Lean.Fmt.fmtSimp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpAll___regBuiltin_Lean_Fmt_fmtSimpAll__1 "Lean.Fmt.fmtSimpAll" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtDSimp___regBuiltin_Lean_Fmt_fmtDSimp__1 "Lean.Fmt.fmtDSimp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtPushCast___regBuiltin_Lean_Fmt_fmtPushCast__1 "Lean.Fmt.fmtPushCast" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpTrace___regBuiltin_Lean_Fmt_fmtSimpTrace__1 "Lean.Fmt.fmtSimpTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpTraceBang___regBuiltin_Lean_Fmt_fmtSimpTraceBang__1 "Lean.Fmt.fmtSimpTraceBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpAllTrace___regBuiltin_Lean_Fmt_fmtSimpAllTrace__1 "Lean.Fmt.fmtSimpAllTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpAllTraceBang___regBuiltin_Lean_Fmt_fmtSimpAllTraceBang__1 "Lean.Fmt.fmtSimpAllTraceBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtDSimpTrace___regBuiltin_Lean_Fmt_fmtDSimpTrace__1 "Lean.Fmt.fmtDSimpTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtDSimpTraceBang___regBuiltin_Lean_Fmt_fmtDSimpTraceBang__1 "Lean.Fmt.fmtDSimpTraceBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpa___regBuiltin_Lean_Fmt_fmtSimpa__1 "Lean.Fmt.fmtSimpa" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpaUsingBang___regBuiltin_Lean_Fmt_fmtSimpaUsingBang__1 "Lean.Fmt.fmtSimpaUsingBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpaBang___regBuiltin_Lean_Fmt_fmtSimpaBang__1 "Lean.Fmt.fmtSimpaBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpaQuestion___regBuiltin_Lean_Fmt_fmtSimpaQuestion__1 "Lean.Fmt.fmtSimpaQuestion" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpaQuestionBang___regBuiltin_Lean_Fmt_fmtSimpaQuestionBang__1 "Lean.Fmt.fmtSimpaQuestionBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpaBangUsingBang___regBuiltin_Lean_Fmt_fmtSimpaBangUsingBang__1 "Lean.Fmt.fmtSimpaBangUsingBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpaQuestionUsingBang___regBuiltin_Lean_Fmt_fmtSimpaQuestionUsingBang__1 "Lean.Fmt.fmtSimpaQuestionUsingBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSimpaQuestionBangUsingBang___regBuiltin_Lean_Fmt_fmtSimpaQuestionBangUsingBang__1 "Lean.Fmt.fmtSimpaQuestionBangUsingBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSolveByElimErase___regBuiltin_Lean_Fmt_fmtSolveByElimErase__1 "Lean.Fmt.fmtSolveByElimErase" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSolveByElimArg___regBuiltin_Lean_Fmt_fmtSolveByElimArg__1 "Lean.Fmt.fmtSolveByElimArg" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSolveByElim___regBuiltin_Lean_Fmt_fmtSolveByElim__1 "Lean.Fmt.fmtSolveByElim" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtApplyAssumption___regBuiltin_Lean_Fmt_fmtApplyAssumption__1 "Lean.Fmt.fmtApplyAssumption" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtApplyRules___regBuiltin_Lean_Fmt_fmtApplyRules__1 "Lean.Fmt.fmtApplyRules" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtClearValueHyp___regBuiltin_Lean_Fmt_fmtClearValueHyp__1 "Lean.Fmt.fmtClearValueHyp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtClearValueArg___regBuiltin_Lean_Fmt_fmtClearValueArg__1 "Lean.Fmt.fmtClearValueArg" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRwRule___regBuiltin_Lean_Fmt_fmtRwRule__1 "Lean.Fmt.fmtRwRule" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRwRuleSeq___regBuiltin_Lean_Fmt_fmtRwRuleSeq__1 "Lean.Fmt.fmtRwRuleSeq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRewrite___regBuiltin_Lean_Fmt_fmtRewrite__1 "Lean.Fmt.fmtRewrite" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRw___regBuiltin_Lean_Fmt_fmtRw__1 "Lean.Fmt.fmtRw" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRwa___regBuiltin_Lean_Fmt_fmtRwa__1 "Lean.Fmt.fmtRwa" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRwaAt___regBuiltin_Lean_Fmt_fmtRwaAt__1 "Lean.Fmt.fmtRwaAt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRwaAtLegacyLocation___regBuiltin_Lean_Fmt_fmtRwaAtLegacyLocation__1 "Lean.Fmt.fmtRwaAtLegacyLocation" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRewrites_x3f___regBuiltin_Lean_Fmt_fmtRewrites_x3f__1 "Lean.Fmt.fmtRewrites?" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtRewritesForbidden___regBuiltin_Lean_Fmt_fmtRewritesForbidden__1 "Lean.Fmt.fmtRewritesForbidden" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtInjection___regBuiltin_Lean_Fmt_fmtInjection__1 "Lean.Fmt.fmtInjection" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtDelta___regBuiltin_Lean_Fmt_fmtDelta__1 "Lean.Fmt.fmtDelta" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtUnfold___regBuiltin_Lean_Fmt_fmtUnfold__1 "Lean.Fmt.fmtUnfold" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticHave___regBuiltin_Lean_Fmt_fmtTacticHave__1 "Lean.Fmt.fmtTacticHave" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticLet___regBuiltin_Lean_Fmt_fmtTacticLet__1 "Lean.Fmt.fmtTacticLet" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticHave_x27___regBuiltin_Lean_Fmt_fmtTacticHave_x27__1 "Lean.Fmt.fmtTacticHave'" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticLet_x27___regBuiltin_Lean_Fmt_fmtTacticLet_x27__1 "Lean.Fmt.fmtTacticLet'" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtReplace___regBuiltin_Lean_Fmt_fmtReplace__1 "Lean.Fmt.fmtReplace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticHaveI___regBuiltin_Lean_Fmt_fmtTacticHaveI__1 "Lean.Fmt.fmtTacticHaveI" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticLetI___regBuiltin_Lean_Fmt_fmtTacticLetI__1 "Lean.Fmt.fmtTacticLetI" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticSuffices___regBuiltin_Lean_Fmt_fmtTacticSuffices__1 "Lean.Fmt.fmtTacticSuffices" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticLetrec___regBuiltin_Lean_Fmt_fmtTacticLetrec__1 "Lean.Fmt.fmtTacticLetrec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtGeneralizeArg___regBuiltin_Lean_Fmt_fmtGeneralizeArg__1 "Lean.Fmt.fmtGeneralizeArg" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtGeneralize___regBuiltin_Lean_Fmt_fmtGeneralize__1 "Lean.Fmt.fmtGeneralize" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticCase___regBuiltin_Lean_Fmt_fmtTacticCase__1 "Lean.Fmt.fmtTacticCase" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticCase_x27___regBuiltin_Lean_Fmt_fmtTacticCase_x27__1 "Lean.Fmt.fmtTacticCase'" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtElimTarget___regBuiltin_Lean_Fmt_fmtElimTarget__1 "Lean.Fmt.fmtElimTarget" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtInductionAltLHS___regBuiltin_Lean_Fmt_fmtInductionAltLHS__1 "Lean.Fmt.fmtInductionAltLHS" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticInduction___regBuiltin_Lean_Fmt_fmtTacticInduction__1 "Lean.Fmt.fmtTacticInduction" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticCases___regBuiltin_Lean_Fmt_fmtTacticCases__1 "Lean.Fmt.fmtTacticCases" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtFunInduction___regBuiltin_Lean_Fmt_fmtFunInduction__1 "Lean.Fmt.fmtFunInduction" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtFunCases___regBuiltin_Lean_Fmt_fmtFunCases__1 "Lean.Fmt.fmtFunCases" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtChange___regBuiltin_Lean_Fmt_fmtChange__1 "Lean.Fmt.fmtChange" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticShow___regBuiltin_Lean_Fmt_fmtTacticShow__1 "Lean.Fmt.fmtTacticShow" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSplit___regBuiltin_Lean_Fmt_fmtSplit__1 "Lean.Fmt.fmtSplit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtLetToHave___regBuiltin_Lean_Fmt_fmtLetToHave__1 "Lean.Fmt.fmtLetToHave" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticExists___regBuiltin_Lean_Fmt_fmtTacticExists__1 "Lean.Fmt.fmtTacticExists" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacticNomatch___regBuiltin_Lean_Fmt_fmtTacticNomatch__1 "Lean.Fmt.fmtTacticNomatch" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacIfThenElse___regBuiltin_Lean_Fmt_fmtTacIfThenElse__1 "Lean.Fmt.fmtTacIfThenElse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtTacDepIfThenElse___regBuiltin_Lean_Fmt_fmtTacDepIfThenElse__1 "Lean.Fmt.fmtTacDepIfThenElse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtDecide___regBuiltin_Lean_Fmt_fmtDecide__1 "Lean.Fmt.fmtDecide" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtNativeDecide___regBuiltin_Lean_Fmt_fmtNativeDecide__1 "Lean.Fmt.fmtNativeDecide" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtOmega___regBuiltin_Lean_Fmt_fmtOmega__1 "Lean.Fmt.fmtOmega" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtAssumptionModCast___regBuiltin_Lean_Fmt_fmtAssumptionModCast__1 "Lean.Fmt.fmtAssumptionModCast" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtBvTypes___regBuiltin_Lean_Fmt_fmtBvTypes__1 "Lean.Fmt.fmtBvTypes" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtBvCheck___regBuiltin_Lean_Fmt_fmtBvCheck__1 "Lean.Fmt.fmtBvCheck" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtBvDecide___regBuiltin_Lean_Fmt_fmtBvDecide__1 "Lean.Fmt.fmtBvDecide" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtBvTrace___regBuiltin_Lean_Fmt_fmtBvTrace__1 "Lean.Fmt.fmtBvTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtBvNormalize___regBuiltin_Lean_Fmt_fmtBvNormalize__1 "Lean.Fmt.fmtBvNormalize" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtEpr___regBuiltin_Lean_Fmt_fmtEpr__1 "Lean.Fmt.fmtEpr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtNormCast0___regBuiltin_Lean_Fmt_fmtNormCast0__1 "Lean.Fmt.fmtNormCast0" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtNormCast___regBuiltin_Lean_Fmt_fmtNormCast__1 "Lean.Fmt.fmtNormCast" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtAcNf0___regBuiltin_Lean_Fmt_fmtAcNf0__1 "Lean.Fmt.fmtAcNf0" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtAcNf___regBuiltin_Lean_Fmt_fmtAcNf__1 "Lean.Fmt.fmtAcNf" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtSymm___regBuiltin_Lean_Fmt_fmtSymm__1 "Lean.Fmt.fmtSymm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtCbv___regBuiltin_Lean_Fmt_fmtCbv__1 "Lean.Fmt.fmtCbv" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtImpossible___regBuiltin_Lean_Fmt_fmtImpossible__1 "Lean.Fmt.fmtImpossible" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtExact_x3f___regBuiltin_Lean_Fmt_fmtExact_x3f__1 "Lean.Fmt.fmtExact?" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtApply_x3f___regBuiltin_Lean_Fmt_fmtApply_x3f__1 "Lean.Fmt.fmtApply?" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtExtractLets___regBuiltin_Lean_Fmt_fmtExtractLets__1 "Lean.Fmt.fmtExtractLets" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtLiftLets___regBuiltin_Lean_Fmt_fmtLiftLets__1 "Lean.Fmt.fmtLiftLets" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtBy_x3f___regBuiltin_Lean_Fmt_fmtBy_x3f__1 "Lean.Fmt.fmtBy?" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtAnonymousHyp___regBuiltin_Lean_Fmt_fmtAnonymousHyp__1 "Lean.Fmt.fmtAnonymousHyp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtCbvEval___regBuiltin_Lean_Fmt_fmtCbvEval__1 "Lean.Fmt.fmtCbvEval" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Tactics_0__Lean_Fmt_fmtNormCastAttr___regBuiltin_Lean_Fmt_fmtNormCastAttr__1 "Lean.Fmt.fmtNormCastAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.TacticsExtra" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.TacticsExtra"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_TacticsExtra_0__Lean_Fmt_fmtIterate___regBuiltin_Lean_Fmt_fmtIterate__1 "Lean.Fmt.fmtIterate" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_TacticsExtra_0__Lean_Fmt_fmtRwModCast___regBuiltin_Lean_Fmt_fmtRwModCast__1 "Lean.Fmt.fmtRwModCast" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_TacticsExtra_0__Lean_Fmt_fmtExactModCast___regBuiltin_Lean_Fmt_fmtExactModCast__1 "Lean.Fmt.fmtExactModCast" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_TacticsExtra_0__Lean_Fmt_fmtApplyModCast___regBuiltin_Lean_Fmt_fmtApplyModCast__1 "Lean.Fmt.fmtApplyModCast" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.Try" {
+        imports ["Lean.Fmt.FmtM.Basic", "Init.Try", "Lean.Fmt.FmtM.CommonFormatters"];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Init.Try"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_Try_0__Lean_Fmt_fmtTryTrace___regBuiltin_Lean_Fmt_fmtTryTrace__1 "Lean.Fmt.fmtTryTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Try_0__Lean_Fmt_fmtTryTraceWith___regBuiltin_Lean_Fmt_fmtTryTraceWith__1 "Lean.Fmt.fmtTryTraceWith" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Try_0__Lean_Fmt_fmtAttemptAll___regBuiltin_Lean_Fmt_fmtAttemptAll__1 "Lean.Fmt.fmtAttemptAll" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Try_0__Lean_Fmt_fmtAttemptAllPar___regBuiltin_Lean_Fmt_fmtAttemptAllPar__1 "Lean.Fmt.fmtAttemptAllPar" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Try_0__Lean_Fmt_fmtFirstPar___regBuiltin_Lean_Fmt_fmtFirstPar__1 "Lean.Fmt.fmtFirstPar" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Try_0__Lean_Fmt_fmtTryResult___regBuiltin_Lean_Fmt_fmtTryResult__1 "Lean.Fmt.fmtTryResult" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Init_Try_0__Lean_Fmt_fmtRegisterTryTactic___regBuiltin_Lean_Fmt_fmtRegisterTryTactic__1 "Lean.Fmt.fmtRegisterTryTactic" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Init.WFTactics" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.WF"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Init_WFTactics_0__Lean_Fmt_fmtDecreasingWith___regBuiltin_Lean_Fmt_fmtDecreasingWith__1 "Lean.Fmt.fmtDecreasingWith" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Data",
+            "Lean.Fmt.Formatters.Lean.Elab",
+            "Lean.Fmt.Formatters.Lean.Exception",
+            "Lean.Fmt.Formatters.Lean.LabelAttribute",
+            "Lean.Fmt.Formatters.Lean.Linter",
+            "Lean.Fmt.Formatters.Lean.Message",
+            "Lean.Fmt.Formatters.Lean.Meta",
+            "Lean.Fmt.Formatters.Lean.Parser",
+            "Lean.Fmt.Formatters.Lean.PostprocessTraces",
+            "Lean.Fmt.Formatters.Lean.PrettyPrinter",
+            "Lean.Fmt.Formatters.Lean.Server",
+            "Lean.Fmt.Formatters.Lean.Util",
+            "Lean.Fmt.Formatters.Lean.Widget",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Data" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Data.Html",
+            "Lean.Fmt.Formatters.Lean.Data.Json",
+            "Lean.Fmt.Formatters.Lean.Data.Options",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Data.Html" {
+        imports ["Lean.Fmt.Formatters.Lean.Data.Html.Elab"];
+    }
+    "Lean.Fmt.Formatters.Lean.Data.Html.Elab" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Data.Html.Elab", "Lean.Fmt.FmtM.CommonFormatters"];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Data.Html.Elab"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Html_Elab_0__Lean_Fmt_fmtHtmlCmd___regBuiltin_Lean_Fmt_fmtHtmlCmd__1 "Lean.Fmt.fmtHtmlCmd" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Data.Json" {
+        imports ["Lean.Fmt.Formatters.Lean.Data.Json.Elab"];
+    }
+    "Lean.Fmt.Formatters.Lean.Data.Json.Elab" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Data.Json.Elab"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Json_Elab_0__Lean_Fmt_fmtJsonTerm___regBuiltin_Lean_Fmt_fmtJsonTerm__1 "Lean.Fmt.fmtJsonTerm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Json_Elab_0__Lean_Fmt_fmtJsonObject___regBuiltin_Lean_Fmt_fmtJsonObject__1 "Lean.Fmt.fmtJsonObject" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Json_Elab_0__Lean_Fmt_fmtJsonField___regBuiltin_Lean_Fmt_fmtJsonField__1 "Lean.Fmt.fmtJsonField" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Json_Elab_0__Lean_Fmt_fmtJsonIdent___regBuiltin_Lean_Fmt_fmtJsonIdent__1 "Lean.Fmt.fmtJsonIdent" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Json_Elab_0__Lean_Fmt_fmtJsonArray___regBuiltin_Lean_Fmt_fmtJsonArray__1 "Lean.Fmt.fmtJsonArray" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Json_Elab_0__Lean_Fmt_fmtJsonNum___regBuiltin_Lean_Fmt_fmtJsonNum__1 "Lean.Fmt.fmtJsonNum" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Json_Elab_0__Lean_Fmt_fmtJsonScientific___regBuiltin_Lean_Fmt_fmtJsonScientific__1 "Lean.Fmt.fmtJsonScientific" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Json_Elab_0__Lean_Fmt_fmtJsonStr___regBuiltin_Lean_Fmt_fmtJsonStr__1 "Lean.Fmt.fmtJsonStr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Data.Options" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Data.Options", "Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Options_0__Lean_Fmt_fmtRegisterBuiltinOption___regBuiltin_Lean_Fmt_fmtRegisterBuiltinOption__1 "Lean.Fmt.fmtRegisterBuiltinOption" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Data_Options_0__Lean_Fmt_fmtRegisterOption___regBuiltin_Lean_Fmt_fmtRegisterOption__1 "Lean.Fmt.fmtRegisterOption" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Elab" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Elab.AuxDef",
+            "Lean.Fmt.Formatters.Lean.Elab.ConfigEval",
+            "Lean.Fmt.Formatters.Lean.Elab.Quotation",
+            "Lean.Fmt.Formatters.Lean.Elab.Tactic",
+            "Lean.Fmt.Formatters.Lean.Elab.Term",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Elab.AuxDef" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Elab.AuxDef", "Lean.Fmt.FmtM.CommonFormatters"];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Elab.AuxDef"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_AuxDef_0__Lean_Fmt_fmtAuxDef___regBuiltin_Lean_Fmt_fmtAuxDef__1 "Lean.Fmt.fmtAuxDef" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Elab.ConfigEval" {
+        imports ["Lean.Fmt.Formatters.Lean.Elab.ConfigEval.Commands"];
+    }
+    "Lean.Fmt.Formatters.Lean.Elab.ConfigEval.Commands" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Lean.Parser.Term",
+            "Lean.Elab.ConfigEval.Commands",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Parser.Term"];
+        meta ["Lean.Elab.ConfigEval.Commands", "Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtEnsureEvalTermInstance___regBuiltin_Lean_Fmt_fmtEnsureEvalTermInstance__1 "Lean.Fmt.fmtEnsureEvalTermInstance" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtEnsureEvalExprInstance___regBuiltin_Lean_Fmt_fmtEnsureEvalExprInstance__1 "Lean.Fmt.fmtEnsureEvalExprInstance" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtEnsureEvalTermExprInstances___regBuiltin_Lean_Fmt_fmtEnsureEvalTermExprInstances__1 "Lean.Fmt.fmtEnsureEvalTermExprInstances" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtDeriveEvalExprUsingMeta___regBuiltin_Lean_Fmt_fmtDeriveEvalExprUsingMeta__1 "Lean.Fmt.fmtDeriveEvalExprUsingMeta" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtConfigEntryOmit___regBuiltin_Lean_Fmt_fmtConfigEntryOmit__1 "Lean.Fmt.fmtConfigEntryOmit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtConfigEntryHandlerKeyPrefix___regBuiltin_Lean_Fmt_fmtConfigEntryHandlerKeyPrefix__1 "Lean.Fmt.fmtConfigEntryHandlerKeyPrefix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtConfigEntryHandlerKey___regBuiltin_Lean_Fmt_fmtConfigEntryHandlerKey__1 "Lean.Fmt.fmtConfigEntryHandlerKey" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtConfigEntryHandler___regBuiltin_Lean_Fmt_fmtConfigEntryHandler__1 "Lean.Fmt.fmtConfigEntryHandler" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtConfigEntry___regBuiltin_Lean_Fmt_fmtConfigEntry__1 "Lean.Fmt.fmtConfigEntry" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtDefEvalConfigItemCmd___regBuiltin_Lean_Fmt_fmtDefEvalConfigItemCmd__1 "Lean.Fmt.fmtDefEvalConfigItemCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtDeclareCoreConfigElab___regBuiltin_Lean_Fmt_fmtDeclareCoreConfigElab__1 "Lean.Fmt.fmtDeclareCoreConfigElab" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtDeclareTermConfigElab___regBuiltin_Lean_Fmt_fmtDeclareTermConfigElab__1 "Lean.Fmt.fmtDeclareTermConfigElab" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtDeclareTacticConfig___regBuiltin_Lean_Fmt_fmtDeclareTacticConfig__1 "Lean.Fmt.fmtDeclareTacticConfig" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_ConfigEval_Commands_0__Lean_Fmt_fmtDeclareCommandConfig___regBuiltin_Lean_Fmt_fmtDeclareCommandConfig__1 "Lean.Fmt.fmtDeclareCommandConfig" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Elab.Quotation" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Elab.Quotation"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Elab.Quotation"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_Quotation_0__Lean_Fmt_fmtElabStxQuot___regBuiltin_Lean_Fmt_fmtElabStxQuot__1 "Lean.Fmt.fmtElabStxQuot" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Elab.Tactic" {
+        imports ["Lean.Fmt.Formatters.Lean.Elab.Tactic.Config"];
+    }
+    "Lean.Fmt.Formatters.Lean.Elab.Tactic.Config" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Elab.Tactic.Config",
+            "Lean.Fmt.FmtM.CommonFormatters",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Elab.Tactic.Config"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_Tactic_Config_0__Lean_Fmt_fmtConfigElabLegacy___regBuiltin_Lean_Fmt_fmtConfigElabLegacy__1 "Lean.Fmt.fmtConfigElabLegacy" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_Tactic_Config_0__Lean_Fmt_fmtCommandConfigElabLegacy___regBuiltin_Lean_Fmt_fmtCommandConfigElabLegacy__1 "Lean.Fmt.fmtCommandConfigElabLegacy" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Elab.Term" {
+        imports ["Lean.Fmt.Formatters.Lean.Elab.Term.TermElabM"];
+    }
+    "Lean.Fmt.Formatters.Lean.Elab.Term.TermElabM" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Elab.Term.TermElabM",
+            "Lean.Fmt.FmtM.CommonFormatters",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Elab.Term.TermElabM"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Elab_Term_TermElabM_0__Lean_Fmt_fmtElabToSyntax___regBuiltin_Lean_Fmt_fmtElabToSyntax__1 "Lean.Fmt.fmtElabToSyntax" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Exception" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Exception"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Exception_0__Lean_Fmt_fmtThrowError___regBuiltin_Lean_Fmt_fmtThrowError__1 "Lean.Fmt.fmtThrowError" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Exception_0__Lean_Fmt_fmtThrowErrorAt___regBuiltin_Lean_Fmt_fmtThrowErrorAt__1 "Lean.Fmt.fmtThrowErrorAt" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.LabelAttribute" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.LabelAttribute", "Lean.Fmt.FmtM.CommonFormatters"];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.LabelAttribute", "Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_LabelAttribute_0__Lean_Fmt_fmtRegisterLabelAttr___regBuiltin_Lean_Fmt_fmtRegisterLabelAttr__1 "Lean.Fmt.fmtRegisterLabelAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Linter" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Linter.EnvLinter",
+            "Lean.Fmt.Formatters.Lean.Linter.Sets",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Linter.EnvLinter" {
+        imports ["Lean.Fmt.Formatters.Lean.Linter.EnvLinter.Basic"];
+    }
+    "Lean.Fmt.Formatters.Lean.Linter.EnvLinter.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Linter.EnvLinter.Basic"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Linter.EnvLinter.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Linter_EnvLinter_Basic_0__Lean_Fmt_fmtBuiltinEnvLinter___regBuiltin_Lean_Fmt_fmtBuiltinEnvLinter__1 "Lean.Fmt.fmtBuiltinEnvLinter" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Linter.Sets" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Linter.Sets", "Lean.Fmt.FmtM.CommonFormatters"];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Linter.Sets", "Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Linter_Sets_0__Lean_Fmt_fmtRegisterLinterSet___regBuiltin_Lean_Fmt_fmtRegisterLinterSet__1 "Lean.Fmt.fmtRegisterLinterSet" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Message" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Message"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Message_0__Lean_Fmt_fmtMessageDataInterpolation___regBuiltin_Lean_Fmt_fmtMessageDataInterpolation__1 "Lean.Fmt.fmtMessageDataInterpolation" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta" {
+        imports ["Lean.Fmt.Formatters.Lean.Meta.Sym", "Lean.Fmt.Formatters.Lean.Meta.Tactic"];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Sym" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Meta.Sym.DSimp",
+            "Lean.Fmt.Formatters.Lean.Meta.Sym.Simp",
+            "Lean.Fmt.Formatters.Lean.Meta.Sym.SymM",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Sym.DSimp" {
+        imports ["Lean.Fmt.Formatters.Lean.Meta.Sym.DSimp.EvalGround"];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Sym.DSimp.EvalGround" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Meta.Sym.DSimp.EvalGround"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Meta.Sym.DSimp.EvalGround"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Fmt_fmtDSimpDeclareEvalBin___regBuiltin_Lean_Fmt_fmtDSimpDeclareEvalBin__1 "Lean.Fmt.fmtDSimpDeclareEvalBin" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Fmt_fmtDSimpDeclareEvalBinBitwise___regBuiltin_Lean_Fmt_fmtDSimpDeclareEvalBinBitwise__1 "Lean.Fmt.fmtDSimpDeclareEvalBinBitwise" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Fmt_fmtDSimpDeclareEvalBinBoolPred___regBuiltin_Lean_Fmt_fmtDSimpDeclareEvalBinBoolPred__1 "Lean.Fmt.fmtDSimpDeclareEvalBinBoolPred" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Sym.Simp" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Meta.Sym.Simp.EvalGround",
+            "Lean.Fmt.Formatters.Lean.Meta.Sym.Simp.RegisterCommand",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Sym.Simp.EvalGround" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Meta.Sym.Simp.EvalGround"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Meta.Sym.Simp.EvalGround"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Sym_Simp_EvalGround_0__Lean_Fmt_fmtSimpDeclareEvalBin___regBuiltin_Lean_Fmt_fmtSimpDeclareEvalBin__1 "Lean.Fmt.fmtSimpDeclareEvalBin" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Sym_Simp_EvalGround_0__Lean_Fmt_fmtSimpDeclareEvalBinBitwise___regBuiltin_Lean_Fmt_fmtSimpDeclareEvalBinBitwise__1 "Lean.Fmt.fmtSimpDeclareEvalBinBitwise" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Sym_Simp_EvalGround_0__Lean_Fmt_fmtSimpDeclareEvalBinBoolPred___regBuiltin_Lean_Fmt_fmtSimpDeclareEvalBinBoolPred__1 "Lean.Fmt.fmtSimpDeclareEvalBinBoolPred" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Sym.Simp.RegisterCommand" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Meta.Sym.Simp.RegisterCommand",
+            "Lean.Fmt.FmtM.CommonFormatters",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Meta.Sym.Simp.RegisterCommand", "Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Sym_Simp_RegisterCommand_0__Lean_Fmt_fmtRegisterSymSimpAttr___regBuiltin_Lean_Fmt_fmtRegisterSymSimpAttr__1 "Lean.Fmt.fmtRegisterSymSimpAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Sym.SymM" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Lean.Util.Trace",
+            "Lean.Meta.Sym.SymM",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Util.Trace"];
+        meta ["Lean.Meta.Sym.SymM"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Sym_SymM_0__Lean_Fmt_fmtDoElemReportIssue___regBuiltin_Lean_Fmt_fmtDoElemReportIssue__1 "Lean.Fmt.fmtDoElemReportIssue" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Sym_SymM_0__Lean_Fmt_fmtDoElemReportDbgIssue___regBuiltin_Lean_Fmt_fmtDoElemReportDbgIssue__1 "Lean.Fmt.fmtDoElemReportDbgIssue" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind",
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind.EMatch",
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind.Parser",
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind.RegisterCommand",
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind.Types",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind.EMatch" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Lean.Util.Trace",
+            "Lean.Meta.Tactic.Grind.EMatch",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Util.Trace"];
+        meta ["Lean.Meta.Tactic.Grind.EMatch"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Fmt_fmtDoElemReportEMatchIssue___regBuiltin_Lean_Fmt_fmtDoElemReportEMatchIssue__1 "Lean.Fmt.fmtDoElemReportEMatchIssue" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind.Parser" {
+        imports ["Lean.Fmt.Formatters.Lean.Parser.Term.Basic", "Lean.Meta.Tactic.Grind.Parser"];
+        runtime ["Lean.Fmt.Formatters.Lean.Parser.Term.Basic"];
+        meta ["Lean.Meta.Tactic.Grind.Parser"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindIsValue___regBuiltin_Lean_Fmt_fmtGrindIsValue__1 "Lean.Fmt.fmtGrindIsValue" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindIsStrictValue___regBuiltin_Lean_Fmt_fmtGrindIsStrictValue__1 "Lean.Fmt.fmtGrindIsStrictValue" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindNotValue___regBuiltin_Lean_Fmt_fmtGrindNotValue__1 "Lean.Fmt.fmtGrindNotValue" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindNotStrictValue___regBuiltin_Lean_Fmt_fmtGrindNotStrictValue__1 "Lean.Fmt.fmtGrindNotStrictValue" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindIsGround___regBuiltin_Lean_Fmt_fmtGrindIsGround__1 "Lean.Fmt.fmtGrindIsGround" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindSizeLt___regBuiltin_Lean_Fmt_fmtGrindSizeLt__1 "Lean.Fmt.fmtGrindSizeLt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindDepthLt___regBuiltin_Lean_Fmt_fmtGrindDepthLt__1 "Lean.Fmt.fmtGrindDepthLt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindGenLt___regBuiltin_Lean_Fmt_fmtGrindGenLt__1 "Lean.Fmt.fmtGrindGenLt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindMaxInsts___regBuiltin_Lean_Fmt_fmtGrindMaxInsts__1 "Lean.Fmt.fmtGrindMaxInsts" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindGuard___regBuiltin_Lean_Fmt_fmtGrindGuard__1 "Lean.Fmt.fmtGrindGuard" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindCheck___regBuiltin_Lean_Fmt_fmtGrindCheck__1 "Lean.Fmt.fmtGrindCheck" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindNotDefEq___regBuiltin_Lean_Fmt_fmtGrindNotDefEq__1 "Lean.Fmt.fmtGrindNotDefEq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindDefEq___regBuiltin_Lean_Fmt_fmtGrindDefEq__1 "Lean.Fmt.fmtGrindDefEq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtGrindPattern___regBuiltin_Lean_Fmt_fmtGrindPattern__1 "Lean.Fmt.fmtGrindPattern" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Parser_0__Lean_Fmt_fmtInitGrindNorm___regBuiltin_Lean_Fmt_fmtInitGrindNorm__1 "Lean.Fmt.fmtInitGrindNorm" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind.RegisterCommand" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Meta.Tactic.Grind.RegisterCommand",
+            "Lean.Fmt.FmtM.CommonFormatters",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Meta.Tactic.Grind.RegisterCommand", "Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_RegisterCommand_0__Lean_Fmt_fmtRegisterGrindAttr___regBuiltin_Lean_Fmt_fmtRegisterGrindAttr__1 "Lean.Fmt.fmtRegisterGrindAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Grind.Types" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Lean.Util.Trace",
+            "Lean.Meta.Tactic.Grind.Types",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Util.Trace"];
+        meta ["Lean.Meta.Tactic.Grind.Types"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Grind_Types_0__Lean_Fmt_fmtDoElemTraceGoal___regBuiltin_Lean_Fmt_fmtDoElemTraceGoal__1 "Lean.Fmt.fmtDoElemTraceGoal" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.BuiltinSimprocs",
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.RegisterCommand",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.BuiltinSimprocs" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt",
+            "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.BuiltinSimprocs.UInt",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Simp_BuiltinSimprocs_SInt_0__Lean_Fmt_fmtDeclareSIntSimprocs___regBuiltin_Lean_Fmt_fmtDeclareSIntSimprocs__1 "Lean.Fmt.fmtDeclareSIntSimprocs" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.BuiltinSimprocs.UInt" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Meta.Tactic.Simp.BuiltinSimprocs.UInt"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Meta.Tactic.Simp.BuiltinSimprocs.UInt"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt_0__Lean_Fmt_fmtDeclareUIntSimprocs___regBuiltin_Lean_Fmt_fmtDeclareUIntSimprocs__1 "Lean.Fmt.fmtDeclareUIntSimprocs" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.RegisterCommand" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Meta.Tactic.Simp.RegisterCommand",
+            "Lean.Fmt.FmtM.CommonFormatters",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Meta.Tactic.Simp.RegisterCommand", "Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Meta_Tactic_Simp_RegisterCommand_0__Lean_Fmt_fmtRegisterSimpAttr___regBuiltin_Lean_Fmt_fmtRegisterSimpAttr__1 "Lean.Fmt.fmtRegisterSimpAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Parser.Attr",
+            "Lean.Fmt.Formatters.Lean.Parser.Basic",
+            "Lean.Fmt.Formatters.Lean.Parser.Command",
+            "Lean.Fmt.Formatters.Lean.Parser.Do",
+            "Lean.Fmt.Formatters.Lean.Parser.Extra",
+            "Lean.Fmt.Formatters.Lean.Parser.Level",
+            "Lean.Fmt.Formatters.Lean.Parser.Module",
+            "Lean.Fmt.Formatters.Lean.Parser.StrInterpolation",
+            "Lean.Fmt.Formatters.Lean.Parser.Syntax",
+            "Lean.Fmt.Formatters.Lean.Parser.Tactic",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Attr" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Parser.Attr"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtSimpleAttr___regBuiltin_Lean_Fmt_fmtSimpleAttr__1 "Lean.Fmt.fmtSimpleAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtMacroAttr___regBuiltin_Lean_Fmt_fmtMacroAttr__1 "Lean.Fmt.fmtMacroAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtExportAttr___regBuiltin_Lean_Fmt_fmtExportAttr__1 "Lean.Fmt.fmtExportAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtRecursorAttr___regBuiltin_Lean_Fmt_fmtRecursorAttr__1 "Lean.Fmt.fmtRecursorAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtClassAttr___regBuiltin_Lean_Fmt_fmtClassAttr__1 "Lean.Fmt.fmtClassAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtInstanceAttr___regBuiltin_Lean_Fmt_fmtInstanceAttr__1 "Lean.Fmt.fmtInstanceAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtDefaultInstanceAttr___regBuiltin_Lean_Fmt_fmtDefaultInstanceAttr__1 "Lean.Fmt.fmtDefaultInstanceAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtSpecializeAttr___regBuiltin_Lean_Fmt_fmtSpecializeAttr__1 "Lean.Fmt.fmtSpecializeAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtExternEntry___regBuiltin_Lean_Fmt_fmtExternEntry__1 "Lean.Fmt.fmtExternEntry" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtExternAttr___regBuiltin_Lean_Fmt_fmtExternAttr__1 "Lean.Fmt.fmtExternAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtTacticAltAttr___regBuiltin_Lean_Fmt_fmtTacticAltAttr__1 "Lean.Fmt.fmtTacticAltAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtTacticTagAttr___regBuiltin_Lean_Fmt_fmtTacticTagAttr__1 "Lean.Fmt.fmtTacticTagAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Attr_0__Lean_Fmt_fmtTacticNameAttr___regBuiltin_Lean_Fmt_fmtTacticNameAttr__1 "Lean.Fmt.fmtTacticNameAttr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Parser.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Basic_0__Lean_Fmt_fmtFieldIdx___regBuiltin_Lean_Fmt_fmtFieldIdx__1 "Lean.Fmt.fmtFieldIdx" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Command" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.FmtM.CommonFormatters",
+            "Lean.Fmt.Formatters.Lean.Parser.Term",
+        ];
+        meta ["Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtEoi___regBuiltin_Lean_Fmt_fmtEoi__1 "Lean.Fmt.fmtEoi" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtTermQuot___regBuiltin_Lean_Fmt_fmtTermQuot__1 "Lean.Fmt.fmtTermQuot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtModuleDoc___regBuiltin_Lean_Fmt_fmtModuleDoc__1 "Lean.Fmt.fmtModuleDoc" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtPrivate___regBuiltin_Lean_Fmt_fmtPrivate__1 "Lean.Fmt.fmtPrivate" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtPublic___regBuiltin_Lean_Fmt_fmtPublic__1 "Lean.Fmt.fmtPublic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtProtected___regBuiltin_Lean_Fmt_fmtProtected__1 "Lean.Fmt.fmtProtected" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtMeta___regBuiltin_Lean_Fmt_fmtMeta__1 "Lean.Fmt.fmtMeta" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtNoncomputable___regBuiltin_Lean_Fmt_fmtNoncomputable__1 "Lean.Fmt.fmtNoncomputable" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtUnsafe___regBuiltin_Lean_Fmt_fmtUnsafe__1 "Lean.Fmt.fmtUnsafe" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtPartial___regBuiltin_Lean_Fmt_fmtPartial__1 "Lean.Fmt.fmtPartial" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtNonrec___regBuiltin_Lean_Fmt_fmtNonrec__1 "Lean.Fmt.fmtNonrec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtDeclId___regBuiltin_Lean_Fmt_fmtDeclId__1 "Lean.Fmt.fmtDeclId" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtNamedPrio___regBuiltin_Lean_Fmt_fmtNamedPrio__1 "Lean.Fmt.fmtNamedPrio" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtAbbrev___regBuiltin_Lean_Fmt_fmtAbbrev__1 "Lean.Fmt.fmtAbbrev" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtDerivingClass___regBuiltin_Lean_Fmt_fmtDerivingClass__1 "Lean.Fmt.fmtDerivingClass" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtDefinition___regBuiltin_Lean_Fmt_fmtDefinition__1 "Lean.Fmt.fmtDefinition" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtTheorem___regBuiltin_Lean_Fmt_fmtTheorem__1 "Lean.Fmt.fmtTheorem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtOpaque___regBuiltin_Lean_Fmt_fmtOpaque__1 "Lean.Fmt.fmtOpaque" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtInstance___regBuiltin_Lean_Fmt_fmtInstance__1 "Lean.Fmt.fmtInstance" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtAxiom___regBuiltin_Lean_Fmt_fmtAxiom__1 "Lean.Fmt.fmtAxiom" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtExample___regBuiltin_Lean_Fmt_fmtExample__1 "Lean.Fmt.fmtExample" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtRecallCmd___regBuiltin_Lean_Fmt_fmtRecallCmd__1 "Lean.Fmt.fmtRecallCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtRecallQuestionCmd___regBuiltin_Lean_Fmt_fmtRecallQuestionCmd__1 "Lean.Fmt.fmtRecallQuestionCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtCtor___regBuiltin_Lean_Fmt_fmtCtor__1 "Lean.Fmt.fmtCtor" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtComputedField___regBuiltin_Lean_Fmt_fmtComputedField__1 "Lean.Fmt.fmtComputedField" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtComputedFields___regBuiltin_Lean_Fmt_fmtComputedFields__1 "Lean.Fmt.fmtComputedFields" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtOptDeriving___regBuiltin_Lean_Fmt_fmtOptDeriving__1 "Lean.Fmt.fmtOptDeriving" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtMonotonicityBy___regBuiltin_Lean_Fmt_fmtMonotonicityBy__1 "Lean.Fmt.fmtMonotonicityBy" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtInductive___regBuiltin_Lean_Fmt_fmtInductive__1 "Lean.Fmt.fmtInductive" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtCoinductive___regBuiltin_Lean_Fmt_fmtCoinductive__1 "Lean.Fmt.fmtCoinductive" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtClassInductive___regBuiltin_Lean_Fmt_fmtClassInductive__1 "Lean.Fmt.fmtClassInductive" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtStructureTk___regBuiltin_Lean_Fmt_fmtStructureTk__1 "Lean.Fmt.fmtStructureTk" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtClassTk___regBuiltin_Lean_Fmt_fmtClassTk__1 "Lean.Fmt.fmtClassTk" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtStructParent___regBuiltin_Lean_Fmt_fmtStructParent__1 "Lean.Fmt.fmtStructParent" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtExtends___regBuiltin_Lean_Fmt_fmtExtends__1 "Lean.Fmt.fmtExtends" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtStructCtor___regBuiltin_Lean_Fmt_fmtStructCtor__1 "Lean.Fmt.fmtStructCtor" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtStructExplicitBinder___regBuiltin_Lean_Fmt_fmtStructExplicitBinder__1 "Lean.Fmt.fmtStructExplicitBinder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtStructImplicitBinder___regBuiltin_Lean_Fmt_fmtStructImplicitBinder__1 "Lean.Fmt.fmtStructImplicitBinder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtStructInstBinder___regBuiltin_Lean_Fmt_fmtStructInstBinder__1 "Lean.Fmt.fmtStructInstBinder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtStructSimpleBinder___regBuiltin_Lean_Fmt_fmtStructSimpleBinder__1 "Lean.Fmt.fmtStructSimpleBinder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtStructure___regBuiltin_Lean_Fmt_fmtStructure__1 "Lean.Fmt.fmtStructure" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtDeclaration___regBuiltin_Lean_Fmt_fmtDeclaration__1 "Lean.Fmt.fmtDeclaration" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtEraseAttr___regBuiltin_Lean_Fmt_fmtEraseAttr__1 "Lean.Fmt.fmtEraseAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtAttributeCmd___regBuiltin_Lean_Fmt_fmtAttributeCmd__1 "Lean.Fmt.fmtAttributeCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtSection___regBuiltin_Lean_Fmt_fmtSection__1 "Lean.Fmt.fmtSection" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtNamespace___regBuiltin_Lean_Fmt_fmtNamespace__1 "Lean.Fmt.fmtNamespace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtEnd___regBuiltin_Lean_Fmt_fmtEnd__1 "Lean.Fmt.fmtEnd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtVariable___regBuiltin_Lean_Fmt_fmtVariable__1 "Lean.Fmt.fmtVariable" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtSetOption___regBuiltin_Lean_Fmt_fmtSetOption__1 "Lean.Fmt.fmtSetOption" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtIn___regBuiltin_Lean_Fmt_fmtIn__1 "Lean.Fmt.fmtIn" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtUniverse___regBuiltin_Lean_Fmt_fmtUniverse__1 "Lean.Fmt.fmtUniverse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtExport___regBuiltin_Lean_Fmt_fmtExport__1 "Lean.Fmt.fmtExport" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtInitQuot___regBuiltin_Lean_Fmt_fmtInitQuot__1 "Lean.Fmt.fmtInitQuot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtAddDocString___regBuiltin_Lean_Fmt_fmtAddDocString__1 "Lean.Fmt.fmtAddDocString" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtDeriving___regBuiltin_Lean_Fmt_fmtDeriving__1 "Lean.Fmt.fmtDeriving" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtOpenRenamingItem___regBuiltin_Lean_Fmt_fmtOpenRenamingItem__1 "Lean.Fmt.fmtOpenRenamingItem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtOpen___regBuiltin_Lean_Fmt_fmtOpen__1 "Lean.Fmt.fmtOpen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtTermOpen___regBuiltin_Lean_Fmt_fmtTermOpen__1 "Lean.Fmt.fmtTermOpen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtTacticOpen___regBuiltin_Lean_Fmt_fmtTacticOpen__1 "Lean.Fmt.fmtTacticOpen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtTermSetOption___regBuiltin_Lean_Fmt_fmtTermSetOption__1 "Lean.Fmt.fmtTermSetOption" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtTacticSetOption___regBuiltin_Lean_Fmt_fmtTacticSetOption__1 "Lean.Fmt.fmtTacticSetOption" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtExit___regBuiltin_Lean_Fmt_fmtExit__1 "Lean.Fmt.fmtExit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtWhereCmd___regBuiltin_Lean_Fmt_fmtWhereCmd__1 "Lean.Fmt.fmtWhereCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtVersion___regBuiltin_Lean_Fmt_fmtVersion__1 "Lean.Fmt.fmtVersion" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtDumpAsyncEnvState___regBuiltin_Lean_Fmt_fmtDumpAsyncEnvState__1 "Lean.Fmt.fmtDumpAsyncEnvState" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtShowDeprecatedModules___regBuiltin_Lean_Fmt_fmtShowDeprecatedModules__1 "Lean.Fmt.fmtShowDeprecatedModules" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtUnlockLimits___regBuiltin_Lean_Fmt_fmtUnlockLimits__1 "Lean.Fmt.fmtUnlockLimits" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtImport___regBuiltin_Lean_Fmt_fmtImport__1 "Lean.Fmt.fmtImport" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtCheckAssertions___regBuiltin_Lean_Fmt_fmtCheckAssertions__1 "Lean.Fmt.fmtCheckAssertions" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtTermPrecheckedQuot___regBuiltin_Lean_Fmt_fmtTermPrecheckedQuot__1 "Lean.Fmt.fmtTermPrecheckedQuot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtCheck___regBuiltin_Lean_Fmt_fmtCheck__1 "Lean.Fmt.fmtCheck" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtCheckFailure___regBuiltin_Lean_Fmt_fmtCheckFailure__1 "Lean.Fmt.fmtCheckFailure" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtImportPath___regBuiltin_Lean_Fmt_fmtImportPath__1 "Lean.Fmt.fmtImportPath" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtAssertNotExists___regBuiltin_Lean_Fmt_fmtAssertNotExists__1 "Lean.Fmt.fmtAssertNotExists" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtAssertNotImported___regBuiltin_Lean_Fmt_fmtAssertNotImported__1 "Lean.Fmt.fmtAssertNotImported" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtEval___regBuiltin_Lean_Fmt_fmtEval__1 "Lean.Fmt.fmtEval" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtEvalBang___regBuiltin_Lean_Fmt_fmtEvalBang__1 "Lean.Fmt.fmtEvalBang" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtSynth___regBuiltin_Lean_Fmt_fmtSynth__1 "Lean.Fmt.fmtSynth" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtPrint___regBuiltin_Lean_Fmt_fmtPrint__1 "Lean.Fmt.fmtPrint" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtGenInjectiveTheorems___regBuiltin_Lean_Fmt_fmtGenInjectiveTheorems__1 "Lean.Fmt.fmtGenInjectiveTheorems" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtInclude___regBuiltin_Lean_Fmt_fmtInclude__1 "Lean.Fmt.fmtInclude" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtOmit___regBuiltin_Lean_Fmt_fmtOmit__1 "Lean.Fmt.fmtOmit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtPrintSig___regBuiltin_Lean_Fmt_fmtPrintSig__1 "Lean.Fmt.fmtPrintSig" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtPrintAxioms___regBuiltin_Lean_Fmt_fmtPrintAxioms__1 "Lean.Fmt.fmtPrintAxioms" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtPrintEqns___regBuiltin_Lean_Fmt_fmtPrintEqns__1 "Lean.Fmt.fmtPrintEqns" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtPrintTacTags___regBuiltin_Lean_Fmt_fmtPrintTacTags__1 "Lean.Fmt.fmtPrintTacTags" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtWithExporting___regBuiltin_Lean_Fmt_fmtWithExporting__1 "Lean.Fmt.fmtWithExporting" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtWithWeakNamespace___regBuiltin_Lean_Fmt_fmtWithWeakNamespace__1 "Lean.Fmt.fmtWithWeakNamespace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtDeprecatedSyntax___regBuiltin_Lean_Fmt_fmtDeprecatedSyntax__1 "Lean.Fmt.fmtDeprecatedSyntax" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtDeprecatedModule___regBuiltin_Lean_Fmt_fmtDeprecatedModule__1 "Lean.Fmt.fmtDeprecatedModule" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtDocsToVerso___regBuiltin_Lean_Fmt_fmtDocsToVerso__1 "Lean.Fmt.fmtDocsToVerso" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtRegisterTacticTag___regBuiltin_Lean_Fmt_fmtRegisterTacticTag__1 "Lean.Fmt.fmtRegisterTacticTag" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtTacticExtension___regBuiltin_Lean_Fmt_fmtTacticExtension__1 "Lean.Fmt.fmtTacticExtension" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtRegisterErrorExplanationStx___regBuiltin_Lean_Fmt_fmtRegisterErrorExplanationStx__1 "Lean.Fmt.fmtRegisterErrorExplanationStx" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtRecommendedSpelling___regBuiltin_Lean_Fmt_fmtRecommendedSpelling__1 "Lean.Fmt.fmtRecommendedSpelling" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtInitializeKeyword___regBuiltin_Lean_Fmt_fmtInitializeKeyword__1 "Lean.Fmt.fmtInitializeKeyword" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtInitialize___regBuiltin_Lean_Fmt_fmtInitialize__1 "Lean.Fmt.fmtInitialize" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtMutual___regBuiltin_Lean_Fmt_fmtMutual__1 "Lean.Fmt.fmtMutual" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Command_0__Lean_Fmt_fmtCommandQuot___regBuiltin_Lean_Fmt_fmtCommandQuot__1 "Lean.Fmt.fmtCommandQuot" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Do" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Parser.Term.Basic",
+            "Lean.Fmt.Formatters.Lean.Parser.Term",
+        ];
+        meta ["Lean.Parser.Do"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtNestedAction___regBuiltin_Lean_Fmt_fmtNestedAction__1 "Lean.Fmt.fmtNestedAction" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoExpr___regBuiltin_Lean_Fmt_fmtDoExpr__1 "Lean.Fmt.fmtDoExpr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoSeqIndent___regBuiltin_Lean_Fmt_fmtDoSeqIndent__1 "Lean.Fmt.fmtDoSeqIndent" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoSeqBracketed___regBuiltin_Lean_Fmt_fmtDoSeqBracketed__1 "Lean.Fmt.fmtDoSeqBracketed" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDo___regBuiltin_Lean_Fmt_fmtDo__1 "Lean.Fmt.fmtDo" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtTermReturn___regBuiltin_Lean_Fmt_fmtTermReturn__1 "Lean.Fmt.fmtTermReturn" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoBreak___regBuiltin_Lean_Fmt_fmtDoBreak__1 "Lean.Fmt.fmtDoBreak" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoContinue___regBuiltin_Lean_Fmt_fmtDoContinue__1 "Lean.Fmt.fmtDoContinue" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoReturn___regBuiltin_Lean_Fmt_fmtDoReturn__1 "Lean.Fmt.fmtDoReturn" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoDbgTrace___regBuiltin_Lean_Fmt_fmtDoDbgTrace__1 "Lean.Fmt.fmtDoDbgTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoAssert___regBuiltin_Lean_Fmt_fmtDoAssert__1 "Lean.Fmt.fmtDoAssert" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoDebugAssert___regBuiltin_Lean_Fmt_fmtDoDebugAssert__1 "Lean.Fmt.fmtDoDebugAssert" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoRepeat___regBuiltin_Lean_Fmt_fmtDoRepeat__1 "Lean.Fmt.fmtDoRepeat" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoLet___regBuiltin_Lean_Fmt_fmtDoLet__1 "Lean.Fmt.fmtDoLet" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoHave___regBuiltin_Lean_Fmt_fmtDoHave__1 "Lean.Fmt.fmtDoHave" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoLetArrow___regBuiltin_Lean_Fmt_fmtDoLetArrow__1 "Lean.Fmt.fmtDoLetArrow" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoLetElse___regBuiltin_Lean_Fmt_fmtDoLetElse__1 "Lean.Fmt.fmtDoLetElse" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoLetExpr___regBuiltin_Lean_Fmt_fmtDoLetExpr__1 "Lean.Fmt.fmtDoLetExpr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoLetMetaExpr___regBuiltin_Lean_Fmt_fmtDoLetMetaExpr__1 "Lean.Fmt.fmtDoLetMetaExpr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoLetRec___regBuiltin_Lean_Fmt_fmtDoLetRec__1 "Lean.Fmt.fmtDoLetRec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtLetIdDeclNoBinders___regBuiltin_Lean_Fmt_fmtLetIdDeclNoBinders__1 "Lean.Fmt.fmtLetIdDeclNoBinders" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoReassign___regBuiltin_Lean_Fmt_fmtDoReassign__1 "Lean.Fmt.fmtDoReassign" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoReassignArrow___regBuiltin_Lean_Fmt_fmtDoReassignArrow__1 "Lean.Fmt.fmtDoReassignArrow" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoIfProp___regBuiltin_Lean_Fmt_fmtDoIfProp__1 "Lean.Fmt.fmtDoIfProp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoIfLet___regBuiltin_Lean_Fmt_fmtDoIfLet__1 "Lean.Fmt.fmtDoIfLet" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoIf___regBuiltin_Lean_Fmt_fmtDoIf__1 "Lean.Fmt.fmtDoIf" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoUnless___regBuiltin_Lean_Fmt_fmtDoUnless__1 "Lean.Fmt.fmtDoUnless" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtTermUnless___regBuiltin_Lean_Fmt_fmtTermUnless__1 "Lean.Fmt.fmtTermUnless" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoForDecl___regBuiltin_Lean_Fmt_fmtDoForDecl__1 "Lean.Fmt.fmtDoForDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoFor___regBuiltin_Lean_Fmt_fmtDoFor__1 "Lean.Fmt.fmtDoFor" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtTermFor___regBuiltin_Lean_Fmt_fmtTermFor__1 "Lean.Fmt.fmtTermFor" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDependentParam___regBuiltin_Lean_Fmt_fmtDependentParam__1 "Lean.Fmt.fmtDependentParam" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoMatch___regBuiltin_Lean_Fmt_fmtDoMatch__1 "Lean.Fmt.fmtDoMatch" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoMatchExpr___regBuiltin_Lean_Fmt_fmtDoMatchExpr__1 "Lean.Fmt.fmtDoMatchExpr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoTry___regBuiltin_Lean_Fmt_fmtDoTry__1 "Lean.Fmt.fmtDoTry" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtTermTry___regBuiltin_Lean_Fmt_fmtTermTry__1 "Lean.Fmt.fmtTermTry" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoForward___regBuiltin_Lean_Fmt_fmtDoForward__1 "Lean.Fmt.fmtDoForward" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoWhile___regBuiltin_Lean_Fmt_fmtDoWhile__1 "Lean.Fmt.fmtDoWhile" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoRepeatUntil___regBuiltin_Lean_Fmt_fmtDoRepeatUntil__1 "Lean.Fmt.fmtDoRepeatUntil" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Do_0__Lean_Fmt_fmtDoNested___regBuiltin_Lean_Fmt_fmtDoNested__1 "Lean.Fmt.fmtDoNested" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Extra" {
+        imports ["Lean.Parser.Extra", "Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Parser.Term"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Extra_0__Lean_Fmt_fmtHygieneInfo___regBuiltin_Lean_Fmt_fmtHygieneInfo__1 "Lean.Fmt.fmtHygieneInfo" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Extra_0__Lean_Fmt_fmtHexnum___regBuiltin_Lean_Fmt_fmtHexnum__1 "Lean.Fmt.fmtHexnum" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Extra_0__Lean_Fmt_fmtRegisterParserAlias___regBuiltin_Lean_Fmt_fmtRegisterParserAlias__1 "Lean.Fmt.fmtRegisterParserAlias" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Level" {
+        imports ["Lean.Fmt.Formatters.Lean.Parser.Term.Basic"];
+        meta ["Lean.Parser.Level"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Level_0__Lean_Fmt_fmtLevelParen___regBuiltin_Lean_Fmt_fmtLevelParen__1 "Lean.Fmt.fmtLevelParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Level_0__Lean_Fmt_fmtLevelMax___regBuiltin_Lean_Fmt_fmtLevelMax__1 "Lean.Fmt.fmtLevelMax" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Level_0__Lean_Fmt_fmtLevelIMax___regBuiltin_Lean_Fmt_fmtLevelIMax__1 "Lean.Fmt.fmtLevelIMax" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Level_0__Lean_Fmt_fmtLevelHole___regBuiltin_Lean_Fmt_fmtLevelHole__1 "Lean.Fmt.fmtLevelHole" Declare,
+            exported l_Lean_Fmt_fmtAddLit,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Level_0__Lean_Fmt_fmtAddLit___regBuiltin_Lean_Fmt_fmtAddLit__1 "Lean.Fmt.fmtAddLit" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Module" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Parser.Module"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Module_0__Lean_Fmt_fmtHeader___regBuiltin_Lean_Fmt_fmtHeader__1 "Lean.Fmt.fmtHeader" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Module_0__Lean_Fmt_fmtModule___regBuiltin_Lean_Fmt_fmtModule__1 "Lean.Fmt.fmtModule" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.StrInterpolation" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Parser.Term"];
+        meta ["Lean.Parser.StrInterpolation"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_StrInterpolation_0__Lean_Fmt_fmtInterpolatedStr___regBuiltin_Lean_Fmt_fmtInterpolatedStr__1 "Lean.Fmt.fmtInterpolatedStr" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Syntax" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Parser.Syntax", "Lean.Fmt.FmtM.CommonFormatters"];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Parser.Syntax"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtPrecedence___regBuiltin_Lean_Fmt_fmtPrecedence__1 "Lean.Fmt.fmtPrecedence" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxParen___regBuiltin_Lean_Fmt_fmtSyntaxParen__1 "Lean.Fmt.fmtSyntaxParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxCat___regBuiltin_Lean_Fmt_fmtSyntaxCat__1 "Lean.Fmt.fmtSyntaxCat" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxUnary___regBuiltin_Lean_Fmt_fmtSyntaxUnary__1 "Lean.Fmt.fmtSyntaxUnary" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxBinary___regBuiltin_Lean_Fmt_fmtSyntaxBinary__1 "Lean.Fmt.fmtSyntaxBinary" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxSepBy___regBuiltin_Lean_Fmt_fmtSyntaxSepBy__1 "Lean.Fmt.fmtSyntaxSepBy" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxSepBy1___regBuiltin_Lean_Fmt_fmtSyntaxSepBy1__1 "Lean.Fmt.fmtSyntaxSepBy1" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxAtom___regBuiltin_Lean_Fmt_fmtSyntaxAtom__1 "Lean.Fmt.fmtSyntaxAtom" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxNonReserved___regBuiltin_Lean_Fmt_fmtSyntaxNonReserved__1 "Lean.Fmt.fmtSyntaxNonReserved" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxUnicodeAtom___regBuiltin_Lean_Fmt_fmtSyntaxUnicodeAtom__1 "Lean.Fmt.fmtSyntaxUnicodeAtom" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtNamedName___regBuiltin_Lean_Fmt_fmtNamedName__1 "Lean.Fmt.fmtNamedName" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtIdentPrec___regBuiltin_Lean_Fmt_fmtIdentPrec__1 "Lean.Fmt.fmtIdentPrec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtPrefix___regBuiltin_Lean_Fmt_fmtPrefix__1 "Lean.Fmt.fmtPrefix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtInfix___regBuiltin_Lean_Fmt_fmtInfix__1 "Lean.Fmt.fmtInfix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtInfixl___regBuiltin_Lean_Fmt_fmtInfixl__1 "Lean.Fmt.fmtInfixl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtInfixr___regBuiltin_Lean_Fmt_fmtInfixr__1 "Lean.Fmt.fmtInfixr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtPostfix___regBuiltin_Lean_Fmt_fmtPostfix__1 "Lean.Fmt.fmtPostfix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtMixfix___regBuiltin_Lean_Fmt_fmtMixfix__1 "Lean.Fmt.fmtMixfix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtNotation___regBuiltin_Lean_Fmt_fmtNotation__1 "Lean.Fmt.fmtNotation" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtMacroRules___regBuiltin_Lean_Fmt_fmtMacroRules__1 "Lean.Fmt.fmtMacroRules" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxCmd___regBuiltin_Lean_Fmt_fmtSyntaxCmd__1 "Lean.Fmt.fmtSyntaxCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtSyntaxAbbrev___regBuiltin_Lean_Fmt_fmtSyntaxAbbrev__1 "Lean.Fmt.fmtSyntaxAbbrev" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtCatBehaviorBoth___regBuiltin_Lean_Fmt_fmtCatBehaviorBoth__1 "Lean.Fmt.fmtCatBehaviorBoth" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtCatBehaviorSymbol___regBuiltin_Lean_Fmt_fmtCatBehaviorSymbol__1 "Lean.Fmt.fmtCatBehaviorSymbol" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtDeclareSyntaxCat___regBuiltin_Lean_Fmt_fmtDeclareSyntaxCat__1 "Lean.Fmt.fmtDeclareSyntaxCat" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtMacroArg___regBuiltin_Lean_Fmt_fmtMacroArg__1 "Lean.Fmt.fmtMacroArg" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtMacroRhs___regBuiltin_Lean_Fmt_fmtMacroRhs__1 "Lean.Fmt.fmtMacroRhs" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtMacro___regBuiltin_Lean_Fmt_fmtMacro__1 "Lean.Fmt.fmtMacro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtElabRules___regBuiltin_Lean_Fmt_fmtElabRules__1 "Lean.Fmt.fmtElabRules" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtElab___regBuiltin_Lean_Fmt_fmtElab__1 "Lean.Fmt.fmtElab" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Syntax_0__Lean_Fmt_fmtBinderPredicate___regBuiltin_Lean_Fmt_fmtBinderPredicate__1 "Lean.Fmt.fmtBinderPredicate" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Tactic" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Lean.Parser.Term.Basic",
+            "Lean.Parser.Tactic",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Lean.Parser.Term.Basic"];
+        meta ["Lean.Parser.Tactic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Tactic_0__Lean_Fmt_fmtUnknownTactic___regBuiltin_Lean_Fmt_fmtUnknownTactic__1 "Lean.Fmt.fmtUnknownTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Tactic_0__Lean_Fmt_fmtTacticMatch___regBuiltin_Lean_Fmt_fmtTacticMatch__1 "Lean.Fmt.fmtTacticMatch" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Tactic_0__Lean_Fmt_fmtIntroMatch___regBuiltin_Lean_Fmt_fmtIntroMatch__1 "Lean.Fmt.fmtIntroMatch" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Term" {
+        imports ["Lean.Fmt.Formatters.Lean.Parser.Term.Basic"];
+        meta ["Lean.Parser.Term"];
+        globals [l_Lean_Fmt_fmtStr_lex___boxed__const__1];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtNum___regBuiltin_Lean_Fmt_fmtNum__1 "Lean.Fmt.fmtNum" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtScientific___regBuiltin_Lean_Fmt_fmtScientific__1 "Lean.Fmt.fmtScientific" Declare,
+            constant l_Lean_Fmt_fmtStr_lex___boxed__const__1 "Lean.Fmt.fmtStr.lex._boxed_const_1" box u32 92,
+            exported l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStr_softBreakPenalty,
+            exported l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStr_anchorPenalty,
+            exported l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStr_interpolationBreakPenalty,
+            exported l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStr_noBreakPenalty,
+            exported l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStr_gapBreak,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStr___regBuiltin_Lean_Fmt_fmtStr__1 "Lean.Fmt.fmtStr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtName___regBuiltin_Lean_Fmt_fmtName__1 "Lean.Fmt.fmtName" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtChar___regBuiltin_Lean_Fmt_fmtChar__1 "Lean.Fmt.fmtChar" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtQuotedName___regBuiltin_Lean_Fmt_fmtQuotedName__1 "Lean.Fmt.fmtQuotedName" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtParen___regBuiltin_Lean_Fmt_fmtParen__1 "Lean.Fmt.fmtParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtNamedArgument___regBuiltin_Lean_Fmt_fmtNamedArgument__1 "Lean.Fmt.fmtNamedArgument" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtEllipsis___regBuiltin_Lean_Fmt_fmtEllipsis__1 "Lean.Fmt.fmtEllipsis" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtProj___regBuiltin_Lean_Fmt_fmtProj__1 "Lean.Fmt.fmtProj" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_stickyIdRun___regBuiltin_Lean_Fmt_stickyIdRun__1 "Lean.Fmt.stickyIdRun" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtApp___regBuiltin_Lean_Fmt_fmtApp__1 "Lean.Fmt.fmtApp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtType___regBuiltin_Lean_Fmt_fmtType__1 "Lean.Fmt.fmtType" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtSort___regBuiltin_Lean_Fmt_fmtSort__1 "Lean.Fmt.fmtSort" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtProp___regBuiltin_Lean_Fmt_fmtProp__1 "Lean.Fmt.fmtProp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtHygienicLParen___regBuiltin_Lean_Fmt_fmtHygienicLParen__1 "Lean.Fmt.fmtHygienicLParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTypeAscription___regBuiltin_Lean_Fmt_fmtTypeAscription__1 "Lean.Fmt.fmtTypeAscription" Declare,
+            exported l_Lean_Fmt_fmtArrow,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtArrow___regBuiltin_Lean_Fmt_fmtArrow__1 "Lean.Fmt.fmtArrow" Declare,
+            exported l_Lean_Fmt_fmtDepArrow,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtDepArrow___regBuiltin_Lean_Fmt_fmtDepArrow__1 "Lean.Fmt.fmtDepArrow" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtForall___regBuiltin_Lean_Fmt_fmtForall__1 "Lean.Fmt.fmtForall" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtExplicit___regBuiltin_Lean_Fmt_fmtExplicit__1 "Lean.Fmt.fmtExplicit" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtCdot___regBuiltin_Lean_Fmt_fmtCdot__1 "Lean.Fmt.fmtCdot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtBorrowed___regBuiltin_Lean_Fmt_fmtBorrowed__1 "Lean.Fmt.fmtBorrowed" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtFun___regBuiltin_Lean_Fmt_fmtFun__1 "Lean.Fmt.fmtFun" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtDotIdent___regBuiltin_Lean_Fmt_fmtDotIdent__1 "Lean.Fmt.fmtDotIdent" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtExplicitUniv___regBuiltin_Lean_Fmt_fmtExplicitUniv__1 "Lean.Fmt.fmtExplicitUniv" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtPipeProj___regBuiltin_Lean_Fmt_fmtPipeProj__1 "Lean.Fmt.fmtPipeProj" Declare,
+            exported l_Lean_Fmt_fmtSubst,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtSubst___regBuiltin_Lean_Fmt_fmtSubst__1 "Lean.Fmt.fmtSubst" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtAnonymousCtor___regBuiltin_Lean_Fmt_fmtAnonymousCtor__1 "Lean.Fmt.fmtAnonymousCtor" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTuple___regBuiltin_Lean_Fmt_fmtTuple__1 "Lean.Fmt.fmtTuple" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtNamedPattern___regBuiltin_Lean_Fmt_fmtNamedPattern__1 "Lean.Fmt.fmtNamedPattern" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetOptNondep___regBuiltin_Lean_Fmt_fmtLetOptNondep__1 "Lean.Fmt.fmtLetOptNondep" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetOptPostponeValue___regBuiltin_Lean_Fmt_fmtLetOptPostponeValue__1 "Lean.Fmt.fmtLetOptPostponeValue" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetOptUsedOnly___regBuiltin_Lean_Fmt_fmtLetOptUsedOnly__1 "Lean.Fmt.fmtLetOptUsedOnly" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetOptZeta___regBuiltin_Lean_Fmt_fmtLetOptZeta__1 "Lean.Fmt.fmtLetOptZeta" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetOptGeneralize___regBuiltin_Lean_Fmt_fmtLetOptGeneralize__1 "Lean.Fmt.fmtLetOptGeneralize" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetOpts___regBuiltin_Lean_Fmt_fmtLetOpts__1 "Lean.Fmt.fmtLetOpts" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetPosOpt___regBuiltin_Lean_Fmt_fmtLetPosOpt__1 "Lean.Fmt.fmtLetPosOpt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetNegOpt___regBuiltin_Lean_Fmt_fmtLetNegOpt__1 "Lean.Fmt.fmtLetNegOpt" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetOptEq___regBuiltin_Lean_Fmt_fmtLetOptEq__1 "Lean.Fmt.fmtLetOptEq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetConfig___regBuiltin_Lean_Fmt_fmtLetConfig__1 "Lean.Fmt.fmtLetConfig" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLet___regBuiltin_Lean_Fmt_fmtLet__1 "Lean.Fmt.fmtLet" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtHave___regBuiltin_Lean_Fmt_fmtHave__1 "Lean.Fmt.fmtHave" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetrec___regBuiltin_Lean_Fmt_fmtLetrec__1 "Lean.Fmt.fmtLetrec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtByTactic___regBuiltin_Lean_Fmt_fmtByTactic__1 "Lean.Fmt.fmtByTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtShow___regBuiltin_Lean_Fmt_fmtShow__1 "Lean.Fmt.fmtShow" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtMatchDiscr___regBuiltin_Lean_Fmt_fmtMatchDiscr__1 "Lean.Fmt.fmtMatchDiscr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTrueVal___regBuiltin_Lean_Fmt_fmtTrueVal__1 "Lean.Fmt.fmtTrueVal" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtFalseVal___regBuiltin_Lean_Fmt_fmtFalseVal__1 "Lean.Fmt.fmtFalseVal" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtGeneralizingParam___regBuiltin_Lean_Fmt_fmtGeneralizingParam__1 "Lean.Fmt.fmtGeneralizingParam" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtMotive___regBuiltin_Lean_Fmt_fmtMotive__1 "Lean.Fmt.fmtMotive" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtMatch___regBuiltin_Lean_Fmt_fmtMatch__1 "Lean.Fmt.fmtMatch" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtDocComment___regBuiltin_Lean_Fmt_fmtDocComment__1 "Lean.Fmt.fmtDocComment" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtAttrKind___regBuiltin_Lean_Fmt_fmtAttrKind__1 "Lean.Fmt.fmtAttrKind" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtAttrInstance___regBuiltin_Lean_Fmt_fmtAttrInstance__1 "Lean.Fmt.fmtAttrInstance" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtAttributes___regBuiltin_Lean_Fmt_fmtAttributes__1 "Lean.Fmt.fmtAttributes" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTerminationBy_x3f___regBuiltin_Lean_Fmt_fmtTerminationBy_x3f__1 "Lean.Fmt.fmtTerminationBy?" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTerminationBy___regBuiltin_Lean_Fmt_fmtTerminationBy__1 "Lean.Fmt.fmtTerminationBy" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtPartialFixpoint___regBuiltin_Lean_Fmt_fmtPartialFixpoint__1 "Lean.Fmt.fmtPartialFixpoint" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtCoinductiveFixpoint___regBuiltin_Lean_Fmt_fmtCoinductiveFixpoint__1 "Lean.Fmt.fmtCoinductiveFixpoint" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtInductiveFixpoint___regBuiltin_Lean_Fmt_fmtInductiveFixpoint__1 "Lean.Fmt.fmtInductiveFixpoint" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTerminationSuffix___regBuiltin_Lean_Fmt_fmtTerminationSuffix__1 "Lean.Fmt.fmtTerminationSuffix" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetId___regBuiltin_Lean_Fmt_fmtLetId__1 "Lean.Fmt.fmtLetId" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetIdDecl___regBuiltin_Lean_Fmt_fmtLetIdDecl__1 "Lean.Fmt.fmtLetIdDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetEqnsDecl___regBuiltin_Lean_Fmt_fmtLetEqnsDecl__1 "Lean.Fmt.fmtLetEqnsDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetPatDecl___regBuiltin_Lean_Fmt_fmtLetPatDecl__1 "Lean.Fmt.fmtLetPatDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetDecl___regBuiltin_Lean_Fmt_fmtLetDecl__1 "Lean.Fmt.fmtLetDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtWhereFinallySubsection___regBuiltin_Lean_Fmt_fmtWhereFinallySubsection__1 "Lean.Fmt.fmtWhereFinallySubsection" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtWhereFinally___regBuiltin_Lean_Fmt_fmtWhereFinally__1 "Lean.Fmt.fmtWhereFinally" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtWhereDecls___regBuiltin_Lean_Fmt_fmtWhereDecls__1 "Lean.Fmt.fmtWhereDecls" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtMatchAlts___regBuiltin_Lean_Fmt_fmtMatchAlts__1 "Lean.Fmt.fmtMatchAlts" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStructInstFieldDef___regBuiltin_Lean_Fmt_fmtStructInstFieldDef__1 "Lean.Fmt.fmtStructInstFieldDef" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStructInstFieldEqns___regBuiltin_Lean_Fmt_fmtStructInstFieldEqns__1 "Lean.Fmt.fmtStructInstFieldEqns" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtOptEllipsis___regBuiltin_Lean_Fmt_fmtOptEllipsis__1 "Lean.Fmt.fmtOptEllipsis" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStructInst___regBuiltin_Lean_Fmt_fmtStructInst__1 "Lean.Fmt.fmtStructInst" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtInferInstanceAs___regBuiltin_Lean_Fmt_fmtInferInstanceAs__1 "Lean.Fmt.fmtInferInstanceAs" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtPrivateDecl___regBuiltin_Lean_Fmt_fmtPrivateDecl__1 "Lean.Fmt.fmtPrivateDecl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtSorry___regBuiltin_Lean_Fmt_fmtSorry__1 "Lean.Fmt.fmtSorry" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtUnreachable___regBuiltin_Lean_Fmt_fmtUnreachable__1 "Lean.Fmt.fmtUnreachable" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtNofun___regBuiltin_Lean_Fmt_fmtNofun__1 "Lean.Fmt.fmtNofun" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtDeclName___regBuiltin_Lean_Fmt_fmtDeclName__1 "Lean.Fmt.fmtDeclName" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStructInstDefault___regBuiltin_Lean_Fmt_fmtStructInstDefault__1 "Lean.Fmt.fmtStructInstDefault" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtDoubleQuotedName___regBuiltin_Lean_Fmt_fmtDoubleQuotedName__1 "Lean.Fmt.fmtDoubleQuotedName" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtCompletion___regBuiltin_Lean_Fmt_fmtCompletion__1 "Lean.Fmt.fmtCompletion" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtPipeCompletion___regBuiltin_Lean_Fmt_fmtPipeCompletion__1 "Lean.Fmt.fmtPipeCompletion" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtUnsafeTerm___regBuiltin_Lean_Fmt_fmtUnsafeTerm__1 "Lean.Fmt.fmtUnsafeTerm" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtPanic___regBuiltin_Lean_Fmt_fmtPanic__1 "Lean.Fmt.fmtPanic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtNoindex___regBuiltin_Lean_Fmt_fmtNoindex__1 "Lean.Fmt.fmtNoindex" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtBinop___regBuiltin_Lean_Fmt_fmtBinop__1 "Lean.Fmt.fmtBinop" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtBinopLazy___regBuiltin_Lean_Fmt_fmtBinopLazy__1 "Lean.Fmt.fmtBinopLazy" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtBinrel___regBuiltin_Lean_Fmt_fmtBinrel__1 "Lean.Fmt.fmtBinrel" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtBinrelNoProp___regBuiltin_Lean_Fmt_fmtBinrelNoProp__1 "Lean.Fmt.fmtBinrelNoProp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLeftact___regBuiltin_Lean_Fmt_fmtLeftact__1 "Lean.Fmt.fmtLeftact" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtRightact___regBuiltin_Lean_Fmt_fmtRightact__1 "Lean.Fmt.fmtRightact" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtUnop___regBuiltin_Lean_Fmt_fmtUnop__1 "Lean.Fmt.fmtUnop" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtForInMacro___regBuiltin_Lean_Fmt_fmtForInMacro__1 "Lean.Fmt.fmtForInMacro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtForInMacro_x27___regBuiltin_Lean_Fmt_fmtForInMacro_x27__1 "Lean.Fmt.fmtForInMacro'" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTypeOf___regBuiltin_Lean_Fmt_fmtTypeOf__1 "Lean.Fmt.fmtTypeOf" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtEnsureTypeOf___regBuiltin_Lean_Fmt_fmtEnsureTypeOf__1 "Lean.Fmt.fmtEnsureTypeOf" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtEnsureExpectedType___regBuiltin_Lean_Fmt_fmtEnsureExpectedType__1 "Lean.Fmt.fmtEnsureExpectedType" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtNoImplicitLambda___regBuiltin_Lean_Fmt_fmtNoImplicitLambda__1 "Lean.Fmt.fmtNoImplicitLambda" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtValueOf___regBuiltin_Lean_Fmt_fmtValueOf__1 "Lean.Fmt.fmtValueOf" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtShowTermElabImpl___regBuiltin_Lean_Fmt_fmtShowTermElabImpl__1 "Lean.Fmt.fmtShowTermElabImpl" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtDefaultOrOfNonempty___regBuiltin_Lean_Fmt_fmtDefaultOrOfNonempty__1 "Lean.Fmt.fmtDefaultOrOfNonempty" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtNoErrorIfUnused___regBuiltin_Lean_Fmt_fmtNoErrorIfUnused__1 "Lean.Fmt.fmtNoErrorIfUnused" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtContractEPosts___regBuiltin_Lean_Fmt_fmtContractEPosts__1 "Lean.Fmt.fmtContractEPosts" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtThrowNamedErrorMacro___regBuiltin_Lean_Fmt_fmtThrowNamedErrorMacro__1 "Lean.Fmt.fmtThrowNamedErrorMacro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtThrowNamedErrorAtMacro___regBuiltin_Lean_Fmt_fmtThrowNamedErrorAtMacro__1 "Lean.Fmt.fmtThrowNamedErrorAtMacro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLogNamedErrorMacro___regBuiltin_Lean_Fmt_fmtLogNamedErrorMacro__1 "Lean.Fmt.fmtLogNamedErrorMacro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLogNamedErrorAtMacro___regBuiltin_Lean_Fmt_fmtLogNamedErrorAtMacro__1 "Lean.Fmt.fmtLogNamedErrorAtMacro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLogNamedWarningMacro___regBuiltin_Lean_Fmt_fmtLogNamedWarningMacro__1 "Lean.Fmt.fmtLogNamedWarningMacro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLogNamedWarningAtMacro___regBuiltin_Lean_Fmt_fmtLogNamedWarningAtMacro__1 "Lean.Fmt.fmtLogNamedWarningAtMacro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtInaccessible___regBuiltin_Lean_Fmt_fmtInaccessible__1 "Lean.Fmt.fmtInaccessible" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtDbgTrace___regBuiltin_Lean_Fmt_fmtDbgTrace__1 "Lean.Fmt.fmtDbgTrace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtAssert___regBuiltin_Lean_Fmt_fmtAssert__1 "Lean.Fmt.fmtAssert" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtDebugAssert___regBuiltin_Lean_Fmt_fmtDebugAssert__1 "Lean.Fmt.fmtDebugAssert" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtClear___regBuiltin_Lean_Fmt_fmtClear__1 "Lean.Fmt.fmtClear" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtNomatch___regBuiltin_Lean_Fmt_fmtNomatch__1 "Lean.Fmt.fmtNomatch" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtStateRefT___regBuiltin_Lean_Fmt_fmtStateRefT__1 "Lean.Fmt.fmtStateRefT" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetMVar___regBuiltin_Lean_Fmt_fmtLetMVar__1 "Lean.Fmt.fmtLetMVar" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtWaitIfTypeMVar___regBuiltin_Lean_Fmt_fmtWaitIfTypeMVar__1 "Lean.Fmt.fmtWaitIfTypeMVar" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtWaitIfTypeContainsMVar___regBuiltin_Lean_Fmt_fmtWaitIfTypeContainsMVar__1 "Lean.Fmt.fmtWaitIfTypeContainsMVar" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtWaitIfContainsMVar___regBuiltin_Lean_Fmt_fmtWaitIfContainsMVar__1 "Lean.Fmt.fmtWaitIfContainsMVar" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtWaitForExpectedType___regBuiltin_Lean_Fmt_fmtWaitForExpectedType__1 "Lean.Fmt.fmtWaitForExpectedType" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtWithDeclName___regBuiltin_Lean_Fmt_fmtWithDeclName__1 "Lean.Fmt.fmtWithDeclName" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtDynamicQuot___regBuiltin_Lean_Fmt_fmtDynamicQuot__1 "Lean.Fmt.fmtDynamicQuot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTacticQuot___regBuiltin_Lean_Fmt_fmtTacticQuot__1 "Lean.Fmt.fmtTacticQuot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTacticQuotSeq___regBuiltin_Lean_Fmt_fmtTacticQuotSeq__1 "Lean.Fmt.fmtTacticQuotSeq" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLeadingParser___regBuiltin_Lean_Fmt_fmtLeadingParser__1 "Lean.Fmt.fmtLeadingParser" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtTrailingParser___regBuiltin_Lean_Fmt_fmtTrailingParser__1 "Lean.Fmt.fmtTrailingParser" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtConfigItem___regBuiltin_Lean_Fmt_fmtConfigItem__1 "Lean.Fmt.fmtConfigItem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtPosConfigItem___regBuiltin_Lean_Fmt_fmtPosConfigItem__1 "Lean.Fmt.fmtPosConfigItem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtNegConfigItem___regBuiltin_Lean_Fmt_fmtNegConfigItem__1 "Lean.Fmt.fmtNegConfigItem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtValConfigItem___regBuiltin_Lean_Fmt_fmtValConfigItem__1 "Lean.Fmt.fmtValConfigItem" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtWithAnonymousAntiquot___regBuiltin_Lean_Fmt_fmtWithAnonymousAntiquot__1 "Lean.Fmt.fmtWithAnonymousAntiquot" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtSuffices___regBuiltin_Lean_Fmt_fmtSuffices__1 "Lean.Fmt.fmtSuffices" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtHaveI___regBuiltin_Lean_Fmt_fmtHaveI__1 "Lean.Fmt.fmtHaveI" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetI___regBuiltin_Lean_Fmt_fmtLetI__1 "Lean.Fmt.fmtLetI" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetFun___regBuiltin_Lean_Fmt_fmtLetFun__1 "Lean.Fmt.fmtLetFun" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetDelayed___regBuiltin_Lean_Fmt_fmtLetDelayed__1 "Lean.Fmt.fmtLetDelayed" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetTmp___regBuiltin_Lean_Fmt_fmtLetTmp__1 "Lean.Fmt.fmtLetTmp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtMatchExprPat___regBuiltin_Lean_Fmt_fmtMatchExprPat__1 "Lean.Fmt.fmtMatchExprPat" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtMatchExprAlts___regBuiltin_Lean_Fmt_fmtMatchExprAlts__1 "Lean.Fmt.fmtMatchExprAlts" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtMatchExpr___regBuiltin_Lean_Fmt_fmtMatchExpr__1 "Lean.Fmt.fmtMatchExpr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_fmtLetExpr___regBuiltin_Lean_Fmt_fmtLetExpr__1 "Lean.Fmt.fmtLetExpr" Declare,
+        ];
+        meta_steps [
+            exported l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_matchAlts,
+            exported l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_letPatDeclF,
+            exported l___private_Lean_Fmt_Formatters_Lean_Parser_Term_0__Lean_Fmt_matchExprElseAltF,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Parser.Term.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Lean.Parser.Term.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtHole___regBuiltin_Lean_Fmt_fmtHole__1 "Lean.Fmt.fmtHole" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtSyntheticHole___regBuiltin_Lean_Fmt_fmtSyntheticHole__1 "Lean.Fmt.fmtSyntheticHole" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtOmission___regBuiltin_Lean_Fmt_fmtOmission__1 "Lean.Fmt.fmtOmission" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtExplicitBinder___regBuiltin_Lean_Fmt_fmtExplicitBinder__1 "Lean.Fmt.fmtExplicitBinder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtImplicitBinder___regBuiltin_Lean_Fmt_fmtImplicitBinder__1 "Lean.Fmt.fmtImplicitBinder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtStrictImplicitBinder___regBuiltin_Lean_Fmt_fmtStrictImplicitBinder__1 "Lean.Fmt.fmtStrictImplicitBinder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtInstBinder___regBuiltin_Lean_Fmt_fmtInstBinder__1 "Lean.Fmt.fmtInstBinder" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtStructInstArrayRef___regBuiltin_Lean_Fmt_fmtStructInstArrayRef__1 "Lean.Fmt.fmtStructInstArrayRef" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtStructInstLVal___regBuiltin_Lean_Fmt_fmtStructInstLVal__1 "Lean.Fmt.fmtStructInstLVal" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtStructInstField___regBuiltin_Lean_Fmt_fmtStructInstField__1 "Lean.Fmt.fmtStructInstField" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtTacticSeq1Indented___regBuiltin_Lean_Fmt_fmtTacticSeq1Indented__1 "Lean.Fmt.fmtTacticSeq1Indented" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtTacticSeqBracketed___regBuiltin_Lean_Fmt_fmtTacticSeqBracketed__1 "Lean.Fmt.fmtTacticSeqBracketed" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Parser_Term_Basic_0__Lean_Fmt_fmtTacticSeq___regBuiltin_Lean_Fmt_fmtTacticSeq__1 "Lean.Fmt.fmtTacticSeq" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.PostprocessTraces" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.PostprocessTraces.PostprocessTracesCommand",
+            "Lean.Fmt.Formatters.Lean.PostprocessTraces.StoredTraces",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.PostprocessTraces.PostprocessTracesCommand" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.PostprocessTraces.PostprocessTracesCommand"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.PostprocessTraces.PostprocessTracesCommand"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_PostprocessTraces_PostprocessTracesCommand_0__Lean_Fmt_fmtPostprocessTracesCmd___regBuiltin_Lean_Fmt_fmtPostprocessTracesCmd__1 "Lean.Fmt.fmtPostprocessTracesCmd" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.PostprocessTraces.StoredTraces" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Lean.PostprocessTraces.PostprocessTracesCommand",
+            "Lean.PostprocessTraces.StoredTraces",
+        ];
+        runtime [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Lean.PostprocessTraces.PostprocessTracesCommand",
+        ];
+        meta ["Lean.PostprocessTraces.StoredTraces"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_PostprocessTraces_StoredTraces_0__Lean_Fmt_fmtStoreTracesAsCmd___regBuiltin_Lean_Fmt_fmtStoreTracesAsCmd__1 "Lean.Fmt.fmtStoreTracesAsCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_PostprocessTraces_StoredTraces_0__Lean_Fmt_fmtPostprocessStoredTracesCmd___regBuiltin_Lean_Fmt_fmtPostprocessStoredTracesCmd__1 "Lean.Fmt.fmtPostprocessStoredTracesCmd" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.PrettyPrinter" {
+        imports ["Lean.Fmt.Formatters.Lean.PrettyPrinter.Delaborator"];
+    }
+    "Lean.Fmt.Formatters.Lean.PrettyPrinter.Delaborator" {
+        imports ["Lean.Fmt.Formatters.Lean.PrettyPrinter.Delaborator.Basic"];
+    }
+    "Lean.Fmt.Formatters.Lean.PrettyPrinter.Delaborator.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.PrettyPrinter.Delaborator.Basic"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.PrettyPrinter.Delaborator.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_Fmt_fmtAppDelab___regBuiltin_Lean_Fmt_fmtAppDelab__1 "Lean.Fmt.fmtAppDelab" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Server" {
+        imports ["Lean.Fmt.Formatters.Lean.Server.Test"];
+    }
+    "Lean.Fmt.Formatters.Lean.Server.Test" {
+        imports ["Lean.Fmt.Formatters.Lean.Server.Test.Cancel"];
+    }
+    "Lean.Fmt.Formatters.Lean.Server.Test.Cancel" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Server.Test.Cancel"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Server.Test.Cancel"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Server_Test_Cancel_0__Lean_Fmt_fmtWaitForCancelOnceCommand___regBuiltin_Lean_Fmt_fmtWaitForCancelOnceCommand__1 "Lean.Fmt.fmtWaitForCancelOnceCommand" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Server_Test_Cancel_0__Lean_Fmt_fmtWaitForTestTask___regBuiltin_Lean_Fmt_fmtWaitForTestTask__1 "Lean.Fmt.fmtWaitForTestTask" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Server_Test_Cancel_0__Lean_Fmt_fmtWaitForSync___regBuiltin_Lean_Fmt_fmtWaitForSync__1 "Lean.Fmt.fmtWaitForSync" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Server_Test_Cancel_0__Lean_Fmt_fmtBlockUntilCancelled___regBuiltin_Lean_Fmt_fmtBlockUntilCancelled__1 "Lean.Fmt.fmtBlockUntilCancelled" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Util" {
+        imports [
+            "Lean.Fmt.Formatters.Lean.Util.Reprove",
+            "Lean.Fmt.Formatters.Lean.Util.TestExtern",
+            "Lean.Fmt.Formatters.Lean.Util.Trace",
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Util.Reprove" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Util.Reprove"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Util.Reprove"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Util_Reprove_0__Lean_Fmt_fmtReprove___regBuiltin_Lean_Fmt_fmtReprove__1 "Lean.Fmt.fmtReprove" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Util.TestExtern" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Util.TestExtern"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Util.TestExtern"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Util_TestExtern_0__Lean_Fmt_fmtTestExtern___regBuiltin_Lean_Fmt_fmtTestExtern__1 "Lean.Fmt.fmtTestExtern" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Util.Trace" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Util.Trace"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Util_Trace_0__Lean_Fmt_fmtDoElemTrace___regBuiltin_Lean_Fmt_fmtDoElemTrace__1 "Lean.Fmt.fmtDoElemTrace" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Lean.Widget" {
+        imports ["Lean.Fmt.Formatters.Lean.Widget.Commands"];
+    }
+    "Lean.Fmt.Formatters.Lean.Widget.Commands" {
+        imports ["Lean.Fmt.FmtM.Basic", "Lean.Widget.Commands"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Lean.Widget.Commands", "Lean.Parser.Term"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Lean_Widget_Commands_0__Lean_Fmt_fmtWidgetCmd___regBuiltin_Lean_Fmt_fmtWidgetCmd__1 "Lean.Fmt.fmtWidgetCmd" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Widget_Commands_0__Lean_Fmt_fmtAddWidgetSpec___regBuiltin_Lean_Fmt_fmtAddWidgetSpec__1 "Lean.Fmt.fmtAddWidgetSpec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Widget_Commands_0__Lean_Fmt_fmtEraseWidgetSpec___regBuiltin_Lean_Fmt_fmtEraseWidgetSpec__1 "Lean.Fmt.fmtEraseWidgetSpec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Widget_Commands_0__Lean_Fmt_fmtShowWidgetSpec___regBuiltin_Lean_Fmt_fmtShowWidgetSpec__1 "Lean.Fmt.fmtShowWidgetSpec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Lean_Widget_Commands_0__Lean_Fmt_fmtShowPanelWidgetsCmd___regBuiltin_Lean_Fmt_fmtShowPanelWidgetsCmd__1 "Lean.Fmt.fmtShowPanelWidgetsCmd" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std" {
+        imports [
+            "Lean.Fmt.Formatters.Std.Data",
+            "Lean.Fmt.Formatters.Std.Do",
+            "Lean.Fmt.Formatters.Std.Internal",
+            "Lean.Fmt.Formatters.Std.Tactic",
+            "Lean.Fmt.Formatters.Std.Time",
+            "Lean.Fmt.Formatters.Std.WP",
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Data" {
+        imports ["Lean.Fmt.Formatters.Std.Data.DHashMap", "Lean.Fmt.Formatters.Std.Data.DTreeMap"];
+    }
+    "Lean.Fmt.Formatters.Std.Data.DHashMap" {
+        imports [
+            "Lean.Fmt.Formatters.Std.Data.DHashMap.Internal",
+            "Lean.Fmt.Formatters.Std.Data.DHashMap.RawLemmas",
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Data.DHashMap.Internal" {
+        imports ["Lean.Fmt.Formatters.Std.Data.DHashMap.Internal.RawLemmas"];
+    }
+    "Lean.Fmt.Formatters.Std.Data.DHashMap.Internal.RawLemmas" {
+        imports ["Lean.Fmt.FmtM.Basic"];
+        meta ["Std.Data.DHashMap.Internal.RawLemmas"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Data_DHashMap_Internal_RawLemmas_0__Lean_Fmt_fmtHashMapSimpToModel___regBuiltin_Lean_Fmt_fmtHashMapSimpToModel__1 "Lean.Fmt.fmtHashMapSimpToModel" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Data.DHashMap.RawLemmas" {
+        imports ["Lean.Fmt.FmtM.Basic", "Std.Data.DHashMap.RawLemmas"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Std.Data.DHashMap.RawLemmas"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Data_DHashMap_RawLemmas_0__Lean_Fmt_fmtSimpToRaw___regBuiltin_Lean_Fmt_fmtSimpToRaw__1 "Lean.Fmt.fmtSimpToRaw" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Data.DTreeMap" {
+        imports ["Lean.Fmt.Formatters.Std.Data.DTreeMap.Internal"];
+    }
+    "Lean.Fmt.Formatters.Std.Data.DTreeMap.Internal" {
+        imports ["Lean.Fmt.Formatters.Std.Data.DTreeMap.Internal.Lemmas"];
+    }
+    "Lean.Fmt.Formatters.Std.Data.DTreeMap.Internal.Lemmas" {
+        imports ["Lean.Fmt.Formatters.Std.Data.DHashMap.Internal.RawLemmas"];
+        meta ["Std.Data.DTreeMap.Internal.Lemmas"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Data_DTreeMap_Internal_Lemmas_0__Lean_Fmt_fmtTreeMapSimpToModel___regBuiltin_Lean_Fmt_fmtTreeMapSimpToModel__1 "Lean.Fmt.fmtTreeMapSimpToModel" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Do" {
+        imports [
+            "Lean.Fmt.Formatters.Std.Do.PostCond",
+            "Lean.Fmt.Formatters.Std.Do.SPred",
+            "Lean.Fmt.Formatters.Std.Do.Triple",
+            "Lean.Fmt.Formatters.Std.Do.WP",
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Do.PostCond" {
+        imports ["Lean.Fmt.FmtM.Basic", "Std.Do.PostCond"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Std.Do.PostCond"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_PostCond_0__Lean_Fmt_fmtPostCond___regBuiltin_Lean_Fmt_fmtPostCond__1 "Lean.Fmt.fmtPostCond" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_PostCond_0__Lean_Fmt_fmtNoThrowPostCond___regBuiltin_Lean_Fmt_fmtNoThrowPostCond__1 "Lean.Fmt.fmtNoThrowPostCond" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_PostCond_0__Lean_Fmt_fmtMayThrowPostCond___regBuiltin_Lean_Fmt_fmtMayThrowPostCond__1 "Lean.Fmt.fmtMayThrowPostCond" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Do.SPred" {
+        imports ["Lean.Fmt.Formatters.Std.Do.SPred.Notation"];
+    }
+    "Lean.Fmt.Formatters.Std.Do.SPred.Notation" {
+        imports ["Lean.Fmt.Formatters.Std.Do.SPred.Notation.Basic", "Std.Do.SPred.Notation"];
+        runtime ["Lean.Fmt.Formatters.Std.Do.SPred.Notation.Basic"];
+        meta ["Std.Do.SPred.Notation"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_SPred_Notation_0__Lean_Fmt_fmtSPredPure___regBuiltin_Lean_Fmt_fmtSPredPure__1 "Lean.Fmt.fmtSPredPure" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_SPred_Notation_0__Lean_Fmt_fmtSPredTautology___regBuiltin_Lean_Fmt_fmtSPredTautology__1 "Lean.Fmt.fmtSPredTautology" Declare,
+            exported l_Lean_Fmt_fmtSPredBientails,
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_SPred_Notation_0__Lean_Fmt_fmtSPredBientails___regBuiltin_Lean_Fmt_fmtSPredBientails__1 "Lean.Fmt.fmtSPredBientails" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Do.SPred.Notation.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Std.Do.SPred.Notation.Basic"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Std.Do.SPred.Notation.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_SPred_Notation_Basic_0__Lean_Fmt_fmtSPred___regBuiltin_Lean_Fmt_fmtSPred__1 "Lean.Fmt.fmtSPred" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_SPred_Notation_Basic_0__Lean_Fmt_fmtSPredTermEscape___regBuiltin_Lean_Fmt_fmtSPredTermEscape__1 "Lean.Fmt.fmtSPredTermEscape" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Do.Triple" {
+        imports ["Lean.Fmt.Formatters.Std.Do.Triple.Basic"];
+    }
+    "Lean.Fmt.Formatters.Std.Do.Triple.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Std.Do.Triple.Basic"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Std.Do.Triple.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_Triple_Basic_0__Lean_Fmt_fmtTriple___regBuiltin_Lean_Fmt_fmtTriple__1 "Lean.Fmt.fmtTriple" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Do.WP" {
+        imports ["Lean.Fmt.Formatters.Std.Do.WP.Basic"];
+    }
+    "Lean.Fmt.Formatters.Std.Do.WP.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Std.Do.PostCond"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Init.Control.Lawful.Basic", "Init.Control.StateRef", "Std.Do.PostCond"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Do_WP_Basic_0__Lean_Fmt_fmtWP___regBuiltin_Lean_Fmt_fmtWP__1 "Lean.Fmt.fmtWP" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Internal" {
+        imports ["Lean.Fmt.Formatters.Std.Internal.Order", "Lean.Fmt.Formatters.Std.Internal.Sat"];
+    }
+    "Lean.Fmt.Formatters.Std.Internal.Order" {
+        imports ["Lean.Fmt.Formatters.Std.Internal.Order.Basic"];
+    }
+    "Lean.Fmt.Formatters.Std.Internal.Order.Basic" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Init.NotationExtra",
+            "Std.Internal.Order.Basic",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Init.NotationExtra"];
+        meta ["Std.Internal.Order.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Internal_Order_Basic_0__Lean_Fmt_fmtIInf___regBuiltin_Lean_Fmt_fmtIInf__1 "Lean.Fmt.fmtIInf" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Internal_Order_Basic_0__Lean_Fmt_fmtISup___regBuiltin_Lean_Fmt_fmtISup__1 "Lean.Fmt.fmtISup" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Internal_Order_Basic_0__Lean_Fmt_fmtLatticeOfProp___regBuiltin_Lean_Fmt_fmtLatticeOfProp__1 "Lean.Fmt.fmtLatticeOfProp" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Internal.Sat" {
+        imports ["Lean.Fmt.Formatters.Std.Internal.Sat.AIG"];
+    }
+    "Lean.Fmt.Formatters.Std.Internal.Sat.AIG" {
+        imports ["Lean.Fmt.Formatters.Std.Internal.Sat.AIG.Basic"];
+    }
+    "Lean.Fmt.Formatters.Std.Internal.Sat.AIG.Basic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Std.Internal.Sat.AIG.Basic"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Std.Internal.Sat.AIG.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Internal_Sat_AIG_Basic_0__Lean_Fmt_fmtAIGDenote___regBuiltin_Lean_Fmt_fmtAIGDenote__1 "Lean.Fmt.fmtAIGDenote" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Internal_Sat_AIG_Basic_0__Lean_Fmt_fmtAIGDenoteEntrypoint___regBuiltin_Lean_Fmt_fmtAIGDenoteEntrypoint__1 "Lean.Fmt.fmtAIGDenoteEntrypoint" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Tactic" {
+        imports ["Lean.Fmt.Formatters.Std.Tactic.Do"];
+    }
+    "Lean.Fmt.Formatters.Std.Tactic.Do" {
+        imports ["Lean.Fmt.Formatters.Std.Tactic.Do.Syntax"];
+    }
+    "Lean.Fmt.Formatters.Std.Tactic.Do.Syntax" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Std.Tactic.Do.Syntax",
+            "Lean.Fmt.FmtM.CommonFormatters",
+            "Lean.Fmt.Formatters.Std.WP.Tactic",
+        ];
+        runtime [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.FmtM.CommonFormatters",
+            "Lean.Fmt.Formatters.Std.WP.Tactic",
+        ];
+        meta ["Std.Tactic.Do.Syntax"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMClear___regBuiltin_Lean_Fmt_fmtMClear__1 "Lean.Fmt.fmtMClear" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMExact___regBuiltin_Lean_Fmt_fmtMExact__1 "Lean.Fmt.fmtMExact" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMPure___regBuiltin_Lean_Fmt_fmtMPure__1 "Lean.Fmt.fmtMPure" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRenameI___regBuiltin_Lean_Fmt_fmtMRenameI__1 "Lean.Fmt.fmtMRenameI" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMSpecialize___regBuiltin_Lean_Fmt_fmtMSpecialize__1 "Lean.Fmt.fmtMSpecialize" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMSpecializePure___regBuiltin_Lean_Fmt_fmtMSpecializePure__1 "Lean.Fmt.fmtMSpecializePure" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRefine___regBuiltin_Lean_Fmt_fmtMRefine__1 "Lean.Fmt.fmtMRefine" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMIntro___regBuiltin_Lean_Fmt_fmtMIntro__1 "Lean.Fmt.fmtMIntro" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRevert___regBuiltin_Lean_Fmt_fmtMRevert__1 "Lean.Fmt.fmtMRevert" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMSpecNoBind___regBuiltin_Lean_Fmt_fmtMSpecNoBind__1 "Lean.Fmt.fmtMSpecNoBind" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMSpecNoSimp___regBuiltin_Lean_Fmt_fmtMSpecNoSimp__1 "Lean.Fmt.fmtMSpecNoSimp" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMSpec___regBuiltin_Lean_Fmt_fmtMSpec__1 "Lean.Fmt.fmtMSpec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMExists___regBuiltin_Lean_Fmt_fmtMExists__1 "Lean.Fmt.fmtMExists" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMDup___regBuiltin_Lean_Fmt_fmtMDup__1 "Lean.Fmt.fmtMDup" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMHave___regBuiltin_Lean_Fmt_fmtMHave__1 "Lean.Fmt.fmtMHave" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMReplace___regBuiltin_Lean_Fmt_fmtMReplace__1 "Lean.Fmt.fmtMReplace" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCasesPatAlts___regBuiltin_Lean_Fmt_fmtMCasesPatAlts__1 "Lean.Fmt.fmtMCasesPatAlts" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCasesPatOne___regBuiltin_Lean_Fmt_fmtMCasesPatOne__1 "Lean.Fmt.fmtMCasesPatOne" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCasesPatClear___regBuiltin_Lean_Fmt_fmtMCasesPatClear__1 "Lean.Fmt.fmtMCasesPatClear" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCasesPatTuple___regBuiltin_Lean_Fmt_fmtMCasesPatTuple__1 "Lean.Fmt.fmtMCasesPatTuple" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCasesPatParen___regBuiltin_Lean_Fmt_fmtMCasesPatParen__1 "Lean.Fmt.fmtMCasesPatParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCasesPatPure___regBuiltin_Lean_Fmt_fmtMCasesPatPure__1 "Lean.Fmt.fmtMCasesPatPure" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCasesPatStateful___regBuiltin_Lean_Fmt_fmtMCasesPatStateful__1 "Lean.Fmt.fmtMCasesPatStateful" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCasesPatPureAbbrev___regBuiltin_Lean_Fmt_fmtMCasesPatPureAbbrev__1 "Lean.Fmt.fmtMCasesPatPureAbbrev" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCasesPatStatefulAbbrev___regBuiltin_Lean_Fmt_fmtMCasesPatStatefulAbbrev__1 "Lean.Fmt.fmtMCasesPatStatefulAbbrev" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMCases___regBuiltin_Lean_Fmt_fmtMCases__1 "Lean.Fmt.fmtMCases" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRefinePatOne___regBuiltin_Lean_Fmt_fmtMRefinePatOne__1 "Lean.Fmt.fmtMRefinePatOne" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRefinePatTuple___regBuiltin_Lean_Fmt_fmtMRefinePatTuple__1 "Lean.Fmt.fmtMRefinePatTuple" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRefinePatParen___regBuiltin_Lean_Fmt_fmtMRefinePatParen__1 "Lean.Fmt.fmtMRefinePatParen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRefinePatPure___regBuiltin_Lean_Fmt_fmtMRefinePatPure__1 "Lean.Fmt.fmtMRefinePatPure" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRefinePatStateful___regBuiltin_Lean_Fmt_fmtMRefinePatStateful__1 "Lean.Fmt.fmtMRefinePatStateful" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRefinePatHole___regBuiltin_Lean_Fmt_fmtMRefinePatHole__1 "Lean.Fmt.fmtMRefinePatHole" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRefinePatPureAbbrev___regBuiltin_Lean_Fmt_fmtMRefinePatPureAbbrev__1 "Lean.Fmt.fmtMRefinePatPureAbbrev" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRefinePatStatefulAbbrev___regBuiltin_Lean_Fmt_fmtMRefinePatStatefulAbbrev__1 "Lean.Fmt.fmtMRefinePatStatefulAbbrev" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMIntroPatCases___regBuiltin_Lean_Fmt_fmtMIntroPatCases__1 "Lean.Fmt.fmtMIntroPatCases" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMIntroPatForall___regBuiltin_Lean_Fmt_fmtMIntroPatForall__1 "Lean.Fmt.fmtMIntroPatForall" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRevertPatOne___regBuiltin_Lean_Fmt_fmtMRevertPatOne__1 "Lean.Fmt.fmtMRevertPatOne" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMRevertPatForall___regBuiltin_Lean_Fmt_fmtMRevertPatForall__1 "Lean.Fmt.fmtMRevertPatForall" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtVCAlts___regBuiltin_Lean_Fmt_fmtVCAlts__1 "Lean.Fmt.fmtVCAlts" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMVCGen___regBuiltin_Lean_Fmt_fmtMVCGen__1 "Lean.Fmt.fmtMVCGen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Tactic_Do_Syntax_0__Lean_Fmt_fmtMVCGenHint___regBuiltin_Lean_Fmt_fmtMVCGenHint__1 "Lean.Fmt.fmtMVCGenHint" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Time" {
+        imports ["Lean.Fmt.Formatters.Std.Time.Notation"];
+    }
+    "Lean.Fmt.Formatters.Std.Time.Notation" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Std.Time.Notation.Spec",
+            "Std.Time.Notation",
+        ];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.Formatters.Std.Time.Notation.Spec"];
+        meta ["Std.Time.Notation"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Time_Notation_0__Lean_Fmt_fmtZonedDateTime___regBuiltin_Lean_Fmt_fmtZonedDateTime__1 "Lean.Fmt.fmtZonedDateTime" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Time_Notation_0__Lean_Fmt_fmtZonedDateTimeWithTimeZone___regBuiltin_Lean_Fmt_fmtZonedDateTimeWithTimeZone__1 "Lean.Fmt.fmtZonedDateTimeWithTimeZone" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Time_Notation_0__Lean_Fmt_fmtPlainDateTime___regBuiltin_Lean_Fmt_fmtPlainDateTime__1 "Lean.Fmt.fmtPlainDateTime" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Time_Notation_0__Lean_Fmt_fmtPlainDate___regBuiltin_Lean_Fmt_fmtPlainDate__1 "Lean.Fmt.fmtPlainDate" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Time_Notation_0__Lean_Fmt_fmtPlainTime___regBuiltin_Lean_Fmt_fmtPlainTime__1 "Lean.Fmt.fmtPlainTime" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Time_Notation_0__Lean_Fmt_fmtTimeZoneOffset___regBuiltin_Lean_Fmt_fmtTimeZoneOffset__1 "Lean.Fmt.fmtTimeZoneOffset" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Time_Notation_0__Lean_Fmt_fmtTimeZone___regBuiltin_Lean_Fmt_fmtTimeZone__1 "Lean.Fmt.fmtTimeZone" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.Time.Notation.Spec" {
+        imports ["Lean.Fmt.FmtM.Basic", "Std.Time.Notation.Spec"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Std.Time.Notation.Spec"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_Time_Notation_Spec_0__Lean_Fmt_fmtDatespec___regBuiltin_Lean_Fmt_fmtDatespec__1 "Lean.Fmt.fmtDatespec" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_Time_Notation_Spec_0__Lean_Fmt_fmtDatespecWithConfig___regBuiltin_Lean_Fmt_fmtDatespecWithConfig__1 "Lean.Fmt.fmtDatespecWithConfig" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.WP" {
+        imports [
+            "Lean.Fmt.Formatters.Std.WP.EStack",
+            "Lean.Fmt.Formatters.Std.WP.Tactic",
+            "Lean.Fmt.Formatters.Std.WP.Triple",
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.WP.EStack" {
+        imports ["Lean.Fmt.FmtM.Basic", "Std.WP.EStack"];
+        runtime ["Lean.Fmt.FmtM.Basic"];
+        meta ["Std.WP.EStack"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_EStack_0__Lean_Fmt_fmtEStackType___regBuiltin_Lean_Fmt_fmtEStackType__1 "Lean.Fmt.fmtEStackType" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_EStack_0__Lean_Fmt_fmtEStackValue___regBuiltin_Lean_Fmt_fmtEStackValue__1 "Lean.Fmt.fmtEStackValue" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.WP.Tactic" {
+        imports ["Lean.Fmt.FmtM.Basic", "Std.WP.Tactic", "Lean.Fmt.FmtM.CommonFormatters"];
+        runtime ["Lean.Fmt.FmtM.Basic", "Lean.Fmt.FmtM.CommonFormatters"];
+        meta ["Std.WP.Tactic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_Tactic_0__Lean_Fmt_fmtSpecAttr___regBuiltin_Lean_Fmt_fmtSpecAttr__1 "Lean.Fmt.fmtSpecAttr" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_Tactic_0__Lean_Fmt_fmtInvariantAlts___regBuiltin_Lean_Fmt_fmtInvariantAlts__1 "Lean.Fmt.fmtInvariantAlts" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_Tactic_0__Lean_Fmt_fmtVCGenDischargeGrind___regBuiltin_Lean_Fmt_fmtVCGenDischargeGrind__1 "Lean.Fmt.fmtVCGenDischargeGrind" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_Tactic_0__Lean_Fmt_fmtVCGenDischargeTactic___regBuiltin_Lean_Fmt_fmtVCGenDischargeTactic__1 "Lean.Fmt.fmtVCGenDischargeTactic" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_Tactic_0__Lean_Fmt_fmtVCGen___regBuiltin_Lean_Fmt_fmtVCGen__1 "Lean.Fmt.fmtVCGen" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_Tactic_0__Lean_Fmt_fmtGrindVCGen___regBuiltin_Lean_Fmt_fmtGrindVCGen__1 "Lean.Fmt.fmtGrindVCGen" Declare,
+        ];
+    }
+    "Lean.Fmt.Formatters.Std.WP.Triple" {
+        imports ["Lean.Fmt.Formatters.Std.WP.Triple.Basic"];
+    }
+    "Lean.Fmt.Formatters.Std.WP.Triple.Basic" {
+        imports [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Std.Do.Triple.Basic",
+            "Std.WP.Triple.Basic",
+            "Lean.Fmt.FmtM.CommonFormatters",
+        ];
+        runtime [
+            "Lean.Fmt.FmtM.Basic",
+            "Lean.Fmt.Formatters.Std.Do.Triple.Basic",
+            "Lean.Fmt.FmtM.CommonFormatters",
+        ];
+        meta ["Std.WP.Triple.Basic"];
+        steps [
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_Triple_Basic_0__Lean_Fmt_fmtTripleNotation___regBuiltin_Lean_Fmt_fmtTripleNotation__1 "Lean.Fmt.fmtTripleNotation" Declare,
+            builtin l___private_Lean_Fmt_Formatters_Std_WP_Triple_Basic_0__Lean_Fmt_fmtTripleExceptPost___regBuiltin_Lean_Fmt_fmtTripleExceptPost__1 "Lean.Fmt.fmtTripleExceptPost" Declare,
         ];
     }
     "Lean.Fmt.Util" {
