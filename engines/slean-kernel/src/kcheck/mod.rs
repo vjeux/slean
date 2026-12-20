@@ -111,7 +111,7 @@ fn run() {
     }
     while let Some(a) = it.next() {
         match a.as_str() {
-            "-j" => {
+            "-j" | "--threads" => {
                 threads = it
                     .next()
                     .and_then(|v| v.parse().ok())
@@ -272,6 +272,8 @@ fn run() {
             }
             crate::Failure::Decline => {
                 println!("declined: declaration #{} {e}", e.decl);
+                // spec 040 FR3: a feature slean does not support, marked as such.
+                eprintln!("slean: unsupported: {}", e.error.msg);
                 std::process::exit(2);
             }
         },
