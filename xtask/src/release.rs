@@ -4288,11 +4288,12 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 19] = [
+const FLAGS: [&str; 20] = [
     "tag",
     "profile",
     "pgo-profile",
     "pgo-profile-url",
+    "pgo-profiles-from",
     "toolchain",
     "stock",
     "out",
