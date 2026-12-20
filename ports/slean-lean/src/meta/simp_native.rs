@@ -2178,6 +2178,9 @@ fn run(
                     if !in_scope(chk, dk) {
                         continue;
                     }
+                    // A result with a variable out of this local context (an earlier call's
+                    // hypothesis, where calls share their state) answers a hit as it is, as in
+                    // Lean.
                     let Some(dv) = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj()) else {
                         return Out::Skipped("decoding the cache");
                     };
@@ -2188,9 +2191,6 @@ fn run(
                         },
                         None => None,
                     };
-                    if !in_scope(chk, dv) || dp.is_some_and(|p| !in_scope(chk, p)) {
-                        return Out::Skipped("a cached result with a variable out of scope");
-                    }
                     cache.push((dk, dv, dp, v.cache()));
                 }
                 let mut roots = vec![id];
