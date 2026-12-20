@@ -69,7 +69,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-record` | the raw recording readers: entry, diff and syntax fingerprints, and the command hooks |
 | `slean-leanobj` | the runtime `export!`'s generated glue: compiled originals called by address, local ELF symbols, module initializers, static Lean objects |
 | `slean-cadical` | CaDiCaL's C++ API (cadical-sys), the C entries of Lean's CaDiCaL bindings on Lean's external objects, and libc's memory streams (bv_decide in process) |
-| `slean-kernel` | the NbE kernel's unchecked reads of its value, memo and environment arenas |
+| `slean-kernel` | the NbE kernel's arenas (`nbe::arena`): the unchecked reads of its value, memo and environment arenas, whose ids only the arenas make |
 | `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`) and image files' mapping; the NDJSON reader's SSE4.1 number reads (`digits`) |
 <!-- tier1-crates:end -->
 

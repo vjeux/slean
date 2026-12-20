@@ -401,7 +401,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     }
                     m
                 }
-                Tag::Proj => self.whnf(V(hn.c))?,
+                Tag::Proj => self.whnf(V::of_field(hn.c))?,
                 _ => return Ok(None),
             };
         }
@@ -423,15 +423,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             match x.tag {
                 Tag::App => {
-                    stack.push(V(x.a));
+                    stack.push(V::of_field(x.a));
                     stack.extend_from_slice(self.spine_of(v));
                 }
-                Tag::Proj => stack.push(V(x.c)),
+                Tag::Proj => stack.push(V::of_field(x.c)),
                 Tag::Lam | Tag::Pi | Tag::PiTyped => {
                     if x.tag != Tag::Lam {
-                        stack.push(V(x.d));
+                        stack.push(V::of_field(x.d));
                     }
-                    let vals = self.env_values(EnvId(x.b));
+                    let vals = self.env_values(EnvId::of_field(x.b));
                     n += vals.len();
                     stack.extend_from_slice(&vals);
                 }
@@ -585,7 +585,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 return TRef::Val(v);
             }
             Tag::App => {
-                let head = self.compile_ref(V(n.a), memo);
+                let head = self.compile_ref(V::of_field(n.a), memo);
                 let mut args: smallvec::SmallVec<[TRef; 16]> = smallvec::SmallVec::new();
                 for i in 0..n.c {
                     let a = self.spine[(n.b + i) as usize];
@@ -600,7 +600,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
             }
             Tag::Lam | Tag::Pi | Tag::PiTyped => {
-                let env = EnvId(n.b);
+                let env = EnvId::of_field(n.b);
                 let (keep, start, len) = if self.env_open(env) {
                     let vals = self.env_values(env);
                     let mut refs: smallvec::SmallVec<[TRef; 16]> = smallvec::SmallVec::new();
@@ -614,9 +614,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     (Some(env), 0, 0)
                 };
                 let dom = if n.tag == Tag::Lam {
-                    TRef::Val(V(n.d))
+                    TRef::Val(V::of_field(n.d))
                 } else {
-                    self.compile_ref(V(n.d), memo)
+                    self.compile_ref(V::of_field(n.d), memo)
                 };
                 TOp::Closure {
                     tag: n.tag,
@@ -629,7 +629,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
             }
             Tag::Proj => {
-                let x = self.compile_ref(V(n.c), memo);
+                let x = self.compile_ref(V::of_field(n.c), memo);
                 TOp::Proj {
                     s: NameId(n.a),
                     i: n.b,

@@ -98,7 +98,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.whnf_core_again(r, cheap)
             }
             Tag::Proj => {
-                let s = V(hn.c);
+                let s = V::of_field(hn.c);
                 let x = if cheap {
                     // The structure in `whnf` when that takes few steps (an instance's, mostly),
                     // else only in `whnf_core` (FR37).
@@ -849,7 +849,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if n.tag != Tag::App {
             return false;
         }
-        let f = V(n.a);
+        let f = V::of_field(n.a);
         if n.c == 1 {
             return f == self.w.nat_succ && self.builtins().nat;
         }
@@ -871,7 +871,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if n.tag != Tag::App {
             return Ok(None);
         }
-        let f = V(n.a);
+        let f = V::of_field(n.a);
         if n.c == 1 {
             // Only the built-in `Nat.succ` (spec 014 FR20).
             if f != self.w.nat_succ || !self.builtins().nat {

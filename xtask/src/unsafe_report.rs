@@ -209,8 +209,9 @@ fn part(path: &Path) -> &'static str {
 /// block under a `SAFETY:` comment (or its function's `# Safety` contract). Their counts are
 /// reported, not capped (spec 003 DEC-7); a crate joins this list by review.
 pub(crate) const TIER1: &[&str] = &[
-    // The NbE kernel's unchecked reads of its value, memo and environment arenas (its zeroed
-    // tables are slean-term's, its huge-page allocator slean-rt-core's).
+    // The NbE kernel's arenas (`nbe::arena`, its only unsafe): the unchecked reads of its value,
+    // memo and environment arenas, whose ids only the arenas make (its zeroed tables are
+    // slean-term's, its huge-page allocator slean-rt-core's).
     "slean-kernel",
     // The term store: chunked arrays and their zeroed pointer tables, expression rows read in
     // place (spec 003 FR14), the bulk load's writes behind `BulkWriter` and `Held` (spec 014 FR8,
