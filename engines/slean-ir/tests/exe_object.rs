@@ -266,7 +266,8 @@ fn names_symbol(path: &Path, name: &str) -> bool {
 /// reference interpreter's boxing at its calls into native code (its reference is the program
 /// compiled from C, which boxes nothing there), where a library's object, which `lean` loads while
 /// the reference interprets the package, charges them: of one module calling native code on
-/// `UInt64`s, the library's object names `lean_inc_heartbeat` and the executable's does not.
+/// `UInt64`s, the library's object names `lean_inc_heartbeat` and the executable's does not. And
+/// the executable's object calls the runtime directly, the library's through the GOT.
 #[test]
 fn an_executables_object_charges_no_interpreter_boxing() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
@@ -316,5 +317,48 @@ fn an_executables_object_charges_no_interpreter_boxing() {
         !names_symbol(&exe, "lean_inc_heartbeat"),
         "the executable's object charges no heartbeat"
     );
+    // spec 017 DEC-10: the executable's object calls the runtime directly, where the library's
+    // loads each function's address from the GOT (x86-64 ELF).
+    if cfg!(all(target_arch = "x86_64", target_os = "linux")) {
+        let (exe_kinds, lib_kinds) = (
+            runtime_call_relocations(&exe),
+            runtime_call_relocations(&library),
+        );
+        assert!(!exe_kinds.is_empty() && !lib_kinds.is_empty());
+        assert!(
+            exe_kinds.iter().all(|&k| k == object::elf::R_X86_64_PLT32),
+            "the executable's runtime calls: {exe_kinds:?}"
+        );
+        assert!(
+            lib_kinds.contains(&object::elf::R_X86_64_GOTPCREL),
+            "the library's runtime calls: {lib_kinds:?}"
+        );
+    }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The ELF relocation types of the object file at `path` against the runtime's functions
+/// (`lean_*` symbols it does not define).
+fn runtime_call_relocations(path: &Path) -> Vec<object::elf::RelocationType> {
+    use object::{Object, ObjectSection, ObjectSymbol};
+    let bytes = std::fs::read(path).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let mut kinds = Vec::new();
+    for section in file.sections() {
+        for (_, r) in section.relocations() {
+            let object::RelocationTarget::Symbol(i) = r.target() else {
+                continue;
+            };
+            let Ok(sym) = file.symbol_by_index(i) else {
+                continue;
+            };
+            if sym.is_undefined()
+                && sym.name().is_ok_and(|n| n.starts_with("lean_"))
+                && let object::RelocationFlags::Elf { r_type } = r.flags()
+            {
+                kinds.push(r_type);
+            }
+        }
+    }
+    kinds
 }
