@@ -1343,18 +1343,8 @@ fn lower_syntax_expanded(
             let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, bump)? else {
                 return Ok(None);
             };
-            // Match Lean's `elabAppArgs`: non-explicit calls to recursors / `casesOn` / `recOn` /
-            // `@[elab_as_elim]` declarations must route through `ElabElim` to compute the motive
-            // from the expected type.
-            if ctx.heed_elab_as_elim {
-                if let LoweredTerm::Const { name, .. } = &f {
-                    if crate::elab::app::should_elab_as_elim(
-                        m.inner_mut().inner_mut(),
-                        name.clone(),
-                    )? {
-                        return Ok(None);
-                    }
-                }
+            if declines_as_elim(m, ctx, &f)? {
+                return Ok(None);
             }
             (false, f)
         };
@@ -1801,11 +1791,17 @@ fn lower_syntax_expanded(
             else {
                 return Ok(None);
             };
-            return Ok(Some(LoweredTerm::Const {
+            let f = LoweredTerm::Const {
                 name,
                 levels: Some(levels),
                 info_idx,
-            }));
+            };
+            // A term of its own, `f.{u}` is an application with no arguments (and as the head
+            // of one, `@f.{u} a` included, it declines the same way).
+            if declines_as_elim(m, ctx, &f)? {
+                return Ok(None);
+            }
+            return Ok(Some(f));
         }
         let info_idx = ctx.info_slot(&cur_stx);
         if head_kind == *KIND_DOT_IDENT.get() && !ctx.info_enabled {
@@ -1896,10 +1892,35 @@ fn lower_syntax_expanded(
     }
 
     if cur_kind == *KIND_IDENT.get() {
-        return lower_ident(m, ctx, &cur_stx);
+        let Some(f) = lower_ident(m, ctx, &cur_stx)? else {
+            return Ok(None);
+        };
+        // An identifier term is an application with no arguments (`elabIdent` → `elabApp`).
+        if declines_as_elim(m, ctx, &f)? {
+            return Ok(None);
+        }
+        return Ok(Some(f));
     }
 
     Ok(None)
+}
+
+/// spec 027 FR28: whether the head `f` of a non-explicit application, possibly one with no
+/// arguments (an identifier or `f.{u}` as a term of its own), is a recursor, `casesOn`, `recOn`,
+/// `brecOn` or `@[elab_as_elim]` constant that Lean's `elabAppArgs` (`elabAsElim?`,
+/// `src/Lean/Elab/App.lean`) elaborates through `ElabElim`: the motive comes from the expected
+/// type and missing major premises become binders, so `⟨isEmptyElim, isEmptyElim⟩ : α ≃ β`
+/// elaborates `isEmptyElim` to `fun a => isEmptyElim a`, which the compiler lifts to
+/// `_redArg._lam_0`, where a plain application would leave `@isEmptyElim α _ (fun _ => β)`. The
+/// native elaborator then declines.
+fn declines_as_elim(m: &mut TermM<'_>, ctx: &LowerCtx, f: &LoweredTerm) -> TermResult<bool> {
+    if !ctx.heed_elab_as_elim {
+        return Ok(false);
+    }
+    let LoweredTerm::Const { name, .. } = f else {
+        return Ok(false);
+    };
+    crate::elab::app::should_elab_as_elim(m.inner_mut().inner_mut(), name.clone())
 }
 
 fn lower_ident(
