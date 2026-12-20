@@ -844,11 +844,85 @@ fn norm_app_with(e: &Expr, s: &dyn Fn(&FVarId) -> Option<LeanArg>, translator: b
 }
 
 pub(super) type JpSet = FxHashSet<V>;
-pub(super) type FSubst = FxHashMap<FKey, ArgN>;
+/// Internalization's substitution (`Internalize`'s `FVarSubst`): each old variable's argument, by
+/// the old variable's id. The ids of an inlined declaration's code are numbered `_uniq.<n>` from
+/// 1 (saved declarations' ids are numbered from the start, spec 001 DEC-9), so the ids under one
+/// prefix and in a window of numbers are a vector's slots; the rest are hashed.
+pub(crate) struct FSubst {
+    prefix: Option<Name>,
+    base: u64,
+    dense: Vec<Option<ArgN>>,
+    map: FxHashMap<FKey, ArgN>,
+}
 
-/// An empty [`FSubst`], with room for a small declaration's binders.
+/// The numbers [`FSubst`] keeps in its vector, from the first one it is given (less a margin).
+const FSUBST_WINDOW: u64 = 1 << 12;
+
+impl FSubst {
+    /// `f`'s slot in the vector, if its id is a number under the vector's prefix and in its window
+    /// (the first id given sets both).
+    fn slot(&mut self, f: &FVarId) -> Option<usize> {
+        let (pre, n) = super::fvar_num(f)?;
+        match &self.prefix {
+            None => {
+                self.prefix = Some(pre.clone());
+                self.base = n.saturating_sub(64);
+            }
+            Some(p) if p.key_eq(pre) => {}
+            Some(_) => return None,
+        }
+        (n >= self.base && n - self.base < FSUBST_WINDOW).then(|| (n - self.base) as usize)
+    }
+
+    fn slot_of(&self, f: &FVarId) -> Option<usize> {
+        let (pre, n) = super::fvar_num(f)?;
+        let p = self.prefix.as_ref()?;
+        (p.key_eq(pre) && n >= self.base && n - self.base < FSUBST_WINDOW)
+            .then(|| (n - self.base) as usize)
+    }
+
+    /// `s.insert f a`.
+    pub fn insert(&mut self, f: &FVarId, a: ArgN) {
+        match self.slot(f) {
+            Some(i) => {
+                if i >= self.dense.len() {
+                    self.dense.resize(i + 1, None);
+                }
+                self.dense[i] = Some(a);
+            }
+            None => {
+                self.map.insert(FKey(f.clone()), a);
+            }
+        }
+    }
+
+    /// `s[f]?`.
+    pub fn get(&self, f: &FVarId) -> Option<&ArgN> {
+        match self.slot_of(f) {
+            Some(i) => self.dense.get(i).and_then(|a| a.as_ref()),
+            None => {
+                if self.map.is_empty() {
+                    return None;
+                }
+                self.map.get(&FKey(f.clone()))
+            }
+        }
+    }
+
+    /// `s.contains f`.
+    pub fn contains_key(&self, f: &FVarId) -> bool {
+        self.get(f).is_some()
+    }
+}
+
+/// An empty [`FSubst`].
 pub(super) fn fsubst() -> FSubst {
-    FxHashMap::with_capacity_and_hasher(16, Default::default())
+    FSubst {
+        prefix: None,
+        base: 0,
+        dense: Vec::new(),
+        map: FxHashMap::default(),
+    }
 }
 
 /// `refreshBinderName` (Internalize.lean).

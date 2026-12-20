@@ -457,7 +457,7 @@ impl ASimp {
             spine.iter().enumerate().map(|(k, &v)| (v, k)).collect();
         let mut subst = super::simp::fsubst();
         for (p, a) in self.a.params_of(params).iter().zip(args.iter()) {
-            subst.insert(FKey(self.a.var(*p).fvar.clone()), a.clone());
+            subst.insert(&self.a.var(*p).fvar, a.clone());
         }
         enum Exit {
             Done(V),
@@ -466,7 +466,7 @@ impl ASimp {
         }
         let erased_ref = |this: &ASimp, s: &FSubst, x: V| {
             matches!(
-                s.get(&FKey(this.a.var(x).fvar.clone())),
+                s.get(&this.a.var(x).fvar),
                 Some(ArgN::Erased | ArgN::Type(_))
             )
         };
@@ -505,7 +505,7 @@ impl ASimp {
                         _ => return Ok(None),
                     }
                 }
-                None => match subst.get(&FKey(self.a.var(cur).fvar.clone())) {
+                None => match subst.get(&self.a.var(cur).fvar) {
                     Some(ArgN::Var(x)) => break Exit::Var(*x),
                     Some(_) => return Ok(None),
                     None => break Exit::Var(cur),
@@ -566,7 +566,7 @@ impl ASimp {
         }
         self.take_skipped(m, &mut skip);
         let exit = match exit {
-            Exit::Done(x) => SpineExit::Done(match subst.get(&FKey(self.a.var(x).fvar.clone())) {
+            Exit::Done(x) => SpineExit::Done(match subst.get(&self.a.var(x).fvar) {
                 Some(ArgN::Var(f)) => *f,
                 _ => x,
             }),
@@ -784,7 +784,7 @@ impl ASimp {
 
     fn skip_erased_ref(&self, s: &FSubst, x: V) -> bool {
         matches!(
-            s.get(&FKey(self.a.var(x).fvar.clone())),
+            s.get(&self.a.var(x).fvar),
             Some(ArgN::Erased | ArgN::Type(_))
         )
     }
@@ -802,7 +802,7 @@ impl ASimp {
                 }
                 None => {}
             }
-            return match s.get(&FKey(self.a.var(x).fvar.clone())) {
+            return match s.get(&self.a.var(x).fvar) {
                 Some(ArgN::Var(t)) => Some(*t),
                 Some(_) => None,
                 None => Some(x),
@@ -819,7 +819,7 @@ impl ASimp {
                 Some(Skipped::Alias(y)) => x = *y,
                 _ => return false,
             }
-            if s.contains_key(&FKey(self.a.var(x).fvar.clone())) {
+            if s.contains_key(&self.a.var(x).fvar) {
                 return false;
             }
         }
@@ -1088,27 +1088,18 @@ impl ASimp {
         let mut s = super::simp::fsubst();
         let params: Vec<V> = self.a.params_of(info.params).to_vec();
         for (p, a) in params.iter().zip(info.args.iter()) {
-            s.insert(
-                crate::compiler::lcnf::basic::FKey(self.a.var(*p).fvar.clone()),
-                a.clone(),
-            );
+            s.insert(&self.a.var(*p).fvar, a.clone());
         }
         let mut params_new = Vec::new();
         for &p in params.iter().skip(info.args.len()) {
             let ty0 = self.a.var(p).ty.clone();
             let ty = super::simp::norm_expr_with(
                 &ty0,
-                &|f| {
-                    s.get(&crate::compiler::lcnf::basic::FKey(f.clone()))
-                        .map(|a| self.a.lean_arg_expr(a))
-                },
+                &|f| s.get(f).map(|a| self.a.lean_arg_expr(a)),
                 true,
             );
             let np = self.mk_aux_param(m, ty, false);
-            s.insert(
-                crate::compiler::lcnf::basic::FKey(self.a.var(p).fvar.clone()),
-                ArgN::Var(np),
-            );
+            s.insert(&self.a.var(p).fvar.clone(), ArgN::Var(np));
             params_new.push(np);
         }
         let code = self.int_code(m, &mut s, info.value)?;

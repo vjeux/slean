@@ -7,7 +7,6 @@ use super::simp::{
     Res, name1, norm_expr_with, refresh_binder_name,
 };
 use super::{AltN, ArgN, C, CasesN, CodeN, Kind, Span, Sync, V, Val, Var};
-use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::compiler_m::mk_fresh_fvar_id;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
@@ -331,7 +330,7 @@ impl ASimp {
         norm_expr_with(
             e,
             &|f: &FVarId| {
-                let a = s.get(&FKey(f.clone()))?;
+                let a = s.get(&f)?;
                 Some(match a {
                     // In LCNF, types cannot depend on let-bound variables.
                     ArgN::Var(w) => {
@@ -352,7 +351,7 @@ impl ASimp {
 
     fn int_arg(&self, s: &FSubst, a: &ArgN) -> ArgN {
         match a {
-            ArgN::Var(x) => match s.get(&FKey(self.a.var(*x).fvar.clone())) {
+            ArgN::Var(x) => match s.get(&self.a.var(*x).fvar) {
                 Some(n) => n.clone(),
                 None => a.clone(),
             },
@@ -376,7 +375,7 @@ impl ASimp {
 
     /// `normFVar` (translator): one lookup.
     fn int_fvar(&self, s: &FSubst, x: V) -> Option<V> {
-        match s.get(&FKey(self.a.var(x).fvar.clone())) {
+        match s.get(&self.a.var(x).fvar) {
             Some(ArgN::Var(w)) => Some(*w),
             Some(_) => None,
             None => Some(x),
@@ -386,7 +385,7 @@ impl ASimp {
     fn int_new_fvar(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, old: &FVarId) -> FVarId {
         let fresh = mk_fresh_fvar_id(m);
         // The arena variable comes right after; the substitution names it.
-        s.insert(FKey(old.clone()), ArgN::Var(self.a.vars.len() as V));
+        s.insert(&old, ArgN::Var(self.a.vars.len() as V));
         fresh
     }
 
@@ -570,7 +569,7 @@ impl ASimp {
     ) -> Res<C> {
         let mut s = super::simp::fsubst();
         for (p, a) in self.a.params_of(params).iter().zip(args.iter()) {
-            s.insert(FKey(self.a.var(*p).fvar.clone()), a.clone());
+            s.insert(&self.a.var(*p).fvar, a.clone());
         }
         let code = self.int_code(m, &mut s, code)?;
         self.update_fun_decl_info(m, code, must_inline)?;
