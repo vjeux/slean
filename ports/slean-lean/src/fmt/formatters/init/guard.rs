@@ -22,7 +22,7 @@ crate::static_name! {
     lean_src = "Lean/Fmt/Formatters/Init/Guard.lean:18"
 )]
 #[lean_obj::lean_export("Lean.Fmt.fmtGuardColon", boxed)]
-pub fn fmt_guard_colon(stx: Syntax, ctx: &Context, st: State) -> Obj {
+pub fn fmt_guard_colon(stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |m| {
         let tk = p::get_stx_arg_bang(&stx, 0)?;
         fmt(m, tk)
@@ -35,7 +35,7 @@ pub fn fmt_guard_colon(stx: Syntax, ctx: &Context, st: State) -> Obj {
     lean_src = "Lean/Fmt/Formatters/Init/Guard.lean:21"
 )]
 #[lean_obj::lean_export("Lean.Fmt.fmtGuardColonEq", boxed)]
-pub fn fmt_guard_colon_eq(stx: Syntax, ctx: &Context, st: State) -> Obj {
+pub fn fmt_guard_colon_eq(stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |m| {
         let tk = p::get_stx_arg_bang(&stx, 0)?;
         fmt(m, tk)
@@ -48,7 +48,7 @@ pub fn fmt_guard_colon_eq(stx: Syntax, ctx: &Context, st: State) -> Obj {
     lean_src = "Lean/Fmt/Formatters/Init/Guard.lean:24"
 )]
 #[lean_obj::lean_export("Lean.Fmt.fmtGuardEqual", boxed)]
-pub fn fmt_guard_equal(stx: Syntax, ctx: &Context, st: State) -> Obj {
+pub fn fmt_guard_equal(stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |m| {
         let tk = p::get_stx_arg_bang(&stx, 0)?;
         fmt(m, tk)

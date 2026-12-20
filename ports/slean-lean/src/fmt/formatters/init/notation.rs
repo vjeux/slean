@@ -1346,3 +1346,20 @@ pub fn fmt_info_trees_cmd(stx: Syntax, ctx: &Context, st: State) -> Obj {
         keyword_in_command(m, &stx)
     })
 }
+/// `instInhabitedEndsInIdent`, the derived `Inhabited EndsInIdent`: `EndsInIdent.empty` (tag 0).
+#[lean_obj::lean_export(
+    "_private.Lean.Fmt.Formatters.Init.Notation.0.Lean.Fmt.instInhabitedEndsInIdent",
+    module = "Lean.Fmt.Formatters.Init.Notation"
+)]
+pub fn inst_inhabited_ends_in_ident() -> u8 {
+    0
+}
+
+/// `instInhabitedEndsInIdent.default`: `EndsInIdent.empty` (tag 0).
+#[lean_obj::lean_export(
+    "Lean.Fmt.instInhabitedEndsInIdent.default",
+    module = "Lean.Fmt.Formatters.Init.Notation"
+)]
+pub fn inst_inhabited_ends_in_ident_default() -> u8 {
+    0
+}

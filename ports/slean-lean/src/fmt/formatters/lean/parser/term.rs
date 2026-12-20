@@ -964,7 +964,7 @@ fn forall_components(stx: &Syntax) -> R<QuantifierComponents> {
     decl = "Lean.Fmt.fmtForall",
     lean_src = "Lean/Fmt/Formatters/Lean/Parser/Term.lean:454"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtForall", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtForall")]
 pub fn fmt_forall(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     forall_components(&stx).map_or_else(|_| lean_types::Option::none(), lean_types::Option::some)
 }
@@ -3745,4 +3745,47 @@ pub fn fmt_let_expr(stx: Syntax, ctx: &Context, st: State) -> Obj {
         let full_decl = l::let_decl(let_expr_tk, p::empty(), decl, l::LetTermFormat::default());
         fmt_term_instruction(m, full_decl, &components, Some(arg(&stx, 6)), arg(&stx, 7))
     })
+}
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::import! {
+        fn f_l_lean_parser_term_letpatdecl(a0: u8) -> lean_obj::Obj = "l_Lean_Parser_Term_letPatDecl";
+        fn f_l_lean_parser_term_matchalts(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_Term_matchAlts";
+        fn f_l_lean_parser_term_matchexprelsealt(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_Term_matchExprElseAlt";
+        fn f_l_lean_parser_termparser(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_termParser";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.letPatDeclF", module = "Lean.Fmt.Formatters.Lean.Parser.Term")] pub c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_letpatdeclf "_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.letPatDeclF" = {
+        let x_1 = c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_letpatdeclf_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_letpatdeclf_closed_0 "_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.letPatDeclF._closed_0" = {
+        let x_1 = 0u8;
+        let x_2 = f_l_lean_parser_term_letpatdecl(x_1);
+        x_2
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.matchAlts", module = "Lean.Fmt.Formatters.Lean.Parser.Term")] pub c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchalts "_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.matchAlts" = {
+        let x_1 = c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchalts_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchalts_closed_0 "_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.matchAlts._closed_0" = {
+        let x_1 = boxed(0);
+        let x_2 = f_l_lean_parser_termparser(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchalts_closed_1 "_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.matchAlts._closed_1" = {
+        let x_1 = c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchalts_closed_0();
+        let x_2 = f_l_lean_parser_term_matchalts(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.matchExprElseAltF", module = "Lean.Fmt.Formatters.Lean.Parser.Term")] pub c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchexprelsealtf "_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.matchExprElseAltF" = {
+        let x_1 = c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchexprelsealtf_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchexprelsealtf_closed_0 "_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.matchExprElseAltF._closed_0" = {
+        let x_1 = c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchalts_closed_0();
+        let x_2 = f_l_lean_parser_term_matchexprelsealt(x_1.clone());
+        x_2
+    } }
 }

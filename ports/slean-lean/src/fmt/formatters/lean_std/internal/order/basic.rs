@@ -15,7 +15,7 @@ crate::static_name! {
     decl = "Lean.Fmt.fmtIInf",
     lean_src = "Lean/Fmt/Formatters/Std/Internal/Order/Basic.lean:19"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtIInf", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtIInf")]
 pub fn fmt_i_inf(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     explicit_binders_quantifier(&stx, K_IINF.get())
 }
@@ -25,7 +25,7 @@ pub fn fmt_i_inf(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     decl = "Lean.Fmt.fmtISup",
     lean_src = "Lean/Fmt/Formatters/Std/Internal/Order/Basic.lean:33"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtISup", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtISup")]
 pub fn fmt_i_sup(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     explicit_binders_quantifier(&stx, K_ISUP.get())
 }

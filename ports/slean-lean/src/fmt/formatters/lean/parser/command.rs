@@ -349,8 +349,8 @@ fn fmt_decl_val(
     decl = "Lean.Fmt.fmtEoi",
     lean_src = "Lean/Fmt/Formatters/Lean/Parser/Command.lean:19"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtEoi", boxed)]
-pub fn fmt_eoi(_stx: Syntax, ctx: &Context, st: State) -> Obj {
+#[lean_obj::lean_export("Lean.Fmt.fmtEoi", boxed, red_arg(x2))]
+pub fn fmt_eoi(_stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |_| Ok(p::empty()))
 }
 

@@ -21,7 +21,7 @@ fn pseudo_app(terms: &[TaggedDoc]) -> TaggedDoc {
     decl = "Lean.Fmt.fmtHygieneInfo",
     lean_src = "Lean/Fmt/Formatters/Lean/Parser/Extra.lean:20"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtHygieneInfo", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtHygieneInfo", boxed, red_arg(x2))]
 pub fn fmt_hygiene_info(_stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |_| Ok(p::empty()))
 }

@@ -399,7 +399,7 @@ pub fn fmt_tactic_config(stx: Syntax, ctx: &Context, st: State) -> Obj {
     lean_src = "Lean/Fmt/Formatters/Init/Tactics.lean:47"
 )]
 #[lean_obj::lean_export("Lean.Fmt.fmtTacticDischarger", boxed)]
-pub fn fmt_tactic_discharger(stx: Syntax, ctx: &Context, st: State) -> Obj {
+pub fn fmt_tactic_discharger(stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |m| {
         let lb_tk = p::get_stx_arg_bang(&stx, 0)?;
         let kw_node = p::get_stx_arg_bang(&stx, 1)?;
@@ -436,7 +436,7 @@ pub fn fmt_tactic_config_item(stx: Syntax, ctx: &Context, st: State) -> Obj {
     lean_src = "Lean/Fmt/Formatters/Init/Tactics.lean:64"
 )]
 #[lean_obj::lean_export("Lean.Fmt.fmtLocation", boxed)]
-pub fn fmt_location(stx: Syntax, ctx: &Context, st: State) -> Obj {
+pub fn fmt_location(stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |m| {
         let at_tk = p::get_stx_arg_bang(&stx, 0)?;
         let rest = p::get_stx_arg_bang(&stx, 1)?;
@@ -475,7 +475,7 @@ pub fn fmt_with_location_suffix(
     lean_src = "Lean/Fmt/Formatters/Init/Tactics.lean:87"
 )]
 #[lean_obj::lean_export("Lean.Fmt.fmtWithAnnotateState", boxed)]
-pub fn fmt_with_annotate_state(stx: Syntax, ctx: &Context, st: State) -> Obj {
+pub fn fmt_with_annotate_state(stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |m| {
         let with_annotate_state_tk = p::get_stx_arg_bang(&stx, 0)?;
         let raw_stx = p::get_stx_arg_bang(&stx, 1)?;
@@ -2035,7 +2035,7 @@ pub fn fmt_rewrites_q(stx: Syntax, ctx: &Context, st: State) -> Obj {
     lean_src = "Lean/Fmt/Formatters/Init/Tactics.lean:865"
 )]
 #[lean_obj::lean_export("Lean.Fmt.fmtRewritesForbidden", boxed)]
-pub fn fmt_rewrites_forbidden(stx: Syntax, ctx: &Context, st: State) -> Obj {
+pub fn fmt_rewrites_forbidden(stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |m| {
         let lb_tk = p::get_stx_arg_bang(&stx, 0)?;
         let lb_tk = fmt(m, lb_tk)?;

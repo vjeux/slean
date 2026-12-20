@@ -205,7 +205,7 @@ fn binder_pred_quantifier(stx: &Syntax, k: &Name) -> LOption<QuantifierComponent
     decl = "Lean.Fmt.fmtForallBinderPred",
     lean_src = "Lean/Fmt/Formatters/Init/BinderPredicates.lean:86"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtForallBinderPred", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtForallBinderPred")]
 pub fn fmt_forall_binder_pred(stx: Syntax) -> LOption<QuantifierComponents> {
     binder_pred_quantifier(&stx, K_FORALL_BINDER_PRED.get())
 }
@@ -215,7 +215,7 @@ pub fn fmt_forall_binder_pred(stx: Syntax) -> LOption<QuantifierComponents> {
     decl = "Lean.Fmt.fmtExistsBinderPred",
     lean_src = "Lean/Fmt/Formatters/Init/BinderPredicates.lean:99"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtExistsBinderPred", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtExistsBinderPred")]
 pub fn fmt_exists_binder_pred(stx: Syntax) -> LOption<QuantifierComponents> {
     binder_pred_quantifier(&stx, K_EXISTS_BINDER_PRED.get())
 }

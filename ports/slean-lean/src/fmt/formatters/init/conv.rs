@@ -216,7 +216,7 @@ pub fn fmt_conv_arg_arg(stx: Syntax, ctx: &Context, st: State) -> Obj {
     lean_src = "Lean/Fmt/Formatters/Init/Conv.lean:66"
 )]
 #[lean_obj::lean_export("Lean.Fmt.fmtConvWithAnnotateState", boxed)]
-pub fn fmt_conv_with_annotate_state(stx: Syntax, ctx: &Context, st: State) -> Obj {
+pub fn fmt_conv_with_annotate_state(stx: &Syntax, ctx: &Context, st: State) -> Obj {
     run(ctx, st, |m| {
         let with_annotate_state_tk = p::get_stx_arg_bang(&stx, 0)?;
         let raw_stx = p::get_stx_arg_bang(&stx, 1)?;

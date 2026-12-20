@@ -255,7 +255,7 @@ pub(crate) fn explicit_binders_quantifier(
     decl = "Lean.Fmt.fmtExists",
     lean_src = "Lean/Fmt/Formatters/Init/NotationExtra.lean:88"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtExists", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtExists")]
 pub fn fmt_exists(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     explicit_binders_quantifier(&stx, K_EXISTS.get())
 }
@@ -265,7 +265,7 @@ pub fn fmt_exists(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     decl = "Lean.Fmt.fmtExistsKeyword",
     lean_src = "Lean/Fmt/Formatters/Init/NotationExtra.lean:101"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtExistsKeyword", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtExistsKeyword")]
 pub fn fmt_exists_keyword(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     explicit_binders_quantifier(&stx, K_EXISTS_KEYWORD.get())
 }
@@ -275,7 +275,7 @@ pub fn fmt_exists_keyword(stx: Syntax) -> lean_types::Option<QuantifierComponent
     decl = "Lean.Fmt.fmtSigma",
     lean_src = "Lean/Fmt/Formatters/Init/NotationExtra.lean:114"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtSigma", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtSigma")]
 pub fn fmt_sigma(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     explicit_binders_quantifier(&stx, K_SIGMA.get())
 }
@@ -285,7 +285,7 @@ pub fn fmt_sigma(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     decl = "Lean.Fmt.fmtPSigma",
     lean_src = "Lean/Fmt/Formatters/Init/NotationExtra.lean:127"
 )]
-#[lean_obj::lean_export("Lean.Fmt.fmtPSigma", boxed)]
+#[lean_obj::lean_export("Lean.Fmt.fmtPSigma")]
 pub fn fmt_p_sigma(stx: Syntax) -> lean_types::Option<QuantifierComponents> {
     explicit_binders_quantifier(&stx, K_PSIGMA.get())
 }
