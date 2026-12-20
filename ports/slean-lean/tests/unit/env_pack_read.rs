@@ -84,6 +84,11 @@ fn name(dotted: &str) -> Name {
 
 /// A package pack of two of stock Lean's core modules (`LEAN_SYSROOT`'s), written as `dir`'s
 /// `core.slean`; `None` without a stock Lean.
+/// The tests that build `Init.Prelude`'s IR entries share the package pack's memo, where one
+/// built whole leaves the other no deferred entry to look up: they run one at a time (the test
+/// harness runs a binary's tests on parallel threads).
+static PRELUDE_IR: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn core_pack(dir: &Path) -> Option<PathBuf> {
     core_pack_of(
         dir,
@@ -165,6 +170,86 @@ fn an_own_pack_overrides_the_package_pack() {
         use slean_pack::held::{Held, find};
         assert_eq!(find(&dir, "Init.Coe"), Some(Held::Own(own)));
         assert_eq!(find(&dir, "Init.Prelude"), Some(Held::Package(core)));
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
+/// spec 017 DEC-13: a module pack another process compacts into its directory's package pack while
+/// an import reads it (the package pack renamed into place, then the module pack deleted) is read
+/// from the package pack: the import's view of the directory still lists the module pack, whose
+/// read fails, and the module's parts come from the package pack instead of that read's error.
+#[test]
+fn a_module_pack_compacted_away_mid_import_is_read_from_its_package_pack() {
+    crate::env_fs_view::in_session(|| {
+        let dir = std::env::temp_dir().join(format!("slean-pack-dec13-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("next")).unwrap();
+        // (a module pack no other test builds: none of its parts is kept in memory already, which
+        // the read would take without opening the file)
+        let Some(own) = own_pack(&dir, "Init.Prelude", "Init/Prelude") else {
+            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+            return;
+        };
+        let prelude = fp(&dir.join("Init/Prelude.olean"));
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        assert!(
+            slean_lean::env::pack_read::is_pack_file(&own),
+            "the import sees the module pack"
+        );
+        // Another process compacts it: the package pack renamed into place, the module pack
+        // deleted.
+        let built = core_pack(&dir.join("next")).expect("a package pack");
+        std::fs::rename(&built, dir.join(slean_pack::install::CORE)).unwrap();
+        std::fs::remove_file(&own).unwrap();
+        let parts = slean_lean::env::native_slean::read_own_pack_or_held(
+            &name("Init.Prelude"),
+            &prelude,
+            false,
+            usize::MAX,
+        )
+        .expect("the module is held")
+        .expect("its parts, from the package pack");
+        assert_eq!(
+            parts.len(),
+            3,
+            "Init.Prelude's exported, server and private parts"
+        );
+        assert!(
+            slean_lean::env::native_slean::read_own_pack(&prelude, false, usize::MAX).is_none(),
+            "the import's view asked again: no module pack"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
+/// spec 017 DEC-13: the module pack Lake's `--setup` names, compacted into its directory's package
+/// pack by another process since (renamed into place, then the overlay deleted), is read from the
+/// package pack.
+#[test]
+fn a_setup_named_module_pack_compacted_away_is_read_from_its_package_pack() {
+    crate::env_fs_view::in_session(|| {
+        let dir =
+            std::env::temp_dir().join(format!("slean-pack-dec13-setup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("next")).unwrap();
+        // (a module pack whose parts no test keeps: [`a_module_pack_compacted_away_mid_import_is_read_from_its_package_pack`])
+        let Some(own) = own_pack(&dir, "Init.Prelude", "Init/Prelude") else {
+            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+            return;
+        };
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        assert!(slean_lean::env::pack_read::is_pack_file(&own));
+        let built = core_pack(&dir.join("next")).expect("a package pack");
+        std::fs::rename(&built, dir.join(slean_pack::install::CORE)).unwrap();
+        std::fs::remove_file(&own).unwrap();
+        let parts = slean_lean::env::native_slean::read_setup(
+            &own,
+            &name("Init.Prelude"),
+            false,
+            usize::MAX,
+        )
+        .expect("its parts, from the package pack");
+        assert_eq!(parts.len(), 3);
         let _ = std::fs::remove_dir_all(&dir);
     });
 }
@@ -397,11 +482,26 @@ fn a_module_s_private_part_is_built_only_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR65: the build ahead (FR58) builds the parts its import reads: the exported part for
+/// a `module`'s import, the server's too in the server, and every part at the private level (a
+/// file that is not a `module` imports everything, its imports' proofs included).
+#[test]
+fn the_build_ahead_builds_the_parts_its_import_reads() {
+    use lean_types::lean::environment::OLeanLevel;
+    use slean_lean::env::pack_read::reads_ahead;
+    assert_eq!(reads_ahead(OLeanLevel::Exported, 3), 1);
+    assert_eq!(reads_ahead(OLeanLevel::Server, 3), 2);
+    assert_eq!(reads_ahead(OLeanLevel::Private, 3), 3);
+    assert_eq!(reads_ahead(OLeanLevel::Server, 1), 1);
+    assert_eq!(reads_ahead(OLeanLevel::Private, usize::MAX), usize::MAX);
+}
+
 /// spec 017 FR59: a pack-held module's IR declarations (`declMapExt`'s entries of its `.ir` part,
 /// which `findEnvDecl` reads a module at a time) are not built at import: the part holds a deferred
 /// marker in their place, from which `getModuleIREntries` builds them when first read.
 #[test]
 fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
+    let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
     use lean_types::lean::environment::ModuleDataApi as _;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -427,6 +527,55 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     assert_eq!(markers.len(), 1, "the IR declarations alone are deferred");
     let built = slean_lean::env::pack_read::deferred_entries(&markers[0]).expect("built");
     assert!(!built.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR59: the interpreter's lookup of one IR declaration of a pack-held module builds it
+/// alone, by a binary search over the module's deferred entries (`Nat.add`, an `extern` of
+/// `Init.Prelude`), and finds no declaration of a name the module lacks; the module's entries,
+/// built whole later, still hold it.
+#[test]
+fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
+    let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-one-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if core_pack(&dir).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
+        .expect("the pack holds it")
+        .expect("its IR parts");
+    let Some(last) = ir.iter().last() else {
+        eprintln!("skipped: no IR parts in the stock toolchain");
+        return;
+    };
+    let marker = last
+        .fst()
+        .entries()
+        .iter()
+        .map(|e| e.snd().clone())
+        .find(|e| slean_lean::env::pack_read::is_deferred_marker(e))
+        .expect("the IR declarations deferred");
+    let field0 = |d: &lean_obj::Obj| Name::from_obj(d.ctor().expect("a Decl").field(0).clone());
+    let look = |n: &Name| {
+        slean_lean::env::pack_read::deferred_entry(&marker, |m| {
+            slean_rt::containers::name::quick_cmp(m, n)
+        })
+    };
+    let add = look(&name("Nat.add"))
+        .expect("a deferred marker")
+        .expect("Init.Prelude declares Nat.add");
+    assert!(field0(&add) == name("Nat.add"), "the declaration looked up");
+    assert!(
+        look(&name("Nat.noSuchDeclaration"))
+            .expect("a deferred marker")
+            .is_none()
+    );
+    let all = slean_lean::env::pack_read::deferred_entries(&marker).expect("built");
+    assert!(all.iter().any(|d| field0(d) == name("Nat.add")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

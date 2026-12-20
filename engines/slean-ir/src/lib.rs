@@ -18,7 +18,6 @@ pub mod precompile;
 pub mod probe;
 // spec 035 FR10: links of programs compiled by Lean's compiler on slean's toolchain.
 pub mod exe_link;
-pub mod exe_object;
 pub mod leanc;
 pub mod types;
 

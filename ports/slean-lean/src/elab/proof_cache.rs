@@ -1958,6 +1958,23 @@ fn or_miss<M: ?Sized, T>(
 }
 
 /// [`probe`]'s body, `uncaught` what it throws.
+/// Whether a body may be served from the cache here, given whether this process only reads the
+/// cache ([`read_only`]), whether the command line's batch elaboration of a module is running
+/// ([`is_batch`](crate::elab::info_tree::batch::is_batch)) and whether code that reads info trees
+/// as it runs holds a [`FullInfoGuard`](crate::elab::info_tree::batch::FullInfoGuard). A hit's body
+/// has no tactic info trees, so:
+/// - no hit under a `FullInfoGuard` (`#eval`, `#info_trees`, `try?`, a docstring's highlighting):
+///   subverso's tests run a frontend in an `#eval` over a theorem the cache held, and found no
+///   proof states;
+/// - a process that writes entries serves them only in a batch elaboration: a frontend a program
+///   runs itself (subverso's `extract-mod` elaborates a module through the frontend API, then
+///   highlights it from its info trees) reads the info trees afterwards;
+/// - the language server and the REPL only read the cache, through bodies they elaborate again
+///   when info trees are asked for ([`deferred_body`]).
+fn hits_allowed(read_only: bool, batch: bool, full_info: bool) -> bool {
+    !full_info && (read_only || batch)
+}
+
 fn probe_or_miss(
     m: &mut TermM<'_>,
     decl: &Name,
@@ -1985,6 +2002,11 @@ fn probe_or_miss(
         use crate::core::rt::CoreOps as _;
         let opts = m.inner_mut().inner_mut().options().clone();
         if NO_HITS.with(std::cell::Cell::get) > 0
+            || !hits_allowed(
+                read_only(),
+                crate::elab::info_tree::batch::is_batch(),
+                crate::elab::info_tree::batch::in_full_info(),
+            )
             || !crate::data::data::options::get_bool(&opts, PROOF_CACHE_HITS.get(), true)
         {
             return None;

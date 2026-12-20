@@ -705,6 +705,7 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     let parent = s.parent.replace(e);
     // The variables are in the local context of the metavariables made under them.
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| {
         let mut xs = Vec::new();
         let mut t = e;
@@ -717,6 +718,7 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         let r = with_new_lemmas(chk, s, &xs, |chk, s| simp(chk, s, t))?;
         add_lambdas(chk, r, &xs)
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     s.parent = parent;
     r
@@ -737,6 +739,7 @@ fn simp_forall_prop_domain<C: SimpHost>(
     };
     let q1 = chk.st.mk_lam(n, p1, b, bi);
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| {
         let a = open_binder(chk, n, p2, bi)?;
         with_new_lemmas(chk, s, &[a], |chk, s| {
@@ -764,6 +767,7 @@ fn simp_forall_prop_domain<C: SimpHost>(
             })
         })
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
@@ -808,6 +812,7 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
     let d = dsimp(chk, s, d)?;
     // `withLocalDecl n bi domain fun x => withNewLemmas #[x] do …`
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| {
         let x = open_binder(chk, n, d, bi)?;
         with_new_lemmas(chk, s, &[x], |chk, s| {
@@ -829,6 +834,7 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
             }
         })
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
@@ -847,6 +853,7 @@ fn simp_arrow_contextual<C: SimpHost>(
         unreachable!("an arrow")
     };
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| {
         let h = open_binder(chk, n, rp.expr, slean_term::BinderInfo::Default)?;
         with_new_lemmas(chk, s, &[h], |chk, s| {
@@ -881,6 +888,7 @@ fn simp_arrow_contextual<C: SimpHost>(
             })
         })
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
@@ -997,7 +1005,7 @@ fn open_binder<C: SimpHost>(
     let x = fresh_local(chk, n, d, bi, None);
     let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
     chk.ctx.mctx_mut().open_locals.push(c);
-    crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+    crate::synth::with_new_local_instances(chk, &[x], 0)?;
     Ok(x)
 }
 
@@ -1451,6 +1459,7 @@ fn dsimp_visit_binders<C: SimpHost>(
 ) -> R<ExprId> {
     let pi = matches!(chk.st.expr_view(e), ExprView::Pi(..));
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| {
         let mut t = e;
         let mut xs = Vec::new();
@@ -1464,7 +1473,7 @@ fn dsimp_visit_binders<C: SimpHost>(
             let x = fresh_local(chk, name, d2, bi, None);
             let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
             chk.ctx.mctx_mut().open_locals.push(c);
-            crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+            crate::synth::with_new_local_instances(chk, &[x], 0)?;
             xs.push(x);
             t = chk.instantiate_body(b, x);
         }
@@ -1475,6 +1484,7 @@ fn dsimp_visit_binders<C: SimpHost>(
             mk_lambda_fvars(chk, &xs, body, false)
         }
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let e2 = r?;
     dsimp_visit_post(chk, s, e2)
@@ -1487,6 +1497,7 @@ fn dsimp_visit_binders<C: SimpHost>(
 /// nondependent `let`.
 fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| -> R<ExprId> {
         let mut t = e;
         let mut xs = Vec::new();
@@ -1503,7 +1514,7 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
             );
             let c = crate::assign::lctx_code(chk, x).expect("a let's variable");
             chk.ctx.mctx_mut().open_locals.push(c);
-            crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+            crate::synth::with_new_local_instances(chk, &[x], 0)?;
             xs.push(x);
             decls.push((name, ty2, v2, nondep));
             t = chk.instantiate_body(b, x);
@@ -1517,6 +1528,7 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
             s.cfg.zeta || s.cfg.zeta_unused,
         ))
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let e2 = r?;
     dsimp_visit_post(chk, s, e2)
@@ -1847,6 +1859,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
     }
     let sty = crate::infer::infer_type(chk, st)?;
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let motive = (|| {
         let n = name(chk, "s");
         let x = open_binder(chk, n, sty, slean_term::BinderInfo::Default)?;
@@ -1859,6 +1872,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         let eq = mk_eq(chk, e, p)?;
         mk_lambda_fvars(chk, &[x], eq, false).map(Some)
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let Some(motive) = motive? else {
         return Ok(Res::of(dsimp(chk, s, e)?));
@@ -2058,9 +2072,8 @@ fn process_congr_hypothesis<C: SimpHost>(
     h_ty: ExprId,
 ) -> R<Option<bool>> {
     let open = chk.ctx.mctx().open_locals.len();
-    // `forallTelescopeReducing hType`: its variables' `isClass?` as Lean's (the call's resolutions
-    // run outside a search's local instances).
-    let r = crate::synth::telescope_reducing(chk, h_ty, false, None, |chk, xs, body| {
+    // `forallTelescopeReducing hType`: registers any class-typed binders in `C::local_instances`.
+    let r = crate::synth::telescope_reducing(chk, h_ty, false, |chk, xs, body| {
         // The variables are in the local context of the metavariables made under them.
         for &x in xs {
             let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
@@ -3625,6 +3638,7 @@ fn discharge_rfl<C: SimpHost>(
     e: ExprId,
 ) -> R<Option<ExprId>> {
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let meta_cfg = s.meta_cfg;
     let r = (|| {
         // `forallTelescope`: a variable for each `∀` (`withLocalDecl`).
@@ -3653,6 +3667,7 @@ fn discharge_rfl<C: SimpHost>(
         let p = chk.st.mk_apps(rfl, &[t, a]);
         mk_lambda_fvars(chk, xs, p, false).map(Some)
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }

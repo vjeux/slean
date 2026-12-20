@@ -43,18 +43,22 @@ pub fn package_pack_path(lib_dir: &Path, pkg_name: &str) -> PathBuf {
 }
 
 /// Extracts `(lib_dir, pkg_name)` from a module pack path `<pkg>/.lake/build/lib/lean/<Mod>.slean`.
+/// Handles Unix `/`, Windows `\`, and mixed separators alike.
 pub fn package_of_slean(out: &Path) -> Option<(PathBuf, String)> {
     let s = out.to_str()?;
-    let marker = ["/.lake/build/lib/lean/", "\\.lake\\build\\lib\\lean\\"]
-        .iter()
-        .filter_map(|m| s.rfind(m).map(|at| (at, m.len())))
-        .max()?;
-    let pkg_dir = &s[..marker.0];
-    let pkg_name = pkg_dir.rsplit(['/', '\\']).next()?.to_owned();
+    let norm: std::borrow::Cow<'_, str> = if s.contains('\\') {
+        std::borrow::Cow::Owned(s.replace('\\', "/"))
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    };
+    const MARKER: &str = "/.lake/build/lib/lean/";
+    let at = norm.rfind(MARKER)?;
+    let pkg_dir = &norm[..at];
+    let pkg_name = pkg_dir.rsplit('/').next()?.to_owned();
     if pkg_name.is_empty() {
         return None;
     }
-    let lib_dir = PathBuf::from(&s[..marker.0 + marker.1 - 1]);
+    let lib_dir = PathBuf::from(&s[..at + MARKER.len() - 1]);
     Some((lib_dir, pkg_name))
 }
 
@@ -157,23 +161,108 @@ fn prune_empty_subdirs(lib_dir: &Path) {
 }
 
 /// Atomically writes `bytes` into `dst` via a sibling temporary file + rename.
-pub(crate) fn atomic_write(dst: &Path, bytes: &[u8]) -> Result<(), String> {
-    if let Some(parent) = dst.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    }
+pub fn atomic_write(dst: &Path, bytes: &[u8]) -> Result<(), String> {
+    atomic_write_then(dst, bytes, |_| Ok(()))
+}
+
+/// [`atomic_write`], `fill` writing into the temporary file before it is renamed into place
+/// (a module's Lake records): a compaction never merges the file without them.
+pub fn atomic_write_then(
+    dst: &Path,
+    bytes: &[u8],
+    fill: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp = dst.with_extension(format!("slean.{}.{}.tmp", std::process::id(), seq));
-    std::fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, dst).map_err(|e| {
+    // A compaction prunes the empty directories under its package, another process's included:
+    // one pruned between its making and the write is made again.
+    let mut tries = 0;
+    loop {
+        if let Some(parent) = dst.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        match std::fs::write(&tmp, bytes) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && tries < 8 => tries += 1,
+            r => break r.map_err(|e| format!("{}: {e}", tmp.display()))?,
+        }
+    }
+    let done = fill(&tmp).and_then(|()| {
+        std::fs::rename(&tmp, dst)
+            .map_err(|e| format!("{} -> {}: {e}", tmp.display(), dst.display()))
+    });
+    if done.is_err() {
         let _ = std::fs::remove_file(&tmp);
-        format!("{} -> {}: {e}", tmp.display(), dst.display())
+    }
+    done
+}
+
+/// What tells one file under a path from another: a module rebuilt is a new file renamed in
+/// under its overlay's name (`lean`'s `writeModule`), a file written in place another length or
+/// modification time.
+#[derive(PartialEq, Eq)]
+struct Identity {
+    len: u64,
+    modified: Option<std::time::SystemTime>,
+    #[cfg(unix)]
+    file: (u64, u64),
+}
+
+fn identity(p: &Path) -> Option<Identity> {
+    #[cfg(unix)]
+    use std::os::unix::fs::MetadataExt as _;
+    let m = std::fs::symlink_metadata(p).ok()?;
+    Some(Identity {
+        len: m.len(),
+        modified: m.modified().ok(),
+        #[cfg(unix)]
+        file: (m.dev(), m.ino()),
     })
+}
+
+/// The lock of `<Pkg>.package.slean`'s compactions, a file beside it held while one runs: one
+/// compaction of a package at a time, across processes. The system lets go of it when its process
+/// dies.
+fn lock_package(dst: &Path) -> Result<std::fs::File, String> {
+    let path = dst.with_extension("slean.lock");
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    f.lock().map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(f)
+}
+
+/// Removes the temporary packs of `dst`'s compactions killed before their rename
+/// ([`atomic_write`]'s `<Pkg>.package.slean.<pid>.<seq>.tmp`): under the package's lock, no other
+/// compaction is writing one.
+fn remove_stale_temps(dst: &Path) {
+    let (Some(dir), Some(name)) = (dst.parent(), dst.file_name().and_then(|n| n.to_str())) else {
+        return;
+    };
+    let prefix = format!("{name}.");
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let n = e.file_name();
+        if n.to_str()
+            .is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".tmp"))
+        {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
 /// Merges any existing `<Pkg>.package.slean` in `lib_dir`, all loose `<Mod>.slean` overlays under
 /// `lib_dir`, and `in_mem_modules` (in precedence order: `in_mem_modules` > loose overlays > base
 /// `<Pkg>.package.slean`) into one atomic `<Pkg>.package.slean`, removes the compacted loose
 /// overlays, prunes empty subdirectories, and invalidates cached directory listings.
+///
+/// Compactions of one package from several processes at once lose no build: they run one at a
+/// time (the package's lock), and an overlay is removed only while it is the file merged (one a
+/// module's rebuild renamed in since stays, served over the package pack).
 pub fn compact_package(
     lib_dir: &Path,
     pkg_name: &str,
@@ -181,6 +270,8 @@ pub fn compact_package(
     extra_traces: &Records,
 ) -> Result<CompactStats, String> {
     let dst = package_pack_path(lib_dir, pkg_name);
+    let _lock = lock_package(&dst)?;
+    remove_stale_temps(&dst);
     let overlays = list_loose_overlays(lib_dir);
     let base_pack = if dst.is_file() {
         let raw_base =
@@ -202,11 +293,18 @@ pub fn compact_package(
         });
     }
 
-    let mut compacted_overlays: Vec<PathBuf> = Vec::with_capacity(overlays.len());
+    let mut compacted_overlays: Vec<(PathBuf, Identity)> = Vec::with_capacity(overlays.len());
     let mut overlay_packs: Vec<Pack> = Vec::with_capacity(overlays.len());
     for p in &overlays {
-        if let Some(pack) = adapter::open_mapped(p) {
-            compacted_overlays.push(p.clone());
+        // The file mapped is the one named before and after: a rebuild renamed in meanwhile is
+        // left for the next compaction.
+        let Some(before) = identity(p) else {
+            continue;
+        };
+        if let Some(pack) = adapter::open_mapped(p)
+            && identity(p).is_some_and(|after| after == before)
+        {
+            compacted_overlays.push((p.clone(), before));
             overlay_packs.push(pack);
         }
     }
@@ -238,16 +336,22 @@ pub fn compact_package(
     };
     let merged = merge::package_with_overrides(&sources, &opts)
         .map_err(|e| format!("{}: merge failed: {e}", dst.display()))?;
-    // Drop mapped handles before removing overlays / renaming on platforms that lock open files.
+    // Drop mapped handles (local and process-wide caches) before renaming / removing overlays on
+    // platforms that lock memory-mapped files (Windows `MapViewOfFile` blocks rename/delete).
     drop(sources);
     drop(overlay_packs);
     drop(base_pack);
+    adapter::invalidate_dir(lib_dir);
+    crate::lake_traces::invalidate_dir(lib_dir);
+    crate::ilean::invalidate_dir(lib_dir);
 
     let bytes_written = merged.len();
     atomic_write(&dst, &merged)?;
 
-    for p in &compacted_overlays {
-        let _ = std::fs::remove_file(p);
+    for (p, merged) in &compacted_overlays {
+        if identity(p).is_some_and(|now| now == *merged) {
+            let _ = std::fs::remove_file(p);
+        }
     }
     prune_empty_subdirs(lib_dir);
     adapter::invalidate_dir(lib_dir);

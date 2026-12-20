@@ -215,10 +215,12 @@ fn u64_at(b: &[u8], at: usize) -> u64 {
     u64::from_le_bytes(b[at..at + 8].try_into().expect("8 bytes"))
 }
 
-/// The slot of `kind` in the raw pack `f` (`None`: not a raw pack, no such section, or one not
-/// where the sections before it end).
+/// The slot of `kind` in the raw pack `f` (`None`: not a raw pack, no such section, one not where
+/// the sections before it end, a directory past the file's end or a section longer than the file;
+/// an empty trailing section may lie past its end, where [`fill_slot`] places the next one).
 fn slot(f: &mut std::fs::File, kind: SectionKind) -> Option<Slot> {
     let me = TRAILING.iter().position(|k| *k == kind)?;
+    let len = f.metadata().ok()?.len();
     let mut head = [0u8; HEADER_LEN];
     f.seek(SeekFrom::Start(0)).ok()?;
     f.read_exact(&mut head).ok()?;
@@ -230,7 +232,11 @@ fn slot(f: &mut std::fs::File, kind: SectionKind) -> Option<Slot> {
         return None;
     }
     let n = u32_at(&head, 84) as usize;
-    let mut dir = vec![0u8; n * DIR_ENTRY_LEN];
+    let dir_len = n.checked_mul(DIR_ENTRY_LEN)?;
+    if HEADER_LEN.checked_add(dir_len)? as u64 > len {
+        return None;
+    }
+    let mut dir = vec![0u8; dir_len];
     f.read_exact(&mut dir).ok()?;
     let mut found = None;
     let mut later = Vec::new();
@@ -238,16 +244,22 @@ fn slot(f: &mut std::fs::File, kind: SectionKind) -> Option<Slot> {
     for i in 0..n {
         let e = &dir[i * DIR_ENTRY_LEN..(i + 1) * DIR_ENTRY_LEN];
         let (offset, stored) = (u64_at(e, 24), u64_at(e, 32));
+        let end = offset.checked_add(stored)?;
+        if stored > len {
+            return None;
+        }
         let at = (HEADER_LEN + i * DIR_ENTRY_LEN) as u64;
         let k = u16::from_le_bytes([e[0], e[1]]);
         match TRAILING.iter().position(|t| *t as u16 == k) {
             Some(j) if j == me => found = Some((at, offset, stored)),
             Some(j) if j > me => later.push((at, TRAILING[j])),
-            _ => before_end = before_end.max(offset + stored),
+            _ => before_end = before_end.max(end),
         }
     }
     let (entry_at, offset, stored) = found?;
-    let before_end = before_end.div_ceil(SECTION_ALIGN as u64) * SECTION_ALIGN as u64;
+    let before_end = before_end
+        .div_ceil(SECTION_ALIGN as u64)
+        .checked_mul(SECTION_ALIGN as u64)?;
     (offset >= before_end).then_some(Slot {
         entry_at,
         offset,
@@ -432,19 +444,23 @@ fn split(path: &Path) -> Option<(PathBuf, String, String)> {
 }
 
 /// [`split`] for a file of the build directory that `accept` takes (by its path there).
+/// Handles Unix `/`, Windows `\`, and mixed separators alike.
 pub(crate) fn split_if(path: &Path, accept: fn(&str) -> bool) -> Option<(PathBuf, String, String)> {
     let s = path.to_str()?;
-    let (at, len) = ["/.lake/build/", "\\.lake\\build\\"]
-        .iter()
-        .filter_map(|b| s.rfind(b).map(|at| (at, b.len())))
-        .max()?;
-    let rel = s[at + len..].replace('\\', "/");
+    let norm: std::borrow::Cow<'_, str> = if s.contains('\\') {
+        std::borrow::Cow::Owned(s.replace('\\', "/"))
+    } else {
+        std::borrow::Cow::Borrowed(s)
+    };
+    const MARKER: &str = "/.lake/build/";
+    let at = norm.rfind(MARKER)?;
+    let rel = norm[at + MARKER.len()..].to_string();
     if !accept(&rel) {
         return None;
     }
-    let pkg_dir = &s[..at];
-    let pkg = pkg_dir.rsplit(['/', '\\']).next()?.to_string();
-    Some((PathBuf::from(&s[..at + len - 1]), pkg, rel))
+    let pkg_dir = &norm[..at];
+    let pkg = pkg_dir.rsplit('/').next()?.to_string();
+    Some((PathBuf::from(&s[..at + MARKER.len() - 1]), pkg, rel))
 }
 
 /// The module a record belongs to (`lib/lean/A/B.trace`, `ir/A/B.c.hash`: `A/B`).
@@ -462,9 +478,15 @@ pub(crate) fn module_of(rel: &str) -> Option<&str> {
 /// the `.ilean` files' [`crate::ilean`]): the module's own `.slean` overlay, then the local
 /// `<pkg>.package.slean`, then the package's CDN pack `cdn.package.slean`.
 pub(crate) fn packs_of(build: &Path, pkg: &str, module: &str) -> [Holder; 3] {
-    let lib = build.join("lib/lean");
+    let lib = build.join("lib").join("lean");
+    let mut own = lib.clone();
+    for comp in module.split('/') {
+        own.push(comp);
+    }
+    let mut own_os = own.into_os_string();
+    own_os.push(".slean");
     [
-        Holder::Own(lib.join(format!("{module}.slean"))),
+        Holder::Own(PathBuf::from(own_os)),
         Holder::Package(crate::local_pack::package_pack_path(&lib, pkg)),
         Holder::Package(lib.join(crate::cdn::install::PACK_FILE)),
     ]
@@ -711,6 +733,47 @@ fn forget() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 003 FR18: a pack whose header counts more directory entries than its file holds, or
+    /// whose directory holds a section longer than the file or ending past the address space, has
+    /// no slot: nothing is sized by those counts (a reader allocated the directory the header
+    /// claimed).
+    #[test]
+    fn a_slot_past_the_file_is_refused() {
+        let dir = std::env::temp_dir().join(format!("slean-slot-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("A.slean");
+        let raw = crate::write::to_bytes(crate::format::Profile::Module, "test", &[]).0;
+        write_with_slots(&raw, &p).unwrap();
+        assert_eq!(read_slot(&p, SectionKind::LakeTraces), Some(Vec::new()));
+        let good = std::fs::read(&p).unwrap();
+        let mut many = good.clone();
+        many[84..88].copy_from_slice(&u32::MAX.to_le_bytes());
+        std::fs::write(&p, &many).unwrap();
+        assert_eq!(
+            read_slot(&p, SectionKind::LakeTraces),
+            None,
+            "a directory past the file"
+        );
+        let mut long = good.clone();
+        long[HEADER_LEN + 32..HEADER_LEN + 40].copy_from_slice(&(1u64 << 40).to_le_bytes());
+        std::fs::write(&p, &long).unwrap();
+        assert_eq!(
+            read_slot(&p, SectionKind::LakeTraces),
+            None,
+            "a section longer than the file"
+        );
+        let mut far = good;
+        far[HEADER_LEN + 24..HEADER_LEN + 32].copy_from_slice(&u64::MAX.to_le_bytes());
+        far[HEADER_LEN + 32..HEADER_LEN + 40].copy_from_slice(&1u64.to_le_bytes());
+        std::fs::write(&p, &far).unwrap();
+        assert_eq!(
+            read_slot(&p, SectionKind::LakeTraces),
+            None,
+            "a section past the end of the address space"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn rec(data: &[u8], mtime: (i64, u32)) -> Record {
         Record {

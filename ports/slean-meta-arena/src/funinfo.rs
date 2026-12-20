@@ -73,7 +73,12 @@ pub(crate) fn fun_info<C: ArenaCtx>(
     n: usize,
 ) -> R<std::rc::Rc<[ParamInfo]>> {
     if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
-        return engine_fun_info(chk, f, n);
+        // Worked out without names: the engine's memo keeps it from question to question, and
+        // the names a question takes must not depend on what the memo kept (spec 001 DEC-9).
+        chk.ctx.mctx_mut().silent += 1;
+        let r = engine_fun_info(chk, f, n);
+        chk.ctx.mctx_mut().silent -= 1;
+        return r;
     }
     let realized = match chk.st.expr_view(f) {
         ExprView::Const(c, _) => !chk.st.expr(f).has_level_mvar() && C::realizes_values(chk, c),
@@ -297,7 +302,7 @@ fn fun_info_at<C: ArenaCtx>(
         let is_prop = is_prop_type(chk, dom)?;
         // `forallTelescopeReducing decl.type fun _ type => return type.isAppOf ``Decidable`.
         let is_dec_inst = match decidable {
-            Some(d) => crate::synth::telescope_reducing(chk, dom, false, None, |chk, _, body| {
+            Some(d) => crate::synth::telescope_reducing(chk, dom, false, |chk, _, body| {
                 let h = chk.st.app_head(body);
                 Ok(matches!(chk.st.expr_view(h), ExprView::Const(c, _) if c == d))
             })?,

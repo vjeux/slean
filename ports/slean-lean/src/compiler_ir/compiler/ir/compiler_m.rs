@@ -225,6 +225,25 @@ fn module_ir_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
     )
 }
 
+/// The declaration named `decl_name` among module `mod_idx`'s IR entries: built alone when they
+/// are a pack-held module's, deferred (spec 017 FR59: a lookup of one declaration built the
+/// module's every declaration), else found in them as `findAtSorted?` finds it.
+fn module_ir_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Option<Decl> {
+    let imported = crate::env::environment::imported_module_ir_entries(
+        crate::compiler_ir::unused_inhabited(),
+        decl_map_ext(),
+        env,
+        mod_idx,
+    );
+    if let Some(found) =
+        crate::env::pack_read::deferred_entry(&imported, |n| quick_cmp(n, decl_name))
+    {
+        return found.map(Decl::from_obj);
+    }
+    let ir = module_ir_entries(env, mod_idx);
+    find_ir_entry(&ir, decl_name).cloned()
+}
+
 fn module_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
     LArray::<Decl>::from_obj(
         crate::env::environment::get_module_entries(
@@ -367,13 +386,8 @@ pub fn find_interp_decl_at(
     mod_idx: Option<&Nat>,
 ) -> Option<Decl> {
     match mod_idx {
-        Some(mod_idx) => {
-            let ir = module_ir_entries(env, mod_idx);
-            match find_ir_entry(&ir, decl_name) {
-                Some(d) => Some(d.clone()),
-                None => find_at_sorted_q_ref(&module_entries(env, mod_idx), decl_name).cloned(),
-            }
-        }
+        Some(mod_idx) => module_ir_decl(env, mod_idx, decl_name)
+            .or_else(|| find_at_sorted_q_ref(&module_entries(env, mod_idx), decl_name).cloned()),
         None => {
             read_decl_key(decl_name);
             slean_record::unrecorded(|| decl_map(env.clone()))
@@ -403,13 +417,8 @@ pub fn find_interp_decl_boxed_at(
 ) -> Option<Decl> {
     let boxed = Name::str(decl_name.clone(), LString::new("_boxed"));
     match mod_idx {
-        Some(mod_idx) => {
-            let ir = module_ir_entries(env, mod_idx);
-            match find_ir_entry(&ir, &boxed) {
-                Some(d) => Some(d.clone()),
-                None => find_at_sorted_q_ref(&module_entries(env, mod_idx), &boxed).cloned(),
-            }
-        }
+        Some(mod_idx) => module_ir_decl(env, mod_idx, &boxed)
+            .or_else(|| find_at_sorted_q_ref(&module_entries(env, mod_idx), &boxed).cloned()),
         None => decl_map(env.clone()).find(&boxed).cloned(),
     }
 }

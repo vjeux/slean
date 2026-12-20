@@ -68,7 +68,7 @@ fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R
     let ty = chk.whnf(ty)?;
     if matches!(chk.st.expr_view(ty), ExprView::Pi(..)) {
         let open = chk.ctx.mctx().open_locals.len();
-        let r = crate::synth::telescope_reducing(chk, ty, false, None, |chk, xs, body| {
+        let r = crate::synth::telescope_reducing(chk, ty, false, |chk, xs, body| {
             for &x in xs {
                 let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
                 chk.ctx.mctx_mut().open_locals.push(c);
@@ -241,15 +241,17 @@ fn is_perm<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<boo
                 return Ok(false);
             }
             let open = chk.ctx.mctx().open_locals.len();
+            let insts = C::local_instances(chk).len();
             let r = (|| {
                 let x = super::fresh_local(chk, n1, d1, slean_term::BinderInfo::Default, None);
                 let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
                 chk.ctx.mctx_mut().open_locals.push(c);
-                crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+                crate::synth::with_new_local_instances(chk, &[x], 0)?;
                 let t1 = chk.instantiate_body(b1, x);
                 let t2 = chk.instantiate_body(b2, x);
                 is_perm(chk, t1, t2)
             })();
+            C::local_instances(chk).truncate(insts);
             chk.ctx.mctx_mut().open_locals.truncate(open);
             r
         }

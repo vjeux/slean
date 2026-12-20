@@ -218,7 +218,7 @@ jobs:
           -- -D warnings
 
   # slean itself, on a fresh clone and both platforms, built as a release builds it: from Rust and
-  # Lean's vendored sources alone (`cargo xtask slean --no-stock --library-from-source`, spec 004
+  # Lean's vendored sources alone (`cargo xtask slean --library-from-source`, spec 004
   # FR31: no stock Lean, no elan), then the toolchain's day-1 checks: `lean --version`, `lake
   # --version`, a file elaborated, and `xtask ide-smoke` (the language server and Lake's
   # new-package commands, spec 004 FR29).
@@ -241,7 +241,7 @@ jobs:
           rustup component add llvm-tools
           echo "$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin" >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@v2
-      - run: cargo xtask slean --no-stock --library-from-source
+      - run: cargo xtask slean --library-from-source
       - run: target/slean-toolchain/bin/lean --version
       - run: target/slean-toolchain/bin/lake --version
       - run: |

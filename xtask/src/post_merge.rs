@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -23,7 +23,9 @@ pub const USAGE: &str =
       lake-parallel built cold by the `--memcheck` toolchain, lake's in-process sessions on, failing on
       any memory report and bisecting from its last pass (`--no-memcheck` skips it), and type-checks
       the workspace for Windows (x86_64-pc-windows-gnullvm, with mingw's C compiler; spec 004 FR57;
-      `--no-windows` skips it). Exits 1 on new
+      `--no-windows` skips it), and compiles stdlib's Init/NotationExtra, Std/Sat/AIG/Basic and six
+      more files in rotation twice each, comparing their outputs byte for byte (spec 004 FR59;
+      `--no-determinism` skips it). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -211,6 +213,137 @@ fn bisect_worker(root: &Path) -> Result<(), String> {
             let _ = f.write_all(text.as_bytes());
         }
     }
+}
+
+/// spec 004 FR59: the stdlib files every cycle compiles twice (vjeux, Dec 19: these two wrote different
+/// `.olean`s from run to run), before its rotating sample.
+const DETERMINISM_FILES: [&str; 2] = ["Init/NotationExtra.lean", "Std/Sat/AIG/Basic.lean"];
+
+/// spec 004 FR59: how many more stdlib files each cycle compiles twice, in rotation.
+const DETERMINISM_SAMPLE: usize = 6;
+
+/// spec 004 FR59: the files a cycle checks: [`DETERMINISM_FILES`], then [`DETERMINISM_SAMPLE`]
+/// consecutive files of `all` (stdlib's sources, sorted) from a place `rotation` picks, so that
+/// successive cycles cover the library.
+fn determinism_files(all: &[String], rotation: u64) -> Vec<String> {
+    let mut files: Vec<String> = DETERMINISM_FILES.iter().map(|s| s.to_string()).collect();
+    if !all.is_empty() {
+        let start = (rotation % all.len() as u64) as usize;
+        for k in 0..DETERMINISM_SAMPLE.min(all.len()) {
+            let f = &all[(start + k) % all.len()];
+            if !files.contains(f) {
+                files.push(f.clone());
+            }
+        }
+    }
+    files
+}
+
+/// spec 004 FR59: the outputs that differ between two runs' output directories, by name (a file one
+/// side lacks differs).
+fn outputs_differ(a: &Path, b: &Path) -> Vec<String> {
+    let names = |d: &Path| -> std::collections::BTreeSet<String> {
+        std::fs::read_dir(d)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.file_name().to_string_lossy().to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let all: std::collections::BTreeSet<String> = names(a).union(&names(b)).cloned().collect();
+    all.into_iter()
+        .filter(|n| std::fs::read(a.join(n)).ok() != std::fs::read(b.join(n)).ok())
+        .collect()
+}
+
+/// spec 004 FR59: each of a cycle's files ([`determinism_files`] of stdlib's Init and Std sources)
+/// compiled twice by the cycle's toolchain, in-process (a runtime and cache directory of its own
+/// each, the session server off), all at once, its outputs (`.olean` and its parts, `.ilean`, `.c`)
+/// compared byte for byte. The files checked, and each that differed with the outputs that did.
+fn determinism_check(root: &Path, rotation: u64) -> Result<(Vec<String>, Vec<String>), String> {
+    let src = root.join("stdlib/src");
+    let lean = root.join("target/slean-toolchain/bin/lean");
+    let mut all = Vec::new();
+    let mut todo = vec![src.join("Init"), src.join("Std")];
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(&d)
+            .map_err(|e| format!("{}: {e}", d.display()))?
+            .flatten()
+        {
+            let p = e.path();
+            if p.is_dir() {
+                todo.push(p);
+            } else if p.extension().is_some_and(|x| x == "lean")
+                && let Ok(rel) = p.strip_prefix(&src)
+            {
+                all.push(rel.to_string_lossy().to_string());
+            }
+        }
+    }
+    all.sort();
+    let files = determinism_files(&all, rotation);
+    let scratch = root.join("target/determinism");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let runs: Vec<Result<(), String>> = std::thread::scope(|s| {
+        let handles: Vec<_> = files
+            .iter()
+            .enumerate()
+            .flat_map(|(i, f)| [(i, f, "a"), (i, f, "b")])
+            .map(|(i, f, side)| {
+                let (lean, src, dir) = (&lean, &src, scratch.join(format!("{i}/{side}")));
+                s.spawn(move || -> Result<(), String> {
+                    std::fs::create_dir_all(dir.join("out"))
+                        .map_err(|e| format!("{}: {e}", dir.display()))?;
+                    let o = Command::new(lean)
+                        .arg(format!("--root={}", src.display()))
+                        .arg("-o")
+                        .arg(dir.join("out/m.olean"))
+                        .arg("-i")
+                        .arg(dir.join("out/m.ilean"))
+                        .arg("-c")
+                        .arg(dir.join("out/m.c"))
+                        .arg(src.join(f))
+                        .env("XDG_RUNTIME_DIR", dir.join("run"))
+                        .env("XDG_CACHE_HOME", dir.join("cache"))
+                        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
+                        .env_remove("LEAN_PATH")
+                        .current_dir(&dir)
+                        .output()
+                        .map_err(|e| format!("{f}: {e}"))?;
+                    if o.status.success() {
+                        Ok(())
+                    } else {
+                        let text = String::from_utf8_lossy(&o.stdout).to_string()
+                            + &String::from_utf8_lossy(&o.stderr);
+                        let first = text.lines().find(|l| l.contains("error")).unwrap_or("");
+                        Err(format!(
+                            "{f} does not compile ({}): {}",
+                            o.status,
+                            first.trim()
+                        ))
+                    }
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().unwrap_or_else(|_| Err("a run panicked".into())))
+            .collect()
+    });
+    if let Some(e) = runs.into_iter().find_map(Result::err) {
+        return Err(e);
+    }
+    let differ = files
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| {
+            let d = scratch.join(i.to_string());
+            let outs = outputs_differ(&d.join("a/out"), &d.join("b/out"));
+            (!outs.is_empty()).then(|| format!("{f} ({})", outs.join(", ")))
+        })
+        .collect();
+    Ok((files, differ))
 }
 
 /// spec 004 FR57: the target the Windows cross-check type-checks for.
@@ -912,6 +1045,31 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    // spec 004 FR59: byte determinism of stdlib files compiled twice by the cycle's toolchain.
+    let determinism = if args.iter().any(|a| a == "--no-determinism") {
+        Ok(String::new())
+    } else {
+        let rotation = u64::from_str_radix(head.get(..8).unwrap_or("0"), 16).unwrap_or(0);
+        match determinism_check(&root, rotation) {
+            Ok((files, differ)) if differ.is_empty() => Ok(format!(
+                "post-merge: {head}: determinism PASS ({} file(s) compiled twice, byte for byte: {})",
+                files.len(),
+                files.join(", ")
+            )),
+            Ok((files, differ)) => Err(format!(
+                "post-merge: {head}: determinism FAIL: {} of {} file(s) compiled twice differ: {}",
+                differ.len(),
+                files.len(),
+                differ.join("; ")
+            )),
+            Err(e) => Err(format!("post-merge: {head}: determinism FAIL: {e}")),
+        }
+    };
+    match &determinism {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     // spec 004 FR57: the workspace type-checked for Windows from this box.
     let windows = if args.iter().any(|a| a == "--no-windows") {
         Ok(String::new())
@@ -1033,6 +1191,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     canary?;
     memcheck?;
     windows?;
+    determinism?;
     versions?;
     version_tests?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
@@ -2507,6 +2666,55 @@ mod tests {
         s.last_tested = Some("tested".into());
         assert_eq!(super::bisect_base(&s).as_deref(), Some("tested"));
         assert_eq!(super::bisect_base(&super::State::default()), None);
+    }
+
+    /// spec 004 FR59: a cycle checks the two fixed files first, then six consecutive files from where
+    /// its rotation lands, wrapping around the end, never one twice; with no sources, the two alone.
+    #[test]
+    fn determinism_checks_the_fixed_files_then_a_rotating_sample() {
+        let all: Vec<String> = (0..10).map(|i| format!("Init/F{i}.lean")).collect();
+        let files = super::determinism_files(&all, 7);
+        assert_eq!(&files[..2], &super::DETERMINISM_FILES.map(String::from)[..]);
+        assert_eq!(
+            &files[2..],
+            &[
+                "Init/F7.lean",
+                "Init/F8.lean",
+                "Init/F9.lean",
+                "Init/F0.lean",
+                "Init/F1.lean",
+                "Init/F2.lean"
+            ]
+        );
+        assert_eq!(super::determinism_files(&all, 17), files);
+        assert_eq!(super::determinism_files(&[], 3).len(), 2);
+        let with_fixed = vec![
+            "Init/NotationExtra.lean".to_string(),
+            "Init/X.lean".to_string(),
+        ];
+        assert_eq!(super::determinism_files(&with_fixed, 0).len(), 3);
+    }
+
+    /// spec 004 FR59: two runs' outputs differ where a byte differs or one side lacks a file;
+    /// identical outputs differ nowhere (positive control).
+    #[test]
+    fn determinism_compares_outputs_byte_for_byte() {
+        let d = std::env::temp_dir().join(format!("pm-det-{}", std::process::id()));
+        let (a, b) = (d.join("a"), d.join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        for dir in [&a, &b] {
+            std::fs::write(dir.join("m.olean"), [1u8, 2, 3]).unwrap();
+            std::fs::write(dir.join("m.ilean"), "{}").unwrap();
+        }
+        assert!(super::outputs_differ(&a, &b).is_empty());
+        std::fs::write(b.join("m.olean"), [1u8, 2, 4]).unwrap();
+        std::fs::write(a.join("m.c"), "x").unwrap();
+        assert_eq!(
+            super::outputs_differ(&a, &b),
+            vec!["m.c".to_string(), "m.olean".to_string()]
+        );
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 004 FR57: the Windows check's errors are cargo's `error` lines with their locations;

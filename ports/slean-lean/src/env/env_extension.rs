@@ -480,7 +480,7 @@ fn find_imported<'a>(
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.
 /// `MapDeclarationExtension.find?` over any view of the value (spec 016: callers hold typed views,
 /// the export glue instantiates `Obj`; the same objects).
-#[lean_obj::lean_export("Lean.MapDeclarationExtension.find?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6), red_arg_boxed, repr(x6 = u8), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>"))]
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.find?", erased = [0], boxed, red_arg(x2 borrowed, x3, x4, x5 borrowed, x6), red_arg_boxed, repr(x6 = u8), types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>"))]
 pub fn map_find<T: lean_obj::Value>(
     inst: impl std::borrow::Borrow<Inhabited<T>>,
     ext: &MapDeclarationExtension<T>,
@@ -546,7 +546,7 @@ pub fn map_find_with<R>(
 }
 
 /// `MapDeclarationExtension.contains ext env declName asyncMode`.
-#[lean_obj::lean_export("Lean.MapDeclarationExtension.contains", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed), red_arg_boxed, types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.contains", erased = [0], boxed, red_arg(x2 borrowed, x3, x4, x5 borrowed), red_arg_boxed, types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn map_contains(
     inst: impl std::borrow::Borrow<Inhabited<Obj>>,
     ext: &MapDeclarationExtension<Obj>,

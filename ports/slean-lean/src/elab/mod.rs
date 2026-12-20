@@ -36,6 +36,8 @@ pub mod declaration;
 pub mod declaration_range;
 pub mod def_view;
 pub mod deprecated_syntax;
+#[cfg(feature = "elab-shadow")]
+pub(crate) mod elab_shadow;
 
 pub mod error_utils;
 pub mod eval;

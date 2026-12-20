@@ -1570,6 +1570,17 @@ pub fn elab_using_elab_fns(
     expected_type_q: LOption<Expr>,
     catch_ex_postpone: bool,
 ) -> TermResult<Expr> {
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+    elab_using_elab_fns_with_kind(m, stx, &k, expected_type_q, catch_ex_postpone)
+}
+
+pub(crate) fn elab_using_elab_fns_with_kind(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    _k: &Name,
+    expected_type_q: LOption<Expr>,
+    catch_ex_postpone: bool,
+) -> TermResult<Expr> {
     use lean_types::lean::core_m::StateApi as _;
     let s = crate::elab::term::term_elab_m::save_state(m)?;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());

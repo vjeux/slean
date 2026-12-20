@@ -6,3 +6,6 @@
 #
 # One item per line: `<corpus> <item id>  # <the DIFFERENCES.md section>`.
 lean-tests tests/elab/KyleAlg.lean  # Terms share their equal parts
+lean-tests tests/elab/ack.lean  # Kernel messages, diagnostics, and resource limits
+lean-tests tests/elab/3554.lean  # Kernel messages, diagnostics, and resource limits
+lean-tests tests/pkg/lean-beam  # No stock third-party tools

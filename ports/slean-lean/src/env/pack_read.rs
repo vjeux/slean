@@ -26,7 +26,7 @@ use lean_types::lean::declaration::{
     RecursorRule, RecursorRuleApi, RecursorVal, RecursorValApi, ReducibilityHints,
     ReducibilityHintsApi, TheoremVal, TheoremValApi,
 };
-use lean_types::lean::environment::ModuleData;
+use lean_types::lean::environment::{ModuleData, OLeanLevel};
 use lean_types::lean::expr::{
     BinderInfo, Expr, FVarId, FVarIdApi, Literal, LiteralApi, MVarId, MVarIdApi,
 };
@@ -52,6 +52,10 @@ pub struct PackMat {
     memo: std::cell::RefCell<Memo>,
     /// Its part rows, read once ([`PackMat::parts_of`] reads a module's).
     parts: std::cell::OnceCell<Vec<slean_pack::adapter::PartInfo>>,
+    /// spec 017 FR65: the rows of [`PackMat::parts`] of each module's data chain and IR chain, in
+    /// order, indexed once: a module's chain was found by a scan of every part row, once a module,
+    /// so a package's import was quadratic in its modules (Mathlib's 9,000 modules).
+    chains: std::cell::OnceCell<HashMap<(u32, bool), Vec<u32>>>,
 }
 
 /// The objects built of a pack's rows, by table and id (the import marks those its environment
@@ -252,6 +256,94 @@ fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
         .unwrap_or_else(|e| e.into_inner())
         .insert(key, kept);
     Some(arr)
+}
+
+/// spec 017 FR59: the entries built alone from deferred entries ([`deferred_entry`]), by their
+/// marker's address and position.
+fn single_table() -> &'static std::sync::Mutex<HashMap<(usize, u32), lean_obj::Persistent<Obj>>> {
+    static T: std::sync::OnceLock<
+        std::sync::Mutex<HashMap<(usize, u32), lean_obj::Persistent<Obj>>>,
+    > = std::sync::OnceLock::new();
+    T.get_or_init(Default::default)
+}
+
+/// spec 017 FR59: the entry of the entries the deferred marker `entries` stands for (a module's IR
+/// declarations, sorted by name) at which `cmp` (that entry's name, field 0, against the name
+/// looked up) is `Equal`, found by a binary search that builds only the names it compares, and
+/// built alone: the interpreter's lookup of one declaration built every declaration of its
+/// module. `None` when `entries` is not a deferred marker, its entries were built already (read
+/// them), or its pack cannot be read; `Some(None)` when no entry has the name.
+pub fn deferred_entry(
+    entries: &LArray<Obj>,
+    cmp: impl Fn(&Name) -> std::cmp::Ordering,
+) -> Option<Option<Obj>> {
+    if !entries.is_empty() || !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) {
+        return None;
+    }
+    let key = entries.as_obj().addr();
+    let (path, id, row) = {
+        let t = deferred_table().read().unwrap_or_else(|e| e.into_inner());
+        let d = t.get(&key)?;
+        (d.path.clone(), d.id, d.row)
+    };
+    if built_table()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(&key)
+    {
+        return None;
+    }
+    let held = DEFERRED_OPEN.with(|o| {
+        if let Some(p) = o.borrow().get(&id) {
+            return Some(p.clone());
+        }
+        let p = Rc::new(PackMat::load_local(&path).ok()?);
+        if p.pack.content_id != id {
+            return None;
+        }
+        o.borrow_mut().insert(id, p.clone());
+        Some(p)
+    })?;
+    // Built outside the heartbeats of the elaboration that reads it, as the import builds.
+    let heartbeats = slean_rt::alloc::get_num_heartbeats();
+    let found = held.with(|b| {
+        let values = b.pack.values()?;
+        let arr = values.get(row)?;
+        let (mut lo, mut hi) = (0usize, arr.len());
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let Ref::Value(d) = arr.field(mid)? else {
+                return Err(bad("an IR entry that is not a value".to_string()));
+            };
+            let name = Name::from_obj(b.obj(values.get(d)?.field(0)?)?);
+            match cmp(&name) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => {
+                    let at = (key, mid as u32);
+                    if let Some(p) = single_table()
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get(&at)
+                    {
+                        return Ok(Some(p.to_owned()));
+                    }
+                    let decl = b.value(d)?;
+                    decl.mark_persistent();
+                    if let Some(p) = lean_obj::Persistent::of(&decl) {
+                        single_table()
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .insert(at, p);
+                    }
+                    return Ok(Some(decl));
+                }
+            }
+        }
+        Ok(None)
+    });
+    slean_rt::alloc::set_heartbeats(heartbeats);
+    found.ok()
 }
 
 /// A memo table: this thread's own ([`Lazy`]), or shared by the threads building a large closure
@@ -689,6 +781,7 @@ impl PackMat {
             pack,
             memo: std::cell::RefCell::new(memo),
             parts: std::cell::OnceCell::new(),
+            chains: std::cell::OnceCell::new(),
         })
     }
 
@@ -712,12 +805,28 @@ impl PackMat {
         self.parts.get().map(|v| v.as_slice()).unwrap_or(&[])
     }
 
+    /// The rows of module `module`'s data chain (or with `ir` its IR chain) in [`PackMat::parts`],
+    /// in order.
+    fn chain(&self, module: u32, ir: bool) -> &[u32] {
+        let chains = self.chains.get_or_init(|| {
+            let mut by: HashMap<(u32, bool), Vec<u32>> = HashMap::new();
+            for (i, p) in self.part_infos().iter().enumerate() {
+                by.entry((p.module, p.level >= 3))
+                    .or_default()
+                    .push(i as u32);
+            }
+            by
+        });
+        chains.get(&(module, ir)).map_or(&[], |v| v.as_slice())
+    }
+
     /// Whether module `module` of the pack has a part of `level` (spec 017 FR45: the part files
     /// it would have; its IR chain's parts are levels 3 and 4, `.ir.sig` and `.ir`).
     pub fn has_part(&self, module: u32, level: u8) -> bool {
-        self.part_infos()
+        let infos = self.part_infos();
+        self.chain(module, level >= 3)
             .iter()
-            .any(|p| p.module == module && p.level == level)
+            .any(|&i| infos[i as usize].level == level)
     }
 
     /// The parts of module `module` of the pack (its data parts, or with `ir` its IR parts, the
@@ -728,10 +837,7 @@ impl PackMat {
 
     /// The number of parts of module `module`'s data chain (or with `ir` its IR chain).
     pub fn part_count(&self, module: u32, ir: bool) -> usize {
-        self.part_infos()
-            .iter()
-            .filter(|p| p.module == module && (p.level >= 3) == ir)
-            .count()
+        self.chain(module, ir).len()
     }
 
     /// [`PackMat::parts_of`] of the parts `from..limit` of the chain alone (spec 017 FR65: an
@@ -748,15 +854,13 @@ impl PackMat {
                 slean_pack::adapter::part_infos(&self.pack).map_err(|e| bad(e.to_string()))?;
             let _ = self.parts.set(infos);
         }
+        let infos = self.part_infos();
         let chosen: Vec<&slean_pack::adapter::PartInfo> = self
-            .parts
-            .get()
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
+            .chain(module, ir)
             .iter()
-            .filter(|p| p.module == module && (p.level >= 3) == ir)
             .take(limit)
             .skip(from)
+            .map(|&i| &infos[i as usize])
             .collect();
         self.with(|b| {
             let lists = b.pack.lists()?;
@@ -1113,6 +1217,9 @@ pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError>
     let parts = parts?;
     Ok(preloaded_parts(p_id, 0, ir, need).unwrap_or(parts))
 }
+
+/// The widest loose bound variable range a Lean term has (`Expr.mkData`'s bound).
+const MAX_LOOSE_BVAR_RANGE: u64 = (1 << 20) - 1;
 
 /// Builds the objects of a pack's rows into its memo, each once, children first.
 struct Builder<'a> {
@@ -1492,6 +1599,13 @@ impl Builder<'_> {
                 continue;
             }
             let x = match v {
+                // A loose range past `Expr.mkData`'s 2^20 - 1 is its internal panic: a pack's row
+                // is refused instead.
+                V::BVar(i) if u64::from(i) >= MAX_LOOSE_BVAR_RANGE => {
+                    return Err(bad(format!(
+                        "expression {e}: bound variable {i} past Lean's range"
+                    )));
+                }
                 V::BVar(i) => c::expr_bvar(Nat::from_u64(i as u64)),
                 V::FVar(f) => c::expr_fvar(FVarId::mk(self.name(f.0)?)),
                 V::MVar(n) => c::expr_mvar(MVarId::mk(self.name(n.0)?)),
@@ -1873,27 +1987,42 @@ fn keep_parts(id: [u8; 32], row: u32, ir: bool, parts: &Parts, complete: bool) {
 /// spec 017 FR58: the modules of an import's closure whose parts [`preload_imports`] builds, found
 /// (on this thread, nothing built) by [`plan_imports`] and built by [`Preload::build`] (spec 017
 /// FR59: their IR declarations stay deferred).
-#[derive(Default)]
 pub struct Preload {
     /// (pack, module row) of each module a pack holds, not built yet.
     jobs: Vec<(PathBuf, u32)>,
     /// The header's imports and search path, recorded once they are built (`None`: built already
     /// in this process).
     done_key: Option<Vec<String>>,
+    /// The import's level, which decides the parts it reads ([`reads_ahead`]).
+    level: OLeanLevel,
 }
 
 /// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
 static PRELOADED: std::sync::Mutex<Vec<Vec<String>>> = std::sync::Mutex::new(Vec::new());
 
-/// spec 017 FR58: the modules `imports` (and `Init`), the search path already set: the parts of
-/// their closure's modules a pack holds, built ahead (a large closure on threads sharing each
-/// pack's memo) and kept for the import that reads them.
-pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
-    plan_imports(imports)?.build()
+/// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
+/// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
+/// each pack's memo) and kept for the import that reads them; how many modules were built.
+pub fn preload_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<usize, IoError> {
+    plan_imports(imports, level)?.build()
 }
 
-/// spec 017 FR58: [`preload_imports`]'s closure of `imports` (and `Init`), nothing built yet.
-pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
+/// spec 017 FR65: how many of the `total` parts of a module's data chain an import at `level`
+/// reads (`loadData`'s parts, as `module_data` reads them): the exported part; the server's too in
+/// the server; every part, the private one with the module's proofs, at the private level (a
+/// file that is not a `module` imports everything).
+pub fn reads_ahead(level: OLeanLevel, total: usize) -> usize {
+    match level {
+        OLeanLevel::Private => total,
+        OLeanLevel::Server => total.min(2),
+        OLeanLevel::Exported => total.min(1),
+    }
+}
+
+/// spec 017 FR58: [`preload_imports`]'s closure of `imports`, nothing built yet: a header's imports
+/// hold `Init` unless it is a `prelude` (`headerToImports`), and a `prelude` file importing nothing
+/// builds nothing (it built Init's 668 modules, 0.9 s of CPU and 650 MB, for no module it read).
+pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, IoError> {
     let mut todo = imports;
     // A header whose imports were built ahead already in this process (with the same search
     // path) needs no walk again: the parts are kept by pack content id, so a pack replaced since
@@ -1904,6 +2033,8 @@ pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
         .collect();
     done_key.sort();
     done_key.extend(crate::data::util::path::search_path_dirs());
+    // spec 017 FR65: built ahead for a level, the parts it reads.
+    done_key.push(format!("\0level {}", level as u8));
     if PRELOADED
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -1912,9 +2043,9 @@ pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
         return Ok(Preload {
             jobs: Vec::new(),
             done_key: None,
+            level,
         });
     }
-    todo.push(c::name_str(c::name_anonymous(), LString::new("Init")));
     let mut seen = std::collections::HashSet::new();
     // (pack, module row) of each module a pack holds, not built yet.
     let mut jobs: Vec<(PathBuf, u32)> = Vec::new();
@@ -1957,13 +2088,14 @@ pub fn plan_imports(imports: Vec<Name>) -> Result<Preload, IoError> {
             }
         };
         todo.extend(walked.imports.iter().cloned());
-        if preloaded_parts(walked.id, walked.row, false, 0).is_none() {
+        if preloaded_parts(walked.id, walked.row, false, reads_ahead(level, usize::MAX)).is_none() {
             jobs.push((walked.path, walked.row));
         }
     }
     Ok(Preload {
         jobs,
         done_key: Some(done_key),
+        level,
     })
 }
 
@@ -1981,11 +2113,15 @@ impl Preload {
     /// Builds the parts of its modules (a large closure on threads sharing each pack's memo) and
     /// keeps them for the import that reads them: the number of modules built.
     pub fn build(self) -> Result<usize, IoError> {
-        let Preload { jobs, done_key } = self;
+        let Preload {
+            jobs,
+            done_key,
+            level,
+        } = self;
         let Some(done_key) = done_key else {
             return Ok(0);
         };
-        build_jobs(jobs, done_key)
+        build_jobs(jobs, done_key, level)
     }
 }
 
@@ -2107,7 +2243,11 @@ impl Drop for HelperSlots {
 }
 
 /// [`Preload::build`] of `jobs`, `done_key` recorded once they are built.
-fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize, IoError> {
+fn build_jobs(
+    jobs: Vec<(PathBuf, u32)>,
+    done_key: Vec<String>,
+    level: OLeanLevel,
+) -> Result<usize, IoError> {
     let n = jobs.len();
     // A few modules (a request adding a header's own after an earlier one's) are built here,
     // from the packs this thread keeps open across requests: their rows shared with the modules
@@ -2120,11 +2260,11 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
                 let Some(_flight) = try_claim_part((id, *row, ir)) else {
                     continue;
                 };
-                // spec 017 FR65: a module's data chain ahead up to its exported part, which an
-                // import reads unless it imports the module `all` (the private part, with the
-                // module's proofs) or serves the editor (the server's part).
+                // spec 017 FR65: a module's data chain ahead up to the parts the import reads:
+                // its exported part, the server's in the server, and every part at the private
+                // level (a file that is not a `module`), the private one with its proofs.
                 let total = held.part_count(*row, ir);
-                let ahead = if ir { total } else { total.min(1) };
+                let ahead = if ir { total } else { reads_ahead(level, total) };
                 let parts = held.parts_of(*row, ir, ahead).map_err(|e| fail(path, &e))?;
                 keep_parts(id, *row, ir, &parts, ahead >= total);
             }
@@ -2158,9 +2298,9 @@ fn build_jobs(jobs: Vec<(PathBuf, u32)>, done_key: Vec<String>) -> Result<usize,
                     let Some(_flight) = try_claim_part((id, *row, ir)) else {
                         continue;
                     };
-                    // spec 017 FR65: up to the exported part, as above.
+                    // spec 017 FR65: up to the parts the import reads, as above.
                     let total = held.part_count(*row, ir);
-                    let ahead = if ir { total } else { total.min(1) };
+                    let ahead = if ir { total } else { reads_ahead(level, total) };
                     let parts = held.parts_of(*row, ir, ahead)?;
                     keep_parts(id, *row, ir, &parts, ahead >= total);
                 }
@@ -2251,11 +2391,8 @@ impl PackMat {
                 slean_pack::adapter::part_infos(&self.pack).map_err(|e| bad(e.to_string()))?;
             let _ = self.parts.set(infos);
         }
-        let Some(first) = self
-            .parts
-            .get()
-            .and_then(|v| v.iter().find(|p| p.module == row && p.level < 3))
-        else {
+        let infos = self.part_infos();
+        let Some(first) = self.chain(row, false).first().map(|&i| &infos[i as usize]) else {
             return Ok(Vec::new());
         };
         let imports = first.imports;

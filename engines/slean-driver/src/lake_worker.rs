@@ -72,6 +72,8 @@ pub fn main() -> i32 {
 pub(crate) fn set_up() -> Result<usize, String> {
     // spec 044 FR2: cells created from here to `freeze` are global ones
     slean_rt::session::enable();
+    // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
+    slean_rt::session::on_session_end(forget_freed_session);
     // spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads
     // each session's constants
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
@@ -143,9 +145,6 @@ pub(crate) fn run_session<R: Send + 'static>(
     .map_err(|e| format!("the session's thread: {e}"))?
     .join()
     .map_err(|_| "the session's thread died".to_string())?;
-    if session.wait_tasks(std::time::Duration::ZERO) {
-        slean_ir::interp::forget_session(session.id());
-    }
     Ok(ended)
 }
 
@@ -437,10 +436,32 @@ fn status_kib(field: &str) -> Option<u64> {
         .ok()
 }
 
+/// spec 044 OQ2: forgets what the IR interpreter keeps for the freed session `id` (its values and
+/// recorded environment, `slean_ir::interp::forget_session`) on a thread of its own: a session is
+/// freed where its last task ends, inside the task manager's lock, which freeing a module's whole
+/// environment there would hold up for every task of the process.
+fn forget_freed_session(id: u64) {
+    static FORGET: std::sync::OnceLock<std::sync::mpsc::Sender<u64>> = std::sync::OnceLock::new();
+    let tx = FORGET.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<u64>();
+        let _ = std::thread::Builder::new()
+            .name("session-forget".into())
+            .spawn(move || {
+                for id in rx {
+                    slean_ir::interp::forget_session(id);
+                }
+            });
+        tx
+    });
+    let _ = tx.send(id);
+}
+
 /// spec 044 DEC-8 / spec 017 DEC-13: prepares the multi-call `lake` process to run `lean` module
 /// builds directly as in-process sessions (called before builtin initialization).
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
+    // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
+    slean_rt::session::on_session_end(forget_freed_session);
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
         id: slean_rt::session::bound_session_id,
         hold: slean_rt::session::hold,
@@ -588,9 +609,6 @@ pub fn run_in_process(
         );
     }
     session.flush_streams();
-    if session.wait_tasks(std::time::Duration::ZERO) {
-        slean_ir::interp::forget_session(session.id());
-    }
     drop(session);
     // spec 044 FR3: immediately flush session-scoped thread-local caches on this reused
     // `lake-lean-*` runner thread before returning to `lake_session` or picking up the next module.

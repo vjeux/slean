@@ -578,6 +578,64 @@ pub fn run(args: &Args) -> Result<(), String> {
             c1.err
         ));
     }
+    // 11. spec 031 FR123: a fresh workspace whose dependencies are all the object's records the
+    // jobs outside its root package; another fresh workspace with the same dependencies takes
+    // them, and builds the same.
+    let solo = scratch.join("solo-template");
+    write(&solo.join("lean-toolchain"), lean_toolchain)?;
+    write(
+        &solo.join("lakefile.toml"),
+        &format!(
+            "name = \"solo\"\ndefaultTargets = [\"Solo\"]\n\n[[require]]\nname = \"dep\"\ngit = \"{}\"\nrev = \"{rev}\"\n\n[[lean_lib]]\nname = \"Solo\"\n",
+            dep.display()
+        ),
+    )?;
+    write(
+        &solo.join("Solo.lean"),
+        "import Dep\n\ndef Solo.msg : String := Dep.greeting\n",
+    )?;
+    let up = run_in(&solo, &reference, &["update"], &[])?;
+    if up.code != 0 {
+        return Err(format!("lake update: {}{}", up.out, up.err));
+    }
+    let mut solo_runs = Vec::new();
+    for name in ["solo-1", "solo-2"] {
+        let d = scratch.join(name);
+        copy_tree(&solo, &d)?;
+        let log = scratch.join(format!("{name}.log"));
+        let log_s = format!("lake-plan={}", log.display());
+        let env = [
+            ("SLEAN_CDN", channel.as_str()),
+            ("SLEAN_LOG", log_s.as_str()),
+            ("XDG_CACHE_HOME", cache_s.as_str()),
+        ];
+        let out = run_in(&d, &lake, &["build"], &env)?;
+        solo_runs.push((d, out, std::fs::read_to_string(&log).unwrap_or_default()));
+    }
+    let (kept, taken) = (&solo_runs[0], &solo_runs[1]);
+    let shared = kept.1.code == 0
+        && taken.1.code == 0
+        && kept.1.out.contains("Built Solo")
+        && !kept.1.out.contains("Built Dep")
+        && kept.2.contains("this build's kept")
+        && kept.2.contains("CDN jobs kept")
+        && taken.2.contains(" taken (")
+        && same(&taken.1, &taken.0, &kept.1, &kept.0);
+    println!(
+        "11. a second fresh workspace    exit {}  {}",
+        taken.1.code,
+        if shared {
+            "takes the jobs the first recorded, and builds the same"
+        } else {
+            "WRONG"
+        }
+    );
+    if !shared {
+        failures.push(format!(
+            "fresh workspaces sharing their dependencies' jobs (spec 031 FR123):\nthe first:\n{}{}\nSLEAN_LOG=lake-plan:\n{}\nthe second:\n{}{}\nSLEAN_LOG=lake-plan:\n{}",
+            kept.1.out, kept.1.err, kept.2, taken.1.out, taken.1.err, taken.2
+        ));
+    }
     if failures.is_empty() {
         Ok(())
     } else {

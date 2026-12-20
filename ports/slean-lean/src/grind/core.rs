@@ -737,6 +737,22 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
                     let e = e.clone();
                     propagate_up(g, e)?;
                 }
+                ToProcessElementView::InternalizeRhsAddEq {
+                    lhs,
+                    rhs,
+                    proof,
+                    generation,
+                } => {
+                    let (l, r, p, gen_) =
+                        (lhs.clone(), rhs.clone(), proof.clone(), generation.clone());
+                    crate::grind::internalize::internalize_impl(
+                        g,
+                        r.clone(),
+                        gen_,
+                        LOption::none(),
+                    )?;
+                    add_eq_step(g, l, r, p, false)?;
+                }
                 ToProcessElementView::SolverEq {
                     solver_id,
                     lhs,
@@ -752,9 +768,6 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
                 } => {
                     let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
                     solvers_new_diseq(g, &id, l, r)?;
-                }
-                _ => {
-                    return Ok(());
                 }
             }
         };

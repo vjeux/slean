@@ -60,6 +60,7 @@ pub mod observe;
 pub(crate) mod os;
 #[cfg(feature = "runtime")]
 pub use os::{lookup_process_symbol, process_exited};
+pub mod heap_sites;
 #[cfg(feature = "runtime")]
 pub mod process;
 #[cfg(feature = "runtime")]

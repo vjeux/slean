@@ -113,7 +113,7 @@ fn import_modules_kept_core(
     // modules' initializers itself (FR5); else it imports cold
     let in_session = lean_obj::session::bound();
     if in_session && let Some(env) = crate::env::session_base::take(key, &opts)? {
-        return Ok(env);
+        return Ok(noted(env, &opts));
     }
     if !in_session && let Some(env) = frozen_get(key) {
         slean_base::logln!("env-loader", "kept {}", modules_of(&env));
@@ -323,7 +323,7 @@ fn import_modules_kept_core(
     let keep = |r: Result<LeanEnvironment, IoError>| {
         // spec 044 FR17: a session's import is a base for the later sessions' same import
         if lean_obj::session::bound() {
-            return r.map(|env| crate::env::session_base::offer(key, env));
+            return r.map(|env| noted(crate::env::session_base::offer(key, env), &prof_opts));
         }
         if let Ok(env) = &r {
             frozen_put(key, env);
@@ -1366,4 +1366,19 @@ pub mod lean_consts {
         let x_1 = 60u32;
         boxed(x_1 as usize)
     } }
+}
+
+/// spec 044 FR27: `env`, a session's import, recorded as the bound session's environment for the
+/// calls compiled code makes back into the interpreter: the code its imports hold, compiled in
+/// any session, then finds their declarations in the session's own environment (a session taking
+/// an import base enters no interpreter while importing, and another session's, the one recorded
+/// last, may lack them).
+fn noted(env: LeanEnvironment, opts: &Options) -> LeanEnvironment {
+    let _ = note_session_env(&env, opts);
+    env
+}
+
+lean_obj::import! {
+    /// slean-ir-capi's: records `env` with `opts` as the bound session's interpreter environment.
+    fn note_session_env(env: &LeanEnvironment, opts: &Options) -> lean_obj::Obj = "slean_ir_note_session_env";
 }

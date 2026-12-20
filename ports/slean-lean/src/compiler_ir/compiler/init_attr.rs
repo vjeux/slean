@@ -712,17 +712,20 @@ fn run_init_attr_for_mod_inits(
     let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
         .expect("interpretedModInits: an IO.Ref");
     let key = dotted(&module);
-    let lock = |m: &'static std::sync::Mutex<std::collections::BTreeSet<String>>| {
+    fn lock(
+        m: &std::sync::Mutex<std::collections::BTreeSet<String>>,
+    ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-    };
+    }
+    let runtime_only = RUNTIME_ONLY.get();
     if crate::data::data::name_map::basic::name_set_contains(&inits.get(), &module) {
-        if !init_runtime || !lock(&RUNTIME_ONLY).remove(&key) {
+        if !init_runtime || !lock(&runtime_only).remove(&key) {
             return Ok(true);
         }
     } else {
         inits.modify(|s| crate::data::data::name_map::basic::name_set_insert(s, module.clone()));
         if !init_runtime {
-            lock(&RUNTIME_ONLY).insert(key);
+            lock(&runtime_only).insert(key);
         }
     }
     // `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
@@ -776,6 +779,7 @@ fn run_init_attr_for_mod_inits(
     all.extend(module_entries(
         crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
     ));
+    let inits_run = INITS_RUN.get();
     for e in &all {
         let (decl, init_decl) = (e.fst(), e.snd());
         if !init_runtime
@@ -784,7 +788,7 @@ fn run_init_attr_for_mod_inits(
         {
             continue;
         }
-        if lock(&INITS_RUN).insert(dotted(decl)) {
+        if lock(&inits_run).insert(dotted(decl)) {
             run_init_entry(&env, opts, decl, init_decl)?;
         }
     }
@@ -797,8 +801,9 @@ fn run_init_attr_for_mod_inits(
 /// ([`exempt_scoped_registries`]), and outside the toolchain's own libraries
 /// ([`TOOLCHAIN_LIBRARIES`]). What they did stays: a package's `IO.Ref`s (Aesop's declared rule
 /// sets, written by Mathlib's `declare_aesop_rule_sets`), which no environment scopes.
-static INITIALIZED: std::sync::Mutex<std::collections::BTreeSet<String>> =
-    std::sync::Mutex::new(std::collections::BTreeSet::new());
+static INITIALIZED: lean_obj::session::SessionLocal<
+    std::sync::Mutex<std::collections::BTreeSet<String>>,
+> = lean_obj::session::SessionLocal::new();
 
 /// The toolchain's own libraries: their modules' initializers are taken as every process's (their
 /// native initializers run at an executable's start, and what the others write only their own code
@@ -821,6 +826,7 @@ pub fn note_initialized(key: String) {
     let root = key.split('.').next().unwrap_or_default();
     if !TOOLCHAIN_LIBRARIES.contains(&root) {
         INITIALIZED
+            .get()
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(key);
@@ -835,6 +841,7 @@ pub fn note_initialized(key: String) {
 /// the import covers every one of them.
 pub fn foreign_inits(closure: &dyn Fn(&str) -> bool) -> Option<String> {
     INITIALIZED
+        .get()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .iter()
@@ -847,6 +854,7 @@ pub fn foreign_inits(closure: &dyn Fn(&str) -> bool) -> Option<String> {
 /// cover (spec 031 FR66).
 pub fn initialized_modules() -> Vec<String> {
     INITIALIZED
+        .get()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .iter()
@@ -865,14 +873,16 @@ pub fn foreign_inits_of(env: &LeanEnvironment) -> Option<String> {
 /// The modules of `interpretedModInits` that only imports for their runtime took in this process
 /// ([`run_init_attr_for_mod`]), by their names: their runtime declarations' initializers wait for an
 /// import at compile time.
-static RUNTIME_ONLY: std::sync::Mutex<std::collections::BTreeSet<String>> =
-    std::sync::Mutex::new(std::collections::BTreeSet::new());
+static RUNTIME_ONLY: lean_obj::session::SessionLocal<
+    std::sync::Mutex<std::collections::BTreeSet<String>>,
+> = lean_obj::session::SessionLocal::new();
 
 /// The `[init]` declarations [`run_init_attr_for_mod`] ran in this process, by their names: an
 /// import that took a module for its runtime only ran some of them, and a later import of the module
 /// runs the others.
-static INITS_RUN: std::sync::Mutex<std::collections::BTreeSet<String>> =
-    std::sync::Mutex::new(std::collections::BTreeSet::new());
+static INITS_RUN: lean_obj::session::SessionLocal<
+    std::sync::Mutex<std::collections::BTreeSet<String>>,
+> = lean_obj::session::SessionLocal::new();
 
 /// One `[init]` declaration's run, as [`run_init_attr_for_mod`] runs each of its module's: an `IO Unit`
 /// declaration (`init_decl` anonymous) evaluated and run, else `runInit` of its initializer, which

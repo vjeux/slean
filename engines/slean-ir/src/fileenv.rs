@@ -530,23 +530,6 @@ pub struct FileEnv {
     me: OnceLock<std::sync::Weak<FileEnv>>,
 }
 
-/// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
-/// no `main`.
-fn olean_main_returns_uint32(o: &Image) -> Result<Option<bool>, String> {
-    let md = ModuleData::read(o, o.root()).map_err(|e| e.to_string())?;
-    for (i, &n) in md.const_names.iter().enumerate() {
-        if o.name_is(n, "main").map_err(|e| e.to_string())? {
-            return type_returns_uint32(FileObj {
-                img: o,
-                ptr: md.constants[i],
-            })
-            .map(Some)
-            .map_err(|e| e.to_string());
-        }
-    }
-    Ok(None)
-}
-
 fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
     move |e| format!("{}: {e}", path.display())
 }
@@ -670,28 +653,6 @@ impl FileEnv {
         Ok(env)
     }
 
-    /// spec 017 DEC-10: [`FileEnv::open_modules`] for an executable's root module `root` (loaded
-    /// last, after its imports), with whether its `main` returns `IO UInt32`: from its `.olean`, or
-    /// the pack holding it.
-    pub fn open_executable(root: &Name, search_path: &[PathBuf]) -> Result<FileEnv, String> {
-        let mut env = FileEnv::open_modules(std::slice::from_ref(root), search_path)?;
-        let m = env
-            .mods
-            .last()
-            .ok_or_else(|| format!("module {root} not found in the search path"))?;
-        let returns = match &m.olean {
-            Olean::Pack(src, row) => src.main_returns_uint32(*row)?,
-            Olean::Path(p) => {
-                let o = Image::open_chain(&[p]).map_err(err(p))?;
-                olean_main_returns_uint32(&o).map_err(err(p))?
-            }
-            Olean::Open(o) => olean_main_returns_uint32(o).map_err(|e| format!("{root}: {e}"))?,
-            Olean::Missing => None,
-        };
-        env.main_returns_uint32 = returns.unwrap_or(false);
-        Ok(env)
-    }
-
     /// Whether `search_path` has the module `m`, as [`FileEnv::open_modules`] finds it: its `.ir`
     /// or `.olean`, or a pack holding it (spec 017 FR54: a release's Lean core).
     pub fn has_module(search_path: &[PathBuf], m: &Name) -> bool {
@@ -737,10 +698,17 @@ impl FileEnv {
                 (Image::open_chain(&[main]).map_err(err(main))?, Some(olean))
             }
         };
-        if let Some(o) = &olean_img
-            && let Some(r) = olean_main_returns_uint32(o).map_err(err(main))?
-        {
-            env.main_returns_uint32 = r;
+        if let Some(o) = &olean_img {
+            let md = ModuleData::read(o, o.root()).map_err(err(main))?;
+            for (i, &n) in md.const_names.iter().enumerate() {
+                if o.name_is(n, "main").map_err(|e| e.to_string())? {
+                    env.main_returns_uint32 = type_returns_uint32(FileObj {
+                        img: o,
+                        ptr: md.constants[i],
+                    })
+                    .map_err(err(main))?;
+                }
+            }
         }
         let md = ModuleData::read(&ir_img, ir_img.root()).map_err(err(main))?;
         let mut seen = HashSet::new();

@@ -789,6 +789,24 @@ fn fmt_changed(base: &str) -> Result<(), String> {
         eprintln!("pre-push: no Rust file changed: nothing to format");
         return Ok(());
     }
+    // A package that is a workspace of its own (`fuzz/`, which cargo-fuzz builds apart from
+    // slean's) is checked through its manifest: `cargo fmt -p` names the root workspace's members
+    // only, and failed on it.
+    let read = |p: &std::path::Path| std::fs::read_to_string(p).ok();
+    let own: std::collections::BTreeSet<String> = files
+        .iter()
+        .filter_map(|f| own_workspace(f, read))
+        .collect();
+    for manifest in &own {
+        cargo(&["fmt", "--check", "--manifest-path", manifest])?;
+    }
+    let files: Vec<&str> = files
+        .into_iter()
+        .filter(|f| own_workspace(f, read).is_none())
+        .collect();
+    if files.is_empty() {
+        return Ok(());
+    }
     let args: Vec<String> = match packages_of(&files, package_name) {
         Some(pkgs) => {
             let mut a = vec!["fmt".to_string(), "--check".into()];
@@ -814,6 +832,26 @@ pub fn packages_of(
         out.insert(package_of(f)?);
     }
     Some(out.into_iter().collect())
+}
+
+/// The manifest of the workspace of its own whose package holds `file`: its nearest Cargo.toml
+/// (read by `read`), when that declares both a `[package]` and a `[workspace]`; `None` for a file
+/// of the root workspace.
+pub fn own_workspace(
+    file: &str,
+    read: impl Fn(&std::path::Path) -> Option<String>,
+) -> Option<String> {
+    let mut dir = std::path::Path::new(file).parent();
+    while let Some(d) = dir {
+        let manifest = d.join("Cargo.toml");
+        if let Some(t) = read(&manifest) {
+            let own = t.lines().any(|l| l.trim() == "[package]")
+                && t.lines().any(|l| l.trim() == "[workspace]");
+            return own.then(|| manifest.to_string_lossy().into_owned());
+        }
+        dir = d.parent();
+    }
+    None
 }
 
 /// The package holding `file`: its nearest Cargo.toml's `[package]` name (`None` under a
@@ -1094,6 +1132,29 @@ mod tests {
         );
         assert_eq!(super::packages_of(&["build.rs"], package), None);
         assert_eq!(super::packages_of(&[], package), Some(vec![]));
+    }
+
+    /// spec 004 DEC-7: a file of a package that is a workspace of its own (`fuzz/`) is checked
+    /// through that manifest, not by `-p` (which names the root workspace's members only, and
+    /// bounced a land that added a cargo-fuzz target); a member's file is not.
+    #[test]
+    fn a_package_that_is_its_own_workspace_is_checked_by_its_manifest() {
+        let read = |p: &std::path::Path| -> Option<String> {
+            match p.to_str()? {
+                "fuzz/Cargo.toml" => {
+                    Some("[package]\nname = \"t\"\n[workspace]\nmembers = [\".\"]\n".into())
+                }
+                "engines/a/Cargo.toml" => Some("[package]\nname = \"a\"\n".into()),
+                "Cargo.toml" => Some("[workspace]\nmembers = [\"engines/*\"]\n".into()),
+                _ => None,
+            }
+        };
+        assert_eq!(
+            super::own_workspace("fuzz/fuzz_targets/x.rs", read),
+            Some("fuzz/Cargo.toml".to_string())
+        );
+        assert_eq!(super::own_workspace("engines/a/src/lib.rs", read), None);
+        assert_eq!(super::own_workspace("build.rs", read), None);
     }
 
     /// spec 004 FR12: untracked Rust sources (built when a module names them, never pushed) are

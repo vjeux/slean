@@ -33,7 +33,13 @@ proved by `simp` with a lemma another module tagged: their elaboration records m
 `doc.verso`: its theorem's docstring is elaborated after the body in the same name generator, and
 its `{given}` variables, named after the names the body made, are written to the module (the
 `versoDocStringExt` entry, in the `.olean.server`); such a file elaborates every proof, so the
-cached run writes the uncached run's three parts.
+cached run writes the uncached run's three parts. A last file's `#eval` elaborates a theorem
+again in a frontend of its own and counts its tactic info nodes, as subverso's highlighting reads
+them: code that reads info trees as it runs holds a `FullInfoGuard`, under which no body is
+served, so the cached run counts what the uncached one does. A program run with `lean --run`
+does the same through the frontend API, outside any batch elaboration (as subverso's
+`extract-mod` does before highlighting a module from its info trees): no hit there either, so its
+runs after the first count what the first did.
 -/
 
 def child : String := "\n".intercalate [
@@ -153,6 +159,104 @@ def modD : String := "\n".intercalate [
   "public theorem pcFr6Verso (a b : Nat) (h : a < b) : a + 1 ≤ b := by",
   "  omega"
 ] ++ "\n"
+
+/-- A file whose `#eval` elaborates `pcInfo` in a frontend of its own (`Elab.async` on, its info
+trees gathered from the snapshot tasks) and prints how many tactic info nodes they hold. -/
+def infoChild : String := r#"import Lean
+open Lean Elab Command Frontend
+
+def src : String :=
+  "theorem pcInfo (n : Nat) : n + 0 = n := by\n  induction n with\n  | zero => rfl\n  | succ n ih => simp\n"
+
+def tacticInfos : CommandElabM Nat := do
+  let inputCtx := Parser.mkInputContext src "<input>"
+  let (_, parserState, msgs) ← Parser.parseHeader inputCtx
+  let commandState : Command.State :=
+    { env := (← getEnv), maxRecDepth := (← get).maxRecDepth, messages := msgs }
+  let sc := commandState.scopes[0]!
+  let scopes := { sc with opts := sc.opts.setBool `Elab.async true } :: commandState.scopes.tail!
+  let commandState := { commandState with scopes }
+  let act : FrontendM (Task (Option InfoState)) := do
+    updateCmdPos
+    let cmdState ← getCommandState
+    let scope := cmdState.scopes.head!
+    let pmctx : Parser.ParserModuleContext :=
+      { env := cmdState.env, options := scope.opts, currNamespace := scope.currNamespace,
+        openDecls := scope.openDecls }
+    let (cmd, ps, _) := Parser.parseCommand (← getInputContext) pmctx (← getParserState) {}
+    setParserState ps
+    runCommandElabM <| setInfoState { enabled := true }
+    setCommandState { (← getCommandState) with snapshotTasks := #[] }
+    runCommandElabM <| elabCommandTopLevel cmd
+    let st ← getCommandState
+    let tree := Language.SnapshotTree.mk { diagnostics := .empty } st.snapshotTasks
+    let allDone ← tree.waitAll
+    return allDone.bind fun () => st.infoState.substituteLazy.map some
+  let (t, _) ← act.run { inputCtx } |>.run { commandState, parserState, cmdPos := parserState.pos }
+  let some is := t.get | return 0
+  return is.trees.foldl (init := 0) fun n tr =>
+    n + tr.foldInfo (init := 0) fun _ i acc => if i matches .ofTacticInfo .. then acc + 1 else acc
+
+#eval show CommandElabM Unit from do
+  logInfo m!"tactic info nodes: {← tacticInfos}"
+"#
+
+/-- A program (run with `lean --run`) that elaborates the theorem of the file it is given through the
+frontend API, `Elab.async` on, outside any batch elaboration, and prints how many tactic info nodes
+its info trees hold. -/
+def runnerChild : String := r#"import Lean
+open Lean Elab Command Frontend
+
+unsafe def main (args : List String) : IO UInt32 := do
+  let sysroot := ((← IO.appPath).parent.bind (·.parent)).getD "."
+  initSearchPath sysroot
+  enableInitializersExecution
+  let src ← IO.FS.readFile args[0]!
+  let inputCtx := Parser.mkInputContext src args[0]!
+  let (_, parserState, msgs) ← Parser.parseHeader inputCtx
+  let env ← importModules #[{ module := `Init }] {} (loadExts := true)
+  let commandState : Command.State := { env, maxRecDepth := defaultMaxRecDepth, messages := msgs }
+  let sc := commandState.scopes[0]!
+  let scopes := { sc with opts := sc.opts.setBool `Elab.async true } :: commandState.scopes.tail!
+  let commandState := { commandState with scopes }
+  let act : FrontendM (Task (Option InfoState)) := do
+    updateCmdPos
+    let cmdState ← getCommandState
+    let scope := cmdState.scopes.head!
+    let pmctx : Parser.ParserModuleContext :=
+      { env := cmdState.env, options := scope.opts, currNamespace := scope.currNamespace,
+        openDecls := scope.openDecls }
+    let (cmd, ps, _) := Parser.parseCommand (← getInputContext) pmctx (← getParserState) {}
+    setParserState ps
+    runCommandElabM <| setInfoState { enabled := true }
+    setCommandState { (← getCommandState) with snapshotTasks := #[] }
+    runCommandElabM <| elabCommandTopLevel cmd
+    let st ← getCommandState
+    let tree := Language.SnapshotTree.mk { diagnostics := .empty } st.snapshotTasks
+    let allDone ← tree.waitAll
+    return allDone.bind fun () => st.infoState.substituteLazy.map some
+  let (t, _) ← act.run { inputCtx } |>.run { commandState, parserState, cmdPos := parserState.pos }
+  let n := match t.get with
+    | none => 0
+    | some is => is.trees.foldl (init := 0) fun n tr =>
+      n + tr.foldInfo (init := 0) fun _ i acc => if i matches .ofTacticInfo .. then acc + 1 else acc
+  IO.println s!"tactic info nodes: {n}"
+  return 0
+"#
+
+/-- The theorem the program elaborates. -/
+def runnerThm : String :=
+  "theorem pcRun (n : Nat) : n * 1 = n := by\n  induction n with\n  | zero => rfl\n  | succ n ih => simp\n"
+
+/-- What `lean --run` of the program prints for the theorem's file. -/
+def runProgram (cache? : Option String) : IO String := do
+  let out ← IO.Process.output {
+    cmd := (← IO.appPath).toString
+    args := #["--run", "proof_cache_fr6_runner.lean", "proof_cache_fr6_thm.lean"]
+    env := #[("SLEAN_PROOF_CACHE", cache?), ("SLEAN_LOG", none),
+      ("SLEAN_TUNE", some "proof-cache-min-ms=0")]
+  }
+  return s!"{out.stdout}{out.stderr}exit code {out.exitCode}"
 
 /-- What a child `lean` prints compiling the module `file` (rooted here, with this directory on
 the search path), and the three `.olean` parts it writes to `out`. -/
@@ -275,4 +379,20 @@ def entries : IO (Array System.FilePath) := do
   IO.println s!"verso-docstring run prints the same: {versoCached.1 == versoPlain.1}"
   let same := versoCached.2.map (·.data) == versoPlain.2.map (·.data)
   IO.println s!"verso-docstring run writes the same .olean parts: {same}"
+  -- An `#eval` reading the info trees of a theorem it elaborates in a frontend of its own.
+  let infoFile : System.FilePath := "proof_cache_fr6_info.lean"
+  IO.FS.writeFile infoFile infoChild
+  let infoPlain ← run (some "0") infoFile
+  IO.println infoPlain.1
+  let _ ← run (some cacheDir.toString) infoFile
+  let infoCached ← run (some cacheDir.toString) infoFile
+  IO.println s!"info-tree-reading run prints the same: {infoCached.1 == infoPlain.1}"
+  -- A program reading the info trees of a theorem it elaborates through the frontend API.
+  IO.FS.writeFile "proof_cache_fr6_runner.lean" runnerChild
+  IO.FS.writeFile "proof_cache_fr6_thm.lean" runnerThm
+  let runPlain ← runProgram (some "0")
+  IO.println runPlain
+  let runFirst ← runProgram (some cacheDir.toString)
+  let runAgain ← runProgram (some cacheDir.toString)
+  IO.println s!"program runs print the same: {runFirst == runPlain && runAgain == runPlain}"
   try IO.FS.removeDirAll cacheDir catch _ => pure ()

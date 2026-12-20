@@ -125,6 +125,44 @@ fn simple_state_local(ext: &Obj, env: &LeanEnvironment, default: Obj) -> Obj {
     )
 }
 
+/// The uses this module recorded so far (its local `extraModUses` state), `module exported meta`
+/// each, sorted: what spec 027 FR37's shadow compares between the two elaborators.
+#[cfg(feature = "elab-shadow")]
+pub(crate) fn local_uses(env: &LeanEnvironment) -> Vec<String> {
+    let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES
+        .get()
+        .clone();
+    let state = simple_state_local(&ext, env, EMPTY_SET.get().clone());
+    let set =
+        lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Obj>::from_obj(state);
+    let mut out: Vec<String> = crate::data::data::persistent_hash_set::to_list(
+        &::lean_obj::retype(INST_BEQ_EXTRA_MOD_USE.get().clone()),
+        &::lean_obj::retype(
+            crate::lean_globals::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
+                .get()
+                .clone(),
+        ),
+        set,
+    )
+    .iter()
+    .map(|u| {
+        let u = ExtraModUse::cast_ref(u);
+        format!(
+            "{} {} {}",
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                u.module().clone(),
+                true
+            )
+            .as_str(),
+            u.is_exported(),
+            u.is_meta()
+        )
+    })
+    .collect();
+    out.sort();
+    out
+}
+
 use crate::core::rt::message::of_str as text;
 
 crate::static_name! {

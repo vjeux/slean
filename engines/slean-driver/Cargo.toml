@@ -67,6 +67,8 @@ memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck", "slean-la
 # memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
 # shadow memory too.
 asan = ["memcheck", "slean-rt/asan", "slean-lake/asan", "slean-leanexport/asan", "slean-frontend/asan"]
+# Stage 4c's differential shadow (`cargo xtask slean --elab-shadow`, spec 027 FR37).
+elab-shadow = ["slean-lean/elab-shadow"]
 
 [dev-dependencies]
 serde_json = { workspace = true }

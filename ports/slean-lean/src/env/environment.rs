@@ -677,6 +677,28 @@ pub fn get_module_ir_entries(
     // spec 017 FR59: a pack-held module's IR declarations, built when first read.
     crate::env::pack_read::deferred_entries(&entries).unwrap_or(entries)
 }
+
+/// spec 017 FR59: [`get_module_ir_entries`]'s entries as imported: a pack-held module's deferred
+/// marker left as it is (the interpreter's lookup of one declaration builds it alone,
+/// `pack_read::deferred_entry`).
+pub fn imported_module_ir_entries(
+    inst: Inhabited<Obj>,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    m: &Nat,
+) -> LArray<Obj> {
+    let exts = env.base().private().ir_base_exts();
+    let idx = ext
+        .to_env_extension()
+        .idx()
+        .to_u64()
+        .and_then(|i| usize::try_from(i).ok());
+    let state = match idx.and_then(|i| exts.get(i)) {
+        Some(s) => s.clone(),
+        None => get_state_impl_panic(&default_persistent_state(&inst)),
+    };
+    imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()))
+}
 /// `PersistentEnvExtension.getState ext env asyncMode asyncDecl genRecorded`: the state part of
 /// `EnvExtension.getState` (recorded there).
 pub fn persistent_get_state(
@@ -4984,22 +5006,18 @@ lean_obj::import! {
 // v4.36's other lambdas of `realizeConst` (v4.37 renumbered them, see below).
 
 lean_obj::import! {
-    pap fn rc_lam_0_pap(skip: Obj, old: Obj, exts: Obj, new_priv: Obj, kenv: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__0___boxed" / 6;
-    pap fn rc_lam_1_pap(sync: Obj, exts: Obj, new_priv: Obj, kenv: Obj, new_checked: Obj, prio: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__1___boxed" / 7;
+    pap fn rc_lam_0_pap(skip: Obj, old: Obj, exts: Obj, new_priv: Obj, kenv: Obj, do_check: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__0___boxed" / 7;
+    pap fn rc_lam_1_pap(sync: Obj, exts: Obj, new_priv: Obj, kenv: Obj, do_check: Obj, new_checked: Obj, prio: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__1___boxed" / 8;
     pap fn rc_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__2___boxed" / 7;
-    pap fn rc_lam_4_pap(ex_promise: Obj, kenv: Obj) -> Closure =
-        "l_Lean_Environment_realizeConst___lam__4___boxed" / 4;
-    pap fn rc_lam_5_pap(ex_promise: Obj, replay: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__2___boxed" / 8;
+    pap fn rc_lam_4_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__4" / 2;
+    pap fn rc_lam_5_pap(ex_promise: Obj, kenv: Obj) -> Closure =
         "l_Lean_Environment_realizeConst___lam__5___boxed" / 4;
-    pap fn rc_lam_6_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__6" / 2;
+    pap fn rc_lam_6_pap(ex_promise: Obj, replay: Obj, env: Obj, do_check: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__6___boxed" / 6;
 }
-
-// v4.37's lambdas of `realizeConst` (src/Lean/Environment.lean), held by ports-compat so these are
-// Lean's own: `_lam_6` maps the kernel replay (`replayKernel doCheck kenv`, `doCheck := !env.isRealizing`)
-// through `_lam_5` (v4.36's `_lam_4`), and `_lam_4` extends `allRealizations` (v4.36's `_lam_6`).
 
 lean_obj::global! {
     /// `TypeName RealizeConstKey` (the key type's name).
@@ -5017,38 +5035,61 @@ lean_obj::global! {
 }
 
 /// `realizeConst`'s `_lam_0`: `replayConsts.replayKernel skipExisting oldKEnv newKEnv exts
-/// newPrivateConsts kenv`. (v4.37 rewrote `realizeConst`, whose ports are held there by
-/// ports-compat; v4.37's `replayKernel` also takes `doCheck`, given its default here so the held
-/// port still compiles.)
+/// newPrivateConsts kenv doCheck`.
 #[lean_obj::lean_export("Lean.Environment.realizeConst._lam_0", boxed)]
-pub fn rc_lam_0(skip: u8, old: &Obj, exts: &Obj, new_priv: Obj, kenv: Obj, new: &Obj) -> Obj {
+pub fn rc_lam_0(
+    skip: u8,
+    old: &Obj,
+    exts: &Obj,
+    new_priv: Obj,
+    kenv: Obj,
+    do_check: u8,
+    new: &Obj,
+) -> Obj {
     let (old, new) = (
         KernelEnvironment::cast_ref(old),
         KernelEnvironment::cast_ref(new),
     );
     let (exts, new_priv) = (LArray::cast_ref(exts), List::from_obj(new_priv));
     let kenv = KernelEnvironment::from_obj(kenv);
-
-    crate::env::environment::replay_kernel_port(skip != 0, old, new, exts, new_priv, kenv)
-        .into_obj()
+    crate::env::environment::replay_kernel_port(
+        skip != 0,
+        old,
+        new,
+        exts,
+        new_priv,
+        kenv,
+        do_check != 0,
+    )
+    .into_obj()
 }
 
 /// `_lam_1`: `newChecked.map fun newKEnv => replayKernel ..` (given the old kernel environment).
+#[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Environment.realizeConst._lam_1", boxed)]
 pub fn rc_lam_1(
     sync: u8,
     exts: Obj,
     new_priv: Obj,
     kenv: Obj,
+    do_check: u8,
     new_checked: Obj,
     prio: Obj,
     old: Obj,
 ) -> Obj {
-    let f = rc_lam_0_pap(Obj::boxed(sync as usize), old, exts, new_priv, kenv);
+    let f = rc_lam_0_pap(
+        Obj::boxed(sync as usize),
+        old,
+        exts,
+        new_priv,
+        kenv,
+        Obj::boxed(do_check as usize),
+    );
     let prio = Nat::from_obj(prio).to_u64().unwrap_or(0) as u32;
     task_map_core_e(f.into_obj(), new_checked, prio, 0, 0)
 }
-/// `_lam_2`, the result's `replayKernel kenv`: `oldChecked.bind (sync := true) ..`.
+/// `_lam_2`, the result's `replayKernel doCheck kenv`: `oldChecked.bind (sync := true) ..`.
+#[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Environment.realizeConst._lam_2", boxed)]
 pub fn rc_lam_2(
     sync: u8,
@@ -5057,6 +5098,7 @@ pub fn rc_lam_2(
     new_checked: Obj,
     prio: Obj,
     old_checked: Obj,
+    do_check: u8,
     kenv: Obj,
 ) -> Obj {
     let p = Nat::from_obj(prio.clone()).to_u64().unwrap_or(0) as u32;
@@ -5065,6 +5107,7 @@ pub fn rc_lam_2(
         exts,
         new_priv,
         kenv,
+        Obj::boxed(do_check as usize),
         new_checked,
         prio,
     );
@@ -5163,8 +5206,8 @@ pub fn rc_lam_3(
 }
 /// `_lam_4`: the replayed kernel environment, or (the exception resolving `exPromise`) the one
 /// it started from.
-#[lean_obj::lean_export("Lean.Environment.realizeConst._lam_4", world, boxed)]
-pub fn rc_lam_4(ex_promise: &Obj, kenv: &Obj, r: Obj) -> Obj {
+#[lean_obj::lean_export("Lean.Environment.realizeConst._lam_5", world, boxed)]
+pub fn rc_lam_5(ex_promise: &Obj, kenv: &Obj, r: Obj) -> Obj {
     let r = lean_types::init::prelude::Except::<Obj, Obj>::from_obj(r);
     match r.view() {
         lean_types::init::prelude::ExceptView::Error { a0: e } => {
@@ -5176,11 +5219,14 @@ pub fn rc_lam_4(ex_promise: &Obj, kenv: &Obj, r: Obj) -> Obj {
     }
 }
 
-/// `_lam_5`: `BaseIO.mapTask (replayKernel kenv) _lam_4`.
-#[lean_obj::lean_export("Lean.Environment.realizeConst._lam_5", world, boxed)]
-pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
-    let f = rc_lam_4_pap(ex_promise, kenv.clone());
-    let t = Closure::cast_ref(&replay).apply1(kenv);
+/// `_lam_6`: `BaseIO.mapTask (res.replayKernel (doCheck := !env.isRealizing) kenv) _lam_5`
+/// (`do_check` is the `true` it is given: a realization nested in another one adds its constants
+/// unchecked, the outer one's replay checks them).
+#[lean_obj::lean_export("Lean.Environment.realizeConst._lam_6", world, boxed)]
+pub fn rc_lam_6(ex_promise: Obj, replay: Obj, env: &Obj, do_check: u8, kenv: Obj) -> Obj {
+    let f = rc_lam_5_pap(ex_promise, kenv.clone());
+    let do_check = !is_realizing(LeanEnvironment::cast_ref(env)) && do_check != 0;
+    let t = Closure::cast_ref(&replay).apply2(Obj::boxed(do_check as usize), kenv);
     lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
         f.into_obj(),
         Task::from_obj(t),
@@ -5190,9 +5236,9 @@ pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
     .into_obj()
 }
 
-/// `_lam_6`: the realized constants added to `allRealizations` (by name).
-#[lean_obj::lean_export("Lean.Environment.realizeConst._lam_6")]
-pub fn rc_lam_6(new_priv: Obj, all: Obj) -> Obj {
+/// `_lam_4`: the realized constants added to `allRealizations` (by name).
+#[lean_obj::lean_export("Lean.Environment.realizeConst._lam_4")]
+pub fn rc_lam_4(new_priv: Obj, all: Obj) -> Obj {
     use lean_types::lean::environment::{AsyncConst, AsyncConstApi};
     let mut m = NameMapOf::<Obj>::from_obj(all);
     for c in List::<AsyncConst>::cast_ref(&new_priv).iter() {
@@ -5222,9 +5268,6 @@ pub fn realize_const(
     >,
     ExtIoError,
 > {
-    // Tasks of the environment's own constants and realizations, whose effects a rollback
-    // discards with the environment, or which Lean shares across branches anyway: a native
-    // `simp` run's journal does not count them (spec 027 FR27).
     slean_rt::refs::spawns_unwatched(move || {
         use lean_types::lean::environment::{
             AsyncConst, AsyncConstApi, RealizeConstResult, RealizeConstResultApi, VisibilityMap,
@@ -5298,11 +5341,16 @@ pub fn realize_const(
         };
         let private = add_new(env1.async_consts_map().private().clone(), &new_priv);
         let public = add_new(env1.async_consts_map().public().clone(), &new_pub);
-        // v4.37 numbers the lambdas differently and passes the replay `doCheck := !env.isRealizing`
-        // (`_lam_6`, given this environment and `true`); its `_lam_4` extends `allRealizations`.
+        // `_lam_6` replays onto `checked` with `doCheck := !env.isRealizing` (given this environment
+        // and `true`); `_lam_4` extends `allRealizations`.
         let (bind_fn, all_fn) = (
-            rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()),
-            rc_lam_6_pap(new_priv.into_obj()),
+            rc_lam_6_pap(
+                ex_promise.clone().into_obj(),
+                res.replay_kernel().clone(),
+                env1.clone().into_obj(),
+                Obj::boxed(1),
+            ),
+            rc_lam_4_pap(new_priv.into_obj()),
         );
         let checked = lean_types::externs::init::system::io::base_io_bind_task::<
             KernelEnvironment,
@@ -5430,6 +5478,7 @@ pub fn replay_kernel_port(
     exts: &LArray<EnvExtension<Obj>>,
     consts: List<lean_types::lean::environment::AsyncConst>,
     kenv: KernelEnvironment,
+    do_check: bool,
 ) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, KernelEnvironment>
 {
     use lean_types::init::prelude::{Except, ExceptApi};
@@ -5472,7 +5521,7 @@ pub fn replay_kernel_port(
             _ => {
                 let msg = format!(
                     "PANIC at _private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel \
-                     Lean.Environment:2968:17: {} must be definition/theorem",
+                     Lean.Environment:3088:17: {} must be definition/theorem",
                     slean_init::core_data::init::data::to_string::name::name_to_string(name, true)
                         .as_str()
                 );
@@ -5486,13 +5535,19 @@ pub fn replay_kernel_port(
                 return Except::ok(k);
             }
         };
-        let r = lean_types::externs::lean::environment::environment_add_decl_core_(
-            kenv,
-            0,
-            0,
-            &decl,
-            &LOption::none(),
-        );
+        let r = if do_check {
+            lean_types::externs::lean::environment::environment_add_decl_core_(
+                kenv,
+                0,
+                0,
+                &decl,
+                &LOption::none(),
+            )
+        } else {
+            lean_types::externs::lean::environment::environment_add_decl_without_checking_(
+                kenv, &decl,
+            )
+        };
         match r.view() {
             lean_types::init::prelude::ExceptView::Ok { a0 } => kenv = a0.clone(),
             lean_types::init::prelude::ExceptView::Error { .. } => return r,
@@ -5636,6 +5691,7 @@ pub fn rcs_lam_1(skip: u8, old: &Obj, exts: &Obj, consts: Obj, kenv: Obj, new: &
         LArray::<EnvExtension<Obj>>::cast_ref(exts),
         List::from_obj(consts),
         KernelEnvironment::from_obj(kenv.clone()),
+        true,
     );
     match r.view() {
         ExceptView::Ok { a0 } => a0.clone().into_obj(),

@@ -63,3 +63,37 @@ fn monad_options_adapter_matches_leans_layout() {
     );
     assert_eq!(got.as_str(), "unrestricted");
 }
+
+/// spec 010 FR57: in C, `lean.h` declares the C library's `malloc`, `free` and `free_sized` as
+/// Lean v4.36.0's does. FFI code that includes only `lean.h` calls them (MD4Lean's wrapper), and
+/// GCC 14 rejects a function declared implicitly.
+#[test]
+fn lean_h_declares_malloc_and_free_in_c() {
+    let include = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("include");
+    let dir = std::env::temp_dir().join(format!("slean-lean-h-c-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("probe.c");
+    std::fs::write(
+        &src,
+        "#include <lean/lean.h>\nvoid probe(size_t n) { free(malloc(n)); free_sized(malloc(n), n); }\n",
+    )
+    .unwrap();
+    let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());
+    let out = std::process::Command::new(&cc)
+        .args([
+            "-std=gnu11",
+            "-Werror=implicit-function-declaration",
+            "-fsyntax-only",
+            "-I",
+        ])
+        .arg(&include)
+        .arg(&src)
+        .output()
+        .unwrap_or_else(|e| panic!("{cc}: {e}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

@@ -599,10 +599,18 @@ pub fn save_impure_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironmen
 /// decl)`.
 fn decl_save_at(m: &mut CoreM<'_>, phase: Phase, decl: Decl) -> CoreResult<Obj> {
     // spec 001 DEC-9: with its free variables numbered from the start, its binder names Lean's
-    // (`renumber_fvar_ids`)
+    // (`renumber_fvar_ids`). Compiled code calls the `___redArg` entry, which takes no context
+    // (Lean's `Decl.saveBase` reads none): the renumbering, which runs the compiler's monad, needs
+    // one, so that caller's declaration is saved as Lean saves it, with the ids it was made with
+    // (tests/lean/compiler/phase_ext.lean's `#eval` aborted on the missing context).
     use crate::core::rt::core_m::CoreOps as _;
+    use lean_obj::Value as _;
     let pu = crate::compiler::lcnf::compiler_m_ports::phase_to_purity(phase);
-    let decl = crate::compiler::lcnf::internalize::renumber_fvar_ids(m, pu, decl)?;
+    let decl = if m.ctx().as_obj().is_scalar() {
+        decl
+    } else {
+        crate::compiler::lcnf::internalize::renumber_fvar_ids(m, pu, decl)?
+    };
     record_save(phase, &decl);
     m.modify_env(|env| save_core(phase, env, decl));
     Ok(Obj::boxed(0))

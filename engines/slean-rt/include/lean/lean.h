@@ -529,6 +529,10 @@ LEAN_EXPORT void lean_free_object(lean_object * o);
 LEAN_EXPORT void lean_dealloc(void * o, size_t sz);
 LEAN_EXPORT void * lean_alloc_memory(size_t sz);
 
+#ifndef __cplusplus
+void * malloc(size_t);  // avoid including big `stdlib.h`
+#endif
+
 static inline lean_object * lean_alloc_small_object(unsigned sz) {
     // NOTE: `sz` is known at compile time for most callers, folding the branch below
     sz = lean_align(sz, LEAN_OBJECT_SIZE_DELTA);
@@ -564,6 +568,19 @@ static inline lean_object * lean_alloc_ctor_memory(unsigned sz) {
 static inline unsigned lean_small_object_size(lean_object * o) {
     return o->m_cs_sz;
 }
+
+#ifndef __cplusplus
+void free(void *);  // avoid including big `stdlib.h`
+#endif
+
+#if !defined(__STDC_VERSION_STDLIB_H__) || __STDC_VERSION_STDLIB_H__ < 202311L
+#if defined(__GLIBC__) && (defined(__GNUC__) || defined(__clang__))
+// glibc tacks on `__attribute__((nothrow))` to its declarations. In C++ this requires either
+// `__attribute__((nothrow))` to be present or `noexcept`.
+__attribute__((nothrow))
+#endif
+void free_sized(void* ptr, size_t);
+#endif
 
 static inline void lean_free_small_object(lean_object * o) {
     // We must NOT use `m_cs_sz` here as it is repurposed for the deletion list.

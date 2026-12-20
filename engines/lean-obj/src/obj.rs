@@ -351,6 +351,15 @@ impl std::fmt::Debug for Obj {
     }
 }
 
+/// A `#[lean_struct]` getter's panic on an object that is not its structure, out of line so the
+/// getter itself (a header check and a field read) inlines into its callers.
+#[doc(hidden)]
+#[cold]
+#[inline(never)]
+pub fn not_a(name: &'static str, o: &Obj) -> ! {
+    panic!("{name}: not a {name}: {o:?}")
+}
+
 /// [`Ctor::field`]'s panic, out of line so the read itself inlines into hot loops.
 #[cold]
 #[inline(never)]

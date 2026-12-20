@@ -2092,7 +2092,9 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Whether Meta sees the definition or theorem `c` as unfoldable (`false` when its value is
     /// not exposed to this module: Meta's `getUnfoldableConst?` finds an axiom, records it with
-    /// `recordUnfoldAxiom`, and returns `none` without unfolding).
+    /// `recordUnfoldAxiom`, and returns `none` without unfolding), or a decline Meta throws as
+    /// Lean's `Unknown constant` where its environment does not have `c` at all
+    /// (`getUnfoldableConst?` throws it).
     fn check_unfoldable(_chk: &mut Checker<'_, Self>, _c: NameId) -> R<bool>
     where
         Self: Sized,
@@ -2102,6 +2104,14 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// The question's metavariable context, to assign.
     fn mctx_mut(&mut self) -> &mut MCtx;
+
+    /// The question's local instances, in order: each class name and free variable. Every
+    /// binder-opening telescope (`with_new_local_instances`, `telescope_reducing`) pushes class-
+    /// typed binders here and restores on scope exit so typeclass resolution and foreign callbacks
+    /// always see them.
+    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>
+    where
+        Self: Sized;
 
     /// The current configuration.
     fn config(&self) -> Config;
@@ -2307,6 +2317,15 @@ pub trait ArenaCtx: ReduceCtx {
     /// metavariable may be class-typed) and answers `false` otherwise.
     fn synth_pending(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
         default_synth_pending(chk, m)
+    }
+
+    /// `synthesizeInstMVarCore m`: the elaborator's synthesis of the instance metavariable `m`
+    /// (`mkInstMVar`, `synthesizeAppInstMVars`, `synthesizeSyntheticMVars`), `true` when it
+    /// assigned `m`. Unlike [`ArenaCtx::synth_pending`], at the current `synthPendingDepth`
+    /// ([`crate::synth::synth_inst_mvar`]); a host whose `synth_pending` resolves nothing deeper
+    /// keeps the default, which is it.
+    fn synth_inst_mvar(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
+        Self::synth_pending(chk, m)
     }
 
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:

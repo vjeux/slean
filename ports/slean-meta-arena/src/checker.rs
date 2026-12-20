@@ -177,6 +177,21 @@ impl Caches {
 /// Room a checker assumes it has on a thread it did not set up (see `set_stack_room`).
 const DEFAULT_STACK_ROOM: usize = 4 << 20;
 
+/// The stack a native question may recurse into, below where it starts (spec 027 FR20): the room
+/// the host says its thread has left ([`ReduceCtx::stack_room`]) but 32 MiB, kept for what runs
+/// above and after it (half the room when that is under 64 MiB), else [`DEFAULT_STACK_ROOM`].
+/// Lean's threads have stacks of 1 GiB (`LEAN_DEFAULT_THREAD_STACK_SIZE`), where Lean recurses
+/// as deep as `maxRecDepth` lets it: 4 MiB below a question stopped a `set_option maxRecDepth
+/// 100000` comparison of a long string literal with `String.ofList` of its characters with a
+/// false `maxRecDepth` error.
+pub fn stack_budget<C: ReduceCtx>() -> usize {
+    match C::stack_room() {
+        Some(room) if room > 64 << 20 => room - (32 << 20),
+        Some(room) => room / 2,
+        None => DEFAULT_STACK_ROOM,
+    }
+}
+
 /// A constant found in the environment or in the overlay of an inductive block being
 /// added.
 pub enum CRef<'e> {
@@ -318,6 +333,12 @@ pub struct Checker<'a, C = Kernel> {
     /// Active `whnf` recursion depth (matching Lean's `whnfImp`'s `withIncRecDepth`, excluding
     /// `whnf_core` and `infer_type` frames).
     whnf_depth: u32,
+    /// The heartbeats the `whnf` computations of terms Meta caches (`useWHNFCache`: no free
+    /// variable, no expression metavariable) took, replays left out, each counted once (an
+    /// enclosing one's count stands for those inside it): what a recomputation of a term Meta
+    /// does not cache finds in Meta's cache instead of spending again ([`Checker::whnf`], spec
+    /// 001 FR5).
+    cached_beats: u64,
     stack_base: usize,
     stack_limit: usize,
     /// A theorem's value could not be loaded where the check would have unfolded it (spec 014
@@ -458,12 +479,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             missed: std::cell::Cell::new(false),
             depth: 0,
             whnf_depth: 0,
+            cached_beats: 0,
             stack_base: 0,
             stack_limit: 0,
             value_missing: false,
             e,
         };
-        c.set_stack_room(DEFAULT_STACK_ROOM);
+        c.set_stack_room(stack_budget::<C>());
         c
     }
 
@@ -1432,7 +1454,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.infer_uncached(e, node, infer_only);
         self.depth -= 1;
         let r = r?;
-        if cacheable && self.ctx.caches_reliable() {
+        if cacheable && self.may_cache(e) {
             if node.has_fvar() || node.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << (infer_only as u8);
             }
@@ -1796,9 +1818,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     return Ok(e);
                 }
             }
-            ExprView::Let(..) if !self.ctx.zeta() => return Ok(e),
+            ExprView::Let(_, _, _, b, nondep) => {
+                let can_zeta = self.ctx.zeta() && (!nondep || self.ctx.zeta_have());
+                let can_unused = self.ctx.zeta_unused() && self.st.expr(b).loose_bvar_range() == 0;
+                if !can_zeta && !can_unused {
+                    return Ok(e);
+                }
+            }
             ExprView::Proj(..) if !self.ctx.proj() => return Ok(e),
-            ExprView::App(..) | ExprView::Let(..) | ExprView::Proj(..) => {}
+            ExprView::App(..) | ExprView::Proj(..) => {}
         }
         let cacheable = self.cacheable(e);
         if self.unfolds.is_none()
@@ -1807,18 +1835,21 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && !cheap_proj
             && let Some(&(r, names, beats)) = self.caches.whnf_core.get(&e.raw())
         {
-            // Meta never caches `whnfCore`: replay its names and heartbeats (spec 001 FR5).
+            // Meta never caches `whnfCore`, but `whnf` caches closed terms (`useWHNFCache`):
+            // replaying `beats` on closed `whnf_core` hits causes exponential `2^d` heartbeat
+            // blowups on DAG `decide` proofs (`PhysProofOS/BootProof.lean`). Only replay
+            // heartbeats for open (`has_fvar`) terms, matching `whnf` below (spec 001 FR5).
             if names != 0 {
                 self.ctx.replay_names(names);
             }
-            if beats != 0 {
+            if self.st.expr(e).has_fvar() && beats != 0 {
                 self.ctx.replay_heartbeats(beats);
                 C::whnf_enter(self, self.whnf_depth)?;
             }
             return Ok(r);
         }
         let before = self.ctx.name_counter();
-        let beats0 = self.ctx.heartbeats();
+        let mark = self.beats_mark();
         self.enter()?;
         let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
         self.depth -= 1;
@@ -1827,10 +1858,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && cache
             && !cheap_rec
             && !cheap_proj
-            && self.ctx.caches_reliable()
+            && self.may_cache(e)
             && let Some(names) = self.names_since(before)
         {
-            let beats = self.ctx.heartbeats().saturating_sub(beats0);
+            let beats = self.beats_again(mark);
             let n = self.st.expr(e);
             if n.has_fvar() || n.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << 2;
@@ -1840,12 +1871,62 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(r)
     }
 
+    /// The heartbeat counts at the start of a computation: the thread's, its replays', and
+    /// [`Checker::cached_beats`].
+    fn beats_mark(&self) -> (u64, u64, u64) {
+        (
+            self.ctx.heartbeats(),
+            self.ctx.replayed_heartbeats(),
+            self.cached_beats,
+        )
+    }
+
+    /// The heartbeats counted since `mark` that a run of the computation counts: all but the
+    /// memos' replays (spec 001 FR5).
+    fn run_beats(&self, mark: (u64, u64, u64)) -> u64 {
+        let replayed = self.ctx.replayed_heartbeats().wrapping_sub(mark.1);
+        self.ctx
+            .heartbeats()
+            .saturating_sub(mark.0)
+            .saturating_sub(replayed)
+    }
+
+    /// The heartbeats counted since `mark` that a recomputation spends again: a run's count
+    /// ([`Checker::run_beats`]) but those of the computations Meta caches since `mark`
+    /// ([`Checker::cached_beats`]).
+    fn beats_again(&self, mark: (u64, u64, u64)) -> u64 {
+        self.run_beats(mark)
+            .saturating_sub(self.cached_beats.saturating_sub(mark.2))
+    }
+
     /// Whether a fact about `e` may be cached by `e` alone: always without metavariables;
     /// with them ([`ReduceCtx::MVARS`]), not for a term with an expression metavariable,
     /// which an assignment can change.
     #[inline(always)]
     fn cacheable(&self, e: ExprId) -> bool {
         !C::MVARS || !self.st.expr(e).has_expr_mvar()
+    }
+
+    /// Whether a result computed for `e` may be cached now (spec 027 FR22). Always for a term with
+    /// no free variable and no metavariable, whose reduction reads neither the local context nor
+    /// an assignment (Meta's `useWHNFCache` caches exactly those); otherwise, while the context's
+    /// caches are reliable ([`ReduceCtx::caches_reliable`]: no `let` variable whose value has
+    /// metavariables was unfolded). Gating the closed terms too made every reduction after such
+    /// an unfolding uncached: an `Array.foldl` of 41 `push`es, its accumulators recomputed at
+    /// every demand, took more than 200,000 heartbeats where Lean's cached `whnf` took 469 levels
+    /// of recursion (`lean-svm`'s `ProgramDataExec.lean:401`).
+    #[inline]
+    fn may_cache(&self, e: ExprId) -> bool {
+        let n = self.st.expr(e);
+        !(n.has_fvar() || n.has_mvar()) || self.ctx.caches_reliable()
+    }
+
+    /// [`Checker::may_cache`] of a pair of terms.
+    #[inline]
+    fn may_cache_pair(&self, t: ExprId, s: ExprId) -> bool {
+        let (nt, ns) = (self.st.expr(t), self.st.expr(s));
+        !(nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar())
+            || self.ctx.caches_reliable()
     }
 
     /// The names the computation since `before` (its [`ReduceCtx::name_counter`]) took that a
@@ -1902,7 +1983,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 // reductions read them from `e` themselves, and most heads are left as they are.
                 let f0 = self.st.app_head(e);
                 let f = self.whnf_core(f0, cheap_rec, cheap_proj)?;
-                if self.ctx.beta() && self.kind(f) == ExprKind::Lam {
+                if self.kind(f) == ExprKind::Lam
+                    && (self.ctx.beta() || self.kind(f0) != ExprKind::Lam)
+                {
                     let args = self.spine(e).1;
                     let mut m = 1;
                     let mut body = self.st.expr(f).binder_body();
@@ -1946,9 +2029,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
                 }
             }
-            ExprView::Let(_, _, v, b, _) => {
-                let r = instantiate1(&mut self.st, b, v);
-                Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+            ExprView::Let(_, _, v, b, nondep) => {
+                if self.ctx.zeta() && (!nondep || self.ctx.zeta_have()) {
+                    let r = instantiate1(&mut self.st, b, v);
+                    Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+                } else if self.ctx.zeta_unused() && self.st.expr(b).loose_bvar_range() == 0 {
+                    Ok((self.whnf_core(b, cheap_rec, cheap_proj)?, true))
+                } else {
+                    Ok((e, true))
+                }
             }
             _ => unreachable!("handled by whnf_core"),
         }
@@ -1984,11 +2073,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let cacheable = self.cacheable(e) && (!diag || !self.st.expr(e).has_fvar());
         if cacheable && let Some(&(r, names, beats)) = self.caches.whnf.get(&e.raw()) {
             // Meta caches `whnf` only for terms without free variables: replay names and
-            // heartbeats for fvar terms (`useWHNFCache`, spec 001 FR5).
+            // heartbeats for fvar terms (`useWHNFCache`, spec 001 FR5). A context that does not
+            // follow Meta's caches replays the names of every hit, its cache's hits and misses
+            // being its own ([`ReduceCtx::replays_every_hit`]).
+            if names != 0 && (self.st.expr(e).has_fvar() || self.ctx.replays_every_hit()) {
+                self.ctx.replay_names(names);
+            }
             if self.st.expr(e).has_fvar() {
-                if names != 0 {
-                    self.ctx.replay_names(names);
-                }
                 if beats != 0 {
                     self.ctx.replay_heartbeats(beats);
                     C::whnf_enter(self, self.whnf_depth)?;
@@ -2023,7 +2114,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(k.result);
         }
         let before = self.ctx.name_counter();
-        let (ticks0, beats0) = (self.ticks, self.ctx.heartbeats());
+        let (ticks0, mark) = (self.ticks, self.beats_mark());
         self.enter()?;
         let saved_whnf_depth = self.whnf_depth;
         self.whnf_depth += 1;
@@ -2032,11 +2123,21 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.depth -= 1;
         let r = r?;
         let names = self.names_since(before);
+        // What a recomputation spends again (a term Meta does not cache: its hits replay it):
+        // all but the replays inside it and the computations inside it whose results Meta's
+        // cache keeps. Recording those too, each replay counted them again, doubling the count
+        // at each level of a recursion through `reduceMatcher?` (whose alternatives are free
+        // variables): a `decide` Lean checks in 0.2 s ran out of 200000 heartbeats.
+        let again = self.beats_again(mark);
+        if cacheable && !self.st.expr(e).has_fvar() {
+            // A term Meta caches: a computation around it finds its result there.
+            self.cached_beats = mark.2 + self.run_beats(mark);
+        }
         if cacheable
-            && self.ctx.caches_reliable()
+            && self.may_cache(e)
             && let Some(names) = names
         {
-            let beats = self.ctx.heartbeats().saturating_sub(beats0);
+            let beats = again;
             let n = self.st.expr(e);
             if n.has_fvar() || n.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << 3;
@@ -2044,7 +2145,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.caches.whnf.insert(e.raw(), (r, names, beats));
         }
         if let Some(g) = generation
-            && self.ctx.caches_reliable()
+            && self.may_cache(e)
             && let Some(names) = names
             && self.ctx.reduction_generation() == Some(g)
         {
@@ -2058,7 +2159,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     generation: g,
                     names,
                     ticks: self.ticks - ticks0,
-                    heartbeats: self.ctx.heartbeats().saturating_sub(beats0),
+                    heartbeats: again,
                 },
             );
         }
@@ -2583,6 +2684,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.find_const(n)
     }
 
+    /// Whether the context's loader looked `n` up and its environment does not have it (not a
+    /// failed load).
+    pub fn loaded_absent(&self, n: NameId) -> bool {
+        self.loaded_consts.get(&n).is_some_and(|c| c.is_none())
+    }
+
     /// `e` with the universe parameters `ps` replaced by the levels `ls` (as Meta's
     /// `instantiateLevelParams` in a context with [`ReduceCtx::META_LEVELS`]).
     pub fn instantiate_level_params(&mut self, e: ExprId, ps: &[NameId], ls: &[LevelId]) -> ExprId {
@@ -3101,7 +3208,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
                             return Ok(Status::Equal);
                         }
-                        if self.cacheable_pair(*t_n, *s_n) && self.ctx.caches_reliable() {
+                        if self.cacheable_pair(*t_n, *s_n) && self.may_cache_pair(*t_n, *s_n) {
                             let nt = self.st.expr(*t_n);
                             let ns = self.st.expr(*s_n);
                             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
@@ -3248,7 +3355,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.is_def_eq_core(t, s);
         self.depth -= 1;
         let r = r?;
-        if r && self.cacheable_pair(t, s) && self.ctx.caches_reliable() {
+        if r && self.cacheable_pair(t, s) && self.may_cache_pair(t, s) {
             let nt = self.st.expr(t);
             let ns = self.st.expr(s);
             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {

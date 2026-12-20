@@ -19,8 +19,8 @@
 //! the directory and the environment (every variable but the shell's `PWD`, `OLDPWD`, `SHLVL` and
 //! `_`; and `SLEAN_INTERNAL_NATIVE_IMPORTS`, spec 015 FR21: a session runs no package's native
 //! code, as in a lake worker), so a run only ever runs in a server its own command would have
-//! started. The first run
-//! starts the server under a lock; at most [`MAX_SERVERS`] live in a user's runtime directory, and
+//! started. An environment's first run runs by itself while its server starts beside it (one start
+//! at a time); at most [`MAX_SERVERS`] live in a user's runtime directory, and
 //! a server ends after [`IDLE_S`] seconds without a run. The language server starts one for its
 //! workers ([`ENV`]), which ends with it. Declined, and run by the client itself: an option that
 //! changes the process, plugins or dynamic libraries (on the command line or through the setup
@@ -43,6 +43,11 @@ pub const FLAG: &str = "--slean-session-server";
 /// `--idle <seconds>`: a server started by a run, kept while it is used; without it, the server
 /// ends with the process that started it (the language server).
 pub const IDLE_FLAG: &str = "--idle";
+
+/// `--warm <file>`: a server started beside an environment's first run imports what that run's
+/// file imports once set up ([`warm_up`]), so that the environment's next run finds its imports
+/// built.
+pub const WARM_FLAG: &str = "--warm";
 
 /// spec 042 FR8: whether the process's arguments (its program name first) start the language
 /// server's session server: [`FLAG`] and a socket, without [`IDLE_FLAG`] (a server started by a
@@ -79,6 +84,11 @@ pub const EVICT_IDLE: Duration = Duration::from_secs(60);
 /// `#eval` loop) checks no interrupt.
 pub const ORPHAN_GRACE: Duration = Duration::from_secs(5);
 
+/// spec 044 FR17: the import bases a server started by a run keeps (one environment's runs, most of
+/// one or two headers), and the language server's (its files' headers).
+const RUN_BASES: usize = 2;
+const LANGUAGE_SERVER_BASES: usize = 8;
+
 /// How recent an environment's last run must be for a run of it to start its server
 /// ([`seen_recently`]).
 pub const SEEN: Duration = Duration::from_secs(IDLE_S);
@@ -87,17 +97,27 @@ pub const SEEN: Duration = Duration::from_secs(IDLE_S);
 
 /// `lean --slean-session-server <socket> [--idle <seconds>]`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
-    let (socket, idle) = match args {
-        [socket] => (socket, None),
-        [socket, flag, secs] if flag == IDLE_FLAG && secs.parse::<u64>().is_ok() => {
-            (socket, secs.parse().ok().map(Duration::from_secs))
+    let (socket, idle, warm) = match args {
+        [socket] => (socket, None, None),
+        [socket, flag, secs, rest @ ..] if flag == IDLE_FLAG && secs.parse::<u64>().is_ok() => {
+            let warm = match rest {
+                [] => None,
+                [w, file] if w == WARM_FLAG => Some(PathBuf::from(file)),
+                _ => {
+                    eprintln!(
+                        "usage: lean {FLAG} <socket> [{IDLE_FLAG} <seconds> [{WARM_FLAG} <file>]]"
+                    );
+                    return 2;
+                }
+            };
+            (socket, secs.parse().ok().map(Duration::from_secs), warm)
         }
         _ => {
-            eprintln!("usage: lean {FLAG} <socket> [{IDLE_FLAG} <seconds>]");
+            eprintln!("usage: lean {FLAG} <socket> [{IDLE_FLAG} <seconds> [{WARM_FLAG} <file>]]");
             return 2;
         }
     };
-    match serve(Path::new(socket), idle) {
+    match serve(Path::new(socket), idle, warm) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("slean session server: {e}");
@@ -121,6 +141,8 @@ struct Server {
     cwd: PathBuf,
     /// Its socket.
     socket: PathBuf,
+    /// Its socket file's identity ([`file_id`]): whether the name is still its own.
+    socket_id: FileId,
 }
 
 impl Server {
@@ -129,8 +151,51 @@ impl Server {
     /// sessions end.
     fn close(&self) {
         self.closing.store(true, Ordering::Release);
-        let _ = std::fs::remove_file(&self.socket);
+        self.remove_socket();
     }
+
+    /// Removes its socket file, unless the name is another server's since (that server's runs
+    /// would find none, and start a third).
+    fn remove_socket(&self) {
+        if file_id(&self.socket) == Some(self.socket_id) {
+            let _ = std::fs::remove_file(&self.socket);
+        }
+    }
+}
+
+/// A file's device, inode and change time: a socket file's identity, its name being reused.
+type FileId = (u64, u64, i64, i64);
+
+/// The identity of the file at `path`.
+fn file_id(path: &Path) -> Option<FileId> {
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.dev(), m.ino(), m.ctime(), m.ctime_nsec()))
+}
+
+/// Binds `socket` for a new server, unless a live server holds it (`None`: that one takes the
+/// runs); a socket file nothing listens on is replaced. Under the socket's bind lock, so that of
+/// two servers started at once one binds and the other finds it. A server took the name of a live
+/// one, which then ran on unreachable: a checker's runs started about 95 servers of one environment
+/// at once.
+fn bind_own(socket: &Path) -> Result<Option<(UnixListener, FileId)>, String> {
+    let at = |e: std::io::Error| format!("{}: {e}", socket.display());
+    let lock = std::fs::File::create(socket.with_extension("bind")).map_err(at)?;
+    let _held = nix::fcntl::Flock::lock(lock, nix::fcntl::FlockArg::LockExclusive)
+        .map_err(|(_, e)| at(e.into()))?;
+    let listener = match UnixListener::bind(socket) {
+        Ok(l) => l,
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            if UnixStream::connect(socket).is_ok() {
+                return Ok(None);
+            }
+            let _ = std::fs::remove_file(socket);
+            UnixListener::bind(socket).map_err(at)?
+        }
+        Err(e) => return Err(at(e)),
+    };
+    let id = file_id(socket).ok_or_else(|| format!("{}: gone once bound", socket.display()))?;
+    Ok(Some((listener, id)))
 }
 
 /// A connection the server accepted, counted among its running ones from its accept until it was
@@ -166,8 +231,9 @@ fn ends(server: &Server, idle: Option<Duration>, parent: nix::unistd::Pid) -> bo
 }
 
 /// Serves `socket` until the server is idle for `idle` (`None`: until the process that started it
-/// is gone), or closing with no session left.
-fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
+/// is gone), or closing with no session left; once set up, imports what `warm`'s file imports
+/// ([`warm_up`]) beside its runs.
+fn serve(socket: &Path, idle: Option<Duration>, warm: Option<PathBuf>) -> Result<(), String> {
     let parent = nix::unistd::getppid();
     // The open files a run may hold are the server's limit, which outlives the shell that started
     // it (perf-db: a server started under `ulimit -n 256` kept it for every later run): the soft
@@ -184,8 +250,11 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
     // Bound before the set-up, which runs takes seconds on a loaded machine: from now on a run of
     // another environment counts this server among the directory's (`MAX_SERVERS`), and a run of
     // this one waits in the socket's backlog for the set-up to end.
-    let _ = std::fs::remove_file(socket);
-    let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    let Some((listener, socket_id)) = bind_own(socket)? else {
+        // Another server of the environment listens: it takes the runs (the run that started this
+        // one asks it).
+        std::process::exit(0)
+    };
     {
         let mut out = std::io::stdout().lock();
         let _ = writeln!(out, "bound");
@@ -193,6 +262,14 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
     }
     let global = crate::lake_worker::set_up()?;
     slean_base::logln!("session-server", "sessions: {global} global cells");
+    // spec 044 FR17: a server's sessions import the same headers again (a user's reruns, a
+    // benchmark's rounds, the language server's files): it keeps bases, which lake workers, each
+    // session importing another module's header, do not
+    slean_lean::env::session_base::keep_bases(if idle.is_some() {
+        RUN_BASES
+    } else {
+        LANGUAGE_SERVER_BASES
+    });
     let server = Arc::new(Server {
         running: AtomicUsize::new(0),
         orphans: AtomicUsize::new(0),
@@ -200,11 +277,18 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
         closing: AtomicBool::new(false),
         cwd: std::env::current_dir().map_err(|e| format!("the server's directory: {e}"))?,
         socket: socket.to_path_buf(),
+        socket_id,
     });
     {
         let mut out = std::io::stdout().lock();
         let _ = writeln!(out, "ready");
         let _ = out.flush();
+    }
+    if let Some(file) = warm {
+        let counted = Counted::new(server.clone());
+        let _ = std::thread::Builder::new()
+            .name("session-warm".into())
+            .spawn(move || warm_up(&file, counted));
     }
     loop {
         let mut fds = [PollFd::new(listener.as_fd(), PollFlags::POLLIN)];
@@ -226,12 +310,77 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
             break;
         }
     }
-    // (a closing server removed its socket already, which a server started since may hold)
-    if !server.closing.load(Ordering::Acquire) {
-        let _ = std::fs::remove_file(socket);
-    }
+    // (a closing server removed its socket already, whose name a server started since may hold)
+    server.remove_socket();
     // The sessions' threads and tasks are done; the process ends without collecting its heap.
     std::process::exit(0)
+}
+
+/// Imports what `file` imports, as a session of its own whose output goes nowhere: `file`'s header
+/// (`parseImports'`'s, `header_len`) copied alone to a directory of its own and run, so that the
+/// parts of the packs it imports are built and kept for the server's later runs (a package
+/// pack's, the Lean core's: seconds a run, the server's first run of an environment otherwise
+/// paid them). It begins once the run that started the server ended ([`starter_ended`]), which
+/// imports the same modules meanwhile: both imports at once held twice the memory (the canary's
+/// whole-tree measure of big-proof, +55%). Counted among the server's running connections
+/// (`counted`) while it waits and runs. Nothing when the file cannot be read or its header does
+/// not parse.
+fn warm_up(file: &Path, counted: Counted) {
+    starter_ended();
+    let Some(name) = file.file_name() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-warm-{}", std::process::id()));
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let copy = dir.join(name);
+    let session = slean_rt::session::Session::new();
+    let null = std::fs::File::options()
+        .read(true)
+        .write(true)
+        .open("/dev/null");
+    let captured = null.is_ok_and(|null| {
+        (0..3).all(|i| {
+            null.try_clone()
+                .map(std::os::fd::OwnedFd::from)
+                .and_then(|fd| session.capture(i, fd))
+                .is_ok()
+        })
+    });
+    if captured {
+        let file = file.to_path_buf();
+        let _ = crate::lake_worker::run_session(&session, move || {
+            slean_lean::env::session_base::walk_at_offer();
+            let text = std::fs::read_to_string(&file).ok()?;
+            let n = slean_lean::elab::parse_imports_fast::header_len(&text)?;
+            std::fs::write(&copy, &text[..n]).ok()?;
+            Some(slean_rt::startup::run_shell(&[copy
+                .to_string_lossy()
+                .into_owned()]))
+        });
+    }
+    drop(session);
+    let _ = std::fs::remove_dir_all(&dir);
+    drop(counted);
+}
+
+/// Waits until the run that started this server ended: it keeps the reading end of the server's
+/// standard output, a pipe, open until it exits ([`start`]). At once when standard output is no
+/// pipe.
+fn starter_ended() {
+    use std::os::unix::fs::FileTypeExt;
+    let stdout = std::io::stdout();
+    let piped = std::fs::metadata("/proc/self/fd/1").is_ok_and(|m| m.file_type().is_fifo());
+    while piped {
+        // a pipe's writing end reports an error once its reading end is closed
+        let mut fds = [PollFd::new(stdout.as_fd(), PollFlags::empty())];
+        match poll(&mut fds, PollTimeout::NONE) {
+            Err(nix::errno::Errno::EINTR) => continue,
+            Ok(_) if fds[0].revents().is_none_or(|r| r.is_empty()) => continue,
+            _ => return,
+        }
+    }
 }
 
 /// Locks `m`, whatever a panic left in it.
@@ -375,8 +524,16 @@ fn run(
             .ok()
     };
     let before = usage();
-    let ran =
-        crate::lake_worker::run_session(&session, move || slean_rt::startup::run_shell(&args));
+    let took = Arc::new(AtomicBool::new(false));
+    let noted = took.clone();
+    let ran = crate::lake_worker::run_session(&session, move || {
+        let code = slean_rt::startup::run_shell(&args);
+        noted.store(
+            slean_lean::env::session_base::took_base(),
+            Ordering::Relaxed,
+        );
+        code
+    });
     ended.store(true, Ordering::Release);
     let code = match ran {
         Ok(Ok(code)) | Ok(Err(slean_rt::session::Ended::Exit(code))) => code,
@@ -399,6 +556,7 @@ fn run(
         "user_us": after.0.saturating_sub(before.0),
         "sys_us": after.1.saturating_sub(before.1),
         "maxrss_kb": after.2,
+        "base": took.load(Ordering::Relaxed),
     })
 }
 
@@ -462,15 +620,20 @@ pub fn client(args: &[String]) -> Option<i32> {
     crate::worker_decline::served(args, &cwd).ok()?;
     let sock = socket_path(&cwd)?;
     if UnixStream::connect(&sock).is_err() {
-        // An environment's first run in a while runs by itself, and a later one starts its server:
-        // runs that each have an environment of their own (a checker running each module in its
-        // directory, 64 at once) start none (each started one and ended another's, one at a
-        // time, until the checker killed the runs queued behind them).
+        // An environment's first run in a while runs by itself, its server starting beside it
+        // (the run waits for its socket, not its set-up), so that the next run is served: a
+        // benchmark's second round, a build's second module. A later run whose server could not
+        // start then (another starting, or no room) starts it and waits for it.
         if !seen_recently(&sock) {
             note_used(&sock);
+            let file = args
+                .iter()
+                .find(|a| a.ends_with(".lean"))
+                .map(|f| cwd.join(f));
+            let _ = start(&sock, Wait::Bound(file.as_deref()));
             return None;
         }
-        start(&sock)?;
+        start(&sock, Wait::Ready)?;
     }
     note_used(&sock);
     run_in(&sock, args)
@@ -629,10 +792,15 @@ fn relay_to(
                             let n = |k: &str| v.get(k).and_then(Json::as_i64).unwrap_or(0);
                             slean_base::logln!(
                                 "session-server",
-                                "the server used {:.3} s user, {:.3} s system while the run ran, peak {} KB",
+                                "the server used {:.3} s user, {:.3} s system while the run ran, peak {} KB{}",
                                 u as f64 / 1e6,
                                 n("sys_us") as f64 / 1e6,
-                                n("maxrss_kb")
+                                n("maxrss_kb"),
+                                if v.get("base").and_then(Json::as_bool) == Some(true) {
+                                    "; its import a kept base"
+                                } else {
+                                    ""
+                                }
                             );
                         }
                         if let Some(c) = v.get("code").and_then(Json::as_i64) {
@@ -736,12 +904,33 @@ pub fn shut_down(sock: &Path) {
     }
 }
 
+/// How large a server's error log grows before the next server of its environment starts it over.
+const ERROR_LOG_BYTES: u64 = 16 << 20;
+
+/// A server's standard error: `session-<key>.err` beside its socket `sock`, appended to (started
+/// over past [`ERROR_LOG_BYTES`]), so that what the server prints outside its sessions (a panic's
+/// message, its log) outlives it; nowhere when that cannot be opened.
+fn error_log(sock: &Path) -> std::process::Stdio {
+    let path = sock.with_extension("err");
+    let large = std::fs::metadata(&path).is_ok_and(|m| m.len() > ERROR_LOG_BYTES);
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(!large)
+        .write(true)
+        .truncate(large)
+        .open(&path)
+        .map_or_else(|_| std::process::Stdio::null(), std::process::Stdio::from)
+}
+
 /// The live servers of `dir`, the stale sockets removed.
 pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let Ok(rd) = std::fs::read_dir(dir) else {
         return out;
     };
+    // an environment's notes, locks and servers' error log (`.used`, `.lock`, `.bind`, `.err`),
+    // by its key
+    let mut notes: Vec<(String, PathBuf)> = Vec::new();
     for e in rd.flatten() {
         let name = e.file_name();
         let name = name.to_string_lossy();
@@ -751,19 +940,40 @@ pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
             let _ = std::fs::remove_file(e.path());
             continue;
         }
-        let Some(hex) = name
+        let Some((hex, ext)) = name
             .strip_prefix("session-")
-            .and_then(|n| n.strip_suffix(".sock"))
+            .and_then(|n| n.split_once('.'))
         else {
             continue;
         };
         if hex.len() != 16 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
             continue;
         }
+        if ext != "sock" {
+            if ["used", "lock", "bind", "err"].contains(&ext) {
+                notes.push((hex.to_string(), e.path()));
+            }
+            continue;
+        }
         let path = e.path();
-        if UnixStream::connect(&path).is_ok() {
-            out.push(path);
-        } else {
+        match UnixStream::connect(&path) {
+            Ok(_) => out.push(path),
+            // nothing listens on it: its server ended without removing it
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {
+                let _ = std::fs::remove_file(&path);
+            }
+            Err(_) => {}
+        }
+    }
+    // An environment with no live server whose files were last touched more than `SEEN` ago is
+    // done with: its next run would run by itself all the same (each open of a lock file touches
+    // it, so none is held). A day of a checker's runs left them by the hundred.
+    let live = |hex: &str| out.iter().any(|s| s.to_string_lossy().contains(hex));
+    for (hex, path) in notes {
+        let old = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t.elapsed().is_ok_and(|e| e > SEEN));
+        if old && !live(&hex) {
             let _ = std::fs::remove_file(&path);
         }
     }
@@ -788,9 +998,20 @@ fn last_used(sock: &Path) -> std::time::SystemTime {
         .unwrap_or(std::time::UNIX_EPOCH)
 }
 
+/// How long [`start`] waits for the server it starts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wait<'a> {
+    /// Until its socket is bound (counted among the directory's servers, `MAX_SERVERS`): its
+    /// set-up goes on by itself, then, once this process exited, it imports what the file given
+    /// imports (`WARM_FLAG`); runs that ask it wait in its socket's backlog.
+    Bound(Option<&'a Path>),
+    /// Until it is set up and takes runs.
+    Ready,
+}
+
 /// Starts the server of `sock` (unless another process just did), detached in a process group of
-/// its own, and waits until it is ready; `None` when it could not start.
-fn start(sock: &Path) -> Option<()> {
+/// its own, and waits for it as `wait` says; `None` when it could not start.
+fn start(sock: &Path, wait: Wait<'_>) -> Option<()> {
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     let lock = std::fs::File::create(sock.with_extension("lock")).ok()?;
@@ -810,14 +1031,19 @@ fn start(sock: &Path) -> Option<()> {
     for oldest in to_end(&live, excess)? {
         shut_down(oldest);
     }
-    let mut server = Command::new(std::env::current_exe().ok()?)
+    let mut server = Command::new(std::env::current_exe().ok()?);
+    server
         .arg(FLAG)
         .arg(sock)
         .arg(IDLE_FLAG)
-        .arg(IDLE_S.to_string())
+        .arg(IDLE_S.to_string());
+    if let Wait::Bound(Some(file)) = wait {
+        server.arg(WARM_FLAG).arg(file);
+    }
+    let mut server = server
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(error_log(sock))
         .process_group(0)
         .spawn()
         .ok()?;
@@ -830,7 +1056,14 @@ fn start(sock: &Path) -> Option<()> {
     out.read_line(&mut line).ok()?;
     drop(all);
     if line.trim() != "bound" {
-        return None;
+        // (it found the environment's server listening, which takes the run)
+        return UnixStream::connect(sock).is_ok().then_some(());
+    }
+    if let Wait::Bound(_) = wait {
+        // The pipe stays open until this process exits: the server's warm-up waits for that
+        // (`starter_ended`). Its `ready` stays in the pipe.
+        std::mem::forget(out.into_inner());
+        return Some(());
     }
     line.clear();
     out.read_line(&mut line).ok()?;
@@ -856,6 +1089,7 @@ mod tests {
             closing: AtomicBool::new(false),
             cwd: PathBuf::from("/"),
             socket: std::env::temp_dir().join(format!("slean-ends-{}.sock", std::process::id())),
+            socket_id: (0, 0, 0, 0),
         });
         let parent = nix::unistd::getppid();
         let idle = Some(Duration::from_secs(1));
@@ -881,6 +1115,76 @@ mod tests {
             "closing, a live client's session running"
         );
         drop((live, orphan));
+    }
+
+    /// spec 044 FR23: the listing of a runtime directory's live servers removes the notes, locks
+    /// and error logs of environments with no live server last touched more than `SEEN` ago, and
+    /// keeps the others (a day of a checker's runs left hundreds).
+    #[test]
+    fn an_environment_s_old_notes_are_removed() {
+        let dir = std::env::temp_dir().join(format!("slean-notes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = std::time::SystemTime::now() - SEEN - Duration::from_secs(1);
+        let note = |name: &str, at: std::time::SystemTime| {
+            let f = std::fs::File::create(dir.join(name)).unwrap();
+            f.set_modified(at).unwrap();
+        };
+        for ext in ["used", "lock", "bind", "err"] {
+            note(&format!("session-0123456789abcdef.{ext}"), old);
+        }
+        note(
+            "session-fedcba9876543210.used",
+            std::time::SystemTime::now(),
+        );
+        note("session-notakey.used", old);
+        assert!(live_servers(&dir).is_empty());
+        let mut left: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            ["session-fedcba9876543210.used", "session-notakey.used"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 044 FR23: a server binds its socket only if no live server holds it, replacing one
+    /// nothing listens on, and removes it at its end only while the name is still its own (a server
+    /// took the name of a live one, which then ran on unreachable, and their ends removed each
+    /// other's).
+    #[test]
+    fn a_socket_held_by_a_live_server_is_not_taken() {
+        let dir = std::env::temp_dir().join(format!("slean-bind-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("session-0123456789abcdef.sock");
+        let _ = std::fs::remove_file(&sock);
+        let (first, first_id) = bind_own(&sock).unwrap().unwrap();
+        assert!(
+            bind_own(&sock).unwrap().is_none(),
+            "the first server listens"
+        );
+        // the first server ended without removing its socket
+        drop(first);
+        let (second, second_id) = bind_own(&sock).unwrap().unwrap();
+        assert_ne!(first_id, second_id);
+        let server = |socket_id| Server {
+            running: AtomicUsize::new(0),
+            orphans: AtomicUsize::new(0),
+            active: Mutex::new(Instant::now()),
+            closing: AtomicBool::new(false),
+            cwd: PathBuf::from("/"),
+            socket: sock.clone(),
+            socket_id,
+        };
+        server(first_id).remove_socket();
+        assert!(sock.exists(), "the name is the second server's");
+        server(second_id).remove_socket();
+        assert!(!sock.exists());
+        drop(second);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 044 FR23: a server ends to make room only when every one that has to end ran nothing
@@ -991,11 +1295,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 044 FR23: an environment's run starts its server only when a run of it was noted
-    /// within [`super::SEEN`]: the first run of an environment runs by itself (a run per module,
-    /// each in its own directory, starts no server).
+    /// spec 044 FR23: an environment's run waits for its server only when a run of it was noted
+    /// within [`super::SEEN`]: the first run of an environment runs by itself, its server
+    /// starting beside it.
     #[test]
-    fn an_environment_s_first_run_starts_no_server() {
+    fn an_environment_s_first_run_waits_for_no_server() {
         let dir = std::env::temp_dir().join(format!("slean-session-seen-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let sock = dir.join("session-0123456789abcdef.sock");
