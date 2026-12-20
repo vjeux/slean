@@ -15,6 +15,9 @@ const PACK: &str = slean_pack::install::CORE;
 pub(crate) enum Got {
     /// Linked from the cache entry.
     Cached(PathBuf),
+    /// Linked from the cache entry of another compiler of the archives' objects (spec 004 FR53:
+    /// the smoke check's toolchain), the newest one of the same sources, headers and pack format.
+    OtherCompiler(PathBuf),
     /// Built from the sources by the toolchain, then kept in the cache entry.
     Built {
         entry: PathBuf,
@@ -82,12 +85,47 @@ fn compiler_digest(root: &Path) -> Result<String, String> {
 }
 
 /// The key of the core of `toolchain`: [`key_of`] the vendored sources' digest, the toolchain's
-/// headers' (`include`) and the archives' compiler's ([`compiler_digest`]).
-fn key(toolchain: &Path) -> Result<String, String> {
+/// headers' (`include`) and the archives' compiler's ([`compiler_digest`]); then the same key
+/// without the compiler, which every entry of those sources and headers shares ([`BASE`]).
+fn keys(toolchain: &Path) -> Result<(String, String), String> {
     let headers =
         crate::lean_src::tree_digest(crate::lean_src::files_on_disk(&toolchain.join("include"))?);
     let compiler = compiler_digest(&crate::util::repo_root())?;
-    Ok(key_of(crate::lean_src::STDLIB_DIGEST, &headers, &compiler))
+    Ok((
+        key_of(crate::lean_src::STDLIB_DIGEST, &headers, &compiler),
+        key_of(crate::lean_src::STDLIB_DIGEST, &headers, ""),
+    ))
+}
+
+/// The key of the core of `toolchain` ([`keys`]).
+fn key(toolchain: &Path) -> Result<String, String> {
+    Ok(keys(toolchain)?.0)
+}
+
+/// The file of a cache entry naming its key without the compiler ([`keys`]): a smoke check's
+/// toolchain takes the newest entry of its sources and headers when its own compiler has none.
+const BASE: &str = "base-key";
+
+/// spec 004 FR53: the newest entry of `cache` whose key without the compiler is `base`, with its
+/// pack: a core built by another compiler of the archives' objects from the same sources and
+/// headers, in the same pack format.
+fn of_another_compiler(cache: &Path, base: &str) -> Option<PathBuf> {
+    let prefix = format!("{}-", crate::lean_src::DEFAULT_LEAN_VERSION);
+    std::fs::read_dir(cache)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with(&prefix))
+                && p.join(PACK).is_file()
+                && std::fs::read_to_string(p.join(BASE)).is_ok_and(|b| b.trim() == base)
+        })
+        .max_by_key(|p| {
+            std::fs::metadata(p.join(PACK))
+                .and_then(|m| m.modified())
+                .ok()
+        })
 }
 
 /// Whether a file of `lib/lean` (relative to it) belongs to the core: its pack, the static archives
@@ -196,20 +234,26 @@ fn entry(cache: &Path, key: &str) -> PathBuf {
 /// is there, else built from the vendored sources with the toolchain (in `target/slean-library`),
 /// packed into one raw pack in place of the modules' `.slean` files, and kept in the cache, published
 /// whole (a temporary directory renamed into place: concurrent builds of one key keep the first).
-pub(crate) fn install(toolchain: &Path) -> Result<Got, String> {
+/// With `any_compiler` (spec 004 FR53, the smoke check's toolchain), an entry of another compiler of
+/// the archives' objects stands in for a missing one of its own before any build.
+pub(crate) fn install(toolchain: &Path, any_compiler: bool) -> Result<Got, String> {
     let cache = slean_base::cache_dir("dev-core")
         .ok_or("no cache directory for the toolchain's core (XDG_CACHE_HOME, HOME)")?;
-    install_in(toolchain, &cache)
+    install_in(toolchain, &cache, any_compiler)
 }
 
-fn install_in(toolchain: &Path, cache: &Path) -> Result<Got, String> {
-    let key = key(toolchain)?;
+fn install_in(toolchain: &Path, cache: &Path, any_compiler: bool) -> Result<Got, String> {
+    let (key, base) = keys(toolchain)?;
     let entry = entry(cache, &key);
     let lib = toolchain.join("lib/lean");
     without_module_files(&lib)?;
     if entry.join(PACK).is_file() {
         transfer(&entry, &lib, true)?;
         return Ok(Got::Cached(entry));
+    }
+    if any_compiler && let Some(other) = of_another_compiler(cache, &base) {
+        transfer(&other, &lib, true)?;
+        return Ok(Got::OtherCompiler(other));
     }
     let src = crate::lean_src::ensure()?.join("src");
     let out = crate::util::repo_root().join("target/slean-library/4.36");
@@ -223,6 +267,7 @@ fn install_in(toolchain: &Path, cache: &Path) -> Result<Got, String> {
     let tmp = cache.join(format!(".{key}.tmp.{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     transfer(&lib, &tmp, false)?;
+    std::fs::write(tmp.join(BASE), &base).map_err(|e| format!("{}: {e}", tmp.display()))?;
     read_only(&tmp)?;
     if std::fs::rename(&tmp, &entry).is_err() {
         let _ = std::fs::remove_dir_all(&tmp);
@@ -293,7 +338,7 @@ mod tests {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, text).unwrap();
         }
-        let got = super::install_in(&tc, &cache).unwrap();
+        let got = super::install_in(&tc, &cache, false).unwrap();
         assert!(matches!(got, super::Got::Cached(ref e) if *e == entry));
         let lib = tc.join("lib/lean");
         assert_eq!(
@@ -402,7 +447,7 @@ mod tests {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, text).unwrap();
         }
-        let got = super::install_in(&tc, &cache).unwrap();
+        let got = super::install_in(&tc, &cache, false).unwrap();
         assert!(matches!(got, super::Got::Cached(_)));
         assert_eq!(
             std::fs::read_to_string(lib.join(super::PACK)).unwrap(),
@@ -411,6 +456,56 @@ mod tests {
         assert!(!lib.join("Init").exists());
         assert!(!lib.join(crate::library_src::FROM_SOURCE).exists());
         assert!(lib.join("libleanshared.so").is_file());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR53: a smoke check's toolchain whose own core is not cached takes the newest entry
+    /// of its sources and headers built by another compiler of the archives' objects (an entry
+    /// naming its key without the compiler, `base-key`), before any build; an entry of other
+    /// headers is never taken (positive control: other sources find none).
+    #[test]
+    fn a_smoke_check_takes_a_core_of_another_compiler() {
+        let d = std::env::temp_dir().join(format!("slean-dev-core-other-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (cache, tc) = (d.join("cache"), d.join("tc"));
+        let header = tc.join("include/lean/lean.h");
+        std::fs::create_dir_all(header.parent().unwrap()).unwrap();
+        std::fs::write(&header, "/* lean.h */\n").unwrap();
+        let (key, base) = super::keys(&tc).unwrap();
+        assert_ne!(key, base);
+        let stdlib = crate::lean_src::STDLIB_DIGEST;
+        let entry_of = |name: &str, base: &str, pack: &str| {
+            let e = super::entry(&cache, name);
+            std::fs::create_dir_all(&e).unwrap();
+            std::fs::write(e.join(super::PACK), pack).unwrap();
+            std::fs::write(e.join(super::BASE), base).unwrap();
+            e
+        };
+        // Another compiler's core of these sources and headers, and one of other headers.
+        let other = entry_of(
+            &super::key_of(stdlib, "h", "an older compiler"),
+            &base,
+            "older compiler's pack",
+        );
+        entry_of(
+            &super::key_of(stdlib, "other headers", "c"),
+            &super::key_of(stdlib, "other headers", ""),
+            "other headers' pack",
+        );
+        assert_eq!(
+            super::of_another_compiler(&cache, &base),
+            Some(other.clone())
+        );
+        assert_eq!(super::of_another_compiler(&cache, "no such sources"), None);
+        let got = super::install_in(&tc, &cache, true).unwrap();
+        assert!(matches!(got, super::Got::OtherCompiler(ref e) if *e == other));
+        let lib = tc.join("lib/lean");
+        assert_eq!(
+            std::fs::read_to_string(lib.join(super::PACK)).unwrap(),
+            "older compiler's pack"
+        );
+        // The marker is the entry's, never the toolchain's.
+        assert!(!lib.join(super::BASE).exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 }

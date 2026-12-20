@@ -682,6 +682,26 @@ fn tips_env(set: &[&Branch]) -> String {
     tips.join(" ")
 }
 
+/// spec 004 FR19: a union's pre-push budget (vjeux, Dec 20 15:10 PT: "I thought I said to have
+/// less than 5min prepush").
+const PREPUSH_BUDGET_S: u64 = 300;
+
+/// spec 004 FR19: the lander's line for a pre-push over [`PREPUSH_BUDGET_S`], from its phases'
+/// seconds (`setup=0 fmt=1 spec=0 build=289 lake-smoke=63 …`, target/prepush-timings.txt); None
+/// within it.
+fn slow_prepush(phases: &str) -> Option<String> {
+    let total: u64 = phases
+        .split_whitespace()
+        .filter_map(|p| p.split_once('='))
+        .filter_map(|(_, s)| s.parse::<u64>().ok())
+        .sum();
+    (total > PREPUSH_BUDGET_S).then(|| {
+        format!(
+            "lander: ⚠ pre-push took {total} s, over its {PREPUSH_BUDGET_S} s budget (spec 004 FR19): {phases}"
+        )
+    })
+}
+
 fn bounce(dir: &Path, b: &Branch, why: &str) {
     let tail: String = why
         .lines()
@@ -933,6 +953,10 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     println!("{summary}");
     set_last(&summary);
     crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &summary);
+    if let Some(l) = slow_prepush(&phases) {
+        println!("{l}");
+        crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &l);
+    }
     // spec 004 FR16: a branch withdrawn or rewritten during the check is nobody's failure: the
     // next round composes the branches as they stand.
     if !ok && out.contains(crate::push::WITHDRAWN) {
@@ -2136,6 +2160,22 @@ mod main_fault_tests {
         git(&["config", "user.email", "t@example.com"]);
         assert_eq!(super::commit_identity_with(&repo, &env), Ok(()));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR19: a union's pre-push over 300 s, summed over its phases, gets the lander's
+    /// warning line naming them; one within the budget gets none (positive control), nor do
+    /// phases it cannot read.
+    #[test]
+    fn a_prepush_over_five_minutes_is_reported() {
+        let slow = "setup=1 fmt=13 spec=0 build=283 lake-smoke=339 elab-smoke=0 tests=0";
+        let l = super::slow_prepush(slow).unwrap();
+        assert!(l.contains("pre-push took 636 s"), "{l}");
+        assert!(l.contains("lake-smoke=339"), "{l}");
+        assert_eq!(
+            super::slow_prepush("setup=0 fmt=1 spec=0 build=150 lake-smoke=20 tests=0"),
+            None
+        );
+        assert_eq!(super::slow_prepush(""), None);
     }
 
     /// spec 004 FR16: a landing's line names each branch with the tip the round landed, short as

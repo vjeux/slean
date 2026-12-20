@@ -103,6 +103,10 @@ pub const USAGE: &str =
       target/slean-library/<minor>, and installs each module's `.slean` and `.ilean` file in its
       lib/lean (`xtask release build` packs them into the release's core); --library-src DIR
       builds it from a release's `src` directory at hand instead (a toolchain's `src/lean`).
+      --core-of-any-compiler (spec 004 FR53, the lander's Lake smoke check) takes, when the
+      core of this compiler of the static archives' objects is not cached, the newest cached core
+      of the same sources, headers and pack format that another compiler built, instead of
+      building the library.
       No `.ir` and no C (spec 002 FR28-FR30, DEC-15): every symbol the binary calls is Rust's.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
@@ -174,6 +178,7 @@ const SLEAN_SWITCHES: &[&str] = &[
     "prune-pgo-gen",
     "debuginfo",
     "library-from-source",
+    "core-of-any-compiler",
 ];
 
 /// `cargo xtask slean`'s arguments, checked.
@@ -669,13 +674,17 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             b.seconds
         );
     } else {
-        match crate::dev_core::install(&toolchain)? {
+        match crate::dev_core::install(&toolchain, args.has("core-of-any-compiler"))? {
             crate::dev_core::Got::Cached(entry) => {
                 eprintln!(
                     "library: Lean's core from {} (spec 004 FR31)",
                     entry.display()
                 )
             }
+            crate::dev_core::Got::OtherCompiler(entry) => eprintln!(
+                "library: Lean's core from {}, built by another compiler of the archives' objects (--core-of-any-compiler, spec 004 FR53)",
+                entry.display()
+            ),
             crate::dev_core::Got::Built {
                 entry,
                 modules,

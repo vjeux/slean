@@ -24,7 +24,10 @@ pub fn cli(_args: impl Iterator<Item = String>) -> Result<(), String> {
 
 /// [`USAGE`]'s check in `root`.
 pub fn run(root: &Path) -> Result<(), String> {
-    crate::stdlib::build_slean(std::iter::empty())?;
+    // A core another compiler of the archives built stands in for a missing one: rebuilding all
+    // 2,591 modules after each code-generation change took pre-push past five minutes (Dec 20:
+    // lake-smoke 69–339 s after the type-check); post-merge builds the exact core.
+    crate::stdlib::build_slean(["--core-of-any-compiler".to_string()].into_iter())?;
     let bin = root.join("target/slean-toolchain/bin");
     let scratch = root.join("target/lake-smoke");
     let _ = std::fs::remove_dir_all(&scratch);

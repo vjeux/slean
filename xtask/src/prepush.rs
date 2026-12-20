@@ -10,14 +10,14 @@ pub const USAGE: &str =
     "  pre-push [--tests] [--no-fetch] [--check-only] [--retry-incoming OLD..NEW] [--batch-sides R,...] [--base REF]
       The checks before every push to main, on the committed tree: fetches origin, requires
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
-      untracked Rust files, then `cargo fmt --all --check`, `cargo build --workspace
-      --all-targets`, `cargo xtask spec-check`, `cargo xtask unsafe-report --check` (what CI
-      runs), byname-check, env-check and abi-verify.
+      untracked Rust files, then `cargo fmt --all --check`, `cargo check --workspace
+      --all-targets` (CI and post-merge build and link every target), `cargo xtask spec-check`,
+      `cargo xtask unsafe-report --check` (what CI runs), byname-check, env-check and abi-verify.
       --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
       (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
-      unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise
-      `cargo check` replaces the build, and no tests. --check-only type-checks (`cargo check`) instead of building (the merge
-      queue's check of a batch; CI builds what lands). --batch-sides R1,R2,... (the merge queue:
+      unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise the
+      same type-check, and no tests. --check-only (the lander's union) adds the Lake smoke check
+      beside the type-check (spec 004 FR53). --batch-sides R1,R2,... (the merge queue:
       ranges of commits that each passed the full pre-push): as --retry-incoming over every pair.
 ";
 
@@ -656,13 +656,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         crate::lean_export::verify_cmd(std::iter::empty())?;
         Ok(())
     });
-    // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
-    // generation) instead of building: the full pre-push before the lock built the pushed commits,
-    // and CI builds the result after the push.
+    // spec 004 FR19: every pre-push type-checks (`cargo check`, no code generation or linking);
+    // CI and post-merge build main and link every target.
     phases.start("build");
-    // The lander type-checks (SLEAN_CHECK_ONLY, spec 004 FR19): agents' gates build and run the
-    // tests, CI builds main; a union needs no code generation or linking beyond its toolchain
-    // (the Lake smoke check, spec 004 FR53).
+    // The lander's union (SLEAN_CHECK_ONLY, spec 004 FR19) also builds its toolchain for the Lake
+    // smoke check (spec 004 FR53); an agent's submission runs the elaborator's smoke check after.
     let check_only = args.has("check-only") || std::env::var_os("SLEAN_CHECK_ONLY").is_some();
     // spec 004 FR53: the lander's union builds its toolchain and runs a new package through Lake
     // before it lands (a break no type-check sees stops there), beside the type-check: the gate
@@ -681,11 +679,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             crate::elab_smoke::pre_push(&root, &files)
         })
     });
-    let built = if incoming.is_some() || sides.is_some() || check_only {
-        cargo(&["check", "--workspace", "--all-targets"])
-    } else {
-        cargo(&["build", "--workspace", "--all-targets"])
-    };
+    // Agents' submissions type-check too (vjeux, Dec 20 15:10 PT: "I thought I said to have less
+    // than 5min prepush"; linking every test binary took most of it): `--tests` builds what the
+    // touched crates' tests need, and CI and post-merge build and link every target (FR54, FR6).
+    let built = cargo(&["check", "--workspace", "--all-targets"]);
     checks
         .join()
         .map_err(|_| "pre-push: the checks beside the build panicked".to_string())??;
