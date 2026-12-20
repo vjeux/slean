@@ -3797,30 +3797,46 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
     Ok(format!("LLVM-{version}-{suffix}"))
 }
 
+/// The flags of `release`'s subcommands that take a value.
+const FLAGS: [&str; 17] = [
+    "tag",
+    "profile",
+    "toolchain",
+    "stock",
+    "out",
+    "jobs",
+    "repo",
+    "commit",
+    "attach",
+    "attach-late",
+    "platforms",
+    "work",
+    "hide",
+    "version",
+    "leans",
+    "local",
+    "local-platforms",
+];
+
+/// `release publish` with the arguments `argv` (spec 035 FR26: `release ship` publishes through
+/// it).
+pub(crate) fn publish_argv(argv: Vec<String>) -> Result<(), String> {
+    let args = Args::parse(argv.into_iter(), &FLAGS)?;
+    publish(&args)
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw: Vec<String> = args.collect();
     let sub = raw.first().cloned().unwrap_or_default();
-    let flags = [
-        "tag",
-        "profile",
-        "toolchain",
-        "stock",
-        "out",
-        "jobs",
-        "repo",
-        "commit",
-        "attach",
-        "attach-late",
-        "platforms",
-        "work",
-        "hide",
-    ];
+    let flags = FLAGS;
     let args = Args::parse(raw.into_iter().skip(1), &flags)?;
     let known = |extra: &[&str]| args.check(&[&flags[..], extra].concat());
     match sub.as_str() {
         "build" => known(&[]).and_then(|_| build(&args)),
         "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
+        "cut" => known(&["no-watch", "dry-run"]).and_then(|_| crate::release_cut::cut(&args)),
+        "ship" => known(&["dry-run"]).and_then(|_| crate::release_cut::ship(&args)),
         "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
         "llvm" => known(&[]).and_then(|_| llvm(&args)),
         "llvm-mingw" => known(&[]).and_then(|_| {
@@ -3829,7 +3845,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("{}", bin.display());
             Ok(())
         }),
-        _ => Err(format!("usage:\n{USAGE}")),
+        _ => Err(format!("usage:\n{USAGE}{}", crate::release_cut::USAGE)),
     }
 }
 
