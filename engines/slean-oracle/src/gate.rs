@@ -19,14 +19,18 @@ pub const STANDING_DECLINES: &[&str] = &[
 
 /// The declined items of a landing gate's plain run outside [`STANDING_DECLINES`] and Lean's
 /// tests on the deferred heartbeat list (spec 001 FR5: a listed test whose difference involves
-/// heartbeats is declined by design, so its decline is standing too).
+/// heartbeats is declined by design, so its decline is standing too) or the documented
+/// differences list (spec 040 FR88).
 pub fn unexpected_declines<'a>(declined: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let deferred = crate::deferred::parse(crate::deferred::LIST);
+    let differences = crate::deferred::parse(crate::differences::LIST);
     declined
         .into_iter()
         .filter(|id| {
+            let key = ("lean-tests".to_string(), id.to_string());
             !STANDING_DECLINES.contains(id)
-                && !deferred.contains_key(&("lean-tests".to_string(), id.to_string()))
+                && !deferred.contains_key(&key)
+                && !differences.contains_key(&key)
         })
         .map(String::from)
         .collect()
