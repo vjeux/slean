@@ -2751,6 +2751,7 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.FrameClosure",
             "Std.WP.Triple.Basic",
+            "Std.WP.Monad.Instances",
         ];
         runtime [
             "Std.Data.DHashMap.Basic",
@@ -2814,6 +2815,7 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.FrameClosure",
             "Std.WP.Triple.Basic",
+            "Std.WP.Monad.Instances",
         ];
     }
     "Std.Data.DHashMap.Basic" {
@@ -4014,6 +4016,9 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.FrameClosure",
         ];
         steps [exported l_Std_WP_EStackEnd_mk];
+    }
+    "Std.WP.Monad.Instances" {
+        imports ["Std.WP.EStack"];
     }
     "Std.WP.Tactic" {
         imports ["Init.Grind.Interactive", "Init.NotationExtra"];

@@ -12426,18 +12426,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_wp_monad_instances = "Std.WP.Monad.Instances";
-    initializers runtime_initialize_Std_WP_Monad_Instances, meta_initialize_Std_WP_Monad_Instances, initialize_Std_WP_Monad_Instances;
-    imports [
-        Std_WP_EStack: runtime_initialize_Std_WP_EStack, initialize_Std_WP_EStack;
-        Std_WP_Monad_Basic: runtime_initialize_Std_WP_Monad_Basic, initialize_Std_WP_Monad_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_WP_EStack, runtime_initialize_Std_WP_Monad_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_wp_monad_lemmas = "Std.WP.Monad.Lemmas";
     initializers runtime_initialize_Std_WP_Monad_Lemmas, meta_initialize_Std_WP_Monad_Lemmas, initialize_Std_WP_Monad_Lemmas;
     imports [

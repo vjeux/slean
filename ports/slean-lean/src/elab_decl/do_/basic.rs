@@ -3187,6 +3187,38 @@ pub fn inst_to_message_data_mut_var_lam_0(
     crate::meta::basic_misc::message_data_of_lazy_m(action, LArray::new())
 }
 
+/// `instance : MonadLift InferControlInfo.InferM DoElabM`'s compiler-made `_lam_0`
+/// (src/Lean/Elab/Do/Basic.lean): `x` run on the `do` context's seventh field and the six
+/// `TermElabM` contexts.
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.instMonadLiftInferMDoElabM._lam_0",
+    erased = [0],
+    world,
+    boxed
+)]
+pub fn inst_monad_lift_infer_m_do_elab_m_lam_0(
+    x: Obj,
+    ctx: &Obj,
+    term_ctx: &Obj,
+    term_sref: &Obj,
+    meta_ctx: &Obj,
+    meta_sref: &Obj,
+    core_ctx: &Obj,
+    core_sref: &Obj,
+) -> Obj {
+    let infer_ctx = ctx.ctor().expect("the do context").field(6).clone();
+    lean_obj::closure::Closure::from_obj(x).apply(vec![
+        infer_ctx,
+        term_ctx.clone(),
+        term_sref.clone(),
+        meta_ctx.clone(),
+        meta_sref.clone(),
+        core_ctx.clone(),
+        core_sref.clone(),
+        Obj::boxed(0),
+    ])
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
@@ -3213,6 +3245,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instapplicativeofmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
+        pap fn p_l_lean_elab_do_instmonadliftinfermdoelabm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instMonadLiftInferMDoElabM___lam__0___boxed" / 10;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedContInfo", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabitedcontinfo "Lean.Elab.Do.instInhabitedContInfo" = { c_l_lean_elab_do_instinhabitedcontinfo_default() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedContInfo.default", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabitedcontinfo_default "Lean.Elab.Do.instInhabitedContInfo.default" = {
@@ -3290,6 +3323,14 @@ pub mod lean_consts {
         let x_36 = x_39.clone();
         let x_37 = obj(p_l_lean_meta_instmonadlctxmetam_lam_0_boxed_0());
         obj(p_l_lean_elab_do_insttomessagedatamutvar_lam_0_2(x_36.clone(), x_37.clone()))
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instMonadLiftInferMDoElabM", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instmonadliftinfermdoelabm "Lean.Elab.Do.instMonadLiftInferMDoElabM" = {
+        let x_1 = c_l_lean_elab_do_instmonadliftinfermdoelabm_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_do_instmonadliftinfermdoelabm_closed_0 "Lean.Elab.Do.instMonadLiftInferMDoElabM._closed_0" = {
+        let x_1 = obj(p_l_lean_elab_do_instmonadliftinfermdoelabm_lam_0_boxed_0());
+        x_1
     } }
 }
 

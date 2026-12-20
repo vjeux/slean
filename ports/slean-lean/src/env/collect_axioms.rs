@@ -695,18 +695,22 @@ pub fn insert_array_e(s: NameSet, axs: &LArray<Name>) -> NameSet {
 
 /// This module's closed constants (spec 016).
 pub mod lean_consts {
-    #[lean_obj::lean_export(
-        "Lean.CollectAxioms.instInhabitedOnUnresolved",
-        module = "Lean.Util.CollectAxioms"
-    )]
-    pub fn c_l_lean_collectaxioms_instinhabitedonunresolved() -> u8 {
-        0u8
-    }
-    #[lean_obj::lean_export(
-        "Lean.CollectAxioms.instInhabitedOnUnresolved.default",
-        module = "Lean.Util.CollectAxioms"
-    )]
-    pub fn c_l_lean_collectaxioms_instinhabitedonunresolved_default() -> u8 {
-        0u8
-    }
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedCollectedAxioms", module = "Lean.Util.CollectAxioms")] pub c_l_lean_instinhabitedcollectedaxioms "Lean.instInhabitedCollectedAxioms" = {
+        let x_1 = c_l_lean_instinhabitedcollectedaxioms_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedCollectedAxioms.default", module = "Lean.Util.CollectAxioms")] pub c_l_lean_instinhabitedcollectedaxioms_default "Lean.instInhabitedCollectedAxioms.default" = {
+        let x_1 = c_l_lean_instinhabitedcollectedaxioms_default_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_instinhabitedcollectedaxioms_default_closed_0 "Lean.instInhabitedCollectedAxioms.default._closed_0" = {
+        let x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_instinhabitedcollectedaxioms_default_closed_1 "Lean.instInhabitedCollectedAxioms.default._closed_1" = {
+        let x_1 = c_l_lean_instinhabitedcollectedaxioms_default_closed_0();
+        let x_2 = ctor(0, [x_1.clone(), x_1.clone()], 0).finish();
+        x_2
+    } }
 }

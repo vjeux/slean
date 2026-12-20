@@ -635,4 +635,13 @@ pub mod lean_consts {
         use lean_types::BoxedApi as _;
         lean_types::Boxed::new(1usize).into_obj()
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.RawTerm.Delab.instInhabitedLitPos.default", module = "Lean.Elab.RawTerm.Delab")] pub c_l_lean_elab_rawterm_delab_instinhabitedlitpos_default "Lean.Elab.RawTerm.Delab.instInhabitedLitPos.default" = {
+        let x_1 = c_l_lean_elab_rawterm_delab_instinhabitedlitpos_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_rawterm_delab_instinhabitedlitpos_default_closed_0 "Lean.Elab.RawTerm.Delab.instInhabitedLitPos.default._closed_0" = {
+        let x_1 = boxed(0);
+        let x_2 = ctor(0, [x_1.clone()], 0).finish();
+        x_2
+    } }
 }

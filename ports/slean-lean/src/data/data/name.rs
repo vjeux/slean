@@ -313,7 +313,7 @@ pub fn quick_cmp_impl(n1: &Name, n2: &Name) -> LOrdering {
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::boxed;
+    use lean_obj::cst::{boxed, ctor, obj};
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instInhabitedRevComponentIterator", module = "Lean.Data.Name")] pub c_l_lean_name_instinhabitedrevcomponentiterator "Lean.Name.instInhabitedRevComponentIterator" = {
         let x_1 = boxed(0);
         x_1
@@ -321,5 +321,19 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instInhabitedRevComponentIterator.default", module = "Lean.Data.Name")] pub c_l_lean_name_instinhabitedrevcomponentiterator_default "Lean.Name.instInhabitedRevComponentIterator.default" = {
         let x_1 = boxed(0);
         x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instInhabitedComponentIterator", module = "Lean.Data.Name")] pub c_l_lean_name_instinhabitedcomponentiterator "Lean.Name.instInhabitedComponentIterator" = {
+        let x_1 = c_l_lean_name_instinhabitedcomponentiterator_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_name_instinhabitedcomponentiterator_closed_0 "Lean.Name.instInhabitedComponentIterator._closed_0" = {
+        let x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_name_instinhabitedcomponentiterator_closed_1 "Lean.Name.instInhabitedComponentIterator._closed_1" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lean_name_instinhabitedcomponentiterator_closed_0();
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
     } }
 }
