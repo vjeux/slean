@@ -1797,6 +1797,9 @@ mod tests {
         let env = crate::build_env(&store, &decls).expect("the environment");
         for (i, (l, r, refused)) in cases.into_iter().enumerate() {
             let mut w: Vk<'_> = Vk::new(&store, &env);
+            // The operations are `fun x y => x`: native here by fiat (spec 014 FR63's check
+            // would find them forged).
+            w.trust_builtins();
             let lv = w.eval(l, EnvId::EMPTY, Sub::ID).expect("a value");
             let rv = w.eval(r, EnvId::EMPTY, Sub::ID).expect("a value");
             match w.def_eq(lv, rv) {

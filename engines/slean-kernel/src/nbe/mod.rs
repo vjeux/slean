@@ -50,6 +50,7 @@ mod idtable;
 pub mod inductive;
 mod infer;
 mod memomap;
+mod prelude;
 mod quot;
 mod region;
 mod terms;
@@ -508,6 +509,11 @@ pub(crate) struct Vk<
     own_consts: FxHashMap<NameId, (&'a ConstantInfo, u32)>,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
     builtins: Option<crate::builtins::Builtins>,
+    /// The native operations' verdicts, kept across sessions (spec 014 FR63).
+    verified: Option<prelude::Verified>,
+    /// Tests: the native operations are the built-ins whatever their definitions.
+    #[cfg(test)]
+    trusted: bool,
     /// Sessions started (a decoded declaration's terms last until the next).
     pub(crate) epoch: u64,
     /// This session's number, no other session's (of any worker): theorem value sources key what
@@ -1067,6 +1073,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             related_done: Default::default(),
             own_consts: FxHashMap::default(),
             builtins: None,
+            verified: None,
+            #[cfg(test)]
+            trusted: false,
             epoch: 0,
             session_key: 0,
             missed: std::cell::Cell::new(false),
@@ -1773,6 +1782,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             n.bool_false,
             n.bool_true,
             n.string,
+            n.string_of_byte_array,
+            n.byte_array_mk,
+            n.byte_array_is_valid_utf8,
+            n.byte_array_is_valid_utf8_intro,
+            n.nat_pred,
             n.byte_array,
             n.byte_array_size,
             n.byte_array_get_as_nat,
@@ -1795,6 +1809,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         }
         let b = crate::builtins::Builtins::of(&self.st, &n, &|c| found.get(&c).cloned());
+        // spec 014 FR63: a native operation only once its definition is checked to be Lean's.
+        let b = self.verify_builtins(b, &found);
         self.builtins = Some(b);
         b
     }

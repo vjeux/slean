@@ -115,9 +115,68 @@ impl Builtins {
         let nat_ok = plain_type(nat).is_some_and(|cs| cs == [n.nat_zero, n.nat_succ])
             && ctor(n.nat_zero, nat, &is_nat)
             && ctor(n.nat_succ, nat, &|t| is_arrow(t, &is_nat, &is_nat));
-        let string_ok = plain_type(n.string).is_some();
-        let byte_array_ok = plain_type(n.byte_array).is_some();
         let is_byte_array = |t: ExprId| is_const(t, n.byte_array);
+        let is_bvar = |t: ExprId, i: u32| matches!(view(t), ExprView::BVar(j) if j == i);
+        // `f.{us} a`
+        let is_app = |t: ExprId, f: NameId, us: &[LevelId], a: &dyn Fn(ExprId) -> bool| {
+            matches!(view(t), ExprView::App(g, x)
+                if a(x) && matches!(view(g), ExprView::Const(c, ls) if c == f && st.levels(ls) == us))
+        };
+        // `ByteArray`: the structure `ByteArray.mk : Array.{0} UInt8 → ByteArray` (spec 014 FR64),
+        // what a byte-array literal is a value of.
+        let byte_array_ok = plain_type(n.byte_array).is_some_and(|cs| cs == [n.byte_array_mk])
+            && ctor(n.byte_array_mk, n.byte_array, &|t| {
+                is_arrow(
+                    t,
+                    &|d| is_app(d, n.array, &[LevelId::ZERO], &|a| is_const(a, n.uint8)),
+                    &is_byte_array,
+                )
+            });
+        // `String`: the structure `String.ofByteArray : (b : ByteArray) → ByteArray.IsValidUTF8 b →
+        // String` (Lean 4.38), with `ByteArray.IsValidUTF8 : ByteArray → Prop` the inductive
+        // predicate whose one constructor is `intro (b) (m : List Char) (hm : b = List.utf8Encode
+        // m)` (spec 014 FR64): a string literal is that structure's value at its UTF-8 bytes, and
+        // an export whose `String` has no such value (no constructor, or one without these
+        // fields) has no string literals.
+        let is_prop = |t: ExprId| matches!(view(t), ExprView::Sort(l) if l == LevelId::ZERO);
+        // `@Eq.{1} ByteArray #1 (List.utf8Encode #0)`
+        let is_eq_byte_array = |t: ExprId| {
+            matches!(view(t), ExprView::App(g, a) if is_byte_array(a)
+                && matches!(view(g), ExprView::Const(c, ls) if c == n.eq
+                    && matches!(st.levels(ls), [l]
+                        if matches!(st.level_view(*l), LevelView::Succ(z) if z == LevelId::ZERO))))
+        };
+        let is_valid_eq = |t: ExprId| {
+            matches!(view(t), ExprView::App(f, rhs)
+                if is_app(rhs, n.list_utf8_encode, &[], &|x| is_bvar(x, 0))
+                    && matches!(view(f), ExprView::App(g, lhs) if is_bvar(lhs, 1)
+                        && is_eq_byte_array(g)))
+        };
+        let valid = n.byte_array_is_valid_utf8;
+        let one = [LevelId::ZERO];
+        let valid_ok = matches!(get(valid), Some(ConstantInfo::Induct(v))
+            if v.cval.level_params.is_empty()
+                && v.num_params == 1
+                && v.num_indices == 0
+                && v.ctors == [n.byte_array_is_valid_utf8_intro]
+                && is_arrow(v.cval.ty, &is_byte_array, &is_prop))
+            && ctor(n.byte_array_is_valid_utf8_intro, valid, &|t| {
+                matches!(view(t), ExprView::Pi(_, b, t1, _) if is_byte_array(b)
+                    && matches!(view(t1), ExprView::Pi(_, m, t2, _)
+                        if is_app(m, n.list, &one, &|c| is_const(c, n.char_))
+                        && matches!(view(t2), ExprView::Pi(_, hm, r, _)
+                            if is_valid_eq(hm) && is_app(r, valid, &[], &|x| is_bvar(x, 2)))))
+            });
+        let string_ok = byte_array_ok
+            && valid_ok
+            && plain_type(n.string).is_some_and(|cs| cs == [n.string_of_byte_array])
+            && ctor(n.string_of_byte_array, n.string, &|t| {
+                matches!(view(t), ExprView::Pi(_, b, t1, _) if is_byte_array(b)
+                    && matches!(view(t1), ExprView::Pi(_, h, r, _)
+                        if is_app(h, valid, &[], &|x| is_bvar(x, 0))
+                            && st.expr(r).loose_bvar_range() == 0
+                            && is_const(r, n.string)))
+            });
         let list_ctor = |c: NameId| {
             matches!(get(c), Some(ConstantInfo::Ctor(v))
                 if v.induct == n.list && v.cval.level_params.len() == 1)
