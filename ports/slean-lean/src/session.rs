@@ -31,6 +31,7 @@ pub struct ElabSession {
     pub(crate) info_summary: crate::elab::linter::info_summary::Session,
     pub(crate) delab_memo: crate::pp::delab_memo::Session,
     pub(crate) parser_extension: crate::parser::safe::extension::Session,
+    pub(crate) lcnf_type: crate::compiler::lcnf::types::Session,
 }
 
 thread_local! {
@@ -84,6 +85,7 @@ impl ElabSession {
         self.info_summary.reset();
         self.delab_memo.reset();
         self.parser_extension.reset();
+        self.lcnf_type.reset();
     }
 }
 

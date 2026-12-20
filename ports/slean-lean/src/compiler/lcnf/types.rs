@@ -719,9 +719,292 @@ fn throw_meta_error(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageDa
     }
 }
 
+// -------------------------------------------------------------------------------------------------
+// spec 027 FR37: `toLCNFType` of a closed type, replayed.
+//
+// The compiler asks `toLCNFType` of the same types again and again: ToLCNF of each `let` and
+// parameter type (its `typeCache` lives one declaration), `structProjCases` of a structure's
+// constructor type at each projection, `getOtherDeclBaseType`, `toDecl`, each a MetaM run from
+// Lean's default state and, in a `module`, twice (`withExporting`). Of a type without free
+// variables and metavariables the answer reads only the environment's constants (which never
+// change), its exporting flag and module, and the options: recorded under those, a call is
+// replayed, its result returned with the name generator advanced by the names it took and the
+// heartbeats it charged, so later names and counts are those of the real call.
+
+/// A recorded call: its type (kept, compared with `Expr.equal`), the exporting flag it ran under,
+/// its result, how many names it took, the heartbeats it charged and the recursion depth it
+/// started at (a replay must not skip a `maxRecDepth` error).
+struct TypeEntry {
+    ty: Expr,
+    exporting: bool,
+    result: Expr,
+    taken: u64,
+    heartbeats: u64,
+    depth: u64,
+}
+
+/// The calls recorded under one set of options (held, so that its address stays its own).
+struct OptionSet {
+    options: lean_types::lean::data::options::Options,
+    map: slean_leanobj::fx::FxHashMap<u64, Vec<TypeEntry>>,
+    len: usize,
+}
+
+/// This thread's recorded calls, for one environment header (held: another empties the memo), by
+/// the options they ran under (a command's `set_option … in` makes another set).
+struct TypeMemo {
+    header: lean_types::lean::environment::EnvironmentHeader,
+    sets: Vec<OptionSet>,
+    len: usize,
+}
+
+/// At most this many recorded calls per thread (the memo is emptied when it is full), under at
+/// most this many sets of options (the oldest set goes first).
+const TYPE_MEMO_MAX: usize = 1 << 15;
+const TYPE_MEMO_SETS: usize = 8;
+
+impl TypeMemo {
+    /// The set recorded under options equal to `options` ([`same_options`]), which then keeps
+    /// `options`, compared by address next time.
+    fn set_of(&mut self, options: &lean_types::lean::data::options::Options) -> Option<usize> {
+        use lean_obj::Value as _;
+        if let Some(i) = self
+            .sets
+            .iter()
+            .position(|s| s.options.as_obj().ptr_eq(options.as_obj()))
+        {
+            return Some(i);
+        }
+        let i = self.sets.iter().position(|s| {
+            let mut budget = 4096;
+            same_options(s.options.as_obj(), options.as_obj(), &mut budget)
+        })?;
+        self.sets[i].options = options.clone();
+        Some(i)
+    }
+}
+
+/// `toLCNFType`'s part of this thread's elaboration session ([`crate::session::ElabSession`]): a
+/// [`Kept`](slean_rt::containers::regions::Kept), as its types may lie in the imports' regions.
+#[derive(Default)]
+pub(crate) struct Session {
+    memo: std::cell::RefCell<slean_rt::containers::regions::Kept<TypeMemo>>,
+}
+
+impl Session {
+    pub(crate) fn reset(&self) {
+        crate::session::clear(&self.memo);
+    }
+}
+
+const TYPE_MEMO: crate::session::Field<
+    std::cell::RefCell<slean_rt::containers::regions::Kept<TypeMemo>>,
+> = crate::session::Field(|s| &s.lcnf_type.memo);
+
+/// Whether two option sets hold the same values: the same object, else equal constructor trees
+/// (tags, scalar bytes and fields) and strings, within a budget of nodes (past it, or at any other
+/// object, they count as different, which only costs a recorded call its replay).
+fn same_options(a: &lean_obj::Obj, b: &lean_obj::Obj, budget: &mut u32) -> bool {
+    if a.ptr_eq(b) {
+        return true;
+    }
+    if *budget == 0 {
+        return false;
+    }
+    *budget -= 1;
+    match (a.ctor(), b.ctor()) {
+        (Some(x), Some(y)) => {
+            x.tag() == y.tag()
+                && x.num_objs() == y.num_objs()
+                && x.scalar_size() == y.scalar_size()
+                && (0..x.scalar_size()).all(|i| x.u8(i) == y.u8(i))
+                && x.fields()
+                    .iter()
+                    .zip(y.fields())
+                    .all(|(p, q)| same_options(p, q, budget))
+        }
+        (None, None) if a.is_string() && b.is_string() => {
+            LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
+        }
+        _ => false,
+    }
+}
+
+/// The name generator (`Core.State.ngen`): its prefix and next index (`None` past a machine word).
+fn ngen_now(m: &MetaM<'_>) -> (Name, Option<u64>) {
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+    m.inner().with_state(|s| {
+        let g = s.as_obj().ctor().expect("Core.State").field(2).clone();
+        let g = NameGenerator::from_obj(g);
+        (g.name_prefix().clone(), g.idx().to_u64())
+    })
+}
+
+/// Whether a call on `ty` may be recorded or replayed: a closed type, no tracing, no diagnostics
+/// (whose counters a replay would not bump), and no heartbeat limit or at least an eighth of it
+/// left (near the limit, real work decides where it is hit), as spec 027 FR12's memo.
+fn replayable(m: &MetaM<'_>, ty: &Expr) -> bool {
+    use crate::core::rt::core_m::CoreOps;
+    use lean_types::expr_data::ExprDataApi as _;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    if ty.has_fvar() || ty.has_expr_mvar() || ty.has_level_mvar() {
+        return false;
+    }
+    let core = m.inner();
+    if core.options().has_trace() || core.is_diagnostics_enabled() {
+        return false;
+    }
+    let cold = core.ctx().to_cold();
+    let max = cold.max_heartbeats().to_u64().unwrap_or(u64::MAX);
+    if max == 0 {
+        return true;
+    }
+    let limit = cold
+        .init_heartbeats()
+        .to_u64()
+        .unwrap_or(u64::MAX)
+        .saturating_add(max);
+    limit.saturating_sub(slean_leanobj::abi::heartbeats()) >= max / 8
+}
+
 /// `toLCNFType type`: the LCNF type of a Lean type. In a `module`, the type must also be the one
-/// inferred with only exported declarations visible.
+/// inferred with only exported declarations visible. Of a closed type, a recorded call is
+/// replayed (spec 027 FR37).
 pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
+    use crate::core::rt::core_m::CoreOps;
+    use lean_obj::Value as _;
+    use lean_types::expr_data::ExprDataApi as _;
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    if !replayable(m, &ty) {
+        return to_lcnf_type_core(m, ty);
+    }
+    // The lookup's comparisons charge heartbeats (`Expr.equal`), which neither path keeps.
+    let hb0 = slean_leanobj::abi::heartbeats();
+    let (header, exporting) = m
+        .inner()
+        .with_env_ref(|env| (crate::env::environment::header(env), env.is_exporting()));
+    let options = m.inner().options().clone();
+    let (prefix, idx) = ngen_now(m);
+    let depth = m
+        .inner()
+        .ctx()
+        .curr_rec_depth()
+        .to_u64()
+        .unwrap_or(u64::MAX);
+    let hash = ty.hash();
+    // The names a replay takes are counted, not named: under any prefix, the call takes as many.
+    let hit = TYPE_MEMO.with(|c| {
+        let mut kept = c.borrow_mut();
+        let memo = kept.get_mut()?;
+        if memo.header.as_obj().addr() != header.as_obj().addr() {
+            return None;
+        }
+        let set = memo.set_of(&options)?;
+        memo.sets[set]
+            .map
+            .get(&hash)?
+            .iter()
+            .find(|e| {
+                e.exporting == exporting
+                    && depth <= e.depth
+                    && slean_leanobj::expr_eq::expr_equal(&e.ty, &ty)
+            })
+            .map(|e| (e.result.clone(), e.taken, e.heartbeats))
+    });
+    if let (Some((result, taken, heartbeats)), Some(idx)) = (hit, idx)
+        && let Some(next) = idx.checked_add(taken)
+    {
+        if taken > 0 {
+            m.inner_mut().state().update(|s| {
+                let g = s.ngen().clone().with_idx(Nat::from_u64(next));
+                s.with_ngen(g)
+            });
+        }
+        slean_leanobj::abi::set_heartbeats(hb0.wrapping_add(heartbeats));
+        return Ok(result);
+    }
+    slean_leanobj::abi::set_heartbeats(hb0);
+    let result = to_lcnf_type_core(m, ty.clone())?;
+    let heartbeats = slean_leanobj::abi::heartbeats().wrapping_sub(hb0);
+    let (prefix1, idx1) = ngen_now(m);
+    if let (Some(idx), Some(idx1)) = (idx, idx1)
+        && idx1 >= idx
+        && prefix1 == prefix
+    {
+        let entry = TypeEntry {
+            ty,
+            exporting,
+            result: result.clone(),
+            taken: idx1 - idx,
+            heartbeats,
+            depth,
+        };
+        let old = TYPE_MEMO.with(|c| record(&mut c.borrow_mut(), header, options, hash, entry));
+        // What the memo let go of is released (or forgotten, regions freed) outside the borrow.
+        drop(old);
+    }
+    Ok(result)
+}
+
+/// Records `entry` (of `hash`) under `header` and `options`: what it replaces or evicts comes back,
+/// to be released outside the memo's borrow.
+fn record(
+    kept: &mut slean_rt::containers::regions::Kept<TypeMemo>,
+    header: lean_types::lean::environment::EnvironmentHeader,
+    options: lean_types::lean::data::options::Options,
+    hash: u64,
+    entry: TypeEntry,
+) -> (
+    Option<slean_rt::containers::regions::Kept<TypeMemo>>,
+    Option<OptionSet>,
+) {
+    use lean_obj::Value as _;
+    let fresh = |header, options, entry| {
+        let mut map = slean_leanobj::fx::FxHashMap::default();
+        map.insert(hash, vec![entry]);
+        TypeMemo {
+            header,
+            sets: vec![OptionSet {
+                options,
+                map,
+                len: 1,
+            }],
+            len: 1,
+        }
+    };
+    let Some(memo) = kept
+        .get_mut()
+        .filter(|m| m.len < TYPE_MEMO_MAX && m.header.as_obj().ptr_eq(header.as_obj()))
+    else {
+        return (Some(kept.replace(fresh(header, options, entry))), None);
+    };
+    let mut evicted = None;
+    let set = match memo.set_of(&options) {
+        Some(i) => i,
+        None => {
+            if memo.sets.len() == TYPE_MEMO_SETS {
+                let s = memo.sets.remove(0);
+                memo.len -= s.len;
+                evicted = Some(s);
+            }
+            memo.sets.push(OptionSet {
+                options,
+                map: slean_leanobj::fx::FxHashMap::default(),
+                len: 0,
+            });
+            memo.sets.len() - 1
+        }
+    };
+    let s = &mut memo.sets[set];
+    s.map.entry(hash).or_default().push(entry);
+    s.len += 1;
+    memo.len += 1;
+    (None, evicted)
+}
+
+/// `toLCNFType type` itself (the memo's real call).
+fn to_lcnf_type_core(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let res = to_lcnf_type_go(m, ty.clone())?;
