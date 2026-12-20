@@ -418,11 +418,14 @@ pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
-    #[allow(unreachable_code)]
+    let parts: Vec<(FilePath, ModuleData)> = parts
+        .iter()
+        .map(|p| (p.fst().clone(), setup_tries(p.snd())))
+        .collect();
     let mut cs: LOption<Obj> = LOption::none();
-    for p in parts.iter() {
+    for (fname, data) in &parts {
         // `unsafe CompactedRegion.save fname mod data #[] cs`
-        let c = region::save(p.fst(), m, p.snd(), &LArray::new(), cs, 0)?;
+        let c = region::save(fname, m, data, &LArray::new(), cs, 0)?;
         cs = LOption::some(c);
     }
     Ok(Obj::boxed(0))

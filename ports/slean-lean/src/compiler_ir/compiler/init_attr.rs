@@ -117,8 +117,6 @@ lean_obj::import! {
     /// `Lean.runModInitCore` (`@[extern "lean_run_mod_init_core"]`, the runtime's): runs the module
     /// initializer named `sym` if the binary has it.
     fn lean_run_mod_init_core(sym: &lean_obj::LString) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "lean_run_mod_init_core";
-    /// slean-ir's: binds the interpreter to the runtime and to Lean's environments (idempotent).
-    fn slean_ir_ensure_ready() -> u8 = "slean_ir_ensure_ready";
 }
 
 /// `attr.getParam? env fn`.
@@ -879,7 +877,7 @@ static INITS_RUN: std::sync::Mutex<std::collections::BTreeSet<String>> =
 /// One `[init]` declaration's run, as [`run_init_attr_for_mod`] runs each of its module's: an `IO Unit`
 /// declaration (`init_decl` anonymous) evaluated and run, else `runInit` of its initializer, which
 /// stores the value (the interpreter's `[init]` values, or the declaration's native slot). Tagged
-/// with the declaration's name for an import image's recording (spec 011 FR19: the cells it
+/// with the declaration's name for an import image's recording (spec 011: the cells it
 /// writes; `Name.toString (escape := true)`, as slean-image keys `[init]` values).
 fn run_init_entry(
     env: &LeanEnvironment,
@@ -902,7 +900,7 @@ fn run_init_entry(
     Ok(())
 }
 
-/// spec 011 FR19: runs the `[init]` declaration `decl` alone, as [`run_init_attr_for_mod`] does for
+/// spec 011: runs the `[init]` declaration `decl` alone, as [`run_init_attr_for_mod`] does for
 /// each of a module's (its builtin initializer, else its regular one, else `decl` itself when it is
 /// an `IO Unit` initializer), marking nothing module-wide: an image hit re-runs the initializers
 /// whose values it could not keep (a value holding a task, a mutex, …) and restores the rest.
@@ -930,13 +928,6 @@ pub fn run_init_decl(
             .as_str()
             .to_string()
     })
-}
-
-/// spec 011 FR19: binds the interpreter to this process's runtime and to Lean's environment
-/// objects (slean-ir's `slean_ir_ensure_ready`, idempotent), for an import image's hit, which skips
-/// the initializers that bind them at their first run.
-pub fn ensure_interpreter_ready() {
-    let _ = slean_ir_ensure_ready();
 }
 
 /// `runInitAttrsForModules env modIdxs opts` (`--incr-load`): [`run_init_attr_for_mod`] for each

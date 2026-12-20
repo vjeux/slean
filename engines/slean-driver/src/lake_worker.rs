@@ -81,7 +81,6 @@ pub(crate) fn set_up() -> Result<usize, String> {
     // spec 011 FR32: the requests' imports share the regions of the files they read
     slean_olean_abi::reader::share_regions();
     // spec 044 FR28: the imports' maps are built on threads kept for the process, which never forks
-    slean_olean_abi::import::keep_threads();
     // What `lean` sets up before its shell (the kernel's speculative checks among it). Not the
     // packages' native code (spec 015 FR4): its `[init]` values and module initialization flags are
     // process-wide globals, which a later session would find set by an earlier one (spec 044 OQ1:
@@ -434,7 +433,6 @@ pub fn prepare_in_process_sessions() {
     slean_olean_abi::reader::share_regions();
     // spec 044 FR28: keep persistent import worker threads for the lifetime of the process (matching
     // `lean --lake-worker`) instead of spawning and sweeping ephemeral thread heaps on every import.
-    slean_olean_abi::import::keep_threads();
     // spec 044 FR3: register session-switch hooks before Lake's CLI session starts so both
     // TaskManager workers and reused `lake-lean-*` pool threads always drop thread-local caches
     // when moving between sessions.

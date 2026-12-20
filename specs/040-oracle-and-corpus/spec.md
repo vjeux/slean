@@ -101,6 +101,8 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 - **FR86 — Module corpora in workers.** With `--lake-workers`, the slean side of the module corpora (`mathlib-modules`, `lean-modules`) MUST run its modules in `lean --lake-worker` processes (spec 031 FR66: the processes slean's `lake build` runs its modules in, which keep what earlier runs imported), at most `-j` of them sharing half the memory available at the start, each retiring past a memory budget of 3 to 6 GiB (fewer workers than `-j` when that memory cannot give each 3 GiB: a Mathlib module leaves about 1.2 GiB in a worker, and a worker retiring after every module reuses nothing), and MUST run a module in a `lean` of its own when a worker declines it, dies, answers what is no answer, or outlives the module's timeout or memory cap; a result computed in a worker is cached apart from one computed in a process of its own. *(Dec 17, 25 of Mathlib.Order's 335 modules failed in workers, all passing in processes of their own; with perf-daemon's fixes all 8,713 of Mathlib pass in workers, Dec 18.)* A module's usage in a worker is the worker's CPU time and major faults during the run (its run child's included), and its memory the run child's peak resident set (the answer's `peak`, spec 031 FR66); the module's memory cap holds for the largest resident set among the worker and its children. No worker outlives the corpus run, nor the oracle (FR57). *(Dec 17, on a shared box at load 170 and more: the slean side's system time over Mathlib's 8,713 modules was 10.7× the reference's, and workers halved a 335-module slice. Dec 18, on a quiet dedicated box at -j 32: 586 s in processes of their own, 601 s in workers, the same system time: the cost had been the box's contention, not the cold imports; workers stay for what they test, slean's `lake build` path.)*
 - **FR87 — Failures first.** `--failed-first` MUST start the items that did not pass in the corpus's latest report (failed, declined, timed out or erred) before the others, and `--fail-fast` MUST start no item after one fails, errs or times out, reporting the rest as not run with the reason, so that a broken build is found within seconds rather than at the end of a long run.
 
+- **FR88 — slean-tests with modules of their own.** A `slean-tests` file MAY import modules of its own: an `import M.N` whose `M/N.lean` is in the test's directory. Each such module MUST be compiled in the test's copy before the test runs (`lean -o M/N.olean M/N.lean`), after the modules it imports itself and once each, with the copy on `LEAN_PATH`; those files are not items of their own, and their contents key the test's cached result. Only the test's output, exit code and `.olean` are compared. *(frontend, Dec 18: the summary-extension naming bug, bug log row 91, shows only in a module that adds entries to a simp set an imported module registers.)*
+
 ## Verification plan
 
 | Req | Verification | Level |
@@ -112,7 +114,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR5 | `outputs_compare_by_name_and_hash`; `numbering_does_not_matter`; `unknown_records_are_errors`; `differences_are_located`; `inductive_blocks_become_declarations`; `names_are_escaped_when_needed` | unit |
 | FR6 | `kernel_verdicts`; `oracle arena` | unit, corpus |
 | FR7 | `cache_keys_cover_the_environment_and_the_harness_version`; `key_parts_are_length_prefixed`; `both_sides_see_the_same_number_of_variables` | unit |
-| FR8 | `stable_commands_exact_varying_within_range`; `a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `deferred_heartbeat_items_do_not_block`; `deferred_heartbeat_items_cover_other_lean_versions`; `oracle heartbeats` | unit, integration |
+| FR8 | `stable_commands_exact_varying_within_range`; `a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `deferred_heartbeat_items_do_not_block`; `deferred_heartbeat_items_cover_the_smoke_subset`; `oracle heartbeats` | unit, integration |
 | FR9 | `exit_codes_and_timeouts`; `perf_output`; `major_faults_and_usage_are_measured_per_child` | unit |
 | FR10 | `results_keep_the_input_order` | unit |
 | FR11 | `sequences_are_reproducible`; `messages_ignore_progress_and_order`; `oracle edits` | unit, integration |
@@ -169,10 +171,11 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR81 | `warming_reads_every_file_once`; corpus runs on a shared box (each side's toolchain read before its timed build) | unit, corpus |
 | FR82 | `only_modules_with_differing_parts_are_checked`; `xtask corpus run --fresh-reference` on compfiles (omega's proofs) | unit, corpus |
 | FR83 | `ab_builds_alternate_with_plain_ones`, `ab_modes_keep_their_own_persistent_caches`, `ab_table_compares_runs_of_the_same_round`; `xtask corpus run --out-of-the-box --ab-env K=V` on industry20 | unit, corpus |
-| FR84 | `mathlib_retargeting_takes_the_v436_manifest_revisions`; `xtask corpus` (law tier) | unit, corpus |
+| FR84 | `mathlib_retargeting_takes_the_release_manifest_revisions`; `xtask corpus` (law tier) | unit, corpus |
 | FR85 | `repository_lists_become_tiers_with_their_declared_versions`; `xtask corpus import-repos` | unit |
 | FR86 | `lake_worker_lines_are_read_and_written`; `worker_times_are_read_from_proc`; `workers_are_planned_to_stay_warm`; `a_workers_children_are_found`; `oracle mathlib-modules` (before and after on the same box) | unit, corpus |
 | FR87 | `failed_first_reads_what_did_not_pass`; `oracle mathlib-modules --failed-first --fail-fast` | unit, corpus |
+| FR88 | `a_tests_own_modules_are_compiled_first_in_import_order`; `oracle slean-tests` (tests/lean/compat/v4_37/simp_attr_summary.lean over SimpAttrSummary/Attr.lean and Lemmas.lean) | unit, corpus |
 
 ## Decision log
 
