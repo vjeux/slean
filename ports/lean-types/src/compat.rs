@@ -498,7 +498,6 @@ pub fn attribute_mk(
     Attribute::mk(kind, name, stx)
 }
 
-
 /// Construct `Lean.MonadOptions` (unboxed 1-field `getOptions` in <= v4.35; spec 036 FR4).
 #[inline]
 pub fn monad_options_mk(
@@ -603,9 +602,8 @@ pub fn discr_trie_chain<T0: lean_obj::Value>(
     child: crate::lean::meta::discr_tree::types::Trie<T0>,
 ) -> crate::lean::meta::discr_tree::types::Trie<T0> {
     use lean_obj::Value as _;
-    let pair = crate::Prod::from_obj(
-        Obj::new_ctor(0, [key.into_obj(), child.into_obj()], 0).finish(),
-    );
+    let pair =
+        crate::Prod::from_obj(Obj::new_ctor(0, [key.into_obj(), child.into_obj()], 0).finish());
     discr_trie_node(LArray::new(), LArray::from_vec(vec![pair]))
 }
 

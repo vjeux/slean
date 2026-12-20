@@ -367,9 +367,7 @@ pub(super) fn capture(ok: bool) -> Result<(Captured, Vec<Vec<u8>>), String> {
     // rebuilt): Lake's `fetchTransImportArts` (`trans_import_arts`) fetches each transitively
     // imported module's `input` and `metaExportInfo` facets; those of every module outside the
     // root package the store holds.
-    let wanted = [
-        crate::build::infos::MODULE_INPUT.get().as_obj().clone(),
-    ];
+    let wanted = [crate::build::infos::MODULE_INPUT.get().as_obj().clone()];
     let mut seeded = Vec::new();
     for_each_entry(&map, &mut |k, job| {
         if let Some(c) = k.ctor()

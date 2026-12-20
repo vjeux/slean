@@ -195,13 +195,8 @@ pub fn snapshot_env_linter_options(
                 .clone()
                 .into_obj(),
         );
-        let state = crate::env::environment::persistent_get_state(
-            inst,
-            ext,
-            env,
-            &mode,
-            Name::anonymous(),
-        );
+        let state =
+            crate::env::environment::persistent_get_state(inst, ext, env, &mode, Name::anonymous());
         let sets = state.ctor().expect("a LinterSetsState").field(0).clone();
         LinterOptions::mk(options, sets)
     };
@@ -681,12 +676,7 @@ fn add_decl_core_body(
                 let mext = mext.clone();
                 let (n, k) = (name.clone(), kind);
                 crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
-                    crate::env::env_extension::map_insert(
-                        mext,
-                        env,
-                        n,
-                        Obj::boxed(k as usize),
-                    )
+                    crate::env::env_extension::map_insert(mext, env, n, Obj::boxed(k as usize))
                 });
             }
         } else {

@@ -59,8 +59,8 @@ mod owners;
 mod pack;
 mod pack_package;
 mod pack_stats;
-mod panic_positions;
 mod pack_toolchain;
+mod panic_positions;
 mod pantograph;
 #[cfg(test)]
 mod pap_check;

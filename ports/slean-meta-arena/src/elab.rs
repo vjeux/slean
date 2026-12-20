@@ -1029,8 +1029,17 @@ fn elab_term_inner<C: ArenaCtx>(
             // and `Coe String FilePath` coerce `"idx"` to `FilePath` before `HDiv FilePath String`),
             // or when `concrete_et` differs from the operands' type (e.g. `(a + b : Int)` over
             // `Nat` operands), decline so `extra.rs` runs `findMaxType` + `applyCoe` identically.
-            let lt = infer::infer_type(chk, lhs_e)?;
-            let rt = infer::infer_type(chk, rhs_e)?;
+            let lt_raw = infer::infer_type(chk, lhs_e)?;
+            let lt = inst(chk, lt_raw);
+            let rt_raw = infer::infer_type(chk, rhs_e)?;
+            let rt = inst(chk, rt_raw);
+            // If either operand's type still has an unassigned metavariable (e.g. `fun bs a =>
+            // a * bs` in `as.foldl (init := bs) ...`, `tests/elab/hmul2.lean:52`), decline instead
+            // of equating `lt` and `rt`, which would spuriously assign `?α := Array α` before
+            // later arguments constrain `?α` and heterogeneous `@[default_instance]` HMul runs.
+            if chk.st.expr(lt).has_mvar() || chk.st.expr(rt).has_mvar() {
+                return decline("binop: operand type contains metavariable");
+            }
             let cp_op = chk.ctx.mctx().checkpoint();
             if !matches!(defeq::is_def_eq(chk, lt, rt), Ok(true)) {
                 chk.ctx.mctx_mut().rollback(cp_op);

@@ -21,9 +21,7 @@ use lean_types::expr_data::ExprDataApi as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::data::options::OptionsApi as _;
-use lean_types::lean::environment::{
-    LeanEnvironment, LeanEnvironmentApi as _,
-};
+use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
 use lean_types::lean::expr::{Expr, ExprApi as _, ExprView, FVarId};
 use lean_types::lean::local_context::{LocalContextApi as _, LocalDeclView};
 use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};

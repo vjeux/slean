@@ -649,7 +649,7 @@ fn run<C: SimpHost>(
         "Fin.reducePred" => fin_reduce_cast(chk, e, FinCast::Pred)?,
         "Lean.Meta.Grind.Arith.normNatCastNum" => norm_cast_num(chk, e, false)?,
         "Lean.Meta.Grind.Arith.normIntCastNum" => norm_cast_num(chk, e, true)?,
-        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e, s.call_ctx(false))?,
+        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e)?,
         "Lean.Meta.Grind.simpExists" => grind_simp_exists(chk, e)?,
         "Lean.Meta.Grind.pushNot" => grind_push_not(chk, e)?,
         "Lean.Meta.Grind.simpEq" => grind_simp_eq(chk, e)?,

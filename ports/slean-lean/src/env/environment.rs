@@ -6094,15 +6094,14 @@ pub fn env_extension_count() -> usize {
     LArray::<Obj>::from_obj(env_extensions_ref().get()).len()
 }
 
-pub fn tracked_gen(_env: &LeanEnvironment) -> Nat { Nat::small(0) }
-
-
+pub fn tracked_gen(_env: &LeanEnvironment) -> Nat {
+    Nat::small(0)
+}
 
 /// spec 043 FR3: the names of the constants the module itself added to `env`, by their text:
 /// the private base environment's, the asynchronous ones' and the checked environment's local
 /// constants (those an asynchronous theorem's task added, its auxiliary lemmas, are in the last
 /// two only).
-
 
 /// spec 043 FR3: `old` with the local constants `names` as `new` holds them, in every map that
 /// holds a local constant: the asynchronous constants (private and public), the base kernel

@@ -1120,4 +1120,6 @@ pub fn parse_logged(cmd: &CommandParsedSnapshot) -> bool {
     log.reported().view().size != &Nat::small(0) || log.unreported().view().size != &Nat::small(0)
 }
 
-pub(crate) fn same_obj(a: &Obj, b: &Obj) -> bool { same(a, b) }
+pub(crate) fn same_obj(a: &Obj, b: &Obj) -> bool {
+    same(a, b)
+}

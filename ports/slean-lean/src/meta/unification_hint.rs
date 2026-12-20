@@ -409,7 +409,6 @@ static INST_INHABITED_UNIFICATION_HINTS: lean_obj::LeanLazy<
     >,
 );
 
-
 /// The unification hints' tree in `env` (`unificationHintExtension`'s state) for `whnf_shadow`.
 pub(crate) fn recorded_hints_tree(
     env: &lean_types::lean::environment::LeanEnvironment,

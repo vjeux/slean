@@ -2087,7 +2087,8 @@ fn lean_cache_add(
     _key: ExprId,
     _r: &Option<AbstractResult>,
     _reads: u8,
-) {}
+) {
+}
 
 /// The queries missing from Meta's cache whose searches run, innermost last: a query's search makes
 /// queries of its own, each answered before the query that made it ([`LeanTiers::missed`]).
