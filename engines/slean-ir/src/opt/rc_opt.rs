@@ -911,6 +911,46 @@ pub fn specialize_unique_module(
     // (e.g. `RBMap.mkMapAux` gets `leaf = SCALAR` from `RBMap.run`!).
     // If a candidate function has NO callers at all inside `funcs`, its `param_facts` drop to NONE
     // (so we never falsely assume an uncalled exported function's params are unique!).
+    // If this module contains `main` (executable entry point), compute the set of functions
+    // transitively reachable from `main` (traversing through nullary `._closed_*` constants via
+    // `callee`). Exported functions that were completely inlined away at every reachable call site
+    // (e.g. `RBMap.insert` once inlined into `RBMap.mkMapAux`) are uncalled ABI stubs — just like
+    // `._boxed` wrappers, they always call the original exported symbols and must NOT poison
+    // `call_obs` for `._slean_uniq` clones!
+    let reachable_from_main: Option<HashSet<Name>> = funcs
+        .iter()
+        .find(|d| d.name().last_str() == Some("main"))
+        .map(|main_decl| {
+            let mut vis = HashSet::new();
+            let mut q = VecDeque::new();
+            vis.insert(main_decl.name().clone());
+            q.push_back(main_decl.name().clone());
+            let local_by_name: HashMap<&Name, &Decl> =
+                funcs.iter().map(|d| (d.name(), &**d)).collect();
+            let mut cs = Vec::new();
+            while let Some(cur) = q.pop_front() {
+                let d_opt: Option<Arc<Decl>> = local_by_name
+                    .get(&cur)
+                    .map(|d| Arc::new((*d).clone()))
+                    .or_else(|| callee(&cur));
+                if let Some(d) = d_opt
+                    && let Decl::Fdecl { body, .. } = &*d
+                {
+                    cs.clear();
+                    body.callees(&mut cs);
+                    for c in cs.drain(..) {
+                        if (local_by_name.contains_key(&c)
+                            || c.last_str().is_some_and(|s| s.starts_with("_closed_")))
+                            && vis.insert(c.clone())
+                        {
+                            q.push_back(c);
+                        }
+                    }
+                }
+            }
+            vis
+        });
+
     for _iter in 0..16 {
         let mut call_obs: HashMap<Name, Vec<Option<UniqFact>>> = candidate_params
             .iter()
@@ -925,10 +965,14 @@ pub fn specialize_unique_module(
             else {
                 continue;
             };
-            // `._boxed` wrappers are external ABI entry points that always call the original
-            // exported function, never the `._slean_uniq` clone — skip them in `call_obs` so they
-            // do not poison internal unique call sites with `NONE`.
+            // `._boxed` wrappers and unreachable inlined-away exports are external ABI entry
+            // points that always call the original exported function, never `._slean_uniq`.
             if name.last_str() == Some("_boxed") {
+                continue;
+            }
+            if let Some(reach) = &reachable_from_main
+                && !reach.contains(name)
+            {
                 continue;
             }
             let mut env = UniqEnv {

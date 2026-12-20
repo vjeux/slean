@@ -755,6 +755,48 @@ fn compile_module_with(
             funcs.push(d);
         }
     }
+    // Deliverable 2 (`opt::cross_inline`): whole-module & cross-module `.slean` IR small-callee
+    // inlining, known-ctor Case folding, self-tail-loop state unpacking (`<f>._slean_loop`), and
+    // constant-arg monomorphic cloning (`<f>._slean_mono_N`). Runs BEFORE `opt::rc_opt`!
+    let mut overlay_decls: HashMap<Name, Arc<Decl>> = HashMap::new();
+    let cross_plan = if executable {
+        Some(crate::opt::cross_inline::optimize_module(
+            &funcs,
+            &|f: &Name| env.decl(f),
+        ))
+    } else {
+        None
+    };
+    let mut mid_funcs: Vec<Arc<Decl>> = funcs
+        .iter()
+        .map(|d| {
+            cross_plan
+                .as_ref()
+                .and_then(|p| p.rewritten.get(d.name()))
+                .map(|rw| Arc::new(rw.clone()))
+                .unwrap_or_else(|| d.clone())
+        })
+        .collect();
+    if let Some(cp) = &cross_plan {
+        for (n, rw) in &cp.rewritten {
+            overlay_decls.insert(n.clone(), Arc::new(rw.clone()));
+        }
+        for clone in &cp.clones {
+            overlay_decls.insert(clone.name().clone(), clone.clone());
+            mid_funcs.push(clone.clone());
+        }
+    }
+    if !overlay_decls.is_empty() {
+        jit.env = Arc::new(crate::opt::OverlayEnv::new(
+            jit.env.clone(),
+            overlay_decls.clone(),
+        ));
+    }
+    if let Some(cp) = &cross_plan {
+        for clone in &cp.clones {
+            jit.declare_defined(clone, Linkage::Local)?;
+        }
+    }
     // spec 015 FR23: small callees of this module inlined.
     let module_fns: std::collections::HashSet<&Name> = info.decls.iter().collect();
     // spec 015 FR24, FR25: which borrowed parameters of this module's own compiled functions never
@@ -762,40 +804,36 @@ fn compile_module_with(
     let summary = if let Some(s) = batch_summary {
         s
     } else {
-        Arc::new(super::escape::analyze(&funcs, &|f: &Name| env.decl(f)))
+        Arc::new(super::escape::analyze(&mid_funcs, &|f: &Name| {
+            overlay_decls.get(f).cloned().or_else(|| env.decl(f))
+        }))
     };
     // Deliverable 1 (`opt::rc_opt`): interprocedural static uniqueness + `Linkage::Local` `_uniq`
     // specialization for executable modules (original exported symbols keep their exact ABI).
     let uniq_plan = if executable {
         Some(crate::opt::rc_opt::specialize_unique_module(
-            &funcs,
+            &mid_funcs,
             &summary,
-            &|f: &Name| env.decl(f),
+            &|f: &Name| overlay_decls.get(f).cloned().or_else(|| env.decl(f)),
         ))
     } else {
         None
     };
-    let clone_map: HashMap<Name, Arc<Decl>> = uniq_plan
-        .as_ref()
-        .map(|p| {
-            p.clones
-                .iter()
-                .map(|c| (c.name().clone(), c.clone()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut clone_map: HashMap<Name, Arc<Decl>> = overlay_decls.clone();
+    if let Some(plan) = &uniq_plan {
+        for clone in &plan.clones {
+            clone_map.insert(clone.name().clone(), clone.clone());
+        }
+    }
     if !clone_map.is_empty() {
-        jit.env = Arc::new(crate::opt::OverlayEnv::new(
-            jit.env.clone(),
-            clone_map.clone(),
-        ));
+        jit.env = Arc::new(crate::opt::OverlayEnv::new(env.clone(), clone_map.clone()));
     }
     if let Some(plan) = &uniq_plan {
         for clone in &plan.clones {
             jit.declare_defined(clone, Linkage::Local)?;
         }
     }
-    let mut all_funcs: Vec<Arc<Decl>> = funcs
+    let mut all_funcs: Vec<Arc<Decl>> = mid_funcs
         .iter()
         .map(|d| {
             uniq_plan
