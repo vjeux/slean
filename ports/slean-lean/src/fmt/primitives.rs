@@ -699,3 +699,186 @@ pub fn get_stx_arg_bang(stx: &Syntax, i: usize) -> R<Syntax> {
 pub fn is_kind(stx: &Syntax, parts: &[&str]) -> bool {
     slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(parts))
 }
+// ---- Instances (their lambdas; the instances are closed constants) ----
+
+/// `Lean.Fmt.TaggedDoc.instAppend._lam_0`: `a ++ b`.
+#[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instAppend._lam_0")]
+pub fn inst_append_lam_0(a: TaggedDoc, b: TaggedDoc) -> TaggedDoc {
+    append(a, b)
+}
+
+/// `Lean.Fmt.TaggedDoc.instCoeOptionComponent._lam_0`: the `Component` `{ doc? := d? }`, with no
+/// separators (`Component` has no Rust view: its constructor's fields are `sepBefore?`, `doc?`
+/// and `sepAfter?`).
+#[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instCoeOptionComponent._lam_0")]
+pub fn inst_coe_option_component_lam_0(doc_q: Obj) -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(0), doc_q, Obj::boxed(0)], 0).finish()
+}
+
+/// `Lean.Fmt.TaggedDoc.instCoeSep._lam_0`: the `Sep` `{ s := d }`, whose wrapper defaults to `id`
+/// (`Sep` has no Rust view: its constructor's fields are `s` and `wrap`).
+#[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instCoeSep._lam_0")]
+pub fn inst_coe_sep_lam_0(s: TaggedDoc) -> Obj {
+    Obj::new_ctor(
+        0,
+        [
+            s.into_obj(),
+            lean_consts::c_l_lean_fmt_taggeddoc_instcoesep_lam_0_closed_0(),
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_lean_fmt_taggeddoc_instappend_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_TaggedDoc_instAppend___lam__0" / 2;
+        pap fn p_l_lean_fmt_taggeddoc_instcoeoptioncomponent_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_TaggedDoc_instCoeOptionComponent___lam__0" / 1;
+        pap fn p_l_lean_fmt_taggeddoc_instcoesep_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_TaggedDoc_instCoeSep___lam__0" / 1;
+        pap fn p_l_id_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_id___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instAppend", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_instappend "Lean.Fmt.TaggedDoc.instAppend" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instappend_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instappend_closed_0 "Lean.Fmt.TaggedDoc.instAppend._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_taggeddoc_instappend_lam_0_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instCoeOptionComponent", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_instcoeoptioncomponent "Lean.Fmt.TaggedDoc.instCoeOptionComponent" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instcoeoptioncomponent_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instcoeoptioncomponent_closed_0 "Lean.Fmt.TaggedDoc.instCoeOptionComponent._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_taggeddoc_instcoeoptioncomponent_lam_0_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instCoeSep", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_instcoesep "Lean.Fmt.TaggedDoc.instCoeSep" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instcoesep_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instcoesep_closed_0 "Lean.Fmt.TaggedDoc.instCoeSep._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_taggeddoc_instcoesep_lam_0_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.1739244372._hygCtx._hyg.16", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16 "Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.1739244372._hygCtx._hyg.16" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_4_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.2686743071._hygCtx._hyg.14", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_2686743071_hygctx_hyg_14 "Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.2686743071._hygCtx._hyg.14" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_2686743071_hygctx_hyg_14();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.2727796885._hygCtx._hyg.13", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_2727796885_hygctx_hyg_13 "Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.2727796885._hygCtx._hyg.13" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_2727796885_hygctx_hyg_13();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.2951978202._hygCtx._hyg.14", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_2951978202_hygctx_hyg_14 "Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.2951978202._hygCtx._hyg.14" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_2951978202_hygctx_hyg_14();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.697857363._hygCtx._hyg.14", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_697857363_hygctx_hyg_14 "Lean.Fmt.TaggedDoc.instImpl._@.Lean.Fmt.FmtM.Primitives.697857363._hygCtx._hyg.14" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_697857363_hygctx_hyg_14();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16 "Lean.Fmt.TaggedDoc.instImpl._closed_0._@.Lean.Fmt.FmtM.Primitives.1739244372._hygCtx._hyg.16" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_2686743071_hygctx_hyg_14 "Lean.Fmt.TaggedDoc.instImpl._closed_0._@.Lean.Fmt.FmtM.Primitives.2686743071._hygCtx._hyg.14" = {
+        let x_1 = s("PseudoAligned");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_2727796885_hygctx_hyg_13 "Lean.Fmt.TaggedDoc.instImpl._closed_0._@.Lean.Fmt.FmtM.Primitives.2727796885._hygCtx._hyg.13" = {
+        let x_1 = s("RawFallback");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_2951978202_hygctx_hyg_14 "Lean.Fmt.TaggedDoc.instImpl._closed_0._@.Lean.Fmt.FmtM.Primitives.2951978202._hygCtx._hyg.14" = {
+        let x_1 = s("PseudoDedented");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_697857363_hygctx_hyg_14 "Lean.Fmt.TaggedDoc.instImpl._closed_0._@.Lean.Fmt.FmtM.Primitives.697857363._hygCtx._hyg.14" = {
+        let x_1 = s("SelfDelimited");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16 "Lean.Fmt.TaggedDoc.instImpl._closed_1._@.Lean.Fmt.FmtM.Primitives.1739244372._hygCtx._hyg.16" = {
+        let x_1 = s("Fmt");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_2686743071_hygctx_hyg_14 "Lean.Fmt.TaggedDoc.instImpl._closed_1._@.Lean.Fmt.FmtM.Primitives.2686743071._hygCtx._hyg.14" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_2686743071_hygctx_hyg_14();
+        let x_2 = c_l_lean_fmt_taggeddoc_instimpl_closed_2_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_3 = c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_4 = c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_2727796885_hygctx_hyg_13 "Lean.Fmt.TaggedDoc.instImpl._closed_1._@.Lean.Fmt.FmtM.Primitives.2727796885._hygCtx._hyg.13" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_2727796885_hygctx_hyg_13();
+        let x_2 = c_l_lean_fmt_taggeddoc_instimpl_closed_2_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_3 = c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_4 = c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_2951978202_hygctx_hyg_14 "Lean.Fmt.TaggedDoc.instImpl._closed_1._@.Lean.Fmt.FmtM.Primitives.2951978202._hygCtx._hyg.14" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_2951978202_hygctx_hyg_14();
+        let x_2 = c_l_lean_fmt_taggeddoc_instimpl_closed_2_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_3 = c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_4 = c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_697857363_hygctx_hyg_14 "Lean.Fmt.TaggedDoc.instImpl._closed_1._@.Lean.Fmt.FmtM.Primitives.697857363._hygCtx._hyg.14" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_697857363_hygctx_hyg_14();
+        let x_2 = c_l_lean_fmt_taggeddoc_instimpl_closed_2_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_3 = c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_4 = c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_2_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16 "Lean.Fmt.TaggedDoc.instImpl._closed_2._@.Lean.Fmt.FmtM.Primitives.1739244372._hygCtx._hyg.16" = {
+        let x_1 = s("TaggedDoc");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_3_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16 "Lean.Fmt.TaggedDoc.instImpl._closed_3._@.Lean.Fmt.FmtM.Primitives.1739244372._hygCtx._hyg.16" = {
+        let x_1 = s("Sticky");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instimpl_closed_4_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16 "Lean.Fmt.TaggedDoc.instImpl._closed_4._@.Lean.Fmt.FmtM.Primitives.1739244372._hygCtx._hyg.16" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_closed_3_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_2 = c_l_lean_fmt_taggeddoc_instimpl_closed_2_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_3 = c_l_lean_fmt_taggeddoc_instimpl_closed_1_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_4 = c_l_lean_fmt_taggeddoc_instimpl_closed_0_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instTypeNamePseudoAligned", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_insttypenamepseudoaligned "Lean.Fmt.TaggedDoc.instTypeNamePseudoAligned" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_2686743071_hygctx_hyg_14();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instTypeNamePseudoDedented", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_insttypenamepseudodedented "Lean.Fmt.TaggedDoc.instTypeNamePseudoDedented" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_2951978202_hygctx_hyg_14();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instTypeNameRawFallback", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_insttypenamerawfallback "Lean.Fmt.TaggedDoc.instTypeNameRawFallback" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_2727796885_hygctx_hyg_13();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instTypeNameSelfDelimited", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_insttypenameselfdelimited "Lean.Fmt.TaggedDoc.instTypeNameSelfDelimited" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_697857363_hygctx_hyg_14();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.TaggedDoc.instTypeNameSticky", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_taggeddoc_insttypenamesticky "Lean.Fmt.TaggedDoc.instTypeNameSticky" = {
+        let x_1 = c_l_lean_fmt_taggeddoc_instimpl_00_x40_lean_fmt_fmtm_primitives_1739244372_hygctx_hyg_16();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_taggeddoc_instcoesep_lam_0_closed_0 "Lean.Fmt.TaggedDoc.instCoeSep._lam_0._closed_0" = {
+        let x_1 = obj(p_l_id_boxed_1(boxed(0)));
+        x_1
+    } }
+}

@@ -3749,7 +3749,7 @@ pub fn fmt_let_expr(stx: Syntax, ctx: &Context, st: State) -> Obj {
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::boxed;
+    use lean_obj::cst::{boxed, ctor, s};
     lean_obj::import! {
         fn f_l_lean_parser_term_letpatdecl(a0: u8) -> lean_obj::Obj = "l_Lean_Parser_Term_letPatDecl";
         fn f_l_lean_parser_term_matchalts(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_Term_matchAlts";
@@ -3786,6 +3786,23 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchexprelsealtf_closed_0 "_private.Lean.Fmt.Formatters.Lean.Parser.Term.0.Lean.Fmt.matchExprElseAltF._closed_0" = {
         let x_1 = c_l_private_lean_fmt_formatters_lean_parser_term_0_lean_fmt_matchalts_closed_0();
         let x_2 = f_l_lean_parser_term_matchexprelsealt(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.fmtStr.instInhabitedElement", module = "Lean.Fmt.Formatters.Lean.Parser.Term")] pub c_l_lean_fmt_fmtstr_instinhabitedelement "Lean.Fmt.fmtStr.instInhabitedElement" = {
+        let x_1 = c_l_lean_fmt_fmtstr_instinhabitedelement_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.fmtStr.instInhabitedElement.default", module = "Lean.Fmt.Formatters.Lean.Parser.Term")] pub c_l_lean_fmt_fmtstr_instinhabitedelement_default "Lean.Fmt.fmtStr.instInhabitedElement.default" = {
+        let x_1 = c_l_lean_fmt_fmtstr_instinhabitedelement_default_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_fmtstr_instinhabitedelement_default_closed_0 "Lean.Fmt.fmtStr.instInhabitedElement.default._closed_0" = {
+        let x_1 = s("");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_fmtstr_instinhabitedelement_default_closed_1 "Lean.Fmt.fmtStr.instInhabitedElement.default._closed_1" = {
+        let x_1 = c_l_lean_fmt_fmtstr_instinhabitedelement_default_closed_0();
+        let x_2 = ctor(0, [x_1.clone()], 0).finish();
         x_2
     } }
 }

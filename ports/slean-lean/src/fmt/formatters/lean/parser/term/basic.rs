@@ -466,3 +466,120 @@ pub fn fmt_tactic_seq(stx: Syntax, ctx: &Context, st: State) -> Obj {
         fmt(m, tactic_seq)
     })
 }
+/// `Lean.Fmt.instInhabitedStructInstFieldDecl.default._lam_0`: the default `TaggedDoc`, whatever the
+/// argument.
+#[lean_obj::lean_export("Lean.Fmt.instInhabitedStructInstFieldDecl.default._lam_0", boxed)]
+pub fn inst_inhabited_struct_inst_field_decl_default_lam_0(_x: &Obj) -> Obj {
+    crate::fmt::attribute::lean_consts::c_l_lean_fmt_instinhabitedtaggeddoc_default()
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_lean_fmt_instinhabitedstructinstfielddecl_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instInhabitedStructInstFieldDecl_default___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_fmtinstbinder_closed_2 "Lean.Fmt.fmtInstBinder._closed_2" = {
+        let x_1 = s("ident");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_fmtinstbinder_closed_3 "Lean.Fmt.fmtInstBinder._closed_3" = {
+        let x_1 = c_l_lean_fmt_fmtinstbinder_closed_2();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_fmtstructinstarrayref_closed_0 "Lean.Fmt.fmtStructInstArrayRef._closed_0" = {
+        let x_1 = s("structInstArrayRef");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_fmtstructinstarrayref_closed_1 "Lean.Fmt.fmtStructInstArrayRef._closed_1" = {
+        let x_1 = c_l_lean_fmt_fmtstructinstarrayref_closed_0();
+        let x_2 = c_l_private_lean_fmt_formatters_lean_parser_term_basic_0_lean_fmt_fmthole_regbuiltin_lean_fmt_fmthole_1_closed_3();
+        let x_3 = c_l_private_lean_fmt_formatters_lean_parser_term_basic_0_lean_fmt_fmthole_regbuiltin_lean_fmt_fmthole_1_closed_2();
+        let x_4 = c_l_private_lean_fmt_formatters_lean_parser_term_basic_0_lean_fmt_fmthole_regbuiltin_lean_fmt_fmthole_1_closed_1();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instImpl._@.Lean.Fmt.Formatters.Lean.Parser.Term.Basic.3182002522._hygCtx._hyg.15", module = "Lean.Fmt.Formatters.Lean.Parser.Term.Basic")] pub c_l_lean_fmt_instimpl_00_x40_lean_fmt_formatters_lean_parser_term_basic_3182002522_hygctx_hyg_15 "Lean.Fmt.instImpl._@.Lean.Fmt.Formatters.Lean.Parser.Term.Basic.3182002522._hygCtx._hyg.15" = {
+        let x_1 = c_l_lean_fmt_instimpl_closed_1_00_x40_lean_fmt_formatters_lean_parser_term_basic_3182002522_hygctx_hyg_15();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instimpl_closed_0_00_x40_lean_fmt_formatters_lean_parser_term_basic_3182002522_hygctx_hyg_15 "Lean.Fmt.instImpl._closed_0._@.Lean.Fmt.Formatters.Lean.Parser.Term.Basic.3182002522._hygCtx._hyg.15" = {
+        let x_1 = s("StructInstFieldDecl");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instimpl_closed_1_00_x40_lean_fmt_formatters_lean_parser_term_basic_3182002522_hygctx_hyg_15 "Lean.Fmt.instImpl._closed_1._@.Lean.Fmt.Formatters.Lean.Parser.Term.Basic.3182002522._hygCtx._hyg.15" = {
+        let x_1 = c_l_lean_fmt_instimpl_closed_0_00_x40_lean_fmt_formatters_lean_parser_term_basic_3182002522_hygctx_hyg_15();
+        let x_2 = c_l_private_lean_fmt_formatters_lean_parser_term_basic_0_lean_fmt_fmthole_regbuiltin_lean_fmt_fmthole_1_closed_6();
+        let x_3 = c_l_private_lean_fmt_formatters_lean_parser_term_basic_0_lean_fmt_fmthole_regbuiltin_lean_fmt_fmthole_1_closed_1();
+        let x_4 = f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedStructInstFieldDecl", module = "Lean.Fmt.Formatters.Lean.Parser.Term.Basic")] pub c_l_lean_fmt_instinhabitedstructinstfielddecl "Lean.Fmt.instInhabitedStructInstFieldDecl" = {
+        let x_1 = c_l_lean_fmt_instinhabitedstructinstfielddecl_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedStructInstFieldDecl.default", module = "Lean.Fmt.Formatters.Lean.Parser.Term.Basic")] pub c_l_lean_fmt_instinhabitedstructinstfielddecl_default "Lean.Fmt.instInhabitedStructInstFieldDecl.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitedstructinstfielddecl_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedstructinstfielddecl_default_closed_0 "Lean.Fmt.instInhabitedStructInstFieldDecl.default._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_instinhabitedstructinstfielddecl_default_lam_0_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instTypeNameStructInstFieldDecl", module = "Lean.Fmt.Formatters.Lean.Parser.Term.Basic")] pub c_l_lean_fmt_insttypenamestructinstfielddecl "Lean.Fmt.instTypeNameStructInstFieldDecl" = {
+        let x_1 = c_l_lean_fmt_instimpl_00_x40_lean_fmt_formatters_lean_parser_term_basic_3182002522_hygctx_hyg_15();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.structInstLValKinds", module = "Lean.Fmt.Formatters.Lean.Parser.Term.Basic")] pub c_l_lean_fmt_structinstlvalkinds "Lean.Fmt.structInstLValKinds" = {
+        let x_1 = c_l_lean_fmt_structinstlvalkinds_closed_4();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_structinstlvalkinds_closed_0 "Lean.Fmt.structInstLValKinds._closed_0" = {
+        let x_1 = s("fieldIdx");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_structinstlvalkinds_closed_1 "Lean.Fmt.structInstLValKinds._closed_1" = {
+        let x_1 = c_l_lean_fmt_structinstlvalkinds_closed_0();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_structinstlvalkinds_closed_2 "Lean.Fmt.structInstLValKinds._closed_2" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lean_fmt_fmtstructinstarrayref_closed_1();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_structinstlvalkinds_closed_3 "Lean.Fmt.structInstLValKinds._closed_3" = {
+        let x_1 = c_l_lean_fmt_structinstlvalkinds_closed_2();
+        let x_2 = c_l_lean_fmt_structinstlvalkinds_closed_1();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_structinstlvalkinds_closed_4 "Lean.Fmt.structInstLValKinds._closed_4" = {
+        let x_1 = c_l_lean_fmt_structinstlvalkinds_closed_3();
+        let x_2 = c_l_lean_fmt_fmtinstbinder_closed_3();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_fmt_formatters_lean_parser_term_basic_0_lean_fmt_fmthole_regbuiltin_lean_fmt_fmthole_1_closed_1 "_private.Lean.Fmt.Formatters.Lean.Parser.Term.Basic.0.Lean.Fmt.fmtHole._regBuiltin.Lean.Fmt.fmtHole_1._closed_1" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_fmt_formatters_lean_parser_term_basic_0_lean_fmt_fmthole_regbuiltin_lean_fmt_fmthole_1_closed_2 "_private.Lean.Fmt.Formatters.Lean.Parser.Term.Basic.0.Lean.Fmt.fmtHole._regBuiltin.Lean.Fmt.fmtHole_1._closed_2" = {
+        let x_1 = s("Parser");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_fmt_formatters_lean_parser_term_basic_0_lean_fmt_fmthole_regbuiltin_lean_fmt_fmthole_1_closed_3 "_private.Lean.Fmt.Formatters.Lean.Parser.Term.Basic.0.Lean.Fmt.fmtHole._regBuiltin.Lean.Fmt.fmtHole_1._closed_3" = {
+        let x_1 = s("Term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_fmt_formatters_lean_parser_term_basic_0_lean_fmt_fmthole_regbuiltin_lean_fmt_fmthole_1_closed_6 "_private.Lean.Fmt.Formatters.Lean.Parser.Term.Basic.0.Lean.Fmt.fmtHole._regBuiltin.Lean.Fmt.fmtHole_1._closed_6" = {
+        let x_1 = s("Fmt");
+        x_1
+    } }
+}

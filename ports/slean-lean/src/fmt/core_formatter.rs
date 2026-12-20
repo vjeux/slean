@@ -1249,3 +1249,36 @@ pub fn format_rust(
     replay_output(&best.output, &mut out);
     Ok(out)
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedInternalOutput.default", module = "Lean.Fmt.Core.Formatter")] pub c_l_lean_fmt_instinhabitedinternaloutput_default "Lean.Fmt.instInhabitedInternalOutput.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitedinternaloutput_default_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedinternaloutput_default_closed_0 "Lean.Fmt.instInhabitedInternalOutput.default._closed_0" = {
+        let x_1 = s("");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedinternaloutput_default_closed_1 "Lean.Fmt.instInhabitedInternalOutput.default._closed_1" = {
+        let x_1 = boxed(1);
+        let x_2 = c_l_lean_fmt_instinhabitedinternaloutput_default_closed_0();
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedOutput", module = "Lean.Fmt.Core.Formatter")] pub c_l_lean_fmt_instinhabitedoutput "Lean.Fmt.instInhabitedOutput" = {
+        let x_1 = c_l_lean_fmt_instinhabitedoutput_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedOutput.default", module = "Lean.Fmt.Core.Formatter")] pub c_l_lean_fmt_instinhabitedoutput_default "Lean.Fmt.instInhabitedOutput.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitedoutput_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedoutput_default_closed_0 "Lean.Fmt.instInhabitedOutput.default._closed_0" = {
+        let x_1 = boxed(1);
+        let x_2 = c_l_lean_fmt_instinhabitedinternaloutput_default_closed_0();
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+}

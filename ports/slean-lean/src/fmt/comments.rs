@@ -1488,3 +1488,26 @@ fn _unused_imports_guard() {
     );
     let _: Option<Obj> = None;
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, s};
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.Comment.instInhabitedRendering", module = "Lean.Fmt.FmtM.Comments")] pub c_l_lean_fmt_comment_instinhabitedrendering "Lean.Fmt.Comment.instInhabitedRendering" = {
+        let x_1 = c_l_lean_fmt_comment_instinhabitedrendering_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.Comment.instInhabitedRendering.default", module = "Lean.Fmt.FmtM.Comments")] pub c_l_lean_fmt_comment_instinhabitedrendering_default "Lean.Fmt.Comment.instInhabitedRendering.default" = {
+        let x_1 = c_l_lean_fmt_comment_instinhabitedrendering_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_comment_instinhabitedrendering_default_closed_0 "Lean.Fmt.Comment.instInhabitedRendering.default._closed_0" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00_private_lean_fmt_fmtm_comments_0_string_indent_spec_3_redarg_closed_0();
+        let x_3 = ctor(0, [x_2.clone()], 1).u8(0, x_1).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_init_data_array_basic_0_array_mapfinidxmunsafe_map_at_00_private_lean_fmt_fmtm_comments_0_string_indent_spec_3_redarg_closed_0 "_private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map._at_._private.Lean.Fmt.FmtM.Comments.0.String.indent.spec_3._redArg._closed_0" = {
+        let x_1 = s("");
+        x_1
+    } }
+}

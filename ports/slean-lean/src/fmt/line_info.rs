@@ -244,3 +244,63 @@ pub fn collect_syntax_line_infos(stx: &Syntax) -> LArray<SyntaxLineInfo> {
 pub fn collect_syntax_line_infos_export(stx: Syntax) -> LArray<SyntaxLineInfo> {
     collect_syntax_line_infos(&stx)
 }
+/// `Lean.Fmt.instToStringSyntaxLineInfo._lam_0`: `"<field 2> [<field 4> - <field 5>; #<field 0>;
+/// i<field 1>]"`, the numbers in decimal.
+#[lean_obj::lean_export("Lean.Fmt.instToStringSyntaxLineInfo._lam_0")]
+pub fn inst_to_string_syntax_line_info_lam_0(info: lean_obj::Obj) -> LString {
+    let c = info.ctor().expect("a SyntaxLineInfo");
+    let nat = |i: usize| {
+        slean_init::core_data::init::data::repr::nat_repr_fast(<Nat as lean_obj::Value>::cast_ref(
+            c.field(i),
+        ))
+    };
+    let s = <LString as lean_obj::Value>::cast_ref(c.field(2));
+    LString::new(&format!(
+        "{} [{} - {}; #{}; i{}]",
+        s.as_str(),
+        nat(4).as_str(),
+        nat(5).as_str(),
+        nat(0).as_str(),
+        nat(1).as_str()
+    ))
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        pap fn p_l_lean_fmt_insttostringsyntaxlineinfo_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instToStringSyntaxLineInfo___lam__0" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedSyntaxLineInfo", module = "Lean.Fmt.FmtM.LineInfo")] pub c_l_lean_fmt_instinhabitedsyntaxlineinfo "Lean.Fmt.instInhabitedSyntaxLineInfo" = {
+        let x_1 = c_l_lean_fmt_instinhabitedsyntaxlineinfo_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedSyntaxLineInfo.default", module = "Lean.Fmt.FmtM.LineInfo")] pub c_l_lean_fmt_instinhabitedsyntaxlineinfo_default "Lean.Fmt.instInhabitedSyntaxLineInfo.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitedsyntaxlineinfo_default_closed_2();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedsyntaxlineinfo_default_closed_0 "Lean.Fmt.instInhabitedSyntaxLineInfo.default._closed_0" = {
+        let x_1 = s("");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedsyntaxlineinfo_default_closed_1 "Lean.Fmt.instInhabitedSyntaxLineInfo.default._closed_1" = {
+        let x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedsyntaxlineinfo_default_closed_2 "Lean.Fmt.instInhabitedSyntaxLineInfo.default._closed_2" = {
+        let x_1 = c_l_lean_fmt_instinhabitedsyntaxlineinfo_default_closed_1();
+        let x_2 = c_l_lean_fmt_instinhabitedsyntaxlineinfo_default_closed_0();
+        let x_3 = boxed(0);
+        let x_4 = ctor(0, [x_3.clone(), x_3.clone(), x_2.clone(), x_1.clone(), x_3.clone(), x_3.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instToStringSyntaxLineInfo", module = "Lean.Fmt.FmtM.LineInfo")] pub c_l_lean_fmt_insttostringsyntaxlineinfo "Lean.Fmt.instToStringSyntaxLineInfo" = {
+        let x_1 = c_l_lean_fmt_insttostringsyntaxlineinfo_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_insttostringsyntaxlineinfo_closed_0 "Lean.Fmt.instToStringSyntaxLineInfo._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_insttostringsyntaxlineinfo_lam_0_0());
+        x_1
+    } }
+}

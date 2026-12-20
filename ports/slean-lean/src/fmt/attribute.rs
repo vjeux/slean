@@ -1078,6 +1078,52 @@ pub fn keyed_fmt_provider(
         None => LOption::none(),
     }
 }
+/// `Lean.Fmt.instBEqInfixOperation.beq`, the derived `BEq InfixOperation`: its fields in order,
+/// the extended chain kinds compared as `Std.HashSet`s (the same size, and every kind of one in
+/// the other).
+#[lean_obj::lean_export("Lean.Fmt.instBEqInfixOperation.beq", boxed)]
+pub fn inst_beq_infix_operation_beq(
+    a: &lean_types::lean::fmt::fmt_m::attribute::InfixOperation,
+    b: &lean_types::lean::fmt::fmt_m::attribute::InfixOperation,
+) -> bool {
+    use lean_types::lean::fmt::fmt_m::attribute::{
+        InfixOperationApi as _, InfixOperationPrecsApi as _,
+    };
+    use slean_rt::containers::hash_map::HashMapExt as _;
+    let precs_eq = match (a.precs_q().get(), b.precs_q().get()) {
+        (None, None) => true,
+        (Some(p), Some(q)) => {
+            p.prec() == q.prec() && p.lhs_prec() == q.lhs_prec() && p.rhs_prec() == q.rhs_prec()
+        }
+        _ => false,
+    };
+    let (ka, kb) = (
+        a.extended_chain_kinds().inner(),
+        b.extended_chain_kinds().inner(),
+    );
+    a.sparse() == b.sparse()
+        && a.separate_final_operand() == b.separate_final_operand()
+        && precs_eq
+        && ka.size() == kb.size()
+        && ka.fold(true, |all, k, _| all && kb.contains(k))
+}
+
+/// `Lean.Fmt.instBacktrackableBacktrackableStateState._lam_0`: the state's backtrackable part, its
+/// field 0.
+#[lean_obj::lean_export("Lean.Fmt.instBacktrackableBacktrackableStateState._lam_0", boxed)]
+pub fn inst_backtrackable_backtrackable_state_state_lam_0(s: &Obj) -> Obj {
+    s.ctor().expect("a State").field(0).clone()
+}
+
+/// `Lean.Fmt.instBacktrackableBacktrackableStateState._lam_1`: `{ s with toBacktrackableState := b }`
+/// (`State.mk` has six object fields).
+#[lean_obj::lean_export("Lean.Fmt.instBacktrackableBacktrackableStateState._lam_1")]
+pub fn inst_backtrackable_backtrackable_state_state_lam_1(s: Obj, b: Obj) -> Obj {
+    let c = s.ctor().expect("a State");
+    let field = |i: usize| c.field(i).clone();
+    Obj::new_ctor(0, [b, field(1), field(2), field(3), field(4), field(5)], 0).finish()
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
@@ -1085,52 +1131,13 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_private_init_sharecommon_0_sharecommon_internal_mkstateimpl(a0: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_ShareCommon_0__ShareCommon_Internal_mkStateImpl";
         fn f_lean_mk_array(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_mk_array";
+        pap fn p_l_lean_fmt_instbacktrackablebacktrackablestatestate_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instBacktrackableBacktrackableStateState___lam__0___boxed" / 1;
+        pap fn p_l_lean_fmt_instbacktrackablebacktrackablestatestate_lam_1_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instBacktrackableBacktrackableStateState___lam__1" / 2;
+        pap fn p_l_lean_fmt_instbeqinfixoperation_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instBEqInfixOperation_beq___boxed" / 2;
     }
     lean_obj::global! {
         pub static G_L_LEAN_SHARECOMMON_OBJECTFACTORY: lean_obj::Obj = "l_Lean_ShareCommon_objectFactory";
         pub static G_L_LEAN_SYNTAX_INSTINHABITEDRANGE_DEFAULT: lean_obj::Obj = "l_Lean_Syntax_instInhabitedRange_default";
-    }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.Comment.instInhabitedKind",
-        module = "Lean.Fmt.FmtM.Attribute"
-    )]
-    pub fn c_l_lean_fmt_comment_instinhabitedkind() -> u8 {
-        0
-    }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.Comment.instInhabitedKind.default",
-        module = "Lean.Fmt.FmtM.Attribute"
-    )]
-    pub fn c_l_lean_fmt_comment_instinhabitedkind_default() -> u8 {
-        0
-    }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.Comment.instInhabitedPlacement",
-        module = "Lean.Fmt.FmtM.Attribute"
-    )]
-    pub fn c_l_lean_fmt_comment_instinhabitedplacement() -> u8 {
-        0
-    }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.Comment.instInhabitedPlacement.default",
-        module = "Lean.Fmt.FmtM.Attribute"
-    )]
-    pub fn c_l_lean_fmt_comment_instinhabitedplacement_default() -> u8 {
-        0
-    }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.Comment.instInhabitedWhitespace",
-        module = "Lean.Fmt.FmtM.Attribute"
-    )]
-    pub fn c_l_lean_fmt_comment_instinhabitedwhitespace() -> u8 {
-        0
-    }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.Comment.instInhabitedWhitespace.default",
-        module = "Lean.Fmt.FmtM.Attribute"
-    )]
-    pub fn c_l_lean_fmt_comment_instinhabitedwhitespace_default() -> u8 {
-        0
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedBacktrackableState", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instinhabitedbacktrackablestate "Lean.Fmt.instInhabitedBacktrackableState" = {
         let x_1 = c_l_lean_fmt_instinhabitedbacktrackablestate_default();
@@ -1157,28 +1164,6 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedTaggedDoc", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instinhabitedtaggeddoc "Lean.Fmt.instInhabitedTaggedDoc" = {
         c_l_lean_fmt_instinhabitedtaggeddoc_default()
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedComment", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instinhabitedcomment "Lean.Fmt.instInhabitedComment" = {
-        let x_1 = c_l_lean_fmt_instinhabitedcomment_default();
-        x_1
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedComment.default", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instinhabitedcomment_default "Lean.Fmt.instInhabitedComment.default" = {
-        let x_1 = c_l_lean_fmt_instinhabitedcomment_default_closed_1();
-        x_1
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedcomment_default_closed_0 "Lean.Fmt.instInhabitedComment.default._closed_0" = {
-        let x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        x_2
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedcomment_default_closed_1 "Lean.Fmt.instInhabitedComment.default._closed_1" = {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_fmt_instinhabitedcomment_default_closed_0();
-        let x_3 = 0u8;
-        let x_4 = G_L_LEAN_SYNTAX_INSTINHABITEDRANGE_DEFAULT.get().clone();
-        let x_5 = 0u8;
-        let x_6 = 0u8;
-        let x_7 = ctor(0, [x_4.clone(), x_4.clone(), x_2.clone()], 4).u8(0, x_6).u8(1, x_5).u8(2, x_3).u8(3, x_1).finish();
-        x_7
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedInfixOperation", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instinhabitedinfixoperation "Lean.Fmt.instInhabitedInfixOperation" = {
         let x_1 = c_l_lean_fmt_instinhabitedinfixoperation_default();
@@ -1207,20 +1192,6 @@ pub mod lean_consts {
         let x_4 = ctor(0, [x_2.clone(), x_1.clone()], 2).u8(0, x_3).u8(1, x_3).finish();
         x_4
     } }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.instInhabitedInfixOperationAssociativity",
-        module = "Lean.Fmt.FmtM.Attribute"
-    )]
-    pub fn c_l_lean_fmt_instinhabitedinfixoperationassociativity() -> u8 {
-        0
-    }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.instInhabitedInfixOperationAssociativity.default",
-        module = "Lean.Fmt.FmtM.Attribute"
-    )]
-    pub fn c_l_lean_fmt_instinhabitedinfixoperationassociativity_default() -> u8 {
-        0
-    }
     #[lean_obj::lean_export("Lean.Fmt.instInhabitedRangeKind", module = "Lean.Fmt.FmtM.Attribute")]
     pub fn c_l_lean_fmt_instinhabitedrangekind() -> u8 {
         0
@@ -1252,5 +1223,31 @@ pub mod lean_consts {
         let x_4 = c_l_lean_fmt_instinhabitedbacktrackablestate_default();
         let x_5 = ctor(0, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone(), x_1.clone(), x_1.clone()], 0).finish();
         x_5
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instBacktrackableBacktrackableStateState", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instbacktrackablebacktrackablestatestate "Lean.Fmt.instBacktrackableBacktrackableStateState" = {
+        let x_1 = c_l_lean_fmt_instbacktrackablebacktrackablestatestate_closed_2();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instbacktrackablebacktrackablestatestate_closed_0 "Lean.Fmt.instBacktrackableBacktrackableStateState._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_instbacktrackablebacktrackablestatestate_lam_0_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instbacktrackablebacktrackablestatestate_closed_1 "Lean.Fmt.instBacktrackableBacktrackableStateState._closed_1" = {
+        let x_1 = obj(p_l_lean_fmt_instbacktrackablebacktrackablestatestate_lam_1_0());
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instbacktrackablebacktrackablestatestate_closed_2 "Lean.Fmt.instBacktrackableBacktrackableStateState._closed_2" = {
+        let x_1 = c_l_lean_fmt_instbacktrackablebacktrackablestatestate_closed_1();
+        let x_2 = c_l_lean_fmt_instbacktrackablebacktrackablestatestate_closed_0();
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instBEqInfixOperation", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instbeqinfixoperation "Lean.Fmt.instBEqInfixOperation" = {
+        let x_1 = c_l_lean_fmt_instbeqinfixoperation_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instbeqinfixoperation_closed_0 "Lean.Fmt.instBEqInfixOperation._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_instbeqinfixoperation_beq_boxed_0());
+        x_1
     } }
 }
