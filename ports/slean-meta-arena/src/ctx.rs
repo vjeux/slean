@@ -136,6 +136,19 @@ pub trait ReduceCtx: Sized {
         true
     }
 
+    /// Meta's `zetaHave`: whether non-dependent `have x := v; b` reduces when `zeta` is on.
+    #[inline(always)]
+    fn zeta_have(&self) -> bool {
+        true
+    }
+
+    /// Meta's `zetaUnused`: whether `let`/`have` whose binder does not appear in `b` reduces
+    /// even when `zeta` (or `zetaHave`) is off.
+    #[inline(always)]
+    fn zeta_unused(&self) -> bool {
+        true
+    }
+
     /// Meta's `zetaDelta`: whether a `let` variable of the local context reduces to its value.
     #[inline(always)]
     fn zeta_delta(&self) -> bool {

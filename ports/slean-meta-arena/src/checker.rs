@@ -1800,9 +1800,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     return Ok(e);
                 }
             }
-            ExprView::Let(..) if !self.ctx.zeta() => return Ok(e),
+            ExprView::Let(_, _, _, b, nondep) => {
+                let can_zeta = self.ctx.zeta() && (!nondep || self.ctx.zeta_have());
+                let can_unused = self.ctx.zeta_unused() && self.st.expr(b).loose_bvar_range() == 0;
+                if !can_zeta && !can_unused {
+                    return Ok(e);
+                }
+            }
             ExprView::Proj(..) if !self.ctx.proj() => return Ok(e),
-            ExprView::App(..) | ExprView::Let(..) | ExprView::Proj(..) => {}
+            ExprView::App(..) | ExprView::Proj(..) => {}
         }
         let cacheable = self.cacheable(e);
         if self.unfolds.is_none()
@@ -1909,7 +1915,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 // reductions read them from `e` themselves, and most heads are left as they are.
                 let f0 = self.st.app_head(e);
                 let f = self.whnf_core(f0, cheap_rec, cheap_proj)?;
-                if self.ctx.beta() && self.kind(f) == ExprKind::Lam {
+                if self.kind(f) == ExprKind::Lam
+                    && (self.ctx.beta() || self.kind(f0) != ExprKind::Lam)
+                {
                     let args = self.spine(e).1;
                     let mut m = 1;
                     let mut body = self.st.expr(f).binder_body();
@@ -1953,9 +1961,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
                 }
             }
-            ExprView::Let(_, _, v, b, _) => {
-                let r = instantiate1(&mut self.st, b, v);
-                Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+            ExprView::Let(_, _, v, b, nondep) => {
+                if self.ctx.zeta() && (!nondep || self.ctx.zeta_have()) {
+                    let r = instantiate1(&mut self.st, b, v);
+                    Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+                } else if self.ctx.zeta_unused() && self.st.expr(b).loose_bvar_range() == 0 {
+                    Ok((self.whnf_core(b, cheap_rec, cheap_proj)?, true))
+                } else {
+                    Ok((e, true))
+                }
             }
             _ => unreachable!("handled by whnf_core"),
         }

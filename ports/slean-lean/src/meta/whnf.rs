@@ -341,11 +341,15 @@ fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
     // the environment and the name borrowed (kernel-perf's borrowed `isAuxRecursor`)
     m.with_env_ref(|env| {
         let header = crate::env::environment::header_ref(env).as_obj();
+        let exporting = env.is_exporting();
         let slot = ((n.as_obj().addr() >> 4) as usize) & (AUX_DEF_SLOTS - 1);
         let known = AUX_DEF.with(|c| {
             let mut c = c.borrow_mut();
-            if c.header.as_ref().map(|h| h.addr()) != Some(header.addr()) {
+            if c.header.as_ref().map(|h| h.addr()) != Some(header.addr())
+                || c.is_exporting != exporting
+            {
                 c.header = Some(header.clone());
+                c.is_exporting = exporting;
                 c.slots.iter_mut().for_each(|s| *s = None);
             }
             match &c.slots[slot] {
@@ -371,6 +375,7 @@ const AUX_DEF_SLOTS: usize = 4096;
 
 struct AuxDefMemo {
     header: Option<lean_obj::Obj>,
+    is_exporting: bool,
     slots: Vec<Option<(Name, bool)>>,
 }
 
@@ -378,6 +383,7 @@ impl Default for AuxDefMemo {
     fn default() -> Self {
         AuxDefMemo {
             header: None,
+            is_exporting: false,
             slots: vec![None; AUX_DEF_SLOTS],
         }
     }
@@ -1175,7 +1181,11 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
                         return false;
                     }
                     match head_const(m, decl_name) {
-                        HeadConst::Other | HeadConst::Missing => true,
+                        HeadConst::Other => true,
+                        // `whnf` (`!core`) on an application headed by a missing constant must
+                        // reach `MetaCtx::delta` so `getUnfoldableConst?` throws `Unknown constant`
+                        // when hidden by `is_exporting`.
+                        HeadConst::Missing if core => true,
                         HeadConst::Defn if core => {
                             m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name).is_none())
                                 && !is_aux_def(m, decl_name)

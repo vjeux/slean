@@ -53,6 +53,8 @@ struct Meta {
     fvars: HashMap<u32, LocalDecl>,
     opaque: HashSet<NameId>,
     zeta: bool,
+    zeta_have: bool,
+    zeta_unused: bool,
     zeta_delta: bool,
     /// Bodies delta unfolds constants to instead of their values (smart unfolding's).
     bodies: HashMap<NameId, ExprId>,
@@ -98,6 +100,14 @@ impl ReduceCtx for Meta {
         self.zeta
     }
 
+    fn zeta_have(&self) -> bool {
+        self.zeta_have
+    }
+
+    fn zeta_unused(&self) -> bool {
+        self.zeta_unused
+    }
+
     fn zeta_delta(&self) -> bool {
         self.zeta_delta
     }
@@ -136,6 +146,8 @@ fn meta() -> Meta {
         fvars: HashMap::new(),
         opaque: HashSet::new(),
         zeta: true,
+        zeta_have: true,
+        zeta_unused: true,
         zeta_delta: true,
         bodies: HashMap::new(),
         reduce: HashMap::new(),
@@ -477,5 +489,55 @@ fn constants_load_and_level_parameters_instantiate() {
         let un = m.st.mk_name_from_dotted("u");
         assert_eq!(m.instantiate_level_params(t, &[un], &[LevelId::ZERO]), t);
         assert_eq!(m.instantiate_level_params(t, &[], &[]), t);
+    });
+}
+
+/// spec 027 FR22: `whnf_core` honors `zeta_have`, `zeta_unused`, and beta reduction when the head
+/// reduced to a lambda (`!beta` still reduces `(let g := fun x => x; g) t`).
+#[test]
+fn zeta_have_zeta_unused_and_beta_follow_the_context() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, _, _) = terms(&mut m.st);
+        let xn = m.st.mk_name_from_dotted("x");
+        let b0 = m.st.mk_bvar(0);
+        // `have x : T := t; x` (`nondep = true`, used)
+        let used_have = m.st.mk_let(xn, ty, t, b0, true);
+        // `let x : T := t; t` (`nondep = false`, unused)
+        let unused_let = m.st.mk_let(xn, ty, t, t, false);
+        // `have x : T := t; t` (`nondep = true`, unused)
+        let unused_have = m.st.mk_let(xn, ty, t, t, true);
+
+        // `zeta = true, zeta_have = false`: used `have` stays, unused `have` consumes when `zeta_unused = true`.
+        m.ctx.zeta_have = false;
+        m.clear_caches();
+        assert_eq!(m.whnf_core(used_have, false, false).unwrap(), used_have);
+        assert_eq!(m.whnf_core(unused_have, false, false).unwrap(), t);
+
+        // `zeta = false, zeta_unused = true`: unused `let` still consumes.
+        m.ctx.zeta = false;
+        m.clear_caches();
+        assert_eq!(m.whnf_core(unused_let, false, false).unwrap(), t);
+
+        // `zeta = false, zeta_unused = false`: unused `let` stays.
+        m.ctx.zeta_unused = false;
+        m.clear_caches();
+        assert_eq!(m.whnf_core(unused_let, false, false).unwrap(), unused_let);
+
+        // `beta = false`: direct `(fun x => x) t` stays, while `(let g := fun x => x; g) t`
+        // reduces because `f0` was not originally a lambda (`WHNF.lean`: `cfg.beta || !f.isLambda`).
+        m.ctx.zeta = true;
+        m.ctx.zeta_have = true;
+        m.ctx.zeta_unused = true;
+        m.ctx.beta = false;
+        m.clear_caches();
+        let id = m.st.mk_lam(xn, ty, b0, BinderInfo::Default);
+        let direct = m.st.mk_app(id, t);
+        let fn_ty = m.st.mk_pi(xn, ty, ty, BinderInfo::Default);
+        let let_id = m.st.mk_let(xn, fn_ty, id, b0, false);
+        let indirect = m.st.mk_app(let_id, t);
+        assert_eq!(m.whnf_core(direct, false, false).unwrap(), direct);
+        assert_eq!(m.whnf_core(indirect, false, false).unwrap(), t);
     });
 }

@@ -494,8 +494,8 @@ struct MetaCtx<'a> {
     simp_trees: RefCell<FxHashMap<usize, (Obj, simp_native::TreeMemo)>>,
     /// Whether a constant is a class (`isClass`), for the session.
     classes: RefCell<FxHashMap<NameId, bool>>,
-    /// Matchers' types and values at universe levels ([`reduce_matcher`]).
-    matchers: RefCell<FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>>,
+    /// Matchers' types and values at universe levels (`(c, us, unfold_dite)`, [`reduce_matcher`]).
+    matchers: RefCell<FxHashMap<(NameId, slean_term::LevelsId, bool), (ExprId, ExprId)>>,
     /// `inferType` results for closed terms ([`slean_meta_arena::ArenaCtx::infer_memo`]).
     infer_memo: RefCell<FxHashMap<(u32, ExprId), ExprId>>,
     /// `getFunInfoNArgs` results for closed functions ([`slean_meta_arena::ArenaCtx::fun_info_memo`]).
@@ -786,10 +786,18 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         struct_name: NameId,
     ) -> Option<(NameId, Vec<NameId>)> {
-        if let Some(cached) = chk.ctx.imported.borrow().struct_fields.get(&struct_name) {
+        let exporting = chk.ctx.env.is_exporting();
+        if let Some(cached) = chk
+            .ctx
+            .imported
+            .borrow()
+            .struct_fields
+            .get(&(struct_name, exporting))
+        {
             return cached.clone();
         }
         let s_obj = chk.ctx.name_obj(&chk.st, struct_name);
+        let imported = crate::env::environment::is_imported_const(&chk.ctx.env, &s_obj);
         let res = (|| {
             use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
             use lean_types::lean::structure::{StructureFieldInfoApi as _, StructureInfoApi as _};
@@ -827,11 +835,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
                 .collect();
             Some((ctor_id, field_ids))
         })();
-        chk.ctx
-            .imported
-            .borrow_mut()
-            .struct_fields
-            .insert(struct_name, res.clone());
+        if imported {
+            chk.ctx
+                .imported
+                .borrow_mut()
+                .struct_fields
+                .insert((struct_name, exporting), res.clone());
+        }
         res
     }
 
@@ -840,17 +850,21 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         c: NameId,
     ) -> slean_kernel::R<bool> {
         // spec 027 FR20: `getUnfoldableConst?` (`isDeltaCandidate?`) throws Lean's `Unknown
-        // constant` for a constant the environment does not have: here one private to the
-        // module, which the exporting view hides (as `MetaCtx::delta` for `unfoldDefinition?`).
-        let hidden = with_const_facts(chk, c, |f, env| f.hidden(env));
-        if hidden && hidden_by_exporting(chk, c) && with_const_facts(chk, c, |f, env| f.absent(env))
-        {
-            chk.ctx.unknown_const = Some(c);
-            return slean_meta_arena::decline(
-                "isDeltaCandidate?: a constant the exporting view hides",
-            );
+        // constant` for a constant absent from the exporting view (either this module's own
+        // private declaration or a non-private constant from a private `import`).
+        match with_const_facts(chk, c, |f, env| f.vis(env)) {
+            ConstVis::Absent => {
+                if hidden_by_exporting(chk, c) {
+                    chk.ctx.unknown_const = Some(c);
+                    return slean_meta_arena::decline(
+                        "isDeltaCandidate?: a constant the exporting view hides",
+                    );
+                }
+                Ok(false)
+            }
+            ConstVis::Defn | ConstVis::Thm => Ok(true),
+            ConstVis::Axiom | ConstVis::Other => Ok(false),
         }
-        Ok(!hidden)
     }
 
     fn static_name(chk: &mut slean_meta_arena::Checker<'_, Self>, dotted: &'static str) -> NameId {
@@ -2152,7 +2166,7 @@ impl ReduceCtx for MetaCtx<'_> {
             return reduce_matcher(chk, f, &args, info);
         }
         if facts.aux_recursor(&chk.ctx.env) {
-            return Ok(chk.unfold_head_definition(e));
+            return Ok(unfold_head_beta(chk, e));
         }
         let Some(info) = chk.find_or_load_const(c) else {
             return Ok(None);
@@ -2199,55 +2213,43 @@ impl ReduceCtx for MetaCtx<'_> {
             return Ok(Delta::Kernel);
         };
         let has_args = f != e;
-        let Some(info) = chk.find_or_load_const(c) else {
-            // `getUnfoldableConst?` (an application's head; `unfoldDefinition?` looks a bare
-            // constant up with `getUnfoldableConstNoEx?`, which does not throw): a constant the
-            // environment does not have is Meta's `throwUnknownConstant`; here one private to the
-            // module, which the exporting view hides.
-            if has_args
-                && hidden_by_exporting(chk, c)
-                && with_const_facts(chk, c, |f, env| f.absent(env))
-            {
-                chk.ctx.unknown_const = Some(c);
-                return slean_meta_arena::decline(
-                    "unfoldDefinition?: a constant the exporting view hides",
-                );
+        // `matchConstAux (ignoreTransparency := true)`: consume before any early exit so a failed
+        // unfolding never leaves `ignore_transparency` set for the next `delta` call.
+        let ignore = std::mem::take(&mut chk.ctx.ignore_transparency);
+        // `getUnfoldableConst?` (an application's head; `unfoldDefinition?` looks a bare constant
+        // up with `getUnfoldableConstNoEx?`, which does not throw) checks `env.findAsync?` under
+        // the current `is_exporting` view FIRST: a constant absent in `is_exporting` (either this
+        // module's own private decl or a non-private decl from a private `import`, even though
+        // `kenv` = `base.private` still holds it) throws `throwUnknownConstant`; an unexposed
+        // `Defn` appears as `Axiom` and records via `recordUnfoldAxiom`.
+        match with_const_facts(chk, c, |f, env| f.vis(env)) {
+            ConstVis::Absent => {
+                if has_args && hidden_by_exporting(chk, c) {
+                    chk.ctx.unknown_const = Some(c);
+                    return slean_meta_arena::decline(
+                        "unfoldDefinition?: a constant the exporting view hides",
+                    );
+                }
+                return Ok(Delta::Stop);
             }
+            ConstVis::Axiom => {
+                chk.ctx.unfold_axioms.borrow_mut().push(c);
+                return Ok(Delta::Stop);
+            }
+            ConstVis::Thm | ConstVis::Other => {
+                return Ok(Delta::Stop);
+            }
+            ConstVis::Defn => {}
+        }
+        let Some(info) = chk.find_or_load_const(c) else {
             return Ok(Delta::Kernel);
         };
-        if matches!(&*info, slean_term::decl::ConstantInfo::Axiom(_)) {
-            chk.ctx.unfold_axioms.borrow_mut().push(c);
-            return Ok(Delta::Stop);
-        }
         if !matches!(
             &*info,
             slean_term::decl::ConstantInfo::Defn(_) | slean_term::decl::ConstantInfo::Thm(_)
         ) {
             return Ok(Delta::Kernel);
         }
-        // An imported non-exposed definition (`import all` + `is_exporting`) loads as `Defn` from
-        // the kernel store but appears as an axiom in `env.findAsync?`; `unfoldDefinition?`
-        // records it via `recordUnfoldAxiom` (cached O(1) per constant in `ConstFacts::hidden`).
-        if with_const_facts(chk, c, |f, env| f.hidden(env)) {
-            // The same, for a constant an earlier question loaded in the private view.
-            if has_args
-                && hidden_by_exporting(chk, c)
-                && with_const_facts(chk, c, |f, env| f.absent(env))
-            {
-                chk.ctx.unknown_const = Some(c);
-                return slean_meta_arena::decline(
-                    "unfoldDefinition?: a constant the exporting view hides",
-                );
-            }
-            chk.ctx.unfold_axioms.borrow_mut().push(c);
-            return Ok(Delta::Stop);
-        }
-        if !<MetaCtx as slean_meta_arena::ArenaCtx>::check_unfoldable(chk, c)? {
-            return Ok(Delta::Stop);
-        }
-        // `matchConstAux (ignoreTransparency := true)`: this unfolding only, not the reductions it
-        // makes.
-        let ignore = std::mem::take(&mut chk.ctx.ignore_transparency);
         if !ignore && !chk.ctx.unfold_ok(&chk.st, &info) {
             // `unfoldProjInstWhenInstances?`: a class projection at `instances` (or
             // `implicit`) unfolds when its instance reduces to a constructor.
@@ -2283,12 +2285,13 @@ impl ReduceCtx for MetaCtx<'_> {
         chk.st.app_spine(e, &mut args);
         // `deltaBetaDefinition fAuxInfo fLvls e.getAppRevArgs (preserveMData := true)`: the
         // `_sunfold` body at these levels, decoded once for the session.
+        let exporting = chk.ctx.env.is_exporting();
         let known = if facts.imported {
             chk.ctx
                 .imported
                 .borrow()
                 .sunfold_values
-                .get(&(c, ls))
+                .get(&(c, ls, exporting))
                 .copied()
         } else {
             chk.ctx.sunfold_values.borrow().get(&(c, ls)).copied()
@@ -2313,14 +2316,14 @@ impl ReduceCtx for MetaCtx<'_> {
                         .imported
                         .borrow_mut()
                         .sunfold_values
-                        .insert((c, ls), v);
+                        .insert((c, ls, exporting), v);
                 } else {
                     chk.ctx.sunfold_values.borrow_mut().insert((c, ls), v);
                 }
                 v
             }
         };
-        let e1 = beta(chk, v, &args);
+        let e1 = beta_with_mdata(chk, v, &args, true);
         let Some(r) = smart_unfolding_reduce(chk, e1)? else {
             return Ok(Delta::Stop);
         };
@@ -2448,6 +2451,14 @@ impl ReduceCtx for MetaCtx<'_> {
 
     fn zeta(&self) -> bool {
         self.zeta
+    }
+
+    fn zeta_have(&self) -> bool {
+        self.acfg.zeta_have
+    }
+
+    fn zeta_unused(&self) -> bool {
+        self.acfg.zeta_unused
     }
 
     fn zeta_delta(&self) -> bool {
@@ -2814,7 +2825,12 @@ fn to_ctor_when_structure(
         return Ok(major);
     }
     let sort = slean_meta_arena::infer::infer_type(chk, ty)?;
-    let sort = chk.whnf(sort)?;
+    let sort = MetaCtx::with_transparency(
+        chk,
+        crate::meta::basic::TransparencyMode::Default,
+        false,
+        |chk| chk.whnf(sort),
+    )?;
     if matches!(chk.st.expr_view(sort), TExprView::Sort(l) if l == LevelId::ZERO) {
         return Ok(major);
     }
@@ -2897,26 +2913,35 @@ fn reduce_quot_rec(
 /// is an auxiliary recursor (`casesOn`, ...), its smart-unfolding body (`_sunfold`: universe
 /// parameters and value), its projection information, and whether it is imported (what was read
 /// of an imported constant holds while the imports do: [`ImportedMemo`]).
+/// Visibility of a constant in `env.findAsync?` under the active `env.is_exporting()` view
+/// (`Lean.Meta.getUnfoldableConst?`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ConstVis {
+    /// Visible as a `Defn`.
+    Defn,
+    /// Visible as a `Thm` (never unfolds).
+    Thm,
+    /// Visible as an `Axiom` (real axiom or unexposed `Defn` under `is_exporting` -> `recordUnfoldAxiom`).
+    Axiom,
+    /// Visible as another kind (`Induct`, `Ctor`, `Rec`, `Quot`, `Opaque`).
+    Other,
+    /// Absent (`None`) in `env.findAsync?` (e.g. own private decl or private `import` under `is_exporting`).
+    Absent,
+}
+
+/// What reduction asks of a constant in Meta's environment (at one `env.is_exporting()` visibility):
+/// matcher info, auxiliary recursor, `_sunfold` body, projection info, and `findAsync?` visibility.
+/// Kept per `(NameId, is_exporting)` in [`ImportedMemo`] for imported constants so `is_exporting`
+/// flips never leak private facts into exporting views or vice versa.
 pub(crate) struct ConstFacts {
     name: Name,
     imported: bool,
-    /// Each fact read of the environment when first asked (most constants a reduction meets are
-    /// asked one or two of them: whether it is a matcher, say, not its smart unfolding).
     matcher:
         std::cell::OnceCell<Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>,
     aux_recursor: std::cell::OnceCell<bool>,
-    sunfold_exporting: std::cell::OnceCell<Option<(Vec<Name>, Expr)>>,
-    sunfold_private: std::cell::OnceCell<Option<(Vec<Name>, Expr)>>,
+    sunfold: std::cell::OnceCell<Option<(Vec<Name>, Expr)>>,
     projection: std::cell::OnceCell<Option<slean_meta_arena::ProjInfo>>,
-    /// Meta's environment has the constant as something other than a definition or theorem
-    /// (`findAsync?`: a definition whose value is not exposed in `public` scope is an axiom when
-    /// `env.is_exporting()` is true, while visible as a `Defn` when `env.is_exporting()` is false).
-    hidden_exporting: std::cell::OnceCell<bool>,
-    hidden_private: std::cell::OnceCell<bool>,
-    /// Meta's environment does not have the constant at all (`findAsync?` is `none`: a private
-    /// constant out of the exporting view).
-    absent_exporting: std::cell::OnceCell<bool>,
-    absent_private: std::cell::OnceCell<bool>,
+    vis: std::cell::OnceCell<ConstVis>,
 }
 
 impl ConstFacts {
@@ -2950,27 +2975,23 @@ impl ConstFacts {
         &self,
         env: &lean_types::lean::environment::LeanEnvironment,
     ) -> Option<&(Vec<Name>, Expr)> {
-        let cell = if env.is_exporting() {
-            &self.sunfold_exporting
-        } else {
-            &self.sunfold_private
-        };
-        cell.get_or_init(|| {
-            let sname = Name::str(self.name.clone(), lean_obj::LString::new("_sunfold"));
-            crate::env::environment::find(env, &sname, true).and_then(|ci| match ci.view() {
-                ConstantInfoView::DefnInfo { val } => {
-                    let params: Vec<Name> = val
-                        .to_constant_val()
-                        .level_params()
-                        .iter()
-                        .cloned()
-                        .collect();
-                    Some((params, val.value().clone()))
-                }
-                _ => None,
+        self.sunfold
+            .get_or_init(|| {
+                let sname = Name::str(self.name.clone(), lean_obj::LString::new("_sunfold"));
+                crate::env::environment::find(env, &sname, true).and_then(|ci| match ci.view() {
+                    ConstantInfoView::DefnInfo { val } => {
+                        let params: Vec<Name> = val
+                            .to_constant_val()
+                            .level_params()
+                            .iter()
+                            .cloned()
+                            .collect();
+                        Some((params, val.value().clone()))
+                    }
+                    _ => None,
+                })
             })
-        })
-        .as_ref()
+            .as_ref()
     }
 
     /// `getProjectionFnInfo?`
@@ -2992,37 +3013,18 @@ impl ConstFacts {
         })
     }
 
-    /// Whether Meta's environment does not have the constant at all under the current
-    /// `env.is_exporting()` visibility: `getUnfoldableConst?`'s `findAsync?` is `none`, where it
-    /// throws `Unknown constant` (an exposed or `privateInPublic` private constant is there).
-    fn absent(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
-        let cell = if env.is_exporting() {
-            &self.absent_exporting
-        } else {
-            &self.absent_private
-        };
-        *cell.get_or_init(|| {
-            crate::env::environment::find_async_either_with(env, &self.name, false, |c| c.is_none())
-        })
-    }
-
-    /// Whether Meta's environment has the constant as something other than a definition or
-    /// theorem under the current `env.is_exporting()` visibility.
-    fn hidden(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
-        let cell = if env.is_exporting() {
-            &self.hidden_exporting
-        } else {
-            &self.hidden_private
-        };
-        *cell.get_or_init(|| {
-            crate::env::environment::find_async_either_with(env, &self.name, false, |c| {
-                !c.is_some_and(|c| {
-                    matches!(
-                        c.kind(),
-                        lean_types::lean::environment::ConstantKind::Defn
-                            | lean_types::lean::environment::ConstantKind::Thm
-                    )
-                })
+    /// Constant visibility in `env.findAsync?` under the current `env.is_exporting()` view.
+    fn vis(&self, env: &lean_types::lean::environment::LeanEnvironment) -> ConstVis {
+        *self.vis.get_or_init(|| {
+            use lean_types::lean::environment::ConstantKind as CK;
+            crate::env::environment::find_async_either_with(env, &self.name, false, |c| match c {
+                None => ConstVis::Absent,
+                Some(c) => match c.kind() {
+                    CK::Defn => ConstVis::Defn,
+                    CK::Thm => ConstVis::Thm,
+                    CK::Axiom => ConstVis::Axiom,
+                    _ => ConstVis::Other,
+                },
             })
         })
     }
@@ -3031,13 +3033,14 @@ impl ConstFacts {
 /// What reduction read of imported constants, kept with the arena across Meta's environments
 /// (an imported constant does not change while the imports stay, unlike this file's, whose
 /// names a later environment may give to other constants): their [`ConstFacts`], matchers'
-/// types and values and `_sunfold` bodies at universe levels; and the engine's own names
+/// types and values and `_sunfold` bodies at universe levels (keyed by `env.is_exporting()` so
+/// exporting/private scopes never share visibility-dependent answers); and the engine's own names
 /// ([`slean_meta_arena::ArenaCtx::static_name`]).
 #[derive(Default)]
 pub(crate) struct ImportedMemo {
     nat_heads: Option<slean_meta_arena::NatHeads>,
     elab_names: Option<slean_meta_arena::elab::ElabNames>,
-    struct_fields: FxHashMap<NameId, Option<(NameId, Vec<NameId>)>>,
+    struct_fields: FxHashMap<(NameId, bool), Option<(NameId, Vec<NameId>)>>,
     /// By the literal's address and length (a word's hash, not its text's).
     names: FxHashMap<(usize, usize), NameId>,
     /// Matchers' values with their alternatives in place, by value ([`MatcherBody`]), the
@@ -3045,9 +3048,9 @@ pub(crate) struct ImportedMemo {
     matcher_bodies: FxHashMap<ExprId, std::rc::Rc<MatcherBody>>,
     placeholders: u32,
     placeholder_decl: Option<LocalDecl>,
-    facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
-    matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
-    sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
+    facts: FxHashMap<(NameId, bool), std::rc::Rc<ConstFacts>>,
+    matchers: FxHashMap<(NameId, slean_term::LevelsId, bool, bool), (ExprId, ExprId)>,
+    sunfold_values: FxHashMap<(NameId, slean_term::LevelsId, bool), ExprId>,
     /// Lean's terms for the arena's closed terms ([`encode`]): a matcher's value, a function a
     /// cache key names, encoded once.
     encoded: FxHashMap<ExprId, Expr>,
@@ -3061,15 +3064,16 @@ fn with_const_facts<R>(
     c: NameId,
     op: impl FnOnce(&ConstFacts, &lean_types::lean::environment::LeanEnvironment) -> R,
 ) -> R {
+    let exporting = chk.ctx.env.is_exporting();
     if c.is_local() {
         if let Some(f) = chk.ctx.facts.borrow().get(&c) {
             return op(f, &chk.ctx.env);
         }
-        if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+        if let Some(f) = chk.ctx.imported.borrow().facts.get(&(c, exporting)) {
             return op(f, &chk.ctx.env);
         }
     } else {
-        if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+        if let Some(f) = chk.ctx.imported.borrow().facts.get(&(c, exporting)) {
             return op(f, &chk.ctx.env);
         }
         if let Some(f) = chk.ctx.facts.borrow().get(&c) {
@@ -3081,20 +3085,21 @@ fn with_const_facts<R>(
 }
 
 /// The constant `c`'s [`ConstFacts`], asked of the environment once for the session (for the
-/// arena, when imported).
+/// arena, per `env.is_exporting()` visibility when imported).
 fn const_facts(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     c: NameId,
 ) -> std::rc::Rc<ConstFacts> {
+    let exporting = chk.ctx.env.is_exporting();
     if c.is_local() {
         if let Some(f) = chk.ctx.facts.borrow().get(&c) {
             return f.clone();
         }
-        if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+        if let Some(f) = chk.ctx.imported.borrow().facts.get(&(c, exporting)) {
             return f.clone();
         }
     } else {
-        if let Some(f) = chk.ctx.imported.borrow().facts.get(&c) {
+        if let Some(f) = chk.ctx.imported.borrow().facts.get(&(c, exporting)) {
             return f.clone();
         }
         if let Some(f) = chk.ctx.facts.borrow().get(&c) {
@@ -3108,16 +3113,16 @@ fn const_facts(
         imported,
         matcher: Default::default(),
         aux_recursor: Default::default(),
-        sunfold_exporting: Default::default(),
-        sunfold_private: Default::default(),
+        sunfold: Default::default(),
         projection: Default::default(),
-        hidden_exporting: Default::default(),
-        hidden_private: Default::default(),
-        absent_exporting: Default::default(),
-        absent_private: Default::default(),
+        vis: Default::default(),
     });
     if imported {
-        chk.ctx.imported.borrow_mut().facts.insert(c, f.clone());
+        chk.ctx
+            .imported
+            .borrow_mut()
+            .facts
+            .insert((c, exporting), f.clone());
     } else {
         chk.ctx.facts.borrow_mut().insert(c, f.clone());
     }
@@ -3227,27 +3232,42 @@ fn project_core(
     args.get(ctor.num_params as usize + i as usize).copied()
 }
 
-/// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`).
+/// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`, peeling `MData` when
+/// `!preserve_mdata`).
+fn beta_with_mdata(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    f: ExprId,
+    args: &[ExprId],
+    preserve_mdata: bool,
+) -> ExprId {
+    let mut v = f;
+    let mut i = 0;
+    while i < args.len() {
+        match chk.st.expr_view(v) {
+            TExprView::Lam(_, _, body, _) => {
+                v = body;
+                i += 1;
+            }
+            TExprView::MData(_, body) if !preserve_mdata => {
+                v = body;
+            }
+            _ => break,
+        }
+    }
+    if i == 0 {
+        return chk.st.mk_apps(v, args);
+    }
+    let v = chk.instantiate_rev(v, &args[..i]);
+    chk.st.mk_apps(v, &args[i..])
+}
+
+/// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`, `preserveMData := false`).
 fn beta(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: ExprId,
     args: &[ExprId],
 ) -> ExprId {
-    // The lambdas the arguments meet, instantiated at once (`instantiateRange`).
-    let mut v = f;
-    let mut i = 0;
-    while i < args.len() {
-        let TExprView::Lam(_, _, body, _) = chk.st.expr_view(v) else {
-            break;
-        };
-        v = body;
-        i += 1;
-    }
-    if i == 0 {
-        return chk.st.mk_apps(f, args);
-    }
-    let v = chk.instantiate_rev(v, &args[..i]);
-    chk.st.mk_apps(v, &args[i..])
+    beta_with_mdata(chk, f, args, false)
 }
 
 /// `head_beta` of the application [`Checker::unfold_head_definition`] unfolds `e` to
@@ -3441,11 +3461,24 @@ fn reduce_matcher_core(
     let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
         return Ok(Matched::Not);
     };
+    let t = chk.ctx.transparency;
+    let at_matcher = chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
+    let need_dite = matches!(t, T::Reducible | T::Instances | T::Implicit);
+    let exporting = chk.ctx.env.is_exporting();
     let imported = with_const_facts(chk, c, |f, _| f.imported);
     let known = if imported {
-        chk.ctx.imported.borrow().matchers.get(&(c, us_id)).copied()
+        chk.ctx
+            .imported
+            .borrow()
+            .matchers
+            .get(&(c, us_id, exporting, need_dite))
+            .copied()
     } else {
-        chk.ctx.matchers.borrow().get(&(c, us_id)).copied()
+        chk.ctx
+            .matchers
+            .borrow()
+            .get(&(c, us_id, need_dite))
+            .copied()
     };
     let (cty, cval) = match known {
         Some(x) => x,
@@ -3461,20 +3494,29 @@ fn reduce_matcher_core(
             let Some(value) = chk.constant_value(c) else {
                 return Ok(Matched::Not);
             };
-            let x = (
-                chk.instantiate_level_params(ty, &ps, &us),
-                chk.instantiate_level_params(value, &ps, &us),
-            );
+            let cty = chk.instantiate_level_params(ty, &ps, &us);
+            let mut cval = chk.instantiate_level_params(value, &ps, &us);
+            // `reduceMatcher?` (Lean/Meta/WHNF.lean): at `reducible`/`instances`/`implicit`,
+            // unfold nested `dite` constants in the matcher's value once (cached per matcher).
+            if need_dite {
+                cval = unfold_nested_dite(chk, cval);
+            }
+            let x = (cty, cval);
             if imported {
-                chk.ctx.imported.borrow_mut().matchers.insert((c, us_id), x);
+                chk.ctx
+                    .imported
+                    .borrow_mut()
+                    .matchers
+                    .insert((c, us_id, exporting, need_dite), x);
             } else {
-                chk.ctx.matchers.borrow_mut().insert((c, us_id), x);
+                chk.ctx
+                    .matchers
+                    .borrow_mut()
+                    .insert((c, us_id, need_dite), x);
             }
             x
         }
     };
-    let t = chk.ctx.transparency;
-    let at_matcher = chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
     // `auxApp`: the value applied to the prefix; Meta infers its type and opens its alternatives'
     // telescope, taking the generator's names.
     let aux = chk.st.mk_apps(cval, &args[..prefix]);
@@ -3488,9 +3530,8 @@ fn reduce_matcher_core(
         let rf = chk.st.app_spine(r, &mut rargs);
         if let Some(j) = body.alts.iter().position(|&h| h == rf) {
             let res = chk.st.mk_apps(args[prefix + j], &rargs);
-            return Ok(Matched::Reduced(
-                chk.st.mk_apps(res, &args[prefix + num_alts..]),
-            ));
+            let res = chk.st.mk_apps(res, &args[prefix + num_alts..]);
+            return Ok(Matched::Reduced(head_beta(chk, res)));
         }
         return Ok(Matched::Stuck(r));
     }
@@ -3546,12 +3587,138 @@ fn reduce_matcher_core(
     for (j, h) in hs.iter().enumerate() {
         if rf == *h {
             let res = chk.st.mk_apps(args[prefix + j], &rargs);
-            return Ok(Matched::Reduced(
-                chk.st.mk_apps(res, &args[prefix + num_alts..]),
-            ));
+            let res = chk.st.mk_apps(res, &args[prefix + num_alts..]);
+            return Ok(Matched::Reduced(head_beta(chk, res)));
         }
     }
     Ok(Matched::Stuck(r))
+}
+
+/// `unfoldNestedDIte e` (Lean/Meta/WHNF.lean): if `e` contains any `dite` application, replace
+/// each `dite` constant (pre-order, without recursing into replacements) by its definition value
+/// instantiated at its universe levels; otherwise return `e` unchanged.
+fn unfold_nested_dite(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> ExprId {
+    use slean_meta_arena::ArenaCtx as _;
+    let dite = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, "dite");
+    let mut seen = FxHashSet::default();
+    let mut stack = vec![e];
+    let mut found = false;
+    while let Some(cur) = stack.pop() {
+        if !seen.insert(cur) {
+            continue;
+        }
+        match chk.st.expr_view(cur) {
+            TExprView::App(f, a) => {
+                if let TExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(cur))
+                    && c == dite
+                {
+                    found = true;
+                    break;
+                }
+                stack.push(f);
+                stack.push(a);
+            }
+            TExprView::Lam(_, d, b, _) | TExprView::Pi(_, d, b, _) => {
+                stack.push(d);
+                stack.push(b);
+            }
+            TExprView::Let(_, t, v, b, _) => {
+                stack.push(t);
+                stack.push(v);
+                stack.push(b);
+            }
+            TExprView::Proj(_, _, x) | TExprView::MData(_, x) => stack.push(x),
+            _ => {}
+        }
+    }
+    if !found {
+        return e;
+    }
+    let Some(ci) = chk.find_or_load_const(dite) else {
+        return e;
+    };
+    let lps = ci.cval().level_params.clone();
+    // Always materialize lazily-loaded constant bodies via `constant_value` (`dv.value` is
+    // `ExprId::INVALID` until forced).
+    let Some(val) = chk.constant_value(dite) else {
+        return e;
+    };
+    fn go(
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        dite: NameId,
+        lps: &[NameId],
+        val: ExprId,
+        e: ExprId,
+        memo: &mut FxHashMap<ExprId, ExprId>,
+    ) -> ExprId {
+        if let Some(&r) = memo.get(&e) {
+            return r;
+        }
+        let r = match chk.st.expr_view(e) {
+            TExprView::Const(c, ls) if c == dite => {
+                let us = chk.st.levels(ls).to_vec();
+                if us.len() == lps.len() {
+                    chk.instantiate_level_params(val, lps, &us)
+                } else {
+                    e
+                }
+            }
+            TExprView::App(f, a) => {
+                let f2 = go(chk, dite, lps, val, f, memo);
+                let a2 = go(chk, dite, lps, val, a, memo);
+                if f2 == f && a2 == a {
+                    e
+                } else {
+                    chk.st.mk_app(f2, a2)
+                }
+            }
+            TExprView::Lam(n, d, b, bi) => {
+                let d2 = go(chk, dite, lps, val, d, memo);
+                let b2 = go(chk, dite, lps, val, b, memo);
+                if d2 == d && b2 == b {
+                    e
+                } else {
+                    chk.st.mk_lam(n, d2, b2, bi)
+                }
+            }
+            TExprView::Pi(n, d, b, bi) => {
+                let d2 = go(chk, dite, lps, val, d, memo);
+                let b2 = go(chk, dite, lps, val, b, memo);
+                if d2 == d && b2 == b {
+                    e
+                } else {
+                    chk.st.mk_pi(n, d2, b2, bi)
+                }
+            }
+            TExprView::Let(n, t, v, b, nondep) => {
+                let t2 = go(chk, dite, lps, val, t, memo);
+                let v2 = go(chk, dite, lps, val, v, memo);
+                let b2 = go(chk, dite, lps, val, b, memo);
+                if t2 == t && v2 == v && b2 == b {
+                    e
+                } else {
+                    chk.st.mk_let(n, t2, v2, b2, nondep)
+                }
+            }
+            TExprView::Proj(sn, i, x) => {
+                let x2 = go(chk, dite, lps, val, x, memo);
+                if x2 == x {
+                    e
+                } else {
+                    chk.st.mk_proj(sn, i, x2)
+                }
+            }
+            TExprView::MData(m, x) => {
+                let x2 = go(chk, dite, lps, val, x, memo);
+                if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
+            }
+            _ => e,
+        };
+        memo.insert(e, r);
+        r
+    }
+    let mut memo = FxHashMap::default();
+    go(chk, dite, &lps, val, e, &mut memo)
 }
 
 /// `getStructuralRecArgPos? c` (`eqnInfoExt.find? env c`'s `recArgPos`, Lean's
@@ -6309,7 +6476,7 @@ struct GlueSession {
         std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
     >,
     infer_memo: FxHashMap<(u32, ExprId), ExprId>,
-    matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
+    matchers: FxHashMap<(NameId, slean_term::LevelsId, bool), (ExprId, ExprId)>,
     classes: FxHashMap<NameId, bool>,
     unfold: FxHashMap<(u8, bool, NameId), UnfoldCached>,
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
@@ -6429,6 +6596,9 @@ fn continue_session(
             prev.kernel.forget_missing();
             prev.unfold.clear();
             prev.classes.clear();
+            prev.facts.clear();
+            prev.sunfold_values.clear();
+            prev.matchers.clear();
             prev.env = chk.ctx.env.as_obj().clone();
             prev.base = cur_base.clone();
             prev.async_consts_map = cur_ac.clone();
@@ -9281,20 +9451,24 @@ pub(crate) mod meta_tiers;
 #[path = "simp_native.rs"]
 pub(crate) mod simp_native;
 
-/// Whether constant `c` is one of the module's own private declarations that the environment's
-/// exporting view hides: it is in the private view, under the module's private prefix.
-fn hidden_by_exporting(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, c: NameId) -> bool {
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
+/// Whether constant `c` is absent from the exporting view (`env.is_exporting()`) while present in
+/// the private view — either one of this module's own `_private.` declarations or a non-private
+/// declaration from a private `import` (e.g. `import Foo` rather than `public import Foo`).
+/// Imported `_private.` declarations (exported as-is under `backward.privateInPublic` in Lean, e.g.
+/// `IO.PromisePointed`) are excluded while slean's exporting view omits them.
+fn hidden_by_exporting(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: NameId) -> bool {
     if !chk.ctx.env.is_exporting() {
         return false;
     }
     let n = chk.ctx.name_obj(&chk.st, c);
-    let own_prefix = crate::core::modifiers::mk_private_name(
-        &chk.ctx.env,
-        lean_types::init::prelude::Name::anonymous(),
-    );
-    if crate::core::private_name::private_prefix_q(&n).get() != Some(&own_prefix) {
-        return false;
+    if crate::core::private_name::is_private_name(&n) {
+        let own_prefix = crate::core::modifiers::mk_private_name(
+            &chk.ctx.env,
+            lean_types::init::prelude::Name::anonymous(),
+        );
+        if crate::core::private_name::private_prefix_q(&n).get() != Some(&own_prefix) {
+            return false;
+        }
     }
     let private = crate::env::environment::set_exporting(chk.ctx.env.clone(), false);
     crate::env::environment::find(&private, &n, false).is_some()
