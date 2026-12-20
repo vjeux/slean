@@ -41,6 +41,19 @@ struct Program {
     exe: String,
 }
 
+/// Whether `file` of the pile is a program Lean's suite compiles and benchmarks: a `.lean` file
+/// with no setup step of its own (`.before.sh`) and not left out (`.no_compile`, `.no_bench`), and
+/// not one of the scratch files (`_tmp_*`) its programs write while they run and remove at their
+/// end (incr_header_save's source is left behind when it fails).
+fn is_program(pile: &Path, file: &str) -> bool {
+    let test = pile.join(file);
+    file.ends_with(".lean")
+        && !file.starts_with("_tmp_")
+        && ![".no_compile", ".no_bench", ".before.sh"]
+            .iter()
+            .any(|s| with_suffix(&test, s).exists())
+}
+
 /// The module and executable name of the pile's file `file`: its stem, every character Lean's
 /// names would read otherwise (`.`, `-`) an underscore (`binarytrees.st.lean`: `binarytrees_st`).
 fn exe_name(file: &str) -> String {
@@ -180,20 +193,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", pile.display()))?
         .flatten()
         .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| n.ends_with(".lean"))
+        .filter(|n| is_program(&pile, n))
         .filter(|n| args.value("filter").is_none_or(|f| n.contains(f)))
         .collect();
     files.sort();
-    // The programs Lean's suite compiles and benchmarks, without a setup step of their own.
     let mut programs = Vec::new();
     for file in files {
         let test = pile.join(&file);
-        if [".no_compile", ".no_bench", ".before.sh"]
-            .iter()
-            .any(|s| with_suffix(&test, s).exists())
-        {
-            continue;
-        }
         let init = parse_init(&with_suffix(&test, ".init.sh"), true)?;
         let exe = exe_name(&file);
         programs.push((Program { file, exe }, init));
@@ -351,6 +357,39 @@ mod tests {
             "name = \"deriv\"\nroot = \"deriv\"\nmoreLeanArgs = [\"-DmaxRecDepth=10000\"]\n"
         ));
         assert_eq!(toml.matches("[[lean_exe]]").count(), 2);
+    }
+
+    /// spec 004 FR60: the programs are the pile's `.lean` files but those left out, those with a
+    /// setup step of their own, and its programs' scratch files.
+    #[test]
+    fn the_programs_are_the_piles_benchmarks() {
+        let d = std::env::temp_dir().join(format!("slean-aot-bench-pile-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        for f in [
+            "qsort.lean",
+            "skip.lean",
+            "skip.lean.no_bench",
+            "setup.lean",
+            "setup.lean.before.sh",
+            "_tmp_incr_header_save_src.lean",
+            "notes.md",
+        ] {
+            std::fs::write(d.join(f), "").unwrap();
+        }
+        let mut picked: Vec<&str> = [
+            "qsort.lean",
+            "skip.lean",
+            "setup.lean",
+            "_tmp_incr_header_save_src.lean",
+            "notes.md",
+        ]
+        .into_iter()
+        .filter(|f| super::is_program(&d, f))
+        .collect();
+        picked.sort();
+        assert_eq!(picked, ["qsort.lean"]);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 004 FR60: the median of the runs.
