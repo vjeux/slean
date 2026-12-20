@@ -75,7 +75,7 @@ unsafe extern "C-unwind" {
     fn lean_mk_io_error_resource_vanished(e: u32, d: lean_obj_arg) -> lean_obj_res;
     fn lean_mk_io_error_time_expired(e: u32, d: lean_obj_arg) -> lean_obj_res;
     fn lean_mk_io_error_unsatisfied_constraints(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_unsupported_operation(e: u32, d: lean_obj_arg) -> lean_obj_res;
+    pub(crate) fn lean_mk_io_error_unsupported_operation(e: u32, d: lean_obj_arg) -> lean_obj_res;
     pub(crate) fn lean_mk_io_user_error(s: lean_obj_arg) -> lean_obj_res;
 }
 
