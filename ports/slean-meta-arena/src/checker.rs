@@ -293,6 +293,9 @@ pub struct Checker<'a, C = Kernel> {
     /// is no verdict.
     missed: std::cell::Cell<bool>,
     depth: u32,
+    /// Active `whnf` recursion depth (matching Lean's `whnfImp`'s `withIncRecDepth`, excluding
+    /// `whnf_core` and `infer_type` frames).
+    whnf_depth: u32,
     stack_base: usize,
     stack_limit: usize,
     /// A theorem's value could not be loaded where the check would have unfolded it (spec 014
@@ -433,6 +436,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             epoch: 0,
             missed: std::cell::Cell::new(false),
             depth: 0,
+            whnf_depth: 0,
             stack_base: 0,
             stack_limit: 0,
             value_missing: false,
@@ -1260,10 +1264,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.depth -= 1;
             return decline(slean_kernel::nbe::OUT_OF_STACK);
         }
-        if let Err(e) = C::whnf_enter(self, self.depth) {
-            self.depth -= 1;
-            return Err(e);
-        }
         Ok(())
     }
 
@@ -1789,7 +1789,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             if beats != 0 {
                 self.ctx.replay_heartbeats(beats);
-                C::whnf_enter(self, self.depth)?;
+                C::whnf_enter(self, self.whnf_depth)?;
             }
             return Ok(r);
         }
@@ -1997,7 +1997,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let before = self.ctx.name_counter();
         let (ticks0, beats0) = (self.ticks, self.ctx.heartbeats());
         self.enter()?;
-        let r = self.whnf_loop(e);
+        let saved_whnf_depth = self.whnf_depth;
+        self.whnf_depth += 1;
+        let r = C::whnf_enter(self, self.whnf_depth).and_then(|()| self.whnf_loop(e));
+        self.whnf_depth = saved_whnf_depth;
         self.depth -= 1;
         let r = r?;
         let names = self.names_since(before);
@@ -2042,7 +2045,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn whnf_loop(&mut self, e: ExprId) -> R<ExprId> {
         let mut t = e;
-        let mut steps = 0u32;
         loop {
             let t1 = self.whnf_core(t, false, false)?;
             let nat = match C::reduce_nat(self, t1)? {
@@ -2055,22 +2057,22 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             match C::delta(self, t1)? {
                 crate::ctx::Delta::Kernel => {
                     if let Some(next) = self.unfold_definition(t1) {
-                        steps += 1;
-                        C::whnf_step(self, steps)?;
                         if self.unfolds.is_some() {
                             return self.whnf(next);
                         }
+                        self.whnf_depth += 1;
+                        C::whnf_step(self, self.whnf_depth)?;
                         t = next;
                     } else {
                         return Ok(t1);
                     }
                 }
                 crate::ctx::Delta::To(next) => {
-                    steps += 1;
-                    C::whnf_step(self, steps)?;
                     if self.unfolds.is_some() {
                         return self.whnf(next);
                     }
+                    self.whnf_depth += 1;
+                    C::whnf_step(self, self.whnf_depth)?;
                     t = next;
                 }
                 crate::ctx::Delta::Stop => return Ok(t1),

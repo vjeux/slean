@@ -2327,7 +2327,7 @@ impl ReduceCtx for MetaCtx {
                 .set(Some(slean_meta_arena::DefEqStop::MaxHeartbeatsWhnf));
             return slean_meta_arena::decline("whnf: maxHeartbeats");
         }
-        if depth > chk.ctx.max_rec_depth {
+        if depth > chk.ctx.whnf_rec_budget {
             chk.ctx
                 .defeq_stop
                 .set(Some(slean_meta_arena::DefEqStop::MaxRecDepth));
