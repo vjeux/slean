@@ -2230,9 +2230,8 @@ fn try_simp_congr_theorem<C: SimpHost>(
         let ls = chk.st.intern_levels(&us);
         let thm = chk.st.mk_const(c.name, ls);
         let thm_ty = crate::infer::infer_type(chk, thm)?;
-        if has_binder_name_hint(chk, thm_ty) {
-            return decline("simp: a @[congr] theorem's binder name hint");
-        }
+        // `thmType.hasBinderNameHint`: each hypothesis's type is resolved before it is processed.
+        let hint = has_binder_name_hint(chk, thm_ty);
         let traced = s.traces.congr || s.traces.discharge;
         let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty, traced)?;
         if c.hypotheses_pos.iter().any(|&p| p as usize >= xs.len()) {
@@ -2263,6 +2262,15 @@ fn try_simp_congr_theorem<C: SimpHost>(
             let h = xs[i as usize];
             let h_ty = crate::infer::infer_type(chk, h)?;
             let h_ty = inst(chk, h_ty);
+            // `hType.resolveBinderNameHint`
+            let h_ty = if hint {
+                handed(
+                    C::simp_resolve_binder_name_hint(chk, h_ty)?,
+                    "simp: a @[congr] theorem's binder name hint",
+                )?
+            } else {
+                h_ty
+            };
             match process_congr_hypothesis(chk, s, h, h_ty)? {
                 Some(true) => modified = true,
                 Some(false) => {}
