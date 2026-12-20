@@ -44,6 +44,10 @@ const NAT_AND_ARRAY: &[&str] = &[
     "lean_array_uswap",
     "lean_array_fswap",
     "lean_array_swap",
+    "lean_byte_array_size",
+    "lean_byte_array_uget",
+    "lean_byte_array_fget",
+    "lean_byte_array_get",
 ];
 
 /// An operation of a fixed-width integer family.
@@ -154,6 +158,18 @@ impl Translator<'_, '_> {
                 self.array_elem(args[0], i, false)
             }
             "lean_array_get" => self.array_get(args[0], args[1], args[2], true),
+            // `lean.h`'s byte arrays (`lean_sarray_object`: the size at 8, the bytes from 24).
+            "lean_byte_array_size" => {
+                let n = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
+                let n = self.b.ins().ishl_imm_u(n, 1);
+                self.b.ins().bor_imm_u(n, 1)
+            }
+            "lean_byte_array_uget" => self.byte_elem(args[0], args[1]),
+            "lean_byte_array_fget" => {
+                let idx = self.b.ins().ushr_imm_u(args[1], 1);
+                self.byte_elem(args[0], idx)
+            }
+            "lean_byte_array_get" => self.byte_array_get(args[0], args[1]),
             "lean_array_get_borrowed" => self.array_get(args[0], args[1], args[2], false),
             "lean_array_uset" => self.array_uset(args[0], args[1], args[2]),
             "lean_array_fset" => {
@@ -511,6 +527,34 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(panic);
         self.inc(def, 1, true);
         let v = self.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// Byte `idx` of byte array `a` (`lean_byte_array_uget`).
+    fn byte_elem(&mut self, a: ir::Value, idx: ir::Value) -> ir::Value {
+        let p = self.b.ins().iadd(a, idx);
+        self.b.ins().load(types::I8, NOTRAP, p, 24)
+    }
+
+    /// `lean_byte_array_get`: byte `i` (a boxed `Nat`) of byte array `a`, 0 when `i` is not a small
+    /// number below its size.
+    fn byte_array_get(&mut self, a: ir::Value, i: ir::Value) -> ir::Value {
+        let zero = self.b.ins().iconst(types::I8, 0);
+        let scalar = self.b.ins().band_imm_u(i, 1);
+        let check = self.b.create_block();
+        let ok = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I8);
+        self.b.ins().brif(scalar, check, &[], join, &[zero.into()]);
+        self.b.switch_to_block(check);
+        let idx = self.b.ins().ushr_imm_u(i, 1);
+        let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
+        let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
+        self.b.ins().brif(inb, ok, &[], join, &[zero.into()]);
+        self.b.switch_to_block(ok);
+        let v = self.byte_elem(a, idx);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r

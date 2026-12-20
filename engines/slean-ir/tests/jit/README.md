@@ -15,6 +15,9 @@ are `lean --run X.lean` of Lean v4.36.0 (stdout and stderr together). A test wit
   `jit_compiles_hot_code_only` checks the JIT log).
 - `hot_loop.lean`: a loop called once gets hot by its iterations, is compiled while it runs and
   finishes in native code (spec 015 FR12; `jit_compiles_hot_loops` checks the JIT log).
+- `byte_array_ops.lean`: `lean.h`'s byte-array accessors, which compiled code inlines
+  (`lean_byte_array_get`, `_fget`, `_uget`, `_size`): in bounds, out of bounds and at an index past
+  the small numbers (spec 015 FR44).
 - `nat_add_edges.lean`: `Nat` addition at the edge of the small numbers, which compiled code adds
   on their boxed forms: sums that stay small, sums just past `LEAN_MAX_SMALL_NAT` and sums with big
   numbers (spec 015 FR43).
