@@ -47,6 +47,13 @@ fn log(what: &str) {
     slean_base::logln!("incr", "slean incr: {what}");
 }
 
+/// spec 043 FR13: the files a run reads through I/O and the processes it spawns are reads of what
+/// no recording sees, for a run that sinks its reads of its imports' state too.
+pub fn install_effect_hook() {
+    static ON: std::sync::Once = std::sync::Once::new();
+    ON.call_once(|| slean_rt::observe::set_effect_hook(record_effect));
+}
+
 /// Starts recording every command's reads (spec 031 FR88), its tasks' included, before the
 /// processor elaborates the first command: a run that saves a snapshot or loads one.
 pub fn begin_recording() {
@@ -71,8 +78,12 @@ pub fn begin_recording() {
 /// process it spawned (`None`, which may read anything): a read of the command's recording that
 /// its text and imports do not determine ([`external_read`]).
 fn record_effect(path: Option<&[u8]>) {
-    if !slean_record::recording_enabled() {
+    if !slean_record::recording_enabled() && !slean_record::import_reads::on() {
         return;
+    }
+    // spec 043 FR13: a file Lake's cut-off keeps by what the run saw of it.
+    if let Some(p) = path {
+        slean_record::import_reads::record_file(p);
     }
     match path {
         Some(p) => slean_record::record(

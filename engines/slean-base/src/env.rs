@@ -90,6 +90,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "The workspace's directory, which Lake gives a module's `lean` for the run to record what it observes of it and leave the record under the workspace's build directory (spec 031 FR105).",
     ),
     e(
+        "SLEAN_INTERNAL_IMPORT_READS",
+        "A directory, which Lake gives a module's `lean` for the run to leave there what it read of its imports' state and the digest of what its importers can read of it (spec 043 FR13): Lake's cut-off across files.",
+    ),
+    e(
         "SLEAN_INTERNAL_NO_SESSION_SERVER",
         "Set for a `lean` that runs by itself what it would ask the session server for (spec 044 FR23): Lake's background save of a module's snapshot (spec 043 FR7), which must not hold up the build's runs, and a measurement of the path of a platform without the server.",
     ),
@@ -276,7 +280,10 @@ pub const LOG_AREAS: &[Entry] = &[
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
-pub const OFF_FEATURES: &[Entry] = &[];
+pub const OFF_FEATURES: &[Entry] = &[e(
+    "xfile-cutoff",
+    "Lake's cut-off across files (spec 043 FR16): every module whose imports changed is elaborated again, as Lake does.",
+)];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[

@@ -95,7 +95,7 @@ fn same_name(a: &Name, b: &Name) -> bool {
 /// FR8): an extension's fingerprint hashes its name with blake3, too costly for every lookup of a
 /// plain run.
 pub fn read_lazy(ext: impl FnOnce() -> Fp, key: &Name) {
-    if crate::active() {
+    if crate::wants_reads() {
         read(ext(), key);
     }
 }
@@ -109,7 +109,7 @@ pub fn write_lazy(ext: impl FnOnce() -> Fp, key: &Name, entry: &lean_obj::Obj) {
 
 /// A read of extension `ext` at the declaration `key` only.
 pub fn read(ext: Fp, key: &Name) {
-    if crate::active() {
+    if crate::wants_reads() {
         crate::record_ext_key(ext, name_fp(key));
     }
 }
@@ -175,7 +175,7 @@ pub fn obj_key_fp(key: &lean_obj::Obj) -> Option<Fp> {
 /// A read of extension `ext` at the object key `key` only ([`obj_key_fp`]): `false`, with nothing
 /// recorded, when the key is too large to fingerprint, for the caller to read the whole state.
 pub fn read_obj(ext: Fp, key: &lean_obj::Obj) -> bool {
-    if !crate::active() {
+    if !crate::wants_reads() {
         return true;
     }
     match obj_key_fp(key) {

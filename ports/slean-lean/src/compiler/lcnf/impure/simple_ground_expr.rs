@@ -71,7 +71,7 @@ fn state(env: &LeanEnvironment) -> SimpleGroundExtState {
 /// `simpleGroundDeclExt.getState env` for a lookup of `decl_name` only: spec 031 FR99, recorded as
 /// a read of that key (the state is a map by name).
 fn state_at(env: &LeanEnvironment, decl_name: &Name) -> SimpleGroundExtState {
-    if slean_record::active() {
+    if slean_record::wants_reads() {
         slean_record::keyed::read(
             slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(ext())),
             decl_name,
