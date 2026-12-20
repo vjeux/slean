@@ -8,7 +8,7 @@ use lean_types::init::prelude::Syntax;
 use lean_types::lean::fmt::core::formatter::FormattingError;
 use lean_types::lean::fmt::fmt_m::error::{
     ElaborationError, ElaborationErrorApi as _, Error, ErrorApi as _, ErrorView, FmtError,
-    FmtErrorApi as _, FmtErrorView, InputError, InputErrorApi as _, InputErrorView, InternalError,
+    FmtErrorApi as _, FmtErrorView, InputError, InputErrorView, InternalError,
 };
 use lean_types::{Option as LOption, OptionApi as _};
 

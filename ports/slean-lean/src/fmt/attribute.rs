@@ -11,24 +11,22 @@ use crate::core::rt::names::name;
 use crate::core::rt::views::*;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
-use lean_obj::{LArray, LString, Nat, Obj, Shared, Value as _};
+use lean_obj::{LArray, LString, Nat, Obj, Shared};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::attributes::{
-    AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
-    AttributeImplCoreApi as _, AttributeKind,
+    AttributeApplicationTime, AttributeImpl, AttributeImplCore, AttributeKind,
 };
 use lean_types::lean::environment::{
     AsyncMode, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionDescr,
-    PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-    PersistentEnvExtensionDescrCoreApi as _,
+    PersistentEnvExtensionDescrCore,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::fmt::fmt_m::attribute::{
     CommentCollectorEntry, CommentCollectorEntryApi as _, FmtProviderEntry,
     FmtProviderEntryApi as _,
 };
-use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _, KeyedDeclsAttribute};
+use lean_types::lean::keyed_decls_attribute::{Def, KeyedDeclsAttribute};
 use lean_types::{List, Option as LOption, Prod};
 
 lean_obj::import! {
@@ -204,23 +202,6 @@ fn eval_const_io(
     } else {
         Err(IoError::user_error(LString::cast_ref(c.field(0)).clone()))
     }
-}
-
-fn mk_import_m_closure(
-    f: impl Fn(&LeanEnvironment, &lean_types::lean::data::options::Options, Obj) -> Result<Obj, IoError>
-    + Send
-    + Sync
-    + 'static,
-) -> Obj {
-    // `ImportM α = ReaderT ImportCtx IO α`: `(ctx, world) -> EST.Out IoError α`
-    Closure::from_fn(2, move |args| {
-        let ctx = &args[0];
-        let c = ctx.ctor().expect("ImportCtx");
-        let env = LeanEnvironment::cast_ref(c.field(0));
-        let opts = lean_types::lean::data::options::Options::cast_ref(c.field(1));
-        lean_obj::closure::est_out(f(env, opts, ctx.clone()).map_err(Value::into_obj))
-    })
-    .into_obj()
 }
 
 fn mk_import_m_closure_with(

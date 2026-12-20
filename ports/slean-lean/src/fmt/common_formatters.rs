@@ -7,7 +7,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::core::rt::names::name;
 use crate::fmt::attribute::propagates_rhs_stickiness;
 use crate::fmt::basic::{
     TrailingGroup, fmt, fmt_array, fmt_opt, fmt_sep_array,
@@ -31,7 +30,7 @@ use lean_types::init::prelude::{
     Name, SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _, SyntaxView, TSyntax,
     TSyntaxApi as _,
 };
-use lean_types::lean::fmt::fmt_m::attribute::{ContextApi as _, TaggedDoc, TaggedDocApi as _};
+use lean_types::lean::fmt::fmt_m::attribute::{FmtContextApi as _, TaggedDoc, TaggedDocApi as _};
 use lean_types::lean::fmt::fmt_m::primitives::{
     PseudoDedentedApi as _, StickyApi as _, StickynessKind,
 };
@@ -1492,7 +1491,7 @@ pub fn fmt_rw_like(
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::{boxed, ctor, s};
+    use lean_obj::cst::{boxed, ctor, obj, s};
     lean_obj::import! {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
@@ -1563,5 +1562,22 @@ pub mod lean_consts {
         let x_2 = c_l_lean_fmt_allowappargfill_closed_10();
         let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
         x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedBinderWithDependents.default", module = "Lean.Fmt.FmtM.CommonFormatters")] pub c_l_lean_fmt_instinhabitedbinderwithdependents_default "Lean.Fmt.instInhabitedBinderWithDependents.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitedbinderwithdependents_default_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedbinderwithdependents_default_closed_0 "Lean.Fmt.instInhabitedBinderWithDependents.default._closed_0" = {
+        let x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedbinderwithdependents_default_closed_1 "Lean.Fmt.instInhabitedBinderWithDependents.default._closed_1" = {
+        let x_1 = c_l_lean_fmt_instinhabitedbinderwithdependents_default_closed_0();
+        let x_2 = boxed(0);
+        let x_3 = boxed(0);
+        let x_4 = 0u8;
+        let x_5 = boxed(0);
+        let x_6 = ctor(0, [x_5.clone(), x_3.clone(), x_2.clone(), x_2.clone(), x_1.clone()], 1).u8(0, x_4).finish();
+        x_6
     } }
 }

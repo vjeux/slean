@@ -22,7 +22,7 @@ pub(crate) mod prelude {
     pub(crate) use lean_obj::Obj;
     pub(crate) use lean_types::init::prelude::{Name, Syntax};
     pub(crate) use lean_types::lean::fmt::fmt_m::attribute::{
-        Context, InfixOperation, InfixOperationApi as _, InfixOperationPrecs,
+        FmtContext as Context, InfixOperation, InfixOperationApi as _, InfixOperationPrecs,
         InfixOperationPrecsApi as _, State, TaggedDoc,
     };
     pub(crate) use lean_types::monad::FmtM;
