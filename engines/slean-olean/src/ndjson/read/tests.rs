@@ -847,3 +847,35 @@ fn a_level_list_naming_no_level_after_its_prefix_is_refused() {
         .expect("a level list naming no level is refused");
     assert!(err.msg.contains("undefined level"), "{}", err.msg);
 }
+
+/// spec 014 FR57: the reader finds whether every declaration's terms name only constants declared
+/// before them (`Export::names_only_earlier`), a literal naming its type: `Nat` declared before a
+/// literal a later declaration's type holds is earlier; a declaration before `Nat` whose type
+/// holds a literal, or a constant named and never declared, is not.
+#[test]
+fn the_reader_finds_whether_terms_name_only_earlier_constants() {
+    let names = r#"{"in":1,"str":{"pre":0,"str":"Nat"}}
+{"in":2,"str":{"pre":0,"str":"a"}}
+{"in":3,"str":{"pre":0,"str":"b"}}
+{"ie":0,"sort":0}
+"#;
+    let nat = "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n";
+    // `b : 5`, its type a literal (only the names matter here, not types).
+    let lit = "{\"natVal\":\"5\",\"ie\":1}\n";
+    let b = "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":3,\"type\":1}}\n";
+    // `a : b` names `b`, declared after it.
+    let names_b = "{\"const\":{\"name\":3,\"us\":[]},\"ie\":2}\n";
+    let a = "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":2}}\n";
+    for (text, earlier) in [
+        (format!("{names}{nat}{lit}{b}"), true),
+        (format!("{names}{lit}{b}{nat}"), false),
+        (format!("{names}{nat}{lit}{b}{names_b}{a}"), true),
+        (format!("{names}{nat}{lit}{names_b}{a}{b}"), false),
+        (format!("{names}{nat}{names_b}"), false),
+    ] {
+        for threads in [1, 3] {
+            let e = read_bytes(text.as_bytes(), threads).expect("read");
+            assert_eq!(e.names_only_earlier, earlier, "{text}");
+        }
+    }
+}

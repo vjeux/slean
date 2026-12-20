@@ -191,7 +191,7 @@ fn a_check_with_proofs_out_of_memory_accepts_what_the_store_accepts() {
     // The memory holds the types, `idT`'s value and the sort, not the proofs' applications.
     assert!(held < 10, "the store holds {held} of {total} in memory");
     assert_eq!(bounds.len(), ex.decls.len() + 1);
-    assert!(ex.slab_names_only_earlier);
+    assert!(ex.names_only_earlier);
     check(ex, 1).expect("accepted on one worker");
     check(read(&text, "accept4", true), 4).expect("accepted on four workers");
     check(read(&text, "full", false), 4).expect("accepted with every expression held");

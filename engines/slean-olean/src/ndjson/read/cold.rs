@@ -11,7 +11,6 @@
 
 use super::{ReadBuf, Source, chunking, memchr, read_range};
 use crate::ndjson::{DRec, ERec, Rec, fast, parse};
-use rustc_hash::FxHashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 
@@ -77,9 +76,6 @@ impl Remap {
 /// What [`hot_pass`] found.
 pub(super) struct HotPass {
     pub(super) remap: Remap,
-    /// Every constant expression names a constant declared before it, or by the declaration
-    /// that follows it (its own): then no declaration's terms name a constant after it.
-    pub(super) earlier_only: bool,
     /// Each declaration's position, in file order: the expression lines before its line.
     pub(super) decl_pos: Vec<u64>,
 }
@@ -103,11 +99,6 @@ struct Scan {
     external: Vec<u64>,
     /// (id, line offset) of the expressions whose id is a multiple of [`OFFSET_STEP`].
     offsets: Vec<(u64, u64)>,
-    /// The names this chunk's declarations declare, with the declaration's index in the chunk.
-    declared: Vec<(u64, u32)>,
-    /// Each constant expression's name, with the number of declarations before it in the chunk.
-    consts: Vec<(u64, u32)>,
-    decls: u32,
     /// Each declaration's record: the number of expression lines of the chunk before it.
     decl_lines: Vec<u64>,
     /// A record the cold path does not read (`mdata`, ids out of range or out of order): the
@@ -127,35 +118,22 @@ fn kids(e: &ERec) -> Option<[u32; 3]> {
     })
 }
 
-/// The held terms of a declaration (all but a theorem's value) and the names it declares.
-fn decl_roots(d: &DRec, roots: &mut Vec<u64>, names: &mut Vec<u64>) {
+/// The held terms of a declaration (all but a theorem's value).
+fn decl_roots(d: &DRec, roots: &mut Vec<u64>) {
     match d {
-        DRec::Axiom { cval, .. } | DRec::Quot { cval, .. } => {
+        DRec::Axiom { cval, .. } | DRec::Quot { cval, .. } | DRec::Thm { cval, .. } => {
             roots.push(cval.ty);
-            names.push(cval.name);
         }
         DRec::Def { cval, value, .. } | DRec::Opaque { cval, value, .. } => {
             roots.push(cval.ty);
             roots.push(*value);
-            names.push(cval.name);
-        }
-        DRec::Thm { cval, .. } => {
-            roots.push(cval.ty);
-            names.push(cval.name);
         }
         DRec::Inductive { types, ctors, recs } => {
-            for t in types {
-                roots.push(t.cval.ty);
-                names.push(t.cval.name);
-            }
-            for c in ctors {
-                roots.push(c.cval.ty);
-                names.push(c.cval.name);
-            }
+            roots.extend(types.iter().map(|t| t.cval.ty));
+            roots.extend(ctors.iter().map(|c| c.cval.ty));
             for r in recs {
                 roots.push(r.cval.ty);
                 roots.extend(r.rules.iter().map(|x| x.rhs));
-                names.push(r.cval.name);
             }
         }
     }
@@ -216,7 +194,6 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
     let mut ar = crate::ndjson::Arenas::default();
     let mut kids_of: Vec<[u32; 3]> = Vec::new();
     let mut roots: Vec<u64> = Vec::new();
-    let mut names: Vec<u64> = Vec::new();
     while pos < end_rel && (read_start + pos as u64) < size {
         // A line running past the buffer: read on.
         if memchr(b'\n', rb.bytes(), pos).is_none() && read_start + (rb.len as u64) < size {
@@ -248,9 +225,6 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
                     s.unsupported = true;
                     return s;
                 }
-                if let ERec::Const(n, _) = e {
-                    s.consts.push((n, s.decls));
-                }
                 if id % OFFSET_STEP == 0 {
                     s.offsets.push((id, line_at));
                 }
@@ -258,13 +232,8 @@ fn scan_chunk(src: &dyn Source, size: u64, start: u64, end: u64, rb: &mut ReadBu
                 s.n += 1;
             }
             Some(Rec::Decl(d)) => {
-                let before = names.len();
-                decl_roots(&d, &mut roots, &mut names);
-                for &n in &names[before..] {
-                    s.declared.push((n, s.decls));
-                }
+                decl_roots(&d, &mut roots);
                 s.decl_lines.push(s.n);
-                s.decls += 1;
             }
             Some(_) | None => {}
         }
@@ -387,13 +356,9 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
     let mut offsets: Vec<u64> = Vec::new();
     let mut total: u64 = 0;
     let mut external: Vec<u64> = Vec::new();
-    let mut declared_at: FxHashMap<u64, u32> = FxHashMap::default();
-    let mut decl_base: u32 = 0;
     let mut decl_pos: Vec<u64> = Vec::new();
-    let mut earlier_only = true;
     let mut ok = true;
     let mut want = 0usize;
-    let mut undeclared: Vec<(u64, u32)> = Vec::new();
     std::thread::scope(|sc| {
         for _ in 0..threads {
             let (next, tx) = (&next, tx.clone());
@@ -445,17 +410,6 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
                     debug_assert_eq!(id / OFFSET_STEP, offsets.len() as u64);
                     offsets.push(off);
                 }
-                for &(n, d) in &s.declared {
-                    declared_at.entry(n).or_insert(decl_base + d);
-                }
-                for &(n, d) in &s.consts {
-                    match declared_at.get(&n) {
-                        Some(&at) => earlier_only &= at <= decl_base + d,
-                        // Declared later, if at all: by the declaration that follows (its own,
-                        // as an inductive type its constructors name) or not.
-                        None => undeclared.push((n, decl_base + d)),
-                    }
-                }
                 // Marks on the earlier chunks' expressions they did not set themselves.
                 for &id in &s.external {
                     let held = id < total && bits[(id / 64) as usize] >> (id % 64) & 1 == 1;
@@ -466,16 +420,12 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
                 for &before in &s.decl_lines {
                     decl_pos.push(total + before);
                 }
-                decl_base += s.decls;
                 total += s.n;
             }
         }
     });
     if !ok || want != n_chunks {
         return None;
-    }
-    for (n, r) in undeclared {
-        earlier_only &= declared_at.get(&n).is_some_and(|&at| at <= r);
     }
     // The marks a chunk set on an earlier one's expressions, and what those reach: from the last
     // to the first, so that the lines are read backward through the file, each window once.
@@ -508,7 +458,6 @@ pub(super) fn hot_pass(src: &dyn Source, size: u64, threads: usize) -> Option<Ho
     drop(lines);
     Some(HotPass {
         remap: Remap::new(bits, total)?,
-        earlier_only,
         decl_pos,
     })
 }

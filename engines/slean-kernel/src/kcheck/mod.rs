@@ -179,7 +179,7 @@ fn run() {
             let (held, total) = (b[0], b.last().copied().unwrap_or(b[0]));
             eprintln!(
                 "the store holds {held} of {total} expressions in memory, the proofs' in a file{}",
-                if export.slab_names_only_earlier {
+                if export.names_only_earlier {
                     ""
                 } else {
                     " (some term names a later constant)"

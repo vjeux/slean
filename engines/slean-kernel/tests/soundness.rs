@@ -132,7 +132,8 @@ fn a_literal_names_its_type_for_backward_jumps() {
 }
 
 /// spec 014 FR57: an export whose declarations name only constants declared before them is
-/// found so in one pass (and its check keeps what a worker learnt across backward jumps), and the
+/// found so in one pass (and its check keeps what a worker learnt across backward jumps), by the
+/// reader as it reads too (`Export::names_only_earlier`), and the
 /// same export with its first inductive block's line moved last, whose declarations then name
 /// the block's type before it, is not: a worker jumping back to one of them drops what it
 /// learnt, and the check rejects it, at one thread and at four.
@@ -148,7 +149,7 @@ fn an_export_naming_only_earlier_constants_is_found_so() {
     lines.push(block);
     let bad = lines.join("\n") + "\n";
     let bad: &'static str = Box::leak(bad.into_boxed_str());
-    for (text, early) in [(good, true), (bad, false)] {
+    for (i, (text, early)) in [(good, true), (bad, false)].into_iter().enumerate() {
         let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
         let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
         let orders = ConstOrders::new(&ex.store);
@@ -156,6 +157,24 @@ fn an_export_naming_only_earlier_constants_is_found_so() {
             orders.names_only_earlier(&ex.store, &env, &ex.decls),
             early,
             "names only earlier constants: {early}"
+        );
+        // The reader finds the same as it reads, also when the proofs' ids come after every
+        // held one (`cold_proofs`, spec 014 FR26), where the pass over the store cannot.
+        assert_eq!(ex.names_only_earlier, early, "the reader's answer");
+        let dir = std::env::temp_dir().join(format!("slean-fr57-{}-{i}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a directory");
+        let path = dir.join("export.ndjson");
+        std::fs::write(&path, text).expect("write the export");
+        let opts = slean_olean::ndjson::ReadOptions {
+            cold_proofs: true,
+            ..Default::default()
+        };
+        let cold = slean_olean::ndjson::read_file_with(&path, 1, opts).expect("read the export");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(cold.slab.is_some(), "proofs in a file");
+        assert_eq!(
+            cold.names_only_earlier, early,
+            "the reader's answer, proofs in a file"
         );
         for threads in [1, 4] {
             let r = verdict(text, threads);
