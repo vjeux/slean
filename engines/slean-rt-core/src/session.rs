@@ -551,6 +551,7 @@ pub fn end_by_exit(code: i32) -> bool {
 }
 
 /// spec 044 FR10: whether the session bound to this thread ended by an exit ([`end_by_exit`]).
+#[cfg(feature = "lean-lib")]
 pub(crate) fn exited() -> bool {
     current().is_some_and(|s| s.exit_code().is_some())
 }
