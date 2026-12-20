@@ -44,6 +44,7 @@ mod conv;
 mod decl;
 pub(crate) use decl::decl_terms;
 mod block;
+mod check;
 mod derive;
 mod eval;
 mod heavy;
@@ -204,6 +205,13 @@ const SESSION_BUDGET: usize = 1 << 22;
 const MIN_SESSION_VALUES: usize = 1 << 14;
 
 /// `SLEAN_TUNE=nbe-session-log2`: a session of 2^k values for every worker, for experiments.
+/// spec 014 DEC-21: whether this process's kernels keep lazy values (`SLEAN_TUNE=kernel-lazy=1`),
+/// read once.
+fn lazy_values() -> bool {
+    static LAZY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *LAZY.get_or_init(|| slean_base::env::tune::<u8>("kernel-lazy") == Some(1))
+}
+
 fn tuned_session() -> Option<usize> {
     static S: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::tune::<u32>("nbe-session-log2").map(|k| 1usize << k.min(30)))
@@ -846,6 +854,9 @@ pub(crate) struct Vk<
     scoped: u64,
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
     eager: bool,
+    /// spec 014 DEC-21: values keep every argument and reduce only in weak head normal form
+    /// (`SLEAN_TUNE=kernel-lazy=1`, while the lazy kernel is built beside the eager one).
+    lazy: bool,
     debug_unfolds: u64,
     /// Under Lean's `diagnostics`, the definitions unfolded, by constant (spec 014 FR15):
     /// `Some` while counting ([`Worker::count_unfolds`]).
@@ -1245,6 +1256,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             mode_uses: 0,
             scoped: 0,
             eager: false,
+            lazy: lazy_values(),
             debug_unfolds: 0,
             diag_unfolds: None,
             debug_unfold_counts: FxHashMap::default(),
@@ -3264,6 +3276,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Str => format!("{:?}", self.st.str(StrId(n.a))),
             Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V::of_field(n.d), depth - 1)),
             Tag::Lam => "(fun …)".into(),
+            Tag::Let => "(let …)".into(),
             Tag::Const => self.name_str(NameId(n.a)),
             Tag::FVar => format!("x{}", n.a),
             Tag::Proj => format!("{}.{}", self.pp(V::of_field(n.c), depth - 1), n.b + 1),

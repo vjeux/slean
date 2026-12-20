@@ -113,7 +113,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             args.push(fnode.app_arg());
             f = fnode.app_fn();
         }
-        if let Shape::Const(c, _) = self.ex(f).shape()
+        // spec 014 DEC-21: a lazy value keeps the application; `whnf` makes the jump
+        // ([`Vk::cases_unfold`]).
+        if !self.lazy
+            && let Shape::Const(c, _) = self.ex(f).shape()
             && let Some(v) = self.cases_jump(c, &args, env, sub)?
         {
             return Ok(v);
@@ -330,6 +333,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let open = self.open(d) || self.env_open(env);
                 self.intern(Node::new(Tag::Pi, open, e.0, env.0, sub.0, d.0))
             }
+            Shape::Let(..) if self.lazy => {
+                // spec 014 DEC-21: a `let` stays one, reduced in weak head normal form.
+                let env = self.trim(env, e);
+                let open = self.env_open(env);
+                self.intern(Node::new(Tag::Let, open, e.0, env.0, sub.0, 0))
+            }
             Shape::Let(_, val) => {
                 let body = self.st.let_body(e);
                 let v = self.eval(val, env, sub)?;
@@ -355,7 +364,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let s = self.st.proj_struct(e);
                 self.ensure_const(s)?;
                 let xv = self.eval(x, env, sub)?;
-                self.proj(s, i, xv)
+                if self.lazy {
+                    // spec 014 DEC-21: a projection stays one, reduced in weak head normal form.
+                    self.mk_proj(s, i, xv)
+                } else {
+                    self.proj(s, i, xv)
+                }
             }
             Shape::FVar(_) => return reject("unexpected free variable in a declaration"),
             Shape::MVar(_) => {
@@ -370,6 +384,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn apply_head(&mut self, f: V, args: &[V]) -> R<V> {
         match self.node(f).tag {
             Tag::Const | Tag::FVar | Tag::Proj | Tag::App => Ok(self.mk_apps(f, args)),
+            // spec 014 DEC-21: a lazy value keeps a redex with all its arguments.
+            Tag::Lam | Tag::Let if self.lazy => Ok(self.mk_apps(f, args)),
             _ => self.apply(f, args),
         }
     }
@@ -401,6 +417,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 Tag::Const | Tag::FVar | Tag::Proj | Tag::App => {
                     return Ok(self.mk_apps(f, &args[i..]));
+                }
+                // spec 014 DEC-21: a `let` at the head reduces in weak head normal form.
+                Tag::Let => {
+                    f = self.zeta(f)?;
                 }
                 _ => return reject("function expected"),
             }
@@ -439,6 +459,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let env = self.push(EnvId::of_field(n.b), x);
         let body = self.ex(ExprId(n.a)).binder_body();
         let r = match n.tag {
+            // spec 014 DEC-21: the type of the body's lazy value.
+            Tag::PiTyped if self.lazy => {
+                let b = self.eval(body, env, Sub(n.c))?;
+                self.type_of(b)?
+            }
             Tag::PiTyped => self.infer(body, env, Sub(n.c), true)?,
             _ => self.eval(body, env, Sub(n.c))?,
         };
@@ -487,8 +512,31 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Some(f) = self.proj_field(s, i, x) {
             return f;
         }
+        self.mk_proj(s, i, x)
+    }
+
+    /// The projection `s.i` of `x`, unreduced: a lazy value's (spec 014 DEC-21), or one whose
+    /// structure is no constructor application.
+    pub(super) fn mk_proj(&mut self, s: NameId, i: u32, x: V) -> V {
         let open = self.open(x);
         self.intern(Node::new(Tag::Proj, open, s.0, i, x.0, 0))
+    }
+
+    /// spec 014 DEC-21: the body of the `let` value `v` with its variable bound to the value
+    /// (zeta reduction).
+    pub(super) fn zeta(&mut self, v: V) -> R<V> {
+        let n = self.node(v);
+        debug_assert_eq!(n.tag, Tag::Let);
+        let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
+        let Shape::Let(_, val) = self.ex(e).shape() else {
+            unreachable!("a let value holds a let term")
+        };
+        let body = self.st.let_body(e);
+        let x = self.eval(val, env, sub)?;
+        let env2 = self.push(env, x);
+        // Zeta reduction is a step, as beta reduction is.
+        self.count_step()?;
+        self.eval(body, env2, sub)
     }
 
     /// Field `i` of `x` if `x` is an application of a constructor of `s`.

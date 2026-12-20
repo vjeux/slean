@@ -121,7 +121,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
                 f
             }
-            Tag::Lam | Tag::Pi => {
+            Tag::Lam | Tag::Pi | Tag::Let => {
                 self.closure_term(ExprId(n.a), EnvId::of_field(n.b), Sub(n.c), rb)?
             }
             Tag::PiTyped => self.lambda_type_term(v, rb)?,

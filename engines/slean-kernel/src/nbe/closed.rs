@@ -360,7 +360,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     }
                     continue;
                 }
-                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::FVar => return Err(Unkept::Refused),
+                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::FVar | Tag::Let => {
+                    return Err(Unkept::Refused);
+                }
             };
             out.push(node);
             index.insert(v, (out.len() - 1) as u32);

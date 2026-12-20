@@ -42,12 +42,18 @@ pub(crate) enum Tag {
     Const,
     /// A free variable: `a` = its index in the local context.
     FVar,
-    /// A projection that does not reduce: `a` = structure name, `b` = field index,
-    /// `c` = the structure's value.
+    /// A projection that does not reduce (spec 014 DEC-21, lazy values: any projection, reduced
+    /// in weak head normal form): `a` = structure name, `b` = field index, `c` = the structure's
+    /// value.
     Proj,
-    /// An application of a neutral head: `a` = function, `b` = argument, `c` = the head
-    /// (a `Const`, `FVar` or `Proj` value), `d` = the number of arguments.
+    /// An application: `a` = the head (a `Const`, `FVar` or `Proj` value; with lazy values, spec
+    /// 014 DEC-21, any value a term's head evaluates to, a closure or a `let` included), `b` = the
+    /// first argument's index in the spine arena, `c` = the number of arguments, `d` = the spine's
+    /// hash.
     App,
+    /// spec 014 DEC-21 (lazy values only): `let x := v; b`, reduced in weak head normal form:
+    /// `a` = the `Let` term, `b` = environment (trimmed to the term's support), `c` = substitution.
+    Let,
 }
 
 /// A value node (20 bytes).
@@ -106,7 +112,14 @@ pub(crate) struct Memo {
     /// Delta: the unfolded value, `V::NONE` if not computed, [`NO_UNFOLD`] if the head
     /// does not unfold.
     pub unfold: V,
+    /// spec 014 DEC-21: whether `ty` is the type of a check of the value (lazy values,
+    /// [`super::Vk::check_v`]), and for which declarations: [`UNCHECKED`] if not, the universe
+    /// parameters it holds under if it used them, `LevelsId::EMPTY` (0) for every declaration.
+    pub checked: u32,
 }
+
+/// [`Memo::checked`] of a value no check has typed (`ty` unset, or computed for conversion alone).
+pub(crate) const UNCHECKED: u32 = u32::MAX;
 
 impl Memo {
     pub const EMPTY: Memo = Memo {
@@ -114,6 +127,7 @@ impl Memo {
         whnf: V::NONE,
         ty: V::NONE,
         unfold: V::NONE,
+        checked: UNCHECKED,
     };
 }
 

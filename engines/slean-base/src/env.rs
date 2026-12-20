@@ -281,6 +281,10 @@ pub const OFF_FEATURES: &[Entry] = &[];
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
     e(
+        "kernel-lazy",
+        "`1`: the kernel's values keep every argument and reduce only in weak head normal form (spec 014 DEC-21, being built beside the eager evaluation it replaces once it gives the same verdicts with fewer instructions); unset (the default): evaluation reduces as it goes.",
+    ),
+    e(
         "omega-fresh-big-literals",
         "`1`: an omega proof holding a natural number literal past the boxed range is built afresh at each use, as Lean's omega builds it, so that a module's `.olean` holds Lean's copies of its big numbers and is byte-identical to Lean's (spec 017 FR1: the core library built from source keeps the release's bytes); unset (the default): such proofs are shared like any other (spec 001 DEC-8: an equivalent file, much faster on omega proofs over big numbers).",
     ),

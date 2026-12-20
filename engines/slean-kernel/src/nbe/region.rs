@@ -468,6 +468,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     }
                     if fresh(m.ty) {
                         m.ty = old.ty;
+                        m.checked = old.checked;
                     }
                     if fresh(m.unfold) {
                         m.unfold = old.unfold;
@@ -598,10 +599,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     val(V::of_field(n.a), "an application's head");
                     assert!(n.b + n.c <= self.spine.len() as u32, "value {i}'s spine");
                 }
-                Tag::Lam | Tag::Pi | Tag::PiTyped => {
+                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Let => {
                     env(n.b, "a closure");
                     sub(n.c, "a closure");
-                    if n.tag != Tag::Lam {
+                    if n.tag != Tag::Lam && n.tag != Tag::Let {
                         val(V::of_field(n.d), "a Pi's domain");
                     }
                 }
