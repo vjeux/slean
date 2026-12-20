@@ -270,8 +270,10 @@ impl Db {
             .find(|s| s.0 == sec::TERMS)
             .map(|s| s.1.clone())
             .ok_or_else(|| Error::Corrupt(format!("missing section {}", sec::TERMS)))?;
-        let backing: Backing = Arc::new(Sub(bytes.clone(), terms_range));
-        let terms = Frozen::open_mapped(backing).map_err(Error::Corrupt)?;
+        let _backing: Backing = Arc::new(Sub(bytes.clone(), terms_range));
+        let terms: Frozen = return Err(Error::Corrupt(
+            "legacy mapped database format removed; use slean-pack".into(),
+        ));
         let proof_meta = proof_meta(&h, (*bytes).as_ref())?;
         let proofs = if proof_meta.kind == proofs::kind::INLINE {
             let b: Arc<dyn proofs::Backing> = bytes.clone();

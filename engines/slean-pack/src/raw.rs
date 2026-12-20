@@ -38,6 +38,9 @@ pub enum Error {
     },
     /// A row's ranges run past their section or backwards.
     Range { table: SectionKind, id: u64 },
+    /// A row that is no object Lean can hold: a constructor of a tag past Lean's last, of 256
+    /// fields or more, or of a scalar area of 4096 bytes or more.
+    Shape { table: SectionKind, id: u64 },
 }
 
 impl fmt::Display for Error {
@@ -58,6 +61,9 @@ impl fmt::Display for Error {
             }
             Error::Range { table, id } => {
                 write!(f, "pack {table:?} row {id} runs past its section")
+            }
+            Error::Shape { table, id } => {
+                write!(f, "pack {table:?} row {id} is no object Lean can hold")
             }
         }
     }
@@ -109,7 +115,10 @@ fn section_kind(k: u16) -> Option<SectionKind> {
         18 => Syntax,
         19 => Parts,
         20 => ProofCache,
-        21 => Bytes,
+        21 => PartHashes,
+        22 => LakeTraces,
+        23 => Ilean,
+        24 => Bytes,
         _ => return None,
     })
 }
@@ -129,6 +138,12 @@ pub struct Pack {
 }
 
 impl Pack {
+    /// The pack's shared backing bytes (`Arc<dyn AsRef<[u8]> + Send + Sync>`).
+    #[inline]
+    pub fn backing(&self) -> Backing {
+        self.bytes.clone()
+    }
+
     /// Checks the header and the directory: the magic, the revision, every section inside the
     /// file, aligned, raw, and in increasing order without overlap. Reads nothing else.
     pub fn open(bytes: Backing) -> Result<Pack, Error> {
@@ -371,6 +386,18 @@ impl<'a> Values<'a> {
             .get(refs_at.checked_mul(4).ok_or_else(bad)?..refs_end.checked_mul(4).ok_or_else(bad)?)
             .ok_or_else(bad)?;
         let scalars = self.scalars.get(scalars_at..scalars_end).ok_or_else(bad)?;
+        // A constructor is built as it is (`lean_alloc_ctor`'s bounds: a tag up to
+        // `LeanMaxCtorTag`, fewer than 256 fields, a scalar area under 4096 bytes).
+        if r[0] == crate::format::value_kind::CTOR
+            && (r[1] > crate::format::value_kind::MAX_CTOR_TAG
+                || refs.len() / 4 >= 256
+                || scalars.len() >= 4096)
+        {
+            return Err(Error::Shape {
+                table,
+                id: id as u64,
+            });
+        }
         Ok(ValueView {
             id,
             kind: r[0],
@@ -595,6 +622,24 @@ mod tests {
 
     fn open(b: Vec<u8>) -> Result<Pack, Error> {
         Pack::open(Arc::new(b))
+    }
+
+    /// spec 003 FR18: a constructor row no Lean object is (a tag past `LeanMaxCtorTag`, 256
+    /// fields, a scalar area of 4096 bytes) is refused: its reader builds the row as it is.
+    #[test]
+    fn a_constructor_lean_cannot_hold_is_refused() {
+        let mut v = ValueTable::default();
+        let fits = v.intern(value_kind::CTOR, value_kind::MAX_CTOR_TAG, &[], &[1]);
+        let tag = v.intern(value_kind::CTOR, value_kind::MAX_CTOR_TAG + 1, &[], &[]);
+        let fields = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1); 256], &[]);
+        let scalars = v.intern(value_kind::CTOR, 0, &[], &[0; 4096]);
+        let sections: Vec<write::Section> = write::value_sections(&v).into_iter().collect();
+        let p = open(write::to_bytes(Profile::Module, "test", &sections).0).unwrap();
+        let vs = p.values().unwrap();
+        assert!(vs.get(fits).is_ok());
+        for id in [tag, fields, scalars] {
+            assert!(matches!(vs.get(id), Err(Error::Shape { .. })), "row {id}");
+        }
     }
 
     /// spec 017 FR51: a well-formed pack reads back as written, every reference checked.

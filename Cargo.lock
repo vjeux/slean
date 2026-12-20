@@ -1062,6 +1062,7 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "getrandom",
+ "rayon",
 ]
 
 [[package]]
@@ -1262,15 +1263,12 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "hashbrown 0.17.2",
- "libc",
  "num-bigint",
  "num-integer",
  "num-traits",
  "rayon",
  "rustc-hash",
- "serde_json",
  "slean-base",
- "slean-db",
  "slean-olean",
  "slean-pack",
  "slean-rt-core",
@@ -1395,8 +1393,8 @@ dependencies = [
  "serde_json",
  "slean-base",
  "slean-term",
- "smallvec",
  "windows-sys 0.61.2",
+ "xxhash-rust",
  "zstd",
 ]
 
@@ -1452,9 +1450,12 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "rustc-hash",
+ "serde",
+ "serde_json",
  "slean-base",
  "slean-olean",
  "slean-term",
+ "tar",
  "zstd",
 ]
 
@@ -1527,6 +1528,7 @@ name = "slean-term"
 version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
+ "libc",
  "num-bigint",
  "slean-base",
 ]

@@ -11,6 +11,7 @@ slean-base = { path = "../slean-base" }
 slean-term = { path = "../slean-term" }
 memmap2 = { workspace = true }
 rustc-hash = { workspace = true }
+xxhash-rust = { workspace = true, features = ["xxh3"] }
 blake3 = { workspace = true }
 hashbrown = { workspace = true }
 rayon = { workspace = true }
@@ -23,7 +24,6 @@ zstd = { workspace = true }
 # slean-ndjson
 memchr = { workspace = true }
 # slean-ndjson
-smallvec = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }

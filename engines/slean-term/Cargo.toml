@@ -10,3 +10,6 @@ repository.workspace = true
 slean-base = { path = "../slean-base" }
 hashbrown = { workspace = true }
 num-bigint = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }

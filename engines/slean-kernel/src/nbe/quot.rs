@@ -1,7 +1,7 @@
 //! The quotient package (spec 014 FR9): its constants, as `addDecl` gives them (`add_quot`) and as
 //! an export states them (`check_quot`), on the block checker ([`super::block::BlockTc`]).
 //!
-//! Ported from Lean 4's `src/kernel/quot.cpp` (v4.37.0).
+//! Ported from Lean 4's `src/kernel/quot.cpp` (v4.36.0).
 
 use slean_term::decl::*;
 use slean_term::*;

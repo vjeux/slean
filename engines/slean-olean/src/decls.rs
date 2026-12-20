@@ -343,13 +343,31 @@ pub fn closure_infos_with(
 /// keep their proofs, so that a caller can compare them.
 pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
     let store = Store::new();
-    // As in `closure_infos_with`: an over-estimate of the expressions, now without most proofs.
+    store.reserve_exprs(lazy_exprs_estimate(closure));
+    closure_infos_lazy_in(store, closure, &FxHashSet::default())
+}
+
+/// What [`closure_infos_lazy`] reserves for the expressions of `closure` (as in
+/// `closure_infos_with`: an over-estimate, now without most proofs), for a caller of
+/// [`closure_infos_lazy_in`].
+pub fn lazy_exprs_estimate(closure: &[ClosureModule]) -> u32 {
     let bytes: usize = closure
         .iter()
         .flat_map(|m| m.image.parts())
         .map(|p| p.len())
         .sum();
-    store.reserve_exprs(u32::try_from(bytes / 32).unwrap_or(u32::MAX));
+    u32::try_from(bytes / 32).unwrap_or(u32::MAX)
+}
+
+/// [`closure_infos_lazy`] into `store`, which may hold terms already (spec 014 FR16: the
+/// constants of a package pack's modules of the same closure, decoded first, leanchecker's fast
+/// path); `declared_elsewhere` names the constants declared outside `closure`, whose copies here
+/// keep their proofs as those of a name several modules of `closure` declare.
+pub fn closure_infos_lazy_in(
+    store: Store,
+    closure: &[ClosureModule],
+    declared_elsewhere: &FxHashSet<NameId>,
+) -> Result<ClosureInfos> {
     #[allow(clippy::type_complexity)]
     let mut decoded: Vec<(Vec<CI>, Vec<(u32, Ptr)>)> = closure
         .par_iter()
@@ -382,7 +400,7 @@ pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
     }
     let shared: FxHashSet<NameId> = seen
         .into_iter()
-        .filter(|&(_, k)| k > 1)
+        .filter(|&(n, k)| k > 1 || declared_elsewhere.contains(&n))
         .map(|(n, _)| n)
         .collect();
     // The shared names' copies get their proofs; the other proofs, the constants they refer to
@@ -459,8 +477,8 @@ pub struct OrderedDecls {
 /// into declaration records (inductive blocks with their constructors and recursors, quotient
 /// constants one by one), in an order where each refers only to earlier ones: modules in
 /// order, each module's records depth-first by references. The constants' terms are in
-/// `store`, except a theorem value that is `ExprId::NONE` (a slean-db database keeps proofs
-/// apart, spec 017 FR37): `outside_refs(m, i, out)` adds to `out` the constants the terms of
+/// `store`, except a theorem value that is `ExprId::NONE` (a proof left in its `.olean` file,
+/// spec 014 FR26): `outside_refs(m, i, out)` adds to `out` the constants the terms of
 /// constant `i` of module `m` that are not in `store` refer to.
 pub fn order_decls(
     store: &Frozen,

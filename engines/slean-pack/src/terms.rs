@@ -14,9 +14,9 @@ use crate::format::SectionKind;
 use crate::raw::{Error, Pack};
 use crate::write::Section;
 use slean_term::{
-    BigUint, DataValue, ExprId, ExprNode, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId,
-    MDataId, NameId, NameNode, NameView, NatId, NatValue, Preresolved, SourceInfo, StrId,
-    Substring, SyntaxId, SyntaxNode, Terms, TermsMut,
+    BigUint, DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId,
+    NameId, NameNode, NameView, NatId, NatValue, Preresolved, SourceInfo, StrId, Substring,
+    SyntaxId, SyntaxNode, Terms, TermsMut,
 };
 
 fn put_u32(b: &mut Vec<u8>, v: u32) {
@@ -227,7 +227,7 @@ pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section>
             kind: SectionKind::Expr,
             level: 0,
             rows: exprs as u64,
-            bytes: rows(exprs, &|i| t.expr(ExprId(i)).to_le_bytes()),
+            bytes: slean_term::rows::expr_section(t, exprs),
         },
         offsets_section(
             SectionKind::Str,
@@ -360,12 +360,44 @@ impl Rec<'_> {
     }
 }
 
+/// A pack's expression rows (spec 017 DEC-11): the 16-byte rows and their cold table, or the
+/// 24-byte rows of packs written before them, told apart by their length.
+#[derive(Clone, Copy)]
+enum ExprRows<'a> {
+    Split(slean_term::rows::ExprSection<'a>),
+    V2(&'a [u8]),
+}
+
+impl<'a> ExprRows<'a> {
+    fn of(pack: &'a Pack) -> Result<(ExprRows<'a>, u32), Error> {
+        let (b, n) = pack.section(SectionKind::Expr)?;
+        let n32 = u32::try_from(n).map_err(|_| Error::Truncated("expression rows"))?;
+        let rows = if (n as usize).checked_mul(24) == Some(b.len()) {
+            ExprRows::V2(b)
+        } else {
+            ExprRows::Split(
+                slean_term::rows::ExprSection::parse(b, n32)
+                    .map_err(|_| Error::Truncated("expression rows"))?,
+            )
+        };
+        Ok((rows, n32))
+    }
+
+    /// Expression `i`'s view as its row says (`None` for a row no expression has).
+    fn view(&self, i: u32) -> Option<ExprView> {
+        match self {
+            ExprRows::Split(s) => s.view(i),
+            ExprRows::V2(b) => slean_term::rows_v2::row_view(row(b, i)),
+        }
+    }
+}
+
 /// A pack's term tables, read with every index checked.
 #[derive(Clone, Copy)]
 pub struct TermTables<'a> {
     names: &'a [u8],
     levels: &'a [u8],
-    exprs: &'a [u8],
+    exprs: ExprRows<'a>,
     strs: Offsets<'a>,
     lists: Offsets<'a>,
     nats: Offsets<'a>,
@@ -396,7 +428,7 @@ impl<'a> TermTables<'a> {
     pub fn of(pack: &'a Pack) -> Result<TermTables<'a>, Error> {
         let (names, n_names) = rows_of(pack, SectionKind::Name)?;
         let (levels, n_levels) = rows_of(pack, SectionKind::Level)?;
-        let (exprs, n_exprs) = rows_of(pack, SectionKind::Expr)?;
+        let (exprs, n_exprs) = ExprRows::of(pack)?;
         Ok(TermTables {
             names,
             levels,
@@ -406,7 +438,16 @@ impl<'a> TermTables<'a> {
             nats: Offsets::of(pack, SectionKind::Nat)?,
             mdatas: Offsets::of(pack, SectionKind::MData)?,
             syntaxes: Offsets::of(pack, SectionKind::Syntax)?,
-            bytes: Offsets::of(pack, SectionKind::Bytes)?,
+            bytes: if pack.section(SectionKind::Bytes).is_ok() {
+                Offsets::of(pack, SectionKind::Bytes)?
+            } else {
+                Offsets {
+                    kind: SectionKind::Bytes,
+                    len: 0,
+                    offsets: &[],
+                    data: &[],
+                }
+            },
             n_names,
             n_levels,
             n_exprs,
@@ -498,8 +539,7 @@ impl<'a> TermTables<'a> {
     pub fn expr(&self, id: u32) -> Result<ExprView, Error> {
         let t = SectionKind::Expr;
         Self::check_row(t, id, self.n_exprs)?;
-        let n = ExprNode::from_le_bytes(row(self.exprs, id)).ok_or(Self::bad(t, id, 0))?;
-        let v = n.view();
+        let v = self.exprs.view(id).ok_or(Self::bad(t, id, 0))?;
         let earlier = |e: ExprId| {
             if e.0 >= id {
                 Err(Self::bad(t, id, e.0 as u64))
@@ -774,6 +814,13 @@ impl<'a> TermTables<'a> {
         same(SectionKind::Bytes, &mut m.bytes.iter().map(|x| x.0))
     }
 
+    /// [`TermTables::thaw_into`] of every table but the expressions (any store: a closure that
+    /// leanchecker reads from several packs decodes the first with its own ids, [`Self::thaw_side`],
+    /// and the others through the ids their rows got here): the ids every row got, by table.
+    pub fn thaw_side_into(&self, b: &mut impl TermsMut) -> Result<TermMap, Error> {
+        self.thaw_kinds(b, false)
+    }
+
     /// [`TermTables::thaw_into`], the expressions too when `exprs`.
     fn thaw_kinds(&self, b: &mut impl TermsMut, exprs: bool) -> Result<TermMap, Error> {
         fn at<T: Copy>(v: &[T], table: SectionKind, id: u32) -> Result<T, Error> {
@@ -783,7 +830,21 @@ impl<'a> TermTables<'a> {
                 len: v.len() as u64,
             })
         }
-        let mut m = TermMap::default();
+        let mut m = TermMap {
+            strs: Vec::with_capacity(self.strs.len as usize),
+            bytes: Vec::with_capacity(self.bytes.len as usize),
+            names: Vec::with_capacity(self.n_names as usize),
+            levels: Vec::with_capacity(self.n_levels as usize),
+            lists: Vec::with_capacity(self.lists.len as usize),
+            nats: Vec::with_capacity(self.nats.len as usize),
+            syntaxes: Vec::with_capacity(self.syntaxes.len as usize),
+            mdatas: Vec::with_capacity(self.mdatas.len as usize),
+            exprs: if exprs {
+                Vec::with_capacity(self.n_exprs as usize)
+            } else {
+                Vec::new()
+            },
+        };
         for i in 0..self.strs.len {
             m.strs.push(b.intern_str(self.str(i)?));
         }
@@ -817,13 +878,13 @@ impl<'a> TermTables<'a> {
             let id = b.intern_level(v);
             m.levels.push(id);
         }
+        let mut lvl_buf = Vec::new();
         for i in 0..self.lists.len {
-            let ls = self
-                .levels(i)?
-                .into_iter()
-                .map(|x| at(&m.levels, SectionKind::Level, x.0))
-                .collect::<Result<Vec<_>, _>>()?;
-            m.lists.push(b.intern_levels(&ls));
+            lvl_buf.clear();
+            for x in self.levels(i)? {
+                lvl_buf.push(at(&m.levels, SectionKind::Level, x.0)?);
+            }
+            m.lists.push(b.intern_levels(&lvl_buf));
         }
         for i in 0..self.nats.len {
             m.nats.push(b.intern_big_nat(self.nat(i)?));

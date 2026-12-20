@@ -1,4 +1,4 @@
-//! Lean's object layouts (`lean.h`, lean4 `src/runtime/compact.cpp`, v4.37.0): an object's size
+//! Lean's object layouts (`lean.h`, lean4 `src/runtime/compact.cpp`, v4.36.0): an object's size
 //! and where its pointer words are, read from its own bytes. One definition for every reader of
 //! compacted regions: the image reader ([`crate::image`]) and slean-olean-abi's validator of the
 //! regions Lean's frontend maps (spec 017 FR22).

@@ -1,8 +1,8 @@
 //! The fixed header at the start of every compacted-region file (.olean, .olean.server,
 //! .olean.private, .ir.sig, .ir).
 //!
-//! Ported from `olean_header` in lean4 `src/library/module.cpp` (v4.37.0, `OLEAN_VERSION` 4; the
-//! reader also takes the versions 2 and 3 of earlier releases):
+//! Ported from `olean_header` in lean4 `src/library/module.cpp` (v4.36.0; v4.37.0's
+//! `OLEAN_VERSION` 4):
 //!
 //! ```text
 //! offset  size  field
@@ -10,7 +10,7 @@
 //!      5     1  version: 2 (plain data) or 3 (`allowClosures`, with trailing sections), up to
 //!               v4.36; 4 from v4.37 (always with the trailing sections, and its `Expr` hashes)
 //!      6     1  flags: bit 0 = bignums use GMP's encoding
-//!      7    33  Lean version string, NUL-padded (e.g. "4.37.0")
+//!      7    33  Lean version string, NUL-padded (e.g. "4.36.0")
 //!     40    40  build githash, NUL-padded
 //!     80     8  base address the file was laid out for
 //!     88        v2: compacted data (a root pointer slot, then the objects)
@@ -31,7 +31,7 @@ pub const FLAG_GMP: u8 = 1;
 pub struct Header {
     pub version: u8,
     pub flags: u8,
-    /// e.g. "4.37.0"
+    /// e.g. "4.36.0"
     pub lean_version: String,
     /// The Lean build's git commit.
     pub githash: String,

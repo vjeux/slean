@@ -4,6 +4,8 @@
 use slean_term::decl::*;
 use slean_term::*;
 
+use smallvec::SmallVec;
+
 use super::Vk;
 use super::value::*;
 use crate::error::{R, reject};
@@ -18,6 +20,10 @@ pub(super) const EVAL_CLOSED: usize = 1 << 15;
 
 /// Entries of the direct-mapped cache of closure instantiations ([`Vk::inst`]).
 pub(super) const INST_CACHE: usize = 1 << 13;
+
+/// The arguments of a wide application an evaluation or an inference keeps on the stack
+/// (spec 014 FR53).
+pub(super) const WIDE: usize = 64;
 
 #[inline(always)]
 fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
@@ -40,36 +46,34 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if n.kind() == ExprKind::BVar {
             return self.env_get(env, n.raw_a());
         }
-        let env = if n.loose_bvar_range() == 0 {
-            EnvId::EMPTY
-        } else {
-            env
-        };
+        let env = if n.is_closed() { EnvId::EMPTY } else { env };
         stat!(self.evals);
         stat!(self.evals_by_kind[(n.kind() as usize).min(15)]);
-        if env == EnvId::EMPTY {
+        let slot = if env == EnvId::EMPTY {
             let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             let c = self.eval_closed[slot];
             if c.0 == e.0 && c.1 == sub.0 {
-                return Ok(V(c.2));
+                return Ok(V::of_field(c.2));
             }
+            slot
         } else {
             let slot = open_slot(e, env, sub);
             let c = self.eval_open[slot];
             if c.0 == e.0 && c.1 == env.0 && c.2 == sub.0 {
-                return Ok(V(c.3));
+                return Ok(V::of_field(c.3));
             }
-        }
-        self.eval_slow(e, n, env, sub)
+            slot
+        };
+        self.eval_slow(e, n, env, sub, slot)
     }
 
-    /// A miss of [`Vk::eval_node`]: `n` is the node of `e`, already read.
+    /// A miss of [`Vk::eval_node`]: `n` is the node of `e`, already read, and `slot` its entry's
+    /// in the cache it missed (`eval_closed`'s for a closed term, `eval_open`'s otherwise).
     #[inline(never)]
-    fn eval_slow(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
+    fn eval_slow(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub, slot: usize) -> R<V> {
         if env == EnvId::EMPTY
             && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
         {
-            let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             self.eval_closed[slot] = (e.0, sub.0, v.0);
             self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
             self.log(super::region::Undo::EvalClosed(slot as u32));
@@ -82,12 +86,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if env == EnvId::EMPTY {
             self.eval_memo.insert((e.0, env.0, sub.0), v);
             self.log(super::region::Undo::EvalMemo((e.0, env.0, sub.0)));
-            let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             self.eval_closed[slot] = (e.0, sub.0, v.0);
             self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
             self.log(super::region::Undo::EvalClosed(slot as u32));
         } else {
-            let slot = open_slot(e, env, sub);
             self.eval_open[slot] = (e.0, env.0, sub.0, v.0);
             self.dirty[super::D_EVAL_OPEN].mark(slot, EVAL_OPEN);
             self.log(super::region::Undo::EvalOpen(slot as u32));
@@ -99,7 +101,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[cold]
     #[inline(never)]
     fn eval_app_wide(&mut self, e: ExprId, env: EnvId, sub: Sub) -> R<V> {
-        let mut args: Vec<ExprId> = Vec::new();
+        // spec 014 FR53: on the stack up to `WIDE` arguments (a vector grown from empty and one
+        // for the values cost five allocations an application).
+        let mut args: SmallVec<[ExprId; WIDE]> = SmallVec::new();
         let mut f = e;
         loop {
             let fnode = self.ex(f);
@@ -110,26 +114,150 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             f = fnode.app_fn();
         }
         let fv = self.eval(f, env, sub)?;
-        let mut vs: Vec<V> = Vec::with_capacity(args.len());
+        let mut vs: SmallVec<[V; WIDE]> = SmallVec::with_capacity(args.len());
         for &a in args.iter().rev() {
             vs.push(self.eval(a, env, sub)?);
         }
-        self.apply_head(fv, &vs)
+        Ok(self.mk_apps(fv, &vs))
+    }
+
+    /// spec 014 FR45: for a definition `c` of the shape of a `casesOn` ([`super::CasesShape`])
+    /// over the recursor `rec`, and the value `major` of its major premise: the argument of `c`
+    /// that is the minor premise of `major`'s constructor and the number of the constructor's
+    /// parameters (its fields follow them in `major`), when `major` is a constructor application
+    /// of the recursor's type whose rule selects its minor premise ([`Vk::rule_selects`]).
+    pub(super) fn cases_minor(&mut self, c: NameId, rec: NameId, major: V) -> Option<(u32, u32)> {
+        let (ctor, _, k) = self.const_head(major)?;
+        let (Some(ConstantInfo::Ctor(cv)), Some(ConstantInfo::Rec(r))) =
+            (self.decl(ctor), self.decl(rec))
+        else {
+            return None;
+        };
+        if k != cv.num_params + cv.num_fields || self.major_induct(r) != Some(cv.induct) {
+            return None;
+        }
+        let ri = self.rule_index(r, ctor)?;
+        if r.rules[ri].nfields != cv.num_fields || !self.rule_selects(r, ri) {
+            return None;
+        }
+        match self.cases_shapes.get(&c) {
+            Some(Some(s)) => Some((s.minors[ri], cv.num_params)),
+            _ => None,
+        }
+    }
+
+    /// The lambdas, recursor and major premise's argument of a definition of the shape of a
+    /// `casesOn` ([`super::CasesShape`]), found once a session.
+    pub(super) fn cases_shape(&mut self, c: NameId) -> R<Option<(u32, NameId, u32)>> {
+        let s = match self.cases_shapes.get(&c) {
+            Some(s) => s.as_ref(),
+            None => {
+                let s = self.cases_shape_of(c)?;
+                self.cases_shapes.insert(c, s);
+                self.cases_shapes[&c].as_ref()
+            }
+        };
+        Ok(s.map(|s| (s.arity, s.rec, s.major)))
+    }
+
+    /// [`Vk::cases_shape`], read from the definition's value.
+    fn cases_shape_of(&mut self, c: NameId) -> R<Option<super::CasesShape>> {
+        self.ensure_const(c)?;
+        let Some(ConstantInfo::Defn(d)) = self.decl(c) else {
+            return Ok(None);
+        };
+        let mut e = if L::LOADS {
+            self.def_value(c, d.value)?
+        } else {
+            d.value
+        };
+        let mut arity = 0u32;
+        while let Shape::Lam(_, b) = self.ex(e).shape() {
+            arity += 1;
+            e = b;
+        }
+        let mut args: Vec<ExprId> = Vec::new();
+        while let Shape::App(f, a) = self.ex(e).shape() {
+            args.push(a);
+            e = f;
+        }
+        args.reverse();
+        let Shape::Const(rec, _) = self.ex(e).shape() else {
+            return Ok(None);
+        };
+        self.ensure_const(rec)?;
+        let Some(ConstantInfo::Rec(r)) = self.decl(rec) else {
+            return Ok(None);
+        };
+        let before_minors = (r.num_params + r.num_motives) as usize;
+        let minors_end = before_minors + r.num_minors as usize;
+        if args.len() != minors_end + r.num_indices as usize + 1 {
+            return Ok(None);
+        }
+        // The argument of `c` each of the recursor's arguments is.
+        let mut at: Vec<u32> = Vec::with_capacity(args.len());
+        for &a in &args {
+            match self.ex(a).shape() {
+                Shape::BVar(i) if i < arity => at.push(arity - 1 - i),
+                _ => return Ok(None),
+            }
+        }
+        Ok(Some(super::CasesShape {
+            arity,
+            rec,
+            major: at[args.len() - 1],
+            minors: at[before_minors..minors_end].to_vec(),
+        }))
+    }
+
+    /// Whether rule `ri` of `r` selects its minor premise: its right-hand side is
+    /// `fun params motives minors fields => minor fields`, the minor premise of its constructor
+    /// applied to the constructor's fields in order (no induction hypothesis), once a session.
+    fn rule_selects(&mut self, r: &RecursorVal, ri: usize) -> bool {
+        if let Some(&s) = self.rule_selects.get(&(r.cval.name, ri as u32)) {
+            return s;
+        }
+        let rule = &r.rules[ri];
+        let (nmin, nf) = (r.num_minors, rule.nfields);
+        let binders = r.num_params + r.num_motives + nmin + nf;
+        let mut e = rule.rhs;
+        let mut lams = 0;
+        while lams < binders
+            && let Shape::Lam(_, b) = self.ex(e).shape()
+        {
+            lams += 1;
+            e = b;
+        }
+        let mut fields: Vec<ExprId> = Vec::new();
+        while let Shape::App(f, a) = self.ex(e).shape() {
+            fields.push(a);
+            e = f;
+        }
+        fields.reverse();
+        let selects = lams == binders
+            && (ri as u32) < nmin
+            && matches!(self.ex(e).shape(), Shape::BVar(i) if i == nf + nmin - 1 - ri as u32)
+            && fields.len() == nf as usize
+            && fields.iter().enumerate().all(
+                |(j, &x)| matches!(self.ex(x).shape(), Shape::BVar(i) if i == nf - 1 - j as u32),
+            );
+        self.rule_selects.insert((r.cval.name, ri as u32), selects);
+        selects
     }
 
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
-        Ok(match n.view() {
-            ExprView::BVar(i) => self.env_get(env, i)?,
-            ExprView::Sort(l) => {
+        Ok(match n.shape() {
+            Shape::BVar(i) => self.env_get(env, i)?,
+            Shape::Sort(l) => {
                 let l = self.subst_level(sub, l);
                 self.mk_sort(l)
             }
-            ExprView::Const(c, ls) => {
+            Shape::Const(c, ls) => {
                 self.ensure_const(c)?;
                 let ls = self.subst_levels(sub, ls);
                 self.mk_const(c, ls)
             }
-            ExprView::App(..) => {
+            Shape::App(..) => {
                 // Spines up to `SPINE` arguments in fixed arrays (no bookkeeping per push).
                 const SPINE: usize = 16;
                 let mut args = [ExprId(0); SPINE];
@@ -150,34 +278,38 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     f = fnode.app_fn();
                 }
                 let fv = self.eval(f, env, sub)?;
-                let mut vs = [V(0); SPINE];
+                let mut vs = [V::of_field(0); SPINE];
                 for i in 0..k {
                     vs[i] = self.eval(args[k - 1 - i], env, sub)?;
                 }
-                self.apply_head(fv, &vs[..k])?
+                // spec 014 DEC-21: every application is a value, whatever its head: beta and zeta
+                // reduction happen in weak head normal form, and a head that is no function is the
+                // check's `funExpected`, with the application's term.
+                self.mk_apps(fv, &vs[..k])
             }
-            ExprView::Lam(..) => {
-                let env = self.trim(env, e);
+            Shape::Lam(..) => {
+                let env = self.trim_node(env, e, n);
                 let open = self.env_open(env);
                 self.intern(Node::new(Tag::Lam, open, e.0, env.0, sub.0, 0))
             }
-            ExprView::Pi(_, t, _, _) => {
+            Shape::Pi(t, _) => {
                 let d = self.eval(t, env, sub)?;
-                let env = self.trim(env, e);
+                let env = self.trim_node(env, e, n);
                 let open = self.open(d) || self.env_open(env);
                 self.intern(Node::new(Tag::Pi, open, e.0, env.0, sub.0, d.0))
             }
-            ExprView::Let(_, _, val, body, _) => {
-                let v = self.eval(val, env, sub)?;
-                let env2 = self.push(env, v);
-                self.eval(body, env2, sub)?
+            Shape::Let(..) => {
+                // spec 014 DEC-21: a `let` stays one, reduced in weak head normal form.
+                let env = self.trim_node(env, e, n);
+                let open = self.env_open(env);
+                self.intern(Node::new(Tag::Let, open, e.0, env.0, sub.0, 0))
             }
-            ExprView::NatSmall(v) => self.mk_nat_small(v),
-            ExprView::NatBig(id) => {
+            Shape::NatSmall(v) => self.mk_nat_small(v),
+            Shape::NatBig(id) => {
                 let v = self.st.nat(id).clone();
                 self.mk_nat(&v)
             }
-            ExprView::Str(s) => {
+            Shape::Str(s) => {
                 // A string of a theorem value decoded into the overlay is already there.
                 let s = if s.0 & LOCAL_BIT != 0 {
                     s
@@ -186,7 +318,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.mk_str(s)
             }
-            ExprView::ByteArray(b) => {
+            Shape::ByteArray(b) => {
                 let b = if b.0 & LOCAL_BIT != 0 {
                     b
                 } else {
@@ -194,27 +326,19 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.mk_bytes(b)
             }
-            ExprView::MData(_, x) => self.eval(x, env, sub)?,
-            ExprView::Proj(s, i, x) => {
+            Shape::MData(_, x) => self.eval(x, env, sub)?,
+            Shape::Proj(i, x) => {
+                let s = self.st.proj_struct(e);
                 self.ensure_const(s)?;
                 let xv = self.eval(x, env, sub)?;
-                self.proj(s, i, xv)
+                // spec 014 DEC-21: a projection stays one, reduced in weak head normal form.
+                self.mk_proj(s, i, xv)
             }
-            ExprView::FVar(_) => return reject("unexpected free variable in a declaration"),
-            ExprView::MVar(_) => {
+            Shape::FVar(_) => return reject("unexpected free variable in a declaration"),
+            Shape::MVar(_) => {
                 return reject("kernel type checker does not support meta variables");
             }
         })
-    }
-
-    /// [`Vk::apply`] for the value of an application's head: a neutral head (most often a
-    /// constant) makes the application at once, without the call.
-    #[inline(always)]
-    fn apply_head(&mut self, f: V, args: &[V]) -> R<V> {
-        match self.node(f).tag {
-            Tag::Const | Tag::FVar | Tag::Proj | Tag::App => Ok(self.mk_apps(f, args)),
-            _ => self.apply(f, args),
-        }
     }
 
     /// `f a₁ … aₙ`: beta reduction for closures, a longer spine for neutral values.
@@ -226,23 +350,28 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 Tag::Lam => {
                     // Bind the lambdas of the closure's term at once and evaluate only the
                     // innermost body.
-                    let (sub, mut env) = (Sub(n.c), EnvId(n.b));
+                    let (sub, env) = (Sub(n.c), EnvId::of_field(n.b));
                     let mut body = ExprId(n.a);
+                    let from = i;
                     loop {
                         let b = self.ex(body);
                         if b.kind() != ExprKind::Lam || i >= args.len() {
                             break;
                         }
-                        env = self.push(env, args[i]);
                         i += 1;
                         body = b.binder_body();
                     }
+                    let env = self.push_all(env, &args[from..i]);
                     // Beta reduction is where a runaway evaluation spends itself.
                     self.count_step()?;
                     f = self.eval(body, env, sub)?;
                 }
                 Tag::Const | Tag::FVar | Tag::Proj | Tag::App => {
                     return Ok(self.mk_apps(f, &args[i..]));
+                }
+                // spec 014 DEC-21: a `let` at the head reduces in weak head normal form.
+                Tag::Let => {
+                    f = self.zeta(f)?;
                 }
                 _ => return reject("function expected"),
             }
@@ -260,7 +389,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let c = self.inst_cache[slot];
         if c.0 == clo.0 && c.1 == x.0 {
             stat!(self.inst_hits);
-            return Ok(V(c.2));
+            return Ok(V::of_field(c.2));
         }
         self.inst_miss(clo, x, slot)
     }
@@ -278,10 +407,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.log(super::region::Undo::Inst(slot as u32));
             return Ok(t);
         }
-        let env = self.push(EnvId(n.b), x);
+        let env = self.push(EnvId::of_field(n.b), x);
         let body = self.ex(ExprId(n.a)).binder_body();
         let r = match n.tag {
-            Tag::PiTyped => self.infer(body, env, Sub(n.c), true)?,
+            // spec 014 DEC-21: the type of the body's value.
+            Tag::PiTyped => {
+                let b = self.eval(body, env, Sub(n.c))?;
+                self.type_of(b)?
+            }
             _ => self.eval(body, env, Sub(n.c))?,
         };
         self.inst_cache[slot] = (clo.0, x.0, r.0);
@@ -294,10 +427,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn dom(&mut self, clo: V) -> R<V> {
         let n = self.node(clo);
         match n.tag {
-            Tag::Pi | Tag::PiTyped => Ok(V(n.d)),
+            Tag::Pi | Tag::PiTyped => Ok(V::of_field(n.d)),
             _ => {
                 let t = self.ex(ExprId(n.a)).binder_type();
-                self.eval(t, EnvId(n.b), Sub(n.c))
+                self.eval(t, EnvId::of_field(n.b), Sub(n.c))
             }
         }
     }
@@ -313,6 +446,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Whether `body` (node `bn`), the body of a binder, reads that binder's variable.
     #[inline]
     pub(super) fn reads_binder(&mut self, body: ExprId, bn: &ExprNode) -> bool {
+        if let Some(m) = bn.support_mask() {
+            return m & 1 != 0;
+        }
         match bn.loose_bvar_range() {
             0 => false,
             1 => true,
@@ -326,8 +462,30 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Some(f) = self.proj_field(s, i, x) {
             return f;
         }
+        self.mk_proj(s, i, x)
+    }
+
+    /// The projection `s.i` of `x`, unreduced: a lazy value's (spec 014 DEC-21), or one whose
+    /// structure is no constructor application.
+    pub(super) fn mk_proj(&mut self, s: NameId, i: u32, x: V) -> V {
         let open = self.open(x);
         self.intern(Node::new(Tag::Proj, open, s.0, i, x.0, 0))
+    }
+
+    /// spec 014 DEC-21: the body of the `let` value `v` with its variable bound to the value
+    /// (zeta reduction).
+    pub(super) fn zeta(&mut self, v: V) -> R<V> {
+        let n = self.node(v);
+        debug_assert_eq!(n.tag, Tag::Let);
+        let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
+        let Shape::Let(_, val) = self.ex(e).shape() else {
+            unreachable!("a let value holds a let term")
+        };
+        let body = self.st.let_body(e);
+        let x = self.eval(val, env, sub)?;
+        let env2 = self.push(env, x);
+        // Not a step, as an eager evaluation's `let` is none (beta reduction is).
+        self.eval(body, env2, sub)
     }
 
     /// Field `i` of `x` if `x` is an application of a constructor of `s`.

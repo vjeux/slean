@@ -258,7 +258,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 };
                 match self.tag(w) {
                     Tag::App if !self.reduces(w) => {
-                        let head = V(self.node(w).a);
+                        let head = V::of_field(self.node(w).a);
                         let args: smallvec::SmallVec<[V; 8]> =
                             smallvec::SmallVec::from_slice(self.spine_of(w));
                         let mut f = head;
@@ -286,7 +286,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         match self.tag(v) {
             Tag::Proj => true,
             Tag::App => {
-                let h = V(self.node(v).a);
+                let h = V::of_field(self.node(v).a);
                 if self.tag(h) != Tag::Const {
                     return true;
                 }
@@ -318,10 +318,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 stack.push((v, true));
                 match n.tag {
                     Tag::App => {
-                        stack.push((V(n.a), false));
+                        stack.push((V::of_field(n.a), false));
                         stack.extend(self.spine_of(v).iter().map(|&x| (x, false)));
                     }
-                    Tag::Proj => stack.push((V(n.c), false)),
+                    Tag::Proj => stack.push((V::of_field(n.c), false)),
                     _ => {}
                 }
                 continue;
@@ -350,10 +350,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     if s.is_local() {
                         return Err(Unkept::Overlay);
                     }
-                    Node::Proj(s, n.b, index[&V(n.c)])
+                    Node::Proj(s, n.b, index[&V::of_field(n.c)])
                 }
                 Tag::App => {
-                    let mut f = index[&V(n.a)];
+                    let mut f = index[&V::of_field(n.a)];
                     for &x in self.spine_of(v) {
                         out.push(Node::App(f, index[&x]));
                         f = (out.len() - 1) as u32;
@@ -364,7 +364,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     }
                     continue;
                 }
-                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::FVar => return Err(Unkept::Refused),
+                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::FVar | Tag::Let => {
+                    return Err(Unkept::Refused);
+                }
             };
             out.push(node);
             index.insert(v, (out.len() - 1) as u32);

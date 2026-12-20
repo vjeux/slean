@@ -1,13 +1,26 @@
 //! [`Local`]: a single-threaded overlay on a [`Frozen`] store.
 
-use crate::hash::{lean_byte_array_hash, lean_string_hash};
+use crate::hash::lean_string_hash;
 use crate::ids::*;
 use crate::mdata::{self, KVMap, SyntaxNode};
 use crate::node::*;
 use crate::store::{BoxEntry, Frozen, ListEntry, StrEntry};
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
+use crate::{EqvMemo, IdTable, SubstMemo};
 use hashbrown::HashTable;
 use num_bigint::BigUint;
+
+// The name, level, level list and expression indexes are [`IdTable`]s of local indexes under
+// 32 bits of their object's hash: a table grows by reading its slots alone, where it read every
+// object again for its hash (a cache miss each: the four tables' growth was 2.1% of Mathlib's
+// Data/Matrix/Basic), a lookup reads an object only when the hash bits match, and a clear
+// empties only the slots written since the last one while they are few.
+
+/// The 32 hash bits an entry keeps of a 64-bit hash.
+#[inline(always)]
+fn idx_fold(h: u64) -> u32 {
+    (h ^ (h >> 32)) as u32
+}
 
 /// A per-worker store layered on a shared [`Frozen`] base.
 ///
@@ -17,23 +30,29 @@ use num_bigint::BigUint;
 pub struct Local<'a> {
     base: &'a Frozen,
     names: Vec<NameNode>,
-    name_idx: HashTable<u32>,
+    name_idx: IdTable,
     strs: Vec<StrEntry>,
     str_idx: HashTable<u32>,
     levels: Vec<LevelNode>,
-    level_idx: HashTable<u32>,
+    level_idx: IdTable,
     lists: Vec<ListEntry>,
-    list_idx: HashTable<u32>,
+    list_idx: IdTable,
     exprs: Vec<ExprNode>,
-    expr_idx: HashTable<u32>,
+    /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
+    colds: Vec<Cold>,
+    expr_idx: IdTable,
     nats: Vec<BoxEntry<BigUint>>,
     nat_idx: HashTable<u32>,
     mdatas: Vec<BoxEntry<KVMap>>,
     mdata_idx: HashTable<u32>,
     syntaxes: Vec<BoxEntry<SyntaxNode>>,
     syntax_idx: HashTable<u32>,
-    bytes: Vec<BoxEntry<Vec<u8>>>,
+    bytes: Vec<StrEntry>,
     bytes_idx: HashTable<u32>,
+    /// The results of the substitutions done in the overlay's terms.
+    substs: SubstMemo,
+    /// The `Expr.eqv` classes found for the overlay's and the base's terms.
+    eqv: EqvMemo,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by this overlay.
@@ -50,15 +69,16 @@ impl<'a> Local<'a> {
         Local {
             base,
             names: Vec::new(),
-            name_idx: HashTable::new(),
+            name_idx: IdTable::default(),
             strs: Vec::new(),
             str_idx: HashTable::new(),
             levels: Vec::new(),
-            level_idx: HashTable::new(),
+            level_idx: IdTable::default(),
             lists: Vec::new(),
-            list_idx: HashTable::new(),
+            list_idx: IdTable::default(),
             exprs: Vec::new(),
-            expr_idx: HashTable::new(),
+            colds: Vec::new(),
+            expr_idx: IdTable::default(),
             nats: Vec::new(),
             nat_idx: HashTable::new(),
             mdatas: Vec::new(),
@@ -67,7 +87,14 @@ impl<'a> Local<'a> {
             syntax_idx: HashTable::new(),
             bytes: Vec::new(),
             bytes_idx: HashTable::new(),
+            substs: SubstMemo::default(),
+            eqv: EqvMemo::default(),
         }
+    }
+
+    /// The `Expr.eqv` classes found for the terms (slean-meta-arena's `eqv_key`), kept with them.
+    pub fn eqv_memo(&mut self) -> &mut EqvMemo {
+        &mut self.eqv
     }
 
     /// The shared base.
@@ -96,7 +123,8 @@ impl<'a> Local<'a> {
     /// An estimate of the heap bytes held by local objects.
     pub fn local_bytes(&self) -> usize {
         self.exprs.capacity() * std::mem::size_of::<ExprNode>()
-            + self.expr_idx.capacity() * 5
+            + self.colds.capacity() * std::mem::size_of::<Cold>()
+            + self.expr_idx.bytes()
             + self.levels.capacity() * std::mem::size_of::<LevelNode>()
             + self.names.capacity() * std::mem::size_of::<NameNode>()
     }
@@ -106,6 +134,7 @@ impl<'a> Local<'a> {
     pub fn clear_terms(&mut self) {
         self.free_heap(false);
         self.exprs.clear();
+        self.colds.clear();
         self.expr_idx.clear();
         self.nats.clear();
         self.nat_idx.clear();
@@ -115,6 +144,8 @@ impl<'a> Local<'a> {
         self.syntax_idx.clear();
         self.bytes.clear();
         self.bytes_idx.clear();
+        self.substs.clear();
+        self.eqv.clear();
     }
 
     /// The number of levels added locally.
@@ -134,6 +165,7 @@ impl<'a> Local<'a> {
         self.lists.clear();
         self.list_idx.clear();
         self.exprs.clear();
+        self.colds.clear();
         self.expr_idx.clear();
         self.nats.clear();
         self.nat_idx.clear();
@@ -143,6 +175,8 @@ impl<'a> Local<'a> {
         self.syntax_idx.clear();
         self.bytes.clear();
         self.bytes_idx.clear();
+        self.substs.clear();
+        self.eqv.clear();
     }
 
     /// [`Local::clear`], then gives back the room a large overlay grew to (spec 014 FR19): a
@@ -157,22 +191,23 @@ impl<'a> Local<'a> {
                 *v = Vec::with_capacity(keep);
             }
         }
-        fn idx(t: &mut HashTable<u32>, keep: usize) {
+        fn idx<T>(t: &mut HashTable<T>, keep: usize) {
             if t.capacity() > 4 * keep {
                 *t = HashTable::with_capacity(keep);
             }
         }
         let keep = keep.max(1);
         vec(&mut self.names, keep);
-        idx(&mut self.name_idx, keep);
+        self.name_idx.reset(keep);
         vec(&mut self.strs, keep);
         idx(&mut self.str_idx, keep);
         vec(&mut self.levels, keep);
-        idx(&mut self.level_idx, keep);
+        self.level_idx.reset(keep);
         vec(&mut self.lists, keep);
-        idx(&mut self.list_idx, keep);
+        self.list_idx.reset(keep);
         vec(&mut self.exprs, keep);
-        idx(&mut self.expr_idx, keep);
+        vec(&mut self.colds, keep);
+        self.expr_idx.reset(keep);
         vec(&mut self.nats, keep);
         idx(&mut self.nat_idx, keep);
         vec(&mut self.mdatas, keep);
@@ -181,6 +216,12 @@ impl<'a> Local<'a> {
         idx(&mut self.syntax_idx, keep);
         vec(&mut self.bytes, keep);
         idx(&mut self.bytes_idx, keep);
+        if self.substs.len() > 4 * keep {
+            self.substs = SubstMemo::default();
+        }
+        if self.eqv.len() > 4 * keep {
+            self.eqv = EqvMemo::default();
+        }
     }
 
     /// Frees the heap objects of the entries about to be cleared: big numbers, metadata and
@@ -222,6 +263,110 @@ impl<'a> Local<'a> {
     }
 }
 
+/// An overlay's own entries without its base ([`Local::into_parts`]): kept between sessions on
+/// one store, they are put back with [`Local::from_parts`].
+#[derive(Default)]
+pub struct LocalParts {
+    names: Vec<NameNode>,
+    name_idx: IdTable,
+    strs: Vec<StrEntry>,
+    str_idx: HashTable<u32>,
+    levels: Vec<LevelNode>,
+    level_idx: IdTable,
+    lists: Vec<ListEntry>,
+    list_idx: IdTable,
+    exprs: Vec<ExprNode>,
+    /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
+    colds: Vec<Cold>,
+    expr_idx: IdTable,
+    nats: Vec<BoxEntry<BigUint>>,
+    nat_idx: HashTable<u32>,
+    mdatas: Vec<BoxEntry<KVMap>>,
+    mdata_idx: HashTable<u32>,
+    syntaxes: Vec<BoxEntry<SyntaxNode>>,
+    syntax_idx: HashTable<u32>,
+    bytes: Vec<StrEntry>,
+    bytes_idx: HashTable<u32>,
+    substs: SubstMemo,
+    eqv: EqvMemo,
+}
+
+impl Drop for LocalParts {
+    fn drop(&mut self) {
+        if self.strs.is_empty()
+            && self.lists.is_empty()
+            && self.nats.is_empty()
+            && self.mdatas.is_empty()
+            && self.syntaxes.is_empty()
+            && self.bytes.is_empty()
+        {
+            return;
+        }
+        // An overlay holding them frees their heap entries (its base is not read for that).
+        let empty = crate::Store::new().freeze();
+        drop(Local::from_parts(&empty, std::mem::take(self)));
+    }
+}
+
+impl<'a> Local<'a> {
+    /// The overlay's own entries, to keep for a later session on the same store
+    /// ([`Local::from_parts`]).
+    pub fn into_parts(mut self) -> LocalParts {
+        LocalParts {
+            names: std::mem::take(&mut self.names),
+            name_idx: std::mem::replace(&mut self.name_idx, IdTable::spent()),
+            strs: std::mem::take(&mut self.strs),
+            str_idx: std::mem::take(&mut self.str_idx),
+            levels: std::mem::take(&mut self.levels),
+            level_idx: std::mem::replace(&mut self.level_idx, IdTable::spent()),
+            lists: std::mem::take(&mut self.lists),
+            list_idx: std::mem::replace(&mut self.list_idx, IdTable::spent()),
+            exprs: std::mem::take(&mut self.exprs),
+            colds: std::mem::take(&mut self.colds),
+            expr_idx: std::mem::replace(&mut self.expr_idx, IdTable::spent()),
+            nats: std::mem::take(&mut self.nats),
+            nat_idx: std::mem::take(&mut self.nat_idx),
+            mdatas: std::mem::take(&mut self.mdatas),
+            mdata_idx: std::mem::take(&mut self.mdata_idx),
+            syntaxes: std::mem::take(&mut self.syntaxes),
+            syntax_idx: std::mem::take(&mut self.syntax_idx),
+            bytes: std::mem::take(&mut self.bytes),
+            bytes_idx: std::mem::take(&mut self.bytes_idx),
+            substs: std::mem::take(&mut self.substs),
+            eqv: std::mem::take(&mut self.eqv),
+        }
+    }
+
+    /// The overlay `parts` on `base`: the store they were made on, or that store grown since (a
+    /// store keeps its ids, spec 014 FR8).
+    pub fn from_parts(base: &'a Frozen, mut parts: LocalParts) -> Local<'a> {
+        Local {
+            base,
+            names: std::mem::take(&mut parts.names),
+            name_idx: std::mem::replace(&mut parts.name_idx, IdTable::spent()),
+            strs: std::mem::take(&mut parts.strs),
+            str_idx: std::mem::take(&mut parts.str_idx),
+            levels: std::mem::take(&mut parts.levels),
+            level_idx: std::mem::replace(&mut parts.level_idx, IdTable::spent()),
+            lists: std::mem::take(&mut parts.lists),
+            list_idx: std::mem::replace(&mut parts.list_idx, IdTable::spent()),
+            exprs: std::mem::take(&mut parts.exprs),
+            colds: std::mem::take(&mut parts.colds),
+            expr_idx: std::mem::replace(&mut parts.expr_idx, IdTable::spent()),
+            nats: std::mem::take(&mut parts.nats),
+            nat_idx: std::mem::take(&mut parts.nat_idx),
+            mdatas: std::mem::take(&mut parts.mdatas),
+            mdata_idx: std::mem::take(&mut parts.mdata_idx),
+            syntaxes: std::mem::take(&mut parts.syntaxes),
+            syntax_idx: std::mem::take(&mut parts.syntax_idx),
+            bytes: std::mem::take(&mut parts.bytes),
+            bytes_idx: std::mem::take(&mut parts.bytes_idx),
+            substs: std::mem::take(&mut parts.substs),
+            eqv: std::mem::take(&mut parts.eqv),
+        }
+    }
+}
+
 impl Drop for Local<'_> {
     fn drop(&mut self) {
         self.free_heap(true);
@@ -235,6 +380,14 @@ impl Terms for Local<'_> {
             &self.exprs[local_index(e.0)]
         } else {
             self.base.data.exprs.get(e.0)
+        }
+    }
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        if e.0 & LOCAL_BIT != 0 {
+            self.colds[local_index(e.0)]
+        } else {
+            self.base.data.cold(e.0)
         }
     }
     #[inline(always)]
@@ -259,6 +412,14 @@ impl Terms for Local<'_> {
             self.strs[local_index(s.0)].as_str()
         } else {
             self.base.data.str(s)
+        }
+    }
+    #[inline(always)]
+    fn bytes(&self, b: BytesId) -> &[u8] {
+        if b.0 & LOCAL_BIT != 0 {
+            self.bytes[local_index(b.0)].as_bytes()
+        } else {
+            self.base.data.bytes(b)
         }
     }
     #[inline(always)]
@@ -294,19 +455,19 @@ impl Terms for Local<'_> {
         }
     }
     #[inline(always)]
-    fn bytes(&self, b: BytesId) -> &[u8] {
-        if b.0 & LOCAL_BIT != 0 {
-            self.bytes[local_index(b.0)].get().as_slice()
-        } else {
-            self.base.data.bytes.get(b.0).get().as_slice()
-        }
-    }
-    #[inline(always)]
     fn str_hash(&self, s: StrId) -> u64 {
         if s.0 & LOCAL_BIT != 0 {
             self.strs[local_index(s.0)].hash
         } else {
             self.base.data.strs.get(s.0).hash
+        }
+    }
+    #[inline(always)]
+    fn bytes_hash(&self, b: BytesId) -> u64 {
+        if b.0 & LOCAL_BIT != 0 {
+            self.bytes[local_index(b.0)].hash
+        } else {
+            self.base.data.bytes.get(b.0).hash
         }
     }
     #[inline(always)]
@@ -342,17 +503,13 @@ impl Terms for Local<'_> {
             self.base.data.syntaxes.get(s.0).hash
         }
     }
-    #[inline(always)]
-    fn bytes_hash(&self, b: BytesId) -> u64 {
-        if b.0 & LOCAL_BIT != 0 {
-            self.bytes[local_index(b.0)].hash
-        } else {
-            self.base.data.bytes.get(b.0).hash
-        }
-    }
 }
 
 impl TermsMut for Local<'_> {
+    fn subst_memo(&mut self) -> Option<&mut SubstMemo> {
+        Some(&mut self.substs)
+    }
+
     fn intern_str(&mut self, s: &str) -> StrId {
         let hash = lean_string_hash(s);
         if let Some(id) = self.base.find_str(s, hash) {
@@ -370,6 +527,25 @@ impl TermsMut for Local<'_> {
         self.str_idx
             .insert_unique(hash, id, |&id| strs[local_index(id)].hash);
         StrId(id)
+    }
+
+    fn intern_bytes(&mut self, b: &[u8]) -> BytesId {
+        let hash = crate::hash::lean_byte_array_hash(b);
+        if let Some(id) = self.base.find_bytes(b, hash) {
+            return id;
+        }
+        let bytes = &self.bytes;
+        if let Some(&id) = self
+            .bytes_idx
+            .find(hash, |&id| bytes[local_index(id)].as_bytes() == b)
+        {
+            return BytesId(id);
+        }
+        let id = Self::push(&mut self.bytes, StrEntry::new_bytes(b));
+        let bytes = &self.bytes;
+        self.bytes_idx
+            .insert_unique(hash, id, |&id| bytes[local_index(id)].hash);
+        BytesId(id)
     }
 
     fn intern_name(&mut self, v: NameView) -> NameId {
@@ -393,18 +569,19 @@ impl TermsMut for Local<'_> {
         if base_children && let Some(id) = self.base.find_name(&node) {
             return id;
         }
+        let h = idx_fold(node.hash);
         let names = &self.names;
-        if let Some(&id) = self
+        match self
             .name_idx
-            .find(node.hash, |&id| names[local_index(id)].same(&node))
+            .find_or_vacant(h, |i| names[i as usize].same(&node))
         {
-            return NameId(id);
+            Ok(i) => NameId(i | LOCAL_BIT),
+            Err(slot) => {
+                let id = Self::push(&mut self.names, node);
+                self.name_idx.insert_at(slot, h, id & !LOCAL_BIT);
+                NameId(id)
+            }
         }
-        let id = Self::push(&mut self.names, node);
-        let names = &self.names;
-        self.name_idx
-            .insert_unique(node.hash, id, |&id| names[local_index(id)].hash);
-        NameId(id)
     }
 
     fn intern_level(&mut self, v: LevelView) -> LevelId {
@@ -423,18 +600,19 @@ impl TermsMut for Local<'_> {
         if base_children && let Some(id) = self.base.find_level(&node) {
             return id;
         }
+        let h = idx_fold(node.hash);
         let levels = &self.levels;
-        if let Some(&id) = self
+        match self
             .level_idx
-            .find(node.hash, |&id| levels[local_index(id)].same(&node))
+            .find_or_vacant(h, |i| levels[i as usize].same(&node))
         {
-            return LevelId(id);
+            Ok(i) => LevelId(i | LOCAL_BIT),
+            Err(slot) => {
+                let id = Self::push(&mut self.levels, node);
+                self.level_idx.insert_at(slot, h, id & !LOCAL_BIT);
+                LevelId(id)
+            }
         }
-        let id = Self::push(&mut self.levels, node);
-        let levels = &self.levels;
-        self.level_idx
-            .insert_unique(node.hash, id, |&id| levels[local_index(id)].hash);
-        LevelId(id)
     }
 
     fn intern_levels(&mut self, ls: &[LevelId]) -> LevelsId {
@@ -444,40 +622,43 @@ impl TermsMut for Local<'_> {
         {
             return id;
         }
+        let h = idx_fold(hash);
         let lists = &self.lists;
-        if let Some(&id) = self
+        match self
             .list_idx
-            .find(hash, |&id| lists[local_index(id)].as_slice() == ls)
+            .find_or_vacant(h, |i| lists[i as usize].as_slice() == ls)
         {
-            return LevelsId(id);
+            Ok(i) => LevelsId(i | LOCAL_BIT),
+            Err(slot) => {
+                let id = Self::push(&mut self.lists, ListEntry::new(ls, hash, flags));
+                self.list_idx.insert_at(slot, h, id & !LOCAL_BIT);
+                LevelsId(id)
+            }
         }
-        let id = Self::push(&mut self.lists, ListEntry::new(ls, hash, flags));
-        let lists = &self.lists;
-        self.list_idx
-            .insert_unique(hash, id, |&id| lists[local_index(id)].hash);
-        LevelsId(id)
     }
 
     #[inline]
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
-        let node = ExprNode::build(v, &Env(&*self));
-        if node.children_are_base()
-            && let Some(id) = self.base.find_expr(&node)
+        let (node, cold) = ExprNode::build(v, &Env(&*self));
+        let hash = node.hash();
+        if node.children_are_base(cold)
+            && let Some(id) = self.base.find_expr(&node, cold, hash)
         {
             return id;
         }
-        let exprs = &self.exprs;
-        if let Some(&id) = self
-            .expr_idx
-            .find(node.hash(), |&id| exprs[local_index(id)].same(&node))
-        {
-            return ExprId(id);
+        let h = idx_fold(hash);
+        let (exprs, colds) = (&self.exprs, &self.colds);
+        match self.expr_idx.find_or_vacant(h, |i| {
+            exprs[i as usize].same(|| colds[i as usize], &node, cold)
+        }) {
+            Ok(i) => ExprId(i | LOCAL_BIT),
+            Err(slot) => {
+                let id = Self::push(&mut self.exprs, node);
+                self.colds.push(cold);
+                self.expr_idx.insert_at(slot, h, id & !LOCAL_BIT);
+                ExprId(id)
+            }
         }
-        let id = Self::push(&mut self.exprs, node);
-        let exprs = &self.exprs;
-        self.expr_idx
-            .insert_unique(node.hash(), id, |&id| exprs[local_index(id)].hash());
-        ExprId(id)
     }
 
     fn intern_big_nat(&mut self, n: BigUint) -> NatId {
@@ -536,25 +717,6 @@ impl TermsMut for Local<'_> {
             .insert_unique(hash, id, |&id| ss[local_index(id)].hash);
         SyntaxId(id)
     }
-
-    fn intern_bytes(&mut self, b: &[u8]) -> BytesId {
-        let hash = lean_byte_array_hash(b);
-        if let Some(id) = self.base.find_bytes(b, hash) {
-            return id;
-        }
-        let bs = &self.bytes;
-        if let Some(&id) = self
-            .bytes_idx
-            .find(hash, |&id| bs[local_index(id)].get().as_slice() == b)
-        {
-            return BytesId(id);
-        }
-        let id = Self::push(&mut self.bytes, BoxEntry::new(b.to_vec(), hash));
-        let bs = &self.bytes;
-        self.bytes_idx
-            .insert_unique(hash, id, |&id| bs[local_index(id)].hash);
-        BytesId(id)
-    }
 }
 
 #[cfg(test)]
@@ -587,6 +749,27 @@ mod tests {
         l.clear();
         assert_eq!(l.num_local_levels(), 0);
         assert_eq!(l.num_local_exprs(), 0);
+    }
+
+    /// spec 027 FR39: an overlay handed from one question to the next through its parts keeps its
+    /// terms (the same ids found again), and the tables left behind in the value it leaves hold
+    /// no slots (nothing allocated for them).
+    #[test]
+    fn an_overlay_handed_over_through_its_parts_keeps_its_terms() {
+        let base = Store::new().freeze();
+        let mut l = base.local();
+        let u = l.mk_name_from_dotted("u.v");
+        let p = l.mk_param(u);
+        let ls = l.intern_levels(&[p]);
+        let e = l.mk_sort(p);
+        let parts = l.into_parts();
+        let mut l = Local::from_parts(&base, parts);
+        assert_eq!(l.mk_name_from_dotted("u.v"), u);
+        assert_eq!(l.mk_param(u), p);
+        assert_eq!(l.intern_levels(&[p]), ls);
+        assert_eq!(l.mk_sort(p), e);
+        assert_eq!(l.num_local_exprs(), 1);
+        assert_eq!(IdTable::spent().slot_room(), 0);
     }
 
     /// spec 014 FR19: an overlay reused for one declaration after another gives back the room a

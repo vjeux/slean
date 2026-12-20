@@ -467,6 +467,7 @@ fn check(args: &[String]) -> i32 {
     let read_opts = slean_olean::ndjson::ReadOptions {
         defer_index: true,
         cold_proofs: false,
+        skip_binder_names: true,
     };
     let export = match slean_olean::ndjson::read_file_with(&a.file, a.threads, read_opts) {
         Ok(e) => e,
@@ -510,6 +511,8 @@ fn check(args: &[String]) -> i32 {
         keep_going: false,
         theorem_values: None,
         session_budget: None,
+        checked: None,
+        names_only_earlier: export.names_only_earlier,
     };
     // The workers' reference port (for inductive blocks) looks terms up in the store's expression
     // index: it is built beside the workers, and a lookup before it is done waits for it.

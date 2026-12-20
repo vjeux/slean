@@ -3,7 +3,7 @@
 //! `Json.renderString`'s escapes and `JsonNumber.toString`'s numbers. A line is appended to a
 //! byte buffer without its newline; the caller prints it (lean4export's `IO.println`).
 //!
-//! Every function here writes exactly the bytes Lean v4.37.0's `LeanExport.Basic` prints for
+//! Every function here writes exactly the bytes Lean v4.36.0's `LeanExport.Basic` prints for
 //! the same values; [`crate::ndjson::parse`] and [`crate::ndjson::fast`] read them back.
 
 #![forbid(unsafe_code)]

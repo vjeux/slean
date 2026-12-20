@@ -410,6 +410,7 @@ fn parse_item_go(line: &str, s: State) -> P<Obj> {
             add_expr(id, e, s)
         }
         Rec::Decl(d) => decl(*d, s),
+        Rec::FastDecl(f) => decl(f.drec(&ar), s),
         Rec::Meta(_) => fail("Unknown export object with keys [meta]"),
     }
 }

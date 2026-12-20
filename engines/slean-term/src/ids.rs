@@ -82,7 +82,7 @@ id_type!(
     SyntaxId
 );
 id_type!(
-    /// An interned byte array (`ByteArray`), used for `Literal.byteArrayVal`.
+    /// An interned byte array (`ByteArray`), used for `Literal.byteArrayVal` (Lean v4.38).
     BytesId
 );
 

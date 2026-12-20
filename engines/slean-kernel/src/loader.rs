@@ -112,7 +112,7 @@ pub(crate) fn constants_of(d: &slean_term::decl::ExportDecl) -> Vec<ConstantInfo
     }
 }
 
-pub(crate) fn related(c: &ConstantInfo) -> Vec<NameId> {
+pub fn related(c: &ConstantInfo) -> Vec<NameId> {
     match c {
         ConstantInfo::Induct(v) => v.ctors.iter().chain(&v.all).copied().collect(),
         ConstantInfo::Ctor(v) => vec![v.induct],
@@ -126,8 +126,8 @@ pub(crate) fn related(c: &ConstantInfo) -> Vec<NameId> {
     }
 }
 
-/// A [`Loading`] as the reference port's `Checker` keeps it (whatever the loader's type).
-pub(crate) trait DynLoading {
+/// A [`Loading`] as slean-meta-arena's `Checker` keeps it (whatever the loader's type).
+pub trait DynLoading {
     /// [`EnvLoader::load`].
     fn load_info(
         &self,

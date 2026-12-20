@@ -10,11 +10,21 @@
 #![forbid(unsafe_code)]
 
 pub mod env;
+pub mod fsgate;
 pub mod hash;
 pub mod lean_release;
 pub mod lru;
 pub mod mem;
+pub mod observe;
 pub mod panic;
+pub mod stamp;
+pub mod threads;
+
+/// Whether `SLEAN_PACKS` disables pack caches (`0`, `off`, `false`).
+pub fn packs_off(v: Option<&std::ffi::OsStr>) -> bool {
+    v.and_then(|v| v.to_str())
+        .is_some_and(|v| matches!(v, "0" | "off" | "false"))
+}
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
 

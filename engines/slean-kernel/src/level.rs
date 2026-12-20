@@ -330,7 +330,53 @@ pub(crate) trait LevelOps: TermsMut {
 
     /// Replaces universe parameters `ps[i]` by `ls[i]` (Lean's `instantiate` on levels,
     /// which rebuilds with the simplifying `mk_max`/`mk_imax`).
-    fn instantiate_level(&mut self, l: LevelId, ps: &[NameId], ls: &[LevelId]) -> LevelId {
+    /// `mkLevelMax' u v` (Lean/Level.lean's `mkLevelMaxCore`).
+    fn mk_level_max_prime(&mut self, u: LevelId, v: LevelId) -> LevelId {
+        let subsumes = |st: &Self, u: LevelId, v: LevelId| {
+            if st.is_explicit(v) && st.to_offset(u).1 >= st.to_offset(v).1 {
+                return true;
+            }
+            matches!(st.level_view(u), LevelView::Max(u1, u2) if v == u1 || v == u2)
+        };
+        if u == v {
+            u
+        } else if u == LevelId::ZERO {
+            v
+        } else if v == LevelId::ZERO || subsumes(self, u, v) {
+            u
+        } else if subsumes(self, v, u) {
+            v
+        } else {
+            let ((bu, ku), (bv, kv)) = (self.to_offset(u), self.to_offset(v));
+            if bu == bv {
+                if ku >= kv { u } else { v }
+            } else {
+                self.mk_max(u, v)
+            }
+        }
+    }
+
+    /// `mkLevelIMax' u v` (Lean/Level.lean's `mkLevelIMaxCore`).
+    fn mk_level_imax_prime(&mut self, u: LevelId, v: LevelId) -> LevelId {
+        if self.is_not_zero(v) {
+            self.mk_level_max_prime(u, v)
+        } else if v == LevelId::ZERO || u == LevelId::ZERO {
+            v
+        } else if u == v {
+            u
+        } else {
+            self.mk_imax(u, v)
+        }
+    }
+
+    /// Replaces universe parameters `ps[i]` by `ls[i]`.
+    fn instantiate_level(
+        &mut self,
+        l: LevelId,
+        ps: &[NameId],
+        ls: &[LevelId],
+        meta: bool,
+    ) -> LevelId {
         let n = *self.level(l);
         if !n.has_param() {
             return l;
@@ -341,15 +387,17 @@ pub(crate) trait LevelOps: TermsMut {
                 _ => l,
             },
             LevelView::Succ(a) => {
-                let a2 = self.instantiate_level(a, ps, ls);
+                let a2 = self.instantiate_level(a, ps, ls, meta);
                 if a2 == a { l } else { self.mk_succ(a2) }
             }
             LevelView::Max(a, b) => {
                 let (a2, b2) = (
-                    self.instantiate_level(a, ps, ls),
-                    self.instantiate_level(b, ps, ls),
+                    self.instantiate_level(a, ps, ls, meta),
+                    self.instantiate_level(b, ps, ls, meta),
                 );
-                if a2 == a && b2 == b {
+                if meta {
+                    self.mk_level_max_prime(a2, b2)
+                } else if a2 == a && b2 == b {
                     l
                 } else {
                     self.mk_max_simp(a2, b2)
@@ -357,10 +405,12 @@ pub(crate) trait LevelOps: TermsMut {
             }
             LevelView::IMax(a, b) => {
                 let (a2, b2) = (
-                    self.instantiate_level(a, ps, ls),
-                    self.instantiate_level(b, ps, ls),
+                    self.instantiate_level(a, ps, ls, meta),
+                    self.instantiate_level(b, ps, ls, meta),
                 );
-                if a2 == a && b2 == b {
+                if meta {
+                    self.mk_level_imax_prime(a2, b2)
+                } else if a2 == a && b2 == b {
                     l
                 } else {
                     self.mk_imax_simp(a2, b2)
@@ -372,6 +422,16 @@ pub(crate) trait LevelOps: TermsMut {
 }
 
 impl<T: TermsMut> LevelOps for T {}
+
+/// `mkLevelMax' u v` on a store ([`LevelOps::mk_level_max_prime`]), for Meta's engine.
+pub fn mk_level_max_prime<T: TermsMut>(st: &mut T, u: LevelId, v: LevelId) -> LevelId {
+    st.mk_level_max_prime(u, v)
+}
+
+/// `mkLevelIMax' u v` on a store ([`LevelOps::mk_level_imax_prime`]), for Meta's engine.
+pub fn mk_level_imax_prime<T: TermsMut>(st: &mut T, u: LevelId, v: LevelId) -> LevelId {
+    st.mk_level_imax_prime(u, v)
+}
 
 /// Lean 4.38's canonical forms of universe levels (`Lean.Level.Canonical`, src/Lean/Level.lean,
 /// v4.38.0-rc1), after Yoan Géran, "A Canonical Form for Universe Levels in Impredicative Type

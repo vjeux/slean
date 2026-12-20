@@ -1,8 +1,8 @@
 //! The native operations' definitions, checked before the kernel computes them (spec 014 FR63).
 //!
-//! The kernel computes `Nat.add` and its kin on literals with machine arithmetic, and
-//! `ByteArray.size` and `ByteArray.getAsNat!` on byte-array literals. That is sound only when
-//! those constants are Lean's definitions, which an export may forge: `def Nat.add n m := 0`
+//! The kernel computes `Nat.add` and its kin on literals with machine arithmetic. That is sound
+//! only when those constants are Lean's definitions, which an export may forge: `def Nat.add n m :=
+//! 0`
 //! with the right type, and `Nat.add 2 2` computed natively proves `0 = 4` (the arena's
 //! `bad-prelude/nat-add-native` and `forged-nat-*`). So each operation's definition is checked
 //! first, by this kernel with the operation not native yet:
@@ -10,8 +10,8 @@
 //! - the structurally recursive ones (`add`, `sub`, `mul`, `pow`, `beq`, `ble`, `shiftLeft`,
 //!   `shiftRight`) by their defining equations over free variables, which determine a function
 //!   on numerals by induction, given the operations they name (checked before them);
-//! - the ones by well-founded recursion (`div`, `mod`, `gcd`, `land`, `lor`, `xor`) and the
-//!   byte-array ones by their values at fixed arguments, which no forged constant definition
+//! - the ones by well-founded recursion (`div`, `mod`, `gcd`, `land`, `lor`, `xor`) by their
+//!   values at fixed arguments, which no forged constant definition
 //!   (`:= 0`, `:= 1`, another operation) meets; a definition crafted to agree there and differ
 //!   elsewhere is not caught (spec 014 FR63's limit).
 //!
@@ -19,8 +19,7 @@
 //! trusts the names, as Lean's kernel does (spec 014 FR63).
 //!
 //! An operation whose check fails or runs out is not native: its applications unfold as any
-//! definition's. A worker keeps the verdicts of an environment's constants across sessions, and
-//! its buffers from one check to the next (the kernel on `addDecl` makes a worker per check).
+//! definition's. A worker keeps the verdicts of an environment's constants across sessions.
 
 use rustc_hash::FxHashMap;
 use slean_term::decl::*;
@@ -90,8 +89,6 @@ fn points(op: usize) -> &'static [(u64, u64, u64)] {
 pub(super) struct Verified {
     key: Vec<u64>,
     nat_ops: u16,
-    byte_array_size: bool,
-    byte_array_get_as_nat: bool,
 }
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
@@ -102,7 +99,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         mut b: Builtins,
         found: &FxHashMap<NameId, ConstantInfo>,
     ) -> Builtins {
-        let (typed, size, get) = (b.nat_ops, b.byte_array_size, b.byte_array_get_as_nat);
+        let typed = b.nat_ops;
         #[cfg(test)]
         if self.trusted {
             return b;
@@ -114,7 +111,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if L::LOADS {
             return b;
         }
-        if typed == 0 && !size && !get {
+        if typed == 0 {
             return b;
         }
 
@@ -123,13 +120,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             && *k == v.key
         {
             b.nat_ops = typed & v.nat_ops;
-            b.byte_array_size = size && v.byte_array_size;
-            b.byte_array_get_as_nat = get && v.byte_array_get_as_nat;
             return b;
         }
         b.nat_ops = 0;
-        b.byte_array_size = false;
-        b.byte_array_get_as_nat = false;
         self.builtins = Some(b);
         // The checks are the environment's, not the declaration's: their steps count against
         // no budget of its, and an enclosing probe's budget does not stop them.
@@ -155,19 +148,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 None => settled = false,
             }
         }
-        let n = self.names.clone();
-        if size && is_defn(found, n.byte_array_size) {
-            match self.verdict(|k| k.byte_array_size_holds()) {
-                Some(ok) => b.byte_array_size = ok,
-                None => settled = false,
-            }
-        }
-        if get && is_defn(found, n.byte_array_get_as_nat) {
-            match self.verdict(|k| k.byte_array_get_holds()) {
-                Some(ok) => b.byte_array_get_as_nat = ok,
-                None => settled = false,
-            }
-        }
         self.budget = budget;
         self.budget_hit = hit;
         self.steps = steps;
@@ -177,8 +157,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.verified = Some(Verified {
                 key,
                 nat_ops: b.nat_ops,
-                byte_array_size: b.byte_array_size,
-                byte_array_get_as_nat: b.byte_array_get_as_nat,
             });
         }
         b
@@ -379,40 +357,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// loaded definition's value may be loaded only when it is unfolded ([`Vk::def_value`]).
     fn is_defn_const(&mut self, c: NameId) -> bool {
         self.ensure_const(c).is_ok() && matches!(self.decl_any(c), Some(ConstantInfo::Defn(_)))
-    }
-
-    /// A byte-array literal of `bytes`.
-    fn byte_lit(&mut self, bytes: &[u8]) -> V {
-        let id = self.st.intern_bytes(bytes);
-        self.mk_bytes(id)
-    }
-
-    /// `ByteArray.size` at literals of 0, 2 and 3 bytes.
-    fn byte_array_size_holds(&mut self) -> R<bool> {
-        let size = self.w.byte_array_size;
-        for bytes in [&[][..], &[7, 200][..], &[1, 2, 3][..]] {
-            let a = self.byte_lit(bytes);
-            let x = self.mk_app(size, a);
-            let r = self.nat_lit(bytes.len() as u64);
-            if !self.def_eq(x, r)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    /// `ByteArray.getAsNat!` at a two-byte literal, in its bounds and past them.
-    fn byte_array_get_holds(&mut self) -> R<bool> {
-        let get = self.w.byte_array_get_as_nat;
-        let a = self.byte_lit(&[7, 200]);
-        for (i, r) in [(0, 7), (1, 200), (5, 0)] {
-            let (i, r) = (self.nat_lit(i), self.nat_lit(r));
-            let x = self.app2(get, a, i);
-            if !self.def_eq(x, r)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
     }
 }
 

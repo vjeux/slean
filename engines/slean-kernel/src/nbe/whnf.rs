@@ -1,16 +1,15 @@
 //! Weak head normal forms of values: projections, iota (recursors, K-like recursors,
 //! structure eta of the major premise), quotients, delta and `Nat` literal arithmetic.
 //!
-//! Follows Lean 4's `type_checker.cpp` and `inductive.h` (v4.37.0), as ported in
-//! [`crate::tc`].
+//! Follows Lean 4's `type_checker.cpp` and `inductive.h` (lean4 `src/kernel`, v4.36.0).
 
 use num_bigint::BigUint;
 use num_traits::{One, ToPrimitive, Zero};
 use slean_term::decl::*;
 use slean_term::*;
 
-use super::Vk;
 use super::value::*;
+use super::{RECURSOR_SCAN, Vk};
 use crate::error::R;
 
 use crate::limits::{nat_bytes, nat_max_size};
@@ -28,7 +27,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
-            Tag::App | Tag::Proj => {}
+            Tag::App | Tag::Proj | Tag::Let => {}
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
                     return Ok(v);
@@ -59,7 +58,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
-            Tag::App | Tag::Proj => {}
+            Tag::App | Tag::Proj | Tag::Let => {}
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
                     return Ok(v);
@@ -89,6 +88,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let (h, _) = self.head(v);
         let hn = self.node(h);
         match hn.tag {
+            // spec 014 DEC-21: a lazy value's redexes, reduced here only: beta for a closure at
+            // the head, zeta for a `let`.
+            Tag::Lam => {
+                let args = self.args(v);
+                let r = self.apply(h, &args)?;
+                self.whnf_core_again(r, cheap)
+            }
+            Tag::Let => {
+                let b = self.zeta(h)?;
+                let args = self.args(v);
+                let r = self.apply(b, &args)?;
+                self.whnf_core_again(r, cheap)
+            }
             Tag::FVar => {
                 let val = self.lctx[hn.a as usize].val;
                 if val.is_none() {
@@ -99,7 +111,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.whnf_core_again(r, cheap)
             }
             Tag::Proj => {
-                let s = V(hn.c);
+                let s = V::of_field(hn.c);
                 let x = if cheap {
                     // The structure in `whnf` when that takes few steps (an instance's, mostly),
                     // else only in `whnf_core` (FR37).
@@ -138,7 +150,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     self.reduce_recursor(v)?
                 };
                 match r {
-                    Some(r) => self.whnf_core_again(r, cheap),
+                    Some(r) => {
+                        if self.diag_unfolds.is_some() {
+                            self.count_unfold(v);
+                        }
+                        self.whnf_core_again(r, cheap)
+                    }
                     None => Ok(v),
                 }
             }
@@ -154,11 +171,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// The field of a structure value in weak head normal form (Lean's
-    /// `reduce_proj_core`, v4.38).
+    /// The field of a structure value in weak head normal form (Lean's `reduce_proj_core`, v4.38).
     pub(super) fn reduce_proj_core(&mut self, s: NameId, i: u32, x: V) -> R<Option<V>> {
-        // Lean v4.38: `String` and `ByteArray` have eta, so recursors on their literals only need
-        // `.1` projection reduction; the second field of `String` (a proof) does not reduce.
         match self.tag(x) {
             Tag::Str => {
                 if s == self.names.string && i == 0 {
@@ -181,7 +195,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn whnf(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
-            Tag::Const | Tag::App | Tag::Proj => {}
+            Tag::Const | Tag::App | Tag::Proj | Tag::Let => {}
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
                     return Ok(v);
@@ -264,6 +278,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             {
                 break t1;
             }
+            if let Some(next) = self.cases_unfold(t1)? {
+                let m = self.memo(next).whnf;
+                if !m.is_none() {
+                    break m;
+                }
+                t = next;
+                chain.push(next);
+                continue;
+            }
             if let Some(next) = self.fire_rule(t1)? {
                 let m = self.memo(next).whnf;
                 if !m.is_none() {
@@ -298,8 +321,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(r)
     }
 
-    /// The definition at the head of `v`, if it can be unfolded, with its hints.
-    /// Lean v4.38: theorems are opaque in kernel reduction (`declaration.h`: `has_value`).
+    /// The definition at the head of `v`, if it can be unfolded, with its hints (Lean v4.38:
+    /// theorems are opaque in kernel reduction).
     pub(super) fn delta_info(&self, v: V) -> Option<(&'a ConstantInfo, ReducibilityHints)> {
         let (c, ls, _) = self.const_head(v)?;
         let d = self.decl(c)?;
@@ -413,6 +436,36 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // Recursors and quotients
     // -------------------------------------------------------------------------------------
 
+    /// spec 014 FR45: `v`, a wide application of a definition of the shape of a `casesOn`
+    /// ([`super::CasesShape`]) whose major premise reduces to a constructor whose rule selects its
+    /// minor premise ([`Vk::cases_minor`]), reduced to that minor premise applied to the
+    /// constructor's fields and the arguments past the definition's lambdas: the value unfolding
+    /// the definition and the rule's iota reduction make, without binding the arguments to the
+    /// definition's lambdas or making the recursor's application. `None`: `v` unfolds as before.
+    fn cases_unfold(&mut self, v: V) -> R<Option<V>> {
+        let Some((c, _, nargs)) = self.const_head(v) else {
+            return Ok(None);
+        };
+        if nargs <= RECURSOR_SCAN {
+            return Ok(None);
+        }
+        let Some((arity, rec, major_at)) = self.cases_shape(c)? else {
+            return Ok(None);
+        };
+        if nargs < arity {
+            return Ok(None);
+        }
+        let major = self.whnf(self.arg(v, major_at))?;
+        let Some((minor_at, params)) = self.cases_minor(c, rec, major) else {
+            return Ok(None);
+        };
+        let mut rest: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+        rest.extend_from_slice(&self.spine_of(major)[params as usize..]);
+        rest.extend_from_slice(&self.spine_of(v)[arity as usize..]);
+        let minor = self.arg(v, minor_at);
+        Ok(Some(self.apply(minor, &rest)?))
+    }
+
     fn reduce_recursor(&mut self, v: V) -> R<Option<V>> {
         let Some((c, ls, nargs)) = self.const_head(v) else {
             return Ok(None);
@@ -453,21 +506,36 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(Some(self.apply(args[arg_pos], &rest)?))
     }
 
-    /// The inductive type of a recursor's major premise, read from its type.
-    pub(super) fn major_induct(&self, r: &RecursorVal) -> Option<NameId> {
+    /// The inductive type of a recursor's major premise, read from its type: once a session for
+    /// a recursor of many binders before it (one per minor premise: the `casesOn` of a type of
+    /// 350 constructors walked 352 binders at each step of a recursion on it).
+    pub(super) fn major_induct(&mut self, r: &RecursorVal) -> Option<NameId> {
         let n = r.num_params + r.num_motives + r.num_minors + r.num_indices;
+        if n <= RECURSOR_SCAN {
+            return self.major_induct_of_type(r, n);
+        }
+        if let Some(&m) = self.rec_majors.get(&r.cval.name) {
+            return m;
+        }
+        let m = self.major_induct_of_type(r, n);
+        self.rec_majors.insert(r.cval.name, m);
+        m
+    }
+
+    /// [`Vk::major_induct`], from the recursor's type past its `n` binders before the major.
+    fn major_induct_of_type(&self, r: &RecursorVal, n: u32) -> Option<NameId> {
         let mut t = r.cval.ty;
         for _ in 0..n {
-            match self.ex(t).view() {
-                ExprView::Pi(_, _, b, _) => t = b,
+            match self.ex(t).shape() {
+                Shape::Pi(_, b) => t = b,
                 _ => return None,
             }
         }
-        let ExprView::Pi(_, d, _, _) = self.ex(t).view() else {
+        let Shape::Pi(d, _) = self.ex(t).shape() else {
             return None;
         };
-        match self.ex(self.st.app_head(d)).view() {
-            ExprView::Const(c, _) => Some(c),
+        match self.ex(self.st.app_head(d)).shape() {
+            Shape::Const(c, _) => Some(c),
             _ => None,
         }
     }
@@ -531,7 +599,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 (ctor, k)
             }
         };
-        let Some(ri) = r.rules.iter().position(|x| x.ctor == ctor) else {
+        let Some(ri) = self.rule_index(r, ctor) else {
             return Ok(None);
         };
         let rule = &r.rules[ri];
@@ -561,6 +629,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         all.extend_from_slice(&args[major_idx + 1..]);
         Ok(Some(self.apply(rhs, &all)?))
+    }
+
+    /// The position of `ctor`'s rule among `r`'s: once a session for a recursor of many rules
+    /// (a step of a recursion on a type of 350 constructors compared 175 of them on average).
+    pub(super) fn rule_index(&mut self, r: &RecursorVal, ctor: NameId) -> Option<usize> {
+        if r.rules.len() <= RECURSOR_SCAN as usize {
+            return r.rules.iter().position(|x| x.ctor == ctor);
+        }
+        if let Some(&i) = self.rec_rules.get(&(r.cval.name, ctor)) {
+            return i.map(|i| i as usize);
+        }
+        let i = r.rules.iter().position(|x| x.ctor == ctor);
+        self.rec_rules
+            .insert((r.cval.name, ctor), i.map(|i| i as u32));
+        i
     }
 
     /// `to_cnstr_when_K`: for a K-like recursor, the major premise becomes the nullary
@@ -666,11 +749,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if let Some(x) = self.nat_small(v) {
             return (x != 0).then(|| self.mk_nat_small(x - 1));
         }
-        let x = self.nat_value(v).expect("a natural number literal");
-        if x.is_zero() {
-            return None;
-        }
-        Some(self.mk_nat(&(x - 1u32)))
+        // A big literal is at least 2^64: its predecessor is made once, from the literal itself.
+        let p = self.nat_ref(v).as_ref() - 1u32;
+        Some(self.mk_nat_owned(p))
     }
 
     pub(super) fn nat_to_ctor(&mut self, v: V) -> R<V> {
@@ -686,11 +767,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let p = self.mk_nat_small(x - 1);
             return Ok(self.mk_app(self.w.nat_succ, p));
         }
-        let x = self.nat_value(v).expect("a natural number literal");
-        if x.is_zero() {
-            return Ok(self.w.nat_zero);
-        }
-        let p = self.mk_nat(&(x - 1u32));
+        let p = self.nat_ref(v).as_ref() - 1u32;
+        let p = self.mk_nat_owned(p);
         Ok(self.mk_app(self.w.nat_succ, p))
     }
 
@@ -787,12 +865,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if n.tag != Tag::App {
             return false;
         }
-        let f = V(n.a);
+        let f = V::of_field(n.a);
         if n.c == 1 {
-            return f == self.w.nat_succ && self.builtins().nat;
+            return (f == self.w.nat_succ && self.builtins().nat)
+                || (f == self.w.byte_array_size && self.builtins().byte_array_size);
         }
         if n.c != 2 {
             return false;
+        }
+        if f == self.w.byte_array_get_as_nat && self.builtins().byte_array_get_as_nat {
+            return true;
         }
         let on = self.node(f);
         if on.tag != Tag::Const || on.b != LevelsId::EMPTY.0 {
@@ -809,7 +891,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if n.tag != Tag::App {
             return Ok(None);
         }
-        let f = V(n.a);
+        let f = V::of_field(n.a);
         if n.c == 1 {
             if f == self.w.byte_array_size && self.builtins().byte_array_size {
                 let a = self.whnf(self.arg(v, 0))?;
@@ -833,9 +915,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
                 return Ok(Some(self.mk_nat_small(x + 1)));
             }
-            let x = self.nat_lit_ext_value(a) + 1u32;
+            let x = self.nat_ref(a).as_ref() + 1u32;
             self.check_nat_size(nat_bytes(&x))?;
-            return Ok(Some(self.mk_nat(&x)));
+            return Ok(Some(self.mk_nat_owned(x)));
         }
         if n.c != 2 {
             return Ok(None);
@@ -951,7 +1033,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 r
             }
             2 => {
-                let r = v1 * v2;
+                let r = nat_mul(v1, v2);
                 self.check_nat_size(nat_bytes(&r))?;
                 r
             }
@@ -1095,4 +1177,91 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
         b = t;
     }
     a
+}
+
+/// spec 014 FR49: `Nat.mul` of literals, the product of `a` and `b`. When one operand is short
+/// (at most [`SPARSE_SHORT`] 64-bit digits) and the other mostly zero digits, the product is
+/// summed over the long operand's nonzero digits alone, each times the short operand: num-bigint
+/// multiplies the short operand into every digit of the long one, zeros included (the Lean
+/// Kernel Arena's `perf/gf3-matrix-product` multiplies 9,519-digit numbers with about 200
+/// nonzero digits by 13-digit ones, 2 s of its 3 s).
+fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
+    let (long, short) = if a.bits() >= b.bits() { (a, b) } else { (b, a) };
+    let (ll, sl) = (long.iter_u64_digits().len(), short.iter_u64_digits().len());
+    if sl == 0 || sl > SPARSE_SHORT || ll < 4 * sl {
+        return a * b;
+    }
+    // Worth it when at most one digit in eight is not zero: the products over those digits take
+    // 32-bit digits, num-bigint's over every digit 64-bit ones.
+    let nonzero = long.iter_u64_digits().filter(|&d| d != 0).count();
+    if 8 * nonzero >= ll {
+        return a * b;
+    }
+    let short: Vec<u32> = short.to_u32_digits();
+    let mut out = vec![0u32; 2 * ll + short.len() + 1];
+    let add_at = |out: &mut [u32], i: usize, d: u32| {
+        let d = u64::from(d);
+        let mut carry = 0u64;
+        for (j, &s) in short.iter().enumerate() {
+            let t = u64::from(out[i + j]) + d * u64::from(s) + carry;
+            out[i + j] = t as u32;
+            carry = t >> 32;
+        }
+        let mut k = i + short.len();
+        while carry != 0 {
+            let t = u64::from(out[k]) + carry;
+            out[k] = t as u32;
+            carry = t >> 32;
+            k += 1;
+        }
+    };
+    for (k, d) in long.iter_u64_digits().enumerate() {
+        if d == 0 {
+            continue;
+        }
+        let (lo, hi) = (d as u32, (d >> 32) as u32);
+        if lo != 0 {
+            add_at(&mut out, 2 * k, lo);
+        }
+        if hi != 0 {
+            add_at(&mut out, 2 * k + 1, hi);
+        }
+    }
+    BigUint::new(out)
+}
+
+/// The most 64-bit digits of the short operand of a sparse product ([`nat_mul`]).
+const SPARSE_SHORT: usize = 32;
+
+#[cfg(test)]
+mod nat_mul_tests {
+    use super::*;
+
+    /// spec 014 FR49: the product of a mostly-zero long number and a short one is num-bigint's,
+    /// either way round, carries through runs of all-ones digits included; operands that are
+    /// not that shape take num-bigint's multiplication itself.
+    #[test]
+    fn a_sparse_product_is_the_product() {
+        let digits = |n: usize, f: &dyn Fn(usize) -> u32| BigUint::new((0..n).map(f).collect());
+        let sparse = digits(4000, &|i| if i % 37 == 0 { 0xffff_ffff } else { 0 });
+        let sparse_low = digits(4000, &|i| {
+            if i % 53 == 1 {
+                (i as u32).wrapping_mul(2654435761)
+            } else {
+                0
+            }
+        });
+        let dense = digits(4000, &|i| (i as u32).wrapping_mul(2654435761) | 1);
+        let short = digits(26, &|_| 0xffff_ffff);
+        let short_mixed = digits(7, &|i| (i as u32).wrapping_mul(40503) + 3);
+        let one_digit = BigUint::from(0xdead_beef_u32);
+        for a in [&sparse, &sparse_low, &dense] {
+            for b in [&short, &short_mixed, &one_digit] {
+                assert_eq!(nat_mul(a, b), a * b);
+                assert_eq!(nat_mul(b, a), b * a);
+            }
+            assert_eq!(nat_mul(a, &BigUint::zero()), BigUint::zero());
+            assert_eq!(nat_mul(a, a), a * a);
+        }
+    }
 }

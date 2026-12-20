@@ -81,7 +81,9 @@ pub enum SectionKind {
     IrIndex = 9,
     /// Universe levels: slean-term's 24-byte `LevelNode` rows.
     Level = 12,
-    /// Expressions: slean-term's 24-byte `ExprNode` rows.
+    /// Expressions: slean-term's 16-byte `ExprNode` rows, then their cold fields' table (spec 017
+    /// DEC-11, `slean_term::rows`); the 24-byte rows of packs written before it, told apart by
+    /// the section's length, are still read.
     Expr = 13,
     /// Strings: offsets, then UTF-8 bytes.
     Str = 14,
@@ -97,8 +99,30 @@ pub enum SectionKind {
     Parts = 19,
     /// spec 017 FR48 tier 2: the proof-term cache entries a module's elaboration stored.
     ProofCache = 20,
+    /// spec 017 FR50: Lake's hashes of a module pack's part files (`computeBinFileHash` of each
+    /// `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`), taken from the bytes
+    /// `lean -o` saved: [`crate::records::part_hashes_record`]'s layout.
+    PartHashes = 21,
+    /// spec 017 DEC-10, FR60: Lake's records of the modules the pack holds (their build traces and
+    /// artifacts' hashes: [`crate::lake_traces`]'s layout), always the pack's last section; a module
+    /// pack's is empty as `lean -o` writes it, filled in place when Lake writes them.
+    LakeTraces = 22,
+    /// spec 017 DEC-10, FR62: the `.ilean` files of the modules the pack holds ([`crate::ilean`]'s
+    /// layout), before `LakeTraces`.
+    Ilean = 23,
     /// Byte arrays (`Literal.byteArrayVal`, Lean v4.38): offsets, then raw bytes.
-    Bytes = 21,
+    Bytes = 24,
+}
+
+impl SectionKind {
+    /// spec 017 DEC-10 item 4: whether a pack's content id covers sections of this kind: its
+    /// Lean-semantic ones, not Lake's records nor the proofs its elaboration cached.
+    pub fn in_content_id(self) -> bool {
+        !matches!(
+            self,
+            SectionKind::ProofCache | SectionKind::LakeTraces | SectionKind::Ilean
+        )
+    }
 }
 
 /// A reference held in a value's field: its space in the top byte, its index below.
@@ -184,6 +208,8 @@ pub mod value_kind {
     pub const THUNK: u8 = 3;
     /// A natural of at least 64 bits: the scalars are its little-endian limbs.
     pub const NAT: u8 = 4;
+    /// The last tag of a constructor object (Lean's `LeanMaxCtorTag`).
+    pub const MAX_CTOR_TAG: u8 = 244;
 }
 
 /// One value row, 12 bytes on disk: `{kind u8, tag u8, 0 u16, refs_at u32, scalars_at u32}`. Its

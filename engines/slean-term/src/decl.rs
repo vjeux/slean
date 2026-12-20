@@ -124,15 +124,15 @@ pub struct InductiveVal {
     pub is_rec: bool,
     /// `unsafe inductive`
     pub is_unsafe: bool,
-    /// Whether the type eliminates into `Prop` (`Sort 0`).
+    /// Whether the type eliminates into `Prop` (`Sort 0`, Lean v4.38).
     pub is_impredicative: bool,
-    /// Whether K-like reduction applies.
+    /// Whether K-like reduction applies (Lean v4.38).
     pub is_k: bool,
-    /// Whether structure projections are permitted.
+    /// Whether structure projections are permitted (Lean v4.38).
     pub has_projections: bool,
-    /// Whether structure eta expansion applies.
+    /// Whether structure eta expansion applies (Lean v4.38).
     pub has_eta: bool,
-    /// Whether the type supports large elimination.
+    /// Whether the type supports large elimination (Lean v4.38).
     pub has_large_elim: bool,
 }
 

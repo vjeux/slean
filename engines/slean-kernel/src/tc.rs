@@ -1154,8 +1154,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(r)
     }
 
-    fn infer_uncached(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
-        match node.view() {
+    fn infer_uncached(&mut self, e: ExprId, _node: ExprNode, infer_only: bool) -> R<ExprId> {
+        match self.st.expr_view(e) {
             // `infer_lit`: a numeral's size is checked as it enters the kernel.
             ExprView::NatSmall(v) => {
                 self.check_nat_size(nat_bytes(&BigUint::from(v)))?;
@@ -1234,7 +1234,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
         }
         let (ty, ps) = (cv.ty, cv.level_params.clone());
-        Ok(instantiate_lparams(&mut self.st, ty, &ps, &ls))
+        Ok(instantiate_lparams(&mut self.st, ty, &ps, &ls, false))
     }
 
     fn infer_lambda(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
@@ -1433,7 +1433,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let ls: Vec<LevelId> = self.st.levels(i_levels).to_vec();
         let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
-        let mut r = instantiate_lparams(&mut self.st, cty, &cps, &ls);
+        let mut r = instantiate_lparams(&mut self.st, cty, &cps, &ls, false);
         for &arg in args.iter().take(nparams) {
             r = self.whnf(r)?;
             let ExprView::Pi(_, _, b, _) = self.view(r) else {
@@ -1581,7 +1581,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         Ok((e, false))
                     } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
                         if let Some(u) = self.unfolds.as_mut()
-                            && let ExprView::Const(n, _) = self.st.expr(f0).view()
+                            && let ExprView::Const(n, _) = self.st.expr_view(f0)
                         {
                             *u.entry(n).or_insert(0) += 1;
                         }
@@ -1954,7 +1954,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(None);
         }
         let ps = rec_val.cval.level_params.clone();
-        let mut rhs = instantiate_lparams(&mut self.st, rule.rhs, &ps, &ls);
+        let mut rhs = instantiate_lparams(&mut self.st, rule.rhs, &ps, &ls, false);
         let nprefix = (rec_val.num_params + rec_val.num_motives + rec_val.num_minors) as usize;
         rhs = self.st.mk_apps(rhs, &rec_args[..nprefix]);
         let nparams = major_args.len() - nfields;
@@ -2082,7 +2082,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Some(r);
         }
         let ps = d.cval().level_params.clone();
-        let r = instantiate_lparams(&mut self.st, value, &ps, &ls);
+        let r = instantiate_lparams(&mut self.st, value, &ps, &ls, false);
         self.unfold_cache.insert(e.raw(), r);
         Some(r)
     }
@@ -2111,7 +2111,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             value
         } else {
             let ps = d.cval().level_params.clone();
-            instantiate_lparams(&mut self.st, value, &ps, &ls)
+            instantiate_lparams(&mut self.st, value, &ps, &ls, false)
         };
         Some(self.st.mk_apps(f, &args))
     }
@@ -2128,7 +2128,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if ps.is_empty() {
             return e;
         }
-        instantiate_lparams(&mut self.st, e, ps, ls)
+        instantiate_lparams(&mut self.st, e, ps, ls, false)
     }
 
     /// `body` (a binder's body) with its loose bound variable 0 replaced by `x`.
@@ -2356,7 +2356,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// hashes do not, so unequal terms are told apart in O(1).
     fn alpha_eqv(&self, t: ExprId, s: ExprId) -> bool {
         let (nt, ns) = (self.st.expr(t), self.st.expr(s));
-        nt.hash() == ns.hash() && nt.kind() == ns.kind() && expr_eqv(&self.st, t, s)
+        nt.kind() == ns.kind() && expr_eqv(&self.st, t, s)
     }
 
     fn levels_def_eq(&mut self, a: LevelsId, b: LevelsId) -> bool {
@@ -2465,7 +2465,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     Some(v) => v,
                     None => instantiate_rev(&mut self.st, ds, subst),
                 };
-                let fv = self.open_binder(s, ns.binder_name(), vs, ns.binder_info(), None);
+                let bname = self.st.binder_name(s);
+                let binfo = self.st.binder_info(s);
+                let fv = self.open_binder(s, bname, vs, binfo, None);
                 subst.push(fv);
             } else {
                 subst.push(self.e.dont_care);
@@ -2843,7 +2845,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let ls: Vec<LevelId> = self.st.levels(i_levels).to_vec();
         let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
-        let mut ctor_ty = instantiate_lparams(&mut self.st, cty, &cps, &ls);
+        let mut ctor_ty = instantiate_lparams(&mut self.st, cty, &cps, &ls, false);
         for _ in 0..args.len() {
             let ExprView::Pi(_, _, b, _) = self.view(ctor_ty) else {
                 return Ok(false);

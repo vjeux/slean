@@ -1,5 +1,5 @@
 //! Reading and writing Lean's .olean files (and their .olean.private, .olean.server, .ir.sig
-//! and .ir companions), so slean uses and produces the same artifacts as Lean v4.37.0.
+//! and .ir companions), so slean uses and produces the same artifacts as Lean v4.38.0-rc2.
 //!
 //! Layers:
 //! - [`header`]: the fixed file header.
@@ -20,6 +20,7 @@ pub mod archive;
 pub mod closure;
 pub mod decls;
 pub mod decode;
+mod digits;
 pub mod encode;
 pub mod equiv;
 pub mod error;
@@ -36,6 +37,7 @@ pub mod prevalidate;
 pub mod print;
 pub mod summary;
 pub mod term;
+mod text;
 pub mod valid_cache;
 pub mod writer;
 

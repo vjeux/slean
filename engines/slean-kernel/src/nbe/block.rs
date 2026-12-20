@@ -37,6 +37,14 @@ pub(crate) struct BlockTc<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader>
     opened_in: u64,
     /// The free variables in the local context of the exceptions (spec 014 FR31).
     ambient: Vec<u32>,
+    /// [`BlockTc::read_back_locals`] of the first `rb_len` locals, kept from query to query while
+    /// the locals stay (`rb_gen`, [`BlockTc::locals_gen`]): each query built it again, a map insert
+    /// per local of the block.
+    rb_locals: FxHashMap<u32, ExprId>,
+    rb_len: usize,
+    rb_gen: u64,
+    /// Moves whenever the locals are dropped or opened again from the first.
+    locals_gen: u64,
     /// The block's constants declared so far, in order.
     declared: Vec<Rc<ConstantInfo>>,
     /// What the worker's own constants held under the names declared, given back when the block's
@@ -71,6 +79,10 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
             env: EnvId::EMPTY,
             opened_in,
             ambient: Vec::new(),
+            rb_locals: FxHashMap::default(),
+            rb_len: 0,
+            rb_gen: 0,
+            locals_gen: 1,
             declared: Vec::new(),
             shadowed: Vec::new(),
             safety: DefinitionSafety::Safe,
@@ -113,6 +125,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
         self.locals.clear();
         self.env = EnvId::EMPTY;
         self.opened_in = self.vk.epoch;
+        self.locals_gen += 1;
     }
 
     /// Opens the evaluation-based kernel's locals for the free variables declared since the last
@@ -122,6 +135,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
             self.locals.clear();
             self.env = EnvId::EMPTY;
             self.opened_in = self.vk.epoch;
+            self.locals_gen += 1;
         }
         while self.locals.len() < self.lctx.len() {
             let i = self.locals.len();
@@ -141,19 +155,54 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
         self.vk.eval(e, self.env, Sub::ID)
     }
 
-    /// The block's locals, by the evaluation-based kernel's local index, as their free variables.
-    fn read_back_locals(&self) -> FxHashMap<u32, ExprId> {
-        let mut locals: FxHashMap<u32, ExprId> = FxHashMap::default();
-        for (i, &x) in self.locals.iter().enumerate() {
-            locals.insert(self.vk.node(x).a, self.fvars[i]);
+    /// The block's locals, by the evaluation-based kernel's local index, as their free variables:
+    /// the kept map ([`BlockTc::rb_locals`]) brought up to the locals open, lent until
+    /// [`BlockTc::give_back_locals`].
+    fn read_back_locals(&mut self) -> FxHashMap<u32, ExprId> {
+        if self.rb_gen != self.locals_gen || self.rb_len > self.locals.len() {
+            self.rb_locals.clear();
+            self.rb_len = 0;
+            self.rb_gen = self.locals_gen;
         }
-        locals
+        while self.rb_len < self.locals.len() {
+            let i = self.rb_len;
+            self.rb_locals
+                .insert(self.vk.node(self.locals[i]).a, self.fvars[i]);
+            self.rb_len += 1;
+        }
+        std::mem::take(&mut self.rb_locals)
+    }
+
+    /// Takes back the map [`BlockTc::read_back_locals`] lent: kept for the next query when it holds
+    /// exactly its locals again (a read-back adds its own binders' locals and removes them).
+    fn give_back_locals(&mut self, m: FxHashMap<u32, ExprId>) {
+        if m.len() == self.rb_len {
+            self.rb_locals = m;
+        } else {
+            self.rb_len = 0;
+            self.rb_locals = FxHashMap::default();
+        }
     }
 
     /// The term the value `v` stands for, the block's locals read back as their free variables.
     fn term(&mut self, v: V) -> R<ExprId> {
-        let mut rb = ReadBack::new(self.read_back_locals());
-        self.vk.term_of(v, &mut rb)
+        // Inside a query the locals' map is the query's: borrowed for this read-back of its own.
+        let lent = self
+            .vk
+            .query_rb
+            .as_mut()
+            .map(|q| std::mem::take(&mut q.locals));
+        let locals = match lent {
+            Some(m) => m,
+            None => self.read_back_locals(),
+        };
+        let mut rb = ReadBack::new(locals);
+        let r = self.vk.term_of(v, &mut rb);
+        match self.vk.query_rb.as_mut() {
+            Some(q) => q.locals = rb.locals,
+            None => self.give_back_locals(rb.locals),
+        }
+        r
     }
 
     /// `f`, on the block's locals (opened first), its rejections with Lean's exceptions, their
@@ -161,9 +210,12 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
     /// FR31).
     fn run<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
         let r = self.open_locals().and_then(|()| {
-            self.vk.query_rb = Some(ReadBack::new(self.read_back_locals()));
+            let locals = self.read_back_locals();
+            self.vk.query_rb = Some(ReadBack::new(locals));
             let r = f(self);
-            self.vk.query_rb = None;
+            if let Some(rb) = self.vk.query_rb.take() {
+                self.give_back_locals(rb.locals);
+            }
             r
         });
         self.located(r)
@@ -245,17 +297,42 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         self.run(|s| {
             let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
             s.vk.safety = s.safety;
-            let t = s.vk.infer(ab, s.env, Sub::ID, true)?;
+            let v = s.vk.eval(ab, s.env, Sub::ID)?;
+            let t = s.vk.type_of(v)?;
             s.term(t)
         })
     }
 
-    pub(crate) fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
+    /// Lean's `check e lparams` where its type is not read: `e` is checked, and its type is not read
+    /// back as a term (every caller of the inductive module drops it; reading it back was half of
+    /// these checks on Mathlib's first types).
+    pub(crate) fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<()> {
         self.run(|s| {
             let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
             s.begin(lparams);
-            let t = s.vk.infer(ab, s.env, Sub::ID, false)?;
-            s.term(t)
+            // spec 014 DEC-21: the term's value is checked.
+            let v = s.vk.eval(ab, s.env, Sub::ID)?;
+            s.vk.check_v(v).map(|_| ())
+        })
+    }
+
+    /// Whether the recursor rule `lhs` (the recursor applied to a constructor application) keeps
+    /// its type when it reduces: what Lean's `check_recursors` asks of `infer lhs`, `whnf lhs`, the
+    /// `infer` of the reduct and `is_def_eq` of the two types, on values, the types and the reduct
+    /// never read back as terms only to be evaluated again (three read-backs and two evaluations a
+    /// constructor).
+    pub(crate) fn rule_preserves_type(&mut self, lhs: ExprId) -> R<bool> {
+        self.run(|s| {
+            let ab = crate::expr::abstract_fvars(&mut s.vk.st, lhs, &s.fvars);
+            s.vk.safety = s.safety;
+            let v = s.vk.eval(ab, s.env, Sub::ID)?;
+            let expected = s.vk.type_of(v)?;
+            let reduct = s.vk.whnf(v)?;
+            let actual = s.vk.type_of(reduct)?;
+            if actual == expected {
+                return Ok(true);
+            }
+            s.vk.def_eq(actual, expected)
         })
     }
 

@@ -3,7 +3,7 @@
 //! irrelevance, eta for functions and structures, unit-like types) on hash-consed
 //! terms.
 //!
-//! The kernel is a port of Lean 4's `src/kernel` (v4.37.0, Apache 2.0) onto
+//! The kernel is a port of Lean 4's `src/kernel` (v4.38.0-rc2, Apache 2.0) onto
 //! [`slean_term`]: caches are keyed by 32-bit ids and structural equality is id
 //! equality.
 //!
@@ -11,10 +11,11 @@
 //! sees only the constants declared before it.
 //!
 //! Memory safety (SAFETY.md, spec 003 FR2): a tier-1 crate with an `unsafe` budget
-//! (`cargo xtask unsafe-report --check`). Its `unsafe` is reads of the evaluation-based
-//! checker's value and environment arenas, and the zero-page allocation of the shared
-//! table of the constants each term names; every block states its invariant in a
-//! `SAFETY:` comment.
+//! (`cargo xtask unsafe-report --check`). Its `unsafe` is the evaluation-based checker's
+//! unchecked reads of its value and environment arenas, all in `nbe::arena`, whose module
+//! documentation states the invariant they rely on; the shared table of the constants each term
+//! names is
+//! [`slean_term::zeroed_atomics`]'s, and the huge-page allocator slean-rt-core's.
 
 #![warn(missing_docs)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -24,19 +25,19 @@ pub mod builtins;
 pub mod ctx;
 pub mod env;
 pub mod error;
-mod expr;
+pub mod expr;
 pub mod kcheck;
-mod level;
+pub mod level;
 pub mod limits;
 pub mod loader;
 pub mod names;
 pub mod nbe;
 pub mod tc;
 
-pub use ctx::{Kernel, ReduceCtx};
 pub use env::Env;
 pub use error::{Failure, KernelError, R};
-pub use expr::expr_eqv;
+pub use expr::{expr_eqv, instantiate_rev, lift_loose_bvars, lower_loose_bvars};
+pub use level::{mk_level_imax_prime, mk_level_max_prime};
 pub use loader::{EnvLoader, Loading, NoLoader};
 pub use tc::Checker;
 
@@ -120,7 +121,7 @@ fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
         return Ok(());
     }
     let mut l = slean_term::Local::new(store);
-    let names = names::Names::new(&mut l);
+    let names = names::Names::of_local(&mut l);
     for n in [names.quot, names.quot_mk, names.quot_lift, names.quot_ind] {
         let Some(e) = env.get(n) else {
             continue;
@@ -165,10 +166,28 @@ pub struct CheckOptions {
     /// restart ([`nbe::session_values_within`], spec 014 FR17); `None`: its default budget. A
     /// check of many small declarations (an `.olean` closure's) is as fast with less.
     pub session_budget: Option<usize>,
+    /// Told each declaration's index once its check is done (spec 014 FR26: its proof's pages
+    /// can leave memory).
+    pub checked: Option<CheckedHook>,
+    /// The declarations name only constants before them, but an inductive block its own, as the
+    /// export's reader found (spec 014 FR57): the check makes no pass of its own over the store's
+    /// expressions to find it (one that reads every proof, which a store keeping them in a file
+    /// faults back into memory) and keeps no table of every expression's constants.
+    pub names_only_earlier: bool,
 }
 
-/// Theorem values kept outside the store the declarations' terms are in (a slean-db database
-/// keeps proofs apart, spec 017 FR37): a theorem whose value is `ExprId::NONE` gets it from
+/// [`CheckOptions::checked`].
+#[derive(Clone)]
+pub struct CheckedHook(pub std::sync::Arc<dyn Fn(usize) + Send + Sync>);
+
+impl std::fmt::Debug for CheckedHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CheckedHook")
+    }
+}
+
+/// Theorem values kept outside the store the declarations' terms are in (`slean check --olean
+/// --cold-proofs` leaves them in the `.olean` files, spec 014 FR26): a theorem whose value is `ExprId::NONE` gets it from
 /// here, decoded into the overlay of the checker that needs it, which drops it with its
 /// session, so a check holds only the proofs of the declarations in flight (spec 014 FR12).
 pub trait TheoremValues: Send + Sync {
@@ -217,6 +236,8 @@ impl Default for CheckOptions {
             keep_going: false,
             theorem_values: None,
             session_budget: None,
+            checked: None,
+            names_only_earlier: false,
         }
     }
 }
@@ -231,10 +252,13 @@ pub struct CheckReport {
     /// Every failure found, by declaration index (with [`CheckOptions::keep_going`], one
     /// per failing declaration; otherwise those found before the workers stopped).
     pub errors: Vec<CheckError>,
+    /// The workers that checked, at most [`CheckOptions::threads`]: a check of few declarations
+    /// that its first worker finishes alone starts no other (spec 014 FR48).
+    pub workers: usize,
 }
 
 /// Whether `SLEAN_DEBUG=trace-delta` asks for a trace of lazy delta steps (diagnostics).
-pub(crate) fn trace_delta() -> bool {
+pub fn trace_delta() -> bool {
     static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *T.get_or_init(|| slean_base::debug("trace-delta"))
 }
@@ -263,7 +287,7 @@ pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usi
 /// closedness of such a term cannot be read off its nodes (spec 014 FR6). Lean itself keeps
 /// ranges below 2^20.
 /// Why a declaration with a term nested too deep is declined.
-pub(crate) const TOO_DEEP: &str = "a term of the declaration is nested under 65,535 binders or more, more than the store's loose bound variable ranges keep";
+pub const TOO_DEEP: &str = "a term of the declaration is nested under 65,535 binders or more, more than the store's loose bound variable ranges keep";
 
 pub(crate) fn decline_if_too_deep<T: slean_term::Terms>(st: &T, d: &ExportDecl) -> R<()> {
     if nbe::decl_terms(d)

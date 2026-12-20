@@ -52,6 +52,23 @@ impl<'a> P<'a> {
         self.s.get(self.i).copied().unwrap_or(0)
     }
 
+    /// The byte after the next one when the next one is `c` (white space skipped), reading
+    /// nothing.
+    pub fn peek_after(&mut self, c: u8) -> Option<u8> {
+        if self.peek() != c {
+            return None;
+        }
+        let mut j = self.i + 1;
+        while self
+            .s
+            .get(j)
+            .is_some_and(|&b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
+        {
+            j += 1;
+        }
+        self.s.get(j).copied()
+    }
+
     #[inline(always)]
     pub fn eat(&mut self, c: u8) -> JResult<()> {
         if self.peek() == c {

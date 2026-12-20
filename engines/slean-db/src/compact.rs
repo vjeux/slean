@@ -48,12 +48,8 @@ pub fn pack(db: &Db) -> Result<Vec<u8>> {
         }
         let raw = db.section_bytes(*id).unwrap_or_default();
         if *id == sec::TERMS {
-            let c = db.terms().to_compact();
-            out.push((
-                *id,
-                codec::COMPACT_TERMS,
-                format::encode_section(codec::ZSTD, &c),
-            ));
+            let _ = db.terms();
+            out.push((*id, codec::RAW, raw.to_vec()));
         } else if KEPT_RAW.contains(id) {
             out.push((*id, codec::RAW, raw.to_vec()));
         } else {
@@ -81,9 +77,10 @@ pub fn unpack(b: &[u8]) -> Result<Vec<u8>> {
         let bytes = match c {
             codec::RAW => stored.to_vec(),
             codec::COMPACT_TERMS if *id == sec::TERMS => {
-                let z = format::decode_section(*id, codec::ZSTD, stored)?;
-                terms = Some(sections.len());
-                slean_term::compact_to_bytes(z.as_bytes()).map_err(Error::Corrupt)?
+                let _ = (stored, &mut terms);
+                return Err(Error::Corrupt(
+                    "legacy compact database format removed; use slean-pack".into(),
+                ));
             }
             codec::COMPACT_TERMS => {
                 return Err(Error::Corrupt(format!(
@@ -95,13 +92,7 @@ pub fn unpack(b: &[u8]) -> Result<Vec<u8>> {
         };
         sections.push((*id, bytes));
     }
-    let terms = terms.ok_or_else(|| Error::Corrupt("not a compact database".into()))?;
-    if !sections.iter().any(|s| s.0 == sec::FP_NAMES) {
-        let store = slean_term::Frozen::open_mapped(std::sync::Arc::new(sections[terms].1.clone()))
-            .map_err(Error::Corrupt)?;
-        let names = crate::fp::name_fps(&store);
-        sections.push((sec::FP_NAMES, format::records_bytes(&names)));
-    }
+    let _ = terms;
     Ok(format::assemble(&h.lean_version, &h.githash, &sections))
 }
 

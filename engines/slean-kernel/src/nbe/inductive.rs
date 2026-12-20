@@ -2,7 +2,7 @@
 //! its constructors and recursors, on the block checker ([`super::block::BlockTc`], spec 014 FR9),
 //! and checking an inductive block as an export states it.
 //!
-//! A port of Lean 4's `src/kernel/inductive.cpp` (v4.37.0): `add_inductive_fn`,
+//! A port of Lean 4's `src/kernel/inductive.cpp` (v4.36.0): `add_inductive_fn`,
 //! `elim_nested_inductive_fn`, `check_uniform_ind_occs` and the restoration of nested
 //! occurrences.
 
@@ -251,20 +251,6 @@ pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::E
     Ok(())
 }
 
-/// Lean v4.37 refuses loose bound variables in an inductive block's types too (environment.cpp's
-/// `add_inductive`).
-fn check_no_loose_bvars<const FLAT: bool, L: crate::loader::EnvLoader>(
-    tc: &mut BlockTc<'_, '_, FLAT, L>,
-    e: ExprId,
-) -> R<()> {
-    if tc.st().expr(e).loose_bvar_range() > 0 {
-        return crate::error::reject_other(
-            "type checker does not support loose bound variables, replace them with free variables before invoking it",
-        );
-    }
-    Ok(())
-}
-
 fn check_no_nested_aux<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     n: NameId,
@@ -272,7 +258,7 @@ fn check_no_nested_aux<const FLAT: bool, L: crate::loader::EnvLoader>(
 ) -> R<()> {
     let nested = tc.names().nested;
     let st = tc.st();
-    if find(&*st, e, &mut |_, node| match node.view() {
+    if find(&*st, e, &mut |x, _| match st.expr_view(x) {
         ExprView::Const(c, _) => is_prefix_of(&*st, nested, c),
         ExprView::Proj(s, _, _) => is_prefix_of(&*st, nested, s),
         _ => false,
@@ -373,17 +359,22 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc.set_ambient(&[]);
     for t in &d.types {
         check_no_mvar_no_fvar(tc, t.name, t.ty)?;
-        check_no_loose_bvars(tc, t.ty)?;
         check_no_nested_aux(tc, t.name, t.ty)?;
         for c in &t.ctors {
             check_no_mvar_no_fvar(tc, c.name, c.ty)?;
-            check_no_loose_bvars(tc, c.ty)?;
             check_no_nested_aux(tc, c.name, c.ty)?;
         }
     }
     check_uniform_ind_occs(tc, d)?;
     let res = ElimNested::run(tc, d)?;
     let nnested = res.aux2nested.len() as u32;
+    if nnested > 0 {
+        // spec 014 FR9: the auxiliary block declares the block's types and constructors again,
+        // with its nested occurrences replaced: what the checker learnt about those names (from
+        // a check of a later declaration, which saw the block as the export states it) is not
+        // about these.
+        tc.forget();
+    }
     let safety = if d.is_unsafe {
         DefinitionSafety::Unsafe
     } else {
@@ -585,6 +576,9 @@ struct AddInductive<'d> {
     elim_param: Option<NameId>,
     k_target: bool,
     rec_infos: Vec<RecInfo>,
+    /// The positions of each constructor's recursive fields among its fields, by constructor,
+    /// once found ([`AddInductive::ctor_fields`], spec 014 FR50).
+    rec_fields: std::cell::RefCell<FxHashMap<NameId, Vec<u32>>>,
     out: Vec<ConstantInfo>,
 }
 
@@ -610,6 +604,7 @@ impl<'d> AddInductive<'d> {
             elim_param: None,
             k_target: false,
             rec_infos: Vec::new(),
+            rec_fields: Default::default(),
             out: Vec::new(),
         }
     }
@@ -777,7 +772,7 @@ impl<'d> AddInductive<'d> {
         find(
             tc.st(),
             t,
-            &mut |_, n| matches!(n.view(), ExprView::Const(c, _) if names.contains(&c)),
+            &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
         )
     }
 
@@ -885,6 +880,13 @@ impl<'d> AddInductive<'d> {
         tc: &mut BlockTc<'_, '_, FLAT, L>,
         t: ExprId,
     ) -> R<Option<usize>> {
+        // spec 014 FR54: a type that names none of the block's types is no recursive argument
+        // whatever it reduces to: the constants it unfolds were declared before the block, so
+        // their values cannot name its types either (Lean's `is_rec_argument` brings it to weak
+        // head normal form first, which for most fields unfolds definitions for nothing).
+        if !self.has_ind_occ(tc, t) {
+            return Ok(None);
+        }
         let mut t = tc.whnf(t)?;
         while let Some((_, b)) = Self::pi_parts(tc, t) {
             let l = self.mk_local_decl_for(tc, t);
@@ -947,9 +949,13 @@ impl<'d> AddInductive<'d> {
                     check_name(tc, c.name)?;
                     check_no_mvar_no_fvar(tc, c.name, c.ty)?;
                     tc.check(c.ty, &self.d.lparams)?;
+                    // spec 014 FR54: each binder's domain instantiated with the parameters and
+                    // fields before it, and the result type once at the end.
+                    let mut crossed: Vec<ExprId> = Vec::new();
                     let mut t = c.ty;
                     let mut i = 0;
-                    while let Some((d, b)) = Self::pi_parts(tc, t) {
+                    while let ExprView::Pi(n, d, b, bi) = tc.st().expr_view(t) {
+                        let d = instantiate_rev(tc.st(), d, &crossed);
                         if i < self.nparams {
                             let pt = self.param_type(tc, i);
                             if !tc.is_def_eq(d, pt)? {
@@ -959,7 +965,7 @@ impl<'d> AddInductive<'d> {
                                     tc.st().name_to_string(c.name)
                                 ));
                             }
-                            t = instantiate1(tc.st(), b, self.params[i]);
+                            crossed.push(self.params[i]);
                         } else {
                             let s = tc.ensure_type(d)?;
                             let ExprView::Sort(sl) = tc.st().expr_view(s) else {
@@ -976,11 +982,13 @@ impl<'d> AddInductive<'d> {
                             if !self.d.is_unsafe {
                                 self.check_positivity(tc, d, c.name, i)?;
                             }
-                            let l = self.mk_local_decl_for(tc, t);
-                            t = instantiate1(tc.st(), b, l);
+                            let l = self.mk_local_decl(tc, n, d, bi);
+                            crossed.push(l);
                         }
+                        t = b;
                         i += 1;
                     }
+                    let t = instantiate_rev(tc.st(), t, &crossed);
                     if !self.is_valid_ind_app_idx(tc, t, idx) {
                         return crate::error::reject_other(format!(
                             "invalid return type for '{}'",
@@ -1182,29 +1190,57 @@ impl<'d> AddInductive<'d> {
 
     /// The fields of a constructor as fresh locals, the recursive ones, and the result
     /// type with parameters and fields instantiated.
+    ///
+    /// spec 014 FR50: each binder's domain is instantiated with the locals before it, and the
+    /// result type once at the end (`instantiate_rev`), the terms Lean's binder-by-binder
+    /// `instantiate` makes, without rebuilding the rest of the type at every binder (a
+    /// constructor of `n` fields rebuilt its type `n` times). Which fields are recursive is
+    /// found once per constructor (`is_rec_argument` brings each field's type to weak head
+    /// normal form, and the recursor's infos and its rules both ask).
     fn ctor_fields<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
+        ctor: NameId,
         ty: ExprId,
         want_rec: bool,
     ) -> R<(Vec<ExprId>, Vec<ExprId>, ExprId)> {
+        let known = if want_rec {
+            self.rec_fields.borrow().get(&ctor).cloned()
+        } else {
+            None
+        };
+        let mut found: Vec<u32> = Vec::new();
         let mut b_u = Vec::new();
-        let mut u = Vec::new();
+        // The parameters and fields crossed so far, in order.
+        let mut crossed: Vec<ExprId> = Vec::new();
         let mut t = ty;
-        let mut i = 0;
-        while let Some((d, b)) = Self::pi_parts(tc, t) {
-            if i < self.nparams {
-                t = instantiate1(tc.st(), b, self.params[i]);
+        while let ExprView::Pi(n, d, b, bi) = tc.st().expr_view(t) {
+            if crossed.len() < self.nparams {
+                crossed.push(self.params[crossed.len()]);
             } else {
-                let l = self.mk_local_decl_for(tc, t);
-                b_u.push(l);
-                if want_rec && self.is_rec_argument(tc, d)?.is_some() {
-                    u.push(l);
+                let d = instantiate_rev(tc.st(), d, &crossed);
+                let l = self.mk_local_decl(tc, n, d, bi);
+                if want_rec && known.is_none() && self.is_rec_argument(tc, d)?.is_some() {
+                    found.push(b_u.len() as u32);
                 }
-                t = instantiate1(tc.st(), b, l);
+                b_u.push(l);
+                crossed.push(l);
             }
-            i += 1;
+            t = b;
         }
+        let t = instantiate_rev(tc.st(), t, &crossed);
+        let u = if !want_rec {
+            Vec::new()
+        } else {
+            let positions = match known {
+                Some(p) => p,
+                None => {
+                    self.rec_fields.borrow_mut().insert(ctor, found.clone());
+                    found
+                }
+            };
+            positions.iter().map(|&i| b_u[i as usize]).collect()
+        };
         Ok((b_u, u, t))
     }
 
@@ -1251,9 +1287,13 @@ impl<'d> AddInductive<'d> {
             let app = tc.st().mk_apps(app, &indices);
             let tname = tc.names().t_;
             let major = self.mk_local_decl(tc, tname, app, BinderInfo::Default);
-            let mut c_ty = tc.st().mk_sort(self.elim_level);
-            c_ty = tc.mk_pi(&[major], c_ty);
-            c_ty = tc.mk_pi(&indices, c_ty);
+            let sort = tc.st().mk_sort(self.elim_level);
+            let all: Vec<ExprId> = indices
+                .iter()
+                .chain(std::iter::once(&major))
+                .copied()
+                .collect();
+            let c_ty = tc.mk_pi(&all, sort);
             let motive = tc.names().motive;
             let c_name = if ntypes > 1 {
                 append_index_after(tc.st(), motive, d_idx as u32 + 1)
@@ -1271,7 +1311,7 @@ impl<'d> AddInductive<'d> {
         for d_idx in 0..ntypes {
             let it = self.d.types[d_idx].clone();
             for c in &it.ctors {
-                let (b_u, u, t) = self.ctor_fields(tc, c.ty, true)?;
+                let (b_u, u, t) = self.ctor_fields(tc, c.name, c.ty, true)?;
                 let (it_idx, it_indices) = self.get_i_indices(tc, t)?;
                 let mut c_app = tc.st().mk_apps(self.rec_infos[it_idx].c, &it_indices);
                 let cc = tc.st().mk_const(c.name, self.levels_id);
@@ -1290,8 +1330,8 @@ impl<'d> AddInductive<'d> {
                     let v_i = self.mk_local_decl(tc, ih_name, v_i_ty, BinderInfo::Default);
                     v.push(v_i);
                 }
-                let inner = tc.mk_pi(&v, c_app);
-                let minor_ty = tc.mk_pi(&b_u, inner);
+                let all: Vec<ExprId> = b_u.iter().chain(&v).copied().collect();
+                let minor_ty = tc.mk_pi(&all, c_app);
                 let minor_name = replace_prefix(tc.st(), c.name, it.name, NameId::ANONYMOUS);
                 let minor = self.mk_local_decl(tc, minor_name, minor_ty, BinderInfo::Default);
                 self.rec_infos[d_idx].minors.push(minor);
@@ -1345,7 +1385,7 @@ impl<'d> AddInductive<'d> {
             return Ok(rules);
         }
         for c in &self.d.types[d_idx].ctors {
-            let (b_u, u, _) = self.ctor_fields(tc, c.ty, true)?;
+            let (b_u, u, _) = self.ctor_fields(tc, c.name, c.ty, true)?;
             let mut v = Vec::new();
             for &u_i in &u {
                 let (xs, it_idx, it_indices) = self.rec_field(tc, u_i)?;
@@ -1364,10 +1404,12 @@ impl<'d> AddInductive<'d> {
             }
             let e_app = tc.st().mk_apps(minors[*minor_idx], &b_u);
             let e_app = tc.st().mk_apps(e_app, &v);
-            let mut rhs = tc.mk_lambda(&b_u, e_app);
-            rhs = tc.mk_lambda(minors, rhs);
-            rhs = tc.mk_lambda(cs, rhs);
-            rhs = tc.mk_lambda(&self.params, rhs);
+            // One binding over every local, outermost first: binding each group over the term the
+            // groups inside it made walked that term once a group.
+            let all: Vec<ExprId> = (self.params.iter().chain(cs).chain(minors).chain(&b_u))
+                .copied()
+                .collect();
+            let rhs = tc.mk_lambda(&all, e_app);
             rules.push(RecursorRule {
                 ctor: c.name,
                 nfields: b_u.len() as u32,
@@ -1389,12 +1431,13 @@ impl<'d> AddInductive<'d> {
             let (c, indices, major) = (info.c, info.indices.clone(), info.major);
             let c_app = tc.st().mk_apps(c, &indices);
             let c_app = tc.st().mk_app(c_app, major);
-            let mut rec_ty = tc.mk_pi(&[major], c_app);
-            rec_ty = tc.mk_pi(&indices, rec_ty);
-            rec_ty = tc.mk_pi(&minors, rec_ty);
-            rec_ty = tc.mk_pi(&cs, rec_ty);
-            rec_ty = tc.mk_pi(&self.params, rec_ty);
-            rec_ty = infer_implicit(tc.st(), rec_ty, true);
+            let all: Vec<ExprId> = (self.params.iter().chain(&cs).chain(&minors))
+                .chain(&indices)
+                .chain(std::iter::once(&major))
+                .copied()
+                .collect();
+            let rec_ty = tc.mk_pi(&all, c_app);
+            let rec_ty = infer_implicit(tc.st(), rec_ty, true);
             let rules = self.mk_rec_rules(tc, d_idx, &cs, &minors, &mut minor_idx)?;
             let rec_name = {
                 let s = tc.names().rec_;
@@ -1440,17 +1483,14 @@ impl<'d> AddInductive<'d> {
             rec_pre = tc.st().mk_apps(rec_pre, &cs);
             rec_pre = tc.st().mk_apps(rec_pre, &minors);
             for c in self.d.types[d_idx].ctors.clone() {
-                let (b_u, _, t) = self.ctor_fields(tc, c.ty, false)?;
+                let (b_u, _, t) = self.ctor_fields(tc, c.name, c.ty, false)?;
                 let (_, it_indices) = self.get_i_indices(tc, t)?;
                 let cc = tc.st().mk_const(c.name, self.levels_id);
                 let intro = tc.st().mk_apps(cc, &self.params);
                 let intro = tc.st().mk_apps(intro, &b_u);
                 let lhs = tc.st().mk_apps(rec_pre, &it_indices);
                 let lhs = tc.st().mk_app(lhs, intro);
-                let expected = tc.infer(lhs)?;
-                let reduct = tc.whnf(lhs)?;
-                let actual = tc.infer(reduct)?;
-                if !tc.is_def_eq(actual, expected)? {
+                if !tc.rule_preserves_type(lhs)? {
                     return crate::error::reject_other(format!(
                         "generated recursor computation rule for '{}' is not type-preserving",
                         tc.st().name_to_string(c.name)
@@ -1770,7 +1810,7 @@ impl ElimState<'_> {
             if find(
                 tc.st(),
                 a,
-                &mut |_, n| matches!(n.view(), ExprView::Const(c, _) if names.contains(&c)),
+                &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
             ) {
                 is_nested = true;
             }
@@ -1865,7 +1905,7 @@ impl ElimState<'_> {
             };
             let aux_j_name = self.mk_unique_name(tc, nested_prefix);
             let ls: Vec<LevelId> = tc.st().levels(i_lvls).to_vec();
-            let jt = instantiate_lparams(tc.st(), jv.cval.ty, &jv.cval.level_params, &ls);
+            let jt = instantiate_lparams(tc.st(), jv.cval.ty, &jv.cval.level_params, &ls, false);
             let jt = self.instantiate_pi_params(tc, jt, &args[..np])?;
             let aux_j_type = tc.mk_pi(as_, jt);
             let rp = self.replace_params(tc, j_as, as_);
@@ -1880,7 +1920,7 @@ impl ElimState<'_> {
                 let jc_info = tc.get_const(jc)?;
                 let aux_c_name = replace_prefix(tc.st(), jc, j_name, aux_j_name);
                 let (cty, cps) = (jc_info.cval().ty, jc_info.cval().level_params.clone());
-                let ct = instantiate_lparams(tc.st(), cty, &cps, &ls);
+                let ct = instantiate_lparams(tc.st(), cty, &cps, &ls, false);
                 let ct = self.instantiate_pi_params(tc, ct, &args[..np])?;
                 let ct = tc.mk_pi(as_, ct);
                 aux_ctors.push(IndCtor {

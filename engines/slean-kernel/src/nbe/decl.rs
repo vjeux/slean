@@ -13,9 +13,6 @@ use crate::env::Env;
 use crate::error::{Detail, Failure, KernelError, R, reject, reject_as};
 use crate::{CheckError, CheckOptions, CheckReport};
 
-/// Options of [`check_export_nbe`] (the same as the reference checker's).
-pub type NbeOptions = CheckOptions;
-
 /// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
 fn per_decl_stats() -> bool {
     static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -93,11 +90,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.check_closed(cv.name, cv.ty)?;
         self.begin(&cv.level_params);
-        let s = self.infer(cv.ty, EnvId::EMPTY, Sub::ID, false)?;
-        // `check_constant_val`'s `ensure_sort(sort, type)`: Lean's `typeExpected` names the type.
+        // spec 014 DEC-21: the type's value is checked. `check_constant_val`'s `ensure_sort(sort,
+        // type)`: Lean's `typeExpected` names the type.
+        let tv = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
+        let s = self.check_v(tv)?;
         match self.ensure_sort(s) {
             Ok(l) => Ok(l),
-            Err(err) => self.type_expected(err, cv.ty, EnvId::EMPTY, Sub::ID),
+            Err(err) => self.type_expected_value(err, tv),
         }
     }
 
@@ -129,21 +128,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_value(&mut self, cv: &ConstantVal, value: ExprId) -> R<()> {
         self.check_closed(cv.name, value)?;
         let t = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
-        let (ok, vt) = if self.ex(value).kind() == ExprKind::Lam && self.node(t).tag == Tag::Pi {
-            let ok = super::dbg_scope!(
-                self,
-                "check-value",
-                self.check_lam(value, EnvId::EMPTY, Sub::ID, t)
-            )?;
+        // spec 014 DEC-21: the value's value is checked against the type's.
+        let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
+        let (ok, vt) = if self.tag(v) == Tag::Lam && self.tag(t) == Tag::Pi {
+            let ok = super::dbg_scope!(self, "check-value", self.check_against_v(v, t))?;
             (ok, None)
         } else {
-            let vt = super::dbg_scope!(
-                self,
-                "infer-value",
-                self.infer(value, EnvId::EMPTY, Sub::ID, false)
-            )?;
+            let vt = super::dbg_scope!(self, "infer-value", self.check_v(v))?;
             (
-                super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
+                vt == t || super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
                 Some(vt),
             )
         };
@@ -163,7 +156,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let given = (|| {
             let vt = match vt {
                 Some(vt) => vt,
-                None => self.infer(value, EnvId::EMPTY, Sub::ID, false)?,
+                None => {
+                    let v = self.eval(value, EnvId::EMPTY, Sub::ID)?;
+                    self.check_v(v)?
+                }
             };
             let mut rb = super::terms::ReadBack::new(Default::default());
             let g = self.term_of(vt, &mut rb)?;
@@ -193,7 +189,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.query_rb = Some(super::terms::ReadBack::new(Default::default()));
         }
         let exceptions = std::mem::replace(&mut self.exceptions, true);
-        let r = self.check_constant_inner(c);
+        let holed = std::mem::replace(&mut self.holed, false);
+        let mut r = self.check_constant_inner(c);
+        if self.holed && r.as_ref().is_err_and(|e| e.detail.is_some()) {
+            // spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's
+            // local context holds them all (one whose body does not read it still shadows another
+            // of its name: `x✝`). The check that built the exception is made again with a local
+            // for every binder ([`Vk::binder_var`]); a rejection is rare.
+            self.holes_off = true;
+            r = self.check_constant_inner(c);
+            self.holes_off = false;
+        }
+        self.holed |= holed;
         if own_rb {
             self.query_rb = None;
         }
@@ -232,6 +239,44 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         r
     }
 
+    /// The constants `value` names, each once, in the order a depth-first walk meets them.
+    fn value_constants(&self, value: ExprId) -> Vec<NameId> {
+        let mut out = Vec::new();
+        if value == ExprId::NONE {
+            return out;
+        }
+        let mut seen: rustc_hash::FxHashSet<ExprId> = rustc_hash::FxHashSet::default();
+        let mut stack = vec![value];
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            match self.ex(e).shape() {
+                Shape::Const(c, _) => {
+                    if !out.contains(&c) {
+                        out.push(c);
+                    }
+                }
+                Shape::App(f, a) => {
+                    stack.push(a);
+                    stack.push(f);
+                }
+                Shape::Lam(t, b) | Shape::Pi(t, b) => {
+                    stack.push(b);
+                    stack.push(t);
+                }
+                Shape::Let(t, v) => {
+                    stack.push(self.st.let_body(e));
+                    stack.push(v);
+                    stack.push(t);
+                }
+                Shape::MData(_, x) | Shape::Proj(_, x) => stack.push(x),
+                _ => {}
+            }
+        }
+        out
+    }
+
     fn check_constant_inner(&mut self, c: &ConstantInfo) -> R<()> {
         match c {
             ConstantInfo::Axiom(a) => {
@@ -256,6 +301,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.block_defs.push(d.cval.name);
                 for &n in &d.all {
                     if n != d.cval.name
+                        && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
+                        && m.safety == d.safety
+                        && m.cval.level_params == d.cval.level_params
+                        && m.all == d.all
+                    {
+                        self.block_defs.push(n);
+                    }
+                }
+                // Mathlib's `compile_inductive` gives the members of its blocks (`Foo.rec✝`,
+                // `Foo.rec_1✝`, calling each other) their inductive types' `all`, none of them
+                // in it: in an export, the definitions the value names that share `d`'s
+                // safety, universe parameters and `all` are of its block. (A declaration's
+                // members get the block itself for `all`: `nbe_bridge`.)
+                for n in self.value_constants(d.value) {
+                    if n != d.cval.name
+                        && !self.block_defs.contains(&n)
                         && let Some(ConstantInfo::Defn(m)) = self.decl_any(n)
                         && m.safety == d.safety
                         && m.cval.level_params == d.cval.level_params
@@ -853,6 +914,7 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
                 result: Err(e.clone()),
                 slowest: Vec::new(),
                 errors: vec![e],
+                workers: 0,
             };
         }
     };
@@ -954,7 +1016,11 @@ fn check_nbe_impl<
         Mutex::new(Default::default());
     let in_flight = AtomicUsize::new(0);
     let finished = AtomicBool::new(false);
-    let orders = super::ConstOrders::new(store);
+    let orders = if opts.names_only_earlier {
+        super::ConstOrders::sparse(store)
+    } else {
+        super::ConstOrders::new(store)
+    };
     // A theorem whose value is left out names only earlier constants when its source says so
     // (spec 014 FR20): then checking it after a later declaration keeps what was learnt.
     let values_name_only_earlier = opts
@@ -962,7 +1028,10 @@ fn check_nbe_impl<
         .as_ref()
         .is_some_and(|s| s.0.names_only_earlier());
     let orders = &orders;
+    // Whether the declarations name only constants before them (spec 014 FR57).
+    let early = AtomicBool::new(opts.names_only_earlier);
     let t0 = std::time::Instant::now();
+    let mut workers = 0;
     std::thread::scope(|s| {
         // The constants of every term, in one pass beside the workers (only a worker
         // that checks a declaration after a later one needs them). One worker checking
@@ -974,10 +1043,23 @@ fn check_nbe_impl<
             .only
             .as_ref()
             .is_some_and(|o| 2 * o.len() >= decls.len());
-        if threads > 1 || most {
-            s.spawn(move || orders.fill(store, env));
+        let few = todo.len() < FEW_DECLARATIONS;
+        // spec 014 FR57: an export whose declarations name only constants before them (all of
+        // Lean's) needs the table for its inductive blocks alone, filled term by term.
+        let early = &early;
+        let fill = move || {
+            if orders.names_only_earlier(store, env, decls) {
+                early.store(true, Ordering::Release);
+            } else {
+                orders.fill(store, env);
+            }
+        };
+        if opts.names_only_earlier {
+            // Known from the export's reader: no pass.
+        } else if (threads > 1 && !few) || most {
+            s.spawn(fill);
         } else if opts.only.is_none() {
-            orders.fill(store, env);
+            fill();
         }
         // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
         let gate = if threads > 1 {
@@ -1033,8 +1115,19 @@ fn check_nbe_impl<
                 }
             });
         }
-        let mut handles = Vec::new();
+        let mut handles: Vec<std::thread::ScopedJoinHandle<'_, ()>> = Vec::new();
         for i in 0..threads {
+            // spec 014 FR48: the workers past the first of a check of few declarations start
+            // only if the first has not finished them in its head start.
+            if i == 1 && few {
+                let until = std::time::Instant::now() + HEAD_START;
+                while !handles[0].is_finished() && std::time::Instant::now() < until {
+                    std::thread::sleep(std::time::Duration::from_micros(100));
+                }
+                if handles[0].is_finished() {
+                    break;
+                }
+            }
             let (env, stop, errors, times, todo, stats) =
                 (env, &stop, &errors, &times, &todo, &stats);
             let (deferred, in_flight) = (&deferred, &in_flight);
@@ -1114,9 +1207,12 @@ fn check_nbe_impl<
                         // names the block (an inductive-inductive block, an invalid export) must
                         // not meet what was learnt about the block's types after it (spec 014 FR20).
                         if latest.is_some_and(|l| k < l)
-                            && (decl_terms(&decls[k]).iter().enumerate().any(|(i, &e)| {
-                                orders.of(store, env, e) > k as u32 + own_ok(&decls[k], i)
-                            }) || names_own_ctor_or_rec(store, &decls[k])
+                            && ((!(early.load(Ordering::Acquire)
+                                && matches!(decls[k], ExportDecl::Constant(_)))
+                                && decl_terms(&decls[k]).iter().enumerate().any(|(i, &e)| {
+                                    orders.of(store, env, e) > k as u32 + own_ok(&decls[k], i)
+                                }))
+                                || names_own_ctor_or_rec(store, &decls[k])
                                 || (value_left_out(&decls[k]) && !values_name_only_earlier))
                         {
                             w.reset();
@@ -1164,7 +1260,7 @@ fn check_nbe_impl<
                                         .map_or_else(String::new, |n| store.name_to_string(n));
                                     slean_base::logln!(
                                         "nbe-heavy",
-                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), reference checker {} MiB, regions rolled back {} ({} values given back)",
+                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), block checker {} MiB, regions rolled back {} ({} values given back)",
                                         (v + e + o + c + r) >> 20,
                                         v >> 20,
                                         e >> 20,
@@ -1185,6 +1281,9 @@ fn check_nbe_impl<
                                 }
                             }
                             checked.fetch_add(1, Ordering::Relaxed);
+                            if let Some(h) = &opts.checked {
+                                (h.0)(k);
+                            }
                             // A session past its size is dropped now rather than at the next
                             // check, its grown room given back (spec 014 FR17): a worker that
                             // checked a heavy declaration may take no other for long (the last
@@ -1237,6 +1336,7 @@ fn check_nbe_impl<
                 .expect("spawn a kernel thread");
             handles.push(h);
         }
+        workers = handles.len();
         for h in handles {
             if h.join().is_err() {
                 errors
@@ -1280,8 +1380,19 @@ fn check_nbe_impl<
         result,
         slowest,
         errors,
+        workers,
     }
 }
+
+/// spec 014 FR48: a check of fewer declarations than this (most of the Lean Kernel Arena's
+/// tests) starts its workers past the first only once the first has checked for
+/// [`HEAD_START`] without finishing, and runs the pass over the constants of every term
+/// itself: starting three more workers, each with its tables, took longer than checking such
+/// an export.
+const FEW_DECLARATIONS: usize = 64;
+
+/// The time the first worker of a check of few declarations checks alone (spec 014 FR48).
+const HEAD_START: std::time::Duration = std::time::Duration::from_millis(3);
 
 /// A worker's part of the declarations (positions in the list to check): the next one
 /// to take and the end, packed in one word, so that the owner taking declarations and
@@ -1425,7 +1536,7 @@ fn names_own_ctor_or_rec(store: &Frozen, d: &ExportDecl) -> bool {
         if !seen.insert(e) {
             continue;
         }
-        match store.expr(e).view() {
+        match store.expr_view(e) {
             ExprView::Const(c, _) => {
                 if own.contains(&c) {
                     return true;
@@ -1490,6 +1601,49 @@ fn own_ok(d: &ExportDecl, i: usize) -> u32 {
 mod tests {
     use super::*;
     use crate::nbe::inductive::{IndDecl, IndType};
+
+    /// spec 014 DEC-21: a binder whose body does not read its variable opens no local (an arrow's
+    /// codomain and an unused binder's body are checked under the placeholder, the same value for
+    /// every such binder): checking an axiom whose type is 64 arrows opens none, and one of a
+    /// dependent function type opens its one.
+    #[test]
+    fn a_binder_its_body_does_not_read_opens_no_local() {
+        let store = slean_term::Store::new();
+        let (arrows, dependent, a, d) = {
+            let mut b = store.builder();
+            let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+            let a = b.mk_name_str(NameId::ANONYMOUS, "arrows");
+            let d = b.mk_name_str(NameId::ANONYMOUS, "dependent");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let mut arrows = prop;
+            for _ in 0..64 {
+                arrows = b.mk_pi(x, prop, arrows, BinderInfo::Default);
+            }
+            let v0 = b.mk_bvar(0);
+            let dependent = b.mk_pi(x, prop, v0, BinderInfo::Default);
+            (arrows, dependent, a, d)
+        };
+        let axiom = |name, ty| {
+            ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty,
+                },
+                is_unsafe: false,
+            }))
+        };
+        let decls = vec![axiom(a, arrows), axiom(d, dependent)];
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_> =
+            Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+        w.check(&decls, 0).expect("the arrows are a type");
+        assert_eq!(w.vk.lctx.len(), 0, "no local for an arrow");
+        w.check(&decls, 1).expect("a dependent function type");
+        assert_eq!(w.vk.lctx.len(), 1, "the dependent binder's local");
+    }
 
     /// spec 014 FR9: whether an inductive block's parameters match is decided definitionally, by
     /// the evaluation-based kernel: a mutual block whose second type's parameter has the first's
@@ -1558,6 +1712,258 @@ mod tests {
         assert_eq!(e.msg, "parameters of all inductive datatypes must match");
     }
 
+    /// spec 014 FR45: a wide application of a definition of the shape of a `casesOn` (here an
+    /// enumeration's of 20 constructors, as Lean makes it) on a constructor is its constructor's
+    /// minor premise, applied to the arguments past the definition's lambdas, without the
+    /// application's spine or the recursor's being made; on a major premise that reduces to a
+    /// constructor (a definition), without the recursor's; on one that does not (an axiom), the
+    /// application unfolds as before.
+    #[test]
+    fn a_wide_cases_on_a_constructor_is_its_minor_premise_alone() {
+        const N: usize = 20;
+        let store = slean_term::Store::new();
+        let (decls, c, ctors, queries) = {
+            let mut b = store.builder();
+            let name = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_from_dotted(s);
+            let e = name(&mut b, "E");
+            let rec = name(&mut b, "E.rec");
+            let cases = name(&mut b, "E.casesOn");
+            let a = name(&mut b, "a");
+            let d = name(&mut b, "d");
+            let (x, motive, t) = (name(&mut b, "x"), name(&mut b, "motive"), name(&mut b, "t"));
+            let ctors: Vec<NameId> = (0..N).map(|j| name(&mut b, &format!("E.c{j}"))).collect();
+            let u = name(&mut b, "u");
+            let pu = b.mk_param(u);
+            let us = b.intern_levels(&[pu]);
+            let one = b.mk_succ(LevelId::ZERO);
+            let ones = b.intern_levels(&[one]);
+            let (sort_u, type0) = (b.mk_sort(pu), b.mk_sort(one));
+            let ec = b.mk_const(e, LevelsId::EMPTY);
+            let ctor_exprs: Vec<ExprId> = ctors
+                .iter()
+                .map(|&k| b.mk_const(k, LevelsId::EMPTY))
+                .collect();
+            let motive_ty = b.mk_pi(x, ec, sort_u, BinderInfo::Default);
+            let def = BinderInfo::Default;
+            // `motive c_j`, under `d` binders past the motive's.
+            let minor_ty = |b: &mut slean_term::Builder<'_>, j: usize, d: u32| {
+                let m = b.mk_bvar(d);
+                b.mk_app(m, ctor_exprs[j])
+            };
+            // E.rec.{u} : (motive : E → Sort u) → motive c0 → … → motive c19 → (t : E) → motive t
+            let mut rec_ty = {
+                let m = b.mk_bvar(N as u32 + 1);
+                let t0 = b.mk_bvar(0);
+                b.mk_app(m, t0)
+            };
+            rec_ty = b.mk_pi(t, ec, rec_ty, def);
+            for j in (0..N).rev() {
+                let ty = minor_ty(&mut b, j, j as u32);
+                rec_ty = b.mk_pi(x, ty, rec_ty, def);
+            }
+            rec_ty = b.mk_pi(motive, motive_ty, rec_ty, def);
+            // Rule j: `fun motive m0 … m19 => m_j`.
+            let rules: Vec<RecursorRule> = (0..N)
+                .map(|j| {
+                    let mut rhs = b.mk_bvar((N - 1 - j) as u32);
+                    for i in (0..N).rev() {
+                        let ty = minor_ty(&mut b, i, i as u32);
+                        rhs = b.mk_lam(x, ty, rhs, def);
+                    }
+                    rhs = b.mk_lam(motive, motive_ty, rhs, def);
+                    RecursorRule {
+                        ctor: ctors[j],
+                        nfields: 0,
+                        rhs,
+                    }
+                })
+                .collect();
+            // E.casesOn.{u} := fun motive t m0 … m19 => E.rec.{u} motive m0 … m19 t
+            let mut body = b.mk_const(rec, us);
+            let m = b.mk_bvar(N as u32 + 1);
+            body = b.mk_app(body, m);
+            for j in 0..N {
+                let mj = b.mk_bvar((N - 1 - j) as u32);
+                body = b.mk_app(body, mj);
+            }
+            let tv = b.mk_bvar(N as u32);
+            body = b.mk_app(body, tv);
+            let mut cases_ty = {
+                let m = b.mk_bvar(N as u32 + 1);
+                let t0 = b.mk_bvar(N as u32);
+                b.mk_app(m, t0)
+            };
+            let mut value = body;
+            for j in (0..N).rev() {
+                let ty = minor_ty(&mut b, j, j as u32 + 1);
+                cases_ty = b.mk_pi(x, ty, cases_ty, def);
+                value = b.mk_lam(x, ty, value, def);
+            }
+            cases_ty = b.mk_pi(t, ec, cases_ty, def);
+            value = b.mk_lam(t, ec, value, def);
+            cases_ty = b.mk_pi(motive, motive_ty, cases_ty, def);
+            value = b.mk_lam(motive, motive_ty, value, def);
+            let induct = InductiveVal {
+                cval: ConstantVal {
+                    name: e,
+                    level_params: Vec::new(),
+                    ty: type0,
+                },
+                num_params: 0,
+                num_indices: 0,
+                all: vec![e],
+                ctors: ctors.clone(),
+                num_nested: 0,
+                is_rec: false,
+                is_unsafe: false,
+                is_impredicative: false,
+                is_k: false,
+                has_projections: false,
+                has_eta: false,
+                has_large_elim: true,
+            };
+            let ctor_vals: Vec<ConstructorVal> = (0..N)
+                .map(|j| ConstructorVal {
+                    cval: ConstantVal {
+                        name: ctors[j],
+                        level_params: Vec::new(),
+                        ty: ec,
+                    },
+                    induct: e,
+                    cidx: j as u32,
+                    num_params: 0,
+                    num_fields: 0,
+                    is_unsafe: false,
+                })
+                .collect();
+            let recursor = RecursorVal {
+                cval: ConstantVal {
+                    name: rec,
+                    level_params: vec![u],
+                    ty: rec_ty,
+                },
+                all: vec![e],
+                num_params: 0,
+                num_indices: 0,
+                num_motives: 1,
+                num_minors: N as u32,
+                rules,
+                k: false,
+                is_unsafe: false,
+            };
+            let cases_on = ConstantInfo::Defn(DefinitionVal {
+                cval: ConstantVal {
+                    name: cases,
+                    level_params: vec![u],
+                    ty: cases_ty,
+                },
+                value,
+                hints: ReducibilityHints::Abbrev,
+                safety: DefinitionSafety::Safe,
+                all: vec![cases],
+            });
+            let axiom = ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name: a,
+                    level_params: Vec::new(),
+                    ty: ec,
+                },
+                is_unsafe: false,
+            });
+            // `E.casesOn.{1} (fun _ => E → E) major (fun _ => c19) … (fun _ => c0) c3`: minor j
+            // is `fun _ => c_(19-j)`, applied to the argument past the lambdas.
+            let arrow = b.mk_pi(x, ec, ec, def);
+            let motive_val = b.mk_lam(x, ec, arrow, def);
+            let query = |b: &mut slean_term::Builder<'_>, major: ExprId| {
+                let mut q = b.mk_const(cases, ones);
+                q = b.mk_app(q, motive_val);
+                q = b.mk_app(q, major);
+                for j in 0..N {
+                    let minor = b.mk_lam(x, ec, ctor_exprs[N - 1 - j], def);
+                    q = b.mk_app(q, minor);
+                }
+                b.mk_app(q, ctor_exprs[3])
+            };
+            let mut queries: Vec<ExprId> = (0..N).map(|j| query(&mut b, ctor_exprs[j])).collect();
+            let dc = b.mk_const(d, LevelsId::EMPTY);
+            queries.push(query(&mut b, dc));
+            let ax = b.mk_const(a, LevelsId::EMPTY);
+            queries.push(query(&mut b, ax));
+            // `d : E := c5`.
+            let five = ConstantInfo::Defn(DefinitionVal {
+                cval: ConstantVal {
+                    name: d,
+                    level_params: Vec::new(),
+                    ty: ec,
+                },
+                value: ctor_exprs[5],
+                hints: ReducibilityHints::Abbrev,
+                safety: DefinitionSafety::Safe,
+                all: vec![d],
+            });
+            let decls = vec![
+                ExportDecl::Inductive {
+                    types: vec![induct],
+                    ctors: ctor_vals,
+                    recs: vec![recursor],
+                },
+                ExportDecl::Constant(cases_on),
+                ExportDecl::Constant(axiom),
+                ExportDecl::Constant(five),
+            ];
+            (decls, rec, ctors, queries)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_, true> =
+            Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+        let whnf = |w: &mut Worker<'_, true>, q: ExprId| {
+            let answer = w
+                .query(super::super::Query::Whnf, |_| super::super::QueryTerms {
+                    args: vec![q],
+                    ..Default::default()
+                })
+                .expect("an answer");
+            let super::super::QueryAnswer::Term(t) = answer else {
+                panic!("a term");
+            };
+            t
+        };
+        for (j, &q) in queries[..N].iter().enumerate() {
+            let t = whnf(&mut w, q);
+            match w.terms().expr_view(t) {
+                ExprView::Const(k, _) => assert_eq!(k, ctors[N - 1 - j], "case {j}"),
+                v => panic!("case {j}: {v:?}"),
+            }
+            let kinds = w.vk.value_kinds(64);
+            // spec 014 DEC-21: a value keeps the application (whnf's `cases_unfold` jumps), no
+            // recursor's spine is made.
+            assert!(
+                !kinds.contains("E.rec"),
+                "case {j}: no spine of the recursor: {kinds}"
+            );
+        }
+        // On `d`, which reduces to `c5`: case 5's minor premise, without the recursor's spine.
+        let t = whnf(&mut w, queries[N]);
+        assert!(
+            matches!(w.terms().expr_view(t), ExprView::Const(k, _) if k == ctors[N - 1 - 5]),
+            "case 5 through `d`"
+        );
+        let kinds = w.vk.value_kinds(64);
+        assert!(
+            !kinds.contains("E.rec"),
+            "no spine of the recursor: {kinds}"
+        );
+        // On an axiom, the application unfolds to the recursor's, which is stuck.
+        let t = whnf(&mut w, queries[N + 1]);
+        let head = w.terms().app_head(t);
+        assert!(
+            matches!(w.terms().expr_view(head), ExprView::Const(k, _) if k == c),
+            "the recursor's application"
+        );
+    }
+
     /// spec 014 FR29: a term read back from a closure gives the closure's universe substitution to
     /// the closure's body alone: `whnf` of `f.{succ u} (Sort u)`, with `f.{u} (α : Sort u) := α → α`,
     /// is `Sort u → Sort u`, the argument's `u` left as it is.
@@ -1613,296 +2019,6 @@ mod tests {
         assert!(crate::expr::expr_eqv(w.terms(), t, want));
     }
 
-    /// spec 036 FR3: Lean v4.37's structure eta against a partially applied constructor (Lean
-    /// v4.37's tests/elab/12520_1.lean): `T.mk (x True.intro).val =?= x` (`x : True → T`, `T`
-    /// a structure of a `Bool` and a proof of `True`) holds, both ways; `f =?= Box.mk`
-    /// (`f : Bool → Box`, `Box` a structure of one `Bool`) does not (12520_1's declarations that
-    /// must be rejected).
-    #[test]
-    fn a_partially_applied_constructor_is_eta_expanded() {
-        use slean_term::decl::{AxiomVal, ConstantVal, ConstructorVal, InductiveVal};
-        let store = slean_term::Store::new();
-        let (decls, lhs, x, f, box_mk) = {
-            let mut b = store.builder();
-            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
-            let sub = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
-            let (t_true, t_bool, t_t, t_box) = (
-                n(&mut b, "True"),
-                n(&mut b, "Bool"),
-                n(&mut b, "T"),
-                n(&mut b, "Box"),
-            );
-            let (intro, bfalse, btrue, mk, bmk) = (
-                sub(&mut b, t_true, "intro"),
-                sub(&mut b, t_bool, "false"),
-                sub(&mut b, t_bool, "true"),
-                sub(&mut b, t_t, "mk"),
-                sub(&mut b, t_box, "mk"),
-            );
-            let (nx, nf, h) = (n(&mut b, "x"), n(&mut b, "f"), n(&mut b, "h"));
-            let one = b.mk_succ(LevelId::ZERO);
-            let (prop, ty) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one));
-            let c = |b: &mut slean_term::Builder<'_>, n: NameId| b.mk_const(n, LevelsId::EMPTY);
-            let (e_true, e_bool, e_t, e_box) = (
-                c(&mut b, t_true),
-                c(&mut b, t_bool),
-                c(&mut b, t_t),
-                c(&mut b, t_box),
-            );
-            let pi = |b: &mut slean_term::Builder<'_>, d: ExprId, r: ExprId| {
-                b.mk_pi(h, d, r, BinderInfo::Default)
-            };
-            let true_t = pi(&mut b, e_true, e_t);
-            let mk_ty = {
-                let r = pi(&mut b, e_true, e_t);
-                pi(&mut b, e_bool, r)
-            };
-            let bool_box = pi(&mut b, e_bool, e_box);
-            let cval = |name, ty| ConstantVal {
-                name,
-                level_params: vec![],
-                ty,
-            };
-            let ind = |name, ty, ctors: Vec<NameId>| InductiveVal {
-                cval: cval(name, ty),
-                num_params: 0,
-                num_indices: 0,
-                all: vec![name],
-                num_nested: 0,
-                is_rec: false,
-                is_unsafe: false,
-                is_impredicative: false,
-                is_k: false,
-                has_projections: ctors.len() == 1,
-                has_eta: ctors.len() == 1,
-                has_large_elim: true,
-                ctors,
-            };
-            let ctor = |name, ty, induct, cidx, num_fields| ConstructorVal {
-                cval: cval(name, ty),
-                induct,
-                cidx,
-                num_params: 0,
-                num_fields,
-                is_unsafe: false,
-            };
-            let block = |types, ctors| ExportDecl::Inductive {
-                types,
-                ctors,
-                recs: vec![],
-            };
-            let axiom = |name, ty| {
-                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
-                    cval: cval(name, ty),
-                    is_unsafe: false,
-                }))
-            };
-            let decls = vec![
-                block(
-                    vec![ind(t_true, prop, vec![intro])],
-                    vec![ctor(intro, e_true, t_true, 0, 0)],
-                ),
-                block(
-                    vec![ind(t_bool, ty, vec![bfalse, btrue])],
-                    vec![
-                        ctor(bfalse, e_bool, t_bool, 0, 0),
-                        ctor(btrue, e_bool, t_bool, 1, 0),
-                    ],
-                ),
-                block(
-                    vec![ind(t_t, ty, vec![mk])],
-                    vec![ctor(mk, mk_ty, t_t, 0, 2)],
-                ),
-                block(
-                    vec![ind(t_box, ty, vec![bmk])],
-                    vec![ctor(bmk, bool_box, t_box, 0, 1)],
-                ),
-                axiom(nx, true_t),
-                axiom(nf, bool_box),
-            ];
-            // `T.mk (x True.intro).val`
-            let (e_x, e_intro, e_mk) = (c(&mut b, nx), c(&mut b, intro), c(&mut b, mk));
-            let app = b.mk_app(e_x, e_intro);
-            let val = b.mk_proj(t_t, 0, app);
-            let lhs = b.mk_app(e_mk, val);
-            let (e_f, e_bmk) = (c(&mut b, nf), c(&mut b, bmk));
-            (decls, lhs, e_x, e_f, e_bmk)
-        };
-        let store = store.freeze();
-        let env = crate::build_env(&store, &decls).expect("the environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let mut eq = |a: ExprId, b: ExprId| {
-            let (a, b) = (
-                w.eval(a, EnvId::EMPTY, Sub::ID).expect("a value"),
-                w.eval(b, EnvId::EMPTY, Sub::ID).expect("a value"),
-            );
-            w.def_eq(a, b).expect("no failure")
-        };
-        assert!(eq(lhs, x));
-        assert!(eq(x, lhs));
-        assert!(!eq(f, box_mk));
-        assert!(!eq(box_mk, f));
-    }
-
-    /// spec 036 FR3: Lean v4.37's recursor reduction on a major premise that is an opaque proof of
-    /// a structure-like proposition eliminating into every universe (Lean v4.37.0's
-    /// src/kernel/inductive.h, `inductive_reduce_rec` and `to_cnstr_when_structure`): the major
-    /// is left as it is (no `whnf`) and eta-expanded, so `P.rec (fun _ => Bool) (fun _ =>
-    /// Bool.true) p` is `Bool.true` for an axiom `p : P` (`P : Prop`, `P.mk : True → P`,
-    /// `P.rec.{u}` into `Sort u`). Lean v4.36 left it stuck: its eta skipped propositions.
-    #[test]
-    fn a_proof_major_of_a_large_eliminating_structure_is_eta_expanded() {
-        use slean_term::decl::{
-            AxiomVal, ConstantVal, ConstructorVal, InductiveVal, RecursorRule, RecursorVal,
-        };
-        let store = slean_term::Store::new();
-        let (decls, lhs, rhs) = {
-            let mut b = store.builder();
-            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
-            let sub = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
-            let (t_true, t_bool, t_p) = (n(&mut b, "True"), n(&mut b, "Bool"), n(&mut b, "P"));
-            let (intro, bfalse, btrue, pmk, prec) = (
-                sub(&mut b, t_true, "intro"),
-                sub(&mut b, t_bool, "false"),
-                sub(&mut b, t_bool, "true"),
-                sub(&mut b, t_p, "mk"),
-                sub(&mut b, t_p, "rec"),
-            );
-            let (np, nh, nt, nmotive, nminor, nu) = (
-                n(&mut b, "p"),
-                n(&mut b, "h"),
-                n(&mut b, "t"),
-                n(&mut b, "motive"),
-                n(&mut b, "minor"),
-                n(&mut b, "u"),
-            );
-            let one = b.mk_succ(LevelId::ZERO);
-            let (prop, ty) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one));
-            let c = |b: &mut slean_term::Builder<'_>, n: NameId| b.mk_const(n, LevelsId::EMPTY);
-            let (e_true, e_bool, e_p, e_pmk) = (
-                c(&mut b, t_true),
-                c(&mut b, t_bool),
-                c(&mut b, t_p),
-                c(&mut b, pmk),
-            );
-            let d = BinderInfo::Default;
-            let mk_ty = b.mk_pi(nh, e_true, e_p, d);
-            // `P.rec.{u} : {motive : P → Sort u} → ((h : True) → motive (P.mk h)) → (t : P) →
-            // motive t`
-            let lu = b.mk_param(nu);
-            let sort_u = b.mk_sort(lu);
-            let motive_ty = b.mk_pi(nt, e_p, sort_u, d);
-            let minor_ty = {
-                let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
-                let mk_h = b.mk_app(e_pmk, v0);
-                let body = b.mk_app(v1, mk_h);
-                b.mk_pi(nh, e_true, body, d)
-            };
-            let rec_ty = {
-                let (v0, v2) = (b.mk_bvar(0), b.mk_bvar(2));
-                let body = b.mk_app(v2, v0);
-                let tail = b.mk_pi(nt, e_p, body, d);
-                let r = b.mk_pi(nminor, minor_ty, tail, d);
-                b.mk_pi(nmotive, motive_ty, r, BinderInfo::Implicit)
-            };
-            // The rule: `fun motive minor (h : True) => minor h`.
-            let rule_rhs = {
-                let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
-                let body = b.mk_app(v1, v0);
-                let l3 = b.mk_lam(nh, e_true, body, d);
-                let l2 = b.mk_lam(nminor, minor_ty, l3, d);
-                b.mk_lam(nmotive, motive_ty, l2, BinderInfo::Implicit)
-            };
-            let cval = |name, level_params, ty| ConstantVal {
-                name,
-                level_params,
-                ty,
-            };
-            let ind = |name, ty, ctors: Vec<NameId>| InductiveVal {
-                cval: cval(name, vec![], ty),
-                num_params: 0,
-                num_indices: 0,
-                all: vec![name],
-                num_nested: 0,
-                is_rec: false,
-                is_unsafe: false,
-                is_impredicative: false,
-                is_k: false,
-                has_projections: ctors.len() == 1,
-                has_eta: ctors.len() == 1,
-                has_large_elim: true,
-                ctors,
-            };
-            let ctor = |name, ty, induct, cidx, num_fields| ConstructorVal {
-                cval: cval(name, vec![], ty),
-                induct,
-                cidx,
-                num_params: 0,
-                num_fields,
-                is_unsafe: false,
-            };
-            let decls = vec![
-                ExportDecl::Inductive {
-                    types: vec![ind(t_true, prop, vec![intro])],
-                    ctors: vec![ctor(intro, e_true, t_true, 0, 0)],
-                    recs: vec![],
-                },
-                ExportDecl::Inductive {
-                    types: vec![ind(t_bool, ty, vec![bfalse, btrue])],
-                    ctors: vec![
-                        ctor(bfalse, e_bool, t_bool, 0, 0),
-                        ctor(btrue, e_bool, t_bool, 1, 0),
-                    ],
-                    recs: vec![],
-                },
-                ExportDecl::Inductive {
-                    types: vec![ind(t_p, prop, vec![pmk])],
-                    ctors: vec![ctor(pmk, mk_ty, t_p, 0, 1)],
-                    recs: vec![RecursorVal {
-                        cval: cval(prec, vec![nu], rec_ty),
-                        all: vec![t_p],
-                        num_params: 0,
-                        num_indices: 0,
-                        num_motives: 1,
-                        num_minors: 1,
-                        rules: vec![RecursorRule {
-                            ctor: pmk,
-                            nfields: 1,
-                            rhs: rule_rhs,
-                        }],
-                        k: false,
-                        is_unsafe: false,
-                    }],
-                },
-                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
-                    cval: cval(np, vec![], e_p),
-                    is_unsafe: false,
-                })),
-            ];
-            // `@P.rec.{1} (fun _ : P => Bool) (fun _ : True => Bool.true) p`
-            let ones = b.intern_levels(&[one]);
-            let e_rec = b.mk_const(prec, ones);
-            let motive = b.mk_lam(nt, e_p, e_bool, d);
-            let e_btrue = c(&mut b, btrue);
-            let minor = b.mk_lam(nh, e_true, e_btrue, d);
-            let e_ax = c(&mut b, np);
-            let lhs = b.mk_apps(e_rec, &[motive, minor, e_ax]);
-            (decls, lhs, e_btrue)
-        };
-        let store = store.freeze();
-        let env = crate::build_env(&store, &decls).expect("the environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let mut eq = |a: ExprId, b: ExprId| {
-            let (a, b) = (
-                w.eval(a, EnvId::EMPTY, Sub::ID).expect("a value"),
-                w.eval(b, EnvId::EMPTY, Sub::ID).expect("a value"),
-            );
-            w.def_eq(a, b).expect("no failure")
-        };
-        assert!(eq(lhs, rhs));
-        assert!(eq(rhs, lhs));
-    }
-
     /// spec 014 FR31: a theorem whose value has another type is rejected with Lean's
     /// `declTypeMismatch` and the value's type read back. A program can match on that exception:
     /// Lean v4.37's tests/elab/12520_1 does. `bad : False := True.intro` gives `True`, inferred by
@@ -1939,15 +2055,15 @@ mod tests {
                 num_params: 0,
                 num_indices: 0,
                 all: vec![name],
+                ctors,
                 num_nested: 0,
                 is_rec: false,
                 is_unsafe: false,
                 is_impredicative: false,
                 is_k: false,
-                has_projections: ctors.len() == 1,
-                has_eta: ctors.len() == 1,
+                has_projections: false,
+                has_eta: false,
                 has_large_elim: true,
-                ctors,
             };
             let decls = vec![
                 ExportDecl::Inductive {
@@ -2051,9 +2167,9 @@ mod tests {
                         is_rec: false,
                         is_unsafe: false,
                         is_impredicative: false,
-                        is_k: true,
-                        has_projections: true,
-                        has_eta: true,
+                        is_k: false,
+                        has_projections: false,
+                        has_eta: false,
                         has_large_elim: true,
                     }],
                     ctors: vec![ConstructorVal {

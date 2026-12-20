@@ -18,8 +18,40 @@ macro_rules! names {
             pub fn new(st: &mut impl TermsMut) -> Names {
                 Names { $($field: st.mk_name_from_dotted($s),)* }
             }
+
+            /// The names of the overlay `st`: those its base holds as the base's
+            /// ([`Names::of_base`]), the others interned into `st`.
+            pub fn of_local(st: &mut Local<'_>) -> Names {
+                let known = Names::of_base(st.base());
+                Names {
+                    $($field: if known.$field.0 & LOCAL_BIT == 0 {
+                        known.$field
+                    } else {
+                        st.mk_name_from_dotted($s)
+                    },)*
+                }
+            }
         }
     };
+}
+
+impl Names {
+    /// A new store holding the names (spec 014 FR58).
+    pub fn new_store() -> Store {
+        let store = Store::new();
+        Names::new(&mut store.builder());
+        store
+    }
+
+    /// spec 014 FR58: the names as the frozen store `base` holds them, looked up once per store.
+    pub fn of_base(base: &Frozen) -> &Names {
+        let slot = base.memo().get_or_init(|| {
+            let mut l = base.local();
+            Box::new(Names::new(&mut l))
+        });
+        slot.downcast_ref::<Names>()
+            .expect("a frozen store's memo holds the kernel's names")
+    }
 }
 
 names! {

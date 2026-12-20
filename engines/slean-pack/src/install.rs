@@ -8,7 +8,7 @@
 use crate::compact;
 use crate::format::HEADER_LEN;
 use std::fmt;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 /// Why a pack could not be made raw where it is read.
@@ -51,8 +51,9 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// `bytes` written to `dest` through a temporary file beside it (synced), renamed into place, and
-/// the directory synced, so that a crash right after cannot lose the rename.
+/// `bytes` written to `dest` through a temporary file beside it (synced through the handle that
+/// wrote it: Windows flushes no handle opened only to read, "Access is denied"), renamed into
+/// place, and the directory synced, so that a crash right after cannot lose the rename.
 fn write_into(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
     // Its own name for every write (another thread of the process may write the same pack).
     static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -63,8 +64,11 @@ fn write_into(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
         std::process::id(),
         WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
-    let r = std::fs::write(&tmp, bytes)
-        .and_then(|()| std::fs::File::open(&tmp)?.sync_all())
+    let r = std::fs::File::create(&tmp)
+        .and_then(|mut f| {
+            f.write_all(bytes)?;
+            f.sync_all()
+        })
         .and_then(|()| std::fs::rename(&tmp, dest));
     if r.is_err() {
         let _ = std::fs::remove_file(&tmp);
@@ -220,6 +224,21 @@ mod tests {
             left.iter().all(|n| !n.to_string_lossy().ends_with(".tmp")),
             "{left:?}"
         );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR52: an unpacked pack is written and synced through the one handle that wrote it,
+    /// then renamed over the file it replaces, leaving nothing beside it. Windows refuses to flush a
+    /// handle opened only to read (os error 5): every first read of a release's compact core failed
+    /// there, the by-itself import smoke of `release verify` (Dec 18).
+    #[test]
+    fn an_unpacked_pack_is_synced_through_its_writing_handle() {
+        let d = scratch("write-into");
+        let dest = d.join("p.slean");
+        std::fs::write(&dest, b"compact").unwrap();
+        write_into(&dest, b"raw bytes").unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"raw bytes");
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -271,14 +271,10 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
     // (slean-term's canonical order, through its compact form), and phase 1 runs again against
     // it (every term found, none added), so that the records hold the canonical ids.
     let t = Instant::now();
-    let frozen = {
-        let order =
-            frozen.canonical_order_by(|ids, cmp| ids.par_sort_unstable_by(|a, b| cmp(a, b)));
-        let bytes =
-            slean_term::compact_to_bytes(&frozen.to_compact_in(&order)).map_err(Error::Corrupt)?;
-        drop(frozen);
-        slean_term::Frozen::open_mapped(std::sync::Arc::new(bytes)).map_err(Error::Corrupt)?
-    };
+    let _ = (&frozen, &closure);
+    return Err(Error::Corrupt(
+        "legacy compact database build removed; use slean-pack".into(),
+    ));
     let outs: Vec<ModOut> = closure
         .par_iter()
         .map_init(
@@ -556,7 +552,7 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
         ext_mods.push(ext_arrays.len() as u32 - first);
     }
     stats.ext_entries = ext_fps.len();
-    let terms = frozen.to_bytes();
+    let terms: Vec<u8> = Vec::new();
     stats.term_bytes = terms.len();
     stats.constants = consts.len();
     stats.proofs = nproofs as usize;
