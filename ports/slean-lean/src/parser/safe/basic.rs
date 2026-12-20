@@ -2058,7 +2058,8 @@ pub fn symbol_fn_aux(
 
 /// `symbolFn sym c s`: `symbolFnAux sym ("'" ++ sym ++ "'")`.
 pub fn symbol_fn(sym: &LString, c: &ParserContext, s: ParserState) -> ParserState {
-    symbol_fn_aux(sym, &quoted(sym.as_str()), c, s)
+    let (_, expected) = expected_of(sym.as_str(), None);
+    satisfy_symbol_fn(SymPred::Eq(sym.as_str()), &expected, c, s)
 }
 
 /// `symbolInfo sym`: compiled Lean's lambda consing `sym` onto the tokens.
@@ -2072,6 +2073,69 @@ pub fn symbol_info(sym: &LString) -> ParserInfo {
 
 fn quoted(sym: &str) -> LString {
     LString::new(&format!("'{sym}'"))
+}
+
+/// spec 023 FR87: what `symbolFn`, `nonReservedSymbolFn` and `unicodeSymbolFn` expect at every
+/// call (`"'" ++ sym ++ "'"` and its one-element list; for a unicode symbol, the one element
+/// `"'" ++ sym ++ "', '" ++ asciiSym ++ "'"`):
+/// compiled Lean appends the strings and conses the list anew each time, here a tenth of the
+/// parser's instructions in a file (the formatting, the allocations and their release). They are
+/// made once per symbol on each thread, persistent, and a call charges the heartbeats making them
+/// charged (spec 001 FR5), so counts stay those of making them.
+struct Expected {
+    quoted: LString,
+    list: List<LString>,
+    heartbeats: u64,
+}
+
+/// One thread's [`Expected`]s, by the symbols' contents (a symbol's string may be freed and its
+/// address reused). Never dropped: its objects are persistent, and a thread's exit must not
+/// release Lean objects.
+type ExpectedMemo =
+    std::mem::ManuallyDrop<rustc_hash::FxHashMap<u64, Vec<(Box<str>, Option<Box<str>>, Expected)>>>;
+
+thread_local! {
+    static EXPECTED: std::cell::RefCell<ExpectedMemo> = Default::default();
+}
+
+/// The quoted symbol and the expected list of `sym` (with `ascii`, a unicode symbol's).
+fn expected_of(sym: &str, ascii: Option<&str>) -> (LString, List<LString>) {
+    use std::hash::{Hash, Hasher};
+    let mut h = rustc_hash::FxHasher::default();
+    sym.hash(&mut h);
+    ascii.hash(&mut h);
+    let key = h.finish();
+    let hit = EXPECTED.with(|m| {
+        m.borrow().get(&key).and_then(|b| {
+            b.iter()
+                .find(|(s, a, _)| &**s == sym && a.as_deref() == ascii)
+                .map(|(_, _, e)| (e.quoted.clone(), e.list.clone(), e.heartbeats))
+        })
+    });
+    if let Some((quoted, list, heartbeats)) = hit {
+        slean_leanobj::abi::add_heartbeats(heartbeats);
+        return (quoted, list);
+    }
+    let hb0 = slean_leanobj::abi::heartbeats();
+    let q = quoted(sym);
+    let list = match ascii {
+        None => List::from_vec(vec![q.clone()]),
+        Some(a) => List::from_vec(vec![LString::new(&format!("'{sym}', '{a}'"))]),
+    };
+    let heartbeats = slean_leanobj::abi::heartbeats().wrapping_sub(hb0);
+    list.as_obj().mark_persistent();
+    let e = Expected {
+        quoted: q.clone(),
+        list: list.clone(),
+        heartbeats,
+    };
+    EXPECTED.with(|m| {
+        m.borrow_mut()
+            .entry(key)
+            .or_default()
+            .push((sym.into(), ascii.map(Into::into), e))
+    });
+    (q, list)
 }
 
 /// `sym.trimAscii.copy`.
@@ -2099,7 +2163,24 @@ pub fn non_reserved_symbol_fn_aux(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let s = token_fn(&List::from_vec(vec![error_msg.clone()]), c, s);
+    non_reserved_symbol_fn_with(
+        sym,
+        error_msg,
+        &List::from_vec(vec![error_msg.clone()]),
+        c,
+        s,
+    )
+}
+
+/// `nonReservedSymbolFnAux sym errorMsg c s`, `[errorMsg]` given.
+fn non_reserved_symbol_fn_with(
+    sym: &LString,
+    error_msg: &LString,
+    expected: &List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let s = token_fn(expected, c, s);
     if has_error(&s) {
         return s;
     }
@@ -2119,7 +2200,8 @@ pub fn non_reserved_symbol_fn_aux(
 
 /// `nonReservedSymbolFn sym c s`.
 pub fn non_reserved_symbol_fn(sym: &LString, c: &ParserContext, s: ParserState) -> ParserState {
-    non_reserved_symbol_fn_aux(sym, &quoted(sym.as_str()), c, s)
+    let (quoted, expected) = expected_of(sym.as_str(), None);
+    non_reserved_symbol_fn_with(sym, &quoted, &expected, c, s)
 }
 
 /// `nonReservedSymbolInfo sym includeIdent`.
@@ -2281,14 +2363,15 @@ pub fn unicode_symbol_fn_aux(
     )
 }
 
-/// `unicodeSymbolFn sym asciiSym c s`: expecting `'sym', 'asciiSym'`.
+/// `unicodeSymbolFn sym asciiSym c s`: expecting `'sym', 'asciiSym'`, one element (an error then
+/// reads `expected '↦', '=>'`, not `expected '=>' or '↦'`).
 pub fn unicode_symbol_fn(
     sym: &LString,
     ascii_sym: &LString,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let expected = List::from_vec(vec![quoted(sym.as_str()), quoted(ascii_sym.as_str())]);
+    let (_, expected) = expected_of(sym.as_str(), Some(ascii_sym.as_str()));
     unicode_symbol_fn_aux(sym, ascii_sym, &expected, c, s)
 }
 
