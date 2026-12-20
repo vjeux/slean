@@ -32,8 +32,9 @@ use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
 use std::sync::OnceLock;
 
-/// Field index of `infer_type` in `SymState` (`ports/lean-types/src/lean/meta/sym/sym_m.rs`).
-pub(crate) const SYM_STATE_INFER_TYPE_FIELD: usize = 4;
+/// Field index of `infer_type` in `SymState` (`ports/lean-types/src/lean/meta/sym/sym_m.rs`;
+/// slot 5 on Lean v4.37.0, after `proof_inst_info_f_var` and `let_value`).
+pub(crate) const SYM_STATE_INFER_TYPE_FIELD: usize = 5;
 
 // -----------------------------------------------------------------------------
 // AlphaShareCommon flat-arena store (ManagedClass, zero TLS pools: spec 003 FR22)
