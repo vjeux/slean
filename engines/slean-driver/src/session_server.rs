@@ -904,13 +904,32 @@ pub fn shut_down(sock: &Path) {
     }
 }
 
+/// How large a server's error log grows before the next server of its environment starts it over.
+const ERROR_LOG_BYTES: u64 = 16 << 20;
+
+/// A server's standard error: `session-<key>.err` beside its socket `sock`, appended to (started
+/// over past [`ERROR_LOG_BYTES`]), so that what the server prints outside its sessions (a panic's
+/// message, its log) outlives it; nowhere when that cannot be opened.
+fn error_log(sock: &Path) -> std::process::Stdio {
+    let path = sock.with_extension("err");
+    let large = std::fs::metadata(&path).is_ok_and(|m| m.len() > ERROR_LOG_BYTES);
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(!large)
+        .write(true)
+        .truncate(large)
+        .open(&path)
+        .map_or_else(|_| std::process::Stdio::null(), std::process::Stdio::from)
+}
+
 /// The live servers of `dir`, the stale sockets removed.
 pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let Ok(rd) = std::fs::read_dir(dir) else {
         return out;
     };
-    // an environment's notes and locks (`.used`, `.lock`, `.bind`), by its key
+    // an environment's notes, locks and servers' error log (`.used`, `.lock`, `.bind`, `.err`),
+    // by its key
     let mut notes: Vec<(String, PathBuf)> = Vec::new();
     for e in rd.flatten() {
         let name = e.file_name();
@@ -931,7 +950,7 @@ pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
             continue;
         }
         if ext != "sock" {
-            if ["used", "lock", "bind"].contains(&ext) {
+            if ["used", "lock", "bind", "err"].contains(&ext) {
                 notes.push((hex.to_string(), e.path()));
             }
             continue;
@@ -1024,7 +1043,7 @@ fn start(sock: &Path, wait: Wait<'_>) -> Option<()> {
     let mut server = server
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(error_log(sock))
         .process_group(0)
         .spawn()
         .ok()?;
@@ -1098,9 +1117,9 @@ mod tests {
         drop((live, orphan));
     }
 
-    /// spec 044 FR23: the listing of a runtime directory's live servers removes the notes and locks
-    /// of environments with no live server last touched more than `SEEN` ago, and keeps the
-    /// others (a day of a checker's runs left hundreds).
+    /// spec 044 FR23: the listing of a runtime directory's live servers removes the notes, locks
+    /// and error logs of environments with no live server last touched more than `SEEN` ago, and
+    /// keeps the others (a day of a checker's runs left hundreds).
     #[test]
     fn an_environment_s_old_notes_are_removed() {
         let dir = std::env::temp_dir().join(format!("slean-notes-{}", std::process::id()));
@@ -1110,7 +1129,7 @@ mod tests {
             let f = std::fs::File::create(dir.join(name)).unwrap();
             f.set_modified(at).unwrap();
         };
-        for ext in ["used", "lock", "bind"] {
+        for ext in ["used", "lock", "bind", "err"] {
             note(&format!("session-0123456789abcdef.{ext}"), old);
         }
         note(
