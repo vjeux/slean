@@ -2515,8 +2515,6 @@ slean-olean	archive::shared_memo	BY_DIR	lock	immutable	region archives' entries 
 slean-olean	leantar::TempFile::new	NEXT	atomic	process	a counter naming temporary files, which only needs to be unique
 slean-olean	leantar::lgz	STATS	static	process	debug statistics (feature debug), read only for a log
 slean-olean	leantar::ltar::unpack	WARNED	once	process	warns once per process, for a log
-slean-olean	ndjson::read::cold	DECODER	thread-local	thread	this thread's NDJSON decoder state, reused by its reads
-slean-olean	ndjson::read::cold::ColdProofs::new	NEXT	atomic	process	a counter keying cold-proof readers, which only needs to be unique
 slean-olean	prevalidate	QUEUE	once	process	the background prevalidation's queue, the process's machinery (each item a file it checks)
 slean-olean	prevalidate	ROOTS	once	immutable	the import walk's search path, set once before the walk
 slean-olean	prevalidate	VALIDATOR	once	immutable	registered once at start-up, before any session: the same whatever ran before

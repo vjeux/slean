@@ -97,8 +97,7 @@ fn run() {
     let mut file = None;
     let mut threads = 4usize;
     let mut stats = false;
-    let mut cold_proofs =
-        slean_base::tune::<String>("kcheck-cold-proofs").is_some_and(|v| v == "on");
+    let mut cold_proofs = false;
     let mut read_only = false;
     let mut digest = false;
     let mut slowest = 0usize;
@@ -145,16 +144,17 @@ fn run() {
     }
     let file = file.unwrap_or_else(|| usage("missing input file"));
     let t0 = std::time::Instant::now();
+    let mib = std::fs::metadata(&file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
     // The expression index is built while the kernel starts (see below).
     let read_opts = slean_olean::ndjson::ReadOptions {
         defer_index: !read_only,
+        // spec 014 FR26: the proofs out of memory but while checked.
         cold_proofs,
         // A checker reads no binder name (spec 014 DEC-20).
         skip_binder_names: true,
     };
     // spec 014 FR48: one reader thread for each MiB of the file, up to the kernel's threads: a
     // small export is read on one.
-    let mib = std::fs::metadata(&file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
     let read_threads = threads.min(mib.saturating_add(1)).max(1);
     let mut export = match slean_olean::ndjson::read_file_with(
         std::path::Path::new(&file),
@@ -175,12 +175,11 @@ fn run() {
             export.store.expr_capacity(),
             t0.elapsed()
         );
-        if let Some(c) = &export.cold {
-            let (held, total) = c.held();
+        if let Some(b) = &export.slab {
+            let (held, total) = (b[0], b.last().copied().unwrap_or(b[0]));
             eprintln!(
-                "the store holds {held} of {total} expressions; {} theorems' values left out{}",
-                c.theorems(),
-                if c.earlier_only() {
+                "the store holds {held} of {total} expressions in memory, the proofs' in a file{}",
+                if export.slab_names_only_earlier {
                     ""
                 } else {
                     " (some term names a later constant)"
@@ -188,11 +187,6 @@ fn run() {
             );
         }
     }
-    // spec 014 FR26: the theorems' values the store leaves out, decoded from the file.
-    let cold_values = export
-        .cold
-        .take()
-        .map(|c| crate::TheoremSource(std::sync::Arc::new(ColdValues(c))));
     if digest {
         eprintln!(
             "store digest {:016x}",
@@ -212,6 +206,29 @@ fn run() {
         println!("rejected: declaration #{k} {name}: {msg}");
         std::process::exit(1);
     }
+    // spec 014 FR26: the pages of a checked declaration's own expressions that no type, no
+    // definition's value and no inductive block reaches leave memory.
+    let slab = export.slab.take();
+    let store = std::sync::Arc::new(export.store);
+    let checked = slab.map(|bounds| {
+        let store = store.clone();
+        let done = std::sync::atomic::AtomicUsize::new(0);
+        crate::CheckedHook(std::sync::Arc::new(move |k: usize| {
+            if let (Some(&lo), Some(&hi)) = (bounds.get(k), bounds.get(k + 1)) {
+                store.evict_exprs(lo..hi);
+            }
+            // A check reads other declarations' proofs too (a shared term, an unfolded
+            // theorem): now and then all of the file's pages leave memory.
+            if done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 256 == 255
+                && let (Some(&lo), Some(&hi)) = (bounds.first(), bounds.last())
+            {
+                store.evict_exprs(lo..hi);
+            }
+        }))
+    });
+    if stats && checked.is_some() {
+        eprintln!("{}", rss_line("before the check"));
+    }
     let t1 = std::time::Instant::now();
     let opts = crate::CheckOptions {
         threads: threads.max(1),
@@ -219,7 +236,7 @@ fn run() {
             only_names
                 .iter()
                 .map(|n| {
-                    crate::find_decl(&export.store, &export.decls, n).unwrap_or_else(|| {
+                    crate::find_decl(&*store, &export.decls, n).unwrap_or_else(|| {
                         usage(&format!("no declaration named {n} in the export"))
                     })
                 })
@@ -228,14 +245,15 @@ fn run() {
         slowest,
         progress,
         keep_going: false,
-        theorem_values: cold_values,
+        theorem_values: None,
         session_budget: None,
+        checked,
     };
     // The store's expression index is built beside the workers: a lookup before it is done
     // waits for it.
     let report = std::thread::scope(|s| {
-        s.spawn(|| export.store.build_deferred_index());
-        crate::nbe::check_export_nbe(&export.store, &export.decls, &opts)
+        s.spawn(|| store.build_deferred_index());
+        crate::nbe::check_export_nbe(&*store, &export.decls, &opts)
     });
     if stats {
         eprintln!(
@@ -248,12 +266,10 @@ fn run() {
         eprintln!("slowest declarations:");
         for (secs, k) in &report.slowest {
             let name = match &export.decls[*k] {
-                slean_olean::ndjson::ExportDecl::Constant(c) => {
-                    export.store.name_to_string(c.name())
-                }
+                slean_olean::ndjson::ExportDecl::Constant(c) => store.name_to_string(c.name()),
                 slean_olean::ndjson::ExportDecl::Inductive { types, .. } => types
                     .first()
-                    .map_or_else(String::new, |t| export.store.name_to_string(t.cval.name)),
+                    .map_or_else(String::new, |t| store.name_to_string(t.cval.name)),
             };
             eprintln!("  {secs:9.3} s  #{k} {name}");
         }
@@ -280,37 +296,25 @@ fn run() {
     }
 }
 
+/// The process's resident memory, for `--stats`.
+fn rss_line(at: &str) -> String {
+    let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let f = |k: &str| {
+        s.lines()
+            .find(|l| l.starts_with(k))
+            .map(|l| l.split_whitespace().nth(1).unwrap_or("?").to_string())
+            .unwrap_or_default()
+    };
+    format!(
+        "{at}: RssAnon {} kB, RssFile {} kB",
+        f("RssAnon:"),
+        f("RssFile:")
+    )
+}
+
 fn usage(msg: &str) -> ! {
     eprintln!(
         "usage: slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--progress SECS] [--only NAME]... [--read-only] [--digest]\n{msg}"
     );
     std::process::exit(2);
-}
-
-/// spec 014 FR26: the theorems' values an export's store leaves out (`--cold-proofs`), each
-/// decoded from the file into the checker's overlay when a check needs it.
-pub struct ColdValues(pub slean_olean::ndjson::ColdProofs);
-
-impl crate::TheoremValues for ColdValues {
-    fn value(
-        &self,
-        name: slean_term::NameId,
-        local: &mut slean_term::Local<'_>,
-    ) -> Result<slean_term::ExprId, String> {
-        let id = self.0.value_of(name).ok_or("no value of that name")?;
-        self.0.decode(id, local)
-    }
-
-    fn value_in_session(
-        &self,
-        name: slean_term::NameId,
-        local: &mut slean_term::Local<'_>,
-        session: u64,
-    ) -> Result<slean_term::ExprId, String> {
-        self.0.decode_value(name, local, session)
-    }
-
-    fn names_only_earlier(&self) -> bool {
-        self.0.earlier_only()
-    }
 }

@@ -163,6 +163,19 @@ pub struct CheckOptions {
     /// restart ([`nbe::session_values_within`], spec 014 FR17); `None`: its default budget. A
     /// check of many small declarations (an `.olean` closure's) is as fast with less.
     pub session_budget: Option<usize>,
+    /// Told each declaration's index once its check is done (spec 014 FR26: its proof's pages
+    /// can leave memory).
+    pub checked: Option<CheckedHook>,
+}
+
+/// [`CheckOptions::checked`].
+#[derive(Clone)]
+pub struct CheckedHook(pub std::sync::Arc<dyn Fn(usize) + Send + Sync>);
+
+impl std::fmt::Debug for CheckedHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CheckedHook")
+    }
 }
 
 /// Theorem values kept outside the store the declarations' terms are in (`slean check --olean
@@ -215,6 +228,7 @@ impl Default for CheckOptions {
             keep_going: false,
             theorem_values: None,
             session_budget: None,
+            checked: None,
         }
     }
 }

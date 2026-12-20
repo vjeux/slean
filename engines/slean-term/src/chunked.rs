@@ -12,6 +12,18 @@ const CHUNK: usize = CHUNK_LEN;
 const CHUNK_MASK: u32 = (CHUNK as u32) - 1;
 /// Number of chunk slots: enough for every id below 2^31.
 const MAX_CHUNKS: usize = 1 << (31 - CHUNK_BITS);
+/// The system's page: what [`Chunked::back_with_file`] maps and [`Chunked::evict`] drops.
+fn page_size() -> usize {
+    #[cfg(unix)]
+    {
+        // SAFETY: a query without arguments or effects.
+        let p = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+        if p > 0 {
+            return p as usize;
+        }
+    }
+    4096
+}
 
 /// An array of `T` that grows in fixed-size chunks which never move, so that entries
 /// can be written by one thread while other threads read other entries.
@@ -33,6 +45,9 @@ pub(crate) struct Chunked<T: Copy> {
     flat: AtomicUsize,
     /// The chunks the system did not map ([`zeroed_block`]): the allocator's blocks, freed as such.
     unmapped: std::sync::Mutex<Vec<usize>>,
+    /// The block's entries a file backs ([`Chunked::back_with_file`]): the first, and one past the
+    /// last (`0..0`: none).
+    backed: (AtomicUsize, AtomicUsize),
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -183,7 +198,85 @@ impl<T: Copy> Chunked<T> {
             region_chunks: AtomicUsize::new(0),
             flat: AtomicUsize::new(0),
             unmapped: std::sync::Mutex::new(Vec::new()),
+            backed: (AtomicUsize::new(0), AtomicUsize::new(0)),
         }
+    }
+
+    /// spec 014 FR26: backs the reserved block's entries from `from` (rounded down to a page) up
+    /// to `to` with `file`'s pages, shared, before any of them is written, so that
+    /// [`Chunked::evict`] can drop them from memory: a read after that finds them in the file
+    /// (the system's page cache). False, the block as it was: no block holding `..to`, no file
+    /// of that length, or a mapping the system refuses (another system than Linux).
+    pub(crate) fn back_with_file(&self, from: u32, to: u32, file: &std::fs::File) -> bool {
+        let base = self.region.load(Ordering::Acquire);
+        let k = self.region_chunks.load(Ordering::Acquire);
+        let size = std::mem::size_of::<T>();
+        let per_page = (page_size() / size).max(1);
+        let first = (from as usize) / per_page * per_page;
+        let last = (to as usize).div_ceil(per_page) * per_page;
+        if base.is_null() || first >= last || last > k * CHUNK {
+            return false;
+        }
+        let len = (last - first) * size;
+        if file.set_len(len as u64).is_err() {
+            return false;
+        }
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::fd::AsRawFd;
+            // SAFETY: `first..last` is inside the block this array mapped (`last` is at most its
+            // `k` chunks, `first * size` a whole number of pages from its page-aligned base), whose
+            // entries nothing has written or read yet (the caller's): the shared mapping of the
+            // file, `len` bytes long, replaces its zero pages in place, readable and writable.
+            let p = unsafe {
+                libc::mmap(
+                    base.add(first).cast(),
+                    len,
+                    libc::PROT_READ | libc::PROT_WRITE,
+                    libc::MAP_SHARED | libc::MAP_FIXED,
+                    file.as_raw_fd(),
+                    0,
+                )
+            };
+            if p == libc::MAP_FAILED {
+                return false;
+            }
+            self.backed.0.store(first, Ordering::Release);
+            self.backed.1.store(last, Ordering::Release);
+            true
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            false
+        }
+    }
+
+    /// spec 014 FR26: drops from memory the pages holding entries of `range` that a file backs
+    /// ([`Chunked::back_with_file`]), the pages it shares with the entries around it included
+    /// (a page left behind at each end of every checked proof kept a page per theorem); reading
+    /// an entry of them later reads its page again from the file. Entries no file backs stay.
+    pub(crate) fn evict(&self, range: std::ops::Range<u32>) {
+        let (first, last) = (
+            self.backed.0.load(Ordering::Acquire),
+            self.backed.1.load(Ordering::Acquire),
+        );
+        let size = std::mem::size_of::<T>();
+        let per_page = (page_size() / size).max(1);
+        let lo = (range.start as usize).max(first) / per_page * per_page;
+        let hi = ((range.end as usize).min(last)).div_ceil(per_page) * per_page;
+        if lo >= hi {
+            return;
+        }
+        let base = self.region.load(Ordering::Acquire);
+        #[cfg(target_os = "linux")]
+        // SAFETY: `lo..hi` is a whole number of pages inside the file's shared mapping
+        // (`back_with_file`'s `first..last`): dropping them loses nothing (they are the file's
+        // pages, read again from it), and the advice changes no mapping.
+        unsafe {
+            libc::madvise(base.add(lo).cast(), (hi - lo) * size, libc::MADV_DONTNEED);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = base;
     }
 
     /// The bytes of a chunk.
@@ -438,6 +531,33 @@ impl<T: Copy> Drop for Chunked<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR26: entries a file backs read back what was written, also once their pages
+    /// left memory (read again from the file), and an eviction leaves the entries no file backs.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_file_backed_part_reads_back_its_entries_once_evicted() {
+        use std::os::unix::fs::OpenOptionsExt;
+        let a: Chunked<u64> = Chunked::new();
+        let n = 3 * CHUNK as u32 + 5;
+        a.reserve_contiguous(n);
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_TMPFILE)
+            .mode(0o600)
+            .open(std::env::temp_dir())
+            .expect("an unnamed file");
+        let from = CHUNK as u32 + 7;
+        assert!(a.back_with_file(from, n, &file));
+        for i in 0..n {
+            a.write(i, u64::from(i) * 3 + 1);
+        }
+        a.evict(0..n);
+        for i in 0..n {
+            assert_eq!(*a.get(i), u64::from(i) * 3 + 1, "entry {i}");
+        }
+    }
 
     #[test]
     fn region_all_inside() {

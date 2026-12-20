@@ -361,10 +361,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The MiB a fast-kernel run's heavy workers (128 MiB or more each) hold together before the next one's declaration is deferred (spec 014 FR28; default three quarters of the memory available to the process when the run starts).",
     ),
     e(
-        "kcheck-cold-proofs",
-        "`on`: `slean-kcheck` runs as with `--cold-proofs` (spec 014 FR26): the term store leaves out the expressions only theorems' values use, decoded for the checks that need them.",
-    ),
-    e(
         "check-order",
         "`file`: `slean check` checks declarations in file order rather than by dependencies.",
     ),

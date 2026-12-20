@@ -1265,6 +1265,9 @@ fn check_nbe_impl<
                                 }
                             }
                             checked.fetch_add(1, Ordering::Relaxed);
+                            if let Some(h) = &opts.checked {
+                                (h.0)(k);
+                            }
                             // A session past its size is dropped now rather than at the next
                             // check, its grown room given back (spec 014 FR17): a worker that
                             // checked a heavy declaration may take no other for long (the last

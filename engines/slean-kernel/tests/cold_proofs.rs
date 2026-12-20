@@ -1,6 +1,7 @@
-//! Theorems' values the store leaves out (spec 014 FR26): with `ReadOptions::cold_proofs`, the
-//! store holds only the expressions the declarations' types and the other constants' values
-//! reach, and a check decodes a theorem's value from the read's encoding into its overlay.
+//! Theorems' proofs out of memory (spec 014 FR26): with `ReadOptions::cold_proofs`, the store
+//! holds the expressions the declarations' types and the other constants' values reach in
+//! memory, and the others after them, in file order, in a file whose pages leave memory once
+//! read (`Export::slab`, `Frozen::evict_exprs`).
 //!
 //! The exports are written here in lean4export's format: a proposition `T`, an axiom `t : T`, a
 //! definition `idT : T → T := fun x : T => x` (so that the function is in the store), and many
@@ -8,14 +9,12 @@
 //! the first theorem of each depth writes its proof's new expressions on lines before it, the
 //! others use those again (expressions of earlier lines, which the store does not hold either).
 
-use slean_kernel::kcheck::ColdValues;
+use slean_kernel::CheckOptions;
 use slean_kernel::nbe::check_export_nbe;
-use slean_kernel::{CheckOptions, TheoremSource};
 use slean_olean::ndjson::{Export, ReadOptions, read_file_with};
 use slean_term::decl::{ConstantInfo, ExportDecl};
-use slean_term::{ExprId, ExprView, Local, Terms};
+use slean_term::{ExprId, ExprView, Terms};
 use std::fmt::Write as _;
-use std::sync::Arc;
 
 /// Theorems in the export: enough lines for several chunks of the reader.
 const THEOREMS: usize = 40_000;
@@ -113,8 +112,8 @@ fn export_padded(wrong: Option<usize>, pad: u64) -> String {
     s
 }
 
-/// `text` written to a file of its own and read, with the store leaving theorems' values out
-/// when `cold`.
+/// `text` written to a file of its own and read, with theorems' proofs out of memory when
+/// `cold`.
 fn read(text: &str, tag: &str, cold: bool) -> Export {
     let dir = std::env::temp_dir().join(format!("slean-cold-proofs-{}-{tag}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory");
@@ -129,12 +128,8 @@ fn read(text: &str, tag: &str, cold: bool) -> Export {
     ex
 }
 
-/// The check of `ex` on `threads` workers, its left-out values decoded by [`ColdValues`].
-fn check(mut ex: Export, threads: usize) -> Result<(), String> {
-    let values = ex
-        .cold
-        .take()
-        .map(|c| TheoremSource(Arc::new(ColdValues(c))));
+/// The check of `ex` on `threads` workers.
+fn check(ex: Export, threads: usize) -> Result<(), String> {
     let (store, decls) = (&ex.store, &ex.decls);
     std::thread::scope(|s| {
         std::thread::Builder::new()
@@ -142,7 +137,6 @@ fn check(mut ex: Export, threads: usize) -> Result<(), String> {
             .spawn_scoped(s, move || {
                 let opts = CheckOptions {
                     threads,
-                    theorem_values: values,
                     ..CheckOptions::default()
                 };
                 check_export_nbe(store, decls, &opts)
@@ -186,27 +180,27 @@ fn shape<T: Terms>(t: &T, e: ExprId, out: &mut String) {
     }
 }
 
-/// spec 014 FR26: the store leaves the proofs out, and the check accepts what it accepts with
-/// every expression held, on one worker and on several.
+/// spec 014 FR26: the proofs are out of memory, and the check accepts what it accepts with every
+/// expression in memory, on one worker and on several.
 #[test]
-fn a_check_with_values_left_out_accepts_what_the_store_accepts() {
+fn a_check_with_proofs_out_of_memory_accepts_what_the_store_accepts() {
     let text = export(None);
     let ex = read(&text, "accept", true);
-    let cold = ex.cold.as_ref().expect("values left out");
-    let (held, total) = cold.held();
-    // The store holds the types, `idT`'s value and the sort, not the proofs' applications.
-    assert!(held < 10, "the store holds {held} of {total}");
-    assert_eq!(cold.theorems(), THEOREMS);
-    assert!(cold.earlier_only());
+    let bounds = ex.slab.as_ref().expect("proofs in a file");
+    let (held, total) = (bounds[0], *bounds.last().expect("bounds"));
+    // The memory holds the types, `idT`'s value and the sort, not the proofs' applications.
+    assert!(held < 10, "the store holds {held} of {total} in memory");
+    assert_eq!(bounds.len(), ex.decls.len() + 1);
+    assert!(ex.slab_names_only_earlier);
     check(ex, 1).expect("accepted on one worker");
     check(read(&text, "accept4", true), 4).expect("accepted on four workers");
     check(read(&text, "full", false), 4).expect("accepted with every expression held");
 }
 
-/// spec 014 FR26: a theorem whose value the store leaves out is still checked: a wrong proof is
+/// spec 014 FR26: a theorem whose proof is out of memory is still checked: a wrong proof is
 /// rejected, wherever it is in the file.
 #[test]
-fn a_wrong_proof_left_out_is_rejected() {
+fn a_wrong_proof_out_of_memory_is_rejected() {
     for wrong in [0, 1, THEOREMS / 2, THEOREMS - 1] {
         let text = export(Some(wrong));
         let err = check(read(&text, &format!("wrong{wrong}"), true), 4)
@@ -215,78 +209,41 @@ fn a_wrong_proof_left_out_is_rejected() {
     }
 }
 
-/// spec 014 FR26: a value left out decodes to the term the store holds when it holds every
-/// expression.
+/// spec 014 FR26: a proof out of memory is the term the store holds when it holds every
+/// expression in memory, at an id after the store's in-memory ones, in file order (a
+/// declaration's own between its bounds), and stays so once its pages left memory.
 #[test]
-fn values_left_out_decode_to_the_terms_read() {
+fn proofs_out_of_memory_are_the_terms_read() {
     let text = export(None);
     let full = read(&text, "shape-full", false);
     let ex = read(&text, "shape-cold", true);
-    let cold = ex.cold.as_ref().expect("values left out");
-    let mut local = Local::new(&ex.store);
-    let mut checked = 0;
-    for (d, f) in ex.decls.iter().zip(&full.decls) {
-        let (
-            ExportDecl::Constant(ConstantInfo::Thm(t)),
-            ExportDecl::Constant(ConstantInfo::Thm(u)),
-        ) = (d, f)
-        else {
-            continue;
-        };
-        assert_eq!(t.value, ExprId::NONE);
-        let mut a = String::new();
-        let e = cold
-            .decode_value(t.cval.name, &mut local, 1)
-            .expect("decoded");
-        shape(&local, e, &mut a);
-        let mut b = String::new();
-        shape(&full.store, u.value, &mut b);
-        assert_eq!(a, b);
-        checked += 1;
-    }
-    assert_eq!(checked, THEOREMS);
-}
-
-/// spec 014 FR26: values of two exports decoded one after the other on one thread are each its
-/// own file's: what a thread read from one file is never taken for the other's lines.
-#[test]
-fn two_exports_decode_on_one_thread() {
-    let texts = [export_padded(None, 0), export_padded(Some(7), 333)];
-    let full: Vec<Export> = texts
-        .iter()
-        .enumerate()
-        .map(|(i, t)| read(t, &format!("two-full{i}"), false))
-        .collect();
-    let cold: Vec<Export> = texts
-        .iter()
-        .enumerate()
-        .map(|(i, t)| read(t, &format!("two-cold{i}"), true))
-        .collect();
-    let mut locals: Vec<Local<'_>> = cold.iter().map(|e| Local::new(&e.store)).collect();
-    let theorems = |e: &Export| -> Vec<(slean_term::NameId, ExprId)> {
-        e.decls
-            .iter()
-            .filter_map(|d| match d {
-                ExportDecl::Constant(ConstantInfo::Thm(t)) => Some((t.cval.name, t.value)),
-                _ => None,
-            })
-            .collect()
-    };
-    let (ta, tb) = (theorems(&full[0]), theorems(&full[1]));
-    let (ca, cb) = (theorems(&cold[0]), theorems(&cold[1]));
-    for i in (0..THEOREMS).step_by(97) {
-        for (which, (c, f)) in [(&ca, &ta), (&cb, &tb)].into_iter().enumerate() {
-            let e = cold[which]
-                .cold
-                .as_ref()
-                .expect("values left out")
-                .decode_value(c[i].0, &mut locals[which], 1 + which as u64)
-                .expect("decoded");
-            let (mut a, mut b) = (String::new(), String::new());
-            shape(&locals[which], e, &mut a);
-            shape(&full[which].store, f[i].1, &mut b);
-            assert_eq!(a, b, "theorem {i} of export {which}");
+    let bounds = ex.slab.as_ref().expect("proofs in a file");
+    for evicted in [false, true] {
+        if evicted {
+            ex.store
+                .evict_exprs(bounds[0]..*bounds.last().expect("bounds"));
         }
+        let mut checked = 0;
+        for (k, (d, f)) in ex.decls.iter().zip(&full.decls).enumerate() {
+            let (
+                ExportDecl::Constant(ConstantInfo::Thm(t)),
+                ExportDecl::Constant(ConstantInfo::Thm(u)),
+            ) = (d, f)
+            else {
+                continue;
+            };
+            assert!(t.value.0 >= bounds[0], "theorem {k}'s proof is in the file");
+            assert!(
+                t.value.0 < bounds[k + 1],
+                "theorem {k}'s proof is before its line"
+            );
+            let (mut a, mut b) = (String::new(), String::new());
+            shape(&ex.store, t.value, &mut a);
+            shape(&full.store, u.value, &mut b);
+            assert_eq!(a, b, "theorem {k}");
+            checked += 1;
+        }
+        assert_eq!(checked, THEOREMS);
     }
 }
 
@@ -356,8 +313,8 @@ fn alternating(rounds: usize) -> String {
     s
 }
 
-/// spec 014 FR26: a chunk of the reader holding no expression the store keeps (its expressions
-/// left out, or none) comes between chunks that do; read on many threads, again and again, the
+/// spec 014 FR26: a chunk of the reader holding no expression the store keeps in memory (its
+/// expressions all in the file, or none) comes between chunks that do; read on many threads, again and again, the
 /// store holds every expression it must (a chunk with nothing to build once took the place of the
 /// next one's, and the read never ended: gruszka-verify on the RH export, Dec 15).
 #[test]
@@ -376,8 +333,8 @@ fn chunks_holding_nothing_do_not_stop_the_read() {
             };
             let ex = read_file_with(&path, 8, opts).expect("read the export");
             assert_eq!(ex.decls.len(), 6 * 15_001 + 3, "round {round}");
-            match &ex.cold {
-                Some(c) => assert_eq!(c.held().0 as u64, want, "round {round}"),
+            match &ex.slab {
+                Some(b) => assert_eq!(u64::from(b[0]), want, "round {round}"),
                 None => assert!(!cold, "round {round}: nothing left out"),
             }
         }

@@ -545,6 +545,41 @@ impl Store {
         self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
     }
 
+    /// spec 014 FR26: [`Store::reserve_exprs`] for `n` expressions, those from `from` in a file of
+    /// `dir` that no name reaches (gone with the store), so that [`Frozen::evict_exprs`] can drop
+    /// them from memory once read. False if no file backs them (another system than Linux, a
+    /// directory that refuses the file): the block is then the usual one.
+    pub fn reserve_exprs_backing_from(&self, n: u32, from: u32, dir: &std::path::Path) -> bool {
+        let n = n.min(LOCAL_BIT);
+        self.data.exprs.reserve_contiguous(n);
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            let Ok(file) = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .custom_flags(libc::O_TMPFILE | libc::O_CLOEXEC)
+                .mode(0o600)
+                .open(dir)
+            else {
+                return false;
+            };
+            self.data.exprs.back_with_file(from, n, &file)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (from, dir);
+            false
+        }
+    }
+
+    /// spec 014 FR26: drops from memory the file-backed expressions of `range`
+    /// ([`Store::reserve_exprs_backing_from`]), whole pages of them: reading one later reads it
+    /// again from the file.
+    pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
+        self.data.exprs.evict(range);
+    }
+
     /// Makes room in the index for about `names` names and `strs` strings, spread over the
     /// shards, so that interning that many grows no table (an export's reader knows roughly how
     /// many from its size).
@@ -1156,6 +1191,11 @@ impl<'a> FlatExprTable<'a> {
 pub(crate) type FrozenIndex = [Box<[Shard]>; KINDS];
 
 impl Frozen {
+    /// spec 014 FR26: [`Store::evict_exprs`] once frozen: a checked declaration's proof.
+    pub fn evict_exprs(&self, range: std::ops::Range<u32>) {
+        self.data.exprs.evict(range);
+    }
+
     /// A slot for one value a client computes from the store once, which the store itself never
     /// reads (the kernel's well-known names, spec 014 FR58). Thawing and freezing the store keep
     /// it, as they keep every id: a value made of ids stays valid, but one that says what the
