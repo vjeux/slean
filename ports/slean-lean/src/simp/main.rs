@@ -1481,8 +1481,37 @@ fn visit_post_continue(
     cache_result(m, e, cfg, r)
 }
 
-/// `simpImpl e` (`@[export lean_simp]`).
+thread_local! {
+    /// Whether this port of Lean's simp loop runs on this thread ([`on_obj_loop`]): its own
+    /// recursive `Simp.simp` calls stay on it.
+    static IN_OBJ_LOOP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `f` run as this port's simp loop: the `Simp.simp` calls it makes are its own recursion, which
+/// stays on it ([`simp_impl`]).
+fn on_obj_loop<T>(f: impl FnOnce() -> T) -> T {
+    let prev = IN_OBJ_LOOP.with(|c| c.replace(true));
+    let r = f();
+    IN_OBJ_LOOP.with(|c| c.set(prev));
+    r
+}
+
+/// `simpImpl e` (`@[export lean_simp]`). A call Lean's code makes (a simproc's or a tactic's
+/// methods' `Simp.simp` on a subterm, from a closure the native simp runs or not) is answered by
+/// the native engine as `Simp.main`'s are (spec 027 FR27); this port's loop answers its own
+/// recursion and the calls the engine declines.
 pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
+    use crate::meta::whnf_shadow::simp_native;
+    if !IN_OBJ_LOOP.with(|c| c.get()) && !simp_native::shadow_enabled() {
+        if let Some(p) = simp_native::promote(m, &e)? {
+            return simp_native::apply(m, p);
+        }
+    }
+    on_obj_loop(|| simp_impl_obj(m, e))
+}
+
+/// [`simp_impl`]'s loop: Main.lean's `simpImpl`.
+fn simp_impl_obj(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
     m.with_inc_rec_depth(|m| {
         if crate::meta::infer_type::is_proof(m.meta_m(), &e)? {
             return Ok(result_of(e.clone()));
@@ -1794,11 +1823,11 @@ pub fn main_core(
                 if let Some(p) = simp_native::promote(sm, &e)? {
                     return simp_native::apply(sm, p);
                 }
-                return st::simp(sm, e);
+                return on_obj_loop(|| st::simp(sm, e));
             }
             let before = simp_native::Before::of(sm);
             let t0 = std::time::Instant::now();
-            let r = st::simp(sm, e.clone())?;
+            let r = on_obj_loop(|| st::simp(sm, e.clone()))?;
             let obj_ns = t0.elapsed().as_nanos() as u64;
             simp_native::shadow(sm, &e, before, &r, obj_ns)?;
             Ok(r)
