@@ -2494,7 +2494,7 @@ fn to_ctor_when_k(
     major: ExprId,
 ) -> slean_kernel::R<ExprId> {
     use crate::meta::basic::TransparencyMode as T;
-    let ty = chk.infer(major)?;
+    let ty = slean_meta_arena::infer::infer_type(chk, major)?;
     let ty = chk.whnf(ty)?;
     let ty = slean_meta_arena::inst(chk, ty);
     let mut targs = Vec::new();
@@ -2517,7 +2517,7 @@ fn to_ctor_when_k(
     };
     let k = chk.st.mk_const(ctor, us);
     let ctor_app = chk.st.mk_apps(k, &targs[..np]);
-    let new_ty = chk.infer(ctor_app)?;
+    let new_ty = slean_meta_arena::infer::infer_type(chk, ctor_app)?;
     let t = if matches!(chk.ctx.transparency, T::All) {
         T::All
     } else {
@@ -2741,7 +2741,7 @@ fn to_ctor_when_structure(
     // `instantiateMVars (← whnf majorType)`: the projections get the type's parameters and
     // universe levels with its assigned metavariables replaced (a local's declared type keeps the
     // metavariables assigned after it was declared).
-    let ty = chk.infer(major)?;
+    let ty = slean_meta_arena::infer::infer_type(chk, major)?;
     let ty = chk.whnf(ty)?;
     let ty = slean_meta_arena::inst(chk, ty);
     let mut targs = Vec::new();
@@ -2752,7 +2752,7 @@ fn to_ctor_when_structure(
     if d != induct {
         return Ok(major);
     }
-    let sort = chk.infer(ty)?;
+    let sort = slean_meta_arena::infer::infer_type(chk, ty)?;
     let sort = chk.whnf(sort)?;
     if matches!(chk.st.expr_view(sort), TExprView::Sort(l) if l == LevelId::ZERO) {
         return Ok(major);
