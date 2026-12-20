@@ -1175,11 +1175,12 @@ fn elab_term_inner<C: ArenaCtx>(
             };
             let le = elab_term_go(chk, es, lhs, None)?;
             let re = elab_term_go(chk, es, rhs, None)?;
-            let lt = infer::infer_type(chk, le)?;
-            let rt = infer::infer_type(chk, re)?;
-            let cp = chk.ctx.mctx().checkpoint();
-            if !matches!(defeq::is_def_eq(chk, lt, rt), Ok(true)) {
-                chk.ctx.mctx_mut().rollback(cp);
+            let lt_raw = infer::infer_type(chk, le)?;
+            let lt = inst(chk, lt_raw);
+            let rt_raw = infer::infer_type(chk, re)?;
+            let rt = inst(chk, rt_raw);
+            if !binrel_types_comparable(chk, lt, rt) {
+                return decline("binrel: operand types Lean's analyze compares through hasCoe");
             }
             elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)
         }
@@ -1274,6 +1275,30 @@ fn elab_term_inner<C: ArenaCtx>(
             elab_app_args(chk, es, f_expr, &one, expected_ty, false, *info_idx)
         }
     }
+}
+
+/// spec 027 FR28: whether `binrel%`'s operand types `lt` and `rt` (instantiated) are comparable
+/// the way `Lean.Elab.Term.Op.analyze` (`extra.rs`) finds them without asking `hasCoe`: the same
+/// term, or definitionally equal with no metavariable in either. Lean compares the operands'
+/// types under `withNewMCtxDepth` (assigning none of the term's metavariables) and, when they
+/// differ there, calls `hasCoe`, whose `coerceSimple?` expands the coercion it finds and records
+/// that coercion's module as an extra module use (`expandCoe`), whether or not a coercion is then
+/// inserted: `card o₁ ≤ card o₂` over `{o₁ o₂ : OrderType}`, whose types differ by universe
+/// metavariables only, records `Init.Coe` (the identity `instCoeT`). When this is false the native
+/// `binrel%` declines, so that Lean's elaborator runs `analyze`, `hasCoe` and `applyCoe`.
+fn binrel_types_comparable<C: ArenaCtx>(chk: &mut Checker<'_, C>, lt: ExprId, rt: ExprId) -> bool {
+    if lt == rt {
+        return true;
+    }
+    if chk.st.expr(lt).has_mvar() || chk.st.expr(rt).has_mvar() {
+        return false;
+    }
+    let cp = chk.ctx.mctx().checkpoint();
+    let comparable = matches!(defeq::is_def_eq(chk, lt, rt), Ok(true));
+    if !comparable {
+        chk.ctx.mctx_mut().rollback(cp);
+    }
+    comparable
 }
 
 fn is_binop_poly(t: &ElabTerm) -> bool {
@@ -3376,6 +3401,30 @@ mod tests {
             let before = chk.ctx.mctx().created_mark();
             assert!(elab_term(chk, &binop, None, false).is_err());
             assert_eq!(chk.ctx.mctx().created_mark(), before);
+        });
+    }
+
+    /// spec 027 FR28: `binrel%`'s operands are compared as Lean's `analyze` compares them: types
+    /// that differ only by universe metavariables (`Sort ?u` against `Sort ?v`, as `Cardinal.{?u}`
+    /// against `Cardinal.{?v}`) are not comparable without assigning one, so the native `binrel%`
+    /// declines (Lean then asks `hasCoe`, recording `Init.Coe` as an extra module use), and the
+    /// comparison assigns nothing; the same type, and definitionally equal closed types, are.
+    #[test]
+    fn arena_elab_binrel_declines_on_types_that_differ_by_metavariables() {
+        with_test_checker(|chk| {
+            let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+            let v = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+            let su = chk.st.mk_sort(u);
+            let sv = chk.st.mk_sort(v);
+            assert!(!binrel_types_comparable(chk, su, sv));
+            assert_eq!(inst(chk, sv), sv, "no universe metavariable assigned");
+            assert!(binrel_types_comparable(chk, su, su));
+            let t_nm = chk.st.mk_name_from_dotted("T");
+            let u_nm = chk.st.mk_name_from_dotted("U");
+            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
+            let u_ty = chk.st.mk_const(u_nm, LevelsId::EMPTY);
+            assert!(binrel_types_comparable(chk, t_ty, t_ty));
+            assert!(!binrel_types_comparable(chk, t_ty, u_ty));
         });
     }
 
