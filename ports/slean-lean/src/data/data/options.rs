@@ -4,7 +4,7 @@
 use super::name::is_prefix_of;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, ValueApi};
 use lean_types::lean::data::options::{
     Option as LeanOption, OptionApi, OptionDecl, OptionDeclApi, Options, OptionsApi,
@@ -120,6 +120,38 @@ pub fn erase(o: Options, k: &Name) -> Options {
         .with_map(m.into_obj())
         .with_has_trace(has_trace)
 }
+/// Whether an option `trace.…` set to `true` names a trace class under one of `roots`
+/// (`trace.Meta` and `trace.Meta.isDefEq.assign` both do for the root `Meta`).
+pub fn trace_on_under(o: &Options, roots: &[&str]) -> bool {
+    if !o.has_trace() {
+        return false;
+    }
+    let trace = N_TRACE.get();
+    map(o).foldl(false, |acc, k, v| {
+        acc || (matches!(v.view(), DataValueView::OfBool { v: true })
+            && is_prefix_of(trace, k)
+            && second_component(k).is_some_and(|s| roots.contains(&s.as_str())))
+    })
+}
+
+/// The component of `k` after its first (`Meta` in `trace.Meta.isDefEq`).
+fn second_component(k: &Name) -> Option<LString> {
+    let mut below = None;
+    let mut cur = k.clone();
+    loop {
+        let (pre, s) = match cur.view() {
+            NameView::Str { pre, str } => (pre.clone(), Some(str.clone())),
+            NameView::Num { pre, .. } => (pre.clone(), None),
+            NameView::Anonymous => return None,
+        };
+        if matches!(pre.view(), NameView::Anonymous) {
+            return below;
+        }
+        below = s;
+        cur = pre;
+    }
+}
+
 /// `Options.getInPattern o`: the `_inPattern` option, `false` by default.
 #[lean_obj::lean_export("Lean.Options.getInPattern", boxed)]
 pub fn get_in_pattern(o: &Options) -> bool {

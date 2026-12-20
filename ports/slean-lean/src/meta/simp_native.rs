@@ -1634,11 +1634,15 @@ fn run(
         methods.well_behaved_discharge()
     };
     let m = sm.meta_m();
-    {
-        use lean_types::lean::data::options::OptionsApi as _;
-        if m.inner().options().has_trace() {
-            return Ok(Ran::Answer(skip("traces")));
-        }
+    // A trace class the engine's own steps would report on (simp's, Meta's unification,
+    // reduction and type class search, a match's, a congruence theorem's, `isDefEq`'s
+    // `diagnostics`, the profiler's nested nodes) is left to Lean's code to trace; other classes
+    // (the elaborator's, the compiler's, `grind`'s) are not the engine's.
+    if crate::data::data::options::trace_on_under(
+        &m.inner().options(),
+        &["Meta", "Debug", "split", "congr", "diagnostics", "profiler"],
+    ) {
+        return Ok(Ran::Answer(skip("traces")));
     }
     let cfg = simp_config(ctx.config());
     let simprocs_on = {
