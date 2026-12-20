@@ -4114,6 +4114,8 @@ mod runtime_import_tests {
         "slean_ir_rt_tier_up",
         "slean_ir_rt_unreachable",
         "slean_jit_rc_dec_slow",
+        "lean_float32_",
+        "lean_float_",
     ];
 
     /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
