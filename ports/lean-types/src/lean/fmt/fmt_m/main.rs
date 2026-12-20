@@ -2,6 +2,12 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
+#[lean_obj::lean_struct("Lean.Fmt.CommandRendering")]
+pub struct CommandRendering {
+    rendering: lean_obj::LString,
+    units: lean_obj::LArray<RenderedUnit>,
+}
+
 #[lean_obj::lean_struct("Lean.Fmt.RenderedUnit")]
 #[derive(LeanInhabited)]
 #[lean(default =<RenderedUnit as RenderedUnitApi>:: mk (< crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>:: missing () ,<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>:: mk (lean_obj::Nat::from_u64 (0)) ,<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>:: mk (lean_obj::Nat::from_u64 (0))))]
@@ -46,6 +52,7 @@ pub struct SyntaxRanges {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    pub struct CommandRendering;
     pub struct RenderedUnit;
     pub struct RenderingCheckFailure;
     pub struct SyntaxRanges;
