@@ -1107,4 +1107,14 @@ pub mod lean_consts {
         let x_5 = ctor(0, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone(), x_1.clone(), x_1.clone()], 0).finish();
         x_5
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedTaggedDoc.default", module = "Lean.Fmt.FmtM.Attribute")] pub c_l_lean_fmt_instinhabitedtaggeddoc_default "Lean.Fmt.instInhabitedTaggedDoc.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitedtaggeddoc_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedtaggeddoc_default_closed_0 "Lean.Fmt.instInhabitedTaggedDoc.default._closed_0" = {
+        let x_1 = boxed(0);
+        let x_2 = boxed(0);
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
 }
