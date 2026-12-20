@@ -119,7 +119,7 @@ totals computed from committed raw data.
 | FR56 | `elaborator_changes_get_the_smoke_check`; `xtask elab-smoke`; `xtask pre-push --check-only` (the lander) | unit, the lander |
 | FR57 | `the_windows_check_counts_cargos_errors`; `xtask post-merge` (its windows check) | unit, post-merge |
 | FR58 | `ci cargo check --workspace --all-targets --keep-going` (macos-check.yml, on macos-15) | CI |
-| FR54 | `ci cargo build $REST --all-targets`; `ci cargo build $FRONTEND --all-targets`; `ci cargo test $REST --no-fail-fast -- --exact $STOCK_LEAN_TESTS $BROKEN_TESTS`; `process_exit_flushes_and_returns_code_with_live_workers` | ci, unit |
+| FR54 | `ci cargo build $REST --all-targets`; `ci cargo build $FRONTEND --all-targets`; `ci cargo test $REST --no-fail-fast -- --exact $STOCK_LEAN_TESTS $BROKEN_TESTS`; `process_exit_flushes_and_returns_code_with_live_workers`; `incremental_save_disables_batch_elision`, `a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up` (slean-lean's tests/unit binary, which links only with its build script's PROVIDE of lean_profileit, its tests passing on parallel threads) | ci, unit |
 
 ## Decision log
 

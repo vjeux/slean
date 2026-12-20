@@ -23,6 +23,11 @@ fn name(dotted: &str) -> Name {
 
 /// A package pack of two of stock Lean's core modules (`LEAN_SYSROOT`'s), written as `dir`'s
 /// `core.slean`; `None` without a stock Lean.
+/// The tests that build `Init.Prelude`'s IR entries share the package pack's memo, where one
+/// built whole leaves the other no deferred entry to look up: they run one at a time (the test
+/// harness runs a binary's tests on parallel threads).
+static PRELUDE_IR: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn core_pack(dir: &Path) -> Option<PathBuf> {
     core_pack_of(
         dir,
@@ -355,6 +360,7 @@ fn the_build_ahead_builds_the_parts_its_import_reads() {
 /// marker in their place, from which `getModuleIREntries` builds them when first read.
 #[test]
 fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
+    let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
     use lean_types::lean::environment::ModuleDataApi as _;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -389,6 +395,7 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
 /// built whole later, still hold it.
 #[test]
 fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
+    let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
     use lean_types::lean::environment::ModuleDataApi as _;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-one-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
