@@ -636,7 +636,6 @@ l_Std_Do_Option_instWP  # computed by the executable's or plugin's shim (spec 03
 l_Std_Do_termWp_u27e6___x3a___u27e7  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Do.WP.Basic, a no-op module (perf-jit)
 l_Std_Do_Id_instWPMonad  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Do.WP.Monad, a no-op module (perf-jit)
 l_Std_Do_Option_instWPMonad  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Do.WP.Monad, a no-op module (perf-jit)
-l_Std_Http_Body_instAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Any
 l_Std_Http_Body_instFromByteArrayByteArray  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Basic
 l_Std_Http_Body_instFromByteArrayString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Basic
 l_Std_Http_Body_instToByteArrayByteArray  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Basic
@@ -716,38 +715,6 @@ l_Std_Http_Header_instReprContentLength  # computed by the executable's or plugi
 l_Std_Http_Header_instReprExpect  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
 l_Std_Http_Header_instReprHost  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
 l_Std_Http_Header_instReprTransferEncoding  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
-l_Std_Http_Header_Name_accept  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_authorization  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_connection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_contentEncoding  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_contentLanguage  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_contentLength  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_contentLocation  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_contentType  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_cookie  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_date  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_expect  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_host  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_ifModifiedSince  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_ifNoneMatch  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_instBEq  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_instHashable  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_instInhabited  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_isLowerCase___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_isValidHeaderValue___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_keepAlive  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_lastModified  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_location  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_origin  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_proxyAuthorization  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_referer  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_server  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_setCookie  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_transferEncoding  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_Name_userAgent  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
-l_Std_Http_Header_instReprName  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
 l_Std_Http_Header_Value_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
 l_Std_Http_Header_Value_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
 l_Std_Http_Header_Value_isValidHeaderValue___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
