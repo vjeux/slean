@@ -2491,6 +2491,20 @@ pub(crate) fn eqv_key<T: slean_term::TermsMut>(
 /// holds for its terms' lifetime: the `isDefEq` caches and type class resolution key the same
 /// terms question after question.
 pub(crate) fn eqv_key_of(st: &mut slean_term::Local<'_>, e: ExprId) -> ExprId {
+    match st.expr(e).kind() {
+        slean_term::ExprKind::BVar
+        | slean_term::ExprKind::FVar
+        | slean_term::ExprKind::MVar
+        | slean_term::ExprKind::Sort
+        | slean_term::ExprKind::Const
+        | slean_term::ExprKind::NatLit
+        | slean_term::ExprKind::StrLit
+        | slean_term::ExprKind::Hole => return e,
+        _ => {}
+    }
+    if let Some(r) = st.eqv_memo().get(e) {
+        return r;
+    }
     let mut memo = std::mem::take(st.eqv_memo());
     let k = eqv_key(st, &mut memo, e);
     *st.eqv_memo() = memo;

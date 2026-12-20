@@ -216,6 +216,9 @@ pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
 /// `Meta.isExprDefEqAux t s`
 pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
     C::check_heartbeats(chk)?;
+    if t == s && !C::defeq_tracing(chk) {
+        return Ok(true);
+    }
     let d = DEPTH.with(|d| {
         let v = d.get();
         d.set(v + 1);
@@ -306,16 +309,23 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
             (s, t, key)
         }
     };
-    let k = pair(chk, t, s);
-    let cached = if permanent {
-        chk.ctx.mctx().def_eq_perm.get(&k).copied()
+    let k = if (permanent && chk.ctx.mctx().def_eq_perm.is_empty())
+        || (!permanent && chk.ctx.mctx().def_eq_trans.is_empty())
+    {
+        None
     } else {
-        chk.ctx.mctx().def_eq_trans.get(&k).copied()
+        let k = pair(chk, t, s);
+        let cached = if permanent {
+            chk.ctx.mctx().def_eq_perm.get(&k).copied()
+        } else {
+            chk.ctx.mctx().def_eq_trans.get(&k).copied()
+        };
+        if let Some(r) = cached {
+            crate::trace(|| format!("  cache {r}"));
+            return Ok(r);
+        }
+        Some(k)
     };
-    if let Some(r) = cached {
-        crate::trace(|| format!("  cache {r}"));
-        return Ok(r);
-    }
     let num_postponed = chk.ctx.mctx().num_postponed();
     let r = is_expr_def_eq_expensive(chk, t, s)?;
     // `cacheResult`: only cache when no universe level constraints were postponed
@@ -323,10 +333,15 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     // made again from the terms instantiated now.
     if chk.ctx.mctx().num_postponed() == num_postponed {
         if permanent {
+            let k = k.unwrap_or_else(|| pair(chk, t, s));
             chk.ctx.mctx_mut().def_eq_perm.insert(k, r);
         } else {
-            let (t, s) = (inst(chk, t), inst(chk, s));
-            let k = pair(chk, t, s);
+            let (t2, s2) = (inst(chk, t), inst(chk, s));
+            let k = if t2 == t && s2 == s {
+                k.unwrap_or_else(|| pair(chk, t2, s2))
+            } else {
+                pair(chk, t2, s2)
+            };
             chk.ctx.mctx_mut().def_eq_trans.insert(k, r);
         }
     }
@@ -1517,6 +1532,48 @@ fn try_synth_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> 
     Ok(())
 }
 
+/// Stack-allocated small index buffer for `is_def_eq_args` postponed lists (avoids heap `Vec`
+/// allocations for functions with <= 16 postponed arguments).
+struct SmallIdx {
+    buf: [usize; 16],
+    len: usize,
+    spill: Vec<usize>,
+}
+
+impl SmallIdx {
+    #[inline]
+    fn new() -> Self {
+        Self {
+            buf: [0; 16],
+            len: 0,
+            spill: Vec::new(),
+        }
+    }
+
+    #[inline]
+    fn push(&mut self, i: usize) {
+        if self.spill.is_empty() && self.len < 16 {
+            self.buf[self.len] = i;
+            self.len += 1;
+        } else {
+            if self.spill.is_empty() {
+                self.spill.reserve(24);
+                self.spill.extend_from_slice(&self.buf[..self.len]);
+            }
+            self.spill.push(i);
+        }
+    }
+
+    #[inline]
+    fn as_slice(&self) -> &[usize] {
+        if self.spill.is_empty() {
+            &self.buf[..self.len]
+        } else {
+            &self.spill
+        }
+    }
+}
+
 /// `isDefEqArgs f args₁ args₂`
 pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
@@ -1531,11 +1588,16 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     let flags = chk.ctx.flags();
     let respect = flags.respect_transparency;
     let bump = flags.implicit_bump;
+    let tracing = C::defeq_tracing(chk);
     // `isDefEqArgsFirstPass`
-    let mut postponed_implicit = Vec::new();
-    let mut postponed_ho = Vec::new();
+    let mut postponed_implicit = SmallIdx::new();
+    let mut postponed_ho = SmallIdx::new();
     for (i, p) in infos.iter().enumerate() {
         let (x, y) = (a1[i], a2[i]);
+        if x == y && !tracing && !chk.st.expr(x).has_expr_mvar() {
+            C::check_heartbeats(chk)?;
+            continue;
+        }
         if p.dep_ho_out || p.ho_out {
             postponed_ho.push(i);
         } else if p.bi == BinderInfo::Default {
@@ -1567,11 +1629,14 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
         }
     }
     for i in infos.len()..a1.len() {
+        if a1[i] == a2[i] && !tracing {
+            continue;
+        }
         if !is_expr_def_eq_aux(chk, a1[i], a2[i])? {
             return Ok(false);
         }
     }
-    for i in postponed_implicit {
+    for &i in postponed_implicit.as_slice() {
         let (x, y) = (a1[i], a2[i]);
         let p = infos[i];
         if p.bi == BinderInfo::InstImplicit {
@@ -1591,7 +1656,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
             return Ok(false);
         }
     }
-    for i in postponed_ho {
+    for &i in postponed_ho.as_slice() {
         let (x, y) = (a1[i], a2[i]);
         let p = infos[i];
         let ok = if respect && (p.is_instance || bump) {

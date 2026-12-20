@@ -1116,16 +1116,17 @@ pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
 fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
     match e.view() {
         ExprView::Const { decl_name, .. } => {
+            let hc = head_const(m, decl_name);
+            if matches!(hc, HeadConst::Axiom) {
+                return true;
+            }
             if m.context().custom_can_unfold_predicate_q().get().is_some() {
                 return false;
             }
             if !core && transparency(m) == TransparencyMode::All {
                 return false;
             }
-            matches!(
-                head_const(m, decl_name),
-                HeadConst::Other | HeadConst::Missing
-            )
+            matches!(hc, HeadConst::Other | HeadConst::Missing)
         }
         ExprView::App { .. } => {
             // Walk only raw `App` spine (never stripping `MData` so `App(MData(Lam), x)` reduces).
@@ -1151,16 +1152,17 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
                             .is_none()
                 }
                 ExprView::Const { decl_name, .. } => {
+                    let hc = head_const(m, decl_name);
+                    if matches!(hc, HeadConst::Axiom) {
+                        return true;
+                    }
                     if m.context().custom_can_unfold_predicate_q().get().is_some() {
                         return false;
                     }
                     if !core && transparency(m) == TransparencyMode::All {
                         return false;
                     }
-                    matches!(
-                        head_const(m, decl_name),
-                        HeadConst::Other | HeadConst::Missing
-                    )
+                    matches!(hc, HeadConst::Other | HeadConst::Missing)
                 }
                 _ => false,
             }

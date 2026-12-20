@@ -173,10 +173,10 @@ enum CheckFail {
 type CR = Result<ExprId, CheckFail>;
 
 /// `CheckAssignment.Context`, with the state's cache.
-struct CheckCtx {
+struct CheckCtx<'a> {
     idx: usize,
     mvar: ExprId,
-    fvars: Vec<ExprId>,
+    fvars: &'a [ExprId],
     has_ctx_locals: bool,
     cache: FxHashMap<ExprId, ExprId>,
 }
@@ -323,10 +323,13 @@ fn check_assignment_aux<C: ArenaCtx>(
     has_ctx_locals: bool,
     v: ExprId,
 ) -> R<Option<ExprId>> {
+    if !chk.st.expr(v).has_expr_mvar() && !chk.st.expr(v).has_fvar() {
+        return Ok(Some(v));
+    }
     let mut cc = CheckCtx {
         idx,
         mvar,
-        fvars: xs.to_vec(),
+        fvars: xs,
         has_ctx_locals,
         cache: FxHashMap::default(),
     };
@@ -336,7 +339,7 @@ fn check_assignment_aux<C: ArenaCtx>(
 }
 
 /// `CheckAssignment.check e`
-fn check<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) -> R<CR> {
+fn check<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx<'_>, e: ExprId) -> R<CR> {
     if !chk.st.expr(e).has_expr_mvar() && !chk.st.expr(e).has_fvar() {
         return Ok(Ok(e));
     }
@@ -406,7 +409,7 @@ fn check<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) ->
 }
 
 /// `CheckAssignment.checkFVar x`
-fn check_fvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, x: ExprId) -> R<CR> {
+fn check_fvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx<'_>, x: ExprId) -> R<CR> {
     if in_mvar_lctx(chk, cc.idx, x) {
         return Ok(Ok(x));
     }
@@ -477,7 +480,7 @@ fn local_decl_depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, erase
 }
 
 /// `CheckAssignment.checkMVar m`
-fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprId) -> R<CR> {
+fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx<'_>, m: ExprId) -> R<CR> {
     if m == cc.mvar {
         return Ok(Err(CheckFail::Failure));
     }
@@ -545,7 +548,7 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
 }
 
 /// `CheckAssignment.checkApp e`
-fn check_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) -> R<CR> {
+fn check_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx<'_>, e: ExprId) -> R<CR> {
     let (f, args) = crate::app_spine_small(&chk.st, e);
     let fvar_args = args
         .iter()
