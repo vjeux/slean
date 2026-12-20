@@ -1582,8 +1582,10 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// `max (max u_1 u_3) u_4`, which a core built before held as `max u_4 u_1 u_3`); 5 since a
 /// numeral's instance is synthesized at once when its type has metavariables and a `fun` argument
 /// unfolds its expected type with them (spec 027 FR28); 6 since that holds after an argument the
-/// expected type was propagated at (Lake's `recFetchMemoize`).
-pub(crate) const CORE_PACK_LAYOUT: u32 = 6;
+/// expected type was propagated at (Lake's `recFetchMemoize`); 7 since a `binop%` numeral operand's
+/// instance stays pending as Lean leaves it (the core's hygienic names, `FileMap.toPosition`'s
+/// matcher among them).
+pub(crate) const CORE_PACK_LAYOUT: u32 = 7;
 
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock
