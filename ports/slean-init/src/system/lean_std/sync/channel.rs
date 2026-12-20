@@ -610,7 +610,14 @@ pub fn sync_send(ch: Obj, v: Obj) {
 }
 
 /// `Std.Channel.forAsync f ch prio` (BaseIO): `f` called on every value received, each after the
-/// last, in tasks of priority `prio`.
+/// last, in tasks of priority `prio`; a task that never finishes (a `Channel` never closes).
+///
+/// Each step is a task that finishes once it has called `f` and started the next step (spec 002
+/// FR29), not Lean's `do f v; ch.forAsync f prio`, whose step finishes with the next step's task:
+/// every step stayed pending to the channel's end, a task, its state and its continuation for
+/// each value received (a language server's file worker sends hundreds of messages an edit
+/// through one). The task returned is a promise's that no step resolves, carried by every step so
+/// that it is never dropped (a dropped promise's task finishes).
 #[lean_obj::lean_export("Std.Channel.forAsync", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn for_async(
     inst: Inhabited<Obj>,
@@ -618,19 +625,32 @@ pub fn for_async(
     ch: Channel<Obj>,
     prio: Nat,
 ) -> lean_types::Task<Obj> {
-    let t = recv(inst.clone(), ch.clone());
-    let caps = vec![inst.into_obj(), f, ch.into_obj(), prio.clone().into_obj()];
-    lean_types::Task::from_obj(bind_task(t.into_obj(), prio, false, caps, |c, v| {
-        // `do f v; ch.forAsync f prio`: `f v` a `BaseIO Unit`, run with the world
+    let p = promise_new();
+    let never = task_map_sync(promise_result(&p), |_| Obj::boxed(0));
+    for_async_step(inst.into_obj(), f, ch.into_obj(), prio, p);
+    lean_types::Task::from_obj(never)
+}
+
+/// A step of [`for_async`]: once a value is received, `f` called on it (a `BaseIO Unit`, run with
+/// the world) and the next step started; the step's task (kept alive by the task manager until it
+/// runs) then finishes. `p` is the loop's promise.
+fn for_async_step(inst: Obj, f: Obj, ch: Obj, prio: Nat, p: Obj) {
+    let t = recv(
+        Inhabited::from_obj(inst.clone()),
+        Channel::from_obj(ch.clone()),
+    );
+    let caps = vec![inst, f, ch, prio.clone().into_obj(), p];
+    let _ = bind_task(t.into_obj(), prio, false, caps, |c, v| {
         let _ = Closure::cast_ref(&c[1]).apply2(v, Obj::boxed(0));
-        for_async(
-            Inhabited::from_obj(c[0].clone()),
+        for_async_step(
+            c[0].clone(),
             c[1].clone(),
-            Channel::from_obj(c[2].clone()),
+            c[2].clone(),
             Nat::cast_ref(&c[3]).clone(),
-        )
-        .into_obj()
-    }))
+            c[4].clone(),
+        );
+        task_pure(Obj::boxed(0))
+    });
 }
 
 // ----- `Std.CloseableChannel`'s instances: the functions Lean's compiler makes of them (spec 002 FR7)

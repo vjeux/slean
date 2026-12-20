@@ -380,8 +380,7 @@ pub fn assign_unassigned_level_mvars(
     proof: Expr,
     prop: Expr,
 ) -> Res<LArray<lean_types::Prod<Expr, Expr>>> {
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi as _, GoalStateApi as _};
-    use slean_rt::containers::{HashSetExt as _, PersistentHashMapExt as _};
+    use slean_rt::containers::HashSetExt as _;
     let us: Vec<lean_types::lean::level::Level> = us
         .iter()
         .map(|u| lean_types::lean::level::Level::mvar(u.clone()))
@@ -403,14 +402,11 @@ pub fn assign_unassigned_level_mvars(
                 ),
             )),
         };
-        let apps = g.with_state(|goal| {
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-                lean_types::lean::head_index::HeadIndex,
-                lean_types::List<Expr>,
-            >::cast_ref(goal.to_goal_state().app_map())
-            .find(&lean_types::lean::head_index::HeadIndex::r#const(decl_name))
-            .cloned()
-        });
+        let apps: Option<Vec<Expr>> = crate::grind::egraph_store::app_map_exprs(
+            g,
+            &lean_types::lean::head_index::HeadIndex::r#const(decl_name),
+        )
+        .filter(|v| !v.is_empty());
         if let Some(apps) = apps {
             let mut set = lean_types::lean_std::data::hash_set::basic::HashSet::<Expr>::empty();
             for a in apps.iter() {

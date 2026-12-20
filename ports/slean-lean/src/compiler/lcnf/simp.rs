@@ -22,7 +22,7 @@ use crate::compiler::lcnf::compiler_m_ports::entries as compiler_m;
 use crate::compiler::lcnf::infer_type::entries as infer_type;
 use crate::compiler::lcnf::types::entries as types;
 use crate::core::rt::core_m::CoreOps;
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -191,6 +191,22 @@ struct Simp {
     visited: usize,
     inline: usize,
     inline_local: usize,
+    /// `getFolders`, read once per run: the folders are an attribute's, which no step of the
+    /// simplifier adds.
+    folders: Option<Obj>,
+    /// The inlined declarations' parameters, code and type instantiated at the universe levels of
+    /// a call (`instantiateParamsLevelParams` & co.), by declaration (kept alive: recorded by
+    /// address): a declaration inlined at each step of a `do` block is instantiated once.
+    insts: FxHashMap<usize, Vec<Inst>>,
+}
+
+/// A declaration's instantiation at universe levels: [`Simp::insts`].
+struct Inst {
+    decl: Decl,
+    us: List<lean_types::lean::level::Level>,
+    params: LArray<Param>,
+    value: Code,
+    f_type: Expr,
 }
 
 /// The trace class (or any name) of `parts`.
@@ -199,9 +215,7 @@ pub(crate) fn trace_class(parts: &[&str]) -> Name {
 }
 
 pub(crate) fn cls(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+    crate::data::names::name(parts)
 }
 
 pub(crate) fn tracing(m: &CompilerM<'_>, c: &Name) -> bool {
@@ -374,6 +388,8 @@ impl Simp {
             visited: 0,
             inline: 0,
             inline_local: 0,
+            folders: None,
+            insts: FxHashMap::default(),
         }
     }
 
@@ -812,13 +828,17 @@ impl Simp {
 struct Discr {
     discr_ctor_map: FxHashMap<FKey, CtorInfo>,
     ctor_discr_map: FxHashMap<ExprKey, FVarId>,
+    /// How many of `ctor_discr_map`'s keys apply each constructor: an application of one none
+    /// does is no key, found without building it as an `Expr` (`simpCtorDiscr?`).
+    ctor_heads: FxHashMap<NameKey, u32>,
 }
 
 /// The entries `Discr::enter` replaced, for `Discr::exit`.
 struct DiscrSaved {
     dkey: FKey,
     saved_info: Option<CtorInfo>,
-    ekey: Option<ExprKey>,
+    /// The constructor application's key, with its constructor.
+    ekey: Option<(ExprKey, Name)>,
     saved_discr: Option<FVarId>,
 }
 
@@ -892,10 +912,14 @@ impl Discr {
                     ),
                 );
                 let saved_discr = self.ctor_discr_map.insert(ekey.clone(), discr.clone());
+                let head = ctor_val.to_constant_val().name().clone();
+                if saved_discr.is_none() {
+                    *self.ctor_heads.entry(NameKey(head.clone())).or_insert(0) += 1;
+                }
                 DiscrSaved {
                     dkey,
                     saved_info,
-                    ekey: Some(ekey),
+                    ekey: Some((ekey, head)),
                     saved_discr,
                 }
             }
@@ -925,12 +949,33 @@ impl Discr {
             Some(v) => self.discr_ctor_map.insert(s.dkey, v),
             None => self.discr_ctor_map.remove(&s.dkey),
         };
-        if let Some(ekey) = s.ekey {
+        if let Some((ekey, head)) = s.ekey {
             match s.saved_discr {
-                Some(v) => self.ctor_discr_map.insert(ekey, v),
-                None => self.ctor_discr_map.remove(&ekey),
-            };
+                Some(v) => {
+                    self.ctor_discr_map.insert(ekey, v);
+                }
+                None => {
+                    self.ctor_discr_map.remove(&ekey);
+                    self.uncount_head(head);
+                }
+            }
         }
+    }
+
+    /// A key applying `head` left `ctor_discr_map`.
+    fn uncount_head(&mut self, head: Name) {
+        let k = NameKey(head);
+        if let Some(n) = self.ctor_heads.get_mut(&k) {
+            *n -= 1;
+            if *n == 0 {
+                self.ctor_heads.remove(&k);
+            }
+        }
+    }
+
+    /// Whether some key of `ctor_discr_map` applies the constructor `c`.
+    fn may_hold(&self, c: &Name) -> bool {
+        !self.ctor_heads.is_empty() && self.ctor_heads.contains_key(&NameKey(c.clone()))
     }
 }
 

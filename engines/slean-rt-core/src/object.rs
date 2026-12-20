@@ -109,23 +109,7 @@ pub unsafe extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
     internal_panic(unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes())
 }
 
-/// Out of memory (spec 010 FR14): Lean's message (`lean_internal_panic_out_of_memory`), written
-/// straight to file descriptor 2, then the process ends at once with status 1, as Lean's does. Nothing
-/// on this path allocates, takes a lock or unwinds: an allocation that fails while a lock is held
-/// (the task manager's; std's backtrace lock while a panic symbolizes its backtrace, which allocates)
-/// would otherwise wait forever for that same lock, and so would every thread after it.
-pub fn out_of_memory() -> ! {
-    let msg = b"INTERNAL PANIC: out of memory\n";
-    // SAFETY: writes a static buffer to file descriptor 2; `_exit` ends the process without running
-    // anything else.
-    unsafe {
-        #[cfg(unix)]
-        libc::write(2, msg.as_ptr() as *const libc::c_void, msg.len());
-        #[cfg(windows)]
-        libc::write(2, msg.as_ptr() as *const libc::c_void, msg.len() as u32);
-        libc::_exit(1)
-    }
-}
+pub use crate::alloc::out_of_memory;
 
 #[abi]
 pub extern "C-unwind" fn lean_internal_panic_out_of_memory() -> ! {
@@ -961,13 +945,34 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array_nonlinear(
 #[abi]
 pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2: the result is exclusive with room for one more element, which takes the
-    // owned `v`.
+    // owned `v`; a multi-threaded `a` with a count of -1 is held by this call alone (a reference
+    // another thread holds is one more count), so nothing reads it while it grows, and `v` is
+    // marked multi-threaded before a multi-threaded array reaches it.
     unsafe {
         let r = if lean_is_exclusive(a) {
             if lean_array_capacity(a) > lean_array_size(a) {
                 a
             } else {
                 lean_copy_expand_array(a, true)
+            }
+        } else if lean_internal_get_rc(a) == -1 {
+            // spec 010 FR53: a multi-threaded array the caller holds the only reference to (an
+            // `IO.Ref`'s value taken out of a shared reference) grows in place, as an exclusive one
+            // does: a session's registries (`persistentEnvExtensionsRef.modify (·.push ext)`) were
+            // copied whole at each of its modules' registrations, and the copy then marked
+            // element by element (1.5% of a cold Mathlib cone's cycles in lake workers of 8
+            // sessions, quadratic in the extensions)
+            lean_mark_mt(v);
+            if lean_array_capacity(a) > lean_array_size(a) {
+                a
+            } else {
+                let sz = lean_array_size(a);
+                let r = lean_alloc_array(sz, (lean_array_capacity(a) + 1) * 2);
+                core::ptr::copy_nonoverlapping(lean_array_cptr(a), lean_array_cptr(r), sz);
+                crate::alloc::dealloc(a, lean_array_byte_size(a));
+                // its elements are multi-threaded already, and so is `v`
+                lean_internal_set_rc(r, -1);
+                r
             }
         } else {
             lean_copy_expand_array_nonlinear(a, lean_array_capacity(a) < 2 * lean_array_size(a) + 1)
@@ -1292,12 +1297,18 @@ once_cold! {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_mk_ref(a: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O1, O2: a fresh 16-byte ref cell (header and value), which takes the owned `a`.
+    // SAFETY: O1, O2: a fresh 16-byte ref cell (header and value), which takes the owned `a`; a
+    // cell of the builtin initialization gets one more reference, which nothing releases.
     unsafe {
         let o = lean_alloc_small_object(16);
         lean_set_st_header(o, LeanRef as u32, 0);
         (*lean_to_ref(o)).m_value = a;
-        crate::init_snapshot::note_create(o);
+        crate::init_watch::note_create(o);
+        // spec 044 FR2: a cell of the builtin initialization, a global cell once it is frozen
+        if crate::session::tracking() {
+            lean_inc_ref(o);
+            crate::session::note_pristine(o as usize);
+        }
         o
     }
 }
@@ -1311,7 +1322,7 @@ unsafe fn mt_ref_val<'a>(r: *mut lean_object) -> &'a AtomicPtr<lean_object> {
 
 /// Refs created during initialization are persistent and may be shared between threads.
 #[inline(always)]
-unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
+pub(crate) unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
     // SAFETY: O1: `r` is a live ref cell (the caller's contract).
     unsafe { lean_is_mt(r) || lean_is_persistent(r) }
 }
@@ -1359,8 +1370,10 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
     // (so no other thread frees it meanwhile), counting a new reference and putting it back; a
     // scalar is read without the take: the load is the ref's value at that moment and a scalar is
     // neither counted nor freed (its bits are never dereferenced). A thread-local ref is read in
-    // place.
+    // place. spec 044 FR3: the cell read is the one a bound session uses for `r` (`r` itself but
+    // for a global cell), alive while the session lives, which outlasts this call.
     unsafe {
+        let r = crate::session::cell_of(r);
         if ref_maybe_mt(r) {
             let a = mt_ref_val(r);
             // A scalar value (a `Bool` flag, a cancellation token's state: `IO.checkSystem`
@@ -1394,14 +1407,17 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
 pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2: the slot's reference moves to the caller, leaving the slot null (taken out
     // atomically when the ref is shared between threads).
+    // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
+        let r = crate::session::cell_of(r);
+        crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             let v = mt_take(mt_ref_val(r));
-            crate::init_snapshot::note_write(r, v);
+            crate::init_watch::note_write(r);
             v
         } else {
             let v = (*lean_to_ref(r)).m_value;
-            crate::init_snapshot::note_write(r, v);
+            crate::init_watch::note_write(r);
             (*lean_to_ref(r)).m_value = core::ptr::null_mut();
             v
         }
@@ -1415,17 +1431,20 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
 ) -> lean_obj_res {
     // SAFETY: O1, O2, O3: the owned `a` goes into the slot (marked multi-threaded first when the
     // ref is shared); the old value of a thread-local ref is released.
+    // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
+        let r = crate::session::cell_of(r);
+        crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
-            crate::init_snapshot::note_write(r, old);
+            crate::init_watch::note_write(r);
             if !old.is_null() {
                 lean_dec(old);
             }
         } else {
             let old = (*lean_to_ref(r)).m_value;
-            crate::init_snapshot::note_write(r, old);
+            crate::init_watch::note_write(r);
             if !old.is_null() {
                 lean_dec(old);
             }
@@ -1456,7 +1475,10 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     // SAFETY: O1, O2, O3: the owned `a` replaces the slot's value, whose reference moves to the
     // caller (atomically, waiting while another thread has the value out, when the ref is
     // shared).
+    // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
+        let r = crate::session::cell_of(r);
+        crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let v = mt_ref_val(r);
@@ -1468,7 +1490,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
                     .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
                     .is_ok()
                 {
-                    crate::init_snapshot::note_write(r, old);
+                    crate::init_watch::note_write(r);
                     return old;
                 }
             }
@@ -1477,7 +1499,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
             if old.is_null() {
                 internal_panic(b"null reference read");
             }
-            crate::init_snapshot::note_write(r, old);
+            crate::init_watch::note_write(r);
             (*lean_to_ref(r)).m_value = a;
             old
         }
@@ -1503,8 +1525,18 @@ pub unsafe extern "C-unwind" fn lean_runtime_mark_persistent(a: lean_obj_arg) ->
     a
 }
 
+/// `Runtime.forget a`: discards the owned reference `a`, so that `a` and what it reaches are never
+/// freed, the deallocation of a big object graph kept alive until the process ends anyway elided
+/// (Lean's `runFrontend` forgets its snapshot tree, which holds the module's environment). spec 044
+/// OQ2: a session's run ends long before the process: the session takes the reference instead,
+/// and releases it when it ends, as a forked child's exit gave its memory back (each session of a
+/// `lake build` worker kept its module's snapshot tree and environment, 17.4 MiB for an empty
+/// module).
 #[abi]
-pub extern "C-unwind" fn lean_runtime_forget(_o: lean_obj_arg) -> lean_obj_res {
+pub extern "C-unwind" fn lean_runtime_forget(o: lean_obj_arg) -> lean_obj_res {
+    // the caller's owned reference (`lean_obj_arg`), which the bound session (or, with none,
+    // nobody) takes
+    crate::session::take(o as usize);
     lean_box(0)
 }
 

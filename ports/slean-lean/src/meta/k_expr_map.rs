@@ -8,10 +8,10 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::Value;
-use lean_types::lean::data::assoc_list::{AssocList, AssocListApi as _, AssocListView};
+use lean_types::lean::data::assoc_list::{AssocList, AssocListView};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::head_index::HeadIndex;
-use lean_types::lean::meta::k_expr_map::{KExprMap, KExprMapApi as _};
+use lean_types::lean::meta::k_expr_map::KExprMap;
 use slean_rt::containers::PersistentHashMapExt as _;
 
 type Map<T> = PersistentHashMap<HeadIndex, AssocList<Expr, T>>;

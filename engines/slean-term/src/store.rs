@@ -52,27 +52,16 @@ impl Default for StrEntry {
 }
 
 impl StrEntry {
-    /// The string of an entry that owns its bytes.
+    /// The string of the entry, which owns its bytes.
     #[inline(always)]
     pub(crate) fn as_str(&self) -> &str {
-        self.as_str_in(std::ptr::null())
-    }
-
-    /// The string, where `base` is null for an entry that owns its bytes, or the string arena
-    /// of a mapped store, whose entries hold offsets into it.
-    #[inline(always)]
-    pub(crate) fn as_str_in(&self, base: *const u8) -> &str {
-        let p = if base.is_null() {
-            self.ptr
-        } else {
-            base.wrapping_add(self.ptr as usize)
-        };
-        if p.is_null() {
+        if self.ptr.is_null() {
             return "";
         }
-        // SAFETY: an owned `Box<str>` of `len` bytes, or `len` bytes of the arena (offsets are
-        // written by `Frozen::to_bytes`; `Frozen::validate` checks them).
-        unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(p, self.len as usize)) }
+        // SAFETY: an owned `Box<str>` of `len` bytes.
+        unsafe {
+            std::str::from_utf8_unchecked(std::slice::from_raw_parts(self.ptr, self.len as usize))
+        }
     }
 
     pub(crate) fn new(s: &str) -> StrEntry {
@@ -117,27 +106,14 @@ impl Default for ListEntry {
 }
 
 impl ListEntry {
-    /// The levels of an entry that owns them.
+    /// The levels of the entry, which owns them.
     #[inline(always)]
     pub(crate) fn as_slice(&self) -> &[LevelId] {
-        self.as_slice_in(std::ptr::null())
-    }
-
-    /// The levels, where `base` is null for an entry that owns them, or the level arena of a
-    /// mapped store, whose entries hold byte offsets into it.
-    #[inline(always)]
-    pub(crate) fn as_slice_in(&self, base: *const u8) -> &[LevelId] {
-        let p = if base.is_null() {
-            self.ptr
-        } else {
-            base.wrapping_add(self.ptr as usize) as *const LevelId
-        };
-        if p.is_null() {
+        if self.ptr.is_null() {
             return &[];
         }
-        // SAFETY: an owned `Box<[LevelId]>` of `len` entries, or `len` aligned entries of the
-        // arena (see `StrEntry::as_str_in`).
-        unsafe { std::slice::from_raw_parts(p, self.len as usize) }
+        // SAFETY: an owned `Box<[LevelId]>` of `len` entries.
+        unsafe { std::slice::from_raw_parts(self.ptr, self.len as usize) }
     }
 
     pub(crate) fn new(ls: &[LevelId], hash: u64, flags: u8) -> ListEntry {
@@ -250,6 +226,14 @@ pub(crate) struct Data {
     pub(crate) levels: Chunked<LevelNode>,
     pub(crate) lists: Chunked<ListEntry>,
     pub(crate) exprs: Chunked<ExprNode>,
+    /// The cold fields of the expressions interned one by one (spec 014 DEC-20), beside their
+    /// nodes, frozen and thawed as they are.
+    pub(crate) colds: Chunked<Cold>,
+    /// The cold fields of the bulk load's expressions, by id, until the store is frozen.
+    pub(crate) bulk_colds: std::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
+    /// The cold fields of the bulk load's (or a pack's) expressions once frozen, by rank: kept
+    /// through thaws, beside the cold fields of what is interned after.
+    pub(crate) cold_table: Option<crate::cold::ColdTable>,
     pub(crate) nats: Chunked<BoxEntry<BigUint>>,
     pub(crate) mdatas: Chunked<BoxEntry<KVMap>>,
     pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
@@ -259,11 +243,9 @@ pub(crate) struct Data {
     pub(crate) bulk_written: AtomicU32,
     /// Bulk loading: the expressions below this are built (`Store::bulk_build_exprs`).
     pub(crate) bulk_built: AtomicU32,
-    /// Null, or the string arena of a mapped file (see `crate::mapped`): string entries then
-    /// hold offsets into it and are not freed with the store.
-    pub(crate) str_base: *const u8,
-    /// Null, or the level-list arena of a mapped file (byte offsets, as for strings).
-    pub(crate) list_base: *const u8,
+    /// Bulk loading: the leaves built so far (the deferred index's entries, found as the
+    /// builders pass rather than by a walk of every expression).
+    pub(crate) bulk_leaves: std::sync::Mutex<Vec<u32>>,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -279,34 +261,89 @@ impl Data {
             levels: Chunked::new(),
             lists: Chunked::new(),
             exprs: Chunked::new(),
+            colds: Chunked::new(),
+            bulk_colds: Default::default(),
+            cold_table: None,
             nats: Chunked::new(),
             mdatas: Chunked::new(),
             syntaxes: Chunked::new(),
             next: Default::default(),
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
-            str_base: std::ptr::null(),
-            list_base: std::ptr::null(),
+            bulk_leaves: Default::default(),
         }
     }
 
     pub(crate) fn len(&self, kind: usize) -> u32 {
         self.next[kind].load(Ordering::Acquire)
     }
+
+    /// The cold fields of expression `e` (none for a kind without them, and for a binder of the
+    /// bulk load, which keeps no binder name or info).
+    #[inline]
+    pub(crate) fn cold(&self, e: u32) -> Cold {
+        // An interned expression's (no expression with cold fields has them all zero: a binder
+        // whose name is anonymous and info the default is the one exception, read again below).
+        if let Some(&c) = self.colds.try_get(e)
+            && c != Cold::default()
+        {
+            return c;
+        }
+        self.bulk_cold(e)
+    }
+
+    /// [`Data::cold`] of an expression of the bulk load (or of a pack), out of line: a view of a
+    /// term reads cold fields at every binder, and stays small enough to be inlined.
+    #[inline(never)]
+    fn bulk_cold(&self, e: u32) -> Cold {
+        match &self.cold_table {
+            Some(t)
+                if !t.binders
+                    && matches!(self.exprs.get(e).kind(), ExprKind::Lam | ExprKind::Pi) =>
+            {
+                Cold::default()
+            }
+            Some(t) => t.get(e),
+            None => self
+                .bulk_colds
+                .read()
+                .unwrap_or_else(|p| p.into_inner())
+                .get(&e)
+                .copied()
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Moves the bulk load's cold fields into a table by rank (ids below `n`), as a frozen store
+    /// keeps them. The cold fields of interned expressions stay beside their nodes: a store frozen
+    /// and thawed again and again (one declaration at a time) never walks them.
+    fn freeze_colds(&mut self, n: u32) {
+        let bulk = std::mem::take(&mut *self.bulk_colds.write().unwrap_or_else(|p| p.into_inner()));
+        if bulk.is_empty() {
+            return;
+        }
+        let mut all: Vec<(u32, Cold)> = bulk.into_iter().collect();
+        if let Some(t) = self.cold_table.take() {
+            all.extend(t.iter());
+        }
+        all.sort_unstable_by_key(|&(id, _)| id);
+        let exprs = &self.exprs;
+        let binders = all
+            .iter()
+            .any(|&(id, _)| matches!(exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
+        self.cold_table = Some(crate::cold::ColdTable::from_sorted(n, binders, all));
+    }
 }
 
 impl Drop for Data {
     fn drop(&mut self) {
-        // SAFETY (every `free` below): the store owns every entry (except borrowed
-        // strings and level lists) and nothing can use them any more.
-        if self.str_base.is_null() {
-            let n = self.len(K_STR);
-            self.strs.for_each_slot(n, |_, e| unsafe { e.free() });
-        }
-        if self.list_base.is_null() {
-            let n = self.len(K_LIST);
-            self.lists.for_each_slot(n, |_, e| unsafe { e.free() });
-        }
+        // SAFETY (every `free` below): the store owns every entry and nothing can use them any
+        // more.
+        let n = self.len(K_STR);
+        self.strs.for_each_slot(n, |_, e| unsafe { e.free() });
+        let n = self.len(K_LIST);
+        // SAFETY: as above.
+        self.lists.for_each_slot(n, |_, e| unsafe { e.free() });
         let n = self.len(K_NAT);
         // SAFETY: as above.
         self.nats.for_each_slot(n, |_, e| unsafe { e.free() });
@@ -324,6 +361,10 @@ impl Terms for Data {
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.exprs.get(e.0)
     }
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        Data::cold(self, e.0)
+    }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
         self.levels.get(l.0)
@@ -334,11 +375,11 @@ impl Terms for Data {
     }
     #[inline(always)]
     fn str(&self, s: StrId) -> &str {
-        self.strs.get(s.0).as_str_in(self.str_base)
+        self.strs.get(s.0).as_str()
     }
     #[inline(always)]
     fn levels(&self, ls: LevelsId) -> &[LevelId] {
-        self.lists.get(ls.0).as_slice_in(self.list_base)
+        self.lists.get(ls.0).as_slice()
     }
     #[inline(always)]
     fn nat(&self, n: NatId) -> &BigUint {
@@ -401,6 +442,8 @@ fn new_shards() -> Box<[Shard]> {
 pub struct Store {
     pub(crate) data: Data,
     pub(crate) index: [Box<[Shard]>; KINDS],
+    /// [`Frozen::memo`], kept while the store is thawed: its ids stay what they were.
+    pub(crate) memo: std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 impl Default for Store {
@@ -416,6 +459,7 @@ impl Store {
         let store = Store {
             data: Data::new(),
             index: std::array::from_fn(|_| new_shards()),
+            memo: std::sync::OnceLock::new(),
         };
         let d = &store.data;
         d.names.write(0, NameNode::ANONYMOUS);
@@ -447,6 +491,23 @@ impl Store {
         self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
     }
 
+    /// Makes room in the index for about `names` names and `strs` strings, spread over the
+    /// shards, so that interning that many grows no table (an export's reader knows roughly how
+    /// many from its size).
+    pub fn reserve_index(&self, names: usize, strs: usize) {
+        let d = &self.data;
+        for shard in self.index[K_NAME].iter() {
+            shard
+                .lock()
+                .reserve(names / SHARDS + 1, |&id| d.names.get(id).hash);
+        }
+        for shard in self.index[K_STR].iter() {
+            shard
+                .lock()
+                .reserve(strs / SHARDS + 1, |&id| d.strs.get(id).hash);
+        }
+    }
+
     /// A handle for interning from the current thread.
     pub fn builder(&self) -> Builder<'_> {
         Builder {
@@ -463,7 +524,11 @@ impl Store {
 
     /// Makes the store immutable: lookups no longer take locks.
     pub fn freeze(self) -> Frozen {
-        let Store { data, index } = self;
+        let Store {
+            mut data,
+            index,
+            memo,
+        } = self;
         // A builder reserves ids in blocks, so ids below a count may never have been written,
         // and a block's unused tail can reach chunks no write allocated. A frozen store
         // reads every id below its counts (spec 014 FR8): those chunks are allocated zeroed
@@ -476,6 +541,7 @@ impl Store {
         data.nats.allocate_chunks_below(data.len(K_NAT));
         data.mdatas.allocate_chunks_below(data.len(K_MDATA));
         data.syntaxes.allocate_chunks_below(data.len(K_SYNTAX));
+        data.freeze_colds(data.len(K_EXPR));
         let index = index.map(|shards| {
             shards
                 .into_vec()
@@ -485,19 +551,21 @@ impl Store {
         });
         Frozen {
             data,
-            index: FrozenIndex::Heap(index),
-            backing: None,
+            index,
             deferred_exprs: None,
+            memo,
         }
     }
 
     /// spec 017 DEC-9: this store (every name, level, string, level list, big natural, metadata
     /// map and syntax node of a pack, interned in id order, and no expression) frozen with the
-    /// expressions `0..n` read in place from `backing[exprs]`: rows laid out as this crate's
-    /// [`ExprNode`] (`#[repr(C)]`: a pack's EXPR section), never copied. Their kinds are checked
-    /// before any row is read as a node, and every id they hold by [`Frozen::validate`], before
-    /// the store is handed out (spec 003 FR14); their leaves are indexed when a lookup first
-    /// needs it ([`Store::freeze_deferring_expr_index`]).
+    /// expressions `0..n` of the rows `backing[exprs]` (a pack's EXPR section: 16-byte rows and
+    /// their cold table, [`crate::rows`], or the 24-byte rows of packs written before them,
+    /// [`crate::rows_v2`]), each built from its row's fields once its children are (rows refer to
+    /// earlier rows only: a row that does not, or of a kind no expression has, is refused; a
+    /// row's cached data is the build's, not the row's), and every id they hold checked by
+    /// [`Frozen::validate`] before the store is handed out (spec 003 FR14); their leaves are
+    /// indexed when a lookup first needs it ([`Store::freeze_deferring_expr_index`]).
     pub fn freeze_over_expr_rows(
         self,
         backing: crate::mapped::Backing,
@@ -505,6 +573,7 @@ impl Store {
         n: u32,
         threads: usize,
     ) -> Result<Frozen, String> {
+        use crate::rows_v2::{ROW_V2, row_view};
         let err = |m: &str| format!("expression rows: {m}");
         if self.data.len(K_EXPR) != 0 {
             return Err(err("the store holds expressions already"));
@@ -514,26 +583,61 @@ impl Store {
             b.get(exprs)
                 .ok_or_else(|| err("past the end of the bytes"))?
         };
-        let size = std::mem::size_of::<ExprNode>();
-        if rows.len() != n as usize * size {
-            return Err(err("not as many rows as expressions"));
+        if n > LOCAL_BIT {
+            return Err(err("too many expressions"));
         }
-        if rows.as_ptr() as usize % std::mem::align_of::<ExprNode>() != 0 {
-            return Err(err("not aligned"));
-        }
-        // A node's kind is its first byte, an enum: a byte outside it is refused before any row is
-        // read as a node.
-        if !rows
-            .chunks_exact(size)
-            .all(|r| r[0] <= ExprKind::Proj as u8)
+        // spec 017 DEC-11: the 16-byte rows and their cold table, or the 24-byte rows of packs
+        // written before them, told apart by their length.
+        let section = if rows.len() == n as usize * ROW_V2 {
+            None
+        } else {
+            Some(crate::rows::ExprSection::parse(rows, n)?)
+        };
+        let row = |i: usize| -> &[u8] {
+            match section {
+                None => &rows[i * ROW_V2..(i + 1) * ROW_V2],
+                Some(_) => &rows[i * crate::rows::ROW..(i + 1) * crate::rows::ROW],
+            }
+        };
+        self.reserve_exprs(n);
+        let mut colds = Vec::new();
         {
-            return Err(err("node kind out of range"));
+            let env = Env(&self.data);
+            for i in 0..n as usize {
+                if row(i).iter().all(|&x| x == 0) {
+                    continue;
+                }
+                let v = match &section {
+                    None => row_view(row(i).try_into().expect("a row")),
+                    Some(s) => s.view(i as u32),
+                }
+                .ok_or_else(|| err(&format!("expression {i}: a row no expression has")))?;
+                let later = |e: ExprId| e.0 as usize >= i;
+                let bad = match v {
+                    ExprView::App(f, a) => later(f) || later(a),
+                    ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => later(t) || later(b),
+                    ExprView::Let(_, t, x, b, _) => later(t) || later(x) || later(b),
+                    ExprView::MData(_, x) | ExprView::Proj(_, _, x) => later(x),
+                    _ => false,
+                };
+                if bad {
+                    return Err(err(&format!(
+                        "expression {i} refers to a missing object (a later row)"
+                    )));
+                }
+                let (node, cold) = ExprNode::build(v, &env);
+                self.data.exprs.write(i as u32, node);
+                if node.has_cold() && cold != Cold::default() {
+                    colds.push((i as u32, cold));
+                }
+            }
         }
-        let ptr = rows.as_ptr() as *const ExprNode;
+        self.data.next[K_EXPR].store(n, Ordering::Release);
         let mut f = self.freeze_deferring_expr_index(n, threads);
-        f.data.exprs = Chunked::mapped(ptr, n);
-        f.data.next[K_EXPR] = AtomicU32::new(n);
-        f.backing = Some(backing);
+        let binders = colds
+            .iter()
+            .any(|&(id, _)| matches!(f.data.exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
+        f.data.cold_table = Some(crate::cold::ColdTable::from_sorted(n, binders, colds));
         f.validate()?;
         Ok(f)
     }
@@ -545,10 +649,23 @@ impl Store {
     /// its compound terms their own ids even where the store has the same term, so code that
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
+        // The bulk load's builders found the leaves when they built every expression.
+        let built = self.data.bulk_built.load(Ordering::Acquire) == n;
+        let mut ids = std::mem::take(
+            &mut *self
+                .data
+                .bulk_leaves
+                .lock()
+                .unwrap_or_else(|p| p.into_inner()),
+        );
+        // In id order, as a walk would find them, whatever order the builders ran in: of two
+        // equal leaves (an invalid export's) the index then always finds the first.
+        ids.sort_unstable();
         let mut f = self.freeze();
         f.deferred_exprs = Some(DeferredIndex {
             n,
             threads: threads.max(1),
+            leaf_ids: built.then_some(ids),
             leaves: std::sync::OnceLock::new(),
         });
         f
@@ -579,6 +696,10 @@ impl Terms for Store {
     #[inline(always)]
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.data.expr(e)
+    }
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        self.data.cold(e.0)
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
@@ -697,6 +818,10 @@ impl Terms for Builder<'_> {
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.store.data.expr(e)
     }
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        self.store.data.cold(e.0)
+    }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
         self.store.data.level(l)
@@ -812,15 +937,19 @@ impl TermsMut for Builder<'_> {
 
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
         let d = &self.store.data;
-        let node = ExprNode::build(v, &Env(d));
-        ExprId(self.store.intern(
-            K_EXPR,
-            &d.exprs,
-            &mut self.blocks[K_EXPR],
-            node.hash(),
-            |e| e.same(&node),
-            || node,
-        ))
+        let (node, cold) = ExprNode::build(v, &Env(d));
+        let hash = node.hash();
+        let mut t = self.store.index[K_EXPR][shard_of(hash)].lock();
+        if let Some(&id) = t.find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), &node, cold)) {
+            return ExprId(id);
+        }
+        let id = self.blocks[K_EXPR].alloc(&d.next[K_EXPR], BLOCK[K_EXPR]);
+        d.exprs.write(id, node);
+        if node.has_cold() {
+            d.colds.write(id, cold);
+        }
+        t.insert_unique(hash, id, |&id| d.exprs.get(id).hash());
+        ExprId(id)
     }
 
     fn intern_big_nat(&mut self, n: BigUint) -> NatId {
@@ -872,11 +1001,11 @@ impl TermsMut for Builder<'_> {
 pub struct Frozen {
     pub(crate) data: Data,
     pub(crate) index: FrozenIndex,
-    /// The mapped file the arrays point into, if any.
-    pub(crate) backing: Option<crate::mapped::Backing>,
     /// The expression index, when it is built after the store is frozen
     /// ([`Store::freeze_deferring_expr_index`]).
     pub(crate) deferred_exprs: Option<DeferredIndex>,
+    /// [`Frozen::memo`].
+    pub(crate) memo: std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 /// An expression index built on first use, or ahead of it by [`Frozen::build_deferred_index`].
@@ -884,6 +1013,8 @@ pub(crate) struct DeferredIndex {
     /// The expressions `0..n` are the store's.
     pub(crate) n: u32,
     pub(crate) threads: usize,
+    /// The leaves among them, when the bulk load's builders listed them.
+    pub(crate) leaf_ids: Option<Vec<u32>>,
     /// The leaves among them (constants, sorts, bound variables, literals) by hash.
     pub(crate) leaves: std::sync::OnceLock<HashTable<u32>>,
 }
@@ -973,41 +1104,39 @@ impl<'a> FlatExprTable<'a> {
     }
 }
 
-/// How a frozen store finds existing nodes: the sharded tables of the store it came from, or
-/// open-addressing tables in a mapped file.
-pub(crate) enum FrozenIndex {
-    Heap([Box<[HashTable<u32>]>; KINDS]),
-    /// Per-kind tables, and the lengths of the string and level-list arenas.
-    Flat([crate::mapped::FlatIndex; KINDS], [usize; 2]),
-}
+/// How a frozen store finds existing nodes: the sharded tables of the store it came from.
+pub(crate) type FrozenIndex = [Box<[HashTable<u32>]>; KINDS];
 
 impl Frozen {
+    /// A slot for one value a client computes from the store once, which the store itself never
+    /// reads (the kernel's well-known names, spec 014 FR58). Thawing and freezing the store keep
+    /// it, as they keep every id: a value made of ids stays valid, but one that says what the
+    /// store does not hold may be out of date once the thawed store interned more.
+    pub fn memo(&self) -> &std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>> {
+        &self.memo
+    }
+
     /// The store back from a frozen one built in memory ([`Store::freeze`]), to intern more
-    /// terms into: every id stays what it was. A mapped store, or one whose expression index is
-    /// deferred, is given back as it is.
+    /// terms into: every id stays what it was. A store whose expression index is deferred is given
+    /// back as it is.
     pub fn thaw(self) -> Result<Store, Frozen> {
-        if self.backing.is_some() || self.deferred_exprs.is_some() {
+        if self.deferred_exprs.is_some() {
             return Err(self);
         }
-        let Frozen { data, index, .. } = self;
-        match index {
-            FrozenIndex::Heap(index) => Ok(Store {
-                data,
-                index: index.map(|tables| {
-                    tables
-                        .into_vec()
-                        .into_iter()
-                        .map(|t| Shard(Mutex::new(t)))
-                        .collect()
-                }),
+        let Frozen {
+            data, index, memo, ..
+        } = self;
+        Ok(Store {
+            data,
+            memo,
+            index: index.map(|tables| {
+                tables
+                    .into_vec()
+                    .into_iter()
+                    .map(|t| Shard(Mutex::new(t)))
+                    .collect()
             }),
-            index => Err(Frozen {
-                data,
-                index,
-                backing: None,
-                deferred_exprs: None,
-            }),
-        }
+        })
     }
 
     /// A fresh per-worker overlay on this store.
@@ -1068,7 +1197,7 @@ impl Frozen {
     pub fn build_deferred_index(&self) {
         if let Some(d) = &self.deferred_exprs {
             d.leaves
-                .get_or_init(|| crate::bulk::build_leaf_index(self, d.n, d.threads));
+                .get_or_init(|| crate::bulk::build_leaf_index(self, d));
         }
     }
 
@@ -1080,16 +1209,13 @@ impl Frozen {
         hash: u64,
         eq: impl Fn(&T) -> bool,
     ) -> Option<u32> {
-        match &self.index {
-            FrozenIndex::Heap(index) => index[kind][shard_of(hash)]
-                .find(hash, |&id| eq(table.get(id)))
-                .copied(),
-            FrozenIndex::Flat(index, _) => index[kind].find(hash, |id| eq(table.get(id))),
-        }
+        self.index[kind][shard_of(hash)]
+            .find(hash, |&id| eq(table.get(id)))
+            .copied()
     }
 
     #[inline]
-    pub(crate) fn find_expr(&self, node: &ExprNode) -> Option<ExprId> {
+    pub(crate) fn find_expr(&self, node: &ExprNode, cold: Cold) -> Option<ExprId> {
         if let Some(d) = &self.deferred_exprs {
             // The deferred index holds the leaves alone: an overlay's compound terms keep
             // their own ids even where the store has the same term (spec 014 DEC-15).
@@ -1099,13 +1225,20 @@ impl Frozen {
             let exprs = &self.data.exprs;
             let leaves = d
                 .leaves
-                .get_or_init(|| crate::bulk::build_leaf_index(self, d.n, d.threads));
+                .get_or_init(|| crate::bulk::build_leaf_index(self, d));
             return leaves
-                .find(node.hash(), |&id| exprs.get(id).same(node))
+                .find(node.hash(), |&id| {
+                    exprs.get(id).same(Cold::default, node, cold)
+                })
                 .copied()
                 .map(ExprId);
         }
-        self.find(K_EXPR, &self.data.exprs, node.hash(), |e| e.same(node))
+        let d = &self.data;
+        self.index[K_EXPR][shard_of(node.hash())]
+            .find(node.hash(), |&id| {
+                d.exprs.get(id).same(|| d.cold(id), node, cold)
+            })
+            .copied()
             .map(ExprId)
     }
 
@@ -1123,18 +1256,14 @@ impl Frozen {
 
     #[inline]
     pub(crate) fn find_str(&self, s: &str, hash: u64) -> Option<StrId> {
-        let base = self.data.str_base;
-        self.find(K_STR, &self.data.strs, hash, |e| e.as_str_in(base) == s)
+        self.find(K_STR, &self.data.strs, hash, |e| e.as_str() == s)
             .map(StrId)
     }
 
     #[inline]
     pub(crate) fn find_levels(&self, ls: &[LevelId], hash: u64) -> Option<LevelsId> {
-        let base = self.data.list_base;
-        self.find(K_LIST, &self.data.lists, hash, |e| {
-            e.as_slice_in(base) == ls
-        })
-        .map(LevelsId)
+        self.find(K_LIST, &self.data.lists, hash, |e| e.as_slice() == ls)
+            .map(LevelsId)
     }
 
     #[inline]
@@ -1160,6 +1289,10 @@ impl Terms for Frozen {
     #[inline(always)]
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.data.expr(e)
+    }
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        self.data.cold(e.0)
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {

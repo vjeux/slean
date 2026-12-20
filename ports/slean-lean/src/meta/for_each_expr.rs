@@ -10,8 +10,6 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::LArray;
-use lean_types::expr_data::ExprDataApi as _;
-use lean_types::lean::metavar_context::MetavarDeclApi as _;
 use slean_leanobj::fx::FxHashMap;
 
 type R<T> = MetaResult<T>;

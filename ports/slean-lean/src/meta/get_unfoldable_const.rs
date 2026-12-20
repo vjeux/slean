@@ -226,7 +226,8 @@ pub fn get_unfoldable_const_no_ex_q(
     m: &mut MetaM<'_>,
     n: &Name,
 ) -> MetaResult<Option<ConstantInfo>> {
-    let Some(info) = m.with_env_ref(|env| lean::environment_find_q(env, n)) else {
+    let Some(info) = m.with_env_ref(|env| crate::env::environment::find_non_thm(env, n, false))
+    else {
         return Ok(None);
     };
     match info.view() {

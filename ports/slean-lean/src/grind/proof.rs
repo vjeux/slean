@@ -17,7 +17,7 @@ use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{LArray, Nat};
+use lean_obj::{LArray, Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -156,6 +156,37 @@ fn mk_eq_of_heq_if_needed(g: &mut GoalM<'_>, h: Expr, heq: bool) -> Res<Expr> {
 /// `findCommon lhs rhs` (private): the first term on `rhs`'s path to the root that is on `lhs`'s.
 fn find_common(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
     const DECL: &str = "_private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.findCommon";
+    if let Some(res) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        let lid = eg.core.find(lhs.as_obj().addr())?;
+        let rid = eg.core.find(rhs.as_obj().addr())?;
+        let mut visited: smallvec::SmallVec<[u32; 16]> = smallvec::SmallVec::new();
+        let mut cur = lid;
+        loop {
+            visited.push(cur.0);
+            let next = eg.core.node(cur).target;
+            if !next.is_some() {
+                break;
+            }
+            cur = next;
+        }
+        let mut cur = rid;
+        loop {
+            if visited.contains(&cur.0) {
+                return Some(Ok(eg.exprs[cur.0 as usize].clone()));
+            }
+            let next = eg.core.node(cur).target;
+            if !next.is_some() {
+                return Some(Err(()));
+            }
+            cur = next;
+        }
+    }) {
+        match res {
+            Some(Ok(common)) => return Ok(common),
+            Some(Err(())) => return unreachable_at(DECL, 87, 35),
+            None => {}
+        }
+    }
     let mut visited: BTreeMap<Nat, Expr> = BTreeMap::new();
     let mut it = lhs.clone();
     loop {
@@ -597,6 +628,18 @@ fn realize_eq_proof(
 }
 
 /// `mkProofTo lhs common acc heq` (private): `acc : lhs₀ = lhs` extended to `lhs₀ = common`.
+fn proof_edge(g: &mut GoalM<'_>, e: &Expr) -> Res<(Option<Expr>, Option<Expr>, bool)> {
+    if let Some(Some(step)) = crate::grind::egraph_store::proof_step(g, e) {
+        return Ok(step);
+    }
+    let n = get_enode(g, e.clone())?;
+    Ok((
+        n.target_q().get().cloned(),
+        n.proof_q().get().cloned(),
+        n.flipped(),
+    ))
+}
+
 fn mk_proof_to(
     g: &mut GoalM<'_>,
     lhs: &Expr,
@@ -610,14 +653,14 @@ fn mk_proof_to(
         if lhs.ptr_eq(common) {
             return Ok(acc);
         }
-        let n = get_enode(g, lhs.clone())?;
-        let Some(target) = n.target_q().get().cloned() else {
+        let (target_opt, proof_opt, flipped) = proof_edge(g, &lhs)?;
+        let Some(target) = target_opt else {
             return unreachable_at(DECL, 287 + DL, 35);
         };
-        let Some(h) = n.proof_q().get().cloned() else {
+        let Some(h) = proof_opt else {
             return unreachable_at(DECL, 288 + DL, 29);
         };
-        let h = realize_eq_proof(g, &lhs, &target, h, n.flipped(), heq)?;
+        let h = realize_eq_proof(g, &lhs, &target, h, flipped, heq)?;
         acc = Some(mk_trans_opt(g, acc, h, heq)?);
         lhs = target;
     }
@@ -635,14 +678,14 @@ fn mk_proof_from(
     if rhs.ptr_eq(common) {
         return Ok(lhs_eq_common);
     }
-    let n = get_enode(g, rhs.clone())?;
-    let Some(target) = n.target_q().get().cloned() else {
+    let (target_opt, proof_opt, flipped) = proof_edge(g, rhs)?;
+    let Some(target) = target_opt else {
         return unreachable_at(DECL, 299 + DL, 35);
     };
-    let Some(h) = n.proof_q().get().cloned() else {
+    let Some(h) = proof_opt else {
         return unreachable_at(DECL, 300 + DL, 29);
     };
-    let h = realize_eq_proof(g, &target, rhs, h, !n.flipped(), heq)?;
+    let h = realize_eq_proof(g, &target, rhs, h, !flipped, heq)?;
     let h2 = mk_proof_from(g, &target, common, lhs_eq_common, heq)?;
     Ok(Some(mk_trans_opt(g, h2, h, heq)?))
 }
@@ -652,10 +695,26 @@ fn mk_eq_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res
     if lhs.ptr_eq(rhs) {
         return mk_refl(g, lhs.clone(), heq);
     }
-    let heq_proofs = crate::grind::goal_types::entry_get_root_enode(g, lhs.clone())?.heq_proofs();
-    let n1 = get_enode(g, lhs.clone())?;
-    let n2 = get_enode(g, rhs.clone())?;
-    if !n1.root().ptr_eq(n2.root()) {
+    let (heq_proofs, same_root) = if let Some(Some(info)) =
+        crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+            let lid = eg.core.find(lhs.as_obj().addr())?;
+            let rid = eg.core.find(rhs.as_obj().addr())?;
+            let lr = eg.core.root_of(lid);
+            let rr = eg.core.root_of(rid);
+            let heq_p = eg
+                .core
+                .node(lr)
+                .has_flag(slean_meta_arena::grind::egraph::node_flag::HEQ_PROOFS);
+            Some((heq_p, lr == rr))
+        }) {
+        info
+    } else {
+        let heq_p = crate::grind::goal_types::entry_get_root_enode(g, lhs.clone())?.heq_proofs();
+        let n1 = get_enode(g, lhs.clone())?;
+        let n2 = get_enode(g, rhs.clone())?;
+        (heq_p, n1.root().ptr_eq(n2.root()))
+    };
+    if !same_root {
         panic_m::<()>(&format!(
             "PANIC at _private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkEqProofCore {MODULE}:{}:4: assertion violation: isSameExpr n₁.root n₂.root\n    ",
             318 + DL

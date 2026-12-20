@@ -235,9 +235,10 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
             slean_init::system::init::system::io::is_dir(&fp(&d))
                 || slean_init::system::init::system::io::path_exists(&fp(&add_extension(&d, ext)))
                 || (ext == "slean"
-                    && STORE_ROOT_HOOK
-                        .get()
-                        .is_some_and(|f| f(p.to_string().as_str(), &pkg)))
+                    && crate::env::pack_read::package_holds_root(
+                        std::path::Path::new(p.to_string().as_str()),
+                        &pkg,
+                    ))
         })
         .cloned()
 }
@@ -286,14 +287,123 @@ pub fn find_lean(sp: List<FilePath>, m: Name) -> Result<FilePath, IoError> {
         entries.join("\n")
     ))))
 }
-/// spec 017 FR44: whether a search-path directory's store (`<dir>/.store.slean`) holds modules of a
-/// root package, set by the driver (slean-env's `native_slean::install_store_hook`): `findOLean`
-/// resolves the package there when no directory or `.olean` of it exists.
-static STORE_ROOT_HOOK: std::sync::OnceLock<fn(&str, &str) -> bool> = std::sync::OnceLock::new();
+/// spec 042 FR5: what a run of lookups of modules' sources ([`with_source_lookups`]) found once:
+/// the entry each root package's directory or file is in, each directory's real path, and each
+/// module's source (its real path), in the run's source search path.
+struct SourceLookups {
+    sp: List<FilePath>,
+    roots: std::collections::HashMap<String, Option<String>>,
+    real_dirs: std::collections::HashMap<String, Option<String>>,
+    sources: std::collections::HashMap<String, Option<String>>,
+}
 
-/// Sets what tells whether a directory's store holds a root package (the first call wins).
-pub fn set_store_root_hook(f: fn(&str, &str) -> bool) {
-    let _ = STORE_ROOT_HOOK.set(f);
+thread_local! {
+    static SOURCE_LOOKUPS: std::cell::RefCell<Option<SourceLookups>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// spec 042 FR5: runs `f` with this thread's lookups of modules' sources in the source search path
+/// `sp` ([`source_of`]) each found once for the run: a module's source, the entry of its root
+/// package and its directory's real path (the language server's load of the search path's
+/// `.ilean` files asks for each one's module and direct imports: Mathlib's 9,117 files asked about
+/// 100,000 times, each probing every package's directory for the root and resolving every
+/// component of the path, a million file-system calls).
+pub fn with_source_lookups<T>(sp: List<FilePath>, f: impl FnOnce() -> T) -> T {
+    let run = SourceLookups {
+        sp,
+        roots: Default::default(),
+        real_dirs: Default::default(),
+        sources: Default::default(),
+    };
+    let outer = SOURCE_LOOKUPS.with(|s| s.borrow_mut().replace(run));
+    let r = f();
+    SOURCE_LOOKUPS.with(|s| *s.borrow_mut() = outer);
+    r
+}
+
+/// spec 042 FR5: the real path of module `m`'s source in the run's source search path (`findLean`'s
+/// file when it exists, symlinks resolved as `IO.FS.realPath` resolves them), as a run of
+/// [`with_source_lookups`] found it; `None` outside one.
+pub fn source_of(m: &Name) -> Option<Result<Option<String>, IoError>> {
+    let key = crate::env::native_slean::dotted(m)?;
+    let cached =
+        SOURCE_LOOKUPS.with(|s| s.borrow().as_ref().map(|l| l.sources.get(&key).cloned()))?;
+    if let Some(found) = cached {
+        return Some(Ok(found));
+    }
+    let found = find_source(m);
+    if let Ok(f) = &found {
+        SOURCE_LOOKUPS.with(|s| {
+            if let Some(l) = s.borrow_mut().as_mut() {
+                l.sources.insert(key, f.clone());
+            }
+        });
+    }
+    Some(found)
+}
+
+/// [`source_of`]'s lookup, through the run's search path, roots and directories.
+fn find_source(m: &Name) -> Result<Option<String>, IoError> {
+    let Some(sp) = SOURCE_LOOKUPS.with(|s| s.borrow().as_ref().map(|l| l.sp.clone())) else {
+        return Ok(None);
+    };
+    let pkg = root_string(m);
+    let entry = match SOURCE_LOOKUPS
+        .with(|s| s.borrow().as_ref().and_then(|l| l.roots.get(&pkg).cloned()))
+    {
+        Some(e) => e,
+        None => {
+            let e = find_root(&sp, "lean", m).map(|r| r.to_string().as_str().to_owned());
+            SOURCE_LOOKUPS.with(|s| {
+                if let Some(l) = s.borrow_mut().as_mut() {
+                    l.roots.insert(pkg, e.clone());
+                }
+            });
+            e
+        }
+    };
+    let Some(entry) = entry else {
+        return Ok(None);
+    };
+    let file = add_extension(&mod_path(&entry, m), "lean");
+    let path = std::path::Path::new(&file);
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return Ok(None);
+    };
+    // A symlink of its own, or a file without a directory: `realPath` of the whole path.
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        return real(&file).map(Some);
+    };
+    if meta.file_type().is_symlink() {
+        return real(&file).map(Some);
+    }
+    let dir = dir.to_string_lossy().into_owned();
+    let real_dir = match SOURCE_LOOKUPS.with(|s| {
+        s.borrow()
+            .as_ref()
+            .and_then(|l| l.real_dirs.get(&dir).cloned())
+    }) {
+        Some(r) => r,
+        None => {
+            let r = real(&dir).ok();
+            SOURCE_LOOKUPS.with(|s| {
+                if let Some(l) = s.borrow_mut().as_mut() {
+                    l.real_dirs.insert(dir.clone(), r.clone());
+                }
+            });
+            r
+        }
+    };
+    match real_dir {
+        Some(d) => Ok(Some(join(&d, &name.to_string_lossy()))),
+        None => real(&file).map(Some),
+    }
+}
+
+/// `IO.FS.realPath p`.
+fn real(p: &str) -> Result<String, IoError> {
+    lean_types::externs::init::system::io::real_path(fp(p))
+        .map(|r| r.to_string().as_str().to_owned())
 }
 
 /// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first, then `sp`.
@@ -498,7 +608,7 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
     let ext = LString::new("olean");
     // spec 017 FR44: a package whose root module is only a `.slean` file or in a store (with
-    // `SLEAN_OLEAN=1` too: a module's `.olean` is preferred, one held only natively still found).
+    // `SLEAN_PACK=0` too: a module's `.olean` is preferred, one held only natively still found).
     let slean = || find_root(&sp, "slean", &m);
 
     {
@@ -519,21 +629,11 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     }
 }
 
-/// What lists the modules a search-path directory's store (`<dir>/.store.slean`) holds, set by
-/// the driver (slean-db's `native::store_modules`): spec 017 FR46.
-static STORE_MODULES_HOOK: std::sync::OnceLock<fn(&str) -> Vec<String>> =
-    std::sync::OnceLock::new();
-
-/// Sets what lists the modules of a directory's store (the first call wins).
-pub fn set_store_modules_hook(f: fn(&str) -> Vec<String>) {
-    let _ = STORE_MODULES_HOOK.set(f);
-}
-
 /// `SearchPath.findAllWithExt sp ext`: the files with extension `ext` under the search path's
 /// directories, each directory walked in turn (`walkDir`, entering every subdirectory). spec 017
 /// FR3: asked for `.olean` files, it also lists, as the `.olean` paths `findOLean` resolves them
-/// to, the modules a directory holds natively: in its store and in their own `.slean` files (an
-/// `.olean` file of the same module listed once).
+/// to, the modules a directory holds natively: in its package packs and in their own `.slean`
+/// files (an `.olean` file of the same module listed once).
 #[lean_obj::lean_export("Lean.SearchPath.findAllWithExt", io, boxed)]
 pub fn find_all_with_ext(
     sp: &List<FilePath>,
@@ -546,13 +646,6 @@ pub fn find_all_with_ext(
     for p in sp.iter() {
         if !slean_init::system::init::system::io::is_dir(p) {
             continue;
-        }
-        if native && let Some(list) = STORE_MODULES_HOOK.get() {
-            let dir = p.to_string().as_str().to_owned();
-            for m in list(&dir) {
-                let rel: Vec<&str> = m.split('.').collect();
-                held.push(format!("{dir}/{}.olean", rel.join("/")));
-            }
         }
         // spec 017 FR54: the modules of the directory's package packs (`lib/lean/core.slean`).
         if native {
@@ -572,12 +665,11 @@ pub fn find_all_with_ext(
                 paths.push(f.clone());
             } else if native && e.get().is_some_and(|e| e.as_str() == "slean") {
                 let s = f.to_string().as_str().to_owned();
-                // A store or a package pack holds modules, listed above; it is none itself (a package
-                // pack is a top-level file of its search-path directory: only those are opened).
+                // A package pack holds modules, listed above; it is none itself (a package pack is
+                // a top-level file of its search-path directory: only those are opened).
                 let file = std::path::Path::new(&s);
                 let top = file.parent() == Some(std::path::Path::new(p.to_string().as_str()));
-                if !s.ends_with("/.store.slean")
-                    && !(top && crate::env::pack_read::is_package_pack(file))
+                if !(top && crate::env::pack_read::is_package_pack(file))
                     && let Some(stem) = s.strip_suffix(".slean")
                 {
                     held.push(format!("{stem}.olean"));

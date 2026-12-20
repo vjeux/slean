@@ -26,7 +26,7 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
 use lean_types::lean::meta::tactic::grind::types::{
     CaseTraceApi, EMatchStateApi, ENode, ENodeApi, Goal, GoalApi, GoalStateApi, SplitStateApi,
@@ -93,8 +93,9 @@ fn compose(a: MessageData, b: MessageData) -> MessageData {
 }
 
 fn find_enode(goal: &Goal, e: &Expr) -> Option<ENode> {
-    let map = PersistentHashMap::<ExprPtr, ENode>::cast_ref(goal.to_goal_state().enode_map());
-    map.find(&ExprPtr::mk(e.clone())).cloned()
+    crate::grind::goal_types::goal_get_enode_q(goal, e)
+        .get()
+        .cloned()
 }
 
 /// `Goal.getENode goal e`.
@@ -189,6 +190,9 @@ fn goal_pp_enode_decl(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<MessageDa
 }
 
 fn goal_exprs(goal: &Goal) -> Vec<Expr> {
+    if let Some(v) = crate::grind::egraph_store::goal_exprs_vec(goal) {
+        return v;
+    }
     let a = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs());
     (0..PersistentArrayExt::size(a))
         .filter_map(|i| a.get(i).cloned())

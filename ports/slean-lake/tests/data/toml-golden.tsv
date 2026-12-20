@@ -1,0 +1,605 @@
+extra/001.toml	a = 1\r\nb = 2\r\n	ok {"a"=i@4-51,"b"=i@10-112}
+extra/002.toml	"a b" = 1\n"a b" = 2\n	err 2:0-2:5:E::cannot redefine value key `\xc2\xaba b\xc2\xbb`
+extra/003.toml	a.b = 1\na.b.c = 2\n	err 2:2-2:3:E::cannot redefine value key `a.b`
+extra/004.toml	[a]\n[a.b]\nc = 1\n[a]\n	err 4:1-4:2:E::cannot redefine table key `a`
+extra/005.toml	[[a]]\nb = 1\n[[a]]\nb = 2\n[a.c]\nd = 1\n	ok {"a"=a@0-5[t@0-5{"b"=i@10-111},t@12-17{"b"=i@22-232,"c"=t@24-29{"d"=i@34-351}}]}
+extra/006.toml	[[a.b]]\n[a]\nb = 1\n	err 3:0-3:1:E::cannot redefine array key `a.b`
+extra/007.toml	x = 123456789012345678901234567890\ny = -123456789012345678901234567890\nz = 0xFFFFFFFFFFFFFFFFFFFFFFFF\nw = 0o777777777777777777777777\nv = 0b1111111111111111111111111111111111111111111111111111111111111111111\n	ok {"x"=i@4-34123456789012345678901234567890,"y"=i@39-70-123456789012345678901234567890,"z"=i@75-10179228162514264337593543950335,"w"=i@106-1324722366482869645213695,"v"=i@137-206147573952589676412927}
+extra/008.toml	x = -0x10\n	err 1:6-_:EK::expected end of input
+extra/009.toml	x = 0x_1\n	err 1:4-_:EK::unexpected '0'; expected 'false', 'true', array, hexadecimal integer, inline-table or string
+extra/010.toml	a = 1e400\nb = 1e-400\nc = 4.9e-324\nd = 0.1\ne = 123456789.123456789e10\nf = 2.2250738585072011e-308\ng = 1_000.000_1\nh = -0.0\ni = 0e0\nj = 9007199254740993.0\n	ok {"a"=f@4-99218868437227405312,"b"=f@14-200,"c"=f@25-331,"d"=f@38-414591870180066957722,"e"=f@46-684877717327640011703,"f"=f@73-964503599627370495,"g"=f@101-1124652007309720798678,"h"=f@117-1219223372036854775808,"i"=f@126-1290,"j"=f@134-1524845873199050653696}
+extra/011.toml	t = 07:32:00.999999999999999999999999\nu = 07:32:00.000000000000000000001\n	ok {"t"=d@4-37T7:32:0.23/999999999999999999999999,"u"=d@42-72T7:32:0.20/1}
+extra/012.toml	d = 1979-05-27T07:32:00.5-07:30\ne = 1979-05-27T07:32:00Z\nf = 1979-05-27T07:32:00+00:00\ng = 1979-05-27t07:32:00.123z\n	ok {"d"=d@4-31O1979-5-27T7:32:0.0/5-7:30:0.0/0,"e"=d@36-56O1979-5-27T7:32:0.0/0Z,"f"=d@61-86O1979-5-27T7:32:0.0/0+0:0:0.0/0,"g"=d@91-115O1979-5-27T7:32:0.2/123Z}
+extra/013.toml	d = 1979-05-27 07:32:00\ne = 1979-05-27 \nf = 2000-02-29\n	ok {"d"=d@4-23L1979-5-27T7:32:0.0/0,"e"=d@28-38D1979-5-27,"f"=d@44-54D2000-2-29}
+extra/014.toml	d = 1979-05-27 x\n	err 1:15-_:EK::expected end of input
+extra/015.toml	d = 1900-02-29\n	err 1:4-1:14:E::invalid date-time
+extra/016.toml	[a]\nb.c = 1\nb = 2\n[d]\ne = 1\n[a.b]\nf = 3\n	err 3:0-3:1:E::cannot redefine dotted key `a.b` | 6:3-6:4:E::cannot redefine dotted key `a.b`
+extra/017.toml	"\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87" = 1\n"\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87" = 2\n	err 2:0-2:6:E::cannot redefine value key `\xc2\xab\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xc2\xbb`
+extra/018.toml	'#a' = 1\n'#a' = 2\n	err 2:0-2:4:E::cannot redefine value key `#a`
+extra/019.toml	"" = 1\n"" = 2\n	err 2:0-2:2:E::cannot redefine value key `\xc2\xab\xc2\xbb`
+extra/020.toml	a = [1, [2, {b = 3}], {c.d = 4}]\n	ok {"a"=a@4-32[i@5-61,a@8-20[i@9-102,t@12-19{"b"=i@17-183}],t@22-31{"c"=t@22-31{"d"=i@29-304}}]}
+extra/021.toml	t = {a.b = 1, a.b.c = 2}\n	err 1:16-1:17:E::cannot redefine key `a.b`
+extra/022.toml	[a.b.c]\n[a]\nd = 1\n[a.b]\ne = 2\n	ok {"a"=t@0-7{"b"=t@0-7{"c"=t@0-7{},"e"=i@28-292},"d"=i@16-171}}
+extra/023.toml	[[fruit]]\nname = "apple"\n[fruit.physical]\ncolor = "red"\n[[fruit.variety]]\nname = "red delicious"\n[[fruit]]\nname = "banana"\n[[fruit.variety]]\nname = "plantain"\n	ok {"fruit"=a@0-9[t@0-9{"name"=s@17-24"apple","physical"=t@25-41{"color"=s@50-55"red"},"variety"=a@56-73[t@56-73{"name"=s@81-96"red delicious"}]},t@97-106{"name"=s@114-122"banana","variety"=a@123-140[t@123-140{"name"=s@148-158"plantain"}]}]}
+extra/024.toml	a = 1\na = 2\nb = 3\n[t]\nc = 1\nc.d = 2\ne = 3\n[t]\n[u]\nf = 1\n	err 2:0-2:1:E::cannot redefine value key `a` | 6:0-6:1:E::cannot redefine value key `t.c` | 8:1-8:2:E::cannot redefine table key `t`
+extra/025.toml	[a]\nx = 1\n[a.x]\ny = 2\n[b]\nz = 3\n	err 3:3-3:4:E::cannot redefine value key `a.x`
+extra/026.toml	t = {a = 1, a = 2}\nu = 3\n[v]\nw = 4\n	err 1:12-1:13:E::cannot redefine key `a`
+extra/027.toml	[[a]]\n[a.b]\n[[a]]\nb.c = 1\n	ok {"a"=a@0-5[t@0-5{"b"=t@6-11{}},t@12-17{"b"=t@18-21{"c"=i@24-251}}]}
+extra/028.toml	a.b = 1\n[a]\n	err 2:1-2:2:E::cannot redefine dotted key `a`
+extra/029.toml	[a]\nb = 1\n[a.b.c]\n	err 3:3-3:4:E::cannot redefine value key `a.b`
+extra/030.toml	s = "\\t\\n\\u00E9\\U0001F600 \\" end"\n	ok {"s"=s@4-33"\\t\\n\xc3\xa9\xf0\x9f\x98\x80 \\" end"}
+extra/031.toml	s = """\nline1\\\n   line2"""\nl = '''\nx'''\nq = """a""""\nr = '''b''''\n	ok {"s"=s@4-26"line1line2","l"=s@31-39"x","q"=s@44-52"a\\"","r"=s@57-65"b'"}
+extra/032.toml	'a.b' = 1\na.b = 2\n	ok {"a.b"=i@8-91,"a"=t@10-13{"b"=i@16-172}}
+extra/033.toml	a . b = 1\n	ok {"a"=t@0-5{"b"=i@8-91}}
+extra/034.toml	a = 1 # c	ok {"a"=i@4-51}
+extra/035.toml	[ a . b ]\n[[ c ]]\n	ok {"a"=t@0-9{"b"=t@0-9{}},"c"=a@10-17[t@10-17{}]}
+extra/036.toml	a = 1 # \x01\n	err 1:8-_:EK::expected end of input
+extra/037.toml	a = 01\n	err 1:4-_:EK::unexpected '0'; expected ':', 'false', 'true', array, inline-table or string
+extra/038.toml	a = +inf\nb = -nan\nc = nan\nd = -inf\n	ok {"a"=f@4-89218868437227405312,"b"=f@13-179221120237041090560,"c"=f@22-259221120237041090560,"d"=f@30-3418442240474082181120}
+extra/039.toml	a = trueish\n	err 1:8-_:EK::expected end of input
+extra/040.toml	1234 = 5\n1.2 = 3\n	ok {"1234"=i@7-85,"1"=t@9-12{"2"=i@15-163}}
+extra/041.toml	a = {}\nb = []\nc = [[], [{}]]\n	ok {"a"=t@4-6{},"b"=a@11-13[],"c"=a@18-28[a@19-21[],a@23-27[t@24-26{}]]}
+extra/042.toml	[a]\nb = 1\n[[a.c]]\nd = 1\n[a.c.e]\nf = 1\n[[a.c]]\n[a.c.e]\ng = 1\n	ok {"a"=t@0-3{"b"=i@8-91,"c"=a@10-17[t@10-17{"d"=i@22-231,"e"=t@24-31{"f"=i@36-371}},t@38-45{"e"=t@46-53{"g"=i@58-591}}]}}
+extra/043.toml	x = [\n  1,\n  2, # two\n  3,\n]\n	ok {"x"=a@4-28[i@8-91,i@13-142,i@24-253]}
+extra/044.toml	t = { a = 1 , b = 2 }\n	ok {"t"=t@4-21{"a"=i@10-111,"b"=i@18-192}}
+extra/045.toml	t = {a = 1,}\n	err 1:11-_:EK::unexpected '}'; expected key
+extra/046.toml	t = {\na = 1}\n	ok {"t"=t@4-12{"a"=i@10-111}}
+extra/047.toml	k = "\\uD800"\nm = 1\n[n]\no = "\\uD800"\n	err 1:4-1:12:E::invalid unicode escape `D800` | 4:4-4:12:E::invalid unicode escape `D800`
+extra/048.toml	a = "x"\n[[a]]\n	err 2:2-2:3:E::cannot redefine value key `a`
+extra/049.toml	[a]\n[[a]]\n	err 2:2-2:3:E::cannot redefine table key `a`
+extra/050.toml	[[a]]\n[a]\n	err 2:1-2:2:E::cannot redefine array key `a`
+extra/051.toml	a = [1]\n[[a]]\n	err 2:2-2:3:E::cannot redefine value key `a`
+extra/052.toml	a = 1979-05-27T25:00:00\nb = 2\n[c]\nd = 2023-13-01\n	err 1:4-1:23:E::invalid date-time | 4:4-4:14:E::invalid date-time
+extra/053.toml	"\\u0041" = 1\nA = 2\n	err 2:0-2:1:E::cannot redefine value key `A`
+extra/054.toml	a = "\\u00"\n	err 1:9-_:EK::invalid hexadecimal numeral; expected string
+extra/055.toml	[x.y]\n[x]\ny.z = 1\n	err 3:0-3:1:E::cannot redefine table key `x.y`
+extra/056.toml	[x]\ny.z = 1\n[x.y]\n	err 3:3-3:4:E::cannot redefine dotted key `x.y`
+extra/057.toml	[x]\n[x.y]\n[x.y.z]\n[x.y]\n	err 4:3-4:4:E::cannot redefine table key `x.y`
+extra/058.toml	a = $x\n	err 1:4-_:EK::unexpected '$'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+extra/059.toml	$a = 1\n	err 1:0-_:EK::expected end of input
+extra/060.toml	a = [$x]\n	err 1:5-_:EK::unexpected '$'; expected ']'
+extra/061.toml	a = {b = $c}\n	err 1:9-_:EK::unexpected '$'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+extra/062.toml	[$a]\n	err 1:1-_:EK::unexpected '$'; expected key
+extra/063.toml	a = 1\n$\n	err 2:0-_:EK::expected end of input
+extra/064.toml	a = "x" $\n	err 1:8-_:EK::expected end of input
+lakefile/001.toml	name = 5\n	ok {"name"=i@7-85}
+lakefile/002.toml	name = "x"\nversion = "1.2"\n	ok {"name"=s@7-10"x","version"=s@21-26"1.2"}
+lakefile/003.toml	name = "x"\nversion = "1.2.x"\n	ok {"name"=s@7-10"x","version"=s@21-28"1.2.x"}
+lakefile/004.toml	name = "x"\nversion = "1.2.3-"\n	ok {"name"=s@7-10"x","version"=s@21-29"1.2.3-"}
+lakefile/005.toml	name = "x"\nversion = "1.2.3 foo"\n	ok {"name"=s@7-10"x","version"=s@21-32"1.2.3 foo"}
+lakefile/006.toml	name = "x"\nbuildType = "fast"\n	ok {"name"=s@7-10"x","buildType"=s@23-29"fast"}
+lakefile/007.toml	name = "x"\nbackend = "js"\n	ok {"name"=s@7-10"x","backend"=s@21-25"js"}
+lakefile/008.toml	name = "x"\nleanOptions = 5\n	ok {"name"=s@7-10"x","leanOptions"=i@25-265}
+lakefile/009.toml	name = "x"\nleanOptions = [["a"]]\n	ok {"name"=s@7-10"x","leanOptions"=a@25-32[a@26-31[s@27-30"a"]]}
+lakefile/010.toml	name = "x"\nleanOptions = {a = 1.5}\n	ok {"name"=s@7-10"x","leanOptions"=t@25-34{"a"=f@30-334609434218613702656}}
+lakefile/011.toml	name = "x"\nmoreLeanArgs = "x"\n	ok {"name"=s@7-10"x","moreLeanArgs"=s@26-29"x"}
+lakefile/012.toml	name = "x"\nmoreLeanArgs = [1]\n	ok {"name"=s@7-10"x","moreLeanArgs"=a@26-29[i@27-281]}
+lakefile/013.toml	name = "x"\nprecompileModules = "yes"\n	ok {"name"=s@7-10"x","precompileModules"=s@31-36"yes"}
+lakefile/014.toml	name = "x"\nextraDepTargets = ["a-b"]\n	ok {"name"=s@7-10"x","extraDepTargets"=a@29-36[s@30-35"a-b"]}
+lakefile/015.toml	name = "x"\n[[lean_lib]]\nname = "A"\nglobs = ["A.**"]\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A","globs"=a@43-51[s@44-50"A.**"]}]}
+lakefile/016.toml	name = "x"\n[[lean_lib]]\nname = "A"\nroots = [1]\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A","roots"=a@43-46[i@44-451]}]}
+lakefile/017.toml	name = "x"\n[[lean_lib]]\nname = "A"\nneeds = [""]\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A","needs"=a@43-47[s@44-46""]}]}
+lakefile/018.toml	name = "x"\n[[lean_lib]]\nname = "A"\nneeds = ["a/b/c"]\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A","needs"=a@43-52[s@44-51"a/b/c"]}]}
+lakefile/019.toml	name = "x"\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "A"\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A"},t@35-47{"name"=s@55-58"A"}]}
+lakefile/020.toml	name = "x"\n[[lean_exe]]\nname = "a"\n[[lean_exe]]\nname = "b"\nroot = "a"\n	ok {"name"=s@7-10"x","lean_exe"=a@11-23[t@11-23{"name"=s@31-34"a"},t@35-47{"name"=s@55-58"b","root"=s@66-69"a"}]}
+lakefile/021.toml	name = "x"\n[[require]]\nname = 3\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=i@30-313}]}
+lakefile/022.toml	name = "x"\n[[require]]\nname = "d"\ngit = 5\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=s@30-33"d","git"=i@40-415}]}
+lakefile/023.toml	name = "x"\n[[require]]\nname = "d"\nsource = {type = "svn"}\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=s@30-33"d","source"=t@43-57{"type"=s@51-56"svn"}}]}
+lakefile/024.toml	name = "x"\nversionTags = "v*"\n	ok {"name"=s@7-10"x","versionTags"=s@25-29"v*"}
+lakefile/025.toml	name = "x"\nversionTags = {preset = "nope"}\n	ok {"name"=s@7-10"x","versionTags"=t@25-42{"preset"=s@35-41"nope"}}
+lakefile/026.toml	name = "x"\ndefaultTargets = "A"\n	ok {"name"=s@7-10"x","defaultTargets"=s@28-31"A"}
+lakefile/027.toml	lean_lib = 5\nname = "x"\n	ok {"lean_lib"=i@11-125,"name"=s@20-23"x"}
+lakefile/028.toml	name = "x"\nplatformIndependent = 1\n	ok {"name"=s@7-10"x","platformIndependent"=i@33-341}
+lakefile/029.toml	name = "x"\nreleaseRepo = 1\n	ok {"name"=s@7-10"x","releaseRepo"=i@25-261}
+lakefile/030.toml	name = "x"\n[[lean_lib]]\nname = "A"\ndefaultFacets = [1]\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A","defaultFacets"=a@51-54[i@52-531]}]}
+lakefile/031.toml	name = "x"\n[[lean_lib]]\nname = "A"\n[[lean_exe]]\nname = "A"\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A"}],"lean_exe"=a@35-47[t@35-47{"name"=s@55-58"A"}]}
+lakefile/032.toml	name = "x"\nleanOptions = [{name = "a"}]\n	ok {"name"=s@7-10"x","leanOptions"=a@25-39[t@26-38{"name"=s@34-37"a"}]}
+lakefile/033.toml	name = \n	err 1:7-_:EK::unexpected '\n'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+lakefile/034.toml	name = "x"\n[lean_lib\n	err 2:9-_:EK::unexpected '\n'; expected ']'
+lakefile/035.toml	name = "x"\nfoo = [1, "a"\n	err 3:0-_:EK::unexpected end of input; expected ']'
+lakefile/036.toml	name = 'x\n	err 1:9-_:EK::unexpected '\n'; expected string
+lakefile/037.toml	name = "x"\n= 5\n	err 2:0-_:EK::expected end of input
+lakefile/038.toml	name = "\\u00"\n	err 1:12-_:EK::invalid hexadecimal numeral; expected string
+lakefile/039.toml	name = "x" y = 1\n	err 1:11-_:EK::expected end of input
+lakefile/040.toml	name = "x"\nname = "y"\n	err 2:0-2:4:E::cannot redefine value key `name`
+lakefile/041.toml	name = "x"\n[a]\nb = 1\n[a]\nc = 2\n	err 4:1-4:2:E::cannot redefine table key `a`
+lakefile/042.toml	name = "x"\na = 1\na.b = 2\n	err 3:0-3:1:E::cannot redefine value key `a`
+lakefile/043.toml	name = "\\uD800"\n	err 1:7-1:15:E::invalid unicode escape `D800`
+lakefile/044.toml	name = "x"\nd = 1979-02-30\n	err 2:4-2:14:E::invalid date-time
+lakefile/045.toml	name = "x"\nt = {a = 1, a = 2}\n	err 2:12-2:13:E::cannot redefine key `a`
+lakefile/046.toml	name = "x"\n[a]\nx = 1\nx = 2\ny = 3\n[b]\nz = 1\nz = 2\n	err 4:0-4:1:E::cannot redefine value key `a.x` | 8:0-8:1:E::cannot redefine value key `b.z`
+lakefile/047.toml	name = "x"\nversion = 1\nbuildType = 2\n[[lean_lib]]\nname = 3\n	ok {"name"=s@7-10"x","version"=i@21-221,"buildType"=i@35-362,"lean_lib"=a@37-49[t@37-49{"name"=i@57-583}]}
+lakefile/048.toml	name = "x"\n[[lean_lib]]\nroots = ["A"]\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"roots"=a@32-37[s@33-36"A"]}]}
+lakefile/049.toml	name = "x"\n[[require]]\ngit = "u"\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"git"=s@29-32"u"}]}
+lakefile/050.toml	name = "x"\nfoo = 1\n[[lean_lib]]\nname = "A"\nbar = 2\n	ok {"name"=s@7-10"x","foo"=i@17-181,"lean_lib"=a@19-31[t@19-31{"name"=s@39-42"A","bar"=i@49-502}]}
+lakefile/051.toml	name = "x"\nleanOptions = {a.b = true, c = 5}\n	ok {"name"=s@7-10"x","leanOptions"=t@25-44{"a"=t@25-44{"b"=b@32-36true},"c"=i@42-435}}
+lakefile/052.toml	name = "x"\nrequire = 5\n	ok {"name"=s@7-10"x","require"=i@21-225}
+lakefile/053.toml	name = "x"\n[[require]]\nname = "d"\nversion = "1.2"\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=s@30-33"d","version"=s@44-49"1.2"}]}
+lakefile/054.toml	name = "x"\n[[input_file]]\nname = "f"\n	ok {"name"=s@7-10"x","input_file"=a@11-25[t@11-25{"name"=s@33-36"f"}]}
+lakefile/055.toml	[[lean_lib]]\nname = "A"\n	ok {"lean_lib"=a@0-12[t@0-12{"name"=s@20-23"A"}]}
+lakefile/056.toml	name = ""\n	ok {"name"=s@7-9""}
+lakefile/057.toml	name = "x"\r\n[[lean_lib]]\r\nname = 5\r\n\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=i@31-325}]}
+lakefile/058.toml	description = "\xc3\xa9"\nversion = 5\nname = "x"\n	ok {"description"=s@14-18"\xc3\xa9","version"=i@29-305,"name"=s@38-41"x"}
+lakefile/059.toml	name = "x"\nt = {a = "\xc3\xa9", b = 1.5x}\n	err 2:21-_:EK::unexpected 'x'; expected '}'
+lakefile/060.toml	name = "x"\nleanOptions = [["a", 1], ["b", -1]]\n	ok {"name"=s@7-10"x","leanOptions"=a@25-46[a@26-34[s@27-30"a",i@32-331],a@36-45[s@37-40"b",i@42-44-1]]}
+lakefile/061.toml	name = "x"\nmoreServerOptions = 5\nweakLeanArgs = [1]\n	ok {"name"=s@7-10"x","moreServerOptions"=i@31-325,"weakLeanArgs"=a@48-51[i@49-501]}
+lakefile/062.toml	name = "x"\n[[lean_exe]]\nname = "e"\nroot = 5\n[[lean_exe]]\nname = "f"\nsupportInterpreter = "yes"\n	ok {"name"=s@7-10"x","lean_exe"=a@11-23[t@11-23{"name"=s@31-34"e","root"=i@42-435},t@44-56{"name"=s@64-67"f","supportInterpreter"=s@89-94"yes"}]}
+lakefile/063.toml	name = "x"\n[[lean_lib]]\nname = "A"\nglobs = [5]\nprecompileModules = 1\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A","globs"=a@43-46[i@44-455],"precompileModules"=i@67-681}]}
+lakefile/064.toml	name = "x"\n[[input_dir]]\nname = "d"\npath = "x"\nfilter = 5\n	ok {"name"=s@7-10"x","input_dir"=a@11-24[t@11-24{"name"=s@32-35"d","path"=s@43-46"x","filter"=i@56-575}]}
+lakefile/065.toml	name = "x"\n[[lean_lib]]\nname = "A"\nneeds = ["@a/b", "+c"]\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A","needs"=a@43-57[s@44-50"@a/b",s@52-56"+c"]}]}
+lakefile/066.toml	name = "x"\ntestDriver = 5\nlintDriver = 6\n	ok {"name"=s@7-10"x","testDriver"=i@24-255,"lintDriver"=i@39-406}
+lakefile/067.toml	name = "x"\nversionTags = {startsWith = 5}\n	ok {"name"=s@7-10"x","versionTags"=t@25-41{"startsWith"=i@39-405}}
+lakefile/068.toml	name = "x"\nreservoir = 5\n	ok {"name"=s@7-10"x","reservoir"=i@23-245}
+lakefile/069.toml	name = "x"\nkeywords = "a"\n	ok {"name"=s@7-10"x","keywords"=s@22-25"a"}
+lakefile/070.toml	name = "x"\n[[require]]\nname = "d"\nsource = {type = "git"}\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=s@30-33"d","source"=t@43-57{"type"=s@51-56"git"}}]}
+lakefile/071.toml	name = "x"\n[[require]]\nname = "d"\nsource = {type = "path"}\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=s@30-33"d","source"=t@43-58{"type"=s@51-57"path"}}]}
+lakefile/072.toml	name = "x"\n[[require]]\nname = "d"\npath = 5\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=s@30-33"d","path"=i@41-425}]}
+lakefile/073.toml	name = "x"\n[[require]]\nname = "d"\ngit = {url = 5}\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=s@30-33"d","git"=t@40-49{"url"=i@47-485}}]}
+lakefile/074.toml	name = "x"\n[[require]]\nname = "d"\noptions = {a = 5}\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=s@30-33"d","options"=t@44-51{"a"=i@49-505}}]}
+lakefile/075.toml	name = "x"\n[[require]]\nname = "d"\nscope = 5\nrev = 6\n	ok {"name"=s@7-10"x","require"=a@11-22[t@11-22{"name"=s@30-33"d","scope"=i@42-435,"rev"=i@50-516}]}
+lakefile/076.toml	name = "x"\ndefaultTargets = ["a", 5]\n	ok {"name"=s@7-10"x","defaultTargets"=a@28-36[s@29-32"a",i@34-355]}
+lakefile/077.toml	name = "x"\n[[lean_lib]]\nname = "A"\nleanOptions = {pp.all = 1.5}\nmoreLeanArgs = "s"\n	ok {"name"=s@7-10"x","lean_lib"=a@11-23[t@11-23{"name"=s@31-34"A","leanOptions"=t@49-63{"pp"=t@49-63{"all"=f@59-624609434218613702656}},"moreLeanArgs"=s@79-82"s"}]}
+lakefile/078.toml	name = "x"\nbackend = 5\nplatformIndependent = "no"\n	ok {"name"=s@7-10"x","backend"=i@21-225,"platformIndependent"=s@45-49"no"}
+lakefile/079.toml	name = "x"\n\n\n[[lean_lib]]\n\nname = "A"\n[[lean_lib]]\nname = "A"\n[[lean_exe]]\nname = "A"\n	ok {"name"=s@7-10"x","lean_lib"=a@13-25[t@13-25{"name"=s@34-37"A"},t@38-50{"name"=s@58-61"A"}],"lean_exe"=a@62-74[t@62-74{"name"=s@82-85"A"}]}
+lakefile/080.toml	1 = 2\n	ok {"1"=i@4-52}
+lakefile/081.toml	"name" = "x"\n"lean_lib" = [{name = 5}]\n	ok {"name"=s@9-12"x","lean_lib"=a@26-38[t@27-37{"name"=i@35-365}]}
+tests/invalid/array/double-comma-1.toml	array = [1,,2]\n	err 1:11-_:EK::unexpected ','; expected ']'
+tests/invalid/array/double-comma-2.toml	array = [1,2,,]\n\n	err 1:13-_:EK::unexpected ','; expected ']'
+tests/invalid/array/extend-defined-aot.toml	[[tab.arr]]\n[tab]\narr.val1=1\n	err 3:0-3:3:E::cannot redefine array key `tab.arr`
+tests/invalid/array/extending-table.toml	a = [{ b = 1 }]\n\n# Cannot extend tables within static arrays\n# https://github.com/toml-lang/toml/issues/908\n[a.c]\nfoo = 1\n	err 5:1-5:2:E::cannot redefine value key `a`
+tests/invalid/array/missing-separator-1.toml	arrr = [true false]\n	err 1:13-_:EK::unexpected 'f'; expected ']'
+tests/invalid/array/missing-separator-2.toml	wrong = [ 1 2 3 ]\n	err 1:12-_:EK::unexpected '2'; expected ']'
+tests/invalid/array/missing-separator.toml	wrong = [ 1 2 3 ]\n	err 1:12-_:EK::unexpected '2'; expected ']'
+tests/invalid/array/no-close-1.toml	no-close-1 = [ 1, 2, 3\n	err 2:0-_:EK::unexpected end of input; expected ']'
+tests/invalid/array/no-close-2.toml	x = [42 #\n	err 2:0-_:EK::unexpected end of input; expected ']'
+tests/invalid/array/no-close-3.toml	no-close-3 = [42 #]\n	err 2:0-_:EK::unexpected end of input; expected ']'
+tests/invalid/array/no-close-4.toml	no-close-4 = [{ key = 42\n	err 1:24-_:EK::unexpected '\n'; expected '}'
+tests/invalid/array/no-close-5.toml	no-close-5 = [{ key = 42}\n	err 2:0-_:EK::unexpected end of input; expected ']'
+tests/invalid/array/no-close-6.toml	no-close-6 = [{ key = 42 #}]\n	err 1:25-_:EK::unexpected '#'; expected '}'
+tests/invalid/array/no-close-7.toml	no-close-7 = [{ key = 42} #]\n	err 2:0-_:EK::unexpected end of input; expected ']'
+tests/invalid/array/no-close-8.toml	no-close-8 = [\n	err 2:0-_:EK::unexpected end of input; expected ']'
+tests/invalid/array/no-close-table-1.toml	x = [{ key = 42\n	err 1:15-_:EK::unexpected '\n'; expected '}'
+tests/invalid/array/no-close-table-2.toml	x = [{ key = 42 #\n	err 1:16-_:EK::unexpected '#'; expected '}'
+tests/invalid/array/no-close-table.toml	x = [{ key = 42\n	err 1:15-_:EK::unexpected '\n'; expected '}'
+tests/invalid/array/no-close.toml	long_array = [ 1, 2, 3\n	err 2:0-_:EK::unexpected end of input; expected ']'
+tests/invalid/array/no-comma-1.toml	no-comma-1 = [true false]\n	err 1:19-_:EK::unexpected 'f'; expected ']'
+tests/invalid/array/no-comma-2.toml	no-comma-2 = [ 1 2 3 ]\n	err 1:17-_:EK::unexpected '2'; expected ']'
+tests/invalid/array/no-comma-3.toml	no-comma-3 = [ 1 #,]\n	err 2:0-_:EK::unexpected end of input; expected ']'
+tests/invalid/array/only-comma-1.toml	only-comma-1 = [,]\n	err 1:16-_:EK::unexpected ','; expected ']'
+tests/invalid/array/only-comma-2.toml	only-comma-2 = [,,]\n	err 1:16-_:EK::unexpected ','; expected ']'
+tests/invalid/array/tables-1.toml	# INVALID TOML DOC\nfruit = []\n\n[[fruit]] # Not allowed\n	err 4:2-4:7:E::cannot redefine value key `fruit`
+tests/invalid/array/tables-2.toml	# INVALID TOML DOC\n[[fruit]]\n  name = "apple"\n\n  [[fruit.variety]]\n    name = "red delicious"\n\n  # This table conflicts with the previous table\n  [fruit.variety]\n    name = "granny smith"\n	err 9:9-9:16:E::cannot redefine array key `fruit.variety`
+tests/invalid/array/text-after-array-entries.toml	array = [\n  "Is there life after an array separator?", No\n  "Entry"\n]\n	err 2:45-_:EK::unexpected 'N'; expected ']'
+tests/invalid/array/text-before-array-separator.toml	array = [\n  "Is there life before an array separator?" No,\n  "Entry"\n]\n	err 2:45-_:EK::unexpected 'N'; expected ']'
+tests/invalid/array/text-in-array.toml	array = [\n  "Entry 1",\n  I don't belong,\n  "Entry 2",\n]\n	err 3:2-_:EK::unexpected 'I'; expected ']'
+tests/invalid/bool/almost-false-with-extra.toml	a = falsify\n	err 1:4-_:EK::unexpected 'f'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/almost-false.toml	a = fals\n	err 1:4-_:EK::unexpected 'f'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/almost-true-with-extra.toml	a = truthy\n	err 1:4-_:EK::unexpected 't'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/almost-true.toml	a = tru\n	err 1:4-_:EK::unexpected 't'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/capitalized-false.toml	capitalized-false        = False\n	err 1:27-_:EK::unexpected 'F'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/capitalized-true.toml	capitalized-true         = True\n	err 1:27-_:EK::unexpected 'T'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/just-f.toml	a = f\n	err 1:4-_:EK::unexpected 'f'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/just-t.toml	a = t\n	err 1:4-_:EK::unexpected 't'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/mixed-case-false.toml	mixed-case-false        = falsE\n	err 1:26-_:EK::unexpected 'f'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/mixed-case-true.toml	mixed-case-true         = trUe\n	err 1:26-_:EK::unexpected 't'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/mixed-case.toml	valid = False\n	err 1:8-_:EK::unexpected 'F'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/starting-same-false.toml	a = falsey\n	err 1:9-_:EK::expected end of input
+tests/invalid/bool/starting-same-true.toml	a = truer\n	err 1:8-_:EK::expected end of input
+tests/invalid/bool/wrong-case-false.toml	b = FALSE\n	err 1:4-_:EK::unexpected 'F'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/bool/wrong-case-true.toml	a = TRUE\n	err 1:4-_:EK::unexpected 'T'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/control/bare-cr.toml	# The following line contains a single carriage return control character\r\n\r	err 2:1-_:EK::invalid newline; no LF after CR
+tests/invalid/control/bare-formfeed.toml	bare-formfeed = \x0c\n	err 1:16-_:EK::unexpected '\x0c'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/control/bare-null.toml	bare-null = "some value" \x00\n	err 1:25-_:EK::expected end of input
+tests/invalid/control/bare-vertical-tab.toml	bare-vertical-tab = \x0b\n	err 1:20-_:EK::unexpected '\x0b'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/control/comment-cr.toml	comment-cr = "Carriage return in comment" # \ra=1\n	err 1:45-_:EK::invalid newline; no LF after CR
+tests/invalid/control/comment-del.toml	comment-del = "0x7f" # \x7f\n	err 1:23-_:EK::expected end of input
+tests/invalid/control/comment-ff.toml	comment-ff   = "0x7f"   # \x0c\n	err 1:26-_:EK::expected end of input
+tests/invalid/control/comment-lf.toml	comment-lf = "ctrl-P" # \x10\n	err 1:24-_:EK::expected end of input
+tests/invalid/control/comment-null.toml	comment-null = "null" # \x00\n	err 1:24-_:EK::expected end of input
+tests/invalid/control/comment-us.toml	comment-us = "ctrl-_" # \x1f\n	err 1:24-_:EK::expected end of input
+tests/invalid/control/multi-cr.toml	multi-cr   = """null\r"""\n	err 1:21-_:EK::invalid newline; no LF after CR; expected string
+tests/invalid/control/multi-del.toml	multi-del = """null\x7f"""\n	err 1:19-_:EK::unexpected '\x7f'; expected string
+tests/invalid/control/multi-lf.toml	multi-lf = """null\x10"""\n	err 1:18-_:EK::unexpected '\x10'; expected string
+tests/invalid/control/multi-null.toml	multi-null = """null\x00"""\n	err 1:20-_:EK::unexpected '\x00'; expected string
+tests/invalid/control/multi-us.toml	multi-us = """null\x1f"""\n	err 1:18-_:EK::unexpected '\x1f'; expected string
+tests/invalid/control/rawmulti-cd.toml	rawmulti-cd   = '''null\r'''\n	err 1:24-_:EK::invalid newline; no LF after CR; expected string
+tests/invalid/control/rawmulti-del.toml	rawmulti-del = '''null\x7f'''\n	err 1:22-_:EK::unexpected '\x7f'; expected string
+tests/invalid/control/rawmulti-lf.toml	rawmulti-lf = '''null\x10'''\n	err 1:21-_:EK::unexpected '\x10'; expected string
+tests/invalid/control/rawmulti-null.toml	rawmulti-null = '''null\x00'''\n	err 1:23-_:EK::unexpected '\x00'; expected string
+tests/invalid/control/rawmulti-us.toml	rawmulti-us = '''null\x1f'''\n	err 1:21-_:EK::unexpected '\x1f'; expected string
+tests/invalid/control/rawstring-cr.toml	rawstring-cr   = 'null\r'\n	err 1:22-_:EK::unexpected '\r'; expected string
+tests/invalid/control/rawstring-del.toml	rawstring-del = 'null\x7f'\n	err 1:21-_:EK::unexpected '\x7f'; expected string
+tests/invalid/control/rawstring-lf.toml	rawstring-lf = 'null\x10'\n	err 1:20-_:EK::unexpected '\x10'; expected string
+tests/invalid/control/rawstring-null.toml	rawstring-null = 'null\x00'\n	err 1:22-_:EK::unexpected '\x00'; expected string
+tests/invalid/control/rawstring-us.toml	rawstring-us = 'null\x1f'\n	err 1:20-_:EK::unexpected '\x1f'; expected string
+tests/invalid/control/string-bs.toml	string-bs = "backspace\x08"\n	err 1:22-_:EK::unexpected '\x08'; expected string
+tests/invalid/control/string-cr.toml	string-cr   = "null\r"\n	err 1:19-_:EK::unexpected '\r'; expected string
+tests/invalid/control/string-del.toml	string-del = "null\x7f"\n	err 1:18-_:EK::unexpected '\x7f'; expected string
+tests/invalid/control/string-lf.toml	string-lf = "null\x10"\n	err 1:17-_:EK::unexpected '\x10'; expected string
+tests/invalid/control/string-null.toml	string-null = "null\x00"\n	err 1:19-_:EK::unexpected '\x00'; expected string
+tests/invalid/control/string-us.toml	string-us = "null\x1f"\n	err 1:17-_:EK::unexpected '\x1f'; expected string
+tests/invalid/datetime/feb-29.toml	"not a leap year" = 2100-02-29T15:15:15Z\n	err 1:20-1:40:E::invalid date-time
+tests/invalid/datetime/feb-30.toml	"only 28 or 29 days in february" = 1988-02-30T15:15:15Z\n	err 1:35-1:55:E::invalid date-time
+tests/invalid/datetime/hour-over.toml	# time-hour       = 2DIGIT  ; 00-23\nd = 2006-01-01T24:00:00-00:00\n	err 2:4-2:29:E::invalid date-time
+tests/invalid/datetime/mday-over.toml	# date-mday       = 2DIGIT  ; 01-28, 01-29, 01-30, 01-31 based on\n#                           ; month/year\nd = 2006-01-32T00:00:00-00:00\n	err 3:4-3:29:E::invalid date-time
+tests/invalid/datetime/mday-under.toml	# date-mday       = 2DIGIT  ; 01-28, 01-29, 01-30, 01-31 based on\n#                           ; month/year\nd = 2006-01-00T00:00:00-00:00\n	err 3:4-3:29:E::invalid date-time
+tests/invalid/datetime/minute-over.toml	# time-minute     = 2DIGIT  ; 00-59\nd = 2006-01-01T00:60:00-00:00\n	err 2:4-2:29:E::invalid date-time
+tests/invalid/datetime/month-over.toml	# date-month      = 2DIGIT  ; 01-12\nd = 2006-13-01T00:00:00-00:00\n	err 2:4-2:29:E::invalid date-time
+tests/invalid/datetime/month-under.toml	# date-month      = 2DIGIT  ; 01-12\nd = 2007-00-01T00:00:00-00:00\n	err 2:4-2:29:E::invalid date-time
+tests/invalid/datetime/no-leads-month.toml	# Month "7" instead of "07"; the leading zero is required.\nno-leads = 1987-7-05T17:45:00Z\n	err 2:11-_:EK::unexpected '1'; expected 'false', 'true', array, inline-table, month digit or string
+tests/invalid/datetime/no-leads-with-milli.toml	# Day "5" instead of "05"; the leading zero is required.\nwith-milli = 1987-07-5T17:45:00.12Z\n	err 2:13-_:EK::unexpected '1'; expected 'false', 'true', array, day digit, inline-table or string
+tests/invalid/datetime/no-leads.toml	# Month "7" instead of "07"; the leading zero is required.\nno-leads = 1987-7-05T17:45:00Z\n	err 2:11-_:EK::unexpected '1'; expected 'false', 'true', array, inline-table, month digit or string
+tests/invalid/datetime/no-secs.toml	# No seconds in time.\nno-secs = 1987-07-05T17:45Z\n	err 2:10-_:EK::unexpected '1'; expected ':', 'false', 'true', array, inline-table or string
+tests/invalid/datetime/no-t.toml	# No "t" or "T" between the date and time.\nno-t = 1987-07-0517:45:00Z\n	err 2:17-_:EK::expected end of input
+tests/invalid/datetime/second-over.toml	# time-second     = 2DIGIT  ; 00-58, 00-59, 00-60 based on leap second\n#                           ; rules\nd = 2006-01-01T00:00:61-00:00\n	err 3:4-3:29:E::invalid date-time
+tests/invalid/datetime/time-no-leads-2.toml	# Leading 0 is always required.\nd = 01:32:0\n	err 2:4-_:EK::unexpected '0'; expected 'false', 'true', array, inline-table, second digit or string
+tests/invalid/datetime/time-no-leads.toml	# Leading 0 is always required.\nd = 1:32:00\n	err 2:5-_:EK::expected end of input
+tests/invalid/datetime/trailing-t.toml	# Date cannot end with trailing T\nd = 2006-01-30T\n	err 2:4-_:EK::unexpected '2'; expected 'false', 'true', array, hour, inline-table or string
+tests/invalid/datetime/y10k.toml	# Maximum RFC3399 year is 9999.\nd = 10000-01-01 00:00:00z\n	err 2:9-_:EK::expected end of input
+tests/invalid/encoding/bad-codepoint.toml	# Invalid codepoint U+D800 : \xed\xa0\x80\n	invalid-utf8
+tests/invalid/encoding/bad-utf8-at-end.toml	# There is a 0xda at after the quotes, and no EOL at the end of the file.\n#\n# This is a bit of an edge case: This indicates there should be two bytes\n# (0b1101_1010) but there is no byte to follow because it's the end of the file.\nx = """"""\xda	invalid-utf8
+tests/invalid/encoding/bad-utf8-in-comment.toml	# \xc3\n	invalid-utf8
+tests/invalid/encoding/bad-utf8-in-multiline-literal.toml	# The following line contains an invalid UTF-8 sequence.\nbad = '''\xc3'''\n	invalid-utf8
+tests/invalid/encoding/bad-utf8-in-multiline.toml	# The following line contains an invalid UTF-8 sequence.\nbad = """\xc3"""\n	invalid-utf8
+tests/invalid/encoding/bad-utf8-in-string-literal.toml	# The following line contains an invalid UTF-8 sequence.\nbad = '\xc3'\n	invalid-utf8
+tests/invalid/encoding/bad-utf8-in-string.toml	# The following line contains an invalid UTF-8 sequence.\nbad = "\xc3"\n	invalid-utf8
+tests/invalid/encoding/bom-not-at-start-1.toml	bom-not-at-start \xff\xfd\n	invalid-utf8
+tests/invalid/encoding/bom-not-at-start-2.toml	bom-not-at-start= \xff\xfd\n	invalid-utf8
+tests/invalid/encoding/utf16-bom.toml	\xfe\xff\x00#\x00 \x00U\x00T\x00F\x00-\x001\x006\x00 \x00w\x00i\x00t\x00h\x00 \x00B\x00O\x00M\x00\n	invalid-utf8
+tests/invalid/encoding/utf16-comment.toml	\x00#\x00 \x00U\x00T\x00F\x00-\x001\x006\x00 \x00w\x00i\x00t\x00h\x00o\x00u\x00t\x00 \x00B\x00O\x00M\x00\n	err 1:0-_:EK::expected end of input
+tests/invalid/encoding/utf16-key.toml	\x00k\x00 \x00=\x00 \x00"\x00v\x00"\x00\n	err 1:0-_:EK::expected end of input
+tests/invalid/encoding/utf16.toml	\x00#\x00 \x00U\x00T\x00F\x00-\x001\x006\x00 \x00w\x00i\x00t\x00h\x00o\x00u\x00t\x00 \x00B\x00O\x00M\x00\n	err 1:0-_:EK::expected end of input
+tests/invalid/float/double-point-1.toml	double-point-1 = 0..1\n	err 1:17-_:EK::unexpected '0'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/double-point-2.toml	double-point-2 = 0.1.2\n	err 1:20-_:EK::expected end of input
+tests/invalid/float/exp-double-e-1.toml	exp-double-e-1 = 1ee2\n	err 1:17-_:EK::unexpected '1'; expected 'false', 'true', array, decimal exponent, inline-table or string
+tests/invalid/float/exp-double-e-2.toml	exp-double-e-2 = 1e2e3\n	err 1:20-_:EK::expected end of input
+tests/invalid/float/exp-double-us.toml	exp-double-us = 1e__23\n	err 1:16-_:EK::unexpected '1'; expected 'false', 'true', array, decimal exponent, inline-table or string
+tests/invalid/float/exp-leading-us.toml	exp-leading-us = 1e_23\n	err 1:17-_:EK::unexpected '1'; expected 'false', 'true', array, decimal exponent, inline-table or string
+tests/invalid/float/exp-point-1.toml	exp-point-1 = 1e2.3\n	err 1:17-_:EK::expected end of input
+tests/invalid/float/exp-point-2.toml	exp-point-2 = 1.e2\n	err 1:14-_:EK::unexpected '1'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/exp-point-3.toml	exp-point-3 = 3.e+20\n	err 1:14-_:EK::unexpected '3'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/exp-trailing-us-1.toml	exp-trailing-us-1 = 1_e2\n	err 1:20-_:EK::unexpected '1'; expected 'false', 'true', array, decimal integer, float, inline-table or string
+tests/invalid/float/exp-trailing-us-2.toml	exp-trailing-us-2 = 1.2_e2\n	err 1:20-_:EK::unexpected '1'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/exp-trailing-us.toml	exp-trailing-us = 1e23_\n	err 1:18-_:EK::unexpected '1'; expected 'false', 'true', array, decimal exponent, inline-table or string
+tests/invalid/float/inf-capital.toml	v = Inf\n	err 1:4-_:EK::unexpected 'I'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/float/inf-incomplete-1.toml	inf-incomplete-1 = in\n	err 1:19-_:EK::unexpected 'i'; expected 'false', 'inf', 'true', array, inline-table or string
+tests/invalid/float/inf-incomplete-2.toml	inf-incomplete-2 = +in\n	err 1:19-_:EK::unexpected '+'; expected 'false', 'inf', 'true', array, inline-table or string
+tests/invalid/float/inf-incomplete-3.toml	inf-incomplete-3 = -in\n	err 1:19-_:EK::unexpected '-'; expected 'false', 'inf', 'true', array, inline-table or string
+tests/invalid/float/inf_underscore.toml	inf_underscore = in_f\n	err 1:17-_:EK::unexpected 'i'; expected 'false', 'inf', 'true', array, inline-table or string
+tests/invalid/float/leading-point-neg.toml	leading-point-neg = -.12345\n	err 1:20-_:EK::unexpected '-'; expected 'false', 'true', array, decimal integer, float, inline-table or string
+tests/invalid/float/leading-point-plus.toml	leading-point-plus = +.12345\n	err 1:21-_:EK::unexpected '+'; expected 'false', 'true', array, decimal integer, float, inline-table or string
+tests/invalid/float/leading-point.toml	leading-point = .12345\n	err 1:16-_:EK::unexpected '.'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/float/leading-us.toml	leading-us = _1.2\n	err 1:13-_:EK::unexpected '_'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/float/leading-zero-neg.toml	leading-zero-neg = -03.14\n	err 1:21-_:EK::expected end of input
+tests/invalid/float/leading-zero-plus.toml	leading-zero-plus = +03.14\n	err 1:22-_:EK::expected end of input
+tests/invalid/float/leading-zero.toml	leading-zero = 03.14\n	err 1:15-_:EK::unexpected '0'; expected ':', 'false', 'true', array, inline-table or string
+tests/invalid/float/nan-capital.toml	v = NaN\n	err 1:4-_:EK::unexpected 'N'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/float/nan-incomplete-1.toml	nan-incomplete-1 = na\n	err 1:19-_:EK::unexpected 'n'; expected 'false', 'nan', 'true', array, inline-table or string
+tests/invalid/float/nan-incomplete-2.toml	nan-incomplete-2 = +na\n	err 1:19-_:EK::unexpected '+'; expected 'false', 'nan', 'true', array, inline-table or string
+tests/invalid/float/nan-incomplete-3.toml	nan-incomplete-3 = -na\n	err 1:19-_:EK::unexpected '-'; expected 'false', 'nan', 'true', array, inline-table or string
+tests/invalid/float/nan_underscore.toml	nan_underscore = na_n\n	err 1:17-_:EK::unexpected 'n'; expected 'false', 'nan', 'true', array, inline-table or string
+tests/invalid/float/trailing-point-min.toml	trailing-point-min = -1.\n	err 1:21-_:EK::unexpected '-'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/trailing-point-plus.toml	trailing-point-plus = +1.\n	err 1:22-_:EK::unexpected '+'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/trailing-point.toml	trailing-point = 1.\n	err 1:17-_:EK::unexpected '1'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/trailing-us-exp-1.toml	trailing-us-exp-1 = 1_e2\n	err 1:20-_:EK::unexpected '1'; expected 'false', 'true', array, decimal integer, float, inline-table or string
+tests/invalid/float/trailing-us-exp-2.toml	trailing-us-exp-2 = 1.2_e2\n	err 1:20-_:EK::unexpected '1'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/trailing-us.toml	trailing-us = 1.2_\n	err 1:14-_:EK::unexpected '1'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/us-after-point.toml	us-after-point = 1._2\n	err 1:17-_:EK::unexpected '1'; expected 'false', 'true', array, decimal fraction, inline-table or string
+tests/invalid/float/us-before-point.toml	us-before-point = 1_.2\n	err 1:18-_:EK::unexpected '1'; expected 'false', 'true', array, decimal integer, float, inline-table or string
+tests/invalid/inline-table/add.toml	a={}\n# Inline tables are immutable and can't be extended\n[a.b]\n	err 3:1-3:2:E::cannot redefine value key `a`
+tests/invalid/inline-table/bad-key-syntax.toml	tbl = { a = 1, [b] }\n	err 1:15-_:EK::unexpected '['; expected key
+tests/invalid/inline-table/dotted-key-conflict.toml	tbl = { a.b = "a_b", a.b.c = "a_b_c" }\n	err 1:23-1:24:E::cannot redefine key `a.b`
+tests/invalid/inline-table/double-comma.toml	t = {x=3,,y=4}\n	err 1:9-_:EK::unexpected ','; expected key
+tests/invalid/inline-table/duplicate-key-1.toml	# Duplicate keys within an inline table are invalid\na={b=1, b=2}\n	err 2:8-2:9:E::cannot redefine key `b`
+tests/invalid/inline-table/duplicate-key-2.toml	table1 = { table2.dupe = 1, table2.dupe = 2 }\n	err 1:35-1:39:E::cannot redefine key `table2.dupe`
+tests/invalid/inline-table/duplicate-key-3.toml	tbl = { fruit = { apple.color = "red" }, fruit.apple.texture = { smooth = true } }\n\n	err 1:41-1:46:E::cannot redefine key `fruit`
+tests/invalid/inline-table/duplicate-key-4.toml	tbl = { a.b = "a_b", a.b.c = "a_b_c" }\n	err 1:23-1:24:E::cannot redefine key `a.b`
+tests/invalid/inline-table/duplicate-key.toml	# Duplicate keys within an inline table are invalid\na={b=1, b=2}\n	err 2:8-2:9:E::cannot redefine key `b`
+tests/invalid/inline-table/empty-1.toml	t = {,}\n	err 1:5-_:EK::unexpected ','; expected '}'
+tests/invalid/inline-table/empty-2.toml	t = {,\n}\n	err 1:5-_:EK::unexpected ','; expected '}'
+tests/invalid/inline-table/empty-3.toml	t = {\n,\n}\n	err 2:0-_:EK::unexpected ','; expected '}'
+tests/invalid/inline-table/empty.toml	t = {,}\n	err 1:5-_:EK::unexpected ','; expected '}'
+tests/invalid/inline-table/linebreak-1.toml	# No newlines are allowed between the curly braces unless they are valid within\n# a value.\nsimple = { a = 1 \n}\n	err 3:17-_:EK::unexpected '\n'; expected '}'
+tests/invalid/inline-table/linebreak-2.toml	t = {a=1,\nb=2}\n	err 1:9-_:EK::unexpected '\n'; expected key
+tests/invalid/inline-table/linebreak-3.toml	t = {a=1\n,b=2}\n	err 1:8-_:EK::unexpected '\n'; expected '}'
+tests/invalid/inline-table/linebreak-4.toml	json_like = {\n          first = "Tom",\n          last = "Preston-Werner"\n}\n	err 2:24-_:EK::unexpected '\n'; expected key
+tests/invalid/inline-table/nested_key_conflict.toml	tbl = { fruit = { apple.color = "red" }, fruit.apple.texture = { smooth = true } }\n\n	err 1:41-1:46:E::cannot redefine key `fruit`
+tests/invalid/inline-table/no-close-1.toml	a={\n	err 2:0-_:EK::unexpected end of input; expected '}'
+tests/invalid/inline-table/no-close-2.toml	a={b=1\n	err 1:6-_:EK::unexpected '\n'; expected '}'
+tests/invalid/inline-table/no-comma-1.toml	t = {x = 3 y = 4}\n	err 1:11-_:EK::unexpected 'y'; expected '}'
+tests/invalid/inline-table/no-comma-2.toml	arrr = { comma-missing = true valid-toml = false }\n	err 1:30-_:EK::unexpected 'v'; expected '}'
+tests/invalid/inline-table/no-comma.toml	t = {x = 3 y = 4}\n	err 1:11-_:EK::unexpected 'y'; expected '}'
+tests/invalid/inline-table/overwrite.toml	a.b=0\n# Since table "a" is already defined, it can't be replaced by an inline table.\na={}\n	err 3:0-3:1:E::cannot redefine dotted key `a`
+tests/invalid/inline-table/trailing-comma.toml	# A terminating comma (also called trailing comma) is not permitted after the\n# last key/value pair in an inline table\nabc = { abc = 123, }\n	err 3:19-_:EK::unexpected '}'; expected key
+tests/invalid/integer/capital-bin.toml	capital-bin = 0B0\n	err 1:15-_:EK::expected end of input
+tests/invalid/integer/capital-hex.toml	capital-hex = 0X1\n	err 1:15-_:EK::expected end of input
+tests/invalid/integer/capital-oct.toml	capital-oct = 0O0\n	err 1:15-_:EK::expected end of input
+tests/invalid/integer/double-sign-nex.toml	double-sign-nex = --99\n	err 1:18-_:EK::unexpected '-'; expected 'false', 'true', array, decimal integer, float, inline-table or string
+tests/invalid/integer/double-sign-plus.toml	double-sign-plus = ++99\n	err 1:19-_:EK::unexpected '+'; expected 'false', 'true', array, decimal integer, float, inline-table or string
+tests/invalid/integer/double-us.toml	double-us = 1__23\n	err 1:12-_:EK::unexpected '1'; expected 'false', 'true', array, decimal integer, float, inline-table or string
+tests/invalid/integer/incomplete-bin.toml	incomplete-bin = 0b\n	err 1:17-_:EK::unexpected '0'; expected 'false', 'true', array, binary integer, inline-table or string
+tests/invalid/integer/incomplete-hex.toml	incomplete-hex = 0x\n	err 1:17-_:EK::unexpected '0'; expected 'false', 'true', array, hexadecimal integer, inline-table or string
+tests/invalid/integer/incomplete-oct.toml	incomplete-oct = 0o\n	err 1:17-_:EK::unexpected '0'; expected 'false', 'true', array, inline-table, octal integer or string
+tests/invalid/integer/invalid-bin.toml	invalid-bin = 0b0012\n	err 1:19-_:EK::expected end of input
+tests/invalid/integer/invalid-hex.toml	invalid-hex = 0xaafz\n	err 1:19-_:EK::expected end of input
+tests/invalid/integer/invalid-oct.toml	invalid-oct = 0o778\n	err 1:18-_:EK::expected end of input
+tests/invalid/integer/leading-us-bin.toml	leading-us-bin = _0o1\n	err 1:17-_:EK::unexpected '_'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/integer/leading-us-hex.toml	leading-us-hex = _0o1\n	err 1:17-_:EK::unexpected '_'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/integer/leading-us-oct.toml	leading-us-oct = _0o1\n	err 1:17-_:EK::unexpected '_'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/integer/leading-us.toml	leading-us = _123\n	err 1:13-_:EK::unexpected '_'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/integer/leading-zero-1.toml	leading-zero-1 = 01\n	err 1:17-_:EK::unexpected '0'; expected ':', 'false', 'true', array, inline-table or string
+tests/invalid/integer/leading-zero-2.toml	leading-zero-2 = 00\n	err 1:17-_:EK::unexpected '0'; expected ':', 'false', 'true', array, inline-table or string
+tests/invalid/integer/leading-zero-3.toml	leading-zero-3 = 0_0\n	err 1:18-_:EK::expected end of input
+tests/invalid/integer/leading-zero-sign-1.toml	leading-zero-sign-1 = -01\n	err 1:24-_:EK::expected end of input
+tests/invalid/integer/leading-zero-sign-2.toml	leading-zero-sign-2 = +01\n	err 1:24-_:EK::expected end of input
+tests/invalid/integer/leading-zero-sign-3.toml	leading-zero-sign-3 = +0_1\n	err 1:24-_:EK::expected end of input
+tests/invalid/integer/negative-bin.toml	negative-bin = -0b11010110\n	err 1:17-_:EK::expected end of input
+tests/invalid/integer/negative-hex.toml	negative-hex = -0xff\n	err 1:17-_:EK::expected end of input
+tests/invalid/integer/negative-oct.toml	negative-oct = -0o99\n	err 1:17-_:EK::expected end of input
+tests/invalid/integer/positive-bin.toml	positive-bin = +0b11010110\n	err 1:17-_:EK::expected end of input
+tests/invalid/integer/positive-hex.toml	positive-hex = +0xff\n	err 1:17-_:EK::expected end of input
+tests/invalid/integer/positive-oct.toml	positive-oct = +0o99\n	err 1:17-_:EK::expected end of input
+tests/invalid/integer/text-after-integer.toml	answer = 42 the ultimate answer?\n	err 1:12-_:EK::expected end of input
+tests/invalid/integer/trailing-us-bin.toml	trailing-us-bin = 0b1_\n	err 1:18-_:EK::unexpected '0'; expected 'false', 'true', array, binary integer, inline-table or string
+tests/invalid/integer/trailing-us-hex.toml	trailing-us-hex = 0x1_\n	err 1:18-_:EK::unexpected '0'; expected 'false', 'true', array, hexadecimal integer, inline-table or string
+tests/invalid/integer/trailing-us-oct.toml	trailing-us-oct = 0o1_\n	err 1:18-_:EK::unexpected '0'; expected 'false', 'true', array, inline-table, octal integer or string
+tests/invalid/integer/trailing-us.toml	trailing-us = 123_\n	err 1:14-_:EK::unexpected '1'; expected 'false', 'true', array, decimal integer, float, inline-table or string
+tests/invalid/integer/us-after-bin.toml	us-after-bin = 0b_1\n	err 1:15-_:EK::unexpected '0'; expected 'false', 'true', array, binary integer, inline-table or string
+tests/invalid/integer/us-after-hex.toml	us-after-hex = 0x_1\n	err 1:15-_:EK::unexpected '0'; expected 'false', 'true', array, hexadecimal integer, inline-table or string
+tests/invalid/integer/us-after-oct.toml	us-after-oct = 0o_1\n	err 1:15-_:EK::unexpected '0'; expected 'false', 'true', array, inline-table, octal integer or string
+tests/invalid/key/after-array.toml	[[agencies]] owner = "S Cjelli"\n	err 1:13-_:EK::expected end of input
+tests/invalid/key/after-table.toml	[error] this = "should not be here"\n	err 1:8-_:EK::expected end of input
+tests/invalid/key/after-value.toml	first = "Tom" last = "Preston-Werner" # INVALID\n	err 1:14-_:EK::expected end of input
+tests/invalid/key/bare-invalid-character.toml	bare!key = 123\n	err 1:4-_:EK::unexpected '!'; expected '='
+tests/invalid/key/dotted-redefine-table.toml	# Defined a.b as int\na.b = 1\n# Tries to access it as table: error\na.b.c = 2\n	err 4:2-4:3:E::cannot redefine value key `a.b`
+tests/invalid/key/duplicate-keys.toml	dupe = false\ndupe = true\n	err 2:0-2:4:E::cannot redefine value key `dupe`
+tests/invalid/key/duplicate.toml	# DO NOT DO THIS\nname = "Tom"\nname = "Pradyun"\n	err 3:0-3:4:E::cannot redefine value key `name`
+tests/invalid/key/empty.toml	 = 1\n	err 1:1-_:EK::expected end of input
+tests/invalid/key/escape.toml	\\u00c0 = "latin capital letter A with grave"\n	err 1:0-_:EK::expected end of input
+tests/invalid/key/hash.toml	a# = 1\n	err 1:1-_:EK::unexpected '#'; expected '='
+tests/invalid/key/multiline.toml	"""long\nkey""" = 1\n	err 1:2-_:EK::unexpected '"'; expected '='
+tests/invalid/key/newline.toml	barekey\n   = 123\n	err 1:7-_:EK::unexpected '\n'; expected '='
+tests/invalid/key/no-eol.toml	a = 1 b = 2\n	err 1:6-_:EK::expected end of input
+tests/invalid/key/open-bracket.toml	[abc = 1\n	err 1:5-_:EK::unexpected '='; expected ']'
+tests/invalid/key/partial-quoted.toml	partial"quoted" = 5\n	err 1:7-_:EK::unexpected '"'; expected '='
+tests/invalid/key/quoted-unclosed-1.toml	"key = x\n	err 1:8-_:EK::unexpected '\n'; expected key
+tests/invalid/key/quoted-unclosed-2.toml	"key\n	err 1:4-_:EK::unexpected '\n'; expected key
+tests/invalid/key/single-open-bracket.toml	[\n	err 1:1-_:EK::unexpected '\n'; expected key
+tests/invalid/key/space.toml	a b = 1\n	err 1:2-_:EK::unexpected 'b'; expected '='
+tests/invalid/key/special-character.toml	\xce\xbc = "greek small letter mu"\n	err 1:0-_:EK::expected end of input
+tests/invalid/key/start-bracket.toml	[a]\n[xyz = 5\n[b]\n	err 2:5-_:EK::unexpected '='; expected ']'
+tests/invalid/key/start-dot.toml	.key = 1\n	err 1:0-_:EK::expected end of input
+tests/invalid/key/two-equals.toml	key= = 1\n	err 1:5-_:EK::unexpected '='; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/key/two-equals2.toml	a==1\n	err 1:2-_:EK::unexpected '='; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/key/two-equals3.toml	a=b=1\n	err 1:2-_:EK::unexpected 'b'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/key/without-value-1.toml	key\n	err 1:3-_:EK::unexpected '\n'; expected '='
+tests/invalid/key/without-value-2.toml	key = \n	err 1:6-_:EK::unexpected '\n'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/key/without-value-3.toml	"key"\n	err 1:5-_:EK::unexpected '\n'; expected '='
+tests/invalid/key/without-value-4.toml	"key" = \n	err 1:8-_:EK::unexpected '\n'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/spec/inline-table-2-0.toml	[product]\ntype = { name = "Nail" }\ntype.edible = false  # INVALID\n	err 3:0-3:4:E::cannot redefine value key `product.type`
+tests/invalid/spec/inline-table-3-0.toml	[product]\ntype.name = "Nail"\ntype = { edible = false }  # INVALID\n	err 3:0-3:4:E::cannot redefine dotted key `product.type`
+tests/invalid/spec/key-value-pair-1.toml	key = # INVALID\n	err 1:6-_:EK::unexpected '#'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/spec/keys-2.toml	= "no key name"  # INVALID\n"" = "blank"     # VALID but discouraged\n'' = 'blank'     # VALID but discouraged\n	err 1:0-_:EK::expected end of input
+tests/invalid/spec/string-4-0.toml	str4 = """Here are two quotation marks: "". Simple enough."""\nstr5 = """Here are three quotation marks: """."""  # INVALID\nstr5 = """Here are three quotation marks: ""\\"."""\nstr6 = """Here are fifteen quotation marks: ""\\"""\\"""\\"""\\"""\\"."""\n\n# "This," she said, "is just a pointless statement."\nstr7 = """"This," she said, "is just a pointless statement.""""\n	err 2:45-_:EK::expected end of input
+tests/invalid/spec/string-7-0.toml	quot15 = '''Here are fifteen quotation marks: """""""""""""""'''\n\napos15 = '''Here are fifteen apostrophes: ''''''''''''''''''  # INVALID\napos15 = "Here are fifteen apostrophes: '''''''''''''''"\n\n# 'That,' she said, 'is still pointless.'\nstr = ''''That,' she said, 'is still pointless.''''\n	err 3:48-_:EK::too many quotes; expected string
+tests/invalid/spec/table-9-0.toml	[fruit]\napple.color = "red"\napple.taste.sweet = true\n\n[fruit.apple]  # INVALID\n# [fruit.apple.taste]  # INVALID\n\n[fruit.apple.texture]  # you can add sub-tables\nsmooth = true\n	err 5:7-5:12:E::cannot redefine dotted key `fruit.apple`
+tests/invalid/spec/table-9-1.toml	[fruit]\napple.color = "red"\napple.taste.sweet = true\n\n# [fruit.apple]  # INVALID\n[fruit.apple.taste]  # INVALID\n\n[fruit.apple.texture]  # you can add sub-tables\nsmooth = true\n	err 6:13-6:18:E::cannot redefine dotted key `fruit.apple.taste`
+tests/invalid/string/bad-byte-escape.toml	naughty = "\\xAg"\n	err 1:12-_:EK::invalid escape sequence; expected string
+tests/invalid/string/bad-codepoint.toml	invalid-codepoint = "This string contains a non scalar unicode codepoint \\uD801"\n	err 1:20-1:80:E::invalid unicode escape `D801`
+tests/invalid/string/bad-concat.toml	no_concat = "first" "second"\n	err 1:20-_:EK::expected end of input
+tests/invalid/string/bad-escape-1.toml	invalid-escape = "This string has a bad \\a escape character."\n	err 1:41-_:EK::invalid escape sequence; expected string
+tests/invalid/string/bad-escape-2.toml	invalid-escape = "This string has a bad \\  escape character."\n\n	err 1:41-_:EK::string gap is forbidden here; expected string
+tests/invalid/string/bad-hex-esc-1.toml	bad-hex-esc-1 = "\\x0g"\n	err 1:18-_:EK::invalid escape sequence; expected string
+tests/invalid/string/bad-hex-esc-2.toml	bad-hex-esc-2 = "\\xG0"\n	err 1:18-_:EK::invalid escape sequence; expected string
+tests/invalid/string/bad-hex-esc-3.toml	bad-hex-esc-3 = "\\x"\n	err 1:18-_:EK::invalid escape sequence; expected string
+tests/invalid/string/bad-hex-esc-4.toml	bad-hex-esc-4 = "\\x 50"\n	err 1:18-_:EK::invalid escape sequence; expected string
+tests/invalid/string/bad-hex-esc-5.toml	bad-hex-esc-5 = "\\x 50"\n	err 1:18-_:EK::invalid escape sequence; expected string
+tests/invalid/string/bad-multiline.toml	multi = "first line\nsecond line"\n	err 1:19-_:EK::unexpected '\n'; expected string
+tests/invalid/string/bad-slash-escape.toml	invalid-escape = "This string has a bad \\/ escape character."\n	err 1:41-_:EK::invalid escape sequence; expected string
+tests/invalid/string/bad-uni-esc-1.toml	str = "val\\ue"\n	err 1:13-_:EK::invalid hexadecimal numeral; expected string
+tests/invalid/string/bad-uni-esc-2.toml	str = "val\\Ux"\n	err 1:12-_:EK::invalid hexadecimal numeral; expected string
+tests/invalid/string/bad-uni-esc-3.toml	str = "val\\U0000000"\n\n	err 1:19-_:EK::invalid hexadecimal numeral; expected string
+tests/invalid/string/bad-uni-esc-4.toml	str = "val\\U0000"\n	err 1:16-_:EK::invalid hexadecimal numeral; expected string
+tests/invalid/string/bad-uni-esc-5.toml	str = "val\\Ugggggggg"\n	err 1:12-_:EK::invalid hexadecimal numeral; expected string
+tests/invalid/string/basic-byte-escapes.toml	answer = "\\x33"\n	err 1:11-_:EK::invalid escape sequence; expected string
+tests/invalid/string/basic-multiline-out-of-range-unicode-escape-1.toml	a = """\\UFFFFFFFF"""\n	err 1:4-1:20:E::invalid unicode escape `FFFFFFFF`
+tests/invalid/string/basic-multiline-out-of-range-unicode-escape-2.toml	a = """\\U00D80000"""\n	err 1:4-1:20:E::invalid unicode escape `00D80000`
+tests/invalid/string/basic-multiline-quotes.toml	str5 = """Here are three quotation marks: """."""\n	err 1:45-_:EK::expected end of input
+tests/invalid/string/basic-multiline-unknown-escape.toml	a = """\\@"""\n	err 1:8-_:EK::invalid escape sequence; expected string
+tests/invalid/string/basic-out-of-range-unicode-escape-1.toml	a = "\\UFFFFFFFF"\n	err 1:4-1:16:E::invalid unicode escape `FFFFFFFF`
+tests/invalid/string/basic-out-of-range-unicode-escape-2.toml	a = "\\U00D80000"\n	err 1:4-1:16:E::invalid unicode escape `00D80000`
+tests/invalid/string/basic-unknown-escape.toml	a = "\\@"\n	err 1:6-_:EK::invalid escape sequence; expected string
+tests/invalid/string/literal-multiline-quotes-1.toml	a = '''6 apostrophes: ''''''\n\n	err 1:28-_:EK::too many quotes; expected string
+tests/invalid/string/literal-multiline-quotes-2.toml	a = '''15 apostrophes: ''''''''''''''''''\n	err 1:29-_:EK::too many quotes; expected string
+tests/invalid/string/missing-quotes.toml	name = value\n	err 1:7-_:EK::unexpected 'v'; expected 'false', 'true', array, date-time, float, inline-table, integer or string
+tests/invalid/string/multiline-bad-escape-1.toml	k = """t\\a"""\n\n	err 1:9-_:EK::invalid escape sequence; expected string
+tests/invalid/string/multiline-bad-escape-2.toml	# \\<Space> is not a valid escape.\nk = """t\\ t"""\n	err 2:10-_:EK::unexpected 't'; expected string
+tests/invalid/string/multiline-bad-escape-3.toml	# \\<Space> is not a valid escape.\nk = """t\\ """\n\n	err 2:10-_:EK::unexpected '"'; expected string
+tests/invalid/string/multiline-escape-space.toml	a = """\n  foo \\ \\n\n  bar"""\n	err 2:8-_:EK::unexpected '\\'; expected string
+tests/invalid/string/multiline-no-close-2.toml	x="""\n	err 1:4-_:EK::expected end of input
+tests/invalid/string/multiline-no-close.toml	invalid = """\n    this will fail\n	err 1:12-_:EK::expected end of input
+tests/invalid/string/multiline-quotes-1.toml	a = """6 quotes: """"""\n	err 1:23-_:EK::too many quotes; expected string
+tests/invalid/string/no-close.toml	no-ending-quote = "One time, at band camp\n	err 1:41-_:EK::unexpected '\n'; expected string
+tests/invalid/string/text-after-string.toml	string = "Is there life after strings?" No.\n	err 1:40-_:EK::expected end of input
+tests/invalid/string/wrong-close.toml	bad-ending-quote = "double and single'\n	err 1:38-_:EK::unexpected '\n'; expected string
+tests/invalid/table/append-to-array-with-dotted-keys.toml	[[a.b]]\n\n[a]\nb.y = 2\n	err 4:0-4:1:E::cannot redefine array key `a.b`
+tests/invalid/table/append-with-dotted-keys-1.toml	# First a.b.c defines a table: a.b.c = {z=9}\n#\n# Then we define a.b.c.t = "str" to add a str to the above table, making it:\n#\n#   a.b.c = {z=9, t="..."}\n#\n# While this makes sense, logically, it was decided this is not valid TOML as\n# it's too confusing/convoluted.\n# \n# See: https://github.com/toml-lang/toml/issues/846\n#      https://github.com/toml-lang/toml/pull/859\n\n[a.b.c]\n  z = 9\n\n[a]\n  b.c.t = "Using dotted keys to add to [a.b.c] after explicitly defining it above is not allowed"\n	err 17:2-17:3:E::cannot redefine header key `a.b`
+tests/invalid/table/append-with-dotted-keys-2.toml	# This is the same issue as in injection-1.toml, except that nests one level\n# deeper. See that file for a more complete description.\n\n[a.b.c.d]\n  z = 9\n\n[a]\n  b.c.d.k.t = "Using dotted keys to add to [a.b.c.d] after explicitly defining it above is not allowed"\n	err 8:2-8:3:E::cannot redefine header key `a.b`
+tests/invalid/table/array-empty.toml	[[]]\nname = "Born to Run"\n	err 1:2-_:EK::unexpected ']'; expected key
+tests/invalid/table/array-implicit.toml	# This test is a bit tricky. It should fail because the first use of\n# `[[albums.songs]]` without first declaring `albums` implies that `albums`\n# must be a table. The alternative would be quite weird. Namely, it wouldn't\n# comply with the TOML spec: "Each double-bracketed sub-table will belong to \n# the most *recently* defined table element *above* it."\n#\n# This is in contrast to the *valid* test, table-array-implicit where\n# `[[albums.songs]]` works by itself, so long as `[[albums]]` isn't declared\n# later. (Although, `[albums]` could be.)\n[[albums.songs]]\nname = "Glory Days"\n\n[[albums]]\nname = "Born in the USA"\n	err 13:2-13:8:E::cannot redefine header key `albums`
+tests/invalid/table/array-missing-bracket.toml	[[albums]\nname = "Born to Run"\n	err 1:9-_:EK::unexpected '\n'; expected ']'
+tests/invalid/table/duplicate-key-dotted-array.toml	[fruit]\napple.color = "red"\n\n[[fruit.apple]]\n	err 4:8-4:13:E::cannot redefine dotted key `fruit.apple`
+tests/invalid/table/duplicate-key-dotted-table.toml	[fruit]\napple.color = "red"\n\n[fruit.apple] # INVALID\n	err 4:7-4:12:E::cannot redefine dotted key `fruit.apple`
+tests/invalid/table/duplicate-key-dotted-table2.toml	[fruit]\napple.taste.sweet = true\n\n[fruit.apple.taste] # INVALID\n	err 4:13-4:18:E::cannot redefine dotted key `fruit.apple.taste`
+tests/invalid/table/duplicate-key-table.toml	[fruit]\ntype = "apple"\n\n[fruit.type]\napple = "yes"\n	err 4:7-4:11:E::cannot redefine value key `fruit.type`
+tests/invalid/table/duplicate-table-array.toml	[tbl]\n[[tbl]]\n	err 2:2-2:5:E::cannot redefine table key `tbl`
+tests/invalid/table/duplicate-table-array2.toml	[[tbl]]\n[tbl]\n	err 2:1-2:4:E::cannot redefine array key `tbl`
+tests/invalid/table/duplicate.toml	[a]\nb = 1\n\n[a]\nc = 2\n	err 4:1-4:2:E::cannot redefine table key `a`
+tests/invalid/table/empty-implicit-table.toml	[naughty..naughty]\n	err 1:9-_:EK::unexpected '.'; expected key
+tests/invalid/table/empty.toml	[]\n	err 1:1-_:EK::unexpected ']'; expected key
+tests/invalid/table/equals-sign.toml	[name=bad]\n	err 1:5-_:EK::unexpected '='; expected ']'
+tests/invalid/table/llbrace.toml	[ [table]]\n	err 1:2-_:EK::unexpected '['; expected key
+tests/invalid/table/nested-brackets-close.toml	[a]b]\nzyx = 42\n	err 1:3-_:EK::expected end of input
+tests/invalid/table/nested-brackets-open.toml	[a[b]\nzyx = 42\n	err 1:2-_:EK::unexpected '['; expected ']'
+tests/invalid/table/quoted-no-close.toml	["where will it end]\nname = value\n	err 1:20-_:EK::unexpected '\n'; expected key
+tests/invalid/table/redefine.toml	# Define b as int, and try to use it as a table: error\n[a]\nb = 1\n\n[a.b]\nc = 2\n	err 5:3-5:4:E::cannot redefine value key `a.b`
+tests/invalid/table/rrbrace.toml	[[table] ]\n	err 1:8-_:EK::unexpected ' '; expected ']'
+tests/invalid/table/text-after-table.toml	[error] this shouldn't be here\n	err 1:8-_:EK::expected end of input
+tests/invalid/table/whitespace.toml	[invalid key]\n	err 1:9-_:EK::unexpected 'k'; expected ']'
+tests/invalid/table/with-pound.toml	[key#group]\nanswer = 42\n	err 1:4-_:EK::unexpected '#'; expected ']'
+tests/valid/array/array.toml	ints = [1, 2, 3, ]\nfloats = [1.1, 2.1, 3.1]\nstrings = ["a", "b", "c"]\ndates = [\n  1987-07-05T17:45:00Z,\n  1979-05-27T07:32:00Z,\n  2006-06-01T11:00:00Z,\n]\ncomments = [\n         1,\n         2, #this is ok\n]\n	ok {"ints"=a@7-18[i@8-91,i@11-122,i@14-153],"floats"=a@28-43[f@29-324607632778762754458,f@34-374611911198408756429,f@39-424614162998222441677],"strings"=a@54-69[s@55-58"a",s@60-63"b",s@65-68"c"],"dates"=a@78-153[d@82-102O1987-7-5T17:45:0.0/0Z,d@106-126O1979-5-27T7:32:0.0/0Z,d@130-150O2006-6-1T11:0:0.0/0Z],"comments"=a@165-204[i@176-1771,i@188-1892]}
+tests/valid/array/bool.toml	a = [true, false]\n	ok {"a"=a@4-17[b@5-9true,b@11-16false]}
+tests/valid/array/empty.toml	thevoid = [[[[[]]]]]\n	ok {"thevoid"=a@10-20[a@11-19[a@12-18[a@13-17[a@14-16[]]]]]}
+tests/valid/array/heterogeneous.toml	mixed = [[1, 2], ["a", "b"], [1.1, 2.1]]\n	ok {"mixed"=a@8-40[a@9-15[i@10-111,i@13-142],a@17-27[s@18-21"a",s@23-26"b"],a@29-39[f@30-334607632778762754458,f@35-384611911198408756429]]}
+tests/valid/array/mixed-int-array.toml	arrays-and-ints =  [1, ["Arrays are not integers."]]\n	ok {"arrays-and-ints"=a@19-52[i@20-211,a@23-51[s@24-50"Arrays are not integers."]]}
+tests/valid/array/mixed-int-float.toml	ints-and-floats = [1, 1.1]\n	ok {"ints-and-floats"=a@18-26[i@19-201,f@22-254607632778762754458]}
+tests/valid/array/mixed-int-string.toml	strings-and-ints = ["hi", 42]\n	ok {"strings-and-ints"=a@19-29[s@20-24"hi",i@26-2842]}
+tests/valid/array/mixed-string-table.toml	contributors = [\n  "Foo Bar <foo@example.com>",\n  { name = "Baz Qux", email = "bazqux@example.com", url = "https://example.com/bazqux" }\n]\n\n# Start with a table as the first element. This tests a case that some libraries\n# might have where they will check if the first entry is a table/map/hash/assoc\n# array and then encode it as a table array. This was a reasonable thing to do\n# before TOML 1.0 since arrays could only contain one type, but now it's no\n# longer.\nmixed = [{k="a"}, "b", 1]\n	ok {"contributors"=a@15-138[s@19-46"Foo Bar <foo@example.com>",t@50-136{"name"=s@59-68"Baz Qux","email"=s@78-98"bazqux@example.com","url"=s@106-134"https://example.com/bazqux"}],"mixed"=a@474-491[t@475-482{"k"=s@478-481"a"},s@484-487"b",i@489-4901]}
+tests/valid/array/nested-double.toml	nest = [\n\t[\n\t\t["a"],\n\t\t[1, 2, [3]]\n\t]\n]\n	ok {"nest"=a@7-39[a@10-37[a@14-19[s@15-18"a"],a@23-34[i@24-251,i@27-282,a@30-33[i@31-323]]]]}
+tests/valid/array/nested-inline-table.toml	a = [ { b = {} } ]\n	ok {"a"=a@4-18[t@6-16{"b"=t@12-14{}}]}
+tests/valid/array/nested.toml	nest = [["a"], ["b"]]\n	ok {"nest"=a@7-21[a@8-13[s@9-12"a"],a@15-20[s@16-19"b"]]}
+tests/valid/array/nospaces.toml	ints = [1,2,3]\n	ok {"ints"=a@7-14[i@8-91,i@10-112,i@12-133]}
+tests/valid/array/string-quote-comma-2.toml	title = [ " \\", ",]\n	ok {"title"=a@8-19[s@10-17" \\", "]}
+tests/valid/array/string-quote-comma.toml	title = [\n"Client: \\"XXXX\\", Job: XXXX",\n"Code: XXXX"\n]\n	ok {"title"=a@8-55[s@10-39"Client: \\"XXXX\\", Job: XXXX",s@41-53"Code: XXXX"]}
+tests/valid/array/string-with-comma-2.toml	title = [\n"""Client: XXXX,\nJob: XXXX""",\n"Code: XXXX"\n]\n	ok {"title"=a@8-55[s@10-39"Client: XXXX,\\nJob: XXXX",s@41-53"Code: XXXX"]}
+tests/valid/array/string-with-comma.toml	title = [\n"Client: XXXX, Job: XXXX",\n"Code: XXXX"\n]\n	ok {"title"=a@8-51[s@10-35"Client: XXXX, Job: XXXX",s@37-49"Code: XXXX"]}
+tests/valid/array/strings.toml	string_array = [ "all", 'strings', """are the same""", '''type''']\n	ok {"string_array"=a@15-66[s@17-22"all",s@24-33"strings",s@35-53"are the same",s@55-65"type"]}
+tests/valid/array/table-array-string-backslash.toml	foo = [ { bar="\\"{{baz}}\\""} ]\n	ok {"foo"=a@6-30[t@8-28{"bar"=s@14-27"\\"{{baz}}\\""}]}
+tests/valid/bool/bool.toml	t = true\nf = false\n	ok {"t"=b@4-8true,"f"=b@13-18false}
+tests/valid/comment/at-eof.toml	# This is a full-line comment\nkey = "value" # This is a comment at the end of a line\n	ok {"key"=s@36-43"value"}
+tests/valid/comment/at-eof2.toml	# This is a full-line comment\nkey = "value" # This is a comment at the end of a line\n	ok {"key"=s@36-43"value"}
+tests/valid/comment/everywhere.toml	# Top comment.\n  # Top comment.\n# Top comment.\n\n# [no-extraneous-groups-please]\n\n[group] # Comment\nanswer = 42 # Comment\n# no-extraneous-keys-please = 999\n# In between comment.\nmore = [ # Comment\n  # What about multiple # comments?\n  # Can you handle it?\n  #\n          # Evil.\n# Evil.\n  42, 42, # Comments within arrays are fun.\n  # What about multiple # comments?\n  # Can you handle it?\n  #\n          # Evil.\n# Evil.\n# ] Did I fool you?\n] # Hopefully not.\n\n# Make sure the space between the datetime and "#" isn't lexed.\ndt = 1979-05-27T07:32:12-07:00  # c\nd = 1979-05-27 # Comment\n	ok {"group"=t@81-88{"answer"=i@108-11042,"more"=a@184-439[i@287-28942,i@291-29342],"dt"=d@527-552O1979-5-27T7:32:12.0/0-7:0:0.0/0,"d"=d@562-572D1979-5-27}}
+tests/valid/comment/noeol.toml	# single comment without any eol characters	ok {}
+tests/valid/comment/nonascii.toml	# ~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf\n	ok {}
+tests/valid/comment/tricky.toml	[section]#attached comment\n#[notsection]\none = "11"#cmt\ntwo = "22#"\nthree = '#'\n\nfour = """# no comment\n# nor this\n#also not comment"""#is_comment\n\nfive = 5.5#66\nsix = 6#7\n8 = "eight"\n#nine = 99\nten = 10e2#1\neleven = 1.11e1#23\n\n["hash#tag"]\n"#!" = "hash bang"\narr3 = [ "#", '#', """###""" ]\narr4 = [ 1,# 9, 9,\n2#,9\n,#9\n3#]\n,4]\narr5 = [[[[#["#"],\n["#"]]]]#]\n]\ntbl1 = { "#" = '}#'}#}}\n\n\n	ok {"section"=t@0-9{"one"=s@47-51"11","two"=s@62-67"22#","three"=s@76-79"#","four"=s@88-135"# no comment\\n# nor this\\n#also not comment","five"=f@155-1584617878467915022336,"six"=i@168-1696,"8"=s@176-183"eight","ten"=f@201-2054652007308841189376,"eleven"=f@217-2234622438362537734963},"hash#tag"=t@228-240{"#!"=s@248-259"hash bang","arr3"=a@267-290[s@269-272"#",s@274-277"#",s@279-288"###"],"arr4"=a@298-326[i@300-3011,i@310-3112,i@319-3203,i@324-3254],"arr5"=a@334-358[a@335-354[a@336-353[a@337-352[a@346-351[s@347-350"#"]]]]],"tbl1"=t@366-379{"#"=s@374-378"}#"}}}
+tests/valid/datetime/datetime.toml	space = 1987-07-05 17:45:00Z\nlower = 1987-07-05t17:45:00z\n	ok {"space"=d@8-28O1987-7-5T17:45:0.0/0Z,"lower"=d@37-57O1987-7-5T17:45:0.0/0Z}
+tests/valid/datetime/local-date.toml	bestdayever = 1987-07-05\n	ok {"bestdayever"=d@14-24D1987-7-5}
+tests/valid/datetime/local-time.toml	besttimeever = 17:45:00\nmilliseconds = 10:32:00.555\n	ok {"besttimeever"=d@15-23T17:45:0.0/0,"milliseconds"=d@39-51T10:32:0.2/555}
+tests/valid/datetime/local.toml	local = 1987-07-05T17:45:00\nmilli = 1977-12-21T10:32:00.555\nspace = 1987-07-05 17:45:00\n	ok {"local"=d@8-27L1987-7-5T17:45:0.0/0,"milli"=d@36-59L1977-12-21T10:32:0.2/555,"space"=d@68-87L1987-7-5T17:45:0.0/0}
+tests/valid/datetime/milliseconds.toml	utc1  = 1987-07-05T17:45:56.123Z\nutc2  = 1987-07-05T17:45:56.6Z\nwita1 = 1987-07-05T17:45:56.123+08:00\nwita2 = 1987-07-05T17:45:56.6+08:00\n	ok {"utc1"=d@8-32O1987-7-5T17:45:56.2/123Z,"utc2"=d@41-63O1987-7-5T17:45:56.0/6Z,"wita1"=d@72-101O1987-7-5T17:45:56.2/123+8:0:0.0/0,"wita2"=d@110-137O1987-7-5T17:45:56.0/6+8:0:0.0/0}
+tests/valid/datetime/timezone.toml	utc  = 1987-07-05T17:45:56Z\npdt  = 1987-07-05T17:45:56-05:00\nnzst = 1987-07-05T17:45:56+12:00\nnzdt = 1987-07-05T17:45:56+13:00  # DST\n	ok {"utc"=d@7-27O1987-7-5T17:45:56.0/0Z,"pdt"=d@35-60O1987-7-5T17:45:56.0/0-5:0:0.0/0,"nzst"=d@68-93O1987-7-5T17:45:56.0/0+12:0:0.0/0,"nzdt"=d@101-126O1987-7-5T17:45:56.0/0+13:0:0.0/0}
+tests/valid/empty-file.toml		ok {}
+tests/valid/example.toml	best-day-ever = 1987-07-05T17:45:00Z\n\n[numtheory]\nboring = false\nperfection = [6, 28, 496]\n	ok {"best-day-ever"=d@16-36O1987-7-5T17:45:0.0/0Z,"numtheory"=t@38-49{"boring"=b@59-64false,"perfection"=a@78-90[i@79-806,i@82-8428,i@86-89496]}}
+tests/valid/float/exponent.toml	lower = 3e2\nupper = 3E2\nneg = 3e-2\npos = 3E+2\nzero = 3e0\npointlower = 3.1e2\npointupper = 3.1E2\nminustenth = -1E-1\n	ok {"lower"=f@8-114643985272004935680,"upper"=f@20-234643985272004935680,"neg"=f@30-344584304132692975288,"pos"=f@41-454643985272004935680,"zero"=f@53-564613937818241073152,"pointlower"=f@70-754644161193865379840,"pointupper"=f@89-944644161193865379840,"minustenth"=f@108-11313815242216921733530}
+tests/valid/float/float.toml	pi = 3.14\npospi = +3.14\nnegpi = -3.14\nzero-intpart = 0.123\n	ok {"pi"=f@5-94614253070214989087,"pospi"=f@18-234614253070214989087,"negpi"=f@32-3713837625107069764895,"zero-intpart"=f@53-584593527504729830064}
+tests/valid/float/inf-and-nan.toml	# We don't encode +nan and -nan back with the signs; many languages don't\n# support a sign on NaN (it doesn't really make much sense).\nnan = nan\nnan_neg = -nan\nnan_plus = +nan\ninfinity = inf\ninfinity_neg = -inf\ninfinity_plus = +inf\n	ok {"nan"=f@141-1449221120237041090560,"nan_neg"=f@155-1599221120237041090560,"nan_plus"=f@171-1759221120237041090560,"infinity"=f@187-1909218868437227405312,"infinity_neg"=f@206-21018442240474082181120,"infinity_plus"=f@227-2319218868437227405312}
+tests/valid/float/long.toml	longpi = 3.141592653589793\nneglongpi = -3.141592653589793\n	ok {"longpi"=f@9-264614256656552045848,"neglongpi"=f@39-5713837628693406821656}
+tests/valid/float/underscore.toml	before = 3_141.5927\nafter = 3141.592_7\nexponent = 3e1_4\n	ok {"before"=f@9-194659126850480494766,"after"=f@28-384659126850480494766,"exponent"=f@50-554823651601286430720}
+tests/valid/float/zero.toml	zero = 0.0\nsigned-pos = +0.0\nsigned-neg = -0.0\nexponent = 0e0\nexponent-two-0 = 0e00\nexponent-signed-pos = +0e0\nexponent-signed-neg = -0e0\n	ok {"zero"=f@7-100,"signed-pos"=f@24-280,"signed-neg"=f@42-469223372036854775808,"exponent"=f@58-610,"exponent-two-0"=f@79-830,"exponent-signed-pos"=f@106-1100,"exponent-signed-neg"=f@133-1379223372036854775808}
+tests/valid/implicit-and-explicit-after.toml	[a.b.c]\nanswer = 42\n\n[a]\nbetter = 43\n	ok {"a"=t@0-7{"b"=t@0-7{"c"=t@0-7{"answer"=i@17-1942}},"better"=i@34-3643}}
+tests/valid/implicit-and-explicit-before.toml	[a]\nbetter = 43\n\n[a.b.c]\nanswer = 42\n	ok {"a"=t@0-3{"better"=i@13-1543,"b"=t@17-24{"c"=t@17-24{"answer"=i@34-3642}}}}
+tests/valid/implicit-groups.toml	[a.b.c]\nanswer = 42\n	ok {"a"=t@0-7{"b"=t@0-7{"c"=t@0-7{"answer"=i@17-1942}}}}
+tests/valid/inline-table/array.toml	people = [{first_name = "Bruce", last_name = "Springsteen"},\n          {first_name = "Eric", last_name = "Clapton"},\n          {first_name = "Bob", last_name = "Seger"}]\n	ok {"people"=a@9-169[t@10-59{"first_name"=s@24-31"Bruce","last_name"=s@45-58"Springsteen"},t@71-115{"first_name"=s@85-91"Eric","last_name"=s@105-114"Clapton"},t@127-168{"first_name"=s@141-146"Bob","last_name"=s@160-167"Seger"}]}
+tests/valid/inline-table/bool.toml	a = {a = true, b = false}\n	ok {"a"=t@4-25{"a"=b@9-13true,"b"=b@19-24false}}
+tests/valid/inline-table/empty.toml	empty1 = {}\nempty2 = { }\nempty_in_array = [ { not_empty = 1 }, {} ]\nempty_in_array2 = [{},{not_empty=1}]\nmany_empty = [{},{},{}]\nnested_empty = {"empty"={}}\n	ok {"empty1"=t@9-11{},"empty2"=t@21-24{},"empty_in_array"=a@42-67[t@44-61{"not_empty"=i@58-591},t@63-65{}],"empty_in_array2"=a@86-104[t@87-89{},t@90-103{"not_empty"=i@101-1021}],"many_empty"=a@118-128[t@119-121{},t@122-124{},t@125-127{}],"nested_empty"=t@144-156{"empty"=t@153-155{}}}
+tests/valid/inline-table/end-in-bool.toml	black = { python=">3.6", version=">=18.9b0", allow_prereleases=true }\n	ok {"black"=t@8-69{"python"=s@17-23">3.6","version"=s@33-43">=18.9b0","allow_prereleases"=b@63-67true}}
+tests/valid/inline-table/inline-table.toml	name = { first = "Tom", last = "Preston-Werner" }\npoint = { x = 1, y = 2 }\nsimple = { a = 1 }\nstr-key = { "a" = 1 }\ntable-array = [{ "a" = 1 }, { "b" = 2 }]\n	ok {"name"=t@7-49{"first"=s@17-22"Tom","last"=s@31-47"Preston-Werner"},"point"=t@58-74{"x"=i@64-651,"y"=i@71-722},"simple"=t@84-93{"a"=i@90-911},"str-key"=t@104-115{"a"=i@112-1131},"table-array"=a@130-156[t@131-142{"a"=i@139-1401},t@144-155{"b"=i@152-1532}]}
+tests/valid/inline-table/key-dotted.toml	inline = {a.b = 42}\n\nmany.dots.here.dot.dot.dot = {a.b.c = 1, a.b.d = 2}\n\na = {   a.b  =  1   }\nb = {   "a"."b"  =  1   }\nc = {   a   .   b  =  1   }\nd = {   'a'   .   "b"  =  1   }\ne = {a.b=1}\n\n[tbl]\na.b.c = {d.e=1}\n\n[tbl.x]\na.b.c = {d.e=1}\n\n[[arr]]\nt = {a.b=1}\nT = {a.b=1}\n\n[[arr]]\nt = {a.b=2}\nT = {a.b=2}\n	ok {"inline"=t@9-19{"a"=t@9-19{"b"=i@16-1842}},"many"=t@21-47{"dots"=t@21-47{"here"=t@21-47{"dot"=t@21-47{"dot"=t@21-47{"dot"=t@50-72{"a"=t@50-72{"b"=t@50-72{"c"=i@59-601,"d"=i@70-712}}}}}}}},"a"=t@78-95{"a"=t@78-95{"b"=i@90-911}},"b"=t@100-121{"a"=t@100-121{"b"=i@116-1171}},"c"=t@126-149{"a"=t@126-149{"b"=i@144-1451}},"d"=t@154-181{"a"=t@154-181{"b"=i@176-1771}},"e"=t@186-193{"a"=t@186-193{"b"=i@191-1921}},"tbl"=t@195-200{"a"=t@201-206{"b"=t@201-206{"c"=t@209-216{"d"=t@209-216{"e"=i@214-2151}}}},"x"=t@218-225{"a"=t@226-231{"b"=t@226-231{"c"=t@234-241{"d"=t@234-241{"e"=i@239-2401}}}}}},"arr"=a@243-250[t@243-250{"t"=t@255-262{"a"=t@255-262{"b"=i@260-2611}},"T"=t@267-274{"a"=t@267-274{"b"=i@272-2731}}},t@276-283{"t"=t@288-295{"a"=t@288-295{"b"=i@293-2942}},"T"=t@300-307{"a"=t@300-307{"b"=i@305-3062}}}]}
+tests/valid/inline-table/multiline.toml	tbl_multiline = { a = 1, b = """\nmultiline\n""", c = """and yet\nanother line""", d = 4 }\n	ok {"tbl_multiline"=t@16-87{"a"=i@22-231,"b"=s@29-46"multiline\\n","c"=s@52-78"and yet\\nanother line","d"=i@84-854}}
+tests/valid/inline-table/nest.toml	tbl_tbl_empty = { tbl_0 = {} }\ntbl_tbl_val   = { tbl_1 = { one = 1 } }\ntbl_arr_tbl   = { arr_tbl = [ { one = 1 } ] }\narr_tbl_tbl   = [ { tbl = { one = 1 } } ]\n\n# Array-of-array-of-table is interesting because it can only\n# be represented in inline form.\narr_arr_tbl_empty = [ [ {} ] ]\narr_arr_tbl_val = [ [ { one = 1 } ] ]\narr_arr_tbls  = [ [ { one = 1 }, { two = 2 } ] ]\n	ok {"tbl_tbl_empty"=t@16-30{"tbl_0"=t@26-28{}},"tbl_tbl_val"=t@47-70{"tbl_1"=t@57-68{"one"=i@65-661}},"tbl_arr_tbl"=t@87-116{"arr_tbl"=a@99-114[t@101-112{"one"=i@109-1101}]},"arr_tbl_tbl"=a@133-158[t@135-156{"tbl"=t@143-154{"one"=i@151-1521}}],"arr_arr_tbl_empty"=a@274-284[a@276-282[t@278-280{}]],"arr_arr_tbl_val"=a@303-322[a@305-320[t@307-318{"one"=i@315-3161}]],"arr_arr_tbls"=a@339-371[a@341-369[t@343-354{"one"=i@351-3521},t@356-367{"two"=i@364-3652}]]}
+tests/valid/integer/integer.toml	answer = 42\nposanswer = +42\nneganswer = -42\nzero = 0\n	ok {"answer"=i@9-1142,"posanswer"=i@24-2742,"neganswer"=i@40-43-42,"zero"=i@51-520}
+tests/valid/integer/literals.toml	bin1 = 0b11010110\nbin2 = 0b1_0_1\n\noct1 = 0o01234567\noct2 = 0o755\noct3 = 0o7_6_5\n\nhex1 = 0xDEADBEEF\nhex2 = 0xdeadbeef\nhex3 = 0xdead_beef\nhex4 = 0x00987\n	ok {"bin1"=i@7-17214,"bin2"=i@25-325,"oct1"=i@41-51342391,"oct2"=i@59-64493,"oct3"=i@72-79501,"hex1"=i@88-983735928559,"hex2"=i@106-1163735928559,"hex3"=i@124-1353735928559,"hex4"=i@143-1502439}
+tests/valid/integer/long.toml	int64-max = 9223372036854775807\nint64-max-neg = -9223372036854775808\n	ok {"int64-max"=i@12-319223372036854775807,"int64-max-neg"=i@48-68-9223372036854775808}
+tests/valid/integer/underscore.toml	kilo = 1_000\nx = 1_1_1_1\n	ok {"kilo"=i@7-121000,"x"=i@17-241111}
+tests/valid/integer/zero.toml	d1 = 0\nd2 = +0\nd3 = -0\n\nh1 = 0x0\nh2 = 0x00\nh3 = 0x00000\n\no1 = 0o0\na2 = 0o00\na3 = 0o00000\n\nb1 = 0b0\nb2 = 0b00\nb3 = 0b00000\n	ok {"d1"=i@5-60,"d2"=i@12-140,"d3"=i@20-220,"h1"=i@29-320,"h2"=i@38-420,"h3"=i@48-550,"o1"=i@62-650,"a2"=i@71-750,"a3"=i@81-880,"b1"=i@95-980,"b2"=i@104-1080,"b3"=i@114-1210}
+tests/valid/key/alphanum.toml	alpha = "a"\n123 = "num"\n000111 = "leading"\n10e3 = "false float"\none1two2 = "mixed"\nwith-dash = "dashed"\nunder_score = "___"\n34-11 = 23\n\n[2018_10]\n001 = 1\n\n[a-a-a]\n_ = false\n	ok {"alpha"=s@8-11"a","123"=s@18-23"num","000111"=s@33-42"leading","10e3"=s@50-63"false float","one1two2"=s@75-82"mixed","with-dash"=s@95-103"dashed","under_score"=s@118-123"___","34-11"=i@132-13423,"2018_10"=t@136-145{"001"=i@152-1531},"a-a-a"=t@155-162{"_"=b@167-172false}}
+tests/valid/key/case-sensitive.toml	sectioN = "NN"\n\n[section]\nname = "lower"\nNAME = "upper"\nName = "capitalized"\n\n[Section]\nname = "different section!!"\n"\xce\xbc" = "greek small letter mu"\n"\xce\x9c" = "greek capital letter MU"\nM = "latin letter M"\n\n	ok {"sectioN"=s@10-14"NN","section"=t@16-25{"name"=s@33-40"lower","NAME"=s@48-55"upper","Name"=s@63-76"capitalized"},"Section"=t@78-87{"name"=s@95-116"different section!!","\xce\xbc"=s@124-147"greek small letter mu","\xce\x9c"=s@155-180"greek capital letter MU","M"=s@185-201"latin letter M"}}
+tests/valid/key/dotted-empty.toml	''.x = "empty.x"\nx."" = "x.empty"\n[a]\n"".'' = "empty.empty"\n	ok {""=t@0-4{"x"=s@7-16"empty.x"},"x"=t@17-21{""=s@24-33"x.empty"},"a"=t@34-37{""=t@38-43{""=s@46-59"empty.empty"}}}
+tests/valid/key/dotted.toml	# Note: this file contains literal tab characters.\n\nname.first = "Arthur"\n"name".'last' = "Dent"\n\nmany.dots.here.dot.dot.dot = 42\n\n# Space are ignored, and key parts can be quoted.\ncount.a       = 1\ncount . b     = 2\n"count"."c"   = 3\n"count" . "d" = 4\n'count'.'e'   = 5\n'count' . 'f' = 6\n"count".'g'   = 7\n"count" . 'h' = 8\ncount.'i'     = 9\ncount \t.\t 'j'\t   = 10\n"count".k     = 11\n"count" . l   = 12\n\n[tbl]\na.b.c = 42.666\n\n[a.few.dots]\npolka.dot = "again?"\npolka.dance-with = "Dot"\n\n[[arr]]\na.b.c=1\na.b.d=2\n\n[[arr]]\na.b.c=3\na.b.d=4\n	ok {"name"=t@52-62{"first"=s@65-73"Arthur","last"=s@90-96"Dent"},"many"=t@98-124{"dots"=t@98-124{"here"=t@98-124{"dot"=t@98-124{"dot"=t@98-124{"dot"=i@127-12942}}}}},"count"=t@181-188{"a"=i@197-1981,"b"=i@215-2162,"c"=i@233-2343,"d"=i@251-2524,"e"=i@269-2705,"f"=i@287-2886,"g"=i@305-3067,"h"=i@323-3248,"i"=i@341-3429,"j"=i@362-36410,"k"=i@381-38311,"l"=i@400-40212},"tbl"=t@404-409{"a"=t@410-415{"b"=t@410-415{"c"=f@418-4244631201522987667816}}},"a"=t@426-438{"few"=t@426-438{"dots"=t@426-438{"polka"=t@439-448{"dot"=s@451-459"again?","dance-with"=s@479-484"Dot"}}}},"arr"=a@486-493[t@486-493{"a"=t@494-499{"b"=t@494-499{"c"=i@500-5011,"d"=i@508-5092}}},t@511-518{"a"=t@519-524{"b"=t@519-524{"c"=i@525-5263,"d"=i@533-5344}}}]}
+tests/valid/key/empty.toml	"" = "blank"\n	ok {""=s@5-12"blank"}
+tests/valid/key/equals-nospace.toml	answer=42\n	ok {"answer"=i@7-942}
+tests/valid/key/escapes.toml	"\\n" = "newline"\n"\\u00c0" = "latin capital letter A with grave"\n"\\"" = "just a quote"\n\n["backsp\\b\\b"]\n\n["\\"quoted\\""]\nquote = true\n\n["a.b"."\\u00c0"]\n	ok {"\\n"=s@7-16"newline","\xc3\x80"=s@28-63"latin capital letter A with grave","\\""=s@71-85"just a quote","backsp\\b\\b"=t@87-101{},"\\"quoted\\""=t@103-117{"quote"=b@126-130true},"a.b"=t@132-148{"\xc3\x80"=t@132-148{}}}
+tests/valid/key/numeric-dotted.toml	1.2 = 3\n	ok {"1"=t@0-3{"2"=i@6-73}}
+tests/valid/key/numeric.toml	1 = 1\n	ok {"1"=i@4-51}
+tests/valid/key/quoted-dots.toml	plain = 1\n"with.dot" = 2\n\n[plain_table]\nplain = 3\n"with.dot" = 4\n\n[table.withdot]\nplain = 5\n"key.with.dots" = 6\n	ok {"plain"=i@8-91,"with.dot"=i@23-242,"plain_table"=t@26-39{"plain"=i@48-493,"with.dot"=i@63-644},"table"=t@66-81{"withdot"=t@66-81{"plain"=i@90-915,"key.with.dots"=i@110-1116}}}
+tests/valid/key/quoted-unicode.toml	\n"\\u0000" = "null"\n'\\u0000' = "different key"\n"\\u0008 \\u000c \\U00000041 \\u007f \\u0080 \\u00ff \\ud7ff \\ue000 \\uffff \\U00010000 \\U0010ffff" = "escaped key"\n\n"~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf" = "basic key"\n'l ~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf' = "literal key"\n	ok {"\\u0000"=s@12-18"null","\\\\u0000"=s@30-45"different key","\\b \\f A \\u007f \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf"=s@139-152"escaped key","~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf"=s@188-199"basic key","l ~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf"=s@236-249"literal key"}
+tests/valid/key/space.toml	# Keep whitespace inside quotes keys at all positions.\n"a b"   = 1\n" c d " = 2\n\n[ " tbl " ]\n"\\ttab\\ttab\\t" = "tab"\n	ok {"a b"=i@65-661," c d "=i@77-782," tbl "=t@80-91{"\\ttab\\ttab\\t"=s@109-114"tab"}}
+tests/valid/key/special-chars.toml	"=~!@$^&*()_+-`1234567890[]|/?><.,;:'=" = 1\n	ok {"=~!@$^&*()_+-`1234567890[]|/?><.,;:'="=i@42-431}
+tests/valid/key/special-word.toml	false = false\ntrue = 1\ninf = 100000000\nnan = "ceci n'est pas un nombre"\n\n	ok {"false"=b@8-13false,"true"=i@21-221,"inf"=i@29-38100000000,"nan"=s@45-71"ceci n'est pas un nombre"}
+tests/valid/newline-crlf.toml	os = "DOS"\r\nnewline = "crlf"\r\n	ok {"os"=s@5-10"DOS","newline"=s@21-27"crlf"}
+tests/valid/newline-lf.toml	os = "unix"\nnewline = "lf"\n	ok {"os"=s@5-11"unix","newline"=s@22-26"lf"}
+tests/valid/spec-example-1-compact.toml	#Useless spaces eliminated.\ntitle="TOML Example"\n[owner]\nname="Lance Uppercut"\ndob=1979-05-27T07:32:00-08:00#First class dates\n[database]\nserver="192.168.1.1"\nports=[8001,8001,8002]\nconnection_max=5000\nenabled=true\n[servers]\n[servers.alpha]\nip="10.0.0.1"\ndc="eqdc10"\n[servers.beta]\nip="10.0.0.2"\ndc="eqdc10"\n[clients]\ndata=[["gamma","delta"],[1,2]]\nhosts=[\n"alpha",\n"omega"\n]\n	ok {"title"=s@34-48"TOML Example","owner"=t@49-56{"name"=s@62-78"Lance Uppercut","dob"=d@83-108O1979-5-27T7:32:0.0/0-8:0:0.0/0},"database"=t@127-137{"server"=s@145-158"192.168.1.1","ports"=a@165-181[i@166-1708001,i@171-1758001,i@176-1808002],"connection_max"=i@197-2015000,"enabled"=b@210-214true},"servers"=t@215-224{"alpha"=t@225-240{"ip"=s@244-254"10.0.0.1","dc"=s@258-266"eqdc10"},"beta"=t@267-281{"ip"=s@285-295"10.0.0.2","dc"=s@299-307"eqdc10"}},"clients"=t@308-317{"data"=a@323-348[a@324-341[s@325-332"gamma",s@333-340"delta"],a@342-347[i@343-3441,i@345-3462]],"hosts"=a@355-375[s@357-364"alpha",s@366-373"omega"]}}
+tests/valid/spec-example-1.toml	# This is a TOML document. Boom.\n\ntitle = "TOML Example"\n\n[owner]\nname = "Lance Uppercut"\ndob = 1979-05-27T07:32:00-08:00 # First class dates? Why not?\n\n[database]\nserver = "192.168.1.1"\nports = [ 8001, 8001, 8002 ]\nconnection_max = 5000\nenabled = true\n\n[servers]\n\n  # You can indent as you please. Tabs or spaces. TOML don't care.\n  [servers.alpha]\n  ip = "10.0.0.1"\n  dc = "eqdc10"\n\n  [servers.beta]\n  ip = "10.0.0.2"\n  dc = "eqdc10"\n\n[clients]\ndata = [ ["gamma", "delta"], [1, 2] ]\n\n# Line breaks are OK when inside arrays\nhosts = [\n  "alpha",\n  "omega"\n]\n	ok {"title"=s@42-56"TOML Example","owner"=t@58-65{"name"=s@73-89"Lance Uppercut","dob"=d@96-121O1979-5-27T7:32:0.0/0-8:0:0.0/0},"database"=t@153-163{"server"=s@173-186"192.168.1.1","ports"=a@195-215[i@197-2018001,i@203-2078001,i@209-2138002],"connection_max"=i@233-2375000,"enabled"=b@248-252true},"servers"=t@254-263{"alpha"=t@334-349{"ip"=s@357-367"10.0.0.1","dc"=s@375-383"eqdc10"},"beta"=t@387-401{"ip"=s@409-419"10.0.0.2","dc"=s@427-435"eqdc10"}},"clients"=t@437-446{"data"=a@454-484[a@456-474[s@457-464"gamma",s@466-473"delta"],a@476-482[i@477-4781,i@480-4812]],"hosts"=a@534-558[s@538-545"alpha",s@549-556"omega"]}}
+tests/valid/spec/array-0.toml	integers = [ 1, 2, 3 ]\ncolors = [ "red", "yellow", "green" ]\nnested_arrays_of_ints = [ [ 1, 2 ], [3, 4, 5] ]\nnested_mixed_array = [ [ 1, 2 ], ["a", "b", "c"] ]\nstring_array = [ "all", 'strings', """are the same""", '''type''' ]\n\n# Mixed-type arrays are allowed\nnumbers = [ 0.1, 0.2, 0.5, 1, 2, 5 ]\ncontributors = [\n  "Foo Bar <foo@example.com>",\n  { name = "Baz Qux", email = "bazqux@example.com", url = "https://example.com/bazqux" }\n]\n	ok {"integers"=a@11-22[i@13-141,i@16-172,i@19-203],"colors"=a@32-60[s@34-39"red",s@41-49"yellow",s@51-58"green"],"nested_arrays_of_ints"=a@85-108[a@87-95[i@89-901,i@92-932],a@97-106[i@98-993,i@101-1024,i@104-1055]],"nested_mixed_array"=a@130-159[a@132-140[i@134-1351,i@137-1382],a@142-157[s@143-146"a",s@148-151"b",s@153-156"c"]],"string_array"=a@175-227[s@177-182"all",s@184-193"strings",s@195-213"are the same",s@215-225"type"],"numbers"=a@271-297[f@273-2764591870180066957722,f@278-2814596373779694328218,f@283-2864602678819172646912,i@288-2891,i@291-2922,i@294-2955],"contributors"=a@313-436[s@317-344"Foo Bar <foo@example.com>",t@348-434{"name"=s@357-366"Baz Qux","email"=s@376-396"bazqux@example.com","url"=s@404-432"https://example.com/bazqux"}]}
+tests/valid/spec/array-1.toml	integers2 = [\n  1, 2, 3\n]\n\nintegers3 = [\n  1,\n  2, # this is ok\n]\n	ok {"integers2"=a@12-25[i@16-171,i@19-202,i@22-233],"integers3"=a@39-65[i@43-441,i@48-492]}
+tests/valid/spec/array-of-tables-0.toml	[[products]]\nname = "Hammer"\nsku = 738594937\n\n[[products]]  # empty table within the array\n\n[[products]]\nname = "Nail"\nsku = 284758393\n\ncolor = "gray"\n	ok {"products"=a@0-12[t@0-12{"name"=s@20-28"Hammer","sku"=i@35-44738594937},t@46-58{},t@92-104{"name"=s@112-118"Nail","sku"=i@125-134284758393,"color"=s@144-150"gray"}]}
+tests/valid/spec/array-of-tables-1.toml	[[fruits]]\nname = "apple"\n\n[fruits.physical]  # subtable\ncolor = "red"\nshape = "round"\n\n[[fruits.varieties]]  # nested array of tables\nname = "red delicious"\n\n[[fruits.varieties]]\nname = "granny smith"\n\n\n[[fruits]]\nname = "banana"\n\n[[fruits.varieties]]\nname = "plantain"\n	ok {"fruits"=a@0-10[t@0-10{"name"=s@18-25"apple","physical"=t@27-44{"color"=s@65-70"red","shape"=s@79-86"round"},"varieties"=a@88-108[t@88-108{"name"=s@142-157"red delicious"},t@159-179{"name"=s@187-201"granny smith"}]},t@204-214{"name"=s@222-230"banana","varieties"=a@232-252[t@232-252{"name"=s@260-270"plantain"}]}]}
+tests/valid/spec/array-of-tables-2.toml	points = [ { x = 1, y = 2, z = 3 },\n           { x = 7, y = 8, z = 9 },\n           { x = 2, y = 4, z = 8 } ]\n	ok {"points"=a@9-108[t@11-34{"x"=i@17-181,"y"=i@24-252,"z"=i@31-323},t@47-70{"x"=i@53-547,"y"=i@60-618,"z"=i@67-689},t@83-106{"x"=i@89-902,"y"=i@96-974,"z"=i@103-1048}]}
+tests/valid/spec/boolean-0.toml	bool1 = true\nbool2 = false\n	ok {"bool1"=b@8-12true,"bool2"=b@21-26false}
+tests/valid/spec/comment-0.toml	# This is a full-line comment\nkey = "value"  # This is a comment at the end of a line\nanother = "# This is not a comment"\n	ok {"key"=s@36-43"value","another"=s@96-121"# This is not a comment"}
+tests/valid/spec/float-0.toml	# fractional\nflt1 = +1.0\nflt2 = 3.1415\nflt3 = -0.01\n\n# exponent\nflt4 = 5e+22\nflt5 = 1e06\nflt6 = -2E-2\n\n# both\nflt7 = 6.626e-34\n	ok {"flt1"=f@20-244607182418800017408,"flt2"=f@32-384614256447914709615,"flt3"=f@46-5113800290266158863483,"flt4"=f@71-764946409255702973174,"flt5"=f@84-884696837146684686336,"flt6"=f@96-10113804793865786233979,"flt7"=f@117-1264110526388413685506}
+tests/valid/spec/float-1.toml	flt8 = 224_617.445_991_228\n	ok {"flt8"=f@7-264686957809515092309}
+tests/valid/spec/float-2.toml	# infinity\nsf1 = inf  # positive infinity\nsf2 = +inf # positive infinity\nsf3 = -inf # negative infinity\n\n# not a number\nsf4 = nan  # actual sNaN/qNaN encoding is implementation-specific\nsf5 = +nan # same as `nan`\nsf6 = -nan # valid, actual encoding is implementation-specific\n	ok {"sf1"=f@17-209218868437227405312,"sf2"=f@48-529218868437227405312,"sf3"=f@79-8318442240474082181120,"sf4"=f@126-1299221120237041090560,"sf5"=f@192-1969221120237041090560,"sf6"=f@219-2239221120237041090560}
+tests/valid/spec/inline-table-0.toml	name = { first = "Tom", last = "Preston-Werner" }\npoint = { x = 1, y = 2 }\nanimal = { type.name = "pug" }\n	ok {"name"=t@7-49{"first"=s@17-22"Tom","last"=s@31-47"Preston-Werner"},"point"=t@58-74{"x"=i@64-651,"y"=i@71-722},"animal"=t@84-105{"type"=t@84-105{"name"=s@98-103"pug"}}}
+tests/valid/spec/inline-table-1.toml	[name]\nfirst = "Tom"\nlast = "Preston-Werner"\n\n[point]\nx = 1\ny = 2\n\n[animal]\ntype.name = "pug"\n	ok {"name"=t@0-6{"first"=s@15-20"Tom","last"=s@28-44"Preston-Werner"},"point"=t@46-53{"x"=i@58-591,"y"=i@64-652},"animal"=t@67-75{"type"=t@76-85{"name"=s@88-93"pug"}}}
+tests/valid/spec/inline-table-2.toml	[product]\ntype = { name = "Nail" }\n# type.edible = false  # INVALID\n	ok {"product"=t@0-9{"type"=t@17-34{"name"=s@26-32"Nail"}}}
+tests/valid/spec/inline-table-3.toml	[product]\ntype.name = "Nail"\n# type = { edible = false }  # INVALID\n	ok {"product"=t@0-9{"type"=t@10-19{"name"=s@22-28"Nail"}}}
+tests/valid/spec/integer-0.toml	int1 = +99\nint2 = 42\nint3 = 0\nint4 = -17\n	ok {"int1"=i@7-1099,"int2"=i@18-2042,"int3"=i@28-290,"int4"=i@37-40-17}
+tests/valid/spec/integer-1.toml	int5 = 1_000\nint6 = 5_349_221\nint7 = 53_49_221  # Indian number system grouping\nint8 = 1_2_3_4_5  # VALID but discouraged\n	ok {"int5"=i@7-121000,"int6"=i@20-295349221,"int7"=i@37-465349221,"int8"=i@87-9612345}
+tests/valid/spec/integer-2.toml	# hexadecimal with prefix `0x`\nhex1 = 0xDEADBEEF\nhex2 = 0xdeadbeef\nhex3 = 0xdead_beef\n\n# octal with prefix `0o`\noct1 = 0o01234567\noct2 = 0o755 # useful for Unix file permissions\n\n# binary with prefix `0b`\nbin1 = 0b11010110\n	ok {"hex1"=i@38-483735928559,"hex2"=i@56-663735928559,"hex3"=i@74-853735928559,"oct1"=i@119-129342391,"oct2"=i@137-142493,"bin1"=i@212-222214}
+tests/valid/spec/key-value-pair-0.toml	key = "value"\n	ok {"key"=s@6-13"value"}
+tests/valid/spec/keys-0.toml	key = "value"\nbare_key = "value"\nbare-key = "value"\n1234 = "value"\n	ok {"key"=s@6-13"value","bare_key"=s@25-32"value","bare-key"=s@44-51"value","1234"=s@59-66"value"}
+tests/valid/spec/keys-1.toml	"127.0.0.1" = "value"\n"character encoding" = "value"\n"\xca\x8e\xc7\x9d\xca\x9e" = "value"\n'key2' = "value"\n'quoted "value"' = "value"\n	ok {"127.0.0.1"=s@14-21"value","character encoding"=s@45-52"value","\xca\x8e\xc7\x9d\xca\x9e"=s@64-71"value","key2"=s@81-88"value","quoted \\"value\\""=s@108-115"value"}
+tests/valid/spec/keys-3.toml	name = "Orange"\nphysical.color = "orange"\nphysical.shape = "round"\nsite."google.com" = true\n	ok {"name"=s@7-15"Orange","physical"=t@16-30{"color"=s@33-41"orange","shape"=s@59-66"round"},"site"=t@67-84{"google.com"=b@87-91true}}
+tests/valid/spec/keys-4.toml	fruit.name = "banana"     # this is best practice\nfruit. color = "yellow"    # same as fruit.color\nfruit . flavor = "banana"   # same as fruit.flavor\n	ok {"fruit"=t@0-10{"name"=s@13-21"banana","color"=s@65-73"yellow","flavor"=s@116-124"banana"}}
+tests/valid/spec/keys-5.toml	# VALID BUT DISCOURAGED\n\napple.type = "fruit"\norange.type = "fruit"\n\napple.skin = "thin"\norange.skin = "thick"\n\napple.color = "red"\norange.color = "orange"\n	ok {"apple"=t@25-35{"type"=s@38-45"fruit","skin"=s@82-88"thin","color"=s@126-131"red"},"orange"=t@46-57{"type"=s@60-67"fruit","skin"=s@103-110"thick","color"=s@147-155"orange"}}
+tests/valid/spec/keys-6.toml	# RECOMMENDED\n\napple.type = "fruit"\napple.skin = "thin"\napple.color = "red"\n\norange.type = "fruit"\norange.skin = "thick"\norange.color = "orange"\n	ok {"apple"=t@15-25{"type"=s@28-35"fruit","skin"=s@49-55"thin","color"=s@70-75"red"},"orange"=t@77-88{"type"=s@91-98"fruit","skin"=s@113-120"thick","color"=s@136-144"orange"}}
+tests/valid/spec/keys-7.toml	3.14159 = "pi"\n	ok {"3"=t@0-7{"14159"=s@10-14"pi"}}
+tests/valid/spec/local-date-0.toml	ld1 = 1979-05-27\n	ok {"ld1"=d@6-16D1979-5-27}
+tests/valid/spec/local-date-time-0.toml	ldt1 = 1979-05-27T07:32:00\nldt2 = 1979-05-27T00:32:00.999999\n	ok {"ldt1"=d@7-26L1979-5-27T7:32:0.0/0,"ldt2"=d@34-60L1979-5-27T0:32:0.5/999999}
+tests/valid/spec/local-time-0.toml	lt1 = 07:32:00\nlt2 = 00:32:00.999999\n	ok {"lt1"=d@6-14T7:32:0.0/0,"lt2"=d@21-36T0:32:0.5/999999}
+tests/valid/spec/offset-date-time-0.toml	odt1 = 1979-05-27T07:32:00Z\nodt2 = 1979-05-27T00:32:00-07:00\nodt3 = 1979-05-27T00:32:00.999999-07:00\n	ok {"odt1"=d@7-27O1979-5-27T7:32:0.0/0Z,"odt2"=d@35-60O1979-5-27T0:32:0.0/0-7:0:0.0/0,"odt3"=d@68-100O1979-5-27T0:32:0.5/999999-7:0:0.0/0}
+tests/valid/spec/offset-date-time-1.toml	odt4 = 1979-05-27 07:32:00Z\n	ok {"odt4"=d@7-27O1979-5-27T7:32:0.0/0Z}
+tests/valid/spec/string-0.toml	str = "I'm a string. \\"You can quote me\\". Name\\tJos\\u00E9\\nLocation\\tSF."\n	ok {"str"=s@6-74"I'm a string. \\"You can quote me\\". Name\\tJos\xc3\xa9\\nLocation\\tSF."}
+tests/valid/spec/string-1.toml	str1 = """\nRoses are red\nViolets are blue"""\n	ok {"str1"=s@7-44"Roses are red\\nViolets are blue"}
+tests/valid/spec/string-2.toml	# On a Unix system, the above multi-line string will most likely be the same as:\nstr2 = "Roses are red\\nViolets are blue"\n\n# On a Windows system, it will most likely be equivalent to:\nstr3 = "Roses are red\\r\\nViolets are blue"\n	ok {"str2"=s@88-121"Roses are red\\nViolets are blue","str3"=s@191-226"Roses are red\\r\\nViolets are blue"}
+tests/valid/spec/string-3.toml	# The following strings are byte-for-byte equivalent:\nstr1 = "The quick brown fox jumps over the lazy dog."\n\nstr2 = """\nThe quick brown \\\n\n\n  fox jumps over \\\n    the lazy dog."""\n\nstr3 = """\\\n       The quick brown \\\n       fox jumps over \\\n       the lazy dog.\\\n       """\n	ok {"str1"=s@61-107"The quick brown fox jumps over the lazy dog.","str2"=s@116-179"The quick brown fox jumps over the lazy dog.","str3"=s@188-274"The quick brown fox jumps over the lazy dog."}
+tests/valid/spec/string-4.toml	str4 = """Here are two quotation marks: "". Simple enough."""\n# str5 = """Here are three quotation marks: """."""  # INVALID\nstr5 = """Here are three quotation marks: ""\\"."""\nstr6 = """Here are fifteen quotation marks: ""\\"""\\"""\\"""\\"""\\"."""\n\n# "This," she said, "is just a pointless statement."\nstr7 = """"This," she said, "is just a pointless statement.""""\n	ok {"str4"=s@7-61"Here are two quotation marks: \\"\\". Simple enough.","str5"=s@132-175"Here are three quotation marks: \\"\\"\\".","str6"=s@183-244"Here are fifteen quotation marks: \\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\".","str7"=s@306-362"\\"This,\\" she said, \\"is just a pointless statement.\\""}
+tests/valid/spec/string-5.toml	# What you see is what you get.\nwinpath  = 'C:\\Users\\nodejs\\templates'\nwinpath2 = '\\\\ServerX\\admin$\\system32\\'\nquoted   = 'Tom "Dubs" Preston-Werner'\nregex    = '<\\i\\c*\\s*>'\n	ok {"winpath"=s@43-70"C:\\\\Users\\\\nodejs\\\\templates","winpath2"=s@82-110"\\\\\\\\ServerX\\\\admin$\\\\system32\\\\","quoted"=s@122-149"Tom \\"Dubs\\" Preston-Werner","regex"=s@161-173"<\\\\i\\\\c*\\\\s*>"}
+tests/valid/spec/string-6.toml	regex2 = '''I [dw]on't need \\d{2} apples'''\nlines  = '''\nThe first newline is\ntrimmed in raw strings.\n   All other whitespace\n   is preserved.\n'''\n	ok {"regex2"=s@9-43"I [dw]on't need \\\\d{2} apples","lines"=s@53-146"The first newline is\\ntrimmed in raw strings.\\n   All other whitespace\\n   is preserved.\\n"}
+tests/valid/spec/string-7.toml	quot15 = '''Here are fifteen quotation marks: """""""""""""""'''\n\n# apos15 = '''Here are fifteen apostrophes: ''''''''''''''''''  # INVALID\napos15 = "Here are fifteen apostrophes: '''''''''''''''"\n\n# 'That,' she said, 'is still pointless.'\nstr = ''''That,' she said, 'is still pointless.''''\n	ok {"quot15"=s@9-64"Here are fifteen quotation marks: \\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"","apos15"=s@149-196"Here are fifteen apostrophes: '''''''''''''''","str"=s@246-291"'That,' she said, 'is still pointless.'"}
+tests/valid/spec/table-0.toml	[table]\n	ok {"table"=t@0-7{}}
+tests/valid/spec/table-1.toml	[table-1]\nkey1 = "some string"\nkey2 = 123\n\n[table-2]\nkey1 = "another string"\nkey2 = 456\n	ok {"table-1"=t@0-9{"key1"=s@17-30"some string","key2"=i@38-41123},"table-2"=t@43-52{"key1"=s@60-76"another string","key2"=i@84-87456}}
+tests/valid/spec/table-2.toml	[dog."tater.man"]\ntype.name = "pug"\n	ok {"dog"=t@0-17{"tater.man"=t@0-17{"type"=t@18-27{"name"=s@30-35"pug"}}}}
+tests/valid/spec/table-3.toml	[a.b.c]            # this is best practice\n[ d.e.f ]          # same as [d.e.f]\n[ g .  h  . i ]    # same as [g.h.i]\n[ j . "\xca\x9e" . 'l' ]  # same as [j."\xca\x9e".'l']\n	ok {"a"=t@0-7{"b"=t@0-7{"c"=t@0-7{}}},"d"=t@43-52{"e"=t@43-52{"f"=t@43-52{}}},"g"=t@80-95{"h"=t@80-95{"i"=t@80-95{}}},"j"=t@117-135{"\xca\x9e"=t@117-135{"l"=t@117-135{}}}}
+tests/valid/spec/table-4.toml	# [x] you\n# [x.y] don't\n# [x.y.z] need these\n[x.y.z.w] # for this to work\n\n[x] # defining a super-table afterward is ok\n	ok {"x"=t@45-54{"y"=t@45-54{"z"=t@45-54{"w"=t@45-54{}}}}}
+tests/valid/spec/table-5.toml	# VALID BUT DISCOURAGED\n[fruit.apple]\n[animal]\n[fruit.orange]\n	ok {"fruit"=t@24-37{"apple"=t@24-37{},"orange"=t@47-61{}},"animal"=t@38-46{}}
+tests/valid/spec/table-6.toml	# RECOMMENDED\n[fruit.apple]\n[fruit.orange]\n[animal]\n	ok {"fruit"=t@14-27{"apple"=t@14-27{},"orange"=t@28-42{}},"animal"=t@43-51{}}
+tests/valid/spec/table-7.toml	# Top-level table begins.\nname = "Fido"\nbreed = "pug"\n\n# Top-level table ends.\n[owner]\nname = "Regina Dogman"\nmember_since = 1999-08-04\n	ok {"name"=s@33-39"Fido","breed"=s@48-53"pug","owner"=t@79-86{"name"=s@94-109"Regina Dogman","member_since"=d@125-135D1999-8-4}}
+tests/valid/spec/table-8.toml	fruit.apple.color = "red"\n# Defines a table named fruit\n# Defines a table named fruit.apple\n\nfruit.apple.taste.sweet = true\n# Defines a table named fruit.apple.taste\n# fruit and fruit.apple were already created\n	ok {"fruit"=t@0-17{"apple"=t@0-17{"color"=s@20-25"red","taste"=t@93-116{"sweet"=b@119-123true}}}}
+tests/valid/spec/table-9.toml	[fruit]\napple.color = "red"\napple.taste.sweet = true\n\n# [fruit.apple]  # INVALID\n# [fruit.apple.taste]  # INVALID\n\n[fruit.apple.texture]  # you can add sub-tables\nsmooth = true\n	ok {"fruit"=t@0-7{"apple"=t@8-19{"color"=s@22-27"red","taste"=t@28-45{"sweet"=b@48-52true},"texture"=t@115-136{"smooth"=b@172-176true}}}}
+tests/valid/string/double-quote-escape.toml	test = "\\"one\\""\n	ok {"test"=s@7-16"\\"one\\""}
+tests/valid/string/empty.toml	answer = ""\n	ok {"answer"=s@9-11""}
+tests/valid/string/escape-tricky.toml	end_esc = "String does not end here\\" but ends here\\\\"\nlit_end_esc = 'String ends here\\'\n\nmultiline_unicode = """\n\\u00a0"""\n\nmultiline_not_unicode = """\n\\\\u0041"""\n\nmultiline_end_esc = """When will it end? \\"""...""\\" should be here\\""""\n\nlit_multiline_not_unicode = '''\n\\u007f'''\n\nlit_multiline_end = '''There is no escape\\'''\n	ok {"end_esc"=s@10-54"String does not end here\\" but ends here\\\\","lit_end_esc"=s@69-88"String ends here\\\\","multiline_unicode"=s@110-123"\xc2\xa0","multiline_not_unicode"=s@149-163"\\\\u0041","multiline_end_esc"=s@185-237"When will it end? \\"\\"\\"...\\"\\"\\" should be here\\"","lit_multiline_not_unicode"=s@267-280"\\\\u007f","lit_multiline_end"=s@302-327"There is no escape\\\\"}
+tests/valid/string/escaped-escape.toml	answer = "\\\\x64"\n	ok {"answer"=s@9-16"\\\\x64"}
+tests/valid/string/escapes.toml	backspace = "This string has a \\b backspace character."\ntab = "This string has a \\t tab character."\nnewline = "This string has a \\n new line character."\nformfeed = "This string has a \\f form feed character."\ncarriage = "This string has a \\r carriage return character."\nquote = "This string has a \\" quote character."\nbackslash = "This string has a \\\\ backslash character."\nnotunicode1 = "This string does not have a unicode \\\\u escape."\nnotunicode2 = "This string does not have a unicode \\u005Cu escape."\nnotunicode3 = "This string does not have a unicode \\\\u0075 escape."\nnotunicode4 = "This string does not have a unicode \\\\\\u0075 escape."\ndelete = "This string has a \\u007F delete control code."\nunitseparator = "This string has a \\u001F unit separator control code."\n	ok {"backspace"=s@12-55"This string has a \\b backspace character.","tab"=s@62-99"This string has a \\t tab character.","newline"=s@110-152"This string has a \\n new line character.","formfeed"=s@164-207"This string has a \\f form feed character.","carriage"=s@219-268"This string has a \\r carriage return character.","quote"=s@277-316"This string has a \\" quote character.","backslash"=s@329-372"This string has a \\\\ backslash character.","notunicode1"=s@387-436"This string does not have a unicode \\\\u escape.","notunicode2"=s@451-504"This string does not have a unicode \\\\u escape.","notunicode3"=s@519-572"This string does not have a unicode \\\\u0075 escape.","notunicode4"=s@587-641"This string does not have a unicode \\\\u escape.","delete"=s@651-698"This string has a \\u007f delete control code.","unitseparator"=s@715-770"This string has a \\u001f unit separator control code."}
+tests/valid/string/multiline-escaped-crlf.toml	# The following line should be an unescaped backslash followed by a Windows\r\n# newline sequence ("\\r\\n")\r\n0="""\\\r\n"""\r\n	ok {"0"=s@106-114""}
+tests/valid/string/multiline-quotes.toml	# Make sure that quotes inside multiline strings are allowed, including right\n# after the opening '''/""" and before the closing '''/"""\n\nlit_one = ''''one quote''''\nlit_two = '''''two quotes'''''\nlit_one_space = ''' 'one quote' '''\nlit_two_space = ''' ''two quotes'' '''\n\none = """"one quote""""\ntwo = """""two quotes"""""\none_space = """ "one quote" """\ntwo_space = """ ""two quotes"" """\n\nmismatch1 = """aaa'''bbb"""\nmismatch2 = '''aaa"""bbb'''\n\n# Three opening """, then one escaped ", then two "" (allowed), and then three\n# closing """\nescaped = """lol\\""""""\n	ok {"lit_one"=s@148-165"'one quote'","lit_two"=s@176-196"''two quotes''","lit_one_space"=s@213-232" 'one quote' ","lit_two_space"=s@249-271" ''two quotes'' ","one"=s@279-296"\\"one quote\\"","two"=s@303-323"\\"\\"two quotes\\"\\"","one_space"=s@336-355" \\"one quote\\" ","two_space"=s@368-390" \\"\\"two quotes\\"\\" ","mismatch1"=s@404-419"aaa'''bbb","mismatch2"=s@432-447"aaa\\"\\"\\"bbb","escaped"=s@552-565"lol\\"\\"\\""}
+tests/valid/string/multiline.toml	# NOTE: this file includes some literal tab characters.\n\nmultiline_empty_one = """"""\n\n# A newline immediately following the opening delimiter will be trimmed.\nmultiline_empty_two = """\n"""\n\n# \\ at the end of line trims newlines as well; note that last \\ is followed by\n# two spaces, which are ignored.\nmultiline_empty_three = """\\\n    """\nmultiline_empty_four = """\\\n   \\\n   \\  \n   """\n\nequivalent_one = "The quick brown fox jumps over the lazy dog."\nequivalent_two = """\nThe quick brown \\\n\n\n  fox jumps over \\\n    the lazy dog."""\n\nequivalent_three = """\\\n       The quick brown \\\n       fox jumps over \\\n       the lazy dog.\\\n       """\n\nwhitespace-after-bs = """\\\n       The quick brown \\\n       fox jumps over \\   \n       the lazy dog.\\\t\n       """\n\nno-space = """a\\\n    b"""\n\n# Has tab character.\nkeep-ws-before = """a   \t\\\n   b"""\n\nescape-bs-1 = """a \\\\\nb"""\n\nescape-bs-2 = """a \\\\\\\nb"""\n\nescape-bs-3 = """a \\\\\\\\\n  b"""\n	ok {"multiline_empty_one"=s@79-85"","multiline_empty_two"=s@182-189"","multiline_empty_three"=s@327-339"","multiline_empty_four"=s@363-386"","equivalent_one"=s@405-451"The quick brown fox jumps over the lazy dog.","equivalent_two"=s@469-532"The quick brown fox jumps over the lazy dog.","equivalent_three"=s@553-639"The quick brown fox jumps over the lazy dog.","whitespace-after-bs"=s@663-753"The quick brown fox jumps over the lazy dog.","no-space"=s@766-780"ab","keep-ws-before"=s@820-837"a   \\tb","escape-bs-1"=s@853-865"a \\\\\\nb","escape-bs-2"=s@881-894"a \\\\b","escape-bs-3"=s@910-926"a \\\\\\\\\\n  b"}
+tests/valid/string/nl.toml	nl_mid = "val\\nue"\nnl_end = """value\\n"""\n\nlit_nl_end = '''value\\n'''\nlit_nl_mid = 'val\\nue'\nlit_nl_uni = 'val\\ue'\n	ok {"nl_mid"=s@9-18"val\\nue","nl_end"=s@28-41"value\\n","lit_nl_end"=s@56-69"value\\\\n","lit_nl_mid"=s@83-92"val\\\\nue","lit_nl_uni"=s@106-114"val\\\\ue"}
+tests/valid/string/quoted-unicode.toml	\nescaped_string = "\\u0000 \\u0008 \\u000c \\U00000041 \\u007f \\u0080 \\u00ff \\ud7ff \\ue000 \\uffff \\U00010000 \\U0010ffff"\nnot_escaped_string = '\\u0000 \\u0008 \\u000c \\U00000041 \\u007f \\u0080 \\u00ff \\ud7ff \\ue000 \\uffff \\U00010000 \\U0010ffff'\n\nbasic_string = "~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf"\nliteral_string = '~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf'\n	ok {"escaped_string"=s@18-115"\\u0000 \\b \\f A \\u007f \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf","not_escaped_string"=s@137-234"\\\\u0000 \\\\u0008 \\\\u000c \\\\U00000041 \\\\u007f \\\\u0080 \\\\u00ff \\\\ud7ff \\\\ue000 \\\\uffff \\\\U00010000 \\\\U0010ffff","basic_string"=s@251-282"~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf","literal_string"=s@300-331"~ \xc2\x80 \xc3\xbf \xed\x9f\xbf \xee\x80\x80 \xef\xbf\xbf \xf0\x90\x80\x80 \xf4\x8f\xbf\xbf"}
+tests/valid/string/raw-multiline.toml	# Single ' should be allowed.\noneline = '''This string has a ' quote character.'''\n\n# A newline immediately following the opening delimiter will be trimmed.\nfirstnl = '''\nThis string has a ' quote character.'''\n\n# All other whitespace and newline characters remain intact.\nmultiline = '''\nThis string\nhas ' a quote character\nand more than\none newline\nin it.'''\n\n# Tab character in literal string does not need to be escaped\nmultiline_with_tab = '''First line\n\t Followed by a tab'''\n	ok {"oneline"=s@40-82"This string has a ' quote character.","firstnl"=s@167-210"This string has a ' quote character.","multiline"=s@285-360"This string\\nhas ' a quote character\\nand more than\\none newline\\nin it.","multiline_with_tab"=s@445-481"First line\\n\\t Followed by a tab"}
+tests/valid/string/raw.toml	backspace = 'This string has a \\b backspace character.'\ntab = 'This string has a \\t tab character.'\nunescaped_tab = 'This string has an \t unescaped tab character.'\nnewline = 'This string has a \\n new line character.'\nformfeed = 'This string has a \\f form feed character.'\ncarriage = 'This string has a \\r carriage return character.'\nslash = 'This string has a \\/ slash character.'\nbackslash = 'This string has a \\\\ backslash character.'\n	ok {"backspace"=s@12-55"This string has a \\\\b backspace character.","tab"=s@62-99"This string has a \\\\t tab character.","unescaped_tab"=s@116-163"This string has an \\t unescaped tab character.","newline"=s@174-216"This string has a \\\\n new line character.","formfeed"=s@228-271"This string has a \\\\f form feed character.","carriage"=s@283-332"This string has a \\\\r carriage return character.","slash"=s@341-380"This string has a \\\\/ slash character.","backslash"=s@393-436"This string has a \\\\\\\\ backslash character."}
+tests/valid/string/simple.toml	answer = "You are not drinking enough whisky."\n	ok {"answer"=s@9-46"You are not drinking enough whisky."}
+tests/valid/string/unicode-escape.toml	answer4 = "\\u03B4"\nanswer8 = "\\U000003B4"\n	ok {"answer4"=s@10-18"\xce\xb4","answer8"=s@29-41"\xce\xb4"}
+tests/valid/string/unicode-literal.toml	answer = "\xce\xb4"\n	ok {"answer"=s@9-13"\xce\xb4"}
+tests/valid/string/with-pound.toml	pound = "We see no # comments here."\npoundcomment = "But there are # some comments here." # Did I # mess you up?\n	ok {"pound"=s@8-36"We see no # comments here.","poundcomment"=s@52-89"But there are # some comments here."}
+tests/valid/table/array-implicit-and-explicit-after.toml	[[a.b]]\nx = 1\n\n[a]\ny = 2\n	ok {"a"=t@0-7{"b"=a@0-7[t@0-7{"x"=i@12-131}],"y"=i@23-242}}
+tests/valid/table/array-implicit.toml	[[albums.songs]]\nname = "Glory Days"\n	ok {"albums"=t@0-16{"songs"=a@0-16[t@0-16{"name"=s@24-36"Glory Days"}]}}
+tests/valid/table/array-many.toml	[[people]]\nfirst_name = "Bruce"\nlast_name = "Springsteen"\n\n[[people]]\nfirst_name = "Eric"\nlast_name = "Clapton"\n\n[[people]]\nfirst_name = "Bob"\nlast_name = "Seger"\n	ok {"people"=a@0-10[t@0-10{"first_name"=s@24-31"Bruce","last_name"=s@44-57"Springsteen"},t@59-69{"first_name"=s@83-89"Eric","last_name"=s@102-111"Clapton"},t@113-123{"first_name"=s@137-142"Bob","last_name"=s@155-162"Seger"}]}
+tests/valid/table/array-nest.toml	[[albums]]\nname = "Born to Run"\n\n  [[albums.songs]]\n  name = "Jungleland"\n\n  [[albums.songs]]\n  name = "Meeting Across the River"\n\n[[albums]]\nname = "Born in the USA"\n  \n  [[albums.songs]]\n  name = "Glory Days"\n\n  [[albums.songs]]\n  name = "Dancing in the Dark"\n	ok {"albums"=a@0-10[t@0-10{"name"=s@18-31"Born to Run","songs"=a@35-51[t@35-51{"name"=s@61-73"Jungleland"},t@77-93{"name"=s@103-129"Meeting Across the River"}]},t@131-141{"name"=s@149-166"Born in the USA","songs"=a@172-188[t@172-188{"name"=s@198-210"Glory Days"},t@214-230{"name"=s@240-261"Dancing in the Dark"}]}]}
+tests/valid/table/array-one.toml	[[people]]\nfirst_name = "Bruce"\nlast_name = "Springsteen"\n	ok {"people"=a@0-10[t@0-10{"first_name"=s@24-31"Bruce","last_name"=s@44-57"Springsteen"}]}
+tests/valid/table/array-table-array.toml	[[a]]\n    [[a.b]]\n        [a.b.c]\n            d = "val0"\n    [[a.b]]\n        [a.b.c]\n            d = "val1"\n	ok {"a"=a@0-5[t@0-5{"b"=a@10-17[t@10-17{"c"=t@26-33{"d"=s@50-56"val0"}},t@61-68{"c"=t@77-84{"d"=s@101-107"val1"}}]}]}
+tests/valid/table/array-within-dotted.toml	[fruit]\napple.color = "red"\n\n[[fruit.apple.seeds]]\nsize = 2\n	ok {"fruit"=t@0-7{"apple"=t@8-19{"color"=s@22-27"red","seeds"=a@29-50[t@29-50{"size"=i@58-592}]}}}
+tests/valid/table/empty-name.toml	['']\nx = 1\n\n["".a]\nx = 2\n\n[a.'']\nx = 3\n	ok {""=t@0-4{"x"=i@9-101,"a"=t@12-18{"x"=i@23-242}},"a"=t@26-32{""=t@26-32{"x"=i@37-383}}}
+tests/valid/table/empty.toml	[a]\n	ok {"a"=t@0-3{}}
+tests/valid/table/keyword.toml	[true]\n\n[false]\n\n[inf]\n\n[nan]\n\n\n	ok {"true"=t@0-6{},"false"=t@8-15{},"inf"=t@17-22{},"nan"=t@24-29{}}
+tests/valid/table/names.toml	[a.b.c]\n[a."b.c"]\n[a.'d.e']\n[a.' x ']\n[ d.e.f ]\n[ g . h . i ]\n[ j . "\xca\x9e" . 'l' ]\n\n[x.1.2]\n	ok {"a"=t@0-7{"b"=t@0-7{"c"=t@0-7{}},"b.c"=t@8-17{},"d.e"=t@18-27{}," x "=t@28-37{}},"d"=t@38-47{"e"=t@38-47{"f"=t@38-47{}}},"g"=t@48-61{"h"=t@48-61{"i"=t@48-61{}}},"j"=t@62-80{"\xca\x9e"=t@62-80{"l"=t@62-80{}}},"x"=t@82-89{"1"=t@82-89{"2"=t@82-89{}}}}
+tests/valid/table/no-eol.toml	[table]\n	ok {"table"=t@0-7{}}
+tests/valid/table/sub-empty.toml	[a]\n[a.b]\n	ok {"a"=t@0-3{"b"=t@4-9{}}}
+tests/valid/table/sub.toml	[a]\nkey = 1\n\n# a.extend is a key inside the "a" table.\n[a.extend]\nkey = 2\n\n[a.extend.more]\nkey = 3\n	ok {"a"=t@0-3{"key"=i@10-111,"extend"=t@55-65{"key"=i@72-732,"more"=t@75-90{"key"=i@97-983}}}}
+tests/valid/table/whitespace.toml	["valid key"]\n	ok {"valid key"=t@0-13{}}
+tests/valid/table/with-literal-string.toml	['a']\n[a.'"b"']\n[a.'"b"'.c]\nanswer = 42 \n	ok {"a"=t@0-5{"\\"b\\""=t@6-15{"c"=t@16-27{"answer"=i@37-3942}}}}
+tests/valid/table/with-pound.toml	["key#group"]\nanswer = 42\n	ok {"key#group"=t@0-13{"answer"=i@23-2542}}
+tests/valid/table/with-single-quotes.toml	['a']\n[a.'b']\n[a.'b'.c]\nanswer = 42 \n	ok {"a"=t@0-5{"b"=t@6-13{"c"=t@14-23{"answer"=i@33-3542}}}}
+tests/valid/table/without-super.toml	# [x] you\n# [x.y] don't\n# [x.y.z] need these\n[x.y.z.w] # for this to work\n[x] # defining a super-table afterwards is ok\n	ok {"x"=t@45-54{"y"=t@45-54{"z"=t@45-54{"w"=t@45-54{}}}}}

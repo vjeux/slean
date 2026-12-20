@@ -11,9 +11,9 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::meta_types::{Occurrences, OccurrencesApi as _};
+use lean_types::init::meta_types::Occurrences;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::meta::generalize_telescope::{Entry as LEntry, EntryApi as _};
+use lean_types::lean::meta::generalize_telescope::Entry as LEntry;
 
 type R<T> = MetaResult<T>;
 

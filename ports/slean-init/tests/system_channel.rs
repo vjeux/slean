@@ -122,3 +122,36 @@ fn for_async_calls_f_on_every_value() {
     }
     assert_eq!(*SEEN.lock().unwrap(), vec![10, 11, 12, 13, 14]);
 }
+
+/// spec 002 FR29: `Std.Channel.forAsync` keeps no task for each value it received: each step's
+/// task finishes once it has called `f` and started the next, and the loop's task (a `Channel`
+/// never closes) never finishes.
+#[test]
+fn for_async_keeps_no_task_for_each_value() {
+    init();
+    static SEEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    // the tasks the loop makes carry this session, which counts them while they are unfinished
+    let session = slean_rt::session::Session::new();
+    let ch = channel::new(LOption::none());
+    let f = Closure::from_fn(2, |_| {
+        SEEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Obj::boxed(0)
+    });
+    let lp = session
+        .run(|| channel::for_async(inhabited(), f.into_obj(), ch.clone(), Nat::small(0)))
+        .expect("the loop starts");
+    for i in 0..1000 {
+        channel::sync_send(channel::sync(&ch), n(i));
+    }
+    for _ in 0..1000 {
+        if SEEN.load(std::sync::atomic::Ordering::SeqCst) == 1000 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(SEEN.load(std::sync::atomic::Ordering::SeqCst), 1000);
+    // the loop's task, the step waiting for a value, and what it waits on
+    let (_, _, unfinished) = slean_rt::session::census();
+    assert!(unfinished <= 8, "{unfinished} tasks of the loop unfinished");
+    assert!(!slean_init::system::init::system::io::has_finished(&lp));
+}

@@ -11,11 +11,8 @@ use crate::meta::app_builder::{mk_eq, mk_eq_heq};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, LString, Nat};
-use lean_types::lean::declaration::{
-    ConstantVal, ConstantValApi as _, InductiveVal, InductiveValApi as _, TheoremVal,
-    TheoremValApi as _,
-};
-use lean_types::lean::metavar_context::{MetavarDeclApi as _, MetavarKind};
+use lean_types::lean::declaration::{ConstantVal, InductiveVal, TheoremVal};
+use lean_types::lean::metavar_context::MetavarKind;
 
 type R<T> = MetaResult<T>;
 

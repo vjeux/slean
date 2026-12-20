@@ -14,6 +14,11 @@ fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
         full.extend(crate::push::auth_options());
     }
     full.extend(args.iter().map(|a| a.to_string()));
+    let refs: Vec<&str> = full.iter().map(String::as_str).collect();
+    if let Some(r) = crate::relay::intercept(dir, &refs) {
+        let (ok, out, err) = r?;
+        return Ok((ok, out + &err));
+    }
     let o = Command::new("git")
         .args(&full)
         .current_dir(dir)

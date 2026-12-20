@@ -129,14 +129,14 @@ fn run_core(
     f: impl Fn(&mut CoreM<'_>) -> Result<Obj, Obj> + Send + Sync + 'static,
 ) -> Result<Obj, IoError> {
     let x = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, move |m, _| f(m));
-    let ctx = crate::toml::load::core_context(
+    let ctx = crate::util::core_ctx::core_context(
         LString::new("").into_obj(),
         slean_lean::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone()
             .into_obj(),
     );
-    let s = crate::toml::load::core_state(env.clone());
+    let s = crate::util::core_ctx::core_state(env.clone());
     // `(a, s)`: the result
     let r = core_m_to_io(x.into_obj(), ctx, s)?;
     Ok(field(&r, 0).clone())

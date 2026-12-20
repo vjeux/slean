@@ -63,7 +63,7 @@ impl Owner {
             Owner::Runtime => "runtime (slean-rt)",
             Owner::Kernel => "kernel (slean-kernel)",
             Owner::Ir => "IR (slean-ir)",
-            Owner::Olean => "olean/db (slean-olean, slean-db)",
+            Owner::Olean => "olean/db (slean-olean)",
             Owner::Frontend => "frontend (slean-frontend)",
             Owner::Lean => "implemented in Lean (`@[export]` of the same symbol)",
             Owner::External => "external C libraries",
@@ -570,7 +570,7 @@ impl Externs {
         );
         let _ = writeln!(
             out,
-            "Columns: *needed* = referenced by the compiled `Init`, `Std`, `Lean` and `Lake` libraries (an `@[extern]` that is not needed by compiled code can still be called by interpreted code, so all of them must exist). Semantics: the declaration's docstring (first sentence), else its signature; the C/C++ file note above each table describes the group. Owners: runtime = slean-rt, kernel = slean-kernel (the kernel API, K3), IR = slean-ir, olean/db = slean-olean/slean-db, frontend = slean-frontend (Rust replacements of the remaining C++ behind the same Lean API).\n"
+            "Columns: *needed* = referenced by the compiled `Init`, `Std`, `Lean` and `Lake` libraries (an `@[extern]` that is not needed by compiled code can still be called by interpreted code, so all of them must exist). Semantics: the declaration's docstring (first sentence), else its signature; the C/C++ file note above each table describes the group. Owners: runtime = slean-rt, kernel = slean-kernel (the kernel API, K3), IR = slean-ir, olean/db = slean-olean, frontend = slean-frontend (Rust replacements of the remaining C++ behind the same Lean API).\n"
         );
 
         // Summary table.

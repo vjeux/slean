@@ -335,6 +335,7 @@ pub fn rec_fetch_with_index(
 ) -> Obj {
     use lean_types::containers::ListApi;
     let key = build_info_key(&info);
+    crate::plan::jobs::saw_fetch(stack, &key);
     let parents = lean_types::List::<Obj>::cast_ref(stack);
     let on_stack = parents.iter().any(|k| key_cmp(k, &key) == Ordering::Equal);
     if on_stack {
@@ -349,6 +350,11 @@ pub fn rec_fetch_with_index(
         let msg = build_cycle_error(lean_types::List::from_vec(cycle).into_obj());
         return error(log, msg.as_str());
     }
+    // spec 031 FR112: a boundary key of a reused plan answered by its recorded job.
+    if let Some(job) = crate::plan::jobs::memo(&key) {
+        return eresult(0, job, log);
+    }
+    crate::plan::jobs::enter(&key);
     let new_stack = Obj::new_ctor(1, [key, stack.clone()], 0).finish();
     let captured = lean_obj::Shared::new(new_stack.clone());
     let recurse = Closure::from_fn(7, move |args| {
@@ -364,7 +370,9 @@ pub fn rec_fetch_with_index(
         )
     })
     .into_obj();
-    rec_build_with_index(info, recurse, pkg, &new_stack, store, ctx, log)
+    let r = rec_build_with_index(info, recurse, pkg, &new_stack, store, ctx, log);
+    crate::plan::jobs::leave();
+    r
 }
 
 /// `toString n` of a name (`Name.toString`, escaped).

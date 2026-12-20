@@ -737,8 +737,6 @@ impl TypeDb {
         if !c.computed.is_empty()
             || c.override_sym.is_some()
             || RUNTIME_EXTENDED.contains(&ind.name.as_str())
-            // spec 036 FR4: <= v4.34 inserts `to_cold` into `ContextApi`'s expanded text.
-            || ind.name == "Lean.Core.Context"
             || (c.num_objs == 0 && c.scalar_sz == 0)
         {
             return None;

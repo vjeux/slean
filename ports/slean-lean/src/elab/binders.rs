@@ -722,8 +722,7 @@ pub fn fun_binders_elab_fun_binder_views(
             register_failed_to_infer_binder_type_info(m, r#type.clone(), binder_view.clone())?;
             let fvar_id = crate::elab::binders::mk_fresh_fvar_id_typed(m)?;
             let fvar = crate::data::vocab::expr::mk_fvar(fvar_id.clone());
-            let fvars = s.fvars().clone().push(fvar.clone());
-            let s = s.with_fvars(fvars);
+            let s = s.update_fvars(|fvars| fvars.push(fvar.clone()));
             let id = slean_init::core_data::init::prelude::syntax_get_id(binder_view.id());
             let kind = crate::core::rt::compat::local_decl_kind_of_binder_name(&id);
             let lctx = crate::data::vocab::local_context::mk_local_decl(

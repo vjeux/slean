@@ -1,6 +1,6 @@
-//! spec 010 FR38: slean's processes fix glibc's mmap threshold. Its own process: `mallopt` sets
-//! process-wide state. The test binary's Rust allocator is glibc's `malloc`, so its buffers show
-//! where glibc puts large blocks.
+//! spec 010 FR38: slean's processes fix glibc's mmap and trim thresholds. Its own process:
+//! `mallopt` sets process-wide state. The test binary's Rust allocator is glibc's `malloc`, so its
+//! buffers show where glibc puts large blocks.
 #![cfg(all(target_os = "linux", target_env = "gnu"))]
 
 use slean_rt_core::alloc::{heap_stats, tune_system_heap};
@@ -9,11 +9,13 @@ fn mmapped() -> usize {
     heap_stats().malloc.expect("glibc's mallinfo2").mmapped
 }
 
-/// spec 010 FR38: after `tune_system_heap`, a 300 KiB block gets its own mapping even after a
-/// 1 MiB block was freed (glibc's growing threshold would have risen to 1 MiB and served it from an
-/// arena, where its memory stays once freed).
+/// spec 010 FR38: after `tune_system_heap`, an 8 MiB block comes from an arena, which keeps it for
+/// reuse once freed (glibc's starting threshold of 128 KiB would have mapped it on its own and
+/// unmapped it on free: in a process with many threads, each unmapping interrupts every CPU that
+/// runs one of them), and a 40 MiB block, past the 32 MiB threshold, is mapped on its own and
+/// unmapped when it is freed.
 #[test]
-fn large_blocks_get_their_own_mappings_after_tuning() {
+fn blocks_under_32_mib_stay_in_the_arenas_after_tuning() {
     for k in [
         "GLIBC_TUNABLES",
         "MALLOC_MMAP_THRESHOLD_",
@@ -26,16 +28,21 @@ fn large_blocks_get_their_own_mappings_after_tuning() {
         );
     }
     tune_system_heap();
-    // a freed 1 MiB mapping: what raises glibc's dynamic threshold
-    drop(std::hint::black_box(vec![1u8; 1 << 20]));
     let before = mmapped();
-    let block = std::hint::black_box(vec![2u8; 300 << 10]);
-    let during = mmapped();
-    assert!(
-        during >= before + (300 << 10),
-        "a 300 KiB block is mapped on its own ({before} -> {during} bytes mapped)"
+    let block = std::hint::black_box(vec![1u8; 8 << 20]);
+    assert_eq!(
+        mmapped(),
+        before,
+        "an 8 MiB block comes from an arena, not a mapping of its own"
     );
     drop(block);
+    let large = std::hint::black_box(vec![2u8; 40 << 20]);
+    let during = mmapped();
+    assert!(
+        during >= before + (40 << 20),
+        "a 40 MiB block is mapped on its own ({before} -> {during} bytes mapped)"
+    );
+    drop(large);
     assert!(
         mmapped() < during,
         "and its mapping goes back when it is freed"

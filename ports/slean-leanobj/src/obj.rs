@@ -278,63 +278,107 @@ impl<'a> ExprNode<'a> {
     }
 }
 
-// Lean's exported constructors (`src/Lean/Expr.lean`, `@[export lean_expr_mk_*]`): owned
-// arguments, owned result. The C++ `mk_*` functions call them; so do the ports, which keeps
-// allocations identical.
-lean_obj::import! {
-    fn lean_expr_mk_bvar(idx: ObjRef) -> Expr = "lean_expr_mk_bvar";
-    fn lean_expr_mk_sort(l: ObjRef) -> Expr = "lean_expr_mk_sort";
-    fn lean_expr_mk_const(n: ObjRef, ls: ObjRef) -> Expr = "lean_expr_mk_const";
-    fn lean_expr_mk_app(f: Expr, a: Expr) -> Expr = "lean_expr_mk_app";
-    fn lean_expr_mk_lambda(n: ObjRef, t: Expr, b: Expr, bi: u8) -> Expr = "lean_expr_mk_lambda";
-    fn lean_expr_mk_forall(n: ObjRef, t: Expr, b: Expr, bi: u8) -> Expr = "lean_expr_mk_forall";
-    fn lean_expr_mk_let(n: ObjRef, t: Expr, v: Expr, b: Expr, nondep: u8) -> Expr = "lean_expr_mk_let";
-    fn lean_expr_mk_mdata(d: ObjRef, e: Expr) -> Expr = "lean_expr_mk_mdata";
-    fn lean_expr_mk_proj(s: ObjRef, idx: ObjRef, e: Expr) -> Expr = "lean_expr_mk_proj";
-}
+// Direct pure-Rust constructors (`lean_types::computed::expr_*`): identical layout, data word, and
+// allocations to Lean's `@[export lean_expr_mk_*]` without an `extern "C"` crossing.
 
 /// C++ `mk_bvar(nat const &)`.
+#[inline]
 pub fn mk_bvar(idx: &ObjRef) -> Expr {
-    lean_expr_mk_bvar(idx.clone())
+    lean_types::computed::expr_bvar(Nat::from_obj(idx.clone()))
 }
 
 /// C++ `mk_sort`.
+#[inline]
 pub fn mk_sort(l: &ObjRef) -> Expr {
-    lean_expr_mk_sort(l.clone())
+    lean_types::computed::expr_sort(Level::from_obj(l.clone()))
 }
 
 /// C++ `mk_const`.
+#[inline]
 pub fn mk_const(n: &ObjRef, ls: &ObjRef) -> Expr {
-    lean_expr_mk_const(n.clone(), ls.clone())
+    lean_types::computed::expr_const(
+        lean_types::init::prelude::Name::from_obj(n.clone()),
+        lean_types::List::from_obj(ls.clone()),
+    )
 }
 
 /// C++ `mk_app(expr const &, expr const &)`.
+#[inline]
 pub fn mk_app(f: &Expr, a: &Expr) -> Expr {
-    lean_expr_mk_app(f.clone(), a.clone())
+    lean_types::computed::expr_app(f.clone(), a.clone())
+}
+
+/// Owned-move `Expr.app` (avoids cloning + dropping freshly built children).
+#[inline]
+pub fn mk_app_owned(f: Expr, a: Expr) -> Expr {
+    lean_types::computed::expr_app(f, a)
 }
 
 /// C++ `mk_binding`: a `forallE` for `ExprKind::Pi`, else a `lam`.
+#[inline]
 pub fn mk_binding(kind: ExprKind, n: &ObjRef, t: &Expr, b: &Expr, bi: u8) -> Expr {
+    mk_binding_owned(kind, n, t.clone(), b.clone(), bi)
+}
+
+/// Owned-move `Expr.lam` / `Expr.forallE`.
+#[inline]
+pub fn mk_binding_owned(kind: ExprKind, n: &ObjRef, t: Expr, b: Expr, bi: u8) -> Expr {
+    let name = lean_types::init::prelude::Name::from_obj(n.clone());
+    let bi = lean_types::lean::expr::BinderInfo::from_repr(bi);
     if kind == ExprKind::Pi {
-        lean_expr_mk_forall(n.clone(), t.clone(), b.clone(), bi)
+        lean_types::computed::expr_forall_e(name, t, b, bi)
     } else {
-        lean_expr_mk_lambda(n.clone(), t.clone(), b.clone(), bi)
+        lean_types::computed::expr_lam(name, t, b, bi)
     }
 }
 
 /// C++ `mk_let`.
+#[inline]
 pub fn mk_let(n: &ObjRef, t: &Expr, v: &Expr, b: &Expr, nondep: bool) -> Expr {
-    lean_expr_mk_let(n.clone(), t.clone(), v.clone(), b.clone(), nondep as u8)
+    mk_let_owned(n, t.clone(), v.clone(), b.clone(), nondep)
+}
+
+/// Owned-move `Expr.letE`.
+#[inline]
+pub fn mk_let_owned(n: &ObjRef, t: Expr, v: Expr, b: Expr, nondep: bool) -> Expr {
+    lean_types::computed::expr_let_e(
+        lean_types::init::prelude::Name::from_obj(n.clone()),
+        t,
+        v,
+        b,
+        nondep,
+    )
 }
 
 /// C++ `mk_mdata`.
+#[inline]
 pub fn mk_mdata(d: &ObjRef, e: &Expr) -> Expr {
-    lean_expr_mk_mdata(d.clone(), e.clone())
+    mk_mdata_owned(d, e.clone())
+}
+
+/// Owned-move `Expr.mdata`.
+#[inline]
+pub fn mk_mdata_owned(d: &ObjRef, e: Expr) -> Expr {
+    lean_types::computed::expr_mdata(
+        lean_types::lean::data::kv_map::KVMap::from_obj(d.clone()),
+        e,
+    )
 }
 
 /// C++ `mk_proj`.
+#[inline]
 pub fn mk_proj(s: &ObjRef, idx: &ObjRef, e: &Expr) -> Expr {
-    lean_expr_mk_proj(s.clone(), idx.clone(), e.clone())
+    mk_proj_owned(s, idx, e.clone())
+}
+
+/// Owned-move `Expr.proj`.
+#[inline]
+pub fn mk_proj_owned(s: &ObjRef, idx: &ObjRef, e: Expr) -> Expr {
+    lean_types::computed::expr_proj(
+        lean_types::init::prelude::Name::from_obj(s.clone()),
+        Nat::from_obj(idx.clone()),
+        e,
+    )
 }
 
 // Updates (C++ `update_*`, `src/kernel/expr.cpp`): rebuild only when a child changed.

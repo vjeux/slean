@@ -19,6 +19,12 @@ slean-base = { path = "../../engines/slean-base" }
 # `init!`'s constant evaluator, registered at startup (spec 002 FR5), as for `lake`.
 slean-ir = { path = "../../engines/slean-ir" }
 
+[dev-dependencies]
+# spec 004 FR54: the unit tests link slean-rt's own runtime (`abi`) and Lean's CaDiCaL bindings
+# (`lean_cadical_solver_*`), which the binary links from slean-driver's slean-cadical.
+slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
+slean-cadical = { path = "../../engines/slean-cadical" }
+
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.
 slean-runtime = ["slean-rt/lean-lib"]

@@ -142,6 +142,10 @@ fn fingerprint(o: &Obj) -> Option<u128> {
     Walk::new(BUDGET).closures().force_thunks().fingerprint(o)
 }
 
+pub(crate) fn same_obj(a: &Obj, b: &Obj) -> bool {
+    same(a, b)
+}
+
 /// Whether two objects are structurally equal (within the budget).
 fn same(a: &Obj, b: &Obj) -> bool {
     if a.ptr_eq(b) {
@@ -201,7 +205,7 @@ fn same_scopes(
 
 /// The constants a command added: the environment's private async constants (every constant it
 /// adds, synchronously or not, newest first) past those of the state before it.
-fn added_after(env: &LeanEnvironment, before: &LeanEnvironment) -> Vec<Name> {
+pub(crate) fn added_after(env: &LeanEnvironment, before: &LeanEnvironment) -> Vec<Name> {
     use lean_types::lean::environment::{
         AsyncConstApi as _, AsyncConstantInfoApi as _, AsyncConstsApi as _, VisibilityMapApi as _,
     };
@@ -263,6 +267,16 @@ pub fn changes(
             old.next_macro_scope().as_obj(),
             new.next_macro_scope().as_obj(),
         );
+    let linters = |s: &CmdState| -> Option<Obj> {
+        s.prev_linter_states()
+            .get()
+            .map(|t| t.get().clone().into_obj())
+    };
+    match (linters(old), linters(new)) {
+        (None, None) => {}
+        (Some(a), Some(b)) if same(&a, &b) => {}
+        _ => return Err("linter states changed".into()),
+    }
     let mut changed = Changed::default();
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());

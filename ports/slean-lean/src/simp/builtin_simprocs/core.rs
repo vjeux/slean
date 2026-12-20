@@ -6,8 +6,8 @@
 use super::*;
 use crate::meta::basic::MetaOps as _;
 use crate::meta::basic::TransparencyMode;
-use lean_types::lean::declaration::{ConstantValApi as _, ConstructorVal, ConstructorValApi as _};
-use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi as _};
+use lean_types::lean::declaration::ConstructorVal;
+use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 
 crate::static_name! {
     N_ITE = "ite";

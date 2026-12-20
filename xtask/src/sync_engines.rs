@@ -26,8 +26,6 @@ pub const ENGINE_CRATES: &[&str] = &[
     "slean-driver",
     "slean-cli",
     "slean-olean",
-    "slean-db",
-    "slean-image",
     "slean-record",
     "slean-term",
     "slean-kernel",

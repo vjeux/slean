@@ -105,15 +105,40 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let e2 = crate::sym::sym_m::entry_unfold_reducible(meta(g), e2)?;
     let e2 = crate::grind::types_misc2::grind_abstract_nested_proofs(grind(g), e2)?;
     let e2 = crate::grind::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e2)?;
-    let e2 = crate::grind::util::erase_irrelevant_mdata(core(g), e2)?;
-    let e2 = crate::grind::util::fold_projs(meta(g), e2)?;
-    let e2 = crate::sym::util::entry_normalize_levels(core(g), e2)?;
-    let r2 = crate::grind::match_discr_only::erase_simp_match_discrs_only(meta(g), e2)?;
-    let r = crate::simp::types::exports::result_mk_eq_trans(meta(g), r, r2.clone())?;
-    let e2 = r2.expr().clone();
-    let r2 = crate::grind::util::replace_pre_match_cond(meta(g), e2)?;
-    let r = crate::simp::types::exports::result_mk_eq_trans(meta(g), r, r2.clone())?;
-    let e2 = r2.expr().clone();
+    let flags = crate::grind::arena_bridge::scan_obj_preprocess_flags(&e2);
+    use slean_meta_arena::grind::preprocess::{
+        FLAG_MDATA_OUTSIDE_BINDER, FLAG_PRE_MATCH_COND, FLAG_PROJ, FLAG_SIMP_MATCH_DISCRS,
+        FLAG_UNNORM_LEVEL,
+    };
+    let e2 = if flags & FLAG_MDATA_OUTSIDE_BINDER != 0 {
+        crate::grind::util::erase_irrelevant_mdata(core(g), e2)?
+    } else {
+        e2
+    };
+    let e2 = if flags & FLAG_PROJ != 0 {
+        crate::grind::util::fold_projs(meta(g), e2)?
+    } else {
+        e2
+    };
+    let e2 = if flags & (FLAG_UNNORM_LEVEL | FLAG_PROJ) != 0 {
+        crate::sym::util::entry_normalize_levels(core(g), e2)?
+    } else {
+        e2
+    };
+    let (e2, r) = if flags & FLAG_SIMP_MATCH_DISCRS != 0 {
+        let r2 = crate::grind::match_discr_only::erase_simp_match_discrs_only(meta(g), e2)?;
+        let r = crate::simp::types::exports::result_mk_eq_trans(meta(g), r, r2.clone())?;
+        (r2.expr().clone(), r)
+    } else {
+        (e2, r)
+    };
+    let (e2, r) = if flags & FLAG_PRE_MATCH_COND != 0 {
+        let r2 = crate::grind::util::replace_pre_match_cond(meta(g), e2)?;
+        let r = crate::simp::types::exports::result_mk_eq_trans(meta(g), r, r2.clone())?;
+        (r2.expr().clone(), r)
+    } else {
+        (e2, r)
+    };
     let e2 = crate::sym::canon::sym_canon(sym(g), e2)?;
     let e2 = crate::sym::sym_m::share_common(sym(g), e2)?;
     {
@@ -168,9 +193,25 @@ pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = instantiate_mvars(meta(g), e);
     let e = crate::sym::sym_m::entry_unfold_reducible(meta(g), e)?;
     let e = crate::grind::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e)?;
-    let e = crate::grind::util::erase_irrelevant_mdata(core(g), e)?;
-    let e = crate::grind::util::fold_projs(meta(g), e)?;
-    let e = crate::sym::util::entry_normalize_levels(core(g), e)?;
+    let flags = crate::grind::arena_bridge::scan_obj_preprocess_flags(&e);
+    use slean_meta_arena::grind::preprocess::{
+        FLAG_MDATA_OUTSIDE_BINDER, FLAG_PROJ, FLAG_UNNORM_LEVEL,
+    };
+    let e = if flags & FLAG_MDATA_OUTSIDE_BINDER != 0 {
+        crate::grind::util::erase_irrelevant_mdata(core(g), e)?
+    } else {
+        e
+    };
+    let e = if flags & FLAG_PROJ != 0 {
+        crate::grind::util::fold_projs(meta(g), e)?
+    } else {
+        e
+    };
+    let e = if flags & (FLAG_UNNORM_LEVEL | FLAG_PROJ) != 0 {
+        crate::sym::util::entry_normalize_levels(core(g), e)?
+    } else {
+        e
+    };
     let e = crate::sym::canon::sym_canon(sym(g), e)?;
     crate::sym::sym_m::share_common(sym(g), e)
 }

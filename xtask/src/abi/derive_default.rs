@@ -614,7 +614,7 @@ impl TypeDb {
             .record(head)
             .ok_or_else(|| format!("{head}: no declaration"))?;
         let r = self.db.consts()[rec as usize];
-        if r.kind != slean_db::format::kind::DEFN {
+        if r.kind != slean_pack::format::const_kind::DEFN {
             return Err(format!("{head}: not a definition"));
         }
         let t = self.db.terms();
@@ -886,10 +886,10 @@ impl TypeDb {
                     let rec = self.record(&name)?;
                     let r = self.db.consts()[rec as usize];
                     match r.kind {
-                        slean_db::format::kind::DEFN => {
+                        slean_pack::format::const_kind::DEFN => {
                             (e, env) = (ExprId(r.value), Env::default());
                         }
-                        slean_db::format::kind::REC => {
+                        slean_pack::format::const_kind::REC => {
                             // `T.rec params motive minors indices major extra…` of a
                             // non-recursive, non-mutual `T`.
                             let ind = self.inductive(name.strip_suffix(".rec")?)?;
@@ -928,7 +928,7 @@ impl TypeDb {
     /// The inductive type of the constructor `c`, if `c` is one.
     fn ctor_type(&self, c: &str) -> Option<String> {
         let rec = self.record(c)?;
-        if self.db.consts()[rec as usize].kind != slean_db::format::kind::CTOR {
+        if self.db.consts()[rec as usize].kind != slean_pack::format::const_kind::CTOR {
             return None;
         }
         match self.db.constant(rec).ok()? {

@@ -12,6 +12,7 @@
 //! before: the caller runs it.
 
 use crate::process::{Exit, Outcome, Spec, Usage};
+use crate::tree::{children_by_parent, ticks_per_second, times};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -390,67 +391,6 @@ fn children_of(pid: i32) -> Vec<i32> {
         .unwrap_or_default()
 }
 
-/// Every process's children, by parent pid (`/proc/<pid>/stat`'s fourth field).
-fn children_by_parent() -> HashMap<i32, Vec<i32>> {
-    let mut m: HashMap<i32, Vec<i32>> = HashMap::new();
-    for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
-        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else {
-            continue;
-        };
-        let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
-            continue;
-        };
-        // After the command name's closing parenthesis: state, then the parent's pid.
-        let parent = stat
-            .rsplit_once(')')
-            .and_then(|(_, rest)| rest.split_whitespace().nth(1))
-            .and_then(|p| p.parse::<i32>().ok());
-        if let Some(parent) = parent {
-            m.entry(parent).or_default().push(pid);
-        }
-    }
-    m
-}
-
-/// A process's CPU time (user and system, its waited-for children's included) and major faults,
-/// from `/proc/<pid>/stat` (fields 14-17 in clock ticks, 12-13).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Times {
-    pub user_ticks: u64,
-    pub sys_ticks: u64,
-    pub major_faults: u64,
-}
-
-/// [`Times`] from a `/proc/<pid>/stat` text.
-pub fn times_of(stat: &str) -> Option<Times> {
-    // The command name (field 2) is parenthesized and may hold spaces: count after it.
-    let (_, rest) = stat.rsplit_once(')')?;
-    let f: Vec<u64> = rest
-        .split_whitespace()
-        .map(|x| x.parse::<u64>().unwrap_or(0))
-        .collect();
-    // `rest` starts at field 3.
-    let at = |n: usize| f.get(n - 3).copied();
-    Some(Times {
-        user_ticks: at(14)? + at(16)?,
-        sys_ticks: at(15)? + at(17)?,
-        major_faults: at(12)? + at(13)?,
-    })
-}
-
-fn times(pid: i32) -> Times {
-    std::fs::read_to_string(format!("/proc/{pid}/stat"))
-        .ok()
-        .as_deref()
-        .and_then(times_of)
-        .unwrap_or_default()
-}
-
-/// `/proc`'s clock ticks per second: USER_HZ, which Linux fixes at 100 for user space.
-fn ticks_per_second() -> f64 {
-    100.0
-}
-
 enum Done {
     Ran {
         worker: Worker,
@@ -548,6 +488,7 @@ fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u6
                 instructions: None,
                 cycles: None,
                 load1,
+                pss_anon_kb: None,
             };
             Done::Ran {
                 worker: w,
@@ -569,6 +510,7 @@ fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u6
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tree::{Times, times_of};
 
     /// spec 040 FR86: the request and answer lines of slean-driver's lake_worker.rs protocol; an
     /// answer to another request, a malformed one, or one with a negative length is no answer

@@ -8,9 +8,6 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_types::lean::level::LevelView;
-use lean_types::lean::metavar_context::{
-    LevelMetavarDeclApi as _, MetavarContextApi as _, MetavarDeclApi as _,
-};
 use slean_leanobj::fx::FxHashSet;
 
 type R<T> = MetaResult<T>;

@@ -28,17 +28,24 @@ pub fn any_expr() -> Expr {
 
 /// `Expr.isVoid`.
 pub fn is_void(e: &Expr) -> bool {
-    crate::data::vocab::expr::is_app_of(e, &name(&["lcVoid"]))
+    crate::data::vocab::expr::is_app_of(e, LC_VOID.get())
+}
+
+// The names `isErased`, `isAny` and `isVoid` test, built once (each test is on most types).
+crate::static_name! {
+    LC_ERASED = "lcErased";
+    LC_ANY = "lcAny";
+    LC_VOID = "lcVoid";
 }
 
 /// `Expr.isErased`.
 pub fn is_erased(e: &Expr) -> bool {
-    crate::data::vocab::expr::is_app_of(e, &name(&["lcErased"]))
+    crate::data::vocab::expr::is_app_of(e, LC_ERASED.get())
 }
 
 /// `Expr.isAny`.
 pub fn is_any(e: &Expr) -> bool {
-    crate::data::vocab::expr::is_app_of(e, &name(&["lcAny"]))
+    crate::data::vocab::expr::is_app_of(e, LC_ANY.get())
 }
 
 fn is_sort_zero(e: &Expr) -> bool {

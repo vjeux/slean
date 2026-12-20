@@ -3,21 +3,20 @@
 //! install or a build: every region file of the closure is walked once, spec 017 FR22, and the walk
 //! did it one file after the other: 11.3 s before the first command of Mathlib's
 //! Order/Filter/Basic on a fresh toolchain, where the next run took 0.42 s; elaborator core, Dec 15).
-//! The same workers fill the machine-local region cache from the own `.slean` files of the modules
-//! the walk discovers, once it has filled one (a toolchain whose library slean built from source
-//! holds each module in its own `.slean`, spec 017 FR44): the walk decoded them one after the
-//! other, 34 s for `import Lean` on a fresh cache where the next run took 0.54 s (runtime, Dec 18).
 //!
 //! slean-olean-abi's reader registers the function that validates a module's region files from disk
 //! and records them ([`set_validator`]: its `parts_validate`), and counts the files it walks
 //! ([`note_walk`]); slean-env's import walk submits the files of the modules it discovers once it has
-//! walked one ([`cold`]), and reads them afterwards as recorded. slean-lean registers the function
-//! that fills a module's cache entry from its own `.slean` ([`set_filler`]: slean-db's
-//! `ensure_cached`), slean-db counts the entries it fills ([`note_fill`]), and the walk submits the
-//! own `.slean` files of the modules it discovers once one was filled ([`filling`]). A warm import
-//! submits nothing.
+//! walked one ([`cold`]), with its search path ([`set_search_path`]), and reads them afterwards as
+//! recorded. A warm import submits nothing.
+//!
+//! The walk is depth first and learns a module's imports only once it has read the module, so the
+//! workers discover the closure ahead of it: a worker taking a module first queues the modules
+//! that module imports ([`imported_chains`]), and the modules queued last are taken first (those
+//! the walk reads next). The walk waits for a file a worker is validating rather than walk it
+//! twice, and takes a file still queued itself ([`before_walk`]). `import Lean` on an empty record:
+//! 0.55 s, from 1.04 s when each worker validated only what the walk had read (0.4 s warm).
 
-use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 
@@ -25,24 +24,61 @@ use std::sync::{Condvar, Mutex, OnceLock};
 /// over the earlier ones, and records the ones that validate.
 pub type Validator = fn(&[&str]) -> Result<(), String>;
 
-/// Fills the region cache entry of the module named by the second argument from its own `.slean`,
-/// the first argument (slean-db's `ensure_cached`, under the module's fill lock: each entry
-/// decoded once, by whichever thread or process takes the lock first).
-pub type Filler = fn(&str, &str);
-
 static VALIDATOR: OnceLock<Validator> = OnceLock::new();
-static FILLER: OnceLock<Filler> = OnceLock::new();
+/// The import walk's search path, its directories in order ([`set_search_path`]).
+static ROOTS: OnceLock<Vec<std::path::PathBuf>> = OnceLock::new();
 static WALKS: AtomicU64 = AtomicU64::new(0);
-static FILLS: AtomicU64 = AtomicU64::new(0);
-static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// No validation on worker threads in this process from now on (the language server's worker
-/// zygote, which must stay single-threaded to fork: spec 042 FR2): an import validates its files as it reads them.
-/// Fills still run on the workers: decoding a module starts slean-db's decoding threads in any
-/// case, so a process that fills is no longer single-threaded (a lake worker's pristine process
-/// then forks another for its runs, spec 031 FR66).
-pub fn disable() {
-    DISABLED.store(true, Ordering::Relaxed);
+/// spec 017 FR28: the search path the import walk finds module files on, its directories in order
+/// (made once, by the first registration): where the workers find the files of the modules each
+/// module they take imports, so that the whole closure is validated ahead of the walk rather than
+/// the modules of each module the walk has read.
+pub fn set_search_path(roots: impl FnOnce() -> Vec<std::path::PathBuf>) {
+    ROOTS.get_or_init(roots);
+}
+
+/// The chains of region files of the modules the module of `olean` imports, as the walk finds
+/// them on the search path (the `.olean`, then its `.server` and `.private` parts that exist; the
+/// `.ir.sig` then the `.ir`). The file is read with the decoder, whose every access is bounds
+/// checked: one not validated yet gives no imports when malformed, and the walk's own read of it
+/// refuses it (spec 017 FR22).
+pub fn imported_chains(olean: &str) -> Vec<Vec<String>> {
+    let Some(roots) = ROOTS.get() else {
+        return Vec::new();
+    };
+    let names = (|| {
+        let part = crate::image::Part::open(std::path::Path::new(olean)).ok()?;
+        let img = crate::image::Image::from_parts(vec![part]).ok()?;
+        let data = crate::module::ModuleData::read(&img, img.root()).ok()?;
+        crate::closure::imports_of(&img, &data).ok()
+    })()
+    .unwrap_or_default();
+    let search = crate::closure::SearchPath::new(roots.clone());
+    let text = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    let mut chains = Vec::new();
+    for m in names {
+        let Some(o) = search.find_olean(&m) else {
+            continue;
+        };
+        let mut parts = vec![text(&o)];
+        for ext in ["server", "private"] {
+            let p = crate::image::add_extension(&o, ext);
+            if p.is_file() {
+                parts.push(text(&p));
+            }
+        }
+        chains.push(parts);
+        let ir: Vec<String> = ["ir.sig", "ir"]
+            .iter()
+            .map(|x| o.with_extension(x))
+            .take_while(|p| p.is_file())
+            .map(|p| text(&p))
+            .collect();
+        if !ir.is_empty() {
+            chains.push(ir);
+        }
+    }
+    chains
 }
 
 /// Registers the reader's validator (the first registration stays).
@@ -50,19 +86,9 @@ pub fn set_validator(f: Validator) {
     let _ = VALIDATOR.set(f);
 }
 
-/// Registers the region cache's filler (the first registration stays).
-pub fn set_filler(f: Filler) {
-    let _ = FILLER.set(f);
-}
-
 /// Counts a region file the reader walked (it was not recorded as validated).
 pub fn note_walk() {
     WALKS.fetch_add(1, Ordering::Relaxed);
-}
-
-/// Counts a region cache entry decoded from a module's own `.slean` in this process.
-pub fn note_fill() {
-    FILLS.fetch_add(1, Ordering::Relaxed);
 }
 
 /// Whether the reader walked a region file in this process: the import is a cold one.
@@ -70,32 +96,26 @@ pub fn cold() -> bool {
     WALKS.load(Ordering::Relaxed) > 0
 }
 
-/// Whether a region cache entry was filled from an own `.slean` in this process: the region cache
-/// is a cold one.
-pub fn filling() -> bool {
-    FILLS.load(Ordering::Relaxed) > 0
-}
-
-/// A worker's job: a chain of region files to validate, or an own `.slean` (its path, then its
-/// module's name) whose cache entry to fill.
-enum Job {
-    Validate(Vec<String>),
-    Fill(String, String),
-}
-
 struct Queue {
     state: Mutex<State>,
     ready: Condvar,
+    /// Notified whenever a worker has validated a chain ([`before_walk`] waits on it).
+    done: Condvar,
 }
 
 struct State {
-    /// Jobs waiting for a worker.
-    jobs: VecDeque<Job>,
-    /// Fills no walk asked for yet (a cold directory's other modules, [`submit_sweep`]), each with
-    /// its file: taken once `jobs` is empty, dropped when the import ends ([`end_sweep`]).
-    sweep: VecDeque<(String, Job)>,
-    /// The first file of every chain, and every `.slean` file, queued in this process.
+    /// Chains of region files waiting for a worker, the last queued taken first: the import walk is
+    /// depth first, so the modules it discovered last are the ones it reads next.
+    jobs: Vec<Vec<String>>,
+    /// The first file of every chain queued in this process.
     seen: rustc_hash::FxHashSet<String>,
+    /// Each file of a chain still queued: its chain's first file.
+    queued: rustc_hash::FxHashMap<String, String>,
+    /// The first files of the queued chains the import walk took itself ([`before_walk`]), which
+    /// the workers skip.
+    taken: rustc_hash::FxHashSet<String>,
+    /// The files of the chains the workers are validating.
+    running: rustc_hash::FxHashSet<String>,
     /// The live workers, started by the first submit after none ran.
     workers: Vec<std::thread::JoinHandle<()>>,
 }
@@ -105,12 +125,15 @@ static QUEUE: OnceLock<Queue> = OnceLock::new();
 fn queue() -> &'static Queue {
     QUEUE.get_or_init(|| Queue {
         state: Mutex::new(State {
-            jobs: VecDeque::new(),
-            sweep: VecDeque::new(),
+            jobs: Vec::new(),
             seen: Default::default(),
+            queued: Default::default(),
+            taken: Default::default(),
+            running: Default::default(),
             workers: Vec::new(),
         }),
         ready: Condvar::new(),
+        done: Condvar::new(),
     })
 }
 
@@ -121,56 +144,93 @@ fn lock(q: &Queue) -> std::sync::MutexGuard<'_, State> {
 fn work() {
     let q = queue();
     loop {
-        let job = {
+        let chain = {
             let mut s = lock(q);
             loop {
-                if let Some(job) = s.jobs.pop_front() {
-                    break job;
+                match s.jobs.pop() {
+                    Some(chain) => {
+                        for f in &chain {
+                            s.queued.remove(f);
+                        }
+                        if s.taken.remove(&chain[0]) {
+                            continue;
+                        }
+                        s.running.extend(chain.iter().cloned());
+                        break chain;
+                    }
+                    None => s = q.ready.wait(s).unwrap_or_else(|e| e.into_inner()),
                 }
-                if let Some((_, job)) = s.sweep.pop_front() {
-                    break job;
-                }
-                s = q.ready.wait(s).unwrap_or_else(|e| e.into_inner());
             }
         };
-        match job {
-            Job::Validate(chain) => {
-                if let Some(f) = VALIDATOR.get() {
-                    let refs: Vec<&str> = chain.iter().map(String::as_str).collect();
-                    // A chain that does not validate is refused again by the import's own read,
-                    // with its message: nothing to report here.
-                    let _ = f(&refs);
+        // Its files leave `running` however the validation ends (a panic included), so that a walk
+        // waiting for them goes on.
+        struct Done<'a>(&'a Queue, &'a [String]);
+        impl Drop for Done<'_> {
+            fn drop(&mut self) {
+                let mut s = lock(self.0);
+                for f in self.1 {
+                    s.running.remove(f);
                 }
+                drop(s);
+                self.0.done.notify_all();
             }
-            // A module that cannot be filled is decoded again by the import's own read, which
-            // reports what failed.
-            Job::Fill(slean, name) => {
-                if let Some(f) = FILLER.get() {
-                    f(&slean, &name);
-                }
-            }
+        }
+        let _done = Done(q, &chain);
+        // The modules its module imports queued first, for the other workers to take while this
+        // one validates it.
+        if chain[0].ends_with(".olean") {
+            enqueue(imported_chains(&chain[0]));
+        }
+        if let Some(f) = VALIDATOR.get() {
+            let refs: Vec<&str> = chain.iter().map(String::as_str).collect();
+            // A chain that does not validate is refused again by the import's own read, with its
+            // message: nothing to report here.
+            let _ = f(&refs);
         }
     }
 }
 
-/// Queues `jobs` (each once per process, by its key; one the sweep holds moves ahead of it, as the
-/// walk needs it now), or with `sweep` behind every walk's job, and starts the workers if none
-/// runs.
-fn enqueue(jobs: impl IntoIterator<Item = (String, Job)>, sweep: bool) {
+/// spec 017 FR28: before the import walk walks the region file `path` itself (no record of it): a
+/// worker validating its chain is waited for (`true`: the record may have it now), and its chain
+/// still queued is taken off the queue (`false`: the walk validates it as it reads it, and no
+/// worker walks it again).
+pub fn before_walk(path: &str) -> bool {
+    let Some(q) = QUEUE.get() else {
+        return false;
+    };
+    let mut s = lock(q);
+    if s.running.contains(path) {
+        while s.running.contains(path) {
+            s = q.done.wait(s).unwrap_or_else(|e| e.into_inner());
+        }
+        return true;
+    }
+    if let Some(first) = s.queued.get(path).cloned()
+        && s.taken.insert(first.clone())
+    {
+        drop(s);
+        // The workers still get the modules its module imports, as when one of them takes it.
+        if first.ends_with(".olean") {
+            enqueue(imported_chains(&first));
+        }
+    }
+    false
+}
+
+/// Queues `chains` (each once per process, by its first file) and starts the workers if none runs.
+fn enqueue(chains: Vec<Vec<String>>) {
     let q = queue();
     let mut s = lock(q);
     let mut queued = false;
-    for (key, job) in jobs {
+    // The first chain taken first (the walk reads the modules in the order it discovered them).
+    for chain in chains.into_iter().rev() {
+        let Some(key) = chain.first() else { continue };
         if s.seen.insert(key.clone()) {
-            if sweep {
-                s.sweep.push_back((key, job));
-            } else {
-                s.jobs.push_back(job);
+            for f in &chain {
+                s.queued.insert(f.clone(), key.clone());
             }
+            s.jobs.push(chain);
             queued = true;
-        } else if !sweep && let Some(at) = s.sweep.iter().position(|(k, _)| *k == key) {
-            let (_, job) = s.sweep.remove(at).expect("a position of the sweep");
-            s.jobs.push_back(job);
         }
     }
     if queued && s.workers.is_empty() {
@@ -197,55 +257,8 @@ fn enqueue(jobs: impl IntoIterator<Item = (String, Job)>, sweep: bool) {
 /// process, by its first file), when a validator is registered. The workers, idle when the queue
 /// is empty, live as long as the process.
 pub fn submit(chains: Vec<Vec<String>>) {
-    if VALIDATOR.get().is_none() || DISABLED.load(Ordering::Relaxed) {
+    if VALIDATOR.get().is_none() {
         return;
     }
-    enqueue(
-        chains
-            .into_iter()
-            .filter_map(|c| Some((c.first()?.clone(), Job::Validate(c)))),
-        false,
-    );
-}
-
-/// Queues the own `.slean` files `fills` (each a file and its module's name) for filling the
-/// region cache on the workers (each file once per process), when a filler is registered.
-pub fn submit_fills(fills: Vec<(String, String)>) {
-    if FILLER.get().is_none() {
-        return;
-    }
-    enqueue(
-        fills
-            .into_iter()
-            .map(|(slean, name)| (slean.clone(), Job::Fill(slean, name))),
-        false,
-    );
-}
-
-/// Queues the own `.slean` files `fills` the walk has not asked for (the other modules of a
-/// directory whose modules it fills: a toolchain's library, nearly all of which `import Lean`
-/// reads) behind the walk's own, for the workers its discoveries leave idle: the walk discovers a
-/// module's imports only once it has read the module, which kept the workers waiting on it
-/// (`import Lean` on a fresh cache 34 s, 15.7 s with the walk's discoveries alone filled ahead).
-pub fn submit_sweep(fills: Vec<(String, String)>) {
-    if FILLER.get().is_none() {
-        return;
-    }
-    enqueue(
-        fills
-            .into_iter()
-            .map(|(slean, name)| (slean.clone(), Job::Fill(slean, name))),
-        true,
-    );
-}
-
-/// Drops the sweep's fills no worker has taken (the import they were for has ended: what a later
-/// import reads, its walk submits again).
-pub fn end_sweep() {
-    let Some(q) = QUEUE.get() else { return };
-    let mut s = lock(q);
-    let dropped: Vec<String> = s.sweep.drain(..).map(|(k, _)| k).collect();
-    for k in dropped {
-        s.seen.remove(&k);
-    }
+    enqueue(chains);
 }

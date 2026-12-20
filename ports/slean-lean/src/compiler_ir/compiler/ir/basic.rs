@@ -9,9 +9,9 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::extern_attr::ExternAttrData;
 use lean_types::lean::compiler::ir::basic::{
     Alt, AltApi, AltView, Arg, ArgView, CtorInfo, CtorInfoApi, CtorInfoView, Decl, DeclApi,
-    DeclInfo, DeclInfoApi, DeclView, Expr, ExprView, FnBody, FnBodyApi, FnBodyView, IRType,
-    IRTypeApi, IRTypeView, JoinPointId, LitVal, LitValView, LocalContextEntry,
-    LocalContextEntryApi, LocalContextEntryView, Param, ParamApi, VarId,
+    DeclInfo, DeclView, Expr, ExprView, FnBody, FnBodyApi, FnBodyView, IRType, IRTypeApi,
+    IRTypeView, JoinPointId, LitVal, LitValView, LocalContextEntry, LocalContextEntryApi,
+    LocalContextEntryView, Param, ParamApi, VarId,
 };
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
@@ -475,7 +475,7 @@ pub fn decl_is_extern(d: &Decl) -> bool {
 pub fn decl_get_info(d: &Decl) -> DeclInfo {
     match d.view() {
         DeclView::Fdecl { info, .. } => info.clone(),
-        _ => DeclInfo::mk(LOption::none()),
+        _ => DeclInfo::from_obj(LOption::<Name>::none().into_obj()),
     }
 }
 
@@ -509,7 +509,7 @@ pub fn mk_dummy_extern_decl(f: Name, xs: LArray<Param>, ty: IRType) -> Decl {
         xs,
         ty,
         FnBody::unreachable(),
-        DeclInfo::mk(LOption::none()),
+        DeclInfo::from_obj(LOption::<Name>::none().into_obj()),
     )
 }
 

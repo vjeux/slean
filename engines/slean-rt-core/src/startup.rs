@@ -204,15 +204,6 @@ unsafe fn initialize_impl(minimal: bool) {
     }
 }
 
-/// spec 002 FR29: the initializer of a module pure Rust needs no initializer of (an Init or Std
-/// module whose initializer only computes constants nothing native reads): a pure-Rust
-/// (`xtask slean --no-stock`) link PROVIDEs each such `initialize_<M>` and
-/// `runtime_initialize_<M>` as this no-op (ports/slean-init/gen/noop-initializers.txt).
-#[unsafe(no_mangle)]
-pub extern "C" fn slean_noop_module_initializer(_builtin: u8) -> lean_obj_res {
-    crate::frame::Owned::io_unit().into_raw()
-}
-
 /// Initializes the Lean runtime and the `Lean` package. Idempotent: the generated initializer
 /// of every module using `Lean` calls it.
 #[unsafe(no_mangle)]
@@ -262,7 +253,11 @@ unsafe fn run_shell_main(argc: c_int, argv: *mut *mut c_char, shell_opts: lean_o
             rc
         } else {
             let msg = io_error_message(r);
-            crate::object::raw_stderr(format!("{msg}\n").as_bytes());
+            // spec 044 FR10: the error an exit ends a session's run with is no message (a process
+            // prints nothing after its exit)
+            if !crate::session::exited() {
+                crate::object::raw_stderr(format!("{msg}\n").as_bytes());
+            }
             1
         }
     }
@@ -398,14 +393,13 @@ impl WinGetopt {
 /// How long `initialize_impl` took in this process (the `initialization` line of `--profile`).
 static INIT_TIME: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
 
-/// spec 010 FR33: `lean_main`'s first half, and a fork server's setup: the runtime and the
-/// packages initialized, the search path read from `LEAN_PATH`, initializers' execution enabled
-/// and the thread stack default read from the environment. No command line is read and no task
-/// manager starts (tasks run where they are spawned until one does), and `IO.initializing` stays
-/// true, so that a fork server can import what its children share and then fork them
-/// ([`crate::task::fork_runtime`]), each running [`run_shell`]. The error is an IO error's
-/// message, when the search path cannot be read.
-pub fn init_fork_server() -> Result<(), String> {
+/// spec 010 FR33: `lean_main`'s first half, and the setup of a process running sessions (a lake
+/// worker, the session server, `lake` itself, spec 044): the runtime and the packages initialized,
+/// the search path read from `LEAN_PATH`, initializers' execution enabled and the thread stack
+/// default read from the environment. No command line is read and no task manager starts (tasks
+/// run where they are spawned until one does), and `IO.initializing` stays true: each session then
+/// runs [`run_shell`]. The error is an IO error's message, when the search path cannot be read.
+pub fn init_runtime() -> Result<(), String> {
     // SAFETY: a process linked with Lean's packages (this module's feature): `initialize_impl` is
     // idempotent; the Lean results are consumed.
     unsafe {
@@ -427,22 +421,35 @@ pub fn init_fork_server() -> Result<(), String> {
     }
 }
 
-/// Whether [`init_fork_server`] succeeded in this process.
+/// spec 044 FR8: initializes the bound session's `Lean.searchPathRef` from its own `LEAN_PATH` /
+/// `LEAN_SYSROOT` overrides (after `Session::set_env` and before `run_shell`).
+pub fn init_session_search_path() -> Result<(), String> {
+    // SAFETY: `Lean.searchPathRef` is a global cell; calling `lean_init_search_path` while a
+    // session is bound updates only that session's copy of `Lean.searchPathRef`.
+    unsafe {
+        let r = lean_init_search_path();
+        if !lean_io_result_is_ok(r) {
+            return Err(io_error_message(r));
+        }
+        lean_dec(r);
+        Ok(())
+    }
+}
+
+/// Whether [`init_runtime`] succeeded in this process.
 static SET_UP: AtomicBool = AtomicBool::new(false);
 
 /// spec 010 FR33: `lean_main`'s second half on `args` (the arguments after the program's name), in
-/// a process [`init_fork_server`] set up (a fork server's child): the options parsed from the
+/// a process [`init_runtime`] set up (a session's run, spec 044): the options parsed from the
 /// first argument whatever the process parsed before, the end of initialization, the task
-/// manager (one inherited across the fork keeps running, with the shell's worker limit), and the
-/// shell run on a thread with Lean's stack size (on this one with `LEAN_MAIN_USE_THREAD=0`).
+/// manager (one already running keeps running, with the shell's worker limit), and the shell run
+/// on a thread with Lean's stack size (on this one with `LEAN_MAIN_USE_THREAD=0`).
 /// Returns the shell's exit code, which the caller exits with (`std::process::exit`, so that the
 /// process's exit handlers run as at the end of `lean`). A process not set up yet is set up first;
 /// shells run one at a time (the C library's option parser is the process's).
 pub fn run_shell(args: &[String]) -> i32 {
-    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     if !SET_UP.load(Ordering::SeqCst)
-        && let Err(msg) = init_fork_server()
+        && let Err(msg) = init_runtime()
     {
         crate::object::raw_stderr(format!("error: {msg}\n").as_bytes());
         return 1;
@@ -462,8 +469,35 @@ pub fn run_shell(args: &[String]) -> i32 {
     let mut argv: Vec<*mut c_char> = owned.iter().map(|c| c.as_ptr() as *mut c_char).collect();
     argv.push(std::ptr::null_mut());
     // SAFETY: `argv` holds the NUL-terminated strings of `owned`, alive until `shell` returns;
-    // the process is set up (above), and no other shell parses meanwhile (the lock).
+    // the process is set up (above); `shell` parses its options under a lock of its own.
     unsafe { shell(owned.len() as c_int, argv.as_mut_ptr()) }
+}
+
+/// [`lean_main`] on `args` (the program's name first, as `main` receives them), for a Rust caller:
+/// the runtime set up, then the shell (spec 003 FR1: slean-frontend's call, safe). An argument
+/// holding a NUL byte is reported, with exit code 1.
+pub fn lean_main_args(args: &[std::ffi::OsString]) -> c_int {
+    let mut owned = Vec::with_capacity(args.len());
+    for a in args {
+        #[cfg(unix)]
+        let bytes = std::os::unix::ffi::OsStrExt::as_bytes(a.as_os_str()).to_vec();
+        #[cfg(not(unix))]
+        let bytes = a.to_string_lossy().into_owned().into_bytes();
+        match std::ffi::CString::new(bytes) {
+            Ok(c) => owned.push(c),
+            Err(_) => {
+                crate::object::raw_stderr(
+                    format!("error: an argument holds a NUL byte: {a:?}\n").as_bytes(),
+                );
+                return 1;
+            }
+        }
+    }
+    let mut argv: Vec<*mut c_char> = owned.iter().map(|c| c.as_ptr() as *mut c_char).collect();
+    argv.push(std::ptr::null_mut());
+    // SAFETY: `argv` holds the NUL-terminated strings of `owned`, alive until `lean_main`
+    // returns, then a null pointer, as `main`'s arguments.
+    unsafe { lean_main(owned.len() as c_int, argv.as_mut_ptr()) }
 }
 
 /// The `lean` executable's `main`.
@@ -471,7 +505,7 @@ pub fn run_shell(args: &[String]) -> i32 {
 pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -> c_int {
     // SAFETY: the process's `main` arguments, which `shell` parses.
     unsafe {
-        if let Err(msg) = init_fork_server() {
+        if let Err(msg) = init_runtime() {
             crate::object::raw_stderr(format!("error: {msg}\n").as_bytes());
             return 1;
         }
@@ -479,14 +513,36 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
     }
 }
 
-/// `lean_main` after `init_fork_server`: the options of `argv` parsed into the shell's options, the
-/// end of initialization, the task manager, and the shell run on the remaining arguments.
+/// `lean_main` after `init_runtime` ([`shell_run`]), with what the run observes of the
+/// workspace recorded when Lake asked (spec 031 FR105: `SLEAN_INTERNAL_OBSERVE`).
 unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
+    // SAFETY: `argv` holds `argc` C strings, read before the option parser reorders them.
+    let args: Vec<String> = (1..argc.max(1) as usize)
+        .map(|i| {
+            unsafe { core::ffi::CStr::from_ptr(*argv.add(i)) }
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    crate::observe::arm_from_env(&args);
+    // SAFETY: as `shell_run` requires, passed through.
+    let rc = unsafe { shell_run(argc, argv) };
+    crate::observe::finish();
+    rc
+}
+
+/// The options of `argv` parsed into the shell's options, the end of initialization, the task
+/// manager, and the shell run on the remaining arguments.
+unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
     // SAFETY: `argv` holds `argc` C strings (the C library's option parser may reorder them);
     // every Lean result is consumed and the shell options' references balanced around each
     // borrowing call.
     unsafe {
         let init_time = INIT_TIME.get().copied().unwrap_or_default();
+        // The C library's option parser is the process's: shells running at once (sessions, spec
+        // 044 FR1) parse one at a time.
+        static PARSING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let parsing = PARSING.lock().unwrap_or_else(|e| e.into_inner());
         let mut shell_opts = lean_shell_options_mk(lean_box(0));
         // the language server or one of its file workers: long-lived (`init::batch_elaboration`)
         let mut server = false;
@@ -576,6 +632,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             win_rest_storage.1.len() as c_int,
             win_rest_storage.1.as_ptr() as *mut *mut c_char,
         );
+        drop(parsing);
         crate::io::lean_io_mark_end_initialization();
         lean_inc(shell_opts);
         let script = lean_shell_options_get_run(shell_opts) != 0;
@@ -586,7 +643,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             crate::time_task::report_profiling_time("initialization", init_time.as_secs_f64());
         }
         lean_inc(shell_opts);
-        // (a fork server's child keeps the manager it inherited, with the shell's worker limit)
+        // (a session keeps the process's manager, with the shell's worker limit)
         crate::task::init_or_resize_task_manager(lean_shell_options_get_num_threads(shell_opts));
         let rest = rest_args;
         // Do not rely on OS thread stack size, as for Lean executables
@@ -599,22 +656,23 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
         let shell_rc = if std::env::var("LEAN_MAIN_USE_THREAD").as_deref() == Ok("0") {
             run()
         } else {
-            crate::init::set_waiting_main_thread(true);
             let h = crate::init::spawn_lean_thread(None, move || {
                 let _guard = crate::stack_overflow::StackGuard::new();
                 run()
             })
             .expect("failed to create thread");
-            let r = h.join();
-            crate::init::set_waiting_main_thread(false);
-            match r {
+            match h.join() {
                 Ok(rc) => rc,
                 Err(e) => std::panic::resume_unwind(e),
             }
         };
         #[cfg(windows)]
         drop(win_rest_storage);
-        crate::task::lean_finalize_task_manager();
+        // spec 044 FR1: a session waits for its own tasks (`Session::wait_tasks`); the process's
+        // task manager serves the other sessions
+        if !crate::session::bound() {
+            crate::task::lean_finalize_task_manager();
+        }
         lean_dec(shell_opts);
         shell_rc
     }

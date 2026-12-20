@@ -106,6 +106,15 @@ pub(crate) fn note_regions_released() {
     RELEASED_HERE.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
 }
 
+/// Held by a test that releases regions ([`note_regions_released`]) for as long as it reads what
+/// was kept before or after its release: a release in a test running beside it, in the same
+/// process, would empty the maps it reads.
+#[cfg(test)]
+pub(crate) fn regions_test_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|p| p.into_inner())
+}
+
 /// What slean-ir read from persistent Lean objects (an imported declaration, its name), by their
 /// addresses: a persistent object is never freed, but the region holding it is released with its
 /// environment (`Environment.freeRegions`), and another region mapped there later holds other
@@ -232,6 +241,7 @@ mod by_imports_tests {
     /// answered once regions are released.
     #[test]
     fn answers_are_kept_per_imports() {
+        let _regions = regions_test_lock();
         let mut c: ByImports<(), u32> = ByImports::new(2);
         let f = intern(&Name::from_dotted("ByImports.f"));
         let g = intern(&Name::from_dotted("ByImports.g"));
@@ -277,6 +287,47 @@ fn interner() -> &'static RwLock<Interner> {
             by_addr: FxMap::with_capacity_and_hasher(INTERNER_CAPACITY, Default::default()),
         })
     })
+}
+
+/// spec 015 FR34: a slot per function id, written by any thread and read without a lock. Function
+/// ids are dense ([`intern`]), so a slot is an index into chunks made as first used: for the
+/// process-wide caches the interpreter reads at every function it resolves, where a `RwLock`'s
+/// read (an atomic update of one word every thread shares) cost more than the lookup it guarded.
+pub struct FnSlots<S> {
+    chunks: Box<[OnceLock<Box<[S]>>]>,
+}
+
+/// The slots of one chunk of [`FnSlots`].
+const FN_SLOTS_CHUNK: usize = 4096;
+
+/// The chunks of [`FnSlots`]: room for 2^26 function ids.
+const FN_SLOTS_CHUNKS: usize = 1 << 14;
+
+impl<S: Default> Default for FnSlots<S> {
+    fn default() -> Self {
+        FnSlots {
+            chunks: (0..FN_SLOTS_CHUNKS).map(|_| OnceLock::new()).collect(),
+        }
+    }
+}
+
+impl<S: Default> FnSlots<S> {
+    /// The slot of `f`, its chunk made as first asked for (`None` past the table's ids).
+    pub fn slot(&self, f: FnId) -> Option<&S> {
+        let (c, i) = (f as usize / FN_SLOTS_CHUNK, f as usize % FN_SLOTS_CHUNK);
+        let chunk = self.chunks.get(c)?.get_or_init(|| {
+            std::iter::repeat_with(S::default)
+                .take(FN_SLOTS_CHUNK)
+                .collect()
+        });
+        chunk.get(i)
+    }
+
+    /// The slot of `f` if its chunk was made.
+    pub fn get(&self, f: FnId) -> Option<&S> {
+        let (c, i) = (f as usize / FN_SLOTS_CHUNK, f as usize % FN_SLOTS_CHUNK);
+        self.chunks.get(c)?.get()?.get(i)
+    }
 }
 
 /// The id of a function name.
@@ -990,6 +1041,7 @@ mod by_addr_tests {
     /// or dropped.
     #[test]
     fn maps_by_address_answer_nothing_once_regions_are_released() {
+        let _regions = super::regions_test_lock();
         let (mut plain, mut forgetting) = (ByAddr::new(), ByAddr::forgetting());
         plain.insert(16, Counted);
         forgetting.insert(16, Counted);
@@ -1044,5 +1096,43 @@ mod runtime_binding_tests {
                 .find("literal_bits_core(v, t)")
                 .expect("the computation")
         );
+    }
+}
+
+#[cfg(test)]
+mod fn_slots_tests {
+    use super::FnSlots;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    /// spec 015 FR34: what threads store in a function's slot, any thread reads, without a lock;
+    /// slots of chunks never asked for are not made, and an id past the table has none.
+    #[test]
+    fn fn_slots_hold_what_any_thread_stores() {
+        let slots = std::sync::Arc::new(FnSlots::<AtomicU64>::default());
+        assert!(slots.get(5).is_none(), "no chunk made yet");
+        let threads: Vec<_> = (0..8u32)
+            .map(|t| {
+                let slots = slots.clone();
+                std::thread::spawn(move || {
+                    for f in (t..100_000).step_by(8) {
+                        slots
+                            .slot(f)
+                            .unwrap()
+                            .store(u64::from(f) + 1, Ordering::Release);
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        for f in 0..100_000u32 {
+            assert_eq!(
+                slots.get(f).unwrap().load(Ordering::Acquire),
+                u64::from(f) + 1
+            );
+        }
+        assert!(slots.get(1 << 20).is_none(), "a chunk never asked for");
+        assert!(slots.slot(u32::MAX).is_none(), "past the table");
     }
 }

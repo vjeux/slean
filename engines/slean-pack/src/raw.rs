@@ -109,6 +109,9 @@ fn section_kind(k: u16) -> Option<SectionKind> {
         18 => Syntax,
         19 => Parts,
         20 => ProofCache,
+        21 => PartHashes,
+        22 => LakeTraces,
+        23 => Ilean,
         _ => return None,
     })
 }
@@ -128,6 +131,12 @@ pub struct Pack {
 }
 
 impl Pack {
+    /// The pack's shared backing bytes (`Arc<dyn AsRef<[u8]> + Send + Sync>`).
+    #[inline]
+    pub fn backing(&self) -> Backing {
+        self.bytes.clone()
+    }
+
     /// Checks the header and the directory: the magic, the revision, every section inside the
     /// file, aligned, raw, and in increasing order without overlap. Reads nothing else.
     pub fn open(bytes: Backing) -> Result<Pack, Error> {

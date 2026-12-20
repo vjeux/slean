@@ -38,6 +38,11 @@ pub fn as_raw<T: Value>(v: &T) -> *mut lean_object {
 
 pub use slean_rt::lean::lean_object;
 
+/// An object argument's or result's C type in the glue `#[lean_export]` and `export!` generate
+/// (spec 016): one short path per parameter instead of `*mut ::slean_rt::lean::lean_object`.
+#[doc(hidden)]
+pub type O = *mut lean_object;
+
 /// How an argument crosses the C ABI of compiled Lean (for the glue macros): an owned handle as
 /// its pointer (ownership passed), a borrowed one (`&T`, `@&` in the IR) as its pointer, unboxed
 /// scalars as themselves (`bool` as `u8`, `char` as `u32`).

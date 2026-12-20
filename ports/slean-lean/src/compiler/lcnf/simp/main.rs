@@ -7,6 +7,55 @@ use lean_types::lean::level::Level;
 impl Simp {
     // --- InlineCandidate.lean
 
+    /// `decl`'s parameters, code (`code`) and type at the universe levels `us`
+    /// (`instantiateParamsLevelParams`, `instantiateValueLevelParams`,
+    /// `instantiateTypeLevelParams`): each a function of the declaration and the levels, made once
+    /// per run ([`Simp::insts`]).
+    fn instantiate(
+        &mut self,
+        decl: &Decl,
+        code: Code,
+        us: &List<Level>,
+    ) -> (LArray<Param>, Code, Expr) {
+        let addr = lean_obj::Value::as_obj(decl).addr();
+        let same = |a: &List<Level>, b: &List<Level>| {
+            a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.key_eq(y))
+        };
+        if let Some(hit) = self
+            .insts
+            .get(&addr)
+            .and_then(|v| v.iter().find(|i| same(&i.us, us)))
+        {
+            return (hit.params.clone(), hit.value.clone(), hit.f_type.clone());
+        }
+        let params =
+            crate::compiler::lcnf::basic_ports::entries::decl_instantiate_params_level_params(
+                Purity::Pure,
+                decl.clone(),
+                us.clone(),
+            );
+        let value =
+            crate::compiler::lcnf::basic_ports::entries::code_instantiate_value_level_params(
+                code,
+                decl.to_signature().level_params().clone(),
+                us.clone(),
+            );
+        let f_type =
+            crate::compiler::lcnf::basic_ports::entries::decl_instantiate_type_level_params(
+                Purity::Pure,
+                decl.clone(),
+                us.clone(),
+            );
+        self.insts.entry(addr).or_default().push(Inst {
+            decl: decl.clone(),
+            us: us.clone(),
+            params: params.clone(),
+            value: value.clone(),
+            f_type: f_type.clone(),
+        });
+        (params, value, f_type)
+    }
+
     /// `inlineCandidate?`: what to inline for `e`, if anything.
     fn inline_candidate(
         &mut self,
@@ -148,23 +197,7 @@ impl Simp {
                         return Ok(None);
                     }
                 }
-                let params =
-                    crate::compiler::lcnf::basic_ports::entries::decl_instantiate_params_level_params(
-                        Purity::Pure,
-                        decl.clone(),
-                        us.clone(),
-                    );
-                let value = crate::compiler::lcnf::basic_ports::entries::code_instantiate_value_level_params(
-                    code,
-                    decl.to_signature().level_params().clone(),
-                    us.clone(),
-                );
-                let f_type =
-                    crate::compiler::lcnf::basic_ports::entries::decl_instantiate_type_level_params(
-                        Purity::Pure,
-                        decl.clone(),
-                        us.clone(),
-                    );
+                let (params, value, f_type) = self.instantiate(&decl, code, us);
                 self.inline += 1;
                 Ok(Some(InlineCandidateInfo {
                     params,
@@ -663,8 +696,9 @@ impl Simp {
                 _ => {}
             }
         }
-        // `simpCtorDiscr?`.
+        // `simpCtorDiscr?`: a constructor no key of the map applies has no discriminant.
         if let LetValueView::Const { decl_name, .. } = e.view()
+            && self.discr.may_hold(decl_name)
             && find_ctor_val(m, decl_name).is_some()
         {
             let ex = crate::compiler::lcnf::basic_ports::entries::let_value_to_expr(
@@ -1059,10 +1093,16 @@ impl Simp {
                     self.erase_let_decl(m, &decl)?;
                     return self.simp(m, k);
                 }
+                let folders = match &self.folders {
+                    Some(f) => f.clone(),
+                    None => {
+                        let f = crate::compiler::lcnf::constant_fold::get_folders(m.inner_mut())?;
+                        self.folders = Some(f.clone());
+                        f
+                    }
+                };
                 if let Some(decls) =
-                    crate::compiler::lcnf::constant_fold::entries::fold_constants(m, decl.clone())?
-                        .get()
-                        .cloned()
+                    crate::compiler::lcnf::constant_fold::apply_folders(m, decl.clone(), &folders)?
                 {
                     self.mark_simplified();
                     let k = self.simp(m, k)?;

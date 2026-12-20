@@ -97,11 +97,6 @@ struct OracleArgs {
     /// mismatches and `--baseline` regressions do.
     #[arg(long)]
     strict: bool,
-    /// Import images (lean-patches/0040): one run with images off, one saving every import's
-    /// image to a fresh directory, one loading them from it; each compared with the reference
-    /// and with the images-off run.
-    #[arg(long)]
-    images: bool,
     /// A variant of slean's environment (`KEY=VALUE`, repeatable; e.g. `SLEAN_JIT=1`): one run
     /// with the default environment, one with the variant, each compared with the reference,
     /// and the variant's regressions against the default fail the run.
@@ -205,16 +200,11 @@ pub fn niceness_of(stat: &str) -> Option<i64> {
     rest.split_whitespace().nth(16)?.parse().ok()
 }
 
-/// spec 040 FR56: prunes the oracle's import image directory: every file older than `max_age`
-/// goes (an image of an old binary is never read again), then the oldest others while the
-/// directory holds more than `max_bytes`, sparing anything younger than `MIN_PRUNE_AGE` (a save
-/// in flight writes and renames its own files). Returns the files removed and their bytes.
-/// (The coordinator, Dec 13: workers' image directories had grown to 20–32 GB.)
-fn prune_images(
-    dir: &std::path::Path,
-    max_age: std::time::Duration,
-    max_bytes: u64,
-) -> (usize, u64) {
+/// spec 040 FR58: prunes a directory of the oracle's: every file older than `max_age` goes, then
+/// the oldest others while the directory holds more than `max_bytes`, sparing anything younger
+/// than `MIN_PRUNE_AGE` (a write in flight writes and renames its own files). Returns the files
+/// removed and their bytes.
+fn prune_dir(dir: &std::path::Path, max_age: std::time::Duration, max_bytes: u64) -> (usize, u64) {
     let now = std::time::SystemTime::now();
     let Ok(rd) = std::fs::read_dir(dir) else {
         return (0, 0);
@@ -244,25 +234,8 @@ fn prune_images(
     (removed, freed)
 }
 
-/// The youngest image file [`prune_images`] may remove.
+/// The youngest file [`prune_dir`] may remove.
 const MIN_PRUNE_AGE: std::time::Duration = std::time::Duration::from_secs(600);
-
-/// The environment of `--images`' saving or loading pass (spec 040 FR17) whose cache home is
-/// `cache_home` (its image cache its own, [`crate::util::cache_home_owning`]): images always, and saved in the process (`SLEAN_DEBUG=image-sync`), so that a saving
-/// process's image is on disk when it exits (runtime, Dec 13: images are otherwise written by a
-/// background child about 1.5 s after the importing process exits, and the loading pass could
-/// miss them).
-fn image_pass_env(pass: &str, cache_home: &str, nonce: &str) -> Vec<(String, String)> {
-    [
-        ("SLEAN_IMAGES", "always".to_string()),
-        ("SLEAN_DEBUG", "image-sync".to_string()),
-        ("XDG_CACHE_HOME", cache_home.to_string()),
-        ("SLEAN_IMAGE_PASS", format!("{pass}-{nonce}")),
-    ]
-    .into_iter()
-    .map(|(k, v)| (k.to_string(), v))
-    .collect()
-}
 
 /// The exclusive lock of a corpus's run tree in `work` (`runs/<corpus>.lock`), held while the
 /// returned file lives; a second run prints that it waits, then waits (spec 040 FR29).
@@ -305,9 +278,9 @@ pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
         })
 }
 
-/// One run of a corpus among several (`--images`, `--variant`): its label, the variables added
-/// to slean's environment, and a log variable given one file per item (its directory).
-type Pass = (String, Vec<(String, String)>, Option<(String, PathBuf)>);
+/// One run of a corpus among several (`--variant`): its label and the variables added to slean's
+/// environment.
+type Pass = (String, Vec<(String, String)>);
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask oracle".to_string()).chain(args);
@@ -475,23 +448,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         busy_ok: a.busy_ok,
         selection: None,
     };
-    // spec 040 FR56: the image directory stays bounded: two hours, 8 GB.
-    let (pruned, freed) = prune_images(
-        &slean_base::cache_dir_in(&oracle_cache_home(&work), "images"),
-        std::time::Duration::from_secs(2 * 3600),
-        8 << 30,
-    );
-    if pruned > 0 {
-        eprintln!(
-            "oracle: pruned {pruned} import image file(s), {} MB",
-            freed >> 20
-        );
-    }
     // spec 040 FR58: the kept `.olean` parts stay bounded: a week (an item whose part was pruned
     // runs both sides again once, keeping them anew).
     if let Ok(rd) = std::fs::read_dir(work.join("olean-store")) {
         for e in rd.flatten() {
-            let _ = prune_images(
+            let _ = prune_dir(
                 &e.path(),
                 std::time::Duration::from_secs(7 * 86400),
                 u64::MAX,
@@ -501,21 +462,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // A context whose slean (if any) runs with `extra` added to its environment.
     let make_ctx = |extra: Vec<(String, String)>| -> Result<Ctx, String> {
         let slean = match &bin {
-            Some(b) => {
-                // spec 040 FR17: images on (slean's default) with the oracle's own image cache (its
-                // own cache home, the user's other caches linked), unless the run sets its own
-                // (`--images` passes, `--slean-env`).
-                let mut all = [env.clone(), extra].concat();
-                if !all.iter().any(|(k, _)| k == "XDG_CACHE_HOME") {
-                    let home =
-                        crate::util::cache_home_owning(&oracle_cache_home(&work), &["images"])?;
-                    all.push((
-                        "XDG_CACHE_HOME".to_string(),
-                        home.to_string_lossy().to_string(),
-                    ));
-                }
-                Some(Slean::with_env(b, all)?)
-            }
+            Some(b) => Some(Slean::with_env(b, [env.clone(), extra].concat())?),
             None => None,
         };
         Ctx::new(
@@ -542,9 +489,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                       passes: Vec<Pass>|
      -> Result<(usize, Vec<(String, slean_oracle::report::Report)>), String> {
         let mut reports = vec![];
-        for (label, extra, item_logs) in passes {
-            let mut ctx = make_ctx(extra)?;
-            ctx.item_logs = item_logs;
+        for (label, extra) in passes {
+            let ctx = make_ctx(extra)?;
             let r = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
             r.write(
                 &work
@@ -839,91 +785,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return verdict;
     }
-    if a.images {
-        if bin.is_none() {
-            return Err("--images needs slean (not --reference-only)".into());
-        }
-        // A fresh image directory per invocation; the pass variable (part of the key) keeps
-        // the saving and loading runs from reusing each other's cached results, and the nonce
-        // keeps a later invocation from reusing either.
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0)
-            .to_string();
-        let home =
-            crate::util::cache_home_owning(&work.join("image-passes").join(&nonce), &["images"])?;
-        let dir = slean_base::cache_dir_in(&home, "images");
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let dir_s = home.to_string_lossy().to_string();
-        // Each item's slean processes log to a file of their own, so that every item whose
-        // saving pass saved an image must hit it in the loading pass.
-        let save_logs = dir.with_extension("save-logs");
-        let hit_logs = dir.with_extension("hit-logs");
-        for d in [&save_logs, &hit_logs] {
-            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
-        }
-        let log_area = "image".to_string();
-        let passes = vec![
-            ("off".to_string(), vec![var("SLEAN_IMAGES", "0")], None),
-            (
-                "save".to_string(),
-                image_pass_env("save", &dir_s, &nonce),
-                Some((log_area.clone(), save_logs.clone())),
-            ),
-            (
-                "hit".to_string(),
-                image_pass_env("hit", &dir_s, &nonce),
-                Some((log_area.clone(), hit_logs.clone())),
-            ),
-        ];
-        let (total, reports) = run_passes(
-            &format!("Import images (directory {})", dir.display()),
-            "images",
-            passes,
-        )?;
-        let images = std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0);
-        // Per item (spec 040 FR17): a loading-pass miss on the key the saving pass saved is an
-        // eviction at the cache's size cap; a miss on another key, or a rejection, is a failure.
-        let (mut saves, mut hits, mut evicted) = (0, 0, 0);
-        let mut unhit = vec![];
-        for x in &reports[2].1.results {
-            let key = format!("{}.log", slean_oracle::corpus::item_key(&x.id));
-            let read = |p: std::path::PathBuf| std::fs::read_to_string(p).unwrap_or_default();
-            let o = slean_oracle::slean::image_outcome(
-                &read(save_logs.join(&key)),
-                &read(hit_logs.join(&key)),
-            );
-            saves += o.saved;
-            hits += o.hits;
-            evicted += o.evicted;
-            if o.hits == 0
-                && let Some(p) = o.problem
-            {
-                unhit.push(format!("{}: saved {}, then {p}", x.id, o.saved));
-            }
-        }
-        println!(
-            "\n{images} file(s) in the image directory; saving pass: {saves} image(s) saved; loading pass: {hits} hit(s), {evicted} miss(es) on an image evicted at the cache's size cap (SLEAN_LOG=image, one file per item)"
-        );
-        for u in unhit.iter().take(a.details.max(10)) {
-            println!("images: no hit after a save: {u}");
-        }
-        return if total > 0 {
-            Err(format!("{total} regression(s) with import images"))
-        } else if images == 0 || saves == 0 {
-            Err("the saving pass wrote no image: the image passes checked nothing".into())
-        } else if hits == 0 {
-            Err("the loading pass hit no image: it checked nothing".into())
-        } else if !unhit.is_empty() {
-            Err(format!(
-                "{} item(s) saved an image and did not hit it when run again (not an eviction)",
-                unhit.len()
-            ))
-        } else {
-            Ok(())
-        };
-    }
     if !a.variant.is_empty() {
         if bin.is_none() {
             return Err("--variant needs slean (not --reference-only)".into());
@@ -969,8 +830,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &format!("Variant {label} against {base_label}"),
             "variant",
             vec![
-                (base_label.replace([' ', '/'], "_"), base, None),
-                (label.replace([' ', '/'], "_"), extra, None),
+                (base_label.replace([' ', '/'], "_"), base),
+                (label.replace([' ', '/'], "_"), extra),
             ],
         )?;
         let mut silent = false;
@@ -1099,50 +960,33 @@ pub fn canary_modules(text: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// spec 040 FR56: image files older than the age limit go; younger ones stay unless the
-    /// directory is over its size budget, oldest first, and a file younger than ten minutes always
-    /// stays (positive control: under the budget a 30-minute-old file stays).
+    /// spec 040 FR58: files older than the age limit go; younger ones stay unless the directory
+    /// is over its size budget, oldest first, and a file younger than ten minutes always stays
+    /// (positive control: under the budget a 30-minute-old file stays).
     #[test]
-    fn old_images_are_pruned_and_young_ones_kept() {
+    fn old_files_are_pruned_and_young_ones_kept() {
         let dir = std::env::temp_dir().join(format!("slean-prune-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let now = std::time::SystemTime::now();
         let make = |name: &str, age_s: u64| {
             let p = dir.join(name);
-            std::fs::write(&p, "image").unwrap();
+            std::fs::write(&p, "parts").unwrap();
             let f = std::fs::File::options().write(true).open(&p).unwrap();
             f.set_modified(now - std::time::Duration::from_secs(age_s))
                 .unwrap();
         };
-        make("old.img", 3 * 3600);
-        make("mid.img", 1800);
-        make("young.img", 60);
+        make("old.olean", 3 * 3600);
+        make("mid.olean", 1800);
+        make("young.olean", 60);
         let two_hours = std::time::Duration::from_secs(2 * 3600);
-        assert_eq!(prune_images(&dir, two_hours, 1 << 30), (1, 5));
-        assert!(!dir.join("old.img").exists());
-        assert!(dir.join("mid.img").exists() && dir.join("young.img").exists());
+        assert_eq!(prune_dir(&dir, two_hours, 1 << 30), (1, 5));
+        assert!(!dir.join("old.olean").exists());
+        assert!(dir.join("mid.olean").exists() && dir.join("young.olean").exists());
         // Over budget: the oldest goes, a file younger than ten minutes never does.
-        assert_eq!(prune_images(&dir, two_hours, 1), (1, 5));
-        assert!(!dir.join("mid.img").exists() && dir.join("young.img").exists());
+        assert_eq!(prune_dir(&dir, two_hours, 1), (1, 5));
+        assert!(!dir.join("mid.olean").exists() && dir.join("young.olean").exists());
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// spec 040 FR17: both `--images` passes always use images and save in the process
-    /// (`SLEAN_DEBUG=image-sync`: a background save could land after its process exits and the
-    /// loading pass miss it), each with a pass name of its own.
-    #[test]
-    fn image_passes_save_in_the_process() {
-        let has =
-            |e: &[(String, String)], k: &str, v: &str| e.iter().any(|(a, b)| a == k && b == v);
-        let save = image_pass_env("save", "/tmp/img", "7");
-        let hit = image_pass_env("hit", "/tmp/img", "7");
-        for e in [&save, &hit] {
-            assert!(has(e, "SLEAN_DEBUG", "image-sync"));
-            assert!(has(e, "SLEAN_IMAGES", "always"));
-            assert!(has(e, "XDG_CACHE_HOME", "/tmp/img"));
-        }
-        assert!(has(&save, "SLEAN_IMAGE_PASS", "save-7") && has(&hit, "SLEAN_IMAGE_PASS", "hit-7"));
     }
 
     /// spec 040 FR29: a corpus's run tree is locked while a run uses it; a second lock of it
@@ -1255,12 +1099,6 @@ fn record_landing_gate(
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join(format!("{source}.txt")), &line);
     }
-}
-
-/// spec 040 FR17: the oracle's cache home in its work directory `work`: its image cache its own,
-/// the user's other caches linked ([`crate::util::cache_home_owning`]).
-fn oracle_cache_home(work: &std::path::Path) -> std::path::PathBuf {
-    work.join("cache-home")
 }
 
 /// spec 040 FR59: the Lean version a `lean --version` output names (`Lean (version 4.36.0, …`).

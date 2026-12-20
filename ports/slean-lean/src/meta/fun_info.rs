@@ -11,16 +11,13 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
-use lean_types::lean::meta::basic::{ParamInfo, ParamInfoApi as _};
+use lean_types::lean::meta::basic::ParamInfo;
 use slean_leanobj::fx::FxHashSet;
 use slean_rt::containers::PersistentHashMapExt as _;
 
 type R<T> = MetaResult<T>;
 use crate::core::rt::views::*;
-use lean_types::lean::meta::basic::{
-    CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, FunInfo, FunInfoApi as _, InfoCacheKey,
-    InfoCacheKeyApi as _, StateApi as _,
-};
+use lean_types::lean::meta::basic::{FunInfo, InfoCacheKey};
 
 /// `getFunInfoAux fn maxArgs?`: the cache lookup of `checkFunInfoCache`, then the compiled body.
 pub fn get_fun_info_aux(m: &mut MetaM<'_>, f: &Expr, max_args: Option<Nat>) -> MetaResult<FunInfo> {
@@ -30,11 +27,6 @@ pub fn get_fun_info_aux(m: &mut MetaM<'_>, f: &Expr, max_args: Option<Nat>) -> M
         lean_types::Option::from_option(max_args.clone()),
     );
     let found = m.with_state(|s| s.cache().fun_info().find(&key).cloned());
-    crate::meta::whnf_memo::log_lookup(
-        crate::meta::imports::CACHE_FUN_INFO,
-        key.as_obj(),
-        found.as_ref().map(|i| i.as_obj()),
-    );
     if let Some(info) = found {
         return Ok(info);
     }
@@ -311,11 +303,6 @@ pub fn get_fun_info_aux_ported(
         lean_types::Option::from_option(max_args.clone()),
     );
     let found = m.with_state(|s| s.cache().fun_info().find(&key).cloned());
-    crate::meta::whnf_memo::log_lookup(
-        crate::meta::imports::CACHE_FUN_INFO,
-        key.as_obj(),
-        found.as_ref().map(|i| i.as_obj()),
-    );
     if let Some(info) = found {
         return Ok(info);
     }
@@ -366,11 +353,6 @@ pub fn check_fun_info_cache(
     use lean_obj::closure::Closure;
     let key = crate::meta::basic_state::mk_info_cache_key(m, f.clone(), max_args.clone());
     let found = m.with_state(|s| s.cache().fun_info().find(&key).cloned());
-    crate::meta::whnf_memo::log_lookup(
-        crate::meta::imports::CACHE_FUN_INFO,
-        key.as_obj(),
-        found.as_ref().map(|i| i.as_obj()),
-    );
     if let Some(info) = found {
         return Ok(info);
     }

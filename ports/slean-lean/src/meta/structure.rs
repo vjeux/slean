@@ -9,7 +9,7 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::{Nat, Value as _};
+use lean_obj::Nat;
 
 fn nat_usize(n: &Nat) -> usize {
     n.to_u64().unwrap_or(u64::MAX) as usize
@@ -122,7 +122,7 @@ pub fn eta_struct_q(
         return Ok(None);
     };
     use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
-    let Some(ci) = crate::meta::imports::environment_find_q(&m.env(), ctor) else {
+    let Some(ci) = crate::env::environment::find_non_thm(&m.env(), ctor, false) else {
         return Ok(None);
     };
     let ConstantInfoView::CtorInfo { val: fval } = ci.view() else {

@@ -6,7 +6,6 @@ use super::nat::{nat_land, nat_lor, nat_shift_left, nat_shift_right, nat_xor};
 use super::util::eval_prop_step;
 use super::*;
 use lean_obj::closure::Closure;
-use lean_types::lean::to_expr::ToExprApi as _;
 
 crate::static_name! {
     N_SUCC = "Fin.succ";

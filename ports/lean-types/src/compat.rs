@@ -510,3 +510,65 @@ pub fn attribute_mk(
 
     Attribute::mk(kind, name, stx)
 }
+
+/// View of `Lean.Meta.DiscrTree.Trie` across `<= v4.35` (1-ctor `Trie.node`) and `>= v4.36`
+/// (`chain` | `node`) (spec 036 FR4).
+pub enum CompatTrieView<'a, T0> {
+    Chain {
+        key: &'a crate::lean::meta::discr_tree::types::Key,
+        child: &'a crate::lean::meta::discr_tree::types::Trie<T0>,
+    },
+    Node {
+        vs: &'a LArray<T0>,
+        children: &'a LArray<
+            crate::Prod<
+                crate::lean::meta::discr_tree::types::Key,
+                crate::lean::meta::discr_tree::types::Trie<T0>,
+            >,
+        >,
+    },
+}
+
+#[inline]
+pub fn discr_trie_view<T0: lean_obj::Value>(
+    t: &crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> CompatTrieView<'_, T0> {
+    use crate::lean::meta::discr_tree::types::TrieApi as _;
+    CompatTrieView::Node {
+        vs: t.vs(),
+        children: t.children(),
+    }
+}
+
+#[inline]
+pub fn discr_trie_node<T0: lean_obj::Value>(
+    vs: LArray<T0>,
+    children: LArray<
+        crate::Prod<
+            crate::lean::meta::discr_tree::types::Key,
+            crate::lean::meta::discr_tree::types::Trie<T0>,
+        >,
+    >,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
+    Trie::mk(vs, children)
+}
+
+#[inline]
+pub fn discr_trie_chain<T0: lean_obj::Value>(
+    key: crate::lean::meta::discr_tree::types::Key,
+    child: crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use crate::ProdApi as _;
+    discr_trie_node(
+        LArray::new(),
+        LArray::from_vec(vec![crate::Prod::new(key, child)]),
+    )
+}
+
+#[inline]
+pub fn discr_trie_force<T0: lean_obj::Value>(
+    t: &crate::lean::meta::discr_tree::types::Trie<T0>,
+) -> std::borrow::Cow<'_, crate::lean::meta::discr_tree::types::Trie<T0>> {
+    std::borrow::Cow::Borrowed(t)
+}

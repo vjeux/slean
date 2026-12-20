@@ -35,9 +35,16 @@ fn rat_is_int(v: &Rat, i: &Int) -> bool {
 
 /// `satisfyDiseqs goal a e v` (private): no asserted disequality on `e` is falsified by `e := v`.
 fn satisfy_diseqs(goal: &Goal, a: &Model, e: &Expr, v: &Int) -> bool {
-    let parents = PersistentHashMap::<ExprPtr, ParentSet>::cast_ref(goal.to_goal_state().parents());
-    let Some(parents) = parents.find(&ExprPtr::mk(e.clone())) else {
-        return true;
+    let parents_owned: ParentSet;
+    let parents = if let Some(ps) = crate::grind::egraph_store::goal_get_parents(goal, e) {
+        parents_owned = ps;
+        &parents_owned
+    } else {
+        let map = PersistentHashMap::<ExprPtr, ParentSet>::cast_ref(goal.to_goal_state().parents());
+        let Some(ps) = map.find(&ExprPtr::mk(e.clone())) else {
+            return true;
+        };
+        ps
     };
     let check = |other: &Expr| match a.get(other) {
         Some(v2) => !rat_is_int(v2, v),
@@ -116,13 +123,15 @@ fn assign_unassigned(
         }
     });
     let mut model = model;
-    let exprs: Vec<Expr> = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
-        Vec::new(),
-        |mut v, e| {
-            v.push(e.clone());
-            v
-        },
-    );
+    let exprs: Vec<Expr> = crate::grind::egraph_store::goal_exprs_vec(goal).unwrap_or_else(|| {
+        PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
+            Vec::new(),
+            |mut v, e| {
+                v.push(e.clone());
+                v
+            },
+        )
+    });
     for e in exprs {
         let node = crate::grind::goal_types::goal_get_enode(m, goal, e)?;
         if !Obj::ptr_eq(node.self_().obj(), node.root().obj()) {

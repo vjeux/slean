@@ -39,18 +39,30 @@ use lean_types::prelude::*;
 
 use crate::elab::options::name_of;
 
-/// Number of active non-LSP batch `run_frontend` invocations in this process.
-static BATCH_ACTIVE: AtomicU32 = AtomicU32::new(0);
-/// Whether the active batch invocation writes an `.ilean` file (`-i`).
-static BATCH_WRITES_ILEAN: AtomicBool = AtomicBool::new(false);
-/// Per-command flag: safe to elide LSP-only info leaves on worker threads of this command.
-static BATCH_SLIM_LEAVES: AtomicBool = AtomicBool::new(false);
-/// Per-command flag: safe to elide `TacticInfo.mctxBefore`.
-static BATCH_ELIDE_TACTIC_BEFORE: AtomicBool = AtomicBool::new(false);
-/// Process-wide re-entrant depth of [`FullInfoGuard`] (`#info_trees`, `#eval`, `try?`,
-/// `autoTry`, Verso highlighting). Atomic (not thread-local) so parallel sub-tactics such as
-/// `first_par` inside `try?` inherit full `InfoTree` recording across worker threads.
-static FULL_INFO_DEPTH: AtomicU32 = AtomicU32::new(0);
+/// The batch elision state, shared by the threads running one frontend's work: the process's, or
+/// a session's (spec 044 FR3: the flags a session's commands set are not another session's).
+#[derive(Default)]
+struct Flags {
+    /// Number of active non-LSP batch `run_frontend` invocations.
+    active: AtomicU32,
+    /// Whether the active batch invocation writes an `.ilean` file (`-i`).
+    writes_ilean: AtomicBool,
+    /// Per-command flag: safe to elide LSP-only info leaves on worker threads of this command.
+    slim_leaves: AtomicBool,
+    /// Per-command flag: safe to elide `TacticInfo.mctxBefore`.
+    elide_tactic_before: AtomicBool,
+    /// Re-entrant depth of [`FullInfoGuard`] (`#info_trees`, `#eval`, `try?`, `autoTry`, Verso
+    /// highlighting). Atomic (not thread-local) so parallel sub-tactics such as `first_par`
+    /// inside `try?` inherit full `InfoTree` recording across worker threads.
+    full_info_depth: AtomicU32,
+}
+
+static FLAGS: lean_obj::session::SessionLocal<Flags> = lean_obj::session::SessionLocal::new();
+
+/// The bound session's flags, or the process's.
+fn flags() -> std::sync::Arc<Flags> {
+    FLAGS.get()
+}
 
 /// Whether the current command's `infoState.enabled` was automatically turned off by batch elision
 /// (distinguishing it from an explicit `withEnableInfoTree false`).
@@ -93,6 +105,7 @@ pub fn current_linter_epoch() -> u64 {
 
 /// RAII guard active for the duration of a batch `run_frontend` call.
 pub struct BatchFrontendGuard {
+    flags: std::sync::Arc<Flags>,
     active: bool,
     prev_ilean: bool,
     prev_slim: bool,
@@ -102,10 +115,12 @@ pub struct BatchFrontendGuard {
 impl Drop for BatchFrontendGuard {
     fn drop(&mut self) {
         if self.active {
-            BATCH_WRITES_ILEAN.store(self.prev_ilean, Ordering::Release);
-            BATCH_SLIM_LEAVES.store(self.prev_slim, Ordering::Release);
-            BATCH_ELIDE_TACTIC_BEFORE.store(self.prev_tactic_before, Ordering::Release);
-            BATCH_ACTIVE.fetch_sub(1, Ordering::Release);
+            let f = &self.flags;
+            f.writes_ilean.store(self.prev_ilean, Ordering::Release);
+            f.slim_leaves.store(self.prev_slim, Ordering::Release);
+            f.elide_tactic_before
+                .store(self.prev_tactic_before, Ordering::Release);
+            f.active.fetch_sub(1, Ordering::Release);
         }
     }
 }
@@ -113,19 +128,22 @@ impl Drop for BatchFrontendGuard {
 /// Enter batch `InfoTree` elision mode for `run_frontend`. Inactive when saving an incremental
 /// snapshot (`--save-incremental`), which must retain full snapshots for resumption.
 pub fn enter_batch(writes_ilean: bool, allow_elision: bool) -> BatchFrontendGuard {
+    let flags = flags();
     if !allow_elision {
         return BatchFrontendGuard {
+            flags,
             active: false,
             prev_ilean: false,
             prev_slim: false,
             prev_tactic_before: false,
         };
     }
-    let prev_ilean = BATCH_WRITES_ILEAN.swap(writes_ilean, Ordering::AcqRel);
-    let prev_slim = BATCH_SLIM_LEAVES.swap(false, Ordering::AcqRel);
-    let prev_tactic_before = BATCH_ELIDE_TACTIC_BEFORE.swap(false, Ordering::AcqRel);
-    BATCH_ACTIVE.fetch_add(1, Ordering::AcqRel);
+    let prev_ilean = flags.writes_ilean.swap(writes_ilean, Ordering::AcqRel);
+    let prev_slim = flags.slim_leaves.swap(false, Ordering::AcqRel);
+    let prev_tactic_before = flags.elide_tactic_before.swap(false, Ordering::AcqRel);
+    flags.active.fetch_add(1, Ordering::AcqRel);
     BatchFrontendGuard {
+        flags,
         active: true,
         prev_ilean,
         prev_slim,
@@ -135,11 +153,11 @@ pub fn enter_batch(writes_ilean: bool, allow_elision: bool) -> BatchFrontendGuar
 
 /// RAII guard forcing full `InfoTree` recording across all threads (used by `#info_trees`,
 /// `#eval`, `try?`, `autoTry`, and Verso highlighting).
-pub struct FullInfoGuard;
+pub struct FullInfoGuard(std::sync::Arc<Flags>);
 
 impl Drop for FullInfoGuard {
     fn drop(&mut self) {
-        FULL_INFO_DEPTH.fetch_sub(1, Ordering::Release);
+        self.0.full_info_depth.fetch_sub(1, Ordering::Release);
     }
 }
 
@@ -147,26 +165,27 @@ impl Drop for FullInfoGuard {
 /// `first_par` inside `try?`).
 #[inline]
 pub fn enter_full_info() -> FullInfoGuard {
-    FULL_INFO_DEPTH.fetch_add(1, Ordering::AcqRel);
-    FullInfoGuard
+    let flags = flags();
+    flags.full_info_depth.fetch_add(1, Ordering::AcqRel);
+    FullInfoGuard(flags)
 }
 
 /// Whether any [`FullInfoGuard`] is currently active.
 #[inline]
 pub fn in_full_info() -> bool {
-    FULL_INFO_DEPTH.load(Ordering::Acquire) > 0
+    FLAGS.with(|f| f.full_info_depth.load(Ordering::Acquire) > 0)
 }
 
 /// Whether we are running inside a non-LSP batch `run_frontend` call.
 #[inline]
 pub fn is_batch() -> bool {
-    BATCH_ACTIVE.load(Ordering::Acquire) > 0
+    FLAGS.with(|f| f.active.load(Ordering::Acquire) > 0)
 }
 
 /// Whether the active batch `run_frontend` call writes an `.ilean` file (`-i`).
 #[inline]
 pub fn writes_ilean() -> bool {
-    BATCH_WRITES_ILEAN.load(Ordering::Acquire)
+    FLAGS.with(|f| f.writes_ilean.load(Ordering::Acquire))
 }
 
 /// Whether the current command's `infoState.enabled` was auto-disabled by batch elision.
@@ -177,6 +196,7 @@ pub fn is_auto_elided() -> bool {
 
 /// RAII guard for per-command auto-elided state and slim/tactic-before flags.
 pub struct CommandPolicyGuard {
+    flags: std::sync::Arc<Flags>,
     prev_auto_elided: bool,
     prev_slim: bool,
     prev_tactic_before: bool,
@@ -185,18 +205,27 @@ pub struct CommandPolicyGuard {
 impl Drop for CommandPolicyGuard {
     fn drop(&mut self) {
         AUTO_ELIDED.with(|a| a.set(self.prev_auto_elided));
-        BATCH_SLIM_LEAVES.store(self.prev_slim, Ordering::Release);
-        BATCH_ELIDE_TACTIC_BEFORE.store(self.prev_tactic_before, Ordering::Release);
+        self.flags
+            .slim_leaves
+            .store(self.prev_slim, Ordering::Release);
+        self.flags
+            .elide_tactic_before
+            .store(self.prev_tactic_before, Ordering::Release);
     }
 }
 
 /// Apply a command's batch `InfoTree` policy for its dynamic extent.
 pub fn apply_command_policy(policy: CommandPolicy, auto_elided: bool) -> CommandPolicyGuard {
     let prev_auto_elided = AUTO_ELIDED.with(|a| a.replace(auto_elided));
-    let prev_slim = BATCH_SLIM_LEAVES.swap(policy.elide_lsp_leaves, Ordering::AcqRel);
-    let prev_tactic_before =
-        BATCH_ELIDE_TACTIC_BEFORE.swap(policy.elide_tactic_before, Ordering::AcqRel);
+    let flags = flags();
+    let prev_slim = flags
+        .slim_leaves
+        .swap(policy.elide_lsp_leaves, Ordering::AcqRel);
+    let prev_tactic_before = flags
+        .elide_tactic_before
+        .swap(policy.elide_tactic_before, Ordering::AcqRel);
     CommandPolicyGuard {
+        flags,
         prev_auto_elided,
         prev_slim,
         prev_tactic_before,
@@ -207,9 +236,11 @@ pub fn apply_command_policy(policy: CommandPolicy, auto_elided: bool) -> Command
 /// skipped on this thread right now.
 #[inline]
 pub fn elide_lsp_only_leaves() -> bool {
-    BATCH_ACTIVE.load(Ordering::Relaxed) > 0
-        && BATCH_SLIM_LEAVES.load(Ordering::Relaxed)
-        && !in_full_info()
+    FLAGS.with(|f| {
+        f.active.load(Ordering::Relaxed) > 0
+            && f.slim_leaves.load(Ordering::Relaxed)
+            && f.full_info_depth.load(Ordering::Acquire) == 0
+    })
 }
 
 /// Whether `Info` is an LSP-only leaf that no built-in linter and no `.ilean` builder inspects.
@@ -227,9 +258,11 @@ pub fn is_lsp_only_leaf(info: &Info) -> bool {
 /// (preserving `mctxAfter` for `unusedVariables` and `InfoTree.updateContext?`).
 #[inline]
 pub fn elide_tactic_before_state() -> bool {
-    BATCH_ACTIVE.load(Ordering::Relaxed) > 0
-        && BATCH_ELIDE_TACTIC_BEFORE.load(Ordering::Relaxed)
-        && !in_full_info()
+    FLAGS.with(|f| {
+        f.active.load(Ordering::Relaxed) > 0
+            && f.elide_tactic_before.load(Ordering::Relaxed)
+            && f.full_info_depth.load(Ordering::Acquire) == 0
+    })
 }
 
 /// Per-command batch `InfoTree` decision.

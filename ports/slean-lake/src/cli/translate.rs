@@ -109,14 +109,14 @@ fn lean_config_string(
                 .map_err(Value::into_obj)
         },
     );
-    let ctx = crate::toml::load::core_context(
+    let ctx = crate::util::core_ctx::core_context(
         LString::new("").into_obj(),
         slean_lean::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone()
             .into_obj(),
     );
-    let s = crate::toml::load::core_state(env.into_obj());
+    let s = crate::util::core_ctx::core_state(env.into_obj());
     match core_m_to_io(pp.into_obj(), ctx, s) {
         Ok(r) => {
             // `(fmt, _)`

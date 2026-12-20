@@ -718,7 +718,7 @@ pub fn get_error_explanation(
 pub fn find_module_of(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Name>, Exception> {
     use crate::meta::basic::MetaOps as _;
     let env = m.env();
-    if crate::meta::imports::environment_find_q(&env, &decl).is_none() {
+    if crate::env::environment::find_const_val_info(&env, &decl, false).is_none() {
         crate::meta::imports::throw_unknown_constant::<lean_obj::Obj>(m, decl.clone())?;
     }
     let env = m.env();

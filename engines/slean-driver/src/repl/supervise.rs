@@ -418,13 +418,11 @@ fn new_header(text: &str) -> Option<Header> {
         return None;
     }
     if let Some(cmd) = v.get("cmd").and_then(serde_json::Value::as_str) {
-        return Some(Header::Key(slean_db::snapshot_client::batch::header_key(
-            cmd,
-        )));
+        return Some(Header::Key(slean_snapshot::batch::header_key(cmd)));
     }
     let path = v.get("path").and_then(serde_json::Value::as_str)?;
     Some(match std::fs::read_to_string(path) {
-        Ok(code) => Header::Key(slean_db::snapshot_client::batch::header_key(&code)),
+        Ok(code) => Header::Key(slean_snapshot::batch::header_key(&code)),
         Err(_) => Header::Unknown,
     })
 }
@@ -600,7 +598,7 @@ impl<'a> Front<'a> {
         let header = new_header(&q.text());
         let key = match (&self.lineage, header) {
             (None, Some(Header::Key(k))) => k,
-            (None, None) => slean_db::snapshot_client::batch::header_key(""),
+            (None, None) => slean_snapshot::batch::header_key(""),
             (Some(l), Some(Header::Key(k))) if *l == k => return Ok(true),
             (Some(_), None) => return Ok(true),
             (_, Some(_)) => {

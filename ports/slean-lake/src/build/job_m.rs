@@ -68,7 +68,7 @@ impl<'a> JobM<'a> {
         }
     }
 
-    fn take_state(&mut self) -> Obj {
+    pub(crate) fn take_state(&mut self) -> Obj {
         let log = self.log.take();
         let fields = [log, self.trace.clone(), self.build_time.clone()];
         Obj::new_ctor(0, fields, 2)

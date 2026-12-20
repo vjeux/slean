@@ -10,14 +10,6 @@ use slean_rt::lean::*;
 /// than copied (sorted by `begin`).
 pub struct LiveGraph<'a> {
     pub deps: &'a [RegionView],
-    /// Write an unevaluated thunk as such ([`Node::LazyThunk`], heap images) instead of forcing
-    /// it as Lean's compactor does (`.olean` files).
-    pub lazy_thunks: bool,
-    /// With `lazy_thunks`, whether an unevaluated thunk whose closure runs the code at this address
-    /// may stay unevaluated; the others are forced as Lean's compactor does (a heap image holds
-    /// only closures of exported Lean functions: a thunk of Rust code, such as a lazy imported
-    /// extension state of spec 017 FR23, is evaluated when saved).
-    pub keep_lazy: fn(usize) -> bool,
     /// The replacements written for external objects (see [`Replacements`]).
     pub replacements: &'a Replacements,
 }
@@ -148,23 +140,7 @@ impl ObjGraph for LiveGraph<'_> {
                     Node::Mpz(m.m_size < 0, limbs)
                 }
                 // Compacting a thunk forces it, and a task waits for it, as in Lean.
-                LeanThunk => {
-                    let t = &*lean_to_thunk(o);
-                    let v = t.m_value.load(std::sync::atomic::Ordering::Acquire);
-                    let c = t.m_closure.load(std::sync::atomic::Ordering::Acquire);
-                    // (both null: another thread is evaluating it; wait for its value)
-                    if self.lazy_thunks
-                        && v.is_null()
-                        && !c.is_null()
-                        && !lean_is_scalar(c)
-                        && lean_ptr_tag(c) == LeanClosure
-                        && (self.keep_lazy)(lean_closure_fun(c) as usize)
-                    {
-                        Node::LazyThunk(self.child(c))
-                    } else {
-                        Node::Thunk(self.child(lean_thunk_get(o)))
-                    }
-                }
+                LeanThunk => Node::Thunk(self.child(lean_thunk_get(o))),
                 LeanTask => Node::Task(self.child(lean_task_get(o))),
                 LeanPromise => {
                     Node::Promise(self.child((*lean_to_promise(o)).m_result as *mut lean_object))

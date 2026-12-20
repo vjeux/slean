@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, in part: the E-graph's node
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, in part: the E-graph's node
 //! accessors (`getENode?`, roots, next pointers, generations, equivalence tests), the queue of
 //! equalities and facts to process, parent sets, node creation and the inconsistency flag.
 //!
@@ -214,11 +214,27 @@ fn enode_map(goal: &Goal) -> &PersistentHashMap<ExprPtr, ENode> {
 /// `Goal.getENode? goal e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.getENode?", boxed)]
 pub fn goal_get_enode_q(goal: &Goal, e: &Expr) -> LOption<ENode> {
+    if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+        eg.core
+            .find(e.as_obj().addr())
+            .map(|id| eg.materialize_enode(id))
+    }) {
+        return LOption::from_option(opt);
+    }
     LOption::from_option(enode_map(goal).find(&ExprPtr::mk(e.clone())).cloned())
 }
 
 fn find_enode(g: &mut GoalM<'_>, e: &Expr) -> Option<ENode> {
-    g.with_state(|goal| enode_map(goal).find(&ExprPtr::mk(e.clone())).cloned())
+    g.with_state(|goal| {
+        if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+            eg.core
+                .find(e.as_obj().addr())
+                .map(|id| eg.materialize_enode(id))
+        }) {
+            return opt;
+        }
+        enode_map(goal).find(&ExprPtr::mk(e.clone())).cloned()
+    })
 }
 
 /// `getENode? e`.
@@ -240,6 +256,16 @@ fn throw_non_internalized<T>(m: &mut MetaM<'_>, e: &Expr) -> Res<T> {
 /// `Goal.getENode goal e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.getENode", boxed)]
 pub fn goal_get_enode(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<ENode> {
+    if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+        eg.core
+            .find(e.as_obj().addr())
+            .map(|id| eg.materialize_enode(id))
+    }) {
+        return match opt {
+            Some(n) => Ok(n),
+            None => throw_non_internalized(m, &e),
+        };
+    }
     match enode_map(goal).find(&ExprPtr::mk(e.clone())) {
         Some(n) => Ok(n.clone()),
         None => throw_non_internalized(m, &e),
@@ -257,6 +283,14 @@ pub fn get_enode(g: &mut GoalM<'_>, e: &Expr) -> Res<ENode> {
 /// `Goal.getGeneration goal e`: `0` for a term not internalized.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.getGeneration", boxed)]
 pub fn goal_get_generation(goal: &Goal, e: &Expr) -> Nat {
+    if let Some(gen_) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+        eg.core
+            .find(e.as_obj().addr())
+            .map(|id| eg.core.node(id).generation)
+            .unwrap_or(0)
+    }) {
+        return Nat::from_u64(gen_ as u64);
+    }
     match enode_map(goal).find(&ExprPtr::mk(e.clone())) {
         Some(n) => n.generation().clone(),
         None => Nat::small(0),
@@ -293,32 +327,44 @@ pub fn get_generation(g: &mut GoalM<'_>, e: &Expr) -> Res<Nat> {
     Ok(g.with_state(|goal| goal_get_generation(goal, e)))
 }
 
+fn is_root_equal_to(g: &mut GoalM<'_>, e: &Expr, target: &Expr) -> Res<bool> {
+    if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let r = eg.core.root_of(id);
+            eg.core.node(r).addr == target.as_obj().addr()
+        })
+    }) {
+        return match opt {
+            Some(b) => Ok(b),
+            None => throw_non_internalized(meta(g), e),
+        };
+    }
+    let n = get_enode(g, e)?;
+    Ok(n.root().ptr_eq(target))
+}
+
 /// `isEqTrue e`: `e`'s root is `True`.
 pub fn is_eq_true(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-    let n = get_enode(g, e)?;
     let t = crate::sym::sym_m::get_true_expr(sym(g))?;
-    Ok(n.root().ptr_eq(&t))
+    is_root_equal_to(g, e, &t)
 }
 
 /// `isEqFalse e`.
 pub fn is_eq_false(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-    let n = get_enode(g, e)?;
     let f = crate::sym::sym_m::get_false_expr(sym(g))?;
-    Ok(n.root().ptr_eq(&f))
+    is_root_equal_to(g, e, &f)
 }
 
 /// `isEqBoolTrue e`.
 pub fn is_eq_bool_true(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-    let n = get_enode(g, e)?;
     let t = crate::sym::sym_m::get_bool_true_expr(sym(g))?;
-    Ok(n.root().ptr_eq(&t))
+    is_root_equal_to(g, e, &t)
 }
 
 /// `isEqBoolFalse e`.
 pub fn is_eq_bool_false(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-    let n = get_enode(g, e)?;
     let f = crate::sym::sym_m::get_bool_false_expr(sym(g))?;
-    Ok(n.root().ptr_eq(&f))
+    is_root_equal_to(g, e, &f)
 }
 
 /// `isEqv a b`: `a` and `b` are in the same class.
@@ -326,6 +372,11 @@ pub fn is_eq_bool_false(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 pub fn is_eqv(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
     if a.ptr_eq(b) {
         return Ok(true);
+    }
+    if let Some(res) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.is_eqv_addrs(a.as_obj().addr(), b.as_obj().addr())
+    }) {
+        return Ok(res);
     }
     let Some(na) = find_enode(g, a) else {
         return Ok(false);
@@ -339,12 +390,27 @@ pub fn is_eqv(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
 /// `isRoot e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.isRoot", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_root(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    if let Some(res) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core
+            .find(e.as_obj().addr())
+            .is_some_and(|id| eg.core.is_root(id))
+    }) {
+        return Ok(res);
+    }
     Ok(find_enode(g, e).is_some_and(|n| n.root().ptr_eq(e)))
 }
 
 /// `Goal.getRoot? goal e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.getRoot?", boxed)]
 pub fn goal_get_root_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
+    if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let r = eg.core.root_of(id);
+            eg.exprs[r.0 as usize].clone()
+        })
+    }) {
+        return LOption::from_option(opt);
+    }
     LOption::from_option(
         enode_map(goal)
             .find(&ExprPtr::mk(e.clone()))
@@ -355,6 +421,14 @@ pub fn goal_get_root_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
 /// `getRoot? e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.getRoot?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_root_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Expr>> {
+    if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let r = eg.core.root_of(id);
+            eg.exprs[r.0 as usize].clone()
+        })
+    }) {
+        return Ok(LOption::from_option(opt));
+    }
     Ok(LOption::from_option(
         find_enode(g, e).map(|n| n.root().clone()),
     ))
@@ -363,16 +437,49 @@ pub fn get_root_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Expr>> {
 /// `Goal.getRoot goal e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.getRoot", boxed)]
 pub fn goal_get_root(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<Expr> {
+    if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let r = eg.core.root_of(id);
+            eg.exprs[r.0 as usize].clone()
+        })
+    }) {
+        return match opt {
+            Some(r) => Ok(r),
+            None => throw_non_internalized(m, &e),
+        };
+    }
     Ok(goal_get_enode(m, goal, e)?.root().clone())
 }
 
 /// `getRoot e`.
 pub fn get_root(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
+    if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let r = eg.core.root_of(id);
+            eg.exprs[r.0 as usize].clone()
+        })
+    }) {
+        return match opt {
+            Some(r) => Ok(r),
+            None => throw_non_internalized(meta(g), e),
+        };
+    }
     Ok(get_enode(g, e)?.root().clone())
 }
 
 /// `getRootENode e`.
 pub fn get_root_enode(g: &mut GoalM<'_>, e: &Expr) -> Res<ENode> {
+    if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let r = eg.core.root_of(id);
+            eg.materialize_enode(r)
+        })
+    }) {
+        return match opt {
+            Some(n) => Ok(n),
+            None => throw_non_internalized(meta(g), e),
+        };
+    }
     let r = get_root(g, e)?;
     get_enode(g, &r)
 }
@@ -380,6 +487,14 @@ pub fn get_root_enode(g: &mut GoalM<'_>, e: &Expr) -> Res<ENode> {
 /// `getRootENode? e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.getRootENode?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_root_enode_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<ENode>> {
+    if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let r = eg.core.root_of(id);
+            eg.materialize_enode(r)
+        })
+    }) {
+        return Ok(LOption::from_option(opt));
+    }
     let Some(n) = find_enode(g, e) else {
         return Ok(LOption::none());
     };
@@ -388,12 +503,32 @@ pub fn get_root_enode_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<ENode>> {
 
 /// `useFunCC e`.
 pub fn use_fun_cc(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            eg.core
+                .node(id)
+                .has_flag(slean_meta_arena::grind::egraph::node_flag::FUN_CC)
+        })
+    }) {
+        return match opt {
+            Some(b) => Ok(b),
+            None => throw_non_internalized(meta(g), e),
+        };
+    }
     Ok(get_enode(g, e)?.fun_cc())
 }
 
 /// `Goal.getNext? goal e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.getNext?", boxed)]
 pub fn goal_get_next_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
+    if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let nxt = eg.core.node(id).next;
+            eg.exprs[nxt.0 as usize].clone()
+        })
+    }) {
+        return LOption::from_option(opt);
+    }
     LOption::from_option(
         enode_map(goal)
             .find(&ExprPtr::mk(e.clone()))
@@ -404,23 +539,58 @@ pub fn goal_get_next_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
 /// `Goal.getNext goal e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.getNext", boxed)]
 pub fn goal_get_next(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<Expr> {
+    if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let nxt = eg.core.node(id).next;
+            eg.exprs[nxt.0 as usize].clone()
+        })
+    }) {
+        return match opt {
+            Some(n) => Ok(n),
+            None => throw_non_internalized(m, &e),
+        };
+    }
     Ok(goal_get_enode(m, goal, e)?.next().clone())
 }
 
 /// `getNext e`.
 pub fn get_next(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
+    if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let nxt = eg.core.node(id).next;
+            eg.exprs[nxt.0 as usize].clone()
+        })
+    }) {
+        return match opt {
+            Some(n) => Ok(n),
+            None => throw_non_internalized(meta(g), e),
+        };
+    }
     Ok(get_enode(g, e)?.next().clone())
 }
 
 /// `alreadyInternalized e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.alreadyInternalized", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn already_internalized(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    if let Some(res) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.find(e.as_obj().addr()).is_some()
+    }) {
+        return Ok(res);
+    }
     Ok(find_enode(g, e).is_some())
 }
 
 /// `Goal.getTarget? goal e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.getTarget?", boxed)]
 pub fn goal_get_target_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
+    if let Some(opt) = crate::grind::egraph_store::with_egraph_ref(goal, |eg| {
+        eg.core.find(e.as_obj().addr()).and_then(|id| {
+            let t = eg.core.node(id).target;
+            t.is_some().then(|| eg.exprs[t.0 as usize].clone())
+        })
+    }) {
+        return LOption::from_option(opt);
+    }
     match enode_map(goal).find(&ExprPtr::mk(e.clone())) {
         Some(n) => n.target_q().clone(),
         None => LOption::none(),
@@ -511,9 +681,7 @@ pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq
 /// `hasSameType a b`.
 #[lean_obj::lean_export("Lean.Meta.Grind.hasSameType", boxed)]
 pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    let ta = infer_type(m, a)?;
-    let tb = infer_type(m, b)?;
-    is_def_eq_d(m, ta, tb)
+    crate::grind::arena_bridge::has_same_type(m, a, b)
 }
 
 /// `pushEqTrue a proof`.
@@ -544,42 +712,18 @@ pub fn push_eq_bool_false(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
     push_eq_core(g, a, f, proof, false)
 }
 
-fn parents_map(goal: &Goal) -> &PersistentHashMap<ExprPtr, ParentSet> {
-    PersistentHashMap::cast_ref(goal.to_goal_state().parents())
-}
-
-fn set_parents_map(
-    g: &mut GoalM<'_>,
-    f: impl FnOnce(PersistentHashMap<ExprPtr, ParentSet>) -> PersistentHashMap<ExprPtr, ParentSet>,
-) {
-    modify_goal_state(g, |gs| {
-        gs.modify_field(
-            gs_field::PARENTS,
-            <GoalState as GoalStateApi>::parents,
-            |m| f(PersistentHashMap::<ExprPtr, ParentSet>::from_obj(m)).into_obj(),
-        )
-    });
-}
-
-/// `ParentSet.insert ps p`: `List.insert`, by structural equality (with the hash index of long
-/// lists, [`crate::grind::parent_index`]).
-fn parent_set_insert(ps: &ParentSet, p: Expr) -> ParentSet {
-    crate::grind::parent_index::insert(ps, p)
-}
-
 fn empty_parents() -> ParentSet {
     ParentSet::mk(List::nil())
 }
 
 /// `registerParent parent child`: `parent` recorded among the parents of `child`'s root.
 pub fn register_parent(g: &mut GoalM<'_>, parent: Expr, child: &Expr) -> Res<()> {
-    let child_root = find_enode(g, child)
-        .map(|n| n.root().clone())
-        .unwrap_or_else(|| child.clone());
-    let key = ExprPtr::mk(child_root);
-    set_parents_map(g, move |map| {
-        let ps = map.find(&key).cloned().unwrap_or_else(empty_parents);
-        map.insert(key, parent_set_insert(&ps, parent))
+    let p_addr = parent.as_obj().addr();
+    let c_addr = child.as_obj().addr();
+    let _ = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+        if let Some(pid) = eg.core.find(p_addr) {
+            eg.register_parent(pid, c_addr);
+        }
     });
     Ok(())
 }
@@ -587,30 +731,39 @@ pub fn register_parent(g: &mut GoalM<'_>, parent: Expr, child: &Expr) -> Res<()>
 /// `getParents e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.getParents", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<ParentSet> {
-    Ok(
-        g.with_state(|goal| parents_map(goal).find(&ExprPtr::mk(e.clone())).cloned())
-            .unwrap_or_else(empty_parents),
-    )
+    Ok(crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.materialize_parents(e.as_obj().addr())
+    })
+    .unwrap_or_else(empty_parents))
 }
 
 /// `resetParentsOf e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.resetParentsOf", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn reset_parents_of(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    let key = ExprPtr::mk(e.clone());
-    set_parents_map(g, move |map| map.erase(&key));
+    let addr = e.as_obj().addr();
+    let _ = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+        if let Some(id) = eg.core.find(addr) {
+            eg.core.reset_parents_of(id);
+        } else {
+            eg.core.unint_parents.remove(&addr);
+        }
+    });
     Ok(())
 }
 
 /// `copyParentsTo parents root`.
 pub fn copy_parents_to(g: &mut GoalM<'_>, parents: &ParentSet, root: &Expr) -> Res<()> {
-    let key = ExprPtr::mk(root.clone());
-    let parents = parents.clone();
-    set_parents_map(g, move |map| {
-        let mut curr = map.find(&key).cloned().unwrap_or_else(empty_parents);
-        for p in parents.parents().iter() {
-            curr = parent_set_insert(&curr, p.clone());
+    let root_addr = root.as_obj().addr();
+    let _ = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+        if let Some(dst) = eg.core.find(root_addr) {
+            let mut ids: Vec<slean_meta_arena::grind::NodeId> = Vec::new();
+            for p in parents.parents().iter() {
+                if let Some(pid) = eg.core.find(p.as_obj().addr()) {
+                    ids.push(pid);
+                }
+            }
+            eg.copy_parents_to(&ids, dst);
         }
-        map.insert(key, curr)
     });
     Ok(())
 }
@@ -626,6 +779,30 @@ pub fn mk_enode_core(
     fun_cc: bool,
 ) -> Res<()> {
     let diag = grind_ctx(g).ematch_diag_source().clone();
+    let gmt_u32 = g.with_state(|goal| {
+        goal.to_goal_state()
+            .ematch()
+            .gmt()
+            .to_u64()
+            .unwrap_or(u32::MAX as u64) as u32
+    });
+    let gen_u32 = generation.to_u64().unwrap_or(u32::MAX as u64) as u32;
+    let mut e_opt = Some(e);
+    let mut diag_opt = Some(diag);
+    if crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+        let e = e_opt.take().expect("once");
+        let diag = diag_opt.take().expect("once");
+        let addr = e.as_obj().addr();
+        if eg.core.find(addr).is_none() {
+            eg.mk_node(e, interpreted, ctor, gen_u32, gmt_u32, fun_cc, diag);
+        }
+    })
+    .is_some()
+    {
+        return Ok(());
+    }
+    let e = e_opt.expect("fallback");
+    let diag = diag_opt.expect("fallback");
     let (gmt, idx) = g.with_state(|goal| {
         (
             goal.to_goal_state().ematch().gmt().clone(),
@@ -688,6 +865,18 @@ pub fn mk_enode(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Re
 /// `setENode e n`.
 #[lean_obj::lean_export("Lean.Meta.Grind.setENode", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn set_enode(g: &mut GoalM<'_>, e: Expr, n: ENode) -> Res<()> {
+    let addr = e.as_obj().addr();
+    let mut dropped = None;
+    if crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+        if let Some(id) = eg.core.find(addr) {
+            dropped = Some(eg.overwrite_from_enode(id, &n));
+        }
+    })
+    .is_some()
+    {
+        drop(dropped);
+        return Ok(());
+    }
     modify_goal_state(g, |gs| {
         gs.modify_field(
             gs_field::ENODE_MAP,
@@ -711,12 +900,33 @@ pub fn has_type(m: &mut MetaM<'_>, t: Expr, alpha: Expr) -> Res<bool> {
 
 /// `isCongrRoot e`.
 pub fn is_congr_root(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core
+            .find(e.as_obj().addr())
+            .map(|id| eg.core.is_congr_root(id))
+    }) {
+        return match opt {
+            Some(b) => Ok(b),
+            None => throw_non_internalized(meta(g), e),
+        };
+    }
     let n = get_enode(g, e)?;
     Ok(n.self_().ptr_eq(n.congr()))
 }
 
 /// `getCongrRoot e`.
 pub fn get_congr_root(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
+    if let Some(opt) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        eg.core.find(e.as_obj().addr()).map(|id| {
+            let r = eg.core.get_congr_root(id);
+            eg.exprs[r.0 as usize].clone()
+        })
+    }) {
+        return match opt {
+            Some(r) => Ok(r),
+            None => throw_non_internalized(meta(g), e),
+        };
+    }
     let mut e = e.clone();
     loop {
         let n = get_enode(g, &e)?;
@@ -790,6 +1000,14 @@ pub fn mark_as_inconsistent(g: &mut GoalM<'_>) -> Res<()> {
 /// `getExprs`.
 #[lean_obj::lean_export("Lean.Meta.Grind.getExprs", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_exprs(g: &mut GoalM<'_>) -> Res<PersistentArray<Expr>> {
+    if let Some(exprs) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| eg.exprs.clone())
+    {
+        let mut pa = PersistentArray::<Expr>::empty();
+        for e in exprs {
+            pa = pa.push(e);
+        }
+        return Ok(pa);
+    }
     Ok(
         g.with_state(|goal| {
             PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).clone()
@@ -825,11 +1043,17 @@ pub fn push_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()>
 /// `Goal.hasSameRoot g a b`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.hasSameRoot", boxed)]
 pub fn goal_has_same_root(goal: &Goal, a: &Expr, b: &Expr) -> bool {
+    if let Some(res) = crate::grind::egraph_store::goal_has_same_root(goal, a, b) {
+        return res;
+    }
     crate::grind::congr::has_same_root(goal.to_goal_state().enode_map(), a, b)
 }
 
 /// `Goal.isCongruent g a b`.
 pub fn goal_is_congruent(goal: &Goal, a: &Expr, b: &Expr) -> bool {
+    if let Some(res) = crate::grind::egraph_store::goal_is_congruent(goal, a, b) {
+        return res;
+    }
     crate::grind::congr::is_congruent(goal.to_goal_state().enode_map(), a, b)
 }
 
@@ -1071,11 +1295,10 @@ pub fn entry_throw_non_internalized_expr(
     throw_non_internalized_expr(m, &e)
 }
 
-/// `instance : Inhabited (GoalM σ) where default := throwError "<GoalM action default value>"`
-/// (its erased `σ` dropped): the default action, a closure of the monad's arguments throwing at
-/// the current reference with the full message context.
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedGoalM", erased = [0])]
-pub fn inst_inhabited_goal_m() -> lean_obj::Obj {
+/// `instance : Inhabited (GoalM σ) where default := throwError "<GoalM action default value>"`,
+/// the `_redArg` form: the default action, a closure of the monad's arguments throwing at the
+/// current reference with the full message context.
+fn inst_inhabited_goal_m_red_arg() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(0, |g, _| {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(
             lean_obj::LString::new("<GoalM action default value>"),
@@ -1083,6 +1306,12 @@ pub fn inst_inhabited_goal_m() -> lean_obj::Obj {
         throw_error::<lean_obj::Obj>(g, msg).map_err(lean_obj::Value::into_obj)
     })
     .into_obj()
+}
+
+/// `instInhabitedGoalM`, its erased `σ` dropped.
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedGoalM", erased = [0])]
+pub fn inst_inhabited_goal_m() -> lean_obj::Obj {
+    inst_inhabited_goal_m_red_arg()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

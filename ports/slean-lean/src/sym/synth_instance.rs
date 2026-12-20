@@ -37,19 +37,21 @@ pub fn get_builtin_instance_q(ty: &Expr) -> LOption<Expr> {
     )
 }
 
-/// `synthInstanceMeta? type`'s body: the builtin instance, else `synthInstanceCore? type none`
-/// with `isDefEqStuck` read as no instance.
+/// `synthInstanceMeta? type`'s body: the builtin instance, else the thread-local fast cache
+/// (spec 027 FR26), else `synthInstanceCore? type none` with `isDefEqStuck` read as no instance.
 fn synth_instance_meta_body(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
     if let Some(inst) = get_builtin_instance_q(&ty).get() {
         return Ok(Some(inst.clone()));
     }
-    let id = crate::meta::imports::is_def_eq_stuck_exception_id();
-    catch_internal_id(
-        m,
-        id,
-        |m| crate::meta::synth_instance::synth_instance_core(m, ty, None),
-        |_, _| Ok(None),
-    )
+    crate::grind::arena_bridge::synth_instance_cached(m, ty, |m, ty| {
+        let id = crate::meta::imports::is_def_eq_stuck_exception_id();
+        catch_internal_id(
+            m,
+            id,
+            |m| crate::meta::synth_instance::synth_instance_core(m, ty, None),
+            |_, _| Ok(None),
+        )
+    })
 }
 
 /// `synthInstanceMeta? type`, under `profileitM Exception "sym typeclass inference"` (decl
