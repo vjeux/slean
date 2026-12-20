@@ -2871,17 +2871,18 @@ fn body_has_sproj_of(b: &FnBody, var: VarId) -> bool {
     false
 }
 
-/// Returns `true` iff `instr` may free, mutate, or reallocate `arr` (or any aliased flat array in
-/// `fvars`). Pure read-only array ops (`Array.size`, `Array.get!*`, `Array.uget`, `Array.fget`)
-/// and pure non-array ops return `false`.
+/// Returns `true` iff `instr` may free, mutate, or reallocate `arr` (or `def_var`, or any aliased
+/// flat array in `fvars`). Pure read-only array ops (`Array.size`, `Array.get!*`, `Array.uget`,
+/// `Array.fget`) and pure non-array ops return `false`.
 fn instr_may_mutate_or_free_array(
     instr: &Instr,
     arr: VarId,
+    def_var: Option<VarId>,
     fvars: &HashMap<VarId, FlatStructShape>,
 ) -> bool {
-    let is_arr = |v: VarId| v == arr || fvars.contains_key(&v);
+    let is_watched = |v: VarId| v == arr || Some(v) == def_var || fvars.contains_key(&v);
     match instr {
-        Instr::Dec { x, .. } | Instr::Del(x) => is_arr(*x),
+        Instr::Dec { x, .. } | Instr::Del(x) => is_watched(*x),
         Instr::Vdecl(_, _, Expr::Fap(f, args)) => {
             let fs = f.to_string();
             if matches!(
@@ -2895,26 +2896,29 @@ fn instr_may_mutate_or_free_array(
                 return false;
             }
             // Any other call taking a flat array (e.g. `Array.set!`, `Array.push`, helper fn)
-            // may mutate, reallocate, or free `arr`!
-            args.iter().any(|a| matches!(a, Arg::Var(v) if is_arr(*v)))
+            // or `def_var` may mutate, reallocate, or free the borrowed backing storage!
+            args.iter()
+                .any(|a| matches!(a, Arg::Var(v) if is_watched(*v)))
         }
         Instr::Vdecl(_, _, Expr::Ap(..) | Expr::Pap(..)) => true,
-        Instr::Vdecl(_, _, Expr::Reset(_, p) | Expr::Reuse(p, ..)) => is_arr(*p),
+        Instr::Vdecl(_, _, Expr::Reset(_, p) | Expr::Reuse(p, ..)) => is_watched(*p),
         _ => false,
     }
 }
 
 /// Proves that borrowing a raw element pointer (`FlatArrayOp::ElemPtr`) for `elem_var` read from
-/// `arr` has NO use-after-free and NO stale-read hazard:
+/// `arr` (with optional checked OOB fallback `def_var`) has NO use-after-free and NO stale-read
+/// hazard:
 /// 1. `elem_var` has only `SProj(0, _, elem_var)` (+ optional `Dec(elem_var)`) uses;
 /// 2. EVERY `SProj(0, _, elem_var)` appears in the straight-line instruction list `rest` strictly
-///    BEFORE any instruction that could free, mutate, or reallocate `arr` (or any flat-array
-///    alias in `fvars`); and
+///    BEFORE any instruction that could free, mutate, or reallocate `arr`, `def_var`, or any
+///    flat-array alias in `fvars`; and
 /// 3. NO `SProj` of `elem_var` appears inside any nested `Jdecl` or `Case` arm (which could run
 ///    after a mutation/free on another path).
 fn elem_ptr_is_safe(
     elem_var: VarId,
     arr: VarId,
+    def_var: Option<VarId>,
     rest: &[Instr],
     term: &Terminal,
     fvars: &HashMap<VarId, FlatStructShape>,
@@ -2937,7 +2941,7 @@ fn elem_ptr_is_safe(
                 }
             }
             _ => {
-                if instr_may_mutate_or_free_array(instr, arr, fvars) {
+                if instr_may_mutate_or_free_array(instr, arr, def_var, fvars) {
                     arr_touched = true;
                 }
             }
@@ -2976,8 +2980,12 @@ fn rewrite_flat_reads_with_ptrs(
                     && let Arg::Var(av) = args[2]
                     && let Some(sh) = fvars.get(&av)
                 {
+                    let def_var = match args[1] {
+                        Arg::Var(dv) => Some(dv),
+                        Arg::Erased => None,
+                    };
                     let new_args = vec![args[2].clone(), args[3].clone(), args[1].clone()];
-                    if elem_ptr_is_safe(*x, av, rest, &term_in, fvars, non_sproj_uses) {
+                    if elem_ptr_is_safe(*x, av, def_var, rest, &term_in, fvars, non_sproj_uses) {
                         ann.ops.insert(
                             *x,
                             FlatArrayOp::ElemPtr {
@@ -3009,7 +3017,7 @@ fn rewrite_flat_reads_with_ptrs(
                 {
                     let idx_is_usize = fs == "Array.uget";
                     let new_args = vec![args[1].clone(), args[2].clone(), Arg::Erased];
-                    if elem_ptr_is_safe(*x, av, rest, &term_in, fvars, non_sproj_uses) {
+                    if elem_ptr_is_safe(*x, av, None, rest, &term_in, fvars, non_sproj_uses) {
                         ann.ops.insert(
                             *x,
                             FlatArrayOp::ElemPtr {
