@@ -865,6 +865,16 @@ impl Lowered {
                 let info = &encoded_infos[i];
                 let (info_idx, parent) = (info.slot, info.parent);
                 let mut my_children = std::mem::take(&mut children[i]);
+                if info.transparent {
+                    // Its children, in their order, in its place among its parent's.
+                    let siblings = if parent != u32::MAX && (parent as usize) < i {
+                        &mut children[parent as usize]
+                    } else {
+                        &mut roots
+                    };
+                    siblings.extend(my_children);
+                    continue;
+                }
                 my_children.reverse();
                 // An anonymous constructor's expansion ([`anonymous_ctor_expansion`]): the node's
                 // syntax is what `elabAnonymousCtor` makes (`Ctor args`; `Ctor` for the head).

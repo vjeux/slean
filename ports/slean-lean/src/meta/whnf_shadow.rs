@@ -4272,6 +4272,9 @@ pub(crate) struct ArenaInfo {
     /// Part of an anonymous constructor's expansion
     /// (`slean_meta_arena::elab::ElabInfoRecord::expansion`).
     pub(crate) expansion: bool,
+    /// A node Lean does not make: its children belong to its parent
+    /// (`slean_meta_arena::elab::ElabInfoRecord::transparent`).
+    pub(crate) transparent: bool,
 }
 
 /// A native elaboration ([`run_arena_elab`]): its expression, its `TermInfo` records, its
@@ -4429,6 +4432,7 @@ fn encode_infos(
             binder: rec.binder,
             head: rec.head,
             expansion: rec.expansion,
+            transparent: rec.transparent,
         });
     }
     Some(out)

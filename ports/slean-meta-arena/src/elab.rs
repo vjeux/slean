@@ -309,6 +309,9 @@ pub struct ElabInfoRecord {
     /// application's `elabApp` node. The slot is the `⟨…⟩` syntax's; the syntax after is made on
     /// commit, as `elabAnonymousCtor` makes it.
     pub expansion: bool,
+    /// A node Lean does not make (`binrel%` elaborated by `elabBinRelCore`'s default path, with
+    /// no operator tree node): its children belong to its parent.
+    pub transparent: bool,
 }
 
 /// [`ElabInfoRecord::scope`] outside every binder of the session.
@@ -583,6 +586,7 @@ impl ElabState {
                 binder: false,
                 head: false,
                 expansion: false,
+                transparent: false,
             });
         }
     }
@@ -602,6 +606,7 @@ impl ElabState {
                 binder: false,
                 head: true,
                 expansion: false,
+                transparent: false,
             });
         }
     }
@@ -622,6 +627,7 @@ impl ElabState {
             binder: false,
             head: false,
             expansion: false,
+            transparent: false,
         });
         self.info_stack.push(idx as u32);
         Some(idx)
@@ -651,6 +657,16 @@ impl ElabState {
             }
         }
         self.infos[start..].rotate_left(a);
+    }
+
+    /// The innermost open node, `info_idx`'s, made [`ElabInfoRecord::transparent`].
+    fn make_open_transparent(&mut self, info_idx: u32) {
+        if let Some(&i) = self.info_stack.last() {
+            let rec = &mut self.infos[i as usize];
+            if rec.info_idx == info_idx {
+                rec.transparent = true;
+            }
+        }
     }
 
     /// [`ElabInfoRecord::expansion`]'s application node, entered like [`Self::enter_info`].
@@ -694,6 +710,7 @@ impl ElabState {
                 binder: true,
                 head: false,
                 expansion: false,
+                transparent: false,
             });
         }
     }
@@ -1294,6 +1311,11 @@ fn elab_term_inner<C: ArenaCtx>(
             let rt = inst(chk, rt_raw);
             if !op_types_comparable(chk, lt, rt) {
                 return decline("binrel: operand types Lean's analyze compares through hasCoe");
+            }
+            // `analyze` finds no maximal type when both sides' types are unknown: the default
+            // path applies the relation to the two sides with no operator tree node.
+            if is_unknown_type(chk, lt) && is_unknown_type(chk, rt) {
+                es.make_open_transparent(*info_idx);
             }
             let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)?;
             synthesize_lit_insts(chk, es, lits_from)?;
