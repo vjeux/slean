@@ -7561,7 +7561,9 @@ struct Dec {
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
     /// The object each term was first decoded from: what a promoted answer writes back for it.
+    /// Local overlay ids (`LOCAL_BIT`) live in the dense `rev_local` vec to avoid per-node hashing.
     rev: FxHashMap<ExprId, Obj>,
+    rev_local: Vec<Option<Obj>>,
     /// The terms [`Dec::collect`] visited for the question ([`Seen`]).
     seen: Seen,
     /// The question's free variables whose declarations' metavariables [`Dec::collect`]
@@ -7837,6 +7839,7 @@ impl Dec {
             eassigned: FxHashMap::default(),
             lassigned: FxHashMap::default(),
             rev: FxHashMap::default(),
+            rev_local: Vec::new(),
             seen: Seen::default(),
             collected_fvars: CollectedFVars::default(),
             delayed: FxHashSet::default(),
@@ -8593,6 +8596,9 @@ impl Dec {
     }
 
     fn name(&mut self, st: &mut Local<'_>, n: &Obj) -> NameId {
+        if n.is_scalar() {
+            return NameId::ANONYMOUS;
+        }
         if let Some(&id) = self.names.get(&n.addr()) {
             return id;
         }
@@ -8614,6 +8620,9 @@ impl Dec {
     }
 
     fn level(&mut self, st: &mut Local<'_>, l: &Level) -> LevelId {
+        if l.as_obj().is_scalar() {
+            return LevelId::ZERO;
+        }
         if let Some(&id) = self.levels.get(&l.as_obj().addr()) {
             return id;
         }
@@ -8659,13 +8668,219 @@ impl Dec {
         id
     }
 
-    /// The term, children first (an explicit stack); `None` on a free variable missing from the
-    /// local context.
+    #[inline]
+    fn record_rev(&mut self, id: ExprId, o: &Obj) {
+        let raw = id.raw();
+        if raw & slean_term::LOCAL_BIT != 0 {
+            let idx = (raw & !slean_term::LOCAL_BIT) as usize;
+            if idx >= self.rev_local.len() {
+                self.rev_local.resize(idx + 1, None);
+            }
+            if self.rev_local[idx].is_none() {
+                self.rev_local[idx] = Some(o.clone());
+            }
+        } else {
+            self.rev.entry(id).or_insert_with(|| o.clone());
+        }
+    }
+
+    #[inline]
+    fn intern_const_levels(
+        &mut self,
+        st: &mut Local<'_>,
+        us: &lean_types::List<Level>,
+    ) -> slean_term::LevelsId {
+        if us.is_nil() {
+            return slean_term::LevelsId::EMPTY;
+        }
+        let mut buf = [LevelId::ZERO; 8];
+        let mut n = 0usize;
+        let mut overflow: Option<Vec<LevelId>> = None;
+        for l in us.iter() {
+            let id = self.level(st, l);
+            if let Some(ref mut v) = overflow {
+                v.push(id);
+            } else if n < buf.len() {
+                buf[n] = id;
+                n += 1;
+            } else {
+                let mut v = Vec::with_capacity(16);
+                v.extend_from_slice(&buf);
+                v.push(id);
+                overflow = Some(v);
+            }
+        }
+        match overflow {
+            Some(v) => st.intern_levels(&v),
+            None => st.intern_levels(&buf[..n]),
+        }
+    }
+
+    #[inline]
+    fn decode_mdata_kv(
+        &mut self,
+        st: &mut Local<'_>,
+        e: &Expr,
+        data_0: &Obj,
+    ) -> slean_term::MDataId {
+        let exact = [
+            N_SUNFOLD_MATCH.get(),
+            N_SUNFOLD_MATCH_ALT.get(),
+            N_INACCESSIBLE.get(),
+        ]
+        .into_iter()
+        .find(|kind| {
+            crate::data::vocab::expr3::annotation_q(kind, e)
+                .get()
+                .is_some()
+        });
+        let kv = match exact {
+            Some(kind) => KVMap(vec![(self.name(st, kind.as_obj()), DataValue::Bool(true))]),
+            None => {
+                let mut v = Vec::with_capacity(2);
+                if crate::data::vocab::expr3::pattern_with_ref_q(e)
+                    .get()
+                    .is_some()
+                {
+                    let n = self.name(st, N_PAT_WITH_REF.get().as_obj());
+                    v.push((n, DataValue::Bool(true)));
+                }
+                let slot = self.kv_slot(data_0);
+                let n = self.name(st, N_SLEAN_KV.get().as_obj());
+                v.push((n, DataValue::Nat(slean_term::NatValue::Small(slot))));
+                KVMap(v)
+            }
+        };
+        st.intern_mdata(kv)
+    }
+
+    /// The term, children first; `None` on a free variable missing from the local context.
+    /// Uses direct recursion up to depth 96 (zero heap `stack`/`done` allocs and single `view()`
+    /// dispatch per node), falling back to an explicit stack only for deeply nested terms.
     fn expr(&mut self, st: &mut Local<'_>, root: &Obj) -> Option<ExprId> {
         if let Some(&id) = self.exprs.get(&root.addr()) {
             return Some(id);
         }
         self.roots.push(root.clone());
+        self.expr_rec_miss(st, root, 0)
+    }
+
+    #[inline]
+    fn expr_rec(&mut self, st: &mut Local<'_>, o: &Obj, depth: u32) -> Option<ExprId> {
+        if let Some(&id) = self.exprs.get(&o.addr()) {
+            return Some(id);
+        }
+        if depth >= 96 {
+            return self.expr_iter(st, o);
+        }
+        self.expr_rec_miss(st, o, depth)
+    }
+
+    fn expr_rec_miss(&mut self, st: &mut Local<'_>, o: &Obj, depth: u32) -> Option<ExprId> {
+        let e = <Expr as Value>::cast_ref(o);
+        let d = depth + 1;
+        let v = match e.view() {
+            ExprView::Bvar { de_bruijn_index } => {
+                TExprView::BVar(de_bruijn_index.to_u64().unwrap_or(u64::MAX) as u32)
+            }
+            ExprView::Fvar { fvar_id } => {
+                let k = self.fvar(st, fvar_id.as_obj())?;
+                TExprView::FVar(FVarId(FOREIGN_FVAR | k))
+            }
+            ExprView::Mvar { mvar_id } => {
+                let n = self.name(st, mvar_id.as_obj());
+                self.mvar_ids.entry(n).or_insert_with(|| mvar_id.clone());
+                TExprView::MVar(n)
+            }
+            ExprView::Sort { u } => TExprView::Sort(self.level(st, u)),
+            ExprView::Const { decl_name, us } => {
+                let n = self.name(st, decl_name.as_obj());
+                let ls = self.intern_const_levels(st, us);
+                TExprView::Const(n, ls)
+            }
+            ExprView::App { r#fn, arg } => {
+                let f = self.expr_rec(st, r#fn.as_obj(), d)?;
+                let a = self.expr_rec(st, arg.as_obj(), d)?;
+                TExprView::App(f, a)
+            }
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let ty = self.expr_rec(st, binder_type.as_obj(), d)?;
+                let b = self.expr_rec(st, body.as_obj(), d)?;
+                let n = self.name(st, binder_name.as_obj());
+                TExprView::Lam(n, ty, b, binder_info_of(binder_info as u8))
+            }
+            ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let ty = self.expr_rec(st, binder_type.as_obj(), d)?;
+                let b = self.expr_rec(st, body.as_obj(), d)?;
+                let n = self.name(st, binder_name.as_obj());
+                TExprView::Pi(n, ty, b, binder_info_of(binder_info as u8))
+            }
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                nondep,
+            } => {
+                let ty = self.expr_rec(st, r#type.as_obj(), d)?;
+                let val = self.expr_rec(st, value.as_obj(), d)?;
+                let b = self.expr_rec(st, body.as_obj(), d)?;
+                let n = self.name(st, decl_name.as_obj());
+                TExprView::Let(n, ty, val, b, nondep)
+            }
+            ExprView::Lit { a0 } => match a0.view() {
+                lean_types::lean::expr::LiteralView::NatVal { val } => match val.to_u64() {
+                    Some(v) => TExprView::NatSmall(v),
+                    None => {
+                        let limbs = val.limbs().expect("a big numeral's limbs");
+                        self.fresh += 1;
+                        let id = st.mk_nat_from_limbs(limbs);
+                        self.exprs.insert(o.addr(), id);
+                        self.record_rev(id, o);
+                        return Some(id);
+                    }
+                },
+                lean_types::lean::expr::LiteralView::StrVal { val } => {
+                    TExprView::Str(st.intern_str(val.as_str()))
+                }
+            },
+            ExprView::Mdata { data_0, expr } => {
+                let inner = self.expr_rec(st, expr.as_obj(), d)?;
+                let m = self.decode_mdata_kv(st, e, data_0.as_obj());
+                TExprView::MData(m, inner)
+            }
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => {
+                let inner = self.expr_rec(st, r#struct.as_obj(), d)?;
+                let s = self.name(st, type_name.as_obj());
+                TExprView::Proj(s, idx.to_u64().unwrap_or(u64::MAX) as u32, inner)
+            }
+        };
+        self.fresh += 1;
+        if self.fresh_limit.is_some_and(|l| self.fresh > l) {
+            return None;
+        }
+        let id = st.intern_expr(v);
+        self.exprs.insert(o.addr(), id);
+        self.record_rev(id, o);
+        Some(id)
+    }
+
+    /// Explicit-stack fallback for terms nested deeper than 96 levels.
+    fn expr_iter(&mut self, st: &mut Local<'_>, root: &Obj) -> Option<ExprId> {
         let mut stack: Vec<(&Obj, bool)> = vec![(root, false)];
         let mut done: Vec<ExprId> = Vec::new();
         while let Some((o, expanded)) = stack.pop() {
@@ -8729,8 +8944,8 @@ impl Dec {
                 ExprView::Sort { u } => TExprView::Sort(self.level(st, u)),
                 ExprView::Const { decl_name, us } => {
                     let n = self.name(st, decl_name.as_obj());
-                    let ls: Vec<LevelId> = us.iter().map(|l| self.level(st, l)).collect();
-                    TExprView::Const(n, st.intern_levels(&ls))
+                    let ls = self.intern_const_levels(st, us);
+                    TExprView::Const(n, ls)
                 }
                 ExprView::App { .. } => {
                     let k = pop(&mut done, 2);
@@ -8770,10 +8985,7 @@ impl Dec {
                             self.fresh += 1;
                             let id = st.mk_nat_from_limbs(limbs);
                             self.exprs.insert(o.addr(), id);
-                            // Written back as the object it was decoded from: Lean's term holds
-                            // that literal object (spec 002 FR27: the `.olean` writer merges equal
-                            // terms, not equal big numbers held by distinct objects).
-                            self.rev.entry(id).or_insert_with(|| o.clone());
+                            self.record_rev(id, o);
                             done.push(id);
                             continue;
                         }
@@ -8782,45 +8994,9 @@ impl Dec {
                         TExprView::Str(st.intern_str(val.as_str()))
                     }
                 },
-                // A map that is one of the annotations the engine reads whole (`annotation?`: one
-                // `kind := true` entry, for smart unfolding's `sunfoldMatch`, `sunfoldMatchAlt` and
-                // `inaccessible?`) decodes as it is. Any other map keeps its object's identity (an
-                // `_sleanKV` entry numbering it, the object kept), with `_patWithRef`'s entry for
-                // `patternWithRef?`: terms whose maps differ (two recursive calls' positions)
-                // never decode to one term, whose objects the write-back would then merge.
                 ExprView::Mdata { data_0, .. } => {
                     let k = pop(&mut done, 1);
-                    let exact = [
-                        N_SUNFOLD_MATCH.get(),
-                        N_SUNFOLD_MATCH_ALT.get(),
-                        N_INACCESSIBLE.get(),
-                    ]
-                    .into_iter()
-                    .find(|kind| {
-                        crate::data::vocab::expr3::annotation_q(kind, e)
-                            .get()
-                            .is_some()
-                    });
-                    let kv = match exact {
-                        Some(kind) => {
-                            KVMap(vec![(self.name(st, kind.as_obj()), DataValue::Bool(true))])
-                        }
-                        None => {
-                            let mut v = Vec::with_capacity(2);
-                            if crate::data::vocab::expr3::pattern_with_ref_q(e)
-                                .get()
-                                .is_some()
-                            {
-                                let n = self.name(st, N_PAT_WITH_REF.get().as_obj());
-                                v.push((n, DataValue::Bool(true)));
-                            }
-                            let slot = self.kv_slot(data_0.as_obj());
-                            let n = self.name(st, N_SLEAN_KV.get().as_obj());
-                            v.push((n, DataValue::Nat(slean_term::NatValue::Small(slot))));
-                            KVMap(v)
-                        }
-                    };
-                    let m = st.intern_mdata(kv);
+                    let m = self.decode_mdata_kv(st, e, data_0.as_obj());
                     TExprView::MData(m, k[0])
                 }
                 ExprView::Proj { type_name, idx, .. } => {
@@ -8835,7 +9011,7 @@ impl Dec {
             }
             let id = st.intern_expr(v);
             self.exprs.insert(o.addr(), id);
-            self.rev.entry(id).or_insert_with(|| o.clone());
+            self.record_rev(id, o);
             done.push(id);
         }
         done.pop()
@@ -8843,9 +9019,17 @@ impl Dec {
 
     /// The object term `e` was first decoded from, if the decoder decoded it.
     pub(crate) fn original(&self, e: ExprId) -> Option<Expr> {
-        self.rev
-            .get(&e)
-            .map(|o| <Expr as Value>::from_obj(o.clone()))
+        let raw = e.raw();
+        if raw & slean_term::LOCAL_BIT != 0 {
+            self.rev_local
+                .get((raw & !slean_term::LOCAL_BIT) as usize)
+                .and_then(|o| o.as_ref())
+                .map(|o| <Expr as Value>::from_obj(o.clone()))
+        } else {
+            self.rev
+                .get(&e)
+                .map(|o| <Expr as Value>::from_obj(o.clone()))
+        }
     }
 
     /// The number of the metadata map object `kv` ([`Dec::expr`]'s `_sleanKV` entries), the object
