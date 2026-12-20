@@ -1167,8 +1167,8 @@ fn write_pure_rust_link_args(
         lines.push("-fuse-ld=lld".into());
     }
     lines.extend(pure_rust_link_flags(Linker::host()));
-    // spec 002 FR29: the export glue's calls to initializers pure Rust needs none of resolve to a
-    // no-op, bound only where nothing else defines them ([`noop_initializer_args`]).
+    // spec 002 FR29: the initializers of the modules pure Rust needs none of, which slean-init's
+    // noop_chains.rs defines and nothing may call, kept ([`noop_initializer_args`]).
     let list = crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS);
     let text = std::fs::read_to_string(&list).unwrap_or_default();
     let syms: Vec<&str> = text
@@ -1181,34 +1181,23 @@ fn write_pure_rust_link_args(
     Ok(link_file)
 }
 
-/// The no-op module initializer every initializer of `syms` (the initializers pure Rust needs
-/// none of, spec 002 FR29) resolves to when nothing else defines it: an ELF linker script's
-/// `PROVIDE`, written beside the link arguments in `out`; on Windows lld's `/alternatename`, the
-/// same rule for a COFF link (lld's MinGW driver has no linker scripts); on macOS ld64's `-alias`
-/// (Mach-O names: a leading underscore), which binds unconditionally, as no Rust code defines
-/// these initializers (abi-gen lists only those); each with the no-op pulled out of
-/// slean-rt-core's archive, which nothing else references by that name.
+/// The link arguments that keep every initializer of `syms` (the initializers of the modules pure
+/// Rust needs none of, spec 002 FR29): slean-init's noop_chains.rs defines each, running its
+/// imports' initializers, but no code calls most of them (a compiled program or `runModInit` calls
+/// them by name), so each is made an undefined symbol of the link: an ELF linker script's `EXTERN`,
+/// written beside the link arguments in `out`; `-u` on Windows (lld's MinGW driver has no linker
+/// scripts) and on macOS (Mach-O names: a leading underscore — never ld64's `-alias`, which
+/// collides with `noop_chains.rs`'s real definitions as duplicate symbols).
 fn noop_initializer_args(linker: Linker, syms: &[&str], out: &Path) -> Result<Vec<String>, String> {
-    const NOOP: &str = "slean_noop_module_initializer";
     match linker {
         Linker::Gnu => {
-            let script: String = syms
-                .iter()
-                .map(|s| format!("PROVIDE({s} = {NOOP});\n"))
-                .collect();
+            let script: String = syms.iter().map(|s| format!("EXTERN({s})\n")).collect();
             let ld = out.join("noop-initializers.ld");
             write_if_changed(&ld, &script)?;
-            Ok(vec![format!("-Wl,-u,{NOOP}"), ld.display().to_string()])
+            Ok(vec![ld.display().to_string()])
         }
-        Linker::LldMingw => Ok(std::iter::once(format!("-Wl,-u,{NOOP}"))
-            .chain(
-                syms.iter()
-                    .map(|s| format!("-Wl,-Xlink=-alternatename:{s}={NOOP}")),
-            )
-            .collect()),
-        Linker::Ld64 => Ok(std::iter::once(format!("-Wl,-u,_{NOOP}"))
-            .chain(syms.iter().map(|s| format!("-Wl,-alias,_{NOOP},_{s}")))
-            .collect()),
+        Linker::LldMingw => Ok(syms.iter().map(|s| format!("-Wl,-u,{s}")).collect()),
+        Linker::Ld64 => Ok(syms.iter().map(|s| format!("-Wl,-u,_{s}")).collect()),
     }
 }
 
@@ -1968,41 +1957,85 @@ mod tests {
         assert!(release_debug.contains("debug = 1"));
     }
 
-    /// spec 002 FR29: the initializers pure Rust needs none of resolve to the no-op: an ELF linker
-    /// script's `PROVIDE` and lld's `/alternatename` on Windows (lld's MinGW driver has no linker
-    /// scripts) where nothing else defines them, ld64's `-alias` on macOS, with the no-op pulled out
-    /// of its archive.
+    /// spec 002 FR29: the link keeps every initializer of the modules pure Rust needs none of,
+    /// which slean-init's `noop_chains.rs` defines in Rust (`runModInit` and compiled programs call
+    /// them by name): an ELF linker script's `EXTERN`, `-u` on Windows and macOS (never ld64's
+    /// `-alias`, which would duplicate `noop_chains.rs`'s definitions). On Linux, a binary linked
+    /// with the script finds, with `dlsym`, an initializer that only an archive member nothing
+    /// references defines (positive control of the mechanism).
     #[test]
     fn noop_initializers_resolve_where_nothing_defines_them() {
         use super::{Linker, noop_initializer_args};
         let tmp = std::env::temp_dir().join(format!("slean-noop-inits-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
-        let syms = ["initialize_Init_RCases", "runtime_initialize_Init_RCases"];
+        let syms = ["initialize_Init_RCases", "meta_initialize_Init_RCases"];
         let gnu = noop_initializer_args(Linker::Gnu, &syms, &tmp).unwrap();
-        assert_eq!(gnu[0], "-Wl,-u,slean_noop_module_initializer");
+        assert_eq!(gnu.len(), 1);
         assert_eq!(
-            std::fs::read_to_string(&gnu[1]).unwrap(),
-            "PROVIDE(initialize_Init_RCases = slean_noop_module_initializer);\n\
-             PROVIDE(runtime_initialize_Init_RCases = slean_noop_module_initializer);\n"
+            std::fs::read_to_string(&gnu[0]).unwrap(),
+            "EXTERN(initialize_Init_RCases)\nEXTERN(meta_initialize_Init_RCases)\n"
         );
         assert_eq!(
             noop_initializer_args(Linker::LldMingw, &syms, &tmp).unwrap(),
             [
-                "-Wl,-u,slean_noop_module_initializer",
-                "-Wl,-Xlink=-alternatename:initialize_Init_RCases=slean_noop_module_initializer",
-                "-Wl,-Xlink=-alternatename:runtime_initialize_Init_RCases=\
-                 slean_noop_module_initializer",
+                "-Wl,-u,initialize_Init_RCases",
+                "-Wl,-u,meta_initialize_Init_RCases"
             ]
         );
+        let ld64 = noop_initializer_args(Linker::Ld64, &syms, &tmp).unwrap();
         assert_eq!(
-            noop_initializer_args(Linker::Ld64, &syms, &tmp).unwrap(),
+            ld64,
             [
-                "-Wl,-u,_slean_noop_module_initializer",
-                "-Wl,-alias,_slean_noop_module_initializer,_initialize_Init_RCases",
-                "-Wl,-alias,_slean_noop_module_initializer,_runtime_initialize_Init_RCases",
+                "-Wl,-u,_initialize_Init_RCases",
+                "-Wl,-u,_meta_initialize_Init_RCases"
             ]
         );
+        assert!(
+            ld64.iter().all(|a| !a.contains("-alias")),
+            "ld64 must not emit -alias on v4.37 where noop_chains.rs defines every initializer: {ld64:?}"
+        );
+        #[cfg(target_os = "linux")]
+        {
+            let run = |c: &mut std::process::Command| c.status().expect("cc/ar").success();
+            let init = tmp.join("init.c");
+            std::fs::write(
+                &init,
+                "void *meta_initialize_Init_RCases(unsigned char w) { (void)w; return 0; }\n\
+                 void *initialize_Init_RCases(unsigned char w) { (void)w; return 0; }\n",
+            )
+            .unwrap();
+            let obj = tmp.join("init.o");
+            assert!(run(std::process::Command::new("cc")
+                .args(["-c", "-fPIC", "-o"])
+                .arg(&obj)
+                .arg(&init)));
+            let lib = tmp.join("libinit.a");
+            assert!(run(std::process::Command::new("ar")
+                .arg("rcs")
+                .arg(&lib)
+                .arg(&obj)));
+            let main = tmp.join("main.c");
+            std::fs::write(
+                &main,
+                "#define _GNU_SOURCE\n#include <dlfcn.h>\n\
+                 int main(void) { return dlsym(RTLD_DEFAULT, \"meta_initialize_Init_RCases\") ? 0 : 1; }\n",
+            )
+            .unwrap();
+            let exe = tmp.join("t");
+            assert!(
+                run(std::process::Command::new("cc")
+                    .arg("-rdynamic")
+                    .arg(&main)
+                    .arg(&gnu[0])
+                    .arg(&lib)
+                    .args(["-ldl", "-o"])
+                    .arg(&exe)),
+                "the script links"
+            );
+            let found = std::process::Command::new(&exe).status().unwrap().success();
+            assert!(found, "dlsym finds an initializer nothing calls");
+        }
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
