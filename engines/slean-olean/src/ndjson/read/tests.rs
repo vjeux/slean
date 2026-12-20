@@ -823,3 +823,27 @@ fn held_cold_fields_in_any_order() {
         assert_eq!(fields(held.read(id)), fields(fixed(id)), "expression {id}");
     }
 }
+
+/// spec 014 FR21: a constant whose levels name no level is refused, after constants whose
+/// level lists the fix-up keeps that are its own list's prefix (the lists it keeps are told
+/// apart by their lengths, so the largest id does not pass for the end of a shorter list).
+#[test]
+fn a_level_list_naming_no_level_after_its_prefix_is_refused() {
+    let t = format!(
+        r#"{{"in":1,"str":{{"pre":0,"str":"x"}}}}
+{{"in":2,"str":{{"pre":0,"str":"y"}}}}
+{{"il":1,"param":1}}
+{{"ie":0,"sort":1}}
+{{"const":{{"name":1,"us":[1]}},"ie":1}}
+{{"const":{{"name":2,"us":[1,{}]}},"ie":2}}
+{{"app":{{"arg":1,"fn":2}},"ie":3}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":1,"type":3}}}}
+"#,
+        u64::MAX
+    );
+    let src = SliceSource(t.as_bytes());
+    let err = read_source(&src, t.len() as u64, 2, ReadOptions::default())
+        .err()
+        .expect("a level list naming no level is refused");
+    assert!(err.msg.contains("undefined level"), "{}", err.msg);
+}
