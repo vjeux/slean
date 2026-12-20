@@ -226,7 +226,7 @@ fn check_caught(env: &Environment, d: &LDecl) -> Verdict {
 /// Lake): its evaluation-based kernel, with the target version's kernel rules (spec 036 FR3), and
 /// its port of Lean's type checker for an inductive block's generated terms and the quotient
 /// package. A declaration's own terms go with its check, loaded constants come without their
-/// values, and the stores are pooled across threads and bounded ([`with_known`]).
+/// values, and the stores are pooled across threads and bounded ([`with_known_for`]).
 pub(crate) fn add_checked(
     env: &Environment,
     d: &LDecl,
@@ -1767,28 +1767,34 @@ static KNOWNS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
 static KNOWNS_THEOREMS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
     lean_obj::session::SessionLocal::new();
 
-/// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
-/// unless it grew past [`Known::too_big`].
-fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
-    with_known_in(&KNOWNS.get(), false, None, f)
+/// Runs `f` for a check in `env` with a store from [`KNOWNS`] (one of `env`'s imports when one
+/// is free, a new one when none is), given back after it, unless it grew past
+/// [`Known::too_big`].
+fn with_known_for<T>(env: &Environment, f: impl FnOnce(&mut Known) -> T) -> T {
+    with_known_in(&KNOWNS.get(), false, None, Some(env), f)
 }
 
-/// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`:
+/// [`with_known_for`] with a store of `pool`, whose stores load theorems' values when `theorems`:
 /// the store numbered `prefer` when it is free (a Step 3 arena's overlay is on it,
-/// [`with_persistent_meta_checker`]), else the last given back.
+/// [`with_persistent_meta_checker`]), else the last given back of those holding the imports of
+/// `env` (spec 014 FR15), else the first given back of the others. A store of other imports
+/// starts afresh ([`adopt_imports`]: a new store, its imported constants decoded again): taking
+/// the last one given back whatever its imports, the checks of a process whose files have
+/// different imports (an in-process Lake build's speculative checks) emptied a store at nearly
+/// every check, a new store (8 MB of zeroed tables and chunks) each time.
 fn with_known_in<T>(
     pool: &Mutex<Vec<Box<Known>>>,
     theorems: bool,
     prefer: Option<u64>,
+    env: Option<&Environment>,
     f: impl FnOnce(&mut Known) -> T,
 ) -> T {
-    let free = {
-        let mut p = pool.lock().unwrap_or_else(|e| e.into_inner());
-        match prefer.and_then(|id| p.iter().position(|k| k.id == id)) {
-            Some(i) => Some(p.swap_remove(i)),
-            None => p.pop(),
-        }
-    };
+    let imports = env.map(Environment::imports_identity);
+    let free = take_free(
+        &mut pool.lock().unwrap_or_else(|e| e.into_inner()),
+        prefer,
+        imports.as_ref(),
+    );
     let mut known = free.unwrap_or_else(|| Box::new(Known::new(theorems)));
     let r = f(&mut known);
     known.memo.collect_grown();
@@ -1804,6 +1810,27 @@ fn with_known_in<T>(
         pool.lock().unwrap_or_else(|e| e.into_inner()).push(known);
     }
     r
+}
+
+/// The store [`with_known_in`] takes from the free ones `p` (in the order they were given back):
+/// the one numbered `prefer`, else the last one of `imports`, else the first one (of other
+/// imports), else, with no imports to match, the last one.
+fn take_free(
+    p: &mut Vec<Box<Known>>,
+    prefer: Option<u64>,
+    imports: Option<&Obj>,
+) -> Option<Box<Known>> {
+    let same = |k: &Box<Known>| {
+        imports.is_some_and(|i| k.imports.as_ref().is_some_and(|m| m.get().ptr_eq(i)))
+    };
+    let at = prefer
+        .and_then(|id| p.iter().position(|k| k.id == id))
+        .or_else(|| p.iter().rposition(same));
+    match at {
+        Some(i) => Some(p.swap_remove(i)),
+        None if imports.is_some() && !p.is_empty() => Some(p.remove(0)),
+        None => p.pop(),
+    }
 }
 
 /// The most expressions a pooled store holds, and the most objects of this file its memo keeps
@@ -1872,13 +1899,15 @@ pub(crate) fn check(env: &Environment, d: &LDecl) -> Verdict {
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return Verdict::Accept;
     }
-    let v = with_known(|known| check_with(known, env, d, kind));
+    let v = with_known_for(env, |known| check_with(known, env, d, kind));
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS.get(), true, None, |known| {
-            check_with(known, env, d, kind)
-        }),
+        Verdict::Reject(_) => {
+            with_known_in(&KNOWNS_THEOREMS.get(), true, None, Some(env), |known| {
+                check_with(known, env, d, kind)
+            })
+        }
         v => v,
     }
 }
@@ -2791,7 +2820,7 @@ pub fn with_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     ctx: C,
     f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>) -> R,
 ) -> R {
-    with_known(|known| {
+    with_known_for(env, |known| {
         reset_for(known, env);
         if known.store.is_none() {
             *known = Known::new(known.theorems);
@@ -2857,7 +2886,7 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     // are kept (another store empties them, and checks on other threads take and give back
     // stores between questions).
     let prefer = arena.parts.is_some().then_some(arena.store.0);
-    with_known_in(&KNOWNS.get(), false, prefer, |known| {
+    with_known_in(&KNOWNS.get(), false, prefer, Some(env), |known| {
         reset_for(known, env);
         if known.store.is_none() {
             *known = Known::new(known.theorems);
@@ -3016,7 +3045,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return IndOutcome::Added(env.clone());
     }
-    with_known(|known| {
+    with_known_for(env, |known| {
         let decoded = prepare(known, env, d);
         let skip = match decoded {
             Ok(skip) if matches!(kind, DeclKind::Inductive | DeclKind::Quot) => skip,
@@ -3235,7 +3264,7 @@ pub(crate) fn kernel_query(
         return Err(QUERY_MVAR.into());
     }
     let decls = query_decls(lctx, args).ok_or("a context index past 2^64")?;
-    with_known(|known| {
+    with_known_for(env, |known| {
         let store = thaw_for(known, env);
         let based = decode_query(env, &store, known);
         known.store = Some(store.freeze());
@@ -3621,7 +3650,7 @@ mod tests {
     /// constants: sharing them across a Lake worker's sessions emptied one at nearly every check).
     #[test]
     fn each_session_checks_with_its_own_stores() {
-        let take = || with_known(|known| known.id);
+        let take = || with_known_in(&KNOWNS.get(), false, None, None, |known| known.id);
         let (a, b) = (
             slean_rt::session::Session::new(),
             slean_rt::session::Session::new(),
@@ -3632,6 +3661,30 @@ mod tests {
         assert_eq!(first, again);
         assert_ne!(first, other);
         assert_ne!(take(), first);
+    }
+
+    /// spec 014 FR15: a check takes a free store of its environment's imports, the last given
+    /// back; with none, the first given back of the others (which starts afresh for it).
+    #[test]
+    fn a_check_takes_a_store_of_its_imports() {
+        let imports = |n: usize| Obj::boxed(n);
+        let known = |n: usize| {
+            let mut k = Box::new(Known::new(false));
+            k.imports = Some(lean_obj::Shared::new(imports(n)));
+            k
+        };
+        let ids = |p: &Vec<Box<Known>>| p.iter().map(|k| k.id).collect::<Vec<_>>();
+        let mut p = vec![known(1), known(2), known(1), known(3)];
+        let all = ids(&p);
+        let k = take_free(&mut p, None, Some(&imports(1))).expect("a free store");
+        assert_eq!(k.id, all[2], "the last one of the same imports");
+        let k = take_free(&mut p, None, Some(&imports(4))).expect("a free store");
+        assert_eq!(k.id, all[0], "the first one of other imports");
+        let k = take_free(&mut p, Some(all[1]), Some(&imports(3))).expect("a free store");
+        assert_eq!(k.id, all[1], "the preferred one first");
+        let k = take_free(&mut p, None, None).expect("a free store");
+        assert_eq!(k.id, all[3], "with no imports, the last one");
+        assert!(take_free(&mut p, None, Some(&imports(1))).is_none());
     }
 
     /// spec 014 FR19: a scratch decode's memo starts empty, with the room the thread's last one
@@ -3746,11 +3799,13 @@ mod tests {
     #[test]
     fn a_store_goes_from_one_checking_thread_to_the_next() {
         let marker = NameId(0x1234_5678);
-        std::thread::spawn(move || with_known(|k| k.locals.push(marker)))
-            .join()
-            .expect("the first thread");
+        std::thread::spawn(move || {
+            with_known_in(&KNOWNS.get(), false, None, None, |k| k.locals.push(marker))
+        })
+        .join()
+        .expect("the first thread");
         let found = std::thread::spawn(move || {
-            with_known(|k| {
+            with_known_in(&KNOWNS.get(), false, None, None, |k| {
                 let found = k.locals.contains(&marker);
                 k.locals.retain(|&n| n != marker);
                 found
