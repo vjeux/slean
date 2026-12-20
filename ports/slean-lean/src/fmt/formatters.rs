@@ -28,11 +28,11 @@ pub(crate) mod prelude {
     pub(crate) use lean_types::monad::FmtM;
 
     /// Runs `f` on a handle over `ctx` and `st`: the `EStateM.Result` a compiled caller of a
-    /// formatter gets.
-    pub(crate) fn run(
+    /// formatter (`TaggedDoc`) or of a conditional formatter (`Option Conditional`) gets.
+    pub(crate) fn run<T: lean_obj::Value>(
         ctx: &Context,
         st: State,
-        f: impl FnOnce(&mut FmtM<'_>) -> R<TaggedDoc>,
+        f: impl FnOnce(&mut FmtM<'_>) -> R<T>,
     ) -> Obj {
         let mut m = FmtM::new(ctx, st);
         let r = f(&mut m);

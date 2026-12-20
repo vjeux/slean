@@ -624,7 +624,7 @@ pub fn fmt_conv_rewrite(stx: Syntax, ctx: &Context, st: State) -> Obj {
 fn rw_like(m: &mut FmtM<'_>, stx: &Syntax) -> R<TaggedDoc> {
     let cfg = arg_of(stx, 1, K_OPT_CONFIG.get())?;
     let rules = arg_of(stx, 2, K_RW_RULE_SEQ.get())?;
-    fmt_rw_like(m, arg(stx, 0), cfg, rules, None)
+    fmt_rw_like(m, arg(stx, 0), Some(cfg), rules, None)
 }
 
 /// `tk $cfg:optConfig $[$disch:discharger]? $[only%$only?]? $[[%$lbTk? $args?,* ]%$rbTk?]?`, or
