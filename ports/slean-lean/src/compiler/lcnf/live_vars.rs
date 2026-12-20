@@ -3,9 +3,9 @@
 //! jumps to join points as well as syntactic uses.
 
 use crate::compiler::lcnf::basic::FKey;
-use crate::compiler::lcnf::depends_on::{FVarSet, arg_dep_on, code_decl_depends_on};
+use crate::compiler::lcnf::depends_on::{OneVar, arg_dep_on, let_decl_dep_on};
 use lean_types::lean::compiler::lcnf::basic::{
-    CasesApi as _, Code, CodeDecl, CodeView, FunDeclApi as _, Purity,
+    CasesApi as _, Code, CodeView, FunDeclApi as _, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
@@ -14,7 +14,6 @@ use lean_types::prelude::*;
 use rustc_hash::FxHashSet;
 
 struct Live {
-    target_set: FVarSet,
     target_id: FVarId,
     visited_jps: FxHashSet<FKey>,
 }
@@ -24,11 +23,16 @@ impl Live {
         *x == self.target_id
     }
 
+    /// `{fvarId}`, the set the dependency tests read.
+    fn target(&self) -> OneVar<'_> {
+        OneVar(&self.target_id)
+    }
+
     /// `Code.isFVarLiveIn.go c`.
     fn go(&mut self, m: &mut CompilerM<'_>, c: &Code) -> Result<bool, Exception> {
         match c.view() {
             CodeView::Let { decl, k } => {
-                if code_decl_depends_on(&self.target_set, &CodeDecl::r#let(decl.clone())) {
+                if let_decl_dep_on(&self.target(), decl) {
                     return Ok(true);
                 }
                 self.go(m, k)
@@ -44,7 +48,7 @@ impl Live {
                 Ok(self.visit_var(fvar_id) || self.visit_var(y) || self.go(m, k)?)
             }
             CodeView::Oset { fvar_id, y, k, .. } => {
-                Ok(self.visit_var(fvar_id) || arg_dep_on(&self.target_set, y) || self.go(m, k)?)
+                Ok(self.visit_var(fvar_id) || arg_dep_on(&self.target(), y) || self.go(m, k)?)
             }
             CodeView::Cases { cases } => {
                 if self.visit_var(cases.discr()) {
@@ -58,7 +62,7 @@ impl Live {
                 Ok(false)
             }
             CodeView::Jmp { fvar_id, args } => {
-                if args.iter().any(|a| arg_dep_on(&self.target_set, a)) {
+                if args.iter().any(|a| arg_dep_on(&self.target(), a)) {
                     return Ok(true);
                 }
                 if self.visited_jps.contains(&FKey(fvar_id.clone())) {
@@ -111,10 +115,7 @@ pub fn code_is_fvar_live_in(
     c: &Code,
     fvar_id: &FVarId,
 ) -> Result<bool, Exception> {
-    let mut target_set = FVarSet::default();
-    target_set.insert(FKey(fvar_id.clone()));
     let mut l = Live {
-        target_set,
         target_id: fvar_id.clone(),
         visited_jps: FxHashSet::default(),
     };
