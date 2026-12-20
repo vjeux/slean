@@ -282,13 +282,10 @@ pub fn fmt_trailing_whitespace(
 
 // ---- ParserDescr inspection (derived infix/prefix/postfix/atomic formatters) ----
 
+/// `unsafe env.evalConst ParserDescr opts kind |>.toOption`: no type check, as the callers' guards
+/// admit a trailing parser, whose type is `TrailingParserDescr`.
 fn eval_parser_descr(env: &LeanEnvironment, opts: &Options, kind: &Name) -> Option<Obj> {
-    let res = crate::env::environment::eval_const_check(
-        env.clone(),
-        opts,
-        N_PARSER_DESCR.get().clone(),
-        kind.clone(),
-    );
+    let res = crate::env::environment::eval_const(env, opts, kind, true).into_obj();
     let c = res.ctor()?;
     if c.tag() == 1 {
         Some(c.field(0).clone())
@@ -338,6 +335,20 @@ fn decl_type_is_trailing_parser_descr(env: &LeanEnvironment, kind: &Name) -> boo
 // 11: parser (declName)
 // 12: cat (catName, prec)
 
+/// `ParserDescr`'s constructor tags: its constructors' indices in `Init.Prelude`.
+mod pd {
+    pub const CONST: u8 = 0;
+    pub const UNARY: u8 = 1;
+    pub const BINARY: u8 = 2;
+    pub const NODE: u8 = 3;
+    pub const TRAILING_NODE: u8 = 4;
+    pub const SYMBOL: u8 = 5;
+    pub const NON_RESERVED_SYMBOL: u8 = 6;
+    pub const CAT: u8 = 7;
+    pub const NODE_WITH_ANTIQUOT: u8 = 9;
+    pub const UNICODE_SYMBOL: u8 = 12;
+}
+
 fn get_infix_operation_of_parser_descr_q(
     env: &LeanEnvironment,
     opts: &Options,
@@ -348,22 +359,22 @@ fn get_infix_operation_of_parser_descr_q(
     }
     let descr = eval_parser_descr(env, opts, kind)?;
     let c = descr.ctor()?;
-    if c.tag() != 7 {
+    if c.tag() != pd::TRAILING_NODE {
         return None;
     }
     // trailingNode _ prec lhsPrec inner
     let prec = Nat::cast_ref(c.field(1)).to_u64()?;
     let lhs_prec = Nat::cast_ref(c.field(2)).to_u64()?;
     let inner = c.field(3).ctor()?;
-    if inner.tag() != 2 || Name::cast_ref(inner.field(0)) != N_ANDTHEN.get() {
+    if inner.tag() != pd::BINARY || Name::cast_ref(inner.field(0)) != N_ANDTHEN.get() {
         return None;
     }
     let p1 = inner.field(1).ctor()?;
     let p2 = inner.field(2).ctor()?;
-    if p1.tag() != 8 {
+    if p1.tag() != pd::SYMBOL {
         return None;
     }
-    if p2.tag() != 12 || Name::cast_ref(p2.field(0)) != N_TERM.get() {
+    if p2.tag() != pd::CAT || Name::cast_ref(p2.field(0)) != N_TERM.get() {
         return None;
     }
     let rhs_prec = Nat::cast_ref(p2.field(1)).to_u64()?;
@@ -417,21 +428,21 @@ fn has_prefix_formatter(env: &LeanEnvironment, opts: &Options, kind: &Name) -> b
     let Some(c) = descr.ctor() else {
         return false;
     };
-    if c.tag() != 3 {
+    if c.tag() != pd::NODE {
         return false;
     }
     let prec = Nat::cast_ref(c.field(1));
     let Some(inner) = c.field(2).ctor() else {
         return false;
     };
-    if inner.tag() != 2 || Name::cast_ref(inner.field(0)) != N_ANDTHEN.get() {
+    if inner.tag() != pd::BINARY || Name::cast_ref(inner.field(0)) != N_ANDTHEN.get() {
         return false;
     }
     let (Some(p1), Some(p2)) = (inner.field(1).ctor(), inner.field(2).ctor()) else {
         return false;
     };
-    p1.tag() == 8
-        && p2.tag() == 12
+    p1.tag() == pd::SYMBOL
+        && p2.tag() == pd::CAT
         && Name::cast_ref(p2.field(0)) == N_TERM.get()
         && prec == Nat::cast_ref(p2.field(1))
 }
@@ -446,7 +457,7 @@ fn has_postfix_formatter(env: &LeanEnvironment, opts: &Options, kind: &Name) -> 
     let Some(c) = descr.ctor() else {
         return false;
     };
-    if c.tag() != 7 {
+    if c.tag() != pd::TRAILING_NODE {
         return false;
     }
     let prec = Nat::cast_ref(c.field(1));
@@ -454,7 +465,7 @@ fn has_postfix_formatter(env: &LeanEnvironment, opts: &Options, kind: &Name) -> 
     let Some(inner) = c.field(3).ctor() else {
         return false;
     };
-    inner.tag() == 8 && prec == lhs_prec
+    inner.tag() == pd::SYMBOL && prec == lhs_prec
 }
 
 const EMPTY_PARSER_ALIASES: &[&str] = &[
@@ -501,21 +512,21 @@ fn is_atomic_parser_descr(descr: &Obj) -> bool {
         return false;
     };
     match c.tag() {
-        8 | 9 | 10 => true,
-        0 => simple_name_str(Name::cast_ref(c.field(0)))
+        pd::SYMBOL | pd::NON_RESERVED_SYMBOL | pd::UNICODE_SYMBOL => true,
+        pd::CONST => simple_name_str(Name::cast_ref(c.field(0)))
             .is_some_and(|s| EMPTY_PARSER_ALIASES.contains(&s)),
-        1 => {
+        pd::UNARY => {
             simple_name_str(Name::cast_ref(c.field(0)))
                 .is_some_and(|s| TRANSPARENT_PARSER_ALIASES.contains(&s))
                 && is_atomic_parser_descr(c.field(1))
         }
-        2 => {
+        pd::BINARY => {
             let alias = Name::cast_ref(c.field(0));
             (alias == N_ANDTHEN.get() || alias == N_ORELSE.get())
                 && is_atomic_parser_descr(c.field(1))
                 && is_atomic_parser_descr(c.field(2))
         }
-        3 | 4 => is_atomic_parser_descr(c.field(2)),
+        pd::NODE | pd::NODE_WITH_ANTIQUOT => is_atomic_parser_descr(c.field(2)),
         _ => false,
     }
 }
@@ -527,7 +538,8 @@ fn has_atomic_formatter(env: &LeanEnvironment, opts: &Options, kind: &Name) -> b
     let Some(descr) = eval_parser_descr(env, opts, kind) else {
         return false;
     };
-    if descr.tag() == Some(7) {
+    // Trailing nodes are excluded: their syntax contains the operand preceding the operator.
+    if descr.tag() == Some(pd::TRAILING_NODE) {
         return false;
     }
     is_atomic_parser_descr(&descr)
