@@ -512,10 +512,10 @@ impl ElabState {
     /// `mkAuxMVar`), which Lean's registered instance reaches through its assignment
     /// (`synthesizeInstMVarCore` unifies the instance found with it); dropped, that one was
     /// never synthesized (Init/Data/String/Decode.lean).
-    pub fn take_errs<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>) -> Vec<ElabErrInfo> {
-        std::mem::take(&mut self.errs)
-            .into_iter()
-            .filter_map(|err| match err {
+    pub fn take_errs<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>) -> R<Vec<ElabErrInfo>> {
+        let mut out = Vec::new();
+        for err in std::mem::take(&mut self.errs) {
+            match err {
                 // A literal's instance still pending, though possibly through another
                 // metavariable now (`checkAssignment`'s `mkAuxMVar` assigns `?inst := ?inst'` when
                 // a term created before a binder takes it): that one is registered, as Lean's
@@ -527,30 +527,52 @@ impl ElabState {
                 ElabErrInfo::PendingInst { mvar, slot } => {
                     let now = inst(chk, mvar);
                     if matches!(chk.st.expr_view(now), ExprView::MVar(_)) {
-                        return Some(ElabErrInfo::PendingInst { mvar: now, slot });
+                        out.push(ElabErrInfo::PendingInst { mvar: now, slot });
+                        continue;
                     }
-                    let mut head = now;
-                    while let ExprView::App(f, a) = chk.st.expr_view(head) {
-                        if !matches!(chk.st.expr_view(a), ExprView::FVar(_)) {
-                            return None;
-                        }
-                        head = f;
+                    if let Some(head) = abstracted_mvar(chk, now) {
+                        out.push(ElabErrInfo::PendingInst { mvar: head, slot });
+                        continue;
                     }
-                    (head != now && matches!(chk.st.expr_view(head), ExprView::MVar(_)))
-                        .then_some(ElabErrInfo::PendingInst { mvar: head, slot })
+                    // Any other value with a metavariable left is one Lean's synthesis would
+                    // still assign through `isDefEq`, which no registration here reaches.
+                    if chk.st.expr(now).has_expr_mvar() {
+                        return decline(
+                            "elab: a literal's pending instance is a term with metavariables",
+                        );
+                    }
+                }
+                // `logUnassignedUsingErrorInfos` reports an error context whose metavariable's
+                // value still holds a pending one (`getMVars` of the assigned value), with that
+                // metavariable's own goal: one assigned a term with a metavariable (closing a
+                // binder abstracts it, `?m := ?n x`) cannot be registered here.
+                ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ImplicitArg { mvar, .. }
+                    if inst(chk, mvar) != mvar && {
+                        let now = inst(chk, mvar);
+                        chk.st.expr(now).has_expr_mvar()
+                    } =>
+                {
+                    return decline(
+                        "elab: an error context's metavariable is assigned a term with metavariables",
+                    );
                 }
                 ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ArgName { mvar, .. } => {
-                    (inst(chk, mvar) == mvar).then_some(err)
+                    if inst(chk, mvar) == mvar {
+                        out.push(err);
+                    }
                 }
                 ElabErrInfo::ImplicitArg { mvar, slot, app } => {
-                    (inst(chk, mvar) == mvar).then(|| ElabErrInfo::ImplicitArg {
-                        mvar,
-                        slot,
-                        app: inst(chk, app),
-                    })
+                    if inst(chk, mvar) == mvar {
+                        out.push(ElabErrInfo::ImplicitArg {
+                            mvar,
+                            slot,
+                            app: inst(chk, app),
+                        });
+                    }
                 }
-            })
-            .collect()
+            }
+        }
+        Ok(out)
     }
 
     /// The instance metavariables the elaboration made, the literals' still pending included,
@@ -872,7 +894,7 @@ pub fn elab_term<C: ArenaCtx>(
                 );
             }
         }
-        let errs = es.take_errs(chk);
+        let errs = es.take_errs(chk)?;
         Ok(ElabOut {
             expr: e,
             infos: es.infos,
@@ -1473,6 +1495,19 @@ fn elab_term_inner<C: ArenaCtx>(
             elab_app_pre_elab_args(chk, es, f_expr, &[arg_e], expected_ty, *info_idx)
         }
     }
+}
+
+/// `?n` when `e` is `?n x₁ … xₖ` (k ≥ 1, local variables): a metavariable `elimMVarDeps`
+/// abstracted over the binders it was under.
+fn abstracted_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<ExprId> {
+    let mut head = e;
+    while let ExprView::App(f, a) = chk.st.expr_view(head) {
+        if !matches!(chk.st.expr_view(a), ExprView::FVar(_)) {
+            return None;
+        }
+        head = f;
+    }
+    (head != e && matches!(chk.st.expr_view(head), ExprView::MVar(_))).then_some(head)
 }
 
 /// Whether `t` is a `fun`, possibly parenthesized.

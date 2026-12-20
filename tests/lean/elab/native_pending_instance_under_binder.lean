@@ -59,3 +59,11 @@ theorem requireSomeUint' (message : String) :
   bind (requireWith false message) fun _ => pure 0
 end StatePreserving
 end Verity
+
+-- The same abstraction of a `_` left unassigned under a `fun` (`?m := ?n x`): Lean reports it
+-- through its error context (`logUnassignedUsingErrorInfos` reads the assigned value's
+-- metavariables), with its own goal under the binder.
+def f1 : Nat → Nat := fun (x : Nat) => (_ : Nat)
+def f2 : Nat → Nat := fun x => Nat.add x _
+def f3 (g : Nat → List Nat) : Nat → List Nat := fun x => g (List.length (_ : List Nat))
+example : ∀ n : Nat, n + 0 = n := fun n => Eq.refl (_ : Nat)

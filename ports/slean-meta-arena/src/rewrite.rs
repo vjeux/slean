@@ -619,7 +619,7 @@ pub fn rewrite_rule<C: SynthHost>(
     }
     let rewritten = rewrite(chk, heq, e, symm, cfg)?;
     let infos = es.take_infos(chk);
-    let errs = es.take_errs(chk);
+    let errs = es.take_errs(chk)?;
     Ok(RuleRewrite {
         heq,
         pending,
