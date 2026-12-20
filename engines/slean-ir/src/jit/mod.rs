@@ -116,6 +116,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_uint8_once_cold",
     "lean_usize_once_cold",
     "slean_aot_resolve",
+    "slean_ir_add_heartbeats",
     "slean_ir_rt_stack_escape",
     "slean_ir_throw",
 ];
@@ -1640,6 +1641,7 @@ impl Jit {
                 facts: Facts::default(),
                 ranges,
                 versions,
+                hb: 0,
             };
             let r = t.function(body);
             let Translator { mut b, .. } = t;
@@ -1939,6 +1941,9 @@ struct Translator<'a, 'b> {
     /// spec 047 FR7: a self-recursive function's loop compiled twice: the guards that send each
     /// iteration to the copy whose parameters are in their loop ranges, and that copy's ranges.
     versions: Option<(Vec<Option<crate::facts::Range>>, crate::facts::FnRanges)>,
+    /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet
+    /// ([`Translator::flush_heartbeats`]).
+    hb: u64,
 }
 
 /// spec 047 FR3, FR7: the ranges of the natural numbers of the function `name` (parameters
@@ -2122,6 +2127,29 @@ impl Translator<'_, '_> {
         match a {
             Arg::Var(x) => self.get(*x),
             Arg::Erased => self.b.ins().iconst(types::I64, 1),
+        }
+    }
+
+    /// spec 015 FR2: charges the heartbeats counted since the last charge in one call
+    /// (`lean_inc_heartbeat` for one, `slean_ir_add_heartbeats` for more): before every call that
+    /// may run Lean code (which may read them) or leave the function, and before every branch,
+    /// jump and return, so that each path charges exactly what it charged one heartbeat at a time,
+    /// later in its straight-line run but never after anything that could see the difference.
+    fn flush_heartbeats(&mut self) {
+        match std::mem::take(&mut self.hb) {
+            0 => {}
+            1 => {
+                self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+            }
+            n => {
+                let v = self.b.ins().iconst(types::I64, n as i64);
+                self.c_call(
+                    "slean_ir_add_heartbeats",
+                    &[types::I64],
+                    types::INVALID,
+                    &[v],
+                );
+            }
         }
     }
 
@@ -2421,11 +2449,12 @@ impl Translator<'_, '_> {
                             self.set(p.x, v);
                         }
                         let h = self.header.unwrap();
+                        self.flush_heartbeats();
                         self.b.ins().jump(h, &[]);
                         return Ok(());
                     }
                     if self.jit.alloc_charges.contains(x) {
-                        self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+                        self.hb += 1;
                     }
                     if let Expr::Ctor(i, ys) = e
                         && self.jit.stack_ctors.contains(x)
@@ -2524,6 +2553,9 @@ impl Translator<'_, '_> {
                 }
             }
         }
+        // spec 015 FR2: every path out of the run charges what it counted, before it branches,
+        // jumps, returns or raises
+        self.flush_heartbeats();
         match &b.term {
             Terminal::Ret(a) => {
                 let v = self.arg(a);
@@ -2805,7 +2837,7 @@ impl Translator<'_, '_> {
         let sz1 = sz.div_ceil(8) * 8;
         let o = if sz1 > 128 * 8 {
             // `lean_alloc_small_object` past mimalloc's small sizes.
-            self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+            self.hb += 1;
             let szv = self.b.ins().iconst(types::I64, sz1 as i64);
             let o = self
                 .c_call("lean_alloc_object", &[types::I64], types::I64, &[szv])
@@ -2859,7 +2891,7 @@ impl Translator<'_, '_> {
         ));
         let o = self.b.ins().stack_addr(types::I64, slot, 0);
         // The heartbeat the allocation would count (`lean_alloc_small`).
-        self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+        self.hb += 1;
         let rc = self.b.ins().iconst(types::I32, 0);
         self.b.ins().store(NOTRAP, rc, o, 0);
         let cs = self.b.ins().iconst(types::I16, size as i64);
@@ -2925,7 +2957,13 @@ impl Translator<'_, '_> {
     }
 
     fn full_app(&mut self, f: &Name, ys: &[Arg], t: &IrType) -> Result<ir::Value, String> {
-        match self.callee(f)? {
+        let callee = self.callee(f)?;
+        // spec 015 FR2: a call that may read the heartbeats, or never return, comes after the run's
+        // charges; a primitive emitted inline does neither
+        if !matches!(callee, Callee::Inline { .. }) {
+            self.flush_heartbeats();
+        }
+        match callee {
             Callee::Direct {
                 func,
                 decl,
@@ -2954,6 +2992,7 @@ impl Translator<'_, '_> {
                     args
                 };
                 self.charge_heartbeats(before)?;
+                self.flush_heartbeats();
                 let c = self.b.ins().call(fr, &args);
                 let r = self.b.inst_results(c)[0];
                 self.charge_heartbeats(after)?;
@@ -3195,6 +3234,8 @@ impl Translator<'_, '_> {
     }
 
     fn constant(&mut self, f: &Name, t: &IrType) -> Result<ir::Value, String> {
+        // spec 015 FR2: computing a constant may run Lean code
+        self.flush_heartbeats();
         if self.jit.is_aot() {
             return self.aot_constant(f, t);
         }
@@ -3334,6 +3375,8 @@ impl Translator<'_, '_> {
                 }
             }
             Expr::Pap(c, ys) => {
+                // spec 015 FR2: as a call (the interpreter's `pap` for a function it runs)
+                self.flush_heartbeats();
                 let callee = self.callee(c)?;
                 let (fptr, arity) = match &callee {
                     Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl } => {
@@ -3378,6 +3421,8 @@ impl Translator<'_, '_> {
                 cls
             }
             Expr::Ap(x, ys) => {
+                // spec 015 FR2: the closure's code may read the heartbeats
+                self.flush_heartbeats();
                 let f = self.get(*x);
                 let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
                 if (1..=16).contains(&vals.len()) {

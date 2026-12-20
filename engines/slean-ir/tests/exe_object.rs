@@ -266,8 +266,9 @@ fn names_symbol(path: &Path, name: &str) -> bool {
 /// reference interpreter's boxing at its calls into native code (its reference is the program
 /// compiled from C, which boxes nothing there), where a library's object, which `lean` loads while
 /// the reference interprets the package, charges them: of one module calling native code on
-/// `UInt64`s, the library's object names `lean_inc_heartbeat` and the executable's does not. And
-/// the executable's object calls the runtime directly, the library's through the GOT.
+/// `UInt64`s, the library's object charges them (spec 015 FR2: each straight-line run's sum in one
+/// call of `slean_ir_add_heartbeats`) and the executable's names neither heartbeat entry. And the
+/// executable's object calls the runtime directly, the library's through the GOT.
 #[test]
 fn an_executables_object_charges_no_interpreter_boxing() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
@@ -310,11 +311,11 @@ fn an_executables_object_charges_no_interpreter_boxing() {
     )
     .unwrap();
     assert!(
-        names_symbol(&library, "lean_inc_heartbeat"),
+        names_symbol(&library, "slean_ir_add_heartbeats"),
         "the library's object charges the interpreter's boxing"
     );
     assert!(
-        !names_symbol(&exe, "lean_inc_heartbeat"),
+        !names_symbol(&exe, "lean_inc_heartbeat") && !names_symbol(&exe, "slean_ir_add_heartbeats"),
         "the executable's object charges no heartbeat"
     );
     // spec 017 DEC-10: the executable's object calls the runtime directly, where the library's

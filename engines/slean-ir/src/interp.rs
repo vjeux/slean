@@ -105,6 +105,26 @@ pub extern "C" fn slean_ir_rt_stack_escape() {
     std::process::abort();
 }
 
+/// spec 015 FR2: `n` heartbeats at once, for compiled code charging a straight-line run's
+/// heartbeats together (`slean_ir_add_heartbeats(n)`, n ≥ 2): the runtime's
+/// `lean_add_heartbeats` when it has one (slean's), else `lean_inc_heartbeat` `n` times (Lean's
+/// runtime, which tests load, has no such entry). Defined whatever slean-ir's features (object
+/// code imports it by name: spec 015 FR15).
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn slean_ir_add_heartbeats(n: u64) {
+    static ADD: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let add = *ADD.get_or_init(|| abi::lookup_symbol("lean_add_heartbeats") as usize);
+    if add != 0 {
+        // SAFETY: slean's runtime entry `void lean_add_heartbeats(uint64_t)`.
+        unsafe { std::mem::transmute::<usize, unsafe extern "C-unwind" fn(u64)>(add)(n) }
+    } else {
+        for _ in 0..n {
+            // SAFETY: the runtime's `lean_inc_heartbeat`, which takes nothing.
+            unsafe { abi::lean_inc_heartbeat() }
+        }
+    }
+}
+
 /// `extern "C"` access to [`throw`], for object code (`slean_ir_throw(msg, len)`, UTF-8).
 ///
 /// # Safety

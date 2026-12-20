@@ -421,6 +421,7 @@ fn main() -> ExitCode {
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
     std::hint::black_box(slean_ir::jit::aot::slean_aot_resolve as *const ());
     std::hint::black_box(slean_ir::interp::slean_ir_rt_stack_escape as *const ());
+    std::hint::black_box(slean_ir::interp::slean_ir_add_heartbeats as *const ());
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("dump") => dump(&args[1..]).map(|()| 0),

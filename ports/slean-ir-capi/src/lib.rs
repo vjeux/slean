@@ -1108,7 +1108,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 7] {
+pub fn entry_points() -> [*const (); 8] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -1118,6 +1118,7 @@ pub fn entry_points() -> [*const (); 7] {
         slean_ir::interp::slean_ir_throw as *const (),
         slean_ir::jit::aot::slean_aot_resolve as *const (),
         slean_ir::interp::slean_ir_rt_stack_escape as *const (),
+        slean_ir::interp::slean_ir_add_heartbeats as *const (),
     ]
 }
 

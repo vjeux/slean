@@ -348,11 +348,10 @@ pub(super) fn boxing_heartbeats(decl: &Decl) -> (usize, usize) {
 }
 
 impl Translator<'_, '_> {
-    /// Charges `n` heartbeats (`lean_inc_heartbeat`, as many allocations).
+    /// Counts `n` heartbeats (as many allocations), charged with the rest of the straight-line
+    /// run's ([`Translator::flush_heartbeats`]).
     pub(super) fn charge_heartbeats(&mut self, n: usize) -> Result<(), String> {
-        for _ in 0..n {
-            self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
-        }
+        self.hb += n as u64;
         Ok(())
     }
     /// The address of data object `id`.
@@ -1167,6 +1166,7 @@ fn define_c_fn(
             facts: Facts::default(),
             ranges: Default::default(),
             versions: None,
+            hb: 0,
         };
         let r = body(&mut t, &params);
         let Translator { mut b, .. } = t;
@@ -1417,6 +1417,7 @@ fn init_fn(
             facts: Facts::default(),
             ranges: Default::default(),
             versions: None,
+            hb: 0,
         };
         let mut f = InitFn { t, builtin };
         let r = (|| -> Result<(), String> {
@@ -1597,6 +1598,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             facts: Facts::default(),
             ranges: Default::default(),
             versions: None,
+            hb: 0,
         };
         let mut f = InitFn { t, builtin };
         let flag_addr = f.t.data_addr(flag);
@@ -1667,6 +1669,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             facts: Facts::default(),
             ranges: Default::default(),
             versions: None,
+            hb: 0,
         };
         for (slot, v) in &lits {
             // As `emitLit` builds them.
