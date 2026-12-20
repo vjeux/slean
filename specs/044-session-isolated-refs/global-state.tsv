@@ -26,6 +26,11 @@ slean-lake	build::lake_workers::lean_runner	WAKE	lock	process	lake's own orchest
 slean-lake	build::lake_workers::machine	MACHINE	once	immutable	the machine's lanes, read once
 slean-lake	build::lake_workers::muxed	POOL	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::muxed	ROOM	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::lake_workers	LEAN_ENV	once	process	spec 045 FR6: the lean and variables of the build's first module run, its pre-imports' too: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::lake_workers::muxed	PREPARED	lock	process	spec 045 FR6: the workers keeping each module's pre-imported base: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::lake_workers::pre_import	NEXT	atomic	process	spec 045 FR6: the next pre-import file's number: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::lake_workers::schedule	KNOWN	lock	process	spec 045 FR6: the build's module headers and import artifacts as Lake fetched them: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::lake_workers::schedule	WAITS	lock	process	spec 045 FR6: the build's modules' imports left, starts and pre-imports asked: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::schedule	GRAPH	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::local_pack	FLUSHED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::local_pack	SIGNALS_INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)

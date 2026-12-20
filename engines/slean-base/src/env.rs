@@ -254,6 +254,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
     ),
     e(
+        "pre-import",
+        "Each pre-import `lake build` asked for (spec 045 FR6): `<module> (its last import <import>): imported in this process, exit <code>, a base of <n> modules`, `sent to a worker`, or why none (an import's artifacts not known, the module started first); `SLEAN_LOG=env-loader` says whether the module's import then extended it (spec 045 DEC-6).",
+    ),
+    e(
         "lake-worker",
         "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, `restart <module file> <module>` (its imports lack that module, whose initializers an earlier run ran: spec 011 FR32's covering rule; `?` when its imports are unknown), or `decline <module file> <why>`.",
     ),

@@ -34,8 +34,163 @@ fn a_modules_priority_is_its_longest_chain_of_importers() {
     assert_eq!(priority("Fr106.Unknown"), 1);
 }
 
+/// spec 045 FR6: once exactly one of a module's imports is left to finish and its `lean` has
+/// started, the module continuing that import's longest chain of importers gets a pre-import: its
+/// statements up to that import, which stands for its own statements (its stub), in that import's
+/// setup under the module's name, with the import artifacts Lake will give the module for those
+/// statements (`fetchTransImportArts` over the build's headers and artifacts: the earlier
+/// statements' own, every module the statements re-export, a private import of the last one's
+/// left out, all the artifacts of a module under `import all`), its source a `prelude` naming
+/// every import (Lake's statements name `Init` for a file that is no `prelude`), asked for once,
+/// and only for a module heading the longest chain of the modules left to start (DEC-6).
+#[test]
+fn the_pre_import_is_the_statements_up_to_the_last_import_with_their_import_artifacts() {
+    use lake_workers::schedule::{
+        Statement, import_finished, note_arts, note_header, note_imports, note_started,
+    };
+    let st = |m: &str, public: bool| Statement {
+        module: m.to_string(),
+        public,
+        meta: false,
+        all: false,
+        workspace: !m.starts_with("Init"),
+    };
+    let arts = |m: &str| {
+        (
+            serde_json::json!([[format!("/b/{m}.olean"), format!("/b/{m}.olean.server")]]),
+            serde_json::json!([[
+                format!("/b/{m}.olean"),
+                format!("/b/{m}.olean.server"),
+                format!("/b/{m}.olean.private")
+            ]]),
+        )
+    };
+    let template = || {
+        serde_json::json!({"name": "Fr6.U", "isModule": true, "importArts": {},
+        "package": "p", "options": {"o": true}, "plugins": [], "dynlibs": []})
+        .to_string()
+    };
+    // Names of their own: the schedule is the process's. Fr6.U's longest chain of importers is
+    // one long: each module importing it continues it.
+    for m in ["Fr6.A", "Fr6.B", "Fr6.C", "Fr6.D"] {
+        note_imports(m, ["Fr6.U".to_string()]);
+    }
+    for m in ["Fr6.P", "Fr6.Q", "Fr6.R", "Fr6.X", "Fr6.X2", "Fr6.Y"] {
+        let (public, all) = arts(m);
+        note_arts(m, public, all);
+    }
+    for (m, sts) in [
+        ("Fr6.P", vec![]),
+        ("Fr6.Q", vec![]),
+        ("Fr6.Y", vec![]),
+        ("Fr6.R", vec![st("Fr6.Q", true)]),
+        ("Fr6.X", vec![st("Fr6.Q", true)]),
+        ("Fr6.X2", vec![st("Fr6.Q", false)]),
+        ("Fr6.U", vec![st("Fr6.P", true), st("Fr6.R", false)]),
+    ] {
+        assert_eq!(note_header(m, true, "p", sts), None);
+    }
+    // `Init` (the toolchain's, not in Lake's artifacts) heads the statements as Lake reads them.
+    let a = vec![
+        st("Init", true),
+        st("Fr6.X", true),
+        st("Fr6.U", true),
+        st("Fr6.Y", true),
+    ];
+    assert_eq!(note_header("Fr6.A", true, "p", a), None);
+    assert_eq!(import_finished("Fr6.A", "Init"), None);
+    assert_eq!(import_finished("Fr6.A", "Fr6.X"), None);
+    // One import left, not started: nothing yet (the module may be up to date).
+    assert_eq!(import_finished("Fr6.A", "Fr6.Y"), None);
+    let asked = note_started("Fr6.U", template());
+    assert_eq!(asked.len(), 1);
+    let a = &asked[0];
+    assert_eq!((a.module.as_str(), a.last.as_str()), ("Fr6.A", "Fr6.U"));
+    assert_eq!(
+        a.source(),
+        "module\nprelude\npublic import Init\npublic import Fr6.X\npublic import Fr6.U\n"
+    );
+    // The last import's own statements, a private one included, as its stub.
+    assert_eq!(
+        a.stub_json(),
+        serde_json::json!({"module": "Fr6.U", "imports": [
+            {"module": "Fr6.P", "isExported": true, "importAll": false, "isMeta": false},
+            {"module": "Fr6.R", "isExported": false, "importAll": false, "isMeta": false},
+        ]})
+    );
+    // Its setup: the last import's, as the module's, with Fr6.X (an earlier statement, outside the
+    // last import's artifacts) and the modules re-exported: Fr6.Q through Fr6.X, Fr6.P through
+    // Fr6.U; not Fr6.R, Fr6.U's private import, nor Fr6.U itself.
+    let setup: serde_json::Value = serde_json::from_str(&a.setup().unwrap()).unwrap();
+    assert_eq!(setup["name"], "Fr6.A");
+    assert_eq!(setup["options"]["o"], true);
+    // A map: in key order, or in the order added when a crate of the build turns on serde_json's
+    // `preserve_order` (slean-driver does).
+    let mut keys: Vec<&String> = setup["importArts"].as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["Fr6.P", "Fr6.Q", "Fr6.X"]);
+    assert_eq!(setup["importArts"]["Fr6.X"], arts("Fr6.X").0);
+    // Asked for once.
+    assert_eq!(note_started("Fr6.U", template()), vec![]);
+    assert_eq!(import_finished("Fr6.A", "Fr6.U"), None);
+    // Under `import all`: all of the module's artifacts, and its private imports reached.
+    let b = vec![
+        Statement {
+            all: true,
+            ..st("Fr6.X2", false)
+        },
+        st("Fr6.U", true),
+    ];
+    assert_eq!(note_header("Fr6.B", true, "p", b), None);
+    let b = import_finished("Fr6.B", "Fr6.X2").unwrap();
+    let setup: serde_json::Value = serde_json::from_str(&b.setup().unwrap()).unwrap();
+    assert_eq!(setup["importArts"]["Fr6.X2"], arts("Fr6.X2").1);
+    assert_eq!(setup["importArts"]["Fr6.Q"], arts("Fr6.Q").0);
+    // A statement whose module's artifacts are not known: no setup.
+    let c = vec![st("Fr6.Far", true), st("Fr6.U", true)];
+    assert_eq!(note_header("Fr6.Far", true, "p", vec![]), None);
+    assert_eq!(note_header("Fr6.C", true, "p", c), None);
+    assert_eq!(import_finished("Fr6.C", "Fr6.Far").unwrap().setup(), None);
+    // Another package's module: none.
+    assert_eq!(
+        note_header("Fr6.D", true, "q", vec![st("Fr6.U", true)]),
+        None
+    );
+    // Off the last import's longest chain of importers: none (Fr6.U's chain now goes through
+    // Fr6.G, which Fr6.H imports).
+    note_imports("Fr6.G", ["Fr6.U".to_string()]);
+    note_imports("Fr6.H", ["Fr6.G".to_string()]);
+    note_imports("Fr6.K", ["Fr6.U".to_string()]);
+    assert!(note_header("Fr6.G", true, "p", vec![st("Fr6.U", true)]).is_some());
+    assert_eq!(
+        note_header("Fr6.K", true, "p", vec![st("Fr6.U", true)]),
+        None
+    );
+    // spec 045 DEC-6: not heading the longest chain of the modules left to start: none. Fr6.E
+    // continues Fr6.V's chain, its one import left, started; but Fr6.Z, not started, heads a longer
+    // one (Fr6.Z1, Fr6.Z2, Fr6.Z3 import it in turn).
+    note_imports("Fr6.Z1", ["Fr6.Z".to_string()]);
+    note_imports("Fr6.Z2", ["Fr6.Z1".to_string()]);
+    note_imports("Fr6.Z3", ["Fr6.Z2".to_string()]);
+    note_imports("Fr6.E", ["Fr6.V".to_string()]);
+    assert_eq!(note_header("Fr6.Z", true, "p", vec![]), None);
+    assert_eq!(note_header("Fr6.V", true, "p", vec![]), None);
+    assert_eq!(note_started("Fr6.V", template()), vec![]);
+    assert_eq!(
+        note_header("Fr6.E", true, "p", vec![st("Fr6.V", true)]),
+        None
+    );
+    // Once Fr6.Z's job finished (up to date: its `lean` never starts), it heads no chain left:
+    // Fr6.F, continuing Fr6.V's chain too, gets its pre-import (Fr6.G, which Fr6.H imports,
+    // started).
+    assert_eq!(note_started("Fr6.G", template()), vec![]);
+    assert_eq!(import_finished("Fr6.Z1", "Fr6.Z"), None);
+    note_imports("Fr6.F", ["Fr6.V".to_string()]);
+    assert!(note_header("Fr6.F", true, "p", vec![st("Fr6.V", true)]).is_some());
+}
+
 /// spec 031 FR115: a freed slot goes to the waiting module with the highest priority, whatever
-/// the order they asked in.
+/// the order they asked in (spec 045 FR8: a pre-import asks at priority 0, after every module).
 #[test]
 fn a_freed_slot_goes_to_the_highest_priority() {
     let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
@@ -90,12 +245,14 @@ fn requests_and_answers_are_one_json_line_each() {
         &["-o".into(), "A.slean".into(), "A.lean".into()],
         "/w",
         &[("LEAN_PATH".into(), "/l".into())],
+        None,
     );
     let v: serde_json::Value = serde_json::from_str(&r).unwrap();
     assert_eq!(v["id"], 7);
     assert_eq!(v["argv"][2], "A.lean");
     assert_eq!(v["cwd"], "/w");
     assert_eq!(v["env"][0][1], "/l");
+    assert_eq!(v.get("prepare"), None);
     assert_eq!(
         answer(r#"{"id": 7, "exit": 1, "stdout": 3, "stderr": 0}"#, 7),
         Some(Answer::Ran {
@@ -103,6 +260,27 @@ fn requests_and_answers_are_one_json_line_each() {
             stdout: 3,
             stderr: 0,
             retire: false,
+            base: None,
+        })
+    );
+    // spec 045 FR6: a pre-import is a `prepare` request with its last import's stub, answered with
+    // the modules of the base the worker kept (spec 044 FR26).
+    let stub = serde_json::json!({"module": "U", "imports": []});
+    let p = request(8, &["P.lean".into()], "/w", &[], Some(&stub));
+    let v: serde_json::Value = serde_json::from_str(&p).unwrap();
+    assert_eq!(v["prepare"], true);
+    assert_eq!(v["stub"]["module"], "U");
+    assert_eq!(
+        answer(
+            r#"{"id": 8, "exit": 0, "stdout": 0, "stderr": 0, "base": 2702}"#,
+            8
+        ),
+        Some(Answer::Ran {
+            exit: 0,
+            stdout: 0,
+            stderr: 0,
+            retire: false,
+            base: Some(2702),
         })
     );
     // A worker past its memory budget ends after its answer.
@@ -116,6 +294,7 @@ fn requests_and_answers_are_one_json_line_each() {
             stdout: 0,
             stderr: 0,
             retire: true,
+            base: None,
         })
     );
     assert_eq!(
@@ -298,13 +477,21 @@ fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
 /// The in-process runner's calls ([`a_c_only_run_is_never_a_session_of_this_process`]).
 static SESSIONS: AtomicUsize = AtomicUsize::new(0);
 
-fn session(_lean: &str, _args: &[String], _env: &[(String, String)]) -> Option<lake_workers::Ran> {
+fn session(
+    _lean: &str,
+    _args: &[String],
+    _env: &[(String, String)],
+    _prepare: Option<&serde_json::Value>,
+) -> Option<(lake_workers::Ran, Option<usize>)> {
     SESSIONS.fetch_add(1, Ordering::SeqCst);
-    Some(lake_workers::Ran {
-        exit: 0,
-        stdout: vec![],
-        stderr: vec![],
-    })
+    Some((
+        lake_workers::Ran {
+            exit: 0,
+            stdout: vec![],
+            stderr: vec![],
+        },
+        None,
+    ))
 }
 
 /// spec 044 FR29: a `lean` run under `out_of_process` (a module's C, compiled by its `:c`, whose
@@ -318,14 +505,14 @@ fn a_c_only_run_is_never_a_session_of_this_process() {
     let missing = "/nonexistent/slean-test/lean";
     let args = vec!["M.lean".to_string(), "-c".to_string(), "M.c".to_string()];
     let asked = slots_asked(Kind::Lean);
-    assert!(lake_workers::run(missing, &args, &[]).is_some());
+    assert!(lake_workers::run("M", missing, &args, &[]).is_some());
     assert_eq!(SESSIONS.load(Ordering::SeqCst), 1);
     // Out of process: no session; the worker it would go to cannot start here.
-    let ran = lake_workers::out_of_process(|| lake_workers::run(missing, &args, &[]));
+    let ran = lake_workers::out_of_process(|| lake_workers::run("M", missing, &args, &[]));
     assert!(ran.is_none());
     assert_eq!(SESSIONS.load(Ordering::SeqCst), 1);
     assert_eq!(slots_asked(Kind::Lean), asked + 2);
     // And the next run is a session again.
-    assert!(lake_workers::run(missing, &args, &[]).is_some());
+    assert!(lake_workers::run("M", missing, &args, &[]).is_some());
     assert_eq!(SESSIONS.load(Ordering::SeqCst), 2);
 }
