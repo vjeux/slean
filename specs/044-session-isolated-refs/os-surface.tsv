@@ -23,6 +23,9 @@ engines/slean-rt-core/src/alloc.rs	trim_system_heap	libc::malloc_trim	TODO
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	libc::mallopt	TODO	
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	std::env::var	TODO	
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	std::env::var_os	TODO	
+engines/slean-rt-core/src/heap_sites.rs	init	libc::atexit	process	the live-heap census's report at the process's exit (SLEAN_LOG=heap-sites, a diagnostic of the whole process)
+engines/slean-rt-core/src/heap_sites.rs	map	libc::mmap	process	the live-heap census's tables, mapped once outside the heap they watch (SLEAN_LOG=heap-sites)
+engines/slean-rt-core/src/heap_sites.rs	stack	libc::backtrace	process	the calling thread's return addresses for a sampled allocation (SLEAN_LOG=heap-sites)
 engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_attr_destroy	TODO	
 engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_attr_getstack	TODO	
 engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_get_stackaddr_np	TODO	
@@ -185,7 +188,8 @@ engines/slean-rt-core/src/process.rs	spawn	std::process::Command::new	TODO
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::inherit	TODO	
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::null	TODO	
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::piped	TODO	
-engines/slean-rt-core/src/rc_census.rs	Symbols::load	std::fs::read	TODO	
+engines/slean-rt-core/src/rc_census.rs	map_executable	libc::mmap	process	the executable mapped read-only once, for the censuses' reports to name functions (SLEAN_LOG=rc-census, heap-sites)
+engines/slean-rt-core/src/rc_census.rs	map_executable	std::fs::File::open	process	the executable (/proc/self/exe), opened once to map it for the censuses' reports
 engines/slean-rt-core/src/rc_census.rs	callers	libc::backtrace	TODO	
 engines/slean-rt-core/src/rc_census.rs	dl_name	libc::dladdr	TODO	
 engines/slean-rt-core/src/rc_census.rs	image_base	libc::dladdr	TODO	

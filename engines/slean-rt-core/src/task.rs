@@ -162,6 +162,8 @@ static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::Atom
 /// once per call here rather than in each worker's collection, which would make every worker walk
 /// every arena under its lock.
 pub fn collect_all() {
+    // spec 010 FR57: what Rust's allocations hold, by site, before the collection
+    crate::heap_sites::report("collect_all");
     run_idle_hooks();
     crate::alloc::collect_all_free();
     COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
