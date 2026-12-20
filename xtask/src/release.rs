@@ -1574,8 +1574,10 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 
 /// spec 017 FR62, spec 035 FR8: what [`core_pack`] writes into a core pack beyond its modules'
 /// parts: since 2, their `.ilean` files in its `Ilean` section. A toolchain's core cached under an
-/// older layout (`dev_core`'s key holds this) is built again.
-pub(crate) const CORE_PACK_LAYOUT: u32 = 2;
+/// older layout (`dev_core`'s key holds this) is built again: 3 since the native `binop%` gives a
+/// numeral operand the expected type (spec 027 FR28), which a core built before compiled otherwise
+/// (`Lean.Core.State.nextMacroScope`'s default, `@OfNat.ofNat Nat 1 _` for Lean's `MacroScope`).
+pub(crate) const CORE_PACK_LAYOUT: u32 = 3;
 
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock

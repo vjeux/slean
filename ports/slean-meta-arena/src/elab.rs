@@ -1224,10 +1224,14 @@ fn elab_term_inner<C: ArenaCtx>(
                     let re = elab_term_go(chk, es, rhs, concrete_et)?;
                     (le, re)
                 }
+                // `analyze`'s maximal type, which the numeral takes (`applyCoe`): the expected
+                // type when it is known (`nextMacroScope : MacroScope := firstFrontendMacroScope
+                // + 1`'s numeral is a `MacroScope`, though `firstFrontendMacroScope` is a `Nat`),
+                // otherwise the other operand's type, its annotations peeled.
                 (false, true) => {
                     let le = elab_term_go(chk, es, lhs, None)?;
                     let lt = infer::infer_type(chk, le)?;
-                    let rhs_et = unwrap_concrete(chk, es, lt).or(concrete_et);
+                    let rhs_et = concrete_et.or_else(|| unwrap_concrete(chk, es, lt));
                     let re = elab_term_go(chk, es, rhs, rhs_et)?;
                     (le, re)
                 }
@@ -1236,7 +1240,7 @@ fn elab_term_inner<C: ArenaCtx>(
                     let re = elab_term_go(chk, es, rhs, None)?;
                     let mid = es.infos.len();
                     let rt = infer::infer_type(chk, re)?;
-                    let lhs_et = unwrap_concrete(chk, es, rt).or(concrete_et);
+                    let lhs_et = concrete_et.or_else(|| unwrap_concrete(chk, es, rt));
                     let le = elab_term_go(chk, es, lhs, lhs_et)?;
                     // `toTree` elaborates the leaves left to right: the info of `lhs` first.
                     es.move_infos_before(start, mid);
