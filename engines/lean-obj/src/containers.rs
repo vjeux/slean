@@ -357,6 +357,26 @@ impl LString {
         }
     }
 
+    /// The string of the ASCII bytes `bytes`, as Lean's runtime makes one
+    /// (`mk_ascii_string_unchecked`): its length is its size, with none of the UTF-8 checking and
+    /// counting a `&str` takes. Panics when a byte is not ASCII.
+    pub fn from_ascii(bytes: &[u8]) -> LString {
+        assert!(bytes.is_ascii(), "not ASCII");
+        let n = bytes.len();
+        // SAFETY: a fresh string object (lean_alloc_string, the layout primitive) with room for
+        // the bytes and the NUL; ASCII bytes are valid UTF-8 of one character each, and size
+        // (bytes + NUL), capacity and length are set to match.
+        unsafe {
+            let o = lean_alloc_string(n + 1, n + 1, n);
+            let d = lean_string_wcstr(o);
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), d, n);
+            *d.add(n) = 0;
+            LString {
+                obj: Obj::from_raw(o),
+            }
+        }
+    }
+
     /// An empty string with room for `bytes` bytes.
     pub fn with_capacity(bytes: usize) -> LString {
         // SAFETY: a fresh string object of size 1 (the NUL) and the given capacity plus the NUL.
