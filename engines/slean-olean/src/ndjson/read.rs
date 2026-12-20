@@ -849,6 +849,13 @@ fn read_source(
     read_slow(src, size, threads, !opts.skip_binder_names)
 }
 
+/// spec 014 DEC-5: how many rounds of chunks (one a worker) a worker parses ahead of the thread
+/// interning records. Unbounded, the workers ran all of the file ahead of it, holding every
+/// chunk's records and buffers (and, with cold proofs, its proofs' expressions before they are
+/// built and moved to the file): the Mathlib export at -j 64 read in 1.47 s with a peak of
+/// 2.9 GB, 0.95 s and 2.5 GB at four rounds (cold proofs: 3.9 GB, 2.9 GB).
+const AHEAD: usize = 4;
+
 fn chunking(size: u64, threads: usize) -> (u64, usize) {
     let chunk_size: u64 = (size / (threads as u64 * 16)).clamp(1 << 20, 16 << 20);
     (chunk_size, size.div_ceil(chunk_size).max(1) as usize)
@@ -961,10 +968,14 @@ fn read_fast_with(
     // need), by first id, and whether a thread is building rests.
     type Rests = (BTreeMap<u32, (u32, Vec<u32>, u32)>, bool);
     let rests: std::sync::Mutex<Rests> = std::sync::Mutex::new((BTreeMap::new(), false));
+    // spec 014 DEC-5: a worker parses a chunk only while it is fewer than `AHEAD` rounds of
+    // chunks past the thread interning records, which wakes the waiting ones as it goes.
+    let ahead = AHEAD * threads.max(1);
+    let gate = (std::sync::Mutex::new(()), std::sync::Condvar::new());
     std::thread::scope(|s| {
         for _ in 0..threads {
-            let (next, bail, store, maps, records_at, bulk) =
-                (&next, &bail, &store, &maps, &records_at, &bulk);
+            let (next, bail, store, maps, records_at, bulk, gate) =
+                (&next, &bail, &store, &maps, &records_at, &bulk, &gate);
             let tx = tx.clone();
             s.spawn(move || {
                 let mut rb = ReadBuf::default();
@@ -973,6 +984,13 @@ fn read_fast_with(
                     if k >= n_chunks || bail.load(Ordering::Relaxed) {
                         break;
                     }
+                    let mut g = gate.0.lock().unwrap_or_else(|p| p.into_inner());
+                    while k >= records_at.load(Ordering::Acquire).saturating_add(ahead)
+                        && !bail.load(Ordering::Relaxed)
+                    {
+                        g = gate.1.wait(g).unwrap_or_else(|p| p.into_inner());
+                    }
+                    drop(g);
                     let start = k as u64 * chunk_size;
                     let end = (start + chunk_size).min(size);
                     let writer = bulk.writer();
@@ -1232,11 +1250,18 @@ fn read_fast_with(
                     break 'chunks;
                 }
                 consumed += 1;
-                records_at.store(consumed, Ordering::Relaxed);
+                records_at.store(consumed, Ordering::Release);
+                let _g = gate.0.lock().unwrap_or_else(|p| p.into_inner());
+                gate.1.notify_all();
             }
         }
         t_parsed = std::time::Instant::now();
         drop(btx);
+        // A worker waiting for the chunks before to be interned ends on a read given up.
+        {
+            let _g = gate.0.lock().unwrap_or_else(|p| p.into_inner());
+            gate.1.notify_all();
+        }
         publisher.join().expect("publisher thread");
         t_built = build_threads
             .into_iter()
