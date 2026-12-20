@@ -736,6 +736,18 @@ pub fn elab_term<C: ArenaCtx>(
     let res = (|| {
         let e = elab_term_go(chk, &mut es, term, expected_ty)?;
         finish_inst_mvars(chk, &mut es)?;
+        // A universe constraint no assignment satisfies, left postponed, is one Lean's own
+        // elaboration would not have made (Lean reports it only at the final `processPostponed`):
+        // decline, so Lean elaborates the term (mathlib-flt's `Condensed/Discrete/Colimit.lean`
+        // left `max (u+1) ?v =?= u`).
+        let postponed = chk.ctx.mctx().engine_postponed().to_vec();
+        for (l, r) in postponed {
+            if crate::level::postponed_is_unsatisfiable(chk, l, r) {
+                return decline(
+                    "elab_term: a postponed universe constraint no assignment satisfies",
+                );
+            }
+        }
         let errs = es.take_errs(chk);
         Ok(ElabOut {
             expr: e,

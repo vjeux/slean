@@ -127,6 +127,7 @@ agrees everywhere, keeping every outcome but not Lean's `?m.N`/`_uniq.N` numberi
 | FR28 | `oracle slean-tests` (tests/lean/elab/native_pending_lit_instance.lean: a literal's instance its type does not determine yet stays pending after the native term, for Lean's next synthesis) | integration |
 | FR28 | `oracle slean-tests` (tests/lean/elab/native_unop_leaf_type.lean: a native unary operator takes its function's type arguments from the operand's type, not from the expected type) | integration |
 | FR28 | `oracle slean-tests` (tests/lean/elab/native_explicit_univ_holes.lean: the universe metavariables of a constant's explicit universe holes are numbered right to left, as Lean's elabExplicitUnivs does) | integration |
+| FR28 | `a_postponed_constraint_above_its_other_side_is_unsatisfiable` (slean-meta-arena level.rs: a postponed universe constraint no assignment satisfies is recognized, so a native elaboration that leaves one declines) | unit |
 
 ## Decision log
 
