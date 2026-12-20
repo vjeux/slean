@@ -153,6 +153,10 @@ perf-db, Dec 13: a channel's objects are deltas over the Lean core of the toolch
 
 perf-db, Dec 14 (the coordinator's round-4 cleanups, approved by vjeux): a `lake build` that waits on a download of hundreds of megabytes, or on a CDN it cannot reach, tells the user in one line on standard error, with the way to turn the CDN off (`lake build --no-cdn`, `SLEAN_CDN=0`). Only on a terminal: piped or captured, the output stays stock Lean's (spec 031), which tools and the oracle compare byte for byte. A connection that does not open within 5 seconds fails, and the index gets 15 seconds and one retry, so that an offline or firewalled machine falls back at once instead of after curl's defaults (minutes). Rejected: always printing (output no longer stock Lean's), never printing (a long download looks like a hang).
 
+### DEC-18 — Every release is the next minor version
+
+vjeux, Dec 20, 2026 (14:52 PT): "Please don't release .1, just increment by full versions and pick up whatever is in that train." Releases are continuous: each train takes the next minor version (`1.8.0`, then `1.9.0`, `1.10.0`) and ships whatever is green on `main` when it is cut. There are no point releases (`1.7.1`): a fix rides the next train. `release cut` refuses a version whose patch is not 0 (`a_cut_is_a_minor_version_never_a_point_release`).
+
 ## Open questions
 
 - **OQ1 — Range requests.** The value store's refs blocks never cross a segment, so a fetcher could download and decode one segment at a time with HTTP range requests, for a project that needs part of a closure.
