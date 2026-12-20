@@ -992,11 +992,13 @@ fn read_fast_with(
     type Placed2<'b> = (u32, u32, Option<Held<'b>>, u32, u32, Option<Held<'b>>);
     let (btx, brx) = mpsc::channel::<(u32, Chunk, Placed2<'_>)>();
     let brx = std::sync::Mutex::new(brx);
-    let (jtx, jrx) = mpsc::channel::<(u32, u32)>();
+    // A range to build, and the held expressions it needs built first (a range of the file's
+    // part, `cold_proofs`: its chunk's held ones and those before).
+    let (jtx, jrx) = mpsc::channel::<(u32, u32, u32)>();
     let jrx = std::sync::Mutex::new(jrx);
-    // The rests of built chunks waiting for the chunks before, and whether a thread is
-    // building rests.
-    type Rests = (BTreeMap<u32, (u32, Vec<u32>)>, bool);
+    // The rests of built ranges waiting for the ranges before (and the held expressions they
+    // need), by first id, and whether a thread is building rests.
+    type Rests = (BTreeMap<u32, (u32, Vec<u32>, u32)>, bool);
     let rests: std::sync::Mutex<Rests> = std::sync::Mutex::new((BTreeMap::new(), false));
     std::thread::scope(|s| {
         for _ in 0..threads {
@@ -1083,36 +1085,28 @@ fn read_fast_with(
             s.spawn(move || {
                 let mut fixed: BTreeMap<u32, (bool, Placed2<'_>)> = BTreeMap::new();
                 let mut want = 0u32;
-                // spec 014 FR26 (`cold_proofs`): the chunks' expressions in the file, built after
-                // all the store's, in the same order.
-                let mut colds = Vec::new();
                 for (k, ok, placed) in frx {
                     fixed.insert(k, (ok, placed));
                     while let Some((ok, (lo, hi, held, clo, chi, cold))) = fixed.remove(&want) {
                         want += 1;
+                        // spec 014 FR26 (`cold_proofs`): the chunk's expressions in the file
+                        // follow its held ones, each part in its own order.
                         if !ok
                             || bail.load(Ordering::Relaxed)
                             || held.is_some_and(|h| !bulk.publish(h))
+                            || cold.is_some_and(|h| !bulk.publish(h))
                         {
                             bail.store(true, Ordering::Relaxed);
                             continue;
                         }
-                        colds.push((clo, chi, cold));
-                        // A chunk with no expressions to build (all its expressions left out
-                        // of the store, spec 014 FR26, or none at all) is not a job: the rests
-                        // wait by their first id, which the next chunk would share.
-                        if lo < hi && jtx.send((lo, hi)).is_err() {
+                        // A range with no expressions to build (all the chunk's expressions in
+                        // the other part, or none at all) is not a job: the rests wait by their
+                        // first id, which the next chunk would share.
+                        if lo < hi && jtx.send((lo, hi, 0)).is_err()
+                            || clo < chi && jtx.send((clo, chi, hi)).is_err()
+                        {
                             bail.store(true, Ordering::Relaxed);
                         }
-                    }
-                }
-                for (lo, hi, held) in colds {
-                    if bail.load(Ordering::Relaxed) || held.is_some_and(|h| !bulk.publish(h)) {
-                        bail.store(true, Ordering::Relaxed);
-                        break;
-                    }
-                    if lo < hi && jtx.send((lo, hi)).is_err() {
-                        bail.store(true, Ordering::Relaxed);
                     }
                 }
                 drop(jtx);
@@ -1141,7 +1135,7 @@ fn read_fast_with(
                 s.spawn(move || {
                     loop {
                         let job = jrx.lock().unwrap_or_else(|p| p.into_inner()).recv();
-                        let Ok((lo, hi)) = job else { break };
+                        let Ok((lo, hi, needs)) = job else { break };
                         if bail.load(Ordering::Relaxed) {
                             continue;
                         }
@@ -1153,14 +1147,27 @@ fn read_fast_with(
                         // next one ready and no other thread building rests: a thread whose
                         // chunk comes too early leaves its rest and takes the next chunk.
                         let mut q = rests.lock().unwrap_or_else(|p| p.into_inner());
-                        q.0.insert(lo, (hi, rest));
+                        q.0.insert(lo, (hi, rest, needs));
                         if q.1 {
                             continue;
                         }
                         q.1 = true;
                         loop {
-                            let next = store.bulk_built();
-                            let Some((hi, rest)) = q.0.remove(&next) else {
+                            // The next range of the held part, else of the file's once the held
+                            // expressions it needs are built (`cold_proofs`).
+                            let held = store.bulk_built();
+                            let next = if q.0.contains_key(&held) {
+                                held
+                            } else if slab {
+                                let file = store.bulk_built_file();
+                                match q.0.get(&file) {
+                                    Some(&(_, _, needs)) if needs <= held => file,
+                                    _ => u32::MAX,
+                                }
+                            } else {
+                                u32::MAX
+                            };
+                            let Some((hi, rest, _)) = q.0.remove(&next) else {
                                 q.1 = false;
                                 break;
                             };

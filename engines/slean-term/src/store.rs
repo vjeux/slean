@@ -252,6 +252,11 @@ pub(crate) struct Data {
     /// gets an id of its own, as its compound terms do (spec 014 DEC-15), and building the index
     /// reads no page of the file.
     pub(crate) file_from: AtomicU32,
+    /// spec 014 FR26: the bulk load's ids from `file_from` below these are written and built
+    /// (the others' are `bulk_written` and `bulk_built`): the two parts are written and built
+    /// side by side, a chunk's part in the file once the held chunks up to it are built.
+    pub(crate) bulk_written_file: AtomicU32,
+    pub(crate) bulk_built_file: AtomicU32,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -278,6 +283,8 @@ impl Data {
             bulk_built: AtomicU32::new(0),
             bulk_leaves: Default::default(),
             file_from: AtomicU32::new(u32::MAX),
+            bulk_written_file: AtomicU32::new(0),
+            bulk_built_file: AtomicU32::new(0),
         }
     }
 
@@ -561,6 +568,8 @@ impl Store {
         let n = n.min(LOCAL_BIT);
         self.data.exprs.reserve_contiguous(n);
         self.data.file_from.store(from, Ordering::Relaxed);
+        self.data.bulk_written_file.store(from, Ordering::Relaxed);
+        self.data.bulk_built_file.store(from, Ordering::Relaxed);
         #[cfg(target_os = "linux")]
         {
             use std::os::unix::fs::OpenOptionsExt;
@@ -749,7 +758,7 @@ impl Store {
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
         // The bulk load's builders found the leaves when they built every expression.
-        let built = self.data.bulk_built.load(Ordering::Acquire) == n;
+        let built = self.bulk_built_all() == n;
         let mut ids = std::mem::take(
             &mut *self
                 .data
