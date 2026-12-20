@@ -1607,23 +1607,19 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 names: #rt, #mt, #legacy;
                 imports: [ #(#imports)* ];
                 phases: runtime [#(#phase_rt),*], meta [#(#phase_meta),*];
-                runtime: |builtin| unsafe {
-                    // spec 002 FR5: the constants whose `#[lean_export]` defines their global.
-                    ::lean_obj::lean_export::store_module_constants(MODULE, &[#(#exported),*]);
-                    ::slean_leanobj::port::run_steps(MODULE, __RUNTIME_STEPS, #builtin_run)
-                };
-                meta: |builtin| unsafe {
-                    ::slean_leanobj::port::run_steps(MODULE, __META_STEPS, #builtin_run)
-                };
+                schedule: &__SCHEDULE;
             }
 
             unsafe extern "C" {
                 #(fn #forcers();)*
             }
-            /// The runtime initializer's steps (spec 002 FR5), in order.
-            static __RUNTIME_STEPS: &[::slean_leanobj::port::Step] = &[#rt_steps];
-            /// The meta initializer's steps, in order.
-            static __META_STEPS: &[::slean_leanobj::port::Step] = &[#ms_steps];
+            /// The module's initializer schedule (spec 002 FR5): its steps, in order.
+            static __SCHEDULE: ::slean_leanobj::port::Schedule = ::slean_leanobj::port::Schedule {
+                runtime: &[#rt_steps],
+                meta: &[#ms_steps],
+                exported: &[#(#exported),*],
+                builtin: #builtin_run,
+            };
 
             /// The module's ports' Rust entries for `import!` sites (spec 016): none, as the
             /// module's ports are their functions' `#[lean_export]` attributes (spec 016).
@@ -1846,6 +1842,49 @@ mod tests {
                 syn::parse_str::<Module>(&module(item)).is_err(),
                 "refused: {item}"
             );
+        }
+    }
+
+    /// spec 002 FR5: a module's initializers run its steps from static tables (`Step`), in the
+    /// schedule's order, with no code per step: an init entry and a builtin's fallback are
+    /// resolved by `run_steps`, an exported constant's forcer is a pointer in the table.
+    #[test]
+    fn a_modules_steps_are_a_table() {
+        let m: Module = syn::parse_str(
+            r#"module lean_m = "Lean.M";
+            initializers runtime_initialize_Lean_M, meta_initialize_Lean_M, initialize_Lean_M;
+            imports [];
+            phases runtime [] meta [];
+            globals [l_Lean_M_g, l_Lean_M_c];
+            scalar_globals [l_Lean_M_s: u8];
+            init_steps runtime [
+                init l_Lean_M_init -> l_Lean_M_g,
+                init l_Lean_M_sinit -> l_Lean_M_s u8,
+                builtin l_Lean_M_reg "Lean.M.e" Declare,
+                builtin l_Lean_M_reg2 "Lean.M.e" Declare,
+                exported l_Lean_M_x,
+                constant l_Lean_M_c "Lean.M.c"
+            ] meta [exported l_Lean_M_x];"#,
+        )
+        .expect("a module");
+        let s = expand_module(&m).expect("expands").to_string();
+        for present in [
+            "static __SCHEDULE",
+            "Step :: Init { sym : \"l_Lean_M_init\" , store : :: slean_leanobj :: port :: Store :: Obj (& raw mut l_Lean_M_g) }",
+            "Store :: U8 (& raw mut l_Lean_M_s)",
+            "ordinal : 0u32",
+            "ordinal : 1u32",
+            "Step :: Exported (slean_force_l_Lean_M_x)",
+            "Step :: Constant { decl : \"Lean.M.c\"",
+            "schedule : & __SCHEDULE",
+            "core :: rt :: builtin :: run",
+        ] {
+            assert!(s.contains(present), "{present}: {s}");
+        }
+        // One forcer declaration, though both lists force it; no step's code.
+        assert_eq!(s.matches("fn slean_force_l_Lean_M_x").count(), 1, "{s}");
+        for absent in ["resolve ::", "find_key", "lean_io_result_is_error"] {
+            assert!(!s.contains(absent), "{absent}: {s}");
         }
     }
 

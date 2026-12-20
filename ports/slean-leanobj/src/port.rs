@@ -51,11 +51,10 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
 ///     names: runtime_initialize_Lean_Runtime, meta_initialize_Lean_Runtime, initialize_Lean_Runtime;
 ///     imports: [Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude];
 ///     phases: runtime [runtime_initialize_Init_Prelude], meta [];
-///     runtime: |builtin| { unsafe { l_Lean_maxSmallNat = ...; lean_mark_persistent(...) }; None };
-///     meta: |builtin| None;
+///     schedule: &SCHEDULE;
 /// }
 /// ```
-/// `runtime` and `meta` return `None` on success or `Some(error IO result)`.
+/// `schedule` is the module's [`Schedule`]: the steps its runtime and meta initializers run.
 #[macro_export]
 macro_rules! module_init {
     (
@@ -63,8 +62,7 @@ macro_rules! module_init {
         names: $rt:ident, $meta:ident, $init:ident;
         imports: [$($imp:ident: $imp_rt:ident, $imp_init:ident),* $(,)?];
         phases: runtime [$($rimp:ident),* $(,)?], meta [$($mimp:ident),* $(,)?];
-        runtime: $runtime:expr;
-        meta: $meta_body:expr;
+        schedule: $schedule:expr;
     ) => {
         mod __module_init {
             unsafe extern "C" {
@@ -102,7 +100,7 @@ macro_rules! module_init {
                     $module,
                     builtin,
                     &[$(__module_init::rt::$rimp),*],
-                    $runtime,
+                    $schedule,
                 )
             }
         }
@@ -118,7 +116,7 @@ macro_rules! module_init {
                     $module,
                     builtin,
                     &[$(__module_init::meta::$mimp),*],
-                    $meta_body,
+                    $schedule,
                 )
             }
         }
@@ -214,7 +212,7 @@ pub unsafe fn run_runtime(
     module: &'static str,
     builtin: u8,
     imports: &[InitFn],
-    body: fn(u8) -> Option<*mut lean_object>,
+    schedule: &'static Schedule,
 ) -> *mut lean_object {
     if st.runtime.load(Ordering::Relaxed) || defer_now(st, module) {
         return io_ok();
@@ -236,7 +234,12 @@ pub unsafe fn run_runtime(
         note_deferred();
         return io_ok();
     }
-    if let Some(err) = with_init_module(module, || body(builtin)) {
+    // SAFETY: the schedule's steps are the module's (the caller's contract).
+    if let Some(err) = with_init_module(module, || unsafe {
+        // spec 002 FR5: the constants whose `#[lean_export]` defines their global, first.
+        lean_obj::lean_export::store_module_constants(module, schedule.exported);
+        run_steps(module, schedule.runtime, schedule.builtin)
+    }) {
         return err;
     }
     io_ok()
@@ -253,7 +256,7 @@ pub unsafe fn run_meta(
     module: &'static str,
     builtin: u8,
     imports: &[InitFn],
-    body: fn(u8) -> Option<*mut lean_object>,
+    schedule: &'static Schedule,
 ) -> *mut lean_object {
     if st.meta.load(Ordering::Relaxed) {
         return io_ok();
@@ -263,7 +266,10 @@ pub unsafe fn run_meta(
     if let Some(err) = unsafe { run_all(imports, builtin) } {
         return err;
     }
-    if let Some(err) = with_init_module(module, || body(builtin)) {
+    // SAFETY: as the runtime initializer's.
+    if let Some(err) = with_init_module(module, || unsafe {
+        run_steps(module, schedule.meta, schedule.builtin)
+    }) {
         return err;
     }
     io_ok()
@@ -394,6 +400,26 @@ unsafe impl Sync for Step {}
 /// The binary's runner of a builtin registry entry (slean-lean's `core::rt::builtin::run`).
 pub type BuiltinRun = fn(&'static lean_obj::builtin::BuiltinEntry) -> Result<(), lean_obj::Obj>;
 
+/// A ported module's initializer schedule (spec 002 FR5), as data: what its runtime initializer
+/// runs (after storing the constants `exported`, whose `#[lean_export]` defines their global) and
+/// what its meta initializer runs ([`run_steps`]), and the runner of their builtin steps.
+pub struct Schedule {
+    pub runtime: &'static [Step],
+    pub meta: &'static [Step],
+    pub exported: &'static [&'static str],
+    pub builtin: Option<BuiltinRun>,
+}
+
+impl Schedule {
+    /// A module with nothing to initialize.
+    pub const EMPTY: Schedule = Schedule {
+        runtime: &[],
+        meta: &[],
+        exported: &[],
+        builtin: None,
+    };
+}
+
 /// Runs `steps`, one of `module`'s initializer lists, in order (spec 002 FR5): the first failing
 /// step's IO result, else `None`. `builtin` runs a [`Step::Builtin`]'s registry entry.
 ///
@@ -501,8 +527,7 @@ mod module_init_tests {
         names: runtime_initialize_Slean_Test, meta_initialize_Slean_Test, initialize_Slean_Test;
         imports: [];
         phases: runtime [], meta [];
-        runtime: |_| None;
-        meta: |_| None;
+        schedule: &crate::port::Schedule::EMPTY;
     }
 
     #[test]
