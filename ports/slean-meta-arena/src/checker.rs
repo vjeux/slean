@@ -982,7 +982,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    fn pp_level(&self, l: LevelId) -> String {
+    pub fn pp_level(&self, l: LevelId) -> String {
         match self.st.level_view(l) {
             LevelView::Zero => "0".into(),
             LevelView::Succ(_) => {

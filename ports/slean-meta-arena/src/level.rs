@@ -696,7 +696,16 @@ fn is_level_def_eq_inner<C: ArenaCtx>(
     if let Some(tr) = trace.as_deref_mut() {
         tr.push(LevelTraceEvent::Enter { lhs, rhs });
     }
+    if std::env::var_os("SLEAN_EXP_LVLOG").is_some() {
+        let (l1, r1) = (chk.pp_level(lhs), chk.pp_level(rhs));
+        eprintln!("LDE {l1} =?= {r1}");
+    }
     let res = is_level_def_eq_body(chk, lhs, rhs, trace.as_deref_mut());
+    if std::env::var_os("SLEAN_EXP_LVLOG").is_some() {
+        let (li, ri) = (crate::inst_level(chk, lhs), crate::inst_level(chk, rhs));
+        let (l1, r1) = (chk.pp_level(li), chk.pp_level(ri));
+        eprintln!("LDE-> {:?} {l1} =?= {r1}", res.as_ref().ok());
+    }
     if let Some(tr) = trace {
         tr.push(LevelTraceEvent::Exit {
             ok: res.as_ref().ok().copied(),
