@@ -382,6 +382,11 @@ fn mvar_id_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
     slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
 }
 
+/// `(← read).sectionFVars.find? n`: the section variable named `n`.
+pub(crate) fn section_fvar(m: &TermM<'_>, n: &Name) -> Option<Expr> {
+    tree_get(m.ctx().section_f_vars(), n.as_obj(), mvar_id_cmp).map(|e| Expr::cast_ref(e).clone())
+}
+
 /// `getSyntheticMVarDecl? mvarId`.
 #[lean_obj::lean_export("Lean.Elab.Term.getSyntheticMVarDecl?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_synthetic_mvar_decl_q(
@@ -1989,10 +1994,9 @@ pub fn resolve_name(
         })
         .collect();
     // A section variable a quotation captured shadows the global declarations.
-    let section_fvars = m.ctx().section_f_vars().clone();
     for p in &pre {
-        if let Some(e) = tree_get(&section_fvars, p.fst().as_obj(), mvar_id_cmp) {
-            return process_local(m, Expr::cast_ref(e).clone(), p.snd().clone());
+        if let Some(e) = section_fvar(m, p.fst()) {
+            return process_local(m, e, p.snd().clone());
         }
     }
     let candidates = if pre.is_empty() {

@@ -517,7 +517,6 @@ struct LowerCtx {
     check_deprecated: bool,
     save_rec_app_syntax: bool,
     heed_elab_as_elim: bool,
-    section_fvars_empty: bool,
     /// `m.state().pending_m_vars()` is empty at entry: forms whose Lean elaborator drains the
     /// global `syntheticMVars` queue (`binop%`/`binrel%`/`unop%` via `Op.toTree` and `let`/`have`
     /// via `withSynthesize`) decline when pending synthetic mvars exist so postponed elaborations
@@ -703,6 +702,12 @@ pub(crate) fn try_elab_term(
         restore_macro_scope(m, lowered.saved_macro_scope);
         return Ok(None);
     }
+    // Avoid entering `Dec::collect` for small expressions referencing `let`-bound local variables
+    // (deep `do`-block let-chains would walk every transitively referenced `let` value).
+    if lowered.ctx.node_count < 12 && lowered.names_let_fvar(m)? {
+        restore_macro_scope(m, lowered.saved_macro_scope);
+        return Ok(None);
+    }
     let arena_res = crate::meta::whnf_shadow::run_arena_elab(
         m.inner_mut(),
         expected_type_q.get(),
@@ -835,6 +840,22 @@ impl Lowered {
     /// The free variables the term names, in slot order (decoded with the question).
     pub(crate) fn fvar_objs(&self) -> &[Expr] {
         &self.ctx.fvar_objs
+    }
+
+    /// Whether the term names a `let`-bound local variable.
+    fn names_let_fvar(&self, m: &mut TermM<'_>) -> TermResult<bool> {
+        for fv in &self.ctx.fvar_objs {
+            if let ExprView::Fvar { fvar_id } = fv.view() {
+                let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
+                    m.inner_mut(),
+                    fvar_id.clone(),
+                )?;
+                if crate::data::vocab::local_context::is_let(&decl, true) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// Whether the elaboration records `TermInfo`s.
@@ -1160,7 +1181,6 @@ pub(crate) fn lower_term(
         use crate::elab::info_tree::main::InfoTreeM as _;
         m.get_info_state().enabled()
     };
-    let section_fvars_empty = m.ctx().section_f_vars().as_obj().unbox() == Some(1);
     let synthetic_mvars_empty = {
         use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
         m.with_state(|s| s.pending_m_vars().iter().next().is_none())
@@ -1171,7 +1191,6 @@ pub(crate) fn lower_term(
         check_deprecated: m.ctx().check_deprecated(),
         save_rec_app_syntax: m.ctx().save_rec_app_syntax(),
         heed_elab_as_elim: m.ctx().heed_elab_as_elim(),
-        section_fvars_empty,
         synthetic_mvars_empty,
         fvar_objs: Vec::new(),
         info_stxs: Vec::new(),
@@ -1195,27 +1214,6 @@ pub(crate) fn lower_term(
     if lctx.hyg_after_skippable_hole || lctx.node_count < min_nodes {
         restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
-    }
-    // Avoid entering `Dec::collect` for small expressions referencing `let`-bound local variables
-    // (deep `do`-block let-chains would walk every transitively referenced `let` value).
-    if lctx.node_count < 12 && !lctx.fvar_objs.is_empty() {
-        let mut has_let_fvar = false;
-        for fv in &lctx.fvar_objs {
-            if let ExprView::Fvar { fvar_id } = fv.view() {
-                let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
-                    m.inner_mut(),
-                    fvar_id.clone(),
-                )?;
-                if crate::data::vocab::local_context::is_let(&decl, true) {
-                    has_let_fvar = true;
-                    break;
-                }
-            }
-        }
-        if has_let_fvar {
-            restore_macro_scope(m, saved_macro_scope);
-            return Ok(None);
-        }
     }
     Ok(Some(Lowered {
         term: lowered,
@@ -2251,14 +2249,13 @@ fn lower_ident(
 
     // 2. Preresolved declarations from macro quotations (unambiguous single non-projected decl).
     if !preresolved.is_nil() {
-        if !ctx.section_fvars_empty {
-            return Ok(None);
-        }
         let mut single: Option<Name> = None;
         for p in preresolved.iter() {
             match p.view() {
                 PreresolvedView::Decl { n, fields } => {
-                    if !fields.is_nil() || single.is_some() {
+                    // `resolveName`: a section variable of that name, captured by the quotation,
+                    // shadows the declaration.
+                    if tem::section_fvar(m, n).is_some() || !fields.is_nil() || single.is_some() {
                         return Ok(None);
                     }
                     single = Some(n.clone());
