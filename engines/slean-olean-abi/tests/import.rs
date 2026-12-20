@@ -176,6 +176,7 @@ fn constant_maps_have_leans_layout() {
 /// spec 017 FR8: the maps never read the constants of persistent module data. Constants that
 /// point into unreadable memory (`PROT_NONE`) build the maps without a fault, each name mapped
 /// to its pointer.
+#[cfg(unix)]
 #[test]
 fn constant_maps_never_read_persistent_constants() {
     init();

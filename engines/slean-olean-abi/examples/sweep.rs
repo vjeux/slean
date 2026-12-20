@@ -67,6 +67,13 @@ unsafe fn value(r: *mut lean_object) -> Result<*mut lean_object, String> {
     }
 }
 
+/// (It maps pages at modules' base addresses, `mmap`'s: Unix only.)
+#[cfg(not(unix))]
+fn main() {
+    eprintln!("sweep: Unix only");
+}
+
+#[cfg(unix)]
 fn main() {
     // SAFETY: the whole program drives the externs on slean-rt's runtime.
     unsafe {
