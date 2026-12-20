@@ -628,15 +628,12 @@ fn find_recorded_sorry_dep_ref(env: &LeanEnvironment, decl_name: &Name) -> LOpti
                 .get()
                 .is_some_and(|m| m == mod_idx)
             {
-                let st = crate::env::environment::get_state_unsafe(
-                    &inh,
-                    &lean_types::lean::environment::EnvExtension::from_obj(
-                        sext.to_env_extension().clone().into_obj(),
-                    ),
+                let st = crate::env::env_extension::simple_get_state(
+                    inh,
+                    crate::lean_globals::lean::compiler::ir::compiler_m::SORRY_DEP_EXT.get(),
                     env.clone(),
-                    &lean_types::lean::environment::AsyncMode::sync(),
+                    &async_mode(sext),
                     Name::anonymous(),
-                    false,
                 );
                 let map =
                     lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::from_obj(
@@ -650,15 +647,12 @@ fn find_recorded_sorry_dep_ref(env: &LeanEnvironment, decl_name: &Name) -> LOpti
             LOption::none()
         }
         None => {
-            let st = crate::env::environment::get_state_unsafe(
-                &inh,
-                &lean_types::lean::environment::EnvExtension::from_obj(
-                    sext.to_env_extension().clone().into_obj(),
-                ),
+            let st = crate::env::env_extension::simple_get_state(
+                inh,
+                crate::lean_globals::lean::compiler::ir::compiler_m::SORRY_DEP_EXT.get(),
                 env.clone(),
-                &lean_types::lean::environment::AsyncMode::sync(),
+                &async_mode(sext),
                 Name::anonymous(),
-                false,
             );
             let map =
                 lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::from_obj(st);

@@ -182,6 +182,7 @@ pub fn infer_lit_value_type(v: &LitValue) -> Expr {
         LitValueView::Uint32 { .. } => konst(&["UInt32"]),
         LitValueView::Uint64 { .. } => konst(&["UInt64"]),
         LitValueView::Usize { .. } => konst(&["USize"]),
+        LitValueView::ByteArray { .. } => konst(&["ByteArray"]),
         _ => unreachable!(),
     }
 }

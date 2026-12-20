@@ -606,7 +606,7 @@ fn is_trivial_bottom_up(m: &MetaM<'_>, e: &Expr) -> bool {
             | ExprView::Const { .. }
             | ExprView::Mvar { .. }
             | ExprView::Sort { .. }
-    ) || matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), LiteralView::NatVal { .. } | LiteralView::StrVal { .. }))
+    ) || matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), LiteralView::NatVal { .. } | LiteralView::StrVal { .. } | LiteralView::ByteArrayVal { .. }))
         || (tda_opts::get_pp_analyze_trust_of_nat(&opts)
             && crate::data::vocab::expr::is_app_of_arity(
                 e,

@@ -247,12 +247,17 @@ pub fn binder_info_ex(e: Expr) -> BinderInfo {
 pub fn mk_const(n: Name, us: List<Level>) -> Expr {
     Expr::r#const(n, us)
 }
-/// `Literal.type l`: `Nat` or `String`.
+/// `Literal.type l`: `Nat`, `String`, or `ByteArray`.
 #[lean_obj::lean_export("Lean.Literal.type", boxed)]
 pub fn literal_type(l: &Literal) -> Expr {
     match l.view() {
         LiteralView::NatVal { .. } => closed::C_NAT.get().clone(),
-        _ => closed::C_STRING.get().clone(),
+        LiteralView::StrVal { .. } => closed::C_STRING.get().clone(),
+        LiteralView::ByteArrayVal { .. } => Expr::r#const(
+            Name::str(Name::anonymous(), LString::new("ByteArray")),
+            List::nil(),
+        ),
+        _ => unreachable!(),
     }
 }
 /// `Literal.typeEx` (`lean_lit_type`).

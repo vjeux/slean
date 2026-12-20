@@ -373,6 +373,7 @@ pub fn term_scoped_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.rawTerm.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.rawTerm", decl = "Lean.Parser.Term.rawTerm.parenthesizer",
         lean_src = "Lean/Parser/Term.lean:1183")]
+#[lean_obj::lean_export("Lean.Parser.Term.rawTerm.parenthesizer", boxed)]
 pub fn term_raw_term_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N29.get().clone(),
         PP_C142.get().clone()).map(drop) }
@@ -982,6 +983,7 @@ pub fn term_let_id_binder_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.showRawTerm.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.showRawTerm", decl = "Lean.Parser.Term.showRawTerm.formatter",
         lean_src = "Lean/Parser/Term.lean:1194")]
+#[lean_obj::lean_export("Lean.Parser.Term.showRawTerm.formatter", boxed)]
 pub fn term_show_raw_term_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N79.get().clone(),
         PP_C426.get().clone()).map(drop) }
@@ -1628,6 +1630,7 @@ pub fn term_proj_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.rawTerm.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.rawTerm", decl = "Lean.Parser.Term.rawTerm.formatter",
         lean_src = "Lean/Parser/Term.lean:1183")]
+#[lean_obj::lean_export("Lean.Parser.Term.rawTerm.formatter", boxed)]
 pub fn term_raw_term_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N29.get().clone(),
         PP_C723.get().clone()).map(drop) }
@@ -2096,6 +2099,7 @@ pub fn term_have_i_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.showRawTerm.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.showRawTerm", decl = "Lean.Parser.Term.showRawTerm.parenthesizer",
         lean_src = "Lean/Parser/Term.lean:1194")]
+#[lean_obj::lean_export("Lean.Parser.Term.showRawTerm.parenthesizer", boxed)]
 pub fn term_show_raw_term_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N79.get().clone(),
         PP_C934.get().clone()).map(drop) }

@@ -654,7 +654,18 @@ pub mod insts {
             let lit = lean_types::lean::expr::Literal::from_obj(l);
             let c = match lit.view() {
                 LiteralView::NatVal { .. } => LIT_NAT_VAL.get().clone(),
-                _ => LIT_STR_VAL.get().clone(),
+                LiteralView::StrVal { .. } => LIT_STR_VAL.get().clone(),
+                LiteralView::ByteArrayVal { .. } => mk_const(
+                    Name::str(
+                        Name::str(
+                            Name::str(Name::anonymous(), LString::new("Lean")),
+                            LString::new("Literal"),
+                        ),
+                        LString::new("byteArrayVal"),
+                    ),
+                    List::nil(),
+                ),
+                _ => unreachable!(),
             };
             mk_app(c, Expr::lit(lit)).into_obj()
         }

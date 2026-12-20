@@ -134,12 +134,17 @@ fn fvar_id_to_expr(id: &lean_types::lean::expr::FVarId) -> Expr {
 /// `toExpr` of `Literal`: the constructor applied to the literal itself (`.lit l`).
 fn literal_to_expr(l: &lean_types::lean::expr::Literal) -> Expr {
     use lean_types::lean::expr::LiteralView;
-    let ctor = match l.view() {
-        LiteralView::NatVal { .. } => N_LITERAL_NAT_VAL.get(),
-        LiteralView::StrVal { .. } => N_LITERAL_STR_VAL.get(),
+    let c = match l.view() {
+        LiteralView::NatVal { .. } => cnst(N_LITERAL_NAT_VAL.get()),
+        LiteralView::StrVal { .. } => cnst(N_LITERAL_STR_VAL.get()),
+        LiteralView::ByteArrayVal { .. } => cnst(&crate::core::rt::names::name(&[
+            "Lean",
+            "Literal",
+            "byteArrayVal",
+        ])),
         _ => unreachable!(),
     };
-    Expr::app(cnst(ctor), Expr::lit(l.clone()))
+    Expr::app(c, Expr::lit(l.clone()))
 }
 
 /// `toExpr` of `Key` (DiscrTree/Basic.lean's `instance : ToExpr Key`).

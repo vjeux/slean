@@ -1733,8 +1733,8 @@ fn infix_operator_comment_collector(ctx: &Obj, stx: &Syntax) -> LArray<Prod<Comm
 
 // ---- builtin_initialize registrations (called from module_init.rs) ----
 
-fn mk_fmt_closure(f: impl Fn(&mut FmtM<'_>, Syntax) -> R<TaggedDoc> + 'static) -> Obj {
-    Closure::from_fn_local(3, move |args| {
+fn mk_fmt_closure(f: fn(&mut FmtM<'_>, Syntax) -> R<TaggedDoc>) -> Obj {
+    Closure::from_fn(3, move |args| {
         let stx = Syntax::from_obj(args[0].clone());
         let ctx = FmtContext::cast_ref(&args[1]);
         let st = FmtState::from_obj(args[2].clone());
@@ -1745,10 +1745,22 @@ fn mk_fmt_closure(f: impl Fn(&mut FmtM<'_>, Syntax) -> R<TaggedDoc> + 'static) -
     .into_obj()
 }
 
+fn mk_fmt_closure_with(cap: Obj, f: fn(&mut FmtM<'_>, Obj, Syntax) -> R<TaggedDoc>) -> Obj {
+    Closure::from_fn_with(vec![cap], 3, move |caps, args| {
+        let stx = Syntax::from_obj(args[0].clone());
+        let ctx = FmtContext::cast_ref(&args[1]);
+        let st = FmtState::from_obj(args[2].clone());
+        let mut m = FmtM::new(ctx, st);
+        let r = f(&mut m, caps[0].clone(), stx);
+        m.result(r)
+    })
+    .into_obj()
+}
+
 fn mk_provider(
-    f: impl Fn(&LeanEnvironment, &Options, &Name) -> Option<(Name, Obj)> + 'static,
+    f: impl Fn(&LeanEnvironment, &Options, &Name) -> Option<(Name, Obj)> + Send + Sync + 'static,
 ) -> Obj {
-    Closure::from_fn_local(3, move |args| {
+    Closure::from_fn(3, move |args| {
         let env = LeanEnvironment::cast_ref(&args[0]);
         let opts = Options::cast_ref(&args[1]);
         let kind = Name::cast_ref(&args[2]);
@@ -1784,7 +1796,7 @@ pub fn init_fn_builtin_fmt_providers() -> Result<Obj, IoError> {
         let attr = lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute::<Obj>::from_obj(
             FMT_ATTRIBUTE.get().clone(),
         );
-        let id = Closure::from_fn_local(1, |args| args[0].clone()).into_obj();
+        let id = Closure::from_fn(1, |args| args[0].clone()).into_obj();
         keyed_fmt_provider(&attr, id, env.clone(), opts, k)
             .get()
             .map(|p| (p.fst().clone(), p.snd().clone()))
@@ -1804,9 +1816,10 @@ pub fn init_fn_builtin_fmt_providers() -> Result<Obj, IoError> {
         let attr = lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute::<Obj>::from_obj(
             INFIX_FMT_ATTRIBUTE.get().clone(),
         );
-        let mk = Closure::from_fn_local(1, |args| {
-            let op = InfixOperation::from_obj(args[0].clone());
-            mk_fmt_closure(move |m, stx| fmt_infix_operator(m, op.clone(), stx))
+        let mk = Closure::from_fn(1, |args| {
+            mk_fmt_closure_with(args[0].clone(), |m, op, stx| {
+                fmt_infix_operator(m, InfixOperation::from_obj(op), stx)
+            })
         })
         .into_obj();
         keyed_fmt_provider(&attr, mk, env.clone(), opts, k)
@@ -1819,9 +1832,8 @@ pub fn init_fn_builtin_fmt_providers() -> Result<Obj, IoError> {
         let attr = lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute::<Obj>::from_obj(
             CONDITIONAL_FMT_ATTRIBUTE.get().clone(),
         );
-        let mk = Closure::from_fn_local(1, |args| {
-            let init = args[0].clone();
-            mk_fmt_closure(move |m, stx| fmt_conditional(m, init.clone(), stx))
+        let mk = Closure::from_fn(1, |args| {
+            mk_fmt_closure_with(args[0].clone(), fmt_conditional)
         })
         .into_obj();
         keyed_fmt_provider(&attr, mk, env.clone(), opts, k)
@@ -1834,9 +1846,8 @@ pub fn init_fn_builtin_fmt_providers() -> Result<Obj, IoError> {
         let attr = lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute::<Obj>::from_obj(
             QUANTIFIER_FMT_ATTRIBUTE.get().clone(),
         );
-        let mk = Closure::from_fn_local(1, |args| {
-            let dec = args[0].clone();
-            mk_fmt_closure(move |m, stx| fmt_quantifier(m, dec.clone(), stx))
+        let mk = Closure::from_fn(1, |args| {
+            mk_fmt_closure_with(args[0].clone(), fmt_quantifier)
         })
         .into_obj();
         keyed_fmt_provider(&attr, mk, env.clone(), opts, k)
@@ -1849,7 +1860,9 @@ pub fn init_fn_builtin_fmt_providers() -> Result<Obj, IoError> {
         if let Some(op) = get_infix_operation_of_parser_descr_q(env, opts, k) {
             Some((
                 N_FMT_INFIX.get().clone(),
-                mk_fmt_closure(move |m, stx| fmt_infix_operator(m, op.clone(), stx)),
+                mk_fmt_closure_with(op.into_obj(), |m, op, stx| {
+                    fmt_infix_operator(m, InfixOperation::from_obj(op), stx)
+                }),
             ))
         } else if has_prefix_formatter(env, opts, k) {
             Some((
@@ -1886,7 +1899,7 @@ pub fn init_fn_builtin_fmt_providers() -> Result<Obj, IoError> {
     types(ret = "()")
 )]
 pub fn init_fn_infix_comment_collector() -> Result<Obj, IoError> {
-    let collector = Closure::from_fn_local(2, |args| {
+    let collector = Closure::from_fn(2, |args| {
         infix_operator_comment_collector(&args[0], Syntax::cast_ref(&args[1])).into_obj()
     })
     .into_obj();

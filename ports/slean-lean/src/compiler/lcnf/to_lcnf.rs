@@ -2807,6 +2807,7 @@ pub fn lit_to_value(lit: Literal) -> lean_types::lean::compiler::lcnf::basic::Li
     match lit.view() {
         LiteralView::NatVal { val } => LitValue::nat(val.clone()),
         LiteralView::StrVal { val } => LitValue::str(val.clone()),
+        LiteralView::ByteArrayVal { val } => LitValue::byte_array(val.clone()),
         _ => unreachable!("litToValue: a literal"),
     }
 }

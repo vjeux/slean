@@ -120,6 +120,40 @@ pub fn tactic_intro_match() -> Parser {
         crate::parser::safe::entries::non_reserved_symbol(LString::new("intro"), false),
         crate::lean_globals::lean::parser::tactic::MATCH_ALTS.get().clone()))))
 }
+
+/// `show_raw_term tac` runs `tac` and suggests replacing it by `exact raw⟦ … ⟧` with the resulting
+/// proof term as a raw term (see `raw⟦ … ⟧`), or by `refine raw⟦ … ⟧` with the remaining goals as
+/// typed holes.
+#[lean_obj::builtin_parser(
+    "tactic",
+    decl = "Lean.Parser.Tactic.showRawTerm",
+    lean_src = "Lean/Parser/Tactic.lean:0",
+    doc
+)]
+#[lean_obj::lean_export("Lean.Parser.Tactic.showRawTerm", module = "Lean.Parser.Tactic")]
+pub fn tactic_show_raw_term() -> Parser {
+    crate::parser::safe::entries::with_cache(
+        name(&["Lean", "Parser", "Tactic", "showRawTerm"]),
+        crate::parser::safe::entries::with_antiquot(
+            crate::parser::safe::entries::mk_antiquot(
+                LString::new("showRawTerm"),
+                name(&["Lean", "Parser", "Tactic", "showRawTerm"]),
+                true,
+                false,
+            ),
+            crate::parser::safe::entries::leading_node(
+                name(&["Lean", "Parser", "Tactic", "showRawTerm"]),
+                Nat::small(1024),
+                crate::parser::safe::entries::andthen(
+                    crate::parser::safe::entries::symbol(LString::new("show_raw_term ")),
+                    crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ
+                        .get()
+                        .clone(),
+                ),
+            ),
+        ),
+    )
+}
 }
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
@@ -137,7 +171,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_PARSER_TACTIC_TACTICSEQ: lean_obj::Obj = "l_Lean_Parser_Tactic_tacticSeq";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.showRawTerm", module = "Lean.Parser.Tactic")] pub c_l_lean_parser_tactic_showrawterm "Lean.Parser.Tactic.showRawTerm" = {
+    lean_obj::lean_const! { pub c_l_lean_parser_tactic_showrawterm "Lean.Parser.Tactic.showRawTerm" = {
         let x_1 = c_l_lean_parser_tactic_showrawterm_closed_8();
         x_1
     } }

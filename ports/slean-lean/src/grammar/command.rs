@@ -2697,6 +2697,45 @@ pub fn command_deriving() -> Parser {
         crate::lean_globals::lean::parser::basic::SKIP.get().clone()), LString::new(", "),
         crate::parser::safe::entries::symbol(LString::new(", ")), false)))))))))
 }
+
+/// Prints the type and value of a declaration as raw terms (see `raw⟦ … ⟧`), for debugging.
+/// Attributes and other properties of the declaration are not shown.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.printRaw",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
+#[lean_obj::lean_export("Lean.Parser.Command.printRaw", module = "Lean.Parser.Command")]
+pub fn command_print_raw() -> Parser {
+    crate::parser::safe::entries::with_cache(
+        name(&["Lean", "Parser", "Command", "printRaw"]),
+        crate::parser::safe::entries::with_antiquot(
+            crate::parser::safe::entries::mk_antiquot(
+                LString::new("printRaw"),
+                name(&["Lean", "Parser", "Command", "printRaw"]),
+                true,
+                false,
+            ),
+            crate::parser::safe::entries::leading_node(
+                name(&["Lean", "Parser", "Command", "printRaw"]),
+                Nat::small(1024),
+                crate::parser::safe::entries::andthen(
+                    crate::parser::safe::entries::symbol(LString::new("#print ")),
+                    crate::parser::safe::entries::andthen(
+                        crate::parser::safe::entries::non_reserved_symbol(
+                            LString::new("raw "),
+                            false,
+                        ),
+                        crate::lean_globals::lean::parser::extra::IDENT
+                            .get()
+                            .clone(),
+                    ),
+                ),
+            ),
+        ),
+    )
+}
 }
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
@@ -2724,7 +2763,7 @@ pub mod lean_consts {
         let x_2 = f_l_lean_parser_symbol(x_1.clone());
         x_2
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.printRaw", module = "Lean.Parser.Command")] pub c_l_lean_parser_command_printraw "Lean.Parser.Command.printRaw" = {
+    lean_obj::lean_const! { pub c_l_lean_parser_command_printraw "Lean.Parser.Command.printRaw" = {
         let x_1 = c_l_lean_parser_command_printraw_closed_9();
         x_1
     } }

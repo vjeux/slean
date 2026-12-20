@@ -520,6 +520,35 @@ pub fn str_lit() -> Parser {
         slean_init::lean_globals::init::prelude::STR_LIT_KIND.get().clone(), true, false),
         crate::lean_globals::lean::parser::basic::STR_LIT_NO_ANTIQUOT.get().clone())
 }
+
+/// The parser `byteStr` parses a byte string literal, such as `b"foo"` or `b"\x00\xff"`. Byte
+/// strings may only contain ASCII characters, and support the escapes `\\`, `\"`, `\'`, `\n`, `\t`,
+/// `\r` and `\xHH`, where the latter denotes an arbitrary byte, as well as string gaps.
+///
+/// This parser has arity 1: it produces a `byteStrLitKind` node containing an atom with the raw
+/// literal. You can use `TSyntax.getByteArray` to decode the byte array from the resulting syntax
+/// object.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.byteStrLit",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
+#[lean_obj::lean_export("Lean.Parser.byteStrLit", module = "Lean.Parser.Extra")]
+pub fn byte_str_lit() -> Parser {
+    crate::parser::safe::entries::with_antiquot(
+        crate::parser::safe::entries::mk_antiquot(
+            LString::new("byteStr"),
+            lean_types::init::prelude::Name::from_obj(
+                slean_init::core_data::init::meta::defs::lean_consts::c_l_lean_bytestrlitkind(),
+            ),
+            true,
+            false,
+        ),
+        Parser::from_obj(
+            crate::parser::safe::constants::lean_consts::c_l_lean_parser_bytestrlitnoantiquot(),
+        ),
+    )
+}
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
@@ -805,7 +834,7 @@ pub mod lean_consts {
         let x_1 = s("ppSpace");
         x_1
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.byteStrLit", module = "Lean.Parser.Extra")] pub c_l_lean_parser_bytestrlit "Lean.Parser.byteStrLit" = {
+    lean_obj::lean_const! { pub c_l_lean_parser_bytestrlit "Lean.Parser.byteStrLit" = {
         let x_1 = c_l_lean_parser_bytestrlit_closed_1();
         x_1
     } }

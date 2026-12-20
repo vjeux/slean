@@ -208,30 +208,44 @@ fn eval_const_io(
 
 fn mk_import_m_closure(
     f: impl Fn(&LeanEnvironment, &lean_types::lean::data::options::Options, Obj) -> Result<Obj, IoError>
+    + Send
+    + Sync
     + 'static,
 ) -> Obj {
-    // `ImportM α = ReaderT ImportCtx IO α`: `(ctx, world) -> EStateM.Result IoError World α`
-    Closure::from_fn_local(2, move |args| {
+    // `ImportM α = ReaderT ImportCtx IO α`: `(ctx, world) -> EST.Out IoError α`
+    Closure::from_fn(2, move |args| {
         let ctx = &args[0];
-        let world = args[1].clone();
         let c = ctx.ctor().expect("ImportCtx");
         let env = LeanEnvironment::cast_ref(c.field(0));
         let opts = lean_types::lean::data::options::Options::cast_ref(c.field(1));
-        match f(env, opts, ctx.clone()) {
-            Ok(v) => Obj::new_ctor(0, [v, world], 0).finish(),
-            Err(e) => Obj::new_ctor(1, [e.into_obj(), world], 0).finish(),
-        }
+        lean_obj::closure::est_out(f(env, opts, ctx.clone()).map_err(Value::into_obj))
+    })
+    .into_obj()
+}
+
+fn mk_import_m_closure_with(
+    cap: Obj,
+    f: fn(
+        &Obj,
+        &LeanEnvironment,
+        &lean_types::lean::data::options::Options,
+        Obj,
+    ) -> Result<Obj, IoError>,
+) -> Obj {
+    // `ImportM α = ReaderT ImportCtx IO α`: `(ctx, world) -> EST.Out IoError α`
+    Closure::from_fn_with(vec![cap], 2, move |caps, args| {
+        let ctx = &args[0];
+        let c = ctx.ctor().expect("ImportCtx");
+        let env = LeanEnvironment::cast_ref(c.field(0));
+        let opts = lean_types::lean::data::options::Options::cast_ref(c.field(1));
+        lean_obj::closure::est_out(f(&caps[0], env, opts, ctx.clone()).map_err(Value::into_obj))
     })
     .into_obj()
 }
 
 fn mk_io_closure(f: impl Fn() -> Result<Obj, IoError> + Send + Sync + 'static) -> Obj {
-    Closure::from_fn(1, move |args| {
-        let world = args[0].clone();
-        match f() {
-            Ok(v) => Obj::new_ctor(0, [v, world], 0).finish(),
-            Err(e) => Obj::new_ctor(1, [e.into_obj(), world], 0).finish(),
-        }
+    Closure::from_fn(1, move |_args| {
+        lean_obj::closure::est_out(f().map_err(Value::into_obj))
     })
     .into_obj()
 }
@@ -383,8 +397,8 @@ pub fn init_fn_fmt_providers_ext() -> Result<Obj, IoError> {
         Ok(Prod::new(LArray::<Obj>::new(), r.get()).into_obj())
     });
     let add_imported = Closure::from_fn(1, |args| {
-        let imported = LArray::<LArray<Prod<Name, Nat>>>::from_obj(args[0].clone());
-        mk_import_m_closure(move |env, opts, _| {
+        mk_import_m_closure_with(args[0].clone(), |imp, env, opts, _| {
+            let imported = LArray::<LArray<Prod<Name, Nat>>>::cast_ref(imp);
             let r =
                 LeanRef::<LArray<FmtProviderEntry>>::new(BUILTIN_FMT_PROVIDERS_REF.get().clone())
                     .expect("builtinFmtProvidersRef");
@@ -555,8 +569,8 @@ pub fn init_fn_comment_collectors_ext() -> Result<Obj, IoError> {
         Ok(Prod::new(LArray::<Obj>::new(), r.get()).into_obj())
     });
     let add_imported = Closure::from_fn(1, |args| {
-        let imported = LArray::<LArray<Prod<Name, Nat>>>::from_obj(args[0].clone());
-        mk_import_m_closure(move |env, opts, _| {
+        mk_import_m_closure_with(args[0].clone(), |imp, env, opts, _| {
+            let imported = LArray::<LArray<Prod<Name, Nat>>>::cast_ref(imp);
             let r = LeanRef::<LArray<CommentCollectorEntry>>::new(
                 BUILTIN_COMMENT_COLLECTORS_REF.get().clone(),
             )
@@ -717,8 +731,8 @@ pub fn init_fn_sticky_term_fns_ext() -> Result<Obj, IoError> {
         Ok(Prod::new(LArray::<Obj>::new(), r.get()).into_obj())
     });
     let add_imported = Closure::from_fn(1, |args| {
-        let imported = LArray::<LArray<Name>>::from_obj(args[0].clone());
-        mk_import_m_closure(move |env, opts, _| {
+        mk_import_m_closure_with(args[0].clone(), |imp, env, opts, _| {
+            let imported = LArray::<LArray<Name>>::cast_ref(imp);
             let r = LeanRef::<LArray<Obj>>::new(BUILTIN_STICKY_TERM_FNS_REF.get().clone())
                 .expect("builtinStickyTermFnsRef");
             let mut s = r.get();

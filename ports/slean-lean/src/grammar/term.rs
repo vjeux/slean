@@ -182,31 +182,26 @@ pub fn term_wait_if_contains_m_var() -> Parser {
 pub fn term_raw_term_body() -> Parser {
     use lean_obj::{Obj, Value as _};
     use lean_types::lean::parser::types::{ParserApi as _, ParserInfoApi as _};
-    let pred = lean_obj::closure::Closure::from_fn(1, |args| {
-        let ch = args[0].unbox().unwrap_or(0) as u32;
-        Obj::boxed((ch == '⟧' as u32) as usize)
-    });
     let fn_obj = lean_obj::closure::Closure::from_fn(2, |args| {
         let p = lean_obj::closure::Closure::from_fn(1, |a| {
             let ch = a[0].unbox().unwrap_or(0) as u32;
             Obj::boxed((ch == '⟧' as u32) as usize)
         })
         .into_obj();
-        let take = lean_obj::closure::Closure::from_fn_local(2, move |a2| {
+        let take = lean_obj::closure::Closure::from_fn_with(vec![p], 2, |caps, a2| {
             let c = lean_types::lean::parser::types::ParserContext::cast_ref(&a2[0]);
             let s = lean_types::lean::parser::types::ParserState::from_obj(a2[1].clone());
-            crate::parser::safe::entries::take_until_fn(p.clone(), c, s).into_obj()
+            crate::parser::safe::entries::take_until_fn(caps[0].clone(), c, s).into_obj()
         });
         let c = lean_types::lean::parser::types::ParserContext::from_obj(args[0].clone());
         let s = lean_types::lean::parser::types::ParserState::from_obj(args[1].clone());
         crate::parser::safe::entries::raw_fn(take.into_obj(), false, c, s).into_obj()
     });
+    let id_fn = lean_obj::closure::Closure::from_fn(1, |args| args[0].clone()).into_obj();
     Parser::mk(
         lean_types::lean::parser::types::ParserInfo::mk(
-            lean_obj::closure::Closure::from_fn(1, |_| lean_obj::LArray::<Obj>::new().into_obj())
-                .into_obj(),
-            lean_obj::closure::Closure::from_fn(1, |_| lean_obj::LArray::<Obj>::new().into_obj())
-                .into_obj(),
+            id_fn.clone(),
+            id_fn,
             lean_types::lean::parser::types::FirstTokens::unknown(),
         ),
         fn_obj.into_obj(),
@@ -3389,6 +3384,59 @@ pub fn term_tuple() -> Parser {
         crate::parser::safe::entries::symbol(LString::new(", ")), true)))))), crate::parser::safe::entries::symbol(
         LString::new(")")))))))
 }
+
+/// A byte string literal `b"..."` of type `ByteArray`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.byteStr",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
+#[lean_obj::lean_export("Lean.Parser.Term.byteStr", module = "Lean.Parser.Term")]
+pub fn term_byte_str() -> Parser {
+    crate::parser::safe::entries::andthen(
+        crate::parser::safe::entries::check_prec(
+            crate::lean_globals::lean::parser::types::MAX_PREC
+                .get()
+                .clone(),
+        ),
+        crate::grammar::extra::byte_str_lit(),
+    )
+}
+
+/// `show_raw_term e` elaborates `e` and suggests replacing it by the result as a raw term
+/// `raw⟦ … ⟧`. Auxiliary declarations created while elaborating `e` (matchers, abstracted proofs)
+/// are inlined.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.showRawTerm",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
+#[lean_obj::lean_export("Lean.Parser.Term.showRawTerm", module = "Lean.Parser.Term")]
+pub fn term_show_raw_term() -> Parser {
+    crate::parser::safe::entries::with_cache(
+        name(&["Lean", "Parser", "Term", "showRawTerm"]),
+        crate::parser::safe::entries::with_antiquot(
+            crate::parser::safe::entries::mk_antiquot(
+                LString::new("showRawTerm"),
+                name(&["Lean", "Parser", "Term", "showRawTerm"]),
+                true,
+                false,
+            ),
+            crate::parser::safe::entries::leading_node(
+                name(&["Lean", "Parser", "Term", "showRawTerm"]),
+                crate::lean_globals::lean::parser::types::LEAD_PREC
+                    .get()
+                    .clone(),
+                crate::parser::safe::entries::andthen(
+                    crate::parser::safe::entries::symbol(LString::new("show_raw_term ")),
+                    crate::parser::safe::entries::term_parser(Nat::small(0)),
+                ),
+            ),
+        ),
+    )
+}
 }
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
@@ -3410,7 +3458,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_PARSER_MAXPREC: lean_obj::Obj = "l_Lean_Parser_maxPrec";
         pub static G_L_LEAN_PARSER_LEADPREC: lean_obj::Obj = "l_Lean_Parser_leadPrec";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Term.byteStr", module = "Lean.Parser.Term")] pub c_l_lean_parser_term_bytestr "Lean.Parser.Term.byteStr" = {
+    lean_obj::lean_const! { pub c_l_lean_parser_term_bytestr "Lean.Parser.Term.byteStr" = {
         let x_1 = c_l_lean_parser_term_bytestr_closed_0();
         x_1
     } }
@@ -3437,7 +3485,7 @@ pub mod lean_consts {
         let x_1 = s("Term");
         x_1
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Term.showRawTerm", module = "Lean.Parser.Term")] pub c_l_lean_parser_term_showrawterm "Lean.Parser.Term.showRawTerm" = {
+    lean_obj::lean_const! { pub c_l_lean_parser_term_showrawterm "Lean.Parser.Term.showRawTerm" = {
         let x_1 = c_l_lean_parser_term_showrawterm_closed_8();
         x_1
     } }

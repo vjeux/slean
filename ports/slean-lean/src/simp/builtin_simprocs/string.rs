@@ -13,6 +13,7 @@ crate::static_name! {
     N_LIST_CONS = "List.cons";
     N_OF_LIST = "String.ofList";
     N_TO_LIST = "String.toList";
+    N_LENGTH = "String.length";
     N_PUSH = "String.push";
     N_SINGLETON = "String.singleton";
     N_LT = "LT.lt";
@@ -139,6 +140,23 @@ pub mod exports {
             return Ok(dcontinue());
         };
         Ok(TransformStep::done(char_list_to_expr(s.as_str())))
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "String.reduceLength",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/String.lean:49",
+        keys = "c:String.length:1 *",
+        sets = "simp seval"
+    )]
+    #[lean_obj::lean_export("String.reduceLength", monad = MetaSimpM, boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
+    pub fn reduce_length(_m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        if !is_app_of_arity(e, N_LENGTH.get(), 1) {
+            return Ok(dcontinue());
+        }
+        let Some(s) = from_expr(&crate::data::vocab::expr::app_arg_bang(e)) else {
+            return Ok(dcontinue());
+        };
+        let n = lean_obj::Nat::from_u64(s.as_str().chars().count() as u64);
+        Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(n)))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "String.reducePush",

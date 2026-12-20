@@ -203,7 +203,17 @@ pub fn mk_sym_simp_attr(
     .finish();
     let _ = &ext;
     let add = add_pap(Obj::boxed(1), ext, validate_pap().into_obj()).into_obj();
-    let attr = Obj::new_ctor(0, [core, add, erase_pap().into_obj()], 0).finish();
+    let attr = Obj::new_ctor(
+        0,
+        [
+            core,
+            add,
+            erase_pap().into_obj(),
+            lean_obj::LArray::<Obj>::new().into_obj(),
+        ],
+        0,
+    )
+    .finish();
     crate::env::attributes::register_builtin_attribute(Value::from_obj(attr))
 }
 

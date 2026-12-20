@@ -227,7 +227,7 @@ enum Reason {
 fn lit_value_is_possible_ref(v: &lean_types::lean::compiler::lcnf::basic::LitValue) -> bool {
     use lean_types::lean::compiler::lcnf::basic::LitValueView;
     match v.view() {
-        LitValueView::Str { .. } => true,
+        LitValueView::Str { .. } | LitValueView::ByteArray { .. } => true,
         LitValueView::Nat { val } => *val > lean_obj::Nat::from_u64((1 << 31) - 1),
         _ => false,
     }

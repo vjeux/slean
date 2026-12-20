@@ -477,7 +477,7 @@ impl Box {
                         current.clone()
                     }
                 }
-                LitValueView::Str { .. } => ty(OBJ_N.get()),
+                LitValueView::Str { .. } | LitValueView::ByteArray { .. } => ty(OBJ_N.get()),
                 _ => current.clone(),
             },
             LetValueView::Ctor { i, .. } => {

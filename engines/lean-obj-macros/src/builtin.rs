@@ -798,7 +798,7 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
                 .value
                 .as_ref()
                 .map_or_else(|| decl.clone(), LitStr::value);
-            let boxed = if arity == 0 {
+            let boxed = if arity == 0 || attr == "builtin_quantifier_fmt" {
                 symbol(&of)
             } else {
                 boxed_symbol(&of)

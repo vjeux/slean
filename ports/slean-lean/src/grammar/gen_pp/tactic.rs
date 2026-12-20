@@ -172,6 +172,7 @@ pub fn tactic_match_alts_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Tactic.showRawTerm.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Tactic.showRawTerm", decl = "Lean.Parser.Tactic.showRawTerm.parenthesizer",
         lean_src = "Lean/Parser/Tactic.lean:64")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.showRawTerm.parenthesizer", boxed)]
 pub fn tactic_show_raw_term_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N3.get().clone(),
         PP_C22.get().clone()).map(drop) }
@@ -179,6 +180,7 @@ pub fn tactic_show_raw_term_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
 /// `Lean.Parser.Tactic.showRawTerm.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Tactic.showRawTerm", decl = "Lean.Parser.Tactic.showRawTerm.formatter",
         lean_src = "Lean/Parser/Tactic.lean:64")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.showRawTerm.formatter", boxed)]
 pub fn tactic_show_raw_term_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N3.get().clone(),
         PP_C26.get().clone()).map(drop) }
