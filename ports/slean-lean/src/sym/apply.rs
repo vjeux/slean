@@ -22,8 +22,81 @@ crate::name! {
     AUX_PREFIX = "_sym_pre",
 }
 
+/// `markMatchedVars pattern e offset found` (Lean v4.38 `Sym/Apply.lean`): marks pattern argument
+/// positions actually examined by matching (skipping proof arguments under binders so proof
+/// variables that may remain unassigned still become potential subgoals).
+fn mark_matched_vars(pattern: &Pattern, e: &Expr, offset: usize, found: &mut [bool]) {
+    if !crate::data::vocab::expr::has_loose_bvars(e) {
+        return;
+    }
+    match e.view() {
+        ExprView::Bvar { de_bruijn_index } => {
+            if let Some(idx) = de_bruijn_index.to_u64().map(|v| v as usize)
+                && idx >= offset
+            {
+                let rel = idx - offset;
+                if rel < found.len() {
+                    let pos = found.len() - rel - 1;
+                    found[pos] = true;
+                }
+            }
+        }
+        ExprView::App { .. } => {
+            let f = crate::data::vocab::expr::get_app_fn(e);
+            let args = crate::data::vocab::expr::get_app_args(e.clone());
+            let info_q = match f.view() {
+                ExprView::Const { decl_name, .. } => {
+                    let mut cur = pattern.fn_infos().clone();
+                    let mut hit = None;
+                    loop {
+                        match cur.view() {
+                            lean_types::lean::data::assoc_list::AssocListView::Nil => break,
+                            lean_types::lean::data::assoc_list::AssocListView::Cons {
+                                key,
+                                value,
+                                tail,
+                            } => {
+                                if key == decl_name {
+                                    hit = Some(value.clone());
+                                    break;
+                                }
+                                cur = tail.clone();
+                            }
+                            _ => break,
+                        }
+                    }
+                    hit
+                }
+                _ => None,
+            };
+            mark_matched_vars(pattern, &f, offset, found);
+            for (i, arg) in args.iter().enumerate() {
+                if let Some(ref info) = info_q
+                    && let Some(arg_info) = info.args_info().get(i)
+                    && arg_info.is_proof()
+                    && !(offset == 0 && matches!(arg.view(), ExprView::Bvar { .. }))
+                {
+                    continue;
+                }
+                mark_matched_vars(pattern, arg, offset, found);
+            }
+        }
+        ExprView::ForallE {
+            binder_type, body, ..
+        }
+        | ExprView::Lam {
+            binder_type, body, ..
+        } => {
+            mark_matched_vars(pattern, binder_type, offset, found);
+            mark_matched_vars(pattern, body, offset + 1, found);
+        }
+        ExprView::Mdata { expr, .. } => mark_matched_vars(pattern, expr, offset, found),
+        _ => {}
+    }
+}
+
 /// `mkResultPos pattern`: the arguments that become new goals, the non-dependent ones first
-/// (instances and arguments occurring in the pattern excluded).
+/// (instances and arguments examined by matching excluded).
 pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
     let num_args = pattern.var_types().len();
     let mut found: Vec<bool> = match pattern.var_infos_q().get() {
@@ -39,17 +112,7 @@ pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
         })
         .collect();
     let aux_l = LArray::from_vec(aux_vars.clone());
-    let body = slean_leanobj::instantiate::instantiate_rev(pattern.pattern(), &aux_l);
-    for id in collect_fvar_ids(&body) {
-        if let NameView::Num { pre, i } = id.name().view()
-            && pre == AUX_PREFIX.get()
-        {
-            let idx = i.to_u64().map_or(usize::MAX, |v| v as usize);
-            if idx < found.len() {
-                found[idx] = true;
-            }
-        }
-    }
+    mark_matched_vars(pattern, pattern.pattern(), 0, &mut found);
     let arg_types: Vec<Expr> = pattern
         .var_types()
         .iter()
@@ -170,8 +233,95 @@ fn with_mvar_context<R>(
     crate::sym::sym_m::with_meta_ctx_sym(s, &ctx, x)
 }
 
+fn contains_mvar_id(e: &Expr, target: &MVarId) -> bool {
+    let mut stack = vec![e.clone()];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(cur) = stack.pop() {
+        if !crate::data::vocab::expr::has_expr_mvar(&cur) || !seen.insert(cur.obj().addr()) {
+            continue;
+        }
+        match cur.view() {
+            ExprView::Mvar { mvar_id } => {
+                if mvar_id == target {
+                    return true;
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                stack.push(arg.clone());
+                stack.push(r#fn.clone());
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                stack.push(body.clone());
+                stack.push(binder_type.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                stack.push(body.clone());
+                stack.push(value.clone());
+                stack.push(r#type.clone());
+            }
+            ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+                stack.push(expr.clone());
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// `collectNewGoals args mvarCounter` (Lean v4.38 `Sym/Apply.lean`): recovers unassigned argument
+/// metavariables created by this application, non-dependent goals first.
+fn collect_new_goals(
+    s: &mut SymM<'_>,
+    args: &LArray<Expr>,
+    mvar_counter: &Nat,
+) -> Res<Vec<MVarId>> {
+    let mut mvar_ids = Vec::new();
+    for arg in args.iter() {
+        if let ExprView::Mvar { mvar_id } = arg.view() {
+            let assigned = {
+                use slean_rt::containers::PersistentHashMapExt as _;
+                let mctx = s.inner_mut().state().mctx().clone();
+                mctx.e_assignment().find(mvar_id).is_some()
+                    || mctx.d_assignment().find(mvar_id).is_some()
+            };
+            if !assigned {
+                let decl = crate::meta::imports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
+                if decl.index() >= mvar_counter {
+                    mvar_ids.push(mvar_id.clone());
+                }
+            }
+        }
+    }
+    let mut types = Vec::with_capacity(mvar_ids.len());
+    for id in &mvar_ids {
+        let decl = crate::meta::imports::mvar_id_get_decl(s.inner_mut(), id.clone())?;
+        types.push(decl.r#type().clone());
+    }
+    let mut non_deps = Vec::new();
+    let mut deps = Vec::new();
+    for id in mvar_ids {
+        if types.iter().any(|t| contains_mvar_id(t, &id)) {
+            deps.push(id);
+        } else {
+            non_deps.push(id);
+        }
+    }
+    non_deps.extend(deps);
+    Ok(non_deps)
+}
+
 /// `rule.apply mvarId`: `mvarId` closed by the rule when its type unifies with the rule's
-/// pattern, the new goals returned.
+/// pattern, the new goals returned. Restores `mctx` on `.failed` (Lean v4.38 `Sym/Apply.lean`).
 pub fn backward_rule_apply(
     s: &mut SymM<'_>,
     mvar_id: &MVarId,
@@ -180,38 +330,47 @@ pub fn backward_rule_apply(
     with_mvar_context(s, mvar_id, |s| {
         let decl = crate::meta::imports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
         let ty = decl.r#type().clone();
-        let Some(result) = pattern_unify_q(s, rule.pattern(), &ty, true)? else {
-            return Ok(ApplyResult::failed());
-        };
-        if !result.unresolved_insts().is_empty() {
-            return Ok(ApplyResult::failed());
-        }
-        let v = mk_value(rule.expr(), rule.pattern(), &result);
-        crate::meta::imports::mvar_id_assign(s.inner_mut(), mvar_id.clone(), v)?;
-        let args = result.args();
-        let mut goals = Vec::new();
-        for i in rule.result_pos().iter() {
-            let i = i.to_u64().map_or(usize::MAX, |v| v as usize);
-            let a = match args.get(i) {
-                Some(a) => a.clone(),
-                None => {
-                    lean_panic("Error: index out of bounds");
-                    Expr::bvar(Nat::small(0))
+        let saved_mctx = s.inner_mut().state().mctx().clone();
+        let mvar_counter = saved_mctx.mvar_counter().clone();
+        if let Some(result) = pattern_unify_q(s, rule.pattern(), &ty, true)?
+            && result.unresolved_insts().is_empty()
+        {
+            let v = mk_value(rule.expr(), rule.pattern(), &result);
+            crate::meta::imports::mvar_id_assign(s.inner_mut(), mvar_id.clone(), v)?;
+            let goals = if result.assigned_old() {
+                collect_new_goals(s, result.args(), &mvar_counter)?
+            } else {
+                let args = result.args();
+                let mut gs = Vec::new();
+                for i in rule.result_pos().iter() {
+                    let i = i.to_u64().map_or(usize::MAX, |v| v as usize);
+                    let a = match args.get(i) {
+                        Some(a) => a.clone(),
+                        None => {
+                            lean_panic("Error: index out of bounds");
+                            Expr::bvar(Nat::small(0))
+                        }
+                    };
+                    gs.push(match a.view() {
+                        ExprView::Mvar { mvar_id } => mvar_id.clone(),
+                        _ => {
+                            lean_panic(
+                                "PANIC at Lean.Expr.mvarId! Lean.Expr:1064:14: mvar expected",
+                            );
+                            MVarId::mk(Name::anonymous())
+                        }
+                    });
                 }
+                gs
             };
-            goals.push(match a.view() {
-                ExprView::Mvar { mvar_id } => mvar_id.clone(),
-                _ => {
-                    lean_panic("PANIC at Lean.Expr.mvarId! Lean.Expr:1064:14: mvar expected");
-                    MVarId::mk(Name::anonymous())
-                }
-            });
+            let mut l = lean_types::List::nil();
+            for g in goals.into_iter().rev() {
+                l = lean_types::List::cons(g, l);
+            }
+            return Ok(ApplyResult::goals(l));
         }
-        let mut l = lean_types::List::nil();
-        for g in goals.into_iter().rev() {
-            l = lean_types::List::cons(g, l);
-        }
-        Ok(ApplyResult::goals(l))
+        s.inner_mut().state().update(|st| st.with_mctx(saved_mctx));
+        Ok(ApplyResult::failed())
     })
 }
 

@@ -112,12 +112,12 @@ fn format_aux_u(
             msg: header,
             children,
         } => {
-            let child_fmts: Vec<Format> = children
-                .iter()
-                .map(|c| format_aux_u(n_ctx, ctx, c))
-                .collect();
             if matches!(data.cls().view(), NameView::Anonymous) {
                 // Top-level traces collected by `addTraceAsMessages`: not indented.
+                let child_fmts: Vec<Format> = children
+                    .iter()
+                    .map(|c| format_aux_u(n_ctx, ctx, c))
+                    .collect();
                 return join_sep(child_fmts, &text("\n"));
             }
             let mut m = app(app(text("["), name_text(data.cls())), text("]"));
@@ -139,10 +139,40 @@ fn format_aux_u(
                 app(m, text(" ")),
                 Format::nest(Int::from_i64(2), header_fmt),
             );
-            // `maxTraceChildren` truncates `children`, but the children were already formatted:
-            // the truncation does not change the output.
-            let mut all = vec![m];
-            all.extend(child_fmts);
+            // Lean v4.38 (`Lean/Message.lean`): truncate `children` by `maxTraceChildren` before
+            // formatting so only the first `maxNum` entries plus the summary note are rendered.
+            let max_num: usize = ctx
+                .map(|c| {
+                    crate::data::data::options::get_nat(
+                        c.opts(),
+                        &crate::core::rt::names::name(&["maxTraceChildren"]),
+                        50,
+                    )
+                    .to_u64()
+                    .unwrap_or(usize::MAX as u64) as usize
+                })
+                .unwrap_or(0);
+            let total_children = children.len();
+            let mut child_fmts: Vec<Format> = if max_num > 0 && total_children > max_num {
+                let mut v: Vec<Format> = children
+                    .iter()
+                    .take(max_num)
+                    .map(|c| format_aux_u(n_ctx, ctx, c))
+                    .collect();
+                v.push(text(&format!(
+                    "{} more entries... (increase `maxTraceChildren` to see more)",
+                    total_children - max_num
+                )));
+                v
+            } else {
+                children
+                    .iter()
+                    .map(|c| format_aux_u(n_ctx, ctx, c))
+                    .collect()
+            };
+            let mut all = Vec::with_capacity(1 + child_fmts.len());
+            all.push(m);
+            all.append(&mut child_fmts);
             Format::nest(Int::from_i64(2), join_sep(all, &text("\n")))
         }
         MessageDataView::OfLazy { f, .. } => {

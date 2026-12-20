@@ -172,6 +172,8 @@ struct Unify<'p> {
     u_delayed: Vec<(Level, Level)>,
     us: Vec<Level>,
     args: Vec<Expr>,
+    /// Accumulates `MatchUnifyResult.assignedOld` (Lean v4.38 `Sym/Pattern.lean`).
+    assigned_old: bool,
 }
 
 /// `size - bidx - 1` on `Nat`s.
@@ -1023,13 +1025,25 @@ pub fn is_level_def_eq_list_s(
 
 // ----- DefEqM
 
-/// `DefEqM.Context` (private): plain Rust, it never escapes `isDefEqS`.
+/// `DefEqM.Context` and `DefEqM.State.assignedOld` (Lean v4.38 `Sym/Pattern.lean`).
 struct DefEq {
     unify: bool,
     zeta_delta: bool,
     lctx_initial_next_index: Nat,
     mvars_new: Vec<MVarId>,
     mvars_to_check_type: Vec<MVarId>,
+    mvar_counter_saved: Nat,
+    assigned_old: std::cell::Cell<bool>,
+}
+
+fn def_eq_assign(s: &mut SymM<'_>, d: &DefEq, mvar_id: &MVarId, value: Expr) -> Res<()> {
+    if !d.assigned_old.get() {
+        let decl = crate::meta::imports::mvar_id_get_decl(meta(s), mvar_id.clone())?;
+        if *decl.index() < d.mvar_counter_saved {
+            d.assigned_old.set(true);
+        }
+    }
+    crate::meta::imports::mvar_id_assign(meta(s), mvar_id.clone(), value)
 }
 
 /// `isDefEqBindingS a b`: both binder telescopes opened at once, then their domains and bodies.
@@ -1250,11 +1264,14 @@ fn try_assign_miller_pattern(
         let decl = crate::meta::imports::mvar_id_get_decl(meta(s), mvar_id.clone())?;
         let ty = decl.r#type().clone();
         let vt = crate::meta::imports::infer_type(meta(s), v.clone())?;
+        if crate::data::vocab::expr::has_expr_mvar(&vt) {
+            d.assigned_old.set(true);
+        }
         if !is_def_eq_types(meta(s), ty, vt)? {
             return Ok(LBool::False);
         }
     }
-    crate::meta::imports::mvar_id_assign(meta(s), mvar_id.clone(), v)?;
+    def_eq_assign(s, d, mvar_id, v)?;
     Ok(LBool::True)
 }
 
@@ -1305,7 +1322,7 @@ fn try_assign_unassigned(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res
         if !def_eq_occurs_check(s, d, mvar_id, v)? {
             return Ok(false);
         }
-        crate::meta::imports::mvar_id_assign(meta(s), mvar_id.clone(), v.clone())?;
+        def_eq_assign(s, d, mvar_id, v.clone())?;
         Ok(true)
     }
     Ok(go(s, d, t, v)? || go(s, d, v, t)?)
@@ -1586,6 +1603,8 @@ fn def_eq_ctx(
     zeta_delta: bool,
     mvars_new: Vec<MVarId>,
     mvars_to_check_type: Vec<MVarId>,
+    mvar_counter_saved: Nat,
+    assigned_old: bool,
 ) -> DefEq {
     let n = PersistentArrayExt::size(meta(s).lctx().decls());
     DefEq {
@@ -1594,6 +1613,8 @@ fn def_eq_ctx(
         lctx_initial_next_index: Nat::small(n),
         mvars_new,
         mvars_to_check_type,
+        mvar_counter_saved,
+        assigned_old: std::cell::Cell::new(assigned_old),
     }
 }
 
@@ -1617,6 +1638,8 @@ pub fn entry_is_def_eq_main_impl(
             lctx_initial_next_index: c.lctx_initial_next_index.clone(),
             mvars_new: c.mvars_new.iter().cloned().collect(),
             mvars_to_check_type: c.mvars_to_check_type.iter().cloned().collect(),
+            mvar_counter_saved: Nat::small(0),
+            assigned_old: std::cell::Cell::new(true),
         }
     };
     is_def_eq_main(m.inner_mut(), &d, &t, &v)
@@ -1633,7 +1656,15 @@ pub fn is_def_eq_s(
     mvars_new: Vec<MVarId>,
     mvars_to_check_type: Vec<MVarId>,
 ) -> Res<bool> {
-    let d = def_eq_ctx(s, unify, zeta_delta, mvars_new, mvars_to_check_type);
+    let d = def_eq_ctx(
+        s,
+        unify,
+        zeta_delta,
+        mvars_new,
+        mvars_to_check_type,
+        Nat::small(0),
+        true,
+    );
     is_def_eq_main(s, &d, t, v)
 }
 
@@ -1709,6 +1740,9 @@ fn mk_pre_result(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<PreResult> {
                 let ty = instantiate_level_params_s(s, &var_type(i), &level_params, &us_l)?;
                 let ty = instantiate_rev_beta_s(s, &ty, &LArray::from_vec(args.clone()))?;
                 let val_type = crate::meta::imports::infer_type(meta(s), val.clone())?;
+                if crate::data::vocab::expr::has_expr_mvar(&val_type) {
+                    u.assigned_old = true;
+                }
                 if !is_def_eq_types(meta(s), ty, val_type)? {
                     return Ok(PreResult::Failed);
                 }
@@ -1853,14 +1887,18 @@ fn process_pending_expr(
         u.zeta_delta,
         mvars_new,
         mvars_to_check_type.to_vec(),
+        u.mvar_counter_saved.clone(),
+        u.assigned_old,
     );
     for (t, v) in u.e_pending.clone() {
         let t = instantiate_level_params_s(s, &t, &params, &us)?;
         let t = instantiate_rev_beta_s(s, &t, &args)?;
         if !is_def_eq_main(s, &d, &t, &v)? {
+            u.assigned_old = d.assigned_old.get();
             return Ok(false);
         }
     }
+    u.assigned_old = d.assigned_old.get();
     Ok(true)
 }
 
@@ -1902,6 +1940,7 @@ fn main(
         u_delayed: Vec::new(),
         us: Vec::new(),
         args: Vec::new(),
+        assigned_old: false,
     };
     if !(process(s, &mut u, p.pattern(), e)? && process_delayed_levels(s, &mut u)?) {
         return Ok(None);
@@ -1927,7 +1966,7 @@ fn main(
             Ok(Some(MatchUnifyResult::mk(
                 to_list(&u.us),
                 LArray::from_vec(u.args),
-                false,
+                u.assigned_old,
                 LArray::from_vec(unresolved),
             )))
         }

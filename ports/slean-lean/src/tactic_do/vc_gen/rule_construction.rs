@@ -696,8 +696,27 @@ pub fn mk_frame_backward_rule(
         .call(m, vec![lean_obj::Value::into_obj(info.clone())])
         .map(Expr::from_obj)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
-    let mut xs_opt: Vec<LOption<Expr>> = wp_args7(info).into_iter().map(LOption::some).collect();
+    // Lean v4.38 (`RuleConstruction.lean`): the frame rule takes lattices of assertions in place
+    // of their partial orders.
+    let synth_lattice = |m: &mut MetaM<'_>, ty: &Expr| -> MetaResult<Expr> {
+        let lvl = crate::meta::infer_type::exports::get_level(m, ty.clone())?;
+        let cl_ty = Expr::app(
+            Expr::r#const(COMPLETE_LATTICE.get().clone(), List::cons(lvl, List::nil())),
+            ty.clone(),
+        );
+        crate::meta::synth_instance::exports::synth_instance(m, cl_ty, LOption::none())
+    };
+    let lat_pred = synth_lattice(m, &super::wp_app::pred(info))?;
+    let lat_eposts = synth_lattice(m, &super::wp_app::eposts(info))?;
+    let mut xs_opt: Vec<LOption<Expr>> = wp_args7(info)
+        .into_iter()
+        .take(4)
+        .map(LOption::some)
+        .collect();
     xs_opt.extend([
+        LOption::some(lat_pred),
+        LOption::some(lat_eposts),
+        LOption::some(super::wp_app::inst_wp(info)),
         LOption::none(),
         LOption::some(op),
         LOption::none(),

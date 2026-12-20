@@ -1640,10 +1640,15 @@ mod process {
             };
             crate::elab::log::add_declaration_ranges_from_syntax(
                 m,
-                inst_name,
+                inst_name.clone(),
                 &r,
                 &Syntax::missing(),
             );
+            // Lean v4.38 (`Lean/Elab/Deriving/Basic.lean`): enable eqns/realizations on derived defs.
+            crate::meta_match::constructions::enable_realizations_for_const(
+                m.inner_mut(),
+                &inst_name,
+            )?;
             Ok(())
         })
     }

@@ -39,6 +39,31 @@ pub fn init() {
     );
 }
 
+/// `checkExtApplicability lem tgt` (Lean v4.38 `Lean/Elab/Tactic/Ext.lean`).
+fn check_ext_applicability(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    tgt: &lean_types::lean::expr::Expr,
+) -> MetaResult<bool> {
+    m.with_new_mctx_depth(false, |m| {
+        let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
+            m,
+            decl_name.clone(),
+        )?;
+        let c_ty = m.infer_type(c)?;
+        let r = m.with_transparency(TransparencyMode::Default, |m| {
+            crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
+                m,
+                c_ty,
+                lean_types::Option::none(),
+                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+            )
+        })?;
+        let decl_ty = r.snd().snd().clone();
+        m.is_def_eq(tgt.clone(), decl_ty)
+    })
+}
+
 /// `applyExtTheoremAt goal`: the first `@[ext]` theorem for the equality's type that applies.
 pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List<MVarId>> {
     m.with_mvar_context(goal, |m| {
@@ -56,32 +81,15 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
         let s = m.save_state()?;
         let lemmas: LArray<ExtTheorem> =
             crate::tactic_meta::meta::tactic::ext::exports::get_ext_theorems(m, ty.clone())?;
+        let mut first_error: Option<lean_types::lean::message::MessageData> = None;
         for lem in lemmas.iter() {
             let decl_name = lem.decl_name().clone();
+            if !check_ext_applicability(m, &decl_name, &tgt)? {
+                continue;
+            }
             let attempt = lean_obj::except::try_catch(
                 m,
                 |m| {
-                    m.with_new_mctx_depth(false, |m| -> MetaResult<()> {
-                        let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
-                            m,
-                            decl_name.clone(),
-                        )?;
-                        let c_ty = m.infer_type(c)?;
-                        let r = m.with_transparency(TransparencyMode::Default, |m| {
-                            crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
-                                m,
-                                c_ty,
-                                lean_types::Option::none(),
-                                lean_types::lean::metavar_context::MetavarKind::from_repr(0),
-                            )
-                        })?;
-                        let decl_ty = r.snd().snd().clone();
-                        if !m.is_def_eq(tgt.clone(), decl_ty)? {
-                            // `guard` fails.
-                            return throw_error(m, calls::string_to_message_data("failed"));
-                        }
-                        Ok(())
-                    })?;
                     let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
                         m,
                         decl_name.clone(),
@@ -89,7 +97,19 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
                     let cfg = ApplyConfig::mk(ApplyNewGoals::All, true, false, true);
                     apply(m, goal, c, &cfg, None).map(Some)
                 },
-                |m, _| {
+                |m, ex| {
+                    if first_error.is_none() {
+                        let ex_msg = crate::core::rt::imports::exception_to_message_data(ex.clone());
+                        first_error = Some(m!(
+                            "Cannot apply `",
+                            crate::data::vocab::message_format::of_const_name_port(
+                                decl_name.clone(),
+                                false
+                            ),
+                            "`. Error: ",
+                            ex_msg
+                        ));
+                    }
                     m.restore(&s)?;
                     Ok(None)
                 },
@@ -101,10 +121,12 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
         let note = crate::data::vocab::message::message_note(m!(
             "Extensionality theorems can be registered by marking them with the `[ext]` attribute"
         ));
-        let msg = calls::message_append(
-            m!("No applicable extensionality theorem found for type", indent_expr(&ty)),
-            note,
-        );
+        let base = m!("No applicable extensionality theorem found for type", indent_expr(&ty));
+        let with_err = match first_error {
+            Some(err) => calls::message_append(base, m!("\n\n", err)),
+            None => base,
+        };
+        let msg = calls::message_append(with_err, note);
         throw_error(m, msg)
     })
 }
@@ -150,16 +172,31 @@ fn try_intros(
     }
 }
 
-/// `withExt1 g pats k`: one extensionality theorem, then `tryIntros` on each new goal.
+/// `withExt1 g pats failIfUnchanged k`: one extensionality theorem, then `tryIntros` on each new
+/// goal (`Lean/Elab/Tactic/Ext.lean`, Lean v4.38: only swallows `applyExtTheoremAt` errors, never
+/// `rintro`/continuation errors!).
 fn with_ext1(
     t: &mut TermM<'_>,
     g: &MVarId,
     pats: &[TSyntax],
     acc: &mut Acc,
     depth: usize,
+    fail_if_unchanged: bool,
 ) -> MetaResult<usize> {
+    let gs = match apply_ext_theorem_at(t.inner_mut(), g) {
+        Ok(gs) => gs,
+        Err(ex)
+            if !fail_if_unchanged
+                && !(lean_obj::except::LeanException::is_interrupt(&ex)
+                    || lean_obj::except::LeanException::is_runtime(&ex)) =>
+        {
+            acc.push((g.clone(), pats.to_vec()));
+            return Ok(0);
+        }
+        Err(ex) => return Err(ex),
+    };
     let mut n = 0;
-    for g in apply_ext_theorem_at(t.inner_mut(), g)?.iter() {
+    for g in gs.iter() {
         n = n.max(try_intros(t, g, pats, acc, depth)?);
     }
     Ok(n)
@@ -178,22 +215,7 @@ fn with_ext_n(
         acc.push((g.clone(), pats.to_vec()));
         return Ok(0);
     }
-    if fail_if_unchanged {
-        return with_ext1(t, g, pats, acc, depth - 1);
-    }
-    // `try … catch`: the `StateT` accumulator is rolled back with the exception.
-    let saved = acc.len();
-    match with_ext1(t, g, pats, acc, depth - 1) {
-        Err(ex)
-            if !(lean_obj::except::LeanException::is_interrupt(&ex)
-                || lean_obj::except::LeanException::is_runtime(&ex)) =>
-        {
-            acc.truncate(saved);
-            acc.push((g.clone(), pats.to_vec()));
-            Ok(0)
-        }
-        r => r,
-    }
+    with_ext1(t, g, pats, acc, depth - 1, fail_if_unchanged)
 }
 
 /// `extCore g pats depth failIfUnchanged`: extensionality theorems applied as much as possible;
