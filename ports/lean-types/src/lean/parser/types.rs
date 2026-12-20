@@ -128,13 +128,66 @@ pub struct TokenCacheEntry {
     token: crate::init::prelude::Syntax,
 }
 
-/// `Hash`/`Eq` of [`ParserCacheKey`] from Lean's instances (spec 016).
+/// `Hash`/`Eq` of [`ParserCacheKey`] matching Lean's derived instances natively (spec 016):
+/// `hash k = mixHash (mixHash 0 (UInt64.ofNat k.pos.byteIdx)) (hash k.parserName)`,
+/// and `beq` checks `pos` first, then `parserName`, then `CacheableParserContext` with `ptr_eq`.
 impl lean_obj::HashEq for kinds::ParserCacheKey {
+    #[inline]
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Parser_instHashableParserCacheKey___lam__0(o)
+        use crate::init::prelude::PosRawApi as _;
+        use lean_obj::Value as _;
+        let k = ParserCacheKey::cast_ref(o);
+        let byte_idx = k.pos().byte_idx();
+        let pos_u64 = byte_idx.to_u64().unwrap_or_else(|| {
+            byte_idx
+                .limbs()
+                .and_then(|l| l.first().copied())
+                .unwrap_or(0)
+        });
+        let pos_h = crate::hash_eq::mix_hash(0, pos_u64);
+        let name_h = <crate::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
+            k.parser_name().as_obj(),
+        );
+        crate::hash_eq::mix_hash(pos_h, name_h)
     }
+
+    #[inline]
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Parser_instBEqParserCacheKey_beq(a, b)
+        use crate::containers::OptionApi as _;
+        use crate::init::prelude::PosRawApi as _;
+        use lean_obj::Value as _;
+        if a.ptr_eq(b) {
+            return true;
+        }
+        let x0 = ParserCacheKey::cast_ref(a);
+        let x1 = ParserCacheKey::cast_ref(b);
+        if x0.pos().byte_idx() != x1.pos().byte_idx() {
+            return false;
+        }
+        if !<crate::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(
+            x0.parser_name().as_obj(),
+            x1.parser_name().as_obj(),
+        ) {
+            return false;
+        }
+        let c0 = x0.to_cacheable_parser_context();
+        let c1 = x1.to_cacheable_parser_context();
+        if c0.as_obj().ptr_eq(c1.as_obj()) {
+            return true;
+        }
+        c0.prec() == c1.prec()
+            && c0.quot_depth() == c1.quot_depth()
+            && c0.suppress_inside_quot() == c1.suppress_inside_quot()
+            && match (c0.saved_pos_q().get(), c1.saved_pos_q().get()) {
+                (None, None) => true,
+                (Some(p0), Some(p1)) => p0.byte_idx() == p1.byte_idx(),
+                _ => false,
+            }
+            && match (c0.forbidden_tk_q().get(), c1.forbidden_tk_q().get()) {
+                (None, None) => true,
+                (Some(s0), Some(s1)) => s0.as_bytes() == s1.as_bytes(),
+                _ => false,
+            }
     }
 }
 

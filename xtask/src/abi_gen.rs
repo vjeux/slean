@@ -653,6 +653,7 @@ fn declared_registration_kind(callee: &str) -> Option<&'static str> {
         }
         "Lean.Meta.Simp.addSimprocBuiltinAttr" => "SimprocAttr",
         "Lean.Meta.Simp.addSEvalprocBuiltinAttr" => "SEvalprocAttr",
+        "Lean.Elab.Tactic.BVDecide.Frontend.addBVNormalizeProcBuiltinAttr" => "BvNormalizeProcAttr",
         "Lean.Meta.Tactic.Cbv.registerBuiltinCbvSimproc" => "CbvSimprocDecl",
         "Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttr" => "CbvSimprocAttr",
         "Lean.Meta.Grind.registerBuiltinUpwardPropagator" => "GrindUpPropagator",

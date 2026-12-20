@@ -1217,7 +1217,7 @@ pub fn find_spec(
     let scope = scope.with_specs(specs);
     match result {
         Ok(thm) => Ok((scope, Ok(thm))),
-        Err(thms) => {
+        Err(thms) => { // not a Lean exception
             let res = stop_or_error_on_missing_spec(v, prog, monad, &thms)?;
             Ok((scope, Err(res)))
         }
@@ -1345,7 +1345,7 @@ pub fn apply_frame_or_spec(
         let (scope, spec) = find_spec(v, scope, &prog, &monad)?;
         let thm = match spec {
             Ok(thm) => thm,
-            Err(res) => return Ok(res),
+            Err(res) => return Ok(res), // not a Lean exception
         };
         if is_structural_combinator(&prog) || is_framed_post(&super::wp_app::post(info)) {
             return apply_spec(v, &scope, goal, info, &thm);

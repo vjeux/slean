@@ -574,11 +574,12 @@ pub fn check_deprecated_imports(
     imports: &LArray<Import>,
     opts: Options,
     input_ctx: InputContext,
-    start_pos: PosRaw,
+    start_pos: &PosRaw,
     messages: MessageLog,
     header_stx: LOption<TSyntax>,
     orig_header_stx: LOption<TSyntax>,
 ) -> MessageLog {
+    let start_pos = start_pos.clone();
     let mut opts = opts;
     let mut ignore: NameSet = empty_tree();
     // `NameMap String.Pos.Raw`
@@ -788,7 +789,7 @@ pub fn check_module_name_portability(
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.processHeaderCore", io, boxed)]
 pub fn process_header_core(
-    start_pos: PosRaw,
+    start_pos: &PosRaw,
     imports: LArray<Import>,
     is_module: bool,
     opts: Options,
@@ -803,6 +804,7 @@ pub fn process_header_core(
     header_stx: LOption<TSyntax>,
     orig_header_stx: LOption<TSyntax>,
 ) -> Result<Prod<LeanEnvironment, MessageLog>, IoError> {
+    let start_pos = start_pos.clone();
     // `OLeanLevel`: `.exported`, `.server`, `.private`
     let level = if is_module {
         let in_server = crate::lean_globals::lean::core_m::IN_SERVER.get();
@@ -851,7 +853,7 @@ pub fn process_header_core(
         &imports,
         opts,
         input_ctx.clone(),
-        start_pos.clone(),
+        &start_pos,
         messages,
         header_stx,
         orig_header_stx,
@@ -877,7 +879,7 @@ pub fn process_header(
     let imports = header_imports(header.clone(), true);
     let is_module = header_is_module(&header);
     process_header_core(
-        start_pos,
+        &start_pos,
         imports,
         is_module,
         opts,

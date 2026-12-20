@@ -813,7 +813,7 @@ fn import_header(
     let imports = slean_lean::elab::import::header_to_imports(split.header.clone(), true);
     let is_module = header_key(code).starts_with("module");
     let r = slean_lean::elab::import::process_header_core(
-        slean_lean::elab::import::header_start_pos(&split.header),
+        &slean_lean::elab::import::header_start_pos(&split.header),
         imports,
         is_module,
         opts.clone(),

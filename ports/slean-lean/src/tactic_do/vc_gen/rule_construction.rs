@@ -429,15 +429,18 @@ pub fn eq_spec_to_wp_q(
             continue;
         }
         let saved = crate::meta::imports::save_state(m)?;
-        let r = (|| -> MetaResult<()> {
-            let ty = m.infer_type(x.clone())?;
-            let inst = calls::synth_instance(m, ty)?;
-            crate::meta::imports::mvar_id_assign(m, mvar_id.clone(), inst)
-        })();
-        if r.is_err() {
-            // `try … catch _ => pure ()`
-            crate::meta::imports::saved_state_restore(m, saved)?;
-        }
+        let _ = lean_obj::except::try_catch(
+            m,
+            |m| {
+                let ty = m.infer_type(x.clone())?;
+                let inst = calls::synth_instance(m, ty)?;
+                crate::meta::imports::mvar_id_assign(m, mvar_id.clone(), inst)
+            },
+            |m, _| {
+                // `try … catch _ => pure ()`
+                crate::meta::imports::saved_state_restore(m, saved)
+            },
+        )?;
     }
     // Reduce dictionary projections to expose the actual operation `vcgen` continues on.
     let mut pre = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Step> {
