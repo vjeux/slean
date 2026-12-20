@@ -1628,9 +1628,10 @@ fn run(
         kept: kept_caches,
         synth_memo,
         meta_locals,
+        spare_mctx,
         ..
     } = &mut *persist;
-    let mut mctx_new = new_meta_ctx(m, pdec);
+    let mut mctx_new = new_meta_ctx(m, pdec, spare_mctx);
     let base_cfg = mctx_new.acfg;
     let meta_cfg = arena_config(&ctx.meta_config().config(), base_cfg);
     let index_cfg = arena_config(&ctx.index_config().config(), base_cfg);
@@ -1871,7 +1872,7 @@ fn run(
                 chk.ctx.dec.sync_fvar_decls_len();
                 ran = true;
                 continue_session(chk, session);
-                chk.ctx.arena = slean_meta_arena::MCtx::new(
+                *chk.ctx.arena = slean_meta_arena::MCtx::new(
                     depth,
                     level_assign_depth,
                     mdecls,

@@ -409,8 +409,9 @@ struct MetaCtx<'a> {
     /// How a projection's structure is reduced (Meta's `proj`).
     proj: ProjMode,
     /// The native metavariable context: the unassigned metavariables decoded and what the
-    /// shadow assigned them (slean-meta-arena), each one's Lean `MVarId` and local context.
-    arena: slean_meta_arena::MCtx,
+    /// shadow assigned them (slean-meta-arena), each one's Lean `MVarId` and local context: the
+    /// thread's warm slot's, borrowed, so that a context moves no kilobytes (spec 027 FR39).
+    arena: &'a mut slean_meta_arena::MCtx,
     mvar_ids: Vec<(ExprId, lean_types::lean::expr::MVarId)>,
     /// Non-base `LocalContext`s of decoded metavariables (`(lctx_codes, LocalContext)`), so
     /// `write_back` can reconstruct auxiliary metavariables created in a decoded metavariable's
@@ -603,11 +604,11 @@ fn of_arena_transparency(
 
 impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn mctx(&self) -> &slean_meta_arena::MCtx {
-        &self.arena
+        self.arena
     }
 
     fn mctx_mut(&mut self) -> &mut slean_meta_arena::MCtx {
-        &mut self.arena
+        self.arena
     }
 
     fn config(&self) -> slean_meta_arena::Config {
@@ -4729,9 +4730,9 @@ fn run_arena_term<U, T>(
             kept: kept_caches,
             synth_memo,
             meta_locals,
-            spare_mctx: _,
+            spare_mctx,
         } = &mut *persist;
-        let mut ctx = new_meta_ctx(m, dec);
+        let mut ctx = new_meta_ctx(m, dec, spare_mctx);
         ctx.lval_scope = Some({
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let c = m.inner().ctx().to_cold();
@@ -4890,7 +4891,7 @@ fn run_arena_term<U, T>(
                     for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
                         a.add_delayed(m, da);
                     }
-                    chk.ctx.arena = a;
+                    *chk.ctx.arena = a;
                     chk.ctx.mvar_ids = ids;
                     chk.ctx.mvar_lctxs = mvar_lctxs;
 
@@ -5930,7 +5931,11 @@ fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_met
     }
 }
 
-fn new_meta_ctx<'a>(m: &MetaM<'_>, dec: &'a mut Dec) -> MetaCtx<'a> {
+fn new_meta_ctx<'a>(
+    m: &MetaM<'_>,
+    dec: &'a mut Dec,
+    arena: &'a mut slean_meta_arena::MCtx,
+) -> MetaCtx<'a> {
     use lean_types::lean::meta::basic::ContextApi as _;
     let ov = option_values(m);
     let cv = config_values(m);
@@ -5970,7 +5975,7 @@ fn new_meta_ctx<'a>(m: &MetaM<'_>, dec: &'a mut Dec) -> MetaCtx<'a> {
         env: m.with_env_ref(|e| e.clone()),
         transparency: cv.transparency,
         at_matcher: cv.at_matcher,
-        arena: slean_meta_arena::MCtx::default(),
+        arena,
         mvar_ids: Vec::new(),
         mvar_lctxs: Vec::new(),
         acfg,
@@ -6172,7 +6177,7 @@ fn shadow_at(
             meta_locals,
             spare_mctx,
         } = &mut *persist;
-        let mut ctx = new_meta_ctx(m, dec);
+        let mut ctx = new_meta_ctx(m, dec, spare_mctx);
         if matches!(
             want,
             Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
@@ -6230,8 +6235,6 @@ fn shadow_at(
             |chk, kept| {
                 enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
                 was_kept = kept;
-                // The warm context in, the question's empty one out to the slot until the end.
-                std::mem::swap(&mut chk.ctx.arena, spare_mctx);
                 if !kept {
                     chk.ctx.dec.reset(lctx.clone());
                     *session = None;
@@ -6273,7 +6276,6 @@ fn shadow_at(
                     *kept_caches = Some(keep_caches(chk));
                 }
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
-                std::mem::swap(&mut chk.ctx.arena, spare_mctx);
                 too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
                     || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
                 t_exit = timed.then(std::time::Instant::now);
@@ -6989,7 +6991,7 @@ fn shadow_question_on(
             !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
         chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
     } else {
-        chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
+        *chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
         if lazy_all {
             chk.ctx.arena.has_lazy_expr_assigns =
                 !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
