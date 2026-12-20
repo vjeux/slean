@@ -7,7 +7,7 @@
 //!   print the strings `bench.toml` expects.
 //! - kernel mode: each program exported like `lean-bench kernels export` does (the constants
 //!   of its own modules, examples given names, and their dependency closure), for
-//!   `slean check`.
+//!   `leanchecker --from-export`.
 //! - decls mode: the same constants exported by `slean export` from the same `.olean` files,
 //!   compared declaration by declaration.
 //!

@@ -49,7 +49,7 @@ of differing `.olean` files). `cargo xtask perf` measures speed on the same item
 
 ## Modes
 
-- **kernel**: `slean check <export.ndjson>` must give the expected verdict (exit code 0
+- **kernel**: slean's `leanchecker --from-export <export.ndjson>` must give the expected verdict (exit code 0
   accepts, 1 rejects, 2 declines). The reference kernel (`leanchecker --from-export`) runs too,
   unless `--no-reference-kernel`; its verdicts are reported in the arena's terms.
 - **elab**: the program under test is run by both sides and must behave the same. For Lean's

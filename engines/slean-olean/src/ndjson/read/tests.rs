@@ -149,7 +149,7 @@ fn names_and_levels_across_chunks_do_not_matter() {
     let src = SliceSource(text.as_bytes());
     let one = read_fast(&src, text.len() as u64, 1, ReadOptions::default())
         .expect("the fast path, one thread");
-    // What `slean check --digest` compares: names, levels and literals by their content
+    // What `slean-kcheck --digest` compares: names, levels and literals by their content
     // hashes, not their ids (which a parallel read assigns in any order).
     let shape = |s: &slean_term::Frozen, id: u32| {
         let n = s.expr(ExprId(id));

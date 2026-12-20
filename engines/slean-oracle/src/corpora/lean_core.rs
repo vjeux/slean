@@ -1,7 +1,7 @@
 //! The reference toolchain's own library (`lib/lean`: Init, Std, Lean, Lake and the
 //! toolchain's tools), exported with its `leanexport`:
-//! - kernel mode: `slean check` on that export, and both kernels on closures read from the
-//!   toolchain's `.olean` files (`olean/…`);
+//! - kernel mode: `leanchecker --from-export` on that export, and both leancheckers on closures
+//!   read from the toolchain's `.olean` files (`olean/…`, `--fresh`);
 //! - decls mode: `slean export` of the same modules from the same `.olean` files, compared
 //!   declaration by declaration with the reference export.
 
@@ -120,19 +120,14 @@ impl Corpus for LeanCore {
                 serial: false,
             });
         }
-        // Closures checked from the toolchain's own .olean files by both kernels: Init with one
-        // slean thread (leanchecker is single-threaded), and Lean (which imports Init and Std)
-        // with all of them.
-        for (id, root, threads) in [
-            ("olean/Init/j1", "Init", Some(1)),
-            ("olean/Lean", "Lean", None),
-        ] {
+        // Closures checked from the toolchain's own .olean files by both leancheckers: Init, and
+        // Lean (which imports Init and Std).
+        for (id, root) in [("olean/Init", "Init"), ("olean/Lean", "Lean")] {
             items.push(Item {
                 id: id.into(),
                 task: Task::OleanCheck(OleanCheckTask {
                     root: root.into(),
                     search: vec![],
-                    threads,
                     version: ctx.reference.githash.clone(),
                     timeout: Duration::from_secs(3600),
                 }),

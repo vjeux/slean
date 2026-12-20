@@ -236,7 +236,7 @@ pub fn check_export(
     result.map(|()| n)
 }
 
-/// `slean-kcheck [check] FILE.ndjson ...` (and `--olean`): see the `slean-kcheck` binary's
+/// `slean-kcheck FILE.ndjson ...` (and `--olean`): see the `slean-kcheck` binary's
 /// documentation. The multi-call `lean` started as `kcheck` runs it (spec 004 FR26), and so does
 /// this package's executable, with the plain `slean` build's allocator.
 pub fn main() -> ! {
@@ -248,13 +248,9 @@ fn run() {
     #[allow(unused_imports)]
     use slean_term::Terms;
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // `--olean`: re-verify .olean files, as `slean check --olean` does.
+    // `--olean`: re-verify .olean files.
     if args.iter().any(|a| a == "--olean") {
-        let rest = match args.first().map(String::as_str) {
-            Some("check") => &args[1..],
-            _ => &args[..],
-        };
-        std::process::exit(crate::kcheck::olean_check::main(rest));
+        std::process::exit(crate::kcheck::olean_check::main(&args));
     }
     let mut file = None;
     let mut threads = 4usize;
@@ -265,11 +261,7 @@ fn run() {
     let mut slowest = 0usize;
     let mut progress: Option<u64> = None;
     let mut only_names: Vec<String> = Vec::new();
-    let mut it = args.iter().peekable();
-    // `slean check`'s subcommand, so kbench can run this binary as it runs `slean`.
-    if it.peek().is_some_and(|a| *a == "check") {
-        it.next();
-    }
+    let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "-j" | "--threads" => {
@@ -373,7 +365,7 @@ fn rss_line(at: &str) -> String {
 
 fn usage(msg: &str) -> ! {
     eprintln!(
-        "usage: slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--progress SECS] [--only NAME]... [--read-only] [--digest]\n{msg}"
+        "usage: slean-kcheck FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--progress SECS] [--only NAME]... [--read-only] [--digest]\n{msg}"
     );
     std::process::exit(2);
 }

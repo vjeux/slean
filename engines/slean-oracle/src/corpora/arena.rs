@@ -1,5 +1,5 @@
 //! The tests of the Lean Kernel Arena (https://github.com/leanprover/lean-kernel-arena):
-//! exports with an expected verdict, for `slean check`.
+//! exports with an expected verdict, for `leanchecker --from-export`.
 //!
 //! The exports are built the way the arena's own harness (`lka.py build-test`) builds them,
 //! with the reference toolchain (the arena's `tests/lean-toolchain` is v4.36.0 too):
@@ -121,7 +121,7 @@ impl Corpus for Arena {
     }
 
     fn description(&self) -> &'static str {
-        "the Lean Kernel Arena's tests: kernel verdicts on exports (slean check)"
+        "the Lean Kernel Arena's tests: kernel verdicts on exports (leanchecker --from-export)"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {

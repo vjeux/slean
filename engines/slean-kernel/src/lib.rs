@@ -183,7 +183,7 @@ impl std::fmt::Debug for CheckedHook {
     }
 }
 
-/// Theorem values kept outside the store the declarations' terms are in (`slean check --olean
+/// Theorem values kept outside the store the declarations' terms are in (`slean-kcheck --olean
 /// --cold-proofs` leaves them in the `.olean` files, spec 014 FR26): a theorem whose value is `ExprId::NONE` gets it from
 /// here, decoded into the overlay of the checker that needs it, which drops it with its
 /// session, so a check holds only the proofs of the declarations in flight (spec 014 FR12).

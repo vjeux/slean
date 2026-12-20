@@ -9,13 +9,9 @@
 //! - When `SLEAN_INTERNAL_TRACE` names a file, every invocation appends its arguments to it, so that
 //!   the oracle can tell a test that ran slean from one that did not.
 //!
-//! `slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]` checks a
-//! lean4export NDJSON export with slean's kernel, with the Lean Kernel Arena's exit codes:
-//! 0 accepted, 1 rejected, 2 declined. `--only` checks just the named declarations (the
-//! environment still holds all of them); `--slowest N` prints the N slowest declarations.
-//!
-//! `slean check --olean --roots=A,B <search dir>...` re-verifies the declarations of .olean files
-//! (see `slean_kernel::kcheck::olean_check`).
+//! An export is checked by Lean's own command for it, `leanchecker --from-export FILE.ndjson`
+//! (slean-frontend's leanchecker, on slean-kernel), and an `.olean` closure by `leanchecker
+//! --fresh`.
 
 #![forbid(unsafe_code)]
 
@@ -282,11 +278,6 @@ pub fn main() {
                 }
             });
         }
-        // spec 014 FR26: `slean check` is slean-kcheck's command line itself (its options, the
-        // theorems' values out of the store with `--cold-proofs` or `SLEAN_TUNE=kcheck-cold-proofs`,
-        // `--read-only`, `--olean`), as the multi-call `kcheck` runs it: a copy of its options here
-        // dropped `--cold-proofs` and the tune.
-        Some("check") => slean_kernel::kcheck::main(),
         Some("export") => {
             let rest: Vec<String> = args[2..]
                 .iter()

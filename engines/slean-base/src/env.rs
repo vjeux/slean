@@ -369,11 +369,11 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "check-order",
-        "`file`: `slean check` checks declarations in file order rather than by dependencies.",
+        "`file`: an export's check (`leanchecker --from-export`, slean-kcheck) checks declarations in file order rather than by dependencies.",
     ),
     e(
         "check-show",
-        "The failures `slean check --olean` lists (default 50).",
+        "The failures `slean-kcheck --olean` lists (default 50).",
     ),
     e(
         "lake-worker-rss-mib",

@@ -15,7 +15,7 @@
 //!   (`:= 0`, `:= 1`, another operation) meets; a definition crafted to agree there and differ
 //!   elsewhere is not caught (spec 014 FR63's limit).
 //!
-//! The checks run for an export's check (`slean-kcheck`, `slean check`): the kernel on `addDecl`
+//! The checks run for an export's check (`slean-kcheck`, `leanchecker --from-export`): the kernel on `addDecl`
 //! trusts the names, as Lean's kernel does (spec 014 FR63).
 //!
 //! An operation whose check fails or runs out is not native: its applications unfold as any
@@ -107,7 +107,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // The kernel on `addDecl` (a worker with a loader) checks what Lean elaborates, as Lean's
         // kernel does: it trusts the names, and its loaded definitions' proofs (well-founded
         // recursion's) may not be loaded for the checks to unfold. An export's check
-        // (`slean-kcheck`, `slean check`) checks everything.
+        // (`slean-kcheck`, `leanchecker --from-export`) checks everything.
         if L::LOADS {
             return b;
         }
