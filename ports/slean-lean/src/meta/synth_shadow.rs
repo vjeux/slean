@@ -64,7 +64,7 @@ crate::static_name! {
 
 /// The question's type class resolution state the engine reads through [`SynthHost`].
 pub(crate) struct SynthState {
-    local_insts: Vec<(NameId, ExprId)>,
+    pub(super) local_insts: Vec<(NameId, ExprId)>,
     scope: std::rc::Rc<[u32]>,
     pub(super) user_names: FxHashMap<ExprId, NameId>,
     canon: bool,
@@ -615,18 +615,6 @@ impl SynthHost for MetaCtx<'_> {
             }
         }
         h
-    }
-
-    fn local_instances<'c>(
-        chk: &'c mut slean_meta_arena::Checker<'_, Self>,
-    ) -> &'c mut Vec<(NameId, ExprId)> {
-        // Outside a resolution (a telescope a `simp` call opens), the binders' instances are kept
-        // aside: a resolution started under them takes its local instances from its context.
-        if chk.ctx.synth.is_some() {
-            &mut state(chk).local_insts
-        } else {
-            &mut chk.ctx.outside_local_insts
-        }
     }
 
     fn not_a_class(chk: &mut slean_meta_arena::Checker<'_, Self>, ty: ExprId) {
@@ -2369,7 +2357,7 @@ fn lean_cache_find(
     };
     let depth = slean_meta_arena::ArenaCtx::config(&chk.ctx).synth_pending_depth;
     let max = <MetaCtx as SynthHost>::max_result_size(chk);
-    let insts = <MetaCtx as SynthHost>::local_instances(chk).clone();
+    let insts = <MetaCtx as slean_meta_arena::ArenaCtx>::local_instances(chk).clone();
     let mut memo = FxHashMap::default();
     // The raw key: Meta's key where the query and its local instances are the question's terms,
     // with the query's own local instances (a pending metavariable's are its declaration's, not

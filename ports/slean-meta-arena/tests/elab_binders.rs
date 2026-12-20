@@ -40,6 +40,8 @@ const EXPORT: &str = concat!(
 struct Host {
     mctx: MCtx,
     cfg: Config,
+    local_insts: Vec<(NameId, ExprId)>,
+    classes: Vec<NameId>,
 }
 
 impl ReduceCtx for Host {
@@ -72,6 +74,9 @@ impl ArenaCtx for Host {
     fn mctx_mut(&mut self) -> &mut MCtx {
         &mut self.mctx
     }
+    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
+        &mut chk.ctx.local_insts
+    }
     fn config(&self) -> Config {
         self.cfg
     }
@@ -95,8 +100,8 @@ impl ArenaCtx for Host {
     fn projection_info(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<ProjInfo> {
         None
     }
-    fn is_class(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
-        false
+    fn is_class(chk: &mut Checker<'_, Self>, c: NameId) -> bool {
+        chk.ctx.classes.contains(&c)
     }
     fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<u32>> {
         None
@@ -144,6 +149,8 @@ fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
     mctx.ngen = NameGen { prefix, idx: 1 };
     let host = Host {
         mctx,
+        local_insts: Vec::new(),
+        classes: Vec::new(),
         cfg: Config {
             transparency: Transparency::Default,
             beta: true,
@@ -512,6 +519,49 @@ fn a_let_with_uninferred_type_declines() {
         };
         let before = chk.ctx.mctx().created_mark();
         assert!(elab_term(chk, &term, None, true).is_err());
+        assert_eq!(chk.ctx.mctx().created_mark(), before);
+    });
+}
+
+/// spec 027 FR33: a `let`/`have` whose binder type is a class declines cleanly so Lean's
+/// elaborator registers it as a local instance in the body (matching `elab_fun` and `elab_forall`).
+#[test]
+fn a_let_with_class_type_declines() {
+    with_host(|chk| {
+        let t_nm = chk.st.mk_name_from_dotted("T");
+        chk.ctx.classes.push(t_nm);
+        let x = chk.st.mk_name_from_dotted("inst");
+        let term = ElabTerm::Let {
+            name: x,
+            ty: Box::new(ElabTerm::Arrow {
+                domain: Box::new(ElabTerm::Const {
+                    name: t_nm,
+                    levels: None,
+                    info_idx: slean_meta_arena::elab::NO_INFO,
+                }),
+                body: Box::new(ElabTerm::Const {
+                    name: t_nm,
+                    levels: None,
+                    info_idx: slean_meta_arena::elab::NO_INFO,
+                }),
+                info_idx: 2,
+            }),
+            val: Box::new(ElabTerm::Const {
+                name: chk.st.mk_name_from_dotted("f"),
+                levels: None,
+                info_idx: 3,
+            }),
+            body: Box::new(ElabTerm::Bound {
+                idx: 0,
+                info_idx: 4,
+            }),
+            nondep: false,
+            ref_idx: 0,
+            info_idx: 1,
+        };
+        let before = chk.ctx.mctx().created_mark();
+        let err = elab_term(chk, &term, None, true).expect_err("class-typed let must decline");
+        assert!(err.msg.contains("class"), "unexpected error: {}", err.msg);
         assert_eq!(chk.ctx.mctx().created_mark(), before);
     });
 }

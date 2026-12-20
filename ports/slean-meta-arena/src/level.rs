@@ -826,6 +826,7 @@ pub struct LevelOnlyCtx {
     /// Metavariable context for the standalone level check.
     pub mctx: MCtx,
     cfg: Config,
+    local_insts: Vec<(NameId, ExprId)>,
 }
 
 impl ReduceCtx for LevelOnlyCtx {
@@ -838,6 +839,9 @@ impl ArenaCtx for LevelOnlyCtx {
     }
     fn mctx_mut(&mut self) -> &mut MCtx {
         &mut self.mctx
+    }
+    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
+        &mut chk.ctx.local_insts
     }
     fn config(&self) -> Config {
         self.cfg
@@ -917,6 +921,7 @@ pub fn new_level_checker<'a>(
         env,
         LevelOnlyCtx {
             mctx: MCtx::default(),
+            local_insts: Vec::new(),
             cfg: Config {
                 transparency: Transparency::Default,
                 beta: true,
@@ -1219,7 +1224,7 @@ mod tests {
     use slean_kernel::Env;
     use slean_term::{ExprId, MDataId, NameId, Store};
 
-    struct StubCtx(MCtx);
+    struct StubCtx(MCtx, Vec<(NameId, ExprId)>);
 
     impl ReduceCtx for StubCtx {
         const META_LEVELS: bool = true;
@@ -1231,6 +1236,9 @@ mod tests {
         }
         fn mctx_mut(&mut self) -> &mut MCtx {
             &mut self.0
+        }
+        fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
+            &mut chk.ctx.1
         }
         fn config(&self) -> Config {
             Config {
@@ -1326,7 +1334,7 @@ mod tests {
     fn dec_level_does_not_assign_mvars_under_max_or_imax() {
         let base = Store::new().freeze();
         let env = Env::new();
-        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default()));
+        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default(), Vec::new()));
         let prefix = chk.st.mk_name_from_dotted("_uniq");
         let n_u = chk.st.mk_name_num(prefix, 1);
         let n_v = chk.st.mk_name_num(prefix, 2);
@@ -1377,7 +1385,7 @@ mod tests {
     fn a_postponed_constraint_above_its_other_side_is_unsatisfiable() {
         let base = Store::new().freeze();
         let env = Env::new();
-        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default()));
+        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default(), Vec::new()));
         let prefix = chk.st.mk_name_from_dotted("_uniq");
         let p_u = chk.st.mk_name_from_dotted("u");
         let lp = chk.st.mk_param(p_u);
@@ -1416,7 +1424,7 @@ mod tests {
     fn checkpoint_processes_and_rolls_back_postponed_level_constraints() {
         let base = Store::new().freeze();
         let env = Env::new();
-        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default()));
+        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default(), Vec::new()));
         let prefix = chk.st.mk_name_from_dotted("_uniq");
         let p_u = chk.st.mk_name_from_dotted("u");
         let lp = chk.st.mk_param(p_u);

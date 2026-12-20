@@ -302,7 +302,7 @@ fn fun_info_at<C: ArenaCtx>(
         let is_prop = is_prop_type(chk, dom)?;
         // `forallTelescopeReducing decl.type fun _ type => return type.isAppOf ``Decidable`.
         let is_dec_inst = match decidable {
-            Some(d) => crate::synth::telescope_reducing(chk, dom, false, None, |chk, _, body| {
+            Some(d) => crate::synth::telescope_reducing(chk, dom, false, |chk, _, body| {
                 let h = chk.st.app_head(body);
                 Ok(matches!(chk.st.expr_view(h), ExprView::Const(c, _) if c == d))
             })?,

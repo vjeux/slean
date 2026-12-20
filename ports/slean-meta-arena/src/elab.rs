@@ -2830,7 +2830,11 @@ fn propagate_expected_type<C: ArenaCtx>(
                 if !explicit
                     && (is_opt_or_auto || f_type_has_opt_auto_params(chk, &es.names, f_type_view))
                 {
-                    return Ok(false);
+                    // `elab_app_args` always declines on omitted `optParam`/`autoParam` once all
+                    // explicit args are consumed; declining here avoids elaborating those explicit
+                    // args without expected-type propagation (which can blow up `whnf` heartbeats
+                    // on unconstrained metavariables before reaching the decline).
+                    return decline("elab_app_args: omitted autoParam/optParam");
                 }
                 break;
             }
@@ -3003,6 +3007,7 @@ mod tests {
     struct TestCtx {
         mctx: MCtx,
         cfg: Config,
+        local_insts: Vec<(NameId, ExprId)>,
         /// Optional mock typeclass resolution answer for `synth_pending`.
         mock_inst: Option<ExprId>,
     }
@@ -3043,6 +3048,9 @@ mod tests {
         }
         fn mctx_mut(&mut self) -> &mut MCtx {
             &mut self.mctx
+        }
+        fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
+            &mut chk.ctx.local_insts
         }
         fn config(&self) -> Config {
             self.cfg
@@ -3222,6 +3230,7 @@ mod tests {
         mctx.ngen = NameGen { prefix, idx: 1 };
         let ctx = TestCtx {
             mctx,
+            local_insts: Vec::new(),
             cfg: Config {
                 transparency: crate::Transparency::Default,
                 beta: true,
@@ -3945,6 +3954,34 @@ mod tests {
             // With `expected_ty = Some(T)` and default `resolve_dot_ident -> None`, declines cleanly.
             assert!(elab_term(chk, &dot, Some(t_ty), false).is_err());
             assert_eq!(chk.ctx.mctx().created_mark(), before);
+        });
+    }
+
+    /// spec 027 FR28: `propagate_expected_type` declines immediately when a trailing `optParam` or
+    /// `autoParam` is omitted, instead of returning `Ok(false)` and letting `elab_app_args`
+    /// elaborate earlier explicit arguments against unconstrained metavariables before declining.
+    #[test]
+    fn arena_elab_propagate_declines_early_on_omitted_autoparam() {
+        with_test_checker(|chk| {
+            let names = ElabNames::intern(&mut chk.st);
+            let t_nm = chk.st.mk_name_from_dotted("T");
+            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
+            let auto_c = chk.st.mk_const(names.auto_param, LevelsId::EMPTY);
+            // `autoParam T T`
+            let auto_dom = chk.st.mk_apps(auto_c, &[t_ty, t_ty]);
+            // `f_type = (x : T) → (hf : autoParam T T) → T`
+            let x_nm = chk.st.mk_name_from_dotted("x");
+            let hf_nm = chk.st.mk_name_from_dotted("hf");
+            let inner = chk.st.mk_pi(hf_nm, auto_dom, t_ty, BinderInfo::Default);
+            let f_type = chk.st.mk_pi(x_nm, t_ty, inner, BinderInfo::Default);
+            let mut es = ElabState::new(&mut chk.st, false);
+            let err = propagate_expected_type(chk, &mut es, 0, f_type, 1, &[], 0, false, t_ty)
+                .expect_err("omitted autoParam must decline during propagate_expected_type");
+            assert!(
+                err.msg.contains("omitted autoParam/optParam"),
+                "unexpected error: {}",
+                err.msg
+            );
         });
     }
 }

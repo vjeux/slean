@@ -750,6 +750,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
             .collect();
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingEnter { binders });
     }
+    let insts = C::local_instances(chk).len();
     let r = (|| {
         // `isDefEqBindingDomain`: each domain against `b`'s, then its `isClass?` (whose telescope
         // takes the generator's names) before the next.
@@ -758,7 +759,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
             if !is_expr_def_eq_aux(chk, ty, ds2[i])? {
                 return Ok(false);
             }
-            crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+            crate::synth::with_new_local_instances(chk, &[x], 0)?;
         }
         let e1 = instantiate_rev(chk, e1, &fvars);
         let e2 = instantiate_rev(chk, e2, &fvars);
@@ -767,6 +768,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
     if tracing && !fvars.is_empty() {
         C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingExit);
     }
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }

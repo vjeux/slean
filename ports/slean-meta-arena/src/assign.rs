@@ -1229,11 +1229,16 @@ fn check_types_for_instance_typed<C: ArenaCtx>(
         xs.push(x);
         ty = chk.instantiate_body(body, x);
     }
-    crate::synth::with_new_local_instances(chk, &xs, 0, None)?;
-    let app = chk.st.mk_apps(v, &xs);
-    let app_ty = crate::infer::infer_type(chk, app)?;
-    let cfg = instances_config(chk.ctx.config());
-    C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, ty, app_ty))
+    let insts = C::local_instances(chk).len();
+    let r = (|| {
+        crate::synth::with_new_local_instances(chk, &xs, 0)?;
+        let app = chk.st.mk_apps(v, &xs);
+        let app_ty = crate::infer::infer_type(chk, app)?;
+        let cfg = instances_config(chk.ctx.config());
+        C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, ty, app_ty))
+    })();
+    C::local_instances(chk).truncate(insts);
+    r
 }
 
 /// `processAssignmentFOApproxAux mvar args v`
@@ -1326,35 +1331,40 @@ pub(crate) fn forall_bounded_telescope_body<C: ArenaCtx>(
     ty: ExprId,
     n: usize,
 ) -> R<(Vec<ExprId>, ExprId)> {
-    let mut xs = Vec::new();
-    // `t` with its loose bound variables those of `xs[j..]`: each binder's type is instantiated
-    // with them (`instantiateRevRange`), the body only where it is reduced or returned.
-    let mut t = ty;
-    let mut j = 0;
-    loop {
-        if xs.len() < n
-            && let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t)
-        {
-            chk.ctx.mctx_mut().skip_name();
-            let d = chk.instantiate_rev(d, &xs[j..]);
-            let x = chk.mk_local_decl(name, d, bi);
-            xs.push(x);
-            t = b;
-            continue;
-        }
-        t = chk.instantiate_rev(t, &xs[j..]);
-        crate::synth::with_new_local_instances(chk, &xs, j, None)?;
-        if xs.len() < n {
-            let w = chk.whnf(t)?;
-            if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
-                j = xs.len();
-                t = w;
+    let insts = C::local_instances(chk).len();
+    let r = (|| {
+        let mut xs = Vec::new();
+        // `t` with its loose bound variables those of `xs[j..]`: each binder's type is instantiated
+        // with them (`instantiateRevRange`), the body only where it is reduced or returned.
+        let mut t = ty;
+        let mut j = 0;
+        loop {
+            if xs.len() < n
+                && let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t)
+            {
+                chk.ctx.mctx_mut().skip_name();
+                let d = chk.instantiate_rev(d, &xs[j..]);
+                let x = chk.mk_local_decl(name, d, bi);
+                xs.push(x);
+                t = b;
                 continue;
             }
+            t = chk.instantiate_rev(t, &xs[j..]);
+            crate::synth::with_new_local_instances(chk, &xs, j)?;
+            if xs.len() < n {
+                let w = chk.whnf(t)?;
+                if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
+                    j = xs.len();
+                    t = w;
+                    continue;
+                }
+            }
+            break;
         }
-        break;
-    }
-    Ok((xs, t))
+        Ok((xs, t))
+    })();
+    C::local_instances(chk).truncate(insts);
+    r
 }
 
 /// `instantiateForall ty ps`: `ty`'s first binders (after `whnf`) instantiated with `ps`.

@@ -610,6 +610,19 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         &mut self.arena
     }
 
+    fn local_instances<'c>(
+        chk: &'c mut slean_meta_arena::Checker<'_, Self>,
+    ) -> &'c mut Vec<(NameId, ExprId)> {
+        // Outside a resolution (a telescope a `simp` or `isDefEq` call opens), the binders'
+        // instances are kept aside: a resolution or foreign callback started under them takes its
+        // local instances from here.
+        if let Some(s) = chk.ctx.synth.as_mut() {
+            &mut s.local_insts
+        } else {
+            &mut chk.ctx.outside_local_insts
+        }
+    }
+
     fn config(&self) -> slean_meta_arena::Config {
         let mut c = self.acfg;
         c.transparency = to_arena_transparency(self.transparency);
@@ -7100,12 +7113,7 @@ fn shadow_question_on(
         // `Meta.check` natively: its effects (the universe constraints it propagates) written
         // back when the term checks; a type error, or a check the engine cannot finish, is Meta's
         // to report.
-        let res = slean_meta_arena::check::check(
-            chk,
-            id,
-            slean_meta_arena::Transparency::All,
-            Some(<MetaCtx<'_> as slean_meta_arena::synth::SynthHost>::local_instances),
-        );
+        let res = slean_meta_arena::check::check(chk, id, slean_meta_arena::Transparency::All);
         {
             use slean_meta_arena::ArenaCtx as _;
             NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));

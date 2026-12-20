@@ -223,6 +223,11 @@ fn elab_let_go<C: ArenaCtx>(
     // the local declaration, so `chk.mk_local_decl` gives exact opaque semantics inside `body`
     // while `ElabLocal.value = Some((val_inst, true))` preserves the `LocalDecl.ldecl` for
     // `TermInfo`/write-back and `st.mk_let(..., true)` builds the nondependent `letE`.
+    // `withLetDecl` registers class-typed `let`/`have` binders as local instances (`isClass?`);
+    // decline to Lean's elaborator just like `elab_fun` and `elab_forall`.
+    if crate::synth::is_class(chk, ty_inst)?.is_some() {
+        return decline("let: a binder whose type is a class");
+    }
     let x = if nondep {
         chk.mk_local_decl(name, ty_inst, BinderInfo::Default)
     } else {

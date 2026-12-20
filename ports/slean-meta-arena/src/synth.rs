@@ -291,9 +291,6 @@ pub trait SynthHost: ArenaCtx {
         v: std::rc::Rc<[GlobalInstance]>,
     );
 
-    /// The question's local instances, in order: each class name and free variable.
-    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>;
-
     /// `getInstances type` on a type that is not a class: Lean throws `type class instance
     /// expected` there, which the host throws as Lean's for the question's own goal (the search
     /// then declines).
@@ -518,7 +515,7 @@ pub fn is_class<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
             let mut cfg = chk.ctx.config();
             cfg.transparency = Transparency::Reducible;
             let r = C::with_config(chk, cfg, |chk| {
-                telescope_reducing(chk, ty, true, None, |chk, _, body| {
+                telescope_reducing(chk, ty, true, |chk, _, body| {
                     let f = chk.st.app_head(body);
                     Ok(match chk.st.expr_view(f) {
                         ExprView::Const(c, _) if C::is_class(chk, c) => Some(c),
@@ -540,26 +537,20 @@ fn is_decline(e: &slean_kernel::KernelError) -> bool {
     matches!(e.failure, slean_kernel::Failure::Decline)
 }
 
-/// Where a telescope keeps the local instances its binders add ([`SynthHost::local_instances`]),
-/// or nowhere.
-type Locals<C> = Option<for<'a, 'b> fn(&'a mut Checker<'b, C>) -> &'a mut Vec<(NameId, ExprId)>>;
-
 /// `withNewLocalInstancesImp fvars j`: each of `fvars[j..]` whose type is a class becomes a
-/// local instance (the length of the local instances before, to restore after).
+/// local instance in [`ArenaCtx::local_instances`] (returning the length before, to restore on
+/// scope exit).
 pub fn with_new_local_instances<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     fvars: &[ExprId],
     j: usize,
-    locals: Locals<C>,
 ) -> R<usize> {
-    let before = locals.map_or(0, |l| l(chk).len());
+    let before = C::local_instances(chk).len();
     for &x in &fvars[j..] {
         let ty = chk.local_decl(x).expect("a telescope's variable").ty;
-        if let Some(c) = is_class(chk, ty)?
-            && let Some(l) = locals
-        {
+        if let Some(c) = is_class(chk, ty)? {
             // `isImplementationDetail` names (`_`-prefixed internal ones) are never a binder's.
-            l(chk).push((c, x));
+            C::local_instances(chk).push((c, x));
         }
     }
     Ok(before)
@@ -574,7 +565,7 @@ pub fn forall_telescope_reducing<C: SynthHost, T>(
     whnf_type: bool,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
-    telescope_reducing(chk, ty, whnf_type, Some(C::local_instances), k)
+    telescope_reducing(chk, ty, whnf_type, k)
 }
 
 /// `forallTelescopeReducingAux type none k (cleanupAnnotations := false) whnfType`.
@@ -582,14 +573,13 @@ pub(crate) fn telescope_reducing<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
     whnf_type: bool,
-    locals: Locals<C>,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
     let t = chk.whnf(ty)?;
     if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
         return k(chk, &[], if whnf_type { t } else { ty });
     }
-    telescope(chk, t, true, whnf_type, locals, k)
+    telescope(chk, t, true, whnf_type, k)
 }
 
 /// `forallTelescope type k`.
@@ -598,7 +588,7 @@ pub fn forall_telescope<C: SynthHost, T>(
     ty: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
-    telescope(chk, ty, false, false, Some(C::local_instances), k)
+    telescope(chk, ty, false, false, k)
 }
 
 /// `forallTelescopeReducingAuxAux reducing none type k (cleanupAnnotations := false)
@@ -608,45 +598,44 @@ fn telescope<C: ArenaCtx, T>(
     ty: ExprId,
     reducing: bool,
     whnf_type: bool,
-    locals: Locals<C>,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
-    let mut fvars: Vec<ExprId> = Vec::new();
-    let mut j = 0;
-    let mut t = ty;
-    let mut restore_to = None;
-    let r = loop {
-        if let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
-            let d = chk.instantiate_rev(d, &fvars[j..]);
-            let x = mk_local_decl(chk, n, d, bi);
-            // `mkFreshFVarId`, its name's index noted (a local hypothesis's origin: `simp`'s
-            // congruence hypotheses).
-            let idx = mctx(chk).next_name_idx();
-            mctx(chk).skip_name();
-            if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
-                mctx(chk).fvar_ngen.insert(k, i);
-            }
-            fvars.push(x);
-            t = b;
-            continue;
-        }
-        let body = chk.instantiate_rev(t, &fvars[j..]);
-        let before = with_new_local_instances(chk, &fvars, j, locals)?;
-        restore_to.get_or_insert(before);
-        if reducing {
-            let w = chk.whnf(body)?;
-            if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
-                j = fvars.len();
-                t = w;
+    let before = C::local_instances(chk).len();
+    let r = (|| {
+        let mut fvars: Vec<ExprId> = Vec::new();
+        let mut j = 0;
+        let mut t = ty;
+        loop {
+            if let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
+                let d = chk.instantiate_rev(d, &fvars[j..]);
+                let x = mk_local_decl(chk, n, d, bi);
+                // `mkFreshFVarId`, its name's index noted (a local hypothesis's origin: `simp`'s
+                // congruence hypotheses).
+                let idx = mctx(chk).next_name_idx();
+                mctx(chk).skip_name();
+                if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x))
+                {
+                    mctx(chk).fvar_ngen.insert(k, i);
+                }
+                fvars.push(x);
+                t = b;
                 continue;
             }
-            break k(chk, &fvars, if whnf_type { w } else { body });
+            let body = chk.instantiate_rev(t, &fvars[j..]);
+            with_new_local_instances(chk, &fvars, j)?;
+            if reducing {
+                let w = chk.whnf(body)?;
+                if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
+                    j = fvars.len();
+                    t = w;
+                    continue;
+                }
+                break k(chk, &fvars, if whnf_type { w } else { body });
+            }
+            break k(chk, &fvars, body);
         }
-        break k(chk, &fvars, body);
-    };
-    if let (Some(n), Some(l)) = (restore_to, locals) {
-        l(chk).truncate(n);
-    }
+    })();
+    C::local_instances(chk).truncate(before);
     r
 }
 
@@ -660,8 +649,8 @@ fn with_local_decl<C: SynthHost, T>(
     let x = mk_local_decl(chk, name, ty, BinderInfo::Default);
     // `mkFreshFVarId`
     mctx(chk).skip_name();
-    let before = with_new_local_instances(chk, &[x], 0, Some(C::local_instances))?;
-    let r = k(chk, x);
+    let before = C::local_instances(chk).len();
+    let r = with_new_local_instances(chk, &[x], 0).and_then(|_| k(chk, x));
     C::local_instances(chk).truncate(before);
     r
 }
@@ -2213,9 +2202,7 @@ fn apply_abstract_result<C: SynthHost>(
         return Ok(None);
     }
     let r = inst(chk, r);
-    if check_may_have_side_effects(chk, r)
-        && !crate::check::check(chk, r, Transparency::All, Some(C::local_instances))?
-    {
+    if check_may_have_side_effects(chk, r) && !crate::check::check(chk, r, Transparency::All)? {
         // A type error in `check result` throws a Lean exception in `applyAbstractResult?`.
         return decline("synthInstance?: check of an answer with metavariables failed");
     }

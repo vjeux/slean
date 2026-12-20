@@ -62,6 +62,7 @@ const EXPORT: &str = concat!(
 struct Host {
     mctx: MCtx,
     cfg: Config,
+    local_insts: Vec<(NameId, ExprId)>,
 }
 
 impl ReduceCtx for Host {
@@ -93,6 +94,9 @@ impl ArenaCtx for Host {
     }
     fn mctx_mut(&mut self) -> &mut MCtx {
         &mut self.mctx
+    }
+    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
+        &mut chk.ctx.local_insts
     }
     fn config(&self) -> Config {
         self.cfg
@@ -189,6 +193,7 @@ fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
     mctx.ngen = NameGen { prefix, idx: 1 };
     let host = Host {
         mctx,
+        local_insts: Vec::new(),
         cfg: Config {
             transparency: Transparency::Default,
             beta: true,

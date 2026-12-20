@@ -2105,6 +2105,14 @@ pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context, to assign.
     fn mctx_mut(&mut self) -> &mut MCtx;
 
+    /// The question's local instances, in order: each class name and free variable. Every
+    /// binder-opening telescope (`with_new_local_instances`, `telescope_reducing`) pushes class-
+    /// typed binders here and restores on scope exit so typeclass resolution and foreign callbacks
+    /// always see them.
+    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>
+    where
+        Self: Sized;
+
     /// The current configuration.
     fn config(&self) -> Config;
 
