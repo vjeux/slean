@@ -1978,24 +1978,6 @@ fn elab_app_args_core<C: ArenaCtx>(
                 used_named |= 1u64 << nidx;
                 remaining_named -= 1;
                 let dom_inst = inst(chk, dom_unwrapped);
-                if bi == BinderInfo::InstImplicit {
-                    if let ElabTerm::Hole { info_idx } = named_val {
-                        let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                            &mut chk.st,
-                            dom_inst,
-                            MVarKind::Synthetic,
-                            cur_lctx.clone(),
-                            0,
-                        );
-                        es.inst_mvars.push(m);
-                        es.skipped_hole_scopes += 1;
-                        es.record(*info_idx, m, Some(dom_inst));
-                        f = chk.st.mk_app(f, m);
-                        note_arg(chk, es, m, bname);
-                        f_type = chk.instantiate_body(body, m);
-                        continue;
-                    }
-                }
                 let arg_expr = elab_term_go(chk, es, named_val, Some(dom_inst))?;
                 let arg_ty = infer::infer_type(chk, arg_expr)?;
                 if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
