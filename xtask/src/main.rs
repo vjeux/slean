@@ -3,6 +3,7 @@
 mod abi;
 mod abi_gen;
 mod alloc_stress;
+mod aot_bench;
 mod batch_check;
 mod builtin_attrs;
 mod byname;
@@ -181,6 +182,7 @@ fn usage() -> String {
         tactic_prof::USAGE,
         rt::USAGE,
         rt::BENCH_USAGE,
+        aot_bench::USAGE,
         rt::REGIONS_USAGE,
     ];
     format!(
@@ -275,6 +277,7 @@ fn main() {
         Some("ir-heartbeats") => ir::heartbeats(args),
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
+        Some("aot-bench") => aot_bench::run(args),
         Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),

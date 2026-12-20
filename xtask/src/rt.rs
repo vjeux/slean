@@ -36,13 +36,13 @@ enum Outcome {
 }
 
 #[derive(Default, Debug)]
-struct Init {
-    env: BTreeMap<String, Option<String>>,
-    args: Vec<String>,
-    lean_args: Vec<String>,
-    leanc_args: Vec<String>,
-    exit: Option<String>,
-    max_stack: bool,
+pub(crate) struct Init {
+    pub(crate) env: BTreeMap<String, Option<String>>,
+    pub(crate) args: Vec<String>,
+    pub(crate) lean_args: Vec<String>,
+    pub(crate) leanc_args: Vec<String>,
+    pub(crate) exit: Option<String>,
+    pub(crate) max_stack: bool,
 }
 
 fn parse_words(s: &str) -> Result<Vec<String>, String> {
@@ -55,7 +55,7 @@ fn parse_words(s: &str) -> Result<Vec<String>, String> {
 }
 
 /// Parses the constructs Lean's test piles use in `.init.sh` files; anything else is an error.
-fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
+pub(crate) fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
     let mut init = Init::default();
     let Ok(text) = std::fs::read_to_string(path) else {
         return Ok(init);
@@ -104,14 +104,14 @@ fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
     Ok(init)
 }
 
-fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
     let mut s = p.as_os_str().to_owned();
     s.push(suffix);
     PathBuf::from(s)
 }
 
 /// `normalize_measurements`: `measurement: NAME VALUE [UNIT]` loses its value.
-fn normalize(out: &str) -> String {
+pub(crate) fn normalize(out: &str) -> String {
     let mut r = String::new();
     for line in out.split_inclusive('\n') {
         let body = line.trim_end_matches('\n');
@@ -149,7 +149,7 @@ unsafe extern "C" {
 const RLIMIT_STACK: i32 = 3;
 
 /// Runs `cmd` with stdout and stderr together, returns (exit code, output); kills it after `timeout`.
-fn run_capture(
+pub(crate) fn run_capture(
     mut cmd: Command,
     out: &Path,
     timeout: Duration,
@@ -376,7 +376,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     Ok(Outcome::Pass)
 }
 
-fn toolchain_dir() -> Result<PathBuf, String> {
+pub(crate) fn toolchain_dir() -> Result<PathBuf, String> {
     if let Ok(p) = std::env::var("LEAN_SYSROOT") {
         return Ok(PathBuf::from(p));
     }
