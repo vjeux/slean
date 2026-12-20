@@ -314,7 +314,14 @@ fn determinism_check(root: &Path, rotation: u64) -> Result<(Vec<String>, Vec<Str
                     if o.status.success() {
                         Ok(())
                     } else {
-                        Err(format!("{f} ({side}): {}", o.status))
+                        let text = String::from_utf8_lossy(&o.stdout).to_string()
+                            + &String::from_utf8_lossy(&o.stderr);
+                        let first = text.lines().find(|l| l.contains("error")).unwrap_or("");
+                        Err(format!(
+                            "{f} does not compile ({}): {}",
+                            o.status,
+                            first.trim()
+                        ))
                     }
                 })
             })
@@ -1055,9 +1062,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 files.len(),
                 differ.join("; ")
             )),
-            Err(e) => Err(format!(
-                "post-merge: {head}: determinism check did not run: {e}"
-            )),
+            Err(e) => Err(format!("post-merge: {head}: determinism FAIL: {e}")),
         }
     };
     match &determinism {
