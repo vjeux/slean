@@ -54,9 +54,6 @@ pub struct RcOptAnnotations {
     /// `Vdecl(x, _, Expr::Reset(n, obj))` variables whose `obj` is statically proven exclusive
     /// (`rc == 1`): omit the `is_exclusive` branch and the shared fallback.
     pub branchless_resets: HashSet<VarId>,
-    /// For a branchless `Reset` variable `x`, bit `k` is set if field `k`'s `dec` was already
-    /// cancelled against a prior `inc(proj[k] obj)` (skip releasing field `k`).
-    pub reset_skip_fields: HashMap<VarId, u64>,
     /// Variables statically proven to be non-persistent heap objects (`m_rc != 0`): `emit_dec`
     /// under `single_threaded` can skip the `rc == 0` persistent check.
     pub non_persistent: HashSet<VarId>,
@@ -131,13 +128,19 @@ const ST_SAFE_PREFIXES: &[&str] = &[
     "lean_io_hard_link",
     "lean_io_exit",
     "lean_io_force_exit",
-    "lean_io_process_",
+    "lean_io_process_get_pid",
+    "lean_io_process_get_current_dir",
+    "lean_io_process_set_current_dir",
     "lean_io_check_canceled",
     "lean_io_result_",
     "lean_mk_io_",
+    // Audited against `engines/slean-rt-core/src/object.rs`: `st_mk_ref`, `st_ref_get`,
+    // `st_ref_take`, and `st_ref_ptr_eq` never call `lean_mark_mt`; `st_ref_put`/`st_ref_swap`
+    // and `lean_thunk_get_core` DO call `lean_mark_mt` and are intentionally excluded!
     "lean_st_mk_ref",
-    "lean_st_ref_",
-    "lean_thunk_",
+    "lean_st_ref_get",
+    "lean_st_ref_take",
+    "lean_st_ref_ptr_eq",
     "lean_ptr_addr",
     "lean_strict_and",
     "lean_strict_or",
@@ -186,16 +189,22 @@ fn is_st_safe_c_symbol(sym: &str) -> bool {
 fn is_mt_lean_name(n: &Name) -> bool {
     let s = n.to_string();
     s.starts_with("Task.")
+        || s.starts_with("Thunk.")
         || s.starts_with("IO.asTask")
         || s.starts_with("IO.mapTask")
         || s.starts_with("IO.bindTask")
+        || s.starts_with("IO.cancel")
+        || s.starts_with("IO.hasFinished")
+        || s.starts_with("EIO.asTask")
         || s.starts_with("BaseIO.asTask")
         || s.starts_with("BaseIO.mapTask")
         || s.starts_with("BaseIO.bindTask")
         || s.starts_with("IO.Promise.")
         || s.starts_with("Std.Mutex.")
         || s.starts_with("Std.Condvar.")
+        || s.starts_with("Std.Channel.")
         || s.starts_with("Std.Internal.UV.")
+        || s.starts_with("Lean.Runtime.markMultiThreaded")
         || s.starts_with("Lean.Server.")
 }
 
@@ -229,12 +238,18 @@ pub fn is_single_threaded_exe(
         }
     };
 
+    // Track the set of `[init]`-initialized declarations whose initializer is audited in `queue`
+    // (such as `IO.stdGenRef` initialized by `Init.Data.Random.initFn`): an `ExternEntry::Opaque`
+    // with no C call is ONLY accepted if it is one of those audited `[init]` globals!
+    let mut init_decls: HashSet<Name> = HashSet::new();
     enqueue(main_name, &mut visited, &mut queue);
     for (decl, init, _) in &info.inits {
+        init_decls.insert(decl.clone());
         enqueue(decl.clone(), &mut visited, &mut queue);
         enqueue(init.clone(), &mut visited, &mut queue);
     }
     for r in extra_roots {
+        init_decls.insert(r.clone());
         enqueue(r.clone(), &mut visited, &mut queue);
     }
 
@@ -261,7 +276,8 @@ pub fn is_single_threaded_exe(
             }
             Decl::Extern { ext, .. } => {
                 // Every C entry must be in the audited single-threaded allowlist; opaque/unknown
-                // externs conservatively disable single-threaded lowering.
+                // externs conservatively disable single-threaded lowering unless backed by an
+                // audited `[init]` root with zero unknown C calls.
                 let mut found_c = false;
                 for e in ext {
                     match e {
@@ -272,15 +288,20 @@ pub fn is_single_threaded_exe(
                                 return false;
                             }
                         }
-                        ExternEntry::Adhoc(_) | ExternEntry::Opaque => {
-                            // Opaque externs with no C entry (e.g. `[init]`-populated globals) are
-                            // safe only if their Lean name isn't MT and they have no unknown C
-                            // call; `ExternEntry::Standard`/`Inline` handles all C calls.
+                        ExternEntry::Adhoc(_) => {
+                            slean_base::logln!("jit", "rc-opt st=false: adhoc extern {name}");
+                            return false;
+                        }
+                        ExternEntry::Opaque => {
+                            if !init_decls.contains(&name) {
+                                slean_base::logln!("jit", "rc-opt st=false: opaque extern {name}");
+                                return false;
+                            }
                         }
                     }
                 }
-                if !found_c && ext.iter().any(|e| matches!(e, ExternEntry::Adhoc(_))) {
-                    slean_base::logln!("jit", "rc-opt st=false: adhoc extern {name}");
+                if !found_c && !init_decls.contains(&name) {
+                    slean_base::logln!("jit", "rc-opt st=false: empty extern {name}");
                     return false;
                 }
             }
@@ -514,13 +535,19 @@ struct UniqEnv<'a> {
 
 impl<'a> UniqEnv<'a> {
     fn get_fact(&self, v: VarId) -> UniqFact {
-        if self.moved.contains(&v) {
+        // While `v` has a pending `inc` whose parent has not been `dec`'d yet, `v`'s runtime
+        // `m_rc >= 2` — it MUST NOT be treated as unique!
+        if self.moved.contains(&v) || self.pending_parent_inc.contains_key(&v) {
             return UniqFact::NONE;
         }
         self.facts.get(&v).copied().unwrap_or(UniqFact::NONE)
     }
 
     fn consume(&mut self, v: VarId) -> UniqFact {
+        if self.pending_parent_inc.contains_key(&v) {
+            self.invalidate(v);
+            return UniqFact::NONE;
+        }
         let f = self.get_fact(v);
         if f.is_unique() {
             // Once moved, `v` cannot be moved a second time as unique on the same path.
@@ -704,9 +731,23 @@ impl<'a> UniqEnv<'a> {
                     self.invalidate(*x);
                 }
                 Instr::Set(x, k, a) => {
-                    // Writing to a slot invalidates any cached field projection of `(x, k)`.
+                    // Writing to a slot invalidates any cached field projection of `(x, k)` AND
+                    // any pending `inc` on a field projected from `(x, k)` (since `dec x` will now
+                    // release `a`, NOT the previously projected child!).
                     if let Some(slots) = self.projected_slots.get_mut(x) {
                         slots.remove(k);
+                    }
+                    let mut stale_pending = Vec::new();
+                    self.pending_parent_inc.retain(|&v, &mut (p, pk)| {
+                        if p == *x && pk == *k {
+                            stale_pending.push(v);
+                            false
+                        } else {
+                            true
+                        }
+                    });
+                    for v in stale_pending {
+                        self.invalidate(v);
                     }
                     if let Arg::Var(v) = a {
                         let af = self.consume(*v);
@@ -1582,7 +1623,7 @@ impl<'a> FoldEnv<'a> {
     }
 
     fn get_fact(&self, v: VarId) -> UniqFact {
-        if self.moved.contains(&v) {
+        if self.moved.contains(&v) || self.pending_parent_inc.contains_key(&v) {
             UniqFact::NONE
         } else {
             self.facts.get(&v).copied().unwrap_or(UniqFact::NONE)
@@ -1590,6 +1631,10 @@ impl<'a> FoldEnv<'a> {
     }
 
     fn consume(&mut self, v: VarId) -> UniqFact {
+        if self.pending_parent_inc.contains_key(&v) {
+            self.invalidate(v);
+            return UniqFact::NONE;
+        }
         let f = self.get_fact(v);
         if f.is_unique() && (self.non_scalar.contains(&v) || f != UniqFact::SCALAR) {
             self.moved.insert(v);
@@ -1761,6 +1806,18 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
             Instr::Set(x, k, a) => {
                 if let Some(slots) = env.projected_slots.get_mut(x) {
                     slots.remove(k);
+                }
+                let mut stale = Vec::new();
+                env.pending_parent_inc.retain(|&v, &mut (p, pk)| {
+                    if p == *x && pk == *k {
+                        stale.push(v);
+                        false
+                    } else {
+                        true
+                    }
+                });
+                for v in stale {
+                    env.invalidate(v);
                 }
                 if let Arg::Var(v) = a {
                     env.consume(*v);
@@ -2339,27 +2396,11 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                             );
                         }
                     }
-                    Expr::Reset(n, p) => {
+                    Expr::Reset(_, p) => {
                         if ctx.facts.get(p).is_some_and(|f| f.is_unique())
                             && ctx.non_persistent.contains(p)
                         {
                             ann.branchless_resets.insert(x);
-                            // Also cancel any pending `inc(proj[k] p)` right before `reset[n] p`!
-                            let mut skip_mask = 0u64;
-                            pending_proj_inc.retain(|_, (idx, parent, k)| {
-                                if *parent == *p && *k < *n && *k < 64 {
-                                    if let Instr::Inc { n: in_n, .. } = &mut out[*idx] {
-                                        *in_n = 0;
-                                    }
-                                    skip_mask |= 1u64 << *k;
-                                    false
-                                } else {
-                                    true
-                                }
-                            });
-                            if skip_mask != 0 {
-                                ann.reset_skip_fields.insert(x, skip_mask);
-                            }
                         }
                         ctx.facts.remove(p);
                     }
@@ -2459,6 +2500,9 @@ fn clean_rc_body(b: FnBody, ctx: &mut RcCleanCtx<'_>, ann: &mut RcOptAnnotations
                 out.push(Instr::Vdecl(x, ty, e));
             }
             Instr::Set(x, k, a) => {
+                // Overwriting `x[k]` invalidates any pending `inc(proj[k] x)` so a subsequent
+                // `dec x` cannot cancel that `inc` or skip releasing the newly stored `a`!
+                pending_proj_inc.retain(|_, (_, parent, pk)| !(*parent == x && *pk == k));
                 if let Some(kc) = ctx.known_ctors.get_mut(&x) {
                     if let Arg::Var(v) = a {
                         kc.proj_vars.insert(k, v);
@@ -3431,5 +3475,216 @@ mod tests {
             plan.clones.is_empty(),
             "shared argument must NOT trigger _slean_uniq specialization!"
         );
+    }
+
+    /// Regression (MV-3):
+    /// - Hole 3a: `f0 := proj[0] p; inc[1] f0; foo(f0); dec[1] p` has `m_rc(f0) == 2` at the
+    ///   call site because `p` is still alive -> `foo` MUST NOT be specialized to `_slean_uniq`!
+    /// - Hole 3b: `f0 := proj[0] p; inc[1] f0; set p[0] := newVal; dec[1] p` MUST NOT cancel
+    ///   `inc[1] f0` or turn `dec[1] p` into `Del(p)`!
+    #[test]
+    fn mv3_pending_parent_inc_blocks_unique_call_and_set_invalidates_proj_inc() {
+        let node = CtorInfo {
+            name: Name::from_dotted("T.node"),
+            cidx: 1,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let obj_p = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Object,
+        };
+        let foo = mk_fdecl(
+            "T.foo",
+            vec![obj_p(1)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![Instr::Vdecl(2, IrType::UInt8, Expr::IsShared(1))],
+                term: Terminal::Ret(Arg::Var(1)),
+            },
+        );
+        // Hole 3a caller: builds unique `p = node(c)` where `c = node(◾)`, projects `f0 = proj[0] p`,
+        // `inc f0`, calls `T.foo(f0)` BEFORE `dec p`!
+        let caller = mk_fdecl(
+            "main",
+            vec![],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        1,
+                        IrType::Object,
+                        Expr::Ctor(node.clone(), vec![Arg::Erased]),
+                    ),
+                    Instr::Vdecl(
+                        2,
+                        IrType::Object,
+                        Expr::Ctor(node.clone(), vec![Arg::Var(1)]),
+                    ),
+                    Instr::Vdecl(3, IrType::Object, Expr::Proj(0, 2)),
+                    Instr::Inc {
+                        x: 3,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Fap(Name::from_dotted("T.foo"), vec![Arg::Var(3)]),
+                    ),
+                    Instr::Dec {
+                        x: 2,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+        );
+        let funcs = vec![foo, caller];
+        let map: HashMap<Name, Arc<Decl>> = funcs
+            .iter()
+            .map(|d| (d.name().clone(), d.clone()))
+            .collect();
+        let lookup = |n: &Name| map.get(n).cloned();
+        let esc = escape::analyze(&funcs, &lookup);
+        let plan = specialize_unique_module(&funcs, &esc, &lookup);
+        assert!(
+            plan.clones.is_empty(),
+            "MV-3a: field with uncancelled pending parent inc (m_rc == 2) MUST NOT specialize callee!"
+        );
+
+        // Hole 3b: `f0 := proj[0] p; inc f0; set p[0] := newVal; dec p; ret f0`
+        let set_fn = mk_fdecl(
+            "T.setThenDec",
+            vec![obj_p(1)],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        2,
+                        IrType::Object,
+                        Expr::Ctor(node.clone(), vec![Arg::Erased]),
+                    ),
+                    Instr::Vdecl(
+                        3,
+                        IrType::Object,
+                        Expr::Ctor(node.clone(), vec![Arg::Var(2)]),
+                    ),
+                    Instr::Vdecl(4, IrType::Object, Expr::Proj(0, 3)),
+                    Instr::Inc {
+                        x: 4,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                    Instr::Set(3, 0, Arg::Var(1)),
+                    Instr::Dec {
+                        x: 3,
+                        n: 1,
+                        check: true,
+                        persistent: true,
+                    },
+                ],
+                term: Terminal::Ret(Arg::Var(4)),
+            },
+        );
+        let funcs2 = vec![set_fn.clone()];
+        let map2: HashMap<Name, Arc<Decl>> = funcs2
+            .iter()
+            .map(|d| (d.name().clone(), d.clone()))
+            .collect();
+        let lookup2 = |n: &Name| map2.get(n).cloned();
+        let esc2 = escape::analyze(&funcs2, &lookup2);
+        let (opt_d, _) = optimize_rc(&set_fn, None, &HashMap::new(), &esc2, &lookup2);
+        let Decl::Fdecl { body, .. } = opt_d else {
+            panic!("expected Fdecl");
+        };
+        assert!(
+            body.instrs
+                .iter()
+                .any(|i| matches!(i, Instr::Inc { x: 4, n: 1, .. })),
+            "MV-3b: `inc f0` MUST survive `set p[0] := newVal; dec p`!"
+        );
+        assert!(
+            !body.instrs.iter().any(|i| matches!(i, Instr::Del(3))),
+            "MV-3b: `dec p` MUST NOT become `Del(p)` after `set p[0] := newVal`!"
+        );
+    }
+
+    /// Regression (MV-4): un-audited `ExternEntry::Opaque`, `lean_thunk_get_own`, and
+    /// `lean_st_ref_put` (which call `lean_mark_mt`) MUST disable single-threaded RC lowering!
+    #[test]
+    fn mv4_opaque_extern_thunk_and_st_ref_put_disable_single_threaded() {
+        let info = ModuleInfo {
+            name: Name::from_dotted("Main"),
+            package: None,
+            imports: vec![],
+            decls: vec![Name::from_dotted("main")],
+            inits: vec![],
+            is_module: false,
+            meta: HashSet::new(),
+            uses_lean: false,
+        };
+        for (tag, bad_decl) in [
+            (
+                "opaque",
+                Arc::new(Decl::Extern {
+                    name: Name::from_dotted("User.customOpaque"),
+                    params: vec![],
+                    ty: IrType::Object,
+                    ext: vec![ExternEntry::Opaque],
+                }),
+            ),
+            (
+                "thunk",
+                Arc::new(Decl::Extern {
+                    name: Name::from_dotted("User.thunkGet"),
+                    params: vec![],
+                    ty: IrType::Object,
+                    ext: vec![ExternEntry::Standard(
+                        Name::from_dotted("all"),
+                        "lean_thunk_get_own".into(),
+                    )],
+                }),
+            ),
+            (
+                "st_ref_put",
+                Arc::new(Decl::Extern {
+                    name: Name::from_dotted("User.refPut"),
+                    params: vec![],
+                    ty: IrType::Object,
+                    ext: vec![ExternEntry::Standard(
+                        Name::from_dotted("all"),
+                        "lean_st_ref_put".into(),
+                    )],
+                }),
+            ),
+        ] {
+            let main = mk_fdecl(
+                "main",
+                vec![],
+                IrType::Object,
+                FnBody {
+                    instrs: vec![Instr::Vdecl(
+                        1,
+                        IrType::Object,
+                        Expr::Fap(bad_decl.name().clone(), vec![]),
+                    )],
+                    term: Terminal::Ret(Arg::Var(1)),
+                },
+            );
+            let mut map = HashMap::new();
+            map.insert(main.name().clone(), main);
+            map.insert(bad_decl.name().clone(), bad_decl);
+            assert!(
+                !is_single_threaded_exe(&info, &[], &|n| map.get(n).cloned()),
+                "MV-4: `{tag}` extern must disable single-threaded RC lowering!"
+            );
+        }
     }
 }
