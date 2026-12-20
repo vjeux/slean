@@ -105,7 +105,7 @@ Lean's kernel; heartbeat counts and timeout boundaries are not held to stock Lea
 | FR9 | `nbe_rejects_a_constructor_type_naming_its_own_constructor`; `a_nested_block_is_accepted_over_the_deferred_index`; `a_nested_block_after_a_later_declaration_naming_its_constructor_is_accepted`; `a_block_s_parameters_are_compared_definitionally` (slean-kernel nbe::decl); `a_worker_adds_an_inductive_block_its_evaluation_based_checker_decides`; `oracle arena` | integration |
 | FR10 | `support_masks_are_exact_for_every_kind`; `oracle arena`; `oracle lean-bench` | unit |
 | FR11 | `records_read_back`; `an_opaque_without_is_unsafe_is_safe`; `a_height_past_2_32_wraps`; `oracle slean-tests` (tests/lean/env/leanexport_parse_stream.lean: the constants LeanExport.parseStream reads for every kind of record, and its errors for ids, against the reference's); `strings_as_lean_escapes_them`; `fast_path_agrees_with_the_parser`; `decl_lines_agree_with_the_parser`; `app_lines_read_in_a_window_agree`; `name_lines_read_in_a_window_agree`; `binder_lines_read_in_a_window_agree`; `reads_numbers_of_every_length`; `xtask export-diff` | integration |
-| FR11 | `batched_lines_read_as_the_general_parser_reads_them` | unit |
+| FR11 | `batched_lines_read_as_the_general_parser_reads_them`; `const_lines_read_in_a_window_agree` | unit |
 | FR12 | `theorem_values_come_from_their_source`; `a_theorem_value_without_a_source_is_declined`; `an_olean_closure_is_checked_with_its_proofs_left_out` (slean check --olean --cold-proofs on the toolchain's Init.Core closure) | integration |
 | FR13 | `concurrent_ranges_match_one_pass`; `chunk_boundaries_do_not_matter`; `names_interned_by_parsers_do_not_matter` | unit |
 | FR13 | `held_cold_fields_in_any_order` | unit |
