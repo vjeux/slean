@@ -720,3 +720,35 @@ fn batched_lines_read_as_the_general_parser_reads_them() {
         }
     }
 }
+
+/// spec 014 FR21: a binder naming no name is refused, however many binders before it named the
+/// names that share its slot in the fix-up's table of names checked.
+#[test]
+fn a_binder_naming_no_name_after_many_that_do_is_refused() {
+    let mut t = String::from(
+        "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"x\"}}\n{\"in\":2,\"str\":{\"pre\":0,\"str\":\"y\"}}\n{\"ie\":0,\"sort\":0}\n",
+    );
+    let mut ie = 1u64;
+    for name in [1u64, 2, 1, 1, 2, 1, 257, 1] {
+        for _ in 0..40 {
+            t.push_str(&format!(
+                "{{\"forallE\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":{name},\"type\":0}},\"ie\":{ie}}}\n",
+                ie - 1
+            ));
+            ie += 1;
+        }
+    }
+    t.push_str(&format!(
+        "{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":{}}}}}\n",
+        ie - 1
+    ));
+    let opts = ReadOptions {
+        skip_binder_names: true,
+        ..ReadOptions::default()
+    };
+    let src = SliceSource(t.as_bytes());
+    let err = read_source(&src, t.len() as u64, 2, opts)
+        .err()
+        .expect("a binder naming no name is refused");
+    assert!(err.msg.contains("undefined name"), "{}", err.msg);
+}

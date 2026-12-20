@@ -1140,13 +1140,18 @@ fn read_fast_with(
 /// undefined, or refers to another chunk's literals, or an expression is not held.
 fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<'_>>) -> bool {
     // Without binder names, the names binders and `let`s give their variables are not kept,
-    // but they must be names.
-    if !c
-        .binder_names
-        .iter()
-        .all(|&x| maps.names.get(u64::from(x)).is_some())
-    {
-        return false;
+    // but they must be names: each looked up once while it stays in a small table of the names
+    // checked last (a few names stand for most binders), by its low byte (each slot starts
+    // with an id of another low byte, which no lookup there matches).
+    let mut checked: [u32; 256] = std::array::from_fn(|s| s as u32 ^ 1);
+    for &x in &c.binder_names {
+        let slot = &mut checked[x as usize & 255];
+        if *slot != x {
+            if maps.names.get(u64::from(x)).is_none() {
+                return false;
+            }
+            *slot = x;
+        }
     }
     let Some(held) = held else {
         return c.fix.is_empty();
