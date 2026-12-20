@@ -922,6 +922,31 @@ pub struct Buffers {
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Closed constants' values kept from one check to the next (spec 014 FR23).
     closed: closed::ClosedValues,
+    /// The memo maps, emptied by the next session rather than made again for each worker (spec
+    /// 014 FR60).
+    memos: MemoMaps,
+}
+
+/// A worker's memo maps ([`Buffers::memos`]).
+struct MemoMaps {
+    eval: MemoMap<MemoKey, V>,
+    infer: [MemoMap<MemoKey, (V, LevelsId)>; 2],
+    deq: MemoMap<(u32, u32), bool>,
+    deq_fail: MemoMap<(u32, u32), ()>,
+}
+
+impl MemoMaps {
+    fn new() -> MemoMaps {
+        MemoMaps {
+            eval: MemoMap::with_capacity(1 << 10),
+            infer: [
+                MemoMap::with_capacity(1 << 10),
+                MemoMap::with_capacity(1 << 10),
+            ],
+            deq: MemoMap::with_capacity(1 << 10),
+            deq_fail: MemoMap::with_capacity(1 << 8),
+        }
+    }
 }
 
 impl Default for Buffers {
@@ -969,6 +994,7 @@ impl Buffers {
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
             closed: closed::ClosedValues::default(),
+            memos: MemoMaps::new(),
         }
     }
 
@@ -997,6 +1023,7 @@ impl Buffers {
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
             closed: closed::ClosedValues::default(),
+            memos: MemoMaps::new(),
         }
     }
 
@@ -1093,7 +1120,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             budget: u64::MAX,
             budget_hit: false,
             canon: FxHashMap::default(),
-            eval_memo: MemoMap::with_capacity(1 << 10),
+            eval_memo: b.memos.eval,
             eval_open: b.eval_open,
             eval_closed: b.eval_closed,
             inst_cache: b.inst_cache,
@@ -1102,11 +1129,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             dirty: b.dirty,
             keep: b.keep,
             session: b.session,
-            infer_memo: [
-                MemoMap::with_capacity(1 << 10),
-                MemoMap::with_capacity(1 << 10),
-            ],
-            deq_memo: MemoMap::with_capacity(1 << 10),
+            infer_memo: b.memos.infer,
+            deq_memo: b.memos.deq,
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
             wide_sets: Vec::new(),
@@ -1114,7 +1138,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             wide_of: FxHashMap::default(),
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
-            deq_fail: MemoMap::with_capacity(1 << 8),
+            deq_fail: b.memos.deq_fail,
             theorem_values: None,
             loaded: FxHashMap::default(),
             arg_masks: FxHashMap::default(),
@@ -1434,6 +1458,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             support_cache: self.support_cache,
             trim_cache: self.trim_cache,
             closed: self.closed,
+            memos: MemoMaps {
+                eval: self.eval_memo,
+                infer: self.infer_memo,
+                deq: self.deq_memo,
+                deq_fail: self.deq_fail,
+            },
         }
     }
 
