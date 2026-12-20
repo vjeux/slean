@@ -364,3 +364,7 @@ engines/slean-rt-core/src/session.rs	Session::end_input	libc::shutdown	session	s
 engines/slean-rt-core/src/session.rs	Session::flush_streams	libc::fflush	session	stdout: the session's own streams (FR7)
 engines/slean-rt-core/src/session.rs	write_stderr	libc::fflush	session	stderr: the session's own (FR7)
 engines/slean-rt-core/src/session.rs	write_stderr	libc::fwrite	session	stderr: the session's own (FR7)
+engines/slean-rt-core/src/session.rs	change_dir	libc::access	session	cwd: chdir's checks of a session's new directory (FR8)
+engines/slean-rt-core/src/session.rs	change_dir	std::env::current_dir	session	cwd: the directory of a session without one of its own, the process's (FR8)
+engines/slean-rt-core/src/session.rs	change_dir	std::fs::canonicalize	session	cwd: chdir's checks of a session's new directory, and its name (FR8)
+engines/slean-rt-core/src/session.rs	change_dir	std::fs::metadata	session	cwd: chdir's checks of a session's new directory (FR8)

@@ -6480,15 +6480,22 @@ struct KeptCaches {
 /// The largest room a kept cache set may have (keeping it costs its room at every question).
 const KEPT_ROOM: usize = 1 << 16;
 
-thread_local! {
-    static PERSIST: RefCell<Vec<Persist>> = const { RefCell::new(Vec::new()) };
+slean_base::session_cache! {
+    /// spec 003 FR22, spec 044 FR3: up to two warm checker arenas, the bound session's. A question
+    /// continues the previous one's only when the environment, its base and async constants and
+    /// each loaded constant are the same objects; sessions that take one import base share those
+    /// (spec 044 FR17), while the decoder holds the session's free variables by their ids, which
+    /// another session names otherwise (each session's name generator starts afresh): a session's
+    /// `withLetDecl α` read another's `withLocalDecl α` of the same id, and its instance was not
+    /// found.
+    static PERSIST: RefCell<Vec<Persist>> = RefCell::new(Vec::new());
 }
 
 /// Takes a warm [`Persist`] slot for this thread (up to 2 kept warm so re-entrant native
 /// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena).
 pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Persist {
     PERSIST
-        .with(|p| p.try_borrow_mut().ok().and_then(|mut g| g.pop()))
+        .with(|p| p.fresh().try_borrow_mut().ok().and_then(|mut g| g.pop()))
         .unwrap_or_else(|| Persist {
             arena: Default::default(),
             dec: dec_seal::persist_new_dec(lctx.clone()),
@@ -6505,7 +6512,7 @@ pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext)
 /// Marker of the top warm `Persist`'s decoded instance tree, for `synth_shadow::native_main`.
 pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthInstanceCacheKey> {
     PERSIST.with(|p| {
-        p.try_borrow().ok().and_then(|g| {
+        p.fresh().try_borrow().ok().and_then(|g| {
             g.last()
                 .and_then(|s| s.synth_memo.as_ref().and_then(|m| m.marker.clone()))
         })
@@ -6515,7 +6522,7 @@ pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthI
 /// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept).
 pub(super) fn put_persist(persist: Persist) {
     let _ = PERSIST.with(|p| {
-        p.try_borrow_mut().map(|mut g| {
+        p.fresh().try_borrow_mut().map(|mut g| {
             if g.len() < 2 {
                 g.push(persist);
             }
