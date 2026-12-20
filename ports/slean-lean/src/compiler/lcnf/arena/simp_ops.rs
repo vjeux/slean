@@ -3,7 +3,7 @@
 //! Internalize.lean), `Code.bind` (Bind.lean), eta-expansion, `DiscrM` (Simp/DiscrM.lean).
 
 use super::simp::{
-    ASimp, CtorInfo, Decl, ExprKey, FDI_MANY, FDI_MUST, FDI_ONCE, FSubst, JpSet, LeanArg, NameKey,
+    ASimp, CtorInfo, CtorKey, Decl, FDI_MANY, FDI_MUST, FDI_ONCE, FSubst, JpSet, LeanArg, NameKey,
     Res, name1, norm_expr_with, refresh_binder_name,
 };
 use super::{AltN, ArgN, C, CasesN, CodeN, Kind, Span, Sync, V, Val, Var};
@@ -11,7 +11,6 @@ use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::compiler_m::mk_fresh_fvar_id;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::basic::Purity;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
@@ -785,21 +784,6 @@ impl ASimp {
         }
     }
 
-    /// The constructor application `ctor us args` as an `Expr` (`LetValue.toExpr`).
-    fn ctor_expr(
-        &self,
-        ctor: &Name,
-        us: &lean_types::List<lean_types::lean::level::Level>,
-        args: &[ArgN],
-    ) -> Expr {
-        let v = lean_types::lean::compiler::lcnf::basic::LetValue::r#const(
-            ctor.clone(),
-            us.clone(),
-            LArray::from_vec(args.iter().map(|a| self.a.encode_arg(a)).collect()),
-        );
-        crate::compiler::lcnf::basic_ports::entries::let_value_to_expr(Purity::Pure, v)
-    }
-
     /// `withDiscrCtor`'s `updateCtx`: what to restore.
     #[allow(clippy::type_complexity)]
     pub fn discr_enter(
@@ -808,7 +792,7 @@ impl ASimp {
         discr: V,
         ctor_name: &Name,
         fields: Span,
-    ) -> Res<(V, Option<CtorInfo>, Option<(ExprKey, Name)>, Option<V>)> {
+    ) -> Res<(V, Option<CtorInfo>, Option<CtorKey>, Option<V>)> {
         let Some(ctor_val) = crate::compiler::lcnf::simp::find_ctor_val(m, ctor_name) else {
             let msg = crate::m!(
                 "`",
@@ -848,7 +832,7 @@ impl ASimp {
                 }
                 ctor_args.extend(field_args);
                 let head = ctor_val.to_constant_val().name().clone();
-                let ekey = ExprKey(self.ctor_expr(&head, &us, &ctor_args));
+                let ekey = CtorKey::of_args(&self.a, &head, &us, &ctor_args);
                 let info = CtorInfo::Ctor {
                     val: ctor_val.clone(),
                     args: ctor_args,
@@ -862,7 +846,7 @@ impl ASimp {
                         .entry(NameKey(head.clone()))
                         .or_insert(0) += 1;
                 }
-                (discr, saved_info, Some((ekey, head)), saved_discr)
+                (discr, saved_info, Some(ekey), saved_discr)
             }
             None => {
                 let np = crate::compiler::lcnf::simp::nat(ctor_val.num_params());
@@ -881,13 +865,14 @@ impl ASimp {
         })
     }
 
-    pub fn discr_exit(&mut self, s: (V, Option<CtorInfo>, Option<(ExprKey, Name)>, Option<V>)) {
+    pub fn discr_exit(&mut self, s: (V, Option<CtorInfo>, Option<CtorKey>, Option<V>)) {
         let (d, saved_info, ekey, saved_discr) = s;
         match saved_info {
             Some(v) => self.discr.discr_ctor_map.insert(d, v),
             None => self.discr.discr_ctor_map.remove(&d),
         };
-        if let Some((ekey, head)) = ekey {
+        if let Some(ekey) = ekey {
+            let head = ekey.head().clone();
             match saved_discr {
                 Some(v) => {
                     self.discr.ctor_discr_map.insert(ekey, v);
@@ -906,13 +891,18 @@ impl ASimp {
         }
     }
 
-    /// `simpCtorDiscr?`'s lookup (`simpCtorDiscrCore?`).
-    pub fn simp_ctor_discr_core(&mut self, m: &mut CompilerM<'_>, e: &Expr) -> Res<Option<V>> {
-        let Some(&discr) = self.discr.ctor_discr_map.get(&ExprKey(e.clone())) else {
+    /// `simpCtorDiscrCore? e` for the constructor application `val` (`e` its `toExpr`): the
+    /// discriminant known to be `e`, if its type is `e`'s.
+    pub fn simp_ctor_discr_core(&mut self, m: &mut CompilerM<'_>, val: &Val) -> Res<Option<V>> {
+        let Val::Const(n, us, args) = val else {
+            return Ok(None);
+        };
+        let key = CtorKey::of_args(&self.a, n, us, self.a.args_of(*args));
+        let Some(&discr) = self.discr.ctor_discr_map.get(&key) else {
             return Ok(None);
         };
         let discr_type = self.a.var(discr).ty.clone();
-        let e_type = crate::compiler::lcnf::infer_type::infer_type(m, e)?;
+        let e_type = self.a.infer_val_type(m, val)?;
         if !crate::compiler::lcnf::infer_type::eqv_types(&discr_type, &e_type) {
             return Ok(None);
         }

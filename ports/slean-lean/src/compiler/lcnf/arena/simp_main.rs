@@ -1002,21 +1002,13 @@ impl ASimp {
                 _ => {}
             }
         }
-        if let Val::Const(n, us, args) = val
+        if let Val::Const(n, _, _) = val
             && self.may_hold(n)
             && find_ctor_val(m, n).is_some()
+            && let Some(f) = self.simp_ctor_discr_core(m, val)?
         {
-            let lv = lean_types::lean::compiler::lcnf::basic::LetValue::r#const(
-                n.clone(),
-                us.clone(),
-                self.a.encode_args(*args),
-            );
-            let ex =
-                crate::compiler::lcnf::basic_ports::entries::let_value_to_expr(Purity::Pure, lv);
-            if let Some(f) = self.simp_ctor_discr_core(m, &ex)? {
-                let empty = self.a.mk_args([]);
-                return Ok(Some(Val::Var(f, empty)));
-            }
+            let empty = self.a.mk_args([]);
+            return Ok(Some(Val::Var(f, empty)));
         }
         if self.config.implemented_by
             && let Val::Const(n, us, args) = val

@@ -458,10 +458,19 @@ impl ASimp {
                             if !unreach {
                                 for &p in self.a.params_of(ps).to_vec().iter() {
                                     let ty = self.a.var(p).ty.clone();
-                                    if crate::compiler::lcnf::types::is_inductive_with_no_ctors(
-                                        m.inner_mut(),
-                                        &ty,
-                                    ) {
+                                    let key = super::simp::ExprKey(ty);
+                                    let r = match self.no_ctors.get(&key) {
+                                        Some(&r) => r,
+                                        None => {
+                                            let r = crate::compiler::lcnf::types::is_inductive_with_no_ctors(
+                                                m.inner_mut(),
+                                                &key.0,
+                                            );
+                                            self.no_ctors.insert(key, r);
+                                            r
+                                        }
+                                    };
+                                    if r {
                                         no_ctors = true;
                                         break;
                                     }
