@@ -218,14 +218,30 @@ pub fn dispatch_argv(d: &Dispatch, repo: &str, platforms: &[Platform]) -> Vec<St
     .collect()
 }
 
-/// The Lean version an xtask's source builds (`LEAN_VERSION` in xtask/src/release.rs).
-pub fn declared_lean(release_rs: &str) -> Option<String> {
+/// The Lean version an xtask's source builds: `LEAN_VERSION` in xtask/src/release.rs, a literal,
+/// or slean-base's `lean_release::VERSION` (a Lean version branch's layout since multi-version,
+/// Dec 18), read from `lean_release_rs` (engines/slean-base/src/lean_release.rs at the same
+/// commit, fetched only then).
+pub fn declared_lean(
+    release_rs: &str,
+    lean_release_rs: impl FnOnce() -> Option<String>,
+) -> Option<String> {
+    let quoted = |l: &str| Some(l.split_once('"')?.1.split_once('"')?.0.to_string());
     let line = release_rs.lines().find(|l| {
         l.trim_start()
-            .starts_with("pub const LEAN_VERSION: &str = \"")
+            .starts_with("pub const LEAN_VERSION: &str = ")
     })?;
-    let rest = line.split_once('"')?.1;
-    Some(rest.split_once('"')?.0.to_string())
+    if line.contains('"') {
+        return quoted(line);
+    }
+    if !line.contains("lean_release::VERSION") {
+        return None;
+    }
+    let src = lean_release_rs()?;
+    let line = src
+        .lines()
+        .find(|l| l.trim_start().starts_with("pub const VERSION: &str = \""))?;
+    quoted(line)
 }
 
 fn gh_lines(args: &[&str]) -> Result<Vec<String>, String> {
@@ -273,7 +289,16 @@ fn read_cut_state(repo: &str, branches: &[String]) -> Result<CutState, String> {
             "-H",
             "Accept: application/vnd.github.raw",
         ])?;
-        if let Some(l) = declared_lean(&src) {
+        let lean_release = || {
+            gh(&[
+                "api",
+                &format!("repos/{repo}/contents/engines/slean-base/src/lean_release.rs?ref={sha}"),
+                "-H",
+                "Accept: application/vnd.github.raw",
+            ])
+            .ok()
+        };
+        if let Some(l) = declared_lean(&src, lean_release) {
             state.leans.insert(b.clone(), l);
         }
     }
@@ -804,8 +829,9 @@ mod tests {
     }
 
     /// spec 035 FR25, FR2: a cut refuses an existing tag, a version that is not newer than a Lean
-    /// version's latest release, a missing branch, and a branch that builds another Lean version;
-    /// it may complete a version another cut released for other Lean versions.
+    /// version's latest release, a missing branch, and a branch that builds another Lean version
+    /// (named by a literal or by slean-base's `lean_release::VERSION`); it may complete a version
+    /// another cut released for other Lean versions.
     #[test]
     fn a_cut_refuses_an_old_version_a_tag_or_a_branch_of_another_lean() {
         let s = state();
@@ -852,8 +878,27 @@ mod tests {
                 .contains("full hash")
         );
         assert_eq!(
-            declared_lean("x\npub const LEAN_VERSION: &str = \"4.35.0\";\n").as_deref(),
+            declared_lean("x\npub const LEAN_VERSION: &str = \"4.35.0\";\n", || None).as_deref(),
             Some("4.35.0")
+        );
+        // A Lean version branch's release.rs names slean-base's constant (lean-4.37.0's).
+        assert_eq!(
+            declared_lean(
+                "pub const LEAN_VERSION: &str = slean_base::lean_release::VERSION;\n",
+                || Some(
+                    "/// v\npub const VERSION: &str = \"4.37.0\";\npub const MAJOR: usize = 4;\n"
+                        .into()
+                )
+            )
+            .as_deref(),
+            Some("4.37.0")
+        );
+        assert_eq!(
+            declared_lean(
+                "pub const LEAN_VERSION: &str = slean_base::lean_release::VERSION;\n",
+                || None
+            ),
+            None
         );
     }
 
