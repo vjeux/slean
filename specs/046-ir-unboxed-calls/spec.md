@@ -1,0 +1,75 @@
+**ID**: `046-ir-unboxed-calls` · **Created**: 2026-12-20 · **Status**: Draft · **Decider**: vjeux · **Owner**: perf-jit · **Builds on**: spec 015, spec 017
+
+# Unboxed calls in compiled code: internal entries, multi-value returns, flattened structures, known closures
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Lean's IR passes every value that is not a scalar as a `lean_object *`. A function returning a pair, an `Option`, an `Except` or an `EStateM.Result` allocates a constructor that its caller takes apart and frees; a loop whose mutable state is a few `UInt64`s (an `MProd` chain, the shape every `for`/`while` in a `do` block compiles to) allocates the chain's constructors and a box per `UInt64` on every iteration; a closure passed to a function that is not specialized is called through `lean_apply_*`. Lean's C backend keeps all of this: clang cannot see through a heap object it does not own.
+
+slean-ir compiles whole units (an executable's or a library's modules, a JIT batch) and can see the producer and the consumer of each such object. This spec makes the code it compiles pass and return those objects' fields in registers: every function whose IR allows it gets an internal entry with an unboxed signature, which the unit's callers use, and its usual C symbol becomes a wrapper kept for everything outside the unit (exports, closures, the interpreter, other toolchains). Nothing changes for Lean code, its results, its output or its heartbeats; only the machine code is faster.
+
+The work is split with three other tracks (DEC-4): IR owns Cranelift lowering (spec 015), multi-version owns RC elimination, cross-module inlining and heap layouts, perf-meta owns typed LCNF. This spec owns the calling convention and the IR-to-IR passes that choose it.
+
+## Terms
+
+- **Unit**: the declarations compiled together into one object or one JIT batch: an executable's modules (spec 017 DEC-10), a library's module (spec 015 FR13), a JIT batch (spec 015 FR10).
+- **Standard entry**: a function's C symbol with Lean's C ABI (objects as `lean_object *`, scalars unboxed, owned and borrowed parameters as the IR marks them), as Lean's C backend emits it.
+- **Shape**: a tree describing a value the code never needs as a heap object: a constructor of a type with one constructor (`Prod`, `MProd`, `PProd`, a `structure`) whose fields are shapes or leaves, or a type with several (`Option`, `Except`, `EStateM.Result`) as a tag plus, for each field slot, the union of the constructors' fields there. A **leaf** is one machine value: an object, or a scalar of an IR scalar type; an object leaf whose every definition is a `box` of a scalar of type `T` and whose every use is an `unbox` (or another such leaf) is a scalar leaf of type `T`.
+- **Plan**: for one function, the shape of each parameter and of the result (a shape of one leaf is no change).
+- **Internal entry** (`f._unboxed`): the function with its plan's signature: each shaped parameter as its leaves, the result as its leaves (Cranelift multi-value return).
+- **Wrapper**: the standard entry of a function with a plan: it takes its parameters apart, calls the internal entry and builds the result object.
+- **Virtual object**: a constructor value of a known shape that compiled code keeps as its leaves and never allocates.
+
+## Requirements
+
+- **FR1 — Internal entries and wrappers.** For every function of a unit whose plan is not the identity, compiled code MUST define the internal entry, and the function's standard entry MUST be its wrapper. A call from the unit to such a function MUST call the internal entry. Everything else keeps the standard entry: `@[export]` and `@[extern]` symbols, closure objects and partial applications (their code pointer is the standard or `_boxed` entry), the interpreter's native lookup (spec 015 FR16), module initializers, and units that do not know the plan.
+- **FR2 — A plan depends on the declaration alone.** A function's plan MUST be computed from its own IR declaration and constructor information, deterministically, so that a unit compiling a call to another unit's function computes the same plan from the IR that unit's `.slean` holds (cross-module calls read the callee's IR, spec 017). The internal entry's symbol MUST carry a digest of its plan, so a caller built from another plan fails to link or to resolve its lazy slot (spec 015 FR13) instead of running with a wrong signature.
+- **FR3 — Multi-value returns.** A function whose every `ret` returns a constructor of one shape, a virtual object of it, or the result of a call returning it (a tail call, including the self tail calls of loops) MUST return that shape's leaves in registers: no constructor allocated, no reference counting of it. Sums return their tag as one more leaf.
+- **FR4 — Flattened parameters.** A parameter used only by projections, `case`, `isShared` and the reset/reuse pattern of one shape MUST be passed as that shape's leaves; nested shapes flatten recursively; scalar leaves MUST be passed unboxed. An owned shaped parameter's leaves are owned by the internal entry; a borrowed one's are borrowed.
+- **FR5 — Virtual objects inside a function.** A constructor of a known shape that does not escape its function (it reaches only projections, `case`, join point parameters, `ret` under FR3, internal-entry arguments under FR4, and the explicit RC of λRC on it) MUST NOT be allocated. Its reference counting MUST be resolved where the code is compiled: a virtual object is exclusive (`isShared` is false, `reset` reuses it, a `dec` that frees it releases its object leaves), so the code's own `inc`s and `dec`s of its fields keep their meaning. An object that escapes (stored in a heap object, passed to a function without a plan or to the interpreter, captured by a closure) MUST be built where it escapes.
+- **FR6 — Heartbeats.** Code that runs in the elaborator (JIT batches, libraries) MUST still charge each removed allocation's heartbeat where spec 015 FR2 requires it; an executable's object charges none (spec 017 DEC-10).
+- **FR7 — Known closures.** A call of a closure whose function is known where the code is compiled (a partial application of a known declaration, possibly through join points or a known instance's field) MUST be a direct call of that declaration with the closure's fixed arguments and the call's arguments. A higher-order function of the unit called with a known closure argument MAY be specialized on it: a copy of the callee in which that parameter is the known closure, keyed by the closure's declaration and its fixed arguments' shapes.
+- **FR8 — Same behavior.** With every requirement above applied, compiled code MUST produce the results, output and errors interpreter mode produces (spec 015 FR1), and no more heartbeats than Lean charges (spec 015 FR2).
+- **FR9 — Measured.** *(review)* Each step's commit MUST carry same-box before/after numbers: callgrind instructions and `perf stat` cycles and wall of lean-bench's `native-runtime` and of the unboxed-calls micro-suite (one executable per pattern: `MProd` loop state, scalar structure arguments and results, a known closure through `foldl`, `Option`, `Except`, `StateM` and `IO` results), against the previous step and stock Lean.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `review: internal entries and wrappers named in the unit's symbols; a closure of a planned function calls its standard entry` | review |
+| FR2 | `review: plans computed by one function of the declaration; digests in symbols` | review |
+| FR3 | `review: micro-suite results equal to stock's, allocation counts lower` | review |
+| FR4 | `review: micro-suite results equal to stock's, allocation counts lower` | review |
+| FR5 | `review: λRC patterns (reset/reuse, isShared, projected fields' inc/dec) kept exact` | review |
+| FR6 | `review: heartbeat counts of JIT code equal before and after` | review |
+| FR7 | `review: micro-suite foldl` | review |
+| FR8 | `oracle lean-tests`; `review: interpreter and compiled results compared on the micro-suite` | integration, review |
+| FR9 | `review: numbers in each commit message` | review |
+
+## Decision log
+
+### DEC-1 — Unboxed values are Lean IR's own `struct` and `union` types
+
+The internal entries' bodies stay Lean IR: a multi-value result is a variable of type `IrType::Struct` (Lean's `IRType.struct`, which Lean's compiler of v4.36.0 never produces), built by `ctor` with that type, read by `proj`, returned by `ret`, bound by a call of an internal entry; a sum is `IrType::Union`. The interpreter never sees them: only the passes of this spec make them, after the unit's declarations are read, and only the Cranelift translation reads them. No new IR instruction or expression. Considered: a separate IR for compiled code (a second translator to maintain), new `Expr` variants (every `match` of the interpreter changes for code it never runs). Dec 20, 2026.
+
+### DEC-2 — The passes work on λRC
+
+slean-ir only has the IR the `.slean` stores, after Lean's reset/reuse, boxing and RC passes; it cannot run them again. The passes resolve the explicit reference counting of virtual objects where they compile (FR5) instead of removing it and inferring it anew. Dec 20, 2026.
+
+### DEC-3 — Wrappers keep every outside caller working
+
+The standard entry exists for every function and behaves as before, so closures, exports, the interpreter, other modules compiled without plans and older libraries keep calling what they call today. Only calls a unit compiles knowing the plan use internal entries. Dec 20, 2026.
+
+### DEC-4 — The split with IR, multi-version and perf-meta
+
+- IR (spec 015): Cranelift lowering of every IR operation, instruction selection, inlined runtime fast paths, how objects and libraries are linked. This spec adds only the lowering of `struct`/`union` values, multi-value signatures and the calls and returns of internal entries.
+- multi-version: cross-module inlining (`opt/cross_inline.rs`), heap layouts (`opt/flat_layout.rs`), RC elimination (`opt/rc_opt.rs`); cloning keyed on unique ownership and constants. The order is `opt::cross_inline`, then this spec's passes (`conv/`), then `opt::flat_layout`, then `opt::rc_opt`. One shared helper clones a declaration (`opt/`).
+- perf-meta: typed LCNF. Once its types reach slean-ir, plans read field types from them instead of inferring scalar leaves from `box`/`unbox`.
+Agreed by message, Dec 20, 2026.
+
+## Open questions
+
+- **OQ1 — JIT batches.** A batch compiled earlier is called through its entry slot (spec 015 FR12). Do later batches call its internal entries (a second slot per function), or only the functions of their own batch?
+- **OQ2 — Union slots.** A sum's constructors may hold fields of different types in the same position; is a slot per (position, type) cheaper than a slot per position with a bit cast?
