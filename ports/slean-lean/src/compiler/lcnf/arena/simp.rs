@@ -252,6 +252,18 @@ pub(crate) struct ASimp {
     /// `isInductiveWithNoCtors` of the types asked so far (the environment does not change while
     /// the simplifier runs).
     pub no_ctors: FxHashMap<ExprKey, bool>,
+    /// `env.find? n` as a constructor, for the constants asked so far (the environment does not
+    /// change while the simplifier runs).
+    pub ctor_vals: std::cell::RefCell<
+        FxHashMap<NameKey, Option<lean_types::lean::declaration::ConstructorVal>>,
+    >,
+    /// `getIndInfo? type ind` of the discriminants' types so far, its parameters as arena
+    /// arguments (the environment does not change while the simplifier runs).
+    #[allow(clippy::type_complexity)]
+    pub ind_info: FxHashMap<
+        (ExprKey, NameKey),
+        Option<(lean_types::List<lean_types::lean::level::Level>, Vec<ArgN>)>,
+    >,
     /// `binderRenaming`'s additions in order, likewise.
     pub renaming_log: Option<Vec<(V, Name)>>,
 }
@@ -287,6 +299,8 @@ impl ASimp {
             fdi_log: None,
             subst_log: None,
             no_ctors: FxHashMap::default(),
+            ind_info: FxHashMap::default(),
+            ctor_vals: Default::default(),
             renaming_log: None,
         }
     }
@@ -305,6 +319,21 @@ impl ASimp {
         self.visited = 0;
         self.inline = 0;
         self.inline_local = 0;
+    }
+
+    /// `find_ctor_val n`, remembered.
+    pub fn ctor_val(
+        &self,
+        m: &CompilerM<'_>,
+        n: &Name,
+    ) -> Option<lean_types::lean::declaration::ConstructorVal> {
+        let key = NameKey(n.clone());
+        if let Some(r) = self.ctor_vals.borrow().get(&key) {
+            return r.clone();
+        }
+        let r = crate::compiler::lcnf::simp::find_ctor_val(m, n);
+        self.ctor_vals.borrow_mut().insert(key, r.clone());
+        r
     }
 
     pub fn mark_simplified(&mut self) {

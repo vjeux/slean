@@ -8,7 +8,7 @@ use super::simp_ops::nat;
 use super::{AltN, Arena, ArgN, C, CodeN, Kind, Span, Sync, V, Val};
 use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::compiler_m::throw_error;
-use crate::compiler::lcnf::simp::{add_trace, cls, find_ctor_val, has_inline_attr, tracing};
+use crate::compiler::lcnf::simp::{add_trace, cls, has_inline_attr, tracing};
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::LArray;
 use lean_types::List;
@@ -135,7 +135,7 @@ impl ASimp {
             } else if let Some(val) = self.find_let_val(x).cloned() {
                 e = val;
                 if let Val::Const(n, ..) = &e {
-                    if find_ctor_val(m, n).is_some() {
+                    if self.ctor_val(m, n).is_some() {
                         let msg = crate::m!(
                             "`inline` applied to constructor '",
                             n.clone(),
@@ -240,7 +240,7 @@ impl ASimp {
                         return Ok(None);
                     };
                     let is_ctor = matches!(self.find_let_val(x),
-                        Some(Val::Const(n, ..)) if find_ctor_val(m, n).is_some());
+                        Some(Val::Const(n, ..)) if self.ctor_val(m, n).is_some());
                     if !is_ctor {
                         return Ok(None);
                     }
@@ -345,7 +345,7 @@ impl ASimp {
                     }
                 }
             };
-            if let Some(ctor_val) = find_ctor_val(m, &decl_name) {
+            if let Some(ctor_val) = self.ctor_val(m, &decl_name) {
                 let i = projs.pop().expect("inlineProjInst?: a projection");
                 let k = nat(ctor_val.num_params()) + i;
                 let arg = args.get(k).cloned().unwrap_or(ArgN::Erased);
@@ -487,7 +487,7 @@ impl ASimp {
                             cur = *st;
                         }
                         Val::Const(n, _, cargs) => {
-                            let Some(ctor_val) = find_ctor_val(m, n) else {
+                            let Some(ctor_val) = self.ctor_val(m, n) else {
                                 break Exit::Call(k);
                             };
                             let j = ps.pop().expect("inlineProjInst?: a projection");
@@ -1004,7 +1004,7 @@ impl ASimp {
         }
         if let Val::Const(n, _, _) = val
             && self.may_hold(n)
-            && find_ctor_val(m, n).is_some()
+            && self.ctor_val(m, n).is_some()
             && let Some(f) = self.simp_ctor_discr_core(m, val)?
         {
             let empty = self.a.mk_args([]);
