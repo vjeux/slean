@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -21,7 +21,9 @@ pub const USAGE: &str =
       and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
       skips it). Then the multi-session memory check (spec 004 FR52): lean-bench's 40-module
       lake-parallel built cold by the `--memcheck` toolchain, lake's in-process sessions on, failing on
-      any memory report and bisecting from its last pass (`--no-memcheck` skips it). Exits 1 on new
+      any memory report and bisecting from its last pass (`--no-memcheck` skips it), and type-checks
+      the workspace for Windows (x86_64-pc-windows-gnullvm, with mingw's C compiler; spec 004 FR57;
+      `--no-windows` skips it). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -209,6 +211,69 @@ fn bisect_worker(root: &Path) -> Result<(), String> {
             let _ = f.write_all(text.as_bytes());
         }
     }
+}
+
+/// spec 004 FR57: the target the Windows cross-check type-checks for.
+const WINDOWS_TARGET: &str = "x86_64-pc-windows-gnullvm";
+
+/// spec 004 FR57: the workspace type-checked for Windows from this Linux box, so Unix-only code fails
+/// the cycle instead of a release run (Dec 19: sixteen Unix-only errors reached Windows between
+/// releases 1.6.0 and 1.7.0, found by two release runs). mingw's C compiler builds the C `-sys`
+/// crates; the `cplusplus` and `cxxbridge1` build scripts, which need a C++ compiler, are
+/// overridden, since `cargo check` links nothing (runtime's recipe). Its own target directory keeps
+/// the Linux build warm. The errors, each with its location; none when it passed.
+fn windows_check(root: &Path) -> Result<Vec<String>, String> {
+    let o = Command::new("cargo")
+        .args([
+            "check",
+            "--workspace",
+            "--all-targets",
+            "--target",
+            WINDOWS_TARGET,
+            "--keep-going",
+            "--config",
+            "target.x86_64-pc-windows-gnullvm.cplusplus.rustc-link-lib=[]",
+            "--config",
+            "target.x86_64-pc-windows-gnullvm.cxxbridge1.rustc-link-lib=[]",
+        ])
+        .env("CARGO_TARGET_DIR", root.join("target/windows-check"))
+        .env("CC_x86_64_pc_windows_gnullvm", "x86_64-w64-mingw32-gcc")
+        .env("AR_x86_64_pc_windows_gnullvm", "x86_64-w64-mingw32-ar")
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("cargo check --target {WINDOWS_TARGET}: {e}"))?;
+    let text = String::from_utf8_lossy(&o.stderr);
+    let errors = cargo_errors(&text);
+    if errors.is_empty() && !o.status.success() {
+        let tail: Vec<&str> = text.lines().rev().take(8).collect();
+        return Err(tail.into_iter().rev().collect::<Vec<_>>().join(" / "));
+    }
+    Ok(errors)
+}
+
+/// A `cargo check` run's errors, each with the location cargo prints under it: its lines starting
+/// with `error`, less cargo's own summaries of them.
+fn cargo_errors(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        if !l.starts_with("error")
+            || l.starts_with("error: could not compile")
+            || l.starts_with("error: aborting")
+            || l.starts_with("error: build failed")
+        {
+            continue;
+        }
+        let at = lines[i + 1..]
+            .iter()
+            .take(3)
+            .find_map(|n| n.trim_start().strip_prefix("--> "));
+        out.push(match at {
+            Some(at) => format!("{l} ({at})"),
+            None => l.to_string(),
+        });
+    }
+    out
 }
 
 /// spec 004 FR6: a cycle's failures and its tested head, for the next cycle's new failures and its
@@ -847,6 +912,37 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    // spec 004 FR57: the workspace type-checked for Windows from this box.
+    let windows = if args.iter().any(|a| a == "--no-windows") {
+        Ok(String::new())
+    } else {
+        let t = std::time::Instant::now();
+        let r = windows_check(&root);
+        let secs = t.elapsed().as_secs();
+        match r {
+            Ok(errors) if errors.is_empty() => Ok(format!(
+                "post-merge: {head}: windows check PASS in {secs} s"
+            )),
+            Ok(errors) => Err(format!(
+                "post-merge: {head}: windows check FAIL in {secs} s ({} error(s)): {}",
+                errors.len(),
+                errors
+                    .iter()
+                    .take(12)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            )),
+            Err(e) => Err(format!(
+                "post-merge: {head}: windows check did not run: {e}"
+            )),
+        }
+    };
+    match &windows {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     let memcheck = if args.iter().any(|a| a == "--no-memcheck") {
         Ok(String::new())
     } else {
@@ -936,6 +1032,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     perf?;
     canary?;
     memcheck?;
+    windows?;
     versions?;
     version_tests?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
@@ -2410,6 +2507,18 @@ mod tests {
         s.last_tested = Some("tested".into());
         assert_eq!(super::bisect_base(&s).as_deref(), Some("tested"));
         assert_eq!(super::bisect_base(&super::State::default()), None);
+    }
+
+    /// spec 004 FR57: the Windows check's errors are cargo's `error` lines with their locations;
+    /// warnings and cargo's summaries are not errors, and a clean run has none (positive control).
+    #[test]
+    fn the_windows_check_counts_cargos_errors() {
+        let run = "warning: unused variable: `x`\n  --> a/src/lib.rs:3:9\nerror[E0425]: cannot find function `mmap` in crate `libc`\n    --> engines/slean-olean-abi/src/reader.rs:1517:27\n     |\nerror: could not compile `slean-olean-abi` (lib test) due to 1 previous error\nerror: build failed\n";
+        assert_eq!(
+            super::cargo_errors(run),
+            vec!["error[E0425]: cannot find function `mmap` in crate `libc` (engines/slean-olean-abi/src/reader.rs:1517:27)".to_string()]
+        );
+        assert!(super::cargo_errors("warning: unused\n    Finished `dev` profile\n").is_empty());
     }
 
     /// spec 004 FR6: a cycle whose Lean tests did not run keeps the last run's failures of theirs and
