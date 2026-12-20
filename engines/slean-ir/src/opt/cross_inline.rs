@@ -1423,6 +1423,7 @@ struct LoopLowerCx<'a> {
     next_var: u32,
     next_jp: u32,
     tail_rewrites: usize,
+    steps: usize,
     failed: bool,
 }
 
@@ -1446,6 +1447,15 @@ impl<'a> LoopLowerCx<'a> {
     }
 
     fn lower_body(&mut self, b: &FnBody, st: &mut VState) -> FnBody {
+        const MAX_LOWER_STEPS: usize = 512;
+        self.steps += 1;
+        if self.steps > MAX_LOWER_STEPS || self.failed {
+            self.failed = true;
+            return FnBody {
+                instrs: Vec::new(),
+                term: Terminal::Unreachable,
+            };
+        }
         let mut out = Vec::with_capacity(b.instrs.len());
         let len = b.instrs.len();
         for (idx, instr) in b.instrs.iter().enumerate() {
@@ -1956,6 +1966,7 @@ fn try_unpack_tail_loop(d: &Decl) -> Option<(Decl, Decl)> {
         next_var,
         next_jp,
         tail_rewrites: 0,
+        steps: 0,
         failed: false,
     };
 
