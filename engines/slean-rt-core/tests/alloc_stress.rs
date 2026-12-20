@@ -15,7 +15,7 @@
 
 use core::alloc::{GlobalAlloc, Layout};
 use slean_rt_core::alloc::{
-    MEDIUM_MAX, RustAlloc, after_declaration, alloc_small, collect, free_small,
+    MEDIUM_MAX, RustAlloc, after_declaration, alloc_small, collect, collect_all_free, free_small,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -178,6 +178,21 @@ fn millis() -> u64 {
 /// it is freed, once.
 #[test]
 fn threads_free_each_others_blocks_while_heaps_come_and_go() {
+    exchange_rounds(None);
+}
+
+/// spec 010 FR55, spec 003 FR23: the same, each thread also collecting everything now and then
+/// (`collect_all_free`), which gives its sparse segments up to the other heaps: segments move from
+/// heap to heap (tens of thousands of times a second) while blocks of their pages are freed by
+/// other threads, kept, and freed at exit; every block keeps its tag until it is freed, once.
+#[test]
+fn sparse_segments_move_between_heaps_while_threads_free_each_others_blocks() {
+    exchange_rounds(Some(1024));
+}
+
+/// The rounds of [`threads_free_each_others_blocks_while_heaps_come_and_go`]; with
+/// `collect_all_every`, each thread collects everything once per that many blocks.
+fn exchange_rounds(collect_all_every: Option<u64>) {
     let threads = std::thread::available_parallelism()
         .map_or(4, |n| n.get())
         .clamp(4, 16);
@@ -221,6 +236,9 @@ fn threads_free_each_others_blocks_while_heaps_come_and_go() {
                         }
                         if i % 4096 == 0 {
                             collect();
+                        }
+                        if collect_all_every.is_some_and(|k| i % k == 0) {
+                            collect_all_free();
                         }
                         if i % 8192 == 0 {
                             after_declaration();

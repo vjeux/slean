@@ -140,6 +140,9 @@ struct Segment {
     heap_next: *mut Segment,
     /// The segment is on its heap's `segs_with_free` list.
     in_free_list: bool,
+    /// spec 010 FR55: the segment was given up and not adopted yet: written with `heap`, under the
+    /// registry's lock (`SEGMENTS`), where the census reads both.
+    donated: bool,
     /// When the segment went to `SEGMENT_POOL` ([`now_ms`]; under the pool's lock).
     pooled_since: u32,
     free_pages: *mut Page,
@@ -597,6 +600,21 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
     }
 }
 
+/// Whether one of the heap's segments has a free page (its `segs_with_free` list, pruned of the
+/// segments that have none, as [`alloc_page`] does).
+unsafe fn has_free_page(heap: *mut Heap) -> bool {
+    // SAFETY: I2: `heap` is this thread's, and so are its segment lists.
+    unsafe {
+        let mut seg = (*heap).segs_with_free;
+        while !seg.is_null() && (*seg).free_pages.is_null() {
+            (*seg).in_free_list = false;
+            seg = (*seg).next_free_seg;
+            (*heap).segs_with_free = seg;
+        }
+        !seg.is_null()
+    }
+}
+
 /// Takes an unassigned page from the heap and prepares it for `bin`.
 unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
     // SAFETY: I1, I2: `heap` is this thread's, and so are its segments and their free pages; the
@@ -799,6 +817,14 @@ unsafe fn alloc_slow(bin: usize) -> *mut u8 {
         loop {
             let pg = (*heap).direct[bin];
             if pg == empty_page() {
+                // spec 010 FR55: a heap with no free page of its own adopts a segment another heap
+                // gave up, whose pages' free blocks it uses before a fresh segment
+                if DONATED_COUNT.load(Ordering::Relaxed) != 0
+                    && !has_free_page(heap)
+                    && adopt_donated(heap)
+                {
+                    continue;
+                }
                 break;
             }
             if !(*pg).free.is_null() {
@@ -1175,13 +1201,192 @@ pub fn collect() -> bool {
 /// process's requests (a language server's file worker between document versions), where what
 /// was just freed is not about to be used again. With the delay, a file worker kept 46 MiB of
 /// free pages resident across 16 edits of a Mathlib file (frontend's `heap_stats` census).
+///
+/// spec 010 FR55: then the heap gives up its sparse segments ([`donate_sparse`]), whose pages' free
+/// blocks the next heap short of a page uses ([`adopt_donated`]).
 pub fn collect_all_free() -> bool {
     let heap = TLS.with(|t| t.heap.get());
     if heap == empty_heap() {
         return false;
     }
     // SAFETY: I3: the calling thread's own live heap.
-    unsafe { sweep_heap(heap, Purge::All) }
+    unsafe {
+        let pending = sweep_heap(heap, Purge::All);
+        donate_sparse(heap);
+        pending
+    }
+}
+
+/// spec 010 FR55: segments heaps gave up between requests ([`collect_all_free`]) whose pages still
+/// hold live blocks, sparsely, for the next heap short of a page to adopt ([`adopt_donated`]): a
+/// list through `Segment::next_free_seg`, under its lock. A language server's file worker runs
+/// each version of a document on whichever pool thread is free; the version's long-lived objects
+/// stay, scattered over that thread's pages, until a later version replaces them, while the next
+/// version allocates fresh pages on another thread: the process kept every thread's sparse pages
+/// (frontend: +80 MiB over 16 edits of a Mathlib file, the largest remaining growth).
+static DONATED: WordLock = WordLock::new(0);
+/// How many segments [`DONATED`] holds, read without its lock where a heap needs a page.
+static DONATED_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// spec 010 FR55: how many sparse segments heaps gave up and none adopted yet (allocates nothing).
+pub fn donated_segments() -> usize {
+    DONATED_COUNT.load(Ordering::Relaxed)
+}
+
+/// spec 010 FR55: a segment whose live blocks fill less than this is sparse.
+const SPARSE_LIVE: usize = SEG_SIZE / 2;
+
+/// spec 010 FR55: gives up the heap's sparse segments ([`SPARSE_LIVE`]) to [`DONATED`]: each one's
+/// pages leave the heap's queues and the segment its owner and heap, so that blocks freed into
+/// them are remote frees from then on, until a heap adopts the segment. A segment with a page a
+/// remote free claimed (on, or about to be on, the heap's remote page stack) stays.
+unsafe fn donate_sparse(heap: *mut Heap) {
+    // SAFETY: I2: this thread owns `heap`, its segment list, its queues and its pages' owner fields
+    // (I1: live segments).
+    unsafe {
+        let segs = (*heap).segments;
+        (*heap).segments = null_mut();
+        (*heap).segs_with_free = null_mut();
+        (*heap).seg_count = 0;
+        let mut seg = segs;
+        while !seg.is_null() {
+            let next = (*seg).heap_next;
+            if !(sparse(seg) && give_up(heap, seg)) {
+                (*seg).heap_next = (*heap).segments;
+                (*heap).segments = seg;
+                (*heap).seg_count += 1;
+                if !(*seg).free_pages.is_null() {
+                    (*seg).in_free_list = true;
+                    (*seg).next_free_seg = (*heap).segs_with_free;
+                    (*heap).segs_with_free = seg;
+                } else {
+                    (*seg).in_free_list = false;
+                }
+            }
+            seg = next;
+        }
+    }
+}
+
+/// Whether the segment holds live blocks, filling less than [`SPARSE_LIVE`] of it.
+unsafe fn sparse(seg: *mut Segment) -> bool {
+    // SAFETY: I2: the owner reads its pages' counts.
+    unsafe {
+        let mut live = 0usize;
+        let mut any = false;
+        for i in 0..PAGES_PER_SEG {
+            let pg = &raw const (*seg).pages[i];
+            if (*pg).assigned {
+                let w = (*pg).thread_free.load(Ordering::Relaxed);
+                let n = (*pg).used.saturating_sub(tf_count(w)) as usize;
+                live += n * (*pg).block_size as usize;
+                any |= n > 0;
+            }
+        }
+        any && live < SPARSE_LIVE
+    }
+}
+
+/// Gives the segment up to [`DONATED`] (see [`donate_sparse`]), unless a page of it was claimed.
+unsafe fn give_up(heap: *mut Heap, seg: *mut Segment) -> bool {
+    // SAFETY: I2: this thread owns `heap` and the segment. Its full pages are made not full first,
+    // as `sweep_heap` does for those that received frees (an AND that clears `TF_FULL` and reads
+    // `TF_CLAIMED`): from then on no remote free claims a page of it, and none read its heap
+    // (`free_remote` reads it only after a claim). Every assigned page is then in its bin queue
+    // (I2: an assigned page that is not full is), and leaves it. The segment's owner goes to 0
+    // before its heap to null, so a thread freeing a block of it from then on pushes it on the
+    // page's remote list; the list's lock publishes the pages' owner fields to the adopting thread.
+    unsafe {
+        let mut claimed = false;
+        for i in 0..PAGES_PER_SEG {
+            let pg = &raw mut (*seg).pages[i];
+            if !(*pg).assigned || !(*pg).in_full {
+                continue;
+            }
+            let old = (*pg).thread_free.fetch_and(!TF_FULL, Ordering::AcqRel);
+            if old & TF_CLAIMED == 0 {
+                (*pg).in_full = false;
+                queue_push_back(heap, pg);
+            } else {
+                claimed = true;
+            }
+        }
+        if claimed {
+            return false;
+        }
+        for i in 0..PAGES_PER_SEG {
+            let pg = &raw mut (*seg).pages[i];
+            if (*pg).assigned {
+                queue_remove(heap, pg);
+            }
+        }
+        (*seg).owner.store(0, Ordering::SeqCst);
+        {
+            // (the census reads both under the registry's lock: no window where a given-up segment
+            // reads as a pooled one)
+            let _registry = SEGMENTS.lock();
+            (*seg).heap = null_mut();
+            (*seg).donated = true;
+        }
+        (*seg).in_free_list = false;
+        let mut head = DONATED.lock();
+        (*seg).next_free_seg = head.get() as *mut Segment;
+        head.set(seg as usize);
+        DONATED_COUNT.fetch_add(1, Ordering::Relaxed);
+        true
+    }
+}
+
+/// spec 010 FR55: adopts a segment of [`DONATED`] into `heap`: its owner and heap become this
+/// thread's and `heap`, its pages whose blocks are all back are freed, its other pages join the
+/// heap's bin queues (their remote lists taken when the queue reaches them). Whether there was one.
+unsafe fn adopt_donated(heap: *mut Heap) -> bool {
+    // SAFETY: I2: the segment, off the list under its lock, is no heap's and no thread's: no page of
+    // it is full (`give_up`), so no remote free claims one or reads its heap, which is set before
+    // its owner; the donor's writes to its pages' owner fields happen before (the list's lock). A
+    // page whose blocks are all back (a block on its remote list counts as used) gets no remote free.
+    unsafe {
+        let seg = {
+            let mut head = DONATED.lock();
+            let seg = head.get() as *mut Segment;
+            if !seg.is_null() {
+                head.set((*seg).next_free_seg as usize);
+                DONATED_COUNT.fetch_sub(1, Ordering::Relaxed);
+            }
+            seg
+        };
+        if seg.is_null() {
+            return false;
+        }
+        {
+            let _registry = SEGMENTS.lock();
+            (*seg).heap = heap;
+            (*seg).donated = false;
+        }
+        (*seg).owner.store((*heap).tid, Ordering::SeqCst);
+        (*seg).heap_next = (*heap).segments;
+        (*heap).segments = seg;
+        (*heap).seg_count += 1;
+        (*seg).in_free_list = false;
+        for i in 0..PAGES_PER_SEG {
+            let pg = &raw mut (*seg).pages[i];
+            if !(*pg).assigned {
+                continue;
+            }
+            let w = (*pg).thread_free.load(Ordering::Acquire);
+            if (*pg).used == tf_count(w) {
+                free_page(heap, pg);
+            } else {
+                queue_push_back(heap, pg);
+            }
+        }
+        if !(*seg).free_pages.is_null() && !(*seg).in_free_list {
+            (*seg).in_free_list = true;
+            (*seg).next_free_seg = (*heap).segs_with_free;
+            (*heap).segs_with_free = seg;
+        }
+        true
+    }
 }
 
 /// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
@@ -1842,6 +2047,8 @@ pub struct HeapStats {
     pub heaps: Vec<HeapLine>,
     /// The empty segments no heap holds (`sweep_heap` pools them for any heap's next growth).
     pub pool: HeapUse,
+    /// spec 010 FR55: the sparse segments heaps gave up, until a heap adopts them.
+    pub donated: HeapUse,
     /// Every heap's and the pool's.
     pub total: HeapUse,
     /// glibc's `mallinfo2`, where the C library has it.
@@ -1873,6 +2080,9 @@ impl core::fmt::Display for HeapStats {
             line(f, &who, &h.usage)?;
         }
         line(f, "  pool", &self.pool)?;
+        if self.donated.segments > 0 {
+            line(f, "  donated", &self.donated)?;
+        }
         if let Some(m) = &self.malloc {
             writeln!(
                 f,
@@ -1896,7 +2106,7 @@ pub fn heap_stats() -> HeapStats {
     let me = TLS.with(|t| t.heap.get()) as usize;
     // One entry per segment, gathered under the locks into storage reserved before them (an
     // allocation could need a new segment, whose registration takes the registry's lock).
-    let mut per_seg: Vec<(usize, usize, HeapUse)> = Vec::new();
+    let mut per_seg: Vec<(usize, usize, bool, HeapUse)> = Vec::new();
     loop {
         per_seg.reserve(segment_count() + 16);
         let head = SEGMENTS.lock();
@@ -1912,6 +2122,8 @@ pub fn heap_stats() -> HeapStats {
             // read volatile, as a census.
             unsafe {
                 let heap = (*seg).heap as usize;
+                // (written under the registry's lock, held)
+                let donated = (*seg).donated;
                 let tid = if heap == 0 {
                     0
                 } else {
@@ -1946,7 +2158,7 @@ pub fn heap_stats() -> HeapStats {
                     }
                 }
                 if per_seg.len() < per_seg.capacity() {
-                    per_seg.push((heap, tid, u));
+                    per_seg.push((heap, tid, donated, u));
                 }
                 seg = (*seg).registered_next;
             }
@@ -1955,10 +2167,14 @@ pub fn heap_stats() -> HeapStats {
     }
     let mut stats = HeapStats::default();
     let mut index: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
-    for (heap, tid, u) in &per_seg {
+    for (heap, tid, donated, u) in &per_seg {
         stats.total.add(u);
         if *heap == 0 {
-            stats.pool.add(u);
+            if *donated {
+                stats.donated.add(u);
+            } else {
+                stats.pool.add(u);
+            }
             continue;
         }
         let i = *index.entry(*heap).or_insert_with(|| {

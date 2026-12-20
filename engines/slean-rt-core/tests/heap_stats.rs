@@ -109,6 +109,14 @@ fn the_census_accounts_for_every_heap_and_segment() {
 
     // every byte of every segment, and every segment
     let mut sum = s.pool;
+    // (spec 010 FR55: and the sparse segments heaps gave up, awaiting adoption)
+    let d = s.donated;
+    sum.live += d.live;
+    sum.free_in_pages += d.free_in_pages;
+    sum.untouched += d.untouched;
+    sum.free_pages += d.free_pages;
+    sum.purged += d.purged;
+    sum.segments += d.segments;
     for h in &s.heaps {
         sum.live += h.usage.live;
         sum.free_in_pages += h.usage.free_in_pages;
@@ -117,7 +125,10 @@ fn the_census_accounts_for_every_heap_and_segment() {
         sum.purged += h.usage.purged;
         sum.segments += h.usage.segments;
     }
-    assert_eq!(sum, s.total, "the heaps and the pool add up to the total");
+    assert_eq!(
+        sum, s.total,
+        "the heaps, the pool and the donated segments add up to the total"
+    );
     assert_eq!(
         s.total.segments,
         segment_count(),
