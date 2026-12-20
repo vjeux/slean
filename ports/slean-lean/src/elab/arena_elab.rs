@@ -648,6 +648,19 @@ pub(crate) fn try_elab_term(
     if !is_eligible_root_kind(kind) {
         return Ok(None);
     }
+    // EXPERIMENT (never land): native only for roots whose start lies in SLEAN_EXP_4C_RANGE=lo:hi.
+    if let Some(r) = std::env::var_os("SLEAN_EXP_4C_RANGE") {
+        let r = r.to_string_lossy().to_string();
+        let (lo, hi) = r.split_once(':').map(|(a, b)| (a.parse::<u64>().unwrap_or(0), b.parse::<u64>().unwrap_or(u64::MAX))).unwrap_or((0, u64::MAX));
+        let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
+            .get()
+            .and_then(|p| p.as_obj().unbox())
+            .map(|p| p as u64);
+        match pos {
+            Some(p) if p >= lo && p < hi => {}
+            _ => return Ok(None),
+        }
+    }
     let Some(lowered) = lower_term(m, stx, kind, 4)? else {
         return Ok(None);
     };
