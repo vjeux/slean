@@ -688,6 +688,17 @@ pub(crate) fn try_elab_term(
     let Some(lowered) = lower_term(m, stx, kind, 4)? else {
         return Ok(None);
     };
+    // Lean's `universeConstraintsCheckpoint` runs `processPostponed` at the end of each
+    // application (and pipeline, `∀`, dependent arrow) it elaborates, over every universe
+    // constraint postponed so far: one postponed before the term (an auto-bound binder's
+    // `?u+1 =?= max (?v+1) ?w`) may be solved inside it, before its later arguments are unified
+    // (`eposts : (ε → Pred) × EPosts`'s universe `max (max u ?v) ?w`, Std/WP/Monad/Lemmas.lean).
+    // The native elaborator sees only its own postponed constraints, and processes them at the
+    // term's end.
+    if lowered.term.has_inner_univ_checkpoint() && lean_postponed(m) > 0 {
+        restore_macro_scope(m, lowered.saved_macro_scope);
+        return Ok(None);
+    }
     let arena_res = crate::meta::whnf_shadow::run_arena_elab(
         m.inner_mut(),
         expected_type_q.get(),
@@ -730,7 +741,41 @@ impl Lowered {
     }
 }
 
+/// The number of universe constraints postponed in `Meta.State` (`getNumPostponed`).
+fn lean_postponed(m: &TermM<'_>) -> usize {
+    use lean_types::lean::meta::basic::StateApi as _;
+    m.inner()
+        .with_state(|s| slean_rt::containers::PersistentArrayExt::size(s.postponed()))
+}
+
 impl LoweredTerm {
+    /// Whether a proper subterm would run `universeConstraintsCheckpoint` (its own `elabApp`,
+    /// `elabPipeProj`, `elabForall` or `elabDepArrow`) before the rest of the term is elaborated.
+    fn has_inner_univ_checkpoint(&self) -> bool {
+        match self {
+            Self::App { f, args, .. } => {
+                f.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
+            }
+            Self::AppNamed {
+                f,
+                named_args,
+                args,
+                ..
+            } => {
+                f.has_univ_checkpoint()
+                    || named_args.iter().any(|(_, t)| t.has_univ_checkpoint())
+                    || args.iter().any(Self::has_univ_checkpoint)
+            }
+            Self::LVals { base, args, .. } => {
+                base.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
+            }
+            Self::Forall { binders, body, .. } => {
+                body.has_univ_checkpoint() || binders.iter().any(|b| b.ty().has_univ_checkpoint())
+            }
+            other => other.has_univ_checkpoint(),
+        }
+    }
+
     fn has_univ_checkpoint(&self) -> bool {
         match self {
             Self::App { .. } | Self::AppNamed { .. } | Self::LVals { .. } | Self::Forall { .. } => {
