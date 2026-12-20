@@ -672,6 +672,25 @@ impl Locals {
     }
 }
 
+/// `x` decoded by the question's decoder, lent to the run ([`lent_dec`]) with its tables lent to
+/// the context ([`Dec::expr_lent`]).
+pub(super) fn decode_lent(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    x: &lean_obj::Obj,
+) -> Option<ExprId> {
+    let mut dec = chk
+        .ctx
+        .synth_seed
+        .as_mut()
+        .and_then(|s| s.lean.as_mut())
+        .and_then(|l| l.dec.take())?;
+    let id = dec.expr_lent(chk, x);
+    if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+        l.dec = Some(dec);
+    }
+    id
+}
+
 /// The question's decoder, lent to the resolutions' tiers while the engine runs.
 fn lent_dec<'c>(chk: &'c slean_meta_arena::Checker<'_, MetaCtx>) -> Option<&'c Dec> {
     chk.ctx
@@ -807,13 +826,7 @@ fn with_locals(
     use lean_types::expr_data::ExprDataApi as _;
     use lean_types::lean::expr::{BinderInfo as LBI, ExprView as V, FVarIdApi as _};
     let decode = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, x: &Expr| -> Option<ExprId> {
-        let dec = chk
-            .ctx
-            .synth_seed
-            .as_mut()
-            .and_then(|s| s.lean.as_mut())
-            .and_then(|l| l.dec.as_mut())?;
-        dec.expr(&mut chk.st, x.as_obj())
+        decode_lent(chk, x.as_obj())
     };
     if names.is_empty() || !x.has_fvar() {
         return decode(chk, x);

@@ -2476,14 +2476,14 @@ fn lean_cache_find(
         dec.fvar_names.contains_key(&n)
     });
     let e = if known {
-        dec.expr(&mut chk.st, r.expr().as_obj())
+        dec.expr_lent(chk, r.expr().as_obj())
     } else {
         None
     };
     let mvars: Option<Vec<ExprId>> = r
         .mvars()
         .iter()
-        .map(|m| dec.expr(&mut chk.st, m.as_obj()))
+        .map(|m| dec.expr_lent(chk, m.as_obj()))
         .collect();
     state(chk).lean.as_mut()?.dec = Some(dec);
     let mut e = e?;

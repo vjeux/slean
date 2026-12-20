@@ -8787,6 +8787,25 @@ impl Dec {
         st.intern_mdata(kv)
     }
 
+    /// [`Dec::expr`] on a decoder whose tables are lent to the context for its question
+    /// (`MetaCtx::fvar_objs`, `MetaCtx::kv_objs`; a native run's lookups and closures decode with
+    /// it): the tables go back to it while it decodes, so that a variable or a metadata map it
+    /// meets first is numbered after the ones it numbered before. Over its emptied tables the
+    /// first new map took slot 0, which the encoder reads in the lent table as another map, or as
+    /// none (the type of a metavariable a closure made: "a type the encoding cannot express").
+    pub(super) fn expr_lent(
+        &mut self,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+        root: &Obj,
+    ) -> Option<ExprId> {
+        std::mem::swap(&mut self.fvar_objs, &mut chk.ctx.fvar_objs);
+        std::mem::swap(&mut self.kv_objs, &mut chk.ctx.kv_objs);
+        let id = self.expr(&mut chk.st, root);
+        std::mem::swap(&mut self.fvar_objs, &mut chk.ctx.fvar_objs);
+        std::mem::swap(&mut self.kv_objs, &mut chk.ctx.kv_objs);
+        id
+    }
+
     /// The term, children first; `None` on a free variable missing from the local context.
     /// Uses direct recursion up to depth 96 (zero heap `stack`/`done` allocs and single `view()`
     /// dispatch per node), falling back to an explicit stack only for deeply nested terms.
