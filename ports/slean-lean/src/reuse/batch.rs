@@ -532,23 +532,28 @@ pub fn try_splice(
     pos: usize,
     cmd_state: &CmdState,
     input: &lean_obj::LString,
+    edited: &lean_types::List<lean_types::init::prelude::Syntax>,
 ) -> Option<CommandParsedSnapshot> {
-    let armed_cell = ARMED.get();
-    let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
-    let a = armed.as_mut()?;
-    if a.decided || pos != a.cut {
-        return None;
-    }
-    // The language server armed the cut-off of the latest version: a run of an earlier one, which
-    // the server goes on processing until it cancels it, splices nothing.
-    if let Some(t) = &a.lsp
-        && !t.new_text.get().as_obj().ptr_eq(input.as_obj())
-        && t.new_text.get().as_str() != input.as_str()
-    {
-        return None;
-    }
+    // The armed cut-off is taken out for the decision, which may wait for the edited commands'
+    // recordings: the language server arms the next version meanwhile without waiting for it.
+    let mut a = {
+        let armed_cell = ARMED.get();
+        let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
+        let a = armed.as_ref()?;
+        if a.decided || pos != a.cut {
+            return None;
+        }
+        // The language server armed the cut-off of the version whose text is this object: a run of
+        // an earlier one, which the server goes on processing until it cancels it, splices nothing.
+        if let Some(t) = &a.lsp
+            && !t.new_text.get().as_obj().ptr_eq(input.as_obj())
+        {
+            return None;
+        }
+        armed.take()?
+    };
     a.decided = true;
-    match splice(a, cmd_state) {
+    let r = match splice(&a, cmd_state, edited) {
         Ok((s, later_decls)) => {
             a.spliced = true;
             a.later_decls = later_decls;
@@ -566,7 +571,14 @@ pub fn try_splice(
             log(&format!("{}declined: {why}", a.label()));
             None
         }
+    };
+    // Back in place (a batch run's `.ilean` reads it), unless the next version was armed meanwhile.
+    let armed_cell = ARMED.get();
+    let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
+    if armed.is_none() {
+        *armed = Some(a);
     }
+    r
 }
 
 fn merged<'a>(recs: impl Iterator<Item = &'a Recording>) -> Recording {
@@ -587,6 +599,7 @@ fn merged<'a>(recs: impl Iterator<Item = &'a Recording>) -> Recording {
 fn splice(
     a: &Armed,
     new_state: &CmdState,
+    edited: &lean_types::List<lean_types::init::prelude::Syntax>,
 ) -> Result<(CommandParsedSnapshot, HashSet<String>), String> {
     let started = std::time::Instant::now();
     let old_snap = a.old_snap.get();
@@ -667,19 +680,40 @@ fn splice(
     }
     let later = recorded(&spans[j..=last], "a later command")?;
     let replaced = recorded(&spans[i..j], "an edited command")?;
-    // The new edited commands' recordings, settled once their kernel checks are done.
+    // The new edited commands' recordings, settled once their kernel checks are done: those
+    // collected for their syntax (a version the language server cancelled may have left frames of
+    // its own commands at the same positions), all of them.
     let _ = new_state.env().checked().get();
+    // `edited` holds the commands before the cut, the latest first: those starting at or after the
+    // first edited command's start are the edited ones.
+    let mut wanted: HashSet<slean_record::Fp> = HashSet::new();
+    for stx in edited.iter() {
+        let Some(p) = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
+            .get()
+            .and_then(|p| p.byte_idx().to_u64())
+        else {
+            return Err("an edited command has no position".into());
+        };
+        if (p as usize) < spans[i].0 {
+            break;
+        }
+        if (p as usize) < a.cut {
+            wanted.insert(slean_record::syntax_fp_of(stx.as_obj()));
+        }
+    }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     let new_rec = loop {
         let stash_cell = STASH.get();
         let mut stash = stash_cell.lock().unwrap_or_else(|e| e.into_inner());
         stash.extend(slean_record::take_collected());
-        let mine: Vec<&CollectedCommand> = stash
-            .iter()
-            .filter(|c| (c.pos as usize) >= spans[i].0 && (c.pos as usize) < a.cut)
-            .collect();
-        if !mine.is_empty() && mine.iter().all(|c| c.settled()) {
-            let recs: Vec<Recording> = mine.iter().map(|c| c.recording()).collect();
+        let mut mine: HashMap<slean_record::Fp, &CollectedCommand> = HashMap::new();
+        for c in stash.iter().filter(|c| {
+            (c.pos as usize) >= spans[i].0 && (c.pos as usize) < a.cut && wanted.contains(&c.syntax)
+        }) {
+            mine.insert(c.syntax, c);
+        }
+        if mine.len() == wanted.len() && mine.values().all(|c| c.settled()) {
+            let recs: Vec<Recording> = mine.values().map(|c| c.recording()).collect();
             break merged(recs.iter());
         }
         drop(stash);

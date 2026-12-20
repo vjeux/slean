@@ -67,6 +67,8 @@ pub struct Rebase<'a> {
     delta: i64,
     /// The lines the edit added (removed, when negative): the later messages move by as many.
     dl: i64,
+    /// The line of `from` in the old text, where the later commands start.
+    from_line: u64,
     /// An info context's environment as the patched states have it.
     env_patch: Box<dyn FnMut(&LeanEnvironment) -> Result<LeanEnvironment, String> + 'a>,
     envs: HashMap<usize, LeanEnvironment>,
@@ -98,6 +100,10 @@ impl<'a> Rebase<'a> {
             from,
             delta,
             dl,
+            from_line: old_text.as_str().as_bytes()[..from.min(old_text.as_str().len())]
+                .iter()
+                .filter(|&&b| b == b'\n')
+                .count() as u64,
             env_patch,
             envs: HashMap::new(),
             old_text: old_text.as_obj().clone(),
@@ -329,7 +335,7 @@ impl<'a> Rebase<'a> {
                 let ty = crate::env::module_data::name_string(ty_name);
                 let stx = self.syntax(i.stx());
                 if ty == TRY_THIS_INFO {
-                    let value = self.try_this(i.value(), ty_name);
+                    let value = self.try_this(i.value(), ty_name)?;
                     Info::of_custom_info(i.clone().with_stx(stx).with_value(value))
                 } else if POSITION_FREE_CUSTOM_INFO.contains(&ty.as_str()) {
                     Info::of_custom_info(i.clone().with_stx(stx))
@@ -352,17 +358,21 @@ impl<'a> Rebase<'a> {
         &self,
         value: &lean_obj::Obj,
         ty_name: &lean_types::init::prelude::Name,
-    ) -> lean_obj::Obj {
+    ) -> Result<lean_obj::Obj, String> {
         use lean_types::lean::data::lsp::basic::TextEditApi as _;
         use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, RangeApi as _};
         use lean_types::lean::meta::try_this::{TryThisInfo, TryThisInfoApi as _};
-        if self.dl == 0 {
-            return value.clone();
-        }
         let Some(info) = crate::doc::elab::doc_string::dynamic_get(value, ty_name.as_obj()) else {
-            return value.clone();
+            return Err("a later command's \"try this\" info is not a TryThisInfo".into());
         };
         let info = TryThisInfo::cast_ref(info).clone();
+        // An edit above the later commands (in lines that did not move) would move wrongly.
+        if info.edit().range().start().line().to_u64().unwrap_or(0) < self.from_line {
+            return Err("a later command's \"try this\" edit is above the later commands".into());
+        }
+        if self.dl == 0 {
+            return Ok(value.clone());
+        }
         let line = |p: &lean_types::lean::data::lsp::basic_aux::Position| {
             let l = p.line().to_u64().unwrap_or(0) as i64 + self.dl;
             p.clone().with_line(Nat::from_u64(l.max(0) as u64))
@@ -374,7 +384,10 @@ impl<'a> Rebase<'a> {
             .with_start(line(range.start()))
             .with_end(line(range.end()));
         let info = info.with_edit(edit.with_range(range));
-        crate::doc::elab::doc_string::dynamic_mk(ty_name.as_obj(), info.into_obj())
+        Ok(crate::doc::elab::doc_string::dynamic_mk(
+            ty_name.as_obj(),
+            info.into_obj(),
+        ))
     }
 
     fn context(&mut self, c: &PartialContextInfo) -> Result<PartialContextInfo, String> {

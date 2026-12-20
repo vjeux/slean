@@ -1272,7 +1272,8 @@ fn report_handle_finished(
     ));
     report_handle_node(ctx, doc, &node, st);
     // Children's reported ranges limited to the parent's; `inherit` children take the parent's.
-    let at = range_start(t).or_else(|| st.order.get(&t.as_obj().addr()).copied().flatten());
+    // `t` is reported: its place goes with it (a later task may take its address).
+    let at = range_start(t).or_else(|| st.order.remove(&t.as_obj().addr()).flatten());
     let children: Vec<SnapshotTask<SnapshotTree>> = node
         .children()
         .iter()
@@ -1577,7 +1578,11 @@ pub(crate) fn report_snapshots_fast(
             publish_diagnostics(ctx.clone(), doc.clone());
         }
         if !st.has_fatal {
-            fast_report::keep(doc.meta().text(), doc.init_snap());
+            fast_report::keep(
+                doc.meta().text(),
+                doc.init_snap(),
+                doc.meta().version().to_u64().unwrap_or(0),
+            );
         }
         // Overwrites the .ilean data, in case the incremental updates went wrong.
         let n = mk_ilean_info_final_notification(

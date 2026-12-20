@@ -37,6 +37,8 @@ pub(crate) type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
 /// trees move off its text object, spec 043 FR12), its snapshot and its commands' recordings, by the
 /// byte position where each starts.
 struct Kept {
+    /// The document version kept: a report of an earlier version ending later keeps nothing.
+    version: u64,
     text: String,
     file_map: Shared<lean_types::lean::data::position::FileMap>,
     snap: Shared<HeaderParsedSnapshot>,
@@ -64,6 +66,8 @@ struct Fast {
     /// Why the fast path was turned off for the rest of the worker's life.
     off: Mutex<Option<String>>,
     kept: Mutex<Option<Kept>>,
+    /// The latest version's decision: an earlier one still running stops waiting.
+    generation: std::sync::atomic::AtomicU64,
 }
 
 static FAST: lean_obj::session::SessionLocal<Fast> = lean_obj::session::SessionLocal::new();
@@ -140,6 +144,7 @@ fn collected_unsettled(pos: u64, cmd: &CommandParsedSnapshot) -> bool {
 pub(crate) fn keep(
     file_map: &lean_types::lean::data::position::FileMap,
     snap: &HeaderParsedSnapshot,
+    version: u64,
 ) {
     use lean_types::lean::data::position::FileMapApi as _;
     let text = file_map.source().as_str();
@@ -151,9 +156,16 @@ pub(crate) fn keep(
         dlog("keep: no commands");
         return;
     };
-    let prev = lock(&f.kept)
-        .as_ref()
-        .map(|k| (k.text.clone(), k.recs.clone()));
+    let prev = {
+        let kept = lock(&f.kept);
+        if kept.as_ref().is_some_and(|k| k.version > version) {
+            dlog(&format!(
+                "keep: version {version} is older than the kept one"
+            ));
+            return;
+        }
+        kept.as_ref().map(|k| (k.text.clone(), k.recs.clone()))
+    };
     let reused_below = prev
         .as_ref()
         .and_then(|(t, _)| fast::edit(t, text))
@@ -184,11 +196,14 @@ pub(crate) fn keep(
     };
     let (mut recs, mut unsettled) = collect();
     let deadline = Instant::now() + Duration::from_millis(300);
-    while unsettled > 0 && Instant::now() < deadline {
+    while unsettled > 0 && Instant::now() < deadline && !slean_rt::session::interrupted() {
         std::thread::sleep(Duration::from_millis(2));
         (recs, unsettled) = collect();
     }
     let mut kept = lock(&f.kept);
+    if kept.as_ref().is_some_and(|k| k.version > version) {
+        return;
+    }
     // The stash keeps what a later version may still claim: frames that have not settled.
     crate::reuse::batch::with_stash(|stash| stash.retain(|c| !c.settled()));
     dlog(&format!(
@@ -197,6 +212,7 @@ pub(crate) fn keep(
         recs.len()
     ));
     *kept = Some(Kept {
+        version,
         text: text.to_string(),
         file_map: Shared::new(file_map.clone()),
         snap: Shared::new(snap.clone()),
@@ -317,6 +333,7 @@ pub(crate) fn start(
     };
     let slot = Arc::new(Mutex::new(None));
     let out = slot.clone();
+    let generation = FAST.get().generation.fetch_add(1, Ordering::Relaxed) + 1;
     let started = Instant::now();
     let decided_in = Arc::new(Mutex::new(None));
     let decided_out = decided_in.clone();
@@ -331,6 +348,7 @@ pub(crate) fn start(
             &new_text,
             new_snap.get(),
             opts.get(),
+            generation,
         )
         .unwrap_or_else(Outcome::Declined);
         *decided_out.lock().unwrap_or_else(|e| e.into_inner()) = Some(started.elapsed());
@@ -378,6 +396,7 @@ fn decide(
     new_text: &str,
     new_snap: &HeaderParsedSnapshot,
     opts: &Options,
+    generation: u64,
 ) -> Result<Outcome, String> {
     let e = fast::edit(old_text, new_text).ok_or("unchanged text")?;
     let shift = fast::line_shift(old_text, new_text, &e);
@@ -439,6 +458,13 @@ fn decide(
             }
             if Instant::now() > deadline {
                 return Err("an edited command's new recording did not settle".into());
+            }
+            // A newer version's decision started, or the client went away: no one waits for this
+            // one.
+            if FAST.get().generation.load(Ordering::Relaxed) != generation
+                || slean_rt::session::interrupted()
+            {
+                return Err("a newer version superseded it".into());
             }
             std::thread::sleep(Duration::from_millis(2));
         };
