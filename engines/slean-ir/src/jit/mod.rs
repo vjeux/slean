@@ -1994,7 +1994,19 @@ impl Translator<'_, '_> {
 
     fn rt(&mut self, name: &str) -> ir::FuncRef {
         let id = self.jit.rt[name];
-        self.jit.m().declare_func_in_func(id, self.b.func)
+        self.func_ref(id)
+    }
+
+    /// Function `id` in the function being built. In an executable's object (spec 017 DEC-10) it is
+    /// colocated, called directly (`call rel32`, an `R_X86_64_PLT32` the link binds): the link binds
+    /// every function the code names (the program's modules, its static runtime, spec 035 FR10, and
+    /// the C library's through the PLT), where a call through the GOT loads its address first.
+    pub(super) fn func_ref(&mut self, id: FuncId) -> ir::FuncRef {
+        let r = self.jit.m().declare_func_in_func(id, self.b.func);
+        if self.jit.executable() {
+            self.b.func.dfg.ext_funcs[r].colocated = true;
+        }
+        r
     }
 
     /// A C function of the running process (resolved by symbol), with parameters `params` and
@@ -2024,7 +2036,7 @@ impl Translator<'_, '_> {
                 id
             }
         };
-        self.jit.m().declare_func_in_func(id, self.b.func)
+        self.func_ref(id)
     }
 
     fn call_rt(&mut self, name: &str, args: &[ir::Value]) -> Option<ir::Value> {
@@ -2566,7 +2578,7 @@ impl Translator<'_, '_> {
                     } else {
                         (0, 0)
                     };
-                let fr = self.jit.m().declare_func_in_func(func, self.b.func);
+                let fr = self.func_ref(func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void) || (extern_c && matches!(p.ty, IrType::Erased))
@@ -2674,7 +2686,7 @@ impl Translator<'_, '_> {
                 self.b.append_block_param(join, ty);
                 self.b.ins().jump(join, &[r.into()]);
                 self.b.switch_to_block(local);
-                let fr = self.jit.m().declare_func_in_func(func, self.b.func);
+                let fr = self.func_ref(func);
                 let c = self.b.ins().call(fr, &args);
                 let r = self.b.inst_results(c)[0];
                 self.b.ins().jump(join, &[r.into()]);
@@ -2682,7 +2694,7 @@ impl Translator<'_, '_> {
                 Ok(self.b.block_params(join)[0])
             }
             Callee::Boxed { func, decl } => {
-                let fr = self.jit.m().declare_func_in_func(func, self.b.func);
+                let fr = self.func_ref(func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     let v = self.arg(a);
@@ -2958,7 +2970,7 @@ impl Translator<'_, '_> {
                 let callee = self.callee(c)?;
                 let (fptr, arity) = match &callee {
                     Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl } => {
-                        let fr = self.jit.m().declare_func_in_func(*func, self.b.func);
+                        let fr = self.func_ref(*func);
                         (self.b.ins().func_addr(types::I64, fr), decl.params().len())
                     }
                     Callee::Lazy { sym, decl } => {

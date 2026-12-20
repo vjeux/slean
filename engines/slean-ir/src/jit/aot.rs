@@ -444,7 +444,7 @@ impl Translator<'_, '_> {
         let v = self.b.ins().load(ty, NOTRAP, value, 0);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(slow);
-        let fr = self.jit.m().declare_func_in_func(init, self.b.func);
+        let fr = self.func_ref(init);
         let fp = self.b.ins().func_addr(types::I64, fr);
         let v = self
             .c_call(
@@ -1204,7 +1204,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             let Callee::Direct { func, .. } = t.callee(&main)? else {
                 return Err("main is not a function of this module".into());
             };
-            let main_ref = t.jit.m().declare_func_in_func(func, t.b.func);
+            let main_ref = t.func_ref(func);
             let args = if takes_args {
                 // `lean_object* in = lean_box(0); int i = argc; while (i > 1) { i--; n =
                 // lean_alloc_ctor(1,2,0); lean_ctor_set(n, 0, lean_mk_string(argv[i]));
@@ -1288,7 +1288,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         t.b.switch_to_block(ran);
         t.dec(res, false);
         t.c_call("lean_init_task_manager", &[], types::INVALID, &[]);
-        let run_ref = t.jit.m().declare_func_in_func(run, t.b.func);
+        let run_ref = t.func_ref(run);
         let run_addr = t.b.ins().func_addr(types::I64, run_ref);
         let res = t
             .c_call(
