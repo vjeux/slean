@@ -1563,6 +1563,11 @@ impl MetaCtx {
                 };
                 if let Some((ty, user_name, kind, depth, num_scope_args)) = decoded {
                     let (mlctx, mscope) = dec.lctx_scope(st, d.lctx());
+                    if *mlctx != *self.arena.base_lctx
+                        && !self.mvar_lctxs.iter().any(|(c, _)| **c == *mlctx)
+                    {
+                        self.mvar_lctxs.push((mlctx.clone(), d.lctx().clone()));
+                    }
                     let instance_typed =
                         !dec.inst_typed_empty.1 && mctx.instance_typed_m_vars().contains(&id);
                     let base_val = if !dec.e_assign_empty.1 {
