@@ -337,10 +337,9 @@ pub struct Checker<'a, C = Kernel> {
     /// `whnf_core` and `infer_type` frames).
     whnf_depth: u32,
     /// The heartbeats the `whnf` computations of terms Meta caches (`useWHNFCache`: no free
-    /// variable, no expression metavariable) took, replays left out, each counted once (an
-    /// enclosing one's count stands for those inside it): what a recomputation of a term Meta
-    /// does not cache finds in Meta's cache instead of spending again ([`Checker::whnf`], spec
-    /// 001 FR5).
+    /// variable, no expression metavariable) took, each counted once (an enclosing one's count
+    /// stands for those inside it): what a recomputation of a term Meta does not cache finds in
+    /// Meta's cache instead of spending again ([`Checker::whnf`], spec 001 FR5).
     cached_beats: u64,
     stack_base: usize,
     stack_limit: usize,
@@ -1875,32 +1874,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(r)
     }
 
-    /// The heartbeat counts at the start of a computation: the thread's, its replays', and
+    /// The heartbeat counts at the start of a computation: the thread's, and
     /// [`Checker::cached_beats`].
-    fn beats_mark(&self) -> (u64, u64, u64) {
-        (
-            self.ctx.heartbeats(),
-            self.ctx.replayed_heartbeats(),
-            self.cached_beats,
-        )
+    fn beats_mark(&self) -> (u64, u64) {
+        (self.ctx.heartbeats(), self.cached_beats)
     }
 
-    /// The heartbeats counted since `mark` that a run of the computation counts: all but the
-    /// memos' replays (spec 001 FR5).
-    fn run_beats(&self, mark: (u64, u64, u64)) -> u64 {
-        let replayed = self.ctx.replayed_heartbeats().wrapping_sub(mark.1);
-        self.ctx
-            .heartbeats()
-            .saturating_sub(mark.0)
-            .saturating_sub(replayed)
-    }
-
-    /// The heartbeats counted since `mark` that a recomputation spends again: a run's count
-    /// ([`Checker::run_beats`]) but those of the computations Meta caches since `mark`
-    /// ([`Checker::cached_beats`]).
-    fn beats_again(&self, mark: (u64, u64, u64)) -> u64 {
-        self.run_beats(mark)
-            .saturating_sub(self.cached_beats.saturating_sub(mark.2))
+    /// The heartbeats counted since `mark` that a recomputation spends again: all but those of
+    /// the computations Meta caches since `mark` ([`Checker::cached_beats`]), spec 001 FR5.
+    fn beats_again(&self, mark: (u64, u64)) -> u64 {
+        let spent = self.ctx.heartbeats().saturating_sub(mark.0);
+        spent.saturating_sub(self.cached_beats.saturating_sub(mark.1))
     }
 
     /// Whether a fact about `e` may be cached by `e` alone: always without metavariables;
@@ -2128,14 +2112,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = r?;
         let names = self.names_since(before);
         // What a recomputation spends again (a term Meta does not cache: its hits replay it):
-        // all but the replays inside it and the computations inside it whose results Meta's
-        // cache keeps. Recording those too, each replay counted them again, doubling the count
-        // at each level of a recursion through `reduceMatcher?` (whose alternatives are free
-        // variables): a `decide` Lean checks in 0.2 s ran out of 200000 heartbeats.
+        // all but the computations inside it whose results Meta's cache keeps. Recording those
+        // too, each replay counted them again, doubling the count at each level of a recursion
+        // through `reduceMatcher?` (whose alternatives are free variables): a `decide` Lean
+        // checks in 0.2 s ran out of 200000 heartbeats. The hits inside it of terms Meta does not
+        // cache count, as Lean computes them again: a search Lean stops at its limit stops here
+        // too (tests/elab/isDefEqProjIssue.lean).
         let again = self.beats_again(mark);
         if cacheable && !self.st.expr(e).has_fvar() {
             // A term Meta caches: a computation around it finds its result there.
-            self.cached_beats = mark.2 + self.run_beats(mark);
+            self.cached_beats = mark.1 + self.ctx.heartbeats().saturating_sub(mark.0);
         }
         if cacheable
             && self.may_cache(e)
