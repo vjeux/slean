@@ -2005,6 +2005,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                     // The declaration's metadata, by the markers its decoding gave them, for the
                     // terms of its exception (spec 014 FR31).
                     let mut kvs: Vec<Obj> = Vec::new();
+                    let mut fvars: Vec<(u32, NameId)> = Vec::new();
                     let r = w.check_decoded(|local| {
                         let mut dec = Dec::new(local, Memo::default(), theorems);
                         dec.scratch = true;
@@ -2016,6 +2017,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                             UNSUPPORTED.with(|c| c.set(Some(why)));
                         }
                         kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                        fvars = dec.m.fvars.iter().map(|(&n, &i)| (i, n)).collect();
                         let mut decls = vec![own[0].clone()];
                         decls.extend(own);
                         decls
@@ -2036,7 +2038,8 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                         && let Some(rej) = e.detail.as_deref()
                     {
                         let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
-                        let lean = encode_rejection(env, Some(d), w.terms(), &e.msg, rej, parts, None);
+                        let lean =
+                            encode_rejection(env, Some(d), w.terms(), &e.msg, rej, parts, None, &fvars);
                         REJECTION.with(|r| *r.borrow_mut() = lean);
                     }
                     (r, Some(w.into_buffers()), None)
@@ -3100,6 +3103,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             // The block's metadata, for the generated constants that hold it (a constructor's type
             // with a `match`, its recursor's minor premise).
             let mut kvs: Vec<Obj> = Vec::new();
+            let mut fvars: Vec<(u32, NameId)> = Vec::new();
             let decode = |local: &mut slean_term::Local<'_>| {
                 let mut dec = Dec::new(local, Memo::scratch(), theorems);
                 dec.scratch = true;
@@ -3111,6 +3115,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                     UNSUPPORTED.with(|c| c.set(Some(why)));
                 }
                 kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                fvars = dec.m.fvars.iter().map(|(&n, &i)| (i, n)).collect();
                 std::mem::take(&mut dec.m).give_back();
                 ind.expect("an inductive block")
             };
@@ -3166,7 +3171,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                 Err(e) if e.failure == slean_kernel::Failure::Reject => {
                     let lean = e.detail.as_deref().and_then(|rej| {
                         let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
-                        encode_rejection(env, Some(d), st, &e.msg, rej, parts, None)
+                        encode_rejection(env, Some(d), st, &e.msg, rej, parts, None, &fvars)
                     });
                     IndOutcome::Rejected(
                         lean.unwrap_or_else(|| crate::exception::other(env, &e.msg)),
@@ -3364,7 +3369,7 @@ pub(crate) fn kernel_query(
                     Err(e) if e.failure == slean_kernel::Failure::Reject => match e.detail.as_deref() {
                         Some(rej) => {
                             let base = Some((lctx, fvars));
-                            encode_rejection(env, None, w.terms(), &e.msg, rej, (by_id, kvs, kvt), base)
+                            encode_rejection(env, None, w.terms(), &e.msg, rej, (by_id, kvs, kvt), base, &[])
                                 .map(Err)
                                 .ok_or_else(|| "a term not given back".into())
                         }
@@ -3529,6 +3534,7 @@ fn encode_rejection<T: Terms>(
     rej: &slean_kernel::error::Rejection,
     (by_id, kvs, kvt): (FxHashMap<ExprId, Expr>, Vec<Obj>, &SharedKvTable),
     base: Option<(&Obj, FxHashMap<u32, Expr>)>,
+    decl_fvars: &[(u32, NameId)],
 ) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
     use slean_kernel::error::Detail as D;
@@ -3536,6 +3542,12 @@ fn encode_rejection<T: Terms>(
     enc.exprs = by_id;
     enc.mdatas = kvs;
     enc.kvt = Some(kvt);
+    // The declaration's own free variables (`declHasFVars`'s expression holds them: Lean's
+    // tests/elab/issue14484.lean), as its decoding numbered them.
+    for &(i, n) in decl_fvars {
+        let n = enc.name(n);
+        enc.fvars.insert(i, Expr::fvar(lean_obj::retype(n)));
+    }
     let mut ex_env = if rej.in_value {
         env.add_unchecked(d?).ok()?
     } else {
