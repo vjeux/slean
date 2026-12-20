@@ -492,7 +492,7 @@ impl ASimp {
     // --- new declarations
 
     fn new_var(&mut self, fvar: FVarId, name: Name, ty: Expr, kind: Kind) -> V {
-        self.a.add_var(Var {
+        self.a.add_fresh_var(Var {
             fvar,
             name,
             ty,
@@ -722,6 +722,11 @@ fn norm_app_with(e: &Expr, s: &dyn Fn(&FVarId) -> Option<LeanArg>, translator: b
 
 pub(super) type JpSet = FxHashSet<V>;
 pub(super) type FSubst = FxHashMap<FKey, ArgN>;
+
+/// An empty [`FSubst`], with room for a small declaration's binders.
+pub(super) fn fsubst() -> FSubst {
+    FxHashMap::with_capacity_and_hasher(16, Default::default())
+}
 
 /// `refreshBinderName` (Internalize.lean).
 pub(super) fn refresh_binder_name(m: &mut CompilerM<'_>, n: &Name) -> Name {
