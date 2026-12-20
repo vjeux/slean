@@ -236,6 +236,12 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `recordSimpTheorem o`
     fn simp_record(chk: &mut Checker<'_, Self>, o: OriginRef);
 
+    /// `recordTriedSimpTheorem o`, under `diagnostics` ([`Simp::diag`]).
+    fn simp_record_tried(chk: &mut Checker<'_, Self>, o: OriginRef);
+
+    /// `recordCongrTheorem n`, under `diagnostics` ([`Simp::diag`]).
+    fn simp_record_congr(chk: &mut Checker<'_, Self>, n: NameId);
+
     /// `recordSimpTheorem (.fvar x)` for a `let` variable of the question's the call unfolds.
     fn simp_record_fvar(chk: &mut Checker<'_, Self>, x: ExprId);
 
@@ -433,6 +439,9 @@ pub struct Simp {
     /// The methods are not the default ones (`mkMethods`): their `pre`, `post`, `dpre` and
     /// `dpost` are Lean's to run ([`SimpHost::simp_methods_step`]).
     pub custom_methods: bool,
+    /// `diagnostics`: the theorems tried and the congruence theorems tried are recorded
+    /// (`recordTriedSimpTheorem`, `recordCongrTheorem`, [`SimpHost::simp_record_tried`]).
+    pub diag: bool,
     /// `currRecDepth` of the call, and the most.
     depth: u64,
     max_depth: u64,
@@ -488,6 +497,7 @@ impl Simp {
             default_discharge: true,
             well_behaved_discharge: true,
             custom_methods: false,
+            diag: false,
             depth: 0,
             max_depth: u64::MAX,
             discharge_depth: 0,
@@ -1980,6 +1990,9 @@ fn try_simp_congr_theorem<C: SimpHost>(
     c: &CongrThm,
     e: ExprId,
 ) -> R<Option<Res>> {
+    if s.diag {
+        C::simp_record_congr(chk, c.name);
+    }
     let parent = s.parent.replace(e);
     let r = crate::with_new_mctx_depth(chk, |chk| {
         // `mkConstWithFreshMVarLevels c.theoremName`
@@ -3428,7 +3441,9 @@ fn try_theorem_core<C: SimpHost>(
     thm: &SimpThm,
     num_extra: usize,
 ) -> R<Option<Res>> {
-    // `recordTriedSimpTheorem` writes only diagnostics, which the engine never runs under.
+    if s.diag {
+        C::simp_record_tried(chk, thm.origin);
+    }
     let mut extra = Vec::with_capacity(num_extra);
     let mut e = e;
     for _ in 0..num_extra {

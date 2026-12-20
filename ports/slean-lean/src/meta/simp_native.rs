@@ -140,6 +140,8 @@ pub(crate) struct SimpSeed {
     /// [`SimpHost::simp_erased`]'s answers, by tree and origin.
     erased: FxHashMap<(usize, u32), bool>,
     used: Vec<OriginRef>,
+    /// Under `diagnostics`, what the call recorded for the counters (`modifyDiag`).
+    diag: Option<SeedDiag>,
     congr_none: Vec<ExprId>,
     max_rec_depth: u64,
     /// `tactic.skipAssignedInstances`
@@ -154,6 +156,28 @@ pub(crate) struct SimpSeed {
     reentry: Option<std::rc::Rc<foreign::Reentry>>,
     /// The `proc` of each simproc a candidate search found, by name.
     procs: FxHashMap<NameId, Obj>,
+}
+
+/// The entries a call under `diagnostics` recorded for `Simp.State.diag`'s counters, in order.
+#[derive(Default)]
+struct SeedDiag {
+    /// `recordSimpTheorem`'s: a failed discharger's included, which `usedTheorems` drops
+    /// (`discharge?'` puts back `usedTheorems` only).
+    used: Vec<OriginRef>,
+    /// `recordTriedSimpTheorem`'s.
+    tried: Vec<OriginRef>,
+    /// `recordCongrTheorem`'s.
+    congr: Vec<NameId>,
+}
+
+impl SimpSeed {
+    /// `recordSimpTheorem o`: `usedTheorems`, and the use counter under `diagnostics`.
+    fn record_used(&mut self, o: OriginRef) {
+        self.used.push(o);
+        if let Some(d) = &mut self.diag {
+            d.used.push(o);
+        }
+    }
 }
 
 /// A discrimination tree's decoded nodes and root lookups, kept in the session from call to call
@@ -808,7 +832,7 @@ impl SimpHost for MetaCtx<'_> {
         let origin = Origin::decl(name, post, false);
         let s = seed(chk);
         let i = origin_ref(s, &origin);
-        s.used.push(OriginRef(i));
+        s.record_used(OriginRef(i));
     }
 
     fn simp_fvar_index(chk: &mut slean_meta_arena::Checker<'_, Self>, x: FVarId) -> Option<u64> {
@@ -828,7 +852,19 @@ impl SimpHost for MetaCtx<'_> {
     }
 
     fn simp_record(chk: &mut slean_meta_arena::Checker<'_, Self>, o: OriginRef) {
-        seed(chk).used.push(o);
+        seed(chk).record_used(o);
+    }
+
+    fn simp_record_tried(chk: &mut slean_meta_arena::Checker<'_, Self>, o: OriginRef) {
+        if let Some(d) = &mut seed(chk).diag {
+            d.tried.push(o);
+        }
+    }
+
+    fn simp_record_congr(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) {
+        if let Some(d) = &mut seed(chk).diag {
+            d.congr.push(n);
+        }
     }
 
     fn simp_match_eqns(
@@ -922,7 +958,7 @@ impl SimpHost for MetaCtx<'_> {
         let origin = Origin::fvar(fv);
         let s = seed(chk);
         let o = origin_ref(s, &origin);
-        s.used.push(OriginRef(o));
+        s.record_used(OriginRef(o));
     }
 
     fn simp_synth_instance(
@@ -948,7 +984,7 @@ impl SimpHost for MetaCtx<'_> {
         let origin = Origin::decl(name, true, false);
         let s = seed(chk);
         let i = origin_ref(s, &origin);
-        s.used.push(OriginRef(i));
+        s.record_used(OriginRef(i));
     }
 
     fn simp_congr_cache_none(chk: &mut slean_meta_arena::Checker<'_, Self>, f: ExprId) {
@@ -1382,12 +1418,27 @@ pub(crate) struct Promoted {
     dsimp: Vec<(Expr, Expr)>,
     /// The theorems and declarations used, in Lean's order (`recordSimpTheorem`).
     used: Vec<Origin>,
+    /// Under `diagnostics`, what the call adds to Meta's and the simp state's counters.
+    diag: Option<Box<Diag>>,
     num_steps: u64,
     /// The reads the engine noted for an enclosing type class search's cache entry.
     reads: u8,
     /// The `let` variables of the call's local context its reductions unfolded under
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
+}
+
+/// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordUnfold`,
+/// `recordInstance`), each in the order the call recorded it.
+struct Diag {
+    /// `recordSimpTheorem`'s: a failed discharger's included.
+    used: Vec<Origin>,
+    tried: Vec<Origin>,
+    congr: Vec<Name>,
+    /// The declarations the run's reductions unfolded, and how many times.
+    unfolds: Vec<(Name, u64)>,
+    /// The instances the nested type class searches used.
+    instances: Vec<Name>,
 }
 
 /// The engine's answer to the `Simp.main` call `simp e` of `sm`, from the state as it is; `None`:
@@ -1483,6 +1534,7 @@ pub(crate) fn apply(
         cache,
         dsimp,
         used,
+        diag,
         num_steps,
         reads,
         zeta_delta,
@@ -1497,8 +1549,28 @@ pub(crate) fn apply(
             crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
         }
     }
+    if let Some(d) = diag {
+        for o in &d.used {
+            crate::simp::types::record_used_counter(sm, o);
+        }
+        for o in d.tried {
+            crate::simp::types::record_tried_simp_theorem(sm, o)?;
+        }
+        for n in d.congr {
+            crate::simp::types::record_congr_theorem(sm, n)?;
+        }
+        let m = sm.meta_m();
+        for (n, count) in d.unfolds {
+            for _ in 0..count {
+                crate::meta::basic_state::record_unfold(m, n.clone());
+            }
+        }
+        for n in d.instances {
+            crate::meta::imports::record_instance(m, n)?;
+        }
+    }
     for o in used {
-        crate::simp::types::record_simp_theorem(sm, o)?;
+        crate::simp::types::record_used_theorem(sm, o)?;
     }
     sm.modify_simp_state(|st| {
         use lean_types::lean::meta::tactic::simp::types::StateApi as _;
@@ -1564,8 +1636,8 @@ fn run(
     let m = sm.meta_m();
     {
         use lean_types::lean::data::options::OptionsApi as _;
-        if m.inner().options().has_trace() || m.inner().is_diagnostics_enabled() {
-            return Ok(Ran::Answer(skip("traces or diagnostics")));
+        if m.inner().options().has_trace() {
+            return Ok(Ran::Answer(skip("traces")));
         }
     }
     let cfg = simp_config(ctx.config());
@@ -1621,6 +1693,7 @@ fn run(
         ..
     } = &mut persist;
     let mut mctx_new = new_meta_ctx(m, pdec);
+    let diag_on = mctx_new.diag_on;
     let base_cfg = mctx_new.acfg;
     let meta_cfg = arena_config(&ctx.meta_config().config(), base_cfg);
     let index_cfg = arena_config(&ctx.index_config().config(), base_cfg);
@@ -1648,6 +1721,7 @@ fn run(
         origin_index: FxHashMap::default(),
         erased: FxHashMap::default(),
         used: Vec::new(),
+        diag: diag_on.then(SeedDiag::default),
         congr_none: Vec::new(),
         max_rec_depth,
         skip_assigned_instances,
@@ -1890,6 +1964,12 @@ fn run(
                 s.default_discharge = default_discharge;
                 s.well_behaved_discharge = well_behaved;
                 s.custom_methods = custom_methods;
+                s.diag = diag_on;
+                // `diagnostics`: the declarations the run's reductions unfold are counted
+                // (`recordUnfold`), for Meta's counter.
+                if diag_on {
+                    chk.unfolds = Some(Default::default());
+                }
                 let cache_start = cache.len();
                 for (k, v, p, c) in cache {
                     let key = slean_meta_arena::simp::eqv_key(chk, k);
@@ -2243,25 +2323,30 @@ fn promoted(
         let ve = enc(chk, v, "promotion: a dsimp cache result")?;
         dsimp.push((ke, ve));
     }
-    let used = {
-        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
-        // A local hypothesis's theorem (`simp +contextual`): `.fvar x` with the name Meta's
-        // `mkFreshFVarId` gives `x`, the generator's prefix and index.
-        let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
-        let refs = seed(chk).used.clone();
-        let mut used = Vec::with_capacity(refs.len());
-        for o in refs {
-            if o.0 & slean_meta_arena::simp::LOCAL_ORIGIN != 0 {
-                let Some(idx) = s.local_origin_name(o) else {
-                    return Err("promotion: a local hypothesis's theorem of an unnamed variable");
-                };
-                let n = Name::num(prefix.clone(), lean_obj::Nat::from_u64(idx));
-                used.push(Origin::fvar(lean_types::lean::expr::FVarId::mk(n)));
-            } else {
-                used.push(seed(chk).origins[o.0 as usize].clone());
-            }
-        }
-        used
+    let refs = seed(chk).used.clone();
+    let used = origins_of(chk, s, &refs)?;
+    let diag = match seed(chk).diag.take() {
+        None => None,
+        Some(d) => Some(Box::new(Diag {
+            used: origins_of(chk, s, &d.used)?,
+            tried: origins_of(chk, s, &d.tried)?,
+            congr: d
+                .congr
+                .iter()
+                .map(|&n| chk.ctx.name_obj(&chk.st, n))
+                .collect(),
+            unfolds: chk
+                .unfolds
+                .take()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
+                .collect(),
+            instances: std::mem::take(&mut *chk.ctx.diag_instances.borrow_mut())
+                .into_iter()
+                .map(|n| chk.ctx.name_obj(&chk.st, n))
+                .collect(),
+        })),
     };
     Ok(Box::new(Promoted {
         result,
@@ -2269,6 +2354,7 @@ fn promoted(
         cache,
         dsimp,
         used,
+        diag,
         num_steps: s.num_steps,
         reads: {
             use slean_meta_arena::ArenaCtx as _;
@@ -2287,6 +2373,30 @@ fn promoted(
                 .collect()
         },
     }))
+}
+
+/// The origins `refs` name: a local hypothesis's theorem (`simp +contextual`) is `.fvar x` with
+/// the name Meta's `mkFreshFVarId` gives `x`, the generator's prefix and index.
+fn origins_of(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    s: &slean_meta_arena::simp::Simp,
+    refs: &[OriginRef],
+) -> Result<Vec<Origin>, &'static str> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+    let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
+    let mut out = Vec::with_capacity(refs.len());
+    for &o in refs {
+        if o.0 & slean_meta_arena::simp::LOCAL_ORIGIN != 0 {
+            let Some(idx) = s.local_origin_name(o) else {
+                return Err("promotion: a local hypothesis's theorem of an unnamed variable");
+            };
+            let n = Name::num(prefix.clone(), lean_obj::Nat::from_u64(idx));
+            out.push(Origin::fvar(lean_types::lean::expr::FVarId::mk(n)));
+        } else {
+            out.push(seed(chk).origins[o.0 as usize].clone());
+        }
+    }
+    Ok(out)
 }
 
 /// Whether `e` has a free variable of the checker's own (a binder's the engine opened).
