@@ -90,9 +90,7 @@ fn store(s: &Snapshots) -> std::sync::MutexGuard<'_, SnapshotStore<Arc<ProofStat
 }
 
 fn available_threads() -> usize {
-    std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
+    slean_base::concurrency::budget()
 }
 
 // ---------------------------------------------------------------------------------------------

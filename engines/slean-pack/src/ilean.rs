@@ -842,10 +842,10 @@ fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
     })
 }
 
-/// `f` over `items` on the machine's threads (the process's kept ones, spec 044 FR28), the results
-/// in order (each item dropped on the thread that took it).
+/// `f` over `items` on the process's pool (spec 010 FR58), the results in order (each item dropped
+/// on the thread that took it).
 fn par_map<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let threads = slean_base::concurrency::budget();
     let per = items.len().div_ceil(threads.max(1)).max(1);
     let mut chunks: Vec<std::sync::Mutex<Option<Vec<T>>>> = Vec::new();
     let mut items = items.into_iter().peekable();
@@ -854,7 +854,7 @@ fn par_map<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R>
             items.by_ref().take(per).collect(),
         )));
     }
-    slean_base::threads::on_threads(chunks.len(), |c| {
+    slean_base::concurrency::par_map(chunks.len(), |c| {
         let chunk = chunks[c]
             .lock()
             .unwrap_or_else(|e| e.into_inner())

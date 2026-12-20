@@ -193,9 +193,10 @@ impl Frozen {
 /// One bit per id: whether the slot holds an object.
 struct Bits(Vec<u64>, u32);
 
-/// Threads for the passes over a whole kind (the expressions are most of a store).
+/// The parts a pass over a whole kind is cut into (the expressions are most of a store): one per
+/// thread of the process's budget, which lends as many as it has left (spec 010 FR58).
 fn threads() -> usize {
-    std::thread::available_parallelism().map_or(1, |t| t.get().min(8))
+    slean_base::concurrency::budget()
 }
 
 impl Bits {
@@ -212,25 +213,26 @@ impl Bits {
 
     /// [`Bits::of`], decided a word of 64 ids at a time on a few threads.
     fn of_par(n: u32, live: impl Fn(u32) -> bool + Sync) -> Bits {
-        let mut v = vec![0u64; (n as usize).div_ceil(64)];
-        let per = v.len().div_ceil(threads()).max(1);
-        let live = &live;
-        std::thread::scope(|s| {
-            for (k, words) in v.chunks_mut(per).enumerate() {
-                s.spawn(move || {
-                    for (j, w) in words.iter_mut().enumerate() {
-                        let first = ((k * per + j) * 64) as u64;
-                        for b in 0..64u64 {
-                            let i = first + b;
-                            if i < u64::from(n) && live(i as u32) {
-                                *w |= 1 << b;
-                            }
+        let words = (n as usize).div_ceil(64);
+        let per = words.div_ceil(threads()).max(1);
+        let chunks = words.div_ceil(per);
+        let parts = slean_base::concurrency::par_map(chunks, |k| {
+            let len = per.min(words - k * per);
+            (0..len)
+                .map(|j| {
+                    let first = ((k * per + j) * 64) as u64;
+                    let mut w = 0u64;
+                    for b in 0..64u64 {
+                        let i = first + b;
+                        if i < u64::from(n) && live(i as u32) {
+                            w |= 1 << b;
                         }
                     }
-                });
-            }
+                    w
+                })
+                .collect::<Vec<u64>>()
         });
-        Bits(v, n)
+        Bits(parts.concat(), n)
     }
 
     #[inline]
@@ -254,19 +256,12 @@ fn first_bad(live: &Bits, ok: impl Fn(u32) -> bool + Sync) -> Option<u32> {
     let n = live.1;
     let threads = threads();
     let per = n.div_ceil(threads as u32).max(1);
-    let ok = &ok;
-    std::thread::scope(|s| {
-        let hs: Vec<_> = (0..threads as u32)
-            .map(|t| {
-                s.spawn(move || {
-                    let start = (u64::from(t) * u64::from(per)).min(u64::from(n)) as u32;
-                    let end = (u64::from(start) + u64::from(per)).min(u64::from(n)) as u32;
-                    (start..end).find(|&i| live.has(i) && !ok(i))
-                })
-            })
-            .collect();
-        hs.into_iter()
-            .filter_map(|h| h.join().expect("validation thread"))
-            .min()
+    slean_base::concurrency::par_map(threads, |t| {
+        let start = (t as u64 * u64::from(per)).min(u64::from(n)) as u32;
+        let end = (u64::from(start) + u64::from(per)).min(u64::from(n)) as u32;
+        (start..end).find(|&i| live.has(i) && !ok(i))
     })
+    .into_iter()
+    .flatten()
+    .min()
 }

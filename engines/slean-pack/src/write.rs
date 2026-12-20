@@ -219,7 +219,7 @@ fn subtree(bytes: &[u8], at: u64, leaf: usize) -> blake3::hazmat::ChainingValue 
 /// [`section_hash`] of each section, on a thread each (the process's kept ones, spec 044 FR28).
 pub fn section_hashes<'a>(sections: impl IntoIterator<Item = &'a [u8]>) -> Vec<[u8; 32]> {
     let sections: Vec<&[u8]> = sections.into_iter().collect();
-    slean_base::threads::on_threads(sections.len(), |i| section_hash(sections[i]))
+    slean_base::concurrency::par_map(sections.len(), |i| section_hash(sections[i]))
 }
 
 /// A section as the directory places it: its stored bytes, and (for a compact section) the

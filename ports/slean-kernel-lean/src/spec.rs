@@ -55,11 +55,10 @@ pub(crate) fn enabled() -> bool {
     workers() > 0
 }
 
-/// The default cap on workers: half the CPUs, at most 8 (they start only as jobs wait).
+/// The default cap on workers: the process's thread budget (spec 010 FR58), each worker holding a
+/// place in it while it lives (they start only as jobs wait, and only while the budget lends one).
 fn default_workers() -> usize {
-    std::thread::available_parallelism()
-        .map_or(4, |n| n.get() / 2)
-        .clamp(1, 8)
+    slean_base::concurrency::budget()
 }
 
 /// spec 010 FR17: whether submitted declarations are frozen (`Shared::freeze`): their objects never
@@ -629,7 +628,7 @@ fn idle_core() -> bool {
         return IDLE.load(Ordering::Relaxed);
     }
     LAST_MS.store(now, Ordering::Relaxed);
-    let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let cpus = slean_base::concurrency::budget();
     let idle = std::fs::read_to_string("/proc/loadavg")
         .ok()
         .and_then(|s| runnable_threads(&s))
@@ -756,46 +755,85 @@ struct PoolState {
     jobs: VecDeque<Job>,
     /// Workers running.
     threads: usize,
-    /// Workers waiting for a job.
-    idle: usize,
+    /// Whether the worker started last ([`Pool::grow`]) has not come to the queue yet (0 or 1).
+    starting: usize,
 }
 
 /// How long a worker waits for a job before it stops.
 const IDLE_EXIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 impl Pool {
+    /// Queues `job`: a first worker starts for it when none runs; more start only as the real
+    /// checks show the workers falling behind ([`Pool::grow`]).
     fn push(&self, job: Job) {
         let mut st = self.state.lock().expect("speculation pool");
         st.jobs.push_back(job);
-        if st.jobs.len() > st.idle && st.threads < workers() {
-            let i = st.threads;
-            let spawned = std::thread::Builder::new()
-                .name(format!("slean-kernel-spec-{i}"))
-                .stack_size(slean_rt::init::thread_stack_size())
-                .spawn(worker_main)
-                .is_ok();
-            if spawned {
-                st.threads += 1;
-            }
+        if st.threads == 0 {
+            st.starting = usize::from(Self::start(&mut st));
         }
         drop(st);
         self.ready.notify_one();
     }
 
-    /// The next job, or `None` when this worker should stop.
-    fn pop(&self) -> Option<Job> {
+    /// One more worker, while jobs wait: the real check came to a declaration the workers had not
+    /// started, or had not finished, so that they fall behind the elaborator; and only once the
+    /// worker started last came to the queue, so that it could catch up first (spec 010 FR58:
+    /// speculation takes as many threads as keep ahead of the checks that use it, measured, rather
+    /// than every thread the budget lends: on `big-proof`, more than 8 workers gave no time back and
+    /// cost 5.5 MB and CPU each; workers doubled at once overshot what the checks needed).
+    fn grow(&self) {
         let mut st = self.state.lock().expect("speculation pool");
+        if st.jobs.is_empty() || st.starting > 0 {
+            return;
+        }
+        st.starting = usize::from(Self::start(&mut st));
+    }
+
+    /// Starts a worker, under the cap ([`workers`]) and holding a place in the process's thread
+    /// budget while it lives (spec 010 FR58); none starts while the budget has none left (the
+    /// declarations are then checked without speculation until a worker can start). Whether one
+    /// started.
+    fn start(st: &mut PoolState) -> bool {
+        // At most a session's share of the budget while sessions run (spec 010 FR58).
+        if st.threads >= workers().min(slean_base::concurrency::share()) {
+            return false;
+        }
+        if let Some(permit) = slean_base::concurrency::acquire_worker() {
+            let i = st.threads;
+            let spawned = std::thread::Builder::new()
+                .name(format!("slean-kernel-spec-{i}"))
+                .stack_size(slean_rt::init::thread_stack_size())
+                .spawn(move || {
+                    let _place = permit;
+                    worker_main()
+                })
+                .is_ok();
+            if spawned {
+                st.threads += 1;
+                return true;
+            }
+        }
+        false
+    }
+
+    /// The next job, or `None` when this worker should stop; `first` until this worker came to
+    /// the queue.
+    fn pop(&self, first: &mut bool) -> Option<Job> {
+        let mut st = self.state.lock().expect("speculation pool");
+        if std::mem::take(first) {
+            st.starting = st.starting.saturating_sub(1);
+        }
         loop {
             if let Some(j) = st.jobs.pop_front() {
                 return Some(j);
             }
-            st.idle += 1;
-            let (g, wait) = self
-                .ready
-                .wait_timeout(st, IDLE_EXIT)
-                .expect("speculation pool");
+            // Its place in the process's thread budget lent while it waits (spec 010 FR58).
+            let (g, wait) = slean_base::concurrency::yielding(|| {
+                self.ready
+                    .wait_timeout(st, IDLE_EXIT)
+                    .expect("speculation pool")
+            });
             st = g;
-            st.idle -= 1;
             if wait.timed_out() && st.jobs.is_empty() {
                 st.threads -= 1;
                 return None;
@@ -816,7 +854,8 @@ fn worker_main() {
     // A worker allows its checks a quarter of its stack less than the thread has, so that a check
     // it accepts also fits in the stack of the task that uses it (`consume` checks the room).
     crate::interrupt::set_stack_handicap(slean_rt::init::thread_stack_size() / 4);
-    while let Some(job) = pool().pop() {
+    let mut first = true;
+    while let Some(job) = pool().pop(&mut first) {
         {
             let mut st = job.slot.state.lock().expect("speculation slot");
             if !matches!(*st, State::Queued) {
@@ -939,16 +978,24 @@ pub(crate) fn consume(
         return None;
     }
     let start = logging().then(std::time::Instant::now);
-    let ran_ahead = logging()
-        && matches!(
-            *slot.state.lock().expect("speculation slot"),
-            State::Done(_)
-        );
+    let (ran_ahead, running) = match *slot.state.lock().expect("speculation slot") {
+        State::Done(_) => (true, false),
+        State::Running => (false, true),
+        _ => (false, false),
+    };
+    if running {
+        // The real check waits for a worker still at it: the workers fall behind.
+        pool().grow();
+    }
     let spec = match take_spec(&slot) {
         Ok(s) => s,
         Err(why) => {
             if logging() {
                 log(d, &format!("miss: {why}"));
+            }
+            if matches!(why, Why::Queued) {
+                // The workers had not reached it: they fall behind.
+                pool().grow();
             }
             return None;
         }
@@ -1033,7 +1080,13 @@ fn take_spec(slot: &Slot) -> Result<Spec, Why> {
     let mut st = slot.state.lock().expect("speculation slot");
     loop {
         match &*st {
-            State::Running => st = slot.done.wait(st).expect("speculation slot"),
+            // The real check waits for the worker at it: its place in the process's thread
+            // budget lent meanwhile (spec 010 FR58).
+            State::Running => {
+                st = slean_base::concurrency::yielding(|| {
+                    slot.done.wait(st).expect("speculation slot")
+                })
+            }
             State::Submitted | State::Queued | State::Done(_) | State::Taken => break,
         }
     }

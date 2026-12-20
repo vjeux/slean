@@ -419,7 +419,7 @@ pub fn compile_objects(
         uses_lean: false,
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
-    let jobs = std::thread::available_parallelism().map_or(1, |n| n.get().min(16));
+    let jobs = slean_base::concurrency::budget();
     crate::jit::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 

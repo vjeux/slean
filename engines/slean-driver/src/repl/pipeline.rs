@@ -216,9 +216,7 @@ pub fn session_loop(
         });
     }
     let tx = Arc::new(Mutex::new(tx));
-    let max_running = std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(4);
+    let max_running = slean_base::concurrency::budget();
     // Checks started ahead of the answers: enough to keep every core busy behind a slow request.
     // On PutnamBench (attempts of 0.26 s on average, some running 10-20 s to the heartbeat limit)
     // 8 per core drained in 2 s and left 25 of 30 cores idle until the slow one was answered.

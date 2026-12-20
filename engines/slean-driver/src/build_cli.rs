@@ -25,14 +25,10 @@ options:
   -v, --verbose     Lake's verbose output
   -h, --help        this message";
 
-/// What `lake build` runs at once (spec 031 FR37: `LEAN_NUM_THREADS`, else the machine's
-/// parallelism).
+/// What `lake build` runs at once (spec 031 FR37, spec 010 FR58: the process's thread budget,
+/// `LEAN_NUM_THREADS`, else the machine's parallelism).
 pub(crate) fn default_jobs() -> usize {
-    std::env::var("LEAN_NUM_THREADS")
-        .ok()
-        .and_then(|v| v.trim().parse::<usize>().ok())
-        .filter(|n| *n > 0)
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get()))
+    slean_base::concurrency::budget()
 }
 
 /// How `lake` is given its workspace.
@@ -103,7 +99,11 @@ pub fn main(args: &[String]) -> i32 {
                 None => return usage_error("missing argument to --dir"),
             },
             "-j" => match it.next().and_then(|n| n.parse().ok()) {
-                Some(n) => jobs = Some(n),
+                Some(n) => {
+                    // spec 010 FR58: the process's thread budget, its ahead-of-time builds' too.
+                    slean_base::concurrency::set_budget(n);
+                    jobs = Some(n);
+                }
                 None => return usage_error("-j expects a number"),
             },
             "-H" | "--rehash" => lake_args.push("-H".into()),
@@ -128,7 +128,7 @@ pub fn main(args: &[String]) -> i32 {
     let jobs_n = jobs.unwrap_or_else(default_jobs);
     if let Some(generation) = aot_update {
         return match AotWorkspace::scan(&dir, &toolchain.sysroot) {
-            Ok(ws) => run_update(&ws, jobs_n, generation),
+            Ok(ws) => run_update(&ws, generation),
             Err(e) => fail(&e),
         };
     }
@@ -153,7 +153,7 @@ pub fn main(args: &[String]) -> i32 {
         return 0;
     }
     let t = Instant::now();
-    match crate::aot::build(&ws, jobs_n) {
+    match crate::aot::build(&ws) {
         Ok(r) => {
             eprintln!(
                 "aot: {} modules, {} compiled; {} {} ({:.1} s)",
@@ -232,9 +232,9 @@ pub fn setup_file(args: &[String]) -> i32 {
 
 /// `slean build --aot-update <generation>`: the background library update
 /// [`crate::aot::spawn_update`] starts, reporting to its log.
-fn run_update(ws: &AotWorkspace, jobs: usize, generation: u64) -> i32 {
+fn run_update(ws: &AotWorkspace, generation: u64) -> i32 {
     let t = Instant::now();
-    match crate::aot::update(ws, jobs, generation) {
+    match crate::aot::update(ws, generation) {
         Ok(r) => {
             eprintln!(
                 "aot (generation {generation}): {} modules, {} compiled; {} {} ({:.1} s)",

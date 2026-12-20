@@ -321,7 +321,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
   The search path is --lean-path, else $LEAN_PATH, followed by the toolchain's library.";
     let mut search: Vec<PathBuf> = Vec::new();
     let mut packages: Vec<String> = Vec::new();
-    let mut jobs = std::thread::available_parallelism().map_or(8, |n| n.get());
+    let mut jobs = slean_base::concurrency::budget();
     let mut out = None;
     let mut lib = None;
     let mut roots = Vec::new();

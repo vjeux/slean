@@ -673,20 +673,23 @@ pub fn compute_tactics(
 /// waits for its next request; a command that needs one still being computed waits for it, as for
 /// any thunk.
 fn prefetch_lazy_states(env: &lean_types::lean::environment::LeanEnvironment) {
-    let parts = std::thread::available_parallelism()
-        .map_or(4, |p| p.get())
-        .clamp(1, PREFETCH_THREADS);
+    // spec 010 FR58: as many threads as the process's budget lends, their places held until the
+    // last one is done; none when it lends none (the commands then compute the states).
+    let budget = slean_base::concurrency::budget();
+    let permits = std::sync::Arc::new(slean_base::concurrency::acquire_for_work(budget + 1, 0));
+    let parts = permits.helpers();
     for part in 0..parts {
         let env = lean_obj::Shared::new(env.clone());
+        let permits = permits.clone();
         let _ = std::thread::Builder::new()
             .name("slean-repl-prefetch".into())
             .stack_size(256 << 20)
-            .spawn(move || slean_lean::env::lazy_import::force_all(env.get(), part, parts));
+            .spawn(move || {
+                let _places = permits;
+                slean_lean::env::lazy_import::force_all(env.get(), part, parts)
+            });
     }
 }
-
-/// The threads [`prefetch_lazy_states`] uses at most.
-const PREFETCH_THREADS: usize = 8;
 
 /// spec 034 FR6: the state a request's environment records, without what no later request reads.
 /// `doElab` (Lean/Language/Lean.lean) resets a command's messages, trace state, snapshot tasks and

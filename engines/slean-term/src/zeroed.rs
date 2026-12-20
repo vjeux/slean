@@ -53,16 +53,15 @@ pub fn zeroed_atomics<A: ZeroAtomic>(n: usize) -> Vec<A> {
     // shared zero page, and their first write to it then replaces that mapping, which interrupts
     // every core running one of them (a TLB shootdown): on the arena Mathlib export, the kernel's
     // workers lost 5% of their user cycles to it.
+    // One part per thread of the process's budget, which lends as many as it has left (spec 010
+    // FR58).
     let step = (4096 / std::mem::size_of::<A>()).max(1);
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+    let threads = slean_base::concurrency::budget();
     let per = v.len().div_ceil(threads).div_ceil(step).max(1) * step;
-    std::thread::scope(|s| {
-        for part in v.chunks(per) {
-            s.spawn(move || {
-                for a in part.iter().step_by(step) {
-                    a.touch();
-                }
-            });
+    let parts: Vec<&[A]> = v.chunks(per).collect();
+    slean_base::concurrency::par_for(parts.len(), |k| {
+        for a in parts[k].iter().step_by(step) {
+            a.touch();
         }
     });
     v

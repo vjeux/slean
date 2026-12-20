@@ -664,17 +664,6 @@ impl ConstMaps {
     }
 }
 
-/// spec 044 FR28: keeps the threads that build imports' maps (and the other work a process spreads
-/// over threads) for the rest of the process, for a process that imports many times.
-pub use slean_base::threads::keep as keep_threads;
-
-/// How many threads an import's maps are built on, at most.
-fn import_threads() -> usize {
-    std::thread::available_parallelism()
-        .map_or(1, |n| n.get())
-        .min(16)
-}
-
 /// Build the maps from the modules' data in import order: `module_data[i]` is module `i`'s
 /// `ModuleData` (its `mainModule?`), `extra_const_names[i]` its IR data's `extraConstNames`
 /// (`Array Name`, or null), and `public_data[i]`, for an importing `module`, the exported part of
@@ -723,14 +712,15 @@ pub unsafe fn build_maps(
                 .map(|&d| lean_array_size(consts(d as Obj)))
                 .sum()
         });
-        let threads = import_threads();
+        // spec 010 FR58: the process's thread budget (the work's own size bounds the split below).
+        let threads = slean_base::concurrency::budget();
         // The hashes of an array of names, stored in each name (reading it touches the name: page
         // faults on mapped regions), for each array in parallel: a module's constants (the
         // constants' count: `constNames` and `constants` agree), or its extra names.
         let all_hashes = |arrays: Vec<(usize, usize)>| -> Vec<Vec<u64>> {
             let chunk = arrays.len().div_ceil(threads).max(1);
             let chunks: Vec<&[(usize, usize)]> = arrays.chunks(chunk).collect();
-            slean_base::threads::on_threads(chunks.len(), |c| {
+            slean_base::concurrency::par_map(chunks.len(), |c| {
                 chunks[c]
                     .iter()
                     .map(|&(ns, n)| {
@@ -876,7 +866,7 @@ pub unsafe fn build_maps(
             let (private_src, module_src, public_src) = (&private_src, &module_src, &public_src);
             let (private_base, module_base, public_base) =
                 (&private_base, &module_base, &public_base);
-            let parts: Vec<_> = slean_base::threads::on_threads(n, |r| {
+            let parts: Vec<_> = slean_base::concurrency::par_map(n, |r| {
                 let (p, m, u) = (pr[r].clone(), mr[r].clone(), ur[r].clone());
                 (
                     scatter(private, private_src, private_base, p, tbits),
@@ -926,7 +916,7 @@ pub unsafe fn build_maps(
         let parts = if tbits == 0 {
             vec![build(0)]
         } else {
-            slean_base::threads::on_threads(1usize << tbits, build)
+            slean_base::concurrency::par_map(1usize << tbits, build)
         };
         let (mut sizes, mut private_dups, mut public_dups) = ([0usize; 3], Vec::new(), Vec::new());
         for (p, m, u, pd, ud) in parts {

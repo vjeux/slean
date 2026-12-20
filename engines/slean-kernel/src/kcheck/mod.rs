@@ -272,6 +272,8 @@ fn run() {
                     .next()
                     .and_then(|v| v.parse().ok())
                     .unwrap_or_else(|| usage("-j needs a thread count"));
+                // spec 010 FR58: the process's thread budget.
+                slean_base::concurrency::set_budget(threads);
             }
             "--stats" => stats = true,
             "--cold-proofs" => cold_proofs = true,

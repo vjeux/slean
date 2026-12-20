@@ -20,7 +20,7 @@ use slean_term::decl::{ConstantInfo, ExportDecl};
 /// a line the reader refuses, a constant declared twice (`Duplicate declaration: <name>`, as
 /// `parseStream` says), or a term Lean's objects do not hold.
 pub fn read(file: &std::path::Path) -> Result<ExportedEnv, String> {
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let threads = slean_base::concurrency::budget();
     // spec 014 FR48: one reading thread for each MiB of the file.
     let mib = std::fs::metadata(file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
     let opts = slean_olean::ndjson::ReadOptions {

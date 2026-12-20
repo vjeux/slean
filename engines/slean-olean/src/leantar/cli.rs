@@ -3,7 +3,6 @@
 
 use crate::leantar::ltar;
 use crate::leantar::ltar::UnpackError;
-use rayon::ThreadPoolBuilder;
 use rayon::prelude::*;
 use std::borrow::Cow;
 use std::fs::File;
@@ -106,10 +105,8 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
                     .unwrap_or_else(|| help_err("--jobs missing argument"))
                     .parse::<usize>()
                     .unwrap();
-                ThreadPoolBuilder::new()
-                    .num_threads(jobs)
-                    .build_global()
-                    .unwrap();
+                // spec 010 FR58: the process's thread budget, which its pool takes.
+                slean_base::concurrency::set_budget(jobs);
             }
             "-d" | "-x" => {
                 do_decompress = true;
@@ -231,6 +228,8 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
 
         let mut error = AtomicBool::new(false);
         let fail = || error.store(true, std::sync::atomic::Ordering::Relaxed);
+        // spec 010 FR58: on the process's pool, of its thread budget (`--jobs`).
+        slean_base::concurrency::start_pool();
         args_vec
             .into_par_iter()
             .for_each(|Arg { base, file, hash }| {

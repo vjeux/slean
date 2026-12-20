@@ -82,8 +82,6 @@ pub(crate) fn set_up() -> Result<usize, String> {
     });
     // spec 011 FR32: the requests' imports share the regions of the files they read
     slean_olean_abi::reader::share_regions();
-    // spec 044 FR28: the imports' maps are built on threads kept for the process, which never forks
-    slean_olean_abi::import::keep_threads();
     // What `lean` sets up before its shell (the kernel's speculative checks among it).
     slean_frontend::set_up_shell();
     // spec 015 FR4, FR37: the packages' native code, as `lean` takes it (spec 044 OQ1: each
@@ -212,7 +210,9 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
             let file = command_line(&req)
                 .and_then(|(argv, _)| argv.into_iter().find(|a| a.ends_with(".lean")))
                 .unwrap_or_default();
-            let ran = serve_session(&req);
+            // spec 010 FR58: the session's thread holds a place in the process's thread budget,
+            // which the helpers of the sessions running beside it leave room for.
+            let ran = slean_base::concurrency::occupying(|| serve_session(&req));
             match &ran {
                 Ok(_) => {
                     let (made, freed, tasks) = slean_rt::session::census();
@@ -480,9 +480,6 @@ pub fn prepare_in_process_sessions() {
         hold: slean_rt::session::hold,
     });
     slean_olean_abi::reader::share_regions();
-    // spec 044 FR28: keep persistent import worker threads for the lifetime of the process (matching
-    // `lean --lake-worker`) instead of spawning and sweeping ephemeral thread heaps on every import.
-    slean_olean_abi::import::keep_threads();
     // spec 044 FR3: register session-switch hooks before Lake's CLI session starts so both
     // TaskManager workers and reused `lake-lean-*` pool threads always drop thread-local caches
     // when moving between sessions.

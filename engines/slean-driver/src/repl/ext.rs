@@ -322,10 +322,7 @@ pub fn tactic_batch_results(
         started: Mutex::new(vec![None; n]),
         results: Mutex::new((0..n).map(|_| None).collect()),
     });
-    let workers = std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(4)
-        .min(n.max(1));
+    let workers = slean_base::concurrency::capacity(n, 0);
     let mut tasks: Vec<lean_types::Task<Obj>> = vec![];
     let spawn = |b: Arc<Batch>| -> lean_types::Task<Obj> {
         let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
@@ -553,10 +550,7 @@ pub fn command_batch_results(
         results: Mutex::new((0..n).map(|_| None).collect()),
         cheat,
     });
-    let workers = std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(4)
-        .min(n.max(1));
+    let workers = slean_base::concurrency::capacity(n, 0);
     let spawn = |w: Arc<CommandWork>| -> lean_types::Task<Obj> {
         let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
             w.drain();
