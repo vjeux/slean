@@ -267,7 +267,10 @@ fn names_symbol(path: &Path, name: &str) -> bool {
 /// compiled from C, which boxes nothing there), where a library's object, which `lean` loads while
 /// the reference interprets the package, charges them: of one module calling native code on
 /// `UInt64`s, the library's object charges them (spec 015 FR2: each straight-line run's sum in one
-/// call of `slean_ir_add_heartbeats`) and the executable's names neither heartbeat entry. And the
+/// call of `slean_ir_add_heartbeats`) and the executable's names neither heartbeat entry, nor for
+/// the allocations its code removes (`Tpkg.twice`'s two pairs, on its stack frame: spec 015 FR25,
+/// which a library charges): an executable links no slean-ir entry (a program of the core's
+/// archives once failed to link, `undefined reference to slean_ir_add_heartbeats`). And the
 /// executable's object calls the runtime directly, the library's through the GOT.
 #[test]
 fn an_executables_object_charges_no_interpreter_boxing() {
@@ -282,7 +285,9 @@ fn an_executables_object_charges_no_interpreter_boxing() {
     );
     write(
         "Tpkg/H.lean",
-        "@[noinline] def Tpkg.h (n : Nat) : UInt64 := n.toUInt64 * 3\n@[noinline] def Tpkg.k (x : UInt64) : Nat := (x + 1).toNat\n",
+        "@[noinline] def Tpkg.h (n : Nat) : UInt64 := n.toUInt64 * 3\n@[noinline] def Tpkg.k (x : UInt64) : Nat := (x + 1).toNat\n\
+         @[noinline] def Tpkg.sum (p : Nat × Nat) : Nat := p.1 + p.2\n\
+         @[noinline] def Tpkg.twice (n : Nat) : Nat := Tpkg.sum (n, n + 1) + Tpkg.sum (n + 2, n)\n",
     );
     let path = format!(
         "{}:{}",

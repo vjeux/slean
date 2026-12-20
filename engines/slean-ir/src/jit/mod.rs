@@ -2176,6 +2176,10 @@ impl Translator<'_, '_> {
     /// later in its straight-line run but never after anything that could see the difference.
     fn flush_heartbeats(&mut self) {
         match std::mem::take(&mut self.hb) {
+            // spec 015 FR2: an executable's object charges no heartbeat (charging fewer than the
+            // program compiled from C is allowed), and links only the static runtime and the
+            // program's objects, which define no slean-ir entry.
+            _ if self.jit.executable() => {}
             0 => {}
             1 => {
                 self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
