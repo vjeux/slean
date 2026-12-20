@@ -54,6 +54,9 @@ crate::static_name! {
     N_TERM_ATTRIBUTES = "Lean.Parser.Term.attributes";
     N_TERM_ATTR_INSTANCE = "Lean.Parser.Term.attrInstance";
     N_CMD_DECL_MODIFIERS = "Lean.Parser.Command.declModifiers";
+    N_CMD_DOC_COMMENT = "Lean.Parser.Command.docComment";
+    N_CMD_PROTECTED = "Lean.Parser.Command.protected";
+    N_CMD_UNSAFE = "Lean.Parser.Command.unsafe";
     N_CMD_EXTENDS = "Lean.Parser.Command.extends";
     N_TACTIC_OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
 }
@@ -80,6 +83,23 @@ fn opt_arg(stx: &Syntax) -> Option<Syntax> {
     } else {
         Some(args[0].clone())
     }
+}
+
+/// `$[$x:k]?` at argument `i` of `stx` in a quotation pattern: an empty null node is `none`;
+/// anything else must be a one-child null node whose child has kind `k`, when given.
+fn quot_opt(stx: &Syntax, i: usize, kind: Option<&Name>) -> R<Option<Syntax>> {
+    let n = get_arg(stx, i);
+    if crate::elab::quot::is_none(&n) {
+        return Ok(None);
+    }
+    if !crate::elab::quot::matches_null(&n, 1) {
+        return Err(partial_formatter());
+    }
+    let x = get_arg(&n, 0);
+    if kind.is_some_and(|k| !crate::elab::quot::is_of_kind(&x, k)) {
+        return Err(partial_formatter());
+    }
+    Ok(Some(x))
 }
 
 fn mk_null_node(args: Vec<Syntax>) -> Syntax {
@@ -1112,13 +1132,16 @@ pub fn fmt_decl_with_decl_modifiers(
     if !is_k(&decl_modifiers, N_CMD_DECL_MODIFIERS.get()) {
         return Err(partial_formatter());
     }
-    let dc = opt_arg(&get_arg(&decl_modifiers, 0));
-    let attrs = opt_arg(&get_arg(&decl_modifiers, 1));
-    let vis = opt_arg(&get_arg(&decl_modifiers, 2));
-    let prot = opt_arg(&get_arg(&decl_modifiers, 3));
-    let meta_nc = opt_arg(&get_arg(&decl_modifiers, 4));
-    let uns = opt_arg(&get_arg(&decl_modifiers, 5));
-    let part = opt_arg(&get_arg(&decl_modifiers, 6));
+    // The quotation's checks, as compiled: each `$[$x:k]?` is an empty null node or a one-child
+    // null node whose child has kind `k`; `visibility` is a category and the two untyped
+    // antiquotations check no kind. All checks run before any formatting.
+    let part = quot_opt(&decl_modifiers, 6, None)?;
+    let uns = quot_opt(&decl_modifiers, 5, Some(N_CMD_UNSAFE.get()))?;
+    let meta_nc = quot_opt(&decl_modifiers, 4, None)?;
+    let prot = quot_opt(&decl_modifiers, 3, Some(N_CMD_PROTECTED.get()))?;
+    let vis = quot_opt(&decl_modifiers, 2, None)?;
+    let attrs = quot_opt(&decl_modifiers, 1, Some(N_TERM_ATTRIBUTES.get()))?;
+    let dc = quot_opt(&decl_modifiers, 0, Some(N_CMD_DOC_COMMENT.get()))?;
     fmt_decl_with_modifiers(m, dc, attrs, &[vis, prot, meta_nc, uns, part], decl)
 }
 
