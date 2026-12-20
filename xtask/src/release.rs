@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
     "  release build --tag v4.36.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
-                [--pgo-profile FILE] [--out DIR] [--jobs N]
+                [--pgo-profile FILE | --pgo-profile-url URL] [--out DIR] [--jobs N]
       Packages slean for elan (spec 035), taking nothing of a stock release (DEC-9): slean's lean,
       lake, leanc, leanchecker, leanexport and leanir (symbol tables stripped), Lean's sources,
       licenses and headers from the vendored stdlib/, Lean's core built from its sources by slean
@@ -34,7 +34,8 @@ pub const USAGE: &str =
       --profile release, with --library-from-source) with the build machine's paths remapped out of
       them. --pgo-profile FILE builds the PGO binaries with that merged profile (`xtask slean
       --pgo-use FILE`), skipping the instrumented build and its training (FR29: another
-      platform's build reuses one profile). --stock DIR names a stock release the core is compared
+      platform's build reuses one profile); --pgo-profile-url URL downloads it first (the release
+      workflow's `pgo_profile_url`). --stock DIR names a stock release the core is compared
       with byte for byte (the manifest's core_compared_with). Never runs gh.
   release verify ARCHIVE [--keep] [--no-hide]
       Checks ARCHIVE the way elan 4.5.0 installs it: its .sha256 file, its name against elan's
@@ -852,7 +853,25 @@ fn build(args: &Args) -> Result<(), String> {
         Some(d) => PathBuf::from(d),
         // spec 035 DEC-9: built over no stock release, its library built from the sources.
         None => {
-            let pgo_profile = pgo_profile_arg(profile, args.value("pgo-profile"))?;
+            let pgo_profile = match (args.value("pgo-profile"), args.value("pgo-profile-url")) {
+                (Some(_), Some(_)) => {
+                    return Err(
+                        "release build: --pgo-profile or --pgo-profile-url, not both".into(),
+                    );
+                }
+                (None, Some(url)) => {
+                    // Refused before the download with --profile release.
+                    pgo_profile_arg(profile, None)?;
+                    if profile != "pgo" {
+                        return Err(format!(
+                            "release build: --pgo-profile-url needs --profile pgo, not {profile}"
+                        ));
+                    }
+                    let file = fetch_pgo_profile(&root, &profile_url_for(url, platform))?;
+                    pgo_profile_arg(profile, file.to_str())?
+                }
+                (file, None) => pgo_profile_arg(profile, file)?,
+            };
             build_toolchain(
                 &root,
                 profile,
@@ -1184,6 +1203,52 @@ fn pgo_profile_arg(profile: &str, file: Option<&str>) -> Result<Option<PathBuf>,
         return Err(format!("release build: --pgo-profile {f}: no such file"));
     }
     Ok(Some(p))
+}
+
+/// An indexed LLVM profile (`llvm-profdata merge`'s output) starts with these bytes.
+const PROFDATA_MAGIC: [u8; 8] = [0xff, b'l', b'p', b'r', b'o', b'f', b'i', 0x81];
+
+/// spec 035 FR29: whether `bytes` are an indexed LLVM profile (an error page a server sent for the
+/// profile is not one).
+fn is_profdata(bytes: &[u8]) -> bool {
+    bytes.starts_with(&PROFDATA_MAGIC)
+}
+
+/// spec 035 FR29: a profile URL for `platform`'s build: `{platform}` in `url` names it (each
+/// platform's own profile, `slean-pgo-profile-<tag>-<platform>`), else one profile for all.
+fn profile_url_for(url: &str, platform: Platform) -> String {
+    url.replace("{platform}", platform.informal())
+}
+
+/// spec 035 FR29: `--pgo-profile-url URL`, downloaded to `target/pgo/given.profdata` and checked
+/// to be an indexed LLVM profile.
+fn fetch_pgo_profile(root: &Path, url: &str) -> Result<PathBuf, String> {
+    let dir = root.join("target/pgo");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let file = dir.join("given.profdata");
+    let _ = std::fs::remove_file(&file);
+    let fetched = Command::new("curl")
+        .args(["-fsSL", "--retry", "3", "-o"])
+        .arg(&file)
+        .arg(url)
+        .status()
+        .map_err(|e| format!("curl: {e}"))?;
+    if !fetched.success() {
+        return Err(format!(
+            "release build: --pgo-profile-url {url}: curl {fetched}"
+        ));
+    }
+    let mut head = [0u8; 8];
+    let n = std::fs::File::open(&file)
+        .and_then(|mut f| f.read(&mut head))
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    if !is_profdata(&head[..n]) {
+        return Err(format!(
+            "release build: --pgo-profile-url {url}: not an indexed LLVM profile"
+        ));
+    }
+    eprintln!("release: PGO profile from {url} (spec 035 FR29)");
+    Ok(file)
 }
 
 /// How `release build` asks `xtask slean` for its binaries: `--pgo` (the instrumented build, its
@@ -4223,10 +4288,11 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 18] = [
+const FLAGS: [&str; 19] = [
     "tag",
     "profile",
     "pgo-profile",
+    "pgo-profile-url",
     "toolchain",
     "stock",
     "out",
@@ -4428,6 +4494,19 @@ mod tests {
             Some(f.as_path())
         );
         let _ = std::fs::remove_file(&f);
+        assert!(is_profdata(&[
+            0xff, b'l', b'p', b'r', b'o', b'f', b'i', 0x81, 0, 0
+        ]));
+        assert!(!is_profdata(b"<!DOCTYPE html>"));
+        assert!(!is_profdata(b""));
+        assert_eq!(
+            profile_url_for("https://h/p/{platform}.profdata", Platform::DarwinAarch64),
+            "https://h/p/darwin_aarch64.profdata"
+        );
+        assert_eq!(
+            profile_url_for("https://h/p/linux.profdata", Platform::LinuxAarch64),
+            "https://h/p/linux.profdata"
+        );
     }
 
     /// spec 035 FR4: the C and C++ build scripts compile get the same prefix maps as Rust's
@@ -4964,7 +5043,7 @@ mod tests {
             "{step}"
         );
         assert!(yml.contains(
-            "      - if: runner.os != 'Windows' && matrix.platform != 'linux'\n        run: cargo xtask release build --tag \"$TAG\" --profile \"$PROFILE\" --jobs 3\n"
+            "      - if: runner.os != 'Windows' && matrix.platform != 'linux'\n        run: cargo xtask release build --tag \"$TAG\" --profile \"$PROFILE\" --jobs 3 "
         ));
     }
 

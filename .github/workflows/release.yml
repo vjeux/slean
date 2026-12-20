@@ -24,6 +24,10 @@ on:
         description: "The platforms to build, as a JSON list (Wave 1 default: linux, linux_aarch64, darwin_aarch64, windows; Wave 2 non-blocking: darwin)"
         required: false
         default: '["linux", "linux_aarch64", "darwin_aarch64", "windows"]'
+      pgo_profile_url:
+        description: "A merged PGO profile's URL (an indexed .profdata; {platform} is replaced with each build's platform) for the PGO builds (linux, linux_aarch64, darwin_aarch64), which then skip their instrumented build and training (spec 035 FR29); empty: each makes its own"
+        required: false
+        default: ""
 
 # Read-only: no job writes to the repository or its releases.
 permissions:
@@ -152,7 +156,7 @@ jobs:
         run: rm -rf target/lean4 && git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
       # Zero stock Lean, zero elan, zero bootstrap across all 5 platforms (spec 004 FR31, spec 035 FR4, DEC-9).
       - if: runner.os != 'Windows' && matrix.platform != 'linux'
-        run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" --jobs 3
+        run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" --jobs 3 ${{ inputs.pgo_profile_url != '' && matrix.platform != 'darwin' && format('--pgo-profile-url {0}', inputs.pgo_profile_url) || '' }}
       # linux (x86_64): slean-lean's optimized compile alone peaks at 18.1 GiB with rustc's parallel
       # front end and three jobs (20.1 GiB for the build, Dec 17), over the runner's 16 GB, and the
       # swapping starved the runner until GitHub lost it, 50 minutes into this step (Dec 17, twice).
@@ -162,7 +166,7 @@ jobs:
       - if: matrix.platform == 'linux'
         env:
           RUSTFLAGS: "-Zallow-features="
-        run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" --jobs 2
+        run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" --jobs 2 ${{ inputs.pgo_profile_url != '' && format('--pgo-profile-url {0}', inputs.pgo_profile_url) || '' }}
       - if: runner.os != 'Windows'
         run: cargo xtask release verify target/slean-release/slean-*-"$PLATFORM".tar.zst
       - if: runner.os == 'Windows'
@@ -209,3 +213,12 @@ jobs:
           # The archive is zstd already.
           compression-level: 0
           retention-days: 30
+      # spec 035 FR29: the merged PGO profile this run's build made, which a later run's PGO builds
+      # can take (`pgo_profile_url`) in place of making their own.
+      - if: env.PROFILE == 'pgo' && inputs.pgo_profile_url == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: slean-pgo-profile-${{ env.TAG }}-${{ matrix.platform }}
+          path: target/pgo/slean.profdata
+          if-no-files-found: error
+          retention-days: 90
