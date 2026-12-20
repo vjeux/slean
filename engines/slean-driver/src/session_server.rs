@@ -423,6 +423,19 @@ fn serve_client(conn: UnixStream, counted: Counted) {
         answer(&conn, json!({"declined": "a malformed request"}));
         return;
     };
+    // spec 044 FR8: the client's environment, for its session (a client that sends none runs
+    // in the server's).
+    let env: Option<Vec<(String, String)>> = req.get("env").and_then(Json::as_array).map(|vars| {
+        vars.iter()
+            .filter_map(|kv| {
+                let kv = kv.as_array()?;
+                Some((
+                    kv.first()?.as_str()?.to_string(),
+                    kv.get(1)?.as_str()?.to_string(),
+                ))
+            })
+            .collect()
+    });
     let declined = if server.closing.load(Ordering::Acquire) {
         Some("the server is closing".to_string())
     } else if !std::fs::metadata(&cwd).is_ok_and(|m| m.is_dir()) {
@@ -439,7 +452,7 @@ fn serve_client(conn: UnixStream, counted: Counted) {
     }
     *lock(&server.active) = Instant::now();
     let orphaned = Arc::new(AtomicBool::new(false));
-    let status = run(&conn, args, &cwd, &sock, server, &orphaned);
+    let status = run(&conn, args, &cwd, env, &sock, server, &orphaned);
     answer(&conn, status);
     *lock(&server.active) = Instant::now();
     if anon_rss_mib().is_some_and(|mib| mib > budget_mib()) {
@@ -450,14 +463,31 @@ fn serve_client(conn: UnixStream, counted: Counted) {
     }
 }
 
-/// Runs `args` in the directory `cwd` as a session whose standard streams are the client's socket
-/// `sock`, answering its start on `conn`; cancels it when `conn` closes, and when that does not end
-/// it within [`ORPHAN_GRACE`], counts it among `server`'s orphans (`orphaned` set) and closes
-/// `server`. The answer to send once it ended.
+/// spec 044 FR8: `env` (a client's environment) as `session`'s: its variables set, and the
+/// server's others unset, but those that are no session's ([`NOT_A_SESSIONS`]).
+fn apply_env(session: &slean_rt::session::Session, env: Vec<(String, String)>) {
+    let theirs: std::collections::HashSet<String> = env.iter().map(|(k, _)| k.clone()).collect();
+    for (k, _) in std::env::vars_os() {
+        if let Ok(k) = k.into_string()
+            && !theirs.contains(&k)
+            && !NOT_A_SESSIONS.contains(&k.as_str())
+        {
+            session.unset_env(k);
+        }
+    }
+    session.set_env(env);
+}
+
+/// Runs `args` in the directory `cwd` and the client's environment `env` (the server's without
+/// one) as a session whose standard streams are the client's socket `sock`, answering its start
+/// on `conn`; cancels it when `conn` closes, and when that does not end it within
+/// [`ORPHAN_GRACE`], counts it among `server`'s orphans (`orphaned` set) and closes `server`. The
+/// answer to send once it ended.
 fn run(
     conn: &UnixStream,
     args: Vec<String>,
     cwd: &Path,
+    env: Option<Vec<(String, String)>>,
     sock: &Path,
     server: &Arc<Server>,
     orphaned: &Arc<AtomicBool>,
@@ -477,6 +507,9 @@ fn run(
     if let Err(e) = session.set_cwd(cwd) {
         let _ = writeln!(&err, "{}: {e}", cwd.display());
         return json!({"code": 1});
+    }
+    if let Some(env) = env {
+        apply_env(&session, env);
     }
     let dup = |s: &UnixStream| s.try_clone().map(std::os::fd::OwnedFd::from);
     for (i, s) in [(0, &io), (1, &io), (2, &err)] {
@@ -672,9 +705,16 @@ fn run_in(server: &Path, args: &[String]) -> Option<i32> {
     let listener = UnixListener::bind(&sock).ok()?;
     let _cleanup = RemoveOnDrop(sock.clone());
     let mut control = UnixStream::connect(server).ok()?;
+    // spec 044 FR8: the session's environment is this process's (a variable that is not
+    // Unicode is not sent: the session sees the server's).
+    let env: Vec<(String, String)> = std::env::vars_os()
+        .filter(|(k, _)| !NOT_A_SESSIONS.iter().any(|s| k == s))
+        .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
+        .collect();
     let req = json!({
         "args": args,
         "cwd": cwd.to_string_lossy(),
+        "env": env,
         "sock": sock.to_string_lossy(),
     });
     writeln!(control, "{req}").ok()?;
@@ -873,22 +913,13 @@ fn socket_path(cwd: &Path) -> Option<PathBuf> {
     private(&dir)?;
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
     let meta = std::fs::metadata(&exe).ok()?;
-    // `DefaultHasher::new` hashes with fixed keys: the same name in every process.
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    exe.hash(&mut h);
-    meta.len().hash(&mut h);
-    meta.modified().ok()?.hash(&mut h);
-    cwd.hash(&mut h);
-    let mut env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os()
-        .filter(|(k, _)| {
-            !["PWD", "OLDPWD", "SHLVL", "_", NATIVE_IMPORTS]
-                .iter()
-                .any(|s| k == s)
-        })
-        .collect();
-    env.sort();
-    env.hash(&mut h);
-    let name = format!("session-{:016x}.sock", h.finish());
+    let name = socket_name(
+        &exe,
+        meta.len(),
+        meta.modified().ok()?,
+        cwd,
+        std::env::vars_os(),
+    );
     // A socket's path holds at most 107 bytes, and a client's socket is named longer beside it: a
     // runtime directory too deep for them falls back to `/tmp`'s.
     if dir.join(&name).as_os_str().len() > 90 {
@@ -897,6 +928,62 @@ fn socket_path(cwd: &Path) -> Option<PathBuf> {
         return Some(tmp.join(name));
     }
     Some(dir.join(name))
+}
+
+/// The variables a session's environment does not take from its client: the shell's and the one
+/// the server sets for every session (spec 015 FR21).
+const NOT_A_SESSIONS: [&str; 5] = ["PWD", "OLDPWD", "SHLVL", "_", NATIVE_IMPORTS];
+
+/// The name of the server's socket for the `lean` binary `exe` (its size and modification time)
+/// and the environment `env` of a run in `cwd`. spec 044 FR8: a session has its own directory and
+/// environment (its client's, [`run_in`]), so one server serves every directory: the directory is
+/// not in the name, and a path in it that a variable names ([`keyed_value`]) is named alike in
+/// every directory, so that fresh copies of one workspace share a server.
+fn socket_name(
+    exe: &Path,
+    len: u64,
+    modified: std::time::SystemTime,
+    cwd: &Path,
+    env: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+) -> String {
+    use std::hash::{Hash, Hasher};
+    // `DefaultHasher::new` hashes with fixed keys: the same name in every process.
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    exe.hash(&mut h);
+    len.hash(&mut h);
+    modified.hash(&mut h);
+    let mut env: Vec<(std::ffi::OsString, std::ffi::OsString)> = env
+        .filter(|(k, _)| !NOT_A_SESSIONS.iter().any(|s| k == s))
+        .map(|(k, v)| {
+            let v = keyed_value(&v, cwd);
+            (k, v)
+        })
+        .collect();
+    env.sort();
+    env.hash(&mut h);
+    format!("session-{:016x}.sock", h.finish())
+}
+
+/// spec 044 FR8: the value `v` of a variable as a server's name holds it: each path of it (a
+/// `:`-separated list's) that is `cwd` or below it, `cwd` replaced by a marker (a path holds no
+/// NUL).
+fn keyed_value(v: &std::ffi::OsStr, cwd: &Path) -> std::ffi::OsString {
+    use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
+    let cwd = cwd.as_os_str().as_bytes();
+    let mut out = Vec::with_capacity(v.len());
+    for (i, part) in v.as_bytes().split(|&b| b == b':').enumerate() {
+        if i > 0 {
+            out.push(b':');
+        }
+        match part.strip_prefix(cwd) {
+            Some(rest) if !cwd.is_empty() && (rest.is_empty() || rest[0] == b'/') => {
+                out.extend_from_slice(b"\0cwd\0");
+                out.extend_from_slice(rest);
+            }
+            _ => out.extend_from_slice(part),
+        }
+    }
+    std::ffi::OsString::from_vec(out)
 }
 
 /// Asks the server of `sock` to end once its sessions did.
@@ -1301,14 +1388,41 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 044 FR23: a server's socket is named after the directory, so that every run in it
-    /// shares the server's.
+    /// spec 044 FR8, FR23: a server's socket is named after the binary and the environment, not
+    /// the directory: a path in the directory a variable names is named alike in every directory,
+    /// so fresh copies of one workspace share a server; another value outside it is another
+    /// server's.
     #[test]
-    fn a_server_is_named_after_its_directory() {
-        let a = super::socket_path(std::path::Path::new("/a"));
-        let b = super::socket_path(std::path::Path::new("/b"));
-        assert!(a.is_some());
-        assert_ne!(a, b);
-        assert_eq!(a, super::socket_path(std::path::Path::new("/a")));
+    fn copies_of_a_workspace_share_a_server() {
+        use std::ffi::OsString;
+        let exe = std::path::Path::new("/tc/bin/lean");
+        let t = std::time::SystemTime::UNIX_EPOCH;
+        let env = |ws: &str, extra: &str| {
+            vec![
+                (
+                    OsString::from("LEAN_PATH"),
+                    OsString::from(format!(
+                        "{ws}/.lake/packages/mathlib/.lake/build/lib/lean:{ws}/.lake/build/lib/lean:/tc/lib/lean"
+                    )),
+                ),
+                (OsString::from("PWD"), OsString::from(ws)),
+                (OsString::from("HOME"), OsString::from(extra)),
+            ]
+            .into_iter()
+        };
+        let name = |ws: &str, extra: &str| {
+            super::socket_name(exe, 1, t, std::path::Path::new(ws), env(ws, extra))
+        };
+        assert_eq!(name("/w/one", "/home/u"), name("/w/two", "/home/u"));
+        assert_ne!(name("/w/one", "/home/u"), name("/w/one", "/home/v"));
+        // Not at a path boundary: a different path.
+        assert_eq!(
+            super::keyed_value(
+                std::ffi::OsStr::new("/w/onex/a:/w/one"),
+                std::path::Path::new("/w/one")
+            ),
+            OsString::from("/w/onex/a:\0cwd\0")
+        );
+        assert!(super::socket_path(std::path::Path::new("/a")).is_some());
     }
 }
