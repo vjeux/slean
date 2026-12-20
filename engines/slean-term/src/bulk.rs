@@ -491,7 +491,7 @@ impl Store {
                 // without a view in between.
                 let node = if kind == ExprKind::App || kind == ExprKind::Lam || kind == ExprKind::Pi
                 {
-                    if raw.a >= id || raw.b >= id {
+                    if raw.a.max(raw.b) >= id {
                         return Err(format!("expression {id} refers to a later expression"));
                     }
                     if READY && (left.waits_now(raw.a, ready) || left.waits_now(raw.b, ready)) {
@@ -504,20 +504,12 @@ impl Store {
                         ExprNode::build_binder(kind, ExprId(raw.a), ExprId(raw.b), &flat)
                     }
                 } else {
-                    let c = if raw.has_cold() {
-                        cold(id)
-                    } else {
-                        Cold::default()
-                    };
-                    let (kids, n) = kids_of(&raw, c, id)?;
-                    if READY && kids[..n].iter().any(|&k| left.waits_now(k, ready)) {
-                        left.leave(id);
-                        continue;
+                    // Any other node (one in twenty) out of line, so that the loop's registers
+                    // stay the applications' and binders'.
+                    match build_other::<READY>(id, &cold, &flat, &mut leaves, left, ready)? {
+                        Some(node) => node,
+                        None => continue,
                     }
-                    if kind.is_leaf() {
-                        leaves.push(id);
-                    }
-                    ExprNode::build(raw.view(c), &flat).0
                 };
                 // SAFETY: as above.
                 unsafe { base.add(id as usize).write(node) };
@@ -1097,6 +1089,36 @@ impl Left {
         self.pending[i / 64] |= 1 << (i % 64);
         self.rest.push(id);
     }
+}
+
+/// The node of expression `id`, its raw node in the flat block `flat` neither an application nor
+/// a binder, its children there too ([`Store::build_ids_with`]); `None` when `READY` and a child
+/// is not built (the expression is left).
+#[inline(never)]
+fn build_other<const READY: bool>(
+    id: u32,
+    cold: &impl Fn(u32) -> Cold,
+    flat: &FlatEnv<'_>,
+    leaves: &mut Vec<u32>,
+    left: &mut Left,
+    ready: u32,
+) -> Result<Option<ExprNode>, String> {
+    // Read again here, so that the caller's loop keeps it in registers.
+    let raw = flat.e(ExprId(id));
+    let c = if raw.has_cold() {
+        cold(id)
+    } else {
+        Cold::default()
+    };
+    let (kids, n) = kids_of(&raw, c, id)?;
+    if READY && kids[..n].iter().any(|&k| left.waits_now(k, ready)) {
+        left.leave(id);
+        return Ok(None);
+    }
+    if raw.kind().is_leaf() {
+        leaves.push(id);
+    }
+    Ok(Some(ExprNode::build(raw.view(c), flat).0))
 }
 
 /// The children of expression `id`'s raw node, and an error unless it is written and they are
