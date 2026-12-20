@@ -59,6 +59,28 @@ pub struct FormattedWhitespace {
     formatted_trailing_ranges: lean_obj::LArray<crate::lean::syntax::Range>,
 }
 
+#[lean_obj::lean_struct("Lean.Fmt.Conditional")]
+pub struct Conditional {
+    if_tk: crate::init::prelude::Syntax,
+    cond: TaggedDoc,
+    then_tk: crate::init::prelude::Syntax,
+    then_body: crate::init::prelude::Syntax,
+    else_ifs: lean_obj::LArray<ElseIf>,
+    #[lean("elseTk?")]
+    else_tk_q: crate::Option<crate::init::prelude::Syntax>,
+    #[lean("elseBody?")]
+    else_body_q: crate::Option<crate::init::prelude::Syntax>,
+}
+
+#[lean_obj::lean_struct("Lean.Fmt.Conditional.ElseIf")]
+pub struct ElseIf {
+    else_tk: crate::init::prelude::Syntax,
+    if_tk: crate::init::prelude::Syntax,
+    cond: TaggedDoc,
+    then_tk: crate::init::prelude::Syntax,
+    body: crate::init::prelude::Syntax,
+}
+
 #[lean_obj::lean_struct("Lean.Fmt.InfixOperation")]
 #[derive(LeanInhabited)]
 #[lean(default =<InfixOperation as InfixOperationApi>:: mk (false, false ,<crate::Option<InfixOperationPrecs> as crate::OptionApi<_>>:: none () ,<crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name> as crate::lean_std::data::hash_set::basic::HashSetApi<crate::init::prelude::Name>>:: mk (< crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::init::prelude::Name, lean_obj::Obj>>:: mk (< crate::lean_std::data::d_hash_map::basic::DHashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::init::prelude::Name, lean_obj::Obj>>:: mk (< crate::lean_std::data::d_hash_map::raw_def::Raw<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::init::prelude::Name, lean_obj::Obj>>:: mk (lean_obj::Nat::from_u64 (0), lean_obj::LArray::from_vec (vec ! [< crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::init::prelude::Name, lean_obj::Obj>>:: nil () ; 16])))))))]
@@ -125,6 +147,12 @@ pub struct QuantifierHeadComponents {
     #[lean("type?")]
     type_q: crate::Option<crate::init::prelude::Syntax>,
     comma_tk: crate::init::prelude::Syntax,
+}
+
+#[lean_obj::lean_struct("Lean.Fmt.QuantifierComponents")]
+pub struct QuantifierComponents {
+    to_quantifier_head_components: QuantifierHeadComponents,
+    body: crate::init::prelude::Syntax,
 }
 
 #[lean_obj::lean_enum("Lean.Fmt.RangeKind")]
@@ -196,7 +224,9 @@ pub mod kinds {
     pub struct BacktrackableState;
     pub struct Comment;
     pub struct CommentCollectorEntry;
+    pub struct Conditional;
     pub struct Context;
+    pub struct ElseIf;
     pub struct FmtProviderEntry;
     pub struct FormattedWhitespace;
     pub struct InfixOperation;
@@ -205,6 +235,7 @@ pub mod kinds {
     pub struct MissingFormatter;
     pub struct PartialFormatter;
     pub struct QuantifierBinders;
+    pub struct QuantifierComponents;
     pub struct QuantifierHeadComponents;
     pub struct State;
     pub struct TaggedDoc;
