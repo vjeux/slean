@@ -875,11 +875,48 @@ fn key_version(ext: Fp, key: Fp) -> Fp {
 pub fn record_ext_key(ext: Fp, key: Fp) {
     import_reads::sink(Read::ExtKey { ext, key });
     if active() {
-        record_with(Read::ExtKey { ext, key }, || {
-            let (k, e) = (key_version(ext, key), epoch(ext));
-            if e == 0 { k } else { mix(k, e, key) }
-        });
+        record_with(Read::ExtKey { ext, key }, || key_fp(ext, key));
     }
+}
+
+/// What a read of the key `key` of extension `ext` sees now: the key's version, with the
+/// extension's whole-write epoch.
+fn key_fp(ext: Fp, key: Fp) -> Fp {
+    let (k, e) = (key_version(ext, key), epoch(ext));
+    if e == 0 { k } else { mix(k, e, key) }
+}
+
+/// spec 017 FR48: the fingerprint a read of `read` would record now, for the reads whose
+/// fingerprint the recording keeps itself (an extension whole or at a key, a constant the file
+/// added or did not); `None` for the others. Equal fingerprints mean equal states, across runs
+/// too ([`EXT_VERSIONS`]).
+pub fn current_fp(read: &Read) -> Option<Fp> {
+    match *read {
+        Read::Ext { ext } => Some(ext_version(ext)),
+        Read::ExtKey { ext, key } => Some(key_fp(ext, key)),
+        Read::Const { name, .. } => Some(local(name).unwrap_or(0)),
+        _ => None,
+    }
+}
+
+/// spec 017 FR48: what the current frame's query depended on so far: its reads, and the state
+/// each extension and key it wrote had before it (its version moves at the query's end; the
+/// query's own later reads of it are not recorded). `None` without a frame.
+pub fn frame_dependencies() -> Option<Vec<(Read, Fp)>> {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        let frame = c.last()?;
+        let st = frame.0.lock().unwrap();
+        let mut out = st.reads.clone();
+        for &w in &st.writes {
+            match w {
+                Read::Ext { ext } => out.push((w, ext_version(ext))),
+                Read::ExtKey { ext, key } => out.push((w, key_fp(ext, key))),
+                _ => {}
+            }
+        }
+        Some(out)
+    })
 }
 
 /// A write of one key of the map-like extension `ext`, with the content fingerprint of its new
@@ -1481,7 +1518,7 @@ pub fn hint_text(fp: Fp) -> Option<String> {
     HINTS.with(|g| g.as_ref()?.get(&fp).cloned())
 }
 
-fn hint_of(read: &Read) -> Option<String> {
+pub fn hint_of(read: &Read) -> Option<String> {
     let key = match read {
         Read::Const { name, .. } => *name,
         Read::Ext { ext } => *ext,
