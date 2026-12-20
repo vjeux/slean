@@ -842,13 +842,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         // spec 027 FR20: `getUnfoldableConst?` (`isDeltaCandidate?`) throws Lean's `Unknown
         // constant` for a constant the environment does not have: here one private to the
         // module, which the exporting view hides (as `MetaCtx::delta` for `unfoldDefinition?`).
-        if hidden_by_exporting(chk, c) {
+        let hidden = with_const_facts(chk, c, |f, env| f.hidden(env));
+        if hidden && hidden_by_exporting(chk, c) && with_const_facts(chk, c, |f, env| f.absent(env))
+        {
             chk.ctx.unknown_const = Some(c);
             return slean_meta_arena::decline(
                 "isDeltaCandidate?: a constant the exporting view hides",
             );
         }
-        let hidden = with_const_facts(chk, c, |f, env| f.hidden(env));
         Ok(!hidden)
     }
 
@@ -2203,7 +2204,10 @@ impl ReduceCtx for MetaCtx<'_> {
             // constant up with `getUnfoldableConstNoEx?`, which does not throw): a constant the
             // environment does not have is Meta's `throwUnknownConstant`; here one private to the
             // module, which the exporting view hides.
-            if has_args && hidden_by_exporting(chk, c) {
+            if has_args
+                && hidden_by_exporting(chk, c)
+                && with_const_facts(chk, c, |f, env| f.absent(env))
+            {
                 chk.ctx.unknown_const = Some(c);
                 return slean_meta_arena::decline(
                     "unfoldDefinition?: a constant the exporting view hides",
@@ -2226,7 +2230,10 @@ impl ReduceCtx for MetaCtx<'_> {
         // records it via `recordUnfoldAxiom` (cached O(1) per constant in `ConstFacts::hidden`).
         if with_const_facts(chk, c, |f, env| f.hidden(env)) {
             // The same, for a constant an earlier question loaded in the private view.
-            if has_args && hidden_by_exporting(chk, c) {
+            if has_args
+                && hidden_by_exporting(chk, c)
+                && with_const_facts(chk, c, |f, env| f.absent(env))
+            {
                 chk.ctx.unknown_const = Some(c);
                 return slean_meta_arena::decline(
                     "unfoldDefinition?: a constant the exporting view hides",
@@ -2906,6 +2913,10 @@ pub(crate) struct ConstFacts {
     /// `env.is_exporting()` is true, while visible as a `Defn` when `env.is_exporting()` is false).
     hidden_exporting: std::cell::OnceCell<bool>,
     hidden_private: std::cell::OnceCell<bool>,
+    /// Meta's environment does not have the constant at all (`findAsync?` is `none`: a private
+    /// constant out of the exporting view).
+    absent_exporting: std::cell::OnceCell<bool>,
+    absent_private: std::cell::OnceCell<bool>,
 }
 
 impl ConstFacts {
@@ -2978,6 +2989,20 @@ impl ConstFacts {
                     i: p.i().to_u64().unwrap_or(0) as u32,
                     from_class: p.from_class(),
                 })
+        })
+    }
+
+    /// Whether Meta's environment does not have the constant at all under the current
+    /// `env.is_exporting()` visibility: `getUnfoldableConst?`'s `findAsync?` is `none`, where it
+    /// throws `Unknown constant` (an exposed or `privateInPublic` private constant is there).
+    fn absent(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
+        let cell = if env.is_exporting() {
+            &self.absent_exporting
+        } else {
+            &self.absent_private
+        };
+        *cell.get_or_init(|| {
+            crate::env::environment::find_async_either_with(env, &self.name, false, |c| c.is_none())
         })
     }
 
@@ -3088,6 +3113,8 @@ fn const_facts(
         projection: Default::default(),
         hidden_exporting: Default::default(),
         hidden_private: Default::default(),
+        absent_exporting: Default::default(),
+        absent_private: Default::default(),
     });
     if imported {
         chk.ctx.imported.borrow_mut().facts.insert(c, f.clone());
