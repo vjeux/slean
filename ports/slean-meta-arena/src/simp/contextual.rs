@@ -76,7 +76,7 @@ fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R
             let ex = chk.st.mk_apps(e, xs);
             let mut out = Vec::new();
             for val in preprocess(chk, ex, body)? {
-                out.push(crate::synth::mk_lambda_fvars(chk, xs, val, false)?);
+                out.push(super::mk_lambda_fvars(chk, xs, val, false)?);
             }
             Ok(out)
         });
@@ -242,8 +242,7 @@ fn is_perm<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<boo
             }
             let open = chk.ctx.mctx().open_locals.len();
             let r = (|| {
-                chk.ctx.mctx_mut().skip_name();
-                let x = chk.mk_local_decl(n1, d1, slean_term::BinderInfo::Default);
+                let x = super::fresh_local(chk, n1, d1, slean_term::BinderInfo::Default, None);
                 let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
                 chk.ctx.mctx_mut().open_locals.push(c);
                 crate::synth::with_new_local_instances(chk, &[x], 0, None)?;

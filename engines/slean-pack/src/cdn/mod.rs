@@ -25,10 +25,12 @@ pub const SLEAN_REPO: &str = "vjeux/slean";
 pub const CDN_REPO: &str = "vjeux/slean-cdn";
 
 /// The CDN's revision of the channels this build reads and publishes: the second number of a
-/// channel's tag (FR3, DEC-7, FR22). `v4.36.0-pk2.1` serves the toolchains whose Lean core is a
-/// package pack of pack revision 2. (The channels of value stores, `v4.36.0-f6.3` to `-f7.5`, served
-/// the releases up to 1.5, whose objects were deltas over their Lean core's store.)
-pub const REVISION: u32 = 1;
+/// channel's tag (FR3, DEC-7, FR22). `v4.36.0-pk2.2` serves the toolchains whose Lean core is a
+/// package pack of pack revision 2, with objects that hold their Lake files (FR23); `-pk2.1`'s
+/// objects did not, and served the releases up to 1.6. (The channels of value stores,
+/// `v4.36.0-f6.3` to `-f7.5`, served the releases up to 1.5, whose objects were deltas over their
+/// Lean core's store.)
+pub const REVISION: u32 = 2;
 
 /// The pack revision this slean reads and publishes (FR22).
 pub const PACK: u32 = crate::format::REVISION;
@@ -51,7 +53,7 @@ pub struct Channel {
 }
 
 impl Channel {
-    /// The channel's release tag on the CDN repository (FR3, DEC-7, FR22): `v4.36.0-pk2.1`.
+    /// The channel's release tag on the CDN repository (FR3, DEC-7, FR22): `v4.36.0-pk2.2`.
     pub fn tag(&self) -> String {
         format!("v{}-pk{}.{}", self.lean_version, self.pack, self.revision)
     }

@@ -366,22 +366,32 @@ fn infer_proj_type<C: ArenaCtx>(
     }
     let ctor_e = chk.st.mk_const(ctor, ls);
     let mut ct = infer_app_type(chk, ctor_e, &sargs[..num_params])?;
+    // `ct` with its loose bound variables the projections of `projs` (Lean instantiates each
+    // field's binder at once, `body.instantiate1 (mkProj structName i e)`): a field's type is
+    // instantiated where it is reduced or returned, not every later field's at each step. `whnf`
+    // of a `∀` is itself.
+    let mut projs: Vec<ExprId> = Vec::new();
     for i in 0..idx {
-        ct = chk.whnf(ct)?;
+        if !matches!(chk.st.expr_view(ct), ExprView::Pi(..)) {
+            ct = chk.instantiate_rev(ct, &projs);
+            projs.clear();
+            ct = chk.whnf(ct)?;
+        }
         let ExprView::Pi(_, _, b, _) = chk.st.expr_view(ct) else {
             return decline("inferType: invalid projection");
         };
-        ct = if chk.st.expr(b).loose_bvar_range() > 0 {
-            let p = chk.st.mk_proj(sn, i, e);
-            chk.instantiate_body(b, p)
-        } else {
-            b
-        };
+        projs.push(chk.st.mk_proj(sn, i, e));
+        ct = b;
     }
-    ct = chk.whnf(ct)?;
+    if !matches!(chk.st.expr_view(ct), ExprView::Pi(..)) {
+        ct = chk.instantiate_rev(ct, &projs);
+        projs.clear();
+        ct = chk.whnf(ct)?;
+    }
     let ExprView::Pi(_, d, _, _) = chk.st.expr_view(ct) else {
         return decline("inferType: invalid projection");
     };
+    let d = chk.instantiate_rev(d, &projs);
     Ok(consume_type_annotations(chk, d))
 }
 

@@ -1434,6 +1434,7 @@ mod tests {
     /// files written out as before; an install with a local build decodes the object into a pack
     /// of its own, which it fills, the kept one untouched; a kept pack that is not the one the
     /// entry names is not linked.
+    #[cfg(unix)]
     #[test]
     fn a_second_install_links_the_raw_pack_the_first_kept() {
         use std::os::unix::fs::MetadataExt as _;

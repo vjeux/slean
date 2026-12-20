@@ -11,7 +11,7 @@
 use super::ev::{Async, Loop};
 use super::net_os::{INVALID_SOCK, RawSock};
 use crate::abi;
-use crate::lean::*;
+use crate::frame::{Borrowed, Owned};
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicI32, Ordering};
 use std::sync::OnceLock;
@@ -232,41 +232,33 @@ fn run(ev: &EventLoop) {
 }
 
 /// `Std.Internal.UV.Loop.configure (options : @& Loop.Options) : IO Unit`
-///
-/// # Safety
-/// `options` is a live `Std.Internal.UV.Loop.Options` (borrowed; owned up to v4.35).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_event_loop_configure(
-    options: b_lean_obj_arg,
-) -> lean_obj_res {
-    unsafe {
-        let _accum = lean_ctor_get_uint8(options, 0) != 0;
-        let block = lean_ctor_get_uint8(options, 1) != 0;
-        {
-            let g = Guard::new();
-            // UV_METRICS_IDLE_TIME only enables idle-time accounting, which nothing reads
-            if block {
-                g.lp().block_sigprof = true;
-            }
+#[abi(frame)]
+pub fn lean_uv_event_loop_configure(options: Borrowed<'_>) -> Owned {
+    // `Loop.Options`' two `Bool`s: `accumulateIdleTime` and `blockSigProfSignal`
+    let _accum = options.ctor_u8(0) != 0;
+    let block = options.ctor_u8(1) != 0;
+    {
+        let g = Guard::new();
+        // UV_METRICS_IDLE_TIME only enables idle-time accounting, which nothing reads
+        if block {
+            g.lp().block_sigprof = true;
         }
-        lean_io_result_mk_ok(lean_box(0))
     }
+    Owned::io_unit()
 }
 
 /// `Std.Internal.UV.Loop.alive : BaseIO Bool`: whether the loop has work other than the waker.
-///
-/// # Safety
-/// None beyond the runtime's (Lean's `BaseIO` ABI).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_event_loop_alive() -> u8 {
+#[abi(frame)]
+pub fn lean_uv_event_loop_alive() -> u8 {
     let g = Guard::new();
-    let ev = global();
-    // SAFETY: the guard holds the loop's lock; the waker is the loop's own handle.
+    let waker = global().waker.get() as *mut super::ev::Handle;
+    let lp = g.lp();
+    // SAFETY: the guard holds the loop's lock; the waker is the loop's own handle, live for the
+    // process, unreferenced for the question and referenced again.
     unsafe {
-        let lp = g.lp();
-        lp.handle_unref(ev.waker.get() as *mut super::ev::Handle);
+        lp.handle_unref(waker);
         let alive = lp.alive();
-        lp.handle_ref(ev.waker.get() as *mut super::ev::Handle);
+        lp.handle_ref(waker);
         alive as u8
     }
 }

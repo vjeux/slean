@@ -331,6 +331,175 @@ pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
     }
 }
 
+/// Where an init step stores its value (spec 002 FR5): one of its module's globals, by address,
+/// in the global's C type.
+#[derive(Clone, Copy)]
+pub enum Store {
+    /// The value is dropped.
+    None,
+    Obj(*mut *mut lean_object),
+    U8(*mut u8),
+    U16(*mut u16),
+    U32(*mut u32),
+    U64(*mut u64),
+    Usize(*mut usize),
+    F32(*mut f32),
+    F64(*mut f64),
+}
+
+/// The integer literal an eager constant's body boxes, in the constant's C type.
+#[derive(Clone, Copy)]
+pub enum Lit {
+    U8(u8),
+    U16(u16),
+    U32(u32),
+    U64(u64),
+    Usize(usize),
+    F32(f32),
+    F64(f64),
+}
+
+/// One step of a ported module's initializer schedule, as `lean_module_init!` lists it (spec 002
+/// FR5, FR19, FR22): a module's initializers run their lists of steps with [`run_steps`], a table
+/// rather than code per step (each step's code was a body of its module's initializer: 7,200 of
+/// them in slean-lean).
+pub enum Step {
+    /// The init entry `sym` (`IO` of the global's value), its value stored.
+    Init { sym: &'static str, store: Store },
+    /// spec 002 FR19: a builtin attribute's registration (`_regBuiltin…`): the registry's entry
+    /// for the declaration and kind (lean-obj's `builtin`, `key` its [`lean_obj::builtin::key`]),
+    /// run by the binary's runner, else the init entry `sym`.
+    Builtin {
+        sym: &'static str,
+        decl: &'static str,
+        kind: lean_obj::builtin::BuiltinKind,
+        ordinal: u32,
+        key: u64,
+    },
+    /// spec 002 FR5: a constant whose `#[lean_export]` defines its global, forced at its place.
+    Exported(unsafe extern "C" fn()),
+    /// An eager constant boxed natively from the integer literal its body boxes.
+    Boxed {
+        global: *mut *mut lean_object,
+        value: Lit,
+    },
+    /// An eager constant the interpreter computes from the declaration's IR.
+    Constant { decl: &'static str, store: Store },
+}
+
+// SAFETY: a step's pointers are its module's globals, which only the module's initializers write,
+// on the one thread initializers run on (as Lean's).
+unsafe impl Sync for Step {}
+
+/// The binary's runner of a builtin registry entry (slean-lean's `core::rt::builtin::run`).
+pub type BuiltinRun = fn(&'static lean_obj::builtin::BuiltinEntry) -> Result<(), lean_obj::Obj>;
+
+/// Runs `steps`, one of `module`'s initializer lists, in order (spec 002 FR5): the first failing
+/// step's IO result, else `None`. `builtin` runs a [`Step::Builtin`]'s registry entry.
+///
+/// # Safety
+/// Each step's symbol is an init entry (`IO` of its store's type), its store a global of that type.
+pub unsafe fn run_steps(
+    module: &'static str,
+    steps: &[Step],
+    builtin: Option<BuiltinRun>,
+) -> Option<*mut lean_object> {
+    type F = unsafe extern "C" fn() -> *mut lean_object;
+    for s in steps {
+        match *s {
+            // SAFETY: `sym` is an init entry and `store` a global of its value's type (the
+            // caller's contract); the result is an IO result, which the step consumes.
+            Step::Init { sym, store } => unsafe {
+                let res = resolve::<F>(sym)();
+                if lean_io_result_is_error(res) {
+                    return Some(res);
+                }
+                let b = lean_io_result_get_value(res);
+                match store {
+                    Store::None => {}
+                    Store::Obj(g) => {
+                        lean_mark_persistent(b);
+                        *g = b;
+                    }
+                    Store::U8(g) => *g = lean_unbox(b) as u8,
+                    Store::U16(g) => *g = lean_unbox(b) as u16,
+                    Store::U32(g) => *g = lean_unbox(b) as u32,
+                    Store::U64(g) => *g = lean_unbox_uint64(b),
+                    Store::Usize(g) => *g = lean_unbox_usize(b),
+                    Store::F32(g) => *g = lean_unbox_float32(b),
+                    Store::F64(g) => *g = lean_unbox_float(b),
+                }
+                lean_dec_ref(res);
+            },
+            Step::Builtin {
+                sym,
+                decl,
+                kind,
+                ordinal,
+                key,
+            } => match lean_obj::builtin::find_key(key, module, decl, kind, ordinal) {
+                Some(e) => {
+                    let run = builtin.expect("a module with builtin steps passes its runner");
+                    if let Err(err) = run(e) {
+                        // SAFETY: `err` is an owned object, the error's value.
+                        return Some(unsafe {
+                            lean_io_result_mk_error(lean_obj::ffi::into_raw(err))
+                        });
+                    }
+                }
+                // SAFETY: `sym` is the registration's init entry (an `IO Unit`).
+                None => unsafe {
+                    let res = resolve::<F>(sym)();
+                    if lean_io_result_is_error(res) {
+                        return Some(res);
+                    }
+                    lean_dec_ref(res);
+                },
+            },
+            // SAFETY: a forcer takes nothing and stores its constant's global.
+            Step::Exported(force) => unsafe { force() },
+            Step::Boxed { global, value } => {
+                use lean_obj::ffi::IntoBoxed;
+                let v = lean_obj::ffi::into_raw(match value {
+                    Lit::U8(n) => n.into_boxed(),
+                    Lit::U16(n) => n.into_boxed(),
+                    Lit::U32(n) => n.into_boxed(),
+                    Lit::U64(n) => n.into_boxed(),
+                    Lit::Usize(n) => n.into_boxed(),
+                    Lit::F32(n) => n.into_boxed(),
+                    Lit::F64(n) => n.into_boxed(),
+                });
+                // SAFETY: `v` is an owned object; `global` the constant's global.
+                unsafe {
+                    lean_mark_persistent(v);
+                    *global = v;
+                }
+            }
+            // SAFETY: `store` is the constant's global, of its type (the caller's contract).
+            Step::Constant { decl, store } => unsafe {
+                if let Store::Obj(g) = store {
+                    let v = eval_constant(module, decl);
+                    lean_mark_persistent(v);
+                    *g = v;
+                    continue;
+                }
+                let bits = eval_constant_bits(module, decl);
+                match store {
+                    Store::None | Store::Obj(_) => {}
+                    Store::U8(g) => *g = bits as u8,
+                    Store::U16(g) => *g = bits as u16,
+                    Store::U32(g) => *g = bits as u32,
+                    Store::U64(g) => *g = bits,
+                    Store::Usize(g) => *g = bits as usize,
+                    Store::F32(g) => *g = f32::from_bits(bits as u32),
+                    Store::F64(g) => *g = f64::from_bits(bits),
+                }
+            },
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod module_init_tests {
     // Compiles `module_init!` (the initializers are not run here).

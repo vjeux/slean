@@ -620,7 +620,7 @@ pub mod exports {
     pub fn mk_diff_json(ds: LArray<Edit>) -> lean_types::lean::data::json::basic::Json {
         super::mk_diff_json(&of_lean(&ds))
     }
-    #[lean_obj::lean_export("Lean.MessageData.hint", boxed)]
+    #[lean_obj::lean_export("Lean.MessageData.hint", boxed, slot)]
     pub fn message_data_hint(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         hint: lean_types::lean::message::MessageData,

@@ -193,11 +193,24 @@ pub fn lean_uv_os_get_group(gid: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.osEnviron : IO (Array (String × String))`
 #[abi(frame)]
 pub fn lean_uv_os_environ() -> Owned {
-    let pairs = sys::environ_items()
+    let pairs = session_environ(sys::environ_items())
         .into_iter()
         .map(|(k, v)| Owned::ctor(0, vec![Owned::string(&k), Owned::string(&v)], &[]))
         .collect();
     Owned::io_ok(Owned::array(pairs))
+}
+
+/// spec 044 FR8: the process's variables `items` as the bound session sees them: its overrides
+/// set (in place, or added) and unset (removed), as `osGetenv` reads them.
+fn session_environ(mut items: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<(Vec<u8>, Vec<u8>)> {
+    for (k, v) in crate::session::current_env_overrides() {
+        let k = k.into_bytes();
+        items.retain(|(ik, _)| *ik != k);
+        if let Some(v) = v {
+            items.push((k, v.into_bytes()));
+        }
+    }
+    items
 }
 
 /// `Std.Internal.UV.System.osGetenv : @& String → IO (Option String)`
@@ -207,7 +220,7 @@ pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
         return Owned::io_ok(Owned::none());
     };
     // uv/system.cpp: a name that cannot be a variable's has none
-    if !crate::io::is_env_var_name(n.to_bytes()) {
+    if !crate::io::is_env_var_name(n) {
         return Owned::io_ok(Owned::none());
     }
     if let Ok(s) = n.to_str()
@@ -372,4 +385,37 @@ pub fn lean_uv_get_constrained_memory() -> Owned {
 #[abi(frame)]
 pub fn lean_uv_get_available_memory() -> Owned {
     ok_u64(sys::get_available_memory())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 044 FR8: `osEnviron` lists the bound session's environment: its overrides set in
+    /// place of the process's values, its unset variables left out; the process's without a
+    /// session.
+    #[test]
+    fn a_session_s_environment_lists_its_overrides() {
+        let s = crate::session::Session::new();
+        s.set_env([("FR8_ENVIRON_A".to_string(), "session".to_string())]);
+        s.unset_env("FR8_ENVIRON_B");
+        let process = vec![
+            (b"FR8_ENVIRON_A".to_vec(), b"process".to_vec()),
+            (b"FR8_ENVIRON_B".to_vec(), b"b".to_vec()),
+            (b"FR8_ENVIRON_C".to_vec(), b"c".to_vec()),
+        ];
+        let seen = s.run(|| session_environ(process.clone())).unwrap();
+        assert_eq!(
+            seen,
+            vec![
+                (b"FR8_ENVIRON_C".to_vec(), b"c".to_vec()),
+                (b"FR8_ENVIRON_A".to_vec(), b"session".to_vec()),
+            ]
+        );
+        assert_eq!(
+            session_environ(process.clone()),
+            process,
+            "no session bound"
+        );
+    }
 }

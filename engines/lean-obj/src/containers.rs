@@ -240,11 +240,13 @@ impl<T: Value> ArrayMut<'_, T> {
     /// Replaces element `i` (the old one is released).
     pub fn set(&mut self, i: usize, v: T) {
         let s = self.slot(i);
-        // SAFETY: exclusive, as for `take`; the old element's reference is released, the new one
-        // taken over.
+        // SAFETY: exclusive, as for `take`; the new element's reference is taken over, then the old
+        // one released: the slot never holds a released reference, even when the release unwinds
+        // (a finalizer that panics), after which the array still owns what its slot holds.
         unsafe {
-            drop(Obj::from_raw(*s));
+            let old = *s;
             *s = v.into_obj().into_raw();
+            drop(Obj::from_raw(old));
         }
     }
 

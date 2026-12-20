@@ -2,6 +2,7 @@
 //! (Lean 4, Apache 2.0). Lean strings are NUL-terminated UTF-8 with cached byte size and length.
 
 use crate::abi;
+use crate::frame::Owned;
 use crate::lean::*;
 use core::ffi::c_char;
 
@@ -299,8 +300,8 @@ unsafe fn check_string_linearity(s: b_lean_obj_arg) {
 
 /// # Safety
 /// `s` is an owned string object (released here) and `cap` is at least its size.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_copy_string(s: lean_obj_arg, cap: usize) -> lean_obj_res {
+#[inline(always)]
+unsafe fn copy_string_raw(s: lean_obj_arg, cap: usize) -> lean_obj_res {
     unsafe {
         let sz = lean_string_size(s);
         let r = lean_alloc_string(sz, cap, lean_string_len(s));
@@ -315,12 +316,8 @@ pub unsafe extern "C-unwind" fn lean_copy_string(s: lean_obj_arg, cap: usize) ->
 
 /// # Safety
 /// `s` is an owned string object (released here) and `cap` is at least its size.
-#[abi]
-#[inline(never)]
-pub unsafe extern "C-unwind" fn lean_copy_string_nonlinear(
-    s: lean_obj_arg,
-    cap: usize,
-) -> lean_obj_res {
+#[inline(always)]
+unsafe fn copy_string_nonlinear_raw(s: lean_obj_arg, cap: usize) -> lean_obj_res {
     unsafe {
         check_string_linearity(s);
         lean_copy_string(s, cap)
@@ -391,40 +388,34 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_get_fast_cold(
     }
 }
 
-/// # Safety
-/// The runtime's allocator is set up (the panic message is a string).
-unsafe fn utf8_get_panic() -> u32 {
-    unsafe {
-        lean_panic_fn(
-            lean_box(0),
-            mk_string("Error: invalid `String.Pos` at `String.get!`"),
-        )
-    };
+/// `String.get!`'s panic for an invalid position: the default character.
+fn utf8_get_panic() -> u32 {
+    crate::object::panic_with(
+        crate::frame::Owned::boxed(0),
+        "Error: invalid `String.Pos` at `String.get!`",
+    );
     lean_char_default_value()
 }
 
-/// # Safety
-/// `s` is a live string object (borrowed); `i0` is any `Nat`.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_string_utf8_get_bang(
-    s: b_lean_obj_arg,
-    i0: b_lean_obj_arg,
+/// `String.get! s i`: the character at byte position `i`, a panic (the default character) where
+/// none starts.
+#[abi(frame)]
+pub fn lean_string_utf8_get_bang(
+    s: crate::frame::Borrowed<'_>,
+    i0: crate::frame::Borrowed<'_>,
 ) -> u32 {
-    unsafe {
-        if !lean_is_scalar(i0) {
-            return utf8_get_panic();
-        }
-        let i = lean_unbox(i0);
-        let b = lean_string_bytes(s);
-        if i >= b.len() {
-            return utf8_get_panic();
-        }
-        let mut r = 0;
-        if utf8_get_core(b, i, &mut r).is_some() {
-            r
-        } else {
-            utf8_get_panic()
-        }
+    let Some(i) = i0.small_nat() else {
+        return utf8_get_panic();
+    };
+    let b = s.str_bytes().expect("a String");
+    if i >= b.len() {
+        return utf8_get_panic();
+    }
+    let mut r = 0;
+    if utf8_get_core(b, i, &mut r).is_some() {
+        r
+    } else {
+        utf8_get_panic()
     }
 }
 
@@ -473,4 +464,37 @@ unsafe extern "C-unwind" {
         b0: b_lean_obj_arg,
         e0: b_lean_obj_arg,
     ) -> lean_obj_res;
+}
+
+impl Owned {
+    /// [`lean_copy_string`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_string(self, cap: usize) -> Owned {
+        // SAFETY: the objects as `lean_copy_string`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(copy_string_raw(self.into_raw(), cap)) }
+    }
+
+    /// [`lean_copy_string_nonlinear`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn copy_string_nonlinear(self, cap: usize) -> Owned {
+        // SAFETY: the objects as `lean_copy_string_nonlinear`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(copy_string_nonlinear_raw(self.into_raw(), cap)) }
+    }
+}
+
+/// # Safety
+/// `s` is an owned string object (released here) and `cap` is at least its size.
+#[abi(frame)]
+pub fn lean_copy_string(s: Owned, cap: usize) -> Owned {
+    s.copy_string(cap)
+}
+
+/// # Safety
+/// `s` is an owned string object (released here) and `cap` is at least its size.
+#[abi(frame)]
+#[inline(never)]
+pub fn lean_copy_string_nonlinear(s: Owned, cap: usize) -> Owned {
+    s.copy_string_nonlinear(cap)
 }

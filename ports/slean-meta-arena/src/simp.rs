@@ -125,11 +125,44 @@ mod have_telescope;
 mod let_to_have;
 pub mod simproc;
 
+/// The heartbeats a step of the engine charges (each `checkSystem "simp"` point of a
+/// `simpLoop`, a `dsimp` visit or a congruence argument; a candidate theorem charges through the
+/// unifier's own steps): what the Obj port of Lean's `simp` allocates per step, about 90
+/// (`simp [Nat.add_comm]` on `a + b = b + a`: 2,400 heartbeats over 29 steps; on three
+/// variables, 6,600 over 67). Stock Lean allocates about four times as much.
+const STEP_HEARTBEATS: u64 = 90;
+
+/// `mkLambdaFVars xs e` as Meta's `simp` makes it: `elimMVarDeps xs e` first, a metavariable
+/// with one of `xs` in its local context (one a closure made under the engine's binders, or
+/// the engine's own) replaced by a new one applied to them, then `mkBinding`
+/// ([`crate::synth::mk_lambda_fvars`], whose own `elimMVarDeps` relies on type class
+/// resolution making none such).
+pub(crate) fn mk_lambda_fvars<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    e: ExprId,
+    eta_reduce: bool,
+) -> R<ExprId> {
+    let e = crate::assign::elim_mvar_deps(chk, xs, e)?;
+    crate::synth::mk_lambda_fvars(chk, xs, e, eta_reduce)
+}
+
+/// `mkForallFVars xs e` likewise ([`mk_lambda_fvars`]).
+pub(crate) fn mk_forall_fvars<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    e: ExprId,
+) -> R<ExprId> {
+    let e = crate::assign::elim_mvar_deps(chk, xs, e)?;
+    crate::synth::mk_forall_fvars(chk, xs, e)
+}
+
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
 pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
-    /// `checkSystem "simp"`: an interrupt, or the heartbeat budget.
-    fn simp_check_system(chk: &mut Checker<'_, Self>) -> R<()>;
+    /// `checkSystem "simp"`: an interrupt, or the heartbeat budget, once the step's `heartbeats`
+    /// are charged (the engine's steps allocate no Lean objects).
+    fn simp_check_system(chk: &mut Checker<'_, Self>, heartbeats: u64) -> R<()>;
 
     /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`).
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
@@ -587,7 +620,9 @@ fn infer_whnf_d<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
 /// `mkAppM c xs` (Lean/Meta/AppBuilder.lean) under `withNewMCtxDepth`: the constant at fresh
 /// universe metavariables (`mkFun`), a metavariable for each implicit binder (`mkAppMArgs`: a
 /// synthetic one for an instance binder), each explicit argument's type unified with its binder's
-/// (`isDefEq d xType`), the type reduced by `whnfD` past its binders; then `mkAppMFinal`
+/// at least at default transparency (`withAtLeastTransparency .default (isDefEq d xType)`: simp's
+/// reducible transparency would not unfold the definitions an assignment's type check meets), the
+/// type reduced by `whnfD` past its binders; then `mkAppMFinal`
 /// (instance arguments, which `synthAppInstances` resolves, are declined).
 fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId]) -> R<ExprId> {
     let n = name(chk, c);
@@ -612,7 +647,13 @@ fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId
                         slean_term::BinderInfo::Default => {
                             let x = xs[i];
                             let xt = crate::infer::infer_type(chk, x)?;
-                            if !crate::defeq::is_def_eq(chk, d, xt)? {
+                            // `withAtLeastTransparency .default (isDefEq d xType)`.
+                            let mut cfg = chk.ctx.config();
+                            if cfg.transparency < crate::Transparency::Default {
+                                cfg.transparency = crate::Transparency::Default;
+                            }
+                            if !C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, d, xt))?
+                            {
                                 return decline("mkAppM: an argument's type");
                             }
                             args.push(x);
@@ -711,9 +752,9 @@ fn simp_forall_prop_domain<C: SimpHost>(
             let body = chk.instantiate_body(b, h1_substr_a);
             let rb = simp(chk, s, body)?;
             let pr = get_proof(chk, rb)?;
-            let h2 = crate::synth::mk_lambda_fvars(chk, &[a], pr, false)?;
-            let q2 = crate::synth::mk_lambda_fvars(chk, &[a], rb.expr, false)?;
-            let result = crate::synth::mk_forall_fvars(chk, &[a], rb.expr)?;
+            let h2 = mk_lambda_fvars(chk, &[a], pr, false)?;
+            let q2 = mk_lambda_fvars(chk, &[a], rb.expr, false)?;
+            let result = mk_forall_fvars(chk, &[a], rb.expr)?;
             let k = mk_const(chk, "forall_prop_domain_congr", &[]);
             let proof = chk.st.mk_apps(k, &[p1, p2, q1, q2, h1, h2]);
             Ok(Res {
@@ -772,12 +813,12 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
         with_new_lemmas(chk, s, &[x], |chk, s| {
             let body = chk.instantiate_body(b, x);
             let rb = simp(chk, s, body)?;
-            let e_new = crate::synth::mk_forall_fvars(chk, &[x], rb.expr)?;
+            let e_new = mk_forall_fvars(chk, &[x], rb.expr)?;
             match rb.proof {
                 None => Ok(Res::of(e_new)),
                 Some(h) => {
                     // `mkForallCongr (← mkLambdaFVars #[x] h)`: `mkAppM ``forall_congr #[…]`.
-                    let l = crate::synth::mk_lambda_fvars(chk, &[x], h, false)?;
+                    let l = mk_lambda_fvars(chk, &[x], h, false)?;
                     let p = mk_app_m(chk, "forall_congr", &[l])?;
                     Ok(Res {
                         expr: e_new,
@@ -813,12 +854,12 @@ fn simp_arrow_contextual<C: SimpHost>(
             let Some(hq) = rq.proof else {
                 return mk_imp_congr(chk, e, rp, rq);
             };
-            let hq = crate::synth::mk_lambda_fvars(chk, &[h], hq, false)?;
+            let hq = mk_lambda_fvars(chk, &[h], hq, false)?;
             let hp = get_proof(chk, rp)?;
             let mut cfg = chk.ctx.config();
             cfg.transparency = Transparency::Default;
             if contextual::contains_fvar(chk, rq.expr, h) {
-                let expr = crate::synth::mk_forall_fvars(chk, &[h], rq.expr)?;
+                let expr = mk_forall_fvars(chk, &[h], rq.expr)?;
                 let p = with_cfg(chk, cfg, |chk| {
                     mk_app_m(chk, "implies_dep_congr_ctx", &[hp, hq])
                 })?;
@@ -922,24 +963,41 @@ fn add_local_theorems<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, xs: &
     Ok(())
 }
 
-/// `withLocalDecl n bi d`'s variable (`mkFreshFVarId`; `withNewFVar`'s `isClass?`), in the local
-/// context of the metavariables made under it; its name's index in Meta's generator noted (a
-/// local hypothesis's origin).
+/// A variable of the checker's for a binder Meta opens with `mkFreshFVarId` (a `let` variable
+/// with `value`): the name it takes from Meta's generator skipped, and its index noted
+/// (`fvar_ngen`), so that the variable is named as Meta's is wherever a term names it (a local
+/// hypothesis's origin, `Expr.lt`'s order of atoms, a term handed to Lean).
+pub(crate) fn fresh_local<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    n: NameId,
+    ty: ExprId,
+    bi: slean_term::BinderInfo,
+    value: Option<ExprId>,
+) -> ExprId {
+    let idx = chk.ctx.mctx().next_name_idx();
+    chk.ctx.mctx_mut().skip_name();
+    let x = match value {
+        Some(v) => chk.mk_let_decl(n, ty, v),
+        None => chk.mk_local_decl(n, ty, bi),
+    };
+    if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
+        chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
+    }
+    x
+}
+
+/// `withLocalDecl n bi d`'s variable ([`fresh_local`]; `withNewFVar`'s `isClass?`), in the local
+/// context of the metavariables made under it.
 fn open_binder<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     n: NameId,
     d: ExprId,
     bi: slean_term::BinderInfo,
 ) -> R<ExprId> {
-    let idx = chk.ctx.mctx().next_name_idx();
-    chk.ctx.mctx_mut().skip_name();
-    let x = chk.mk_local_decl(n, d, bi);
+    let x = fresh_local(chk, n, d, bi, None);
     let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
     chk.ctx.mctx_mut().open_locals.push(c);
     crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
-    if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
-        chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
-    }
     Ok(x)
 }
 
@@ -949,13 +1007,13 @@ fn add_lambdas<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, xs: &[ExprId]) -> 
     if xs.is_empty() {
         return Ok(r);
     }
-    let e = crate::synth::mk_lambda_fvars(chk, xs, r.expr, false)?;
+    let e = mk_lambda_fvars(chk, xs, r.expr, false)?;
     let Some(h) = r.proof else {
         return Ok(Res::of(e));
     };
     let mut p = h;
     for &x in xs.iter().rev() {
-        let l = crate::synth::mk_lambda_fvars(chk, &[x], p, false)?;
+        let l = mk_lambda_fvars(chk, &[x], p, false)?;
         // `mkFunExt`: `mkAppM ``funext #[h]`.
         p = mk_app_m(chk, "funext", &[l])?;
     }
@@ -1334,7 +1392,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         return Ok(r);
     }
     let r = with_inc_rec_depth(chk, s, |chk, s| {
-        C::simp_check_system(chk)?;
+        C::simp_check_system(chk, STEP_HEARTBEATS)?;
         match dsimp_pre(chk, s, e)? {
             DStep::Done(e2) => Ok(e2),
             DStep::Visit(e2) => dsimp_visit(chk, s, e2),
@@ -1403,8 +1461,7 @@ fn dsimp_visit_binders<C: SimpHost>(
                 _ => break,
             };
             let d2 = dsimp_visit(chk, s, d)?;
-            chk.ctx.mctx_mut().skip_name();
-            let x = chk.mk_local_decl(name, d2, bi);
+            let x = fresh_local(chk, name, d2, bi, None);
             let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
             chk.ctx.mctx_mut().open_locals.push(c);
             crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
@@ -1413,9 +1470,9 @@ fn dsimp_visit_binders<C: SimpHost>(
         }
         let body = dsimp_visit(chk, s, t)?;
         if pi {
-            crate::synth::mk_forall_fvars(chk, &xs, body)
+            mk_forall_fvars(chk, &xs, body)
         } else {
-            crate::synth::mk_lambda_fvars(chk, &xs, body, false)
+            mk_lambda_fvars(chk, &xs, body, false)
         }
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
@@ -1437,12 +1494,13 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
         while let ExprView::Let(name, ty, v, b, nondep) = chk.st.expr_view(t) {
             let ty2 = dsimp_visit(chk, s, ty)?;
             let v2 = dsimp_visit(chk, s, v)?;
-            chk.ctx.mctx_mut().skip_name();
-            let x = if nondep {
-                chk.mk_local_decl(name, ty2, slean_term::BinderInfo::Default)
-            } else {
-                chk.mk_let_decl(name, ty2, v2)
-            };
+            let x = fresh_local(
+                chk,
+                name,
+                ty2,
+                slean_term::BinderInfo::Default,
+                (!nondep).then_some(v2),
+            );
             let c = crate::assign::lctx_code(chk, x).expect("a let's variable");
             chk.ctx.mctx_mut().open_locals.push(c);
             crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
@@ -1621,7 +1679,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         if s.num_steps > s.cfg.max_steps {
             return decline("simp: maximum number of steps exceeded");
         }
-        C::simp_check_system(chk)?;
+        C::simp_check_system(chk, STEP_HEARTBEATS)?;
         s.num_steps += 1;
         match pre(chk, s, e)? {
             Step::Done(r) => Ok(cache_result(chk, s, e, r)),
@@ -1799,7 +1857,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             return Ok(None);
         }
         let eq = mk_eq(chk, e, p)?;
-        crate::synth::mk_lambda_fvars(chk, &[x], eq, false).map(Some)
+        mk_lambda_fvars(chk, &[x], eq, false).map(Some)
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let Some(motive) = motive? else {
@@ -2018,7 +2076,7 @@ fn process_congr_hypothesis<C: SimpHost>(
             let lhs = inst(chk, lhs);
             let r = simp(chk, s, lhs)?;
             let (m, zs) = spine(chk, rhs);
-            let val = crate::synth::mk_lambda_fvars(chk, &zs, r.expr, false)?;
+            let val = mk_lambda_fvars(chk, &zs, r.expr, false)?;
             if !with_meta_cfg(chk, s, |chk| crate::defeq::is_def_eq(chk, m, val))? {
                 return Ok(None);
             }
@@ -2034,7 +2092,7 @@ fn process_congr_hypothesis<C: SimpHost>(
                     mk_app_m(chk, "Iff.of_eq", &[proof])?
                 };
             }
-            let l = crate::synth::mk_lambda_fvars(chk, xs, proof, false)?;
+            let l = mk_lambda_fvars(chk, xs, proof, false)?;
             if !crate::defeq::is_def_eq(chk, h, l)? {
                 return Ok(None);
             }
@@ -2486,7 +2544,7 @@ fn visit_app<C: SimpHost>(
     if i == 0 {
         return simp(chk, s, f0);
     }
-    C::simp_check_system(chk)?;
+    C::simp_check_system(chk, STEP_HEARTBEATS)?;
     let i = i - 1;
     let ExprView::App(f, a) = chk.st.expr_view(e) else {
         unreachable!("an application")
@@ -3174,7 +3232,7 @@ fn rewrite<C: SimpHost>(
         }
     }
     for (thm, extra) in cands {
-        C::simp_check_system(chk)?;
+        C::simp_check_system(chk, 0)?;
         // A local hypothesis's origin is a new variable, in no erased set.
         if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;
@@ -3593,7 +3651,7 @@ fn discharge_rfl<C: SimpHost>(
         let u = get_level(chk, t)?;
         let rfl = mk_const(chk, "rfl", &[u]);
         let p = chk.st.mk_apps(rfl, &[t, a]);
-        crate::synth::mk_lambda_fvars(chk, xs, p, false).map(Some)
+        mk_lambda_fvars(chk, xs, p, false).map(Some)
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
@@ -3625,6 +3683,7 @@ fn has_assignable_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
         }
         match chk.st.expr_view(x) {
             ExprView::MVar(_) => {
+                crate::ensure_mvar(chk, x);
                 let m = chk.ctx.mctx();
                 if m.decl(x).is_some_and(|d| !m.read_only(d)) {
                     return true;
@@ -3664,7 +3723,10 @@ fn has_assignable_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
 /// Whether the level mentions an assignable universe metavariable.
 fn level_assignable<C: SimpHost>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     match chk.st.level_view(l) {
-        LevelView::MVar(_) => chk.ctx.mctx().level_assignable(l),
+        LevelView::MVar(_) => {
+            crate::ensure_level_mvar(chk, l);
+            chk.ctx.mctx().level_assignable(l)
+        }
         LevelView::Succ(a) => level_assignable(chk, a),
         LevelView::Max(a, b) | LevelView::IMax(a, b) => {
             level_assignable(chk, a) || level_assignable(chk, b)

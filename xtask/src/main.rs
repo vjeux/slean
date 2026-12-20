@@ -73,6 +73,7 @@ mod perf_tests;
 mod port_drift;
 mod post_merge;
 mod prepush;
+mod proof_check;
 mod push;
 mod record_report;
 mod relay;
@@ -165,6 +166,7 @@ fn usage() -> String {
         coverage::USAGE,
         dead_code::USAGE,
         alloc_stress::USAGE,
+        proof_check::USAGE,
         elab_smoke::USAGE,
         nightly::USAGE,
         specs::USAGE,
@@ -254,6 +256,7 @@ fn main() {
         Some("coverage") => coverage::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
         Some("alloc-stress") => alloc_stress::run_cmd(args),
+        Some("proof-check") => proof_check::run_cmd(args),
         Some("elab-smoke") => elab_smoke::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("spec-check") => specs::run(args),

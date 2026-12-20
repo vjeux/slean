@@ -180,8 +180,18 @@ pub fn main() {
     // spec 010 FR49: the descriptor table sized while the process has one thread (a table its
     // threads share grows only after an RCU grace period, seconds on a loaded machine)
     slean_rt::init::reserve_fd_table();
-    // spec 010 FR38: glibc's heap tuned before anything allocates much
-    slean_rt::alloc::tune_system_heap();
+    // spec 010 FR38: glibc's heap tuned before anything allocates much; spec 042 FR8: the
+    // language server's session server maps its large blocks apart
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    let language_server =
+        session_server::language_servers(&std::env::args_os().collect::<Vec<_>>());
+    #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
+    let language_server = false;
+    slean_rt::alloc::tune_system_heap(if language_server {
+        slean_rt::alloc::LANGUAGE_SERVER_MMAP_THRESHOLD_KIB
+    } else {
+        slean_rt::alloc::MMAP_THRESHOLD_KIB
+    });
     // spec 017 FR54: part files a search-path directory's package pack holds, as `realPath` and
     // `metadata` see them. Before `run_as_tool`, so that `leanchecker`, `lake` and the other tools
     // find modules held natively as `lean` does.

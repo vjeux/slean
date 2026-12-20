@@ -77,6 +77,8 @@ enum Want<'a> {
     /// The native engine runs `Meta.whnf` or `Meta.whnfCore` (selected by `Class`) for Meta;
     /// `other` is `input`.
     NativeTerm(&'a Expr),
+    /// The native engine runs `kabstract input other occs` for Meta ([`kabstract`]).
+    KAbstract(&'a Expr, &'a slean_meta_arena::rewrite::Occs),
 }
 
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
@@ -98,6 +100,9 @@ enum Promotion {
     /// A native term reduction ([`Want::NativeTerm`]): optional write-back and reduced term
     /// (`None` when the term was unchanged so the caller returns its input `Expr` with zero alloc).
     Term(Box<(Option<WriteBack>, Option<Expr>)>),
+    /// A native `kabstract` ([`Want::KAbstract`]): what it writes into Meta's state, and the
+    /// abstracted term.
+    Abstracted(Box<(WriteBack, Expr)>),
 }
 
 /// A native rewrite's result as Lean's terms ([`rewrite`]).
@@ -134,11 +139,28 @@ pub enum RewriteOutcome {
 /// question's local context: type, kind, scope arguments), its universe metavariables, its
 /// assignments in order, and its name generator's index.
 /// How a metavariable created by the native engine gets its Lean `LocalContext` in `apply_write_back`.
+/// Cached `canUnfold` verdict for a constant under `(transparency, is_exporting, at_matcher)`.
+/// Keeping `Hidden` distinct from `No` guarantees repeated `isDefEq` questions in the same
+/// `GlueSession` (such as `mkUnfoldAxiomsNote` re-running with diagnostics on) still record
+/// every unexposed definition in `unfold_axioms`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum UnfoldCached {
+    Yes,
+    No,
+    Hidden,
+}
+
 enum LctxPlan {
     /// Identical to the question's `m.lctx()` and `m.local_instances()`.
     Base,
     /// Subset of `m.lctx()`: erase each listed `FVarId` and filter `m.local_instances()` to remain.
     Subset(Vec<lean_types::lean::expr::FVarId>),
+    /// Subset of another decoded metavariable's `LocalContext` (e.g. a pre-generalization goal
+    /// whose `lctx` holds free variables already reverted from `m.lctx()`).
+    SubsetOf(
+        lean_types::lean::local_context::LocalContext,
+        Vec<lean_types::lean::expr::FVarId>,
+    ),
     /// `m.lctx()` with binders of a native elaboration declared after it (`fun x => …`), the
     /// local instances `m.local_instances()` (a binder whose type is a class declines).
     Under(lean_types::lean::local_context::LocalContext),
@@ -360,7 +382,11 @@ struct MetaCtx {
     /// The heartbeat count past which the question declines ([`ArenaCtx::check_heartbeats`]): the
     /// elaboration's `initHeartbeats + maxHeartbeats` (`None`: no limit).
     heartbeat_limit: Option<u64>,
+    /// Foreign free variables' declarations by index (one per `fvar_objs` entry).
     fvars: Vec<Option<LocalDecl>>,
+    /// Synthetic alternative variables opened by `reduce_matcher` (indexed by `MATCHER_ALT_FVAR | i`,
+    /// kept disjoint from `fvars` so lazy `FVar`/`MVar` decoding can extend `fvars`/`fvar_objs` freely).
+    matcher_fvars: Vec<LocalDecl>,
     /// The variables among them whose declarations the question registered ([`Dec::collect`]):
     /// a declaration decoded for an earlier question may mention metavariables this one did
     /// not read (a local instance's universe metavariable, assigned in Meta's context).
@@ -380,6 +406,13 @@ struct MetaCtx {
     /// shadow assigned them (slean-meta-arena), each one's Lean `MVarId` and local context.
     arena: slean_meta_arena::MCtx,
     mvar_ids: Vec<(ExprId, lean_types::lean::expr::MVarId)>,
+    /// Non-base `LocalContext`s of decoded metavariables (`(lctx_codes, LocalContext)`), so
+    /// `write_back` can reconstruct auxiliary metavariables created in a decoded metavariable's
+    /// context (e.g. after `generalizing` reverted free variables from `m.lctx()`).
+    mvar_lctxs: Vec<(
+        std::rc::Rc<[u32]>,
+        lean_types::lean::local_context::LocalContext,
+    )>,
     /// The decoded free variables' `FVarId`s, by index.
     fvar_objs: Vec<Obj>,
     /// The decoded `MData` `KVMap` objects, by `_sleanKV` slot index.
@@ -409,7 +442,7 @@ struct MetaCtx {
     names: RefCell<FxHashMap<NameId, Name>>,
     /// Whether a constant unfolds (`canUnfold`) by transparency and matcher reduction, for the
     /// session.
-    unfold: RefCell<FxHashMap<(u8, bool, NameId), bool>>,
+    unfold: RefCell<FxHashMap<(u8, bool, NameId), UnfoldCached>>,
     /// Whether the question continues the previous one's session ([`GlueSession`]).
     session_kept: bool,
     /// What reduction asks of a constant's environment entries, for the session
@@ -515,6 +548,9 @@ struct MetaCtx {
     custom_can_unfold: Option<CustomCanUnfold>,
     /// Runtime stop condition (`maxRecDepth` / `maxHeartbeats` / `interrupted`) hit during native `isDefEq`.
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
+    /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
+    /// flushed through `check_exponent` to emit Lean's warning.
+    exponent_warnings: RefCell<Vec<Vec<u64>>>,
     /// Maximum recursion depth for native `isDefEq` (`Core.Context.maxRecDepth`).
     max_rec_depth: u32,
     /// Remaining recursion budget for `whnf` unfolding chains (`maxRecDepth - currRecDepth`, or
@@ -802,11 +838,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         c: NameId,
     ) -> slean_kernel::R<bool> {
         let hidden = with_const_facts(chk, c, |f, env| f.hidden(env));
-        if hidden {
-            chk.ctx.unfold_axioms.borrow_mut().push(c);
-            return Ok(false);
-        }
-        Ok(true)
+        Ok(!hidden)
     }
 
     fn static_name(chk: &mut slean_meta_arena::Checker<'_, Self>, dotted: &'static str) -> NameId {
@@ -965,6 +997,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk.ctx
             .note_recorded_read(slean_meta_arena::RecordedRead::ExponentiationThreshold);
         chk.ctx.exponent_threshold
+    }
+
+    fn warn_exponent(chk: &mut slean_meta_arena::Checker<'_, Self>, exp_limbs: &[u64]) {
+        let mut ws = chk.ctx.exponent_warnings.borrow_mut();
+        if !ws.iter().any(|prev| prev.as_slice() == exp_limbs) {
+            ws.push(exp_limbs.to_vec());
+        }
     }
 
     fn is_pattern_annotation(
@@ -1186,6 +1225,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
                 .min(u32::MAX as u64) as u32,
             i.from_class(),
         ))
+    }
+
+    fn decode_mvar(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
+        chk.ctx.decode_mvar_self(&mut chk.st, m)
+    }
+
+    fn decode_level_mvar(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> bool {
+        chk.ctx.decode_level_mvar_self(&mut chk.st, l)
     }
 
     fn defeq_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
@@ -1450,6 +1497,185 @@ impl MetaCtx {
         }
     }
 
+    /// Decodes a single expression metavariable `m` on demand from `dec.mctx` into `self.arena`
+    /// without eagerly traversing its type or assignment (nested mvars/fvars stay lazy too).
+    pub(super) fn decode_mvar_self(&mut self, st: &mut Local<'_>, m: ExprId) -> bool {
+        if self.arena.decl(m).is_some() {
+            return true;
+        }
+        let TExprView::MVar(n) = st.expr_view(m) else {
+            return false;
+        };
+        let Some((mut dec, slot)) = self.take_lazy_dec() else {
+            return false;
+        };
+        dec.fvar_objs = std::mem::take(&mut self.fvar_objs);
+        dec.kv_objs = std::mem::take(&mut self.kv_objs);
+        dec.fvar_decls = std::mem::take(&mut self.fvars);
+        dec.fvar_decls.truncate(dec.fvar_objs.len());
+        dec.collected_fvars = std::mem::take(&mut self.collected_fvars);
+        dec.delayed = std::mem::take(&mut self.delayed_mvars);
+
+        let mut ok = false;
+        if let (Some(mctx), Some(id)) = (dec.mctx.clone(), dec.mvar_ids.get(&n).cloned()) {
+            use lean_types::lean::metavar_context::{MetavarContextApi as _, MetavarDeclApi as _};
+            if !dec.d_assign_empty.1
+                && let Some(da) = crate::meta::meta_basic::mctx_delayed_assignment(&mctx, &id)
+            {
+                use lean_types::lean::expr::ExprView;
+                use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi as _;
+                let mut fvars = Vec::with_capacity(da.fvars().len());
+                let mut fvars_ok = true;
+                for fv in da.fvars().iter() {
+                    let ExprView::Fvar { fvar_id } = fv.view() else {
+                        fvars_ok = false;
+                        break;
+                    };
+                    let k = dec.fvar_ordinal(st, fvar_id.as_obj());
+                    fvars.push(st.mk_fvar(FVarId(FOREIGN_FVAR | k)));
+                }
+                if fvars_ok {
+                    let pid = da.mvar_id_pending().clone();
+                    let pn = dec.name(st, pid.as_obj());
+                    dec.mvar_ids.entry(pn).or_insert(pid);
+                    let pending = st.mk_mvar(pn);
+                    dec.delayed.insert(m);
+                    self.arena
+                        .add_delayed(m, slean_meta_arena::DelayedAssign { fvars, pending });
+                }
+            }
+            if let Some(d) = crate::meta::meta_basic::mctx_find_decl(&mctx, &id) {
+                let d_addr = d.as_obj().addr();
+                let decoded = if let Some(&(_, ty, un, kind, depth, nsa)) =
+                    dec.decoded_mvar_decls.get(&d_addr)
+                {
+                    Some((ty, un, kind, depth, nsa))
+                } else {
+                    if !d.lctx().as_obj().ptr_eq(dec.lctx.as_obj()) {
+                        let _ = dec.lctx_list(st, d.lctx());
+                    }
+                    dec.expr(st, d.r#type().as_obj()).map(|ty| {
+                        let un = dec.name(st, d.user_name().as_obj());
+                        let kind = d.kind() as u8;
+                        let depth = d.depth().to_u64().unwrap_or(0) as u32;
+                        let nsa = d.num_scope_args().to_u64().unwrap_or(0) as u32;
+                        if dec.decoded_mvar_decls.len() >= 4096 {
+                            dec.decoded_mvar_decls.clear();
+                        }
+                        dec.decoded_mvar_decls
+                            .insert(d_addr, (d.as_obj().clone(), ty, un, kind, depth, nsa));
+                        (ty, un, kind, depth, nsa)
+                    })
+                };
+                if let Some((ty, user_name, kind, depth, num_scope_args)) = decoded {
+                    let (mlctx, mscope) = dec.lctx_scope(st, d.lctx());
+                    if *mlctx != *self.arena.base_lctx
+                        && !self.mvar_lctxs.iter().any(|(c, _)| **c == *mlctx)
+                    {
+                        self.mvar_lctxs.push((mlctx.clone(), d.lctx().clone()));
+                    }
+                    let instance_typed =
+                        !dec.inst_typed_empty.1 && mctx.instance_typed_m_vars().contains(&id);
+                    let base_val = if !dec.e_assign_empty.1 {
+                        crate::meta::meta_basic::mctx_expr_assignment(&mctx, &id)
+                            .and_then(|v| dec.expr(st, v.as_obj()))
+                    } else {
+                        None
+                    };
+                    self.arena.add_decl(
+                        slean_meta_arena::MVarDecl {
+                            term: m,
+                            ty,
+                            lctx: mlctx,
+                            scope: mscope,
+                            kind: match kind {
+                                0 => slean_meta_arena::MVarKind::Natural,
+                                1 => slean_meta_arena::MVarKind::Synthetic,
+                                _ => slean_meta_arena::MVarKind::SyntheticOpaque,
+                            },
+                            depth,
+                            num_scope_args,
+                            instance_typed,
+                        },
+                        base_val,
+                    );
+                    self.mvar_ids.push((m, id));
+                    if let Some(s) = self.synth.as_mut() {
+                        s.user_names.insert(m, user_name);
+                    }
+                    ok = true;
+                }
+            }
+        }
+
+        dec.fvar_decls.resize(dec.fvar_objs.len(), None);
+        self.fvars = std::mem::take(&mut dec.fvar_decls);
+        self.fvar_objs = std::mem::take(&mut dec.fvar_objs);
+        self.kv_objs = std::mem::take(&mut dec.kv_objs);
+        self.collected_fvars = std::mem::take(&mut dec.collected_fvars);
+        self.delayed_mvars = std::mem::take(&mut dec.delayed);
+        self.put_lazy_dec(dec, slot);
+        ok
+    }
+
+    /// Decodes a single universe metavariable `l` on demand from `dec.mctx` into `self.arena`.
+    pub(super) fn decode_level_mvar_self(&mut self, st: &mut Local<'_>, l: LevelId) -> bool {
+        if self.arena.has_level_decl(l) {
+            return true;
+        }
+        let TLevelView::MVar(n) = st.level_view(l) else {
+            return false;
+        };
+        let Some((mut dec, slot)) = self.take_lazy_dec() else {
+            return false;
+        };
+        let mut ok = false;
+        if let (Some(mctx), Some(id)) = (dec.mctx.clone(), dec.lmvar_ids.get(&n).cloned()) {
+            use lean_types::lean::metavar_context::MetavarContextApi as _;
+            use slean_rt::containers::PersistentHashMapExt as _;
+            let decls = mctx.l_decls().as_obj();
+            if !dec.ldepths.0.as_ref().is_some_and(|o| o.ptr_eq(decls)) {
+                dec.ldepths.0 = Some(decls.clone());
+                dec.ldepths.1.clear();
+            }
+            let depth = match dec.ldepths.1.get(&n) {
+                Some(&d) => d,
+                None => {
+                    let d = crate::data::vocab::metavar_context::find_level_depth_q(&mctx, &id)
+                        .get()
+                        .map_or(0, |d| d.to_u64().unwrap_or(0) as u32);
+                    dec.ldepths.1.insert(n, d);
+                    d
+                }
+            };
+            let base_val = if dec.l_assign_empty.1 {
+                None
+            } else {
+                let values = mctx.l_assignment().as_obj();
+                if !dec.lvalues.0.as_ref().is_some_and(|o| o.ptr_eq(values)) {
+                    dec.lvalues.0 = Some(values.clone());
+                    dec.lvalues.1.clear();
+                }
+                match dec.lvalues.1.get(&n) {
+                    Some(&v) => v,
+                    None => {
+                        let v = mctx.l_assignment().find(&id).cloned().map(|v| {
+                            dec.roots.push(v.as_obj().clone());
+                            dec.level(st, &v)
+                        });
+                        dec.lvalues.1.insert(n, v);
+                        v
+                    }
+                }
+            };
+            self.arena
+                .add_level_decl(slean_meta_arena::LMVarDecl { level: l, depth }, base_val);
+            ok = true;
+        }
+        self.put_lazy_dec(dec, slot);
+        ok
+    }
+
     /// Whether the elaboration's heartbeats are past its `maxHeartbeats`
     /// ([`MetaCtx::heartbeat_limit`]).
     pub(crate) fn past_heartbeat_limit(&self) -> bool {
@@ -1546,11 +1772,17 @@ impl ReduceCtx for MetaCtx {
 
     /// Metavariables Meta had assigned were decoded as their values: a value here is one the
     /// shadow assigned.
-    fn mvar_value(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+    fn mvar_value(&mut self, st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+        if self.arena.decl(m).is_none() {
+            self.decode_mvar_self(st, m);
+        }
         self.arena.value(m)
     }
 
-    fn mvar_type(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+    fn mvar_type(&mut self, st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+        if self.arena.decl(m).is_none() {
+            self.decode_mvar_self(st, m);
+        }
         self.arena.decl(m).map(|d| d.ty)
     }
 
@@ -1662,6 +1894,12 @@ impl ReduceCtx for MetaCtx {
         if k >= PLACEHOLDER_FVAR {
             return self.imported.borrow().placeholder_decl;
         }
+        if k >= MATCHER_ALT_FVAR {
+            return self
+                .matcher_fvars
+                .get((k - MATCHER_ALT_FVAR) as usize)
+                .copied();
+        }
         if self.collected_fvars.contains(k) {
             return self.fvars.get(k as usize).copied().flatten();
         }
@@ -1684,6 +1922,11 @@ impl ReduceCtx for MetaCtx {
         for i in std::mem::take(&mut dec.mvars) {
             if self.arena.decl(i.term).is_none() {
                 let (mlctx, mscope) = dec.lctx_scope(st, &i.lctx);
+                if *mlctx != *self.arena.base_lctx
+                    && !self.mvar_lctxs.iter().any(|(c, _)| **c == *mlctx)
+                {
+                    self.mvar_lctxs.push((mlctx.clone(), i.lctx));
+                }
                 let base_val = dec.eassigned.remove(&i.term);
                 self.arena.add_decl(
                     slean_meta_arena::MVarDecl {
@@ -1744,6 +1987,12 @@ impl ReduceCtx for MetaCtx {
                 .placeholder_decl
                 .is_some_and(|d| d.value.is_some());
         }
+        if k >= MATCHER_ALT_FVAR {
+            return self
+                .matcher_fvars
+                .get((k - MATCHER_ALT_FVAR) as usize)
+                .is_some_and(|d| d.value.is_some());
+        }
         if self.collected_fvars.contains(k) {
             return self
                 .fvars
@@ -1796,7 +2045,10 @@ impl ReduceCtx for MetaCtx {
             self.at_matcher,
             n,
         );
-        if let Some(&b) = self.unfold.borrow().get(&key) {
+        if self.custom_can_unfold.is_none()
+            && let Some(&cached) = self.unfold.borrow().get(&key)
+        {
+            let b = cached == UnfoldCached::Yes;
             synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
             return b;
         }
@@ -1811,9 +2063,8 @@ impl ReduceCtx for MetaCtx {
                     )
                 })
             });
-        let b = if hidden {
-            self.unfold_axioms.borrow_mut().push(n);
-            false
+        let cached = if hidden {
+            UnfoldCached::Hidden
         } else if let Some(cu) = self.custom_can_unfold.as_ref() {
             use lean_types::lean::meta::basic::ConfigApi as _;
             let cfg = cu
@@ -1821,7 +2072,7 @@ impl ReduceCtx for MetaCtx {
                 .clone()
                 .with_transparency(self.transparency)
                 .with_can_unfold_predicate_config(self.at_matcher);
-            match crate::env::environment::find_meta(&self.env, &name, false) {
+            let ok = match crate::env::environment::find_meta(&self.env, &name, false) {
                 Some(info) => lean_obj::monad::Layer::with_state_ref(
                     &cu.core_ctx,
                     &cu.core_ref,
@@ -1838,16 +2089,26 @@ impl ReduceCtx for MetaCtx {
                     },
                 ),
                 None => false,
+            };
+            if ok {
+                UnfoldCached::Yes
+            } else {
+                UnfoldCached::No
             }
+        } else if crate::meta::get_unfoldable_const::can_unfold_name_env(
+            &self.env,
+            self.transparency,
+            self.at_matcher,
+            &name,
+        ) {
+            UnfoldCached::Yes
         } else {
-            crate::meta::get_unfoldable_const::can_unfold_name_env(
-                &self.env,
-                self.transparency,
-                self.at_matcher,
-                &name,
-            )
+            UnfoldCached::No
         };
-        self.unfold.borrow_mut().insert(key, b);
+        let b = cached == UnfoldCached::Yes;
+        if self.custom_can_unfold.is_none() {
+            self.unfold.borrow_mut().insert(key, cached);
+        }
         synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
         b
     }
@@ -1881,12 +2142,24 @@ impl ReduceCtx for MetaCtx {
             slean_term::decl::ConstantInfo::Rec(rv) => {
                 let rv = rv.clone();
                 let args = args(chk);
-                reduce_rec(chk, c, e, &rv, &args)
+                let r = reduce_rec(chk, c, e, &rv, &args)?;
+                if r.is_some()
+                    && let Some(u) = chk.unfolds.as_mut()
+                {
+                    *u.entry(c).or_insert(0) += 1;
+                }
+                Ok(r)
             }
             slean_term::decl::ConstantInfo::Quot(q) => {
                 let kind = q.kind;
                 let args = args(chk);
-                reduce_quot_rec(chk, kind, &args)
+                let r = reduce_quot_rec(chk, kind, &args)?;
+                if r.is_some()
+                    && let Some(u) = chk.unfolds.as_mut()
+                {
+                    *u.entry(c).or_insert(0) += 1;
+                }
+                Ok(r)
             }
             _ => Ok(None),
         }
@@ -1910,11 +2183,22 @@ impl ReduceCtx for MetaCtx {
         let Some(info) = chk.find_or_load_const(c) else {
             return Ok(Delta::Kernel);
         };
+        if matches!(&*info, slean_term::decl::ConstantInfo::Axiom(_)) {
+            chk.ctx.unfold_axioms.borrow_mut().push(c);
+            return Ok(Delta::Stop);
+        }
         if !matches!(
             &*info,
             slean_term::decl::ConstantInfo::Defn(_) | slean_term::decl::ConstantInfo::Thm(_)
         ) {
             return Ok(Delta::Kernel);
+        }
+        // An imported non-exposed definition (`import all` + `is_exporting`) loads as `Defn` from
+        // the kernel store but appears as an axiom in `env.findAsync?`; `unfoldDefinition?`
+        // records it via `recordUnfoldAxiom` (cached O(1) per constant in `ConstFacts::hidden`).
+        if with_const_facts(chk, c, |f, env| f.hidden(env)) {
+            chk.ctx.unfold_axioms.borrow_mut().push(c);
+            return Ok(Delta::Stop);
         }
         if !<MetaCtx as slean_meta_arena::ArenaCtx>::check_unfoldable(chk, c)? {
             return Ok(Delta::Stop);
@@ -2000,6 +2284,9 @@ impl ReduceCtx for MetaCtx {
         // (lean4#1081: a `match` may reduce while that argument does not).
         let cname = chk.ctx.name_obj(&chk.st, c);
         let Some(pos) = structural_rec_arg_pos(&chk.ctx.env, &cname) else {
+            if let Some(u) = chk.unfolds.as_mut() {
+                *u.entry(c).or_insert(0) += 1;
+            }
             return Ok(Delta::To(r));
         };
         let Some(&rec_arg) = args.get(pos) else {
@@ -2011,21 +2298,51 @@ impl ReduceCtx for MetaCtx {
             chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
         let w = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(rec_arg))?;
         if is_constructor_app(chk, w)? {
+            if let Some(u) = chk.unfolds.as_mut() {
+                *u.entry(c).or_insert(0) += 1;
+            }
             Ok(Delta::To(r))
         } else {
             Ok(Delta::Stop)
         }
     }
 
-    /// `whnfImp` recurses once per definition it unfolds (`withIncRecDepth`): exceeding
-    /// `maxRecDepth - currRecDepth` records `DefEqStop::MaxRecDepth` so `whnf_native` throws
-    /// Lean's exact `maxRecDepth` error (e.g. binderNameHintDefEq's `W 100000`).
+    /// `whnfImp` recurses once per definition it unfolds (`withIncRecDepth` + `checkSystem "whnf"`):
+    /// exceeding `maxRecDepth - currRecDepth` records `DefEqStop::MaxRecDepth`, and exceeding
+    /// `maxHeartbeats` records `DefEqStop::MaxHeartbeatsWhnf`.
     fn whnf_step(chk: &mut slean_meta_arena::Checker<'_, Self>, steps: u32) -> slean_kernel::R<()> {
+        lean_obj::charge(8);
+        if chk.ctx.past_heartbeat_limit() {
+            chk.ctx
+                .defeq_stop
+                .set(Some(slean_meta_arena::DefEqStop::MaxHeartbeatsWhnf));
+            return slean_meta_arena::decline("whnf: maxHeartbeats");
+        }
         if steps > chk.ctx.whnf_rec_budget {
             chk.ctx
                 .defeq_stop
                 .set(Some(slean_meta_arena::DefEqStop::MaxRecDepth));
             return slean_meta_arena::decline("whnf: as deep as Meta's maxRecDepth");
+        }
+        Ok(())
+    }
+
+    fn whnf_enter(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        depth: u32,
+    ) -> slean_kernel::R<()> {
+        lean_obj::charge(8);
+        if chk.ctx.past_heartbeat_limit() {
+            chk.ctx
+                .defeq_stop
+                .set(Some(slean_meta_arena::DefEqStop::MaxHeartbeatsWhnf));
+            return slean_meta_arena::decline("whnf: maxHeartbeats");
+        }
+        if depth > chk.ctx.whnf_rec_budget {
+            chk.ctx
+                .defeq_stop
+                .set(Some(slean_meta_arena::DefEqStop::MaxRecDepth));
+            return slean_meta_arena::decline("whnf: maxRecDepth");
         }
         Ok(())
     }
@@ -2178,7 +2495,7 @@ fn to_ctor_when_k(
     major: ExprId,
 ) -> slean_kernel::R<ExprId> {
     use crate::meta::basic::TransparencyMode as T;
-    let ty = chk.infer(major)?;
+    let ty = slean_meta_arena::infer::infer_type(chk, major)?;
     let ty = chk.whnf(ty)?;
     let ty = slean_meta_arena::inst(chk, ty);
     let mut targs = Vec::new();
@@ -2201,7 +2518,7 @@ fn to_ctor_when_k(
     };
     let k = chk.st.mk_const(ctor, us);
     let ctor_app = chk.st.mk_apps(k, &targs[..np]);
-    let new_ty = chk.infer(ctor_app)?;
+    let new_ty = slean_meta_arena::infer::infer_type(chk, ctor_app)?;
     let t = if matches!(chk.ctx.transparency, T::All) {
         T::All
     } else {
@@ -2425,7 +2742,7 @@ fn to_ctor_when_structure(
     // `instantiateMVars (← whnf majorType)`: the projections get the type's parameters and
     // universe levels with its assigned metavariables replaced (a local's declared type keeps the
     // metavariables assigned after it was declared).
-    let ty = chk.infer(major)?;
+    let ty = slean_meta_arena::infer::infer_type(chk, major)?;
     let ty = chk.whnf(ty)?;
     let ty = slean_meta_arena::inst(chk, ty);
     let mut targs = Vec::new();
@@ -2436,7 +2753,7 @@ fn to_ctor_when_structure(
     if d != induct {
         return Ok(major);
     }
-    let sort = chk.infer(ty)?;
+    let sort = slean_meta_arena::infer::infer_type(chk, ty)?;
     let sort = chk.whnf(sort)?;
     if matches!(chk.st.expr_view(sort), TExprView::Sort(l) if l == LevelId::ZERO) {
         return Ok(major);
@@ -3125,14 +3442,14 @@ fn reduce_matcher_core(
             return Ok(Matched::Not);
         };
         let dom = chk.instantiate_rev(dom, &hs);
-        let k = chk.ctx.fvars.len() as u32;
-        chk.ctx.fvars.push(Some(LocalDecl {
+        let k = chk.ctx.matcher_fvars.len() as u32;
+        chk.ctx.matcher_fvars.push(LocalDecl {
             name: n,
             ty: dom,
             value: None,
             bi,
-        }));
-        hs.push(chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k)));
+        });
+        hs.push(chk.st.mk_fvar(FVarId(FOREIGN_FVAR | MATCHER_ALT_FVAR | k)));
         rest = body;
     }
     let app = chk.st.mk_apps(aux, &hs);
@@ -3252,6 +3569,10 @@ pub(crate) struct MatcherBody {
     lam: ExprId,
     alts: Vec<ExprId>,
 }
+
+/// First index of `reduce_matcher` alternative variables (disjoint from `Dec::fvar_objs` and
+/// [`PLACEHOLDER_FVAR`]).
+const MATCHER_ALT_FVAR: u32 = 1 << 28;
 
 /// The first index of the placeholder variables ([`MatcherBody`]) among the foreign ones: far
 /// past any question's own.
@@ -3399,6 +3720,22 @@ pub fn is_def_eq_native(
         use lean_types::lean::expr::ExprView;
         match (t.view(), s.view()) {
             (ExprView::Sort { u }, ExprView::Sort { u: v }) => {
+                use lean_types::lean::meta::basic::{
+                    ContextApi as _, DefEqContext, DefEqContextApi as _,
+                };
+                if m.context().def_eq_ctx_q().get().is_none() {
+                    let def_ctx = DefEqContext::mk(
+                        t.clone(),
+                        s.clone(),
+                        m.lctx().clone(),
+                        m.local_instances().clone(),
+                    );
+                    let ctx = crate::core::rt::core_m::copy_of(m.context())
+                        .with_def_eq_ctx_q(lean_types::Option::some(def_ctx));
+                    return m.with_meta_ctx(&ctx, |m| {
+                        crate::meta::level_def_eq::is_level_def_eq_aux_impl(m, u.clone(), v.clone())
+                    });
+                }
                 return crate::meta::level_def_eq::is_level_def_eq_aux_impl(
                     m,
                     u.clone(),
@@ -3454,6 +3791,7 @@ pub fn is_def_eq_native(
         Some(Promotion::Fallback(_))
         | Some(Promotion::Rewritten(_))
         | Some(Promotion::Term(_))
+        | Some(Promotion::Abstracted(_))
         | None => {
             flush_native_effects(m, eff)?;
             Ok(false)
@@ -3579,6 +3917,15 @@ fn rewrite_config(
     config: &lean_types::init::meta::defs::Config,
 ) -> slean_meta_arena::rewrite::RewriteConfig {
     use lean_types::init::meta::defs::ConfigApi as _;
+    slean_meta_arena::rewrite::RewriteConfig {
+        transparency: to_arena_transparency(config.transparency()),
+        offset_cnstrs: config.offset_cnstrs(),
+        occs: arena_occs(config.occs()),
+    }
+}
+
+/// `Occurrences` for the native engine.
+fn arena_occs(occs: &lean_types::init::meta_types::Occurrences) -> slean_meta_arena::rewrite::Occs {
     use lean_types::init::meta_types::OccurrencesView as O;
     use slean_meta_arena::rewrite::Occs;
     // An index past a machine word names no instance (`kabstract` numbers them from 1): it selects
@@ -3586,17 +3933,51 @@ fn rewrite_config(
     let nats = |v: &lean_types::List<lean_obj::Nat>| -> Vec<u64> {
         v.iter().filter_map(|n| n.to_u64()).collect()
     };
-    let occs = match config.occs().view() {
+    match occs.view() {
         O::All => Occs::All,
         O::Pos { idxs } => Occs::Pos(nats(idxs)),
         O::Neg { idxs } => Occs::Neg(nats(idxs)),
         _ => unreachable!("Occurrences has three constructors"),
-    };
-    slean_meta_arena::rewrite::RewriteConfig {
-        transparency: to_arena_transparency(config.transparency()),
-        offset_cnstrs: config.offset_cnstrs(),
-        occs,
     }
+}
+
+/// `kabstract e p occs` (Lean/Meta/KAbstract.lean, spec 027 FR21): the native engine abstracts the
+/// instances of `p` in `e` in one question under Meta's configuration, its effects written into
+/// Meta's state (the assignments of the `isDefEq`s that matched, their traces, diagnostics and
+/// zeta-delta variables). `Err`: why the engine declines the question.
+pub fn kabstract(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    p: &Expr,
+    occs: &lean_types::init::meta_types::Occurrences,
+) -> crate::meta::imports::MetaResult<Result<Expr, String>> {
+    let occs = arena_occs(occs);
+    let prev_reads = NATIVE_READS.with(|r| r.replace(0));
+    let prev_eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
+    let pr = shadow_at(
+        m,
+        Class::DefEqMVars,
+        e,
+        Want::KAbstract(p, &occs),
+        0,
+        Some(m.mctx()),
+        Some(current_ngen(m)),
+    );
+    let reads = NATIVE_READS.with(|r| r.replace(prev_reads));
+    let eff = NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), prev_eff));
+    let r = match pr {
+        Some(Promotion::Abstracted(r)) => r,
+        Some(Promotion::Fallback(why)) => return Ok(Err(why)),
+        Some(_) => return Ok(Err("an answer that is not an abstraction".into())),
+        None => return Ok(Err("a question the engine could not set up".into())),
+    };
+    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+    synth_shadow::LeanTiers::flush_kept(m)?;
+    meta_tiers::MetaTiers::flush_kept(m);
+    flush_native_effects(m, eff)?;
+    let (wb, r) = *r;
+    apply_write_back(m, None, wb);
+    Ok(Ok(r))
 }
 
 /// `mkFreshExprMVar d kind n`: each of a native rewrite's telescope metavariables named by its
@@ -4074,6 +4455,7 @@ fn run_arena_term<U, T>(
             m,
             crate::meta::synth_instance::nested_key_template(m),
         )),
+        lazy_lean: None,
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -4097,7 +4479,7 @@ fn run_arena_term<U, T>(
             kept: kept_caches,
             synth_memo,
             meta_locals,
-            whnf_memo: _,
+            spare_mctx: _,
         } = &mut persist;
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -4110,6 +4492,7 @@ fn run_arena_term<U, T>(
                     *dec = Dec::new(lctx.clone());
                     *session = None;
                     *imported = ImportedMemo::default();
+                    *kept_caches = None;
                     *synth_memo = None;
                 }
                 chk.ctx.synth_memo = synth_memo.take();
@@ -4117,7 +4500,7 @@ fn run_arena_term<U, T>(
                 chk.ctx.spare_caches = std::mem::take(spare);
                 take_kept_caches(
                     chk,
-                    if kept && !chk.ctx.diag_on && chk.ctx.custom_can_unfold.is_none() {
+                    if kept && chk.ctx.custom_can_unfold.is_none() {
                         kept_caches.take()
                     } else {
                         None
@@ -4161,14 +4544,20 @@ fn run_arena_term<U, T>(
                     dec.collect(&mut chk.st, &roots)?;
                     dec.lazy_fvars = false;
 
-                    chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-                        &chk.ctx.env,
-                    ));
+                    chk.ctx.hints = Some(dec.hints_tree(&chk.ctx.env));
                     let base_lctx = dec.lctx_list(&mut chk.st, &lctx);
                     let mut decls = Vec::with_capacity(dec.mvars.len());
                     let mut ids = Vec::with_capacity(dec.mvars.len());
+                    let mut mvar_lctxs = Vec::new();
                     for i in std::mem::take(&mut dec.mvars) {
                         let (lctx_i, scope) = dec.lctx_scope(&mut chk.st, &i.lctx);
+                        if *lctx_i != *base_lctx
+                            && !mvar_lctxs
+                                .iter()
+                                .any(|(c, _): &(std::rc::Rc<[u32]>, _)| **c == *lctx_i)
+                        {
+                            mvar_lctxs.push((lctx_i.clone(), i.lctx));
+                        }
                         decls.push(slean_meta_arena::MVarDecl {
                             term: i.term,
                             ty: i.ty,
@@ -4229,6 +4618,7 @@ fn run_arena_term<U, T>(
                     }
                     chk.ctx.arena = a;
                     chk.ctx.mvar_ids = ids;
+                    chk.ctx.mvar_lctxs = mvar_lctxs;
 
                     // Phase 1: intern the lowered surface term into `chk.st` while `dec` is local.
                     let term = {
@@ -4346,6 +4736,7 @@ struct NativeEffects {
     unfold_axioms: Vec<Name>,
     zeta_delta_fvars: Vec<lean_types::lean::expr::FVarId>,
     defeq_stop: Option<slean_meta_arena::DefEqStop>,
+    exponent_warnings: Vec<Vec<u64>>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
 }
 
@@ -4356,6 +4747,10 @@ fn flush_native_effects(
     let Some(eff) = eff else {
         return Ok(());
     };
+    for limbs in eff.exponent_warnings {
+        let nat = lean_obj::Nat::from_limbs(&limbs);
+        let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat, true)?;
+    }
     if let Some(ex) = eff.custom_unfold_err {
         return Err(ex);
     }
@@ -4365,6 +4760,9 @@ fn flush_native_effects(
                 return Err(crate::core::rt::core_m::max_rec_depth_error(
                     m.inner().ctx().r#ref().clone(),
                 ));
+            }
+            slean_meta_arena::DefEqStop::MaxHeartbeatsWhnf => {
+                crate::core::rt::imports::core_check_system(m.inner_mut(), "whnf")?;
             }
             slean_meta_arena::DefEqStop::MaxHeartbeats
             | slean_meta_arena::DefEqStop::Interrupted => {
@@ -4423,12 +4821,14 @@ fn stash_native_effects(
             || !chk.ctx.diag_instances.borrow().is_empty());
     let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
     let has_zd = chk.ctx.track_zeta_delta && !chk.ctx.tracked_zeta_delta.borrow().is_empty();
+    let has_exp_warn = !chk.ctx.exponent_warnings.borrow().is_empty();
     if defeq_stop.is_some()
         || custom_unfold_err.is_some()
         || has_trace
         || has_diag
         || has_axioms
         || has_zd
+        || has_exp_warn
     {
         let trace_evs = chk.ctx.defeq_trace.take().unwrap_or_default();
         let trace = if trace_evs.is_empty() {
@@ -4489,6 +4889,7 @@ fn stash_native_effects(
                     .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
             })
             .collect();
+        let exponent_warnings = std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut());
         NATIVE_EFFECTS.with(|e| {
             *e.borrow_mut() = Some(NativeEffects {
                 trace,
@@ -4500,6 +4901,7 @@ fn stash_native_effects(
                 unfold_axioms,
                 zeta_delta_fvars,
                 defeq_stop,
+                exponent_warnings,
                 custom_unfold_err,
             });
         });
@@ -4532,6 +4934,25 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
                 use lean_types::lean::expr::ExprView;
                 use lean_types::lean::metavar_context::LocalInstanceApi as _;
                 let mut ml = lctx.clone();
+                for fv in &erased {
+                    ml = crate::data::vocab::local_context::erase(ml, fv);
+                }
+                let kept: Vec<_> = insts
+                    .iter()
+                    .filter(|li| match li.fvar().view() {
+                        ExprView::Fvar { fvar_id } => {
+                            crate::data::vocab::local_context::contains(&ml, fvar_id)
+                        }
+                        _ => true,
+                    })
+                    .cloned()
+                    .collect();
+                (ml, lean_obj::LArray::from_vec(kept))
+            }
+            LctxPlan::SubsetOf(src_lctx, erased) => {
+                use lean_types::lean::expr::ExprView;
+                use lean_types::lean::metavar_context::LocalInstanceApi as _;
+                let mut ml = src_lctx;
                 for fv in &erased {
                     ml = crate::data::vocab::local_context::erase(ml, fv);
                 }
@@ -4664,6 +5085,14 @@ fn write_back(
     if let Some(roots) = reach {
         let base_len = a.base_lctx.len();
         let scopes = chk.ctx.native_scopes.borrow();
+        let can_erase_subset = |src: &[u32], dst: &[u32]| -> bool {
+            dst.iter().all(|k| src.contains(k))
+                && src.iter().all(|&k| {
+                    dst.contains(&k)
+                        || (k & slean_meta_arena::LOCAL_FVAR == 0
+                            && chk.ctx.fvar_objs.get(k as usize).is_some())
+                })
+        };
         let can_write_lctx = |d: &slean_meta_arena::MVarDecl| -> bool {
             if *d.lctx == *a.base_lctx {
                 return true;
@@ -4675,12 +5104,13 @@ fn write_back(
             }) {
                 return true;
             }
-            d.lctx.iter().all(|k| a.base_lctx.contains(k))
-                && a.base_lctx.iter().all(|&k| {
-                    d.lctx.contains(&k)
-                        || (k & slean_meta_arena::LOCAL_FVAR == 0
-                            && chk.ctx.fvar_objs.get(k as usize).is_some())
-                })
+            if can_erase_subset(&a.base_lctx, &d.lctx) {
+                return true;
+            }
+            chk.ctx
+                .mvar_lctxs
+                .iter()
+                .any(|(src_codes, _)| can_erase_subset(src_codes, &d.lctx))
         };
         left_out = a
             .created_mvars()
@@ -4705,7 +5135,8 @@ fn write_back(
     let mut mvars = Vec::new();
     let mut delayed_assigns = Vec::new();
     for d in a.created_mvars() {
-        if left_out.contains(&d.term) {
+        // One a call into Lean declared there already (the native `simp`'s closures).
+        if left_out.contains(&d.term) || chk.ctx.mvar_ids.iter().any(|(t, _)| *t == d.term) {
             continue;
         }
         let base_len = a.base_lctx.len();
@@ -4738,6 +5169,23 @@ fn write_back(
                 }
             }
             LctxPlan::Subset(erased)
+        } else if let Some(plan) = chk.ctx.mvar_lctxs.iter().find_map(|(src_codes, src_lctx)| {
+            if !d.lctx.iter().all(|k| src_codes.contains(k)) {
+                return None;
+            }
+            let mut erased = Vec::new();
+            for &k in src_codes.iter() {
+                if !d.lctx.contains(&k) {
+                    if k & slean_meta_arena::LOCAL_FVAR != 0 {
+                        return None;
+                    }
+                    let o = chk.ctx.fvar_objs.get(k as usize)?;
+                    erased.push(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone());
+                }
+            }
+            Some(LctxPlan::SubsetOf(src_lctx.clone(), erased))
+        }) {
+            plan
         } else {
             return Err("a metavariable at another local context");
         };
@@ -4970,8 +5418,23 @@ fn encode(
         }
         TExprView::FVar(FVarId(i)) => {
             let locals = chk.ctx.native_locals.borrow();
-            let o = locals.get(&i)?;
-            Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+            match locals.get(&i) {
+                Some(o) => {
+                    Expr::fvar(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
+                }
+                None => {
+                    // A binder the engine opened under the name Meta's `mkFreshFVarId` gives it
+                    // (noted in `fvar_ngen`): a term that outlives it (an assignment
+                    // `elimMVarDeps` made) names it as Meta's state does.
+                    use slean_meta_arena::ArenaCtx as _;
+                    let idx = *chk.ctx.mctx().fvar_ngen.get(&i)?;
+                    let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
+                    Expr::fvar(lean_types::lean::expr::FVarId::mk(Name::num(
+                        prefix,
+                        lean_obj::Nat::from_u64(idx),
+                    )))
+                }
+            }
         }
         TExprView::MData(m, b) => Expr::mdata(encode_mdata(chk, m)?, encode(chk, dec, b, memo)?),
         TExprView::MVar(n) => Expr::mvar(lean_types::lean::expr::MVarId::mk(name(n))),
@@ -5236,6 +5699,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
     MetaCtx {
         heartbeat_limit,
         fvars: Vec::new(),
+        matcher_fvars: Vec::new(),
         collected_fvars: CollectedFVars::default(),
         delayed_mvars: FxHashSet::default(),
         zeta: acfg.zeta,
@@ -5245,6 +5709,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         at_matcher: cv.at_matcher,
         arena: slean_meta_arena::MCtx::default(),
         mvar_ids: Vec::new(),
+        mvar_lctxs: Vec::new(),
         fvar_objs: Vec::new(),
         kv_objs: Vec::new(),
         acfg,
@@ -5309,6 +5774,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
                 error: RefCell::new(None),
             }),
         defeq_stop: Cell::new(None),
+        exponent_warnings: RefCell::new(Vec::new()),
         max_rec_depth: {
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let max = m
@@ -5356,9 +5822,18 @@ fn shadow_at(
     // promoted run writes nothing of its own on standard error.
     let quiet = matches!(
         want,
-        Want::Native(_) | Want::Rewrite(..) | Want::Check(_) | Want::NativeTerm(_)
+        Want::Native(_)
+            | Want::Rewrite(..)
+            | Want::Check(_)
+            | Want::NativeTerm(_)
+            | Want::KAbstract(..)
     ) && !native_stats_on();
-    if custom && !matches!(want, Want::Native(_) | Want::NativeTerm(_)) {
+    if custom
+        && !matches!(
+            want,
+            Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..) | Want::KAbstract(..)
+        )
+    {
         if !quiet {
             with_stats(|s| s[class as usize].skipped_custom += 1);
         }
@@ -5377,7 +5852,10 @@ fn shadow_at(
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let mut ctx = new_meta_ctx(m);
-    if matches!(want, Want::Native(_) | Want::Rewrite(..)) {
+    if matches!(
+        want,
+        Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
+    ) {
         let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
         if synth_tr || defeq_tr {
             ctx.defeq_trace = Some(Vec::new());
@@ -5408,7 +5886,7 @@ fn shadow_at(
     // Local instances are collected lazily inside `synth_pending_outside` for `Want::Native`
     // (avoiding O(|local_insts|) transitive FVar/MVar collection on the >99% of `isDefEq` calls
     // that never run `synthPending`); `Want::Rewrite` collects them up front.
-    let local_insts: Vec<Expr> = if matches!(want, Want::Rewrite(..)) {
+    let local_insts: Vec<Expr> = if matches!(want, Want::Rewrite(..) | Want::KAbstract(..)) {
         use lean_types::lean::metavar_context::LocalInstanceApi as _;
         m.local_instances()
             .iter()
@@ -5422,10 +5900,13 @@ fn shadow_at(
     let mctx = mctx.unwrap_or_else(|| after.clone());
     meta_tiers::MetaTiers::drop_kept();
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
-    // Mvar-free `whnf` / `whnfCore` calls skip `Box<SynthSeed>` + `LeanTiers` + `synth_options`
-    // (they use `MetaCtx::lazy_dec` directly for on-demand `foreign_local_decl`).
-    let mvar_free_whnf =
-        matches!(want, Want::NativeTerm(_)) && !input.has_expr_mvar() && !input.has_level_mvar();
+    // Closed, mvar-free `whnf` / `whnfCore` calls (no `MVar`, no `FVar`, no custom `canUnfold?`)
+    // skip `Box<SynthSeed>` + `LeanTiers` + `synth_options`.
+    let mvar_free_whnf = matches!(want, Want::NativeTerm(_))
+        && !custom
+        && !input.has_expr_mvar()
+        && !input.has_level_mvar()
+        && !input.has_fvar();
     if !mvar_free_whnf {
         ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
             mctx: mctx.clone(),
@@ -5433,10 +5914,8 @@ fn shadow_at(
             // Native `isDefEq` and `rewrite` metavariables live at the question's local context,
             // with its local instances (spec 027 FR20, FR21).
             base_local_instances: Some(m.local_instances().clone()),
-            lean: Some(synth_shadow::LeanTiers::of(
-                m,
-                crate::meta::synth_instance::nested_key_template(m),
-            )),
+            lean: None,
+            lazy_lean: Some(synth_shadow::LazyLeanTiers::of(m)),
         }));
     }
     let samples = false;
@@ -5454,7 +5933,11 @@ fn shadow_at(
     // only when counted: a promoted question is not, unless asked).
     let timed = !matches!(
         want,
-        Want::Native(_) | Want::Rewrite(..) | Want::Check(_) | Want::NativeTerm(_)
+        Want::Native(_)
+            | Want::Rewrite(..)
+            | Want::Check(_)
+            | Want::NativeTerm(_)
+            | Want::KAbstract(..)
     ) || native_stats_on();
     let t_enter = timed.then(std::time::Instant::now);
     let mut enter_ns = 0;
@@ -5475,7 +5958,7 @@ fn shadow_at(
             kept: kept_caches,
             synth_memo,
             meta_locals,
-            whnf_memo: _,
+            spare_mctx,
         } = &mut persist;
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -5486,10 +5969,12 @@ fn shadow_at(
             |chk, kept| {
                 enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
                 was_kept = kept;
+                chk.ctx.arena = std::mem::take(spare_mctx);
                 if !kept {
                     *dec = Dec::new(lctx.clone());
                     *session = None;
                     *imported = ImportedMemo::default();
+                    *kept_caches = None;
                     *synth_memo = None;
                 }
                 chk.ctx.synth_memo = synth_memo.take();
@@ -5497,7 +5982,7 @@ fn shadow_at(
                 chk.ctx.spare_caches = std::mem::take(spare);
                 take_kept_caches(
                     chk,
-                    if kept && !chk.ctx.diag_on && chk.ctx.custom_can_unfold.is_none() {
+                    if kept && chk.ctx.custom_can_unfold.is_none() {
                         kept_caches.take()
                     } else {
                         None
@@ -5527,6 +6012,7 @@ fn shadow_at(
                     *kept_caches = Some(keep_caches(chk));
                 }
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
+                *spare_mctx = std::mem::take(&mut chk.ctx.arena);
                 too_big =
                     chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
                 t_exit = timed.then(std::time::Instant::now);
@@ -5542,6 +6028,7 @@ fn shadow_at(
     // The native answer stands for Meta's (or its search ends stuck, keeping what it cached): the
     // entries its resolutions' nested queries made go to Meta's cache, as Meta's own would.
     if let Some(l) = lean_out
+        && !l.is_empty_output()
         && matches!(
             &outcome,
             Outcome::Native {
@@ -5580,7 +6067,10 @@ fn shadow_at(
             promotion,
         } => {
             let kind = match &promotion {
-                Promotion::Answer(..) | Promotion::Rewritten(_) | Promotion::Term(_) => 0,
+                Promotion::Answer(..)
+                | Promotion::Rewritten(_)
+                | Promotion::Term(_)
+                | Promotion::Abstracted(_) => 0,
                 Promotion::Stuck => 1,
                 Promotion::Fallback(why) => {
                     with_stats(|all| {
@@ -5670,6 +6160,9 @@ fn take_kept_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, kept: Opti
                 && k.options.addr() == chk.ctx.options.addr() =>
         {
             for (k2, mut c) in k.sets {
+                if chk.ctx.diag_on {
+                    c.retain_closed_whnf(&chk.st);
+                }
                 if k2 == key {
                     chk.swap_caches(&mut c);
                 } else {
@@ -5695,7 +6188,7 @@ fn take_kept_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, kept: Opti
 /// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped.
 fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> KeptCaches {
     let key = cache_key(&chk.ctx);
-    let mut current = Box::<slean_meta_arena::Caches>::default();
+    let mut current = chk.ctx.spare_caches.pop().unwrap_or_default();
     chk.swap_caches(&mut current);
     let mut sets = vec![(key, current)];
     sets.extend(std::mem::take(&mut chk.ctx.cache_sets));
@@ -5730,7 +6223,7 @@ struct GlueSession {
     infer_memo: FxHashMap<(u32, ExprId), ExprId>,
     matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
     classes: FxHashMap<NameId, bool>,
-    unfold: FxHashMap<(u8, bool, NameId), bool>,
+    unfold: FxHashMap<(u8, bool, NameId), UnfoldCached>,
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
     locals: FxHashMap<NameId, Obj>,
@@ -5873,19 +6366,6 @@ const OUTSIDE_DECLS_MAX: usize = 8;
 /// The number of decoded roots kept alive past which the arena starts over.
 const ARENA_ROOTS_MAX: usize = 1 << 20;
 
-/// Compact O(1) cache of mvar-free `whnf` results on `Obj` inside [`Persist`], keyed by
-/// `(expr_addr, config_key)` and valid while `(env.base, env.async_consts_map, lctx, options)`
-/// are pointer-identical: replaces the 1,354-line `whnf_memo` replay memo for repeated fvar-bearing
-/// `whnf` calls (e.g. monadic `do`-block types like `EmitM α`, `LogIO α`).
-struct WhnfObjMemo {
-    base: Obj,
-    async_consts_map: Obj,
-    lctx: Obj,
-    mctx: Obj,
-    options: Obj,
-    entries: FxHashMap<(usize, u64), (Obj, Expr)>,
-}
-
 /// The shadow's arena between questions on one thread: the checker's overlay and the decoder's
 /// records of what it decoded there.
 struct Persist {
@@ -5903,8 +6383,9 @@ struct Persist {
     /// swapped into the thread-local only while this `Persist` is active so nested overlays on
     /// the same thread never cross-contaminate `GlueSession.locals` `NameId`s.
     meta_locals: Vec<(NameId, Obj)>,
-    /// Fast per-`(env.base, env.async_consts_map, lctx, options)` `whnf` memo on `Obj`.
-    whnf_memo: Option<WhnfObjMemo>,
+    /// Reusable `MCtx` buffer kept warm across questions so `start`/`leaving` avoid allocating
+    /// and freeing 36 `Vec`/`FxHashMap` fields on every `isDefEq`/`whnf` call.
+    spare_mctx: slean_meta_arena::MCtx,
 }
 
 /// RAII guard that swaps a [`Persist`] slot's `meta_locals` into `nbe_bridge`'s thread-local
@@ -5960,7 +6441,7 @@ pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext)
             kept: None,
             synth_memo: None,
             meta_locals: Vec::new(),
-            whnf_memo: None,
+            spare_mctx: slean_meta_arena::MCtx::default(),
         })
 }
 
@@ -6042,7 +6523,10 @@ fn shadow_question_on(
     };
     let mut t = t0;
     dec.begin(lctx.clone(), Some(mctx.clone()));
-    if matches!(want, Want::Native(_) | Want::Rewrite(..)) {
+    if matches!(
+        want,
+        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..) | Want::KAbstract(..)
+    ) {
         dec.allow_foreign_fvars = true;
     }
     // A check whose term is mostly new to the arena costs more to decode than Meta takes to check
@@ -6056,7 +6540,8 @@ fn shadow_question_on(
         | Want::Native(out)
         | Want::Rewrite(out, ..)
         | Want::Check(out)
-        | Want::NativeTerm(out) => out,
+        | Want::NativeTerm(out)
+        | Want::KAbstract(out, _) => out,
     };
     let sides = match &want {
         Want::NativeTerm(_) => dec.expr(&mut chk.st, input.as_obj()).map(|id| (id, id)),
@@ -6079,39 +6564,37 @@ fn shadow_question_on(
             promotion: Promotion::Answer(true, None),
         };
     }
-    let mvar_free_whnf = matches!(want, Want::NativeTerm(_)) && !chk.st.expr(id).has_mvar();
-    if !mvar_free_whnf {
-        let mut roots = if matches!(want, Want::NativeTerm(_)) {
-            vec![id]
-        } else {
-            vec![id, rid]
-        };
+    let lazy_all = matches!(
+        want,
+        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..) | Want::KAbstract(..)
+    );
+    let mvar_free_whnf = matches!(want, Want::NativeTerm(_))
+        && chk.ctx.custom_can_unfold.is_none()
+        && !chk.st.expr(id).has_mvar()
+        && !chk.st.expr(id).has_fvar();
+    if !lazy_all {
+        let mut roots = vec![id, rid];
         roots.extend(
             local_insts
                 .iter()
                 .filter_map(|li| dec.expr(&mut chk.st, li.as_obj())),
         );
-        let lazy = matches!(
-            want,
-            Want::Native(_) | Want::Rewrite(..) | Want::NativeTerm(_)
-        );
-        if !lazy {
-            dec.collect_limit = Some(COLLECT_MAX);
-        }
-        dec.lazy_fvars = lazy;
+        dec.collect_limit = Some(COLLECT_MAX);
         let collected = dec.collect(&mut chk.st, &roots);
-        dec.lazy_fvars = false;
         dec.collect_limit = None;
         if collected.is_none() {
             return Outcome::Skipped;
+        }
+    } else if !local_insts.is_empty() {
+        // `Want::Rewrite` still decodes local-instance fvar ordinals (their declarations stay lazy).
+        for li in local_insts {
+            let _ = dec.expr(&mut chk.st, li.as_obj());
         }
     }
     lap(2, &mut t);
     // The unification hints' heads, as the checker's names (skipped for mvar-free whnf).
     if !mvar_free_whnf {
-        chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-            &chk.ctx.env,
-        ));
+        chk.ctx.hints = Some(dec.hints_tree(&chk.ctx.env));
     }
     lap(3, &mut t);
     // The question's local context: a new metavariable's at its position.
@@ -6125,12 +6608,20 @@ fn shadow_question_on(
     // checker sees mentions them).
     let mut decls = Vec::with_capacity(dec.mvars.len());
     let mut ids = Vec::with_capacity(dec.mvars.len());
+    let mut mvar_lctxs = Vec::new();
     for i in std::mem::take(&mut dec.mvars) {
-        let (lctx, scope) = dec.lctx_scope(&mut chk.st, &i.lctx);
+        let (mlctx, scope) = dec.lctx_scope(&mut chk.st, &i.lctx);
+        if *mlctx != *base_lctx
+            && !mvar_lctxs
+                .iter()
+                .any(|(c, _): &(std::rc::Rc<[u32]>, _)| **c == *mlctx)
+        {
+            mvar_lctxs.push((mlctx.clone(), i.lctx));
+        }
         decls.push(slean_meta_arena::MVarDecl {
             term: i.term,
             ty: i.ty,
-            lctx,
+            lctx: mlctx,
             scope,
             kind: match i.kind {
                 0 => slean_meta_arena::MVarKind::Natural,
@@ -6143,6 +6634,7 @@ fn shadow_question_on(
         });
         ids.push((i.term, i.id));
     }
+    chk.ctx.mvar_lctxs = mvar_lctxs;
     lap(4, &mut t);
     // The free variables' declarations and objects, lent to the context for the question
     // (as many entries as numbers: the matcher's own variables come after them).
@@ -6173,7 +6665,7 @@ fn shadow_question_on(
     let delayed_assigns = std::mem::take(&mut dec.delayed_assigns);
     // Meta's name generator before the call: the engine takes names where Meta does.
     let ngen = ngen.map(|(prefix, idx)| slean_meta_arena::NameGen {
-        prefix: dec.name_kept(&mut chk.st, prefix.as_obj()),
+        prefix: dec.ngen_prefix_id(&mut chk.st, prefix.as_obj()),
         idx,
     });
     // The context the engine starts from; with samples on, a copy for the rerun that shows the
@@ -6216,11 +6708,79 @@ fn shadow_question_on(
         make_ctx(d, l, e, la, da, b)
     };
     lap(5, &mut t);
-    chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
+    if lazy_all && !samples {
+        chk.ctx
+            .arena
+            .reset_for_question(depth, level_assign_depth, base_lctx, ngen);
+        chk.ctx.arena.has_lazy_expr_assigns = !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
+        chk.ctx.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+    } else {
+        chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
+        if lazy_all {
+            chk.ctx.arena.has_lazy_expr_assigns = !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
+            chk.ctx.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+        }
+    }
     lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
     let t1 = std::time::Instant::now();
+    if let Want::KAbstract(_, occs) = want {
+        // The decoder is lent to the resolutions' lookups in Meta's cache, as for `isDefEq`.
+        let prev_unfolds = if chk.ctx.diag_on {
+            chk.unfolds.replace(Default::default())
+        } else {
+            None
+        };
+        if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+            l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        } else {
+            chk.ctx.lazy_dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        }
+        let res = slean_meta_arena::rewrite::kabstract(chk, id, rid, occs);
+        if let Some(d) = chk.ctx.lazy_dec.take().or_else(|| {
+            chk.ctx
+                .synth_seed
+                .as_mut()
+                .and_then(|s| s.lean.as_mut())
+                .and_then(|l| l.dec.take())
+        }) {
+            *dec = d;
+        }
+        let unfolds_map = if chk.ctx.diag_on {
+            let cur = chk.unfolds.take();
+            chk.unfolds = prev_unfolds;
+            cur
+        } else {
+            None
+        };
+        {
+            use slean_meta_arena::ArenaCtx as _;
+            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+        }
+        stash_native_effects(chk, dec, unfolds_map);
+        // not a Lean exception: the native engine's.
+        let promotion = match res {
+            Ok(r) => match write_back(chk, dec, Some(&[r])) {
+                Ok(wb) => match encode(chk, Some(&*dec), r, &mut FxHashMap::default()) {
+                    Some(x) => Promotion::Abstracted(Box::new((wb, x))),
+                    None => Promotion::Fallback("a term the encoding cannot express".into()),
+                },
+                Err(why) => Promotion::Fallback(why.to_string()),
+            },
+            Err(e) => Promotion::Fallback(e.msg.clone()),
+        };
+        return Outcome::Native {
+            decode_ns,
+            native_ns: if timed {
+                t1.elapsed().as_nanos() as u64
+            } else {
+                0
+            },
+            promotion,
+        };
+    }
     if let Want::Rewrite(_, cfg, symm) = want {
         // The decoder is lent to the resolutions' lookups in Meta's cache, as for `isDefEq`.
         let prev_unfolds = if chk.ctx.diag_on {
@@ -6230,15 +6790,17 @@ fn shadow_question_on(
         };
         if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
             l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        } else {
+            chk.ctx.lazy_dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
         }
         let res = slean_meta_arena::rewrite::rewrite(chk, id, rid, symm, cfg);
-        if let Some(d) = chk
-            .ctx
-            .synth_seed
-            .as_mut()
-            .and_then(|s| s.lean.as_mut())
-            .and_then(|l| l.dec.take())
-        {
+        if let Some(d) = chk.ctx.lazy_dec.take().or_else(|| {
+            chk.ctx
+                .synth_seed
+                .as_mut()
+                .and_then(|s| s.lean.as_mut())
+                .and_then(|l| l.dec.take())
+        }) {
             *dec = d;
         }
         let unfolds_map = if chk.ctx.diag_on {
@@ -6278,6 +6840,8 @@ fn shadow_question_on(
         // to report. The decoder is lent to the resolutions' lookups in Meta's cache.
         if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
             l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        } else {
+            chk.ctx.lazy_dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
         }
         let res = slean_meta_arena::check::check(
             chk,
@@ -6285,13 +6849,13 @@ fn shadow_question_on(
             slean_meta_arena::Transparency::All,
             Some(<MetaCtx as slean_meta_arena::synth::SynthHost>::local_instances),
         );
-        if let Some(d) = chk
-            .ctx
-            .synth_seed
-            .as_mut()
-            .and_then(|s| s.lean.as_mut())
-            .and_then(|l| l.dec.take())
-        {
+        if let Some(d) = chk.ctx.lazy_dec.take().or_else(|| {
+            chk.ctx
+                .synth_seed
+                .as_mut()
+                .and_then(|s| s.lean.as_mut())
+                .and_then(|l| l.dec.take())
+        }) {
             *dec = d;
         }
         {
@@ -6358,7 +6922,9 @@ fn shadow_question_on(
         let promotion = match res {
             Ok(out_id) => {
                 let a = &chk.ctx.arena;
-                let clean = a.nothing_assigned()
+                let clean = a.engine_assigned().is_empty()
+                    && a.engine_assigned_levels().is_empty()
+                    && a.num_postponed() == 0
                     && a.created_mvars().next().is_none()
                     && a.created_lmvars().next().is_none()
                     && a.engine_instance_typed().next().is_none();
@@ -6413,15 +6979,17 @@ fn shadow_question_on(
         };
         if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
             l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        } else {
+            chk.ctx.lazy_dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
         }
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
-        if let Some(d) = chk
-            .ctx
-            .synth_seed
-            .as_mut()
-            .and_then(|s| s.lean.as_mut())
-            .and_then(|l| l.dec.take())
-        {
+        if let Some(d) = chk.ctx.lazy_dec.take().or_else(|| {
+            chk.ctx
+                .synth_seed
+                .as_mut()
+                .and_then(|s| s.lean.as_mut())
+                .and_then(|l| l.dec.take())
+        }) {
             *dec = d;
         }
         let unfolds_map = if chk.ctx.diag_on {
@@ -6542,6 +7110,11 @@ pub(super) fn ensure_local_insts_collected(
     for i in std::mem::take(&mut dec.mvars) {
         if chk.ctx.arena.decl(i.term).is_none() {
             let (mlctx, mscope) = dec.lctx_scope(&mut chk.st, &i.lctx);
+            if *mlctx != *chk.ctx.arena.base_lctx
+                && !chk.ctx.mvar_lctxs.iter().any(|(c, _)| **c == *mlctx)
+            {
+                chk.ctx.mvar_lctxs.push((mlctx.clone(), i.lctx));
+            }
             let base_val = dec.eassigned.remove(&i.term);
             chk.ctx.arena.add_decl(
                 slean_meta_arena::MVarDecl {
@@ -7005,7 +7578,9 @@ struct Dec {
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
     /// The object each term was first decoded from: what a promoted answer writes back for it.
+    /// Local overlay ids (`LOCAL_BIT`) live in the dense `rev_local` vec to avoid per-node hashing.
     rev: FxHashMap<ExprId, Obj>,
+    rev_local: Vec<Option<Obj>>,
     /// The terms [`Dec::collect`] visited for the question ([`Seen`]).
     seen: Seen,
     /// The question's free variables whose declarations' metavariables [`Dec::collect`]
@@ -7047,10 +7622,11 @@ struct Dec {
     /// maps answer the same.
     ldepths: (Option<Obj>, FxHashMap<NameId, u32>),
     lvalues: (Option<Obj>, FxHashMap<NameId, Option<LevelId>>),
-    /// Cached emptiness flags for `mctx.{d_assignment, e_assignment, instance_typed_m_vars}`,
+    /// Cached emptiness flags for `mctx.{d_assignment, e_assignment, l_assignment, instance_typed_m_vars}`,
     /// checked once per map object pointer (`ptr_eq`) to skip PHM walks on empty maps.
-    d_assign_empty: (Option<Obj>, bool),
-    e_assign_empty: (Option<Obj>, bool),
+    pub(super) d_assign_empty: (Option<Obj>, bool),
+    pub(super) e_assign_empty: (Option<Obj>, bool),
+    pub(super) l_assign_empty: (Option<Obj>, bool),
     inst_typed_empty: (Option<Obj>, bool),
     /// Decoded `MetavarDecl` fields keyed by the immutable Lean `MetavarDecl` object address
     /// (kept alive in the entry): avoids repeated `lctx_list`, `expr(d.type)`, `name(d.user_name)`,
@@ -7062,6 +7638,15 @@ struct Dec {
     /// Reused scratch buffers for [`Dec::fvar_closure`] (zero per-miss heap allocs).
     fvar_seen: Seen,
     fvar_stack: Vec<ExprId>,
+    /// Cached `unificationHintExtension` tree keyed by `env.base()` object pointer (`ptr_eq`).
+    hints_cache: Option<(
+        Obj,
+        lean_types::lean::meta::discr_tree::types::DiscrTree<Name>,
+    )>,
+    /// 1-entry fast path for consecutive `lctx_list` lookups on the exact same `LocalContext`.
+    last_lctx_list: Option<(Obj, std::rc::Rc<[u32]>)>,
+    /// 1-entry fast path for `NameGen.prefix` (`ngen.name_prefix()`) across consecutive questions.
+    last_ngen_prefix: Option<(Obj, NameId)>,
     /// The metadata map objects numbered by [`Dec::kv_slot`], by address and in slot order.
     kv_slots: FxHashMap<usize, u64>,
     kv_objs: Vec<Obj>,
@@ -7271,6 +7856,7 @@ impl Dec {
             eassigned: FxHashMap::default(),
             lassigned: FxHashMap::default(),
             rev: FxHashMap::default(),
+            rev_local: Vec::new(),
             seen: Seen::default(),
             collected_fvars: CollectedFVars::default(),
             delayed: FxHashSet::default(),
@@ -7288,11 +7874,15 @@ impl Dec {
             lvalues: (None, FxHashMap::default()),
             d_assign_empty: (None, true),
             e_assign_empty: (None, true),
+            l_assign_empty: (None, true),
             inst_typed_empty: (None, true),
             decoded_mvar_decls: FxHashMap::default(),
             lazy_fvars: false,
             fvar_seen: Seen::default(),
             fvar_stack: Vec::new(),
+            hints_cache: None,
+            last_lctx_list: None,
+            last_ngen_prefix: None,
             kv_slots: FxHashMap::default(),
             kv_objs: Vec::new(),
         }
@@ -7316,7 +7906,12 @@ impl Dec {
             }
         }
         self.lctx = lctx;
-        if let Some(ref mc) = mctx {
+        let same_mctx = match (&self.mctx, &mctx) {
+            (Some(prev), Some(cur)) => prev.as_obj().ptr_eq(cur.as_obj()),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same_mctx && let Some(ref mc) = mctx {
             use lean_types::lean::metavar_context::MetavarContextApi as _;
             use slean_rt::containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
             let dm = mc.d_assignment().as_obj();
@@ -7326,6 +7921,10 @@ impl Dec {
             let em = mc.e_assignment().as_obj();
             if !self.e_assign_empty.0.as_ref().is_some_and(|o| o.ptr_eq(em)) {
                 self.e_assign_empty = (Some(em.clone()), mc.e_assignment().is_empty());
+            }
+            let lm = mc.l_assignment().as_obj();
+            if !self.l_assign_empty.0.as_ref().is_some_and(|o| o.ptr_eq(lm)) {
+                self.l_assign_empty = (Some(lm.clone()), mc.l_assignment().is_empty());
             }
             let im = mc.instance_typed_m_vars().as_obj();
             if !self
@@ -7337,7 +7936,9 @@ impl Dec {
                 self.inst_typed_empty = (Some(im.clone()), mc.instance_typed_m_vars().is_empty());
             }
         }
-        self.mctx = mctx;
+        if !same_mctx {
+            self.mctx = mctx;
+        }
         self.mvars.clear();
         self.lmvars.clear();
         self.eassigned.clear();
@@ -7911,6 +8512,36 @@ impl Dec {
         rc
     }
 
+    /// Returns `recorded_hints_tree(env)` cached by `env.base()` pointer identity.
+    pub(super) fn hints_tree(
+        &mut self,
+        env: &lean_types::lean::environment::LeanEnvironment,
+    ) -> lean_types::lean::meta::discr_tree::types::DiscrTree<Name> {
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        let base = env.base().as_obj();
+        if let Some((b, t)) = &self.hints_cache
+            && b.ptr_eq(base)
+        {
+            return t.clone();
+        }
+        let t = crate::meta::unification_hint::recorded_hints_tree(env);
+        self.hints_cache = Some((base.clone(), t.clone()));
+        t
+    }
+
+    /// Returns `name_kept(st, prefix)` with a 1-pointer fast path for `NameGen.prefix`.
+    #[inline]
+    fn ngen_prefix_id(&mut self, st: &mut Local<'_>, prefix: &Obj) -> NameId {
+        if let Some((p, id)) = &self.last_ngen_prefix
+            && p.ptr_eq(prefix)
+        {
+            return *id;
+        }
+        let id = self.name_kept(st, prefix);
+        self.last_ngen_prefix = Some((prefix.clone(), id));
+        id
+    }
+
     /// The free variables of the local context `lctx` in order (numbered as decoded ones), using
     /// structural `PersistentArrayNode` sharing so sequential `do`-block extensions are O(log_32 n).
     fn lctx_list(
@@ -7918,8 +8549,15 @@ impl Dec {
         st: &mut Local<'_>,
         lctx: &lean_types::lean::local_context::LocalContext,
     ) -> std::rc::Rc<[u32]> {
-        if let Some((_, l, _)) = self.lctx_lists.get(&lctx.as_obj().addr()) {
+        if let Some((o, l)) = &self.last_lctx_list
+            && o.ptr_eq(lctx.as_obj())
+        {
             return l.clone();
+        }
+        if let Some((_, l, _)) = self.lctx_lists.get(&lctx.as_obj().addr()) {
+            let l = l.clone();
+            self.last_lctx_list = Some((lctx.as_obj().clone(), l.clone()));
+            return l;
         }
         use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
         let ds = lctx.decls();
@@ -7945,6 +8583,7 @@ impl Dec {
             lctx.as_obj().addr(),
             (lctx.as_obj().clone(), l.clone(), scope),
         );
+        self.last_lctx_list = Some((lctx.as_obj().clone(), l.clone()));
         l
     }
 
@@ -7974,6 +8613,9 @@ impl Dec {
     }
 
     fn name(&mut self, st: &mut Local<'_>, n: &Obj) -> NameId {
+        if n.is_scalar() {
+            return NameId::ANONYMOUS;
+        }
         if let Some(&id) = self.names.get(&n.addr()) {
             return id;
         }
@@ -7995,6 +8637,9 @@ impl Dec {
     }
 
     fn level(&mut self, st: &mut Local<'_>, l: &Level) -> LevelId {
+        if l.as_obj().is_scalar() {
+            return LevelId::ZERO;
+        }
         if let Some(&id) = self.levels.get(&l.as_obj().addr()) {
             return id;
         }
@@ -8040,13 +8685,219 @@ impl Dec {
         id
     }
 
-    /// The term, children first (an explicit stack); `None` on a free variable missing from the
-    /// local context.
+    #[inline]
+    fn record_rev(&mut self, id: ExprId, o: &Obj) {
+        let raw = id.raw();
+        if raw & slean_term::LOCAL_BIT != 0 {
+            let idx = (raw & !slean_term::LOCAL_BIT) as usize;
+            if idx >= self.rev_local.len() {
+                self.rev_local.resize(idx + 1, None);
+            }
+            if self.rev_local[idx].is_none() {
+                self.rev_local[idx] = Some(o.clone());
+            }
+        } else {
+            self.rev.entry(id).or_insert_with(|| o.clone());
+        }
+    }
+
+    #[inline]
+    fn intern_const_levels(
+        &mut self,
+        st: &mut Local<'_>,
+        us: &lean_types::List<Level>,
+    ) -> slean_term::LevelsId {
+        if us.is_nil() {
+            return slean_term::LevelsId::EMPTY;
+        }
+        let mut buf = [LevelId::ZERO; 8];
+        let mut n = 0usize;
+        let mut overflow: Option<Vec<LevelId>> = None;
+        for l in us.iter() {
+            let id = self.level(st, l);
+            if let Some(ref mut v) = overflow {
+                v.push(id);
+            } else if n < buf.len() {
+                buf[n] = id;
+                n += 1;
+            } else {
+                let mut v = Vec::with_capacity(16);
+                v.extend_from_slice(&buf);
+                v.push(id);
+                overflow = Some(v);
+            }
+        }
+        match overflow {
+            Some(v) => st.intern_levels(&v),
+            None => st.intern_levels(&buf[..n]),
+        }
+    }
+
+    #[inline]
+    fn decode_mdata_kv(
+        &mut self,
+        st: &mut Local<'_>,
+        e: &Expr,
+        data_0: &Obj,
+    ) -> slean_term::MDataId {
+        let exact = [
+            N_SUNFOLD_MATCH.get(),
+            N_SUNFOLD_MATCH_ALT.get(),
+            N_INACCESSIBLE.get(),
+        ]
+        .into_iter()
+        .find(|kind| {
+            crate::data::vocab::expr3::annotation_q(kind, e)
+                .get()
+                .is_some()
+        });
+        let kv = match exact {
+            Some(kind) => KVMap(vec![(self.name(st, kind.as_obj()), DataValue::Bool(true))]),
+            None => {
+                let mut v = Vec::with_capacity(2);
+                if crate::data::vocab::expr3::pattern_with_ref_q(e)
+                    .get()
+                    .is_some()
+                {
+                    let n = self.name(st, N_PAT_WITH_REF.get().as_obj());
+                    v.push((n, DataValue::Bool(true)));
+                }
+                let slot = self.kv_slot(data_0);
+                let n = self.name(st, N_SLEAN_KV.get().as_obj());
+                v.push((n, DataValue::Nat(slean_term::NatValue::Small(slot))));
+                KVMap(v)
+            }
+        };
+        st.intern_mdata(kv)
+    }
+
+    /// The term, children first; `None` on a free variable missing from the local context.
+    /// Uses direct recursion up to depth 96 (zero heap `stack`/`done` allocs and single `view()`
+    /// dispatch per node), falling back to an explicit stack only for deeply nested terms.
     fn expr(&mut self, st: &mut Local<'_>, root: &Obj) -> Option<ExprId> {
         if let Some(&id) = self.exprs.get(&root.addr()) {
             return Some(id);
         }
         self.roots.push(root.clone());
+        self.expr_rec_miss(st, root, 0)
+    }
+
+    #[inline]
+    fn expr_rec(&mut self, st: &mut Local<'_>, o: &Obj, depth: u32) -> Option<ExprId> {
+        if let Some(&id) = self.exprs.get(&o.addr()) {
+            return Some(id);
+        }
+        if depth >= 96 {
+            return self.expr_iter(st, o);
+        }
+        self.expr_rec_miss(st, o, depth)
+    }
+
+    fn expr_rec_miss(&mut self, st: &mut Local<'_>, o: &Obj, depth: u32) -> Option<ExprId> {
+        let e = <Expr as Value>::cast_ref(o);
+        let d = depth + 1;
+        let v = match e.view() {
+            ExprView::Bvar { de_bruijn_index } => {
+                TExprView::BVar(de_bruijn_index.to_u64().unwrap_or(u64::MAX) as u32)
+            }
+            ExprView::Fvar { fvar_id } => {
+                let k = self.fvar(st, fvar_id.as_obj())?;
+                TExprView::FVar(FVarId(FOREIGN_FVAR | k))
+            }
+            ExprView::Mvar { mvar_id } => {
+                let n = self.name(st, mvar_id.as_obj());
+                self.mvar_ids.entry(n).or_insert_with(|| mvar_id.clone());
+                TExprView::MVar(n)
+            }
+            ExprView::Sort { u } => TExprView::Sort(self.level(st, u)),
+            ExprView::Const { decl_name, us } => {
+                let n = self.name(st, decl_name.as_obj());
+                let ls = self.intern_const_levels(st, us);
+                TExprView::Const(n, ls)
+            }
+            ExprView::App { r#fn, arg } => {
+                let f = self.expr_rec(st, r#fn.as_obj(), d)?;
+                let a = self.expr_rec(st, arg.as_obj(), d)?;
+                TExprView::App(f, a)
+            }
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let ty = self.expr_rec(st, binder_type.as_obj(), d)?;
+                let b = self.expr_rec(st, body.as_obj(), d)?;
+                let n = self.name(st, binder_name.as_obj());
+                TExprView::Lam(n, ty, b, binder_info_of(binder_info as u8))
+            }
+            ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let ty = self.expr_rec(st, binder_type.as_obj(), d)?;
+                let b = self.expr_rec(st, body.as_obj(), d)?;
+                let n = self.name(st, binder_name.as_obj());
+                TExprView::Pi(n, ty, b, binder_info_of(binder_info as u8))
+            }
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                nondep,
+            } => {
+                let ty = self.expr_rec(st, r#type.as_obj(), d)?;
+                let val = self.expr_rec(st, value.as_obj(), d)?;
+                let b = self.expr_rec(st, body.as_obj(), d)?;
+                let n = self.name(st, decl_name.as_obj());
+                TExprView::Let(n, ty, val, b, nondep)
+            }
+            ExprView::Lit { a0 } => match a0.view() {
+                lean_types::lean::expr::LiteralView::NatVal { val } => match val.to_u64() {
+                    Some(v) => TExprView::NatSmall(v),
+                    None => {
+                        let limbs = val.limbs().expect("a big numeral's limbs");
+                        self.fresh += 1;
+                        let id = st.mk_nat_from_limbs(limbs);
+                        self.exprs.insert(o.addr(), id);
+                        self.record_rev(id, o);
+                        return Some(id);
+                    }
+                },
+                lean_types::lean::expr::LiteralView::StrVal { val } => {
+                    TExprView::Str(st.intern_str(val.as_str()))
+                }
+            },
+            ExprView::Mdata { data_0, expr } => {
+                let inner = self.expr_rec(st, expr.as_obj(), d)?;
+                let m = self.decode_mdata_kv(st, e, data_0.as_obj());
+                TExprView::MData(m, inner)
+            }
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => {
+                let inner = self.expr_rec(st, r#struct.as_obj(), d)?;
+                let s = self.name(st, type_name.as_obj());
+                TExprView::Proj(s, idx.to_u64().unwrap_or(u64::MAX) as u32, inner)
+            }
+        };
+        self.fresh += 1;
+        if self.fresh_limit.is_some_and(|l| self.fresh > l) {
+            return None;
+        }
+        let id = st.intern_expr(v);
+        self.exprs.insert(o.addr(), id);
+        self.record_rev(id, o);
+        Some(id)
+    }
+
+    /// Explicit-stack fallback for terms nested deeper than 96 levels.
+    fn expr_iter(&mut self, st: &mut Local<'_>, root: &Obj) -> Option<ExprId> {
         let mut stack: Vec<(&Obj, bool)> = vec![(root, false)];
         let mut done: Vec<ExprId> = Vec::new();
         while let Some((o, expanded)) = stack.pop() {
@@ -8110,8 +8961,8 @@ impl Dec {
                 ExprView::Sort { u } => TExprView::Sort(self.level(st, u)),
                 ExprView::Const { decl_name, us } => {
                     let n = self.name(st, decl_name.as_obj());
-                    let ls: Vec<LevelId> = us.iter().map(|l| self.level(st, l)).collect();
-                    TExprView::Const(n, st.intern_levels(&ls))
+                    let ls = self.intern_const_levels(st, us);
+                    TExprView::Const(n, ls)
                 }
                 ExprView::App { .. } => {
                     let k = pop(&mut done, 2);
@@ -8151,10 +9002,7 @@ impl Dec {
                             self.fresh += 1;
                             let id = st.mk_nat_from_limbs(limbs);
                             self.exprs.insert(o.addr(), id);
-                            // Written back as the object it was decoded from: Lean's term holds
-                            // that literal object (spec 002 FR27: the `.olean` writer merges equal
-                            // terms, not equal big numbers held by distinct objects).
-                            self.rev.entry(id).or_insert_with(|| o.clone());
+                            self.record_rev(id, o);
                             done.push(id);
                             continue;
                         }
@@ -8163,45 +9011,9 @@ impl Dec {
                         TExprView::Str(st.intern_str(val.as_str()))
                     }
                 },
-                // A map that is one of the annotations the engine reads whole (`annotation?`: one
-                // `kind := true` entry, for smart unfolding's `sunfoldMatch`, `sunfoldMatchAlt` and
-                // `inaccessible?`) decodes as it is. Any other map keeps its object's identity (an
-                // `_sleanKV` entry numbering it, the object kept), with `_patWithRef`'s entry for
-                // `patternWithRef?`: terms whose maps differ (two recursive calls' positions)
-                // never decode to one term, whose objects the write-back would then merge.
                 ExprView::Mdata { data_0, .. } => {
                     let k = pop(&mut done, 1);
-                    let exact = [
-                        N_SUNFOLD_MATCH.get(),
-                        N_SUNFOLD_MATCH_ALT.get(),
-                        N_INACCESSIBLE.get(),
-                    ]
-                    .into_iter()
-                    .find(|kind| {
-                        crate::data::vocab::expr3::annotation_q(kind, e)
-                            .get()
-                            .is_some()
-                    });
-                    let kv = match exact {
-                        Some(kind) => {
-                            KVMap(vec![(self.name(st, kind.as_obj()), DataValue::Bool(true))])
-                        }
-                        None => {
-                            let mut v = Vec::with_capacity(2);
-                            if crate::data::vocab::expr3::pattern_with_ref_q(e)
-                                .get()
-                                .is_some()
-                            {
-                                let n = self.name(st, N_PAT_WITH_REF.get().as_obj());
-                                v.push((n, DataValue::Bool(true)));
-                            }
-                            let slot = self.kv_slot(data_0.as_obj());
-                            let n = self.name(st, N_SLEAN_KV.get().as_obj());
-                            v.push((n, DataValue::Nat(slean_term::NatValue::Small(slot))));
-                            KVMap(v)
-                        }
-                    };
-                    let m = st.intern_mdata(kv);
+                    let m = self.decode_mdata_kv(st, e, data_0.as_obj());
                     TExprView::MData(m, k[0])
                 }
                 ExprView::Proj { type_name, idx, .. } => {
@@ -8216,7 +9028,7 @@ impl Dec {
             }
             let id = st.intern_expr(v);
             self.exprs.insert(o.addr(), id);
-            self.rev.entry(id).or_insert_with(|| o.clone());
+            self.record_rev(id, o);
             done.push(id);
         }
         done.pop()
@@ -8224,9 +9036,17 @@ impl Dec {
 
     /// The object term `e` was first decoded from, if the decoder decoded it.
     pub(crate) fn original(&self, e: ExprId) -> Option<Expr> {
-        self.rev
-            .get(&e)
-            .map(|o| <Expr as Value>::from_obj(o.clone()))
+        let raw = e.raw();
+        if raw & slean_term::LOCAL_BIT != 0 {
+            self.rev_local
+                .get((raw & !slean_term::LOCAL_BIT) as usize)
+                .and_then(|o| o.as_ref())
+                .map(|o| <Expr as Value>::from_obj(o.clone()))
+        } else {
+            self.rev
+                .get(&e)
+                .map(|o| <Expr as Value>::from_obj(o.clone()))
+        }
     }
 
     /// The number of the metadata map object `kv` ([`Dec::expr`]'s `_sleanKV` entries), the object

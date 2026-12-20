@@ -10,6 +10,7 @@ use super::{
     promise_resolve, resolve_with_code,
 };
 use crate::abi;
+use crate::frame::{AsObj, Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::{c_int, c_void};
 use core::ptr::null_mut;
@@ -76,8 +77,7 @@ unsafe fn obj_of(o: b_lean_obj_arg) -> *mut UdpObj {
 ///
 /// # Safety
 /// None beyond the runtime's (Lean's `IO` ABI).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_new() -> lean_obj_res {
+unsafe fn udp_new_raw() -> lean_obj_res {
     unsafe {
         let s = Box::into_raw(Box::new(UdpObj {
             uv: Udp::new(),
@@ -106,11 +106,7 @@ unsafe fn unit_result(r: c_int) -> lean_obj_res {
 ///
 /// # Safety
 /// `socket` is a live UDP socket object and `addr` a live `SocketAddress` (both borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_bind(
-    socket: b_lean_obj_arg,
-    addr: b_lean_obj_arg,
-) -> lean_obj_res {
+unsafe fn udp_bind_raw(socket: b_lean_obj_arg, addr: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let (ss, len) = socket_address_to_sockaddr(addr);
         let r = {
@@ -130,11 +126,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_bind(
 ///
 /// # Safety
 /// `socket` is a live UDP socket object and `addr` a live `SocketAddress` (both borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_connect(
-    socket: b_lean_obj_arg,
-    addr: b_lean_obj_arg,
-) -> lean_obj_res {
+unsafe fn udp_connect_raw(socket: b_lean_obj_arg, addr: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let (ss, _) = socket_address_to_sockaddr(addr);
         let r = {
@@ -173,8 +165,7 @@ unsafe fn on_send(req: *mut UdpSend, status: c_int) {
 /// # Safety
 /// `socket` is a live UDP socket object and `addr` a live `Option SocketAddress` (both borrowed);
 /// `data` is an owned `Array ByteArray`.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_send(
+unsafe fn udp_send_raw(
     socket: b_lean_obj_arg,
     data: lean_obj_arg,
     opt_addr: b_lean_obj_arg,
@@ -305,11 +296,7 @@ unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const super::net_os::SockAdd
 ///
 /// # Safety
 /// `socket` is a live UDP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_recv(
-    socket: b_lean_obj_arg,
-    size: u64,
-) -> lean_obj_res {
+unsafe fn udp_recv_raw(socket: b_lean_obj_arg, size: u64) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (arr, promise, r);
@@ -386,8 +373,7 @@ unsafe fn readable_cb(
 ///
 /// # Safety
 /// `socket` is a live UDP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_wait_readable(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn udp_wait_readable_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (promise, r);
@@ -419,8 +405,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_wait_readable(socket: b_lean_obj_arg
 ///
 /// # Safety
 /// `socket` is a live UDP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_cancel_recv(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn udp_cancel_recv_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let s = obj_of(socket);
         let (mut promise, mut arr) = (null_mut(), null_mut());
@@ -466,8 +451,7 @@ unsafe fn addr_result(r: Result<super::net_os::SockAddrStorage, c_int>) -> lean_
 ///
 /// # Safety
 /// `socket` is a live UDP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_getpeername(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn udp_getpeername_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -481,8 +465,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_getpeername(socket: b_lean_obj_arg) 
 ///
 /// # Safety
 /// `socket` is a live UDP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_getsockname(socket: b_lean_obj_arg) -> lean_obj_res {
+unsafe fn udp_getsockname_raw(socket: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -496,11 +479,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_getsockname(socket: b_lean_obj_arg) 
 ///
 /// # Safety
 /// `socket` is a live UDP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_set_broadcast(
-    socket: b_lean_obj_arg,
-    enable: u8,
-) -> lean_obj_res {
+unsafe fn udp_set_broadcast_raw(socket: b_lean_obj_arg, enable: u8) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -514,11 +493,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_broadcast(
 ///
 /// # Safety
 /// `socket` is a live UDP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_loop(
-    socket: b_lean_obj_arg,
-    enable: u8,
-) -> lean_obj_res {
+unsafe fn udp_set_multicast_loop_raw(socket: b_lean_obj_arg, enable: u8) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -532,11 +507,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_loop(
 ///
 /// # Safety
 /// `socket` is a live UDP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_ttl(
-    socket: b_lean_obj_arg,
-    ttl: u32,
-) -> lean_obj_res {
+unsafe fn udp_set_multicast_ttl_raw(socket: b_lean_obj_arg, ttl: u32) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -550,11 +521,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_ttl(
 ///
 /// # Safety
 /// `socket` is a live UDP socket object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_set_ttl(
-    socket: b_lean_obj_arg,
-    ttl: u32,
-) -> lean_obj_res {
+unsafe fn udp_set_ttl_raw(socket: b_lean_obj_arg, ttl: u32) -> lean_obj_res {
     unsafe {
         let r = {
             let _g = Guard::new();
@@ -582,8 +549,7 @@ unsafe fn ip_text(ip: b_lean_obj_arg) -> Vec<u8> {
 /// # Safety
 /// `socket` is a live UDP socket object, `multicast` a live `IPAddr` and `interface` a live
 /// `Option IPAddr` (all borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_set_membership(
+unsafe fn udp_set_membership_raw(
     socket: b_lean_obj_arg,
     multicast: b_lean_obj_arg,
     interface: b_lean_obj_arg,
@@ -609,8 +575,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_membership(
 ///
 /// # Safety
 /// `socket` is a live UDP socket object and `interface` a live `IPAddr` (both borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_interface(
+unsafe fn udp_set_multicast_interface_raw(
     socket: b_lean_obj_arg,
     interface: b_lean_obj_arg,
 ) -> lean_obj_res {
@@ -622,4 +587,229 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_multicast_interface(
         };
         unit_result(r)
     }
+}
+
+/// spec 003 FR19: a borrowed UDP socket object (an external object of this module's class): its
+/// operations, each the audited body it had as a raw entry, over the checked object.
+#[derive(Clone, Copy)]
+struct SocketRef<'a>(Borrowed<'a>);
+
+impl<'a> SocketRef<'a> {
+    /// The socket `obj` names.
+    fn of(obj: Borrowed<'a>) -> SocketRef<'a> {
+        obj.external_data(class())
+            .expect("a Std.Internal.UV.UDP.Socket");
+        SocketRef(obj)
+    }
+
+    /// [`lean_uv_udp_bind`].
+    fn bind(self, addr: Borrowed<'_>) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_bind_raw(self.0.obj(), addr.obj())) }
+    }
+
+    /// [`lean_uv_udp_connect`].
+    fn connect(self, addr: Borrowed<'_>) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_connect_raw(self.0.obj(), addr.obj())) }
+    }
+
+    /// [`lean_uv_udp_send`].
+    fn send(self, data: Owned, opt_addr: Borrowed<'_>) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_send_raw(self.0.obj(), data.into_raw(), opt_addr.obj())) }
+    }
+
+    /// [`lean_uv_udp_recv`].
+    fn recv(self, size: u64) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_recv_raw(self.0.obj(), size)) }
+    }
+
+    /// [`lean_uv_udp_wait_readable`].
+    fn wait_readable(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_wait_readable_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_udp_cancel_recv`].
+    fn cancel_recv(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_cancel_recv_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_udp_getpeername`].
+    fn getpeername(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_getpeername_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_udp_getsockname`].
+    fn getsockname(self) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_getsockname_raw(self.0.obj())) }
+    }
+
+    /// [`lean_uv_udp_set_broadcast`].
+    fn set_broadcast(self, enable: u8) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_set_broadcast_raw(self.0.obj(), enable)) }
+    }
+
+    /// [`lean_uv_udp_set_multicast_loop`].
+    fn set_multicast_loop(self, enable: u8) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_set_multicast_loop_raw(self.0.obj(), enable)) }
+    }
+
+    /// [`lean_uv_udp_set_multicast_ttl`].
+    fn set_multicast_ttl(self, ttl: u32) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_set_multicast_ttl_raw(self.0.obj(), ttl)) }
+    }
+
+    /// [`lean_uv_udp_set_ttl`].
+    fn set_ttl(self, ttl: u32) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe { Owned::from_raw(udp_set_ttl_raw(self.0.obj(), ttl)) }
+    }
+
+    /// [`lean_uv_udp_set_membership`].
+    fn set_membership(
+        self,
+        multicast: Borrowed<'_>,
+        interface: Borrowed<'_>,
+        membership: u8,
+    ) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe {
+            Owned::from_raw(udp_set_membership_raw(
+                self.0.obj(),
+                multicast.obj(),
+                interface.obj(),
+                membership,
+            ))
+        }
+    }
+
+    /// [`lean_uv_udp_set_multicast_interface`].
+    fn set_multicast_interface(self, interface: Borrowed<'_>) -> Owned {
+        // SAFETY: a live socket of this module's class (`of`); the other objects as the entry's Lean
+        // signature declares them (borrowed, or owned and passed on); the result is owned.
+        unsafe {
+            Owned::from_raw(udp_set_multicast_interface_raw(
+                self.0.obj(),
+                interface.obj(),
+            ))
+        }
+    }
+}
+
+/// `Std.Internal.UV.UDP.Socket.new : IO Socket`
+#[abi(frame)]
+pub fn lean_uv_udp_new() -> Owned {
+    // SAFETY: the raw entry's contract: none beyond the runtime's (Lean's `IO` ABI).
+    unsafe { Owned::from_raw(udp_new_raw()) }
+}
+
+/// `Std.Internal.UV.UDP.Socket.bind (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_udp_bind(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).bind(addr)
+}
+
+/// `Std.Internal.UV.UDP.Socket.connect (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_udp_connect(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).connect(addr)
+}
+
+/// `Std.Internal.UV.UDP.Socket.send (socket : @& Socket) (data : Array ByteArray) (addr : @& Option SocketAddress) : IO (IO.Promise (Except IO.Error Unit))`
+#[abi(frame)]
+pub fn lean_uv_udp_send(socket: Borrowed<'_>, data: Owned, opt_addr: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).send(data, opt_addr)
+}
+
+/// `Std.Internal.UV.UDP.Socket.recv (socket : @& Socket) (size : UInt64) : IO (IO.Promise (Except IO.Error (ByteArray × Option SocketAddress)))`
+#[abi(frame)]
+pub fn lean_uv_udp_recv(socket: Borrowed<'_>, size: u64) -> Owned {
+    SocketRef::of(socket).recv(size)
+}
+
+/// `Std.Internal.UV.UDP.Socket.waitReadable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
+#[abi(frame)]
+pub fn lean_uv_udp_wait_readable(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).wait_readable()
+}
+
+/// `Std.Internal.UV.UDP.Socket.cancelRecv (socket : @& Socket) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_udp_cancel_recv(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).cancel_recv()
+}
+
+/// `Std.Internal.UV.UDP.Socket.getPeerName (socket : @& Socket) : IO SocketAddress`
+#[abi(frame)]
+pub fn lean_uv_udp_getpeername(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).getpeername()
+}
+
+/// `Std.Internal.UV.UDP.Socket.getSockName (socket : @& Socket) : IO SocketAddress`
+#[abi(frame)]
+pub fn lean_uv_udp_getsockname(socket: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).getsockname()
+}
+
+/// `Std.Internal.UV.UDP.Socket.setBroadcast (socket : @& Socket) (on : Bool) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_udp_set_broadcast(socket: Borrowed<'_>, enable: u8) -> Owned {
+    SocketRef::of(socket).set_broadcast(enable)
+}
+
+/// `Std.Internal.UV.UDP.Socket.setMulticastLoop (socket : @& Socket) (on : Bool) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_udp_set_multicast_loop(socket: Borrowed<'_>, enable: u8) -> Owned {
+    SocketRef::of(socket).set_multicast_loop(enable)
+}
+
+/// `Std.Internal.UV.UDP.Socket.setMulticastTTL (socket : @& Socket) (ttl : UInt32) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_udp_set_multicast_ttl(socket: Borrowed<'_>, ttl: u32) -> Owned {
+    SocketRef::of(socket).set_multicast_ttl(ttl)
+}
+
+/// `Std.Internal.UV.UDP.Socket.setTTL (socket : @& Socket) (ttl : UInt32) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_udp_set_ttl(socket: Borrowed<'_>, ttl: u32) -> Owned {
+    SocketRef::of(socket).set_ttl(ttl)
+}
+
+/// `Std.Internal.UV.UDP.Socket.setMembership (socket : @& Socket) (multicastAddr : @& IPAddr) (interfaceAddr : @& Option IPAddr) (membership : UInt8) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_udp_set_membership(
+    socket: Borrowed<'_>,
+    multicast: Borrowed<'_>,
+    interface: Borrowed<'_>,
+    membership: u8,
+) -> Owned {
+    SocketRef::of(socket).set_membership(multicast, interface, membership)
+}
+
+/// `Std.Internal.UV.UDP.Socket.setMulticastInterface (socket : @& Socket) (interfaceAddr : @& IPAddr) : IO Unit`
+#[abi(frame)]
+pub fn lean_uv_udp_set_multicast_interface(socket: Borrowed<'_>, interface: Borrowed<'_>) -> Owned {
+    SocketRef::of(socket).set_multicast_interface(interface)
 }

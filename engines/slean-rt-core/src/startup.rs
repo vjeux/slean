@@ -641,7 +641,7 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         crate::init::set_batch_elaboration(!server && !script);
         lean_inc(shell_opts);
         if lean_shell_options_get_profiler(shell_opts) != 0 {
-            crate::time_task::REPORT_TASK_GET_BLOCKED.store(true, Ordering::Relaxed);
+            crate::time_task::PROFILING.with(|p| p.report_blocked.store(true, Ordering::Relaxed));
             crate::time_task::report_profiling_time("initialization", init_time.as_secs_f64());
         }
         lean_inc(shell_opts);
@@ -657,6 +657,16 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         };
         let shell_rc = if std::env::var("LEAN_MAIN_USE_THREAD").as_deref() == Ok("0") {
             run()
+        } else if crate::init::on_lean_stack() {
+            // spec 044 FR28: a thread already on Lean's stack (one of lake's runners, running a
+            // module as a session) runs the shell itself, then releases what the shell kept for
+            // itself as the shell's own thread did at its end: a thread started for each module
+            // paid its stack's mapping and unmapping (which interrupts every core the process runs
+            // on) and an allocator heap swept, purged and abandoned at its end
+            let _guard = crate::stack_overflow::StackGuard::new();
+            let rc = run();
+            crate::init::run_thread_finalizers();
+            rc
         } else {
             let h = crate::init::spawn_lean_thread(None, move || {
                 let _guard = crate::stack_overflow::StackGuard::new();

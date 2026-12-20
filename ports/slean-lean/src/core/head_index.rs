@@ -27,7 +27,7 @@ fn hash_nat(n: &Nat) -> u64 {
 }
 
 /// `HeadIndex.hash`
-#[lean_obj::lean_export("Lean.HeadIndex.hash", boxed)]
+#[lean_obj::lean_export("Lean.HeadIndex.hash", boxed, slot)]
 pub fn hash(i: &HeadIndex) -> u64 {
     match i.view() {
         HeadIndexView::Fvar { fvar_id } => mix_hash(11, lean_hash(fvar_id)),

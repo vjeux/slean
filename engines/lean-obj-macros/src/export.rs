@@ -388,6 +388,9 @@ pub(crate) struct Port {
     /// replaces, and whether that body takes every object argument owned (an `@[export]`
     /// function). A hook has no slot.
     hook: Option<(LitStr, Ident, bool)>,
+    /// Whether the port has a slot entry (spec 016 FR8): every `export!` block's port; a
+    /// `#[lean_export]` one only with `slot`, which a `#[slot]` import of its symbol needs.
+    pub(crate) has_slot: bool,
 }
 
 fn kw(input: ParseStream, word: &str) -> syn::Result<()> {
@@ -472,6 +475,7 @@ impl Parse for Port {
             boxed,
             red_arg,
             hook: None,
+            has_slot: true,
         })
     }
 }
@@ -528,6 +532,7 @@ fn parse_hook(input: ParseStream) -> syn::Result<Port> {
         boxed,
         red_arg: None,
         hook: Some((module, original, owned)),
+        has_slot: true,
     })
 }
 
@@ -719,9 +724,15 @@ pub(crate) enum InitStep {
         decl: LitStr,
         kind: Ident,
     },
-    /// An eager constant boxed natively from the integer literal its body boxes (`box T n`). A
-    /// computed constant has a Rust port instead (spec 002 FR5: no IR is evaluated at run time).
-    Constant { sym: Ident, boxed: (CTy, LitInt) },
+    /// An eager constant: its Rust value if it is a `global` port, else computed by the
+    /// interpreter from the declaration's IR (`scalar`: its C type, for a scalar constant), or
+    /// boxed natively from the integer literal its body boxes (`boxed`).
+    Constant {
+        sym: Ident,
+        decl: LitStr,
+        scalar: Option<CTy>,
+        boxed: Option<(CTy, LitInt)>,
+    },
     /// spec 002 FR5: a constant whose `#[lean_export]` defines its global, stored at its place
     /// in the schedule (it may read a global an init entry before it set).
     Exported { sym: Ident },
@@ -765,17 +776,23 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
         } else {
             kw(&inner, "constant")?;
             let sym: Ident = inner.parse()?;
-            let _decl: LitStr = inner.parse()?;
+            let decl: LitStr = inner.parse()?;
+            let mut boxed = None;
+            let mut scalar = None;
             // `box` is a reserved word: not an identifier.
-            if !inner.peek(Token![box]) {
-                return Err(inner.error(
-                    "a `constant` step is a boxed literal (`box T n`): a computed constant has a Rust port (spec 002 FR5)",
-                ));
+            if inner.peek(Token![box]) {
+                inner.parse::<Token![box]>()?;
+                let t = parse_cty(&inner)?;
+                boxed = Some((t, inner.parse::<LitInt>()?));
+            } else if inner.peek(Ident) {
+                scalar = Some(parse_cty(&inner)?);
             }
-            inner.parse::<Token![box]>()?;
-            let t = parse_cty(&inner)?;
-            let boxed = (t, inner.parse::<LitInt>()?);
-            out.push(InitStep::Constant { sym, boxed });
+            out.push(InitStep::Constant {
+                sym,
+                decl,
+                scalar,
+                boxed,
+            });
         }
         if inner.peek(Token![,]) {
             inner.parse::<Token![,]>()?;
@@ -1246,7 +1263,7 @@ pub(crate) fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tok
 pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
-    let fields = slot(port).map(|(def, fields)| {
+    let fields = if port.has_slot { slot(port) } else { None }.map(|(def, fields)| {
         out.extend(def);
         fields
     });
@@ -1445,10 +1462,25 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     // interpreter's evaluation of its IR (or its boxed literal), stored into the Rust static, each
     // exported constant forced through its `#[lean_export]`, and each init entry's function run
     // in order.
-    let steps_body = |steps: &[InitStep]| -> syn::Result<Tokens> {
+    // spec 002 FR5: each list of the schedule is a table of steps (`slean_leanobj::port::Step`),
+    // which one function runs: no code per step.
+    let store_of = |g: &Ident, scalar: Option<&CTy>| -> Tokens {
+        let v = match scalar {
+            None | Some(CTy::O) => quote!(Obj),
+            Some(CTy::U8) => quote!(U8),
+            Some(CTy::U16) => quote!(U16),
+            Some(CTy::U32) => quote!(U32),
+            Some(CTy::U64) => quote!(U64),
+            Some(CTy::Usize) => quote!(Usize),
+            Some(CTy::F32) => quote!(F32),
+            Some(CTy::F64) => quote!(F64),
+        };
+        quote!(::slean_leanobj::port::Store::#v(&raw mut #g))
+    };
+    let mut forcers: Vec<Ident> = Vec::new();
+    let mut has_builtin = false;
+    let mut steps_table = |steps: &[InitStep]| -> syn::Result<Tokens> {
         let mut out = Tokens::new();
-        // Each builtin step's ordinal among the declaration's steps of its kind (spec 002
-        // FR19: a declaration Lean registers under several keys has one Declare step per key).
         let mut seen: std::collections::HashMap<(String, String), u32> =
             std::collections::HashMap::new();
         for s in steps {
@@ -1459,43 +1491,14 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     scalar,
                 } => {
                     let sym_s = sym.to_string();
-                    let store = global.as_ref().map(|g| match scalar {
-                        None => quote! {
-                            let v = lean_io_result_get_value(res);
-                            lean_mark_persistent(v);
-                            #g = v;
-                        },
-                        Some(c) => {
-                            let t = c.tokens();
-                            let unbox = match c {
-                                CTy::U64 => quote!(lean_unbox_uint64(b)),
-                                CTy::Usize => quote!(lean_unbox_usize(b)),
-                                CTy::F64 => quote!(lean_unbox_float(b)),
-                                CTy::F32 => quote!(lean_unbox_float32(b)),
-                                _ => quote!(lean_unbox(b) as #t),
-                            };
-                            quote! {
-                                let b = lean_io_result_get_value(res);
-                                let v: #t = #unbox;
-                                #g = v;
-                            }
-                        }
-                    });
-                    quote! {
-                        {
-                            type F = unsafe extern "C" fn() -> O;
-                            // The init entry's function (no arguments), by its C symbol: its
-                            // port's `#[lean_export]` entry.
-                            let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
-                            if lean_io_result_is_error(res) {
-                                return Some(res);
-                            }
-                            #store
-                            lean_dec_ref(res);
-                        }
-                    }
+                    let store = match global {
+                        Some(g) => store_of(g, scalar.as_ref()),
+                        None => quote!(::slean_leanobj::port::Store::None),
+                    };
+                    quote!(::slean_leanobj::port::Step::Init { sym: #sym_s, store: #store },)
                 }
                 InitStep::Builtin { sym, decl, kind } => {
+                    has_builtin = true;
                     let sym_s = sym.to_string();
                     let ord = {
                         let n = seen.entry((decl.value(), kind.to_string())).or_insert(0);
@@ -1503,64 +1506,62 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         *n - 1
                     };
                     quote! {
-                        match ::lean_obj::builtin::find_key(
-                            {
-                                const K: u64 = ::lean_obj::builtin::key(
-                                    MODULE,
-                                    #decl,
-                                    ::lean_obj::builtin::BuiltinKind::#kind,
-                                    #ord,
-                                );
-                                K
-                            },
-                            MODULE,
-                            #decl,
-                            ::lean_obj::builtin::BuiltinKind::#kind,
-                            #ord,
-                        ) {
-                            Some(e) => {
-                                if let Err(err) = ::slean_lean::core::rt::builtin::run(e) {
-                                    return Some(lean_io_result_mk_error(::lean_obj::ffi::into_raw(err)));
-                                }
-                            }
-                            None => {
-                                type F = unsafe extern "C" fn() -> O;
-                                let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
-                                if lean_io_result_is_error(res) {
-                                    return Some(res);
-                                }
-                                lean_dec_ref(res);
-                            }
-                        }
+                        ::slean_leanobj::port::Step::Builtin {
+                            sym: #sym_s,
+                            decl: #decl,
+                            kind: ::lean_obj::builtin::BuiltinKind::#kind,
+                            ordinal: #ord,
+                            key: ::lean_obj::builtin::key(
+                                MODULE,
+                                #decl,
+                                ::lean_obj::builtin::BuiltinKind::#kind,
+                                #ord,
+                            ),
+                        },
                     }
                 }
                 InitStep::Exported { sym } => {
-                    // The constant's forcer, which its `#[lean_export]` defines under this name.
                     let forcer = format_ident!("slean_force_{}", sym);
-                    quote! {
-                        {
-                            unsafe extern "C" {
-                                fn #forcer();
-                            }
-                            // SAFETY: the forcer takes nothing and returns nothing (its constant's
-                            // expansion, lean-obj-macros' `expand_constant`).
-                            unsafe { #forcer() };
+                    if !forcers.contains(&forcer) {
+                        forcers.push(forcer.clone());
+                    }
+                    quote!(::slean_leanobj::port::Step::Exported(#forcer),)
+                }
+                InitStep::Constant {
+                    sym,
+                    boxed: Some((c, n)),
+                    ..
+                } => {
+                    let (v, t) = match c {
+                        CTy::U8 => (quote!(U8), quote!(u8)),
+                        CTy::U16 => (quote!(U16), quote!(u16)),
+                        CTy::U32 => (quote!(U32), quote!(u32)),
+                        CTy::U64 => (quote!(U64), quote!(u64)),
+                        CTy::Usize => (quote!(Usize), quote!(usize)),
+                        CTy::F32 => (quote!(F32), quote!(f32)),
+                        CTy::F64 => (quote!(F64), quote!(f64)),
+                        CTy::O => {
+                            return Err(syn::Error::new(
+                                sym.span(),
+                                "a boxed constant's literal is of a scalar type",
+                            ));
                         }
+                    };
+                    quote! {
+                        ::slean_leanobj::port::Step::Boxed {
+                            global: &raw mut #sym,
+                            value: ::slean_leanobj::port::Lit::#v(#n as #t),
+                        },
                     }
                 }
-                InitStep::Constant { sym, boxed: (c, n) } => {
-                    let t = c.tokens();
-                    quote! {
-                        let v = ::lean_obj::ffi::into_raw(
-                            <#t as ::lean_obj::ffi::IntoBoxed>::into_boxed(#n as #t),
-                        );
-                        lean_mark_persistent(v);
-                        #sym = v;
-                    }
+                InitStep::Constant {
+                    sym, decl, scalar, ..
+                } => {
+                    let store = store_of(sym, scalar.as_ref());
+                    quote!(::slean_leanobj::port::Step::Constant { decl: #decl, store: #store },)
                 }
             });
         }
-        out.extend(quote!(None));
         Ok(out)
     };
     let (rs, ms) = &m.init_steps;
@@ -1575,8 +1576,15 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         })
         .collect();
     exported.sort();
-    let rt_steps = steps_body(rs)?;
-    let ms_steps = steps_body(ms)?;
+    let rt_steps = steps_table(rs)?;
+    let ms_steps = steps_table(ms)?;
+    let builtin_run = if has_builtin {
+        quote!(Some(
+            ::slean_lean::core::rt::builtin::run as ::slean_leanobj::port::BuiltinRun
+        ))
+    } else {
+        quote!(None)
+    };
     Ok(quote! {
         #[doc = concat!("`", #name, "`.")]
         pub mod #ident {
@@ -1602,14 +1610,20 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 runtime: |builtin| unsafe {
                     // spec 002 FR5: the constants whose `#[lean_export]` defines their global.
                     ::lean_obj::lean_export::store_module_constants(MODULE, &[#(#exported),*]);
-                    let __r: Option<O> = { #rt_steps };
-                    __r
+                    ::slean_leanobj::port::run_steps(MODULE, __RUNTIME_STEPS, #builtin_run)
                 };
                 meta: |builtin| unsafe {
-                    let __r: Option<O> = { #ms_steps };
-                    __r
+                    ::slean_leanobj::port::run_steps(MODULE, __META_STEPS, #builtin_run)
                 };
             }
+
+            unsafe extern "C" {
+                #(fn #forcers();)*
+            }
+            /// The runtime initializer's steps (spec 002 FR5), in order.
+            static __RUNTIME_STEPS: &[::slean_leanobj::port::Step] = &[#rt_steps];
+            /// The meta initializer's steps, in order.
+            static __META_STEPS: &[::slean_leanobj::port::Step] = &[#ms_steps];
 
             /// The module's ports' Rust entries for `import!` sites (spec 016): none, as the
             /// module's ports are their functions' `#[lean_export]` attributes (spec 016).
@@ -1835,6 +1849,50 @@ mod tests {
         }
     }
 
+    /// spec 002 FR5: a module's initializers run its steps from static tables (`Step`), in the
+    /// schedule's order, with no code per step: an init entry and a builtin's fallback are
+    /// resolved by `run_steps`, an exported constant's forcer is a pointer in the table.
+    #[test]
+    fn a_modules_steps_are_a_table() {
+        let m: Module = syn::parse_str(
+            r#"module lean_m = "Lean.M";
+            initializers runtime_initialize_Lean_M, meta_initialize_Lean_M, initialize_Lean_M;
+            imports [];
+            phases runtime [] meta [];
+            globals [l_Lean_M_g, l_Lean_M_c];
+            scalar_globals [l_Lean_M_s: u8];
+            init_steps runtime [
+                init l_Lean_M_init -> l_Lean_M_g,
+                init l_Lean_M_sinit -> l_Lean_M_s u8,
+                builtin l_Lean_M_reg "Lean.M.e" Declare,
+                builtin l_Lean_M_reg2 "Lean.M.e" Declare,
+                exported l_Lean_M_x,
+                constant l_Lean_M_c "Lean.M.c"
+            ] meta [exported l_Lean_M_x];"#,
+        )
+        .expect("a module");
+        let s = expand_module(&m).expect("expands").to_string();
+        for present in [
+            "static __RUNTIME_STEPS",
+            "static __META_STEPS",
+            "Step :: Init { sym : \"l_Lean_M_init\" , store : :: slean_leanobj :: port :: Store :: Obj (& raw mut l_Lean_M_g) }",
+            "Store :: U8 (& raw mut l_Lean_M_s)",
+            "ordinal : 0u32",
+            "ordinal : 1u32",
+            "Step :: Exported (slean_force_l_Lean_M_x)",
+            "Step :: Constant { decl : \"Lean.M.c\"",
+            "run_steps (MODULE , __RUNTIME_STEPS",
+            "core :: rt :: builtin :: run",
+        ] {
+            assert!(s.contains(present), "{present}: {s}");
+        }
+        // One forcer declaration, though both lists force it; no step's code.
+        assert_eq!(s.matches("fn slean_force_l_Lean_M_x").count(), 1, "{s}");
+        for absent in ["resolve ::", "find_key", "lean_io_result_is_error"] {
+            assert!(!s.contains(absent), "{absent}: {s}");
+        }
+    }
+
     fn expanded(port: &str) -> String {
         let p: Port = syn::parse_str(port).expect("a port item");
         let (t, _, _) = expand_port(&p).expect("expands");
@@ -1889,28 +1947,38 @@ mod tests {
     }
 
     /// spec 002 FR5: `init_steps` parse, a `_boxed_const_` constant's `box T n` included (`box`
-    /// is a reserved word), and the boxed literal is built natively. Any other `constant` step
-    /// (a computed scalar or object, which would evaluate the IR at run time) is refused.
+    /// is a reserved word), and the boxed literal is built natively.
     #[test]
     fn init_steps_parse_boxed_literals() {
         use syn::parse::Parser as _;
         let steps = init_step_list
             .parse2(quote::quote!([
                 init l_f -> l_g,
-                constant l_c "M.c" box u32 125
+                constant l_c "M.c" box u32 125,
+                constant l_s "M.s" u8,
+                constant l_o "M.o"
             ]))
             .expect("init_steps parse");
         assert!(matches!(
             &steps[1],
-            InitStep::Constant { boxed: (CTy::U32, n), .. } if n.base10_digits() == "125"
+            InitStep::Constant { boxed: Some((CTy::U32, n)), .. } if n.base10_digits() == "125"
         ));
-        for computed in [
-            quote::quote!([constant l_s "M.s" u8]),
-            quote::quote!([constant l_o "M.o"]),
-        ] {
-            let err = init_step_list.parse2(computed).err().expect("refused");
-            assert!(err.to_string().contains("boxed literal"), "{err}");
-        }
+        assert!(matches!(
+            &steps[2],
+            InitStep::Constant {
+                scalar: Some(CTy::U8),
+                boxed: None,
+                ..
+            }
+        ));
+        assert!(matches!(
+            &steps[3],
+            InitStep::Constant {
+                scalar: None,
+                boxed: None,
+                ..
+            }
+        ));
     }
 
     /// spec 016: a `_redArg` form keeps only the cells of the slots it keeps and poisons the

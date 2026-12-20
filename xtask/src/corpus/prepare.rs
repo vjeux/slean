@@ -1374,7 +1374,8 @@ mod source_lock_tests {
     }
 }
 
-#[cfg(test)]
+// a binary's identity as its inode (Unix)
+#[cfg(all(test, unix))]
 mod toolchain_install_tests {
     use std::os::unix::fs::MetadataExt;
 

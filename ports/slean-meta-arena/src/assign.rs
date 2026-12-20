@@ -212,6 +212,7 @@ fn check_assignment<C: ArenaCtx>(
     };
     // `typeOccursCheck`: `?m` in the type of none of `v`'s metavariables.
     for m in mvars_of(chk, v) {
+        crate::ensure_mvar(chk, m);
         if let Some(ty) = chk.ctx.mctx().decl(m).map(|d| d.ty)
             && !occurs_check(chk, mvar, ty)
         {
@@ -290,6 +291,7 @@ fn check_assignment_quick_walk<C: ArenaCtx>(
                 return false;
             }
             ExprView::MVar(_) => {
+                crate::ensure_mvar(chk, y);
                 let mctx = chk.ctx.mctx();
                 if mctx.value(y).is_some() || y == mvar || mctx.is_delayed_assigned(y) {
                     return false;
@@ -438,19 +440,22 @@ fn local_decl_depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, erase
                     return true;
                 }
             }
-            ExprView::MVar(_) => match chk.ctx.mctx().value(y) {
-                Some(v) => stack.push(v),
-                None => {
-                    if chk
-                        .ctx
-                        .mctx()
-                        .decl(y)
-                        .is_some_and(|d| d.lctx.iter().any(|k| erased.contains(k)))
-                    {
-                        return true;
+            ExprView::MVar(_) => {
+                crate::ensure_mvar(chk, y);
+                match chk.ctx.mctx().value(y) {
+                    Some(v) => stack.push(v),
+                    None => {
+                        if chk
+                            .ctx
+                            .mctx()
+                            .decl(y)
+                            .is_some_and(|d| d.lctx.iter().any(|k| erased.contains(k)))
+                        {
+                            return true;
+                        }
                     }
                 }
-            },
+            }
             ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
             ExprView::App(f, a) => {
                 stack.push(f);
@@ -476,6 +481,7 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
     if m == cc.mvar {
         return Ok(Err(CheckFail::Failure));
     }
+    crate::ensure_mvar(chk, m);
     if let Some(v) = chk.ctx.mctx().value(m) {
         return check(chk, cc, v);
     }
@@ -565,9 +571,11 @@ fn check_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId
         if !out_of_scope {
             return Ok(Ok(chk.st.mk_apps(f2, &args2)));
         }
-        if !matches!(chk.st.expr_view(f2), ExprView::MVar(_))
-            || chk.ctx.mctx().is_delayed_assigned(f2)
-        {
+        if !matches!(chk.st.expr_view(f2), ExprView::MVar(_)) {
+            return Ok(Err(CheckFail::OutOfScope));
+        }
+        crate::ensure_mvar(chk, f2);
+        if chk.ctx.mctx().is_delayed_assigned(f2) {
             return Ok(Err(CheckFail::OutOfScope));
         }
         // `?f := fun _ … _ => ?n`, `?n` a fresh metavariable in `?mvar`'s context.
@@ -750,7 +758,11 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
 /// `MetavarContext.elimMVarDeps xs e` (Lean/MetavarContext.lean): replaces any unassigned
 /// metavariable `?m` in `e` whose local context overlaps `xs` by `?m_new toRevert`, assigning
 /// `?m := ?m_new toRevert` where `?m_new` lives in `?m`'s local context minus `toRevert`.
-fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprId) -> R<ExprId> {
+pub(crate) fn elim_mvar_deps<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    e: ExprId,
+) -> R<ExprId> {
     let e = crate::elim_inst(chk, e);
     if xs.is_empty() || !chk.st.expr(e).has_expr_mvar() {
         return Ok(e);
@@ -762,8 +774,12 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
     let mut changed = false;
     let mut subst_opaque: FxHashMap<ExprId, ExprId> = FxHashMap::default();
     for m in mvars_of(chk, e) {
+        crate::ensure_mvar(chk, m);
         if chk.ctx.mctx().value(m).is_some() {
             continue;
+        }
+        if chk.ctx.mctx().decl(m).is_none() {
+            C::decode_mvar(chk, m);
         }
         let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
             continue;
@@ -813,7 +829,8 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
         let mut app_args: Vec<ExprId> = Vec::new();
         for i in (0..revert_fvars.len()).rev() {
             let ld = &revert_decls[i];
-            match ld.value {
+            let dep_let = ld.value.filter(|_| !C::is_nondep_let(chk, revert_fvars[i]));
+            match dep_let {
                 Some(val) => {
                     if has_loose_bvar(chk, new_ty, 0) {
                         let ty = head_beta(chk, ld.ty);
@@ -849,7 +866,10 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
             }
         }
         for (i, &x) in revert_fvars.iter().enumerate() {
-            if new_kind == crate::MVarKind::SyntheticOpaque || revert_decls[i].value.is_none() {
+            if new_kind == crate::MVarKind::SyntheticOpaque
+                || revert_decls[i].value.is_none()
+                || C::is_nondep_let(chk, x)
+            {
                 app_args.push(x);
             }
         }
@@ -1100,6 +1120,7 @@ fn check_types_and_assign_inner<C: ArenaCtx>(
         let (a, b) = (chk.pp(mvar), chk.pp(v));
         crate::trace(|| format!("  assign? {a} := {b}"));
     }
+    crate::ensure_mvar(chk, mvar);
     let Some(d) = chk.ctx.mctx().decl(mvar).cloned() else {
         return Ok(false);
     };
@@ -1147,6 +1168,7 @@ fn spine_mvars_admissible<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
     }
     match chk.st.expr_view(e) {
         ExprView::MVar(_) => {
+            crate::ensure_mvar(chk, e);
             if let Some(da) = chk.ctx.mctx().delayed(e).cloned() {
                 return spine_mvars_admissible(chk, da.pending);
             }
@@ -1299,6 +1321,8 @@ pub(crate) fn forall_bounded_telescope_body<C: ArenaCtx>(
     n: usize,
 ) -> R<(Vec<ExprId>, ExprId)> {
     let mut xs = Vec::new();
+    // `t` with its loose bound variables those of `xs[j..]`: each binder's type is instantiated
+    // with them (`instantiateRevRange`), the body only where it is reduced or returned.
     let mut t = ty;
     let mut j = 0;
     loop {
@@ -1306,11 +1330,13 @@ pub(crate) fn forall_bounded_telescope_body<C: ArenaCtx>(
             && let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t)
         {
             chk.ctx.mctx_mut().skip_name();
+            let d = chk.instantiate_rev(d, &xs[j..]);
             let x = chk.mk_local_decl(name, d, bi);
             xs.push(x);
-            t = chk.instantiate_body(b, x);
+            t = b;
             continue;
         }
+        t = chk.instantiate_rev(t, &xs[j..]);
         crate::synth::with_new_local_instances(chk, &xs, j, None)?;
         if xs.len() < n {
             let w = chk.whnf(t)?;
@@ -1549,6 +1575,7 @@ pub(crate) fn is_def_eq_mvar_self<C: ArenaCtx>(
     if is_def_eq_args(chk, mvar, a1, a2)? {
         return Ok(true);
     }
+    crate::ensure_mvar(chk, mvar);
     let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
         return Ok(false);
     };

@@ -29,6 +29,23 @@ impl Name {
         Name(Arc::from(Vec::new()))
     }
 
+    /// The bytes this name's own allocations hold: its components' array and their strings
+    /// (counted whole, though a clone shares them).
+    pub fn heap_bytes(&self) -> usize {
+        // An `Arc`'s two counts before its value.
+        const COUNTS: usize = 2 * std::mem::size_of::<usize>();
+        COUNTS
+            + self.0.len() * std::mem::size_of::<Comp>()
+            + self
+                .0
+                .iter()
+                .map(|c| match c {
+                    Comp::Str(s) => COUNTS + s.len(),
+                    Comp::Num(_) => 0,
+                })
+                .sum::<usize>()
+    }
+
     pub fn from_comps(comps: Vec<Comp>) -> Name {
         Name(Arc::from(comps))
     }

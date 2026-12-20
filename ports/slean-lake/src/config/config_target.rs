@@ -483,21 +483,66 @@ fn find_some_pkg(ws: &Obj, f: impl Fn(&Obj) -> Option<Obj>) -> LOption<Obj> {
     LOption::from_option(packages(ws).iter().find_map(f))
 }
 
-/// `Lake.Workspace.findModule? mod self`.
+/// `Lake.Workspace.findModule? mod self`: the first of [`workspace_find_modules`] (the packages in
+/// the same order).
 #[lean_obj::lean_export("Lake.Workspace.findModule?", boxed)]
 pub fn workspace_find_module_q(m: Name, ws: &Obj) -> LOption<Obj> {
-    find_some_pkg(ws, |p| package_find_module(&m, p))
+    LOption::from_option(workspace_find_modules(m, ws).iter().next().cloned())
 }
 
-/// `Lake.Workspace.findModules mod self`: the module in every package that has it.
+/// `Lake.Workspace.findModules mod self`: the module in every package that has it. spec 031
+/// FR122: answered once per module name for a workspace ([`FOUND`]).
 #[lean_obj::lean_export("Lake.Workspace.findModules", boxed)]
 pub fn workspace_find_modules(m: Name, ws: &Obj) -> LArray<Obj> {
-    LArray::from_vec(
+    if let Some(found) = found(ws, &m) {
+        return found;
+    }
+    let mods = LArray::from_vec(
         packages(ws)
             .iter()
             .filter_map(|p| package_find_module(&m, p))
             .collect(),
-    )
+    );
+    remember(ws, &m, &mods);
+    mods
+}
+
+/// spec 031 FR122: `Workspace.findModules`'s answers for the workspace last asked, by the module
+/// name's hash, kept with the workspace (so that no other workspace takes its address). A
+/// workspace's packages and their libraries do not change once it is loaded, and a build asks
+/// twice for each import of each module (Mathlib: about 180,000 lookups of 9,117 names, each
+/// making every package's library targets and matching their globs).
+#[allow(clippy::type_complexity)]
+static FOUND: std::sync::Mutex<
+    Option<(
+        lean_obj::Shared<Obj>,
+        std::collections::HashMap<u64, Vec<(lean_obj::Shared<Obj>, lean_obj::Shared<Obj>)>>,
+    )>,
+> = std::sync::Mutex::new(None);
+
+fn found(ws: &Obj, m: &Name) -> Option<LArray<Obj>> {
+    let memo = FOUND.lock().unwrap_or_else(|e| e.into_inner());
+    let (w, answers) = memo.as_ref()?;
+    if !w.get().ptr_eq(ws) {
+        return None;
+    }
+    answers.get(&m.hash())?.iter().find_map(|(n, mods)| {
+        lean_types::externs::init::prelude::name_beq(Name::cast_ref(n.get()), m)
+            .then(|| LArray::cast_ref(mods.get()).clone())
+    })
+}
+
+fn remember(ws: &Obj, m: &Name, mods: &LArray<Obj>) {
+    let mut memo = FOUND.lock().unwrap_or_else(|e| e.into_inner());
+    if !memo.as_ref().is_some_and(|(w, _)| w.get().ptr_eq(ws)) {
+        *memo = Some((lean_obj::Shared::new(ws.clone()), Default::default()));
+    }
+    if let Some((_, answers)) = memo.as_mut() {
+        answers.entry(m.hash()).or_default().push((
+            lean_obj::Shared::new(m.as_obj().clone()),
+            lean_obj::Shared::new(mods.as_obj().clone()),
+        ));
+    }
 }
 
 /// `Lake.Workspace.findTargetModule? mod self`.

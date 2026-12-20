@@ -88,6 +88,7 @@ fn files_read_and_write_as_lean_reads_and_writes_them() {
 
 /// spec 002 FR29: `IO.FS.createDirAll` makes the missing parents, `removeDirAll` removes a tree
 /// (its symlinks not followed), and `isDir`/`pathExists` see the result.
+#[cfg(unix)]
 #[test]
 fn directory_trees_are_made_and_removed() {
     let d = scratch("dirs");
@@ -180,6 +181,7 @@ fn buffer_streams_read_and_write_at_their_position() {
 /// spec 002 FR29: `System.FilePath.walkDir`: every entry under the root, a directory's entries
 /// when `enter` accepts it, and a symlinked directory entered through its link (its metadata
 /// follows the link).
+#[cfg(unix)]
 #[test]
 fn walks_visit_the_directories_enter_accepts() {
     use lean_obj::Obj;

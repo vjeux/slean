@@ -132,7 +132,8 @@ pub fn set_identity(identity: fn(&str) -> Option<FileId>) {
 /// unchanged file with the same dependencies share: its file, what the file was, the dependency
 /// regions it was read with (their addresses, in order), what it loaded, and how many reads hold it.
 struct SharedRegion {
-    path: Box<[u8]>,
+    /// Its file's path ([`slean_olean::archive::path_key`]).
+    path: u128,
     source: Source,
     deps: Vec<usize>,
     /// What it loaded: its root's and bytes' addresses, size, base address and whether mapped.
@@ -141,18 +142,22 @@ struct SharedRegion {
     size: usize,
     base_addr: usize,
     is_mmap: bool,
-    refs: usize,
+    /// How many reads hold it: taken under the table's shared lock ([`shared_read`]), let go of
+    /// under its exclusive one ([`shared_release`]), which no taker then holds.
+    refs: std::sync::atomic::AtomicUsize,
 }
 
 /// The shared regions by their buffer's address, and the latest one of each file.
 #[derive(Default)]
 struct SharedRegions {
     by_buffer: rustc_hash::FxHashMap<usize, SharedRegion>,
-    latest: rustc_hash::FxHashMap<Box<[u8]>, usize>,
+    latest: rustc_hash::FxHashMap<u128, usize>,
 }
 
-fn shared() -> &'static std::sync::Mutex<SharedRegions> {
-    static S: OnceLock<std::sync::Mutex<SharedRegions>> = OnceLock::new();
+/// The shared regions, read by every read of an import's walk under a shared lock (a mutex,
+/// taken twice a read, was the walk's contended lock: perf-daemon's cold cone profile, Dec 19).
+fn shared() -> &'static std::sync::RwLock<SharedRegions> {
+    static S: OnceLock<std::sync::RwLock<SharedRegions>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -176,19 +181,24 @@ pub fn share_regions() {
 /// `deps` are the regions it was read with, in order: held once more, nothing mapped, read,
 /// validated or fixed up again (a second fixup of the bytes the first one fixed would corrupt them).
 fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
-    let &buffer = shared().lock().unwrap().latest.get(path.as_bytes())?;
+    let key = slean_olean::archive::path_key(path.as_bytes());
+    let &buffer = shared()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .latest
+        .get(&key)?;
     // what the file is now, outside the lock (a `stat`, or the archive's lookup)
     let now = source_of(path)?;
-    let mut t = shared().lock().unwrap();
-    let r = t.by_buffer.get_mut(&buffer)?;
+    let t = shared().read().unwrap_or_else(|e| e.into_inner());
+    let r = t.by_buffer.get(&buffer)?;
     let same_deps =
         r.deps.len() == deps.len() && r.deps.iter().zip(deps).all(|(a, d)| *a == d.begin);
     // the same file: between the two locks the region may have been released and its address
     // reused by another file's (a hard link, or two paths into one archive, share a source)
-    if r.path.as_ref() != path.as_bytes() || r.source != now || !same_deps {
+    if r.path != key || r.source != now || !same_deps {
         return None;
     }
-    r.refs += 1;
+    r.refs.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let loaded = Loaded {
         root: r.root as *mut lean_object,
         buffer: r.buffer as *mut u8,
@@ -199,10 +209,7 @@ fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
     SHARED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     // the identity of the file read, as a read records it
     let (Source::File(id) | Source::Archived { source: id, .. }) = now;
-    identities()
-        .lock()
-        .unwrap()
-        .insert(path.as_bytes().into(), id);
+    slean_olean::archive::note_read_identity(path.as_bytes(), id);
     Some(loaded)
 }
 
@@ -218,9 +225,9 @@ fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded)
     if !data {
         return;
     }
-    let mut t = shared().lock().unwrap();
-    let key: Box<[u8]> = path.as_bytes().into();
-    t.latest.insert(key.clone(), loaded.buffer as usize);
+    let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
+    let key = slean_olean::archive::path_key(path.as_bytes());
+    t.latest.insert(key, loaded.buffer as usize);
     t.by_buffer.insert(
         loaded.buffer as usize,
         SharedRegion {
@@ -232,7 +239,7 @@ fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded)
             size: loaded.size,
             base_addr: loaded.base_addr,
             is_mmap: loaded.is_mmap,
-            refs: 1,
+            refs: std::sync::atomic::AtomicUsize::new(1),
         },
     );
 }
@@ -241,12 +248,11 @@ fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded)
 /// bytes then to be released and everything kept by their address forgotten (true for a region no
 /// read shared).
 pub fn shared_release(buffer: *mut u8) -> bool {
-    let mut t = shared().lock().unwrap();
+    let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
     let Some(r) = t.by_buffer.get_mut(&(buffer as usize)) else {
         return true;
     };
-    r.refs -= 1;
-    if r.refs > 0 {
+    if r.refs.fetch_sub(1, std::sync::atomic::Ordering::Relaxed) > 1 {
         return false;
     }
     let r = t.by_buffer.remove(&(buffer as usize)).expect("present");
@@ -259,11 +265,11 @@ pub fn shared_release(buffer: *mut u8) -> bool {
 /// spec 011 FR32: how many reads the region at `buffer` is held by (0 for one no read shares).
 pub fn shared_holders(buffer: *mut u8) -> usize {
     shared()
-        .lock()
-        .unwrap()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
         .by_buffer
         .get(&(buffer as usize))
-        .map_or(0, |r| r.refs)
+        .map_or(0, |r| r.refs.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// Free the bytes of a loaded region (`lean_compacted_region_free`'s second half).
@@ -375,10 +381,7 @@ pub unsafe fn read_file_with(
                 return Err(format!("failed to stat file '{path}': {}", strerror()));
             }
             let file_id = Some(FileId::of_stat(&st));
-            identities()
-                .lock()
-                .unwrap()
-                .insert(path.as_bytes().into(), file_id.unwrap());
+            slean_olean::archive::note_read_identity(path.as_bytes(), file_id.unwrap());
             let size = st.st_size as usize;
             // The header, and the 16 bytes after it (a version 3 or 4 region's data length, the root
             // slot): read from the file, not through the mapping, so that loading a region touches none
@@ -429,10 +432,7 @@ pub unsafe fn read_file_with(
                 .metadata()
                 .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
             let file_id = Some(FileId::of_metadata(&meta));
-            identities()
-                .lock()
-                .unwrap()
-                .insert(path.as_bytes().into(), file_id.unwrap());
+            slean_olean::archive::note_read_identity(path.as_bytes(), file_id.unwrap());
             let size = meta.len() as usize;
             let mut header = [0u8; HEADER_SIZE];
             let mut n = 0usize;
@@ -541,19 +541,21 @@ pub unsafe fn read_bytes_with(
 
 /// The identities of the region files read so far (slean-olean's record, which an import's module
 /// summaries are keyed by too).
-fn identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>> {
+fn identities() -> &'static std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
     slean_olean::archive::read_identities()
 }
 
 /// The identity of the region file `path` when it was read, if it was.
 pub fn read_identity(path: &str) -> Option<FileId> {
-    identities().lock().unwrap().get(path.as_bytes()).copied()
+    slean_olean::archive::read_identity(path.as_bytes())
 }
 
 /// [`read_identity`] of each path, under one lock.
 pub fn read_identities<'a>(paths: impl Iterator<Item = &'a [u8]>) -> Vec<Option<FileId>> {
-    let ids = identities().lock().unwrap();
-    paths.map(|p| ids.get(p).copied()).collect()
+    let ids = identities().read().unwrap_or_else(|e| e.into_inner());
+    paths
+        .map(|p| ids.get(&slean_olean::archive::path_key(p)).copied())
+        .collect()
 }
 
 /// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
@@ -585,10 +587,7 @@ unsafe fn from_archive(
             slean_olean::archive::unmap_at(buffer, size);
             return None;
         }
-        identities()
-            .lock()
-            .unwrap()
-            .insert(path.as_bytes().into(), e.source);
+        slean_olean::archive::note_read_identity(path.as_bytes(), e.source);
         crate::archive::note_hit();
         let version = header[5];
         Some(finish(
@@ -845,7 +844,7 @@ unsafe fn finish(
     // The closure table (8-byte offsets), read in place: one entry per closure.
     let mut closure_table: &[u8] = &[];
     let mut lib_relocs: Vec<(usize, isize)> = Vec::new();
-    let mut has_closures = version == 3;
+    let mut policy = policy;
     // Versions 3 and 4 hold the data length-prefixed, then the closure and library tables (spec 036 FR3).
     if version >= 3 {
         let u32_at = |o: usize| {
@@ -868,14 +867,39 @@ unsafe fn finish(
             return fail(format!("truncated v{version} header"));
         };
         data_off = HEADER_SIZE + 8;
-        data_sz = ds as usize;
-        let mut p = data_off + data_sz;
+        // spec 017 FR22: the data's length, the file's word, ends inside the file before anything
+        // after the data is read (a length that wrapped `data_off + data_sz` read the tables from
+        // the header)
+        let Some(end) = usize::try_from(ds)
+            .ok()
+            .and_then(|ds| data_off.checked_add(ds))
+            .filter(|&e| e <= size)
+        else {
+            return fail("data section out of bounds".into());
+        };
+        data_sz = end - data_off;
+        let mut p = end;
         let Some(nc) = u32_at(p) else {
             return fail("truncated closure table".into());
         };
         p += 4;
+        // A version-3 region, or a version-4 region carrying closures (`nc > 0`), holds code
+        // pointers: only a snapshot this user's slean saved (Lean's `--incr-save`, sealed when
+        // written) and unchanged since is read with them, as its own (spec 017 FR22, spec 036
+        // FR3). Any other is refused before its tables are read: the libraries they name are
+        // loaded below.
+        if (version == 3 || nc > 0) && !policy.allow_code {
+            if !id
+                .as_ref()
+                .is_some_and(|i| crate::valid_cache::snapshot_sealed(path, i))
+            {
+                return fail(format!(
+                    "{REFUSED}: a version {version} region (closures) that this user's slean did not save"
+                ));
+            }
+            policy = Policy::SEALED;
+        }
         if nc > 0 {
-            has_closures = true;
             let len = 8 * nc as usize;
             let Some(t) = p.checked_add(len).and_then(|e| bytes.get(p..e)) else {
                 return fail("truncated closure table".into());
@@ -938,30 +962,17 @@ unsafe fn finish(
             lib_relocs.sort();
         }
     }
-    // A version-3 region, or a version-4 region carrying closures (`nc > 0`), holds code pointers:
-    // only a snapshot this user's slean saved (Lean's `--incr-save`, sealed when written) and
-    // unchanged since is read with them, as its own (spec 017 FR22, spec 036 FR3).
-    let policy = if has_closures
-        && !policy.allow_code
-        && id
-            .as_ref()
-            .is_some_and(|i| crate::valid_cache::snapshot_sealed(path, i))
-    {
-        Policy::SEALED
-    } else {
-        policy
+    // spec 017 FR22: the data's addresses, from the header's base address, are addresses (a base
+    // the data's end would wrap past is no region's)
+    let Some(data_base) = base_addr
+        .checked_add(data_off)
+        .filter(|b| b.checked_add(data_sz).is_some())
+    else {
+        return fail("base address out of range".into());
     };
-    if has_closures && !policy.allow_code {
-        return fail(format!(
-            "{REFUSED}: a version {version} region (closures) that this user's slean did not save"
-        ));
-    }
-    if data_off.checked_add(data_sz).is_none_or(|e| e > size) {
-        return fail("data section out of bounds".into());
-    }
     // spec 017 FR22: every object and pointer checked before any is read through, whether or not
     // the region is at its base address.
-    let data_base = (base_addr + data_off) as u64;
+    let data_base = data_base as u64;
     // A file validated in an earlier process (unchanged since: its identity is the same) is not
     // walked again, and needs nothing of its dependencies.
     // One whose change time alone moved (a hard link made or removed) and whose bytes have the
@@ -1021,7 +1032,7 @@ unsafe fn finish(
         size: data_sz,
         // SAFETY: in bounds (checked above).
         begin: unsafe { buffer.add(data_off) },
-        base: base_addr + data_off,
+        base: data_base as usize,
         deps,
         // The root slot, the data section's first word, as read from the file.
         root: head
@@ -1171,7 +1182,7 @@ impl Reader {
             };
             for c in closure_table.chunks_exact(8) {
                 let off = u64::from_le_bytes(c.try_into().unwrap()) as usize;
-                if off + 8 > self.size {
+                if off.checked_add(8).is_none_or(|e| e > self.size) {
                     return Err("closure offset out of bounds".into());
                 }
                 // SAFETY: in bounds (checked above).
@@ -1236,6 +1247,21 @@ impl Reader {
                 }
                 let o = self.begin.add(next) as *mut lean_object;
                 let tag = lean_ptr_tag(o);
+                // spec 017 FR22: the fields each kind of object is sized by (and the pointers it
+                // holds in place) are inside the data section before any is read or fixed: a
+                // string or a thunk starting 8 bytes before its end read past it
+                let fixed = match tag {
+                    0..=LeanMaxCtorTag => 8,
+                    LeanClosure | LeanArray | LeanScalarArray | LeanMPZ | LeanThunk | LeanTask => {
+                        24
+                    }
+                    LeanString => 32,
+                    LeanRef | LeanPromise => 16,
+                    t => return Err(format!("object with tag {t} in a compacted region")),
+                };
+                if next.saturating_add(fixed) > end {
+                    return Err("truncated object".into());
+                }
                 let sz = match tag {
                     0..=LeanMaxCtorTag => {
                         let n = lean_ctor_num_objs(o) as usize;
@@ -1318,7 +1344,7 @@ impl Reader {
                             self.fix(p.m_result as *mut lean_object)? as *mut lean_task_object;
                         16
                     }
-                    t => return Err(format!("object with tag {t} in a compacted region")),
+                    _ => unreachable!("every other tag was refused above"),
                 };
                 if next.saturating_add(sz) > end {
                     return Err("object out of bounds".into());
@@ -1375,5 +1401,149 @@ mod tests {
         let v2 = part(2);
         assert_eq!(data_section(&v2, 2).unwrap(), HEADER_SIZE..v2.len());
         assert!(data_section(&v2, 3).is_err());
+    }
+
+    /// A region `read_bytes_with` reads (this build's flags): format 2 as written, or format 3 (a
+    /// snapshot's), laid out as format 4 is (its data length-prefixed, then its tables).
+    fn readable(version: u8) -> Vec<u8> {
+        let written = if version == 3 { 4 } else { version };
+        let mut b = Compactor::new(0x1000_0000)
+            .write_part(
+                &One,
+                Child::Obj(0),
+                "4.36.0",
+                &"0".repeat(40),
+                crate::FLAGS,
+                written,
+            )
+            .unwrap();
+        b[5] = version;
+        b
+    }
+
+    /// `bytes` read as a region file's (`read_bytes_with`, nothing recorded), under `policy`: the
+    /// error it was refused with.
+    fn refused(bytes: &[u8], policy: Policy) -> String {
+        // SAFETY: a region of the test's own, refused before any object is read through.
+        match unsafe { read_bytes_with("crafted.olean", bytes, vec![], policy) } {
+            Ok(_) => panic!("a crafted region was read"),
+            Err(e) => e,
+        }
+    }
+
+    /// spec 017 FR22: a version 3 region's data length, the file's word, is checked to end inside
+    /// the file before anything after the data is read: a length that wraps `data_off + data_sz`
+    /// read the closure and library tables from the header (a panic in a build with overflow
+    /// checks); a base address the data's end would wrap past is no region's.
+    #[test]
+    fn a_data_length_or_base_past_the_end_is_refused() {
+        let v3 = readable(3);
+        for ds in [
+            u64::MAX - (HEADER_SIZE as u64 + 8) + 1,
+            u64::MAX - (HEADER_SIZE as u64 + 8) + 5,
+            u64::MAX,
+            v3.len() as u64,
+        ] {
+            let mut b = v3.clone();
+            b[HEADER_SIZE..HEADER_SIZE + 8].copy_from_slice(&ds.to_le_bytes());
+            let e = refused(&b, Policy::SEALED);
+            assert!(e.contains("data section out of bounds"), "{ds:#x}: {e}");
+        }
+        let mut b = readable(2);
+        b[80..88].copy_from_slice(&(u64::MAX - 16).to_le_bytes());
+        let e = refused(&b, Policy::DATA);
+        assert!(e.contains("base address out of range"), "{e}");
+    }
+
+    static HOOK_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    fn count_hook(_: &[&std::path::Path]) {
+        HOOK_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// spec 017 FR22, spec 043 FR10: a version 3 region (closures) that this user's slean did not
+    /// save is refused before its library table is read: the libraries the table names are not
+    /// asked of the region-library hook, which loads them.
+    #[test]
+    fn a_region_with_closures_is_refused_before_its_libraries_load() {
+        crate::externs::set_region_library_hook(count_hook);
+        let v3 = readable(3);
+        let data = data_section(&v3, 4).unwrap();
+        let mut b = v3[..data.end].to_vec();
+        b.extend_from_slice(&1u32.to_le_bytes());
+        b.extend_from_slice(&8u64.to_le_bytes());
+        b.extend_from_slice(&1u32.to_le_bytes());
+        let lib = b"/nonexistent/libcrafted.slean.so";
+        b.extend_from_slice(&0x1000u64.to_le_bytes());
+        b.extend_from_slice(&(lib.len() as u32).to_le_bytes());
+        b.extend_from_slice(lib);
+        let e = refused(&b, Policy::DATA);
+        assert!(e.contains(REFUSED) && e.contains("closures"), "{e}");
+        assert_eq!(
+            HOOK_CALLS.load(std::sync::atomic::Ordering::Relaxed),
+            0,
+            "the crafted region's library was asked for"
+        );
+    }
+
+    /// spec 017 FR22: a closure table's offset near the end of the address space is out of
+    /// bounds, not a wrapped offset into the region (a panic with overflow checks, a write
+    /// anywhere without them).
+    #[test]
+    fn a_closure_offset_past_the_end_is_refused() {
+        let mut data = [0u8; 32];
+        let mut r = Reader {
+            size: data.len(),
+            begin: data.as_mut_ptr(),
+            base: 0x1000_0000,
+            deps: vec![],
+            root: None,
+        };
+        let table = (usize::MAX as u64 - 3).to_le_bytes();
+        // SAFETY: a reader over the test's own 32 bytes, refused before any is read through.
+        let e = unsafe { r.read(&[(0, 0x10)], &table) }.unwrap_err();
+        assert!(e.contains("closure offset out of bounds"), "{e}");
+    }
+
+    /// spec 017 FR22: an object whose fixed fields (the ones its size is read from) do not fit in
+    /// the data section is refused before any is read: a string starting 8 bytes before the end of
+    /// a data section followed by an unreadable page read its capacity from that page. (Unix: the
+    /// page is made unreadable with `mprotect`.)
+    #[cfg(unix)]
+    #[test]
+    fn an_object_cut_by_the_end_of_the_data_is_refused() {
+        // SAFETY: two fresh anonymous pages, the second made unreadable; the data section is the
+        // first one's last 16 bytes, which the test writes; both are unmapped at the end.
+        unsafe {
+            let page = 4096;
+            let m = libc::mmap(
+                std::ptr::null_mut(),
+                2 * page,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+                -1,
+                0,
+            );
+            assert_ne!(m, libc::MAP_FAILED);
+            assert_eq!(
+                libc::mprotect((m as *mut u8).add(page).cast(), page, libc::PROT_NONE),
+                0
+            );
+            let begin = (m as *mut u8).add(page - 16);
+            // the root slot (a scalar), then a string's header and nothing after it
+            begin.cast::<u64>().write(1);
+            let header: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, LeanString];
+            std::ptr::copy_nonoverlapping(header.as_ptr(), begin.add(8), 8);
+            let mut r = Reader {
+                size: 16,
+                begin,
+                base: 0x1000_0000,
+                deps: vec![],
+                root: None,
+            };
+            let e = r.read(&[], &[]).unwrap_err();
+            assert!(e.contains("truncated object"), "{e}");
+            libc::munmap(m, 2 * page);
+        }
     }
 }

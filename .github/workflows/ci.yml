@@ -133,8 +133,10 @@ jobs:
       # Every SLEAN_* variable the crates name is one slean-config lists (spec 007 FR8).
       - run: cargo xtask env-check
       - run: cargo xtask unsafe-report --check
-      # spec 003 FR22: no `thread_local!` keeps a session's values (a `session_cache!` does).
-      - run: cargo xtask global-state --thread-locals
+      # spec 044 FR13/FR14: every global classed (spec 003 FR22: no `thread_local!` keeps a
+      # session's values, a `session_cache!` does), and every operating-system primitive of the
+      # runtime routed through the session or classed.
+      - run: cargo xtask global-state
       # (`cargo xtask abi-verify` reads Lean's Init and Std from the stock toolchain,
       # xtask/src/stock_lean.rs: it runs here again once that is retired.)
       # The disk left after the build and tests (the job outgrew the runner's disk on Dec 10).

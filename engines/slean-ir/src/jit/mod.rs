@@ -1877,6 +1877,20 @@ type JpScope = HashMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 
 pub(crate) const NOTRAP: MemFlagsData = MemFlagsData::trusted();
 
+/// spec 015 FR38: the flag at `addr` saying a value computed once is there (a once-cell's state in
+/// object code, a constant's cell in code compiled just in time), read with an acquire load: the
+/// thread that computes the value publishes it with a release store of the flag, and only an
+/// acquire load orders the value's load after the flag's on a weakly ordered processor (ARM64:
+/// `ldar`; a plain load followed by a branch lets the value be read first, so a thread seeing the
+/// flag set could read the value not yet written). On x86-64 it is the same `mov`.
+pub(super) fn acquire_flag(
+    b: &mut FunctionBuilder<'_>,
+    ty: ir::Type,
+    addr: ir::Value,
+) -> ir::Value {
+    b.ins().atomic_load(ty, NOTRAP, addr)
+}
+
 /// `LeanClosure`, the tag of closure objects.
 const LEAN_CLOSURE_TAG: i64 = 245;
 
@@ -2782,7 +2796,8 @@ impl Translator<'_, '_> {
         // `[initialized, value]`.
         let cell = Box::into_raw(Box::new([0u64; 2])) as i64;
         let addr = self.b.ins().iconst(types::I64, cell);
-        let flag = self.b.ins().load(types::I64, NOTRAP, addr, 0);
+        // spec 015 FR38: `load` stores the value, then the flag, with release stores
+        let flag = acquire_flag(&mut self.b, types::I64, addr);
         let fast = self.b.create_block();
         let slow = self.b.create_block();
         let join = self.b.create_block();
@@ -3162,6 +3177,56 @@ mod runtime_import_tests {
             sorted, JIT_RUNTIME_IMPORTS,
             "JIT_RUNTIME_IMPORTS sorted, once each"
         );
+    }
+}
+
+#[cfg(test)]
+mod acquire_tests {
+    /// spec 015 FR38: compiled code reads the flag of a value computed once (a once-cell's 32-bit
+    /// state in object code, a constant cell's 64-bit word in code compiled just in time) with an
+    /// acquire load (Cranelift's `atomic_load`), never a plain one, and the function compiles for
+    /// the host.
+    #[test]
+    fn flags_of_values_computed_once_are_read_with_acquire_loads() {
+        use cranelift_codegen::ir::{AbiParam, InstBuilder, Opcode, types};
+        use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+        use cranelift_module::{Linkage, Module, default_libcall_names};
+        use cranelift_object::{ObjectBuilder, ObjectModule};
+        for (i, ty) in [types::I32, types::I64].into_iter().enumerate() {
+            let isa = super::host_isa(true).unwrap();
+            let mut module =
+                ObjectModule::new(ObjectBuilder::new(isa, "t", default_libcall_names()).unwrap());
+            let mut ctx = module.make_context();
+            ctx.func.signature.params.push(AbiParam::new(types::I64));
+            ctx.func.signature.returns.push(AbiParam::new(ty));
+            let id = module
+                .declare_function(
+                    &format!("l_slean_flag_{i}"),
+                    Linkage::Export,
+                    &ctx.func.signature,
+                )
+                .unwrap();
+            let mut fctx = FunctionBuilderContext::new();
+            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+            let entry = b.create_block();
+            b.append_block_params_for_function_params(entry);
+            b.switch_to_block(entry);
+            b.seal_block(entry);
+            let addr = b.block_params(entry)[0];
+            let flag = super::acquire_flag(&mut b, ty, addr);
+            b.ins().return_(&[flag]);
+            b.finalize(module.target_config());
+            let opcodes: Vec<Opcode> = ctx
+                .func
+                .layout
+                .blocks()
+                .flat_map(|bl| ctx.func.layout.block_insts(bl))
+                .map(|i| ctx.func.dfg.insts[i].opcode())
+                .collect();
+            assert!(opcodes.contains(&Opcode::AtomicLoad), "{opcodes:?}");
+            assert!(!opcodes.contains(&Opcode::Load), "{opcodes:?}");
+            module.define_function(id, &mut ctx).unwrap();
+        }
     }
 }
 

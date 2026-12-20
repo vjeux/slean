@@ -1756,7 +1756,11 @@ pub mod exports {
     }
 
     /// The legacy `instHashableSpecProof._lam_0`: `hash sp.key`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.instHashableSpecProof._lam_0", boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.SpecAttr.instHashableSpecProof._lam_0",
+        boxed,
+        slot
+    )]
     pub fn do_spec_proof_hash(p: &lean_obj::Obj) -> u64 {
         super::name_hash(&super::do_spec_proof_key(&DoSpecAttrSpecProof::from_obj(
             p.clone(),
@@ -1764,7 +1768,11 @@ pub mod exports {
     }
 
     /// `instHashableSpecProof._lam_0`: `hash sp.key`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof._lam_0", boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof._lam_0",
+        boxed,
+        slot
+    )]
     pub fn spec_proof_hash(p: &lean_obj::Obj) -> u64 {
         super::name_hash(&super::spec_proof_key(&VCGenSpecAttrSpecProof::from_obj(
             p.clone(),

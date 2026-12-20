@@ -827,15 +827,14 @@ fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let open = chk.ctx.mctx().open_locals.len();
     let r = (|| {
-        chk.ctx.mctx_mut().skip_name();
         let hn = name(chk, "h");
-        let h = chk.mk_local_decl(hn, e, slean_term::BinderInfo::Default);
+        let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, h).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
         crate::synth::with_new_local_instances(chk, &[h], 0, None)?;
         let f = mk_const(chk, "False", &[]);
         let nc = mk_no_confusion_ctors(chk, f, h)?;
-        let lam = crate::synth::mk_lambda_fvars(chk, &[h], nc, false)?;
+        let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
         let mut cfg = chk.ctx.config();
         cfg.transparency = Transparency::Default;
         with_cfg(chk, cfg, |chk| mk_app_m(chk, "eq_false'", &[lam]))
@@ -2325,8 +2324,7 @@ fn level_under<C: SimpHost>(
 ) -> R<LevelId> {
     let open = chk.ctx.mctx().open_locals.len();
     let r = (|| {
-        chk.ctx.mctx_mut().skip_name();
-        let x = chk.mk_local_decl(n, alpha, slean_term::BinderInfo::Default);
+        let x = super::fresh_local(chk, n, alpha, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
         crate::synth::with_new_local_instances(chk, &[x], 0, None)?;

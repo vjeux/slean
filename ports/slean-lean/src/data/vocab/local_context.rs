@@ -694,7 +694,11 @@ pub fn lctx_set_type(l: LocalContext, fvar_id: FVarId, t: Expr) -> LocalContext 
     modify(l, &fvar_id, |d| set_type(d, t))
 }
 /// `LocalContext.numIndices l` (`lean_local_ctx_num_indices`).
-#[lean_obj::lean_export("Lean.LocalContext.numIndices", symbol = "lean_local_ctx_num_indices")]
+#[lean_obj::lean_export(
+    "Lean.LocalContext.numIndices",
+    symbol = "lean_local_ctx_num_indices",
+    slot
+)]
 pub fn num_indices(l: LocalContext) -> Nat {
     decls(&l).size().clone()
 }

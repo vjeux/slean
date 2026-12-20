@@ -27,21 +27,31 @@ thread_local! {
     static CURRENT: Cell<*mut TimeTask> = const { Cell::new(std::ptr::null_mut()) };
 }
 
-/// Cumulative seconds per category (`g_cum_times`), in byte order of the category like
-/// `std::map<std::string, _>`.
-static CUM_TIMES: Mutex<BTreeMap<String, f64>> = Mutex::new(BTreeMap::new());
-
-/// Whether `Task.get` reports the time it blocks (`g_lean_report_task_get_blocked_time`, set by
-/// the `lean` executable when the profiler is on).
-pub(crate) static REPORT_TASK_GET_BLOCKED: AtomicBool = AtomicBool::new(false);
-
-fn lock_times() -> std::sync::MutexGuard<'static, BTreeMap<String, f64>> {
-    CUM_TIMES.lock().unwrap_or_else(|e| e.into_inner())
+/// A run's profiling (`lean --profile`): each session's own (spec 044 FR3), as each `lean` process
+/// has its own; in a process of sessions, one run's profile counted the other runs' times and
+/// made every later run report its blocked waits.
+#[derive(Default)]
+pub(crate) struct Profiling {
+    /// Cumulative seconds per category (`g_cum_times`), in byte order of the category like
+    /// `std::map<std::string, _>`.
+    times: Mutex<BTreeMap<String, f64>>,
+    /// Whether `Task.get` reports the time it blocks (`g_lean_report_task_get_blocked_time`, set
+    /// by the `lean` executable when the profiler is on).
+    pub(crate) report_blocked: AtomicBool,
 }
+
+pub(crate) static PROFILING: crate::session::SessionLocal<Profiling> =
+    crate::session::SessionLocal::new();
 
 /// `report_profiling_time`
 pub fn report_profiling_time(category: &str, secs: f64) {
-    *lock_times().entry(category.to_owned()).or_insert(0.0) += secs;
+    PROFILING.with(|p| {
+        *p.times
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(category.to_owned())
+            .or_insert(0.0) += secs;
+    });
 }
 
 /// `has_no_block_profiling_task`
@@ -253,7 +263,8 @@ pub unsafe extern "C-unwind" fn lean_profileit(
 #[cfg(feature = "lean-lib")]
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn lean_display_cumulative_profiling_times() -> lean_obj_res {
-    let times = lock_times();
+    let p = PROFILING.get();
+    let times = p.times.lock().unwrap_or_else(|e| e.into_inner());
     if !times.is_empty() {
         let mut s = String::from("cumulative profiling times:\n");
         for (category, secs) in times.iter() {
@@ -272,6 +283,38 @@ pub extern "C-unwind" fn lean_display_cumulative_profiling_times() -> lean_obj_r
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 044 FR3, spec 010 FR15: each session's profile is its own, as each `lean` process's
+    /// is: one run's times and its profiler's blocked-wait reports stay out of another run's.
+    #[test]
+    fn each_session_profiles_its_own_run() {
+        use crate::session::Session;
+        use std::sync::atomic::Ordering;
+        let (a, b) = (Session::new(), Session::new());
+        a.run(|| {
+            report_profiling_time("elaboration", 1.5);
+            PROFILING.with(|p| p.report_blocked.store(true, Ordering::Relaxed));
+        })
+        .ok()
+        .expect("a session");
+        b.run(|| report_profiling_time("elaboration", 0.25))
+            .ok()
+            .expect("a session");
+        let seen = |s: &std::sync::Arc<Session>| {
+            s.run(|| {
+                PROFILING.with(|p| {
+                    (
+                        p.times.lock().unwrap().get("elaboration").copied(),
+                        p.report_blocked.load(Ordering::Relaxed),
+                    )
+                })
+            })
+            .ok()
+            .expect("a session")
+        };
+        assert_eq!(seen(&a), (Some(1.5), true));
+        assert_eq!(seen(&b), (Some(0.25), false));
+    }
 
     /// spec 010 FR3: Lean's float operations and printing.
     #[test]

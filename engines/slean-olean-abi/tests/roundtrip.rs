@@ -231,6 +231,7 @@ fn read_and_save_back_byte_for_byte() {
 /// (the dependent parts through their dependency regions); the objects still save back to the
 /// same bytes.
 /// spec 017 FR1: a chain of relocated regions saves back byte for byte.
+#[cfg(unix)]
 #[test]
 fn relocated_chain_saves_back_byte_for_byte() {
     init();

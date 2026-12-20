@@ -73,9 +73,42 @@ impl Owned {
         Owned(unsafe { lean_alloc_external(T::class(), data) })
     }
 
+    /// The owned reference `o`.
+    ///
+    /// # Safety
+    /// `o` is a scalar or a live object of which the caller gives up one reference.
+    pub unsafe fn from_raw(o: *mut lean_object) -> Owned {
+        Owned(o)
+    }
+
     /// The object, borrowed for as long as this reference lives.
     pub fn borrow(&self) -> Borrowed<'_> {
         Borrowed(self.0, PhantomData)
+    }
+
+    /// The closure applied to `()` (`f ()`, the closure consumed): what it returns.
+    pub fn apply_unit(self) -> Owned {
+        // SAFETY: an owned closure (the frame's contract for an argument the Lean signature
+        // declares `Unit → α`), applied once to the unit value; the result is owned.
+        Owned(unsafe { lean_apply_1(self.into_raw(), lean_box(0)) })
+    }
+
+    /// Whether another reference to the object exists (a scalar has none).
+    pub fn is_shared(&self) -> bool {
+        // SAFETY: a live heap object's header read.
+        !lean_is_scalar(self.0) && unsafe { !lean_is_exclusive(self.0) }
+    }
+
+    /// The object and everything it reaches marked multi-threaded (`lean_mark_mt`).
+    pub fn mark_mt(&self) {
+        // SAFETY: a live object, marked with the graph it reaches.
+        unsafe { lean_mark_mt(self.0) }
+    }
+
+    /// The object and everything it reaches marked persistent (`lean_mark_persistent`): never freed.
+    pub fn mark_persistent(&self) {
+        // SAFETY: a live object, marked with the graph it reaches.
+        unsafe { lean_mark_persistent(self.0) }
     }
 
     /// The reference, as a raw pointer the caller now owns.
@@ -107,6 +140,14 @@ impl IntoC for Owned {
     }
 }
 
+/// A borrowed result (`b_lean_obj_res`): an object the argument it was read from keeps alive.
+impl IntoC for Borrowed<'_> {
+    type C = b_lean_obj_res;
+    fn into_c(self) -> b_lean_obj_res {
+        self.0
+    }
+}
+
 /// `Unit`: `box(0)`.
 impl IntoC for () {
     type C = lean_obj_res;
@@ -116,6 +157,14 @@ impl IntoC for () {
 }
 
 /// `Bool`: `0` or `1`.
+impl FromC for bool {
+    /// (a C `bool`, as the raw entries took it: Lean's code passes 0 or 1)
+    type C = bool;
+    unsafe fn from_c(c: bool) -> Self {
+        c
+    }
+}
+
 impl IntoC for bool {
     type C = u8;
     fn into_c(self) -> u8 {
@@ -267,6 +316,99 @@ impl<'a> Borrowed<'a> {
     pub fn small_nat(self) -> Option<usize> {
         lean_is_scalar(self.0).then(|| lean_unbox(self.0))
     }
+
+    /// The `UInt8` scalar field at byte `offset` of a constructor object (`lean_ctor_get_uint8`'s
+    /// offset: past the object fields), checked to lie in the object.
+    pub fn ctor_u8(self, offset: usize) -> u8 {
+        self.ctor_tag().expect("a constructor object");
+        // SAFETY: a live constructor object (the frame's contract, its tag checked) read at an offset
+        // past its object fields and within its allocation.
+        unsafe {
+            let objs =
+                lean_ctor_num_objs(self.0) as usize * core::mem::size_of::<*mut lean_object>();
+            let size = crate::object::lean_object_byte_size(self.0);
+            let end = offset.checked_add(core::mem::size_of::<lean_object>() + 1);
+            assert!(
+                offset >= objs && end.is_some_and(|e| e <= size),
+                "no scalar field at {offset}"
+            );
+            lean_ctor_get_uint8(self.0, u32::try_from(offset).expect("a scalar offset"))
+        }
+    }
+
+    /// The `UInt32` scalar field at byte `offset` of a constructor object (as [`Self::ctor_u8`]).
+    pub fn ctor_u32(self, offset: usize) -> u32 {
+        self.ctor_tag().expect("a constructor object");
+        // SAFETY: a live constructor object (the frame's contract, its tag checked) read at an offset
+        // past its object fields whose four bytes lie within its allocation.
+        unsafe {
+            let objs =
+                lean_ctor_num_objs(self.0) as usize * core::mem::size_of::<*mut lean_object>();
+            let size = crate::object::lean_object_byte_size(self.0);
+            let end = offset.checked_add(core::mem::size_of::<lean_object>() + 4);
+            assert!(
+                offset >= objs && end.is_some_and(|e| e <= size),
+                "no scalar field at {offset}"
+            );
+            lean_ctor_get_uint32(self.0, u32::try_from(offset).expect("a scalar offset"))
+        }
+    }
+
+    /// The data pointer of an external object of `class` (what its constructor stored), or `None`
+    /// for any other object.
+    pub fn external_data(self, class: *mut lean_external_class) -> Option<*mut c_void> {
+        if lean_is_scalar(self.0) {
+            return None;
+        }
+        // SAFETY: a live heap object (the frame's contract) whose header and, for an external
+        // object, class pointer and data pointer read.
+        unsafe {
+            if lean_ptr_tag(self.0) != LeanExternal as u8 {
+                return None;
+            }
+            let e = lean_to_external(self.0);
+            ((*e).m_class == class).then(|| (*e).m_data)
+        }
+    }
+
+    /// The bytes of a scalar array's elements (`ByteArray`, `FloatArray`, …: its size times its
+    /// element size), or `None` for any other object.
+    pub fn sarray_bytes(self) -> Option<&'a [u8]> {
+        if lean_is_scalar(self.0) {
+            return None;
+        }
+        // SAFETY: a live heap object (the frame's contract) whose header read; a scalar array holds
+        // its size's elements of its element size, alive while borrowed.
+        unsafe {
+            (lean_ptr_tag(self.0) == LeanScalarArray).then(|| {
+                core::slice::from_raw_parts(
+                    lean_sarray_cptr(self.0),
+                    lean_sarray_elem_size(self.0) as usize * lean_sarray_size(self.0),
+                )
+            })
+        }
+    }
+
+    /// The bytes of a `ByteArray`, or `None` for any other object.
+    pub fn byte_array_bytes(self) -> Option<&'a [u8]> {
+        if lean_is_scalar(self.0) {
+            return None;
+        }
+        // SAFETY: a live heap object (the frame's contract) whose header read; a scalar array of
+        // one-byte elements holds its size's bytes, alive while borrowed.
+        unsafe {
+            (lean_ptr_tag(self.0) == LeanScalarArray && lean_sarray_elem_size(self.0) == 1).then(
+                || core::slice::from_raw_parts(lean_sarray_cptr(self.0), lean_sarray_size(self.0)),
+            )
+        }
+    }
+
+    /// A `Nat` as a `UInt64` (`Nat.toUInt64`: modulo 2^64).
+    pub fn nat_u64(self) -> u64 {
+        // SAFETY: a live `Nat` (the frame's contract for an argument the Lean signature declares
+        // `Nat`), read and not consumed.
+        unsafe { lean_uint64_of_nat(self.0) }
+    }
 }
 
 impl Owned {
@@ -280,8 +422,24 @@ impl Owned {
     /// objs.len() + k, _)` is `scalars[k..k + 8]`).
     pub fn ctor(tag: u8, objs: Vec<Owned>, scalars: &[u8]) -> Owned {
         let n = objs.len();
-        // SAFETY: a fresh constructor of `n` object fields, each taking its value's reference, and
-        // `scalars.len()` scalar bytes after them, each written.
+        // `lean_alloc_ctor`'s preconditions (`lean.h`): a constructor's tag, a field count its
+        // header's byte holds, a scalar area Lean's compiler can lay out, a small object
+        assert!(tag <= LeanMaxCtorTag, "constructor tag {tag}");
+        assert!(
+            n <= LEAN_MAX_CTOR_NUM_OBJS as usize,
+            "{n} constructor fields"
+        );
+        assert!(
+            scalars.len() <= LEAN_MAX_CTOR_SCALARS_SIZE as usize,
+            "{} scalar bytes",
+            scalars.len()
+        );
+        assert!(
+            core::mem::size_of::<lean_object>() + 8 * n + scalars.len()
+                <= LEAN_MAX_SMALL_OBJECT_SIZE
+        );
+        // SAFETY: a fresh constructor of `n` object fields (checked above), each taking its value's
+        // reference, and `scalars.len()` scalar bytes after them, each written.
         unsafe {
             let o = lean_alloc_ctor(u32::from(tag), n as u32, scalars.len() as u32);
             for (i, v) in objs.into_iter().enumerate() {
@@ -399,11 +557,45 @@ impl Owned {
     }
 
     /// A boxed `UInt64`.
+    /// A `UInt32` (boxed).
+    pub fn uint32(v: u32) -> Owned {
+        Owned(lean_box_uint32(v))
+    }
+
     pub fn uint64(v: u64) -> Owned {
         Owned(lean_box_uint64(v))
     }
 
     /// A new `ByteArray` of `bytes`.
+    /// A `Nat` of `v`.
+    pub fn nat(v: u64) -> Owned {
+        Owned(lean_uint64_to_nat(v))
+    }
+
+    /// A `ByteArray` of `n` bytes, each written by `fill` (given them all, zeroed), or `fill`'s
+    /// error; `overflow` for a size whose array would overflow the address space, before anything
+    /// is allocated (spec 010 FR42, as v4.36.0's runtime: not an abort).
+    pub fn byte_array_filled<E>(
+        n: usize,
+        fill: impl FnOnce(&mut [u8]) -> Result<(), E>,
+        overflow: E,
+    ) -> Result<Owned, E> {
+        if lean_alloc_sarray_would_overflow(1, n) {
+            return Err(overflow);
+        }
+        // SAFETY: a fresh byte array of capacity `n` whose `n` bytes are zeroed before the slice
+        // over them is handed out (no uninitialized byte is read), its size set once they are
+        // written; released on `fill`'s error (dropped `Owned`).
+        unsafe {
+            let a = Owned(lean_alloc_sarray(1, 0, n));
+            let bytes = lean_sarray_cptr(a.0);
+            core::ptr::write_bytes(bytes, 0, n);
+            fill(core::slice::from_raw_parts_mut(bytes, n))?;
+            lean_sarray_set_size(a.0, n);
+            Ok(a)
+        }
+    }
+
     pub fn byte_array(bytes: &[u8]) -> Owned {
         let n = bytes.len();
         // SAFETY: a fresh byte array of capacity `n`, its `n` bytes written before its size is set.

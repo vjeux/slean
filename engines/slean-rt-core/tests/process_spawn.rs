@@ -226,3 +226,65 @@ fn a_spawned_child_sees_what_its_request_sets_up() {
     assert_eq!((r.exit, r.stdout.as_slice()), (255, &b""[..]));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 003 FR19: a running child's entries over the frame (`pid`, `tryWait`, `takeStdin`, `kill`,
+/// `wait`): a sleeping child has its pid and has not exited; its stdin taken, the new `Child` has
+/// the same pid and no stdin; killed, its exit code is `128 + SIGKILL`; reaped, it is waited for no
+/// more.
+#[test]
+fn a_running_child_is_polled_killed_and_reaped() {
+    use slean_rt_core::process::{
+        lean_io_process_child_kill, lean_io_process_child_pid, lean_io_process_child_take_stdin,
+        lean_io_process_child_try_wait,
+    };
+    // SAFETY: once per process (idempotent): the handle class and Lean's signals.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    // SAFETY: a `SpawnArgs` as `spawn` builds it (stdin piped, stdout and stderr inherited), the
+    // child's entries called with its config (unused: `box 0`) and the child, borrowed or owned as
+    // their Lean signatures declare.
+    unsafe {
+        let cfg = lean_alloc_ctor(0, 0, 3);
+        lean_ctor_set_uint8(cfg, 0, PIPED);
+        lean_ctor_set_uint8(cfg, 1, INHERIT);
+        lean_ctor_set_uint8(cfg, 2, INHERIT);
+        let mut arr = lean_mk_empty_array();
+        arr = lean_array_push(arr, string("30"));
+        let sa = lean_alloc_ctor(0, 5, 2);
+        lean_ctor_set(sa, 0, cfg);
+        lean_ctor_set(sa, 1, string("sleep"));
+        lean_ctor_set(sa, 2, arr);
+        lean_ctor_set(sa, 3, option(None));
+        lean_ctor_set(sa, 4, lean_mk_empty_array());
+        lean_ctor_set_uint8(sa, 5 * 8, 1);
+        lean_ctor_set_uint8(sa, 5 * 8 + 1, 0);
+        let r = lean_io_process_spawn(sa);
+        assert!(lean_io_result_is_ok(r));
+        let child = lean_io_result_get_value(r);
+        lean_inc(child);
+        lean_dec(r);
+        let pid = lean_io_process_child_pid(lean_box(0), child);
+        assert!(pid > 0);
+        let t = lean_io_process_child_try_wait(lean_box(0), child);
+        assert!(lean_io_result_is_ok(t));
+        assert_eq!(lean_io_result_get_value(t), lean_box(0), "still running");
+        lean_dec(t);
+        let taken = lean_io_process_child_take_stdin(lean_box(0), child);
+        assert!(lean_io_result_is_ok(taken));
+        let pair = lean_io_result_get_value(taken);
+        let child2 = lean_ctor_get(pair, 1);
+        assert_eq!(lean_io_process_child_pid(lean_box(0), child2), pid);
+        assert_eq!(lean_ctor_get(child2, 0), lean_box(0), "no stdin left");
+        assert!(!lean_is_scalar(lean_ctor_get(pair, 0)), "the stdin handle");
+        let k = lean_io_process_child_kill(lean_box(0), child2);
+        assert!(lean_io_result_is_ok(k));
+        lean_dec(k);
+        let w = lean_io_process_child_wait(lean_box(0), child2);
+        assert!(lean_io_result_is_ok(w));
+        assert_eq!(lean_unbox_uint32(lean_io_result_get_value(w)), 128 + 9);
+        lean_dec(w);
+        let again = lean_io_process_child_try_wait(lean_box(0), child2);
+        assert!(!lean_io_result_is_ok(again), "reaped already");
+        lean_dec(again);
+        lean_dec(taken);
+    }
+}

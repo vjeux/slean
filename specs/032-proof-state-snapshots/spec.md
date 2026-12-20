@@ -38,7 +38,7 @@ An AI prover that tries N candidate tactics on a `sorry` today re-elaborates the
 | FR2 | `snapshot_protocol_capture_params`; `xtask snapshot` | unit, integration |
 | FR3 | `snapshot_protocol_branch_params`; `snapshot_protocol_branch_threads`; `snapshot_protocol_candidate_json`; `xtask snapshot` | unit, integration |
 | FR4 | `snapshot_protocol_release_params`; `snapshot_store_release_and_clear`; `xtask snapshot` | unit, integration |
-| FR5 | `snapshot_store_ids_are_fresh_and_never_reused`; `snapshot_store_evicts_least_recently_used`; `snapshot_store_stays_bounded`; `snapshot_store_capacity_from_env`; `xtask snapshot` | unit, integration |
+| FR5 | `snapshot_store_ids_are_fresh_and_never_reused`; `snapshot_ids_of_two_sessions_differ`; `snapshot_store_evicts_least_recently_used`; `snapshot_store_stays_bounded`; `snapshot_store_capacity_from_env`; `xtask snapshot` | unit, integration |
 | FR6 | `snapshot_protocol_uri`; `xtask snapshot` | unit, integration |
 | FR7 | `xtask snapshot` | integration |
 | FR8 | `xtask snapshot` | integration |

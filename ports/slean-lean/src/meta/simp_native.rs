@@ -515,7 +515,16 @@ impl slean_meta_arena::simp_arith::ArithHost for MetaCtx {
 }
 
 impl SimpHost for MetaCtx {
-    fn simp_check_system(_chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
+    fn simp_check_system(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        heartbeats: u64,
+    ) -> slean_kernel::R<()> {
+        // `checkSystem "simp"` (DIFFERENCES.md, Heartbeats): past the elaboration's limit the
+        // call is Meta's, whose run throws Lean's error (as the native `isDefEq` leaves it).
+        lean_obj::charge(heartbeats);
+        if chk.ctx.past_heartbeat_limit() {
+            return slean_meta_arena::decline("simp: maxHeartbeats");
+        }
         Ok(())
     }
 
@@ -686,12 +695,19 @@ impl SimpHost for MetaCtx {
         use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
         let name = chk.ctx.name_obj(&chk.st, n);
         let thm = Name::str(name, lean_obj::LString::new("congr_simp"));
-        let env = chk.ctx.env.clone();
-        if !crate::env::environment::contains_on_branch(&env, &thm) {
-            // `mkCongrSimpForConst?` realizes it here: the run declines for it.
-            foreign::want(foreign::Realize::CongrSimp(thm));
-            return None;
+        if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
+            // `mkCongrSimpForConst?` realizes it here: the run declines for it, or Lean realizes
+            // it now where the run cannot decline.
+            let r = foreign::Realize::CongrSimp(thm.clone());
+            if !foreign::realize_here(chk, &r) {
+                foreign::want(r);
+                return None;
+            }
+            if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
+                return None;
+            }
         }
+        let env = chk.ctx.env.clone();
         let ext = crate::lean_globals::lean::meta::congr_theorems::CONGR_KINDS_EXT.get();
         let async_mode = ext
             .to_persistent_env_extension()
@@ -831,14 +847,21 @@ impl SimpHost for MetaCtx {
             return None;
         }
         let name = chk.ctx.name_obj(&chk.st, n);
-        let env = chk.ctx.env.clone();
-        let base = crate::core::modifiers::mk_private_name(&env, name.clone());
+        let base = crate::core::modifiers::mk_private_name(&chk.ctx.env, name.clone());
         let splitter = Name::str(base, lean_obj::LString::new("splitter"));
-        if !crate::env::environment::contains_on_branch(&env, &splitter) {
-            // `Match.getEquationsFor` realizes them here: the run declines for them.
-            foreign::want(foreign::Realize::MatchEqns(name));
-            return None;
+        if !crate::env::environment::contains_on_branch(&chk.ctx.env, &splitter) {
+            // `Match.getEquationsFor` realizes them here: the run declines for them, or Lean
+            // realizes them now where the run cannot decline.
+            let r = foreign::Realize::MatchEqns(name.clone());
+            if !foreign::realize_here(chk, &r) {
+                foreign::want(r);
+                return None;
+            }
+            if !crate::env::environment::contains_on_branch(&chk.ctx.env, &splitter) {
+                return None;
+            }
         }
+        let env = chk.ctx.env.clone();
         let ext = crate::lean_globals::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
         let inst = crate::lean_globals::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE
             .get();
@@ -1287,13 +1310,25 @@ fn shadow_at(
     // A leaky rollback is logged and counted by the run; Meta's answer stands. A constant the
     // run declined for is realized and the call runs again, as when promoting.
     let mut before = Some(before);
+    // The comparison's runs (and the realizations they ask for, which Meta's run made) are not
+    // Lean's: the heartbeats they take go back after them.
+    let heartbeats = slean_leanobj::abi::heartbeats();
     for _ in 0..REALIZE_TRIES {
         let b = before.take().unwrap_or_else(|| {
             let mut b = Before::of(sm);
             drop(b.journal.take());
             b
         });
-        match run(sm, e, b, Mode::Shadow(&r, obj_ns), entry) {
+        let ran = run(sm, e, b, Mode::Shadow(&r, obj_ns), entry);
+        // An interrupt Lean's code met inside the run passes on, Meta's state put forward first.
+        if let Some(interrupt) = foreign::take_interrupt() {
+            slean_leanobj::abi::set_heartbeats(heartbeats);
+            if let Some(redo) = redo {
+                redo.apply();
+            }
+            return Err(interrupt);
+        }
+        match ran {
             Ok(Ran::Realize(w)) => match foreign::realize(sm, &w) {
                 Ok(true) => {}
                 Ok(false) => {
@@ -1311,6 +1346,7 @@ fn shadow_at(
             _ => break,
         }
     }
+    slean_leanobj::abi::set_heartbeats(heartbeats);
     if let Some(redo) = redo {
         redo.apply();
     }
@@ -1387,9 +1423,22 @@ fn promote_at(
     // met it, and the call runs again.
     for _ in 0..REALIZE_TRIES {
         let before = Before::of(sm);
-        match run(sm, e, before, Mode::Promote, entry) {
-            Ok(Ran::Answer(p)) => return Ok(p),
+        // A run that declines leaves no trace in Lean's state, its heartbeats included: Meta's
+        // run then counts as stock Lean's does.
+        let heartbeats = slean_leanobj::abi::heartbeats();
+        let ran = run(sm, e, before, Mode::Promote, entry);
+        // An interrupt Lean's code met inside the run passes on now.
+        if let Some(interrupt) = foreign::take_interrupt() {
+            return Err(interrupt);
+        }
+        match ran {
+            Ok(Ran::Answer(Some(p))) => return Ok(Some(p)),
+            Ok(Ran::Answer(None)) => {
+                slean_leanobj::abi::set_heartbeats(heartbeats);
+                return Ok(None);
+            }
             Ok(Ran::Realize(w)) => {
+                slean_leanobj::abi::set_heartbeats(heartbeats);
                 if !foreign::realize(sm, &w)? {
                     return Ok(None);
                 }
@@ -1577,6 +1626,7 @@ fn run(
         mctx: before.mctx.clone(),
         opts: synth_shadow::synth_options(&m.inner().options()),
         lean: Some(before.lean),
+        lazy_lean: None,
         base_local_instances: Some(m.local_instances().clone()),
     }));
     mctx_new.simp = Some(Box::new(SimpSeed {

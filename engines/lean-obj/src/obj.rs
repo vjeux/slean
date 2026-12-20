@@ -539,11 +539,13 @@ impl CtorMut<'_> {
             field_out_of_range(i, self.num_objs);
         }
         // SAFETY: in range; the object is held by its only reference (make_mut), so no one else
-        // reads the slot; the old field's reference is released, the new one taken over.
+        // reads the slot; the new field's reference is taken over, then the old one released, so
+        // the slot never holds a released reference, even when the release unwinds.
         unsafe {
             let slot = lean_ctor_obj_cptr(self.obj.ptr).add(i);
-            drop(Obj::from_raw(*slot));
+            let old = *slot;
             *slot = v.into_raw();
+            drop(Obj::from_raw(old));
         }
     }
 

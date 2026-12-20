@@ -253,9 +253,10 @@ impl Report {
             .filter(|r| {
                 !(r.status == Status::Declined
                     && (crate::gate::STANDING_DECLINES.contains(&r.id.as_str())
-                        || r.decline_reason
-                            .as_deref()
-                            .is_some_and(|w| w.starts_with(crate::deferred::REASON))))
+                        || r.decline_reason.as_deref().is_some_and(|w| {
+                            w.starts_with(crate::deferred::REASON)
+                                || w.starts_with(crate::differences::REASON)
+                        })))
             })
             .map(|r| format!("{} ({}): {}", r.id, r.mode.name(), r.status.name()))
             .collect()

@@ -283,9 +283,9 @@ fn os_get_group_borrows_its_nat() {
 /// spec 036 FR3: v4.37's `getEnv` names: not empty, without `=`.
 #[test]
 fn env_var_names() {
-    assert!(slean_rt_core::io::is_env_var_name(b"PATH"));
-    assert!(!slean_rt_core::io::is_env_var_name(b""));
-    assert!(!slean_rt_core::io::is_env_var_name(b"A=B"));
+    assert!(slean_rt_core::io::is_env_var_name(c"PATH"));
+    assert!(!slean_rt_core::io::is_env_var_name(c""));
+    assert!(!slean_rt_core::io::is_env_var_name(c"A=B"));
 }
 
 /// `IO.Process.SpawnArgs` with the standard streams inherited: `cmd args`, in `cwd` if given.

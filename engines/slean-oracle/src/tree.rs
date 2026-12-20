@@ -223,7 +223,9 @@ pub fn ticks_per_second() -> f64 {
 
 /// Ends what a watched run started and left running: every session server whose socket is in
 /// `runtime` (the run's own `XDG_RUNTIME_DIR/slean`) is asked to shut down, then each of
-/// `groups` gets SIGTERM and, after 5 s, SIGKILL.
+/// `groups` gets SIGTERM and, after 5 s, SIGKILL. Linux's, as the watched runs are (session
+/// servers and process groups being Unix's).
+#[cfg(target_os = "linux")]
 pub fn end(runtime: &Path, groups: &BTreeSet<i32>) {
     use std::io::{BufRead, BufReader, Write};
     for e in std::fs::read_dir(runtime).into_iter().flatten().flatten() {

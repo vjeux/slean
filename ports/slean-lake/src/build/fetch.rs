@@ -7,8 +7,8 @@
 //! A `BuildInfo` is `target` (tag 0) `[package, target]` or `facet` (tag 1) `[target key, kind,
 //! data, facet]`. A `ConfigDecl` holds `[pkg, name, kind, config]`. A `TargetConfig` holds
 //! `[fetchFn, format]`. A `FacetConfig` holds `[kind, fetchFn, outKind, format]`, then the
-//! bytes `buildable` and `memoize`. The build store is a `BuildStoreRef` (v4.37: a `Std.Mutex`
-//! of a `DTreeMap` ordered by `BuildKey.quickCmp`, [`crate::build::store`]).
+//! bytes `buildable` and `memoize`. The build store is an `IO.Ref` of a `DTreeMap` ordered by
+//! `BuildKey.quickCmp`.
 //!
 //! `FetchM` ports take the index build function, the current package, the call stack, the store
 //! and the build context, then the `Log`, and return an `EResult`. `RecBuildM` ones take the
@@ -28,6 +28,13 @@ fn field(o: &Obj, i: usize) -> &Obj {
 
 fn eresult(tag: u8, a: Obj, s: Obj) -> Obj {
     Obj::new_ctor(tag, [a, s], 0).finish()
+}
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.take`.
+    fn st_ref_take_f(r: &Obj) -> Obj = "lean_st_ref_take";
+    /// `ST.Prim.Ref.set` (the runtime's `lean_st_ref_put`).
+    fn st_ref_put_f(r: &Obj, a: Obj) -> Obj = "lean_st_ref_put";
 }
 
 /// `error msg` in a log monad: the message logged at error level, failing at its position.
@@ -164,81 +171,49 @@ fn key_cmp(a: &Obj, b: &Obj) -> Ordering {
     crate::build::key::quick_cmp_ord(a, b)
 }
 
-/// The keys whose jobs fetches are creating, with the address of their build store.
-static CREATING: crate::build::creating::Creating<(usize, String)> =
+/// The keys whose jobs fetches are creating, by the address of their build store and the key's
+/// hash (spec 031 FR121: no key written out for each fetch; keys of one hash wait for each other's
+/// creations, each still finding its own job).
+static CREATING: crate::build::creating::Creating<(usize, u64)> =
     crate::build::creating::Creating::new();
 
-/// `fetchOrCreate' key create` (v4.37, `(← readThe BuildStoreRef).fetchOrCreate key create`) in
-/// `FetchM`: the store's job of the key, else `create` run (over the log) and its job stored,
-/// unless a racing create stored one meanwhile, whose job is returned instead
-/// (`BuildStoreRef.storeAndReturn`). A fetch of a key another fetch is creating waits for that
-/// job, then takes it from the store (spec 031 FR103): Lake looks the key up, then creates and
-/// stores the job, and two fetches between the two built the target twice, at once (Arklib's
-/// plugin's shared library, linked three times over itself while a module loaded it).
+/// `fetchOrCreate key create` in `FetchM`: the store's job of the key, else `create` run and its
+/// job stored. Both store accesses take the reference and put it back (`modifyGet`, `modify`).
+/// A fetch of a key another fetch is creating waits for that job, then takes it from the store
+/// (spec 031 FR103): Lake looks the key up, then creates and stores the job, and two fetches
+/// between the two built the target twice, at once (Arklib's plugin's shared library, linked
+/// three times over itself while a module loaded it).
+#[allow(clippy::too_many_arguments)]
 fn fetch_or_create(key: Obj, create: impl FnOnce(Obj) -> Obj, store: &Store, log: Obj) -> Obj {
     use crate::build::creating::Got;
-    let me = (
-        store.as_obj().addr(),
-        crate::build::key::to_string_port(key.clone())
-            .as_str()
-            .to_string(),
-    );
+    let r = store.as_obj();
+    let me = (r.addr(), crate::build::key::hash_port(&key));
     let log = std::cell::Cell::new(Some(log));
-    // The job `storeAndReturn` returned: the created one, or a racing create's.
-    let stored = std::cell::Cell::new(None);
     let got = CREATING.find_or_create(
         me,
-        || crate::build::store::fetch_q(&key, store),
+        || {
+            let map = st_ref_take_f(r);
+            let found = slean_rt::containers::tree_map::raw::get_entry(&key_cmp, &map, &key)
+                .map(|(_, v)| v.clone());
+            let _ = st_ref_put_f(r, map);
+            found
+        },
         || create(log.take().expect("the log")),
         |res| {
             let c = res.ctor().expect("an EResult");
             if c.tag() == 0 {
                 let job = c.field(0).clone();
-                stored.set(Some(crate::build::store::store_and_return(
-                    key.clone(),
-                    job,
-                    store,
-                )));
+                let map = st_ref_take_f(r);
+                let map =
+                    slean_rt::containers::tree_map::raw::insert(&key_cmp, map, key.clone(), job);
+                let _ = st_ref_put_f(r, map);
             }
         },
     );
     match got {
         Got::Found(job) => eresult(0, job, log.take().expect("the log")),
-        Got::Created(res) => match stored.take() {
-            Some(job) => {
-                let log = res.ctor().expect("an EResult").field(1).clone();
-                eresult(0, job, log)
-            }
-            None => res,
-        },
+        Got::Created(res) => res,
     }
-}
-
-/// `Lake.fetchOrCreate' key create` (private, Lake.Build.Index, new in v4.37).
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lake.Build.Index.0.Lake.fetchOrCreate'", world, boxed)]
-pub fn fetch_or_create_prime(
-    key: Obj,
-    create: Obj,
-    fetch: Obj,
-    pkg: &LOption<Obj>,
-    stack: &Obj,
-    store: &Store,
-    ctx: &Obj,
-    log: Obj,
-) -> Obj {
-    let run = |log: Obj| {
-        Closure::cast_ref(&create).apply(vec![
-            fetch,
-            pkg.as_obj().clone(),
-            stack.clone(),
-            store.as_obj().clone(),
-            ctx.clone(),
-            log,
-            Obj::boxed(0),
-        ])
-    };
-    fetch_or_create(key, run, store, log)
 }
 
 /// `recBuildWithIndex info`: a target's declaration (an opaque target's fetch function,
@@ -447,7 +422,7 @@ pub(crate) fn rec_fetch_closure() -> Obj {
         x4 = "&lean_obj::Obj"
     )
 )]
-#[lean_obj::lean_export("Lake.FetchT.run", erased = [0, 1], boxed, types(x3 = "&lean_types::Option<lean_obj::Obj>", x4 = "&lean_obj::Obj", x5 = "&lean_types::lean_std::sync::mutex::Mutex<lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>", x6 = "&lean_obj::Obj"))]
+#[lean_obj::lean_export("Lake.FetchT.run", erased = [0, 1], boxed, types(x3 = "&lean_types::Option<lean_obj::Obj>", x4 = "&lean_obj::Obj", x5 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>", x6 = "&lean_obj::Obj"))]
 pub fn fetch_t_run(
     x: Obj,
     pkg: &impl Value,
@@ -464,12 +439,26 @@ pub fn fetch_t_run(
     ])
 }
 
-// ----- `RecBuildT.run` and `run'` in any monad with a lift of `BaseIO` (v4.37; the Monad
+// ----- `RecBuildT.run` and `run'` in any monad with a lift of `ST IO.RealWorld` (the Monad
 // instance is `[toApplicative, toBind]`).
 
-/// `Lake.RecBuildT.run stack store build`: `build none stack |>.run store` (v4.37's
-/// `BuildStoreT.run`): a `BuildStoreRef` made with the store, the build run over it, then the
-/// store read back: `(a, store')`.
+lean_obj::import! {
+    /// `ST.Prim.mkRef a` (over the erased types).
+    pap fn st_mk_ref_pap(s: Obj, a: Obj, v: Obj) -> Closure = "l_ST_Prim_mkRef___boxed" / 4;
+    /// `ST.Prim.Ref.get r` (over the erased types).
+    pap fn st_ref_get_pap(s: Obj, a: Obj, r: Obj) -> Closure = "l_ST_Prim_Ref_get___boxed" / 4;
+}
+
+fn m_bind(bind: &Obj, x: Obj, k: Obj) -> Obj {
+    Closure::cast_ref(bind).apply(vec![Obj::boxed(0), Obj::boxed(0), x, k])
+}
+
+fn m_lift(lift: &Obj, x: Obj) -> Obj {
+    Closure::cast_ref(lift).apply2(Obj::boxed(0), x)
+}
+
+/// `Lake.RecBuildT.run stack store build`: `build none stack |>.run store` — a reference made
+/// with the store, the build run over it, then the store read back: `(a, store')`.
 #[lean_obj::lean_export("Lake.RecBuildT.run", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6, x7 borrowed), red_arg_boxed, types(x2 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x3 = "lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>", x4 = "lean_obj::Obj", x5 = "lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>"))]
 pub fn rec_build_t_run(
     monad: impl Value,
@@ -484,18 +473,48 @@ pub fn rec_build_t_run(
         m.field(1).clone(),
         m.field(0).ctor().expect("an Applicative").field(1).clone(),
     );
-    // `fun ref => build none stack ref ctx`.
-    let x = Closure::from_fn_with([build, stack.into_obj(), ctx.clone()], 1, |c, a| {
-        Closure::cast_ref(&c[0]).apply(vec![
+    let lift = lift.into_obj();
+    let s = lean_obj::Shared::new;
+    let (bs, ps, ls, builds, stacks, ctxs) = (
+        s(bind.clone()),
+        s(pure),
+        s(lift.clone()),
+        s(build),
+        s(stack.into_obj()),
+        s(ctx.clone()),
+    );
+    let k_ref = Closure::from_fn(1, move |args| {
+        let r = args[0].clone();
+        let b = Closure::cast_ref(builds.get()).apply(vec![
             Obj::boxed(0),
-            c[1].clone(),
-            a[0].clone(),
-            c[2].clone(),
-        ])
+            stacks.get().clone(),
+            r.clone(),
+            ctxs.get().clone(),
+        ]);
+        let (bs2, ps2, ls2, rs) = (bs.clone(), ps.clone(), ls.clone(), s(r));
+        let k_a = Closure::from_fn(1, move |args| {
+            let a = s(args[0].clone());
+            let get = m_lift(
+                ls2.get(),
+                st_ref_get_pap(Obj::boxed(0), Obj::boxed(0), rs.get().clone()).into_obj(),
+            );
+            let ps3 = ps2.clone();
+            let k_s = Closure::from_fn(1, move |args| {
+                let pair = Obj::new_ctor(0, [a.get().clone(), args[0].clone()], 0).finish();
+                Closure::cast_ref(ps3.get()).apply2(Obj::boxed(0), pair)
+            })
+            .into_obj();
+            m_bind(bs2.get(), get, k_s)
+        })
+        .into_obj();
+        m_bind(bs.get(), b, k_a)
     })
     .into_obj();
-    let store = crate::build::store::BuildStore::from_obj(store.into_obj());
-    crate::build::store::run_over_new_ref(&bind, pure, lift.as_obj(), store, x)
+    let mk = m_lift(
+        &lift,
+        st_mk_ref_pap(Obj::boxed(0), Obj::boxed(0), store.into_obj()).into_obj(),
+    );
+    m_bind(&bind, mk, k_ref)
 }
 
 /// `Lake.RecBuildT.run' build`: `(·.1) <$> build.run {} {}`.
@@ -524,6 +543,8 @@ pub fn rec_build_t_run_p(monad: impl Value, lift: impl Value, build: Obj, ctx: &
 lean_obj::import! {
     /// `ReaderT.instMonad`.
     fn reader_t_inst_monad(m: Obj) -> Obj = "l_ReaderT_instMonad___redArg";
+    /// `StateRefT'.instMonad`.
+    fn state_ref_t_inst_monad(m: Obj) -> Obj = "l_StateRefT_x27_instMonad___redArg";
     /// `Lake.instMonadCallStackOfCallStackTOfMonad`.
     fn call_stack_t_inst(m: Obj) -> Obj = "l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg";
     /// `Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor`.
@@ -535,14 +556,16 @@ lean_obj::import! {
 }
 
 /// `Lake.instMonadCycleOfBuildKeyRecBuildT…`: the call stack of `RecBuildT m` (through
-/// `ReaderT`, v4.37's `BuildStoreT` (a `ReaderT`) and `CallStackT`), and `throwCycle cycle :=
-/// error (buildCycleError cycle)` through the `MonadError` instance (the readers unused).
+/// `ReaderT`, `StateRefT'` and `CallStackT`), and `throwCycle cycle := error (buildCycleError
+/// cycle)` through the `MonadError` instance (the readers unused).
 #[lean_obj::lean_export("Lake.instMonadCycleOfBuildKeyRecBuildTOfMonadOfMonadError", erased = [0], red_arg(x1, x2), types(x1 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x2 = "lean_obj::Obj"))]
 pub fn inst_monad_cycle_rec_build_t(monad: impl Value, err: impl Value) -> Obj {
     let stack = lifted_call_stack_inst(
         reader_t_monad_lift_pap().into_obj(),
         reader_t_monad_functor_pap().into_obj(),
-        call_stack_t_inst(reader_t_inst_monad(reader_t_inst_monad(monad.into_obj()))),
+        call_stack_t_inst(state_ref_t_inst_monad(reader_t_inst_monad(
+            monad.into_obj(),
+        ))),
     );
     let e = lean_obj::Shared::new(err.into_obj());
     // `(α, cycle, pkg, stack, store, ctx)`.

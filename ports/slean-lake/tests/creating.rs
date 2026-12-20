@@ -49,3 +49,75 @@ fn concurrent_callers_create_a_key_once() {
     let again = CREATING.find_or_create("other".to_string(), || None::<u32>, || 2u32, |_| {});
     assert!(matches!(again, Got::Created(2)));
 }
+
+/// spec 031 FR121: a key's creation does not wait for another key's: two creations that each
+/// wait until the other has started both finish (they would deadlock if one waited for the
+/// other's end).
+#[test]
+fn creations_of_two_keys_run_at_once() {
+    static CREATING: Creating<u64> = Creating::new();
+    let both = Arc::new(Barrier::new(2));
+    let threads: Vec<_> = [1u64, 2]
+        .into_iter()
+        .map(|k| {
+            let both = both.clone();
+            std::thread::spawn(move || {
+                let got = CREATING.find_or_create(
+                    k,
+                    || None::<u64>,
+                    || {
+                        both.wait();
+                        k
+                    },
+                    |_| {},
+                );
+                matches!(got, Got::Created(v) if v == k)
+            })
+        })
+        .collect();
+    for t in threads {
+        assert!(t.join().unwrap());
+    }
+}
+
+/// spec 031 FR121: values whose keys are equal (one hash for two build keys) take turns: the
+/// second waits for the first's creation, then, not finding its own value, creates it; each
+/// finds or creates its own value.
+#[test]
+fn values_of_one_key_take_turns_and_find_their_own() {
+    static CREATING: Creating<u64> = Creating::new();
+    let stored: Arc<Mutex<Vec<&'static str>>> = Arc::new(Mutex::new(Vec::new()));
+    let started = Arc::new(Barrier::new(2));
+    let threads: Vec<_> = ["a", "b"]
+        .into_iter()
+        .enumerate()
+        .map(|(i, value)| {
+            let (stored, started) = (stored.clone(), started.clone());
+            std::thread::spawn(move || {
+                if i == 1 {
+                    // Ask once the first creation is under way.
+                    started.wait();
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                let got = CREATING.find_or_create(
+                    7,
+                    || stored.lock().unwrap().contains(&value).then_some(value),
+                    || {
+                        if i == 0 {
+                            started.wait();
+                            std::thread::sleep(std::time::Duration::from_millis(80));
+                        }
+                        value
+                    },
+                    |v| stored.lock().unwrap().push(v),
+                );
+                match got {
+                    Got::Found(v) | Got::Created(v) => v,
+                }
+            })
+        })
+        .collect();
+    let got: Vec<&str> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+    assert_eq!(got, ["a", "b"]);
+    assert_eq!(*stored.lock().unwrap(), ["a", "b"], "b created after a");
+}

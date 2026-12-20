@@ -8,7 +8,7 @@ use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemm
 use crate::Checker;
 use rustc_hash::FxHashSet;
 use slean_kernel::R;
-use slean_term::{ExprId, ExprView, FVarId, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// `HaveInfo`: one `have` of the telescope.
 struct HaveInfo {
@@ -106,12 +106,7 @@ fn get_have_telescope_info<C: SimpHost>(
         let ty = chk.instantiate_rev(ty, &fvars);
         let value = chk.instantiate_rev(v, &fvars);
         let level = crate::infer::get_level(chk, ty)?;
-        let idx = chk.ctx.mctx().next_name_idx();
-        chk.ctx.mctx_mut().skip_name();
-        let x = chk.mk_local_decl(n, ty, slean_term::BinderInfo::Default);
-        if let (Some(i), ExprView::FVar(FVarId(k))) = (idx, chk.st.expr_view(x)) {
-            chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
-        }
+        let x = super::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, None);
         haves.push(HaveInfo {
             type_back_deps,
             value_back_deps,

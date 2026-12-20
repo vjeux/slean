@@ -36,7 +36,7 @@ fn expr_eq(a: &Expr, b: &Expr) -> bool {
 }
 
 /// `SplitInfo.hash s`: the hash of its term (`eq` for an argument split).
-#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.hash", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.hash", boxed, slot)]
 pub fn split_info_hash(s: &SplitInfo) -> u64 {
     match s.view() {
         SplitInfoView::Default { e, .. } | SplitInfoView::Imp { e, .. } => e.key_hash(),
@@ -46,7 +46,7 @@ pub fn split_info_hash(s: &SplitInfo) -> u64 {
 }
 
 /// `SplitInfo.beq a b`: the same kind and structurally equal terms.
-#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.beq", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.beq", boxed, slot)]
 pub fn split_info_beq(a: &SplitInfo, b: &SplitInfo) -> bool {
     match (a.view(), b.view()) {
         (SplitInfoView::Default { e: e1, .. }, SplitInfoView::Default { e: e2, .. }) => {

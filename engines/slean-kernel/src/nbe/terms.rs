@@ -109,7 +109,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 None => return reject("a free variable outside the query's context"),
             },
             Tag::Proj => {
-                let x = self.term_of(V(n.c), rb)?;
+                let x = self.term_of(V::of_field(n.c), rb)?;
                 self.st.mk_proj(NameId(n.a), n.b, x)
             }
             Tag::App => {
@@ -121,7 +121,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
                 f
             }
-            Tag::Lam | Tag::Pi => self.closure_term(ExprId(n.a), EnvId(n.b), Sub(n.c), rb)?,
+            Tag::Lam | Tag::Pi => {
+                self.closure_term(ExprId(n.a), EnvId::of_field(n.b), Sub(n.c), rb)?
+            }
             Tag::PiTyped => self.lambda_type_term(v, rb)?,
         };
         rb.done.insert(v, e);

@@ -11,6 +11,7 @@ slean-base = { path = "../slean-base" }
 slean-term = { path = "../slean-term" }
 memmap2 = { workspace = true }
 rustc-hash = { workspace = true }
+xxhash-rust = { workspace = true, features = ["xxh3"] }
 blake3 = { workspace = true }
 hashbrown = { workspace = true }
 rayon = { workspace = true }

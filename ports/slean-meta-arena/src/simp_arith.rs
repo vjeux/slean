@@ -133,9 +133,12 @@ fn match_app<C: ArenaCtx>(
 /// `instantiateMVarsIfMVarApp e`
 fn instantiate_if_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let h = chk.st.app_head(e);
-    if matches!(chk.st.expr_view(h), ExprView::MVar(_)) && chk.ctx.mctx().value(h).is_some() {
-        let e = crate::inst(chk, e);
-        return cleanup(chk, e);
+    if matches!(chk.st.expr_view(h), ExprView::MVar(_)) {
+        crate::ensure_mvar(chk, h);
+        if chk.ctx.mctx().value(h).is_some() {
+            let e = crate::inst(chk, e);
+            return cleanup(chk, e);
+        }
     }
     e
 }

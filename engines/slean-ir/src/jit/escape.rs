@@ -19,7 +19,10 @@ use crate::types::{Arg, Decl, Expr, ExternEntry, FnBody, Instr, Terminal, VarId}
 
 /// Runtime primitives (C names) whose borrowed object arguments never escape: they read them and
 /// build any result anew (spec 015 FR24's audit: each is a `b_lean_obj_arg` in `lean.h` or
-/// slean-rt-core, and its implementation neither retains nor stores it).
+/// slean-rt-core, and its implementation neither retains nor stores it). Not `lean_array_get`:
+/// out of bounds it returns its default value (its first argument, given a reference), so a
+/// default value allocated in its caller's frame came back as a pointer into that frame, once
+/// freed (alloc-proof's bug IR-1).
 pub(super) const PRIMITIVES: &[&str] = &[
     "lean_nat_dec_eq",
     "lean_nat_dec_lt",
@@ -54,7 +57,6 @@ pub(super) const PRIMITIVES: &[&str] = &[
     "lean_array_get_size",
     "lean_array_size",
     "lean_array_fget",
-    "lean_array_get",
     "lean_byte_array_size",
     "lean_byte_array_get",
     "lean_name_eq",
@@ -140,11 +142,13 @@ fn escapes(b: &FnBody, x: VarId, s: &Summary, callee: &dyn Fn(&Name) -> Option<A
                 Expr::Ctor(_, args) | Expr::Pap(_, args) => args.iter().any(is_x),
                 Expr::Reuse(y, _, _, args) | Expr::Ap(y, args) => *y == x || args.iter().any(is_x),
                 Expr::Reset(_, y) | Expr::Box(_, y) => *y == x,
+                // an object in its caller's frame has no count (its header's 0, as a persistent
+                // object's): `isShared` would read it shared where the heap object was not
+                Expr::IsShared(y) => *y == x,
                 Expr::Proj(..)
                 | Expr::UProj(..)
                 | Expr::SProj(..)
                 | Expr::Unbox(_)
-                | Expr::IsShared(_)
                 | Expr::Lit(..) => false,
             },
             Instr::Jdecl(_, _, jb) => escapes(jb, x, s, callee),
@@ -308,5 +312,66 @@ mod tests {
         );
         assert!(!ok(&s, "M.c"), "transitive inc");
         assert!(!ok(&s, "M.e"), "an unknown callee");
+    }
+
+    /// spec 015 FR24: the default value given to `Array.get!` (`lean_array_get`, which returns it
+    /// out of bounds) and a variable `isShared` reads escape, so neither is allocated in its
+    /// caller's frame; an array given to `lean_array_fget`, a primitive, does not (alloc-proof's
+    /// bug IR-1: a default value in the caller's frame came back to it as a dangling pointer, and
+    /// `isShared` read a frame's object as shared).
+    #[test]
+    fn array_get_defaults_and_is_shared_reads_escape() {
+        let ext = |name: &str, c: &str| {
+            Arc::new(Decl::Extern {
+                name: Name::from_dotted(name),
+                params: (0..3)
+                    .map(|i| Param {
+                        x: 10 + i,
+                        borrow: true,
+                        ty: IrType::Object,
+                    })
+                    .collect(),
+                ty: IrType::Object,
+                ext: vec![ExternEntry::Standard(Name::from_dotted("all"), c.into())],
+            })
+        };
+        let callee = move |n: &Name| match n.to_string().as_str() {
+            "Array.get!Internal" => Some(ext("Array.get!Internal", "lean_array_get")),
+            "Array.get" => Some(ext("Array.get", "lean_array_fget")),
+            _ => None,
+        };
+        let call = |g: &str| {
+            Instr::Vdecl(
+                2,
+                IrType::Object,
+                Expr::Fap(
+                    Name::from_dotted(g),
+                    vec![Arg::Var(1), Arg::Erased, Arg::Erased],
+                ),
+            )
+        };
+        let ret2 = Terminal::Ret(Arg::Var(2));
+        let fns = vec![
+            f(
+                "M.getD",
+                true,
+                vec![call("Array.get!Internal")],
+                ret2.clone(),
+            ),
+            f("M.fget", true, vec![call("Array.get")], ret2.clone()),
+            f(
+                "M.shared",
+                true,
+                vec![Instr::Vdecl(2, IrType::UInt8, Expr::IsShared(1))],
+                ret2,
+            ),
+        ];
+        let s = analyze(&fns, &callee);
+        assert!(
+            !ok(&s, "M.getD"),
+            "the default value lean_array_get returns"
+        );
+        assert!(!ok(&s, "M.shared"), "a variable isShared reads");
+        assert!(ok(&s, "M.fget"), "an array lean_array_fget reads");
     }
 }

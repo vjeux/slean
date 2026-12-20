@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -19,15 +19,20 @@ pub const USAGE: &str =
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Then the default-path canary (spec 004
       FR49, `cargo xtask canary`: the session server on, each run watched whole), in the build's layout
       and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
-      skips it). Exits 1 on new failures or
-      regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
+      skips it). Then the multi-session memory check (spec 004 FR52): lean-bench's 40-module
+      lake-parallel built cold by the `--memcheck` toolchain, lake's in-process sessions on, failing on
+      any memory report and bisecting from its last pass (`--no-memcheck` skips it), and type-checks
+      the workspace for Windows (x86_64-pc-windows-gnullvm, with mingw's C compiler; spec 004 FR57;
+      `--no-windows` skips it). Exits 1 on new
+      failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
       still compile (`--no-versions` skips it), and each cycle runs one of them's lean-tests in
       rotation (`--version-tests V` runs V, `--no-version-tests` none). State in
       ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing. `--bisect-async`
       (spec 004 FR55) queues its new failures for the bisect worker instead of bisecting them, and
-      bisects no performance, canary or Mathlib regression, so a cycle never waits on a bisection;
+      bisects no performance, canary, memcheck or Mathlib regression, so a cycle never waits on a
+      bisection;
       `--bisect-worker`, run in a worktree of its own (its own XDG_CACHE_HOME), bisects the queued
       failures and appends each culprit to ~/.cache/slean/post-merge-bisect-results.log.
 ";
@@ -47,6 +52,9 @@ struct State {
     /// spec 004 FR49: the canary's baseline in the release layout.
     #[serde(default)]
     canary_release_base: Option<PerfBase>,
+    /// spec 004 FR52: the last commit the multi-session memcheck build passed at.
+    #[serde(default)]
+    last_memcheck_green: Option<String>,
     /// spec 004 FR6, spec 036 FR5: when the other supported Lean versions were last compiled.
     #[serde(default)]
     last_versions_unix: u64,
@@ -205,6 +213,95 @@ fn bisect_worker(root: &Path) -> Result<(), String> {
     }
 }
 
+/// spec 004 FR57: the target the Windows cross-check type-checks for.
+const WINDOWS_TARGET: &str = "x86_64-pc-windows-gnullvm";
+
+/// spec 004 FR57: the workspace type-checked for Windows from this Linux box, so Unix-only code fails
+/// the cycle instead of a release run (Dec 19: sixteen Unix-only errors reached Windows between
+/// releases 1.6.0 and 1.7.0, found by two release runs). mingw's C compiler builds the C `-sys`
+/// crates; the `cplusplus` and `cxxbridge1` build scripts, which need a C++ compiler, are
+/// overridden, since `cargo check` links nothing (runtime's recipe). Its own target directory keeps
+/// the Linux build warm. The errors, each with its location; none when it passed.
+fn windows_check(root: &Path) -> Result<Vec<String>, String> {
+    let o = Command::new("cargo")
+        .args([
+            "check",
+            "--workspace",
+            "--all-targets",
+            "--target",
+            WINDOWS_TARGET,
+            "--keep-going",
+            "--config",
+            "target.x86_64-pc-windows-gnullvm.cplusplus.rustc-link-lib=[]",
+            "--config",
+            "target.x86_64-pc-windows-gnullvm.cxxbridge1.rustc-link-lib=[]",
+        ])
+        .env("CARGO_TARGET_DIR", root.join("target/windows-check"))
+        .env("CC_x86_64_pc_windows_gnullvm", "x86_64-w64-mingw32-gcc")
+        .env("AR_x86_64_pc_windows_gnullvm", "x86_64-w64-mingw32-ar")
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("cargo check --target {WINDOWS_TARGET}: {e}"))?;
+    let text = String::from_utf8_lossy(&o.stderr);
+    let errors = cargo_errors(&text);
+    if errors.is_empty() && !o.status.success() {
+        let tail: Vec<&str> = text.lines().rev().take(8).collect();
+        return Err(tail.into_iter().rev().collect::<Vec<_>>().join(" / "));
+    }
+    Ok(errors)
+}
+
+/// A `cargo check` run's errors, each with the location cargo prints under it: its lines starting
+/// with `error`, less cargo's own summaries of them.
+fn cargo_errors(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        if !l.starts_with("error")
+            || l.starts_with("error: could not compile")
+            || l.starts_with("error: aborting")
+            || l.starts_with("error: build failed")
+        {
+            continue;
+        }
+        let at = lines[i + 1..]
+            .iter()
+            .take(3)
+            .find_map(|n| n.trim_start().strip_prefix("--> "));
+        out.push(match at {
+            Some(at) => format!("{l} ({at})"),
+            None => l.to_string(),
+        });
+    }
+    out
+}
+
+/// spec 004 FR6: a cycle's failures and its tested head, for the next cycle's new failures and its
+/// bisections. A cycle whose Lean tests did not run tested nothing of theirs: it keeps the last
+/// run's failures of theirs and the last tested head, so the next cycle neither calls their old
+/// failures new nor bisects them from a head where they never ran (Dec 19: cycle 333's tests stopped
+/// at the gate's snapshot test, and cycle 334 took 19 older failures for new and bisected them from
+/// cycle 333's head, blaming the first commit of its range for failures it had not caused).
+fn record_failures(state: &mut State, head: &str, failing: Vec<String>, tests_ran: bool) {
+    if tests_ran {
+        state.failing = failing;
+        state.last_tested = Some(head.to_string());
+    } else {
+        let mut kept: Vec<String> = state
+            .failing
+            .iter()
+            .filter(|i| !i.starts_with(SLEAN_TESTS_PREFIX))
+            .cloned()
+            .collect();
+        kept.extend(
+            failing
+                .into_iter()
+                .filter(|i| i.starts_with(SLEAN_TESTS_PREFIX)),
+        );
+        state.failing = kept;
+    }
+}
+
 /// spec 004 FR6: where a bisection of new failures starts: the last tested head, at which each of
 /// them passed, else the last green one (Dec 16, cycle 213: from the last green head, tests/lake/
 /// tests/ltar was blamed on its first break, which a fix had cleared before it broke again).
@@ -293,6 +390,12 @@ fn xtask_capped(root: &Path, args: &[&str], cap: Option<usize>) -> Result<bool, 
 /// `xtask slean`, after `xtask stdlib` in a tree that still has it (spec 004 FR6: main deleted it
 /// with the C compile path, Dec 16; a bisection still builds older commits).
 fn build(root: &Path, rev: &str) -> Result<bool, String> {
+    Ok(checkout(root, rev)? && xtask(root, &["slean"])?)
+}
+
+/// Checks `rev` out in `root`, its sources cleaned, and builds what such a revision builds before
+/// its toolchain (`xtask stdlib`, where it has one); false when that fails.
+fn checkout(root: &Path, rev: &str) -> Result<bool, String> {
     git(root, &["checkout", "-q", "-f", "--detach", rev])?;
     git(
         root,
@@ -301,10 +404,7 @@ fn build(root: &Path, rev: &str) -> Result<bool, String> {
         ],
     )?;
     let main_rs = std::fs::read_to_string(root.join("xtask/src/main.rs")).unwrap_or_default();
-    if has_task(&main_rs, "stdlib") && !xtask(root, &["stdlib"])? {
-        return Ok(false);
-    }
-    xtask(root, &["slean"])
+    Ok(!has_task(&main_rs, "stdlib") || xtask(root, &["stdlib"])?)
 }
 
 /// Whether xtask's `main.rs` (its text) dispatches task `name`.
@@ -812,6 +912,52 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    // spec 004 FR57: the workspace type-checked for Windows from this box.
+    let windows = if args.iter().any(|a| a == "--no-windows") {
+        Ok(String::new())
+    } else {
+        let t = std::time::Instant::now();
+        let r = windows_check(&root);
+        let secs = t.elapsed().as_secs();
+        match r {
+            Ok(errors) if errors.is_empty() => Ok(format!(
+                "post-merge: {head}: windows check PASS in {secs} s"
+            )),
+            Ok(errors) => Err(format!(
+                "post-merge: {head}: windows check FAIL in {secs} s ({} error(s)): {}",
+                errors.len(),
+                errors
+                    .iter()
+                    .take(12)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            )),
+            Err(e) => Err(format!(
+                "post-merge: {head}: windows check did not run: {e}"
+            )),
+        }
+    };
+    match &windows {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
+    let memcheck = if args.iter().any(|a| a == "--no-memcheck") {
+        Ok(String::new())
+    } else {
+        memcheck_check(
+            &root,
+            &mut state,
+            &head,
+            !bisect_async && !args.iter().any(|a| a == "--no-bisect"),
+        )
+    };
+    match &memcheck {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
@@ -875,8 +1021,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if ok {
         state.last_green = Some(head.clone());
     }
-    state.failing = failing;
-    state.last_tested = Some(head.clone());
+    record_failures(&mut state, &head, failing, tests_ran);
     save(&state);
     if !fresh.is_empty() {
         return Err(format!(
@@ -886,6 +1031,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     perf?;
     canary?;
+    memcheck?;
+    windows?;
     versions?;
     version_tests?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
@@ -1524,6 +1671,74 @@ fn band_check(
             msg.push_str(&format!(
                 "\npost-merge: {} CULPRIT {c}",
                 name.to_uppercase()
+            ));
+        }
+    }
+    Err(msg)
+}
+
+/// spec 004 FR52 (spec 003 FR23): the multi-session memory check ([`crate::canary::memcheck_lake`])
+/// with the `--memcheck` toolchain built from this tree. A failure is bisected from the last commit
+/// that passed (each step checks the commit out and builds its `--memcheck` toolchain); the first
+/// cycle only records whether it passes.
+fn memcheck_check(
+    root: &Path,
+    state: &mut State,
+    head: &str,
+    bisect: bool,
+) -> Result<String, String> {
+    let run = |root: &Path| -> Result<Result<f64, String>, String> {
+        if !xtask(root, &["slean", "--memcheck"])? {
+            return Ok(Err("`cargo xtask slean --memcheck` failed".into()));
+        }
+        crate::canary::memcheck_lake(&root.join("target/slean-memcheck-toolchain/bin/lean"))
+    };
+    let why = match run(root)? {
+        Ok(wall) => {
+            state.last_memcheck_green = Some(head.to_string());
+            return Ok(format!(
+                "post-merge: {head}: memcheck multi-session lake build PASS ({wall:.1} s)"
+            ));
+        }
+        Err(why) => why,
+    };
+    let mut msg = format!("post-merge: {head}: memcheck multi-session lake build FAIL: {why}");
+    if let (true, Some(green)) = (bisect, state.last_memcheck_green.clone()) {
+        let list = git(
+            root,
+            &[
+                "rev-list",
+                "--reverse",
+                "--first-parent",
+                &format!("{green}..{head}"),
+            ],
+        )?;
+        let commits: Vec<String> = list.lines().map(String::from).collect();
+        let found = if commits.len() > 1 {
+            let found = first_bad(commits.len(), |i| {
+                let c = &commits[i];
+                if !checkout(root, c)? {
+                    println!(
+                        "post-merge: memcheck bisect {c}: does not build on its own (skipped)"
+                    );
+                    return Ok(None);
+                }
+                let bad = run(root)?.is_err();
+                println!(
+                    "post-merge: memcheck bisect {c}: {}",
+                    if bad { "bad" } else { "good" }
+                );
+                Ok(Some(bad))
+            })?;
+            let _ = build(root, head);
+            Some(found)
+        } else {
+            (!commits.is_empty()).then_some((0, 0))
+        };
+        if let Some(found) = found {
+            msg.push_str(&format!(
+                "\npost-merge: MEMCHECK CULPRIT {}",
+                culprit_line(root, &commits, found)
             ));
         }
     }
@@ -2292,6 +2507,40 @@ mod tests {
         s.last_tested = Some("tested".into());
         assert_eq!(super::bisect_base(&s).as_deref(), Some("tested"));
         assert_eq!(super::bisect_base(&super::State::default()), None);
+    }
+
+    /// spec 004 FR57: the Windows check's errors are cargo's `error` lines with their locations;
+    /// warnings and cargo's summaries are not errors, and a clean run has none (positive control).
+    #[test]
+    fn the_windows_check_counts_cargos_errors() {
+        let run = "warning: unused variable: `x`\n  --> a/src/lib.rs:3:9\nerror[E0425]: cannot find function `mmap` in crate `libc`\n    --> engines/slean-olean-abi/src/reader.rs:1517:27\n     |\nerror: could not compile `slean-olean-abi` (lib test) due to 1 previous error\nerror: build failed\n";
+        assert_eq!(
+            super::cargo_errors(run),
+            vec!["error[E0425]: cannot find function `mmap` in crate `libc` (engines/slean-olean-abi/src/reader.rs:1517:27)".to_string()]
+        );
+        assert!(super::cargo_errors("warning: unused\n    Finished `dev` profile\n").is_empty());
+    }
+
+    /// spec 004 FR6: a cycle whose Lean tests did not run keeps the last run's failures of theirs and
+    /// the last tested head (its slean-tests failures are its own); a cycle whose tests ran records
+    /// all its failures and its head (positive control).
+    #[test]
+    fn a_cycle_whose_tests_did_not_run_keeps_their_last_failures() {
+        let p = |i: &str| format!("{}{i}", super::SLEAN_TESTS_PREFIX);
+        let mut s = super::State {
+            last_tested: Some("tested".into()),
+            failing: vec!["tests/elab/old.lean".into(), p("tests/lean/a.lean")],
+            ..Default::default()
+        };
+        super::record_failures(&mut s, "head", vec![p("tests/lean/b.lean")], false);
+        assert_eq!(s.last_tested.as_deref(), Some("tested"));
+        assert_eq!(
+            s.failing,
+            vec!["tests/elab/old.lean".to_string(), p("tests/lean/b.lean")]
+        );
+        super::record_failures(&mut s, "next", vec!["tests/elab/new.lean".into()], true);
+        assert_eq!(s.last_tested.as_deref(), Some("next"));
+        assert_eq!(s.failing, vec!["tests/elab/new.lean".to_string()]);
     }
 
     /// spec 004 FR6: failures from different commits get each their own culprit: a step where

@@ -114,3 +114,31 @@ mod tests {
         assert_eq!(cgroup_limit("1:memory:/x\n", &files), None);
     }
 }
+
+/// A process-wide structure's own memory: its name and how many bytes it holds now.
+pub type Footprint = (&'static str, fn() -> usize);
+
+fn footprints_registry() -> &'static std::sync::Mutex<Vec<Footprint>> {
+    static R: std::sync::Mutex<Vec<Footprint>> = std::sync::Mutex::new(Vec::new());
+    &R
+}
+
+/// Registers a process-wide structure's footprint (once per name), reported by
+/// `SLEAN_LOG=import-census` with slean's other maps: for crates the census cannot name.
+pub fn register_footprint(name: &'static str, bytes: fn() -> usize) {
+    let mut r = footprints_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    if !r.iter().any(|(n, _)| *n == name) {
+        r.push((name, bytes));
+    }
+}
+
+/// The registered structures and the bytes each holds now, in the order they were registered.
+pub fn footprints() -> Vec<(&'static str, usize)> {
+    let r: Vec<Footprint> = footprints_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
+    r.into_iter().map(|(n, f)| (n, f())).collect()
+}
