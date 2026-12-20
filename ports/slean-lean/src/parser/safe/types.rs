@@ -128,13 +128,14 @@ pub fn error_merge(e1: &Error, e2: &Error) -> Error {
     } else {
         e2.unexpected().clone()
     };
-    let expected = List::from_vec(
-        e1.expected()
-            .iter()
-            .chain(e2.expected().iter())
-            .cloned()
-            .collect(),
-    );
+    // `e₁.expected ++ e₂.expected` (`List.appendTR`, `reverseAux e₁.reverse e₂`): `e₁`'s cells
+    // copied onto `e₂`'s list, which is shared, not copied (spec 023 FR88). Compiled Lean makes as
+    // many cells: `reverse` copies `e₁`, and `reverseAux` reuses those (they are its own).
+    let first: Vec<&LString> = e1.expected().iter().collect();
+    let mut expected = e2.expected().clone();
+    for x in first.iter().rev() {
+        expected = List::cons((*x).clone(), expected);
+    }
     Error::mk(e2.unexpected_tk().clone(), unexpected, expected)
 }
 
