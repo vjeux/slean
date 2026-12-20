@@ -6,6 +6,7 @@
 use cranelift_codegen::ir::{self, InstBuilder, condcodes::IntCC, types};
 
 use super::{NOTRAP, Translator};
+use crate::facts::{MAX_SMALL, Range};
 
 /// The fixed-width integer families (`lean_uint8_add`, ...): prefix and Cranelift type.
 const UINTS: &[(&str, ir::Type)] = &[
@@ -107,28 +108,68 @@ fn uint_op(name: &str) -> Option<(ir::Type, UOp)> {
     Some((ty, op))
 }
 
+/// spec 047 FR3: what is known of a natural number argument of an inline primitive: its range,
+/// with the bounds the kernel types give, and its value when the IR defines it as a literal.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Known {
+    pub range: Range,
+    pub literal: Option<u128>,
+}
+
+impl Known {
+    const ANY: Known = Known {
+        range: Range::ANY,
+        literal: None,
+    };
+
+    /// A small number, so a scalar: its tag test can go (spec 047 FR4: a value only a false proof
+    /// makes a big number then gives a wrong number, never a pointer, as every result such code
+    /// makes is a scalar).
+    fn scalar(&self) -> bool {
+        self.range.small()
+    }
+}
+
 impl Translator<'_, '_> {
     /// The value of the `extern` C function `name` applied to `args` (its C arguments: no erased
-    /// or `void` ones), or `None` when it has no inline lowering.
-    pub(super) fn inline_extern(&mut self, name: &str, args: &[ir::Value]) -> Option<ir::Value> {
+    /// or `void` ones, what is known of each in `known`), or `None` when it has no inline
+    /// lowering.
+    pub(super) fn inline_extern(
+        &mut self,
+        name: &str,
+        args: &[ir::Value],
+        known: &[Known],
+    ) -> Option<ir::Value> {
         if let Some((ty, op)) = uint_op(name) {
             return Some(self.uint(ty, op, args));
         }
+        let k = |i: usize| known.get(i).copied().unwrap_or(Known::ANY);
         Some(match name {
-            "lean_nat_add" => self.nat_add(args[0], args[1]),
-            "lean_nat_sub" => self.nat_sub(args[0], args[1]),
-            "lean_nat_mul" => self.nat_mul(args[0], args[1]),
-            "lean_nat_div" => self.nat_div_mod(args[0], args[1], true),
-            "lean_nat_mod" => self.nat_div_mod(args[0], args[1], false),
-            "lean_nat_dec_eq" => self.nat_cmp(args[0], args[1], IntCC::Equal, "lean_nat_big_eq"),
-            "lean_nat_dec_lt" => {
-                self.nat_cmp(args[0], args[1], IntCC::UnsignedLessThan, "lean_nat_big_lt")
-            }
+            "lean_nat_add" => self.nat_add(args[0], args[1], k(0), k(1)),
+            "lean_nat_sub" => self.nat_sub(args[0], args[1], k(0), k(1)),
+            "lean_nat_mul" => self.nat_mul(args[0], args[1], k(0), k(1)),
+            "lean_nat_div" => self.nat_div_mod(args[0], args[1], true, k(0), k(1)),
+            "lean_nat_mod" => self.nat_div_mod(args[0], args[1], false, k(0), k(1)),
+            "lean_nat_dec_eq" => self.nat_cmp(
+                args[0],
+                args[1],
+                IntCC::Equal,
+                "lean_nat_big_eq",
+                k(0).scalar() && k(1).scalar(),
+            ),
+            "lean_nat_dec_lt" => self.nat_cmp(
+                args[0],
+                args[1],
+                IntCC::UnsignedLessThan,
+                "lean_nat_big_lt",
+                k(0).scalar() && k(1).scalar(),
+            ),
             "lean_nat_dec_le" => self.nat_cmp(
                 args[0],
                 args[1],
                 IntCC::UnsignedLessThanOrEqual,
                 "lean_nat_big_le",
+                k(0).scalar() && k(1).scalar(),
             ),
             "lean_int_add" => self.int_add_sub(args[0], args[1], true),
             "lean_int_sub" => self.int_add_sub(args[0], args[1], false),
@@ -324,6 +365,22 @@ impl Translator<'_, '_> {
         slow_name: &str,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
+        self.nat_binop_known(a, b, false, ty, slow_name, fast)
+    }
+
+    /// [`Self::nat_binop`], only `fast` when both operands are known scalars (spec 047 FR3).
+    fn nat_binop_known(
+        &mut self,
+        a: ir::Value,
+        b: ir::Value,
+        scalars: bool,
+        ty: ir::Type,
+        slow_name: &str,
+        fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
+    ) -> ir::Value {
+        if scalars {
+            return fast(self, a, b);
+        }
         let both = self.b.ins().band(a, b);
         let scalar = self.b.ins().band_imm_u(both, 1);
         let fast_blk = self.b.create_block();
@@ -346,8 +403,14 @@ impl Translator<'_, '_> {
     /// y)`, and it carries out of 64 bits exactly when `x + y` is past `LEAN_MAX_SMALL_NAT`, where
     /// `lean_usize_to_nat` makes a big number of it (`lean_big_usize_to_nat`).
     ///
-    /// The common case, both small and no carry, is one branch; the rest is cold.
-    fn nat_add(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
+    /// The common case, both small and no carry, is one branch; the rest is cold. spec 047
+    /// FR3/FR4: two known scalars whose sum is known small add with neither test.
+    fn nat_add(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
+        if ka.scalar() && kb.scalar() && ka.range.hi.saturating_add(kb.range.hi) <= MAX_SMALL {
+            let s = self.b.ins().iadd(a, b);
+            let s = self.b.ins().iadd_imm_s(s, -1);
+            return self.b.ins().bor_imm_u(s, 1);
+        }
         let both = self.b.ins().band(a, b);
         let scalar = self.b.ins().band_imm_u(both, 1);
         let a1 = self.b.ins().iadd_imm_s(a, -1);
@@ -383,19 +446,42 @@ impl Translator<'_, '_> {
         r
     }
 
-    fn nat_sub(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
-        self.nat_binop(a, b, types::I64, "lean_nat_big_sub", |t, a, b| {
+    /// spec 047 FR3/FR4: a known scalar at least a known scalar subtracts without the test of a
+    /// negative difference.
+    fn nat_sub(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
+        let scalars = ka.scalar() && kb.scalar();
+        if scalars && ka.range.lo >= kb.range.hi {
+            let d = self.b.ins().isub(a, b);
+            let d = self.b.ins().iadd_imm_s(d, 1);
+            return self.b.ins().bor_imm_u(d, 1);
+        }
+        self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_sub", |t, a, b| {
             // Boxing preserves order; `box(x - y) == a - b + 1`.
             let lt = t.b.ins().icmp(IntCC::UnsignedLessThan, a, b);
             let d = t.b.ins().isub(a, b);
             let r = t.b.ins().iadd_imm_s(d, 1);
+            // A scalar even for operands only types say are (spec 047 FR4).
+            let r = if scalars {
+                t.b.ins().bor_imm_u(r, 1)
+            } else {
+                r
+            };
             let zero = t.b.ins().iconst(types::I64, 1);
             t.b.ins().select(lt, zero, r)
         })
     }
 
-    fn nat_mul(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
-        self.nat_binop(a, b, types::I64, "lean_nat_big_mul", |t, a, b| {
+    /// spec 047 FR3/FR4: two known scalars whose product is known small multiply without the
+    /// overflow test.
+    fn nat_mul(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
+        let scalars = ka.scalar() && kb.scalar();
+        if scalars && ka.range.hi.saturating_mul(kb.range.hi) <= MAX_SMALL {
+            let x = self.b.ins().ushr_imm_u(a, 1);
+            let y = self.b.ins().ushr_imm_u(b, 1);
+            let r = self.b.ins().imul(x, y);
+            return self.box_usize_small(r);
+        }
+        self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_mul", |t, a, b| {
             let x = t.b.ins().ushr_imm_u(a, 1);
             let y = t.b.ins().ushr_imm_u(b, 1);
             let r = t.b.ins().imul(x, y);
@@ -425,13 +511,47 @@ impl Translator<'_, '_> {
         })
     }
 
-    fn nat_div_mod(&mut self, a: ir::Value, b: ir::Value, div: bool) -> ir::Value {
+    /// spec 047 FR3/FR5: by a nonzero literal divisor, no zero test (a power of two: a shift or a
+    /// mask); a divisor only a type says is nonzero keeps the branch-free test, so a false proof
+    /// never divides by zero.
+    fn nat_div_mod(
+        &mut self,
+        a: ir::Value,
+        b: ir::Value,
+        div: bool,
+        ka: Known,
+        kb: Known,
+    ) -> ir::Value {
         let slow = if div {
             "lean_nat_big_div"
         } else {
             "lean_nat_big_mod"
         };
-        self.nat_binop(a, b, types::I64, slow, |t, a, b| {
+        let scalars = ka.scalar() && kb.scalar();
+        if scalars && let Some(d) = kb.literal.filter(|d| *d >= 1) {
+            if d.is_power_of_two() {
+                let k = d.trailing_zeros() as i64;
+                return if div {
+                    // `box(x >> k) == ((a >> (k + 1)) << 1) | 1`.
+                    let q = self.b.ins().ushr_imm_u(a, k + 1);
+                    self.box_usize_small(q)
+                } else {
+                    // `box(x & (d - 1)) == (a & (2 * (d - 1) + 1)) | 1`.
+                    let mask = ((d - 1) << 1) | 1;
+                    let r = self.b.ins().band_imm_u(a, mask as i64);
+                    self.b.ins().bor_imm_u(r, 1)
+                };
+            }
+            let x = self.b.ins().ushr_imm_u(a, 1);
+            let y = self.b.ins().ushr_imm_u(b, 1);
+            let r = if div {
+                self.b.ins().udiv(x, y)
+            } else {
+                self.b.ins().urem(x, y)
+            };
+            return self.box_usize_small(r);
+        }
+        self.nat_binop_known(a, b, scalars, types::I64, slow, |t, a, b| {
             let x = t.b.ins().ushr_imm_u(a, 1);
             let y = t.b.ins().ushr_imm_u(b, 1);
             let zero = t.b.ins().icmp_imm_s(IntCC::Equal, y, 0);
@@ -445,7 +565,13 @@ impl Translator<'_, '_> {
             } else {
                 let r = t.b.ins().urem(x, d);
                 let br = t.box_usize_small(r);
-                t.b.ins().select(zero, a, br)
+                let r = t.b.ins().select(zero, a, br);
+                // `x % 0 = x`: a scalar even for an `x` only types say is (spec 047 FR4).
+                if scalars {
+                    t.b.ins().bor_imm_u(r, 1)
+                } else {
+                    r
+                }
             }
         })
     }
@@ -508,9 +634,19 @@ impl Translator<'_, '_> {
         })
     }
 
-    fn nat_cmp(&mut self, a: ir::Value, b: ir::Value, cc: IntCC, slow: &str) -> ir::Value {
+    /// `scalars`: both operands are known scalars (spec 047 FR3), compared without the tag test.
+    fn nat_cmp(
+        &mut self,
+        a: ir::Value,
+        b: ir::Value,
+        cc: IntCC,
+        slow: &str,
+        scalars: bool,
+    ) -> ir::Value {
         // Boxed small numbers compare like the numbers.
-        self.nat_binop(a, b, types::I8, slow, |t, a, b| t.b.ins().icmp(cc, a, b))
+        self.nat_binop_known(a, b, scalars, types::I8, slow, |t, a, b| {
+            t.b.ins().icmp(cc, a, b)
+        })
     }
 
     /// Element `i` of array `a`, with a new reference when `owned`.

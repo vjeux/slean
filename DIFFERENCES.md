@@ -90,6 +90,10 @@ Under `set_option diagnostics true`, Meta's counters of what reductions unfold (
 
 Release builds are compiled with `panic = "abort"`. An interpreter error (a `sorry`, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean: `#eval` and `native_decide` report it. One case differs: when the error happens inside an interpreted closure that compiled code called (a library function such as `List.map` applying an interpreted function), stock Lean's C++ exception unwinds through that compiled code to the handler, while a release build of slean reports the error and ends the process. Without any handler, both end the process.
 
+## Compiled code trusts the bounds types prove
+
+slean's JIT and ahead-of-time compiler read the bounds that types give natural numbers (`Fin n`, `BitVec w`, `{ x : Nat // x < c }`) and compile arithmetic on numbers known to be small without the tests stock Lean's compiled code makes (spec 047). A program whose proofs are all true sees no difference. A program that makes such a value exceed its type's bound through a false proof (`sorry`, an unsafe cast) can compute a different number in compiled code than in the interpreter or in stock Lean; it never crashes, corrupts memory or divides by zero because of it.
+
 ## Runtime
 
 - **Thread stacks that the system refuses.** A thread that runs Lean code gets Lean's stack size (1 GiB unless `LEAN_STACK_SIZE_KB` or `setThreadStackSize` says otherwise). When the system refuses a stack that large, as it does under an address-space limit (`RLIMIT_AS`, `ulimit -v`), slean retries with half the size, halving down to 8 MiB, instead of failing: stock Lean panics with "failed to create thread" there. A thread that gets less stack reports a stack overflow sooner, as with a smaller `LEAN_STACK_SIZE_KB` (spec 010 FR21; `spawn_lean_thread` in `slean-rt-core/src/init.rs`).

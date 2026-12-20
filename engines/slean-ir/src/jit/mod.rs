@@ -47,6 +47,13 @@ pub trait JitEnv: Env + Send + Sync {
     /// The IR declaration of `f`.
     fn decl(&self, f: &Name) -> Option<Arc<Decl>>;
 
+    /// spec 047 FR1: the facts the kernel type of `f`'s constant gives its IR declaration (none
+    /// when `f` has no constant, its type says nothing, or the environment cannot read types).
+    fn facts(&self, f: &Name) -> Option<Arc<crate::facts::DeclFacts>> {
+        let _ = f;
+        None
+    }
+
     /// The address of native code compiled just in time earlier for the declaration `f` has
     /// here (its C signature), if any.
     fn jitted(&self, f: &Name) -> Option<usize> {
@@ -1619,6 +1626,7 @@ impl Jit {
             .counts_runs
             .then(|| &*Box::leak(Box::new(std::sync::atomic::AtomicU32::new(0))));
         {
+            let ranges = ranges_of(&*self.env, name, params, body);
             let b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
             let mut t = Translator {
                 jit: self,
@@ -1630,6 +1638,7 @@ impl Jit {
                 callees: HashMap::new(),
                 defs: HashMap::new(),
                 facts: Facts::default(),
+                ranges,
             };
             let r = t.function(body);
             let Translator { mut b, .. } = t;
@@ -1924,6 +1933,36 @@ struct Translator<'a, 'b> {
     defs: HashMap<VarId, NatDef>,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
+    /// spec 047 FR3: the ranges of the function's natural numbers.
+    ranges: crate::facts::FnRanges,
+}
+
+/// spec 047 FR3: the ranges of the natural numbers of the function `name` (parameters `params`,
+/// body `body`) of `env`, with the facts its declarations' kernel types give.
+fn ranges_of(
+    env: &dyn JitEnv,
+    name: &Name,
+    params: &[Param],
+    body: &FnBody,
+) -> crate::facts::FnRanges {
+    let own = env
+        .facts(name)
+        .filter(|f| f.params.len() == params.len())
+        .map(|f| f.param_ranges())
+        .unwrap_or_default();
+    // Each callee's facts once (the analysis visits a call once per round).
+    let seen =
+        std::cell::RefCell::new(HashMap::<Name, Option<Arc<crate::facts::DeclFacts>>>::new());
+    let ret_of = |f: &Name, args: &[crate::facts::Range]| {
+        let d = seen
+            .borrow_mut()
+            .entry(f.clone())
+            .or_insert_with(|| env.facts(f))
+            .clone();
+        d.filter(|d| d.params.len() == args.len())
+            .map(|d| d.ret_range(args))
+    };
+    crate::facts::analyze(params, &own, body, &ret_of)
 }
 
 /// Join points in scope: their block and parameters.
@@ -2875,15 +2914,20 @@ impl Translator<'_, '_> {
                     (0, 0)
                 };
                 let mut args = Vec::new();
+                let mut known = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void | IrType::Erased) {
                         continue;
                     }
                     args.push(self.arg(a));
+                    known.push(ops::Known {
+                        range: self.ranges.arg(a),
+                        literal: self.ranges.literal(a),
+                    });
                 }
                 self.charge_heartbeats(before)?;
                 let r = self
-                    .inline_extern(&cname, &args)
+                    .inline_extern(&cname, &args, &known)
                     .ok_or_else(|| format!("no inline code for `{cname}`"))?;
                 self.charge_heartbeats(after)?;
                 Ok(r)

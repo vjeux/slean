@@ -1,0 +1,1057 @@
+//! Value facts for native code (spec 047): what a natural number in compiled code is known to
+//! be, so that the native lowering of `Nat` arithmetic (`jit/ops.rs`) can leave out the tests a
+//! value that is known to be a small number never needs.
+//!
+//! Two sources, both read only by the native backends (the IR, the `.olean` files and what Lean
+//! code sees are unchanged, spec 001 FR3):
+//! - **Kernel types.** A declaration's type says more than its IR: `Fin 256`, `BitVec 16`,
+//!   `{ x : Nat // x < 1000 }`, `{ y : Nat // y ≠ 0 }`, and `Fin n` for a parameter `n`, which
+//!   LCNF erases (`toLCNFType` turns every value argument of a type into `lcAny`). [`decl_facts`]
+//!   reads them, for the parameters and the result, from the type of the constant of the IR
+//!   declaration's name.
+//! - **The IR itself.** [`analyze`] runs the numbers of a function body forward: literals,
+//!   `Nat` primitives (`x % 256 < 256`, `UInt8.toNat x < 256`, array sizes), the results of
+//!   calls whose callee's type bounds them, join point parameters (a fixpoint over the jumps,
+//!   widened).
+
+use crate::decode::{Decoder, Result, View};
+use crate::name::Name;
+use crate::types::{
+    Arg, Expr, FnBody, Instr, IrType, JoinPointId, LitVal, Nat, Param, Terminal, VarId,
+};
+use std::collections::HashMap;
+
+/// The largest natural number a tagged scalar holds (`LEAN_MAX_SMALL_NAT` on a 64-bit platform).
+/// Lean keeps every natural number up to it a scalar and every larger one a big number object,
+/// so a value known to be at most this is a scalar.
+pub const MAX_SMALL: u128 = (1 << 63) - 1;
+
+/// An inclusive range of natural numbers; `hi == u128::MAX` stands for no upper bound.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Range {
+    pub lo: u128,
+    pub hi: u128,
+}
+
+impl Range {
+    /// Any natural number.
+    pub const ANY: Range = Range {
+        lo: 0,
+        hi: u128::MAX,
+    };
+
+    /// Exactly `n`.
+    pub fn exact(n: u128) -> Range {
+        Range { lo: n, hi: n }
+    }
+
+    /// The numbers below `n` (any number when `n` is 0: an empty `Fin 0` has no values, and its
+    /// variables are never reached).
+    pub fn below(n: u128) -> Range {
+        Range {
+            lo: 0,
+            hi: n.saturating_sub(1),
+        }
+        .unless_empty(n == 0)
+    }
+
+    fn unless_empty(self, empty: bool) -> Range {
+        if empty { Range::ANY } else { self }
+    }
+
+    /// Whether every value is a tagged scalar.
+    pub fn small(&self) -> bool {
+        self.hi <= MAX_SMALL
+    }
+
+    /// Whether no value is 0.
+    pub fn nonzero(&self) -> bool {
+        self.lo >= 1
+    }
+
+    /// The smallest range holding both.
+    pub fn hull(self, o: Range) -> Range {
+        Range {
+            lo: self.lo.min(o.lo),
+            hi: self.hi.max(o.hi),
+        }
+    }
+
+    /// The numbers in both (`self` when they share none: the code holding such a value is never
+    /// reached).
+    pub fn meet(self, o: Range) -> Range {
+        let r = Range {
+            lo: self.lo.max(o.lo),
+            hi: self.hi.min(o.hi),
+        };
+        if r.lo > r.hi { self } else { r }
+    }
+}
+
+/// `2^w - 1`, saturated.
+fn pow2_minus_1(w: u128) -> u128 {
+    if w >= 128 {
+        u128::MAX
+    } else {
+        (1u128 << w) - 1
+    }
+}
+
+/// What a value of a declaration's parameter or result is known to be from its kernel type.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ValFact {
+    /// Nothing.
+    Any,
+    /// A number in the range.
+    Range(Range),
+    /// A number below the value of parameter `i` (`Fin n`, `n` the parameter).
+    BelowParam(usize),
+    /// A number below `2^w`, `w` the value of parameter `i` (`BitVec w`).
+    BelowPow2Param(usize),
+}
+
+impl ValFact {
+    /// The range of such a value, given the ranges of the parameters' values.
+    pub fn range(&self, params: &[Range]) -> Range {
+        match *self {
+            ValFact::Any => Range::ANY,
+            ValFact::Range(r) => r,
+            ValFact::BelowParam(i) => match params.get(i) {
+                Some(p) if p.hi != u128::MAX => Range::below(p.hi),
+                _ => Range::ANY,
+            },
+            ValFact::BelowPow2Param(i) => match params.get(i) {
+                Some(p) => Range {
+                    lo: 0,
+                    hi: pow2_minus_1(p.hi),
+                },
+                None => Range::ANY,
+            },
+        }
+    }
+}
+
+/// The facts the kernel type of a declaration gives its IR declaration: one per IR parameter, in
+/// order, and the result's.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DeclFacts {
+    pub params: Vec<ValFact>,
+    pub ret: ValFact,
+}
+
+impl DeclFacts {
+    /// The range of the result of a call with arguments in `args`.
+    pub fn ret_range(&self, args: &[Range]) -> Range {
+        self.ret.range(args)
+    }
+
+    /// The ranges of the parameters' values inside the declaration (a parameter bounded by another
+    /// parameter is bounded by that parameter's own range).
+    pub fn param_ranges(&self) -> Vec<Range> {
+        let own: Vec<Range> = self
+            .params
+            .iter()
+            .map(|f| match f {
+                ValFact::Range(r) => *r,
+                _ => Range::ANY,
+            })
+            .collect();
+        self.params.iter().map(|f| f.range(&own)).collect()
+    }
+
+    /// Whether any fact says something.
+    pub fn is_informative(&self) -> bool {
+        self.ret != ValFact::Any || self.params.iter().any(|f| *f != ValFact::Any)
+    }
+}
+
+// --- Kernel types
+
+/// The parts of a kernel expression ([`decl_facts`] reads), from a `Lean.Expr` object
+/// ([`Objs`]) or a pack's term table (`packobj::PackExprs`).
+pub enum Node<E> {
+    /// A bound variable, by its de Bruijn index.
+    BVar(u64),
+    /// A constant, by its dotted name.
+    Const(String),
+    /// `f a`
+    App(E, E),
+    /// `fun (_ : ty) => body`
+    Lam(E, E),
+    /// `(_ : ty) → body`
+    Pi(E, E),
+    /// A natural number literal (`None`: at least 2^128).
+    Nat(Option<u128>),
+    /// `mdata _ e`
+    MData(E),
+    /// Anything else.
+    Other,
+}
+
+/// Where kernel expressions are read from.
+pub trait Exprs {
+    type E: Copy;
+    /// The node of `e`.
+    fn node(&mut self, e: Self::E) -> Result<Node<Self::E>>;
+}
+
+/// `Lean.Expr` constructor tags (`src/Lean/Expr.lean`).
+const BVAR: u8 = 0;
+const CONST: u8 = 4;
+const APP: u8 = 5;
+const LAM: u8 = 6;
+const FORALL: u8 = 7;
+const LIT: u8 = 9;
+const MDATA: u8 = 10;
+
+/// `Lean.Expr` objects, read through [`View`].
+pub struct Objs<'d, V> {
+    pub dec: &'d mut Decoder,
+    _v: std::marker::PhantomData<V>,
+}
+
+impl<'d, V> Objs<'d, V> {
+    pub fn new(dec: &'d mut Decoder) -> Self {
+        Objs {
+            dec,
+            _v: std::marker::PhantomData,
+        }
+    }
+}
+
+impl<V: View> Exprs for Objs<'_, V> {
+    type E = V;
+    fn node(&mut self, e: V) -> Result<Node<V>> {
+        if e.is_scalar() {
+            return Ok(Node::Other);
+        }
+        Ok(match e.tag()? {
+            BVAR => match self.dec.nat(e.field(0)?)?.to_u64() {
+                Some(i) => Node::BVar(i),
+                None => Node::Other,
+            },
+            CONST => Node::Const(self.dec.name(e.field(0)?)?.to_string()),
+            APP => Node::App(e.field(0)?, e.field(1)?),
+            LAM => Node::Lam(e.field(1)?, e.field(2)?),
+            FORALL => Node::Pi(e.field(1)?, e.field(2)?),
+            LIT => {
+                let l = e.field(0)?;
+                // `Literal.natVal` (tag 0), not `strVal`.
+                if l.is_scalar() || l.tag()? != 0 {
+                    return Ok(Node::Other);
+                }
+                Node::Nat(match self.dec.nat(l.field(0)?)? {
+                    Nat::Small(n) => Some(n as u128),
+                    Nat::Big(limbs) if limbs.len() == 2 => {
+                        Some(limbs[0] as u128 | ((limbs[1] as u128) << 64))
+                    }
+                    Nat::Big(_) => None,
+                })
+            }
+            MDATA => Node::MData(e.field(1)?),
+            _ => Node::Other,
+        })
+    }
+}
+
+/// The expression under its metadata.
+fn strip<X: Exprs>(x: &mut X, mut e: X::E) -> Result<(X::E, Node<X::E>)> {
+    loop {
+        match x.node(e)? {
+            Node::MData(b) => e = b,
+            n => return Ok((e, n)),
+        }
+    }
+}
+
+/// The head constant and the arguments of an application of a constant (or of a constant).
+fn head_const<X: Exprs>(x: &mut X, e: X::E) -> Result<Option<(String, Vec<X::E>)>> {
+    let mut args = Vec::new();
+    let (_, mut n) = strip(x, e)?;
+    loop {
+        match n {
+            Node::App(f, a) => {
+                args.push(a);
+                n = strip(x, f)?.1;
+            }
+            Node::Const(c) => {
+                args.reverse();
+                return Ok(Some((c, args)));
+            }
+            _ => return Ok(None),
+        }
+    }
+}
+
+/// Whether `e` is the constant `c`.
+fn is_const<X: Exprs>(x: &mut X, e: X::E, c: &str) -> Result<bool> {
+    Ok(matches!(strip(x, e)?.1, Node::Const(n) if n == c))
+}
+
+/// A natural number literal: `Expr.lit (.natVal n)` or `@OfNat.ofNat Nat (lit n) _`.
+fn nat_lit<X: Exprs>(x: &mut X, e: X::E) -> Result<Option<u128>> {
+    if let Node::Nat(n) = strip(x, e)?.1 {
+        return Ok(n);
+    }
+    if let Some((h, args)) = head_const(x, e)?
+        && h == "OfNat.ofNat"
+        && args.len() == 3
+        && is_const(x, args[0], "Nat")?
+    {
+        return nat_lit(x, args[1]);
+    }
+    Ok(None)
+}
+
+/// A bound variable's index.
+fn bvar<X: Exprs>(x: &mut X, e: X::E) -> Result<Option<u64>> {
+    Ok(match strip(x, e)?.1 {
+        Node::BVar(i) => Some(i),
+        _ => None,
+    })
+}
+
+/// What a value of type `ty` is known to be, `ty` under `depth` binders of the telescope (a bound
+/// variable `j` of `ty` is binder `depth - 1 - j`).
+fn type_fact<X: Exprs>(x: &mut X, ty: X::E, depth: usize) -> Result<ValFact> {
+    let Some((h, args)) = head_const(x, ty)? else {
+        return Ok(ValFact::Any);
+    };
+    let binder = |j: u64| ((j as usize) < depth).then(|| depth - 1 - j as usize);
+    match (h.as_str(), args.len()) {
+        ("Fin", 1) => {
+            if let Some(n) = nat_lit(x, args[0])? {
+                return Ok(ValFact::Range(Range::below(n)));
+            }
+            Ok(match bvar(x, args[0])?.and_then(binder) {
+                Some(i) => ValFact::BelowParam(i),
+                None => ValFact::Any,
+            })
+        }
+        ("BitVec", 1) => {
+            if let Some(w) = nat_lit(x, args[0])? {
+                return Ok(ValFact::Range(Range {
+                    lo: 0,
+                    hi: pow2_minus_1(w),
+                }));
+            }
+            Ok(match bvar(x, args[0])?.and_then(binder) {
+                Some(i) => ValFact::BelowPow2Param(i),
+                None => ValFact::Any,
+            })
+        }
+        ("Subtype", 2) if is_const(x, args[0], "Nat")? => match strip(x, args[1])?.1 {
+            Node::Lam(_, body) => Ok(match predicate(x, body)? {
+                Some(r) => ValFact::Range(r),
+                None => ValFact::Any,
+            }),
+            _ => Ok(ValFact::Any),
+        },
+        _ => Ok(ValFact::Any),
+    }
+}
+
+/// The values of `x` (bound variable 0) a predicate allows: `x < c`, `x ≤ c`, `c < x`, `x > c`,
+/// `x ≥ c`, `c ≤ x`, `x ≠ 0`, and conjunctions of them; `None` for anything else.
+fn predicate<X: Exprs>(x: &mut X, body: X::E) -> Result<Option<Range>> {
+    let Some((h, args)) = head_const(x, body)? else {
+        return Ok(None);
+    };
+    let at_least = |c: u128| Range {
+        lo: c,
+        hi: u128::MAX,
+    };
+    let at_most = |c: u128| Range { lo: 0, hi: c };
+    // `(lhs, rhs)` of a comparison of natural numbers, each the variable or a literal.
+    let sides = |x: &mut X, a: X::E, b: X::E| -> Result<Option<(bool, u128)>> {
+        if bvar(x, a)? == Some(0) {
+            return Ok(nat_lit(x, b)?.map(|c| (true, c)));
+        }
+        if bvar(x, b)? == Some(0) {
+            return Ok(nat_lit(x, a)?.map(|c| (false, c)));
+        }
+        Ok(None)
+    };
+    Ok(match (h.as_str(), args.len()) {
+        // `x < c` / `c < x`; `x > c` is `GT.gt x c`, folded in elaborated terms.
+        ("LT.lt", 4) | ("GT.gt", 4) if is_const(x, args[0], "Nat")? => {
+            match (h == "LT.lt", sides(x, args[2], args[3])?) {
+                (true, Some((true, c))) | (false, Some((false, c))) => Some(Range::below(c)),
+                (true, Some((false, c))) | (false, Some((true, c))) => {
+                    Some(at_least(c.saturating_add(1)))
+                }
+                (_, None) => None,
+            }
+        }
+        ("LE.le", 4) | ("GE.ge", 4) if is_const(x, args[0], "Nat")? => {
+            match (h == "LE.le", sides(x, args[2], args[3])?) {
+                (true, Some((true, c))) | (false, Some((false, c))) => Some(at_most(c)),
+                (true, Some((false, c))) | (false, Some((true, c))) => Some(at_least(c)),
+                (_, None) => None,
+            }
+        }
+        ("Ne", 3) if is_const(x, args[0], "Nat")? => match sides(x, args[1], args[2])? {
+            Some((_, 0)) => Some(at_least(1)),
+            _ => None,
+        },
+        ("And", 2) => match (predicate(x, args[0])?, predicate(x, args[1])?) {
+            (Some(a), Some(b)) => Some(a.meet(b)),
+            (Some(a), None) | (None, Some(a)) => Some(a),
+            (None, None) => None,
+        },
+        _ => None,
+    })
+}
+
+/// The facts of the IR declaration of `arity` parameters whose constant has kernel type `ty`
+/// (`ConstantVal.type`), read from `x`: `None` when the type has fewer than `arity` leading
+/// binders (the IR's parameters then do not match them one by one) or says nothing.
+pub fn decl_facts<X: Exprs>(x: &mut X, ty: X::E, arity: usize) -> Result<Option<DeclFacts>> {
+    let mut params = Vec::with_capacity(arity);
+    let mut t = ty;
+    for i in 0..arity {
+        let Node::Pi(dom, body) = strip(x, t)?.1 else {
+            return Ok(None);
+        };
+        params.push(type_fact(x, dom, i)?);
+        t = body;
+    }
+    let ret = type_fact(x, t, arity)?;
+    let f = DeclFacts { params, ret };
+    Ok(f.is_informative().then_some(f))
+}
+
+/// The kernel type of a `ConstantInfo` object (`ConstantInfo.*Info val`, `val.toConstantVal`,
+/// `ConstantVal.type`).
+pub fn constant_type<V: View>(cinfo: V) -> Result<V> {
+    cinfo.field(0)?.field(0)?.field(2)
+}
+
+// --- The IR
+
+/// The range of a natural number primitive's result (`name`, the IR's callee), its arguments'
+/// ranges in `a` (erased arguments included, as the IR passes them).
+fn primitive(name: &str, a: &[Range]) -> Option<Range> {
+    let bin = |f: &dyn Fn(Range, Range) -> Range| -> Option<Range> {
+        (a.len() == 2).then(|| f(a[0], a[1]))
+    };
+    let sat_add = |x: u128, y: u128| x.saturating_add(y);
+    let sat_mul = |x: u128, y: u128| x.saturating_mul(y);
+    let bits = |hi: u128| -> u128 {
+        if hi == u128::MAX {
+            u128::MAX
+        } else {
+            pow2_minus_1(128 - hi.leading_zeros() as u128)
+        }
+    };
+    // The largest size of an array, a byte array or a string (bytes, or characters, at most
+    // the bytes): its storage fits in memory, below 2^63 bytes.
+    const SIZE: Range = Range {
+        lo: 0,
+        hi: MAX_SMALL,
+    };
+    Some(match name {
+        "Nat.add" => bin(&|x, y| Range {
+            lo: sat_add(x.lo, y.lo),
+            hi: sat_add(x.hi, y.hi),
+        })?,
+        "Nat.sub" => bin(&|x, y| Range {
+            lo: x.lo.saturating_sub(y.hi),
+            hi: x.hi.saturating_sub(y.lo),
+        })?,
+        "Nat.mul" => bin(&|x, y| Range {
+            lo: sat_mul(x.lo, y.lo),
+            hi: sat_mul(x.hi, y.hi),
+        })?,
+        // `x / 0 = 0`.
+        "Nat.div" => bin(&|x, y| {
+            if y.lo >= 1 {
+                Range {
+                    lo: x.lo / y.hi.max(1),
+                    hi: x.hi / y.lo,
+                }
+            } else {
+                Range { lo: 0, hi: x.hi }
+            }
+        })?,
+        // `x % 0 = x`; `x % y ≤ x`; `x % y < y` for `y > 0`; `x % y = x` for `x < y`.
+        "Nat.mod" => bin(&|x, y| {
+            if y.lo >= 1 && x.hi < y.lo {
+                x
+            } else if y.lo >= 1 {
+                Range {
+                    lo: 0,
+                    hi: x.hi.min(y.hi - 1),
+                }
+            } else {
+                Range { lo: 0, hi: x.hi }
+            }
+        })?,
+        "Nat.land" => bin(&|x, y| Range {
+            lo: 0,
+            hi: x.hi.min(y.hi),
+        })?,
+        "Nat.lor" | "Nat.xor" => bin(&|x, y| Range {
+            lo: 0,
+            hi: bits(x.hi.max(y.hi)),
+        })?,
+        "Nat.shiftRight" => bin(&|x, y| Range {
+            lo: if y.hi >= 128 { 0 } else { x.lo >> y.hi },
+            hi: if y.lo >= 128 { 0 } else { x.hi >> y.lo },
+        })?,
+        "Nat.shiftLeft" => bin(&|x, y| Range {
+            lo: if y.lo >= 128 || x.lo == 0 {
+                0
+            } else {
+                x.lo.checked_shl(y.lo as u32).unwrap_or(0)
+            },
+            hi: if x.hi == 0 {
+                0
+            } else if y.hi >= 128 || x.hi.leading_zeros() as u128 <= y.hi {
+                u128::MAX
+            } else {
+                x.hi << y.hi
+            },
+        })?,
+        "Nat.log2" => Range { lo: 0, hi: 127 },
+        "Nat.gcd" => bin(&|x, y| Range {
+            lo: 0,
+            hi: x.hi.max(y.hi),
+        })?,
+        "UInt8.toNat" => Range::below(1 << 8),
+        "UInt16.toNat" => Range::below(1 << 16),
+        "UInt32.toNat" => Range::below(1 << 32),
+        "UInt64.toNat" | "USize.toNat" => Range::below(1 << 64),
+        "Char.toNat" => Range::below(0x110000),
+        "Array.size"
+        | "ByteArray.size"
+        | "FloatArray.size"
+        | "String.length"
+        | "String.utf8ByteSize" => SIZE,
+        _ => return None,
+    })
+}
+
+/// The ranges of a function's natural number variables (any other variable's range is
+/// meaningless and never read: only `Nat` primitives' arguments are asked for).
+#[derive(Default, Debug)]
+pub struct FnRanges {
+    vars: HashMap<VarId, Range>,
+    /// The variables the IR defines as natural number literals, with their values.
+    lits: HashMap<VarId, u128>,
+}
+
+impl FnRanges {
+    /// The range of `x`'s values.
+    pub fn get(&self, x: VarId) -> Range {
+        self.vars.get(&x).copied().unwrap_or(Range::ANY)
+    }
+
+    /// The range of an argument's values (an erased argument: any).
+    pub fn arg(&self, a: &Arg) -> Range {
+        match a {
+            Arg::Var(x) => self.get(*x),
+            Arg::Erased => Range::ANY,
+        }
+    }
+
+    /// The value of an argument the IR defines as a literal (`let x := 256`): known whatever any
+    /// proof says.
+    pub fn literal(&self, a: &Arg) -> Option<u128> {
+        match a {
+            Arg::Var(x) => self.lits.get(x).copied(),
+            Arg::Erased => None,
+        }
+    }
+}
+
+/// How many rounds a join point parameter's range may grow before it is widened to any value.
+const WIDEN_AFTER: usize = 3;
+
+struct Analysis<'a> {
+    vars: HashMap<VarId, Range>,
+    lits: HashMap<VarId, u128>,
+    /// Each join point's parameters and the hull of the arguments of the jumps seen to it (`None`:
+    /// no jump yet).
+    jps: HashMap<JoinPointId, (Vec<VarId>, Vec<Option<Range>>)>,
+    /// How many rounds each join point's parameters grew.
+    grew: HashMap<JoinPointId, usize>,
+    changed: bool,
+    ret_of: &'a dyn Fn(&Name, &[Range]) -> Option<Range>,
+}
+
+impl Analysis<'_> {
+    fn range(&self, x: VarId) -> Range {
+        self.vars.get(&x).copied().unwrap_or(Range::ANY)
+    }
+
+    fn arg(&self, a: &Arg) -> Range {
+        match a {
+            Arg::Var(x) => self.range(*x),
+            Arg::Erased => Range::ANY,
+        }
+    }
+
+    fn expr(&self, e: &Expr) -> Range {
+        match e {
+            Expr::Lit(LitVal::Num(n), _) => match n {
+                Nat::Small(n) => Range::exact(*n as u128),
+                Nat::Big(limbs) if limbs.len() == 2 => {
+                    Range::exact(limbs[0] as u128 | ((limbs[1] as u128) << 64))
+                }
+                Nat::Big(_) => Range {
+                    lo: u128::MAX,
+                    hi: u128::MAX,
+                },
+            },
+            Expr::Fap(f, ys) => {
+                let args: Vec<Range> = ys.iter().map(|a| self.arg(a)).collect();
+                primitive(&f.to_string(), &args)
+                    .or_else(|| (self.ret_of)(f, &args))
+                    .unwrap_or(Range::ANY)
+            }
+            _ => Range::ANY,
+        }
+    }
+
+    fn set(&mut self, x: VarId, ty: &IrType, r: Range) {
+        // A tagged value is a scalar: a natural number held as one is at most `MAX_SMALL`.
+        let r = if matches!(ty, IrType::Tagged) {
+            r.meet(Range {
+                lo: 0,
+                hi: MAX_SMALL,
+            })
+        } else {
+            r
+        };
+        self.vars.insert(x, r);
+    }
+
+    fn body(&mut self, b: &FnBody) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(x, ty, e) => {
+                    let r = self.expr(e);
+                    if let Expr::Lit(LitVal::Num(Nat::Small(n)), _) = e {
+                        self.lits.insert(*x, *n as u128);
+                    }
+                    self.set(*x, ty, r);
+                }
+                Instr::Jdecl(j, ps, v) => {
+                    let known = self.jps.get(j).map(|(_, rs)| rs.clone());
+                    let rs = known.unwrap_or_else(|| vec![None; ps.len()]);
+                    for (p, r) in ps.iter().zip(&rs) {
+                        let r = r.unwrap_or(Range::ANY);
+                        self.set(p.x, &p.ty, r);
+                    }
+                    self.jps
+                        .entry(*j)
+                        .or_insert_with(|| (ps.iter().map(|p| p.x).collect(), rs));
+                    self.body(v);
+                }
+                _ => {}
+            }
+        }
+        match &b.term {
+            Terminal::Case { alts, .. } => {
+                for a in alts {
+                    self.body(a.body());
+                }
+            }
+            Terminal::Jmp(j, ys) => {
+                let args: Vec<Range> = ys.iter().map(|a| self.arg(a)).collect();
+                if let Some((_, rs)) = self.jps.get_mut(j) {
+                    let mut grew = false;
+                    for (slot, a) in rs.iter_mut().zip(args) {
+                        let new = match *slot {
+                            None => a,
+                            Some(old) => old.hull(a),
+                        };
+                        if *slot != Some(new) {
+                            *slot = Some(new);
+                            grew = true;
+                        }
+                    }
+                    if grew {
+                        let n = self.grew.entry(*j).or_insert(0);
+                        *n += 1;
+                        if *n > WIDEN_AFTER {
+                            for slot in rs.iter_mut() {
+                                *slot = Some(Range::ANY);
+                            }
+                        }
+                        self.changed = true;
+                    }
+                }
+            }
+            Terminal::Ret(_) | Terminal::Unreachable => {}
+        }
+    }
+}
+
+/// The ranges of the natural number variables of a function with parameters `params` (their
+/// values in `param_ranges`, any value past its end) and body `body`; `ret_of(f, args)` is the
+/// range of a call of `f` with arguments in `args`, when its type bounds it.
+pub fn analyze(
+    params: &[Param],
+    param_ranges: &[Range],
+    body: &FnBody,
+    ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
+) -> FnRanges {
+    let mut a = Analysis {
+        vars: HashMap::new(),
+        lits: HashMap::new(),
+        jps: HashMap::new(),
+        grew: HashMap::new(),
+        changed: true,
+        ret_of,
+    };
+    // Each round runs the body with the join points' parameters from the jumps of the rounds
+    // before; widening bounds the number of rounds (each join point grows at most
+    // `WIDEN_AFTER + 1` times).
+    let mut rounds = 0;
+    while a.changed && rounds < 64 {
+        a.changed = false;
+        a.vars.clear();
+        for (i, p) in params.iter().enumerate() {
+            let r = param_ranges.get(i).copied().unwrap_or(Range::ANY);
+            a.set(p.x, &p.ty, r);
+        }
+        a.body(body);
+        rounds += 1;
+    }
+    if a.changed {
+        // Never seen: a body whose join points keep growing past the widening's bound. Nothing is
+        // assumed.
+        return FnRanges::default();
+    }
+    FnRanges {
+        vars: a.vars,
+        lits: a.lits,
+    }
+}
+
+#[cfg(test)]
+mod kernel_type_tests {
+    use super::*;
+    use crate::decode::DecodeError;
+
+    /// A Lean object built in memory: a scalar, a string or a constructor.
+    enum Fake {
+        Scalar(usize),
+        Str(String),
+        Ctor { tag: u8, fields: Vec<Fake> },
+    }
+
+    #[derive(Clone, Copy)]
+    struct FakeRef<'a>(&'a Fake);
+
+    impl View for FakeRef<'_> {
+        fn is_scalar(self) -> bool {
+            matches!(self.0, Fake::Scalar(_))
+        }
+        fn unbox(self) -> usize {
+            match self.0 {
+                Fake::Scalar(n) => *n,
+                _ => 0,
+            }
+        }
+        fn addr(self) -> usize {
+            self.0 as *const Fake as usize
+        }
+        fn tag(self) -> Result<u8> {
+            match self.0 {
+                Fake::Ctor { tag, .. } => Ok(*tag),
+                _ => Err(DecodeError("not a constructor".into())),
+            }
+        }
+        fn num_objs(self) -> Result<usize> {
+            match self.0 {
+                Fake::Ctor { fields, .. } => Ok(fields.len()),
+                _ => Err(DecodeError("not a constructor".into())),
+            }
+        }
+        fn field(self, i: usize) -> Result<Self> {
+            match self.0 {
+                Fake::Ctor { fields, .. } => fields
+                    .get(i)
+                    .map(FakeRef)
+                    .ok_or_else(|| DecodeError("no such field".into())),
+                _ => Err(DecodeError("not a constructor".into())),
+            }
+        }
+        fn ctor_u8(self, _: usize) -> Result<u8> {
+            Err(DecodeError("unused".into()))
+        }
+        fn string(self) -> Result<String> {
+            match self.0 {
+                Fake::Str(s) => Ok(s.clone()),
+                _ => Err(DecodeError("not a string".into())),
+            }
+        }
+        fn mpz_limbs(self) -> Result<Vec<u64>> {
+            Err(DecodeError("unused".into()))
+        }
+        fn array(self) -> Result<Vec<Self>> {
+            Err(DecodeError("unused".into()))
+        }
+    }
+
+    fn name(dotted: &str) -> Fake {
+        dotted.split('.').fold(Fake::Scalar(0), |p, c| Fake::Ctor {
+            tag: 1,
+            fields: vec![p, Fake::Str(c.to_string())],
+        })
+    }
+
+    fn cnst(n: &str) -> Fake {
+        Fake::Ctor {
+            tag: CONST,
+            fields: vec![name(n), Fake::Scalar(0)],
+        }
+    }
+
+    fn app(f: Fake, args: Vec<Fake>) -> Fake {
+        args.into_iter().fold(f, |f, a| Fake::Ctor {
+            tag: APP,
+            fields: vec![f, a],
+        })
+    }
+
+    fn bvar(i: usize) -> Fake {
+        Fake::Ctor {
+            tag: BVAR,
+            fields: vec![Fake::Scalar(i)],
+        }
+    }
+
+    /// `@OfNat.ofNat Nat n _`, as numerals elaborate.
+    fn num(n: usize) -> Fake {
+        let lit = Fake::Ctor {
+            tag: LIT,
+            fields: vec![Fake::Ctor {
+                tag: 0,
+                fields: vec![Fake::Scalar(n)],
+            }],
+        };
+        app(
+            cnst("OfNat.ofNat"),
+            vec![cnst("Nat"), lit, app(cnst("instOfNatNat"), vec![])],
+        )
+    }
+
+    fn binder(tag: u8, ty: Fake, body: Fake) -> Fake {
+        Fake::Ctor {
+            tag,
+            fields: vec![name("x"), ty, body],
+        }
+    }
+
+    fn arrow(tys: Vec<Fake>, ret: Fake) -> Fake {
+        tys.into_iter()
+            .rev()
+            .fold(ret, |body, ty| binder(FORALL, ty, body))
+    }
+
+    fn subtype(pred: Fake) -> Fake {
+        app(
+            cnst("Subtype"),
+            vec![cnst("Nat"), binder(LAM, cnst("Nat"), pred)],
+        )
+    }
+
+    fn facts(ty: &Fake, arity: usize) -> Option<DeclFacts> {
+        let mut dec = Decoder::new();
+        decl_facts(&mut Objs::new(&mut dec), FakeRef(ty), arity).unwrap()
+    }
+
+    /// spec 047 FR1: `Fin n` bounds a value by a literal or by another parameter, `BitVec w` by
+    /// `2^w`: `Fin.add (n : Nat) (a b : Fin n) : Fin n` gives its result below its first
+    /// argument, which LCNF's types (`Fin lcAny`) no longer say.
+    #[test]
+    fn fin_and_bitvec_bound_parameters_and_results() {
+        let fin_add = arrow(
+            vec![
+                cnst("Nat"),
+                app(cnst("Fin"), vec![bvar(0)]),
+                app(cnst("Fin"), vec![bvar(1)]),
+            ],
+            app(cnst("Fin"), vec![bvar(2)]),
+        );
+        let f = facts(&fin_add, 3).expect("facts");
+        assert_eq!(
+            f.params,
+            vec![ValFact::Any, ValFact::BelowParam(0), ValFact::BelowParam(0)]
+        );
+        assert_eq!(f.ret, ValFact::BelowParam(0));
+        assert_eq!(
+            f.ret_range(&[Range::exact(256), Range::ANY, Range::ANY]),
+            Range { lo: 0, hi: 255 }
+        );
+        let lits = arrow(
+            vec![
+                app(cnst("Fin"), vec![num(256)]),
+                app(cnst("BitVec"), vec![num(16)]),
+            ],
+            cnst("Nat"),
+        );
+        let f = facts(&lits, 2).expect("facts");
+        assert_eq!(
+            f.param_ranges(),
+            vec![Range { lo: 0, hi: 255 }, Range { lo: 0, hi: 65535 }]
+        );
+        assert_eq!(f.ret, ValFact::Any);
+        // More parameters than the type has binders: the IR's parameters do not match them.
+        assert_eq!(facts(&lits, 3), None);
+        // Nothing to say.
+        assert_eq!(facts(&arrow(vec![cnst("Nat")], cnst("Nat")), 1), None);
+    }
+
+    /// spec 047 FR1: a subtype of `Nat` bounds its values by its predicate: `x < c`, `x ≤ c`,
+    /// `x ≠ 0`, `c < x`, and their conjunctions.
+    #[test]
+    fn subtype_predicates_bound_values() {
+        let lt = |a: Fake, b: Fake| app(cnst("LT.lt"), vec![cnst("Nat"), cnst("instLTNat"), a, b]);
+        let ne0 = app(cnst("Ne"), vec![cnst("Nat"), bvar(0), num(0)]);
+        let ty = arrow(
+            vec![
+                subtype(lt(bvar(0), num(1000))),
+                subtype(ne0),
+                subtype(app(
+                    cnst("And"),
+                    vec![lt(num(9), bvar(0)), lt(bvar(0), num(20))],
+                )),
+            ],
+            subtype(app(
+                cnst("LE.le"),
+                vec![cnst("Nat"), cnst("instLENat"), bvar(0), num(7)],
+            )),
+        );
+        let f = facts(&ty, 3).expect("facts");
+        assert_eq!(
+            f.param_ranges(),
+            vec![
+                Range { lo: 0, hi: 999 },
+                Range {
+                    lo: 1,
+                    hi: u128::MAX
+                },
+                Range { lo: 10, hi: 19 },
+            ]
+        );
+        assert_eq!(f.ret, ValFact::Range(Range { lo: 0, hi: 7 }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::LitObj;
+
+    fn lit(x: VarId, n: u64) -> Instr {
+        Instr::Vdecl(
+            x,
+            IrType::Tagged,
+            Expr::Lit(LitVal::Num(Nat::Small(n)), LitObj::default()),
+        )
+    }
+
+    fn fap(x: VarId, f: &str, ys: &[VarId]) -> Instr {
+        Instr::Vdecl(
+            x,
+            IrType::TObject,
+            Expr::Fap(
+                Name::from_dotted(f),
+                ys.iter().map(|y| Arg::Var(*y)).collect(),
+            ),
+        )
+    }
+
+    fn param(x: VarId) -> Param {
+        Param {
+            x,
+            borrow: false,
+            ty: IrType::TObject,
+        }
+    }
+
+    fn none(_: &Name, _: &[Range]) -> Option<Range> {
+        None
+    }
+
+    /// spec 047 FR2: a `Nat` primitive's result range follows from its arguments': `x % 256` is
+    /// below 256 whatever `x` is, a sum of two numbers below 256 is below 511.
+    #[test]
+    fn primitives_bound_their_results() {
+        let body = FnBody {
+            instrs: vec![
+                lit(2, 256),
+                fap(3, "Nat.mod", &[1, 2]),
+                fap(4, "Nat.add", &[3, 3]),
+                fap(5, "Nat.mul", &[1, 2]),
+                fap(6, "UInt8.toNat", &[1]),
+            ],
+            term: Terminal::Ret(Arg::Var(4)),
+        };
+        let r = analyze(&[param(1)], &[], &body, &none);
+        assert_eq!(r.get(3), Range { lo: 0, hi: 255 });
+        assert_eq!(r.get(4), Range { lo: 0, hi: 510 });
+        assert!(r.get(4).small());
+        assert!(!r.get(5).small());
+        assert_eq!(r.get(6), Range { lo: 0, hi: 255 });
+    }
+
+    /// spec 047 FR2: a join point parameter takes the hull of its jumps' arguments, and one that
+    /// keeps growing around a loop is widened to any value (a counter), while one the loop keeps
+    /// bounded (an accumulator taken modulo 256) stays bounded.
+    #[test]
+    fn join_points_take_the_hull_of_their_jumps_and_widen() {
+        // block_1 (x_10 acc, x_11 i) := let x_12 := acc + i; let x_13 := x_12 % 256;
+        //   let x_14 := i + 1; jmp block_1 x_13 x_14
+        // jmp block_1 0 0
+        let jp_body = FnBody {
+            instrs: vec![
+                lit(15, 256),
+                lit(16, 1),
+                fap(12, "Nat.add", &[10, 11]),
+                fap(13, "Nat.mod", &[12, 15]),
+                fap(14, "Nat.add", &[11, 16]),
+            ],
+            term: Terminal::Jmp(1, vec![Arg::Var(13), Arg::Var(14)]),
+        };
+        let body = FnBody {
+            instrs: vec![
+                Instr::Jdecl(1, vec![param(10), param(11)], jp_body),
+                lit(20, 0),
+            ],
+            term: Terminal::Jmp(1, vec![Arg::Var(20), Arg::Var(20)]),
+        };
+        let r = analyze(&[], &[], &body, &none);
+        assert_eq!(r.get(10), Range { lo: 0, hi: 255 });
+        assert_eq!(r.get(11), Range::ANY);
+        assert_eq!(r.get(13), Range { lo: 0, hi: 255 });
+    }
+
+    /// spec 047 FR1: a call's result takes the range its callee's type gives it, from the
+    /// arguments' (`Fin.add n a b < n`).
+    #[test]
+    fn calls_take_their_callees_result_facts() {
+        let facts = DeclFacts {
+            params: vec![ValFact::Any, ValFact::BelowParam(0), ValFact::BelowParam(0)],
+            ret: ValFact::BelowParam(0),
+        };
+        let ret_of = |f: &Name, args: &[Range]| -> Option<Range> {
+            (f.to_string() == "Fin.add").then(|| facts.ret_range(args))
+        };
+        let body = FnBody {
+            instrs: vec![lit(3, 256), fap(4, "Fin.add", &[3, 1, 2])],
+            term: Terminal::Ret(Arg::Var(4)),
+        };
+        let r = analyze(&[param(1), param(2)], &[], &body, &ret_of);
+        assert_eq!(r.get(4), Range { lo: 0, hi: 255 });
+        assert_eq!(
+            facts.param_ranges(),
+            vec![Range::ANY, Range::ANY, Range::ANY]
+        );
+    }
+}

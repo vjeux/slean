@@ -514,8 +514,8 @@ pub struct Stats {
 }
 
 /// A hash of what object code referring to `f` depends on: its kind, C signature, `extern`
-/// entries, symbol, export name and initializer attribute, but not its body. `None` if `f` is
-/// unknown.
+/// entries, symbol, export name, initializer attribute and kernel type facts, but not its body.
+/// `None` if `f` is unknown.
 pub fn signature_hash(env: &dyn JitEnv, f: &Name) -> Option<u64> {
     use std::hash::{Hash, Hasher};
     let d = env.decl(f)?;
@@ -532,6 +532,8 @@ pub fn signature_hash(env: &dyn JitEnv, f: &Name) -> Option<u64> {
         env.export_name(f),
         env.has_init_attr(f),
         env.regular_init_fn_name(f).map(|n| n.to_string()),
+        // spec 047 FR6: the bounds its kernel type gives its parameters and result.
+        format!("{:?}", env.facts(f)),
     )
         .hash(&mut h);
     Some(h.finish())
@@ -590,6 +592,13 @@ impl JitEnv for Recording {
     fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
         self.read(f);
         self.inner.decl(f)
+    }
+
+    fn facts(&self, f: &Name) -> Option<Arc<crate::facts::DeclFacts>> {
+        // spec 047 FR6: the object depends on the facts it was compiled with, its own module's
+        // declarations' too (their kernel types can change while their IR stays the same).
+        self.reads.lock().unwrap().insert(f.clone());
+        self.inner.facts(f)
     }
 }
 
@@ -1156,6 +1165,7 @@ fn define_c_fn(
             callees: HashMap::new(),
             defs: HashMap::new(),
             facts: Facts::default(),
+            ranges: Default::default(),
         };
         let r = body(&mut t, &params);
         let Translator { mut b, .. } = t;
@@ -1404,6 +1414,7 @@ fn init_fn(
             callees: HashMap::new(),
             defs: HashMap::new(),
             facts: Facts::default(),
+            ranges: Default::default(),
         };
         let mut f = InitFn { t, builtin };
         let r = (|| -> Result<(), String> {
@@ -1582,6 +1593,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             callees: HashMap::new(),
             defs: HashMap::new(),
             facts: Facts::default(),
+            ranges: Default::default(),
         };
         let mut f = InitFn { t, builtin };
         let flag_addr = f.t.data_addr(flag);
@@ -1650,6 +1662,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             callees: HashMap::new(),
             defs: HashMap::new(),
             facts: Facts::default(),
+            ranges: Default::default(),
         };
         for (slot, v) in &lits {
             // As `emitLit` builds them.

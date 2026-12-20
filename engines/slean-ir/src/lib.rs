@@ -6,6 +6,7 @@
 pub mod abi;
 pub mod code;
 pub mod decode;
+pub mod facts;
 pub mod fileenv;
 pub mod format;
 pub mod harness;

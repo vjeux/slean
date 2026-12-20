@@ -25,6 +25,9 @@ pub struct PackSrc {
     parts: Vec<PartInfo>,
     /// What tells its objects apart from every other source's in a decoder's caches by address.
     key: usize,
+    /// spec 047 FR1: the constant rows by their names' hashes, for a pack without an INDEX (a
+    /// module pack), made once a declaration's facts are asked for.
+    const_hashes: std::sync::OnceLock<std::collections::HashMap<u64, Vec<u32>>>,
 }
 
 /// A mapped pack file, as the pack's bytes.
@@ -67,6 +70,7 @@ impl PackSrc {
             pack,
             parts,
             key,
+            const_hashes: Default::default(),
         });
         open.retain(|_, (_, w)| w.strong_count() > 0);
         open.insert(path.to_path_buf(), (id, Arc::downgrade(&p)));
@@ -109,6 +113,46 @@ impl PackSrc {
             .or_else(|| mine().filter(|p| p.level < 3).min_by_key(|p| p.level))
     }
 
+    /// spec 047 FR1: the facts the kernel type of the pack's constant `f` gives its IR declaration
+    /// of `arity` parameters (found through the pack's INDEX by its name's hash).
+    pub fn kernel_facts(
+        &self,
+        f: &Name,
+        arity: usize,
+    ) -> std::result::Result<Option<crate::facts::DeclFacts>, String> {
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let h = f.lean_hash();
+        // A package pack's INDEX finds the rows; a module pack has none, and its rows are
+        // indexed by their names' hashes once.
+        let rows: Vec<u32> = match slean_pack::index::Index::of(&self.pack) {
+            Ok(index) => index.consts(h).collect(),
+            Err(_) => {
+                let by_hash = self.const_hashes.get_or_init(|| {
+                    let mut m: std::collections::HashMap<u64, Vec<u32>> = Default::default();
+                    for row in 0..consts.len() {
+                        if let Ok(c) = consts.get(row)
+                            && let Ok(n) = tt.name(c.name)
+                        {
+                            m.entry(n.hash()).or_default().push(row);
+                        }
+                    }
+                    m
+                });
+                by_hash.get(&h).cloned().unwrap_or_default()
+            }
+        };
+        for row in rows {
+            let c = consts.get(row).map_err(|x| e(&x))?;
+            if name_is(&tt, c.name, f)? {
+                return crate::facts::decl_facts(&mut PackExprs(&tt), c.ty, arity)
+                    .map_err(|x| e(&x.0));
+            }
+        }
+        Ok(None)
+    }
+
     /// The first data part of module `row`: its `.olean`'s, where its attributes are.
     pub fn olean_part(&self, row: u32) -> Option<&PartInfo> {
         self.parts
@@ -146,6 +190,64 @@ impl PackSrc {
             return Ok(Some(false));
         }
         Ok(None)
+    }
+}
+
+/// spec 047 FR1: a pack's kernel expressions, by their rows in its term table.
+struct PackExprs<'a, 'b>(&'b TermTables<'a>);
+
+impl PackExprs<'_, '_> {
+    /// The dotted name of the pack's name `id`.
+    fn dotted(&self, mut id: u32) -> Result<String> {
+        let mut comps = Vec::new();
+        loop {
+            match self
+                .0
+                .name(id)
+                .map_err(|x| DecodeError(x.to_string()))?
+                .view()
+            {
+                NameView::Anonymous => break,
+                NameView::Str(p, s) => {
+                    comps.push(
+                        self.0
+                            .str(s.0)
+                            .map_err(|x| DecodeError(x.to_string()))?
+                            .to_string(),
+                    );
+                    id = p.0;
+                }
+                NameView::Num(p, k) => {
+                    comps.push(k.to_string());
+                    id = p.0;
+                }
+            }
+        }
+        comps.reverse();
+        Ok(comps.join("."))
+    }
+}
+
+impl crate::facts::Exprs for PackExprs<'_, '_> {
+    type E = u32;
+    fn node(&mut self, e: u32) -> Result<crate::facts::Node<u32>> {
+        use crate::facts::Node;
+        use slean_term::ExprView;
+        let v = self.0.expr(e).map_err(|x| DecodeError(x.to_string()))?;
+        Ok(match v {
+            ExprView::BVar(i) => Node::BVar(i as u64),
+            ExprView::Const(n, _) => Node::Const(self.dotted(n.0)?),
+            ExprView::App(f, a) => Node::App(f.0, a.0),
+            ExprView::Lam(_, ty, b, _) => Node::Lam(ty.0, b.0),
+            ExprView::Pi(_, ty, b, _) => Node::Pi(ty.0, b.0),
+            ExprView::NatSmall(n) => Node::Nat(Some(n as u128)),
+            ExprView::NatBig(k) => {
+                let n = self.0.nat(k.0).map_err(|x| DecodeError(x.to_string()))?;
+                Node::Nat(u128::try_from(n).ok())
+            }
+            ExprView::MData(_, b) => Node::MData(b.0),
+            _ => Node::Other,
+        })
     }
 }
 

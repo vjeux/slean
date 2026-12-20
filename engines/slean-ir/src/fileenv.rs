@@ -14,6 +14,7 @@ use slean_olean::{Image, ModuleData, Ptr};
 use crate::abi::{self, Obj};
 use crate::code::{Code, FnId, FxMap, compile, intern, name_of};
 use crate::decode::{Decoder, View};
+use crate::facts::DeclFacts;
 use crate::interp::{Env, register_env, type_returns_uint32};
 use crate::load::{FileObj, find_module_file};
 use crate::name::{Comp, Name, package_symbol_prefix};
@@ -113,6 +114,20 @@ struct Module {
     decls: Vec<At>,
     /// The attributes its `.olean` holds, read once a declaration of the module is asked about.
     attrs: OnceLock<Result<Attrs, String>>,
+    /// spec 047 FR1: its constants, read from its `.olean` once a declaration's facts are asked
+    /// for.
+    kernel: OnceLock<Result<Kernel, String>>,
+}
+
+/// A module's constants (its `.olean`'s): the image (`None`: the module's own open one), and each
+/// constant's name and `ConstantInfo` by the hash of the name (the hash Lean caches in the name
+/// object, so no name is decoded to index them).
+#[derive(Default)]
+struct Kernel {
+    img: Option<Image>,
+    names: Vec<Ptr>,
+    consts: Vec<Ptr>,
+    by_hash: HashMap<u64, Vec<u32>>,
 }
 
 /// Where a module's `.olean` is.
@@ -427,6 +442,71 @@ impl Module {
             .map_err(Clone::clone)
     }
 
+    fn kernel(&self) -> Result<&Kernel, String> {
+        self.kernel
+            .get_or_init(|| self.read_kernel())
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
+    fn read_kernel(&self) -> Result<Kernel, String> {
+        let opened = match &self.olean {
+            // A pack finds its constants through its own index (`PackSrc::kernel_facts`).
+            Olean::Missing | Olean::Pack(..) => return Ok(Kernel::default()),
+            Olean::Open(_) => None,
+            Olean::Path(p) => Some(Image::open_chain(&[p]).map_err(err(p))?),
+        };
+        let o = match (&opened, &self.olean) {
+            (Some(img), _) | (None, Olean::Open(img)) => img,
+            _ => return Ok(Kernel::default()),
+        };
+        let m = &self.name;
+        let md = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
+        let mut by_hash: HashMap<u64, Vec<u32>> = HashMap::with_capacity(md.const_names.len());
+        for (i, &n) in md.const_names.iter().enumerate() {
+            let h = name_obj_hash(AnyObj::File(FileObj { img: o, ptr: n }))?;
+            by_hash.entry(h).or_default().push(i as u32);
+        }
+        Ok(Kernel {
+            img: opened,
+            names: md.const_names,
+            consts: md.constants,
+            by_hash,
+        })
+    }
+
+    /// spec 047 FR1: the facts the kernel type of the module's constant `f` gives its IR
+    /// declaration of `arity` parameters.
+    fn kernel_facts(&self, f: &Name, arity: usize) -> Result<Option<DeclFacts>, String> {
+        if let Olean::Pack(src, _) = &self.olean {
+            return src.kernel_facts(f, arity);
+        }
+        let k = self.kernel()?;
+        let img = match (&k.img, &self.olean) {
+            (Some(img), _) | (None, Olean::Open(img)) => img,
+            _ => return Ok(None),
+        };
+        for &i in k.by_hash.get(&f.lean_hash()).into_iter().flatten() {
+            let name = FileObj {
+                img,
+                ptr: k.names[i as usize],
+            };
+            if !name_obj_is(name, f) {
+                continue;
+            }
+            let ci = FileObj {
+                img,
+                ptr: k.consts[i as usize],
+            };
+            let mut dec = Decoder::new();
+            let r = crate::facts::constant_type(ci).and_then(|ty| {
+                crate::facts::decl_facts(&mut crate::facts::Objs::new(&mut dec), ty, arity)
+            });
+            return r.map_err(|e| format!("{}: {f}: {e}", self.name));
+        }
+        Ok(None)
+    }
+
     fn read_attrs(&self) -> Result<Attrs, String> {
         let opened;
         let o = match &self.olean {
@@ -521,6 +601,8 @@ pub struct FileEnv {
     main_returns_uint32: bool,
     prefer_native: bool,
     codes: RwLock<HashMap<FnId, Option<Arc<Code>>>>,
+    /// spec 047 FR1: the declarations' kernel type facts, as asked for.
+    facts: RwLock<HashMap<Name, Option<Arc<DeclFacts>>>>,
     reg: OnceLock<usize>,
     /// This environment, once shared ([`FileEnv::into_env`]): for compiling code just in time.
     me: OnceLock<std::sync::Weak<FileEnv>>,
@@ -705,6 +787,7 @@ impl FileEnv {
             main_returns_uint32: false,
             prefer_native: true,
             codes: RwLock::new(HashMap::new()),
+            facts: RwLock::new(HashMap::new()),
             reg: OnceLock::new(),
             me: OnceLock::new(),
         }
@@ -886,6 +969,7 @@ impl FileEnv {
             inits,
             decls,
             attrs: OnceLock::new(),
+            kernel: OnceLock::new(),
         });
         Ok(())
     }
@@ -1128,6 +1212,29 @@ impl crate::jit::JitEnv for FileEnv {
             Err(e) => crate::interp::throw(e),
         }
     }
+
+    fn facts(&self, f: &Name) -> Option<Arc<DeclFacts>> {
+        if let Some(x) = self.facts.read().unwrap().get(f) {
+            return x.clone();
+        }
+        let x = self.find(f).and_then(|(m, p)| {
+            let arity = self.mods[m]
+                .img
+                .with(p, |o| Decoder::new().decl(o, Some(f.clone())))
+                .ok()?
+                .ok()?
+                .params()
+                .len();
+            // An `.olean` that cannot be read gives no facts: they only ever speed code up.
+            self.mods[m]
+                .kernel_facts(f, arity)
+                .ok()
+                .flatten()
+                .map(Arc::new)
+        });
+        self.facts.write().unwrap().insert(f.clone(), x.clone());
+        x
+    }
 }
 
 impl Env for FileEnv {
@@ -1210,6 +1317,49 @@ impl Env for FileEnv {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 047 FR1: a declaration's facts come from its constant's kernel type in its module's
+    /// `.olean` (`Fin.add (n : Nat) (a b : Fin n) : Fin n`: its result below its first argument),
+    /// and a pack holding the module gives the same facts.
+    #[test]
+    fn kernel_types_give_facts_from_oleans_and_packs() {
+        use crate::facts::ValFact;
+        use crate::jit::JitEnv as _;
+        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+            return;
+        };
+        let lib = sysroot.join("lib").join("lean");
+        let olean = lib
+            .join("Init")
+            .join("Data")
+            .join("Fin")
+            .join("Basic.olean");
+        if !olean.is_file() {
+            return;
+        }
+        let m = Name::from_dotted("Init.Data.Fin.Basic");
+        let env =
+            FileEnv::open_modules(std::slice::from_ref(&m), std::slice::from_ref(&lib)).unwrap();
+        let add = Name::from_dotted("Fin.add");
+        let facts = env.facts(&add).expect("Fin.add's facts");
+        assert_eq!(
+            facts.params,
+            vec![ValFact::Any, ValFact::BelowParam(0), ValFact::BelowParam(0)]
+        );
+        assert_eq!(facts.ret, ValFact::BelowParam(0));
+        assert!(env.facts(&Name::from_dotted("Fin.toNat")).is_some());
+
+        let d = std::env::temp_dir().join(format!("slean-pack-facts-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let img = Image::open_chain(&[&olean]).unwrap();
+        let bytes =
+            slean_pack::adapter::module_pack("Init.Data.Fin.Basic", &img, None, vec![]).unwrap();
+        let path = d.join("Basic.slean");
+        std::fs::write(&path, bytes).unwrap();
+        let src = PackSrc::open(&path).unwrap();
+        assert_eq!(src.kernel_facts(&add, 3).unwrap().as_ref(), Some(&*facts));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 035 FR10: environments of one process open at the same time share a module's image
     /// (one mapping, not one per executable's shim), and a module whose file changed is opened

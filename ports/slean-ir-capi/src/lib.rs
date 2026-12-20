@@ -818,6 +818,20 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
         self.find_decl(intern(f), false)
             .and_then(|d| decoded_decl(d.as_obj()))
     }
+
+    fn facts(&self, f: &Name) -> Option<Arc<slean_ir::facts::DeclFacts>> {
+        // spec 047 FR1: from the type of `f`'s constant in the kernel environment.
+        let arity = slean_ir::jit::JitEnv::decl(self, f)?.params().len();
+        let kenv = slean_lean::env::environment::to_kernel_env(self.env().clone());
+        let o = slean_lean::env::environment::kernel_find_q(kenv, name_obj(intern(f)));
+        let ci = o.get()?;
+        let ty = slean_ir::facts::constant_type(LiveObj(raw(ci))).ok()?;
+        let mut dec = Decoder::new();
+        slean_ir::facts::decl_facts(&mut slean_ir::facts::Objs::new(&mut dec), ty, arity)
+            .ok()
+            .flatten()
+            .map(Arc::new)
+    }
 }
 
 /// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects, until
