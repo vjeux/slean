@@ -27,6 +27,7 @@ mod elab_info_tree_batch;
 mod elab_linter_info_summary;
 mod elab_linter_registries;
 mod elab_parse_imports_fast;
+mod elab_proof_cache;
 mod elab_scoped;
 mod env_fs_view;
 mod env_lazy_import;
