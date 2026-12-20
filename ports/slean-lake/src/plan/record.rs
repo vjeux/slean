@@ -416,6 +416,9 @@ pub(super) fn finish(code: i32) {
         return;
     }
     observe::set_on(false);
+    // spec 031 FR123: the jobs outside the root package kept for other workspaces first (the
+    // plan's own capture takes the recording).
+    super::cdn_jobs::keep(code);
     let t0 = std::time::Instant::now();
     let path = super::plan_path(&r.cmd.root);
     match r.plan(code) {
