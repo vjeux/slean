@@ -1059,7 +1059,11 @@ fn compile_module_with(
     let flat_arr_plan = if executable {
         let post_rc_funcs: Vec<Arc<Decl>> = prepared.iter().map(|p| p.decl.clone()).collect();
         let const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
-        let fp = crate::opt::flat_layout::flatten_monomorphic_arrays(&post_rc_funcs, &const_decls);
+        let fp = crate::opt::flat_layout::flatten_monomorphic_arrays(
+            &post_rc_funcs,
+            &const_decls,
+            &|f: &Name| env.facts(f),
+        );
         if !fp.clones.is_empty() {
             for clone in &fp.clones {
                 clone_map.insert(clone.name().clone(), clone.clone());
