@@ -9,8 +9,8 @@
 //!   whose element type `T` has a flat scalar struct shape (`1 <= ssize <= 127` bytes — including
 //!   structs flattened by Part 3A!) onto contiguous `lean_sarray_object` storage (`m_tag = 248`,
 //!   `m_other = elem_size`, `m_size` at `+8`, `m_capacity` at `+16`, inline contiguous elements at
-//!   `+24`, O(1) free in `lean_free_object`). Uses a clean `FlatShapeProvider` / `elem_shape`
-//!   abstraction ready to consume `DeclFacts` once Draft spec 018 lands.
+//!   `+24`, O(1) free in `lean_free_object`). Combines structural IR shape inference with
+//!   `JitEnv::facts` (`DeclFacts::param_elem` / `ret_elem`, spec 047 FR8).
 
 #![forbid(unsafe_code)]
 
@@ -25,8 +25,7 @@ use crate::types::{
 use super::{clone_decl, recompute_max_ids};
 
 /// Flat scalar struct shape (`size == 0, usize == 0, 1 <= ssize <= 127`).
-/// Designed so `perf-meta`'s `DeclFacts` (`ValFacts.elem: Option<TyShape>`) plugs directly into
-/// `FlatShapeProvider` once Draft spec 018 lands.
+/// Combined with `DeclFacts::param_elem` / `ret_elem` (spec 047 FR8) in `flatten_monomorphic_arrays`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FlatStructShape {
     pub ctor: CtorInfo,
@@ -49,8 +48,8 @@ impl FlatStructShape {
     }
 }
 
-/// Extension point for element-shape queries (implemented structurally on IR today; ready for
-/// `JitEnv::facts` / `DeclFacts` once Draft spec 018 lands).
+/// Extension point for element-shape queries (implemented structurally on IR and enriched with
+/// `JitEnv::facts` / `DeclFacts` from spec 047 FR8).
 pub trait FlatShapeProvider {
     fn elem_shape(&self, fn_name: &Name, var: VarId) -> Option<&FlatStructShape>;
 }
@@ -1535,15 +1534,45 @@ impl FlatShapeProvider for IrShapeProvider {
     }
 }
 
+/// Derives the inductive type name (parent of constructor name, e.g. `Vec3` from `Vec3.mk`)
+/// for mapping `DeclFacts::param_elem` / `ret_elem` (`Array S`, spec 047 FR8) to `FlatStructShape`.
+fn ctor_inductive_name(ctor_name: &Name) -> Option<Name> {
+    let comps = ctor_name.comps();
+    if comps.len() < 2 {
+        return None;
+    }
+    Some(Name::from_comps(comps[..comps.len() - 1].to_vec()))
+}
+
 /// Analyzes and lowers closed-world monomorphic `Array T` (for flat scalar structs `T` with
 /// `1 <= ssize <= 127`, including nested structs flattened by Part 3A!) to contiguous
 /// `lean_sarray_object` layout.
-pub fn flatten_monomorphic_arrays(funcs: &[Arc<Decl>], consts: &[Arc<Decl>]) -> FlatArrayPlan {
+///
+/// Consumes kernel-type array element facts (`DeclFacts::param_elem` / `ret_elem`, spec 047 FR8)
+/// alongside structural IR shape inference so `Array S` parameters and returns are resolved across
+/// function boundaries.
+pub fn flatten_monomorphic_arrays(
+    funcs: &[Arc<Decl>],
+    consts: &[Arc<Decl>],
+    facts: &dyn Fn(&Name) -> Option<Arc<crate::facts::DeclFacts>>,
+) -> FlatArrayPlan {
     let all_decls: Vec<Arc<Decl>> = funcs.iter().chain(consts.iter()).cloned().collect();
     let (flat_shapes, const_flat_shapes) = collect_flat_struct_shapes(&all_decls);
     if flat_shapes.is_empty() {
         return FlatArrayPlan::default();
     }
+
+    // Map inductive type name `S` -> unique `FlatStructShape` (only when `S` has a single flat ctor
+    // so multi-ctor inductives are never mistaken for flat single-ctor structs).
+    let mut type_shape_counts: HashMap<Name, usize> = HashMap::new();
+    let mut type_to_shape: HashMap<Name, FlatStructShape> = HashMap::new();
+    for (ctor_name, shape) in &flat_shapes {
+        if let Some(ty_name) = ctor_inductive_name(ctor_name) {
+            *type_shape_counts.entry(ty_name.clone()).or_insert(0) += 1;
+            type_to_shape.insert(ty_name, shape.clone());
+        }
+    }
+    type_to_shape.retain(|ty_name, _| type_shape_counts.get(ty_name) == Some(&1));
 
     let func_map: HashMap<Name, &Decl> = funcs.iter().map(|d| (d.name().clone(), &**d)).collect();
     let reachable = reachable_decl_names(&all_decls);
@@ -1605,6 +1634,38 @@ pub fn flatten_monomorphic_arrays(funcs: &[Arc<Decl>], consts: &[Arc<Decl>]) -> 
             &mut fn_ret_vars,
             &mut jp_params,
         );
+    }
+
+    // Seed parameter and return array element shapes from kernel types (`DeclFacts`, spec 047 FR8):
+    // a parameter/return typed `Array S` where `S` has a unique flat struct shape supplies
+    // `Some(shape)` even in functions that never `push`, while `Array NonFlat` supplies `None`
+    // (poisoning non-flat arrays early!).
+    for d in funcs {
+        let Decl::Fdecl { name, params, .. } = &**d else {
+            continue;
+        };
+        if !is_live(name) {
+            continue;
+        }
+        let Some(df) = facts(name) else {
+            continue;
+        };
+        for (i, p) in params.iter().enumerate() {
+            if let Some(elem_ty) = df.param_elem(i) {
+                let vk = VarKey(name.clone(), p.x);
+                is_array_var.insert(vk.clone());
+                elem_obs.push((vk, type_to_shape.get(elem_ty).cloned()));
+            }
+        }
+        if let Some(ret_ty) = df.ret_elem()
+            && let Some(rets) = fn_ret_vars.get(name)
+        {
+            let shape = type_to_shape.get(ret_ty).cloned();
+            for rv in rets {
+                is_array_var.insert(rv.clone());
+                elem_obs.push((rv.clone(), shape.clone()));
+            }
+        }
     }
 
     if array_creators.is_empty() {
@@ -3102,6 +3163,7 @@ fn rewrite_flat_reads_with_ptrs(
 mod tests {
     use super::*;
     use crate::types::{DeclInfo, Param};
+    use crate::types::{LitObj, LitVal, Nat};
 
     fn mk_ctor(name: &str, cidx: u32, size: u32, ssize: u32) -> CtorInfo {
         CtorInfo {
@@ -3347,7 +3409,7 @@ mod tests {
         );
 
         let funcs = vec![good, bad];
-        let plan = flatten_monomorphic_arrays(&funcs, &[]);
+        let plan = flatten_monomorphic_arrays(&funcs, &[], &|_| None);
 
         // Positive control: `Test.flatArr` gets `MkEmpty(16)` + `Push(16)` + `ElemPtr(16)` and
         // drops the pushed `Vec3.mk` heap allocation!
@@ -3515,7 +3577,7 @@ mod tests {
         );
 
         let funcs = vec![uaf_fn, stale_fn];
-        let plan = flatten_monomorphic_arrays(&funcs, &[]);
+        let plan = flatten_monomorphic_arrays(&funcs, &[], &|_| None);
 
         for name in ["Test.readAfterDec", "Test.readAfterSet"] {
             let n = Name::from_dotted(name);
@@ -3687,7 +3749,7 @@ mod tests {
         );
 
         let funcs = vec![esc_set, esc_reuse, esc_prod, mk_arr, main_fn];
-        let plan = flatten_monomorphic_arrays(&funcs, &[]);
+        let plan = flatten_monomorphic_arrays(&funcs, &[], &|_| None);
 
         for poisoned in ["Test.escSet", "Test.escReuse", "Test.escProd"] {
             assert!(
@@ -3706,6 +3768,181 @@ mod tests {
                 .iter()
                 .any(|c| c.name() == &Name::from_dotted("Test.mkArr._slean_flat")),
             "MV-2c: exported `Test.mkArr` returning flat Array MUST be cloned as `_slean_flat`!"
+        );
+    }
+
+    #[test]
+    fn decl_facts_param_elem_seeds_and_poisons_flat_arrays() {
+        // spec 047 FR8 integration:
+        // 1. `Test.readFirst(arr)` only calls `Array.get!Internal` (no `push` inside it); its
+        //    kernel-type `DeclFacts::param_elem(0) == Some(Vec2)` seeds the flat shape!
+        // 2. `Test.readBoxed(arr)` declares `DeclFacts::param_elem(0) == Some(Nat)` (non-flat),
+        //    which poisons the array class even if `mkEmpty` + `Array.size` never pushed!
+        let vec2 = CtorInfo {
+            name: Name::from_dotted("Vec2.mk"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 16,
+        };
+        let mk_vec2 = mk_fdecl(
+            "Test.mkVec2",
+            vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Float,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::Float,
+                },
+            ],
+            IrType::Object,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(3, IrType::Object, Expr::Ctor(vec2.clone(), vec![])),
+                    Instr::SSet(3, 0, 0, 1, IrType::Float),
+                    Instr::SSet(3, 0, 8, 2, IrType::Float),
+                ],
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+        );
+        let read_first = mk_fdecl(
+            "Test.readFirst",
+            vec![Param {
+                x: 1,
+                borrow: true,
+                ty: IrType::Object,
+            }],
+            IrType::Float,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Tagged,
+                        Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0)),
+                    ),
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.fget"),
+                            vec![Arg::Erased, Arg::Var(1), Arg::Var(3), Arg::Erased],
+                        ),
+                    ),
+                    Instr::Vdecl(5, IrType::Float, Expr::SProj(0, 0, 4)),
+                ],
+                term: Terminal::Ret(Arg::Var(5)),
+            },
+        );
+        let read_boxed = mk_fdecl(
+            "Test.readBoxed",
+            vec![Param {
+                x: 1,
+                borrow: true,
+                ty: IrType::Object,
+            }],
+            IrType::Tagged,
+            FnBody {
+                instrs: vec![Instr::Vdecl(
+                    2,
+                    IrType::Tagged,
+                    Expr::Fap(
+                        Name::from_dotted("Array.size"),
+                        vec![Arg::Erased, Arg::Var(1)],
+                    ),
+                )],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+        );
+        let main_fn = mk_fdecl(
+            "main",
+            vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Float,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::Float,
+                },
+            ],
+            IrType::Float,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(
+                        3,
+                        IrType::Tagged,
+                        Expr::Lit(LitVal::Num(Nat::Small(4)), LitObj(0)),
+                    ),
+                    Instr::Vdecl(
+                        4,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.mkEmpty"),
+                            vec![Arg::Erased, Arg::Var(3)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        5,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Test.mkVec2"),
+                            vec![Arg::Var(1), Arg::Var(2)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        6,
+                        IrType::Float,
+                        Expr::Fap(Name::from_dotted("Test.readFirst"), vec![Arg::Var(4)]),
+                    ),
+                    Instr::Vdecl(
+                        7,
+                        IrType::Object,
+                        Expr::Fap(
+                            Name::from_dotted("Array.mkEmpty"),
+                            vec![Arg::Erased, Arg::Var(3)],
+                        ),
+                    ),
+                    Instr::Vdecl(
+                        8,
+                        IrType::Tagged,
+                        Expr::Fap(Name::from_dotted("Test.readBoxed"), vec![Arg::Var(7)]),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(6)),
+            },
+        );
+
+        let mut f_first = crate::facts::DeclFacts::none(1);
+        f_first.elems = vec![Some(Name::from_dotted("Vec2")), None];
+        let mut f_boxed = crate::facts::DeclFacts::none(1);
+        f_boxed.elems = vec![Some(Name::from_dotted("Nat")), None];
+
+        let mut facts_map: HashMap<Name, Arc<crate::facts::DeclFacts>> = HashMap::new();
+        facts_map.insert(Name::from_dotted("Test.readFirst"), Arc::new(f_first));
+        facts_map.insert(Name::from_dotted("Test.readBoxed"), Arc::new(f_boxed));
+
+        let funcs = vec![mk_vec2, read_first, read_boxed, main_fn];
+        let plan = flatten_monomorphic_arrays(&funcs, &[], &|n| facts_map.get(n).cloned());
+
+        assert!(
+            plan.annotations
+                .contains_key(&Name::from_dotted("Test.readFirst._slean_flat")),
+            "spec 047 FR8: `DeclFacts::param_elem(Vec2)` must seed flat array lowering across boundary!"
+        );
+        assert!(
+            !plan
+                .annotations
+                .contains_key(&Name::from_dotted("Test.readBoxed"))
+                && !plan
+                    .annotations
+                    .contains_key(&Name::from_dotted("Test.readBoxed._slean_flat")),
+            "spec 047 FR8: `DeclFacts::param_elem(Nat)` must poison non-flat array class!"
         );
     }
 }
