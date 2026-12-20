@@ -551,6 +551,9 @@ l_Std_Async_EAsync_instMonadAwaitAsyncTaskError  # computed by the executable's 
 l_Std_Async_MaybeTask_instFunctor  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
 l_Std_Async_MaybeTask_instMonad  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
 l_Std_Async_ContextAsync_instForInLoopUnit  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instForInRangeNat  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instForInRcoNat  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instForInRioNat  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
 l_Std_Async_ContextAsync_instFunctor  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
 l_Std_Async_ContextAsync_instMonad  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
 l_Std_Async_ContextAsync_instMonadAsyncAsyncTask  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
@@ -761,6 +764,7 @@ l_Std_Http_instToStringCustomStatus  # computed by the executable's or plugin's 
 l_Std_Http_RequestTarget_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
 l_Std_Http_RequestTarget_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
 l_Std_Http_URI_Builder_empty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_Origin_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
 l_Std_Http_URI_Query_empty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
 l_Std_Http_URI_Query_instEmptyCollection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
 l_Std_Http_URI_Query_instInsertProdString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
@@ -831,9 +835,13 @@ l_Std_Http_Protocol_H1_instReprError  # computed by the executable's or plugin's
 l_Std_Http_Protocol_H1_instToStringError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Error
 l_Std_Http_Protocol_H1_instBEqDirection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Message
 l_Std_Http_Protocol_H1_Reader_instBEqBodyState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
+l_Std_Http_Protocol_H1_Reader_instBEqState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
 l_Std_Http_Protocol_H1_Reader_instInhabitedBodyState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
 l_Std_Http_Protocol_H1_Reader_instInhabitedBodyState_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
+l_Std_Http_Protocol_H1_Reader_instInhabitedState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
+l_Std_Http_Protocol_H1_Reader_instInhabitedState_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
 l_Std_Http_Protocol_H1_Reader_instReprBodyState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
+l_Std_Http_Protocol_H1_Reader_instReprState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
 l_Std_Http_Protocol_H1_instInhabitedRedirectBodyAction  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
 l_Std_Http_Protocol_H1_instInhabitedRedirectBodyAction_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
 l_Std_Http_Protocol_H1_instInhabitedRedirectOutcome  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect

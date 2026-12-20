@@ -1,4 +1,4 @@
-//! `Std.CancellationToken.cancel` and `Std.CancellationContext.cancel` of Lean v4.37.0
+//! `Std.CancellationToken.cancel`, `Std.CancellationContext.cancel` and `Std.CancellationContext.fork` of Lean v4.37.0
 //! (src/Std/Sync/CancellationToken.lean, CancellationContext.lean).
 //!
 //! A token is its `Mutex` of state (a structure of one field): `reason` (an
@@ -15,7 +15,7 @@
 use super::channel::{
     atomically, dequeue, get, ok, option, promise_resolve, queue_empty, race, set, some,
 };
-use lean_obj::ffi::FromBoxed as _;
+use lean_obj::ffi::{FromBoxed as _, IntoBoxed as _};
 use lean_obj::{Obj, Value as _};
 
 // ----- `CancellationToken`
@@ -55,6 +55,13 @@ fn token_is_cancelled(token: &Obj) -> bool {
     atomically(token, |r| {
         option(get(r).ctor().expect("a CancellationToken.State").field(0)).is_some()
     })
+}
+
+/// `CancellationToken.new` (BaseIO): a token not cancelled and with no consumers (a token is its
+/// `Mutex` of state).
+fn token_new() -> Obj {
+    let state = Obj::new_ctor(0, [Obj::boxed(0), queue_empty()], 0).finish();
+    crate::system::lean_std::sync::mutex::mutex_new(state).into_obj()
 }
 
 // ----- the tree map of `UInt64` keys
@@ -283,6 +290,21 @@ fn tree_erase(t: &Obj, k: u64) -> Obj {
     }
 }
 
+/// `Impl.insert k v t`: `k` added with `v` (or its entry replaced, keeping the node's size),
+/// rebalanced on the way up as Lean's `balanceL` and `balanceR` do. Those agree with
+/// `balanceLErase` and `balanceRErase` on every tree an insertion reaches: their one other case, an
+/// empty side beside a heavier side with both children, cannot follow an insertion.
+fn tree_insert(t: &Obj, k: &Obj, v: &Obj) -> Obj {
+    let Some(n) = node(t) else {
+        return inner(1, k, v, leaf(), leaf());
+    };
+    match key(k).cmp(&key(&n.k)) {
+        std::cmp::Ordering::Less => balance_l_erase(&n.k, &n.v, tree_insert(&n.l, k, v), n.r),
+        std::cmp::Ordering::Greater => balance_r_erase(&n.k, &n.v, n.l, tree_insert(&n.r, k, v)),
+        std::cmp::Ordering::Equal => inner(n.size, k, v, n.l, n.r),
+    }
+}
+
 // ----- `CancellationContext`
 
 /// A context's state with its `tokens` replaced (its `id`, a scalar, kept).
@@ -363,10 +385,48 @@ pub fn cancel(
     });
 }
 
+/// `Std.CancellationContext.fork root` (BaseIO): `root` itself when its token is cancelled;
+/// otherwise a child context with a fresh token, entered in the shared state under its next id
+/// (`tokens.insert newId (token, ∅)`), among `root`'s children
+/// (`tokens.modify root.id (.map (·) (·.insert newId))`), and the next id incremented.
+#[lean_obj::lean_export("Std.CancellationContext.fork", world, boxed)]
+pub fn fork(
+    root: lean_types::lean_std::sync::cancellation_context::CancellationContext,
+) -> lean_types::lean_std::sync::cancellation_context::CancellationContext {
+    let root = root.into_obj();
+    let c = root.ctor().expect("a CancellationContext");
+    let (state_mutex, token) = (c.field(0).clone(), c.field(1).clone());
+    let root_id: Obj = c.u64(0).into_boxed();
+    let child = atomically(&state_mutex, |r| {
+        if token_is_cancelled(&token) {
+            return root.clone();
+        }
+        let token = token_new();
+        let st = get(r);
+        let new_id = st.ctor().expect("a CancellationContext.State").u64(0);
+        let new_key: Obj = new_id.into_boxed();
+        let entry = Obj::new_ctor(0, [token.clone(), leaf()], 0).finish();
+        let inserted = tree_insert(&tokens(&st), &new_key, &entry);
+        let add_child = |v: &Obj| {
+            let pair = v.ctor().expect("a pair");
+            let children = tree_insert(pair.field(1), &new_key, &Obj::boxed(0));
+            Obj::new_ctor(0, [pair.field(0).clone(), children], 0).finish()
+        };
+        let modified = tree_modify(&inserted, &root_id, &add_child);
+        set(
+            r,
+            Obj::new_ctor(0, [modified], 8).u64(0, new_id + 1).finish(),
+        );
+        Obj::new_ctor(0, [state_mutex.clone(), token, some(root_id.clone())], 8)
+            .u64(0, new_id)
+            .finish()
+    });
+    lean_types::lean_std::sync::cancellation_context::CancellationContext::from_obj(child)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lean_obj::ffi::IntoBoxed as _;
 
     fn k(n: u64) -> Obj {
         n.into_boxed()
@@ -428,8 +488,85 @@ mod tests {
     }
 
     fn token() -> Obj {
-        let st = Obj::new_ctor(0, [none(), queue_empty()], 0).finish();
-        crate::system::lean_std::sync::mutex::mutex_new(st).into_obj()
+        token_new()
+    }
+
+    /// spec 002 FR29: `Impl.insert` (Operations.lean, with Balancing.lean's `balanceL` and
+    /// `balanceR`): keys inserted ascending, descending and scattered leave the keys in order, each
+    /// node's size right and every node balanced; a present key's value is replaced.
+    #[test]
+    fn tree_insertion_keeps_the_tree_balanced() {
+        for order in [
+            (0..64).collect::<Vec<u64>>(),
+            (0..64).rev().collect(),
+            (0..64).map(|i| (i * 37) % 64).collect(),
+        ] {
+            let mut t = leaf();
+            let mut inserted = Vec::new();
+            for x in order {
+                t = tree_insert(&t, &k(x), &k(x));
+                inserted.push(x);
+                inserted.sort_unstable();
+                let mut got = Vec::new();
+                keys(&t, &mut got);
+                assert_eq!(got, inserted);
+            }
+        }
+        let t = tree_insert(&balanced(0, 10), &k(3), &k(99));
+        assert_eq!(tree_get(&t, 3).map(|v| key(&v)), Some(99));
+        assert_eq!(size(&t), 10);
+    }
+
+    /// spec 002 FR29: `CancellationContext.fork` (Std/Sync/CancellationContext.lean): each fork of
+    /// a live context gets the state's next id, a fresh token, an entry with no children and a
+    /// place among its parent's children; a cancelled context forks to itself.
+    #[test]
+    fn forking_a_context_registers_a_child() {
+        let t0 = token();
+        let tree = inner(1, &k(0), &entry(&t0, &[]), leaf(), leaf());
+        let state = Obj::new_ctor(0, [tree], 8).u64(0, 1).finish();
+        let state = crate::system::lean_std::sync::mutex::mutex_new(state).into_obj();
+        let root = Obj::new_ctor(0, [state.clone(), t0.clone(), none()], 8)
+            .u64(0, 0)
+            .finish();
+        let fork_of = |ctx: &Obj| fork(lean_obj::Value::from_obj(ctx.clone())).into_obj();
+        let children_of = |id: u64| {
+            let st = atomically(&state, |r| get(r));
+            let entry = tree_get(&tokens(&st), id).unwrap();
+            let mut ids = Vec::new();
+            keys(entry.ctor().unwrap().field(1), &mut ids);
+            ids
+        };
+        let c1 = fork_of(&root);
+        let c2 = fork_of(&root);
+        let c3 = fork_of(&c1);
+        let ids: Vec<u64> = [&c1, &c2, &c3]
+            .iter()
+            .map(|c| c.ctor().unwrap().u64(0))
+            .collect();
+        assert_eq!(ids, [1, 2, 3]);
+        let parent = |c: &Obj| option(c.ctor().unwrap().field(2)).map(|p| key(&p));
+        assert_eq!(
+            [parent(&c1), parent(&c2), parent(&c3)],
+            [Some(0), Some(0), Some(1)]
+        );
+        assert_eq!(children_of(0), [1, 2]);
+        assert_eq!(children_of(1), [3]);
+        assert!(children_of(3).is_empty());
+        let st = atomically(&state, |r| get(r));
+        let mut all = Vec::new();
+        keys(&tokens(&st), &mut all);
+        assert_eq!(all, [0, 1, 2, 3]);
+        assert_eq!(st.ctor().unwrap().u64(0), 4);
+        assert!(!token_is_cancelled(c3.ctor().unwrap().field(1)));
+        // a cancelled context forks to itself, and the state is unchanged
+        cancel(
+            lean_obj::Value::from_obj(c2.clone()),
+            lean_obj::Value::from_obj(Obj::boxed(2)),
+        );
+        let again = fork_of(&c2);
+        assert_eq!(again.ctor().unwrap().u64(0), 2);
+        assert_eq!(atomically(&state, |r| get(r)).ctor().unwrap().u64(0), 4);
     }
 
     fn none() -> Obj {

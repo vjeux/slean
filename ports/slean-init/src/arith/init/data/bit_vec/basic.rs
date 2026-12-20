@@ -632,10 +632,10 @@ mod tests {
             }
         }
         assert_eq!(
-            shape(&repr(nat(8), bv(0xa))),
+            shape(&repr(&nat(8), bv(0xa))),
             r##"((("0x" "0a") "#") "8")"##
         );
-        assert_eq!(shape(&repr(nat(0), bv(0))), r##"((("0x" "0") "#") "0")"##);
+        assert_eq!(shape(&repr(&nat(0), bv(0))), r##"((("0x" "0") "#") "0")"##);
     }
 }
 
