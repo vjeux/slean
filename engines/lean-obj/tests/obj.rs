@@ -531,3 +531,41 @@ fn a_pap_over_an_array_fixes_its_arguments_in_order() {
     );
     assert_eq!(vec.apply(vec![Obj::boxed(9)]).unbox(), Some(789));
 }
+
+/// An external value whose drop panics (a finalizer that unwinds).
+struct Unwinds;
+impl Drop for Unwinds {
+    fn drop(&mut self) {
+        panic!("a finalizer unwinds");
+    }
+}
+impl lean_obj::external::ExternalValue for Unwinds {}
+
+/// spec 003 FR5: replacing an array element or a constructor field stores the new value before
+/// releasing the old one: when that release unwinds (the old value's finalizer panics), the slot
+/// holds the new value, which the object releases once, never the released one again.
+#[test]
+fn a_replaced_element_whose_release_unwinds_leaves_the_new_one() {
+    let class = lean_obj::external::ExternalClass::<Unwinds>::of();
+    let mut a = LArray::from_vec(vec![class.wrap(Unwinds), Obj::boxed(2)]);
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        a.make_mut().set(0, Obj::boxed(1));
+    }));
+    assert!(r.is_err(), "the release unwound");
+    assert_eq!(
+        a.get(0).unwrap().unbox(),
+        Some(1),
+        "the array holds the new element"
+    );
+    drop(a);
+    let mut c = Obj::new_ctor(0, [class.wrap(Unwinds), Obj::boxed(2)], 0).finish();
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        c.make_mut().unwrap().set(0, Obj::boxed(1));
+    }));
+    assert!(r.is_err(), "the release unwound");
+    assert_eq!(
+        c.ctor().unwrap().field(0).unbox(),
+        Some(1),
+        "the constructor holds the new field"
+    );
+}
