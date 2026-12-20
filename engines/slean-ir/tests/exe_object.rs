@@ -267,7 +267,8 @@ fn names_symbol(path: &Path, name: &str) -> bool {
 /// compiled from C, which boxes nothing there), where a library's object, which `lean` loads while
 /// the reference interprets the package, charges them: of one module calling native code on
 /// `UInt64`s, the library's object charges them (spec 015 FR2: each straight-line run's sum in one
-/// call of `slean_ir_add_heartbeats`) and the executable's names neither heartbeat entry, nor for
+/// call of its helper, which calls the runtime's `lean_add_heartbeats`) and the executable's names
+/// no heartbeat entry, nor for
 /// the allocations its code removes (`Tpkg.twice`'s two pairs, on its stack frame: spec 015 FR25,
 /// which a library charges): an executable links no slean-ir entry (a program of the core's
 /// archives once failed to link, `undefined reference to slean_ir_add_heartbeats`). And the
@@ -316,8 +317,9 @@ fn an_executables_object_charges_no_interpreter_boxing() {
     )
     .unwrap();
     assert!(
-        names_symbol(&library, "slean_ir_add_heartbeats"),
-        "the library's object charges the interpreter's boxing"
+        names_symbol(&library, "lean_add_heartbeats")
+            && !names_symbol(&library, "slean_ir_add_heartbeats"),
+        "the library's object charges the interpreter's boxing, naming no slean-ir entry"
     );
     assert!(
         !names_symbol(&exe, "lean_inc_heartbeat") && !names_symbol(&exe, "slean_ir_add_heartbeats"),

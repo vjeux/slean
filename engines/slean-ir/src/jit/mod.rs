@@ -73,6 +73,7 @@ const HOT_BATCH_MAX: usize = 4096;
 /// binary running compiled code must export each one; `cargo xtask byname-check` lists them (spec
 /// 040 FR37).
 pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
+    "lean_add_heartbeats",
     "lean_alloc_object",
     "lean_alloc_small_object_core",
     "lean_apply_n",
@@ -896,6 +897,9 @@ pub struct Jit {
     /// The run count of the function being defined, when it counts them: never freed, as compiled
     /// code is not.
     counter: Option<&'static std::sync::atomic::AtomicU32>,
+    /// spec 015 FR2: an object's helper charging several heartbeats ([`Jit::heartbeats_helper`]),
+    /// once a function needs it, and whether defined yet.
+    hb_helper: Option<(FuncId, bool)>,
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame.
     stack_ctors: std::collections::HashSet<VarId>,
     /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
@@ -1258,6 +1262,7 @@ impl Jit {
             inline_rc: true,
             counts_runs: quick,
             counter: None,
+            hb_helper: None,
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
@@ -1639,6 +1644,46 @@ impl Jit {
         }
         self.register_unwind_info()?;
         Ok(out)
+    }
+
+    /// spec 015 FR2: an object's helper charging several heartbeats at once
+    /// ([`Translator::heartbeats_body`]): one per object, local to it, so that the object names no
+    /// slean-ir entry (an executable or a library loaded by another process links it with a
+    /// runtime alone) and works with any runtime.
+    fn heartbeats_helper(&mut self) -> Result<FuncId, String> {
+        if let Some((id, _)) = self.hb_helper {
+            return Ok(id);
+        }
+        let sig = self.heartbeats_signature();
+        let id = self
+            .m()
+            .declare_function("_slean_add_heartbeats", Linkage::Local, &sig)
+            .map_err(|e| format!("_slean_add_heartbeats: {e}"))?;
+        self.hb_helper = Some((id, false));
+        Ok(id)
+    }
+
+    fn heartbeats_signature(&self) -> ir::Signature {
+        let mut sig = self.m_ref().make_signature();
+        sig.params.push(AbiParam::new(types::I64));
+        sig
+    }
+
+    /// spec 015 FR2: defines the object's heartbeat helper if a function declared it, before the
+    /// object is finished; the symbol of the runtime's `lean_add_heartbeats` it names, which the
+    /// object must import weakly.
+    pub(super) fn define_heartbeats_helper(&mut self) -> Result<Option<FuncId>, String> {
+        let Some((id, false)) = self.hb_helper else {
+            return Ok(None);
+        };
+        let sig = self.heartbeats_signature();
+        let name = Name::from_dotted("_slean_add_heartbeats");
+        aot::define_with(self, id, sig, &name, |t, params| {
+            t.heartbeats_body(params[0]);
+            Ok(())
+        })?;
+        self.hb_helper = Some((id, true));
+        Ok(self.funcs.get("lean_add_heartbeats").copied())
     }
 
     /// Defines the function `d`, declared with [`Jit::declare_defined`].
@@ -2194,7 +2239,8 @@ impl Translator<'_, '_> {
     }
 
     /// spec 015 FR2: charges the heartbeats counted since the last charge in one call
-    /// (`lean_inc_heartbeat` for one, `slean_ir_add_heartbeats` for more): before every call that
+    /// (`lean_inc_heartbeat` for one; for more, `slean_ir_add_heartbeats` just in time and the
+    /// object's helper in object code, [`Jit::heartbeats_helper`]): before every call that
     /// may run Lean code (which may read them) or leave the function, and before every branch,
     /// jump and return, so that each path charges exactly what it charged one heartbeat at a time,
     /// later in its straight-line run but never after anything that could see the difference.
@@ -2208,6 +2254,18 @@ impl Translator<'_, '_> {
             1 => {
                 self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
             }
+            // An object's (a library's, a shim's): through its helper, which needs no slean-ir
+            // entry ([`Jit::heartbeats_helper`]).
+            n if self.jit.is_aot() => {
+                let v = self.b.ins().iconst(types::I64, n as i64);
+                match self.jit.heartbeats_helper() {
+                    Ok(id) => {
+                        let f = self.func_ref(id);
+                        self.b.ins().call(f, &[v]);
+                    }
+                    Err(e) => interp::throw(e),
+                }
+            }
             n => {
                 let v = self.b.ins().iconst(types::I64, n as i64);
                 self.c_call(
@@ -2218,6 +2276,52 @@ impl Translator<'_, '_> {
                 );
             }
         }
+    }
+
+    /// spec 015 FR2: the body of an object's helper charging `n` heartbeats (its parameter): the
+    /// runtime's `lean_add_heartbeats` when the process has it (slean's runtime, in its binaries,
+    /// its static library and `libleanshared`; a weak reference, null elsewhere), else
+    /// `lean_inc_heartbeat` `n` times (Lean's runtime).
+    fn heartbeats_body(&mut self, n: ir::Value) {
+        let mut sig = self.jit.m_ref().make_signature();
+        sig.params.push(AbiParam::new(types::I64));
+        let add = match self.jit.funcs.get("lean_add_heartbeats") {
+            Some(&id) => id,
+            None => {
+                let id = self
+                    .jit
+                    .m()
+                    .declare_function("lean_add_heartbeats", Linkage::Import, &sig)
+                    .unwrap_or_else(|e| interp::throw(format!("lean_add_heartbeats: {e}")));
+                self.jit.funcs.insert("lean_add_heartbeats".to_string(), id);
+                id
+            }
+        };
+        let add = self.func_ref(add);
+        let addr = self.b.ins().func_addr(types::I64, add);
+        let direct = self.b.create_block();
+        let looped = self.b.create_block();
+        let step = self.b.create_block();
+        let done = self.b.create_block();
+        let i = self.b.append_block_param(step, types::I64);
+        self.b.ins().brif(addr, direct, &[], looped, &[]);
+        self.b.switch_to_block(direct);
+        let sig = self.b.import_signature(sig);
+        self.b.ins().call_indirect(sig, addr, &[n]);
+        self.b.ins().return_(&[]);
+        self.b.switch_to_block(looped);
+        let zero = self.b.ins().iconst(types::I64, 0);
+        self.b.ins().jump(step, &[zero.into()]);
+        self.b.switch_to_block(step);
+        let more = self.b.ins().icmp(IntCC::UnsignedLessThan, i, n);
+        let body = self.b.create_block();
+        self.b.ins().brif(more, body, &[], done, &[]);
+        self.b.switch_to_block(body);
+        self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+        let next = self.b.ins().iadd_imm_s(i, 1);
+        self.b.ins().jump(step, &[next.into()]);
+        self.b.switch_to_block(done);
+        self.b.ins().return_(&[]);
     }
 
     fn rt(&mut self, name: &str) -> ir::FuncRef {

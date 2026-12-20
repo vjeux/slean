@@ -194,8 +194,10 @@ fn literals_are_built_at_first_use_without_the_initializer() {
 
 /// spec 015 FR2: a library's object charges the reference interpreter's boxing heartbeats of a
 /// straight-line run with one call. `Hb.mix` runs five `UInt64` operations, each boxing two
-/// arguments and a result in the interpreter (3 heartbeats): its library imports
-/// `slean_ir_add_heartbeats` (one call of 15) and no longer `lean_inc_heartbeat` (15 calls), and
+/// arguments and a result in the interpreter (3 heartbeats): one call of its object's helper
+/// charges 15, through the runtime's `lean_add_heartbeats`, which the library imports weakly (no
+/// slean-ir entry: a library linked into an executable or loaded by another process has none),
+/// or `lean_inc_heartbeat` 15 times where the runtime lacks it (Lean's, which the test loads):
 /// ten calls charge exactly 150 heartbeats.
 #[test]
 fn a_librarys_straight_line_run_charges_its_heartbeats_at_once() {
@@ -233,17 +235,17 @@ fn a_librarys_straight_line_run_charges_its_heartbeats_at_once() {
         use cranelift_object::object::read::{Object, ObjectSymbol};
         let data = std::fs::read(&lib).unwrap();
         let f = cranelift_object::object::File::parse(&*data).unwrap();
-        let imports: Vec<String> = f
+        let imports: Vec<(String, bool)> = f
             .dynamic_symbols()
             .filter(|s| s.is_undefined())
-            .filter_map(|s| s.name().ok().map(str::to_string))
+            .filter_map(|s| s.name().ok().map(|n| (n.to_string(), s.is_weak())))
             .collect();
         assert!(
-            imports.iter().any(|s| s == "slean_ir_add_heartbeats"),
+            imports.contains(&("lean_add_heartbeats".to_string(), true)),
             "{imports:?}"
         );
         assert!(
-            !imports.iter().any(|s| s == "lean_inc_heartbeat"),
+            !imports.iter().any(|(s, _)| s.starts_with("slean_ir_")),
             "{imports:?}"
         );
     }

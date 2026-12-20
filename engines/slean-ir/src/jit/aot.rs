@@ -838,6 +838,7 @@ fn compile_module_with(
         inline_rc: true,
         counts_runs: false,
         counter: None,
+        hb_helper: None,
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
@@ -1147,6 +1148,7 @@ fn compile_module_with(
     if executable && info.decls.contains(&Name::from_dotted("main")) {
         main_fn(&mut jit, &info)?;
     }
+    let add_heartbeats = jit.define_heartbeats_helper()?;
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
     };
@@ -1156,6 +1158,12 @@ fn compile_module_with(
     #[cfg(windows)]
     let win_unwind = unit.win_unwind;
     let mut product = unit.module.finish();
+    // spec 015 FR2: the runtime's `lean_add_heartbeats`, which Lean's runtime lacks, weakly:
+    // null there, where the object's helper charges one heartbeat at a time.
+    if let Some(id) = add_heartbeats {
+        let s = product.function_symbol(id);
+        product.object.symbol_mut(s).weak = true;
+    }
     // The lazy slots, weak definitions in every object that uses them, are hidden: the library
     // links one per symbol, which it does not export (spec 015 FR13).
     for &id in unit.lazy.values() {
@@ -1488,6 +1496,19 @@ fn define_c_fn(
         .m()
         .declare_function(sym, linkage, &sig)
         .map_err(|e| format!("{sym}: {e}"))?;
+    define_with(jit, func, sig, &info.name, body).map_err(|e| format!("{sym}: {e}"))?;
+    Ok(func)
+}
+
+/// Defines the declared function `func` (signature `sig`), its body built by `body` from its
+/// parameters (`name`: the declaration it belongs to).
+pub(super) fn define_with(
+    jit: &mut Jit,
+    func: FuncId,
+    sig: ir::Signature,
+    name: &Name,
+    body: impl FnOnce(&mut Translator<'_, '_>, &[ir::Value]) -> Result<(), String>,
+) -> Result<(), String> {
     let target = jit.m_ref().target_config();
     let mut fctx = std::mem::take(&mut jit.fctx);
     let fresh = jit.m_ref().make_context();
@@ -1504,7 +1525,7 @@ fn define_c_fn(
             jit: &mut *jit,
             b,
             vars: HashMap::new(),
-            self_id: intern(&info.name),
+            self_id: intern(name),
             params: Vec::new(),
             header: None,
             callees: HashMap::new(),
@@ -1523,12 +1544,12 @@ fn define_c_fn(
     }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("{sym}: {e:?}"))?;
+        .map_err(|e| format!("{e:?}"))?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
-    Ok(func)
+    Ok(())
 }
 
 /// spec 017 DEC-10: an executable's C `main` and its `run_main`, for the module defining Lean's

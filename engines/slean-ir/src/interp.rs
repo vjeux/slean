@@ -105,11 +105,12 @@ pub extern "C" fn slean_ir_rt_stack_escape() {
     std::process::abort();
 }
 
-/// spec 015 FR2: `n` heartbeats at once, for compiled code charging a straight-line run's
+/// spec 015 FR2: `n` heartbeats at once, for just-in-time code charging a straight-line run's
 /// heartbeats together (`slean_ir_add_heartbeats(n)`, n ≥ 2): the runtime's
 /// `lean_add_heartbeats` when it has one (slean's), else `lean_inc_heartbeat` `n` times (Lean's
-/// runtime, which tests load, has no such entry). Defined whatever slean-ir's features (object
-/// code imports it by name: spec 015 FR15).
+/// runtime, which tests load, has no such entry). Defined whatever slean-ir's features (the code
+/// finds it by name in the process: spec 015 FR15); object code charges through a helper of its
+/// own, which needs no slean-ir entry (`Jit::heartbeats_helper`).
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn slean_ir_add_heartbeats(n: u64) {
     static ADD: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
