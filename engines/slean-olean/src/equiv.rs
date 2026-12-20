@@ -167,7 +167,10 @@ pub fn equivalent_with(
                 return Err(differ(format!("the shape of theorem {name}")));
             }
             if !cmp.same(tx.field(2)?, ty.field(2)?)? {
-                return Err(differ(format!("the statement of theorem {name}")));
+                return Err(differ(format!(
+                    "the `all` list of theorem {name}{}",
+                    first_apart(reference, slean, tx.field(2)?, ty.field(2)?)
+                )));
             }
             if !cmp.same(tx.field(0)?, ty.field(0)?)? {
                 // `ConstantVal`: `name`, `levelParams`, `type`; an auxiliary's type may differ.
@@ -181,7 +184,10 @@ pub fn equivalent_with(
                     || !cmp.same(vx.field(0)?, vy.field(0)?)?
                     || !cmp.same(vx.field(1)?, vy.field(1)?)?
                 {
-                    return Err(differ(format!("the statement of theorem {name}")));
+                    return Err(differ(format!(
+                        "the statement of theorem {name}{}",
+                        constant_val_part(&mut cmp, &vx, &vy)
+                    )));
                 }
                 out.auxiliaries_differ.push(name.clone());
             }
@@ -330,6 +336,31 @@ fn declaration_part(cmp: &mut Cmp<'_>, kx: u8, ky: u8, x: Ptr, y: Ptr) -> String
     };
     let (what, apart) = part().unwrap_or(("unreadable", String::new()));
     format!(" (a {}: {what}{apart})", kind(kx))
+}
+
+/// Which part of two theorems' `ConstantVal`s (`name levelParams type`) differs, and where it parts,
+/// for a difference's message: its type, its universe parameters or its name.
+fn constant_val_part(
+    cmp: &mut Cmp<'_>,
+    vx: &crate::image::Obj<'_>,
+    vy: &crate::image::Obj<'_>,
+) -> String {
+    let mut part = || -> Result<String> {
+        for (k, what) in [
+            (2, "its type"),
+            (1, "its universe parameters"),
+            (0, "its name"),
+        ] {
+            if !cmp.same(vx.field(k)?, vy.field(k)?)? {
+                return Ok(format!(
+                    " ({what}{})",
+                    first_apart(cmp.a, cmp.b, vx.field(k)?, vy.field(k)?)
+                ));
+            }
+        }
+        Ok(String::new())
+    };
+    part().unwrap_or_default()
 }
 
 /// Where two extensions' entries part, for a difference's message: the first entry not the same
@@ -685,7 +716,29 @@ impl<'a> Lcnf<'_, 'a> {
             match ox.tag() {
                 CODE_LET => {
                     if !self.cmp.same(ox.field(0)?, oy.field(0)?)? {
-                        return self.no("code, check 2");
+                        // `LetDecl`: `fvarId binderName type value`: which part differs.
+                        const PARTS: [&str; 4] = ["variable", "binder name", "type", "value"];
+                        let (dx, dy) = (a.obj(ox.field(0)?)?, b.obj(oy.field(0)?)?);
+                        let part = (0..dx.num_objs().min(dy.num_objs()).min(4))
+                            .find(|&k| {
+                                let saved = self.cmp.uniq.clone();
+                                let same = dx
+                                    .field(k)
+                                    .and_then(|p| dy.field(k).and_then(|q| self.cmp.same(p, q)));
+                                self.cmp.uniq = saved;
+                                !same.unwrap_or(false)
+                            })
+                            .map_or("its shape", |k| PARTS[k]);
+                        let name = |img: &Image, d: &crate::image::Obj<'_>| {
+                            d.field(1)
+                                .and_then(|n| img.name_string(n))
+                                .unwrap_or_default()
+                        };
+                        return self.no(&format!(
+                            "a let's {part} (let {} in the reference, {} here)",
+                            name(a, &dx),
+                            name(b, &dy)
+                        ));
                     }
                 }
                 CODE_FUN | CODE_JP => {
