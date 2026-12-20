@@ -59,6 +59,30 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(t)
     }
 
+    /// The variable a check of the binder term `e`'s body (a `Lam` or `Pi`, its domain `d`) puts
+    /// for it: none when the body does not read it (the placeholder value, which no value the body
+    /// makes holds: an arrow's codomain and an unused binder's body are then the same value for
+    /// every binder, and no local is opened or closed), else a local of `d` opened for it (closed
+    /// by [`Vk::close_binder_var`]).
+    pub(super) fn binder_var(&mut self, e: ExprId, d: V) -> V {
+        let b = self.ex(e).binder_body();
+        let bn = self.ex(b);
+        if !self.holes_off && !self.reads_binder(b, &bn) {
+            self.holed = true;
+            return self.w.dummy;
+        }
+        let x = self.open_local(d, V::NONE);
+        self.note_binder(x, e);
+        x
+    }
+
+    /// Closes what [`Vk::binder_var`] opened.
+    pub(super) fn close_binder_var(&mut self, x: V) {
+        if x != self.w.dummy {
+            self.close(x);
+        }
+    }
+
     /// [`Vk::check_v`] of `v` by its form, not memoized.
     fn check_node(&mut self, v: V) -> R<V> {
         let n = self.node(v);
@@ -281,18 +305,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 if d != wd && !self.def_eq(d, wd)? {
                     return Ok(false);
                 }
-                let x = self.open_local(d, V::NONE);
-                self.note_binder(x, e);
-                opened.push(x);
-                let env2 = self.push(env, x);
-                v = self.eval(b, env2, sub)?;
                 let wbody = self.ex(wt).binder_body();
                 let wbn = self.ex(wbody);
-                let wx = if self.reads_binder(wbody, &wbn) {
+                let w_reads = self.reads_binder(wbody, &wbn);
+                // A variable only where the lambda's body or the expected codomain reads it.
+                let x = if w_reads {
+                    let x = self.open_local(d, V::NONE);
+                    self.note_binder(x, e);
                     x
                 } else {
-                    self.w.dummy
+                    self.binder_var(e, d)
                 };
+                if x != self.w.dummy {
+                    opened.push(x);
+                }
+                let env2 = self.push(env, x);
+                v = self.eval(b, env2, sub)?;
+                let wx = if w_reads { x } else { self.w.dummy };
                 wenv = self.push(wenv, wx);
                 if wbn.kind() == ExprKind::Pi && self.tag(v) == Tag::Lam {
                     wt = wbody;
@@ -320,11 +349,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Err(err) = self.ensure_sort(s) {
             return self.type_expected_value(err, d);
         }
-        let x = self.open_local(d, V::NONE);
-        self.note_binder(x, e);
+        let x = self.binder_var(e, d);
         let env2 = self.push(env, x);
         let r = self.eval(b, env2, sub).and_then(|body| self.check_v(body));
-        self.close(x);
+        self.close_binder_var(x);
         let bt = r?;
         let open = self.open(d) || self.env_open(env);
         let p = self.intern(Node::new(Tag::PiTyped, open, e.0, env.0, sub.0, d.0));
@@ -350,8 +378,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Ok(u) => u,
             Err(err) => return self.type_expected_value(err, d),
         };
-        let x = self.open_local(d, V::NONE);
-        self.note_binder(x, e);
+        let x = self.binder_var(e, d);
         let env2 = self.push(env, x);
         let body = self.ex(e).binder_body();
         let r = self.eval(body, env2, sub).and_then(|bv| {
@@ -362,7 +389,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Ok(w) => Ok(w),
             Err(err) => self.type_expected_value(err, bv),
         });
-        self.close(x);
+        self.close_binder_var(x);
         let w = r?;
         let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
         Ok(self.mk_sort(l))

@@ -163,10 +163,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     Ok(u) => u,
                     Err(err) => return self.type_expected_value(err, d),
                 };
-                let x = self.open_local(d, V::NONE);
-                self.note_binder(x, ExprId(n.a));
+                let x = self.binder_var(ExprId(n.a), d);
                 let r = self.inst(v, x);
-                self.close(x);
+                self.close_binder_var(x);
                 let b = r?;
                 // For a lambda's type, `b` is the type of the body: its sort is the codomain's.
                 let s2 = self.type_of(b)?;

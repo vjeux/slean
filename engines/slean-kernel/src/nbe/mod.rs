@@ -832,6 +832,10 @@ pub(crate) struct Vk<
     /// Whether rejections carry Lean's exceptions (spec 014 FR31): in a query, and in an inductive
     /// block's checks ([`block::BlockTc`]), whose binders' names are kept for them.
     exceptions: bool,
+    /// Every binder opens a local ([`Vk::binder_var`]): the check that builds an exception again.
+    holes_off: bool,
+    /// A binder was checked under the placeholder since [`Vk::check_constant`] started.
+    holed: bool,
     /// Bumped when a check depends on the universe parameters in scope.
     scoped: u64,
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
@@ -1214,6 +1218,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             query: false,
             query_rb: None,
             exceptions: false,
+            holes_off: false,
+            holed: false,
             block_defs: smallvec::SmallVec::new(),
             safety: DefinitionSafety::Safe,
             mode_uses: 0,
