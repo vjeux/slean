@@ -327,7 +327,19 @@ fn ir(a: &Obj) -> Option<Obj> {
     opt(arts_field(5)(a))
 }
 fn c_file(a: &Obj) -> Option<Obj> {
-    Some(arts_field(6)(a))
+    use lean_obj::Value as _;
+    let art = arts_field(6)(a);
+    // spec 017 FR63 (DEC-10): in native mode, `ModuleOutputArtifacts.c` (non-optional in v4.35)
+    // holds a zero-hash placeholder while `.c` has not yet been written; returning `None` triggers
+    // on-demand `compile_c` when a `:c` / `:c.o` / executable target needs C.
+    let path = art.ctor()?.field(1);
+    if slean_init::system::init::system::io::path_exists(
+        lean_types::init::system::file_path::FilePath::cast_ref(path),
+    ) {
+        Some(art)
+    } else {
+        None
+    }
 }
 fn bc_file(a: &Obj) -> Option<Obj> {
     opt(arts_field(7)(a))

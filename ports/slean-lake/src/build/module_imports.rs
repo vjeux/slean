@@ -2375,6 +2375,33 @@ pub fn resolve_module_outputs(
     jm.finish(r)
 }
 
+/// spec 017 FR63 (DEC-10 slice 3): whether a module's build writes its C (`lean -c`) with its
+/// other artifacts: not in native mode, where a module's C is compiled only for a target that
+/// asks for it (its `:c`: [`compile_c`]).
+fn eager_c() -> bool {
+    !crate::build::native_slean::enabled()
+}
+
+/// Placeholder `Artifact` for `ModuleOutputArtifacts.c` (non-optional in Lean v4.35) when native
+/// mode skipped emitting `.c` (spec 017 FR63 / DEC-10). Its hash is 0 and its file is absent, so
+/// `facet_lambdas::c_file` returns `None` and triggers on-demand [`compile_c`].
+fn placeholder_c_artifact(m: &Obj) -> Obj {
+    let file = crate::config::module::c_file(m.clone());
+    let descr = crate::config::artifact::artifact_with_ext(0, LString::new("c"));
+    crate::build::common::artifact(
+        descr,
+        file.clone(),
+        file.to_string().clone(),
+        crate::build::trace::mtime_zero(),
+    )
+}
+
+fn is_placeholder_c(art: &Obj) -> bool {
+    art.ctor()
+        .and_then(|c| c.field(0).ctor())
+        .is_some_and(|d| d.u64(0) == 0)
+}
+
 /// `Module.cacheOutputArtifacts mod isModule useLocalFile postponesCompile` within a job: each
 /// output file saved to the Lake cache (the module system's server/private oleans; the IR
 /// signature and IR unless compilation is postponed; the C unless a module postpones; the
@@ -2429,7 +2456,11 @@ fn cache_output_artifacts_in(
     let ir_sig = opt(jm, is_module, md::ir_sig_file(m.clone()), "ir.sig")?;
     let ir = opt(jm, is_module, md::ir_file(m.clone()), "ir")?;
     let ilean = save(jm, md::ilean_file(m.clone()), "ilean")?;
-    let c = save(jm, md::c_file(m.clone()), "c")?;
+    let c = if eager_c() {
+        save(jm, md::c_file(m.clone()), "c")?
+    } else {
+        placeholder_c_artifact(m)
+    };
     let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar_file = md::module_ltar_file(m.clone());
     let has_ltar = slean_init::system::init::system::io::path_exists(&ltar_file);
@@ -2550,11 +2581,13 @@ pub fn module_restore_all_artifacts(
             md::module_ltar_file(m.clone()),
         ];
         // The original's order: olean, oleanServer?, oleanPrivate?, ilean, irSig?, ir?, c, bc?,
-        // ltar?; olean, ilean and c always, the rest when present.
+        // ltar?; olean, ilean and c always, the rest when present (skipping a DEC-10 placeholder c).
         for (i, file) in files.into_iter().enumerate() {
-            if i == 0 || i == 3 || i == 6 {
+            if i == 0 || i == 3 || (i == 6 && !is_placeholder_c(&f[i])) {
                 f[i] = restore_in(&mut jm, file, f[i].clone())?;
-            } else if let Some(a) = LOption::<Obj>::cast_ref(&f[i]).get().cloned() {
+            } else if i != 6
+                && let Some(a) = LOption::<Obj>::cast_ref(&f[i]).get().cloned()
+            {
                 f[i] = LOption::some(restore_in(&mut jm, file, a)?).into_obj();
             }
         }
@@ -2619,7 +2652,11 @@ fn compute_artifacts_in(
     let ilean = comp(jm, md::ilean_file(m.clone()), "ilean")?;
     let ir_sig = opt(jm, is_module, md::ir_sig_file(m.clone()), "ir.sig")?;
     let ir = opt(jm, is_module, md::ir_file(m.clone()), "ir")?;
-    let c = comp(jm, md::c_file(m.clone()), "c")?;
+    let c = if eager_c() {
+        comp(jm, md::c_file(m.clone()), "c")?
+    } else {
+        placeholder_c_artifact(m)
+    };
     let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar = Obj::boxed(0);
     Ok(Obj::new_ctor(
@@ -3006,7 +3043,11 @@ fn cache_native_artifacts_in(
         ))
     };
     let ilean = save(jm, md::ilean_file(m.clone()), "ilean")?;
-    let c = save(jm, md::c_file(m.clone()), "c")?;
+    let c = if eager_c() {
+        save(jm, md::c_file(m.clone()), "c")?
+    } else {
+        placeholder_c_artifact(m)
+    };
     let bc = if has_llvm() {
         Some(save(jm, md::module_bc_file(m.clone()), "bc")?)
     } else {
@@ -3115,6 +3156,8 @@ fn restore_native_in(
         };
         let dest = match name.split_once('.').map(|(_, ext)| ext) {
             Some("ilean") => md::ilean_file(m.clone()),
+            // spec 017 FR63 (DEC-10): native builds record a zero-hash placeholder when no C was emitted.
+            Some("c") if name == "0000000000000000.c" => continue,
             Some("c") => md::c_file(m.clone()),
             Some("bc") => md::module_bc_file(m.clone()),
             Some("ltar") => md::module_ltar_file(m.clone()),
@@ -5198,12 +5241,16 @@ fn native_artifacts_in(
     )?;
     let ir_sig = opt(jm, is_module, ".ir.sig")?;
     let ir = opt(jm, is_module, ".ir")?;
-    let c = crate::build::common::compute_artifact_in(
-        jm,
-        &md::c_file(m.clone()),
-        &LString::new("c"),
-        false,
-    )?;
+    let c = if eager_c() {
+        crate::build::common::compute_artifact_in(
+            jm,
+            &md::c_file(m.clone()),
+            &LString::new("c"),
+            false,
+        )?
+    } else {
+        placeholder_c_artifact(m)
+    };
     let bc = file_opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar = Obj::boxed(0);
     Ok(Obj::new_ctor(
