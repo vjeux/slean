@@ -620,7 +620,9 @@ fn infer_whnf_d<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
 /// `mkAppM c xs` (Lean/Meta/AppBuilder.lean) under `withNewMCtxDepth`: the constant at fresh
 /// universe metavariables (`mkFun`), a metavariable for each implicit binder (`mkAppMArgs`: a
 /// synthetic one for an instance binder), each explicit argument's type unified with its binder's
-/// (`isDefEq d xType`), the type reduced by `whnfD` past its binders; then `mkAppMFinal`
+/// at least at default transparency (`withAtLeastTransparency .default (isDefEq d xType)`: simp's
+/// reducible transparency would not unfold the definitions an assignment's type check meets), the
+/// type reduced by `whnfD` past its binders; then `mkAppMFinal`
 /// (instance arguments, which `synthAppInstances` resolves, are declined).
 fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId]) -> R<ExprId> {
     let n = name(chk, c);
@@ -645,7 +647,13 @@ fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId
                         slean_term::BinderInfo::Default => {
                             let x = xs[i];
                             let xt = crate::infer::infer_type(chk, x)?;
-                            if !crate::defeq::is_def_eq(chk, d, xt)? {
+                            // `withAtLeastTransparency .default (isDefEq d xType)`.
+                            let mut cfg = chk.ctx.config();
+                            if cfg.transparency < crate::Transparency::Default {
+                                cfg.transparency = crate::Transparency::Default;
+                            }
+                            if !C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, d, xt))?
+                            {
                                 return decline("mkAppM: an argument's type");
                             }
                             args.push(x);
