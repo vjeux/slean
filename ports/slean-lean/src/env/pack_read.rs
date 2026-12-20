@@ -1955,6 +1955,17 @@ fn parts_to(
     need: usize,
     total: usize,
 ) -> Result<Parts, IoError> {
+    extend_kept(pack, row, ir, need, total).map_err(|e| fail(path, &e))
+}
+
+/// [`parts_to`], its failure the pack's.
+fn extend_kept(
+    pack: &PackMat,
+    row: u32,
+    ir: bool,
+    need: usize,
+    total: usize,
+) -> Result<Parts, Error> {
     let id = pack.pack.content_id;
     let have = kept_parts(id, row, ir).map(|(p, _)| p);
     let from = have.as_ref().map_or(0, |p| p.len());
@@ -1962,9 +1973,7 @@ fn parts_to(
         .map(|p| p.iter().cloned().collect())
         .unwrap_or_default();
     if from < need {
-        let more = pack
-            .parts_of_range(row, ir, from, need)
-            .map_err(|e| fail(path, &e))?;
+        let more = pack.parts_of_range(row, ir, from, need)?;
         all.extend(more.iter().cloned());
     }
     let parts = LArray::from_vec(all);
@@ -2155,13 +2164,17 @@ impl Drop for FlightGuard {
 }
 
 /// Non-blocking single-flight claim for cooperative pre-builds (`build_jobs`): skips keys already
-/// built or currently being built by another thread so sessions split a large closure cleanly.
-fn try_claim_part(key: PartKey) -> Option<FlightGuard> {
-    if preloaded_parts(key.0, key.1, key.2, 0).is_some() {
+/// built to the first `need` parts or currently being built by another thread so sessions split a
+/// large closure cleanly. A chain kept only in part (spec 017 FR65: an import at the exported level
+/// built its exported part alone) is claimed again, to be extended: claimed only when not kept at
+/// all, the build ahead of a later import at the private level did nothing, and the import then
+/// built the private parts one module after another.
+fn try_claim_part(key: PartKey, need: usize) -> Option<FlightGuard> {
+    if preloaded_parts(key.0, key.1, key.2, need).is_some() {
         return None;
     }
     let mut map = in_flight().lock().unwrap_or_else(|e| e.into_inner());
-    if preloaded_parts(key.0, key.1, key.2, 0).is_some() || map.contains_key(&key) {
+    if preloaded_parts(key.0, key.1, key.2, need).is_some() || map.contains_key(&key) {
         return None;
     }
     let gate: FlightGate = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
@@ -2242,6 +2255,29 @@ impl Drop for HelperSlots {
     }
 }
 
+/// spec 017 FR58, FR65: the build ahead of module `row` of the package pack at `path` for an
+/// import at `level`: its data chain up to the parts the import reads (its exported part, the
+/// server's in the server, and every part at the private level, a file that is not a `module`, the
+/// private one with its proofs) and its IR chain whole, each extended from what is kept already,
+/// unless kept that far or built by another thread meanwhile. How many parts it built, of the data
+/// chain and of the IR chain.
+pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2], IoError> {
+    let held = PackMat::open(path)?;
+    let id = held.pack.content_id;
+    let mut built = [0; 2];
+    for ir in [false, true] {
+        let total = held.part_count(row, ir);
+        let ahead = if ir { total } else { reads_ahead(level, total) };
+        let Some(_flight) = try_claim_part((id, row, ir), ahead) else {
+            continue;
+        };
+        let from = kept_parts(id, row, ir).map_or(0, |(p, _)| p.len());
+        extend_kept(&held, row, ir, ahead, total).map_err(|e| fail(path, &e))?;
+        built[usize::from(ir)] = ahead.saturating_sub(from);
+    }
+    Ok(built)
+}
+
 /// [`Preload::build`] of `jobs`, `done_key` recorded once they are built.
 fn build_jobs(
     jobs: Vec<(PathBuf, u32)>,
@@ -2254,20 +2290,7 @@ fn build_jobs(
     // built before are built once, and no thread is started for them.
     if n <= ON_THIS_THREAD {
         for (path, row) in &jobs {
-            let held = PackMat::open(path)?;
-            let id = held.pack.content_id;
-            for ir in [false, true] {
-                let Some(_flight) = try_claim_part((id, *row, ir)) else {
-                    continue;
-                };
-                // spec 017 FR65: a module's data chain ahead up to the parts the import reads:
-                // its exported part, the server's in the server, and every part at the private
-                // level (a file that is not a `module`), the private one with its proofs.
-                let total = held.part_count(*row, ir);
-                let ahead = if ir { total } else { reads_ahead(level, total) };
-                let parts = held.parts_of(*row, ir, ahead).map_err(|e| fail(path, &e))?;
-                keep_parts(id, *row, ir, &parts, ahead >= total);
-            }
+            build_ahead(path, *row, level)?;
         }
         PRELOADED
             .lock()
@@ -2291,24 +2314,9 @@ fn build_jobs(
             let Some((path, row)) = jobs.get(i) else {
                 break;
             };
-            let built = (|| -> Result<(), Error> {
-                let held = PackMat::open(path).map_err(|e| bad(format!("{e:?}")))?;
-                let id = held.pack.content_id;
-                for ir in [false, true] {
-                    let Some(_flight) = try_claim_part((id, *row, ir)) else {
-                        continue;
-                    };
-                    // spec 017 FR65: up to the parts the import reads, as above.
-                    let total = held.part_count(*row, ir);
-                    let ahead = if ir { total } else { reads_ahead(level, total) };
-                    let parts = held.parts_of(*row, ir, ahead)?;
-                    keep_parts(id, *row, ir, &parts, ahead >= total);
-                }
-                Ok(())
-            })();
-            if let Err(e) = built {
+            if let Err(e) = build_ahead(path, *row, level) {
                 *failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some(format!("{}: {e}", path.display()));
+                    Some(format!("{}: {e:?}", path.display()));
             }
         }
         if is_helper {
