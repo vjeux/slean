@@ -189,7 +189,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.query_rb = Some(super::terms::ReadBack::new(Default::default()));
         }
         let exceptions = std::mem::replace(&mut self.exceptions, true);
-        let r = self.check_constant_inner(c);
+        let holed = std::mem::replace(&mut self.holed, false);
+        let mut r = self.check_constant_inner(c);
+        if self.holed && r.as_ref().is_err_and(|e| e.detail.is_some()) {
+            // spec 014 FR31: Lean's kernel opens a local for every binder, and its exception's
+            // local context holds them all (one whose body does not read it still shadows another
+            // of its name: `x✝`). The check that built the exception is made again with a local
+            // for every binder ([`Vk::binder_var`]); a rejection is rare.
+            self.holes_off = true;
+            r = self.check_constant_inner(c);
+            self.holes_off = false;
+        }
+        self.holed |= holed;
         if own_rb {
             self.query_rb = None;
         }
@@ -1581,6 +1592,49 @@ fn own_ok(d: &ExportDecl, i: usize) -> u32 {
 mod tests {
     use super::*;
     use crate::nbe::inductive::{IndDecl, IndType};
+
+    /// spec 014 DEC-21: a binder whose body does not read its variable opens no local (an arrow's
+    /// codomain and an unused binder's body are checked under the placeholder, the same value for
+    /// every such binder): checking an axiom whose type is 64 arrows opens none, and one of a
+    /// dependent function type opens its one.
+    #[test]
+    fn a_binder_its_body_does_not_read_opens_no_local() {
+        let store = slean_term::Store::new();
+        let (arrows, dependent, a, d) = {
+            let mut b = store.builder();
+            let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+            let a = b.mk_name_str(NameId::ANONYMOUS, "arrows");
+            let d = b.mk_name_str(NameId::ANONYMOUS, "dependent");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let mut arrows = prop;
+            for _ in 0..64 {
+                arrows = b.mk_pi(x, prop, arrows, BinderInfo::Default);
+            }
+            let v0 = b.mk_bvar(0);
+            let dependent = b.mk_pi(x, prop, v0, BinderInfo::Default);
+            (arrows, dependent, a, d)
+        };
+        let axiom = |name, ty| {
+            ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty,
+                },
+                is_unsafe: false,
+            }))
+        };
+        let decls = vec![axiom(a, arrows), axiom(d, dependent)];
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_> =
+            Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+        w.check(&decls, 0).expect("the arrows are a type");
+        assert_eq!(w.vk.lctx.len(), 0, "no local for an arrow");
+        w.check(&decls, 1).expect("a dependent function type");
+        assert_eq!(w.vk.lctx.len(), 1, "the dependent binder's local");
+    }
 
     /// spec 014 FR9: whether an inductive block's parameters match is decided definitionally, by
     /// the evaluation-based kernel: a mutual block whose second type's parameter has the first's
