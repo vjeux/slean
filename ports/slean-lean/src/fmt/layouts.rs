@@ -2133,3 +2133,29 @@ pub fn conditional(
 pub fn str_lit(prefix: TaggedDoc, str: TaggedDoc) -> TaggedDoc {
     p::mk_self_delimited(atomic(&[prefix, str]), false)
 }
+/// `Lean.Fmt.Layouts.instCoeTaggedDocBlock._lam_0`: `⟨d, true⟩`, `hardNestedIfFirst` defaulting to
+/// `true`.
+#[lean_obj::lean_export("Lean.Fmt.Layouts.instCoeTaggedDocBlock._lam_0")]
+pub fn inst_coe_tagged_doc_block_lam_0(
+    block: TaggedDoc,
+) -> lean_types::lean::fmt::fmt_m::layouts::Block {
+    use lean_types::lean::fmt::fmt_m::layouts::BlockApi as _;
+    lean_types::lean::fmt::fmt_m::layouts::Block::mk(block, true)
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_fmt_layouts_instcoetaggeddocblock_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_Layouts_instCoeTaggedDocBlock___lam__0" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.Layouts.instCoeTaggedDocBlock", module = "Lean.Fmt.FmtM.Layouts")] pub c_l_lean_fmt_layouts_instcoetaggeddocblock "Lean.Fmt.Layouts.instCoeTaggedDocBlock" = {
+        let x_1 = c_l_lean_fmt_layouts_instcoetaggeddocblock_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_layouts_instcoetaggeddocblock_closed_0 "Lean.Fmt.Layouts.instCoeTaggedDocBlock._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_layouts_instcoetaggeddocblock_lam_0_0());
+        x_1
+    } }
+}

@@ -3,7 +3,7 @@
 
 #![forbid(unsafe_code)]
 
-use lean_obj::LString;
+use lean_obj::{LString, Obj};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::fmt::core::formatter::FormattingError;
 use lean_types::lean::fmt::fmt_m::error::{
@@ -118,4 +118,144 @@ pub fn malformed_input_syntax(stx: Syntax, reason: &str) -> Error {
             "Input syntax to the formatter is malformed: {reason}."
         )),
     ))
+}
+// ---- `ToString` instances (their lambdas; the instances are closed constants) ----
+
+/// Field `i` of the constructor object `o`.
+fn ctor_field(o: &Obj, i: usize) -> Obj {
+    o.ctor().expect("a constructor").field(i).clone()
+}
+
+/// `Lean.Fmt.instToStringInputError._lam_0`: the error's message, field 0 of `parseError` and
+/// field 1 of the other constructors.
+#[lean_obj::lean_export("Lean.Fmt.instToStringInputError._lam_0", boxed)]
+pub fn inst_to_string_input_error_lam_0(e: &Obj) -> Obj {
+    let parse_error = e.ctor().expect("an InputError").tag() == 0;
+    ctor_field(e, if parse_error { 0 } else { 1 })
+}
+
+/// `Lean.Fmt.instToStringElaborationError._lam_0`: `malformedInputSyntax`'s message, its field 2.
+#[lean_obj::lean_export("Lean.Fmt.instToStringElaborationError._lam_0", boxed)]
+pub fn inst_to_string_elaboration_error_lam_0(e: &Obj) -> Obj {
+    ctor_field(e, 2)
+}
+
+/// `Lean.Fmt.instToStringFmtError._lam_0`: the error's message, field 1 of every constructor.
+#[lean_obj::lean_export("Lean.Fmt.instToStringFmtError._lam_0", boxed)]
+pub fn inst_to_string_fmt_error_lam_0(e: &Obj) -> Obj {
+    ctor_field(e, 1)
+}
+
+/// `Lean.Fmt.instToStringError._lam_0`: `"Internal error."` for `internal`, else the message of the
+/// input, elaboration or formatting error it wraps.
+#[lean_obj::lean_export("Lean.Fmt.instToStringError._lam_0", boxed)]
+pub fn inst_to_string_error_lam_0(e: &Obj) -> Obj {
+    match e.ctor().expect("an Error").tag() {
+        0 => lean_obj::Value::into_obj(LString::new("Internal error.")),
+        1 => inst_to_string_input_error_lam_0(&ctor_field(e, 0)),
+        2 => inst_to_string_elaboration_error_lam_0(&ctor_field(e, 0)),
+        _ => inst_to_string_fmt_error_lam_0(&ctor_field(e, 0)),
+    }
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        pap fn p_l_lean_fmt_insttostringelaborationerror_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instToStringElaborationError___lam__0___boxed" / 1;
+        pap fn p_l_lean_fmt_insttostringerror_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instToStringError___lam__0___boxed" / 1;
+        pap fn p_l_lean_fmt_insttostringfmterror_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instToStringFmtError___lam__0___boxed" / 1;
+        pap fn p_l_lean_fmt_insttostringinputerror_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instToStringInputError___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedElaborationError", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_instinhabitedelaborationerror "Lean.Fmt.instInhabitedElaborationError" = {
+        let x_1 = c_l_lean_fmt_instinhabitedelaborationerror_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedElaborationError.default", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_instinhabitedelaborationerror_default "Lean.Fmt.instInhabitedElaborationError.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitedelaborationerror_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedelaborationerror_default_closed_0 "Lean.Fmt.instInhabitedElaborationError.default._closed_0" = {
+        let x_1 = c_l_lean_fmt_instinhabitedinputerror_default_closed_0();
+        let x_2 = boxed(0);
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedError", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_instinhabitederror "Lean.Fmt.instInhabitedError" = {
+        let x_1 = c_l_lean_fmt_instinhabitederror_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedError.default", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_instinhabitederror_default "Lean.Fmt.instInhabitedError.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitederror_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitederror_default_closed_0 "Lean.Fmt.instInhabitedError.default._closed_0" = {
+        let x_1 = 0u8;
+        let x_2 = ctor(0, [], 1).u8(0, x_1).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedFmtError", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_instinhabitedfmterror "Lean.Fmt.instInhabitedFmtError" = {
+        let x_1 = c_l_lean_fmt_instinhabitedfmterror_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedFmtError.default", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_instinhabitedfmterror_default "Lean.Fmt.instInhabitedFmtError.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitedfmterror_default_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedfmterror_default_closed_0 "Lean.Fmt.instInhabitedFmtError.default._closed_0" = {
+        let x_1 = c_l_lean_fmt_instinhabitedinputerror_default_closed_0();
+        let x_2 = boxed(0);
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedInputError", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_instinhabitedinputerror "Lean.Fmt.instInhabitedInputError" = {
+        let x_1 = c_l_lean_fmt_instinhabitedinputerror_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instInhabitedInputError.default", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_instinhabitedinputerror_default "Lean.Fmt.instInhabitedInputError.default" = {
+        let x_1 = c_l_lean_fmt_instinhabitedinputerror_default_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedinputerror_default_closed_0 "Lean.Fmt.instInhabitedInputError.default._closed_0" = {
+        let x_1 = s("");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instinhabitedinputerror_default_closed_1 "Lean.Fmt.instInhabitedInputError.default._closed_1" = {
+        let x_1 = c_l_lean_fmt_instinhabitedinputerror_default_closed_0();
+        let x_2 = ctor(0, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instToStringElaborationError", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_insttostringelaborationerror "Lean.Fmt.instToStringElaborationError" = {
+        let x_1 = c_l_lean_fmt_insttostringelaborationerror_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_insttostringelaborationerror_closed_0 "Lean.Fmt.instToStringElaborationError._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_insttostringelaborationerror_lam_0_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instToStringError", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_insttostringerror "Lean.Fmt.instToStringError" = {
+        let x_1 = c_l_lean_fmt_insttostringerror_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_insttostringerror_closed_0 "Lean.Fmt.instToStringError._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_insttostringerror_lam_0_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instToStringFmtError", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_insttostringfmterror "Lean.Fmt.instToStringFmtError" = {
+        let x_1 = c_l_lean_fmt_insttostringfmterror_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_insttostringfmterror_closed_0 "Lean.Fmt.instToStringFmtError._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_insttostringfmterror_lam_0_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instToStringInputError", module = "Lean.Fmt.FmtM.Error")] pub c_l_lean_fmt_insttostringinputerror "Lean.Fmt.instToStringInputError" = {
+        let x_1 = c_l_lean_fmt_insttostringinputerror_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_insttostringinputerror_closed_0 "Lean.Fmt.instToStringInputError._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_insttostringinputerror_lam_0_boxed_0());
+        x_1
+    } }
 }

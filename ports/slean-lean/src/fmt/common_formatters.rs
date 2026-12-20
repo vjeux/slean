@@ -1489,3 +1489,79 @@ pub fn fmt_rw_like(
         BlocksFormat::default(),
     ))
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_allowappargfill_closed_0 "Lean.Fmt.allowAppArgFill._closed_0" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_allowappargfill_closed_1 "Lean.Fmt.allowAppArgFill._closed_1" = {
+        let x_1 = s("Parser");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_allowappargfill_closed_10 "Lean.Fmt.allowAppArgFill._closed_10" = {
+        let x_1 = c_l_lean_fmt_allowappargfill_closed_9();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_allowappargfill_closed_2 "Lean.Fmt.allowAppArgFill._closed_2" = {
+        let x_1 = s("Term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_allowappargfill_closed_9 "Lean.Fmt.allowAppArgFill._closed_9" = {
+        let x_1 = s("ident");
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.binderKinds", module = "Lean.Fmt.FmtM.CommonFormatters")] pub c_l_lean_fmt_binderkinds "Lean.Fmt.binderKinds" = {
+        let x_1 = c_l_lean_fmt_binderkinds_closed_6();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_binderkinds_closed_0 "Lean.Fmt.binderKinds._closed_0" = {
+        let x_1 = s("hole");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_binderkinds_closed_1 "Lean.Fmt.binderKinds._closed_1" = {
+        let x_1 = c_l_lean_fmt_binderkinds_closed_0();
+        let x_2 = c_l_lean_fmt_allowappargfill_closed_2();
+        let x_3 = c_l_lean_fmt_allowappargfill_closed_1();
+        let x_4 = c_l_lean_fmt_allowappargfill_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_binderkinds_closed_2 "Lean.Fmt.binderKinds._closed_2" = {
+        let x_1 = s("bracketedBinder");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_binderkinds_closed_3 "Lean.Fmt.binderKinds._closed_3" = {
+        let x_1 = c_l_lean_fmt_binderkinds_closed_2();
+        let x_2 = c_l_lean_fmt_allowappargfill_closed_2();
+        let x_3 = c_l_lean_fmt_allowappargfill_closed_1();
+        let x_4 = c_l_lean_fmt_allowappargfill_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_binderkinds_closed_4 "Lean.Fmt.binderKinds._closed_4" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lean_fmt_binderkinds_closed_3();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_binderkinds_closed_5 "Lean.Fmt.binderKinds._closed_5" = {
+        let x_1 = c_l_lean_fmt_binderkinds_closed_4();
+        let x_2 = c_l_lean_fmt_binderkinds_closed_1();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_binderkinds_closed_6 "Lean.Fmt.binderKinds._closed_6" = {
+        let x_1 = c_l_lean_fmt_binderkinds_closed_5();
+        let x_2 = c_l_lean_fmt_allowappargfill_closed_10();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+}

@@ -843,3 +843,127 @@ fn doc_beq_go(a: &Obj, b: &Obj, cache: &mut HashMap<(usize, usize), bool>) -> bo
     cache.insert(key, res);
     res
 }
+// ---- Instances of `TagId` and `Assertion` (their lambdas; the instances are closed constants) ----
+
+/// `Lean.Fmt.instOrdTagId._lam_0`: `compare` on the underlying `Nat`s, as `Ordering`'s tag.
+#[lean_obj::lean_export("Lean.Fmt.instOrdTagId._lam_0", boxed)]
+pub fn inst_ord_tag_id_lam_0(a: &Nat, b: &Nat) -> u8 {
+    if a < b {
+        0
+    } else if a == b {
+        1
+    } else {
+        2
+    }
+}
+
+/// `Lean.Fmt.instReprAssertion._lam_0`: `"<assertion>"`, whatever the assertion and precedence.
+#[lean_obj::lean_export("Lean.Fmt.instReprAssertion._lam_0", boxed)]
+pub fn inst_repr_assertion_lam_0(
+    _assertion: &Obj,
+    _prec: &Nat,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    lean_types::init::data::format::basic::Format::text(LString::new("<assertion>"))
+}
+
+/// `Lean.Fmt.instReprTagId._lam_0`: the `Nat`'s decimal digits, whatever the precedence.
+#[lean_obj::lean_export("Lean.Fmt.instReprTagId._lam_0", boxed)]
+pub fn inst_repr_tag_id_lam_0(
+    id: &Nat,
+    _prec: &Nat,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    lean_types::init::data::format::basic::Format::text(
+        slean_init::core_data::init::data::repr::nat_repr_fast(id),
+    )
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_fmt_instordtagid_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instOrdTagId___lam__0___boxed" / 2;
+        pap fn p_l_lean_fmt_instreprassertion_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instReprAssertion___lam__0___boxed" / 2;
+        pap fn p_l_lean_fmt_instreprtagid_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Fmt_instReprTagId___lam__0___boxed" / 2;
+        pap fn p_l_nat_add_boxed_0() -> lean_obj::closure::Closure = "l_Nat_add___boxed" / 2;
+        pap fn p_l_nat_deceq_boxed_0() -> lean_obj::closure::Closure = "l_Nat_decEq___boxed" / 2;
+        pap fn p_l_nat_reprfast_boxed_0() -> lean_obj::closure::Closure = "l_Nat_reprFast___boxed" / 1;
+        pap fn p_l_uint64_ofnat_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_ofNat___boxed" / 1;
+        pap fn p_l_uint8_deceq_boxed_0() -> lean_obj::closure::Closure = "l_UInt8_decEq___boxed" / 2;
+        pap fn p_l_uint8_touint64_boxed_0() -> lean_obj::closure::Closure = "l_UInt8_toUInt64___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instBEqFullnessState", module = "Lean.Fmt.Core.Basic")] pub c_l_lean_fmt_instbeqfullnessstate "Lean.Fmt.instBEqFullnessState" = {
+        let x_1 = c_l_lean_fmt_instbeqfullnessstate_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instbeqfullnessstate_closed_0 "Lean.Fmt.instBEqFullnessState._closed_0" = {
+        let x_1 = obj(p_l_uint8_deceq_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instBEqTagId", module = "Lean.Fmt.Core.Basic")] pub c_l_lean_fmt_instbeqtagid "Lean.Fmt.instBEqTagId" = {
+        let x_1 = c_l_lean_fmt_instbeqtagid_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instbeqtagid_closed_0 "Lean.Fmt.instBEqTagId._closed_0" = {
+        let x_1 = obj(p_l_nat_deceq_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instHAddTagIdNat", module = "Lean.Fmt.Core.Basic")] pub c_l_lean_fmt_insthaddtagidnat "Lean.Fmt.instHAddTagIdNat" = {
+        let x_1 = c_l_lean_fmt_insthaddtagidnat_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_insthaddtagidnat_closed_0 "Lean.Fmt.instHAddTagIdNat._closed_0" = {
+        let x_1 = obj(p_l_nat_add_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instHashableFullnessState", module = "Lean.Fmt.Core.Basic")] pub c_l_lean_fmt_insthashablefullnessstate "Lean.Fmt.instHashableFullnessState" = {
+        let x_1 = c_l_lean_fmt_insthashablefullnessstate_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_insthashablefullnessstate_closed_0 "Lean.Fmt.instHashableFullnessState._closed_0" = {
+        let x_1 = obj(p_l_uint8_touint64_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instHashableTagId", module = "Lean.Fmt.Core.Basic")] pub c_l_lean_fmt_insthashabletagid "Lean.Fmt.instHashableTagId" = {
+        let x_1 = c_l_lean_fmt_insthashabletagid_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_insthashabletagid_closed_0 "Lean.Fmt.instHashableTagId._closed_0" = {
+        let x_1 = obj(p_l_uint64_ofnat_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instOrdTagId", module = "Lean.Fmt.Core.Basic")] pub c_l_lean_fmt_instordtagid "Lean.Fmt.instOrdTagId" = {
+        let x_1 = c_l_lean_fmt_instordtagid_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instordtagid_closed_0 "Lean.Fmt.instOrdTagId._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_instordtagid_lam_0_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instReprAssertion", module = "Lean.Fmt.Core.Basic")] pub c_l_lean_fmt_instreprassertion "Lean.Fmt.instReprAssertion" = {
+        let x_1 = c_l_lean_fmt_instreprassertion_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instreprassertion_closed_0 "Lean.Fmt.instReprAssertion._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_instreprassertion_lam_0_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instReprTagId", module = "Lean.Fmt.Core.Basic")] pub c_l_lean_fmt_instreprtagid "Lean.Fmt.instReprTagId" = {
+        let x_1 = c_l_lean_fmt_instreprtagid_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_instreprtagid_closed_0 "Lean.Fmt.instReprTagId._closed_0" = {
+        let x_1 = obj(p_l_lean_fmt_instreprtagid_lam_0_boxed_0());
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.instToStringTagId", module = "Lean.Fmt.Core.Basic")] pub c_l_lean_fmt_insttostringtagid "Lean.Fmt.instToStringTagId" = {
+        let x_1 = c_l_lean_fmt_insttostringtagid_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_fmt_insttostringtagid_closed_0 "Lean.Fmt.instToStringTagId._closed_0" = {
+        let x_1 = obj(p_l_nat_reprfast_boxed_0());
+        x_1
+    } }
+}

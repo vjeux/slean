@@ -330,17 +330,6 @@ pub mod lean_consts {
         let x_3 = ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
         x_3
     } }
-    #[lean_obj::lean_export("Lean.Fmt.instInhabitedUnitMismatch", module = "Lean.Fmt.FmtM.Main")]
-    pub fn c_l_lean_fmt_instinhabitedunitmismatch() -> u8 {
-        0
-    }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.instInhabitedUnitMismatch.default",
-        module = "Lean.Fmt.FmtM.Main"
-    )]
-    pub fn c_l_lean_fmt_instinhabitedunitmismatch_default() -> u8 {
-        0
-    }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Fmt.FmtM.Main.0.Lean.Fmt.instInhabitedSyntaxRanges", module = "Lean.Fmt.FmtM.Main")] pub c_l_private_lean_fmt_fmtm_main_0_lean_fmt_instinhabitedsyntaxranges "_private.Lean.Fmt.FmtM.Main.0.Lean.Fmt.instInhabitedSyntaxRanges" = {
         let x_1 = c_l_lean_fmt_instinhabitedsyntaxranges_default();
         x_1
@@ -403,20 +392,6 @@ pub mod lean_consts {
         let x_3 = ctor(0, [x_2.clone()], 1).u8(0, x_1).finish();
         x_3
     } }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.TaggedDoc.instInhabitedStickynessKind",
-        module = "Lean.Fmt.FmtM.Primitives"
-    )]
-    pub fn c_l_lean_fmt_taggeddoc_instinhabitedstickynesskind() -> u8 {
-        0
-    }
-    #[lean_obj::lean_export(
-        "Lean.Fmt.TaggedDoc.instInhabitedStickynessKind.default",
-        module = "Lean.Fmt.FmtM.Primitives"
-    )]
-    pub fn c_l_lean_fmt_taggeddoc_instinhabitedstickynesskind_default() -> u8 {
-        0
-    }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Fmt.firstSyntaxTagId", module = "Lean.Fmt.FmtM.Primitives")] pub c_l_lean_fmt_firstsyntaxtagid "Lean.Fmt.firstSyntaxTagId" = {
         let x_1 = boxed(1);
         x_1
