@@ -49,29 +49,31 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let env = if n.is_closed() { EnvId::EMPTY } else { env };
         stat!(self.evals);
         stat!(self.evals_by_kind[(n.kind() as usize).min(15)]);
-        if env == EnvId::EMPTY {
+        let slot = if env == EnvId::EMPTY {
             let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             let c = self.eval_closed[slot];
             if c.0 == e.0 && c.1 == sub.0 {
                 return Ok(V::of_field(c.2));
             }
+            slot
         } else {
             let slot = open_slot(e, env, sub);
             let c = self.eval_open[slot];
             if c.0 == e.0 && c.1 == env.0 && c.2 == sub.0 {
                 return Ok(V::of_field(c.3));
             }
-        }
-        self.eval_slow(e, n, env, sub)
+            slot
+        };
+        self.eval_slow(e, n, env, sub, slot)
     }
 
-    /// A miss of [`Vk::eval_node`]: `n` is the node of `e`, already read.
+    /// A miss of [`Vk::eval_node`]: `n` is the node of `e`, already read, and `slot` its entry's
+    /// in the cache it missed (`eval_closed`'s for a closed term, `eval_open`'s otherwise).
     #[inline(never)]
-    fn eval_slow(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
+    fn eval_slow(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub, slot: usize) -> R<V> {
         if env == EnvId::EMPTY
             && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
         {
-            let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             self.eval_closed[slot] = (e.0, sub.0, v.0);
             self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
             self.log(super::region::Undo::EvalClosed(slot as u32));
@@ -84,12 +86,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if env == EnvId::EMPTY {
             self.eval_memo.insert((e.0, env.0, sub.0), v);
             self.log(super::region::Undo::EvalMemo((e.0, env.0, sub.0)));
-            let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             self.eval_closed[slot] = (e.0, sub.0, v.0);
             self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
             self.log(super::region::Undo::EvalClosed(slot as u32));
         } else {
-            let slot = open_slot(e, env, sub);
             self.eval_open[slot] = (e.0, env.0, sub.0, v.0);
             self.dirty[super::D_EVAL_OPEN].mark(slot, EVAL_OPEN);
             self.log(super::region::Undo::EvalOpen(slot as u32));
