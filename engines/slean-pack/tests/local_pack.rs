@@ -554,7 +554,6 @@ fn served_hash(lib: &std::path::Path, pkg: &str, dotted: &str) -> Option<u64> {
 /// rather than writing the same pack again.
 #[test]
 fn a_compaction_with_nothing_to_merge_leaves_the_package_pack() {
-    use std::os::unix::fs::MetadataExt as _;
     let lib = tmp_dir("nothing");
     let (a_bytes, _) = make_module_pack("Pkg.A", 1, None, Some(b"ta"));
     let p_a = Pack::open(Arc::new(a_bytes)).unwrap();
@@ -565,10 +564,19 @@ fn a_compaction_with_nothing_to_merge_leaves_the_package_pack() {
     assert_eq!(again.bytes_written, 0);
     assert_eq!(again.overlays_compacted, 0);
     assert_eq!(
-        (before.ino(), before.mtime(), before.mtime_nsec()),
-        (after.ino(), after.mtime(), after.mtime_nsec()),
+        (before.len(), before.modified().ok()),
+        (after.len(), after.modified().ok()),
         "the same file, untouched"
     );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        assert_eq!(
+            before.ino(),
+            after.ino(),
+            "not written again under the same name"
+        );
+    }
     let _ = std::fs::remove_dir_all(&lib);
 }
 
