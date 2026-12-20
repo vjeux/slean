@@ -1658,8 +1658,11 @@ fn materialize_parts(lib: &Path, natives: &[PathBuf], out: &Path) -> Result<usiz
 
 /// spec 035 FR4, DEC-9: the module files of stock Lean's core in `stage_lib` (a stock copy's)
 /// replaced by `toolchain_lib`'s, built from Lean's sources: each module's `.slean` and `.ilean` in
-/// place of its `.olean`, `.olean.server`, `.olean.private`, `.ir`, `.ir.sig` and `.ilean`. Fails
-/// when a stock module is left; returns the modules.
+/// place of its `.olean`, `.olean.server`, `.olean.private`, `.ir`, `.ir.sig` and `.ilean`. A module
+/// built in native mode keeps its `.ilean` in its `.slean` (spec 017 FR62) and writes no file of its
+/// own: the release's `.ilean` is then the one the `.slean` holds, so that the release keeps a
+/// `.ilean` file beside its core for each module, as before (the language server reads them).
+/// Fails when a stock module is left, or a module has no `.ilean`; returns the modules.
 fn core_from_source(toolchain_lib: &Path, stage_lib: &Path) -> Result<usize, String> {
     let natives = native_modules(toolchain_lib)?;
     for m in &natives {
@@ -1675,15 +1678,26 @@ fn core_from_source(toolchain_lib: &Path, stage_lib: &Path) -> Result<usize, Str
         ] {
             let _ = std::fs::remove_file(format!("{}{ext}", stem.display()));
         }
-        for ext in [".slean", ".ilean"] {
-            let from = PathBuf::from(format!("{}{ext}", m.with_extension("").display()));
-            let to = PathBuf::from(format!("{}{ext}", stem.display()));
-            if let Some(parent) = to.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("{}: {e}", parent.display()))?;
-            }
-            std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
+        let from = |ext: &str| PathBuf::from(format!("{}{ext}", m.with_extension("").display()));
+        let to = |ext: &str| PathBuf::from(format!("{}{ext}", stem.display()));
+        if let Some(parent) = to(".slean").parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
+        std::fs::copy(from(".slean"), to(".slean"))
+            .map_err(|e| format!("{}: {e}", from(".slean").display()))?;
+        let ilean = match std::fs::read(from(".ilean")) {
+            Ok(bytes) => bytes,
+            // spec 017 FR62: held by the module's `.slean`.
+            Err(_) => slean_pack::ilean::get(&from(".ilean")).ok_or_else(|| {
+                format!(
+                    "{}: no .ilean, neither a file nor in {}",
+                    from(".ilean").display(),
+                    from(".slean").display()
+                )
+            })?,
+        };
+        std::fs::write(to(".ilean"), ilean)
+            .map_err(|e| format!("{}: {e}", to(".ilean").display()))?;
     }
     // spec 035 FR4: the static archives users' programs link, built with the library.
     for a in crate::library_src::STATIC_ARCHIVES {
@@ -4659,8 +4673,9 @@ mod tests {
     }
 
     /// spec 035 FR4, DEC-9: a toolchain whose library slean built from source gives the release its
-    /// core: each module's `.slean` and `.ilean` in place of the stock copy's module files, the
-    /// toolchain's store file and marker left out; a stock module the library lacks fails.
+    /// core: each module's `.slean` and `.ilean` in place of the stock copy's module files (the
+    /// `.ilean` its `.slean` holds when it has no file of its own, spec 017 FR62), the toolchain's
+    /// store file and marker left out; a stock module the library lacks fails.
     #[test]
     fn a_core_built_from_source_replaces_the_stock_copys() {
         let base =
@@ -4678,6 +4693,28 @@ mod tests {
                 put(stage.join(format!("{m}{ext}")), "stock");
             }
         }
+        // spec 017 FR62: a module built in native mode holds its `.ilean` in its `.slean`, and
+        // has no `.ilean` file of its own.
+        let held = slean_pack::write::to_bytes(
+            slean_pack::format::Profile::Module,
+            "t",
+            &[
+                slean_pack::write::Section {
+                    kind: slean_pack::format::SectionKind::Str,
+                    level: 0,
+                    rows: 1,
+                    bytes: vec![7u8; 10],
+                },
+                slean_pack::ilean::module_section("Init.Core", br#"{"module":"Init.Core"}"#),
+                slean_pack::lake_traces::slot_section(),
+            ],
+        )
+        .0;
+        std::fs::create_dir_all(tc.join("Init")).unwrap();
+        std::fs::write(tc.join("Init/Core.slean"), held).unwrap();
+        for ext in [".olean", ".olean.server", ".olean.private", ".ir", ".ilean"] {
+            put(stage.join(format!("Init/Core{ext}")), "stock");
+        }
         put(tc.join(slean_pack::install::CORE), "a core pack");
         put(tc.join(".slean-library-from-source"), "key");
         put(stage.join("libInit.a"), "stock");
@@ -4691,9 +4728,13 @@ mod tests {
         put(tc.join("libStd.a"), "from source");
         assert_eq!(
             native_modules(&tc).unwrap(),
-            [tc.join("Init/Prelude.slean"), tc.join("Lake/Build.slean")]
+            [
+                tc.join("Init/Core.slean"),
+                tc.join("Init/Prelude.slean"),
+                tc.join("Lake/Build.slean")
+            ]
         );
-        assert_eq!(core_from_source(&tc, &stage).unwrap(), 2);
+        assert_eq!(core_from_source(&tc, &stage).unwrap(), 3);
         let mut files = Vec::new();
         util::walk(&stage, &mut files);
         files.sort();
@@ -4704,6 +4745,8 @@ mod tests {
         assert_eq!(
             rel,
             [
+                "Init/Core.ilean",
+                "Init/Core.slean",
                 "Init/Prelude.ilean",
                 "Init/Prelude.slean",
                 "Lake/Build.ilean",
@@ -4716,6 +4759,11 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(stage.join("Init/Prelude.ilean")).unwrap(),
             "from source"
+        );
+        assert_eq!(
+            std::fs::read_to_string(stage.join("Init/Core.ilean")).unwrap(),
+            r#"{"module":"Init.Core"}"#,
+            "the .ilean the module's .slean holds"
         );
         assert_eq!(
             std::fs::read_to_string(stage.join("libStd.a")).unwrap(),
