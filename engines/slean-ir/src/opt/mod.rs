@@ -8,6 +8,7 @@
 //!   same-size `del -> reuse` in-place mutation.
 
 pub mod cross_inline;
+pub mod flat_layout;
 pub mod rc_opt;
 
 use std::collections::HashMap;

@@ -229,8 +229,25 @@ fn is_small_inlinable_callee(
     if name == caller || params.is_empty() || params.len() != args.len() {
         return None;
     }
-    // Never inline `._boxed` wrappers, `_closed_*` globals, `main`, or self-recursive callees.
-    if should_skip_caller(name) || name.last_str() == Some("main") {
+    // Never inline `._boxed` wrappers, `_closed_*` globals, `main`, `Array.*` primitives
+    // (which Cranelift & `opt::flat_layout` lower directly), or self-recursive callees.
+    if should_skip_caller(name)
+        || name.last_str() == Some("main")
+        || matches!(
+            name.to_string().as_str(),
+            "Array.emptyWithCapacity"
+                | "Array.mkEmpty"
+                | "Array.size"
+                | "Array.push"
+                | "Array.get!Internal"
+                | "Array.get!InternalBorrowed"
+                | "Array.uget"
+                | "Array.fget"
+                | "Array.set!"
+                | "Array.uset"
+                | "Array.fset"
+        )
+    {
         return None;
     }
     if body_calls_name(body, name) {
