@@ -339,6 +339,11 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
 fn run_env(c: &Compile, cache: &Path) -> Vec<(String, String)> {
     let mut env = c.env.clone();
     env.push(("SLEAN_PACK".into(), "0".into()));
+    // a panic's backtrace names the addresses of its process's frames, which no two processes
+    // share (stock Lean's as well): the panic's message alone is compared, unless asked otherwise
+    if std::env::var_os("LEAN_BACKTRACE").is_none() {
+        env.push(("LEAN_BACKTRACE".into(), "0".into()));
+    }
     env.push((
         "XDG_CACHE_HOME".into(),
         cache.to_string_lossy().into_owned(),
@@ -702,6 +707,22 @@ mod tests {
     }
 
     /// spec 044 FR15: a seed's order is a permutation, the same on every run; two seeds differ.
+    /// A panic's message compares without its backtrace, whose addresses are its process's.
+    #[test]
+    fn runs_print_no_backtraces() {
+        let c = Compile {
+            env: vec![],
+            lean: "lean".into(),
+            args: vec!["A.lean".into()],
+            source: "A.lean".into(),
+        };
+        let env = run_env(&c, Path::new("/cache"));
+        if std::env::var_os("LEAN_BACKTRACE").is_none() {
+            assert!(env.contains(&("LEAN_BACKTRACE".into(), "0".into())));
+        }
+        assert!(env.contains(&("SLEAN_PACK".into(), "0".into())));
+    }
+
     #[test]
     fn seeded_shuffles_are_permutations_and_repeat() {
         let a = shuffled(1000, 1);
