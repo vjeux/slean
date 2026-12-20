@@ -1377,23 +1377,28 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
 }
 
 /// The output directory: `--out`, default `target/slean`.
+/// spec 004 FR26: a relative `--out` is the directory the command runs in's, as every path argument
+/// is: the build's files are named to programs that run elsewhere (slean-cli's build script reads
+/// the link's arguments from its own crate's directory).
 fn out_dir(args: &Args) -> PathBuf {
-    args.value("out").map(PathBuf::from).unwrap_or_else(|| {
-        let base = if args.has("elab-shadow") {
-            "target/slean-shadow"
-        } else if args.has("memcheck") {
-            "target/slean-memcheck"
-        } else if args.has("asan") {
-            "target/slean-asan"
-        } else if args.has("pgo-generate") {
-            "target/slean-pgo-gen"
-        } else if args.has("pgo-use") {
-            "target/slean-pgo"
-        } else {
-            "target/slean"
-        };
-        util::repo_root().join(base)
-    })
+    args.value("out")
+        .map(|o| std::path::absolute(o).unwrap_or_else(|_| PathBuf::from(o)))
+        .unwrap_or_else(|| {
+            let base = if args.has("elab-shadow") {
+                "target/slean-shadow"
+            } else if args.has("memcheck") {
+                "target/slean-memcheck"
+            } else if args.has("asan") {
+                "target/slean-asan"
+            } else if args.has("pgo-generate") {
+                "target/slean-pgo-gen"
+            } else if args.has("pgo-use") {
+                "target/slean-pgo"
+            } else {
+                "target/slean"
+            };
+            util::repo_root().join(base)
+        })
 }
 
 /// The C symbols defined by the workspace rlibs a `cargo build --message-format=json` reported
@@ -1669,6 +1674,30 @@ fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR26: `--out` with a relative path names a directory of the one the command runs
+    /// in, given to the build as an absolute path (slean-cli's build script, which runs in its
+    /// crate's directory, found no `target/x/link-args-gate.txt` there); an absolute one is kept.
+    #[test]
+    fn a_relative_out_is_the_working_directorys() {
+        let parse = |v: &[&str]| {
+            super::Args::parse(v.iter().map(|s| s.to_string()), super::SLEAN_FLAGS).unwrap()
+        };
+        let out = super::out_dir(&parse(&["--out", "target/slean-lfs-toolchain"]));
+        assert!(out.is_absolute(), "{}", out.display());
+        assert_eq!(
+            out,
+            std::env::current_dir()
+                .unwrap()
+                .join("target/slean-lfs-toolchain")
+        );
+        let abs = std::env::temp_dir().join("slean-out");
+        assert_eq!(
+            super::out_dir(&parse(&["--out", abs.to_str().unwrap()])),
+            abs
+        );
+        assert!(super::out_dir(&parse(&[])).is_absolute());
+    }
+
     /// spec 035 FR1, spec 036 FR5: PGO training locates Lean's `tests/elab` under `target/lean4`
     /// first, falling back to `target/lean4-<minor>/tests/elab` and `tests/lean/run`.
     #[test]
