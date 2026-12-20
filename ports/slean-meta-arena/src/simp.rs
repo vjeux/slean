@@ -146,6 +146,9 @@ pub enum SimpThrow {
     MaxRecDepth,
     /// ``throwError "`simp` failed: maximum number of steps exceeded"``
     MaxSteps,
+    /// `checkSystem place`'s `throwMaxHeartbeat` (a runtime exception): the elaboration's
+    /// `maxHeartbeats` reached at `place` (`simp`, `Lean.Meta.acLt`).
+    MaxHeartbeats(&'static str),
 }
 
 /// `discharge?'`'s outcome (`DischargeResult`), which its trace node's message prints.
@@ -382,9 +385,14 @@ pub(crate) fn mk_forall_fvars<C: SimpHost>(
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
 pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
-    /// `checkSystem "simp"`: an interrupt, or the heartbeat budget, once the step's `heartbeats`
-    /// are charged (the engine's steps allocate no Lean objects).
-    fn simp_check_system(chk: &mut Checker<'_, Self>, heartbeats: u64) -> R<()>;
+    /// `checkSystem place` (`simp`, `Lean.Meta.acLt`), once the step's `heartbeats` are charged
+    /// (the engine's steps allocate no Lean objects): past the elaboration's heartbeat budget,
+    /// Lean's exception ([`SimpThrow::MaxHeartbeats`]).
+    fn simp_check_system(
+        chk: &mut Checker<'_, Self>,
+        heartbeats: u64,
+        place: &'static str,
+    ) -> R<()>;
 
     /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`).
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
@@ -1699,7 +1707,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         return Ok(r);
     }
     let r = with_inc_rec_depth(chk, s, |chk, s| {
-        C::simp_check_system(chk, STEP_HEARTBEATS)?;
+        C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
         match dsimp_pre(chk, s, e)? {
             DStep::Done(e2) => Ok(e2),
             DStep::Visit(e2) => dsimp_visit(chk, s, e2),
@@ -1990,7 +1998,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         if s.num_steps > s.cfg.max_steps {
             return Err(C::simp_throw(chk, SimpThrow::MaxSteps));
         }
-        C::simp_check_system(chk, STEP_HEARTBEATS)?;
+        C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
         s.num_steps += 1;
         match pre(chk, s, e)? {
             Step::Done(r) => Ok(cache_result(chk, s, e, r)),
@@ -2901,7 +2909,7 @@ fn visit_app<C: SimpHost>(
     if i == 0 {
         return simp(chk, s, f0);
     }
-    C::simp_check_system(chk, STEP_HEARTBEATS)?;
+    C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
     let i = i - 1;
     let ExprView::App(f, a) = chk.st.expr_view(e) else {
         unreachable!("an application")
@@ -3705,7 +3713,7 @@ fn rewrite<C: SimpHost>(
         }
     }
     for (thm, extra) in cands {
-        C::simp_check_system(chk, 0)?;
+        C::simp_check_system(chk, 0, "simp")?;
         // A local hypothesis's origin is a new variable, in no erased set.
         if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;
@@ -3764,7 +3772,7 @@ fn rewrite_no_index<C: SimpHost>(
     }
     let use_backward = C::simp_use_backward_defeq(chk);
     for (thm, cand) in cands {
-        C::simp_check_system(chk, 0)?;
+        C::simp_check_system(chk, 0, "simp")?;
         if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;
         }

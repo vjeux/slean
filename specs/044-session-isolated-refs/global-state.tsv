@@ -2767,7 +2767,6 @@ slean-meta-arena	crate	TRACE	thread-local	thread	this thread's debug trace lines
 slean-meta-arena	defeq	DEPTH	thread-local	thread	the nesting depth of this thread's isDefEq questions
 slean-meta-arena	defeq	STACK_BASE	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (a frame address of the outermost question, for the stack check)
 slean-meta-arena	discr	FRESH	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (whether getUnify starts with empty caches, with_fresh_caches)
-slean-meta-arena	simp::aclt	LPO_STEPS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the lpo steps of the running acLt)
 slean-rt-core	init_watch	WATCH	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the thread's watch while watching_writes runs)
 slean-rt-core	refs	ON	thread-local	thread	a flag of this thread, set and cleared around its own work: some journal of reference writes is open
 slean-rt-core	refs	RECORDS	thread-local	thread	this thread's reference-write records and open journals, each closed by its scope

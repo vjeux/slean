@@ -572,12 +572,16 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_check_system(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         heartbeats: u64,
+        place: &'static str,
     ) -> slean_kernel::R<()> {
-        // `checkSystem "simp"` (DIFFERENCES.md, Heartbeats): past the elaboration's limit the
-        // call is Meta's, whose run throws Lean's error (as the native `isDefEq` leaves it).
+        // `checkSystem place` (DIFFERENCES.md, Heartbeats): past the elaboration's limit, Lean's
+        // exception.
         lean_obj::charge(heartbeats);
         if chk.ctx.past_heartbeat_limit() {
-            return slean_meta_arena::decline("simp: maxHeartbeats");
+            return Err(foreign::throw(
+                chk,
+                slean_meta_arena::simp::SimpThrow::MaxHeartbeats(place),
+            ));
         }
         Ok(())
     }

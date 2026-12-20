@@ -73,6 +73,15 @@ pub(super) fn throw(
     };
     let (ex, runtime) = match what {
         T::MaxRecDepth => (crate::core::rt::core_m::max_rec_depth_error(r), true),
+        T::MaxHeartbeats(place) => {
+            let Some(re) = seed(chk).reentry.clone() else {
+                return match slean_meta_arena::decline::<()>("simp: maxHeartbeats") {
+                    Err(e) => e,
+                    Ok(()) => unreachable!("a decline"),
+                };
+            };
+            (re.max_heartbeat_error(place), true)
+        }
         T::MaxSteps => (
             lean_types::lean::exception::Exception::error(
                 r,
@@ -274,6 +283,28 @@ pub(crate) struct Reentry {
 }
 
 impl Reentry {
+    /// `throwMaxHeartbeat (.mkSimple place) `maxHeartbeats max` in the run's context: the
+    /// elaboration's limit reached at `place` (`checkSystem place`).
+    fn max_heartbeat_error(&self, place: &str) -> lean_types::lean::exception::Exception {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let max = self.core_ctx.to_cold().max_heartbeats().clone();
+        let option = lean_types::init::prelude::Name::str(
+            lean_types::init::prelude::Name::anonymous(),
+            lean_obj::LString::new("maxHeartbeats"),
+        );
+        let module = lean_types::init::prelude::Name::str(
+            lean_types::init::prelude::Name::anonymous(),
+            lean_obj::LString::new(place),
+        );
+        lean_obj::monad::Layer::with_state_ref(
+            &self.core_ctx,
+            &self.core_st,
+            lean_obj::monad::Io::new(),
+            |core| crate::env::core_m_ops::throw_max_heartbeat(core, module, option, &max),
+        )
+        .expect_err("an exception")
+    }
+
     /// `sm`'s contexts and state references.
     pub(crate) fn of(sm: &crate::simp::runtime::SimpM<'_>) -> Reentry {
         let simp = sm.inner();
