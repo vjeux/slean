@@ -32,6 +32,10 @@ type Outputs = Option<Arc<str>>;
 /// and the closure digest that build saw.
 const BUILD_FILE: &str = "build";
 
+/// The versions of a module's files its directory keeps besides the current one (spec 043
+/// FR18), by its outputs: enough for an edit and its revert, a branch and its base.
+const VERSIONS: usize = 4;
+
 fn log(what: &str) {
     slean_base::logln!("incr", "slean incr: {what}");
 }
@@ -194,17 +198,155 @@ fn write_build(dir: &Path, outputs: &str, closure: u128) {
     }
 }
 
+/// The suffix of the files of the version whose outputs are `outputs` (spec 043 FR18).
+fn version_of(outputs: &str) -> String {
+    let h = blake3::hash(outputs.as_bytes());
+    h.as_bytes()[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// `from` linked (else copied) to `to`, through a name of its own renamed into place: a run
+/// replaces the directory's files by new ones (`lean_env` removes them first), never in place.
+fn copy_into(from: &Path, to: &Path) -> bool {
+    let tmp = to.with_extension(format!("tmp.{}", std::process::id()));
+    let _ = std::fs::remove_file(&tmp);
+    if (std::fs::hard_link(from, &tmp).is_ok() || std::fs::copy(from, &tmp).is_ok())
+        && std::fs::rename(&tmp, to).is_ok()
+    {
+        return true;
+    }
+    let _ = std::fs::remove_file(&tmp);
+    false
+}
+
+/// spec 043 FR18: the directory's files kept as the version whose outputs are `outputs` (its
+/// reads and exports only when `fresh`, a build's, or when not kept yet), the oldest versions
+/// past [`VERSIONS`] removed.
+fn keep_version(dir: &Path, outputs: &str, fresh: bool) {
+    let v = version_of(outputs);
+    for f in [cross::READS_FILE, cross::EXPORTS_FILE, BUILD_FILE] {
+        let src = dir.join(f);
+        let dst = dir.join(format!("{f}.{v}"));
+        if f != BUILD_FILE && !fresh && dst.exists() {
+            continue;
+        }
+        if src.exists() && !copy_into(&src, &dst) {
+            return;
+        }
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let prefix = format!("{BUILD_FILE}.");
+    let mut kept: Vec<(std::time::SystemTime, String)> = entries
+        .filter_map(|e| {
+            let e = e.ok()?;
+            let name = e.file_name().into_string().ok()?;
+            let v = name.strip_prefix(&prefix)?;
+            (v.len() == 16 && v.bytes().all(|b| b.is_ascii_hexdigit())).then_some(())?;
+            Some((e.metadata().ok()?.modified().ok()?, v.to_string()))
+        })
+        .collect();
+    kept.sort_by(|a, b| b.cmp(a));
+    for (_, old) in kept.into_iter().skip(VERSIONS) {
+        for f in [cross::READS_FILE, cross::EXPORTS_FILE, BUILD_FILE] {
+            let _ = std::fs::remove_file(dir.join(format!("{f}.{old}")));
+        }
+    }
+}
+
+/// spec 043 FR18: the version whose outputs are `outputs` made current again (its files copied
+/// back), when the directory keeps it whole.
+fn restore_version(dir: &Path, outputs: &str) -> bool {
+    let v = version_of(outputs);
+    let files = [cross::READS_FILE, cross::EXPORTS_FILE, BUILD_FILE];
+    if !files.iter().all(|f| dir.join(format!("{f}.{v}")).exists()) {
+        return false;
+    }
+    files
+        .iter()
+        .all(|f| copy_into(&dir.join(format!("{f}.{v}")), &dir.join(f)))
+}
+
+/// The exports of the version whose outputs are `outputs`: the directory's own when its build
+/// is that version, else the version kept (spec 043 FR18).
+fn exports_of(dir: &Path, outputs: &str) -> Option<ExportDigest> {
+    let file = match read_build(dir) {
+        Some((built, _)) if built == outputs => dir.join(cross::EXPORTS_FILE),
+        _ => dir.join(format!("{}.{}", cross::EXPORTS_FILE, version_of(outputs))),
+    };
+    ExportDigest::decode(&std::fs::read(file).ok()?)
+}
+
+/// Before the cache is asked for the outputs of the module of `trace`: its outputs as they were
+/// (spec 043 FR18).
+pub fn before_fetch(trace: &Path) {
+    let before = record_outputs(trace);
+    state().pre.entry(trace.to_path_buf()).or_insert(before);
+}
+
+/// After the cache restored the outputs of the module of `trace` (its source `lean_file`): when
+/// they are another version than they were, what that changed of what its importers can read,
+/// from the two versions' exports its directory keeps, and the restored version's files made
+/// current again (spec 043 FR18).
+pub fn after_fetch(trace: &Path, lean_file: &str) {
+    let Some(after) = record_outputs(trace) else {
+        return;
+    };
+    let before = {
+        let mut s = state();
+        s.now.insert(trace.to_path_buf(), Some(after.clone()));
+        s.pre.get(trace).cloned().flatten()
+    };
+    if before.as_deref() == Some(&*after) {
+        return;
+    }
+    let dir = xdir(lean_file);
+    let delta = match &dir {
+        None => Err("not a workspace module".to_string()),
+        Some(d) => match (
+            before.as_deref().and_then(|b| exports_of(d, b)),
+            exports_of(d, &after),
+        ) {
+            (Some(o), Some(n)) => cross::delta(&o, &n).map(Arc::new),
+            (None, _) => Err("no exports of the version it replaced".to_string()),
+            (_, None) => Err("no exports of the version restored".to_string()),
+        },
+    };
+    match &delta {
+        Ok(d) => log(&format!(
+            "{lean_file}: restored from the cache; {} constants and {} extensions changed",
+            d.consts.len(),
+            d.exts.len()
+        )),
+        // not a Lean exception
+        Err(why) => log(&format!(
+            "{lean_file}: restored from the cache; its importers rebuild: {why}"
+        )),
+    }
+    if let Some(d) = &dir
+        && !restore_version(d, &after)
+    {
+        // No version of its own to stand for the restored outputs: the directory claims none.
+        let _ = std::fs::remove_file(d.join(BUILD_FILE));
+    }
+    state().rebuilt.insert(
+        trace.to_path_buf(),
+        Rebuilt {
+            before,
+            after,
+            delta,
+        },
+    );
+}
+
 /// Before the module of `trace` is rebuilt: its outputs as they were, and its exports as its
 /// last build left them when the directory is that build's.
 pub fn before_compile(trace: &Path, lean_file: &str) {
     let before = record_outputs(trace);
-    let old = xdir(lean_file).and_then(|dir| {
-        let (outputs, _) = read_build(&dir)?;
-        if Some(outputs.as_str()) != before.as_deref() {
-            return None;
-        }
-        ExportDigest::decode(&std::fs::read(dir.join(cross::EXPORTS_FILE)).ok()?)
-    });
+    let old = xdir(lean_file).and_then(|dir| exports_of(&dir, before.as_deref()?));
     let mut s = state();
     s.pre.entry(trace.to_path_buf()).or_insert(before);
     s.old_exports.insert(trace.to_path_buf(), old);
@@ -273,6 +415,9 @@ pub fn after_compile(trace: &Path, lean_file: &str, setup: &Path) {
         let outs = outputs_of(&modules);
         if let Some(fp) = closure_fp(&modules, outs.iter().map(|(_, now)| now)) {
             write_build(dir, &after, fp);
+            if new.is_some() {
+                keep_version(dir, &after, true);
+            }
         }
     }
     state().rebuilt.insert(
@@ -412,5 +557,6 @@ pub fn after_cut(trace: &Path, lean_file: &str, closure: u128) {
     }
     if let (Some(dir), Some(outputs)) = (xdir(lean_file), outputs) {
         write_build(&dir, &outputs, closure);
+        keep_version(&dir, &outputs, false);
     }
 }
