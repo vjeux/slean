@@ -1128,22 +1128,22 @@ fn elab_term_inner<C: ArenaCtx>(
             let rhs_poly = is_binop_poly(rhs);
             let (lhs_e, rhs_e) = match (lhs_poly, rhs_poly) {
                 (true, true) => {
-                    let le = elab_term_go(chk, es, lhs, concrete_et)?;
-                    let re = elab_term_go(chk, es, rhs, concrete_et)?;
+                    let le = elab_binop_operand(chk, es, lhs, concrete_et)?;
+                    let re = elab_binop_operand(chk, es, rhs, concrete_et)?;
                     (le, re)
                 }
                 (false, true) => {
                     let le = elab_term_go(chk, es, lhs, None)?;
                     let lt = infer::infer_type(chk, le)?;
                     let rhs_et = unwrap_concrete(chk, es, lt).or(concrete_et);
-                    let re = elab_term_go(chk, es, rhs, rhs_et)?;
+                    let re = elab_binop_operand(chk, es, rhs, rhs_et)?;
                     (le, re)
                 }
                 (true, false) => {
                     let re = elab_term_go(chk, es, rhs, None)?;
                     let rt = infer::infer_type(chk, re)?;
                     let lhs_et = unwrap_concrete(chk, es, rt).or(concrete_et);
-                    let le = elab_term_go(chk, es, lhs, lhs_et)?;
+                    let le = elab_binop_operand(chk, es, lhs, lhs_et)?;
                     (le, re)
                 }
                 (false, false) => {
@@ -1179,6 +1179,14 @@ fn elab_term_inner<C: ArenaCtx>(
                     chk.ctx.mctx_mut().rollback(cp_et);
                     return decline("binop: expected type differs from operand type");
                 }
+            } else if let Some(et) = expected_ty {
+                // `analyze` starts from the expected type when it is known, metavariables and
+                // all, and compares the operands' types with it under `withNewMCtxDepth`.
+                let t = inst(chk, et);
+                let (t, _) = unwrap_opt_or_auto_param(chk, &es.names, t);
+                if !is_unknown_type(chk, t) && t != lt {
+                    return decline("binop: expected type Lean's analyze compares through hasCoe");
+                }
             }
             elab_app_pre_elab_args(chk, es, f_expr, &[lhs_e, rhs_e], expected_ty, *info_idx)
         }
@@ -1207,16 +1215,21 @@ fn elab_term_inner<C: ArenaCtx>(
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
+            // `elabBinRelCore` runs under `withSynthesizeLight`: the literals' instances its
+            // operands leave pending are synthesized at its end.
+            let lits_from = es.lit_inst_count();
             let le = elab_term_go(chk, es, lhs, None)?;
             let re = elab_term_go(chk, es, rhs, None)?;
             let lt_raw = infer::infer_type(chk, le)?;
             let lt = inst(chk, lt_raw);
             let rt_raw = infer::infer_type(chk, re)?;
             let rt = inst(chk, rt_raw);
-            if !binrel_types_comparable(chk, lt, rt) {
+            if !op_types_comparable(chk, lt, rt) {
                 return decline("binrel: operand types Lean's analyze compares through hasCoe");
             }
-            elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)
+            let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)?;
+            synthesize_lit_insts(chk, es, lits_from)?;
+            Ok(e)
         }
         ElabTerm::Expr { id } => Ok(*id),
         ElabTerm::Bound { idx, info_idx } => {
@@ -1306,20 +1319,22 @@ fn elab_term_inner<C: ArenaCtx>(
                 other => elab_term_go(chk, es, other, None)?,
             };
             // `Op.elabOp` on `unop% f arg` (src/Lean/Elab/Extra.lean): the operand elaborated as a
-            // leaf, without the expected type (`toTree`, the literals as `binop%`'s here);
-            // `analyze` compares the expected type with the operand's type; then `mkUnOp f leaf`
-            // elaborates the application with no expected type, so `f`'s implicit arguments come
-            // from the operand's type, not from the expected type, whose universes may be in
-            // another order (Mathlib's `HomotopyCofiber`: `-𝟙 F` in `biprod.lift (𝟙 F) (-𝟙 F)`);
-            // finally `ensureHasType expectedType? result`. An operand whose type the expected
-            // type does not match takes `applyCoe`'s coercion: declined.
-            let concrete_et = expected_ty.and_then(|et| {
+            // leaf, without the expected type (`toTree`, the literals as `binop%`'s here, their
+            // instances left pending: [`elab_binop_operand`]); `analyze` compares the expected type
+            // with the operand's type under `withNewMCtxDepth`, through `hasCoe` when they differ
+            // there ([`op_types_comparable`]); then `mkUnOp f leaf` elaborates the application with
+            // no expected type, so `f`'s implicit arguments come from the operand's type, not from
+            // the expected type, whose universes may be in another order (Mathlib's
+            // `HomotopyCofiber`: `-𝟙 F` in `biprod.lift (𝟙 F) (-𝟙 F)`); finally
+            // `ensureHasType expectedType? result`. An operand whose type the expected type does not
+            // match takes `applyCoe`'s coercion: declined.
+            let et = expected_ty.map(|et| {
                 let t = inst(chk, et);
-                let (t, _) = unwrap_opt_or_auto_param(chk, &es.names, t);
-                (!chk.st.expr(t).has_mvar()).then_some(t)
+                unwrap_opt_or_auto_param(chk, &es.names, t).0
             });
+            let concrete_et = et.filter(|t| !chk.st.expr(*t).has_mvar());
             let arg_e = if is_binop_poly(arg) {
-                elab_term_go(chk, es, arg, concrete_et)?
+                elab_binop_operand(chk, es, arg, concrete_et)?
             } else {
                 elab_term_go(chk, es, arg, None)?
             };
@@ -1328,32 +1343,92 @@ fn elab_term_inner<C: ArenaCtx>(
             if chk.st.expr(at).has_expr_mvar() {
                 return decline("unop: operand type contains metavariable");
             }
-            if let Some(et) = concrete_et {
-                let cp = chk.ctx.mctx().checkpoint();
-                if !matches!(defeq::is_def_eq(chk, et, at), Ok(true)) {
-                    chk.ctx.mctx_mut().rollback(cp);
-                    return decline("unop: expected type differs from operand type");
-                }
+            if let Some(et) = et
+                && !is_unknown_type(chk, et)
+                && !op_types_comparable(chk, et, at)
+            {
+                return decline("unop: expected type differs from operand type");
             }
             elab_app_pre_elab_args(chk, es, f_expr, &[arg_e], expected_ty, *info_idx)
         }
     }
 }
 
-/// spec 027 FR28: whether `binrel%`'s operand types `lt` and `rt` (instantiated) are comparable
+/// spec 027 FR28: an operand of `binop%` that the tree types (`et`: the other operand's type, or
+/// the expected type). `Lean.Elab.Term.Op.toTree`'s `processLeaf` (`extra.rs`) elaborates every
+/// leaf with no expected type, so a numeral `n` there is `@OfNat.ofNat ?α n ?inst` with `?inst`
+/// left pending (`mkInstMVar` finds its type unknown), and `applyCoe`'s
+/// `isDefEqGuarded maxType ?α` then assigns `?α` alone: the instance waits for Lean's next
+/// `synthesizeSyntheticMVars`, and what looks at the term before that sees it. `mkInstanceName`
+/// abstracts it over the instance's binders (`mkForallFVars`), so
+/// `instance {p} [Fact p.Prime] : HasEnoughRootsOfUnity (ZMod p) (p - 1)` leaves `[Fact p.Prime]`
+/// out of its name. A numeral (or a parenthesized one) is elaborated that way, then its type is
+/// unified with `et`; any other operand is elaborated against `et`.
+fn elab_binop_operand<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    t: &ElabTerm,
+    et: Option<ExprId>,
+) -> R<ExprId> {
+    if !is_numeral_leaf(t) {
+        return elab_term_go(chk, es, t, et);
+    }
+    let e = elab_term_go(chk, es, t, None)?;
+    if let Some(et) = et {
+        let ty_raw = infer::infer_type(chk, e)?;
+        let ty = inst(chk, ty_raw);
+        let cp = chk.ctx.mctx().checkpoint();
+        if !matches!(defeq::is_def_eq(chk, et, ty), Ok(true)) {
+            chk.ctx.mctx_mut().rollback(cp);
+            return decline("binop: a numeral operand's type does not unify with the tree's");
+        }
+    }
+    Ok(e)
+}
+
+/// Whether `t` is a numeral, possibly parenthesized (`processLeaf` elaborates `(n)` as `n`).
+fn is_numeral_leaf(t: &ElabTerm) -> bool {
+    match t {
+        ElabTerm::NatLit { .. } => true,
+        ElabTerm::Paren { inner, .. } => is_numeral_leaf(inner),
+        _ => false,
+    }
+}
+
+/// `isUnknown` of `Lean.Elab.Term.Op.analyze` (`extra.rs`): whether the type `t` (instantiated) is
+/// headed by a metavariable, which `analyze` leaves out of the max type (no `hasCoe`).
+fn is_unknown_type<C: ArenaCtx>(chk: &Checker<'_, C>, mut t: ExprId) -> bool {
+    loop {
+        match chk.st.expr_view(t) {
+            ExprView::MVar(_) => return true,
+            ExprView::App(f, _) => t = f,
+            ExprView::Let(_, _, _, b, _) => t = b,
+            ExprView::MData(_, e) => t = e,
+            _ => return false,
+        }
+    }
+}
+
+/// spec 027 FR28: whether two types (instantiated) an operator's tree compares (`binrel%`'s
+/// operands, or `unop%`'s operand and expected type) are comparable
 /// the way `Lean.Elab.Term.Op.analyze` (`extra.rs`) finds them without asking `hasCoe`: the same
-/// term, or definitionally equal with no metavariable in either. Lean compares the operands'
+/// term, one of unknown type that unifies with the other ([`is_unknown_type`]), or
+/// definitionally equal with no metavariable in either. Lean compares the operands'
 /// types under `withNewMCtxDepth` (assigning none of the term's metavariables) and, when they
 /// differ there, calls `hasCoe`, whose `coerceSimple?` expands the coercion it finds and records
 /// that coercion's module as an extra module use (`expandCoe`), whether or not a coercion is then
 /// inserted: `card o₁ ≤ card o₂` over `{o₁ o₂ : OrderType}`, whose types differ by universe
 /// metavariables only, records `Init.Coe` (the identity `instCoeT`). When this is false the native
-/// `binrel%` declines, so that Lean's elaborator runs `analyze`, `hasCoe` and `applyCoe`.
-fn binrel_types_comparable<C: ArenaCtx>(chk: &mut Checker<'_, C>, lt: ExprId, rt: ExprId) -> bool {
+/// operator declines, so that Lean's elaborator runs `analyze`, `hasCoe` and `applyCoe`.
+fn op_types_comparable<C: ArenaCtx>(chk: &mut Checker<'_, C>, lt: ExprId, rt: ExprId) -> bool {
     if lt == rt {
         return true;
     }
-    if chk.st.expr(lt).has_mvar() || chk.st.expr(rt).has_mvar() {
+    // An operand of unknown type (a numeral's `?α`) is left out of `analyze`'s comparison, and
+    // `applyCoe` unifies it with the other's (`isDefEqGuarded maxType type`), no `hasCoe` asked:
+    // unify the two here (a failure being where Lean coerces).
+    let unknown = is_unknown_type(chk, lt) || is_unknown_type(chk, rt);
+    if !unknown && (chk.st.expr(lt).has_mvar() || chk.st.expr(rt).has_mvar()) {
         return false;
     }
     let cp = chk.ctx.mctx().checkpoint();
@@ -3514,7 +3589,8 @@ mod tests {
     /// that differ only by universe metavariables (`Sort ?u` against `Sort ?v`, as `Cardinal.{?u}`
     /// against `Cardinal.{?v}`) are not comparable without assigning one, so the native `binrel%`
     /// declines (Lean then asks `hasCoe`, recording `Init.Coe` as an extra module use), and the
-    /// comparison assigns nothing; the same type, and definitionally equal closed types, are.
+    /// comparison assigns nothing; the same type, and definitionally equal closed types, are, and
+    /// so is an operand of unknown type, which is unified with the other's.
     #[test]
     fn arena_elab_binrel_declines_on_types_that_differ_by_metavariables() {
         with_test_checker(|chk| {
@@ -3522,15 +3598,20 @@ mod tests {
             let v = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
             let su = chk.st.mk_sort(u);
             let sv = chk.st.mk_sort(v);
-            assert!(!binrel_types_comparable(chk, su, sv));
+            assert!(!op_types_comparable(chk, su, sv));
             assert_eq!(inst(chk, sv), sv, "no universe metavariable assigned");
-            assert!(binrel_types_comparable(chk, su, su));
+            assert!(op_types_comparable(chk, su, su));
             let t_nm = chk.st.mk_name_from_dotted("T");
             let u_nm = chk.st.mk_name_from_dotted("U");
             let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
             let u_ty = chk.st.mk_const(u_nm, LevelsId::EMPTY);
-            assert!(binrel_types_comparable(chk, t_ty, t_ty));
-            assert!(!binrel_types_comparable(chk, t_ty, u_ty));
+            assert!(op_types_comparable(chk, t_ty, t_ty));
+            assert!(!op_types_comparable(chk, t_ty, u_ty));
+            // An operand of unknown type (a numeral's `?α`) is unified with the other's, as
+            // `applyCoe` does, with no `hasCoe`.
+            let alpha = mk_fresh_type_mvar(chk);
+            assert!(op_types_comparable(chk, alpha, t_ty));
+            assert_eq!(inst(chk, alpha), t_ty);
         });
     }
 
