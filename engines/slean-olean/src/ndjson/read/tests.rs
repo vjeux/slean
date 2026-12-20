@@ -357,7 +357,7 @@ fn runs_of_applications_are_claimed_once() {
     let s = Store::new();
     s.reserve_exprs(4096);
     let bulk = s.bulk_exprs(1000, true);
-    let apps = |n: usize| vec![(0u32, 0u32); n];
+    let apps = |n: usize| vec![(ExprKind::App, 0u32, 0u32); n];
     let raw = RawExpr {
         kind: ExprKind::BVar,
         bits: 0,
@@ -368,29 +368,26 @@ fn runs_of_applications_are_claimed_once() {
     };
     let w = bulk.writer();
     // Ids 1..=200: four words, ending mid-word.
-    assert!(w.claim_write_apps(1, &apps(200)));
+    assert!(w.claim_write_run(1, &apps(200)));
     assert!(bulk.writer().claim_write(0, raw), "the id before it");
     assert!(
-        bulk.writer().claim_write_apps(201, &apps(63)),
+        bulk.writer().claim_write_run(201, &apps(63)),
         "the ids after it, up to a word's end"
     );
-    assert!(
-        !bulk.writer().claim_write_apps(200, &apps(1)),
-        "its last id"
-    );
-    assert!(!bulk.writer().claim_write_apps(0, &apps(2)), "its first id");
+    assert!(!bulk.writer().claim_write_run(200, &apps(1)), "its last id");
+    assert!(!bulk.writer().claim_write_run(0, &apps(2)), "its first id");
     assert!(!bulk.writer().claim_write(130, raw), "an id inside it");
     assert!(
-        !bulk.writer().claim_write_apps(100, &apps(500)),
+        !bulk.writer().claim_write_run(100, &apps(500)),
         "a run over it"
     );
-    assert!(w.claim_write_apps(900, &apps(0)), "an empty run");
+    assert!(w.claim_write_run(900, &apps(0)), "an empty run");
     assert!(
-        !bulk.writer().claim_write_apps(990, &apps(11)),
+        !bulk.writer().claim_write_run(990, &apps(11)),
         "a run past the bound"
     );
     assert!(
-        bulk.writer().claim_write_apps(990, &apps(10)),
+        bulk.writer().claim_write_run(990, &apps(10)),
         "a run up to the bound"
     );
     let held = w.finish().expect("one range").expect("ids");
@@ -613,5 +610,113 @@ fn binder_names_are_kept_unless_a_checker_skips_them() {
             .err()
             .expect("a binder naming no name is refused");
         assert!(err.msg.contains("undefined name"), "{}", err.msg);
+    }
+}
+
+/// spec 014 FR11, FR21: runs of application and binder lines longer than a batch, with every
+/// binder info, between names (ASCII and not, numeric ones), levels, constants (level lists
+/// shared, and longer than the fix-up's table of lists keeps) and the records no batch takes
+/// (sorts, variables, `let`s, projections): the fast path (binders batched with applications,
+/// names and constants read in windows) gives the store the general parser gives, node for
+/// node, keeping binder names or not.
+#[test]
+fn batched_lines_read_as_the_general_parser_reads_them() {
+    let mut t = String::new();
+    let mut line = |s: String| {
+        t.push_str(&s);
+        t.push('\n');
+    };
+    line(r#"{"in":1,"str":{"pre":0,"str":"Nat"}}"#.to_string());
+    line(r#"{"in":2,"str":{"pre":1,"str":"αβ"}}"#.to_string());
+    line(r#"{"in":3,"num":{"i":7,"pre":2}}"#.to_string());
+    line(r#"{"in":4,"str":{"pre":0,"str":"x"}}"#.to_string());
+    line(r#"{"il":1,"param":4}"#.to_string());
+    line(r#"{"il":2,"succ":1}"#.to_string());
+    line(r#"{"ie":0,"sort":2}"#.to_string());
+    // Each expression once (the export shares them all): level lists repeat under other names.
+    let consts = [
+        (1, ""),
+        (2, "1"),
+        (3, "1,2"),
+        (1, "2,1"),
+        (1, "1"),
+        (3, "1,2,1,2,1"),
+        (2, "1,2,1,2,1"),
+        (2, "2"),
+    ];
+    for (k, (name, us)) in consts.iter().enumerate() {
+        line(format!(
+            r#"{{"const":{{"name":{name},"us":[{us}]}},"ie":{}}}"#,
+            1 + k
+        ));
+    }
+    let infos = ["default", "implicit", "instImplicit", "strictImplicit"];
+    let mut ie = 1 + consts.len() as u64;
+    for i in 0..700u64 {
+        // The line before as the function or body makes each line's expression its own.
+        let (f, a) = (ie - 1, i % ie);
+        let s = match i % 11 {
+            4 | 9 => format!(
+                r#"{{"forallE":{{"binderInfo":"{}","body":{f},"name":{},"type":{a}}},"ie":{ie}}}"#,
+                infos[(i % 4) as usize],
+                1 + i % 4
+            ),
+            5 => format!(
+                r#"{{"ie":{ie},"lam":{{"binderInfo":"{}","body":{f},"name":{},"type":{a}}}}}"#,
+                infos[(i / 11 % 4) as usize],
+                4 - i % 4
+            ),
+            10 if i % 3 == 0 => format!(r#"{{"bvar":{i},"ie":{ie}}}"#),
+            10 if i % 3 == 1 => format!(
+                r#"{{"ie":{ie},"letE":{{"body":{f},"name":4,"nondep":false,"type":{a},"value":{f}}}}}"#
+            ),
+            10 => format!(r#"{{"ie":{ie},"proj":{{"idx":0,"struct":{f},"typeName":1}}}}"#),
+            _ => format!(r#"{{"app":{{"arg":{a},"fn":{f}}},"ie":{ie}}}"#),
+        };
+        line(s);
+        ie += 1;
+    }
+    line(format!(
+        r#"{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":{}}}}}"#,
+        ie - 1
+    ));
+    let src = SliceSource(t.as_bytes());
+    let size = t.len() as u64;
+    let shape = |s: &slean_term::Frozen, id: u32| {
+        let n = s.expr(ExprId(id));
+        let (kids, binder) = match s.expr_view(ExprId(id)) {
+            ExprView::App(f, a) => ([f.0, a.0, u32::MAX], None),
+            ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
+                ([t.0, b.0, u32::MAX], Some((s.name_to_string(x), bi)))
+            }
+            ExprView::Let(_, t, v, b, _) => ([t.0, v.0, b.0], None),
+            _ => ([u32::MAX; 3], None),
+        };
+        (
+            n.kind(),
+            s.expr_leaf_hash(ExprId(id)),
+            n.loose_bvar_range(),
+            n.flags(),
+            kids,
+            binder,
+        )
+    };
+    for skip in [false, true] {
+        let opts = ReadOptions {
+            skip_binder_names: skip,
+            ..ReadOptions::default()
+        };
+        let slow = read_slow(&src, size, 2, !skip).expect("the general parser");
+        for threads in [1, 3] {
+            let fast = read_fast(&src, size, threads, opts).expect("the fast path");
+            for id in 0..ie as u32 {
+                assert_eq!(
+                    shape(&fast.store, id),
+                    shape(&slow.store, id),
+                    "expression {id}, {threads} threads, binder names skipped: {skip}"
+                );
+            }
+            assert_eq!(fast.decls.len(), slow.decls.len());
+        }
     }
 }

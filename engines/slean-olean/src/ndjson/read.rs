@@ -323,7 +323,7 @@ fn write_raw(p: Placer<'_>, id: u64, raw: RawExpr) -> bool {
 
 /// [`place`] of an application (the lines [`fast::app_line`] reads) when the store holds only
 /// some expressions (spec 014 FR26; when it holds them all, runs of applications go through
-/// [`BulkWriter::claim_write_apps`]): writing nothing if the store does not hold it, or if an id
+/// [`BulkWriter::claim_write_run`]): writing nothing if the store does not hold it, or if an id
 /// is out of the fast path's range or already written (the chunk then falls back).
 #[inline(always)]
 fn place_app<const COLD: bool>(p: Placer<'_>, id: u64, f: u64, a: u64) -> Placed {
@@ -529,10 +529,10 @@ fn parse_chunk<const COLD: bool>(
     };
     let end_rel = (end - read_start) as usize;
     chunk.recs.reserve((end - start) as usize / 48);
-    // A batch of applications, read before their ids are claimed (below): kept across runs, as
-    // every line that is not an application starts the loop again.
+    // A batch of applications and binders, read before their ids are claimed (below): kept
+    // across runs, as every other line starts the loop again.
     const BATCH: usize = 64;
-    let mut batch = [(0u32, 0u32); BATCH];
+    let mut batch = [(ExprKind::App, 0u32, 0u32); BATCH];
     while pos < end_rel && (read_start + pos as u64) < size {
         // Applications first (nine lines in ten), straight into the store: a run of them at a
         // time, the chunk's counts kept in locals until the run ends.
@@ -542,42 +542,82 @@ fn parse_chunk<const COLD: bool>(
             // The id the chunk's next expression must have (consecutive ids, spec 014 FR21).
             let mut next = (chunk.seen > 0).then_some(chunk.next_id);
             let (mut lines, mut n, mut lo, mut hi) = (0u64, 0u64, u64::MAX, 0u64);
-            // Every expression in the store, at its id: a run of applications is read a batch
-            // at a time (consecutive ids, children in range), the batch's ids claimed a word of
-            // the claims at a time and written ([`BulkWriter::claim_write_apps`]); any other
-            // application falls back.
+            // Every expression in the store, at its id: a run of applications, and of binders when
+            // the store keeps no binder names (their names' ids only checked, `fix_up`), is read
+            // a batch at a time (consecutive ids, children in range), the batch's ids claimed a
+            // word of the claims at a time and written ([`BulkWriter::claim_write_run`]); any
+            // other such line falls back.
             while !COLD && pos < limit {
                 let mut k = 0usize;
                 let mut first = 0u64;
-                while k < BATCH
-                    && pos < limit
-                    && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
-                {
-                    // The batch's ids follow on from `next` (the claim checks them against the
-                    // bound), and the children fit below the local bit.
-                    if k == 0 {
-                        if next.is_some_and(|x| x != id) {
+                loop {
+                    // Applications, a run at a time.
+                    while k < BATCH
+                        && pos < limit
+                        && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
+                    {
+                        // The batch's ids follow on from `next` (the claim checks them against
+                        // the bound), and the children fit below the local bit.
+                        if k == 0 {
+                            if next.is_some_and(|x| x != id) {
+                                chunk.fallback = true;
+                                return chunk;
+                            }
+                            first = id;
+                        } else if id != first + k as u64 {
                             chunk.fallback = true;
                             return chunk;
                         }
-                        first = id;
-                    } else if id != first + k as u64 {
-                        chunk.fallback = true;
-                        return chunk;
+                        if (f | a) >= u64::from(slean_term::LOCAL_BIT) {
+                            chunk.fallback = true;
+                            return chunk;
+                        }
+                        batch[k] = (ExprKind::App, f as u32, a as u32);
+                        k += 1;
+                        pos += nl + 1;
                     }
-                    if (f | a) >= u64::from(slean_term::LOCAL_BIT) {
-                        chunk.fallback = true;
-                        return chunk;
+                    if p.binders || k >= BATCH || pos >= limit {
+                        break;
                     }
-                    batch[k] = (f as u32, a as u32);
-                    k += 1;
-                    pos += nl + 1;
+                    // Then binders, a run at a time, their names' ids kept for `fix_up`.
+                    let k0 = k;
+                    while k < BATCH
+                        && pos < limit
+                        && let Some((id, e, nl)) = fast::binder_line(&bytes[pos..])
+                    {
+                        let (kind, name, ty, body) = match e {
+                            ERec::Lam(n, t, b, _) => (ExprKind::Lam, n, t, b),
+                            ERec::Pi(n, t, b, _) => (ExprKind::Pi, n, t, b),
+                            _ => unreachable!("binder_line reads binders"),
+                        };
+                        if k == 0 {
+                            if next.is_some_and(|x| x != id) {
+                                chunk.fallback = true;
+                                return chunk;
+                            }
+                            first = id;
+                        } else if id != first + k as u64 {
+                            chunk.fallback = true;
+                            return chunk;
+                        }
+                        if (name | ty | body) >= u64::from(slean_term::LOCAL_BIT) {
+                            chunk.fallback = true;
+                            return chunk;
+                        }
+                        chunk.binder_names.push(name as u32);
+                        batch[k] = (kind, ty as u32, body as u32);
+                        k += 1;
+                        pos += nl + 1;
+                    }
+                    if k == k0 {
+                        break;
+                    }
                 }
                 if k == 0 {
                     break;
                 }
                 next = Some(first + k as u64);
-                if first + k as u64 > p.id_bound || !p.writer.claim_write_apps(first, &batch[..k]) {
+                if first + k as u64 > p.id_bound || !p.writer.claim_write_run(first, &batch[..k]) {
                     chunk.fallback = true;
                     return chunk;
                 }
