@@ -401,7 +401,42 @@ pub fn compiler_m_run<T>(
 
 /// `main declNames baseOpts` (src/Lean/Compiler/LCNF/Main.lean): `PassManager.run` in
 /// `CompilerM`, under a `Compiler` trace node `compiling: {declNames}`.
+///
+/// spec 001 DEC-9: under a name generator of its own, the same for every compilation (`_lcnf`
+/// from 1), the caller's restored afterwards. Lean compiles with the elaborator's generator, which
+/// is deterministic in Lean; slean's elaborator draws a number of names from it that differs from
+/// stock's and, with asynchronous elaboration, from run to run (the child generator a compilation
+/// inherits, `_uniq.<N>`, follows everything drawn before it). The passes that order free
+/// variables by their names' hash (`FVarIdSet`: a join point's extended context, a
+/// specialization's parameters) made a module's compiled code, its `.c` and the code `.olean`
+/// files keep, change from one run to the next (Mathlib.Tactic.Linter.DirectoryDependency: two
+/// outputs in alternation; `cargo xtask sessions-shuffled`: 243 differing artifacts in Aesop, Qq,
+/// LeanSearchClient). No free variable outlives the compilation: what it saves is renumbered
+/// (`normalizeFVarIds`, spec 001 DEC-9), and what it reads from other declarations is internalized
+/// with fresh ids.
 pub fn main(
+    m: &mut CoreM<'_>,
+    decl_names: lean_obj::LArray<Name>,
+    base_opts: lean_types::lean::data::options::Options,
+) -> Res<()> {
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
+    use lean_types::lean::core_m::StateApi;
+    let saved = m.with_state(|s| s.ngen().clone());
+    let own = NameGenerator::mk(
+        crate::compiler::closed!(
+            Name,
+            Name::str(Name::anonymous(), lean_obj::LString::new("_lcnf"))
+        ),
+        lean_obj::Nat::small(1),
+    );
+    m.state().update(|s| s.with_ngen(own));
+    let r = main_core(m, decl_names, base_opts);
+    m.state().update(|s| s.with_ngen(saved));
+    r
+}
+
+/// [`main`]'s body, under the compilation's own name generator.
+fn main_core(
     m: &mut CoreM<'_>,
     decl_names: lean_obj::LArray<Name>,
     base_opts: lean_types::lean::data::options::Options,

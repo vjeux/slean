@@ -39,7 +39,7 @@ theorem fuzzThm (n : Nat) : n + 0 = n := rfl
 "#;
 
 /// The modules [`TINY`] and [`BIG`], compiled by the `lean` of the toolchain at `sysroot` into
-/// `dir`: their directory, holding `FuzzTiny.olean` and `FuzzBig.olean`.
+/// `dir`: their directory, holding `FuzzTiny.olean` and `FuzzBig.olean` (and their `.ilean`).
 pub fn compile(sysroot: &Path, dir: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let lean = sysroot.join("bin").join("lean");
@@ -53,6 +53,8 @@ pub fn compile(sysroot: &Path, dir: &Path) -> Result<PathBuf, String> {
                 let out = std::process::Command::new(&lean)
                     .arg("-o")
                     .arg(format!("{m}.olean"))
+                    .arg("-i")
+                    .arg(format!("{m}.ilean"))
                     .arg(format!("{m}.lean"))
                     .current_dir(&dir)
                     .output()
@@ -107,6 +109,24 @@ pub fn archives(modules: &Path, lib: &Path, scratch: &Path) -> Result<Vec<Vec<u8
     }
     archive::build(&d)?;
     Ok(vec![read(&d.join(archive::FILE_NAME))?])
+}
+
+/// `.slean` module packs of the compiled modules, as slean's writer makes them
+/// (`slean_pack::adapter::module_pack`), each with its module's `.ilean` section.
+pub fn packs(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
+    use slean_olean::image::{Image, Part};
+    ["FuzzTiny", "FuzzBig"]
+        .into_iter()
+        .map(|m| {
+            let olean = read(&modules.join(format!("{m}.olean")))?;
+            let ilean = read(&modules.join(format!("{m}.ilean")))?;
+            let part = Part::from_vec(format!("{m}.olean").into(), olean)
+                .map_err(|e| format!("{m}.olean: {e}"))?;
+            let img = Image::from_parts(vec![part]).map_err(|e| format!("{m}.olean: {e}"))?;
+            let extra = vec![slean_pack::ilean::module_section(m, &ilean)];
+            slean_pack::adapter::module_pack(m, &img, None, extra).map_err(|e| format!("{m}: {e}"))
+        })
+        .collect()
 }
 
 /// JSON texts: a language server's messages and REPL commands.

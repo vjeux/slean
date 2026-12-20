@@ -25,5 +25,12 @@ argument has type
   Bool
 but function has type
   Nat → Nat
+∀ (point : Nat),
+  let first := point.add 1;
+  let second := first;
+  second = second
+(a : Nat) →
+  let n := a.add 1;
+  Fin n → Fin n
 (Nat.brecOn.go (motive := fun x => Nat → Nat) x Nat.add._f).1 x
 error: (kernel) unknown free variable

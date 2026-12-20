@@ -732,10 +732,10 @@ pub(crate) fn int_ediv_emod(a: BigInt, b: BigInt) -> (BigInt, BigInt) {
     (q, r)
 }
 
-/// `isDefEqI t s`: at transparency `implicit`.
+/// `isDefEqI t s`: at transparency `instances` on v4.35 (spec 036 FR5).
 fn is_def_eq_i<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
     let mut cfg = chk.ctx.config();
-    cfg.transparency = crate::Transparency::Implicit;
+    cfg.transparency = crate::Transparency::Instances;
     C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, t, s))
 }
 

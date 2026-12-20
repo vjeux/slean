@@ -258,7 +258,8 @@ fn kernel_queries_are_the_fast_kernels() {
 /// that is not a proposition, a type and a function expected under binders of one name, unknown
 /// and declared constants, free variables, an unsafe constant, an undefined universe, an unsafe
 /// definition's value, an inductive type, a nested occurrence that is not well-typed). The
-/// messages whose Lean words print no term are Lean's; none is declined (the census). A declaration's
+/// messages whose Lean words print no term are Lean's, and so is free variables', which prints the
+/// declaration's own variable; none is declined (the census). A declaration's
 /// type mismatch is Lean's `declTypeMismatch`, with the value's type, for a program that matches on
 /// the exception's kind (Lean v4.37's tests/elab/12520_1).
 #[test]
@@ -287,7 +288,9 @@ fn rejections_are_reported_by_the_check_that_decides() {
         "(kernel) type of theorem 'bad5' is not a proposition",
         "(kernel) unknown constant 'NoSuchConstant'",
         "(kernel) constant has already been declared 'Nat.add'",
-        "(kernel) declaration has free variables 'bad10'",
+        // The declaration's own free variable printed, as Lean does (Lean's
+        // tests/elab/issue14484.lean).
+        "(kernel) declaration has free variables 'bad10', expression: \n  someVar",
         "(kernel) invalid return type for 'BadInd.mk'",
         "declTypeMismatch, the value's type Bool",
     ] {

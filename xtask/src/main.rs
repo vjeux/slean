@@ -17,8 +17,10 @@ mod core_selftest;
 mod corpus;
 mod coverage;
 mod dead_code;
+mod dev_core;
 mod edit_replay;
 mod elab_prof;
+mod elab_shadow;
 mod elab_smoke;
 mod env_check;
 mod export_diff;
@@ -73,6 +75,7 @@ mod push;
 mod record_report;
 mod relay;
 mod release;
+mod release_cut;
 mod release_src;
 mod repl_diff;
 mod repl_serve_mem;
@@ -120,6 +123,7 @@ fn usage() -> String {
         push::USAGE,
         merge_lines::USAGE,
         release::USAGE,
+        release_cut::USAGE,
         cdn::USAGE,
         pack::USAGE,
         pack_package::USAGE,
@@ -158,6 +162,7 @@ fn usage() -> String {
         dead_code::USAGE,
         alloc_stress::USAGE,
         proof_check::USAGE,
+        elab_shadow::USAGE,
         elab_smoke::USAGE,
         nightly::USAGE,
         specs::USAGE,
@@ -248,6 +253,7 @@ fn main() {
         Some("dead-code") => dead_code::run_cmd(args),
         Some("alloc-stress") => alloc_stress::run_cmd(args),
         Some("proof-check") => proof_check::run_cmd(args),
+        Some("elab-shadow") => elab_shadow::run_cmd(args),
         Some("elab-smoke") => elab_smoke::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("spec-check") => specs::run(args),

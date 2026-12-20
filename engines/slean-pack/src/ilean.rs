@@ -1130,6 +1130,16 @@ pub fn module_section(module: &str, json: &[u8]) -> crate::write::Section {
     }
 }
 
+/// spec 017 FR62, spec 035 FR8: the raw pack `raw` with `ileans` (each `.ilean`'s key and bytes) in
+/// its `Ilean` section, last (outside its content id) in place of any trailing sections it had: a
+/// toolchain's core pack holds its modules' `.ilean` files so, keyed by their paths under its
+/// `lib/lean` (`Init/Prelude.ilean`), with no file of their own.
+pub fn with_ileans(raw: &[u8], ileans: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>, String> {
+    let section = encode(ileans);
+    let rows = open(&section).map_or(0, |s| s.keys().count() as u64);
+    crate::cdn::install::with_trailing(raw, &[(crate::format::SectionKind::Ilean, rows, &section)])
+}
+
 // ----- The `.ilean` files of a build, by the pack holding them -----
 
 /// A pack file's length and modification time: another file, or the file written again (a build
@@ -1189,10 +1199,37 @@ fn is_ilean_path(rel: &str) -> bool {
     rel.ends_with(".ilean")
 }
 
+/// Whether the `Ilean` section of the pack at `pack` is a core pack's ([`with_ileans`]): its keys
+/// are paths of `.ilean` files, where a module pack's is its module's name.
+fn holds_paths(pack: &std::path::Path) -> bool {
+    held_of(pack).is_some_and(|s| s.keys().next().is_some_and(is_ilean_path))
+}
+
+/// The toolchain's core pack holding the `.ilean` at `path` and its key there (spec 035 FR8):
+/// `lib/lean/core.slean` in a directory above it, keyed by `path` under that directory.
+fn core_place(path: &std::path::Path) -> Option<(std::path::PathBuf, String)> {
+    for dir in path.ancestors().skip(1) {
+        let core = dir.join(crate::install::CORE);
+        if std::fs::metadata(&core).is_ok_and(|m| m.is_file()) && holds_paths(&core) {
+            let rel = path.strip_prefix(dir).ok()?;
+            let key = rel
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            return held_of(&core)
+                .is_some_and(|s| s.contains(&key))
+                .then_some((core, key));
+        }
+    }
+    None
+}
+
 /// The pack that would hold the `.ilean` at `path` and its key there (none: a module pack's own):
 /// the module's own `.slean` beside it (`lean -o M.slean -i M.ilean`, whatever the build directory
-/// is called: Lean's library built from source has its own), else, in a package's build directory,
-/// the next existing pack of [`crate::lake_traces::packs_of`].
+/// is called: Lean's library built from source has its own), else the toolchain's core pack above
+/// it when that holds it ([`core_place`]), else, in a package's build directory, the next existing
+/// pack of [`crate::lake_traces::packs_of`].
 fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)> {
     use crate::lake_traces::Holder;
     if !is_ilean_path(path.to_str()?) {
@@ -1202,6 +1239,9 @@ fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)>
     let own = path.with_extension("slean");
     if std::fs::metadata(&own).is_ok() {
         return Some((own, None));
+    }
+    if let Some((core, key)) = core_place(path) {
+        return Some((core, Some(key)));
     }
     let (build, pkg, rel) = crate::lake_traces::split_if(path, is_ilean_path)?;
     let module = crate::lake_traces::module_of(&rel)?;
@@ -1273,8 +1313,9 @@ pub fn of_module_pack(pack: &std::path::Path) -> Option<Vec<u8>> {
 }
 
 /// The `.ilean` files the packs under `dir` hold, at the paths `lean` would have written them: a
-/// module pack's own, and a package pack's of its package but those of modules with a pack of
-/// their own (spec 031 FR118: the language server lists them).
+/// module pack's own, a toolchain core pack's (spec 035 FR8: each at its key under the pack's
+/// directory), and a package pack's of its package but those of modules with a pack of their own
+/// (spec 031 FR118: the language server lists them).
 pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut packs = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
@@ -1293,6 +1334,15 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     }
     let mut out = std::collections::BTreeSet::new();
     for p in &packs {
+        if p.file_name().is_some_and(|n| n == crate::install::CORE)
+            && holds_paths(p)
+            && let (Some(section), Some(lib)) = (held_of(p), p.parent())
+        {
+            for k in section.keys() {
+                out.insert(lib.join(k));
+            }
+            continue;
+        }
         let package = p
             .file_name()
             .is_some_and(crate::local_pack::is_package_pack_name);
@@ -1491,6 +1541,78 @@ mod tests {
             br#"{"module":"A.B","own":true}"#
         );
         assert!(held(&other.join("Prelude.ilean")) && !held(&other.join("Core.ilean")));
+        forget();
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 017 FR62, spec 031 FR118, spec 035 FR8: a toolchain's core pack holds its modules'
+    /// `.ilean` files in its `Ilean` section, keyed by their paths under its `lib/lean`, with no
+    /// file of their own: each is read at the path `lean` would have written it (a module of the
+    /// top level's and a nested one's), the packs under the directory list them, and a path the
+    /// core does not hold is not held. A module pack named `core` is a module pack.
+    #[test]
+    fn a_toolchains_core_pack_holds_its_modules_ileans() {
+        use crate::format::SectionKind;
+        let d = std::env::temp_dir().join(format!("slean-pack-core-ileans-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("tc/lib/lean");
+        std::fs::create_dir_all(&lib).unwrap();
+        let str_section = || crate::write::Section {
+            kind: SectionKind::Str,
+            level: 0,
+            rows: 1,
+            bytes: vec![7u8; 10],
+        };
+        let bare = crate::write::to_bytes(crate::format::Profile::Package, "t", &[str_section()]).0;
+        let (init, prelude) = (
+            br#"{"module":"Init"}"#.to_vec(),
+            br#"{"module":"Init.Prelude"}"#.to_vec(),
+        );
+        let mut ileans = BTreeMap::new();
+        ileans.insert("Init.ilean".to_string(), init.clone());
+        ileans.insert("Init/Prelude.ilean".to_string(), prelude.clone());
+        let core = with_ileans(&bare, &ileans).unwrap();
+        // The content id is the pack's without its `.ilean` files.
+        let (a, b) = (
+            crate::raw::Pack::open(std::sync::Arc::new(bare.clone())).unwrap(),
+            crate::raw::Pack::open(std::sync::Arc::new(core.clone())).unwrap(),
+        );
+        assert_eq!(a.content_id, b.content_id);
+        std::fs::write(lib.join(crate::install::CORE), &core).unwrap();
+        forget();
+        assert_eq!(get(&lib.join("Init.ilean")), Some(init));
+        assert_eq!(get(&lib.join("Init/Prelude.ilean")), Some(prelude));
+        assert!(held(&lib.join("Init/Prelude.ilean")) && !held(&lib.join("Init/Core.ilean")));
+        assert_eq!(
+            holder(&lib.join("Init.ilean")),
+            Some(lib.join(crate::install::CORE))
+        );
+        // (In path order: `Init/…` before `Init.ilean`.)
+        assert_eq!(
+            under(&lib),
+            [lib.join("Init/Prelude.ilean"), lib.join("Init.ilean")]
+        );
+        // A package's module named `core`: its pack is its own module's, never another's holder.
+        let ws = d.join("ws/.lake/build/lib/lean");
+        std::fs::create_dir_all(ws.join("A")).unwrap();
+        let module = crate::write::to_bytes(
+            crate::format::Profile::Module,
+            "t",
+            &[
+                str_section(),
+                module_section("core", br#"{"module":"core"}"#),
+                crate::lake_traces::slot_section(),
+            ],
+        )
+        .0;
+        std::fs::write(ws.join(crate::install::CORE), module).unwrap();
+        forget();
+        assert!(!held(&ws.join("A/B.ilean")));
+        assert_eq!(
+            get(&ws.join("core.ilean")).unwrap(),
+            br#"{"module":"core"}"#
+        );
+        assert_eq!(under(&ws), [ws.join("core.ilean")]);
         forget();
         let _ = std::fs::remove_dir_all(d);
     }

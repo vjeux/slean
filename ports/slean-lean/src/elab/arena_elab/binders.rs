@@ -56,6 +56,10 @@ pub(super) struct LoweredBinder {
 }
 
 impl LoweredBinder {
+    pub(super) fn ty(&self) -> &LoweredTerm {
+        &self.ty
+    }
+
     pub(super) fn to_arena(
         &self,
         st: &mut slean_term::Local<'_>,
@@ -172,7 +176,7 @@ fn lower_fun_go(
     depth: u32,
 ) -> TermResult<Option<LoweredTerm>> {
     let binder_stxs: Vec<Syntax> = get_args(&arg_at(basic, 0)).iter().cloned().collect();
-    let Some(binders) = lower_binders(m, ctx, &binder_stxs, depth, true)? else {
+    let Some(binders) = lower_binders(m, ctx, &binder_stxs, depth)? else {
         return Ok(None);
     };
     // `elabTermEnsuringType body expectedType?`.
@@ -211,7 +215,7 @@ pub(super) fn lower_forall(
     };
     let open = ctx.binders.len();
     let r = (|| {
-        let Some(binders) = lower_binders(m, ctx, &binder_stxs, depth, false)? else {
+        let Some(binders) = lower_binders(m, ctx, &binder_stxs, depth)? else {
             return Ok(None);
         };
         // `elabType term`.
@@ -318,80 +322,52 @@ pub(super) fn lower_let(
 /// The binders `binder_stxs` (`toBinderViews` of each), each one's type lowered under the binders
 /// before it (`elabType binderView.type`), each one opened for what follows. `None` outside the
 /// native subset.
+///
+/// Both `elabBinders` and `elabFunBinders` pass each `explicitBinder`, `implicitBinder`, and
+/// `strictImplicitBinder` group unsplit into `toBinderViews` (`expandFunBinders` only splits
+/// `paren` and `typeAscription`, and `binder_views` accepts only single-identifier
+/// `typeAscription`), so all fresh `_` names within a binder group are minted before any of that
+/// group's types are elaborated.
 fn lower_binders(
     m: &mut TermM<'_>,
     ctx: &mut LowerCtx,
     binder_stxs: &[Syntax],
     depth: u32,
-    is_fun: bool,
 ) -> TermResult<Option<Vec<LoweredBinder>>> {
     let mut binders = Vec::new();
     for binder in binder_stxs {
         let Some(views) = binder_views(binder) else {
             return Ok(None);
         };
-        if is_fun {
-            // `expandFunBinders` splits `(a _ : A)` into separate `(a : A)` and `(_ : A)`
-            // binders, so each binder's `_` name is minted only after the previous binder's type.
-            for (id, ty_stx, bi) in views {
-                let val = if let SyntaxView::Ident { val, .. } = id.view() {
-                    let erased = crate::meta_match::util::erase_macro_scopes(val);
-                    if !crate::data::data::name::is_atomic(&erased) {
-                        return Ok(None);
-                    }
-                    val.clone()
-                } else if get_kind(id.clone()) == *KIND_HOLE.get() {
-                    fresh_binder_name(m, ctx)
-                } else {
+        let mut resolved = Vec::with_capacity(views.len());
+        for (id, ty_stx, bi) in views {
+            let val = if let SyntaxView::Ident { val, .. } = id.view() {
+                let erased = crate::meta_match::util::erase_macro_scopes(val);
+                if !crate::data::data::name::is_atomic(&erased) {
                     return Ok(None);
-                };
-                let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
-                    return Ok(None);
-                };
-                let ref_idx = ctx.info_slot(&id);
-                ctx.binders.push(val.clone());
-                ctx.binder_scopes.push(ctx.binders_opened);
-                ctx.binders_opened += 1;
-                binders.push(LoweredBinder {
-                    name: val,
-                    ty: Box::new(ty),
-                    bi,
-                    ref_idx,
-                });
-            }
-        } else {
-            // Match `elabBinders` -> `toBinderViews`: mint all fresh `_` binder names in this
-            // binder group before elaborating any of their types.
-            let mut resolved = Vec::with_capacity(views.len());
-            for (id, ty_stx, bi) in views {
-                let val = if let SyntaxView::Ident { val, .. } = id.view() {
-                    let erased = crate::meta_match::util::erase_macro_scopes(val);
-                    if !crate::data::data::name::is_atomic(&erased) {
-                        return Ok(None);
-                    }
-                    val.clone()
-                } else if get_kind(id.clone()) == *KIND_HOLE.get() {
-                    fresh_binder_name(m, ctx)
-                } else {
-                    return Ok(None);
-                };
-                resolved.push((id, val, ty_stx, bi));
-            }
-            for (id, val, ty_stx, bi) in resolved {
-                let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
-                    return Ok(None);
-                };
-                let ref_idx = ctx.info_slot(&id);
-                ctx.binders.push(val.clone());
-                ctx.binder_scopes.push(ctx.binders_opened);
-                ctx.binders_opened += 1;
-                binders.push(LoweredBinder {
-                    name: val,
-                    ty: Box::new(ty),
-                    bi,
-                    ref_idx,
-                });
-            }
+                }
+                val.clone()
+            } else if get_kind(id.clone()) == *KIND_HOLE.get() {
+                fresh_binder_name(m, ctx)
+            } else {
+                return Ok(None);
+            };
+            resolved.push((id, val, ty_stx, bi));
+        }
+        for (id, val, ty_stx, bi) in resolved {
+            let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
+                return Ok(None);
+            };
+            let ref_idx = ctx.info_slot(&id);
+            ctx.binders.push(val.clone());
+            ctx.binder_scopes.push(ctx.binders_opened);
+            ctx.binders_opened += 1;
+            binders.push(LoweredBinder {
+                name: val,
+                ty: Box::new(ty),
+                bi,
+                ref_idx,
+            });
         }
     }
     Ok(Some(binders))

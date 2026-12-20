@@ -257,6 +257,28 @@ struct Pin {
 
 static PIN: lean_obj::session::SessionLocal<Pin> = lean_obj::session::SessionLocal::new();
 
+/// spec 044 FR17, FR23: what the bound session did with bases: whether its import is to be walked
+/// once offered ([`walk_at_offer`]), and whether it took one ([`took_base`]).
+#[derive(Default)]
+struct Use {
+    walk: std::sync::atomic::AtomicBool,
+    took: std::sync::atomic::AtomicBool,
+}
+
+static USE: lean_obj::session::SessionLocal<Use> = lean_obj::session::SessionLocal::new();
+
+/// spec 044 FR23: the bound session's import, once offered as a base, is walked before the session
+/// ends rather than by the first session that takes it: a session server's warm-up, whose base
+/// the next run takes with nothing left to do.
+pub fn walk_at_offer() {
+    USE.with(|u| u.walk.store(true, std::sync::atomic::Ordering::Relaxed));
+}
+
+/// spec 044 FR17: whether the bound session's import took a base ([`take`]).
+pub fn took_base() -> bool {
+    lean_obj::session::bound() && USE.with(|u| u.took.load(std::sync::atomic::Ordering::Relaxed))
+}
+
 /// spec 044 FR26: the bound session's import is kept as a pinned base, walked before the session
 /// ends (a `prepare` request: Lake's scheduler asks for the import of a module's first modules
 /// while the last of its imports compiles, and sends the module to the same worker).
@@ -714,8 +736,11 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         start: PIN.with(|p| p.start.lock().unwrap_or_else(|e| e.into_inner()).take()),
     });
     drop(bases);
-    // A pinned base's walk is done now, before the session it is made for asks for it.
-    if pinned && walked(key, &env, &lazy).is_ok() {
+    // A pinned base's walk is done now, before the session it is made for asks for it, and so is
+    // a warm-up's ([`walk_at_offer`]).
+    let eager = lean_obj::session::bound()
+        && USE.with(|u| u.walk.load(std::sync::atomic::Ordering::Relaxed));
+    if (pinned || eager) && walked(key, &env, &lazy).is_ok() && pinned {
         PIN.with(|p| {
             p.modules
                 .store(modules, std::sync::atomic::Ordering::Relaxed)
@@ -820,6 +845,7 @@ pub fn take(
         t0.elapsed().as_millis(),
         importer()
     );
+    USE.with(|u| u.took.store(true, std::sync::atomic::Ordering::Relaxed));
     Ok(Some(crate::elab::import::fresh_realizations(env)))
 }
 

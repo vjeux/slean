@@ -277,7 +277,7 @@ fn report() {
         g(&TOTALS.mark_calls),
         g(&TOTALS.marked)
     ));
-    let syms = Symbols::load();
+    let syms = Symbols::shared();
     let shapes = SHAPES.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(shapes) = shapes {
         let total: u64 = shapes.values().sum();
@@ -441,28 +441,42 @@ fn chain(k: &[usize; DEPTH], syms: &Symbols) -> String {
 
 /// The executable's function symbols (its `.symtab`, read from `/proc/self/exe`), to name
 /// addresses; another object's addresses are named by the dynamic loader.
-struct Symbols {
+pub(crate) struct Symbols {
     base: usize,
-    funcs: Vec<(u64, u64, String)>,
+    /// The executable's functions: start, size and name's offset in `strtab`, by start.
+    funcs: Vec<(u64, u64, u32)>,
+    /// The executable's string table, in its mapping (kept for the process: no copy of the file
+    /// in the heap, which a census run at each request would have made: 300 MB a report).
+    strtab: &'static [u8],
 }
 
 impl Symbols {
-    fn load() -> Symbols {
+    pub(crate) fn load() -> Symbols {
         let base = image_base(on as *const () as usize).unwrap_or(0);
-        let funcs = std::fs::read("/proc/self/exe")
-            .ok()
-            .and_then(|b| elf_functions(&b))
-            .unwrap_or_default();
-        Symbols { base, funcs }
+        let (funcs, strtab) = map_executable().and_then(elf_functions).unwrap_or_default();
+        Symbols {
+            base,
+            funcs,
+            strtab,
+        }
     }
 
-    fn name(&self, addr: usize) -> String {
+    /// The process's symbols, loaded once (a census reporting at each request names its sites
+    /// from them).
+    pub(crate) fn shared() -> &'static Symbols {
+        static S: std::sync::OnceLock<Symbols> = std::sync::OnceLock::new();
+        S.get_or_init(Symbols::load)
+    }
+
+    pub(crate) fn name(&self, addr: usize) -> String {
         let off = addr.wrapping_sub(self.base) as u64;
         let i = self.funcs.partition_point(|f| f.0 <= off);
         if i > 0 {
-            let (start, size, name) = &self.funcs[i - 1];
-            if off < start + size.max(&1) {
-                return name.clone();
+            let (start, size, name) = self.funcs[i - 1];
+            if off < start + size.max(1) {
+                let name = self.strtab.get(name as usize..).unwrap_or_default();
+                let end = name.iter().position(|c| *c == 0).unwrap_or(name.len());
+                return String::from_utf8_lossy(&name[..end]).into_owned();
             }
         }
         dl_name(addr).unwrap_or_else(|| format!("{addr:#x}"))
@@ -511,7 +525,40 @@ fn dl_name(addr: usize) -> Option<String> {
 }
 
 /// The function symbols of an ELF64 little-endian file's `.symtab`: (value, size, name), sorted.
-fn elf_functions(b: &[u8]) -> Option<Vec<(u64, u64, String)>> {
+/// The executable's bytes, mapped read-only for the rest of the process (none where it cannot be
+/// opened or mapped, or without `mmap`: Windows).
+#[cfg(unix)]
+fn map_executable() -> Option<&'static [u8]> {
+    use std::os::fd::AsRawFd;
+    let f = std::fs::File::open("/proc/self/exe").ok()?;
+    let len = f.metadata().ok()?.len() as usize;
+    if len == 0 {
+        return None;
+    }
+    // SAFETY: a private read-only mapping of the whole file, never unmapped: the slice stays valid
+    // for the process (the executable is not written while it runs).
+    unsafe {
+        let p = libc::mmap(
+            core::ptr::null_mut(),
+            len,
+            libc::PROT_READ,
+            libc::MAP_PRIVATE,
+            f.as_raw_fd(),
+            0,
+        );
+        (p != libc::MAP_FAILED).then(|| core::slice::from_raw_parts(p as *const u8, len))
+    }
+}
+
+/// No `mmap` (Windows): no symbols of the executable.
+#[cfg(not(unix))]
+fn map_executable() -> Option<&'static [u8]> {
+    None
+}
+
+/// The function symbols of the ELF file `b` (start, size, name's offset in the string table, by
+/// start) and its string table.
+fn elf_functions(b: &'static [u8]) -> Option<(Vec<(u64, u64, u32)>, &'static [u8])> {
     let u16_at = |o: usize| Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?));
     let u32_at = |o: usize| Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?));
     let u64_at = |o: usize| Some(u64::from_le_bytes(b.get(o..o + 8)?.try_into().ok()?));
@@ -541,17 +588,10 @@ fn elf_functions(b: &[u8]) -> Option<Vec<(u64, u64, String)>> {
         }
         let value = u64_at(s + 8)?;
         let size = u64_at(s + 16)?;
-        let name_off = u32_at(s)? as usize;
-        let name = strtab.get(name_off..)?;
-        let end = name.iter().position(|c| *c == 0).unwrap_or(name.len());
-        funcs.push((
-            value,
-            size,
-            String::from_utf8_lossy(&name[..end]).into_owned(),
-        ));
+        funcs.push((value, size, u32_at(s)?));
     }
     funcs.sort_by_key(|f| f.0);
-    Some(funcs)
+    Some((funcs, strtab))
 }
 
 #[cfg(test)]
@@ -561,7 +601,7 @@ mod tests {
     /// spec 010 FR35: the census names this test binary's own functions from its `.symtab`.
     #[test]
     fn the_census_names_functions_from_the_symbol_table() {
-        let syms = Symbols::load();
+        let syms = Symbols::shared();
         assert!(syms.funcs.len() > 100, "the executable's function symbols");
         let me = syms.name(elf_functions as *const () as usize);
         assert!(me.contains("elf_functions"), "{me}");

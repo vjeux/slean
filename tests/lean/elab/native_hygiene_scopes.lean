@@ -25,6 +25,21 @@ def sInstHoleFun : Nat := hygPair2 (@useHygDummy Nat _ (fun _ => 1 + 2)) (fun _ 
 def sInstHoleCdot : Nat := hygPair2 (@useHygDummy Nat _ (· + 1)) (fun _ => 0)
 def sFunBinderGroup : Nat := hygPair2 (fun (a _ : Nat → Nat) => a 0) (fun _ => 0)
 def sForallBinderGroup : Nat := hygPair2 (∀ (a _ : Nat → Nat), a 0 = 0) (fun _ => 0)
+def sFunImpGroup : {α β γ : Type} → α → β → γ → Nat := fun {_ _ _} _ _ _ => 0
+def sFunImpTypedGroup : {α β γ : Type} → α → β → γ → Nat := fun {_ _ _ : Type} _ _ _ => 0
+def sFunStrictGroup : ⦃α β γ : Type⦄ → α → β → γ → Nat := fun ⦃_ _ _⦄ _ _ _ => 0
+
+structure HygStructFields where
+  fExp3 : (Nat → Nat) → (Nat → Nat) → (Nat → Nat) → Nat
+  fExpMix : (Nat → Nat) → (Nat → Nat) → Nat
+  fImp3 : {α β γ : Type} → α → β → γ → Nat
+  fImpPair : {α β : Type} → α → β → Nat
+
+def sStructBinderGroups : HygStructFields where
+  fExp3 (_ _ _ : Nat → Nat) := 0
+  fExpMix (a _ : Nat → Nat) := a 0
+  fImp3 {_ _ _} _ _ _ := 0
+  fImpPair {_ _} _ _ := 0
 
 open Lean in
 partial def collectHygNums (e : Expr) : List Nat :=
@@ -47,6 +62,7 @@ open Lean in
 #eval show MetaM Unit from do
   let env ← getEnv
   for n in [`sBinopAsc1, `sBinopAsc2, `sUnopAsc, `sUnopBinopAsc, `sNamedOrder,
-            `sInstHoleFun, `sInstHoleCdot, `sFunBinderGroup, `sForallBinderGroup] do
+            `sInstHoleFun, `sInstHoleCdot, `sFunBinderGroup, `sForallBinderGroup,
+            `sFunImpGroup, `sFunImpTypedGroup, `sFunStrictGroup, `sStructBinderGroups] do
     let va := (env.find? n).get!.value!
     IO.println s!"{n}: {collectHygNums va}"

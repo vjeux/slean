@@ -291,12 +291,18 @@ pub trait SynthHost: ArenaCtx {
         v: std::rc::Rc<[GlobalInstance]>,
     );
 
-    /// The question's local instances, in order: each class name and free variable.
-    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>;
+    /// `getInstances type` on a type that is not a class: Lean throws `type class instance
+    /// expected` there, which the host throws as Lean's for the question's own goal (the search
+    /// then declines).
+    fn not_a_class(chk: &mut Checker<'_, Self>, ty: ExprId);
 
     /// The question's local context (the decoded free variables in scope), the one new
     /// metavariables of the ambient context get.
     fn scope(chk: &mut Checker<'_, Self>) -> std::rc::Rc<[u32]>;
+
+    /// Makes `scope` the local context new metavariables get ([`SynthHost::scope`]), returning
+    /// the one before: a resolution runs in its metavariable's context (`mvarId.withContext`).
+    fn set_scope(chk: &mut Checker<'_, Self>, scope: std::rc::Rc<[u32]>) -> std::rc::Rc<[u32]>;
 
     /// The user-facing name of metavariable `m` (`MetavarDecl.userName`), anonymous when unknown.
     fn mvar_user_name(chk: &mut Checker<'_, Self>, m: ExprId) -> NameId;
@@ -509,7 +515,7 @@ pub fn is_class<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
             let mut cfg = chk.ctx.config();
             cfg.transparency = Transparency::Reducible;
             let r = C::with_config(chk, cfg, |chk| {
-                telescope_reducing(chk, ty, true, None, |chk, _, body| {
+                telescope_reducing(chk, ty, true, |chk, _, body| {
                     let f = chk.st.app_head(body);
                     Ok(match chk.st.expr_view(f) {
                         ExprView::Const(c, _) if C::is_class(chk, c) => Some(c),
@@ -531,26 +537,20 @@ fn is_decline(e: &slean_kernel::KernelError) -> bool {
     matches!(e.failure, slean_kernel::Failure::Decline)
 }
 
-/// Where a telescope keeps the local instances its binders add ([`SynthHost::local_instances`]),
-/// or nowhere.
-type Locals<C> = Option<for<'a, 'b> fn(&'a mut Checker<'b, C>) -> &'a mut Vec<(NameId, ExprId)>>;
-
 /// `withNewLocalInstancesImp fvars j`: each of `fvars[j..]` whose type is a class becomes a
-/// local instance (the length of the local instances before, to restore after).
+/// local instance in [`ArenaCtx::local_instances`] (returning the length before, to restore on
+/// scope exit).
 pub fn with_new_local_instances<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     fvars: &[ExprId],
     j: usize,
-    locals: Locals<C>,
 ) -> R<usize> {
-    let before = locals.map_or(0, |l| l(chk).len());
+    let before = C::local_instances(chk).len();
     for &x in &fvars[j..] {
         let ty = chk.local_decl(x).expect("a telescope's variable").ty;
-        if let Some(c) = is_class(chk, ty)?
-            && let Some(l) = locals
-        {
+        if let Some(c) = is_class(chk, ty)? {
             // `isImplementationDetail` names (`_`-prefixed internal ones) are never a binder's.
-            l(chk).push((c, x));
+            C::local_instances(chk).push((c, x));
         }
     }
     Ok(before)
@@ -565,7 +565,7 @@ pub fn forall_telescope_reducing<C: SynthHost, T>(
     whnf_type: bool,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
-    telescope_reducing(chk, ty, whnf_type, Some(C::local_instances), k)
+    telescope_reducing(chk, ty, whnf_type, k)
 }
 
 /// `forallTelescopeReducingAux type none k (cleanupAnnotations := false) whnfType`.
@@ -573,14 +573,13 @@ pub(crate) fn telescope_reducing<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
     whnf_type: bool,
-    locals: Locals<C>,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
     let t = chk.whnf(ty)?;
     if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
         return k(chk, &[], if whnf_type { t } else { ty });
     }
-    telescope(chk, t, true, whnf_type, locals, k)
+    telescope(chk, t, true, whnf_type, k)
 }
 
 /// `forallTelescope type k`.
@@ -589,7 +588,7 @@ pub fn forall_telescope<C: SynthHost, T>(
     ty: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
-    telescope(chk, ty, false, false, Some(C::local_instances), k)
+    telescope(chk, ty, false, false, k)
 }
 
 /// `forallTelescopeReducingAuxAux reducing none type k (cleanupAnnotations := false)
@@ -599,45 +598,44 @@ fn telescope<C: ArenaCtx, T>(
     ty: ExprId,
     reducing: bool,
     whnf_type: bool,
-    locals: Locals<C>,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
-    let mut fvars: Vec<ExprId> = Vec::new();
-    let mut j = 0;
-    let mut t = ty;
-    let mut restore_to = None;
-    let r = loop {
-        if let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
-            let d = chk.instantiate_rev(d, &fvars[j..]);
-            let x = mk_local_decl(chk, n, d, bi);
-            // `mkFreshFVarId`, its name's index noted (a local hypothesis's origin: `simp`'s
-            // congruence hypotheses).
-            let idx = mctx(chk).next_name_idx();
-            mctx(chk).skip_name();
-            if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
-                mctx(chk).fvar_ngen.insert(k, i);
-            }
-            fvars.push(x);
-            t = b;
-            continue;
-        }
-        let body = chk.instantiate_rev(t, &fvars[j..]);
-        let before = with_new_local_instances(chk, &fvars, j, locals)?;
-        restore_to.get_or_insert(before);
-        if reducing {
-            let w = chk.whnf(body)?;
-            if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
-                j = fvars.len();
-                t = w;
+    let before = C::local_instances(chk).len();
+    let r = (|| {
+        let mut fvars: Vec<ExprId> = Vec::new();
+        let mut j = 0;
+        let mut t = ty;
+        loop {
+            if let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
+                let d = chk.instantiate_rev(d, &fvars[j..]);
+                let x = mk_local_decl(chk, n, d, bi);
+                // `mkFreshFVarId`, its name's index noted (a local hypothesis's origin: `simp`'s
+                // congruence hypotheses).
+                let idx = mctx(chk).next_name_idx();
+                mctx(chk).skip_name();
+                if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x))
+                {
+                    mctx(chk).fvar_ngen.insert(k, i);
+                }
+                fvars.push(x);
+                t = b;
                 continue;
             }
-            break k(chk, &fvars, if whnf_type { w } else { body });
+            let body = chk.instantiate_rev(t, &fvars[j..]);
+            with_new_local_instances(chk, &fvars, j)?;
+            if reducing {
+                let w = chk.whnf(body)?;
+                if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
+                    j = fvars.len();
+                    t = w;
+                    continue;
+                }
+                break k(chk, &fvars, if whnf_type { w } else { body });
+            }
+            break k(chk, &fvars, body);
         }
-        break k(chk, &fvars, body);
-    };
-    if let (Some(n), Some(l)) = (restore_to, locals) {
-        l(chk).truncate(n);
-    }
+    })();
+    C::local_instances(chk).truncate(before);
     r
 }
 
@@ -651,8 +649,8 @@ fn with_local_decl<C: SynthHost, T>(
     let x = mk_local_decl(chk, name, ty, BinderInfo::Default);
     // `mkFreshFVarId`
     mctx(chk).skip_name();
-    let before = with_new_local_instances(chk, &[x], 0, Some(C::local_instances))?;
-    let r = k(chk, x);
+    let before = C::local_instances(chk).len();
+    let r = with_new_local_instances(chk, &[x], 0).and_then(|_| k(chk, x));
     C::local_instances(chk).truncate(before);
     r
 }
@@ -950,8 +948,10 @@ pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Ve
     if let Some(class_name) = quick {
         return instances_of(chk, ty, class_name, locals);
     }
+    let asked = ty;
     forall_telescope_reducing(chk, ty, false, move |chk, _, ty| {
         let Some(class_name) = is_class(chk, ty)? else {
+            C::not_a_class(chk, asked);
             return decline("getInstances: type class instance expected");
         };
         instances_of(chk, ty, class_name, locals)
@@ -2202,9 +2202,7 @@ fn apply_abstract_result<C: SynthHost>(
         return Ok(None);
     }
     let r = inst(chk, r);
-    if check_may_have_side_effects(chk, r)
-        && !crate::check::check(chk, r, Transparency::All, Some(C::local_instances))?
-    {
+    if check_may_have_side_effects(chk, r) && !crate::check::check(chk, r, Transparency::All)? {
         // A type error in `check result` throws a Lean exception in `applyAbstractResult?`.
         return decline("synthInstance?: check of an answer with metavariables failed");
     }
@@ -2344,8 +2342,10 @@ fn synth_instance_inner<C: SynthHost>(
 /// `synthPendingImp m`: a resolution of the metavariable's class type, assigned to it.
 /// `synthInstance?`'s configuration from `outer`: `synthInstanceConfig` (the whole configuration
 /// replaced) and `withInTypeClassResolution`.
+/// `synthInstanceCore?`'s configuration (v4.35: overrides only the six fields of `withConfig`,
+/// keeping the caller's `zeta_delta` and other flags — spec 036 FR3).
 pub fn synth_instance_config(outer: Config) -> Config {
-    let mut cfg = outer.with_meta_defaults();
+    let mut cfg = outer;
     cfg.is_def_eq_stuck_ex = true;
     cfg.transparency = Transparency::Instances;
     cfg.fo_approx = true;
@@ -2359,6 +2359,22 @@ pub fn synth_instance_config(outer: Config) -> Config {
 /// `synthPending m`: resolves the instance a synthetic metavariable `m` stands for, whether it
 /// was assigned.
 pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    synth_mvar(chk, m, true)
+}
+
+/// `synthesizeInstMVarCore m` (the elaborator's `mkInstMVar`, `synthesizeAppInstMVars` and
+/// `synthesizeSyntheticMVars`): [`synth_pending`] at the current `synthPendingDepth`, without
+/// `withIncSynthPending` or its bound (spec 023 FR34). Its search may still resolve instances
+/// pending in its unifications (`synthPending`, at depth 1): run one level deeper, a search that
+/// needs one (`Algebra.to_smulCommClass`'s `Algebra` instance) failed, and a later instance that
+/// needs none answered instead.
+pub fn synth_inst_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    synth_mvar(chk, m, false)
+}
+
+/// [`synth_pending`] (`pending`: `synthPendingImp`, under `withIncSynthPending`) or
+/// [`synth_inst_mvar`].
+fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) -> R<bool> {
     crate::trace(|| format!("synthPending {}", chk.pp(m)));
     if chk.ctx.mctx().decl(m).is_none() {
         C::decode_mvar(chk, m);
@@ -2369,21 +2385,24 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     if d.kind == MVarKind::SyntheticOpaque {
         return Ok(false);
     }
-    let (ty, scope) = (d.ty, d.scope.clone());
+    let (ty, scope, lctx) = (d.ty, d.scope.clone(), d.lctx.clone());
     if is_class(chk, ty)?.is_none() {
         return Ok(false);
     }
-    // `getRecordedOption maxSynthPendingDepth`
-    chk.ctx
-        .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
-    let outer = chk.ctx.config();
-    if outer.synth_pending_depth > outer.max_synth_pending_depth {
-        // `recordSynthPendingFailure`: only an error message's detail.
-        return Ok(false);
+    if pending {
+        // `getRecordedOption maxSynthPendingDepth`
+        chk.ctx
+            .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
+        let outer = chk.ctx.config();
+        if outer.synth_pending_depth > outer.max_synth_pending_depth {
+            // `recordSynthPendingFailure`: only an error message's detail.
+            return Ok(false);
+        }
     }
-    // `withIncSynthPending`, then `synthInstance?`; a stuck search answers none
-    // (`catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`).
-    let Some(Some(v)) = try_synth_instance(chk, ty, Some(&scope), true)? else {
+    // `withIncSynthPending` (`synthPending` only), then `synthInstance?`; a stuck search answers
+    // none (`catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`,
+    // `trySynthInstance`'s `.undef`: tried again later).
+    let Some(Some(v)) = try_synth_instance(chk, ty, Some(&scope), Some(lctx), pending)? else {
         return Ok(false);
     };
     crate::trace(|| {
@@ -2405,11 +2424,13 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
 /// `withInTypeClassResolution` (after `withIncSynthPending` when `inc_pending`): `Some(answer)`, or
 /// `None` for a stuck search (`.undef`, its effects undone). With `scope` (the local context of
 /// the metavariable whose type `ty` is: `mvarId.withContext`), the local instances are those of
-/// the context's whose variables it has (in order).
+/// the context's whose variables it has (in order). With `lctx` (that metavariable's local
+/// context), the search's metavariables are made in it, as `withContext` makes them.
 fn try_synth_instance<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
     scope: Option<&crate::ScopeSet>,
+    lctx: Option<std::rc::Rc<[u32]>>,
     inc_pending: bool,
 ) -> R<Option<Option<ExprId>>> {
     let mut cfg = synth_instance_config(chk.ctx.config());
@@ -2425,8 +2446,12 @@ fn try_synth_instance<C: SynthHost>(
             .collect();
         *C::local_instances(chk) = own;
     }
+    let outer_scope = lctx.map(|l| C::set_scope(chk, l));
     let cp = chk.ctx.mctx().checkpoint();
     let r = C::with_config(chk, cfg, |chk| synth_instance(chk, ty));
+    if let Some(l) = outer_scope {
+        C::set_scope(chk, l);
+    }
     *C::local_instances(chk) = saved;
     match r {
         Ok(r) => Ok(Some(r)),
@@ -2447,8 +2472,9 @@ pub fn synthesize_inst_mvar_core<C: SynthHost>(chk: &mut Checker<'_, C>, m: Expr
     let Some(d) = chk.ctx.mctx().decl(m) else {
         return decline("synthesizeInstMVarCore: an undeclared metavariable");
     };
-    let ty = inst(chk, d.ty);
-    match try_synth_instance(chk, ty, None, false)? {
+    let (ty, lctx) = (d.ty, d.lctx.clone());
+    let ty = inst(chk, ty);
+    match try_synth_instance(chk, ty, None, Some(lctx), false)? {
         None => Ok(false),
         Some(None) => decline("synthesizeInstMVarCore: failed to synthesize"),
         Some(Some(v)) => {

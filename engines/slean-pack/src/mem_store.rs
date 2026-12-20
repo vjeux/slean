@@ -379,10 +379,13 @@ fn flush_taken_package(pkg: MemPackage, threshold: usize) -> Result<FlushOutcome
             let mut dst = pkg.lib_dir.clone();
             dst.extend(dotted.split('.'));
             let dst = dst.with_extension("slean");
-            local_pack::atomic_write(&dst, m.pack.bytes())?;
-            if !m.traces.is_empty() {
-                lake_traces::fill_pack(&dst, &m.traces)?;
-            }
+            local_pack::atomic_write_then(&dst, m.pack.bytes(), |tmp| {
+                if m.traces.is_empty() {
+                    Ok(())
+                } else {
+                    lake_traces::fill_pack(tmp, &m.traces)
+                }
+            })?;
             total += m.bytes_len;
         }
         return Ok(FlushOutcome::WroteOverlays {

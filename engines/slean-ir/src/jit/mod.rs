@@ -583,12 +583,52 @@ mod rt {
         }
     }
 
+    /// spec 044 FR27: `run` on an interpreter whose environment holds `f`: the thread's active one
+    /// or [`env`]'s, else, when that lacks `f`, one on the compiling session's environment or on
+    /// one a session recorded that holds it, else (none does) [`env`]'s, whose lookup raises
+    /// `unknown declaration`. The environment a session recorded last is another module's, whose
+    /// imports may lack the declaration (`Real.termπ._closed_2`, read by a notation's compiled
+    /// parser): its interpreter raised, which no release build can unwind through compiled
+    /// code, and the session server aborted with every session it ran.
+    unsafe fn with_interpreter_for<R>(
+        h: *const Handle,
+        f: u32,
+        run: impl FnOnce(&interp::Interp) -> R,
+    ) -> R {
+        let mut run = Some(run);
+        // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
+        let first = interp::with_active_interpreter(unsafe { env(h) }, Some(f), |i| {
+            i.knows(f).then(|| (run.take().expect("runs once"))(i))
+        });
+        if let Some(r) = first {
+            return r;
+        }
+        // SAFETY: as above.
+        let compiling = match unsafe { &(*h).env } {
+            HandleEnv::Held(env) => Some(env.clone()),
+            HandleEnv::Referenced(weak) => weak.upgrade(),
+        };
+        let holder = compiling
+            .into_iter()
+            .chain(interp::recorded_session_envs())
+            .find(|e| e.code(f).is_some());
+        match holder {
+            // (an interpreter of its own: the environment is not the bound session's to record)
+            Some(e) => {
+                interp::with_interpreter_of(e, Some(f), |i| (run.take().expect("runs once"))(i))
+            }
+            // SAFETY: as above.
+            None => interp::with_active_interpreter(unsafe { env(h) }, Some(f), |i| {
+                (run.take().expect("runs once"))(i)
+            }),
+        }
+    }
+
     /// Calls `f`, which has no native code, with its arguments as slot values.
     pub unsafe extern "C-unwind" fn call(h: *const Handle, f: u32, args: *const u64) -> u64 {
         // SAFETY: called by compiled code with its handle and `arity(f)` slot values.
         unsafe {
-            let env = env(h);
-            interp::with_active_interpreter(env, Some(f), |i| {
+            with_interpreter_for(h, f, |i| {
                 let n = i.arity(f);
                 i.call_values(f, std::slice::from_raw_parts(args, n))
             })
@@ -610,7 +650,7 @@ mod rt {
             let v = match cached {
                 Some(v) => v,
                 None => {
-                    let v = interp::with_active_interpreter(env(h), Some(f), |i| {
+                    let v = with_interpreter_for(h, f, |i| {
                         let v = i.load_const(f);
                         if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
                             abi::lean_inc(v as Obj);
@@ -637,14 +677,13 @@ mod rt {
     pub unsafe extern "C-unwind" fn session_load(h: *const Handle, f: u32) -> u64 {
         interp::session_const(f, || {
             // SAFETY: called by compiled code with its handle.
-            let env = unsafe { env(h) };
-            interp::with_active_interpreter(env, Some(f), |i| {
-                let v = i.load_const(f);
-                if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
-                    // SAFETY: the interpreter's borrowed constant: a reference of the session's
-                    // own, which the session releases when it ends (none outside any session:
-                    // the value then lives as long as the process).
-                    unsafe {
+            unsafe {
+                with_interpreter_for(h, f, |i| {
+                    let v = i.load_const(f);
+                    if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
+                        // (the interpreter's borrowed constant: a reference of the session's own,
+                        // which the session releases when it ends; none outside any session: the
+                        // value then lives as long as the process)
                         abi::lean_inc(v as Obj);
                         abi::lean_mark_mt(v as Obj);
                         if abi::session_id() != 0
@@ -653,9 +692,9 @@ mod rt {
                             (hooks.hold)(v as usize);
                         }
                     }
-                }
-                v
-            })
+                    v
+                })
+            }
         })
     }
 
@@ -663,7 +702,7 @@ mod rt {
     pub unsafe extern "C-unwind" fn pap(h: *const Handle, f: u32, args: *mut Obj, n: u32) -> Obj {
         // SAFETY: called by compiled code with its handle and `n` owned arguments.
         unsafe {
-            interp::with_active_interpreter(env(h), Some(f), |i| {
+            with_interpreter_for(h, f, |i| {
                 i.pap(f, std::slice::from_raw_parts_mut(args, n as usize))
             })
         }
@@ -1986,13 +2025,9 @@ impl Translator<'_, '_> {
     }
 
     /// Code that must not run: the interpreter's error `msg`, raised by the helper `rt` just in
-    /// time and by `slean_ir_throw` in object files (object code stands in for the interpreter);
-    /// in an executable's, the runtime's panic, as Lean's C backend has `unreachable` (spec 017
-    /// DEC-10).
+    /// time and by `slean_ir_throw` in object files (object code stands in for the interpreter).
     fn panic_unreachable(&mut self, rt: &str, msg: &str) -> Result<(), String> {
-        if self.jit.executable() {
-            self.c_call("lean_internal_panic_unreachable", &[], types::INVALID, &[]);
-        } else if self.jit.is_aot() {
+        if self.jit.is_aot() {
             self.throw_in_object(msg)?;
         } else {
             self.call_rt(rt, &[]);
@@ -2002,12 +2037,8 @@ impl Translator<'_, '_> {
 
     /// Raises the interpreter error `msg`: through the helper `slean_ir_rt_throw` just in time
     /// (the message stays in memory for the code's lifetime), through `slean_ir_throw` (which the
-    /// process exports) in object files. An executable has no interpreter to raise it (its C code
-    /// would not link): its module is not compiled, `msg` the error (spec 017 DEC-10).
+    /// process exports) in object files.
     fn throw_in_object(&mut self, msg: &str) -> Result<(), String> {
-        if self.jit.executable() {
-            return Err(msg.to_string());
-        }
         let len = self.b.ins().iconst(types::I64, msg.len() as i64);
         if !self.jit.is_aot() {
             let bytes: &'static str = Box::leak(msg.to_string().into_boxed_str());
@@ -3113,20 +3144,6 @@ mod runtime_import_tests {
         "slean_jit_rc_dec_slow",
     ];
 
-    /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
-    /// runtime's panic for `unreachable`, which its static link binds, as for Lean's C backend's
-    /// objects; no process running compiled code looks them up.
-    const EXECUTABLE_ONLY: &[&str] = &[
-        "lean_finalize_task_manager",
-        "lean_init_task_manager",
-        "lean_internal_panic_unreachable",
-        "lean_io_mark_end_initialization",
-        "lean_io_result_show_error",
-        "lean_mk_string",
-        "lean_run_main",
-        "lean_setup_args",
-    ];
-
     /// spec 015 FR15: every C name the JIT and AOT sources spell out is either in
     /// [`JIT_RUNTIME_IMPORTS`] (what byname-check lists) or one they do not import, so a new import
     /// cannot go unlisted; and the list holds nothing the sources do not name.
@@ -3155,18 +3172,13 @@ mod runtime_import_tests {
         let unlisted: Vec<&String> = named
             .iter()
             .filter(|n| {
-                !JIT_RUNTIME_IMPORTS.contains(&n.as_str())
-                    && !NOT_IMPORTED.contains(&n.as_str())
-                    && !EXECUTABLE_ONLY.contains(&n.as_str())
+                !JIT_RUNTIME_IMPORTS.contains(&n.as_str()) && !NOT_IMPORTED.contains(&n.as_str())
             })
             .collect();
         assert!(
             unlisted.is_empty(),
-            "C names in the JIT/AOT sources in none of JIT_RUNTIME_IMPORTS, NOT_IMPORTED and EXECUTABLE_ONLY: {unlisted:?}"
+            "C names in the JIT/AOT sources in neither JIT_RUNTIME_IMPORTS nor NOT_IMPORTED: {unlisted:?}"
         );
-        for n in EXECUTABLE_ONLY {
-            assert!(named.contains(*n), "{n}: listed but named nowhere");
-        }
         for n in JIT_RUNTIME_IMPORTS {
             assert!(named.contains(*n), "{n}: listed but named nowhere");
         }

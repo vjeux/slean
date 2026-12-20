@@ -6,6 +6,7 @@
 //! thunks, tasks, promises, references and external objects are kept as they are.
 
 use crate::abi;
+use crate::frame::{AsObj as _, Borrowed, Owned};
 use crate::hash::{hash, hash_str};
 use crate::lean::*;
 use crate::nat::{mpz_is_neg, mpz_limbs};
@@ -22,8 +23,8 @@ unsafe fn bytes<'a>(o: *mut lean_object, from: usize, to: usize) -> &'a [u8] {
 
 /// # Safety
 /// `o1` and `o2` are live heap objects (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_sharecommon_eq(o1: b_lean_obj_arg, o2: b_lean_obj_arg) -> u8 {
+#[inline(always)]
+unsafe fn sharecommon_eq_raw(o1: b_lean_obj_arg, o2: b_lean_obj_arg) -> u8 {
     unsafe {
         let sz1 = crate::object::lean_object_data_byte_size(o1);
         let sz2 = crate::object::lean_object_data_byte_size(o2);
@@ -60,8 +61,8 @@ unsafe fn mpz_hash(o: *mut lean_object) -> u32 {
 
 /// # Safety
 /// `o` is a live heap object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_sharecommon_hash(o: b_lean_obj_arg) -> u64 {
+#[inline(always)]
+unsafe fn sharecommon_hash_raw(o: b_lean_obj_arg) -> u64 {
     unsafe {
         let tag = lean_ptr_tag(o);
         if tag == LeanMPZ {
@@ -390,8 +391,8 @@ impl ShareCommonFn {
 /// # Safety
 /// Lean's `ShareCommon.State.shareCommon` ABI: `tc` is a live `StateFactory` (borrowed), `s` an
 /// owned `State` of it and `a` an owned object.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_state_sharecommon(
+#[inline(always)]
+unsafe fn state_sharecommon_raw(
     tc: b_lean_obj_arg,
     s: lean_obj_arg,
     a: lean_obj_arg,
@@ -738,7 +739,69 @@ impl ShareCommonQuick {
 ///
 /// # Safety
 /// Lean's `ShareCommon.shareCommon'` ABI: `a` is a scalar or a live object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_sharecommon_quick(a: b_lean_obj_arg) -> lean_obj_res {
+#[inline(always)]
+unsafe fn sharecommon_quick_raw(a: b_lean_obj_arg) -> lean_obj_res {
     unsafe { ShareCommonQuick::default().visit(a) }
+}
+
+impl Borrowed<'_> {
+    /// [`lean_sharecommon_eq`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn sharecommon_eq(self, o2: Borrowed<'_>) -> u8 {
+        // SAFETY: the objects as `lean_sharecommon_eq`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { sharecommon_eq_raw(self.obj(), o2.obj()) }
+    }
+
+    /// [`lean_sharecommon_hash`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn sharecommon_hash(self) -> u64 {
+        // SAFETY: the objects as `lean_sharecommon_hash`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { sharecommon_hash_raw(self.obj()) }
+    }
+
+    /// [`lean_state_sharecommon`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn state_sharecommon(self, s: Owned, a: Owned) -> Owned {
+        // SAFETY: the objects as `lean_state_sharecommon`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe {
+            Owned::from_raw(state_sharecommon_raw(
+                self.obj(),
+                s.into_raw(),
+                a.into_raw(),
+            ))
+        }
+    }
+
+    /// [`lean_sharecommon_quick`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn sharecommon_quick(self) -> Owned {
+        // SAFETY: the objects as `lean_sharecommon_quick`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(sharecommon_quick_raw(self.obj())) }
+    }
+}
+
+#[abi(frame)]
+pub fn lean_sharecommon_eq(o1: Borrowed<'_>, o2: Borrowed<'_>) -> u8 {
+    o1.sharecommon_eq(o2)
+}
+
+#[abi(frame)]
+pub fn lean_sharecommon_hash(o: Borrowed<'_>) -> u64 {
+    o.sharecommon_hash()
+}
+
+/// `def State.shareCommon {α} {σ : @& StateFactory} (s : State σ) (a : α) : α × State σ`
+#[abi(frame)]
+pub fn lean_state_sharecommon(tc: Borrowed<'_>, s: Owned, a: Owned) -> Owned {
+    tc.state_sharecommon(s, a)
+}
+
+/// `def ShareCommon.shareCommon' (a : @& α) : α := a`
+#[abi(frame)]
+pub fn lean_sharecommon_quick(a: Borrowed<'_>) -> Owned {
+    a.sharecommon_quick()
 }

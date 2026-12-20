@@ -341,11 +341,15 @@ fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
     // the environment and the name borrowed (kernel-perf's borrowed `isAuxRecursor`)
     m.with_env_ref(|env| {
         let header = crate::env::environment::header_ref(env).as_obj();
+        let exporting = env.is_exporting();
         let slot = ((n.as_obj().addr() >> 4) as usize) & (AUX_DEF_SLOTS - 1);
         let known = AUX_DEF.with(|c| {
             let mut c = c.borrow_mut();
-            if c.header.as_ref().map(|h| h.addr()) != Some(header.addr()) {
+            if c.header.as_ref().map(|h| h.addr()) != Some(header.addr())
+                || c.is_exporting != exporting
+            {
                 c.header = Some(header.clone());
+                c.is_exporting = exporting;
                 c.slots.iter_mut().for_each(|s| *s = None);
             }
             match &c.slots[slot] {
@@ -371,6 +375,7 @@ const AUX_DEF_SLOTS: usize = 4096;
 
 struct AuxDefMemo {
     header: Option<lean_obj::Obj>,
+    is_exporting: bool,
     slots: Vec<Option<(Name, bool)>>,
 }
 
@@ -378,6 +383,7 @@ impl Default for AuxDefMemo {
     fn default() -> Self {
         AuxDefMemo {
             header: None,
+            is_exporting: false,
             slots: vec![None; AUX_DEF_SLOTS],
         }
     }
@@ -1107,15 +1113,24 @@ pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
 // `whnfCore`.
 
 /// Fast 5-ns check for expressions already in WHNF after `whnf_easy_cases`:
-/// avoids entering `slean-meta-arena` only for heads that can never reduce in `whnf` or
-/// `whnfCore` (`Induct`, `Ctor`, `Thm`, `Missing`, `Opaque` when `transparency != All`, `Sort`,
-/// `ForallE`, `Lit`, `cdecl` `FVar`, and unassigned non-delayed `MVar`). `Defn` heads (which
-/// include aux recursors like `List.casesOn`/`recOn`/`noConfusion`, matchers, projections, Nat
-/// ops, and reducible definitions) always route through `whnf_native`.
+/// avoids entering `slean-meta-arena` for heads that can never reduce in `whnf` or `whnfCore`
+/// (`Induct`, `Ctor`, `Thm`, `Missing`, `Opaque` when `transparency != All`, `Sort`, `ForallE`,
+/// `Lit`, `cdecl` `FVar`, and unassigned non-delayed `MVar`), and for `whnfCore` what its own
+/// cases leave as it is (`whnfCore.go`, Lean/Meta/WHNF.lean): a bare constant (`.const .. => pure
+/// e`), and an application of a definition that is neither a matcher (`reduceMatcher?`) nor an
+/// auxiliary recursor (`isAuxDef`: `List.casesOn`, `Eq.ndrec`, `deltaBetaDefinition`). Every other
+/// `Defn` head (and every one for `whnf`: delta, projections, Nat operations) goes through
+/// `whnf_native`. Without the `whnfCore` cases, the evaluation of a `LazyDiscrTree` node
+/// (`pushArgs`: `whnfCore` of each entry's argument) entered the native engine once per argument,
+/// most of them applications of definitions already in `whnfCore` form: 3.2 s of serial work in
+/// `exact?`'s first search over `import Mathlib`.
 #[inline]
 fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
     match e.view() {
         ExprView::Const { decl_name, .. } => {
+            if core {
+                return true;
+            }
             if m.context().custom_can_unfold_predicate_q().get().is_some() {
                 return false;
             }
@@ -1165,10 +1180,18 @@ fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
                     {
                         return false;
                     }
-                    matches!(
-                        head_const(m, decl_name),
-                        HeadConst::Other | HeadConst::Missing
-                    )
+                    match head_const(m, decl_name) {
+                        HeadConst::Other => true,
+                        // `whnf` (`!core`) on an application headed by a missing constant must
+                        // reach `MetaCtx::delta` so `getUnfoldableConst?` throws `Unknown constant`
+                        // when hidden by `is_exporting`.
+                        HeadConst::Missing if core => true,
+                        HeadConst::Defn if core => {
+                            m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name).is_none())
+                                && !is_aux_def(m, decl_name)
+                        }
+                        _ => false,
+                    }
                 }
                 _ => false,
             }
@@ -2040,11 +2063,11 @@ pub mod exports {
         });
         if let Some(hb) = hit {
             if hb > 0 {
-                slean_leanobj::abi::add_heartbeats(hb);
+                slean_leanobj::abi::replay_heartbeats(hb);
             }
             return Ok(e);
         }
-        let hb0 = slean_leanobj::abi::heartbeats();
+        let mark = slean_leanobj::abi::HeartbeatMark::now();
         let is_dite = Closure::from_fn_with(vec![], 1, |_, args| {
             let sub = Expr::from_obj(args.into_iter().next().expect("the predicate's argument"));
             lean_obj::Obj::boxed(crate::data::vocab::expr::is_app_of(&sub, N_DITE.get()) as usize)
@@ -2053,7 +2076,7 @@ pub mod exports {
             .get()
             .is_none()
         {
-            let hb = slean_leanobj::abi::heartbeats().saturating_sub(hb0);
+            let hb = mark.run_count();
             super::no_dite_memo_insert(addr, e.clone(), hb);
             return Ok(e);
         }

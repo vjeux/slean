@@ -1153,6 +1153,7 @@ dependencies = [
  "slean-lean",
  "slean-olean",
  "slean-olean-abi",
+ "slean-pack",
  "slean-rt",
  "slean-term",
 ]
@@ -1513,6 +1514,7 @@ name = "slean-term"
 version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
+ "libc",
  "num-bigint",
  "slean-base",
 ]

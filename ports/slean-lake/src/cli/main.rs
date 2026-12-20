@@ -1325,6 +1325,8 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let filling = cdn_fill(&opts, &ws);
     // spec 031 FR112: a reused plan's changed sources' headers checked, now that Lean runs.
     crate::plan::jobs::verify(&ws);
+    // spec 031 FR123: else the jobs another workspace with these dependencies recorded.
+    crate::plan::cdn_jobs::take(&ws);
     lake_build_loaded(c, &opts, &ws)?;
     drop(filling);
     aot_update(&workspace_dir(&ws));

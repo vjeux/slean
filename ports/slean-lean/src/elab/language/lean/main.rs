@@ -1283,6 +1283,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                     // `combine_idents` resolves cross-command aliases (e.g. `@[to_additive]`).
                     if crate::elab::info_tree::batch::is_batch()
                         && !crate::elab::info_tree::batch::writes_ilean()
+                        && !crate::elab::info_tree::batch::in_full_info()
                     {
                         LOption::none()
                     } else {

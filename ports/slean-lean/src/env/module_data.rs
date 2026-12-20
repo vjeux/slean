@@ -304,12 +304,7 @@ fn write_module_slean(
             .map_err(|e| at(&e))?;
         return Ok(Obj::boxed(0));
     }
-    let tmp = target.with_extension(format!("slean.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, &bytes).map_err(|e| at(&e))?;
-    std::fs::rename(&tmp, target).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        at(&e)
-    })?;
+    slean_pack::local_pack::atomic_write(target, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }
 
@@ -830,7 +825,9 @@ pub fn read_module_data_parts_of_mod(
     }
     if !on_disk(&m_file) {
         // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
-        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false, usize::MAX) {
+        if let Some(parts) =
+            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, false, usize::MAX)
+        {
             return parts;
         }
         // a part slean serves only as a file (spec 017 FR45), or none
@@ -867,7 +864,9 @@ fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSum
     }
     if !on_disk(&m_file) {
         // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
-        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false, limit) {
+        if let Some(parts) =
+            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, false, limit)
+        {
             return Ok((parts?, Vec::new()));
         }
         return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
@@ -993,7 +992,8 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     // the file system itself asked ([`on_disk`]).
     if !sig_on_disk
         && !on_disk(&m_file)
-        && let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true, usize::MAX)
+        && let Some(parts) =
+            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, true, usize::MAX)
     {
         return parts;
     }
@@ -1595,9 +1595,11 @@ pub fn import_modules_core(
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
     let t0 = std::time::Instant::now();
-    let _ = crate::env::pack_read::preload_imports(
+    let preloaded = crate::env::pack_read::preload_imports(
         imports.iter().map(|i| i.module().clone()).collect(),
-    );
+        global_level,
+    )
+    .unwrap_or(0);
     let t_preload = t0.elapsed();
     let core = Core {
         global_level,
@@ -1615,7 +1617,7 @@ pub fn import_modules_core(
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();
     slean_base::logln!(
         "env-loader",
-        "read: preload {} ms, {n_data} data loads {} ms, {n_ir} IR loads {} ms, the walk {} ms",
+        "read: preload {preloaded} modules {} ms, {n_data} data loads {} ms, {n_ir} IR loads {} ms, the walk {} ms",
         t_preload.as_millis(),
         t_data.as_millis(),
         t_ir.as_millis(),

@@ -1175,6 +1175,32 @@ fn synth_instance_search(
             cache_key_type,
             m.ctx().synth_pending_depth().clone(),
         );
+        let run_search = |m: &mut MetaM<'_>| -> MetaResult<Option<AbstractMVarsResult>> {
+            m.with_new_mctx_depth(true, |m| {
+                let t = if kind == PreprocessKind::MvarsNoOutputParams {
+                    ty.clone()
+                } else {
+                    cache::preprocess_out_param(m, ty.clone())?
+                };
+                // Native type class resolution (spec 023 FR83, spec 006 FR11): the old Obj
+                // search engine is deleted; every resolution runs natively on slean-meta-arena.
+                use crate::meta::whnf_shadow::synth_shadow::{Native, native_main};
+                let before = m.mctx();
+                let ngen = m.inner().with_state(|s| s.ngen().clone());
+                match native_main(m, &key, &ty, &t, max_result_size, before, ngen)? {
+                    Native::Answer(res) => Ok(res),
+                    Native::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
+                    Native::Stop(stop) => throw_synth_stop(m, &t, stop),
+                    // spec 023 FR34: Lean's own `getInstances` throws it, with its message.
+                    Native::NotAClass => get_instances(m, t.clone()).map(|_| None),
+                    // spec 023 FR34: `getUnfoldableConst?`'s exception, where the search met
+                    // the constant.
+                    Native::UnknownConstant(n) => {
+                        crate::core::rt::monad_env::throw_unknown_constant(m, n)
+                    }
+                }
+            })
+        };
         let cached = m.with_state(|s| s.cache().synth_instance().find(&key).cloned());
         if let Some(abst) = cached {
             trace_m(m, C_CACHE.get(), |_| m!("cached: ", ty))?;
@@ -1222,6 +1248,60 @@ fn synth_instance_search(
             s.with_cache(c.with_synth_instance(map))
         });
         Ok(result_opt)
+    }
+}
+
+/// Reports a heartbeat timeout or cancellation hit inside native `SynthInstance` with Lean's
+/// exact `"failed to synthesize"` runtime error wrapper (spec 023 FR39).
+fn throw_synth_stop(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+    stop: crate::meta::whnf_shadow::synth_shadow::SynthStop,
+) -> MetaResult<Option<AbstractMVarsResult>> {
+    use crate::meta::whnf_shadow::synth_shadow::SynthStop;
+    let res: MetaResult<()> = match stop {
+        SynthStop::Interrupted => m.inner_mut().check_interrupted(),
+        SynthStop::SynthHeartbeats => {
+            let max_hb = get_max_heartbeats(m.options());
+            let opt_name = lean::synth_instance_max_heartbeats_name();
+            let hb = core_lean::get_num_heartbeats();
+            let init = Nat::from_u64(
+                hb.to_u64()
+                    .unwrap_or(0)
+                    .saturating_sub(max_hb.to_u64().unwrap_or(0).saturating_add(1)),
+            );
+            let ctx = m.inner().ctx();
+            let cold = crate::core::rt::core_m::copy_of(ctx.to_cold()).with_init_heartbeats(init);
+            let cctx = crate::core::rt::core_m::copy_of(&ctx).with_to_cold(cold);
+            m.with_inner(
+                |c| c.rebind(&cctx),
+                |m| {
+                    core_lean::core_check_max_heartbeats_core(
+                        m.inner_mut(),
+                        "typeclass",
+                        &opt_name,
+                        &max_hb,
+                    )
+                },
+            )
+        }
+        SynthStop::CoreHeartbeats => {
+            let core_max = m.inner().ctx().to_cold().max_heartbeats().clone();
+            let opt_name = Name::str(Name::anonymous(), lean_obj::LString::new("maxHeartbeats"));
+            core_lean::core_check_max_heartbeats_core(m.inner_mut(), "", &opt_name, &core_max)
+        }
+    };
+    match res {
+        Ok(()) => Ok(None),
+        Err(ex) if ex.is_runtime() => {
+            let diag = lean::use_diagnostic_msg();
+            let exm = core_lean::exception_to_message_data(ex);
+            throw_error(
+                m,
+                m!("failed to synthesize", indent_expr(ty), "\n", exm, diag),
+            )
+        }
+        Err(ex) => Err(ex),
     }
 }
 

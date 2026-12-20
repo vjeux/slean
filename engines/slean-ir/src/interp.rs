@@ -826,7 +826,11 @@ fn init_global(f: FnId) -> Option<usize> {
 
 /// spec 044 OQ2: forgets the values [`run_init`] stored for the session `session`, which has
 /// ended (it held their references, `SessionHooks::hold`), the constants compiled code read in it
-/// ([`session_const`]) and its environment ([`session_env`]).
+/// ([`session_const`]) and its environment ([`session_env`]): slean-rt's hook of a session's end
+/// (`session::on_session_end`), run once it is freed (its last task ended). A session's import
+/// records its environment (FR27), the whole import's objects: kept past the session, a lake
+/// building its modules in one process held every module's (123 GB of anonymous memory in
+/// 90 s).
 pub fn forget_session(session: u64) {
     if session != 0 {
         init_globals()
@@ -837,7 +841,9 @@ pub fn forget_session(session: u64) {
             .write()
             .unwrap()
             .retain(|k, _| k.0 != session);
-        session_envs().write().unwrap().remove(&session);
+        // released once the map is not locked any more (the environment's objects are freed then)
+        let env = session_envs().write().unwrap().remove(&session);
+        drop(env);
     }
 }
 
@@ -903,6 +909,26 @@ fn last_session_env() -> &'static RwLock<Option<Arc<SharedEnv>>> {
 /// The environment a session recorded last ([`last_session_env`]), if any session recorded one.
 pub fn any_session_env() -> Option<Arc<SharedEnv>> {
     last_session_env().read().unwrap().clone()
+}
+
+/// spec 044 FR27: records `env` as the bound session's environment ([`session_envs`]), as its
+/// interpreter's first run at top level would: a session's import, which a session taking an import
+/// base makes without evaluating anything (spec 044 FR17), so that compiled code its imports hold
+/// calls back with the session's own environment rather than another session's. Nothing outside a
+/// session.
+pub fn note_bound_session_env(env: &Arc<dyn Env>) {
+    let s = abi::session_id();
+    if s != 0 {
+        note_session_env(s, env);
+    }
+}
+
+/// spec 044 FR27: the environments sessions recorded ([`session_envs`], [`last_session_env`]),
+/// for compiled code's call back for a declaration the environment it would use lacks.
+pub fn recorded_session_envs() -> Vec<Arc<SharedEnv>> {
+    let mut out: Vec<Arc<SharedEnv>> = session_envs().read().unwrap().values().cloned().collect();
+    out.extend(any_session_env());
+    out
 }
 
 /// spec 044 OQ1: the values of constants compiled code read in a process running sessions, by
@@ -1105,6 +1131,21 @@ pub fn with_interpreter<R>(
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
     enter(env, false, decl, f)
+}
+
+/// spec 044 FR27: runs `f` with an interpreter of its own for `env`, kept for no later call and
+/// recorded as no session's environment: compiled code's call back for a declaration the bound
+/// session's environment lacks, run on another session's that holds it.
+pub fn with_interpreter_of<R>(
+    env: Arc<dyn Env>,
+    decl: Option<FnId>,
+    f: impl FnOnce(&Interp) -> R,
+) -> R {
+    fresh(env, decl, |env| {
+        let interp = Interp::new(env);
+        let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
+        f(&interp)
+    })
 }
 
 /// Runs `f` on the interpreter active on this thread, whatever its environment, or else as
@@ -1869,6 +1910,12 @@ impl Interp {
     /// ([`reraise`]), as the entry points below.
     pub fn arity(&self, f: FnId) -> usize {
         self.slot(f).unwrap_or_else(|e| reraise(e)).0.params.len()
+    }
+
+    /// Whether this interpreter's environment holds `f` (its code is resolved then, as its first
+    /// call would).
+    pub fn knows(&self, f: FnId) -> bool {
+        self.slot(f).is_ok()
     }
 
     /// The value of the nullary function `f`, borrowed from this interpreter's cache.

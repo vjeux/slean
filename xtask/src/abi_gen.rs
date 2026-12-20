@@ -1501,7 +1501,7 @@ fn write_module_init_table(
 
 /// spec 002 FR29: the initializers the module tables call that pure Rust needs none of (an Init
 /// or Std module no crate swaps whose initializer only computes constants nothing native reads,
-/// `pure_rust_needs_init`), one C symbol a line: a pure-Rust (`xtask slean --no-stock`) link
+/// `pure_rust_needs_init`), one C symbol a line: the pure-Rust link (`xtask slean`)
 /// PROVIDEs each as `slean_noop_module_initializer`. `abi-gen --module-init` writes it and
 /// abi-verify checks it.
 pub(crate) const NOOP_INITIALIZERS: &str = "ports/slean-init/gen/noop-initializers.txt";

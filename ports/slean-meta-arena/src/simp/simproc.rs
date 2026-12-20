@@ -826,12 +826,13 @@ fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// runs at the simproc's transparency, `mkEqFalse'` (`mkAppM ``eq_false'`) at `default`.
 fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| {
         let hn = name(chk, "h");
         let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, h).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[h], 0, None)?;
+        crate::synth::with_new_local_instances(chk, &[h], 0)?;
         let f = mk_const(chk, "False", &[]);
         let nc = mk_no_confusion_ctors(chk, f, h)?;
         let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
@@ -839,6 +840,7 @@ fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         cfg.transparency = Transparency::Default;
         with_cfg(chk, cfg, |chk| mk_app_m(chk, "eq_false'", &[lam]))
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let proof = r?;
     let f = mk_const(chk, "False", &[]);
@@ -2310,14 +2312,16 @@ fn level_under<C: SimpHost>(
     beta: ExprId,
 ) -> R<LevelId> {
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| {
         let x = super::fresh_local(chk, n, alpha, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+        crate::synth::with_new_local_instances(chk, &[x], 0)?;
         let b = chk.instantiate_body(beta, x);
         get_level(chk, b)
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }

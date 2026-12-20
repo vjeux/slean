@@ -1579,7 +1579,7 @@ pub fn elab_using_elab_fns(
     elab_using_elab_fns_with_kind(m, stx, &k, expected_type_q, catch_ex_postpone)
 }
 
-fn elab_using_elab_fns_with_kind(
+pub(crate) fn elab_using_elab_fns_with_kind(
     m: &mut TermM<'_>,
     stx: Syntax,
     k: &Name,
@@ -5106,6 +5106,15 @@ pub fn elab_term_aux(
                                         )?
                                     }
                                 }
+                                #[cfg(feature = "elab-shadow")]
+                                _ => crate::elab::elab_shadow::shadow_elab_term(
+                                    m,
+                                    &stx,
+                                    &kind,
+                                    &expected_type_q,
+                                    catch_ex_postpone,
+                                )?,
+                                #[cfg(not(feature = "elab-shadow"))]
                                 _ => {
                                     if let Some(e) = crate::elab::arena_elab::try_elab_term(
                                         m,

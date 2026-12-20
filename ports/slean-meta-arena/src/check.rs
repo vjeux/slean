@@ -11,11 +11,7 @@ use crate::funinfo::is_prop_type;
 use crate::infer::{get_level, infer_type};
 use crate::{ArenaCtx, Checker, FxHashSet, Transparency};
 use slean_kernel::R;
-use slean_term::{ExprId, ExprView, NameId, Terms as _};
-
-/// Local-instance array accessor when running inside `SynthHost` (so `lambdaLetTelescope` /
-/// `forallTelescope` register class-typed binders for nested instance synthesis).
-pub type LocalInstsFn<C> = for<'a, 'b> fn(&'a mut Checker<'b, C>) -> &'a mut Vec<(NameId, ExprId)>;
+use slean_term::{ExprId, ExprView, Terms as _};
 
 /// `Meta.check e transparency`: returns `Ok(true)` when `e` is type-correct (leaving any
 /// `isDefEq`/universe-constraint side effects in `mctx`), `Ok(false)` on a type error (where Meta
@@ -24,14 +20,12 @@ pub fn check<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     transparency: Transparency,
-    locals: Option<LocalInstsFn<C>>,
 ) -> R<bool> {
     let mut cfg = chk.ctx.config();
     cfg.transparency = transparency;
     C::with_config(chk, cfg, |chk| {
         let mut st = CheckState {
             cache: FxHashSet::default(),
-            locals,
         };
         st.visit(chk, e)
     })
@@ -39,16 +33,15 @@ pub fn check<C: ArenaCtx>(
 
 /// `Meta.isTypeCorrect e`: `try check e .all; pure true catch _ => pure false`.
 pub(crate) fn is_type_correct<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
-    check(chk, e, Transparency::All, None)
+    check(chk, e, Transparency::All)
 }
 
-struct CheckState<C: ArenaCtx> {
+struct CheckState {
     cache: FxHashSet<ExprId>,
-    locals: Option<LocalInstsFn<C>>,
 }
 
-impl<C: ArenaCtx> CheckState<C> {
-    fn visit(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+impl CheckState {
+    fn visit<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
         if !self.cache.insert(e) {
             return Ok(true);
         }
@@ -84,7 +77,7 @@ impl<C: ArenaCtx> CheckState<C> {
         }
     }
 
-    fn ensure_type(&mut self, chk: &mut Checker<'_, C>, ty: ExprId) -> R<bool> {
+    fn ensure_type<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, ty: ExprId) -> R<bool> {
         match get_level(chk, ty) {
             Ok(_) => Ok(true),
             Err(e) if e.msg.ends_with("getLevel: type expected") => Ok(false),
@@ -92,7 +85,12 @@ impl<C: ArenaCtx> CheckState<C> {
         }
     }
 
-    fn check_app(&mut self, chk: &mut Checker<'_, C>, f: ExprId, a: ExprId) -> R<bool> {
+    fn check_app<C: ArenaCtx>(
+        &mut self,
+        chk: &mut Checker<'_, C>,
+        f: ExprId,
+        a: ExprId,
+    ) -> R<bool> {
         let ft = infer_type(chk, f)?;
         let ft = chk.whnf(ft)?;
         let ExprView::Pi(_, dom, _, _) = chk.st.expr_view(ft) else {
@@ -102,7 +100,12 @@ impl<C: ArenaCtx> CheckState<C> {
         is_def_eq(chk, dom, at)
     }
 
-    fn check_proj(&mut self, chk: &mut Checker<'_, C>, proj: ExprId, inner: ExprId) -> R<bool> {
+    fn check_proj<C: ArenaCtx>(
+        &mut self,
+        chk: &mut Checker<'_, C>,
+        proj: ExprId,
+        inner: ExprId,
+    ) -> R<bool> {
         let st = infer_type(chk, inner)?;
         let st = chk.whnf(st)?;
         let pt = match infer_type(chk, proj) {
@@ -116,7 +119,7 @@ impl<C: ArenaCtx> CheckState<C> {
         Ok(true)
     }
 
-    fn check_forall(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    fn check_forall<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
         let mut xs = Vec::new();
         let mut t = e;
         while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
@@ -133,14 +136,9 @@ impl<C: ArenaCtx> CheckState<C> {
                 chk.ctx.mctx_mut().open_locals.push(c);
             }
         }
-        let mut before_insts = None;
+        let before_insts = C::local_instances(chk).len();
         let r = (|| {
-            before_insts = Some(crate::synth::with_new_local_instances(
-                chk,
-                &xs,
-                0,
-                self.locals,
-            )?);
+            crate::synth::with_new_local_instances(chk, &xs, 0)?;
             for &x in &xs {
                 let d = chk.local_decl(x).expect("a binder's variable").ty;
                 if !self.ensure_type(chk, d)? || !self.visit(chk, d)? {
@@ -152,14 +150,12 @@ impl<C: ArenaCtx> CheckState<C> {
             }
             self.visit(chk, t)
         })();
-        if let (Some(get), Some(b)) = (self.locals, before_insts) {
-            get(chk).truncate(b);
-        }
+        C::local_instances(chk).truncate(before_insts);
         chk.ctx.mctx_mut().open_locals.truncate(open);
         r
     }
 
-    fn check_lambda_let(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    fn check_lambda_let<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
         let mut xs = Vec::new();
         let mut t = e;
         loop {
@@ -189,14 +185,9 @@ impl<C: ArenaCtx> CheckState<C> {
                 chk.ctx.mctx_mut().open_locals.push(c);
             }
         }
-        let mut before_insts = None;
+        let before_insts = C::local_instances(chk).len();
         let r = (|| {
-            before_insts = Some(crate::synth::with_new_local_instances(
-                chk,
-                &xs,
-                0,
-                self.locals,
-            )?);
+            crate::synth::with_new_local_instances(chk, &xs, 0)?;
             for &x in &xs {
                 let decl = chk.local_decl(x).expect("a binder's variable");
                 if !self.ensure_type(chk, decl.ty)? || !self.visit(chk, decl.ty)? {
@@ -214,9 +205,7 @@ impl<C: ArenaCtx> CheckState<C> {
             }
             self.visit(chk, t)
         })();
-        if let (Some(get), Some(b)) = (self.locals, before_insts) {
-            get(chk).truncate(b);
-        }
+        C::local_instances(chk).truncate(before_insts);
         chk.ctx.mctx_mut().open_locals.truncate(open);
         r
     }

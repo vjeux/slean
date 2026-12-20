@@ -896,7 +896,7 @@ pub fn with_lake_files(
     raw: &[u8],
     files: impl IntoIterator<Item = (String, Vec<u8>)>,
 ) -> Result<Vec<u8>, String> {
-    use crate::format::{Codec, SectionKind};
+    use crate::format::SectionKind;
     let mut ileans = std::collections::BTreeMap::new();
     let mut records = crate::lake_traces::Records::new();
     for (key, data) in files {
@@ -919,6 +919,23 @@ pub fn with_lake_files(
     let ilean = crate::ilean::encode(&ileans);
     let ilean_rows = crate::ilean::open(&ilean).map_or(0, |s| s.keys().count() as u64);
     let traces = crate::lake_traces::encode(&records);
+    with_trailing(
+        raw,
+        &[
+            (SectionKind::Ilean, ilean_rows, &ilean),
+            (SectionKind::LakeTraces, records.len() as u64, &traces),
+        ],
+    )
+}
+
+/// The raw pack `raw` with `trailing` (each section's kind, rows and bytes) as its last sections,
+/// in place of the trailing sections it had (spec 017 DEC-10: outside its content id), laid out
+/// as a pack's writer lays it out, so that the compact encoding takes it.
+pub(crate) fn with_trailing(
+    raw: &[u8],
+    trailing: &[(crate::format::SectionKind, u64, &[u8])],
+) -> Result<Vec<u8>, String> {
+    use crate::format::Codec;
     let pack = crate::raw::Pack::open(std::sync::Arc::new(raw.to_vec()))
         .map_err(|e| format!("not a raw pack: {e}"))?;
     let bytes = pack.bytes();
@@ -936,10 +953,7 @@ pub fn with_lake_files(
             bytes: &bytes[s.range.clone()],
         })
         .collect();
-    for (kind, rows, b) in [
-        (SectionKind::Ilean, ilean_rows, &ilean),
-        (SectionKind::LakeTraces, records.len() as u64, &traces),
-    ] {
+    for &(kind, rows, b) in trailing {
         placed.push(crate::write::Placed {
             kind,
             level: 0,

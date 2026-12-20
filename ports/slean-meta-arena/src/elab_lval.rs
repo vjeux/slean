@@ -239,7 +239,7 @@ fn consume_implicits<C: ArenaCtx>(
                     0,
                 );
                 es.push_inst_mvar(m);
-                C::synth_pending(chk, m)?;
+                C::synth_inst_mvar(chk, m)?;
                 // `registerMVarErrorImplicitArgInfo`, with the application it makes.
                 let app = chk.st.mk_app(e, m);
                 es.push_err(ElabErrInfo::ImplicitArg {

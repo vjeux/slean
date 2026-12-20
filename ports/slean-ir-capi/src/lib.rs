@@ -882,6 +882,20 @@ fn cpp_name(s: &str) -> LName {
     )
 }
 
+/// spec 044 FR27: records the environment `env` with the options `opts` (both borrowed) as the bound
+/// session's for compiled code's calls back into the interpreter
+/// (`interp::note_bound_session_env`): a session's import, which taking an import base makes
+/// without entering the interpreter (spec 044 FR17). Returns `()`.
+///
+/// # Safety
+/// Called with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -> Obj {
+    init();
+    interp::note_bound_session_env(&make_lean_env(env, opts));
+    abi::lean_box(0)
+}
+
 /// `evalConstCore (Î±) (env : @& Environment) (opts : @& Options) (constName : @& Name) :
 /// Except String Î±`.
 ///

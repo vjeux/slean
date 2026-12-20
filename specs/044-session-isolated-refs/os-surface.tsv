@@ -13,9 +13,9 @@ engines/slean-rt-core/src/alloc.rs	free_now	libc::free	process	the allocator: on
 engines/slean-rt-core/src/alloc.rs	give_back	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010)
 engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_create	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_delete	process	the allocator's per-thread heaps: threads are the process's (spec 010)
+engines/slean-rt-core/src/alloc.rs	huge_pages_for	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010 FR55)
 engines/slean-rt-core/src/alloc.rs	init_heap	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	init_heap	libc::pthread_setspecific	process	the allocator's per-thread heaps: threads are the process's (spec 010)
-engines/slean-rt-core/src/alloc.rs	os_alloc_segment	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010)
 engines/slean-rt-core/src/alloc.rs	os_alloc_segment	libc::mmap	process	the allocator's segments: the process's memory, every session's (spec 010)
 engines/slean-rt-core/src/alloc.rs	os_alloc_segment	libc::munmap	process	the allocator's segments: the process's memory, every session's (spec 010)
 engines/slean-rt-core/src/alloc.rs	raw_alloc	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
@@ -23,6 +23,9 @@ engines/slean-rt-core/src/alloc.rs	trim_system_heap	libc::malloc_trim	process	th
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	libc::mallopt	process	the C library's heap, the process's (spec 010 FR19, FR38)
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	std::env::var	process	the pristine phase: `main` tunes the C library's heap from the process's environment (`GLIBC_TUNABLES`, `MALLOC_*`) before anything runs (spec 010 FR38)
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	std::env::var_os	process	the pristine phase: `main` tunes the C library's heap from the process's environment (`GLIBC_TUNABLES`, `MALLOC_*`) before anything runs (spec 010 FR38)
+engines/slean-rt-core/src/heap_sites.rs	init	libc::atexit	process	`SLEAN_LOG=heap-sites`: a census of the process's live allocations by site, written at its exit and at each collection
+engines/slean-rt-core/src/heap_sites.rs	map	libc::mmap	process	`SLEAN_LOG=heap-sites`: a census of the process's live allocations by site, written at its exit and at each collection
+engines/slean-rt-core/src/heap_sites.rs	stack	libc::backtrace	process	`SLEAN_LOG=heap-sites`: a census of the process's live allocations by site, written at its exit and at each collection
 engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_attr_destroy	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_attr_getstack	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/init.rs	current_thread_stack_low	libc::pthread_get_stackaddr_np	process	threads are the process's: the calling thread's own
@@ -63,35 +66,35 @@ engines/slean-rt-core/src/io.rs	flush_std_streams	libc::fflush	session	stdout: t
 engines/slean-rt-core/src/io.rs	initialize_io	libc::signal	process	the pristine phase: read or set once at startup, before any session
 engines/slean-rt-core/src/io.rs	io_handle_finalizer	libc::fclose	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	lean_io_app_path	std::env::current_exe	process	the running executable, every session's
-engines/slean-rt-core/src/io.rs	lean_io_create_dir	std::fs::create_dir	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
+engines/slean-rt-core/src/io.rs	lean_io_create_dir	std::fs::create_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_create_tempdir	std::fs::create_dir	process	a new file or directory in the temporary directory, by absolute path
 engines/slean-rt-core/src/io.rs	lean_io_create_tempfile	std::fs::OpenOptions::new	process	a new file or directory in the temporary directory, by absolute path
 engines/slean-rt-core/src/io.rs	lean_io_create_tempfile	std::fs::remove_file	process	a new file or directory in the temporary directory, by absolute path
-engines/slean-rt-core/src/io.rs	lean_io_current_dir	std::env::current_dir	session	cwd: the process's directory, which is every session's: the session server and lake workers decline a run in another directory (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_current_dir	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::SYS_gettid	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::pthread_threadid_np	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::syscall	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/io.rs	lean_io_getenv	std::env::var_os	session	env: checks session::env_var first, falls through to process env when unbound or not overridden
-engines/slean-rt-core/src/io.rs	lean_io_hard_link	std::fs::hard_link	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	lean_io_prim_handle_mk	std::fs::OpenOptions::new	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	lean_io_process_get_current_dir	std::env::current_dir	session	cwd: the process's directory, which is every session's: the session server and lake workers decline a run in another directory (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_hard_link	std::fs::hard_link	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_prim_handle_mk	std::fs::OpenOptions::new	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_process_get_current_dir	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_process_get_pid	std::process::id	process	the process's id, every session's (as Lean's `IO.Process.getPID` gives)
-engines/slean-rt-core/src/io.rs	lean_io_process_set_current_dir	std::env::set_current_dir	session	cwd: sets the process's directory, which is every session's: one session's `IO.Process.setCurrentDir` moves the others' (FR8's own directory per session is still to do)
-engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::read_dir	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	lean_io_realpath	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	lean_io_remove_dir	std::fs::remove_dir	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	lean_io_remove_file	std::fs::remove_file	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	lean_io_rename	std::fs::rename	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	path_exists	std::fs::metadata	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	rename_if_new	libc::SYS_renameat2	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	rename_if_new	libc::renameatx_np	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	rename_if_new	libc::syscall	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	stat_common	std::fs::metadata	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	stat_common	std::fs::symlink_metadata	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
+engines/slean-rt-core/src/io.rs	lean_io_process_set_current_dir	std::env::set_current_dir	session	cwd: the process's directory, changed only outside sessions: a session's `IO.Process.setCurrentDir` (`UV.System.chdir`) moves its own (FR8)
+engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::read_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_remove_dir	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_remove_file	std::fs::remove_file	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_rename	std::fs::rename	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	path_exists	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	rename_if_new	libc::SYS_renameat2	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	rename_if_new	libc::renameatx_np	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	rename_if_new	libc::syscall	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	stat_common	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	stat_common	std::fs::symlink_metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	steady_now	libc::clock_gettime	process	the monotonic clock, every session's
 engines/slean-rt-core/src/io.rs	uv_os_tmpdir	std::env::var_os	session	env: the session's override of each variable first (FR8), else the process's
 engines/slean-rt-core/src/io.rs	uv_strerror	libc::*	process	error numbers: constants
-engines/slean-rt-core/src/io.rs	virtual_realpath	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
+engines/slean-rt-core/src/io.rs	virtual_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	win_temp_candidate	std::env::temp_dir	process	Windows: the temporary directory of the process's environment (the session server is Linux's)
 engines/slean-rt-core/src/io.rs	win_temp_candidate	std::process::id	process	the process's id, every session's (as Lean's `IO.Process.getPID` gives)
 engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn _Unwind_Backtrace	process	the memcheck build (spec 003 FR15): its report of a memory error in the process's heap ends the process
@@ -150,7 +153,8 @@ engines/slean-rt-core/src/process.rs	spawn	std::process::Command::new	subprocess
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::inherit	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::null	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::piped	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
-engines/slean-rt-core/src/rc_census.rs	Symbols::load	std::fs::read	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
+engines/slean-rt-core/src/rc_census.rs	map_executable	libc::mmap	process	`SLEAN_LOG=rc-census`, `SLEAN_LOG=heap-sites`: censuses of the process's objects and allocations, written at its exit
+engines/slean-rt-core/src/rc_census.rs	map_executable	std::fs::File::open	process	`SLEAN_LOG=rc-census`, `SLEAN_LOG=heap-sites`: censuses of the process's objects and allocations, written at its exit
 engines/slean-rt-core/src/rc_census.rs	callers	libc::backtrace	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
 engines/slean-rt-core/src/rc_census.rs	dl_name	libc::dladdr	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
 engines/slean-rt-core/src/rc_census.rs	image_base	libc::dladdr	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
@@ -242,10 +246,10 @@ engines/slean-rt-core/src/uv/stream.rs	server_io	libc::accept4	process	a socket 
 engines/slean-rt-core/src/uv/stream.rs	server_io	libc::close	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/sys.rs	unix_imp	extern "C" static environ	session	env: the process's variables, under the session's overrides (`session_environ`, FR8)
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::cgroup_memory_limits	libc::sysconf	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
-engines/slean-rt-core/src/uv/sys.rs	unix_imp::chdir	libc::chdir	session	cwd: sets the process's directory, which is every session's: one session's `UV.System.chdir` moves the others' (FR8's own directory per session is still to do)
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::chdir	libc::chdir	session	cwd: the process's directory, changed only outside sessions: a session's `IO.Process.setCurrentDir` (`UV.System.chdir`) moves its own (FR8)
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::cpu_info	std::fs::read	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::cpu_info	std::fs::read_to_string	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
-engines/slean-rt-core/src/uv/sys.rs	unix_imp::cwd	libc::getcwd	session	cwd: the process's directory, which is every session's: the session server and lake workers decline a run in another directory (FR23)
+engines/slean-rt-core/src/uv/sys.rs	unix_imp::cwd	libc::getcwd	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::host_processor_info	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::mach_host_self	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::darwin::cpu_info	libc::mach_task_self	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
@@ -280,9 +284,9 @@ engines/slean-rt-core/src/uv/sys.rs	unix_imp::sysinfo	libc::sysinfo	process	the 
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::uname	libc::uname	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::unsetenv	libc::unsetenv	session	env: the process's, written when no session is bound (`lean_uv_os_unsetenv` writes the session's, FR8)
 engines/slean-rt-core/src/uv/sys.rs	unix_imp::uptime	libc::clock_gettime	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
-engines/slean-rt-core/src/uv/sys.rs	win_imp::chdir	std::env::set_current_dir	session	cwd: sets the process's directory, which is every session's: one session's `UV.System.chdir` moves the others' (FR8's own directory per session is still to do)
+engines/slean-rt-core/src/uv/sys.rs	win_imp::chdir	std::env::set_current_dir	session	cwd: the process's directory, changed only outside sessions: a session's `IO.Process.setCurrentDir` (`UV.System.chdir`) moves its own (FR8)
 engines/slean-rt-core/src/uv/sys.rs	win_imp::cpu_info	std::env::var	process	Windows: the user's and the machine's information from the process's environment, the same for every session
-engines/slean-rt-core/src/uv/sys.rs	win_imp::cwd	std::env::current_dir	session	cwd: the process's directory, which is every session's: the session server and lake workers decline a run in another directory (FR23)
+engines/slean-rt-core/src/uv/sys.rs	win_imp::cwd	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/uv/sys.rs	win_imp::environ_items	std::env::vars	session	env: the process's variables, under the session's overrides (`session_environ`, FR8)
 engines/slean-rt-core/src/uv/sys.rs	win_imp::exepath	std::env::current_exe	process	the system's or the process's own information (libuv's `uv_*`), the same for every session
 engines/slean-rt-core/src/uv/sys.rs	win_imp::get_passwd	std::env::var	process	Windows: the user's and the machine's information from the process's environment, the same for every session
@@ -320,9 +324,9 @@ engines/slean-rt-core/src/io.rs	Stream::unlock	libc::flock	process	a C stream th
 engines/slean-rt-core/src/io.rs	Stream::write	libc::fwrite	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	handle_of	libc::close	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	handle_of	libc::fdopen	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
-engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::Permissions::from_mode	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::metadata	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::set_permissions	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
+engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::Permissions::from_mode	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::set_permissions	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/observe.rs	arm	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
 engines/slean-rt-core/src/observe.rs	content_hash	std::fs::read	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
 engines/slean-rt-core/src/observe.rs	content_hash	std::fs::read_dir	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
@@ -360,3 +364,7 @@ engines/slean-rt-core/src/session.rs	Session::end_input	libc::shutdown	session	s
 engines/slean-rt-core/src/session.rs	Session::flush_streams	libc::fflush	session	stdout: the session's own streams (FR7)
 engines/slean-rt-core/src/session.rs	write_stderr	libc::fflush	session	stderr: the session's own (FR7)
 engines/slean-rt-core/src/session.rs	write_stderr	libc::fwrite	session	stderr: the session's own (FR7)
+engines/slean-rt-core/src/session.rs	change_dir	libc::access	session	cwd: chdir's checks of a session's new directory (FR8)
+engines/slean-rt-core/src/session.rs	change_dir	std::env::current_dir	session	cwd: the directory of a session without one of its own, the process's (FR8)
+engines/slean-rt-core/src/session.rs	change_dir	std::fs::canonicalize	session	cwd: chdir's checks of a session's new directory, and its name (FR8)
+engines/slean-rt-core/src/session.rs	change_dir	std::fs::metadata	session	cwd: chdir's checks of a session's new directory (FR8)

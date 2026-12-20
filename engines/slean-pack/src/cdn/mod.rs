@@ -27,7 +27,7 @@ pub const CDN_REPO: &str = "vjeux/slean-cdn";
 /// The CDN's revision of the channels this build reads and publishes: the second number of a
 /// channel's tag (FR3, DEC-7, FR22). Keep `REVISION = 1` (`pk2.1`) on non-v4.36.0 branches until
 /// their `pk2.2` channels are published on `vjeux/slean-cdn`.
-pub const REVISION: u32 = 1;
+pub const REVISION: u32 = 2;
 
 /// The pack revision this slean reads and publishes (FR22).
 pub const PACK: u32 = crate::format::REVISION;
