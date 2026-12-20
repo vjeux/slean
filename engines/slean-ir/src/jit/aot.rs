@@ -839,6 +839,7 @@ fn compile_module_with(
         counts_runs: false,
         counter: None,
         hb_helper: None,
+        tail_helpers: HashMap::new(),
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
@@ -1153,6 +1154,7 @@ fn compile_module_with(
     for (d, init, sig) in &consts {
         jit.define_as(d, *init, sig.clone())?;
     }
+    jit.define_tail_helpers()?;
     define_literal_init(&mut jit, &info)?;
     if info.is_module {
         init_fn(&mut jit, &env, &info, IrPhases::Runtime)?;

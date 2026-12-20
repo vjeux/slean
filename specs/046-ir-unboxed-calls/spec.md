@@ -33,6 +33,7 @@ The work is split with three other tracks (DEC-4): IR owns Cranelift lowering (s
 - **FR7 — Known closures.** A call of a closure whose function is known where the code is compiled (a partial application of a known declaration, possibly through join points or a known instance's field) MUST be a direct call of that declaration with the closure's fixed arguments and the call's arguments. A higher-order function of the unit called with a known closure argument MAY be specialized on it: a copy of the callee in which that parameter is the known closure, keyed by the closure's declaration and its fixed arguments' shapes.
 - **FR8 — Same behavior.** With every requirement above applied, compiled code MUST produce the results, output and errors interpreter mode produces (spec 015 FR1), and no more heartbeats than Lean charges (spec 015 FR2).
 - **FR9 — Measured.** *(review)* Each step's commit MUST carry same-box before/after numbers: callgrind instructions and `perf stat` cycles and wall of lean-bench's `native-runtime` and of the unboxed-calls micro-suite (one executable per pattern: `MProd` loop state, scalar structure arguments and results, a known closure through `foldl`, `Option`, `Except`, `StateM` and `IO` results), against the previous step and stock Lean.
+- **FR10 — Calls in tail position are jumps.** Where Cranelift's `tail` calling convention passes register arguments, returns one value and preserves registers exactly as the platform's C convention does (x86-64 System V), a compiled Lean function whose arguments all fit in registers MUST take it, and a function's last instruction `let x := f ys; ret x` MUST be a jump (`return_call`) when `f` is such a function called directly, or a closure the call saturates whose code takes at most six arguments (its fixed arguments and `ys`, released as `lean_apply_<n>` releases them; through one helper of the unit per argument count, which dispatches on the closure, so that each site is a jump); not from a function holding stack constructors, nor where heartbeats are charged after the call. A chain of such calls, mutual recursion and chains of continuations included, MUST run in constant stack, as Lean's C does under a C compiler.
 
 ## Verification plan
 
@@ -47,6 +48,7 @@ The work is split with three other tracks (DEC-4): IR owns Cranelift lowering (s
 | FR7 | `review: micro-suite foldl` | review |
 | FR8 | `oracle lean-tests`; `review: interpreter and compiled results compared on the micro-suite` | integration, review |
 | FR9 | `review: numbers in each commit message` | review |
+| FR10 | `slean-ir tail_conv_is_system_v_for_register_arguments`, `mutual_tail_calls_run_in_constant_stack`, `closure_tail_calls_run_in_constant_stack` | unit, integration |
 
 ## Decision log
 
@@ -68,6 +70,10 @@ The standard entry exists for every function and behaves as before, so closures,
 - multi-version: cross-module inlining (`opt/cross_inline.rs`), heap layouts (`opt/flat_layout.rs`), RC elimination (`opt/rc_opt.rs`); cloning keyed on unique ownership and constants. The order is `opt::cross_inline`, then this spec's passes (`conv/`), then `opt::flat_layout`, then `opt::rc_opt`. One shared helper clones a declaration (`opt/`).
 - perf-meta: typed LCNF. Once its types reach slean-ir, plans read field types from them instead of inferring scalar leaves from `box`/`unbox`.
 Agreed by message, Dec 20, 2026.
+
+### DEC-5 — Tail calls through the `tail` convention itself, not wrappers
+
+FR10 compiles the eligible functions themselves in Cranelift's `tail` convention instead of giving them `tail` internal entries behind System V wrappers: `return_call` is only legal from a `tail` function, and a wrapper would add a call to every outside entry (each closure call from the runtime, each interpreter call of native code). On x86-64 System V the two conventions coincide for register arguments and one result, which `tail_conv_is_system_v_for_register_arguments` holds, so outside callers and callees (C, Rust, closures of any origin) need no wrapper. AArch64's `tail` passes arguments from `x2` (it reserves `x0` and `x1`), so there functions keep AAPCS64 and calls stay calls until FR1's wrappers exist. Considered: wrappers everywhere (a call more per outside entry), trampolines (not C's semantics). Dec 20, 2026.
 
 ## Open questions
 
