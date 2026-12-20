@@ -16,9 +16,6 @@ const UINTS: &[(&str, ir::Type)] = &[
     ("lean_usize_", types::I64),
 ];
 
-/// `LEAN_MAX_SMALL_NAT`.
-const MAX_SMALL_NAT: i64 = i64::MAX;
-
 /// Whether the C function `name` has an inline lowering.
 pub(super) fn has_inline(name: &str) -> bool {
     uint_op(name).is_some() || NAT_AND_ARRAY.contains(&name)
@@ -268,10 +265,11 @@ impl Translator<'_, '_> {
 
     /// `lean_usize_to_nat`.
     fn usize_to_nat(&mut self, n: ir::Value) -> ir::Value {
+        // `n <= LEAN_MAX_SMALL_NAT` (`i64::MAX`): its top bit is clear.
         let small = self
             .b
             .ins()
-            .icmp_imm_u(IntCC::UnsignedLessThanOrEqual, n, MAX_SMALL_NAT);
+            .icmp_imm_s(IntCC::SignedGreaterThanOrEqual, n, 0);
         let fast = self.b.create_block();
         let slow = self.b.create_block();
         let join = self.b.create_block();
@@ -328,12 +326,26 @@ impl Translator<'_, '_> {
         r
     }
 
+    /// `lean_nat_add`. Two small numbers add on their boxed forms: `(a - 1) + b` is `lean_box(x +
+    /// y)`, and it carries out of 64 bits exactly when `x + y` is past `LEAN_MAX_SMALL_NAT`, where
+    /// `lean_usize_to_nat` makes a big number of it (`lean_big_usize_to_nat`).
     fn nat_add(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
         self.nat_binop(a, b, types::I64, "lean_nat_big_add", |t, a, b| {
+            let a1 = t.b.ins().iadd_imm_s(a, -1);
+            let (sum, carry) = t.b.ins().uadd_overflow(a1, b);
+            let big = t.b.create_block();
+            let join = t.b.create_block();
+            let r = t.b.append_block_param(join, types::I64);
+            t.b.set_cold_block(big);
+            t.b.ins().brif(carry, big, &[], join, &[sum.into()]);
+            t.b.switch_to_block(big);
             let x = t.b.ins().ushr_imm_u(a, 1);
             let y = t.b.ins().ushr_imm_u(b, 1);
             let n = t.b.ins().iadd(x, y);
-            t.usize_to_nat(n)
+            let v = t.call_c("lean_big_usize_to_nat", &[n], &[types::I64], types::I64);
+            t.b.ins().jump(join, &[v.into()]);
+            t.b.switch_to_block(join);
+            r
         })
     }
 
