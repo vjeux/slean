@@ -463,6 +463,29 @@ pub(super) fn discharge_eqn_thm_hypothesis(
     })
 }
 
+/// `trySynthInstance ty` run by Lean on `ty`, by [`call_with`]: `Some(val)` for `.some val`, `None`
+/// for `.none` and `.undef` (simp's `synthesizeInstance` fails on both). Meta's search answers
+/// where the native one declines (a trace option, a `synthInstance.maxHeartbeats` of its own).
+pub(super) fn synth_instance(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    ty: ExprId,
+) -> slean_kernel::R<Option<Option<ExprId>>> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
+        use crate::simp::runtime::SimpOps as _;
+        let v = match crate::meta::synth_instance::try_synth_instance(sm.meta_m(), eo, None)? {
+            crate::meta::basic::LOption::Some(v) => Some(v),
+            _ => None,
+        };
+        Ok(lean_types::Option::from_option(v).into_obj())
+    };
+    call_with(chk, ty, None, run, |chk, mctx, names, o| {
+        match <lean_types::Option<Expr> as Value>::cast_ref(o).get() {
+            None => Some(None),
+            Some(v) => decode_term(chk, mctx, names, v).map(Some),
+        }
+    })
+}
+
 /// The methods' `pre` (`post`) run by Lean on `e` in the context `ctx`, by [`call`].
 pub(super) fn methods_step(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
