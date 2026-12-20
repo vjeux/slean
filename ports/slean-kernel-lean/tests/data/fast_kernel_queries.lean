@@ -44,6 +44,17 @@ run_meta do
     -- A loaded constant whose type holds metadata (`@&`), given back.
     showE (Kernel.check env lctx (mkConst ``Nat.add))
     showE (Kernel.check env lctx (.lam `z (mkConst ``Nat) (mkApp2 (mkConst ``Nat.add) (.bvar 0) (mkConst ``Bool.true)) .default))
+    -- `let`s inside a lambda: its type binds each right after the binder whose variable it reads,
+    -- as Lean's `infer_let` (an unused one dropped), never around the whole type.
+    showE (Kernel.check env lctx (.lam `point (mkConst ``Nat)
+      (.letE `first (mkConst ``Nat) (mkApp2 (mkConst ``Nat.add) (.bvar 0) (mkNatLit 1))
+        (.letE `second (mkConst ``Nat) (.bvar 0)
+          (.letE `unused (mkConst ``Nat) (mkNatLit 7)
+            (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Nat) (.bvar 1)) false) false) false)
+      .default))
+    showE (Kernel.check env lctx (.lam `a (mkConst ``Nat)
+      (.letE `n (mkConst ``Nat) (mkApp2 (mkConst ``Nat.add) (.bvar 0) (mkNatLit 1))
+        (.lam `b (mkApp (mkConst ``Fin) (.bvar 0)) (.bvar 0) .default) false) .default))
     -- A variable outside the context: reduced around, reported where its type is needed.
     showE (Kernel.whnf env {} (dbl x))
     showE (Kernel.check env {} (dbl x))
