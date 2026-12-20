@@ -107,16 +107,23 @@ pub const fn newline_failure_set() -> u16 {
     acc
 }
 
+/// `textFails.isFailureFor before after`: a `text` node cannot turn a line from full to non-full
+/// or from non-full to full, and only an empty one can be placed on a full line. Fullness and
+/// initialness impose the same constraints on `text` in opposite directions.
+const fn text_fails_for(before: bool, after: bool, is_empty: bool) -> bool {
+    match (before, after) {
+        (false, false) => false,
+        (true, false) | (false, true) => true,
+        (true, true) => !is_empty,
+    }
+}
+
 pub const fn text_failure_set(is_empty: bool) -> u16 {
     let mut acc = 0u16;
     let mut i = 0u8;
     while i < 16 {
-        let fb = fs_is_full_before(i);
-        let fa = fs_is_full_after(i);
-        let ib = fs_is_initial_before(i);
-        let ia = fs_is_initial_after(i);
-        let fail_full = (!fb && fa) || (fb && fa && !is_empty);
-        let fail_init = (!ib && ia) || (ib && ia && !is_empty);
+        let fail_full = text_fails_for(fs_is_full_before(i), fs_is_full_after(i), is_empty);
+        let fail_init = text_fails_for(fs_is_initial_before(i), fs_is_initial_after(i), is_empty);
         if fail_full || fail_init {
             acc |= 1u16 << (i as u16);
         }
