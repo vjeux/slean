@@ -698,7 +698,29 @@ fn is_level_def_eq_inner<C: ArenaCtx>(
     }
     if std::env::var_os("SLEAN_EXP_LVLOG").is_some() {
         let (l1, r1) = (chk.pp_level(lhs), chk.pp_level(rhs));
-        eprintln!("LDE {l1} =?= {r1}");
+        fn mv<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId, out: &mut Vec<String>) {
+            match chk.st.level_view(l) {
+                LevelView::MVar(n) => out.push(format!(
+                    "{}@{}",
+                    chk.st.name_to_string(n),
+                    chk.ctx.mctx().level_depth(l)
+                )),
+                LevelView::Succ(a) => mv(chk, a, out),
+                LevelView::Max(a, b) | LevelView::IMax(a, b) => {
+                    mv(chk, a, out);
+                    mv(chk, b, out)
+                }
+                _ => {}
+            }
+        }
+        let mut ds = Vec::new();
+        mv(chk, lhs, &mut ds);
+        mv(chk, rhs, &mut ds);
+        eprintln!(
+            "LDE {l1} =?= {r1}   [ad={} {}]",
+            chk.ctx.mctx().level_assign_depth,
+            ds.join(" ")
+        );
     }
     let res = is_level_def_eq_body(chk, lhs, rhs, trace.as_deref_mut());
     if std::env::var_os("SLEAN_EXP_LVLOG").is_some() {
