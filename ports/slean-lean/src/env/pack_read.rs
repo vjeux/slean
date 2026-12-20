@@ -52,6 +52,10 @@ pub struct PackMat {
     memo: std::cell::RefCell<Memo>,
     /// Its part rows, read once ([`PackMat::parts_of`] reads a module's).
     parts: std::cell::OnceCell<Vec<slean_pack::adapter::PartInfo>>,
+    /// spec 017 FR65: the rows of [`PackMat::parts`] of each module's data chain and IR chain, in
+    /// order, indexed once: a module's chain was found by a scan of every part row, once a module,
+    /// so a package's import was quadratic in its modules (Mathlib's 9,000 modules).
+    chains: std::cell::OnceCell<HashMap<(u32, bool), Vec<u32>>>,
 }
 
 /// The objects built of a pack's rows, by table and id (the import marks those its environment
@@ -689,6 +693,7 @@ impl PackMat {
             pack,
             memo: std::cell::RefCell::new(memo),
             parts: std::cell::OnceCell::new(),
+            chains: std::cell::OnceCell::new(),
         })
     }
 
@@ -712,12 +717,28 @@ impl PackMat {
         self.parts.get().map(|v| v.as_slice()).unwrap_or(&[])
     }
 
+    /// The rows of module `module`'s data chain (or with `ir` its IR chain) in [`PackMat::parts`],
+    /// in order.
+    fn chain(&self, module: u32, ir: bool) -> &[u32] {
+        let chains = self.chains.get_or_init(|| {
+            let mut by: HashMap<(u32, bool), Vec<u32>> = HashMap::new();
+            for (i, p) in self.part_infos().iter().enumerate() {
+                by.entry((p.module, p.level >= 3))
+                    .or_default()
+                    .push(i as u32);
+            }
+            by
+        });
+        chains.get(&(module, ir)).map_or(&[], |v| v.as_slice())
+    }
+
     /// Whether module `module` of the pack has a part of `level` (spec 017 FR45: the part files
     /// it would have; its IR chain's parts are levels 3 and 4, `.ir.sig` and `.ir`).
     pub fn has_part(&self, module: u32, level: u8) -> bool {
-        self.part_infos()
+        let infos = self.part_infos();
+        self.chain(module, level >= 3)
             .iter()
-            .any(|p| p.module == module && p.level == level)
+            .any(|&i| infos[i as usize].level == level)
     }
 
     /// The parts of module `module` of the pack (its data parts, or with `ir` its IR parts, the
@@ -728,10 +749,7 @@ impl PackMat {
 
     /// The number of parts of module `module`'s data chain (or with `ir` its IR chain).
     pub fn part_count(&self, module: u32, ir: bool) -> usize {
-        self.part_infos()
-            .iter()
-            .filter(|p| p.module == module && (p.level >= 3) == ir)
-            .count()
+        self.chain(module, ir).len()
     }
 
     /// [`PackMat::parts_of`] of the parts `from..limit` of the chain alone (spec 017 FR65: an
@@ -748,15 +766,13 @@ impl PackMat {
                 slean_pack::adapter::part_infos(&self.pack).map_err(|e| bad(e.to_string()))?;
             let _ = self.parts.set(infos);
         }
+        let infos = self.part_infos();
         let chosen: Vec<&slean_pack::adapter::PartInfo> = self
-            .parts
-            .get()
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
+            .chain(module, ir)
             .iter()
-            .filter(|p| p.module == module && (p.level >= 3) == ir)
             .take(limit)
             .skip(from)
+            .map(|&i| &infos[i as usize])
             .collect();
         self.with(|b| {
             let lists = b.pack.lists()?;
@@ -2276,11 +2292,8 @@ impl PackMat {
                 slean_pack::adapter::part_infos(&self.pack).map_err(|e| bad(e.to_string()))?;
             let _ = self.parts.set(infos);
         }
-        let Some(first) = self
-            .parts
-            .get()
-            .and_then(|v| v.iter().find(|p| p.module == row && p.level < 3))
-        else {
+        let infos = self.part_infos();
+        let Some(first) = self.chain(row, false).first().map(|&i| &infos[i as usize]) else {
             return Ok(Vec::new());
         };
         let imports = first.imports;
