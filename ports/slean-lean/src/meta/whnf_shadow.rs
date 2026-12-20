@@ -376,12 +376,21 @@ fn report(s: &Stats) {
     }
 }
 
+/// How many of the native engines' steps run between two interruption checks
+/// ([`MetaCtx::interrupted`]): one atomic read per 4,096 steps.
+const INTERRUPT_CHECK_STEPS: u32 = 4096;
+
 /// The Meta context the checker reduces under: the free variables of the shadowed term (foreign
 /// to the checker, [`FOREIGN_FVAR`]) with their declarations, and Meta's `zeta` switches.
 struct MetaCtx {
     /// The heartbeat count past which the question declines ([`ArenaCtx::check_heartbeats`]): the
     /// elaboration's `initHeartbeats + maxHeartbeats` (`None`: no limit).
     heartbeat_limit: Option<u64>,
+    /// The elaboration's cancellation token (`Core.Context.cancelTk?`), read with the session's
+    /// cancel ([`MetaCtx::interrupted`]).
+    cancel_tk: Option<lean_types::init::system::cancel_token::CancelToken>,
+    /// The steps since the last interruption check ([`INTERRUPT_CHECK_STEPS`]).
+    steps_unchecked: std::cell::Cell<u32>,
     /// Foreign free variables' declarations by index (one per `fvar_objs` entry).
     fvars: Vec<Option<LocalDecl>>,
     /// Synthetic alternative variables opened by `reduce_matcher` (indexed by `MATCHER_ALT_FVAR | i`,
@@ -945,6 +954,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
                 .defeq_stop
                 .set(Some(slean_meta_arena::DefEqStop::MaxHeartbeats));
             return slean_meta_arena::decline("isDefEq: maxHeartbeats");
+        }
+        if chk.ctx.interrupted() {
+            chk.ctx
+                .defeq_stop
+                .set(Some(slean_meta_arena::DefEqStop::Interrupted));
+            return slean_meta_arena::decline("isDefEq: interrupted");
         }
         Ok(())
     }
@@ -1675,6 +1690,25 @@ impl MetaCtx {
         ok
     }
 
+    /// spec 044 FR9: whether the elaboration is interrupted (`checkSystem`'s `checkInterrupted`):
+    /// its cancellation token set, or its session canceled (a served run whose client is gone),
+    /// read once every [`INTERRUPT_CHECK_STEPS`] steps. Lean's `whnf` and `isDefEq` check at each
+    /// of their steps; the native engines checked none, and a long reduction ran on past a cancel
+    /// (an edit's in the language server, a killed client's in the session server).
+    pub(crate) fn interrupted(&self) -> bool {
+        let n = self.steps_unchecked.get() + 1;
+        if n < INTERRUPT_CHECK_STEPS {
+            self.steps_unchecked.set(n);
+            return false;
+        }
+        self.steps_unchecked.set(0);
+        slean_rt::session::interrupted()
+            || self
+                .cancel_tk
+                .as_ref()
+                .is_some_and(slean_init::system::init::system::cancel_token::is_set)
+    }
+
     /// Whether the elaboration's heartbeats are past its `maxHeartbeats`
     /// ([`MetaCtx::heartbeat_limit`]).
     pub(crate) fn past_heartbeat_limit(&self) -> bool {
@@ -2323,6 +2357,12 @@ impl ReduceCtx for MetaCtx {
                 .set(Some(slean_meta_arena::DefEqStop::MaxRecDepth));
             return slean_meta_arena::decline("whnf: as deep as Meta's maxRecDepth");
         }
+        if chk.ctx.interrupted() {
+            chk.ctx
+                .defeq_stop
+                .set(Some(slean_meta_arena::DefEqStop::Interrupted));
+            return slean_meta_arena::decline("whnf: interrupted");
+        }
         Ok(())
     }
 
@@ -2342,6 +2382,12 @@ impl ReduceCtx for MetaCtx {
                 .defeq_stop
                 .set(Some(slean_meta_arena::DefEqStop::MaxRecDepth));
             return slean_meta_arena::decline("whnf: maxRecDepth");
+        }
+        if chk.ctx.interrupted() {
+            chk.ctx
+                .defeq_stop
+                .set(Some(slean_meta_arena::DefEqStop::Interrupted));
+            return slean_meta_arena::decline("whnf: interrupted");
         }
         Ok(())
     }
@@ -5695,8 +5741,14 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
                 .saturating_add(max)
         })
     };
+    let cancel_tk = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        m.inner().ctx().to_cold().cancel_tk_q().get().cloned()
+    };
     MetaCtx {
         heartbeat_limit,
+        cancel_tk,
+        steps_unchecked: std::cell::Cell::new(0),
         fvars: Vec::new(),
         matcher_fvars: Vec::new(),
         collected_fvars: CollectedFVars::default(),
