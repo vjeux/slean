@@ -379,16 +379,23 @@ pub(crate) fn submit(
         }
     }
     let checked = checked.and_then(shared_of);
-    let session = match slean_rt::session::current() {
-        Some(s) => (s.id(), Some(Arc::downgrade(&s))),
-        None => (0, None),
-    };
+    let session = slean_rt::session::current().map(|s| Arc::downgrade(&s));
     engine().push(Msg::Submit(Submission {
         slot,
         checked,
+        spec_env: SPEC_ENVS.get(),
         session,
     }));
 }
+
+/// spec 044 FR3: the session's speculative environment (the process's outside any session): its
+/// declarations are checked against it, not another file's. A session's goes with the session, on
+/// the session's thread: the engine holds it only while it handles a submission. (Kept by the
+/// engine for each session and dropped there once the session ended, it took a cone's whole
+/// environments to the engine thread, whose frees of the elaboration threads' blocks were 1.7% of
+/// a cold build's cycles, and 0.9% more in releasing their objects.)
+static SPEC_ENVS: lean_obj::session::SessionLocal<Mutex<SpecEnv>> =
+    lean_obj::session::SessionLocal::new();
 
 /// The engine thread's messages.
 enum Msg {
@@ -400,10 +407,10 @@ enum Msg {
 struct Submission {
     slot: Arc<Slot>,
     checked: Option<SharedObj>,
-    /// spec 044 FR3: the session the declaration was elaborated in (its number, 0 for none, and
-    /// the session itself, to drop its speculative environment once it ends): each session's
-    /// declarations are checked against its own speculative environment.
-    session: (u64, Option<std::sync::Weak<slean_rt::session::Session>>),
+    /// The speculative environment of the declaration's session ([`SPEC_ENVS`]).
+    spec_env: Arc<Mutex<SpecEnv>>,
+    /// spec 044 FR3: the session the declaration was elaborated in, which its check runs in.
+    session: Option<std::sync::Weak<slean_rt::session::Session>>,
 }
 
 /// A queue served by threads of its own.
@@ -681,32 +688,18 @@ fn dispatch(
 const PRUNE_EVERY: usize = 64;
 
 fn engine_main() {
-    // spec 044 FR3: a speculative environment per session, dropped once its session ended. A
-    // process running several files at once (sessions of a Lake worker) interleaves their
-    // submissions: one environment, rebased from one file's checked environment to another's at
-    // nearly each of them, speculated against the wrong file (every such speculation refused at
-    // use, the real check run after it) and rebuilt its pending declarations each time.
-    type PerSession = (SpecEnv, Option<std::sync::Weak<slean_rt::session::Session>>);
-    let mut spec_envs: FxHashMap<u64, PerSession> = FxHashMap::default();
     let mut submissions = 0usize;
     loop {
         let Msg::Submit(sub) = engine().pop();
         submissions += 1;
+        let mut spec_env = sub.spec_env.lock().expect("speculative environment");
         if submissions.is_multiple_of(PRUNE_EVERY) {
-            spec_envs
-                .retain(|_, (_, session)| session.as_ref().is_none_or(|w| w.strong_count() > 0));
-            for (spec_env, _) in spec_envs.values_mut() {
-                spec_env.prune_cancelled();
-            }
+            spec_env.prune_cancelled();
             let mut s = slots().lock().expect("speculation slots");
             s.by_addr.retain(|_, slot| !slot.cancelled());
             let Slots { by_addr, order } = &mut *s;
             order.retain(|k| by_addr.contains_key(k));
         }
-        let (id, session) = sub.session;
-        let (spec_env, _) = spec_envs
-            .entry(id)
-            .or_insert_with(|| (SpecEnv::default(), session.clone()));
         if let Some(c) = &sub.checked {
             spec_env.rebase(c);
         }
@@ -724,10 +717,11 @@ fn engine_main() {
             env = alt;
         }
         spec_env.push(sub.slot.clone());
+        drop(spec_env);
         if Environment::from_obj(env.get().clone()).diagnostics_enabled() {
             continue;
         }
-        dispatch(sub.slot, &env, session);
+        dispatch(sub.slot, &env, sub.session);
     }
 }
 
@@ -1077,6 +1071,27 @@ fn reads_match(reads: &[Read], mut lookup: impl FnMut(&Read) -> Option<usize>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR41, spec 044 FR3: a session's speculative environment is its own, and goes with
+    /// it: nothing keeps it once the session and its threads let go of it (the engine holds it
+    /// only while it handles a submission).
+    #[test]
+    fn a_sessions_speculative_environment_goes_with_it() {
+        let w = std::thread::spawn(|| {
+            let s = slean_rt::session::Session::new();
+            let w = s
+                .run(|| Arc::downgrade(&SPEC_ENVS.get()))
+                .expect("a session's run");
+            let own = w.upgrade().expect("held by the session");
+            assert!(!Arc::ptr_eq(&own, &SPEC_ENVS.get()), "not the process's");
+            drop(own);
+            drop(s);
+            w
+        })
+        .join()
+        .expect("the session's thread");
+        assert!(w.upgrade().is_none());
+    }
 
     /// spec 014 FR41, spec 044 FR3: a speculation runs in its declaration's session (and takes
     /// that session's stores), unbound without one, and not at all once the session ended.
