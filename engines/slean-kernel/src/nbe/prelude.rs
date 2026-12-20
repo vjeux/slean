@@ -16,7 +16,8 @@
 //!   elsewhere is not caught (spec 014 FR63's limit).
 //!
 //! An operation whose check fails or runs out is not native: its applications unfold as any
-//! definition's. A worker keeps the verdicts of an environment's constants across sessions.
+//! definition's. A worker keeps the verdicts of an environment's constants across sessions, and
+//! its buffers from one check to the next (the kernel on `addDecl` makes a worker per check).
 
 use rustc_hash::FxHashMap;
 use slean_term::decl::*;
@@ -84,7 +85,7 @@ fn points(op: usize) -> &'static [(u64, u64, u64)] {
 /// store id), and the operations found native.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Verified {
-    key: Vec<u32>,
+    key: Vec<u64>,
     nat_ops: u16,
     byte_array_size: bool,
     byte_array_get_as_nat: bool,
@@ -195,14 +196,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
     }
 
-    /// The store ids of the types and values of `found`'s constants, in name order; `None` when
-    /// one is a session's own term (a check's own or a loaded constant), which the next session
-    /// does not hold.
-    fn verified_key(&self, found: &FxHashMap<NameId, ConstantInfo>) -> Option<Vec<u32>> {
+    /// The store ids of the types and values of `found`'s constants and their serials (what
+    /// [`super::closed`] keys a kept value by: the same constant means the same dependencies), in
+    /// name order; `None` when one is a session's own term or the declaration's own constant,
+    /// which the next session does not hold.
+    fn verified_key(&self, found: &FxHashMap<NameId, ConstantInfo>) -> Option<Vec<u64>> {
         let mut cs: Vec<(&NameId, &ConstantInfo)> = found.iter().collect();
         cs.sort_by_key(|(n, _)| n.raw());
-        let mut key = Vec::with_capacity(3 * cs.len());
-        for (n, c) in cs {
+        let mut key = Vec::with_capacity(4 * cs.len());
+        for (&n, c) in cs {
             let ty = c.cval().ty;
             let value = match c {
                 ConstantInfo::Defn(d) => d.value,
@@ -211,7 +213,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             if n.is_local() || ty.is_local() || (value != ExprId::NONE && value.is_local()) {
                 return None;
             }
-            key.extend([n.raw(), ty.raw(), value.raw()]);
+            let serial = self.closed_serial(n)?;
+            key.extend([
+                u64::from(n.raw()),
+                u64::from(ty.raw()),
+                u64::from(value.raw()),
+                serial,
+            ]);
         }
         Some(key)
     }
