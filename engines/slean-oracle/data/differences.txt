@@ -1,0 +1,11 @@
+# Lean tests whose difference from the reference is a documented, intentional one: the section of
+# DIFFERENCES.md that describes it, approved as an exemption (spec 040 FR88). The oracle reports a
+# listed item whose output differs as declined, "difference: <section> (DIFFERENCES.md)"; a listed
+# item that crashes, times out or exits otherwise still fails, and one that passes is reported for
+# removal.
+#
+# One item per line: `<corpus> <item id>  # <the DIFFERENCES.md section>`.
+lean-tests tests/elab/KyleAlg.lean  # Terms share their equal parts
+lean-tests tests/elab/ack.lean  # Kernel messages, diagnostics, and resource limits
+lean-tests tests/elab/3554.lean  # Kernel messages, diagnostics, and resource limits
+lean-tests tests/pkg/lean-beam  # No stock third-party tools

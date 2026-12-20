@@ -35,6 +35,8 @@ pub mod decl_util;
 pub mod declaration;
 pub mod declaration_range;
 pub mod def_view;
+#[cfg(feature = "elab-shadow")]
+pub(crate) mod elab_shadow;
 // v4.37 moved it to `Lean.Elab.DeprecatedSyntax.Basic` and reworked it (replacements, `CoreM`
 // checks); its initFns and checks are held there (compiled originals).
 

@@ -258,14 +258,14 @@ pub mod exports {
 
     /// `unsafe instance : BEq ExprVisited`'s `beq` (`instBEqExprVisited._lam_0`):
     /// `ptrAddrUnsafe a == ptrAddrUnsafe b` (`ExprVisited` is unboxed to its expression).
-    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instBEqExprVisited._lam_0", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instBEqExprVisited._lam_0", boxed, slot)]
     pub fn expr_visited_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
         (a.addr() == b.addr()) as u8
     }
 
     /// `unsafe instance : Hashable ExprVisited`'s `hash` (`instHashableExprVisited._lam_0`):
     /// `USize.toUInt64 (ptrAddrUnsafe a)`.
-    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instHashableExprVisited._lam_0", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instHashableExprVisited._lam_0", boxed, slot)]
     pub fn expr_visited_hash(a: &lean_obj::Obj) -> u64 {
         a.addr() as u64
     }

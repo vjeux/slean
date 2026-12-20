@@ -458,7 +458,7 @@ fn ad_cancel_tk(m: &CoreM<'_>) -> LOption<CancelToken> {
 
 /// `addDecl decl forceExpose`: `addDeclCore`, then each top-level name's environment linter
 /// options snapshot.
-#[lean_obj::lean_export("Lean.addDecl", boxed, types(ret = "()"))]
+#[lean_obj::lean_export("Lean.addDecl", boxed, slot, types(ret = "()"))]
 pub fn add_decl(
     m: &mut CoreM<'_>,
     decl: Declaration,

@@ -3,6 +3,7 @@
 pub mod arena;
 pub mod derived;
 pub mod edits;
+pub mod elab_fuzz;
 pub mod grh;
 pub mod heartbeats;
 pub mod lean_bench;
@@ -83,6 +84,7 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
         Box::new(lean_tests::LeanTestsSmokeV4_37),
         Box::new(derived::SleanTests),
         Box::new(derived::TcUnifierTraces),
+        Box::new(elab_fuzz::ElabFuzz),
         Box::new(mathlib::Mathlib),
         Box::new(mathlib_slice::MathlibSlice { whole: false }),
         Box::new(mathlib_slice::MathlibSlice { whole: true }),

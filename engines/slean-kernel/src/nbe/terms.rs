@@ -109,7 +109,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 None => return reject("a free variable outside the query's context"),
             },
             Tag::Proj => {
-                let x = self.term_of(V(n.c), rb)?;
+                let x = self.term_of(V::of_field(n.c), rb)?;
                 self.st.mk_proj(NameId(n.a), n.b, x)
             }
             Tag::App => {
@@ -121,7 +121,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
                 f
             }
-            Tag::Lam | Tag::Pi => self.closure_term(ExprId(n.a), EnvId(n.b), Sub(n.c), rb)?,
+            Tag::Lam | Tag::Pi => {
+                self.closure_term(ExprId(n.a), EnvId::of_field(n.b), Sub(n.c), rb)?
+            }
             Tag::PiTyped => self.lambda_type_term(v, rb)?,
         };
         rb.done.insert(v, e);
@@ -180,17 +182,108 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 Err(err) => break Err(err),
             }
         };
+        let fvs: smallvec::SmallVec<[ExprId; 8]> = levels.iter().map(|l| l.4).collect();
+        // spec 014 FR29: a `let` variable the type names that reads one of these binders' locals
+        // (itself or through another `let`) is bound inside the binders, right after the innermost
+        // binder whose local it reads, as Lean's `infer_let` binds it where it was opened:
+        // `(a : A) → let x := f a; (b : B x) → T`. Bound around the whole type, its value named a
+        // local no binder bound any more, and the answer was no term (`Kernel.check` on
+        // `fun p => let q := p + 1; …`). The other `let`s stay for the scope around ([`Vk::with_lets`]).
+        // Their types and values are read back with the binders' locals still in scope.
+        let inner = match &body {
+            Ok(_) => self.lets_reading(&fvs, rb),
+            Err(_) => Ok(Vec::new()),
+        };
         for &(_, _, _, local, _) in levels.iter().rev() {
             rb.locals.remove(&self.node(local).a);
             self.close(local);
         }
-        let fvs: smallvec::SmallVec<[ExprId; 8]> = levels.iter().map(|l| l.4).collect();
-        let mut t = crate::expr::abstract_fvars(&mut self.st, body?, &fvs);
-        for (k, &(x, bi, dom, _, _)) in levels.iter().enumerate().rev() {
-            let dom = crate::expr::abstract_fvars(&mut self.st, dom, &fvs[..k]);
-            t = self.st.mk_pi(x, dom, t, bi);
+        let body = body?;
+        let inner = inner?;
+        if inner.is_empty() {
+            let mut t = crate::expr::abstract_fvars(&mut self.st, body, &fvs);
+            for (k, &(x, bi, dom, _, _)) in levels.iter().enumerate().rev() {
+                let dom = crate::expr::abstract_fvars(&mut self.st, dom, &fvs[..k]);
+                t = self.st.mk_pi(x, dom, t, bi);
+            }
+            return Ok(t);
+        }
+        // One binder at a time, innermost first, each `let` bound right after its binder (only here,
+        // where some `let` reads a local: abstracting each local over all of the type below it is
+        // quadratic in the chain).
+        let mut t = body;
+        for (k, &(x, bi, dom, _, fv)) in levels.iter().enumerate().rev() {
+            for &(i, level) in &inner {
+                if level != k {
+                    continue;
+                }
+                let lfv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
+                if !crate::expr::find(&self.st, t, &mut |e, _| e == lfv) {
+                    continue;
+                }
+                let d = self.lctx[i as usize];
+                let ty = self.term_of(d.ty, rb)?;
+                let val = self.term_of(d.val, rb)?;
+                let b = crate::expr::abstract_fvars(&mut self.st, t, &[lfv]);
+                t = self.st.mk_let(d.name, ty, val, b, false);
+                rb.lets.remove(&i);
+            }
+            let b = crate::expr::abstract_fvars(&mut self.st, t, &[fv]);
+            t = self.st.mk_pi(x, dom, b, bi);
         }
         Ok(t)
+    }
+
+    /// The `let` variables the read-back names ([`ReadBack`]'s, their types and values read back,
+    /// which may name more) that read one of the locals `fvs` (a chain of binders, outermost first),
+    /// themselves or through another such `let`, each with the innermost binder whose local it
+    /// reads: the last first (a `let` names only `let`s opened before it, of smaller indices, so
+    /// binding them in this order nests each inside those it names).
+    fn lets_reading(&mut self, fvs: &[ExprId], rb: &mut ReadBack) -> R<Vec<(u32, usize)>> {
+        let mut level: FxHashMap<u32, usize> = FxHashMap::default();
+        if rb.lets.is_empty() {
+            return Ok(Vec::new());
+        }
+        loop {
+            let pending: Vec<u32> = rb.lets.iter().copied().collect();
+            let mut changed = false;
+            for &i in &pending {
+                let d = self.lctx[i as usize];
+                let ty = self.term_of(d.ty, rb)?;
+                let val = self.term_of(d.val, rb)?;
+                let mut innermost: Option<usize> = None;
+                for e in [ty, val] {
+                    crate::expr::find(&self.st, e, &mut |x, n| {
+                        if let Shape::FVar(id) = n.shape() {
+                            let k = match fvs.iter().position(|&f| f == x) {
+                                Some(k) => Some(k),
+                                None => {
+                                    id.0.checked_sub(LOCAL_FVAR_BASE)
+                                        .and_then(|j| level.get(&j).copied())
+                                }
+                            };
+                            if let Some(k) = k {
+                                innermost = Some(innermost.map_or(k, |m| m.max(k)));
+                            }
+                        }
+                        false
+                    });
+                }
+                if let Some(k) = innermost
+                    && level.get(&i) != Some(&k)
+                {
+                    level.insert(i, k);
+                    changed = true;
+                }
+            }
+            // A `let` whose value names another read the other back: a round more, for it.
+            if !changed && rb.lets.len() == pending.len() {
+                break;
+            }
+        }
+        let mut inner: Vec<(u32, usize)> = level.into_iter().collect();
+        inner.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+        Ok(inner)
     }
 
     /// The query's answer ([`super::Worker::query`]), its locals open (`locals[i]` the value of
@@ -213,9 +306,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Query::Whnf => {
                 let v = self.eval(args[0], env, Sub::ID)?;
                 let w = self.whnf(v)?;
-                Ok(QueryAnswer::Term(
-                    self.with_read_back(|k, rb| k.term_of(w, rb))?,
-                ))
+                // The `let` variables a check opened that the form names, bound around it, as
+                // `Kernel.check`'s answer binds them: never a free variable outside the query's
+                // context (spec 014 FR29).
+                let t = self.with_read_back(|k, rb| {
+                    let t = k.term_of(w, rb)?;
+                    k.with_lets(t, rb)
+                })?;
+                Ok(QueryAnswer::Term(t))
             }
             Query::Check => {
                 let t = self.infer(args[0], env, Sub::ID, false)?;

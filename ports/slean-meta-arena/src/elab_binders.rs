@@ -199,8 +199,10 @@ fn elab_let_go<C: ArenaCtx>(
 ) -> R<ExprId> {
     // `withSynthesize (mayPostpone := .partial) (elabType typeStx)` outside the binding's scope.
     let ty_insts = es.inst_mvar_count();
+    let ty_lits = es.lit_inst_count();
     let ty = elab_type(chk, es, ty_term)?;
     crate::elab::synthesize_inst_mvars_fixpoint(chk, es, ty_insts)?;
+    crate::elab::synthesize_lit_insts(chk, es, ty_lits)?;
     // `elabTermEnsuringType valStx (some type)` outside the binding's scope.
     if expects_implicit_lambda(chk, Some(ty))? {
         return decline("let: a value type Lean opens with implicit lambdas");
@@ -221,6 +223,11 @@ fn elab_let_go<C: ArenaCtx>(
     // the local declaration, so `chk.mk_local_decl` gives exact opaque semantics inside `body`
     // while `ElabLocal.value = Some((val_inst, true))` preserves the `LocalDecl.ldecl` for
     // `TermInfo`/write-back and `st.mk_let(..., true)` builds the nondependent `letE`.
+    // `withLetDecl` registers class-typed `let`/`have` binders as local instances (`isClass?`);
+    // decline to Lean's elaborator just like `elab_fun` and `elab_forall`.
+    if crate::synth::is_class(chk, ty_inst)?.is_some() {
+        return decline("let: a binder whose type is a class");
+    }
     let x = if nondep {
         chk.mk_local_decl(name, ty_inst, BinderInfo::Default)
     } else {
@@ -258,7 +265,10 @@ fn close_binders<C: ArenaCtx>(
     e: ExprId,
     insts: usize,
 ) -> R<ExprId> {
-    let mut e = inst(chk, e);
+    // `mkLambdaFVars` / `mkForallFVars` instantiate as `elimMVarDeps` does: the assigned
+    // expression metavariables, not the universe ones, which Meta's later `inferType` normalizes
+    // (`Level.normalize` orders a universe metavariable by its number, a parameter by its name).
+    let mut e = crate::elim_inst(chk, e);
     for &x in xs {
         let ty = chk.local_decl(x).expect("a binder's variable").ty;
         let ty = inst(chk, ty);
@@ -273,7 +283,7 @@ fn close_binders<C: ArenaCtx>(
         // the generator) and its synthesis assigns it later, which ends in the instance its
         // synthesis finds now, its type being known.
         crate::elab::synthesize_inst_mvars_fixpoint(chk, es, insts)?;
-        e = inst(chk, e);
+        e = crate::elim_inst(chk, e);
         if !open_mvars(chk, xs, e).is_empty() {
             return decline("binders: a metavariable under the binders left unassigned");
         }
@@ -309,8 +319,17 @@ fn propagate_expected_type<C: ArenaCtx>(
     let Some(et) = expected_ty else {
         return Ok(None);
     };
-    // `whnfForall`: `whnf` only when it gives a `forall`.
-    let et = inst(chk, et);
+    // `whnfForall`: `whnf` only when it gives a `forall`. `whnf` instantiates an assigned head
+    // metavariable only (`whnfCore`): one assigned a function in an argument stays, and the
+    // unfolded body applies it (`DRecFetchFn α ?β m` unfolds to `… (?β a)`), which
+    // `instantiateMVars` beta-reduces later (`β (keyOf a)`, where the function substituted now
+    // would stay a redex: Lake's `recFetchMemoize`).
+    let head = crate::elab::app_head(chk, et);
+    let et = if matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
+        inst(chk, et)
+    } else {
+        et
+    };
     let et = match chk.st.expr_view(et) {
         ExprView::Pi(..) => et,
         _ => {
@@ -375,6 +394,7 @@ fn open_mvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprId) -
         }
         match chk.st.expr_view(t) {
             ExprView::MVar(_) => {
+                crate::ensure_mvar(chk, t);
                 if chk.ctx.mctx().value(t).is_some() {
                     continue;
                 }

@@ -1,0 +1,111 @@
+# slean Release Process
+
+This document defines the repeatable end-to-end process for cutting, verifying, and publishing a `slean` release (`v<lean-version>-slean.<major>.<minor>.<patch>`) across all supported Lean versions and platforms (see `specs/035-release-and-distribution/spec.md` and `specs/036-multi-version-compat/spec.md`).
+
+**Target SLA:** under 2 hours wall time from deciding to cut a release to all 5 Lean versions live on GitHub Releases, with zero release-day surprises.
+
+---
+
+## Stage 0 — Keep `main` Always Releasable (Continuous)
+
+A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles, or untriaged test regressions are discovered. The following gates run continuously between releases:
+
+- **Lander `pre-push`:** `cargo fmt --check`, `cargo xtask spec-check`, `cargo xtask unsafe-report --check`, `cargo xtask byname-check`, `cargo xtask env-check`, `cargo xtask global-state --thread-locals`, `cargo xtask abi-verify`, `cargo xtask proof-check`, `cargo check --workspace --all-targets`, parallel `cargo xtask lake-smoke` (`spec 004 FR53`), and parallel `cargo xtask elab-smoke` (`spec 004 FR56`, covering stdlib and Lean elaborator canary files including `Init/Data/List/Basic.lean`, `Init/Grind/Ring/CommSolver.lean`, `Std/Http/Internal/Char.lean`, and `tests/elab/hmul2.lean`).
+- **Continuous post-merge (`cargo xtask oracle post-merge --bisect-async`):** runs ~every 25 minutes (`spec 004 FR55` keeps bisection asynchronous off the main loop), covering `lean-tests`, `slean-tests`, perf/canary bands, continuous multi-session `--memcheck` (`spec 004 FR52`), and `mathlib-modules --strict`.
+- **Continuous cross-platform compile checks:** local Linux `cargo check --workspace --all-targets --target x86_64-pc-windows-gnullvm` plus a lightweight macOS `cargo check --workspace` check on `main` pushes so Unix-only or Linux-only calls never accumulate silently between releases.
+- **Green-cycle branch backporting:** after every green post-merge cycle (`0` new `lean-tests`/`slean-tests`/`--memcheck`/perf/canary regressions), sync that proven-green `main` SHA into every active `lean-4.*` release branch (`cargo xtask sync-engines` or clean 2-parent merge + `cargo xtask abi-verify` + `--library-from-source`), keeping every version branch continuously release-ready with zero cut-day merge debt.
+- **Permanent CDN rule:** NEVER delete or overwrite `pgo-data-*` releases/tags on `vjeux/slean-cdn`.
+
+---
+
+## Stage 1 — Pre-Cut Checklist & Soft Freeze (~15 min)
+
+Before triggering any release workflow:
+
+1. **Hold large non-blocker refactors** on `main` until the release SHA is cut (land only release blockers and correctness/safety fixes).
+2. **Verify all 5 pre-cut invariants on `main`:**
+   - Latest post-merge cycle has `0` panics, `0` killed clients, `0` `.ilean` diffs, `0` unexplained `lean-tests`/`slean-tests`/Mathlib regressions, and `--memcheck` green.
+   - `cargo xtask slean --library-from-source` builds `100%` of vendored `stdlib/` from raw `.lean` sources with zero stock Lean.
+   - `cargo check --workspace --all-targets --target x86_64-pc-windows-gnullvm` reports `0` errors.
+   - **CDN channel bump order (critical):** if `cdn::REVISION` is bumped (e.g. `pk2.1 -> pk2.2`), build and publish the new CDN objects FIRST (`cargo xtask cdn build` then `cargo xtask cdn publish --repo vjeux/slean-cdn`), verify `cargo xtask lake-cdn-check` passes `10/10`, and ONLY THEN land the `cdn::REVISION` bump commit before cutting the release.
+   - Record the **full 40-character commit SHA** (`git rev-parse origin/main`). Never pass a short SHA to `release.yml` (`actions/checkout@v7` rejects short SHAs).
+
+---
+
+## Stage 2 — Parallel Build & Verification Fan-Out (~90 min Wall)
+
+Run all four tracks **in parallel** — never wait for one Lean version or track to finish before starting the next.
+
+### Track A — Update Non-`main` Lean Version Branches
+
+For each supported release branch (`lean-4.35.0`, `lean-4.37.0`, `lean-4.34.1`, `lean-4.33.1`, and future `lean-4.38.*`):
+
+1. Merge the exact `main` cut SHA into the branch (keeping `stdlib/` byte-for-byte identical to that branch's pinned upstream Lean release per `spec 036 FR7`, and zero version conditionals per `DEC-4`).
+2. Verify `cargo check --workspace --all-targets`, `cargo xtask abi-verify`, `cargo xtask spec-check`, `cargo xtask slean --library-from-source`, and `cargo xtask oracle lean-tests` against that branch's stock Lean tag.
+3. Push the branch and record its **full 40-character SHA**.
+
+### Track B — Trigger All 5 Versions × 5 Platforms in Parallel
+
+`release.yml` is strictly read-only (`permissions: contents: read`): it builds PGO (`linux`, `linux_aarch64`, `darwin_aarch64`) and thin-LTO (`darwin`, `windows`) archives, runs `cargo xtask release verify` on every platform, and uploads verified artifacts without publishing.
+
+Trigger all branches simultaneously via `gh workflow run`:
+
+```bash
+REL="1.7.0"
+for spec in \
+  "main:4.36.0" \
+  "lean-4.35.0:4.35.0" \
+  "lean-4.37.0:4.37.0" \
+  "lean-4.34.1:4.34.1" \
+  "lean-4.33.1:4.33.1"; do
+  BRANCH="${spec%%:*}"
+  VER="${spec##*:}"
+  SHA="$(git rev-parse "origin/$BRANCH")"
+  gh workflow run release.yml -R vjeux/slean --ref "$BRANCH" \
+    -f tag="v${VER}-slean.${REL}" \
+    -f lean_version="$VER" \
+    -f commit="$SHA" \
+    -f platforms='["linux","linux_aarch64","darwin_aarch64","darwin","windows"]'
+done
+```
+
+- **Inspecting a failed job while the run is still active:** `gh run view <run-id> --log-failed` waits until the entire matrix completes. Always fetch an individual failed job immediately with:
+  ```bash
+  gh api "repos/vjeux/slean/actions/jobs/<job-id>/logs"
+  ```
+- **Wave 1 vs Wave 2 (`spec 035 FR1/FR6`):** Wave 1 (`linux`, `linux_aarch64`, `darwin_aarch64`, `windows`) publishes as soon as all four are green; Intel macOS (`darwin`) may attach late via `cargo xtask release publish --attach-late` if its runner lags.
+
+### Track C — End-to-End PGO Benchmarks (`vjeux/lean-bench`)
+
+On a dedicated quiet Linux x86_64 machine (load `< 0.1×` cores, `SLEAN_CDN=0`, `CARGO_INCREMENTAL=0`, median of 3 sequential runs), measure full end-to-end wall time, CPU time, and peak process-tree `Pss_Anon` / `Pss` against stock Lean on the 4 release-card benchmarks:
+
+1. `AxiomMath/lean-openssl` (`v4.35.0`, `-j 40`)
+2. `vjeux/lean-bench` (`v4.36.0`, full suite `--exclude cold-cache-restore`)
+3. `lsernau/grh-lean` (`v4.35.0`, `-j 64`, `803/803` modules)
+4. `ImperialCollegeLondon/FLT` (`v4.36.0`, `-j 16`, `261/261` modules)
+
+Never report sub-phase or single-file numbers without leading with these full end-to-end totals and noting any regressions or gaps.
+
+### Track D — CDN Packs (`vjeux/slean-cdn`)
+
+If the pack format or core changed, build and publish each channel's packs in parallel using `cargo xtask cdn build` and `cargo xtask cdn publish --repo vjeux/slean-cdn` (`spec 035 FR18/FR22/FR23`).
+
+---
+
+## Stage 3 — Download, Final Verify & Publish (~15 min)
+
+Publishing runs only from a maintainer machine via `cargo xtask release publish` (never from GitHub Actions, `spec 035 FR1/FR2`):
+
+1. Download verified artifacts for each version's green `release.yml` run:
+   ```bash
+   gh run download <run-id> -R vjeux/slean -D "target/release-downloads/v${VER}-slean.${REL}"
+   ```
+2. Publish each version with `cargo xtask release publish`:
+   - Mark **only** `main`'s Lean version (`v4.36.0-slean.<X.Y.Z>`) as Latest (`spec 035 FR2`).
+   - Tags are immutable: never overwrite or delete a published tag or archive.
+   - Attach the bootstrapper (`slean-install-<platform>`) and combined `SHA256SUMS` alongside each platform's `.tar.zst`.
+3. Run a clean end-user smoke install via `elan`:
+   ```bash
+   elan toolchain install "vjeux/slean:v4.36.0-slean.${REL}"
+   ```
+4. Update `README.md` with the verified end-to-end benchmark numbers and lift the soft refactor freeze on `main`.

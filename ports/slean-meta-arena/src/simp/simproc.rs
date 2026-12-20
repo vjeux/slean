@@ -100,18 +100,18 @@ pub(super) fn user_dsimprocs<C: SimpHost>(
     Ok(DStep::Continue(found.then_some(cur)))
 }
 
-/// `dsimprocCore post s erased e`: the first candidate (not erased) whose `tryD` does anything
-/// answers, recorded as used (`recordSimpTheorem (.decl declName post)`). A `Simproc` is
-/// `.continue` there (`SimprocEntry.tryD`); a `DSimproc` runs without the extra arguments, which
-/// its answer gets back (`DStep.addExtraArgs`).
+/// `dsimprocCore post s erased e` (v4.33/v4.34 semantics, spec 036 FR5): each candidate runs in
+/// turn on the current expression; `.visit` / `.done` ends it, while `.continue (some e')` updates
+/// `e` and continues running the remaining candidates on `e'`.
 fn dsimproc_core<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     post: bool,
     cands: &[SimprocCand],
-    e: ExprId,
+    mut e: ExprId,
 ) -> R<super::DStep> {
     use super::DStep;
+    let mut found = false;
     for c in cands {
         if c.erased || !c.dsimproc {
             continue;
@@ -132,38 +132,70 @@ fn dsimproc_core<C: SimpHost>(
             }
             Ok(chk.st.mk_apps(r.expr, &extra))
         };
-        let step = match run(chk, s, c.name, f, true)? {
+        match run(chk, s, c.name, f, true)? {
             Step::Continue(None) => continue,
-            Step::Continue(Some(r)) => DStep::Continue(Some(of(chk, r)?)),
-            Step::Visit(r) => DStep::Visit(of(chk, r)?),
-            Step::Done(r) => DStep::Done(of(chk, r)?),
-        };
-        C::simp_record_simproc(chk, c.name, post);
-        return Ok(step);
+            Step::Continue(Some(r)) => {
+                C::simp_record_simproc(chk, c.name, post);
+                e = of(chk, r)?;
+                found = true;
+            }
+            Step::Visit(r) => {
+                C::simp_record_simproc(chk, c.name, post);
+                return Ok(DStep::Visit(of(chk, r)?));
+            }
+            Step::Done(r) => {
+                C::simp_record_simproc(chk, c.name, post);
+                return Ok(DStep::Done(of(chk, r)?));
+            }
+        }
     }
-    Ok(DStep::Continue(None))
+    Ok(DStep::Continue(found.then_some(e)))
 }
 
-/// `simprocCore post s erased e`: the first candidate (not erased) that does anything answers,
-/// recorded as used (`recordSimpTheorem (.decl declName post)`).
+/// `simprocCore post s erased e` (v4.33/v4.34 semantics, spec 036 FR5): each candidate runs in turn
+/// on the current expression; `.visit` / `.done` ends it (chaining prior proofs), while
+/// `.continue (some r)` updates `e` and continues running the remaining candidates on `r.expr`.
 fn simproc_core<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     post: bool,
     cands: &[SimprocCand],
-    e: ExprId,
+    mut e: ExprId,
 ) -> R<Step> {
+    let mut proof: Option<ExprId> = None;
+    let mut cache = true;
+    let mut found = false;
     for c in cands {
         if c.erased {
             continue;
         }
-        let step = simproc_try(chk, s, c, e)?;
-        if !matches!(step, Step::Continue(None)) {
-            C::simp_record_simproc(chk, c.name, post);
-            return Ok(step);
+        match simproc_try(chk, s, c, e)? {
+            Step::Continue(None) => continue,
+            Step::Continue(Some(r)) => {
+                C::simp_record_simproc(chk, c.name, post);
+                e = r.expr;
+                proof = match (proof, r.proof) {
+                    (None, p) | (p, None) => p,
+                    (Some(p1), Some(p2)) => Some(mk_eq_trans(chk, p1, p2)?),
+                };
+                cache = cache && r.cache;
+                found = true;
+            }
+            Step::Visit(r) => {
+                C::simp_record_simproc(chk, c.name, post);
+                return Ok(Step::Visit(mk_eq_trans_opt(chk, proof, cache, r)?));
+            }
+            Step::Done(r) => {
+                C::simp_record_simproc(chk, c.name, post);
+                return Ok(Step::Done(mk_eq_trans_opt(chk, proof, cache, r)?));
+            }
         }
     }
-    Ok(Step::Continue(None))
+    Ok(Step::Continue(found.then_some(Res {
+        expr: e,
+        proof,
+        cache: true,
+    })))
 }
 
 /// `SimprocEntry.try numExtraArgs e`: the simproc on `e` without its extra arguments, which its
@@ -807,8 +839,6 @@ fn reduce_ite<C: SimpHost>(
         return Ok(Step::Continue(None));
     };
     let pr = get_proof(chk, r)?;
-    // Lean v4.33.1 (`BuiltinSimprocs/Core.lean:16-39`): `ite_eq_left_of_eq_true` was introduced in
-    // v4.34.1; v4.33.1 uses `ite_cond_eq_true` / `ite_cond_eq_false` / `dite_cond_eq_*`.
     let thm = match (dep, truth) {
         (false, true) => "ite_cond_eq_true",
         (false, false) => "ite_cond_eq_false",
@@ -873,20 +903,21 @@ fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// runs at the simproc's transparency, `mkEqFalse'` (`mkAppM ``eq_false'`) at `default`.
 fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| {
-        chk.ctx.mctx_mut().skip_name();
         let hn = name(chk, "h");
-        let h = chk.mk_local_decl(hn, e, slean_term::BinderInfo::Default);
+        let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, h).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[h], 0, None)?;
+        crate::synth::with_new_local_instances(chk, &[h], 0)?;
         let f = mk_const(chk, "False", &[]);
         let nc = mk_no_confusion_ctors(chk, f, h)?;
-        let lam = crate::synth::mk_lambda_fvars(chk, &[h], nc, false)?;
+        let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
         let mut cfg = chk.ctx.config();
         cfg.transparency = Transparency::Default;
         with_cfg(chk, cfg, |chk| mk_app_m(chk, "eq_false'", &[lam]))
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let proof = r?;
     let f = mk_const(chk, "False", &[]);
@@ -2358,20 +2389,21 @@ fn level_under<C: SimpHost>(
     beta: ExprId,
 ) -> R<LevelId> {
     let open = chk.ctx.mctx().open_locals.len();
+    let insts = C::local_instances(chk).len();
     let r = (|| {
-        chk.ctx.mctx_mut().skip_name();
-        let x = chk.mk_local_decl(n, alpha, slean_term::BinderInfo::Default);
+        let x = super::fresh_local(chk, n, alpha, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+        crate::synth::with_new_local_instances(chk, &[x], 0)?;
         let b = chk.instantiate_body(beta, x);
         get_level(chk, b)
     })();
+    C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
 
-/// `Grind.simpForall` (Lean v4.33.1 `ForallProp.lean`: `forall_imp_eq_or`, `imp_true_eq`
+/// `Grind.simpForall` (Lean v4.34.1 `ForallProp.lean`: `forall_imp_eq_or`, `imp_true_eq`
 /// guarded by `isProp d`, and `forall_and`; no `forallImpAnd?`).
 fn grind_simp_forall<C: SimpHost>(
     chk: &mut Checker<'_, C>,

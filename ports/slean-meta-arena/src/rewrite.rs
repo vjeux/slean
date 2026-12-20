@@ -236,8 +236,8 @@ fn with_local_decl<C: SynthHost, T>(
         chk.ctx.mctx_mut().skip_name();
     }
     let x = chk.mk_local_decl(n, d, bi);
-    let before = crate::synth::with_new_local_instances(chk, &[x], 0, Some(C::local_instances))?;
-    let r = k(chk, x);
+    let before = C::local_instances(chk).len();
+    let r = crate::synth::with_new_local_instances(chk, &[x], 0).and_then(|_| k(chk, x));
     C::local_instances(chk).truncate(before);
     r
 }
@@ -590,6 +590,7 @@ pub fn rewrite_rule<C: SynthHost>(
     // (`synthesizeAppInstMVars`' search): the ones it left unassigned are tried once more here.
     let mut pending = Vec::new();
     for m in es.take_inst_mvars() {
+        crate::ensure_mvar(chk, m);
         if chk.ctx.mctx().value(m).is_none() && !crate::synth::synthesize_inst_mvar_core(chk, m)? {
             pending.push(m);
         }
@@ -618,7 +619,7 @@ pub fn rewrite_rule<C: SynthHost>(
     }
     let rewritten = rewrite(chk, heq, e, symm, cfg)?;
     let infos = es.take_infos(chk);
-    let errs = es.take_errs(chk);
+    let errs = es.take_errs(chk)?;
     Ok(RuleRewrite {
         heq,
         pending,

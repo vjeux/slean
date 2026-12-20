@@ -32,6 +32,9 @@ static TRACKING: AtomicBool = AtomicBool::new(false);
 /// The cells created while [`TRACKING`], one reference held to each ([`note_pristine`]).
 static PRISTINE: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+/// spec 044 FR11: the global cells whose session cells start from a fresh value of their own, by
+/// the global cell's address, with the function making that value ([`fresh_per_session`]).
+static FRESH: Mutex<Vec<(usize, fn() -> *mut lean_object)>> = Mutex::new(Vec::new());
 /// How many sessions were freed.
 static FREED: AtomicU64 = AtomicU64::new(0);
 
@@ -40,8 +43,9 @@ pub fn running() -> bool {
     NEXT_ID.load(Ordering::Relaxed) - 1 > FREED.load(Ordering::Relaxed)
 }
 
-/// spec 044 FR9: whether the session bound to this thread is canceled ([`Session::interrupt`]).
-pub(crate) fn interrupted() -> bool {
+/// spec 044 FR9: whether the session bound to this thread is canceled ([`Session::interrupt`]):
+/// its client is gone, and its work is for no one.
+pub fn interrupted() -> bool {
     CURRENT.with(|c| {
         c.borrow()
             .as_ref()
@@ -178,6 +182,9 @@ pub struct Session {
     /// spec 044 FR8: per-session environment variable overrides (`Some(v)` set, `None` unset);
     /// variables absent here fall through to the process environment.
     env: Mutex<HashMap<String, Option<String>>>,
+    /// spec 044 FR8: the session's own current directory, once it set one
+    /// (`IO.Process.setCurrentDir`); until then the process's, which it starts in (FR23).
+    cwd: Mutex<Option<std::path::PathBuf>>,
     tasks_done: std::sync::Condvar,
     /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
     interrupted: AtomicBool,
@@ -210,6 +217,7 @@ impl Session {
             tasks: Mutex::new(0),
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
+            cwd: Mutex::new(None),
             tasks_done: std::sync::Condvar::new(),
             interrupted: AtomicBool::new(false),
         })
@@ -370,14 +378,23 @@ impl Session {
         if let Some(&c) = cells.get(&(r as usize)) {
             return c as *mut lean_object;
         }
+        // spec 044 FR11: a cell whose initializer draws what each session must draw again starts
+        // from a value of its own
+        let fresh = lock(&FRESH)
+            .iter()
+            .find(|(g, _)| *g == r as usize)
+            .map(|&(_, f)| f);
         // SAFETY: `r` is a global cell, multi-threaded and alive for good, which no session writes;
-        // its value is read with a new reference, which the new cell takes. The new cell is
-        // multi-threaded: the session's tasks share it.
+        // its value is read with a new reference (or a fresh owned value is made), which the new
+        // cell takes. The new cell is multi-threaded: the session's tasks share it.
         let c = unsafe {
             // read with no session bound: the global cell's own value
-            let v = {
-                let _unbound = Bound::new(None);
-                crate::object::lean_st_ref_get(r)
+            let v = match fresh {
+                Some(f) => f(),
+                None => {
+                    let _unbound = Bound::new(None);
+                    crate::object::lean_st_ref_get(r)
+                }
             };
             let c = crate::object::lean_st_mk_ref(v);
             crate::object::lean_mark_mt(c);
@@ -424,6 +441,11 @@ pub enum Ended {
 impl Drop for Session {
     fn drop(&mut self) {
         FREED.fetch_add(1, Ordering::Relaxed);
+        // spec 044 OQ2: what other crates keep for the session goes with it, once nothing runs its
+        // work any more (its last task ended), whatever its runner waited for
+        if let Some(end) = END_HOOK.get() {
+            end(self.id);
+        }
         let cells: Vec<usize> = lock(&self.cells).drain().map(|(_, c)| c).collect();
         let held = std::mem::take(&mut *lock(&self.held));
         let streams = self.streams.iter().map(|s| s.swap(0, Ordering::AcqRel));
@@ -550,7 +572,43 @@ pub fn end_by_exit(code: i32) -> bool {
     true
 }
 
+/// spec 044 FR7: writes `bytes` to the bound session's captured standard error ([`Session::capture`])
+/// and flushes it, as Lean's runtime writes to `std::cerr`: `false`, nothing written, when no session
+/// is bound or it captured none (the caller writes to the process's). A served run's uncaught
+/// exception, its profile and its panics' backtraces went to the server's standard error.
+pub(crate) fn write_stderr(bytes: &[u8]) -> bool {
+    let Some(s) = current() else {
+        return false;
+    };
+    let f = s.files[2].load(Ordering::Acquire);
+    if f == 0 {
+        return false;
+    }
+    // SAFETY: a C stream the session's handle object keeps open while the session lives; `bytes`
+    // is read within its length.
+    unsafe {
+        libc::fwrite(bytes.as_ptr().cast(), 1, bytes.len(), f as *mut libc::FILE);
+        libc::fflush(f as *mut libc::FILE);
+    }
+    true
+}
+
+/// spec 044 FR7: flushes the bound session's captured output and error, as the process's are
+/// flushed before a write to `std::cerr`: `false` when no session is bound or it captured neither
+/// (the caller flushes the process's).
+pub(crate) fn flush_current() -> bool {
+    let Some(s) = current() else {
+        return false;
+    };
+    if s.files[1..].iter().all(|f| f.load(Ordering::Acquire) == 0) {
+        return false;
+    }
+    s.flush_streams();
+    true
+}
+
 /// spec 044 FR10: whether the session bound to this thread ended by an exit ([`end_by_exit`]).
+#[cfg(feature = "lean-lib")]
 pub(crate) fn exited() -> bool {
     current().is_some_and(|s| s.exit_code().is_some())
 }
@@ -649,6 +707,17 @@ thread_local! {
 
 /// What a thread drops when it starts running another session's work ([`on_session_switch`]).
 static SWITCH_HOOKS: OnceLock<Vec<fn()>> = OnceLock::new();
+
+/// What other crates forget of a session when it is freed ([`on_session_end`]).
+static END_HOOK: OnceLock<fn(u64)> = OnceLock::new();
+
+/// spec 044 OQ2: `hook` runs with a session's id when the session is freed: its runner dropped it
+/// and its last task ended, so that nothing runs its work any more (the IR interpreter's values and
+/// environment kept for the session, `slean_ir::interp::forget_session`). Set once, before any
+/// session runs.
+pub fn on_session_end(hook: fn(u64)) {
+    let _ = END_HOOK.set(hook);
+}
 
 /// spec 044 FR3: `hooks` run on a thread that starts running a session's task after running
 /// another session's (a task manager's worker): each drops a cache the thread keeps for itself.
@@ -772,6 +841,74 @@ pub fn env_var(name: &str) -> Option<Option<String>> {
         let e = lock(&s.env);
         e.get(name).cloned()
     })
+}
+
+/// spec 044 FR11: a session's own cell for the global cell `r` starts from `fresh()` (an owned
+/// value), never from the value `r` holds: `r`'s initializer draws something each session draws
+/// again, as a fresh process would (`IO.stdGenRef`'s seed, from `IO.getRandomBytes`). Registering
+/// `r` again replaces its function.
+pub fn fresh_per_session(r: *mut lean_object, fresh: fn() -> *mut lean_object) {
+    let mut v = lock(&FRESH);
+    v.retain(|(g, _)| *g != r as usize);
+    v.push((r as usize, fresh));
+}
+
+/// spec 044 FR8: the bound session's own current directory, once it set one; `None` when no
+/// session is bound or it still shares the process's.
+pub fn current_dir() -> Option<std::path::PathBuf> {
+    CURRENT.with(|c| {
+        let guard = c.borrow();
+        let s = guard.as_ref()?;
+        lock(&s.cwd).clone()
+    })
+}
+
+/// spec 044 FR8: `path` in the bound session's own current directory, when the session set one and
+/// `path` is relative; `None` when the process's directory resolves it.
+pub fn resolve(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    if path.is_absolute() || path.as_os_str().is_empty() {
+        return None;
+    }
+    current_dir().map(|d| d.join(path))
+}
+
+/// spec 044 FR8: `IO.Process.setCurrentDir path` in the bound session, which never changes the
+/// process's directory (every session's): `path`, against the session's current directory, must
+/// name a directory it may enter, as `chdir` checks, and the session's directory becomes its
+/// canonical name, as `getcwd` would report it after `chdir`. `Some(Err(errno))` as `chdir` fails;
+/// `None` when no session is bound (the caller changes the process's directory).
+pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
+    let s = current()?;
+    let errno = |e: std::io::Error| e.raw_os_error().unwrap_or(libc::EIO);
+    let r = (|| {
+        if path.is_empty() {
+            return Err(libc::ENOENT);
+        }
+        let text = String::from_utf8_lossy(path);
+        let here = match lock(&s.cwd).clone() {
+            Some(d) => d,
+            None => std::env::current_dir().map_err(errno)?,
+        };
+        let target = here.join(text.as_ref());
+        let real = std::fs::canonicalize(&target).map_err(errno)?;
+        if !std::fs::metadata(&real).map_err(errno)?.is_dir() {
+            return Err(libc::ENOTDIR);
+        }
+        // `chdir` needs search permission on the directory
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt as _;
+            let c =
+                std::ffi::CString::new(real.as_os_str().as_bytes()).map_err(|_| libc::ENOENT)?;
+            // SAFETY: `c` is a NUL-terminated path; `access` only reads it.
+            if unsafe { libc::access(c.as_ptr(), libc::X_OK) } != 0 {
+                return Err(errno(std::io::Error::last_os_error()));
+            }
+        }
+        *lock(&s.cwd) = Some(real);
+        Ok(())
+    })();
+    Some(r)
 }
 
 /// spec 044 FR8: writes an environment variable override into the bound session (preventing
@@ -922,6 +1059,31 @@ mod tests {
         assert_eq!(s.run(bound_session_id), Ok(s.id()));
     }
 
+    /// spec 044 FR7: what the runtime writes straight to standard error (an uncaught exception, a
+    /// profile, a panic's backtrace) goes to the bound session's own (a served run's went to the
+    /// server's), its output flushed first; with no session bound, to the process's.
+    #[test]
+    fn a_raw_write_to_stderr_is_the_session_s() {
+        let path =
+            std::env::temp_dir().join(format!("slean-session-stderr-{}", std::process::id()));
+        let c = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
+        // SAFETY: a fresh C stream on the test's own file, closed below once no session holds it.
+        let f = unsafe { libc::fopen(c.as_ptr(), c"w".as_ptr()) };
+        assert!(!f.is_null());
+        let s = Session::new();
+        s.files[2].store(f as usize, Ordering::Release);
+        assert_eq!(
+            s.run(|| crate::object::cerr(b"uncaught exception: x\n")),
+            Ok(())
+        );
+        s.files[2].store(0, Ordering::Release);
+        // SAFETY: the stream opened above, which nothing uses any more.
+        unsafe { libc::fclose(f) };
+        assert_eq!(std::fs::read(&path).unwrap(), b"uncaught exception: x\n");
+        let _ = std::fs::remove_file(&path);
+        assert!(!write_stderr(b""), "no session bound");
+    }
+
     /// spec 044 FR10: Lean code's exit ends its session without unwinding: the first code kept,
     /// the session canceled; with no session bound, or for the process's own command's session,
     /// nothing is done (the process exits).
@@ -977,6 +1139,27 @@ mod tests {
         assert_eq!((in_session, outside), (Ok(false), true));
     }
 
+    /// spec 044 OQ2: the session end hook runs once for a session, when it is freed: not while a
+    /// task still holds it (here a second reference, as a task's binding is) after its runner
+    /// dropped its own, and then at once.
+    #[test]
+    fn a_session_s_end_hook_runs_when_it_is_freed() {
+        static ENDED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+        fn record(id: u64) {
+            ENDED.lock().unwrap().push(id);
+        }
+        on_session_end(record);
+        let ended = |id: u64| ENDED.lock().unwrap().iter().filter(|&&e| e == id).count();
+        let s = Session::new();
+        let id = s.id;
+        let task = s.clone();
+        s.run(|| ()).unwrap();
+        drop(s);
+        assert_eq!(ended(id), 0, "a task still holds the session");
+        drop(task);
+        assert_eq!(ended(id), 1, "freed once its last holder is gone");
+    }
+
     /// spec 044 FR8: sessions read their own environment overrides through `IO.getEnv` without
     /// mutating the process environment or interfering with concurrent sessions.
     #[test]
@@ -1021,6 +1204,137 @@ mod tests {
         .unwrap();
         assert_eq!(b.run(&read_env), Ok(Some("beta".into())));
         assert_eq!(read_env(), None);
+    }
+
+    /// spec 044 FR11: a global cell registered with [`fresh_per_session`] gives each session a
+    /// cell of its own from a fresh value (as `IO.stdGenRef`'s seed, drawn again per session),
+    /// while the global cell keeps its value and an unregistered cell's sessions copy it.
+    #[test]
+    fn sessions_seed_their_own_generator() {
+        use std::sync::atomic::AtomicUsize;
+        static DRAWS: AtomicUsize = AtomicUsize::new(100);
+        fn fresh() -> *mut lean_object {
+            lean_box(DRAWS.fetch_add(1, Ordering::Relaxed))
+        }
+        // SAFETY: two new global cells, multi-threaded and kept for good, holding scalars; each
+        // read returns a scalar (no reference to release).
+        let (seeded, plain) = unsafe {
+            let a = crate::object::lean_st_mk_ref(lean_box(7));
+            crate::object::lean_mark_mt(a);
+            let b = crate::object::lean_st_mk_ref(lean_box(9));
+            crate::object::lean_mark_mt(b);
+            (a, b)
+        };
+        fresh_per_session(seeded, fresh);
+        let (s1, s2) = (Session::new(), Session::new());
+        // the value of the session's own cell for `r` (read with no session bound: the cell's own)
+        let read = |s: &Arc<Session>, r: *mut lean_object| {
+            let c = s.cell(r);
+            // SAFETY: `c` is a cell the session holds, holding a scalar (no reference to release).
+            lean_unbox(unsafe { crate::object::lean_st_ref_get(c) })
+        };
+        let (a1, a2) = (read(&s1, seeded), read(&s2, seeded));
+        assert!(
+            a1 >= 100 && a2 >= 100 && a1 != a2,
+            "each session draws its own: {a1} {a2}"
+        );
+        assert_eq!(read(&s1, seeded), a1, "a session keeps the cell it drew");
+        assert_eq!(
+            (read(&s1, plain), read(&s2, plain)),
+            (9, 9),
+            "others copy the global value"
+        );
+        // SAFETY: the global cell, read with no session bound: a scalar.
+        assert_eq!(
+            lean_unbox(unsafe { crate::object::lean_st_ref_get(seeded) }),
+            7
+        );
+    }
+
+    /// spec 044 FR8: a session's `IO.Process.setCurrentDir` moves only its own current directory:
+    /// `IO.currentDir`, relative paths given to the file-system primitives and a process it spawns
+    /// follow it, while another session and the process keep theirs.
+    #[test]
+    fn sessions_resolve_relative_paths_in_their_own_directory() {
+        let root = std::env::temp_dir().join(format!("slean-fr8-cwd-{}", std::process::id()));
+        let (da, db) = (root.join("a"), root.join("b"));
+        std::fs::create_dir_all(&da).unwrap();
+        std::fs::create_dir_all(&db).unwrap();
+        let process_dir = std::env::current_dir().unwrap();
+        let lean_str = |t: &str| {
+            // SAFETY: a fresh Lean string of `t`'s bytes.
+            unsafe { crate::string::lean_mk_string_from_bytes(t.as_ptr().cast(), t.len()) }
+        };
+        let read_str = |o: *mut crate::lean::lean_object| {
+            // SAFETY: `o` is a Lean string.
+            let b = unsafe { crate::lean::lean_string_bytes(o) };
+            let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+            String::from_utf8_lossy(&b[..end]).into_owned()
+        };
+        // `IO.Process.setCurrentDir d`: whether it succeeded
+        let set_dir = |d: &str| {
+            let p = lean_str(d);
+            // SAFETY: `p` is passed borrowed and released after; the result is an `EStateM.Result`
+            // (ctor 0: ok), released after its tag is read.
+            unsafe {
+                let r = crate::io::lean_io_process_set_current_dir(p);
+                let ok = crate::lean::lean_ptr_tag(r) == 0;
+                crate::lean::lean_dec(r);
+                crate::lean::lean_dec(p);
+                ok
+            }
+        };
+        // `IO.currentDir`
+        let cur = || {
+            // SAFETY: the result is an `EStateM.Result` whose ok value (field 0) is a string.
+            unsafe {
+                let r = crate::io::lean_io_current_dir();
+                let s = read_str(crate::lean::lean_ctor_get(r, 0));
+                crate::lean::lean_dec(r);
+                s
+            }
+        };
+        // `System.FilePath.pathExists rel`
+        let exists = |rel: &str| crate::io::path_exists(rel.as_bytes());
+        let canon = |p: &std::path::Path| std::fs::canonicalize(p).unwrap().display().to_string();
+        std::fs::write(da.join("only-in-a"), b"a").unwrap();
+        let (a, b) = (Session::new(), Session::new());
+        a.run(|| {
+            assert!(set_dir(&da.display().to_string()));
+            assert_eq!(cur(), canon(&da));
+            assert!(
+                exists("only-in-a"),
+                "a relative path is the session's directory's"
+            );
+            // relative to the session's own directory, `..` included
+            assert!(set_dir("../b"));
+            assert_eq!(cur(), canon(&db));
+            assert!(!exists("only-in-a"));
+            // chdir's errors (the IO error objects are Init's, not linked into unit tests)
+            assert_eq!(change_dir(b"no-such-directory"), Some(Err(libc::ENOENT)));
+            assert_eq!(change_dir(b"../a/only-in-a"), Some(Err(libc::ENOTDIR)));
+            assert_eq!(change_dir(b""), Some(Err(libc::ENOENT)));
+            assert_eq!(cur(), canon(&db));
+            assert!(set_dir("../a"));
+        })
+        .unwrap();
+        b.run(|| {
+            assert_eq!(
+                cur(),
+                process_dir.display().to_string(),
+                "b keeps the process's directory"
+            );
+            assert!(!exists("only-in-a"));
+        })
+        .unwrap();
+        a.run(|| assert_eq!(cur(), canon(&da), "a keeps its own across runs"))
+            .unwrap();
+        assert_eq!(
+            std::env::current_dir().unwrap(),
+            process_dir,
+            "the process never moves"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// spec 044 FR2, FR3: `Session::run` fires `on_session_switch` hooks when a reused thread

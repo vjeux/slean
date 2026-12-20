@@ -1152,6 +1152,7 @@ dependencies = [
  "slean-lean",
  "slean-olean",
  "slean-olean-abi",
+ "slean-pack",
  "slean-rt",
  "slean-term",
 ]
@@ -1192,6 +1193,7 @@ dependencies = [
  "cranelift-module",
  "cranelift-native",
  "cranelift-object",
+ "hashbrown 0.17.2",
  "object",
  "slean-base",
  "slean-olean",
@@ -1220,7 +1222,6 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "hashbrown 0.17.2",
- "libc",
  "num-bigint",
  "num-integer",
  "num-traits",
@@ -1257,6 +1258,7 @@ dependencies = [
 name = "slean-lake"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "lean-obj",
  "lean-obj-macros",
  "lean-types",
@@ -1372,6 +1374,7 @@ dependencies = [
  "slean-term",
  "smallvec",
  "windows-sys 0.61.2",
+ "xxhash-rust",
  "zstd",
 ]
 
@@ -1509,6 +1512,7 @@ name = "slean-term"
 version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
+ "libc",
  "num-bigint",
  "slean-base",
 ]

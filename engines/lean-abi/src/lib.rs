@@ -75,6 +75,9 @@ pub struct ExportArgs {
     /// `pending = "reason"`: the glue is type-checked only, neither exported nor swapped in (spec
     /// 016 FR27).
     pub pending: Option<String>,
+    /// `slot`: the port's slot entry (spec 016 FR8), which a `#[slot]` import of its symbol calls
+    /// in place of the C entry; only such a port has one (abi-verify checks it).
+    pub slot: bool,
     /// `ir`: typed from the declaration's IR (the derived pass's entries, ports.txt's `(ir)`).
     pub ir: bool,
 }
@@ -162,6 +165,7 @@ impl Parse for ExportArgs {
                     a.red_arg = Some(items);
                 }
                 "red_arg_boxed" => a.red_arg_boxed = true,
+                "slot" => a.slot = true,
                 "repr" => {
                     let content;
                     parenthesized!(content in input);
@@ -275,6 +279,9 @@ impl ExportArgs {
         }
         if self.red_arg_boxed {
             s.push_str(", red_arg_boxed");
+        }
+        if self.slot {
+            s.push_str(", slot");
         }
         if !self.reprs.is_empty() {
             let items: Vec<String> = self

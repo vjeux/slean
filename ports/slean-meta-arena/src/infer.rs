@@ -79,7 +79,7 @@ fn infer_app_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, args: &[Expr
 /// `e.instantiateBetaRevRange start stop args`: the loose bound variables of `e` instantiated
 /// with `args[start..stop]` (`instantiateRevRange`), an application whose head becomes one of
 /// them beta-reduced (`betaRev`).
-fn instantiate_beta_rev_range<C: ArenaCtx>(
+pub(crate) fn instantiate_beta_rev_range<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     start: usize,
@@ -248,17 +248,22 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
         t = chk.instantiate_body(b, x);
     }
     // `withNewLocalInstancesImp xs 0`: the class-typed binders' `isClass?`, which take names.
-    if chk.ctx.follows_lean_caches() {
-        crate::synth::with_new_local_instances(chk, &xs, 0, None)?;
-    }
-    let mut lvl = get_level(chk, t)?;
-    for &x in xs.iter().rev() {
-        let xt = infer(chk, x)?;
-        let xl = get_level(chk, xt)?;
-        lvl = crate::level::mk_level_imax_prime(chk, xl, lvl);
-    }
-    let lvl = crate::level::normalize(chk, lvl);
-    Ok(chk.st.mk_sort(lvl))
+    let insts = C::local_instances(chk).len();
+    let r = (|| {
+        if chk.ctx.follows_lean_caches() {
+            crate::synth::with_new_local_instances(chk, &xs, 0)?;
+        }
+        let mut lvl = get_level(chk, t)?;
+        for &x in xs.iter().rev() {
+            let xt = infer(chk, x)?;
+            let xl = get_level(chk, xt)?;
+            lvl = crate::level::mk_level_imax_prime(chk, xl, lvl);
+        }
+        let lvl = crate::level::normalize(chk, lvl);
+        Ok(chk.st.mk_sort(lvl))
+    })();
+    C::local_instances(chk).truncate(insts);
+    r
 }
 
 /// `inferLambdaType e`: `lambdaLetTelescope e fun xs b => mkForallFVars xs (← inferType b)`.
@@ -291,11 +296,16 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
         }
     }
     // `lambdaTelescope`'s `finish`: `withNewLocalInstancesImp xs 0`.
-    if chk.ctx.follows_lean_caches() {
-        crate::synth::with_new_local_instances(chk, &xs, 0, None)?;
-    }
-    let body = infer(chk, t)?;
-    mk_forall_fvars(chk, &xs, &nondep, body)
+    let insts = C::local_instances(chk).len();
+    let r = (|| {
+        if chk.ctx.follows_lean_caches() {
+            crate::synth::with_new_local_instances(chk, &xs, 0)?;
+        }
+        let body = infer(chk, t)?;
+        mk_forall_fvars(chk, &xs, &nondep, body)
+    })();
+    C::local_instances(chk).truncate(insts);
+    r
 }
 
 /// `mkForallFVars (generalizeNondepLet := false) xs e` (`usedOnly := false`,
@@ -366,22 +376,32 @@ fn infer_proj_type<C: ArenaCtx>(
     }
     let ctor_e = chk.st.mk_const(ctor, ls);
     let mut ct = infer_app_type(chk, ctor_e, &sargs[..num_params])?;
+    // `ct` with its loose bound variables the projections of `projs` (Lean instantiates each
+    // field's binder at once, `body.instantiate1 (mkProj structName i e)`): a field's type is
+    // instantiated where it is reduced or returned, not every later field's at each step. `whnf`
+    // of a `∀` is itself.
+    let mut projs: Vec<ExprId> = Vec::new();
     for i in 0..idx {
-        ct = chk.whnf(ct)?;
+        if !matches!(chk.st.expr_view(ct), ExprView::Pi(..)) {
+            ct = chk.instantiate_rev(ct, &projs);
+            projs.clear();
+            ct = chk.whnf(ct)?;
+        }
         let ExprView::Pi(_, _, b, _) = chk.st.expr_view(ct) else {
             return decline("inferType: invalid projection");
         };
-        ct = if chk.st.expr(b).loose_bvar_range() > 0 {
-            let p = chk.st.mk_proj(sn, i, e);
-            chk.instantiate_body(b, p)
-        } else {
-            b
-        };
+        projs.push(chk.st.mk_proj(sn, i, e));
+        ct = b;
     }
-    ct = chk.whnf(ct)?;
+    if !matches!(chk.st.expr_view(ct), ExprView::Pi(..)) {
+        ct = chk.instantiate_rev(ct, &projs);
+        projs.clear();
+        ct = chk.whnf(ct)?;
+    }
     let ExprView::Pi(_, d, _, _) = chk.st.expr_view(ct) else {
         return decline("inferType: invalid projection");
     };
+    let d = chk.instantiate_rev(d, &projs);
     Ok(consume_type_annotations(chk, d))
 }
 
@@ -451,6 +471,14 @@ fn check_cache<C: ArenaCtx>(
             }
             return Ok(r);
         }
+        chk.ctx.mctx_mut().silent += 1;
+        let r = engine_cache(chk, e, k);
+        chk.ctx.mctx_mut().silent -= 1;
+        return r;
+    }
+    // A type without free variables the engine's memo keeps from question to question: worked
+    // out without names, which must not depend on what the memo kept (spec 001 DEC-9).
+    if !chk.ctx.follows_lean_caches() && !chk.st.expr(e).has_fvar() {
         chk.ctx.mctx_mut().silent += 1;
         let r = engine_cache(chk, e, k);
         chk.ctx.mctx_mut().silent -= 1;

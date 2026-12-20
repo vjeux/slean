@@ -36,6 +36,7 @@ pub fn lean_meta_inst_beq_synth_instance_cache_key() -> lean_obj::Obj {
 #[lean_obj::lean_export(
     "Lean.Meta.instBEqSynthInstanceCacheKey.beq",
     boxed,
+    slot,
     types(x0 = "&lean_types::lean::meta::basic::SynthInstanceCacheKey", x1 = "&lean_types::lean::meta::basic::SynthInstanceCacheKey")
 )]
 pub fn lean_meta_inst_beq_synth_instance_cache_key_beq<A1: lean_obj::Value, A2: lean_obj::Value>(
@@ -92,6 +93,7 @@ pub fn lean_meta_inst_hashable_synth_instance_cache_key() -> lean_obj::Obj {
 #[lean_obj::lean_export(
     "Lean.Meta.instHashableSynthInstanceCacheKey.hash",
     boxed,
+    slot,
     types(x0 = "&lean_types::lean::meta::basic::SynthInstanceCacheKey")
 )]
 pub fn lean_meta_inst_hashable_synth_instance_cache_key_hash<A1: lean_obj::Value>(x_1: &A1) -> u64 {

@@ -127,7 +127,10 @@ pub fn equivalent_with(
         ),
     ] {
         if xs.len() != ys.len() || !cmp.all_same(xs, ys)? {
-            return Err(differ(format!("their {what}")));
+            return Err(differ(format!(
+                "their {what}{}",
+                names_apart(reference, slean, xs, ys)
+            )));
         }
     }
     if a.constants.len() != b.constants.len() {
@@ -167,7 +170,10 @@ pub fn equivalent_with(
                 return Err(differ(format!("the shape of theorem {name}")));
             }
             if !cmp.same(tx.field(2)?, ty.field(2)?)? {
-                return Err(differ(format!("the statement of theorem {name}")));
+                return Err(differ(format!(
+                    "the `all` list of theorem {name}{}",
+                    first_apart(reference, slean, tx.field(2)?, ty.field(2)?)
+                )));
             }
             if !cmp.same(tx.field(0)?, ty.field(0)?)? {
                 // `ConstantVal`: `name`, `levelParams`, `type`; an auxiliary's type may differ.
@@ -181,7 +187,10 @@ pub fn equivalent_with(
                     || !cmp.same(vx.field(0)?, vy.field(0)?)?
                     || !cmp.same(vx.field(1)?, vy.field(1)?)?
                 {
-                    return Err(differ(format!("the statement of theorem {name}")));
+                    return Err(differ(format!(
+                        "the statement of theorem {name}{}",
+                        constant_val_part(&mut cmp, &vx, &vy)
+                    )));
                 }
                 out.auxiliaries_differ.push(name.clone());
             }
@@ -267,7 +276,10 @@ pub fn equivalent_with(
         }
         if UNORDERED.contains(&ext.as_str()) {
             if !same_as_multisets(reference, slean, ex, ey)? {
-                return Err(differ(format!("the entries of {ext}")));
+                return Err(differ(format!(
+                    "the entries of {ext}{}",
+                    multisets_apart(reference, slean, ex, ey)
+                )));
             }
             out.reordered.push(ext);
             continue;
@@ -330,6 +342,31 @@ fn declaration_part(cmp: &mut Cmp<'_>, kx: u8, ky: u8, x: Ptr, y: Ptr) -> String
     };
     let (what, apart) = part().unwrap_or(("unreadable", String::new()));
     format!(" (a {}: {what}{apart})", kind(kx))
+}
+
+/// Which part of two theorems' `ConstantVal`s (`name levelParams type`) differs, and where it parts,
+/// for a difference's message: its type, its universe parameters or its name.
+fn constant_val_part(
+    cmp: &mut Cmp<'_>,
+    vx: &crate::image::Obj<'_>,
+    vy: &crate::image::Obj<'_>,
+) -> String {
+    let mut part = || -> Result<String> {
+        for (k, what) in [
+            (2, "its type"),
+            (1, "its universe parameters"),
+            (0, "its name"),
+        ] {
+            if !cmp.same(vx.field(k)?, vy.field(k)?)? {
+                return Ok(format!(
+                    " ({what}{})",
+                    first_apart(cmp.a, cmp.b, vx.field(k)?, vy.field(k)?)
+                ));
+            }
+        }
+        Ok(String::new())
+    };
+    part().unwrap_or_default()
 }
 
 /// Where two extensions' entries part, for a difference's message: the first entry not the same
@@ -510,6 +547,103 @@ fn same_as_multisets(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
     Ok(true)
 }
 
+/// Where two modules' name lists part, for a difference's message: their counts when they differ,
+/// the names each side alone has (five of each at most), or, with the same names, the first
+/// position where their orders part.
+fn names_apart(a: &Image, b: &Image, xs: &[Ptr], ys: &[Ptr]) -> String {
+    let names = |img: &Image, ps: &[Ptr]| -> Vec<String> {
+        ps.iter()
+            .map(|&p| img.name_string(p).unwrap_or_else(|_| "?".into()))
+            .collect()
+    };
+    let (nx, ny) = (names(a, xs), names(b, ys));
+    let set = |v: &[String]| -> FxHashSet<String> { v.iter().cloned().collect() };
+    let (sx, sy) = (set(&nx), set(&ny));
+    let only = |v: &[String], other: &FxHashSet<String>| -> Vec<String> {
+        v.iter()
+            .filter(|s| !other.contains(*s))
+            .take(5)
+            .cloned()
+            .collect()
+    };
+    let (ox, oy) = (only(&nx, &sy), only(&ny, &sx));
+    let mut parts = Vec::new();
+    if nx.len() != ny.len() {
+        parts.push(format!("{} in the reference, {} here", nx.len(), ny.len()));
+    }
+    if !ox.is_empty() {
+        parts.push(format!("only in the reference: {}", ox.join(", ")));
+    }
+    if !oy.is_empty() {
+        parts.push(format!("only here: {}", oy.join(", ")));
+    }
+    if ox.is_empty()
+        && oy.is_empty()
+        && let Some(i) = nx.iter().zip(&ny).position(|(x, y)| x != y)
+    {
+        parts.push(format!(
+            "the same names in another order, first apart at #{i}: {} | {}",
+            nx[i], ny[i]
+        ));
+    }
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", parts.join("; "))
+    }
+}
+
+/// Which of [`UNORDERED`]'s entries one side alone has, for a difference's message: each by its
+/// first name and its scalar bytes (an `ExtraModUse`: its module, `isExported` and `isMeta`), five of
+/// each side at most, with the counts when they differ.
+fn multisets_apart(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> String {
+    let (Ok(xs), Ok(ys)) = (a.array(ex), b.array(ey)) else {
+        return String::new();
+    };
+    let xs: Vec<Ptr> = xs.collect();
+    let mut ys: Vec<Option<Ptr>> = ys.map(Some).collect();
+    let (nx, ny) = (xs.len(), ys.len());
+    let mut cmp = Cmp {
+        a,
+        b,
+        equal: FxHashSet::default(),
+        uniq: None,
+    };
+    let mut only_x = Vec::new();
+    'x: for x in xs {
+        for slot in ys.iter_mut() {
+            if let Some(y) = *slot
+                && cmp.same(x, y).unwrap_or(false)
+            {
+                *slot = None;
+                continue 'x;
+            }
+        }
+        only_x.push(x);
+    }
+    let text = |img: &Image, p: Ptr| {
+        let scalars = img.obj(p).map(|o| o.scalars().to_vec()).unwrap_or_default();
+        format!("{} {scalars:?}", entry_label(img, p))
+    };
+    let mut parts = Vec::new();
+    if nx != ny {
+        parts.push(format!("{nx} in the reference, {ny} here"));
+    }
+    let ox: Vec<String> = only_x.iter().take(5).map(|&p| text(a, p)).collect();
+    let oy: Vec<String> = ys.iter().flatten().take(5).map(|&p| text(b, p)).collect();
+    if !ox.is_empty() {
+        parts.push(format!("only in the reference: {}", ox.join(", ")));
+    }
+    if !oy.is_empty() {
+        parts.push(format!("only here: {}", oy.join(", ")));
+    }
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", parts.join("; "))
+    }
+}
+
 /// `exportedAxiomsExt`'s entries, `(declaration, axioms)` pairs: the same declarations, each
 /// with the reference's axioms or some of them (a proof that skips work may use fewer).
 fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> Result<()> {
@@ -685,7 +819,29 @@ impl<'a> Lcnf<'_, 'a> {
             match ox.tag() {
                 CODE_LET => {
                     if !self.cmp.same(ox.field(0)?, oy.field(0)?)? {
-                        return self.no("code, check 2");
+                        // `LetDecl`: `fvarId binderName type value`: which part differs.
+                        const PARTS: [&str; 4] = ["variable", "binder name", "type", "value"];
+                        let (dx, dy) = (a.obj(ox.field(0)?)?, b.obj(oy.field(0)?)?);
+                        let part = (0..dx.num_objs().min(dy.num_objs()).min(4))
+                            .find(|&k| {
+                                let saved = self.cmp.uniq.clone();
+                                let same = dx
+                                    .field(k)
+                                    .and_then(|p| dy.field(k).and_then(|q| self.cmp.same(p, q)));
+                                self.cmp.uniq = saved;
+                                !same.unwrap_or(false)
+                            })
+                            .map_or("its shape", |k| PARTS[k]);
+                        let name = |img: &Image, d: &crate::image::Obj<'_>| {
+                            d.field(1)
+                                .and_then(|n| img.name_string(n))
+                                .unwrap_or_default()
+                        };
+                        return self.no(&format!(
+                            "a let's {part} (let {} in the reference, {} here)",
+                            name(a, &dx),
+                            name(b, &dy)
+                        ));
                     }
                 }
                 CODE_FUN | CODE_JP => {

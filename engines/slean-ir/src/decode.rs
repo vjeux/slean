@@ -688,7 +688,13 @@ fn body_max_indices(params: &[Param], body: &FnBody) -> (u32, u32) {
 fn persistent_names() -> &'static std::sync::RwLock<crate::code::ByAddr<Name>> {
     static C: std::sync::OnceLock<std::sync::RwLock<crate::code::ByAddr<Name>>> =
         std::sync::OnceLock::new();
-    C.get_or_init(Default::default)
+    C.get_or_init(|| {
+        slean_base::mem::register_footprint("slean-ir's decoded names", || {
+            let m = persistent_names().read().unwrap_or_else(|p| p.into_inner());
+            m.footprint()
+        });
+        Default::default()
+    })
 }
 
 /// The name decoded from the persistent `Name` object at `addr`, if one was (since regions were

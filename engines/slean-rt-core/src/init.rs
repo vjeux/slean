@@ -3,6 +3,7 @@
 //! `libuv.cpp`, `openssl.cpp` and `debug.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
+use crate::frame::Owned;
 use crate::lean::*;
 use core::ffi::c_char;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -20,6 +21,7 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     crate::stack_overflow::initialize_stack_overflow();
     // spec 010 FR35: `SLEAN_LOG=rc-census`
     crate::rc_census::init();
+    crate::heap_sites::init();
     // Lean's CaDiCaL bindings (slean-cadical's port) register their external class with their
     // first solver: no initializer runs here (spec 028 DEC-3).
 }
@@ -163,6 +165,17 @@ pub fn current_thread_stack_low() -> Option<usize> {
     low
 }
 
+thread_local! {
+    /// Whether this thread was started by [`spawn_lean_thread`], on Lean's stack.
+    static LEAN_STACK: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Whether the current thread runs on Lean's stack ([`spawn_lean_thread`]'s): a shell it runs needs
+/// no thread of its own (`startup::shell_run`).
+pub(crate) fn on_lean_stack() -> bool {
+    LEAN_STACK.with(|c| c.get())
+}
+
 /// The smallest stack [`spawn_lean_thread`] falls back to.
 const MIN_FALLBACK_STACK_SIZE: usize = 8 * 1024 * 1024;
 
@@ -221,6 +234,7 @@ where
             builder = builder.name(name.to_owned());
         }
         let spawned = builder.spawn(move || {
+            LEAN_STACK.with(|c| c.set(true));
             let _bound = session.map(crate::session::bind);
             // a refused spawn never runs its closure, so the one that runs finds the function
             let f = s.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -325,9 +339,9 @@ pub extern "C-unwind" fn lean_system_platform_emscripten(_: lean_obj_arg) -> u8 
 /// The commit of Lean v4.35.0.
 pub const LEAN_GITHASH: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_get_githash(_: lean_obj_arg) -> lean_obj_res {
-    crate::string::mk_string(LEAN_GITHASH)
+#[abi(frame)]
+pub fn lean_get_githash(_unit: Owned) -> Owned {
+    Owned::string(LEAN_GITHASH.as_bytes())
 }
 #[abi]
 pub extern "C-unwind" fn lean_internal_has_llvm_backend(_: lean_obj_arg) -> u8 {
@@ -345,9 +359,9 @@ pub extern "C-unwind" fn lean_internal_is_multi_thread(_: lean_obj_arg) -> u8 {
 pub extern "C-unwind" fn lean_internal_is_debug(_: lean_obj_arg) -> u8 {
     0
 }
-#[abi]
-pub unsafe extern "C-unwind" fn lean_internal_get_build_type(_: lean_obj_arg) -> lean_obj_res {
-    crate::string::mk_string("Release")
+#[abi(frame)]
+pub fn lean_internal_get_build_type(_unit: Owned) -> Owned {
+    Owned::string(b"Release")
 }
 #[abi]
 pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
@@ -388,14 +402,14 @@ const LIBUV_VERSION: u32 = 0x013000;
 const OPENSSL_VERSION: u32 = 0x30600000;
 
 /// `Lean.libUVVersionFn`: the version of the libuv Lean bundles.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_res {
-    lean_unsigned_to_nat(LIBUV_VERSION)
+#[abi(frame)]
+pub fn lean_libuv_version(_unit: Owned) -> Owned {
+    Owned::nat(LIBUV_VERSION as u64)
 }
 /// `Lean.openSSLVersionFn`: the version of the OpenSSL Lean bundles.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
-    lean_unsigned_to_nat(OPENSSL_VERSION)
+#[abi(frame)]
+pub fn lean_openssl_version(_unit: Owned) -> Owned {
+    Owned::nat(OPENSSL_VERSION as u64)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -531,11 +545,26 @@ mod stack_tests {
             .expect("the thread finishes");
         assert!(spawned);
     }
+
+    /// spec 044 FR28: a thread `spawn_lean_thread` starts is on Lean's stack, so a shell it runs
+    /// needs no thread of its own (`startup::shell_run`); the test's thread and a standard one are
+    /// not.
+    #[test]
+    fn only_lean_threads_are_on_lean_stack() {
+        assert!(!super::on_lean_stack());
+        assert!(
+            !std::thread::spawn(super::on_lean_stack)
+                .join()
+                .expect("the thread finishes")
+        );
+        let lean = super::spawn_lean_thread(None, super::on_lean_stack).expect("a Lean thread");
+        assert!(lean.join().expect("the thread finishes"));
+    }
 }
 
 /// spec 002 FR29: the initializer of a module pure Rust needs no initializer of (an Init or Std
 /// module whose initializer only computes constants nothing native reads): a pure-Rust
-/// (`xtask slean --no-stock`) link PROVIDEs each such `initialize_<M>` and
+/// (`xtask slean`) link PROVIDEs each such `initialize_<M>` and
 /// `runtime_initialize_<M>` as this no-op (ports/slean-init/gen/noop-initializers.txt), and so do
 /// the test binaries of the crates below the binary (build_support/test_link.rs).
 #[unsafe(no_mangle)]

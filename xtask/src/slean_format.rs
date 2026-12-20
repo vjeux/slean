@@ -55,10 +55,15 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     result
 }
 
-/// spec 044 FR23: runs of ten environments in one runtime directory keep at most two session
-/// servers live (`session_server::MAX_SERVERS`): the first two start one each, the others (every
-/// server used within the last minute) run by themselves; each run answers. The servers are asked
-/// to end afterwards.
+/// spec 044 FR23: a first run of each of ten environments in one runtime directory runs by itself,
+/// its server starting beside it while there is room: at most two servers live
+/// (`session_server::MAX_SERVERS`), the first two environments' (every server used within the
+/// last minute, the others start none: a checker running each module in its own directory, 64 at
+/// once, had every run start a server and end another's, one at a time, its runs queued behind
+/// them killed at 260 s); a second run of each of the first two is served by the server its first
+/// run started (lean-bench's two rounds of `import Lean` were never served when a first run
+/// started none), the others run by themselves; each run answers. The servers are asked to end
+/// afterwards.
 #[cfg(target_os = "linux")]
 fn session_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     let runtime = std::env::temp_dir().join(format!("slean-ssc-{}", std::process::id()));
@@ -70,38 +75,53 @@ fn session_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     let servers = runtime.join("slean");
     let live = || live_servers(&servers);
     let mut result = Ok(());
-    for i in 0..10 {
-        let o = Command::new(lean)
-            .arg("C.lean")
-            .current_dir(&work)
-            .env("XDG_RUNTIME_DIR", &runtime)
-            .env("SESSION_SERVER_CAP_CHECK", i.to_string())
-            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
-            .env_remove("SLEAN_TUNE")
-            .output()
-            .map_err(|e| format!("{}: {e}", lean.display()))?;
-        let out = String::from_utf8_lossy(&o.stdout);
-        let n = live().len();
-        if !o.status.success() || !out.contains("42") {
-            result = Err(format!(
-                "session server cap: run {i}: {}\n{out}{}",
-                o.status,
-                String::from_utf8_lossy(&o.stderr)
-            ));
-            break;
-        }
-        if n != (i + 1).min(2) {
-            result = Err(format!(
-                "session server cap: {n} servers live after the runs of {} environments",
-                i + 1
-            ));
-            break;
+    // the servers live after each environment's run: at most two
+    let expect = |pass: usize, i: usize| if pass == 1 { (i + 1).min(2) } else { 2 };
+    'runs: for pass in [1, 2] {
+        for i in 0..10 {
+            let o = Command::new(lean)
+                .arg("C.lean")
+                .current_dir(&work)
+                .env("XDG_RUNTIME_DIR", &runtime)
+                .env("SESSION_SERVER_CAP_CHECK", i.to_string())
+                .env("SLEAN_LOG", "session-server")
+                .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+                .env_remove("SLEAN_TUNE")
+                .output()
+                .map_err(|e| format!("{}: {e}", lean.display()))?;
+            let out = String::from_utf8_lossy(&o.stdout);
+            let n = live().len();
+            let served = String::from_utf8_lossy(&o.stderr).contains("the server used");
+            if served != (pass == 2 && i < 2) {
+                result = Err(format!(
+                    "session server cap: run {pass} of environment {i} {} served",
+                    if served { "was" } else { "was not" }
+                ));
+                break 'runs;
+            }
+            if !o.status.success() || !out.contains("42") {
+                result = Err(format!(
+                    "session server cap: run {pass} of environment {i}: {}\n{out}{}",
+                    o.status,
+                    String::from_utf8_lossy(&o.stderr)
+                ));
+                break 'runs;
+            }
+            if n != expect(pass, i) {
+                result = Err(format!(
+                    "session server cap: {n} servers live after run {pass} of {} environments",
+                    i + 1
+                ));
+                break 'runs;
+            }
         }
     }
     shut_down(&servers);
     let _ = std::fs::remove_dir_all(&runtime);
     result?;
-    println!("ok: runs of 10 environments kept 2 session servers live, every run answered");
+    println!(
+        "ok: first runs of 10 environments ran by themselves and started 2 session servers, the first two's second runs were served, every run answered"
+    );
     Ok(())
 }
 
@@ -208,9 +228,10 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
 }
 
 /// spec 044 FR23, spec 017 FR54: a file whose imports a package pack holds runs as a session of
-/// the session server, twice: the second run reads the parts the server built for the first one
-/// (kept for the process's later imports) and answers the same. In a runtime directory of its
-/// own, whose servers are asked to end afterwards.
+/// the session server, twice (after a first run, which runs by itself and starts it): the third
+/// run reads the
+/// parts the server built for the second one (kept for the process's later imports) and answers
+/// the same. In a runtime directory of its own, whose servers are asked to end afterwards.
 #[cfg(target_os = "linux")]
 fn served_package_imports(lean: &Path, dir: &Path) -> Result<(), String> {
     let runtime = std::env::temp_dir().join(format!("slean-ssp-{}", std::process::id()));
@@ -225,7 +246,7 @@ fn served_package_imports(lean: &Path, dir: &Path) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     let log = dir.join("session-server.log");
     let mut result = Ok(());
-    for run in 0..2 {
+    for run in 0..3 {
         let o = Command::new(lean)
             .arg("Ahead.lean")
             .current_dir(&user)
@@ -287,18 +308,25 @@ fn session_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> 
     std::fs::write(work.join("S.lean"), format!("{theorems}#eval 20 + 22\n"))
         .map_err(|e| e.to_string())?;
     let log = dir.join("par-kernel.log");
-    let o = Command::new(lean)
-        .arg("S.lean")
-        .current_dir(&work)
-        .env("XDG_RUNTIME_DIR", &runtime)
-        .env(
-            "SLEAN_LOG",
-            format!("session-server,par-kernel={}", log.display()),
-        )
-        .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
-        .env_remove("SLEAN_TUNE")
-        .output()
-        .map_err(|e| format!("{}: {e}", lean.display()));
+    let run = || {
+        Command::new(lean)
+            .arg("S.lean")
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env(
+                "SLEAN_LOG",
+                format!("session-server,par-kernel={}", log.display()),
+            )
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))
+    };
+    // the environment's first run runs by itself (starting its server); the second is served
+    let o = run().and_then(|_| {
+        let _ = std::fs::remove_file(&log);
+        run()
+    });
     shut_down(&runtime.join("slean"));
     let _ = std::fs::remove_dir_all(&runtime);
     let o = o?;
@@ -325,6 +353,435 @@ fn session_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> 
 
 #[cfg(not(target_os = "linux"))]
 fn session_server_runs_speculate(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// spec 044 FR7: what the runtime writes straight to standard error goes to a served run's own: a
+/// file that does not exist, run twice in one environment (the first run by itself, the second a
+/// session of the server the first started), prints Lean's error both times. Red first: the served run
+/// exited 1 and printed nothing (its error, like its profile under `-Dprofiler=true`, went to the
+/// server's standard error). In a runtime directory of its own, whose servers are asked to end
+/// afterwards.
+#[cfg(target_os = "linux")]
+fn served_runs_write_their_errors(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-sse-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-errors");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let run = || {
+        Command::new(lean)
+            .arg("Missing.lean")
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("SLEAN_LOG", "session-server")
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))
+    };
+    let runs = run().and_then(|a| Ok((a, run()?)));
+    shut_down(&runtime.join("slean"));
+    let _ = std::fs::remove_dir_all(&runtime);
+    let (alone, served) = runs?;
+    let err = |o: &std::process::Output| String::from_utf8_lossy(&o.stderr).into_owned();
+    let missing = |o: &std::process::Output| {
+        o.status.code() == Some(1) && err(o).contains("no such file or directory")
+    };
+    if !missing(&alone) || !missing(&served) || !err(&served).contains("the server used") {
+        return Err(format!(
+            "a served run's error: by itself {}\n{}\nserved {}\n{}",
+            alone.status,
+            err(&alone),
+            served.status,
+            err(&served)
+        ));
+    }
+    println!("ok: a served run of a missing file printed Lean's error, as a run by itself did");
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn served_runs_write_their_errors(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// spec 044 FR17, FR23: a server started by a run keeps import bases: of three runs of an
+/// `import Lean` file in one environment (the first by itself, its server importing what it
+/// imports beside it), the third takes a kept base (`SLEAN_LOG=session-server`: "its import a kept
+/// base"). Red first: no process kept a base unless asked, and no server asked, so every served
+/// run imported cold. In a runtime directory of its own, whose servers are asked to end
+/// afterwards.
+#[cfg(target_os = "linux")]
+fn served_runs_take_a_kept_base(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-ssb-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-bases");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    std::fs::write(work.join("ImportLean.lean"), "import Lean\n#eval 6 * 7\n")
+        .map_err(|e| e.to_string())?;
+    let run = || {
+        Command::new(lean)
+            .arg("ImportLean.lean")
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("SLEAN_LOG", "session-server")
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))
+    };
+    let runs: Result<Vec<_>, String> = (0..3).map(|_| run()).collect();
+    shut_down(&runtime.join("slean"));
+    let _ = std::fs::remove_dir_all(&runtime);
+    let runs = runs?;
+    let err = |o: &std::process::Output| String::from_utf8_lossy(&o.stderr).into_owned();
+    if runs
+        .iter()
+        .any(|o| !o.status.success() || !String::from_utf8_lossy(&o.stdout).contains("42"))
+        || !err(&runs[2]).contains("its import a kept base")
+    {
+        return Err(format!(
+            "a served run's import: the third run {}\n{}",
+            runs[2].status,
+            err(&runs[2])
+        ));
+    }
+    println!("ok: the third run of an `import Lean` file in one environment took a kept base");
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn served_runs_take_a_kept_base(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// spec 017 FR58: an import builds ahead the parts of its own closure only: a `prelude` file that
+/// imports nothing builds no module ahead (it built Init's, 668 modules, 0.9 s of CPU and 650 MB),
+/// while a file importing Init builds Init's.
+fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), String> {
+    let work = dir.join("prelude-preload");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    std::fs::write(
+        work.join("Prelude.lean"),
+        "prelude
+",
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(work.join("Empty.lean"), "").map_err(|e| e.to_string())?;
+    let preloaded = |file: &str| -> Result<String, String> {
+        let o = Command::new(lean)
+            .arg(file)
+            .current_dir(&work)
+            .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
+            .env("SLEAN_LOG", "env-loader")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
+        if !o.status.success() {
+            return Err(format!("lean {file}: {}\n{err}", o.status));
+        }
+        err.lines()
+            .find_map(|l| l.strip_prefix("read: preload "))
+            .and_then(|l| l.split(" modules").next())
+            .map(str::to_string)
+            .ok_or_else(|| format!("lean {file}: no `read: preload` line\n{err}"))
+    };
+    let (prelude, empty) = (preloaded("Prelude.lean")?, preloaded("Empty.lean")?);
+    if prelude != "0" || empty == "0" {
+        return Err(format!(
+            "modules built ahead: {prelude} for a `prelude` file (0 expected), {empty} for an empty one (Init's expected)"
+        ));
+    }
+    println!("ok: a `prelude` file builds no module ahead, an empty file {empty} (Init's)");
+    Ok(())
+}
+
+/// The processes whose command line holds `needle` (`/proc`).
+#[cfg(target_os = "linux")]
+fn pids_with(needle: &str) -> Vec<u32> {
+    let Ok(rd) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    rd.flatten()
+        .filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok())
+        .filter(|pid| {
+            std::fs::read(format!("/proc/{pid}/cmdline"))
+                .is_ok_and(|c| String::from_utf8_lossy(&c).contains(needle))
+        })
+        .collect()
+}
+
+/// spec 044 FR9: a served run whose client is killed while its session runs compiled code (an
+/// `#eval` loop, which checks no interrupt) is stopped with its server, which takes no more runs
+/// and ends once its other sessions did; a later run of the environment starts a new one. Red
+/// first: the session went on using a core, and its server stayed, for as long as the loop ran
+/// (a checker's timed-out runs piled up in servers that never ended). In a runtime directory of
+/// its own.
+#[cfg(target_os = "linux")]
+fn a_killed_runs_session_ends_with_its_server(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-orphan-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-orphan");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let write = |name: &str, text: &str| {
+        std::fs::write(work.join(name), text).map_err(|e| format!("{name}: {e}"))
+    };
+    write("Quick.lean", "#eval 6 * 7\n")?;
+    write(
+        "Loop.lean",
+        "def loop : Nat → Nat → Nat\n  | 0, a => a\n  | n+1, a => loop n (a + n % 7)\n#eval loop 300000000000 0\n",
+    )?;
+    let lean_in = |file: &str| {
+        let mut c = Command::new(lean);
+        c.arg(file)
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("SLEAN_LOG", "session-server")
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE");
+        c
+    };
+    let servers = format!("{}/slean/session-", runtime.display());
+    let result = (|| {
+        // the environment's first run, by itself
+        lean_in("Quick.lean").output().map_err(|e| e.to_string())?;
+        let mut client = lean_in("Loop.lean")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        let started = std::time::Instant::now();
+        let server = loop {
+            if let Some(&pid) = pids_with(&servers).first()
+                && started.elapsed() > std::time::Duration::from_secs(3)
+            {
+                break pid;
+            }
+            if started.elapsed() > std::time::Duration::from_secs(60) {
+                let _ = client.kill();
+                return Err("the loop's run started no session server".to_string());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        };
+        client.kill().map_err(|e| e.to_string())?;
+        let _ = client.wait();
+        let killed = std::time::Instant::now();
+        while std::path::Path::new(&format!("/proc/{server}")).exists() {
+            if killed.elapsed() > std::time::Duration::from_secs(30) {
+                return Err(format!(
+                    "the session server {server} still runs 30 s after its run's client was killed"
+                ));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let ended_in = killed.elapsed();
+        let after = lean_in("Quick.lean").output().map_err(|e| e.to_string())?;
+        let (out, err) = (
+            String::from_utf8_lossy(&after.stdout).into_owned(),
+            String::from_utf8_lossy(&after.stderr).into_owned(),
+        );
+        if out.trim() != "42" || !err.contains("the server used") {
+            return Err(format!(
+                "the run after: {}, stdout {out:?}, stderr {err:?}",
+                after.status
+            ));
+        }
+        println!(
+            "ok: a killed run's looping session ended with its server {:.1} s after the kill; the next run started another",
+            ended_in.as_secs_f64()
+        );
+        Ok(())
+    })();
+    shut_down(&runtime.join("slean"));
+    for pid in pids_with(&servers) {
+        let _ = Command::new("kill").arg("-9").arg(pid.to_string()).status();
+    }
+    let _ = std::fs::remove_dir_all(&runtime);
+    result
+}
+
+#[cfg(not(target_os = "linux"))]
+fn a_killed_runs_session_ends_with_its_server(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// spec 044 FR9: a served run whose client is killed while it elaborates stops at its next
+/// interruption check: 3,000 `omega` proofs (about 18 s by itself, `Core.checkInterrupted`), and a
+/// `decide` that the native engines' `whnf` reduces for about 35 s (their check every 4,096
+/// steps). Its server, still taking runs, serves the next run of the environment. Red first: the
+/// session went on (a core for the rest of the file; the `decide` after the `omega` fix, the
+/// native engines checking no interrupt), and its server then stopped taking runs as for a loop
+/// that checks no interrupt. In a runtime and cache directory of its own.
+#[cfg(target_os = "linux")]
+fn a_killed_runs_elaboration_stops_and_its_server_stays(
+    lean: &Path,
+    dir: &Path,
+) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-interrupt-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-interrupt");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let proofs: String = (0..3000u64)
+        .map(|i| {
+            let (a, b) = (i * 7919 % 1_000_003, i * 104_729 % 999_983);
+            format!("example (n m : Nat) (h : n < m) : n + {a} < m + {a} + {b} := by omega\n")
+        })
+        .collect();
+    std::fs::write(work.join("Omega.lean"), proofs).map_err(|e| e.to_string())?;
+    std::fs::write(
+        work.join("Decide.lean"),
+        "set_option maxHeartbeats 0\nset_option maxRecDepth 1000000\n\
+         example : (List.replicate 1000003 1).foldl (· + ·) 0 = 1000003 := by decide\n",
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(work.join("Quick.lean"), "#eval 6 * 7\n").map_err(|e| e.to_string())?;
+    let lean_in = |file: &str| {
+        let mut c = Command::new(lean);
+        c.arg(file)
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("XDG_CACHE_HOME", runtime.join("cache"))
+            .env("SLEAN_LOG", "session-server")
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_TUNE");
+        c
+    };
+    let servers = format!("{}/slean/session-", runtime.display());
+    let result = (|| {
+        // the environment's first run by itself (starting the server), its second served
+        for _ in 0..2 {
+            lean_in("Quick.lean").output().map_err(|e| e.to_string())?;
+        }
+        let server = *pids_with(&servers)
+            .first()
+            .ok_or("no session server after two runs")?;
+        for file in ["Omega.lean", "Decide.lean"] {
+            let mut client = lean_in(file)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            if client.try_wait().map_err(|e| e.to_string())?.is_some() {
+                return Err(format!("{file} ended within 3 s: nothing to interrupt"));
+            }
+            client.kill().map_err(|e| e.to_string())?;
+            let _ = client.wait();
+            // past the time a session that went on would have closed its server (5 s)
+            std::thread::sleep(std::time::Duration::from_secs(8));
+            if !Path::new(&format!("/proc/{server}")).exists() {
+                return Err(format!(
+                    "the session server {server} ended: the killed run of {file} went on"
+                ));
+            }
+            let after = lean_in("Quick.lean").output().map_err(|e| e.to_string())?;
+            let err = String::from_utf8_lossy(&after.stderr).into_owned();
+            if String::from_utf8_lossy(&after.stdout).trim() != "42"
+                || !err.contains("the server used")
+                || pids_with(&servers) != [server]
+            {
+                return Err(format!(
+                    "the run after {file}'s: {}, stderr {err:?}, servers {:?} (was {server})",
+                    after.status,
+                    pids_with(&servers)
+                ));
+            }
+        }
+        println!(
+            "ok: killed runs' elaboration (`omega`, a native `decide`) stopped at its next check; their server served the next runs"
+        );
+        Ok(())
+    })();
+    shut_down(&runtime.join("slean"));
+    for pid in pids_with(&servers) {
+        let _ = Command::new("kill").arg("-9").arg(pid.to_string()).status();
+    }
+    let _ = std::fs::remove_dir_all(&runtime);
+    result
+}
+
+/// spec 044 FR23: a session server started for a socket that a live server holds (bound, setting
+/// up) ends at once, the live one serving (a run's start raced by another's once the first run was
+/// killed). Red first: the second took the socket's name, and both ran on (a checker's runs left
+/// about 95 servers of one environment).
+#[cfg(target_os = "linux")]
+fn two_servers_of_one_socket_leave_one(lean: &Path, dir: &Path) -> Result<(), String> {
+    use std::io::BufRead;
+    let runtime = std::env::temp_dir().join(format!("slean-twoservers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("session-server-two");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let sock = runtime.join("session-0123456789abcdef.sock");
+    let start = || {
+        Command::new(lean)
+            .arg("--slean-session-server")
+            .arg(&sock)
+            .arg("--idle")
+            .arg("60")
+            .current_dir(&work)
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())
+    };
+    let mut servers = Vec::new();
+    let result = (|| {
+        let read_line = |out: &mut std::io::BufReader<std::process::ChildStdout>| {
+            let mut line = String::new();
+            out.read_line(&mut line)
+                .map(|_| line)
+                .map_err(|e| e.to_string())
+        };
+        servers.push(start()?);
+        let mut first = std::io::BufReader::new(servers[0].stdout.take().ok_or("no stdout")?);
+        if read_line(&mut first)? != "bound\n" {
+            return Err("the first server did not bind its socket".to_string());
+        }
+        servers.push(start()?);
+        let mut second = std::io::BufReader::new(servers[1].stdout.take().ok_or("no stdout")?);
+        let said = read_line(&mut second)?;
+        let ready = read_line(&mut first)?;
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let live: Vec<bool> = servers
+            .iter_mut()
+            .map(|s| s.try_wait().is_ok_and(|e| e.is_none()))
+            .collect();
+        if !said.is_empty() || ready != "ready\n" || live != [true, false] {
+            return Err(format!(
+                "a second server for a socket a live server holds said {said:?}; the first said \
+                 {ready:?}; live: {live:?}"
+            ));
+        }
+        println!(
+            "ok: a server started for a socket a live server holds ended at once, the live one serving"
+        );
+        Ok(())
+    })();
+    for s in &mut servers {
+        let _ = s.kill();
+        let _ = s.wait();
+    }
+    let _ = std::fs::remove_dir_all(&runtime);
+    result
+}
+
+#[cfg(not(target_os = "linux"))]
+fn two_servers_of_one_socket_leave_one(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn a_killed_runs_elaboration_stops_and_its_server_stays(
+    _lean: &Path,
+    _dir: &Path,
+) -> Result<(), String> {
     Ok(())
 }
 
@@ -481,6 +938,12 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     pack_kernel_check(lean, dir)?;
     served_package_imports(lean, dir)?;
     session_server_runs_speculate(lean, dir)?;
+    served_runs_write_their_errors(lean, dir)?;
+    served_runs_take_a_kept_base(lean, dir)?;
+    a_prelude_file_builds_no_module_ahead(lean, dir)?;
+    a_killed_runs_session_ends_with_its_server(lean, dir)?;
+    a_killed_runs_elaboration_stops_and_its_server_stays(lean, dir)?;
+    two_servers_of_one_socket_leave_one(lean, dir)?;
     compiled_read(lean, dir)?;
     Ok(())
 }

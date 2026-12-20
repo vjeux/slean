@@ -19,9 +19,8 @@
 //! of the file system at all: one listing of an installed package's `lib/lean`, holding only its
 //! package pack, answers for every module of it. A thread outside any import asks every time.
 
-use std::collections::{HashMap, HashSet};
-use std::ffi::OsString;
-use std::hash::{Hash, Hasher};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -72,6 +71,20 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
     });
 }
 
+/// spec 017 DEC-13: the calling thread's import (its session's) asks the file system again from
+/// now on, as the next import would, its search-path directories kept: a file it saw is gone,
+/// another process having compacted a module pack into its directory's package pack (the package
+/// pack renamed into place, then the module pack deleted). Nothing to do outside an import.
+pub fn recheck() {
+    IMPORTS.with(|i| {
+        let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
+        if i.begun.load(Ordering::Relaxed) == 0 {
+            return;
+        }
+        r.0 = i.begun.fetch_add(1, Ordering::Relaxed) + 1;
+    });
+}
+
 /// [`begin_import_in`] the search path (`Lean.searchPathRef`).
 pub fn begin_import() {
     let roots = crate::data::util::path::search_path_dirs();
@@ -102,10 +115,23 @@ fn roots(e: Epoch) -> Arc<Vec<PathBuf>> {
 /// How many shards a [`Facts`] map has.
 const SHARDS: usize = 64;
 
+/// A path's key in a [`Facts`] map, and a name's in a directory's listing ([`Dir`]): a 128-bit
+/// hash of its bytes (`slean_olean::archive::path_key`). A map keeps no copy of each path, and
+/// finding one hashes its bytes once, with no SipHash over its components (Mathlib's loose files:
+/// 55,625 region files, each path's facts in several maps).
+fn key(path: &Path) -> u128 {
+    slean_olean::archive::path_key(path.as_os_str().as_encoded_bytes())
+}
+
+/// [`key`] of a directory entry's name.
+fn name_key(name: &OsStr) -> u128 {
+    slean_olean::archive::path_key(name.as_encoded_bytes())
+}
+
 /// A process-wide map from paths, in shards, so that the threads of many sessions seldom wait on
 /// one another.
 pub(crate) struct Facts<V> {
-    shards: [RwLock<Option<HashMap<PathBuf, V>>>; SHARDS],
+    shards: [RwLock<Option<FxHashMap<u128, V>>>; SHARDS],
 }
 
 impl<V: Clone> Facts<V> {
@@ -115,24 +141,22 @@ impl<V: Clone> Facts<V> {
         }
     }
 
-    fn shard(&self, path: &Path) -> &RwLock<Option<HashMap<PathBuf, V>>> {
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        path.hash(&mut h);
-        &self.shards[h.finish() as usize % SHARDS]
+    fn shard(&self, k: u128) -> &RwLock<Option<FxHashMap<u128, V>>> {
+        &self.shards[(k >> 64) as usize % SHARDS]
     }
 
     /// What the map holds for `path`.
     pub(crate) fn get(&self, path: &Path) -> Option<V> {
-        let shard = self.shard(path).read().unwrap_or_else(|e| e.into_inner());
-        shard.as_ref()?.get(path).cloned()
+        let k = key(path);
+        let shard = self.shard(k).read().unwrap_or_else(|e| e.into_inner());
+        shard.as_ref()?.get(&k).cloned()
     }
 
     /// Makes `v` what the map holds for `path`.
     pub(crate) fn put(&self, path: &Path, v: V) {
-        let mut shard = self.shard(path).write().unwrap_or_else(|e| e.into_inner());
-        shard
-            .get_or_insert_with(HashMap::new)
-            .insert(path.to_path_buf(), v);
+        let k = key(path);
+        let mut shard = self.shard(k).write().unwrap_or_else(|e| e.into_inner());
+        shard.get_or_insert_with(FxHashMap::default).insert(k, v);
     }
 }
 
@@ -141,7 +165,7 @@ impl<V: Clone> Facts<V> {
 struct Dir {
     checked: Epoch,
     identity: Option<FileIdentity>,
-    names: Option<Arc<HashSet<OsString>>>,
+    names: Option<Arc<FxHashSet<u128>>>,
 }
 
 static DIRS: Facts<Dir> = Facts::new();
@@ -157,7 +181,9 @@ fn dir(d: &Path, e: Epoch) -> Dir {
     // under a search-path directory, a directory its parent lacks is not there
     if let (Some(parent), Some(name)) = (d.parent(), d.file_name())
         && roots(e).iter().any(|r| parent.starts_with(r))
-        && !dir(parent, e).names.is_some_and(|n| n.contains(name))
+        && !dir(parent, e)
+            .names
+            .is_some_and(|n| n.contains(&name_key(name)))
     {
         let none = Dir {
             checked: e,
@@ -176,7 +202,7 @@ fn dir(d: &Path, e: Epoch) -> Dir {
         (Some(h), Some(i)) if h.identity == Some(i) => h.names.clone(),
         (_, Some(_)) => std::fs::read_dir(d)
             .ok()
-            .map(|rd| Arc::new(rd.flatten().map(|e| e.file_name()).collect())),
+            .map(|rd| Arc::new(rd.flatten().map(|e| name_key(&e.file_name())).collect())),
     };
     let seen = Dir {
         checked: e,
@@ -197,7 +223,7 @@ pub fn exists(path: &Path) -> bool {
         return path.exists();
     };
     match (path.parent(), path.file_name()) {
-        (Some(d), Some(name)) => dir(d, e).names.is_some_and(|n| n.contains(name)),
+        (Some(d), Some(name)) => dir(d, e).names.is_some_and(|n| n.contains(&name_key(name))),
         _ => path.exists(),
     }
 }
@@ -257,7 +283,7 @@ fn known<T: Clone>(
         return ask(path);
     };
     let seen = dir(d, e);
-    if !seen.names.is_some_and(|n| n.contains(name)) {
+    if !seen.names.is_some_and(|n| n.contains(&name_key(name))) {
         return None;
     }
     let d_identity = seen.identity?;

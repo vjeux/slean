@@ -802,6 +802,20 @@ pub fn parse_imports_prime(input: LString, file_name: LString) -> Result<ModuleH
     Err(IoError::user_error(LString::new(&msg)))
 }
 
+/// spec 044 FR23: the length in bytes of `input`'s header as `parseImports'` reads it (`module`,
+/// `prelude` and the imports, with the whitespace and comments after them): a file cut there
+/// imports what the whole file imports. `None` when the header does not parse.
+pub fn header_len(input: &str) -> Option<usize> {
+    let input = LString::new(input);
+    let s = main(input.clone(), whitespace(&input, empty_state()));
+    if has_error(&s) {
+        return None;
+    }
+    pos_of(&s)
+        .to_small()
+        .filter(|&n| n <= input.as_bytes().len())
+}
+
 /// `IO.println s` at `IO`: `s` and a newline through the standard output's `putStr`.
 pub(crate) fn println(s: LString) -> Result<Obj, IoError> {
     let stdout = lean_types::externs::init::system::io::get_stdout();

@@ -49,7 +49,7 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
                 Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => {
                     l[..i].to_string()
                 }
-                _ => object_built(l).unwrap_or_else(|| without_c_arg(l)),
+                _ => without_c_arg(l),
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -61,24 +61,6 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
 /// native mode a module's build writes no C, which its `:c` compiles on its own).
 fn c_only_run(l: &str) -> bool {
     l.contains("trace: .> ") && l.contains("/lean ") && l.contains(" -c ") && !l.contains(" -o ")
-}
-
-/// A verbose log line `l` of a module's object file built as one line: stock Lake's C compiler run
-/// (`.> cc -c -o M.c.o.export M.c ...`) and slean's compile of the module's IR (`M: compiled from
-/// its IR to M.c.o.export`, spec 017 FR64) both `trace: built <object>`.
-fn object_built(l: &str) -> Option<String> {
-    const IR: &str = ": compiled from its IR to ";
-    if l.starts_with("trace: ")
-        && let Some(i) = l.find(IR)
-    {
-        return Some(format!("trace: built {}", &l[i + IR.len()..]));
-    }
-    let after = &l[l.find("trace: .> ")?..];
-    let object = after[after.find(" -c -o ")? + " -c -o ".len()..]
-        .split(' ')
-        .next()?;
-    (object.ends_with(".c.o.export") || object.ends_with(".c.o.noexport"))
-        .then(|| format!("trace: built {object}"))
 }
 
 /// A verbose log line `l` without its `lean` run's `-c FILE`, or its `leantar` run's `-i N FILE.c`
@@ -162,8 +144,122 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         let stock = exe.parent().and_then(Path::parent).unwrap_or(exe);
         outcome.out = as_slean_toolchain(&outcome.out, stock, Path::new(slean));
         outcome.err = as_slean_toolchain(&outcome.err, stock, Path::new(slean));
+        // spec 035 FR4: slean's toolchain bundles no C compiler; stock Lake still names its own.
+        let tc = Path::new(slean);
+        if !tc
+            .join("bin")
+            .join(format!("clang{}", std::env::consts::EXE_SUFFIX))
+            .exists()
+        {
+            let (cc, ar) = hosts_c_toolchain(&env);
+            outcome.out = with_hosts_c_toolchain(&outcome.out, tc, &cc, &ar);
+            outcome.err = with_hosts_c_toolchain(&outcome.err, tc, &cc, &ar);
+        }
     }
     Ok(outcome)
+}
+
+/// spec 035 FR4 (DIFFERENCES.md, "No bundled C compiler on Linux and macOS"): the C compiler and
+/// archiver slean's Lake runs, under `env` over this process's environment, for a toolchain that
+/// bundles none (slean-lake's `LeanInstall.get`): `LEAN_CC`, else the host's
+/// (`slean_ir::leanc::host_cc`); `LEAN_AR`, else `AR`, else `ar`.
+fn hosts_c_toolchain(env: &[(&str, &str)]) -> (String, String) {
+    let get = |k: &str| {
+        env.iter()
+            .rev()
+            .find(|&&(n, _)| n == k)
+            .map(|&(_, v)| v.to_string())
+            .or_else(|| std::env::var(k).ok())
+    };
+    let cc = get("LEAN_CC").unwrap_or_else(|| slean_ir::leanc::host_cc(&get));
+    let ar = get("LEAN_AR")
+        .or_else(|| get("AR"))
+        .unwrap_or_else(|| "ar".to_string());
+    (cc, ar)
+}
+
+/// Stock Lake's output `s` for slean's toolchain `tc`, which bundles no C compiler, as with the
+/// host's C compiler `cc` and archiver `ar`, which slean's Lake runs (DIFFERENCES.md, "No bundled C
+/// compiler on Linux and macOS"): stock Lake assumes the compiler its releases bundle, `tc/bin/clang`
+/// (`customCc := false`, an empty `LEAN_CC`) with that clang's own flags (`--sysroot tc -nostdinc
+/// -isystem tc/include/clang`), and `tc/bin/llvm-ar`.
+fn with_hosts_c_toolchain(s: &str, tc: &Path, cc: &str, ar: &str) -> String {
+    let tc = tc.to_string_lossy();
+    let include = format!("{tc}/include/clang");
+    let flags = [
+        "--sysroot",
+        tc.as_ref(),
+        "-nostdinc",
+        "-isystem",
+        include.as_str(),
+    ];
+    // The flags as a command line's words, and as a list's quoted items (Lean's `repr`, JSON),
+    // with whatever comma and white space are between and before them.
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find("--sysroot") {
+        let (quoted, start) = if rest[..i].ends_with('"') {
+            (true, i - 1)
+        } else {
+            (false, i)
+        };
+        let mut j = start;
+        let mut all = true;
+        for f in flags {
+            let after = rest[j..].trim_start_matches(|c: char| c == ',' || c.is_whitespace());
+            let word = if quoted {
+                format!("\"{f}\"")
+            } else {
+                f.to_string()
+            };
+            match after.strip_prefix(word.as_str()) {
+                Some(r) => j = rest.len() - r.len(),
+                None => {
+                    all = false;
+                    break;
+                }
+            }
+        }
+        if !all {
+            out.push_str(&rest[..i + "--sysroot".len()]);
+            rest = &rest[i + "--sysroot".len()..];
+            continue;
+        }
+        // with the separator before the first flag (a list's comma, a command line's space), or
+        // after the last when they head a list
+        let before = rest[..start].trim_end_matches(|c: char| c.is_whitespace());
+        out.push_str(match before.strip_suffix(',') {
+            Some(b) if quoted => b,
+            _ => before,
+        });
+        rest = &rest[j..];
+        if quoted && !before.ends_with(',') {
+            rest = rest.trim_start_matches(|c: char| c == ',' || c.is_whitespace());
+        }
+    }
+    out.push_str(rest);
+    let out = out
+        .replace(&format!("{tc}/bin/clang"), cc)
+        .replace(&format!("{tc}/bin/llvm-ar"), ar)
+        .replace("customCc := false", "customCc := true")
+        .replace("\"customCc\": false", "\"customCc\": true")
+        .replace("\"customCc\":false", "\"customCc\":true");
+    // An empty `LEAN_CC` (stock Lake's for its bundled compiler) as a line of `lake env` or a word
+    // of a traced command's environment.
+    let mut with_cc = String::with_capacity(out.len());
+    let mut rest = out.as_str();
+    while let Some(i) = rest.find("LEAN_CC=") {
+        let end = i + "LEAN_CC=".len();
+        let word_start = i == 0 || rest[..i].ends_with(char::is_whitespace);
+        let empty = rest[end..].is_empty() || rest[end..].starts_with(char::is_whitespace);
+        with_cc.push_str(&rest[..end]);
+        if word_start && empty {
+            with_cc.push_str(cc);
+        }
+        rest = &rest[end..];
+    }
+    with_cc.push_str(rest);
+    with_cc
 }
 
 /// A native outcome as stock Lake would name its module artifacts: slean's native build keeps a
@@ -406,18 +502,6 @@ fn without_job_number(l: &str) -> String {
         }
         _ => l.to_string(),
     }
-}
-
-/// An outcome as [`without_durations`] gives it, its jobs' finishing order aside (their numbers
-/// and the order of their lines), as [`comparable`] compares builds.
-fn finishing_order_aside(o: &(i32, String, String)) -> (i32, Vec<String>) {
-    let mut lines: Vec<String> =
-        o.1.lines()
-            .chain(o.2.lines())
-            .map(without_job_number)
-            .collect();
-    lines.sort();
-    (o.0, lines)
 }
 
 /// [`comparable`]'s lines with each job's total blanked too (`[_/_]`): Lake's monitor prints a
@@ -2913,8 +2997,15 @@ pub fn run(args: &Args) -> Result<(), String> {
                 o.to_string_lossy().to_string(),
                 n.to_string_lossy().to_string(),
             );
-            let same = |s: &str| s.replace(&os, &ns);
-            if (rn.code, &rn.out, &rn.err) != (ro.code, &same(&ro.out), &same(&ro.err)) {
+            // (A job's `[k/N]` aside: Lake numbers jobs as they finish, so a failing job's
+            // number depends on how many finished before it.)
+            let same = |s: &str| {
+                s.replace(&os, &ns)
+                    .lines()
+                    .map(without_job_number)
+                    .collect::<Vec<_>>()
+            };
+            if (rn.code, same(&rn.out), same(&rn.err)) != (ro.code, same(&ro.out), same(&ro.err)) {
                 shk_wrong.push(format!(
                     "{label}: natively exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
                     rn.code, rn.out, rn.err, ro.code, ro.out, ro.err
@@ -4078,6 +4169,17 @@ pub fn run(args: &Args) -> Result<(), String> {
             home(&String::from_utf8_lossy(&n.stdout), &slean_home),
             home(&String::from_utf8_lossy(&o.stdout), &stock_home),
         );
+        // spec 035 FR4: slean's own installation bundles no C compiler, where stock Lake's own does.
+        let o_out = if slean_home
+            .join("bin")
+            .join(format!("clang{}", std::env::consts::EXE_SUFFIX))
+            .exists()
+        {
+            o_out
+        } else {
+            let (cc, ar) = hosts_c_toolchain(&vars);
+            with_hosts_c_toolchain(&o_out, Path::new("<home>"), &cc, &ar)
+        };
         // spec 035 FR4, DEC-9 (DIFFERENCES.md): an installation that bundles no C compiler (the
         // stand-in's) runs the host's `CC`, else `clang` when the path has one, else `cc`, where
         // stock Lake runs `cc`.
@@ -5131,8 +5233,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // when its `.ir` is gone; a module's `c` facet; an executable linking the IR's C; setup-file;
     // `--no-build`. With `.olean` files (`SLEAN_PACK=0`, as the oracle runs Lean's test): stock
     // Lake's output, exit code, `.ir.trace` and files; in native mode, the IR is `leanir`'s files
-    // beside the `.slean`, its output stock Lake's but for its jobs' finishing order. Each as stock
-    // Lake.
+    // beside the `.slean`. Each as stock Lake.
     let pp = scratch.join("postponed-native");
     let _ = std::fs::remove_dir_all(&pp);
     let mut pp_wrong = Vec::new();
@@ -5234,10 +5335,9 @@ pub fn run(args: &Args) -> Result<(), String> {
                 out: rd.out.replace(".slean", ".olean"),
                 err: rd.err.replace(".slean", ".olean"),
             };
-            // (Both name their workspace `<ws>`; the native build's objects come from the
-            // modules' IR, spec 017 FR64, so its jobs finish in another order.)
+            // (Both name their workspace `<ws>`.)
             let rd = without_durations(&rd, &ppd);
-            if finishing_order_aside(&rd) != finishing_order_aside(&ro) {
+            if rd != ro {
                 pp_wrong.push(format!(
                     "lake {} in native mode: {rd:?}, stock Lake {ro:?}",
                     args.join(" ")
@@ -5651,16 +5751,29 @@ pub fn run(args: &Args) -> Result<(), String> {
             built.code, built.out, built.err
         ));
     } else {
+        // the environment's first run runs by itself (its server starting beside it), the second
+        // is served
+        let first = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
         let served = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
         let alone = run_in(&ss, &lake, &["env", "lean", "B.lean"], &off)?;
-        if served.code != 0
+        if first.code != 0
+            || served.code != 0
             || alone.code != 0
+            || first.out != alone.out
             || served.out != alone.out
             || !served.out.contains('2')
         {
             ss_wrong.push(format!(
-                "served: exit {}\n{}{}\nby itself: exit {}\n{}{}",
-                served.code, served.out, served.err, alone.code, alone.out, alone.err
+                "first: exit {}\n{}{}\nserved: exit {}\n{}{}\nby itself: exit {}\n{}{}",
+                first.code,
+                first.out,
+                first.err,
+                served.code,
+                served.out,
+                served.err,
+                alone.code,
+                alone.out,
+                alone.err
             ));
         }
         // The server the run started is still there for the next run (a platform without Unix
@@ -5904,6 +6017,69 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a module's exit ends its session only (spec 044 FR10)",
         exit_wrong.is_empty(),
         exit_wrong.join("\n"),
+    );
+    // 89. A package configuration elaborated in one workspace is taken by a fresh one with the
+    // same trace (spec 031 FR120): the second workspace's `lakefile.olean` is the one the cache
+    // keeps, and both print what Lake's own configuration prints, the elaboration's warning (its
+    // file the workspace's own) included. Red first: every fresh workspace elaborated its
+    // configuration again (Mathlib's and ProofWidgets' 1.27 s of a cold `lake env true`).
+    let cfgs = scratch.join("shared-config");
+    let _ = std::fs::remove_dir_all(&cfgs);
+    let cfg_xdg = cfgs.join("xdg").to_string_lossy().into_owned();
+    let lakefile = "import Lake\nopen Lake DSL\n\npackage c\n\ndef unused (x : Nat) : Nat := 1\n\nlean_lib C\n";
+    let mut cfg_wrong = Vec::new();
+    let mut outs = Vec::new();
+    for name in ["one", "two"] {
+        // (Each in a directory of its own: outputs are compared with that directory as `<ws>`.)
+        let (ws, own_ws) = (
+            cfgs.join(name).join("w"),
+            cfgs.join(format!("{name}-own")).join("w"),
+        );
+        for w in [&ws, &own_ws] {
+            self::write(&w.join("lakefile.lean"), lakefile)?;
+            self::write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&w.join("C.lean"), "def c := 1\n")?;
+        }
+        let ours = run_in(
+            &ws,
+            &lake,
+            &["env", "true"],
+            &[("XDG_CACHE_HOME", cfg_xdg.as_str())],
+        )?;
+        let own = run_in(&own_ws, &lake, &["env", "true"], &[REFERENCE])?;
+        if comparable(&ours, &ws) != comparable(&own, &own_ws)
+            || !ours.err.contains("lakefile.lean:6:12")
+        {
+            cfg_wrong.push(format!(
+                "{name}: slean's\n{}{}\nLake's own\n{}{}",
+                ours.out, ours.err, own.out, own.err
+            ));
+        }
+        outs.push(ws);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let kept: Vec<PathBuf> = std::fs::read_dir(Path::new(&cfg_xdg).join("slean/lake-config"))
+            .map(|rd| {
+                rd.filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| p.extension().is_some_and(|x| x == "olean"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let ino = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino())).ok();
+        let two = outs[1].join(".lake/config/0/lakefile.olean");
+        if kept.len() != 1 || ino(&kept[0]).is_none() || ino(&kept[0]) != ino(&two) {
+            cfg_wrong.push(format!(
+                "the second workspace's configuration is not the one kept: kept {kept:?}"
+            ));
+        }
+    }
+    step(
+        89,
+        "a configuration elaborated once is taken by a fresh workspace (FR120)",
+        cfg_wrong.is_empty(),
+        cfg_wrong.join("\n"),
     );
     if failures.is_empty() {
         Ok(())
@@ -6154,4 +6330,63 @@ fn unordered_jobs(log: &str) -> String {
         .collect();
     lines.sort();
     lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    /// spec 035 FR4 (DIFFERENCES.md, "No bundled C compiler on Linux and macOS"): stock Lake's
+    /// output for a toolchain that bundles no C compiler reads as with the host's compiler and
+    /// archiver: its bundled clang and llvm-ar named as the host's, that clang's own flags dropped
+    /// from command lines, `repr` lists (wrapped) and JSON lists, `customCc` and an empty `LEAN_CC`
+    /// as the host's; everything else as it was.
+    #[test]
+    fn stock_lakes_bundled_compiler_reads_as_the_hosts() {
+        let tc = Path::new("/t/tc");
+        let f = |s: &str| super::with_hosts_c_toolchain(s, tc, "cc", "ar");
+        assert_eq!(
+            f(
+                "LEAN_SYSROOT=/t/tc\nLEAN_AR=/t/tc/bin/llvm-ar\nLEAN_CC=\nLEAN_PATH=/t/tc/lib/lean\n"
+            ),
+            "LEAN_SYSROOT=/t/tc\nLEAN_AR=ar\nLEAN_CC=cc\nLEAN_PATH=/t/tc/lib/lean\n"
+        );
+        assert_eq!(
+            f(
+                "trace: .> /t/tc/bin/clang -c -o a.o a.c -I /t/tc/include -fPIC -Wno-unused-command-line-argument --sysroot /t/tc -nostdinc -isystem /t/tc/include/clang -O3 -DNDEBUG"
+            ),
+            "trace: .> cc -c -o a.o a.c -I /t/tc/include -fPIC -Wno-unused-command-line-argument -O3 -DNDEBUG"
+        );
+        assert_eq!(
+            f(
+                "  ar := FilePath.mk \"/t/tc/bin/llvm-ar\",\n  cc := FilePath.mk \"/t/tc/bin/clang\",\n  customCc := false,\n  ccFlags := #[\"-fPIC\",\n               \"-Wno-unused-command-line-argument\", \"--sysroot\",\n               \"/t/tc\", \"-nostdinc\", \"-isystem\",\n               \"/t/tc/include/clang\"],"
+            ),
+            "  ar := FilePath.mk \"ar\",\n  cc := FilePath.mk \"cc\",\n  customCc := true,\n  ccFlags := #[\"-fPIC\",\n               \"-Wno-unused-command-line-argument\"],"
+        );
+        assert_eq!(
+            f(
+                "{\"cc\":\"/t/tc/bin/clang\",\"customCc\":false,\"ccFlags\":[\"-fPIC\",\"--sysroot\",\"/t/tc\",\"-nostdinc\",\"-isystem\",\"/t/tc/include/clang\"]}"
+            ),
+            "{\"cc\":\"cc\",\"customCc\":true,\"ccFlags\":[\"-fPIC\"]}"
+        );
+        assert_eq!(
+            f(
+                "[\"--sysroot\", \"/t/tc\", \"-nostdinc\", \"-isystem\", \"/t/tc/include/clang\", \"-O3\"]"
+            ),
+            "[\"-O3\"]"
+        );
+        assert_eq!(
+            f(
+                "trace: .> LEAN_AR=/t/tc/bin/llvm-ar LEAN_CC= LAKE_CACHE_DIR=/c /t/tc/bin/lean a.lean"
+            ),
+            "trace: .> LEAN_AR=ar LEAN_CC=cc LAKE_CACHE_DIR=/c /t/tc/bin/lean a.lean"
+        );
+        assert_eq!(f("LEAN_CC="), "LEAN_CC=cc");
+        // another sysroot, the flags in part, a set `LEAN_CC` or another variable's name, are kept
+        let other =
+            "cc --sysroot /other -nostdinc -isystem /t/tc/include/clang x.c --sysroot /t/tc";
+        assert_eq!(f(other), other);
+        let other = "LEAN_CC=gcc\nMY_LEAN_CC= x\n";
+        assert_eq!(f(other), other);
+    }
 }

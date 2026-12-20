@@ -64,21 +64,16 @@ struct Page {
     /// Blocks in `[bump, end)` were never used.
     bump: *mut u8,
     end: *mut u8,
-    /// Blocks freed by other threads.
-    thread_free: AtomicPtr<Block>,
+    /// Blocks freed by other threads: a list's head, with [`TF_FULL`] and [`TF_CLAIMED`] in its
+    /// low bits (blocks are 8-aligned).
+    thread_free: AtomicUsize,
     /// Bin queue links (owner thread only).
     next: *mut Page,
     prev: *mut Page,
     bin: u16,
-    /// The page had no free blocks and left its bin queue.
-    in_full: AtomicBool,
-    /// The page is on its heap's `remote_pages` list.
-    in_remote: AtomicBool,
-    /// Threads inside [`free_remote`] for a block of this page: from before the block is on
-    /// `thread_free` until they are done with the page. The owner frees the page only when none
-    /// is (spec 010 FR4): it can collect a block, and find the page empty, while the thread that
-    /// freed it is still about to read `in_full` and push the page on its heap's list.
-    remote_busy: core::sync::atomic::AtomicU32,
+    /// The page had no free blocks and left its bin queue (owner thread only; other threads read
+    /// [`TF_FULL`]).
+    in_full: bool,
     assigned: bool,
     /// The page's memory was given back to the system (`MADV_DONTNEED`) while it was free; it
     /// faults back in, zeroed, when the page is assigned again (owner thread only).
@@ -87,6 +82,50 @@ struct Page {
     free_since: u32,
     remote_next: *mut Page,
     start: *mut u8,
+}
+
+/// spec 010 FR4: [`Page::thread_free`]'s flag: the owner marked the page full (it left its bin
+/// queue), set only while the list is empty, so that the next thread to free a block of it claims
+/// it ([`TF_CLAIMED`]).
+const TF_FULL: usize = 1;
+/// spec 010 FR4: [`Page::thread_free`]'s flag: a thread freeing a block of the full page claimed it,
+/// with the same compare-and-swap that put its block on the list, and pushes it on its heap's
+/// remote page stack. Until the owner takes it off that stack (`drain_remote_pages`) it frees the
+/// page, marks it full or queues it no more: the claiming thread may still be linking it. Any other
+/// thread freeing a block touches the page no more once its block is on the list (a page whose
+/// blocks are all back is no thread's to touch).
+const TF_CLAIMED: usize = 2;
+const TF_FLAGS: usize = TF_FULL | TF_CLAIMED;
+/// [`Page::thread_free`]'s count of the blocks on the list (bits 2-17; a page holds at most 8,192)
+/// and its head's offset in the page in 8-byte units (bits 18-31): the owner takes the list whole,
+/// head and count, without walking it (spec 010 FR4: a walk is a coherence miss per block, last
+/// written by the thread that freed it; collections walking the lists were 2.9% of an in-process
+/// stdlib build's cycles, perf-jit's profile).
+const TF_COUNT_SHIFT: u32 = 2;
+const TF_OFF_SHIFT: u32 = 18;
+
+/// The number of blocks on the remote list `w` holds.
+#[inline(always)]
+fn tf_count(w: usize) -> u32 {
+    ((w >> TF_COUNT_SHIFT) & 0xffff) as u32
+}
+
+/// The 64 KiB-aligned start of the page `pg` (its blocks' offsets in [`Page::thread_free`] are from
+/// there).
+#[inline(always)]
+unsafe fn page_base(pg: *mut Page) -> usize {
+    // SAFETY: I1: a page header's `start` lies in its page (after the segment header for page 0).
+    unsafe { (*pg).start as usize & !(PAGE_SIZE - 1) }
+}
+
+/// The head block of the remote list `w` holds (of `pg`), or null.
+#[inline(always)]
+unsafe fn tf_head(pg: *mut Page, w: usize) -> *mut Block {
+    if tf_count(w) == 0 {
+        return null_mut();
+    }
+    // SAFETY: as `page_base`.
+    unsafe { (page_base(pg) + (((w >> TF_OFF_SHIFT) & 0x3fff) << 3)) as *mut Block }
 }
 
 #[repr(C)]
@@ -138,8 +177,8 @@ struct Heap {
 // I2. Ownership: a heap's bin queues, its segments' free page lists and its pages' owner fields
 //     (`free`, `used`, `bump`, `end`, `next`, `prev`, `assigned`) are touched only by the thread
 //     owning the heap (whose id is in `Segment::owner`, and the heap in its `TLS`). Other threads
-//     touch a page only through its atomics (`thread_free`, `in_full`, `in_remote`) and its
-//     `remote_next` link, which the `remote_pages` CAS publishes.
+//     touch a page only through its atomic `thread_free` word and, once their compare-and-swap
+//     claimed it (`TF_CLAIMED`), its `remote_next` link, which the `remote_pages` CAS publishes.
 // I3. Heaps: `TLS`'s heap is `empty_heap()` or a heap from `init_heap`, live for the rest of the
 //     process (an exiting thread abandons its heap, a later thread adopts it; none is freed).
 //     `EMPTY_HEAP`'s queues hold only `EMPTY_PAGE`, which is never written: its null free list
@@ -160,13 +199,11 @@ static EMPTY_PAGE: SyncCell<Page> = SyncCell(Page {
     block_size: 0,
     bump: null_mut(),
     end: null_mut(),
-    thread_free: AtomicPtr::new(null_mut()),
+    thread_free: AtomicUsize::new(0),
     next: null_mut(),
     prev: null_mut(),
     bin: 0,
-    in_full: AtomicBool::new(false),
-    in_remote: AtomicBool::new(false),
-    remote_busy: core::sync::atomic::AtomicU32::new(0),
+    in_full: false,
     assigned: false,
     purged: false,
     free_since: 0,
@@ -234,10 +271,51 @@ const fn empty_heap() -> *mut Heap {
 struct Tls {
     heartbeat: Cell<u64>,
     heap: Cell<*mut Heap>,
+    /// spec 010 FR56: the bytes this thread allocates before its next sampled Rust allocation, and
+    /// whether it is in the census's own code (whose allocations it does not sample).
+    sample_left: Cell<isize>,
+    in_sites: Cell<bool>,
 }
 
 thread_local! {
-    static TLS: Tls = const { Tls { heartbeat: Cell::new(0), heap: Cell::new(empty_heap()) } };
+    static TLS: Tls = const {
+        Tls {
+            heartbeat: Cell::new(0),
+            heap: Cell::new(empty_heap()),
+            sample_left: Cell::new(crate::heap_sites::SAMPLE_BYTES as isize),
+            in_sites: Cell::new(false),
+        }
+    };
+}
+
+/// spec 010 FR56: counts a Rust allocation of `size` bytes at `p` toward the thread's next sample
+/// (`SLEAN_LOG=heap-sites`): the allocation that ends a countdown of
+/// [`crate::heap_sites::SAMPLE_BYTES`] is sampled, weighted by the larger of its size and the
+/// countdown (each byte allocated has one chance in that many to be sampled).
+#[inline(never)]
+fn sites_alloc(p: *mut u8, size: usize) {
+    let _ = TLS.try_with(|t| {
+        if t.in_sites.get() {
+            return;
+        }
+        let left = t.sample_left.get() - size as isize;
+        if left > 0 {
+            t.sample_left.set(left);
+            return;
+        }
+        t.sample_left.set(crate::heap_sites::SAMPLE_BYTES as isize);
+        t.in_sites.set(true);
+        crate::heap_sites::sample(p, size.max(crate::heap_sites::SAMPLE_BYTES));
+        t.in_sites.set(false);
+    });
+}
+
+/// spec 010 FR56: runs `f` as the census's own code: its allocations are not sampled.
+pub(crate) fn in_heap_sites<R>(f: impl FnOnce() -> R) -> R {
+    let was = TLS.try_with(|t| t.in_sites.replace(true)).unwrap_or(true);
+    let r = f();
+    let _ = TLS.try_with(|t| t.in_sites.set(was));
+    r
 }
 
 // An exiting thread abandons its heap from a POSIX thread-specific data destructor (spec 010
@@ -450,10 +528,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
         if tail > 0 {
             libc::munmap((aligned + SEG_SIZE) as *mut libc::c_void, tail);
         }
-        // Transparent huge pages where the system leaves them to madvise (as mimalloc gets
-        // them): one fault per 2 MiB instead of per 4 KiB.
-        #[cfg(target_os = "linux")]
-        libc::madvise(aligned as *mut libc::c_void, SEG_SIZE, libc::MADV_HUGEPAGE);
+        // (transparent huge pages: `huge_pages_for`, by the heap that takes the segment)
         aligned as *mut Segment
     }
 }
@@ -501,6 +576,35 @@ unsafe fn os_alloc_segment() -> *mut Segment {
     }
 }
 
+/// spec 010 FR55: how many segments a heap holds before the next ones it takes are backed by
+/// transparent huge pages (2: 8 MiB). With 4, a cold in-process Mathlib cone faulted 55% more
+/// pages and took 2% more CPU time (its worker heaps' hot pages on 4 KiB pages); with 2, its CPU
+/// time stayed as it was.
+pub const HUGE_AFTER_SEGMENTS: usize = 2;
+
+/// spec 010 FR55: asks for transparent huge pages on `seg` (one fault per 2 MiB, fewer TLB misses)
+/// when its heap already holds [`HUGE_AFTER_SEGMENTS`] segments, and for none otherwise: a huge
+/// page makes its whole 2 MiB resident at its first touch, so a small heap's partly carved pages
+/// and free pages cost their whole ranges. A parallel build's ~170 worker heaps hold 2 to 3
+/// segments each, whose untouched page tails were resident (lake-parallel: 565 MiB "untouched"
+/// in assigned pages, and 447 MiB of free pages); a heap that grows past 8 MiB (an elaboration's
+/// main heap) gets huge pages for the rest, as before. A segment taken from the pool is advised
+/// again for its new heap.
+unsafe fn huge_pages_for(heap: *mut Heap, seg: *mut Segment) {
+    #[cfg(target_os = "linux")]
+    // SAFETY: `seg` is a whole mapped segment (I1); advice only changes how the kernel backs it.
+    unsafe {
+        let advice = if (*heap).seg_count >= HUGE_AFTER_SEGMENTS {
+            libc::MADV_HUGEPAGE
+        } else {
+            libc::MADV_NOHUGEPAGE
+        };
+        libc::madvise(seg as *mut libc::c_void, SEG_SIZE, advice);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (heap, seg);
+}
+
 unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
     // SAFETY: I1, I2: an empty segment of the pool (every page free, on its free page list, no
     // heap's: `sweep_heap` put it there under the pool's lock) or a fresh zeroed one, for `heap`,
@@ -516,6 +620,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
             seg
         };
         if !pooled.is_null() {
+            huge_pages_for(heap, pooled);
             (*pooled).owner.store((*heap).tid, Ordering::SeqCst);
             // under the registry's lock, which the census reads `heap` under
             {
@@ -531,6 +636,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
             return pooled;
         }
         let seg = os_alloc_segment();
+        huge_pages_for(heap, seg);
         // mmap'd memory is zeroed: all page fields start null/0/false. Its owner and heap are
         // written before the registry publishes it (the census reads `heap` under its lock).
         (*seg).owner = AtomicUsize::new((*heap).tid);
@@ -596,7 +702,7 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
         (*pg).bump = (*pg).start;
         (*pg).end = (*pg).start.add(n * bsize);
         (*pg).bin = bin as u16;
-        (*pg).in_full.store(false, Ordering::Relaxed);
+        (*pg).in_full = false;
         (*pg).assigned = true;
         (*pg).purged = false;
         (*pg).next = null_mut();
@@ -612,6 +718,9 @@ unsafe fn free_page(heap: *mut Heap, pg: *mut Page) {
         let seg = segment_of(pg as *mut u8);
         (*pg).assigned = false;
         (*pg).free_since = now_ms();
+        // its remote list (blocks of the page, now free with it) and flags: no thread holds a block
+        (*pg).thread_free.store(0, Ordering::Relaxed);
+        (*pg).used = 0;
         (*pg).free = null_mut();
         (*pg).bump = null_mut();
         (*pg).end = null_mut();
@@ -681,67 +790,26 @@ unsafe fn queue_remove(heap: *mut Heap, pg: *mut Page) {
     }
 }
 
-/// Moves the blocks freed by other threads to the page's local free list.
-unsafe fn collect_thread_free(pg: *mut Page) {
-    // SAFETY: I2, I4: the owner takes the whole remote list with one swap (its Acquire pairs with
-    // the freeing threads' CAS); every block on it is a block of this page.
+/// The blocks other threads freed into `pg`, made its local free list, whole (head and count, no
+/// walk): called with the local list empty. The flags stay as they are. Whether there were any.
+unsafe fn take_remote(pg: *mut Page) -> bool {
+    // SAFETY: I2, I4: the owner takes the whole remote list with one atomic AND, keeping the flags
+    // (its Acquire pairs with the freeing threads' Release compare-and-swap); every block on it is
+    // a block of this page, linked by the threads that pushed it.
     unsafe {
-        // Most pages a sweep visits have no remote frees: a load, where a swap would take the
-        // page header's line from the threads freeing into it. A block pushed after the load is
-        // still counted as used, and collected later.
-        // (SeqCst: after `drain_remote_pages`' clearing of `in_remote`, this load must not be
-        // answered before that store is visible, or a free pushing a block then would find the
-        // page still on the stack and not push it again: the store-load pair a Dekker exchange
-        // needs, which Relaxed lets an ARM64 processor reorder)
-        if (*pg).thread_free.load(Ordering::SeqCst).is_null() {
-            return;
-        }
-        let head = (*pg).thread_free.swap(null_mut(), Ordering::Acquire);
-        if head.is_null() {
-            return;
-        }
-        // The list goes onto the free list whole: its blocks, last written by the threads that
-        // freed them, are read to find its tail and count them, and only the tail is written.
-        let mut tail = head;
-        let mut n = 1;
-        while !(*tail).next.is_null() {
-            tail = (*tail).next;
-            n += 1;
-        }
-        (*tail).next = (*pg).free;
-        (*pg).free = head;
-        (*pg).used -= n;
-    }
-}
-
-/// spec 010 FR4: whether the owner may free the emptied page `pg`: no thread is inside
-/// [`free_remote`] for it ([`remote_busy`]), read first, and then none pushed it on the heap's
-/// remote page stack (`in_remote`), which `drain_remote_pages` takes it off. In the other order a
-/// thread could finish between the two reads (set `in_remote`, push the page, leave): the owner
-/// saw `in_remote` clear, then no thread inside, and freed a page still on the stack, which a heap
-/// would drain after the segment went to another heap. Read in this order, a thread done with the
-/// page is seen done (`remote_busy`'s Release decrement, this SeqCst load) with its `in_remote`
-/// set; and once none is inside with every block back, none can start (it would need a block).
-#[inline]
-unsafe fn may_free(pg: *mut Page) -> bool {
-    // SAFETY: I2: the owner reads its page's atomics.
-    unsafe {
-        if remote_busy(pg) {
+        debug_assert!((*pg).free.is_null());
+        if tf_count((*pg).thread_free.load(Ordering::Relaxed)) == 0 {
             return false;
         }
-        #[cfg(test)]
-        tests::between_may_free_reads(pg);
-        !(*pg).in_remote.load(Ordering::SeqCst)
+        let w = (*pg).thread_free.fetch_and(TF_FLAGS, Ordering::Acquire);
+        let n = tf_count(w);
+        if n == 0 {
+            return false;
+        }
+        (*pg).free = tf_head(pg, w);
+        (*pg).used -= n;
+        true
     }
-}
-
-/// Whether a thread freeing a block of `pg` may still touch the page ([`Page::remote_busy`]): the
-/// owner frees a page only when not, after collecting its remote frees ([`may_free`]).
-#[inline]
-unsafe fn remote_busy(pg: *mut Page) -> bool {
-    // SAFETY: I2: the owner reads its page's atomic counter; its SeqCst load pairs with the
-    // freeing threads' Release decrement, so their reads and writes of the page come before.
-    unsafe { (*pg).remote_busy.load(Ordering::SeqCst) != 0 }
 }
 
 /// Carves up to a batch of never-used blocks into the free list.
@@ -768,20 +836,18 @@ unsafe fn extend_free(pg: *mut Page) -> bool {
     }
 }
 
-/// Puts the pages that other threads freed into while full back into their bin queues.
+/// Puts the pages that other threads freed into while full (and claimed, [`TF_CLAIMED`]) back
+/// into their bin queues, their remote lists with them (taken when the queue reaches them).
 unsafe fn drain_remote_pages(heap: *mut Heap) {
     // SAFETY: I2: the owner takes its heap's whole remote page stack with one swap; every page on
-    // it belongs to this heap.
+    // it belongs to this heap, full and claimed (in no queue), its link read before the claim ends.
     unsafe {
         let mut pg = (*heap).remote_pages.swap(null_mut(), Ordering::AcqRel);
         while !pg.is_null() {
             let next = (*pg).remote_next;
-            (*pg).in_remote.store(false, Ordering::SeqCst);
-            collect_thread_free(pg);
-            if (*pg).in_full.load(Ordering::Relaxed) && !(*pg).free.is_null() {
-                (*pg).in_full.store(false, Ordering::Relaxed);
-                queue_push_back(heap, pg);
-            }
+            (*pg).thread_free.fetch_and(!TF_FLAGS, Ordering::AcqRel);
+            (*pg).in_full = false;
+            queue_push_back(heap, pg);
             pg = next;
         }
     }
@@ -807,19 +873,25 @@ unsafe fn alloc_slow(bin: usize) -> *mut u8 {
             if !(*pg).free.is_null() {
                 return pop(pg);
             }
-            collect_thread_free(pg);
-            if (*pg).free.is_null() {
+            if !take_remote(pg) {
                 extend_free(pg);
             }
             if !(*pg).free.is_null() {
                 return pop(pg);
             }
-            // The page is full: it leaves the queue until a block is freed into it.
+            // The page is full: it leaves the queue until a block is freed into it, marked so
+            // ([`TF_FULL`]) only while its remote list is empty: the next remote free claims it.
             queue_remove(heap, pg);
-            (*pg).in_full.store(true, Ordering::SeqCst);
-            if !(*pg).thread_free.load(Ordering::SeqCst).is_null() {
+            let w = (*pg).thread_free.load(Ordering::Relaxed);
+            if tf_count(w) == 0
+                && (*pg)
+                    .thread_free
+                    .compare_exchange(w, w | TF_FULL, Ordering::AcqRel, Ordering::Relaxed)
+                    .is_ok()
+            {
+                (*pg).in_full = true;
+            } else {
                 // A remote free raced with marking the page full.
-                (*pg).in_full.store(false, Ordering::Relaxed);
                 queue_push_front(heap, pg);
             }
         }
@@ -923,7 +995,7 @@ unsafe fn free_block_now(p: *mut u8) {
             (*b).next = (*pg).free;
             (*pg).free = b;
             (*pg).used -= 1;
-            if (*pg).used == 0 || (*pg).in_full.load(Ordering::Relaxed) {
+            if (*pg).used == 0 || (*pg).in_full {
                 free_local_slow(seg, pg);
             }
         } else {
@@ -938,45 +1010,57 @@ unsafe fn free_local_slow(seg: *mut Segment, pg: *mut Page) {
     // page's owner fields are its own.
     unsafe {
         let heap = (*seg).heap;
-        if (*pg).in_full.load(Ordering::Relaxed) {
-            (*pg).in_full.store(false, Ordering::Relaxed);
-            queue_push_back(heap, pg);
-        }
-        if (*pg).used == 0
-            && (*heap).direct[(*pg).bin as usize] != pg
-            && !(*pg).in_remote.load(Ordering::SeqCst)
-        {
-            collect_thread_free(pg);
-            if (*pg).used == 0 && may_free(pg) {
-                queue_remove(heap, pg);
-                free_page(heap, pg);
+        if (*pg).in_full {
+            // back to its queue, unless a remote free claimed it meanwhile: the stack's drain then
+            // puts it back
+            let old = (*pg).thread_free.fetch_and(!TF_FULL, Ordering::AcqRel);
+            if old & TF_CLAIMED == 0 {
+                (*pg).in_full = false;
+                queue_push_back(heap, pg);
             }
+        }
+        // every block back here (a block on the remote list still counts as used): the page is
+        // no thread's to touch, unless one claimed it
+        if (*pg).used == 0
+            && !(*pg).in_full
+            && (*heap).direct[(*pg).bin as usize] != pg
+            && (*pg).thread_free.load(Ordering::Acquire) & TF_CLAIMED == 0
+        {
+            queue_remove(heap, pg);
+            free_page(heap, pg);
         }
     }
 }
 
 #[inline(never)]
 unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
-    // SAFETY: I2: a thread other than the owner touches the page's atomic list and, once (the
-    // `in_remote` swap admits one thread), its `remote_next` link, published by the
-    // `remote_pages` CAS; I3: the segment's heap stays live.
+    // SAFETY: I2: a thread other than the owner pushes its block onto the page's remote list with
+    // one compare-and-swap (Release: the block's link before the push), and touches the page after
+    // it only when that compare-and-swap claimed the full page (`TF_CLAIMED`): its owner then frees
+    // it, marks it full or queues it no more until it took it off the heap's remote page stack.
+    // I3: the segment's heap stays live (and is the page's: a segment with an assigned page stays
+    // its heap's).
     unsafe {
-        // announced before the block is visible: the owner, collecting the block, sees this
-        (*pg).remote_busy.fetch_add(1, Ordering::SeqCst);
-        let mut head = (*pg).thread_free.load(Ordering::Relaxed);
-        loop {
-            (*b).next = head;
+        let off = (b as usize - page_base(pg)) >> 3;
+        let mut w = (*pg).thread_free.load(Ordering::Relaxed);
+        let claim = loop {
+            (*b).next = tf_head(pg, w);
+            let claim = w & TF_FLAGS == TF_FULL;
+            let new = (off << TF_OFF_SHIFT)
+                | (((tf_count(w) + 1) as usize) << TF_COUNT_SHIFT)
+                | (w & TF_FLAGS)
+                | if claim { TF_CLAIMED } else { 0 };
             match (*pg).thread_free.compare_exchange_weak(
-                head,
-                b,
-                Ordering::SeqCst,
+                w,
+                new,
+                Ordering::AcqRel,
                 Ordering::Relaxed,
             ) {
-                Ok(_) => break,
-                Err(h) => head = h,
+                Ok(_) => break claim,
+                Err(x) => w = x,
             }
-        }
-        if (*pg).in_full.load(Ordering::SeqCst) && !(*pg).in_remote.swap(true, Ordering::SeqCst) {
+        };
+        if claim {
             let heap = (*seg).heap;
             let mut h = (*heap).remote_pages.load(Ordering::Relaxed);
             loop {
@@ -992,8 +1076,6 @@ unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
                 }
             }
         }
-        // done with the page: its owner may free it once it has collected the block
-        (*pg).remote_busy.fetch_sub(1, Ordering::Release);
     }
 }
 
@@ -1004,20 +1086,20 @@ unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
 /// locked on Darwin, and from this allocator (Rust's global allocator in slean's binaries) that
 /// allocation came back here and locked the same `Mutex` again, until the stack overflowed before
 /// `main` (spec 035 FR7). The critical sections are a few loads and stores, or one segment walk.
-struct WordLock {
+pub(crate) struct WordLock {
     locked: AtomicBool,
     word: AtomicUsize,
 }
 
 impl WordLock {
-    const fn new(word: usize) -> WordLock {
+    pub(crate) const fn new(word: usize) -> WordLock {
         WordLock {
             locked: AtomicBool::new(false),
             word: AtomicUsize::new(word),
         }
     }
 
-    fn lock(&self) -> WordGuard<'_> {
+    pub(crate) fn lock(&self) -> WordGuard<'_> {
         let mut spins = 0u32;
         while self
             .locked
@@ -1035,7 +1117,7 @@ impl WordLock {
     }
 }
 
-struct WordGuard<'a>(&'a WordLock);
+pub(crate) struct WordGuard<'a>(&'a WordLock);
 
 impl WordGuard<'_> {
     fn get(&self) -> usize {
@@ -1216,7 +1298,10 @@ pub fn trim_system_heap() {
 /// default), and glibc's own environment settings (`MALLOC_ARENA_MAX`, `MALLOC_MMAP_THRESHOLD_`,
 /// `MALLOC_TRIM_THRESHOLD_`, `GLIBC_TUNABLES`' malloc ones) win when set. Compiled Lean programs
 /// keep glibc's defaults: only slean's driver calls this.
-pub fn tune_system_heap() {
+///
+/// `mmap_threshold_kib` is the mmap threshold's default: [`MMAP_THRESHOLD_KIB`], or
+/// [`LANGUAGE_SERVER_MMAP_THRESHOLD_KIB`] in the language server's session server (spec 042 FR8).
+pub fn tune_system_heap(mmap_threshold_kib: u32) {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
         let set = |k: &str| std::env::var_os(k).is_some();
@@ -1238,7 +1323,7 @@ pub fn tune_system_heap() {
                 libc::M_MMAP_THRESHOLD,
                 knob(
                     "glibc-mmap-threshold-kib",
-                    32 << 10,
+                    mmap_threshold_kib,
                     "MALLOC_MMAP_THRESHOLD_",
                 ),
                 1024,
@@ -1262,6 +1347,18 @@ pub fn tune_system_heap() {
         }
     }
 }
+
+/// spec 010 FR38: the C library's mmap threshold in slean's processes, in KiB ([`tune_system_heap`]).
+pub const MMAP_THRESHOLD_KIB: u32 = 32 << 10;
+
+/// spec 042 FR8: the mmap threshold of the language server's session server, in KiB: each block of
+/// 256 KiB or more is mapped apart and goes back to the system when it is freed. With the 32 MiB
+/// threshold, the blocks the sessions' elaboration frees from version to version (the kernel's
+/// stores and tables, Rust's grown vectors and hash tables) stayed in glibc's arenas, fragmented,
+/// and the server grew with every edit; the language server edits one file at a time, where the
+/// unmappings' cost the 32 MiB threshold avoids (a many-threaded batch's kernel buffers freed and
+/// grown for each declaration) did not show in the edits' times.
+pub const LANGUAGE_SERVER_MMAP_THRESHOLD_KIB: u32 = 256;
 
 /// What a sweep gives back to the system (spec 010 FR18).
 #[derive(Clone, Copy, PartialEq)]
@@ -1425,22 +1522,29 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                 if !(*pg).assigned {
                     continue;
                 }
-                collect_thread_free(pg);
-                if (*pg).used == 0 && may_free(pg) {
-                    if (*pg).in_full.load(Ordering::Relaxed) {
+                let w = (*pg).thread_free.load(Ordering::Acquire);
+                if w & TF_CLAIMED != 0 {
+                    // on (or about to be on) the remote page stack: its drain puts it back
+                    continue;
+                }
+                if (*pg).used == tf_count(w) {
+                    // every block handed out is back (a block on the remote list counts as used):
+                    // no thread touches the page; its remote list goes with it, unwalked
+                    if (*pg).in_full {
                         // a full page is in no queue
-                        (*pg).in_full.store(false, Ordering::Relaxed);
+                        (*pg).in_full = false;
                     } else {
                         queue_remove(heap, pg);
                     }
                     free_page(heap, pg);
-                } else if (*pg).in_full.load(Ordering::Relaxed)
-                    && !(*pg).free.is_null()
-                    && !(*pg).in_remote.load(Ordering::SeqCst)
-                {
-                    // a full page that received frees goes back to its queue
-                    (*pg).in_full.store(false, Ordering::Relaxed);
-                    queue_push_back(heap, pg);
+                } else if (*pg).in_full && (tf_count(w) > 0 || !(*pg).free.is_null()) {
+                    // a full page that received frees goes back to its queue (its remote list
+                    // taken when the queue reaches it), unless a remote free claimed it meanwhile
+                    let old = (*pg).thread_free.fetch_and(!TF_FULL, Ordering::AcqRel);
+                    if old & TF_CLAIMED == 0 {
+                        (*pg).in_full = false;
+                        queue_push_back(heap, pg);
+                    }
                 }
             }
             seg = (*seg).heap_next;
@@ -2021,7 +2125,11 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
         // SAFETY: as the impl states.
         unsafe {
             if from_heap(l.size(), l.align()) {
-                alloc_block(heap_size(l.size(), l.align()))
+                let p = alloc_block(heap_size(l.size(), l.align()));
+                if crate::heap_sites::on() {
+                    sites_alloc(p, l.size());
+                }
+                p
             } else {
                 #[cfg(unix)]
                 let p = {
@@ -2049,6 +2157,9 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 };
                 #[cfg(feature = "memcheck")]
                 crate::memcheck::on_alloc(p);
+                if crate::heap_sites::on() {
+                    sites_alloc(p, l.size());
+                }
                 p
             }
         }
@@ -2068,6 +2179,9 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 if p.is_null() {
                     out_of_memory();
                 }
+                if crate::heap_sites::on() {
+                    sites_alloc(p, l.size());
+                }
                 return p;
             }
             let p = self.alloc(l);
@@ -2080,6 +2194,9 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 
     #[inline]
     unsafe fn dealloc(&self, p: *mut u8, l: core::alloc::Layout) {
+        if crate::heap_sites::on() {
+            crate::heap_sites::forget(p);
+        }
         // SAFETY: `p` was allocated by `alloc` with layout `l` (`GlobalAlloc`'s contract).
         unsafe {
             if from_heap(l.size(), l.align()) {
@@ -2111,6 +2228,10 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 if q.is_null() {
                     out_of_memory();
                 }
+                if crate::heap_sites::on() {
+                    crate::heap_sites::forget(p);
+                    sites_alloc(q, new_size);
+                }
                 return q;
             }
             let n = core::alloc::Layout::from_size_align_unchecked(new_size, l.align());
@@ -2124,35 +2245,87 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
     }
 }
 
+/// The allocator the blocks come from.
+#[cfg(target_os = "linux")]
+const HUGE_INNER: RustAlloc = RustAlloc;
+/// The allocator the blocks come from.
+#[cfg(not(target_os = "linux"))]
+const HUGE_INNER: std::alloc::System = std::alloc::System;
+
+/// Blocks at least this large ask for huge pages.
+#[cfg(target_os = "linux")]
+const HUGE_MIN: usize = 4 << 20;
+/// The huge page size the hint is aligned to.
+#[cfg(target_os = "linux")]
+const HUGE_PAGE: usize = 2 << 20;
+
+/// spec 014 FR51: the global allocator of the plain `slean` build and of `slean-kcheck` (no Lean
+/// runtime linked): [`RustAlloc`] (slean-rt's heap for small blocks, the system allocator for
+/// large ones), with `MADV_HUGEPAGE` on the whole huge pages inside every block of at least 4 MB
+/// (Linux; elsewhere, the system allocator alone). Checking a large export reads gigabytes at
+/// random (terms, values, the kernel workers' tables), and with 4 KB pages most of those reads
+/// also miss the TLB; on systems whose transparent huge pages are left to `madvise` (as on many
+/// Linux distributions), only memory that asks for them gets them. With them, LTS checked in
+/// 18.5 s instead of 23.5 s.
+pub struct HugePageAlloc;
+
+/// Asks for huge pages on the whole huge pages of `size` bytes at `p`.
+#[inline]
+fn huge_hint(p: *mut u8, size: usize) {
+    #[cfg(target_os = "linux")]
+    if !p.is_null() && size >= HUGE_MIN {
+        let start = (p as usize).next_multiple_of(HUGE_PAGE);
+        let end = (p as usize + size) & !(HUGE_PAGE - 1);
+        if end > start {
+            // SAFETY: `start..end` lies inside the block just allocated. `MADV_HUGEPAGE`
+            // only changes how the kernel backs its pages: no memory is read, written or
+            // unmapped, and a failure (ignored) leaves the block as it was.
+            unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_HUGEPAGE) };
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (p, size);
+}
+
+// SAFETY: every method passes its arguments on to `HUGE_INNER` unchanged, so the `GlobalAlloc`
+// contract holds as it does for `HUGE_INNER` (which routes each block back by its layout); `huge_hint`
+// reads and writes no memory.
+unsafe impl core::alloc::GlobalAlloc for HugePageAlloc {
+    #[inline]
+    unsafe fn alloc(&self, l: core::alloc::Layout) -> *mut u8 {
+        // SAFETY: the caller's guarantees for `alloc`, passed on.
+        let p = unsafe { HUGE_INNER.alloc(l) };
+        huge_hint(p, l.size());
+        p
+    }
+
+    #[inline]
+    unsafe fn alloc_zeroed(&self, l: core::alloc::Layout) -> *mut u8 {
+        // SAFETY: the caller's guarantees for `alloc_zeroed`, passed on.
+        let p = unsafe { HUGE_INNER.alloc_zeroed(l) };
+        huge_hint(p, l.size());
+        p
+    }
+
+    #[inline]
+    unsafe fn realloc(&self, p: *mut u8, l: core::alloc::Layout, new_size: usize) -> *mut u8 {
+        // SAFETY: the caller's guarantees for `realloc` (`p` came from this allocator, which is
+        // `HUGE_INNER`'s), passed on.
+        let q = unsafe { HUGE_INNER.realloc(p, l, new_size) };
+        huge_hint(q, new_size);
+        q
+    }
+
+    #[inline]
+    unsafe fn dealloc(&self, p: *mut u8, l: core::alloc::Layout) {
+        // SAFETY: the caller's guarantees for `dealloc` (`p` came from `HUGE_INNER`), passed on.
+        unsafe { HUGE_INNER.dealloc(p, l) }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    thread_local! {
-        /// What happens between [`may_free`]'s two reads, in a test that stages it.
-        static BETWEEN: Cell<Option<unsafe fn(*mut Page)>> = const { Cell::new(None) };
-    }
-
-    /// [`may_free`]'s hook between its two reads (tests only).
-    pub(super) unsafe fn between_may_free_reads(pg: *mut Page) {
-        if let Some(f) = BETWEEN.with(|b| b.take()) {
-            // SAFETY: the staging test's own step, on its own page.
-            unsafe { f(pg) }
-        }
-    }
-
-    /// Another thread's `free_remote` finishing: the page pushed on its heap's stack, the thread
-    /// done with it.
-    unsafe fn finish_remote_free(pg: *mut Page) {
-        // SAFETY: as `free_remote`'s end, for a page of this thread's heap.
-        unsafe {
-            assert!(!(*pg).in_remote.swap(true, Ordering::SeqCst));
-            let heap = (*segment_of(pg as *mut u8)).heap;
-            (*pg).remote_next = (*heap).remote_pages.load(Ordering::SeqCst);
-            (*heap).remote_pages.store(pg, Ordering::SeqCst);
-            (*pg).remote_busy.fetch_sub(1, Ordering::Release);
-        }
-    }
 
     /// Whether `p` lies in one of this allocator's segments (the registry, walked under its lock;
     /// `p` itself is not read).
@@ -2232,66 +2405,116 @@ mod tests {
         assert_eq!(bin_size(NBINS - 1), MEDIUM_MAX);
     }
 
-    /// spec 010 FR4: a page whose last blocks another thread freed is not freed by its owner's
-    /// sweep while that thread may still touch it: between putting a block on the page's remote
-    /// list and reading `in_full` (to push the page on its heap's list), the owner can collect
-    /// the block and find the page empty. Freed then, the page could be reassigned, even to
-    /// another heap, before that thread pushed it: two threads then carved one page (blocks
-    /// handed out twice, corrupt remote lists: segmentation faults in `sweep_heap` and
-    /// `collect_thread_free` with 192 sessions in one process). The remote free is staged here
-    /// at that point, on this thread, and finishes (pushing the page on its heap's stack) between
-    /// the owner's two reads of whether it may free the page ([`may_free`]): reading `in_remote`
-    /// before `remote_busy`, the owner freed a page still on the stack (alloc-proof's model).
+    /// spec 010 FR4: a thread whose remote free claimed a full page (`TF_CLAIMED`, set by the
+    /// compare-and-swap that put its block on the page's list) still links the page on its heap's
+    /// remote page stack after that: the page's owner frees it, emptied or not, only once it took
+    /// it off that stack. Freed while that thread linked it, the page could be reassigned, even to
+    /// another heap: two threads then carved one page (blocks handed out twice, corrupt remote
+    /// lists: segmentation faults in `sweep_heap` with 192 sessions in one process). The claiming
+    /// free is staged here at that point, on this thread; another thread's ordinary free of the
+    /// page's other block touches the page no more after its push.
     #[test]
-    fn a_page_outlives_the_remote_free_of_its_last_block() {
+    fn a_claimed_page_outlives_the_remote_free_that_claimed_it() {
         // SAFETY: blocks of this thread's heap, each freed once (the first two through the remote
-        // list, as `free_remote` puts them there, the rest by `free_small`); the page header is
-        // read and its atomic fields written as `free_remote` does.
+        // list, as `free_remote` puts them there, the rest by `free_small`); the page header and
+        // the heap's remote page stack are written as `free_remote` writes them.
         unsafe {
             let size = MEDIUM_MAX;
             let blocks: Vec<*mut u8> = (0..8).map(|_| alloc_small(size) as *mut u8).collect();
             // two blocks of one page that is full: the allocations moved on to another page
             let page = |p: *mut u8| page_of(segment_of(p), p);
             let k = (0..blocks.len() - 2)
-                .find(|&i| {
-                    page(blocks[i]) == page(blocks[i + 1])
-                        && (*page(blocks[i])).in_full.load(Ordering::SeqCst)
-                })
+                .find(|&i| page(blocks[i]) == page(blocks[i + 1]) && (*page(blocks[i])).in_full)
                 .expect("a full page of two blocks");
             let (a, b) = (blocks[k], blocks[k + 1]);
             let pg = page(a);
             assert_eq!((*pg).used, 2);
-            // another thread's `free_remote`, at the point of having put both blocks on the list
-            (*pg).remote_busy.fetch_add(1, Ordering::SeqCst);
-            for blk in [a, b] {
-                let blk = blk as *mut Block;
-                (*blk).next = (*pg).thread_free.load(Ordering::Relaxed);
-                (*pg).thread_free.store(blk, Ordering::SeqCst);
-            }
-            // and finishing (it read `in_full` set: it pushes the page on the heap's stack) just
-            // between the owner's two reads of whether it may free the emptied page
-            BETWEEN.with(|b| b.set(Some(finish_remote_free)));
+            assert_eq!(
+                (*pg).thread_free.load(Ordering::SeqCst) & TF_FLAGS,
+                TF_FULL,
+                "marked full, its remote list empty"
+            );
+            // a thread's `free_remote` of `a`, at the point of having claimed the page with its
+            // push, before linking the page on the heap's stack
+            let off = (a as usize - page_base(pg)) >> 3;
+            (*(a as *mut Block)).next = null_mut();
+            (*pg).thread_free.store(
+                (off << TF_OFF_SHIFT) | (1 << TF_COUNT_SHIFT) | TF_FULL | TF_CLAIMED,
+                Ordering::SeqCst,
+            );
+            // another thread's free of `b`: an ordinary push, the page not touched after it
+            free_remote(segment_of(b), pg, b as *mut Block);
+            assert_eq!(tf_count((*pg).thread_free.load(Ordering::SeqCst)), 2);
             collect();
             assert!(
                 (*pg).assigned,
-                "a page freed under a remote free still at work"
+                "a claimed page freed while its claimer may still link it"
             );
-            assert_eq!((*pg).used, 0);
-            // that thread done with the page (if it did not finish between the reads): the next
-            // sweep takes the page off the stack and frees it
-            if BETWEEN.with(|b| b.take()).is_some() {
-                finish_remote_free(pg);
-            }
-            assert!((*pg).assigned, "a page on its heap's stack is not freed");
+            // the claimer links the page: the next collect takes it off the stack, and frees it
+            // with its remote list, unwalked
+            let heap = (*segment_of(a)).heap;
+            (*pg).remote_next = (*heap).remote_pages.load(Ordering::SeqCst);
+            (*heap).remote_pages.store(pg, Ordering::SeqCst);
             collect();
             assert!(
                 !(*pg).assigned,
-                "an empty page no remote free touches is freed"
+                "an emptied page no thread touches is freed"
             );
             for (i, p) in blocks.into_iter().enumerate() {
                 if i != k && i != k + 1 {
                     free_small(p as *mut lean_object);
                 }
+            }
+        }
+    }
+
+    /// spec 010 FR4: blocks other threads freed come back to the owner whole, the remote list's
+    /// head and count taken with one atomic operation: a full page whose blocks were all freed by
+    /// another thread (the first free claiming it) hands them all out again.
+    #[test]
+    fn remote_frees_come_back_whole() {
+        // SAFETY: blocks of this thread's heap, freed once each through the remote list (as
+        // another thread's `free_remote` would), handed out again, and freed locally at the end.
+        unsafe {
+            let size = 2048;
+            let page = |p: *mut u8| page_of(segment_of(p), p);
+            let first = alloc_small(size) as *mut u8;
+            let pg = page(first);
+            let mut mine = vec![first];
+            let mut others = Vec::new();
+            loop {
+                let p = alloc_small(size) as *mut u8;
+                if page(p) != pg {
+                    others.push(p);
+                    break;
+                }
+                mine.push(p);
+            }
+            assert!((*pg).in_full, "the allocations moved on: the page is full");
+            let n = mine.len();
+            for &p in &mine {
+                free_remote(segment_of(p), pg, p as *mut Block);
+            }
+            let w = (*pg).thread_free.load(Ordering::SeqCst);
+            assert_eq!(tf_count(w), n as u32);
+            assert_eq!(
+                w & TF_FLAGS,
+                TF_FULL | TF_CLAIMED,
+                "the first free claimed the page"
+            );
+            let mut again = 0;
+            for _ in 0..n + 64 {
+                let p = alloc_small(size) as *mut u8;
+                again += usize::from(page(p) == pg);
+                others.push(p);
+                if again == n {
+                    break;
+                }
+            }
+            assert_eq!(again, n, "every block freed remotely is handed out again");
+            assert_eq!(tf_count((*pg).thread_free.load(Ordering::SeqCst)), 0);
+            for p in others {
+                free_small(p as *mut lean_object);
             }
         }
     }

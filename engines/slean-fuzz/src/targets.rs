@@ -105,6 +105,127 @@ pub fn regions_archive(bytes: &[u8], dir: &Path) -> Outcome {
     Outcome::Accepted
 }
 
+/// A `.slean` module pack as `lean` imports one (spec 017 FR44, FR54: slean-lean's `pack_read`):
+/// its data parts, then its IR parts, built from the pack's rows, with each part's constants and
+/// extension entries read; and the pack's tables, its `.ilean` section and Lake's trace records as
+/// their readers read them (spec 017 DEC-10, FR62). The input is written to a file of its own in
+/// `dir`, with a content id of its own (the reader keeps what it built by the pack's id).
+pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
+    use lean_types::ProdApi as _;
+    use slean_lean::env::pack_read;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static CASE: AtomicU64 = AtomicU64::new(0);
+    let mut b = bytes.to_vec();
+    if b.len() >= 80 {
+        let h = b.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| {
+            (h ^ u64::from(x)).wrapping_mul(0x100_0000_01b3)
+        });
+        let n = CASE.fetch_add(1, Ordering::Relaxed);
+        b[48..56].copy_from_slice(&h.to_le_bytes());
+        b[56..64].copy_from_slice(&n.to_le_bytes());
+    }
+    let _ = std::fs::create_dir_all(dir);
+    let path = dir.join(format!(
+        "Fuzz{}.slean",
+        CASE.fetch_add(1, Ordering::Relaxed)
+    ));
+    if std::fs::write(&path, &b).is_err() {
+        return Outcome::Refused;
+    }
+    let mut ok = false;
+    for ir in [false, true] {
+        if let Ok(parts) = pack_read::read_parts(&path, ir, usize::MAX) {
+            ok |= !ir;
+            for p in parts.iter() {
+                read_module_data(p.fst());
+            }
+        }
+    }
+    pack_read::release_open();
+    let _ = slean_pack::ilean::of_module_pack(&path);
+    let backing: slean_pack::raw::Backing = std::sync::Arc::new(b.clone());
+    for pack in [
+        slean_pack::raw::Pack::open(backing.clone()),
+        slean_pack::raw::Pack::open_compact(backing),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if let Ok(ms) = pack.modules() {
+            for i in 0..ms.len().min(64) {
+                let _ = ms.get(i);
+            }
+        }
+        if let Ok(cs) = pack.consts() {
+            for i in 0..cs.len().min(4096) {
+                let _ = cs.get(i);
+            }
+        }
+        if let Ok(vs) = pack.values() {
+            for i in 0..vs.len().min(4096) {
+                if let Ok(v) = vs.get(i) {
+                    for f in v.fields() {
+                        let _ = f;
+                    }
+                }
+            }
+        }
+        for kind in [
+            slean_pack::format::SectionKind::Ilean,
+            slean_pack::format::SectionKind::LakeTraces,
+        ] {
+            if let Ok((sec, _)) = pack.section(kind) {
+                match kind {
+                    slean_pack::format::SectionKind::Ilean => {
+                        if let Some(s) = slean_pack::ilean::open(sec) {
+                            let keys: Vec<String> = s.keys().take(8).map(str::to_owned).collect();
+                            for k in keys {
+                                let _ = s.get(&k);
+                            }
+                        }
+                    }
+                    _ => {
+                        let _ = slean_pack::lake_traces::decode(sec);
+                    }
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_file(&path);
+    Outcome::of(ok)
+}
+
+/// A built part's module data read as far as the pack's reader answers for it: its arrays, and
+/// each extension's entries built from the pack where they were deferred ([`slean_lean`]'s
+/// `deferred_entries`). The objects' types are the writer's: a pack whose rows are well formed but
+/// not the module data's shapes is no part of this boundary, as an `.olean`'s objects are not
+/// (validated, then trusted).
+fn read_module_data(md: &lean_types::lean::environment::ModuleData) {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let _ = md.constants().len();
+    let _ = md.const_names().len();
+    let entries = md.entries().as_obj().clone();
+    if !entries.is_array() {
+        return;
+    }
+    for e in lean_obj::LArray::<lean_obj::Obj>::from_obj(entries)
+        .iter()
+        .take(256)
+    {
+        let Some(pair) = e.ctor().filter(|c| c.has_shape(2, 0)) else {
+            continue;
+        };
+        if !pair.field(1).is_array() {
+            continue;
+        }
+        let es = lean_obj::LArray::<lean_obj::Obj>::from_obj(pair.field(1).clone());
+        if slean_lean::env::pack_read::is_deferred_marker(&es) {
+            let _ = slean_lean::env::pack_read::deferred_entries(&es);
+        }
+    }
+}
+
 /// A JSON text as Lean's `Json.parse` reads it (slean-data): the language server's messages and
 /// the REPL's commands; parsed, printed back compact.
 pub fn json(bytes: &[u8]) -> Outcome {

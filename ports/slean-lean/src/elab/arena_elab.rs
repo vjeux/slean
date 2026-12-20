@@ -61,8 +61,6 @@ static KIND_BINREL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "binrel"]));
 static KIND_UNOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "unop"]));
 static KIND_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
-static ELAB_HOLE_NAME: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Elab", "Term", "elabHole"]));
 static KIND_SYNTHETIC_HOLE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "syntheticHole"]));
 static KIND_PROP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "prop"]));
@@ -523,13 +521,34 @@ struct LowerCtx {
     synthetic_mvars_empty: bool,
     fvar_objs: Vec<Expr>,
     info_stxs: Vec<Syntax>,
-    /// Each macro expansion's syntax before and after, and the binder of the term in scope there
+    /// Each macro expansion by the slot of its `TermInfo` (whose syntax is the syntax before): the
+    /// macro's declaration, the syntax after, and the binder of the term in scope there
     /// (`slean_meta_arena::elab::NO_SCOPE`: none).
-    macro_infos: Vec<(Syntax, Syntax, u32)>,
+    macro_slots: rustc_hash::FxHashMap<u32, (Name, Syntax, u32)>,
+    /// The slots of `binop%`/`binrel%`/`unop%` trees' own nodes, which `Op.toExprCore` records
+    /// with no elaborator (`mkTermInfo .anonymous ref`), inside the operator elaborator's node
+    /// where `elabTerm` elaborated the tree.
+    op_slots: rustc_hash::FxHashSet<u32>,
+    /// The slots whose term nodes (not head nodes) Lean does not make, their children belonging
+    /// to their parent: an application's `e |>.f` head, which `elabAppFn` takes apart instead of
+    /// elaborating, and the identifier of `f.{u}`, which `elabExplicitUniv` elaborates as an
+    /// application's head (`elabAppFnId`'s node alone, no `elabIdent`'s around it).
+    transparent_slots: rustc_hash::FxHashSet<u32>,
     node_count: u32,
     /// Deferred `nextMacroScope` increments for non-macro child terms (applied once on commit so
     /// `_hyg.<N>` numbering stays faithful to `elab_term_aux` with zero per-node `Core.State` clones).
     pending_scope_bumps: u64,
+    /// Count of observable hygiene events during lowering (macro expansions and fresh `_` binder
+    /// names) so out-of-order named arguments or skippable `[inst]` holes decline before mutating
+    /// observable `_hyg.<N>` numbering.
+    hyg_events: u64,
+    /// Whether an earlier argument in this term lowered a `_` hole in an explicit `@f ... _ ...`
+    /// position that `elabAppArgs` may skip as an `[inst]` argument, which consumes 0 macro scopes
+    /// in Lean instead of 1.
+    saw_skippable_hole: bool,
+    /// Whether a macro expansion or fresh binder name ran after a skippable hole (making its `_hyg`
+    /// number or flushed `nextMacroScope` depend on whether the hole was actually skipped).
+    hyg_after_skippable_hole: bool,
     /// The names of the term's binders in scope, outermost first ([`binders`]).
     binders: Vec<Name>,
     /// The index of each of those binders among the term's binders, in the order the native
@@ -540,12 +559,47 @@ struct LowerCtx {
 }
 
 impl LowerCtx {
+    /// Records an observable hygiene event (macro expansion or fresh `_` binder name).
+    #[inline]
+    pub(super) fn note_hyg_event(&mut self) {
+        self.hyg_events += 1;
+        if self.saw_skippable_hole {
+            self.hyg_after_skippable_hole = true;
+        }
+    }
     /// A node's syntax slot: its `TermInfo`'s when the info tree is on, and the error context of
     /// the metavariables it creates in any case (`slean_meta_arena::elab::ElabErrInfo`).
     fn info_slot(&mut self, stx: &Syntax) -> u32 {
         let idx = self.info_stxs.len() as u32;
         self.info_stxs.push(stx.clone());
         idx
+    }
+
+    /// An operator tree node's slot ([`LowerCtx::op_slots`]).
+    fn op_slot(&mut self, stx: &Syntax) -> u32 {
+        let slot = self.info_slot(stx);
+        self.op_slots.insert(slot);
+        slot
+    }
+
+    /// The `TermInfo` slot of a macro expansion of `before` into `after` by `decl`, pushed on
+    /// `outer`: `elabTermAux`'s (or `Op.toExprCore`'s) `withInfoContext' before (mkTermInfo decl)`
+    /// around `withMacroExpansion before after`, which [`Lowered::commit`] nests that way.
+    fn macro_expansion_info(
+        &mut self,
+        before: &Syntax,
+        decl: Name,
+        after: &Syntax,
+        outer: &mut Vec<u32>,
+    ) {
+        let slot = self.info_slot(before);
+        let scope = self
+            .binder_scopes
+            .last()
+            .copied()
+            .unwrap_or(slean_meta_arena::elab::NO_SCOPE);
+        self.macro_slots.insert(slot, (decl, after.clone(), scope));
+        outer.push(slot);
     }
 
     fn intern_fvar(&mut self, fvar: Expr) -> usize {
@@ -564,6 +618,9 @@ impl LowerCtx {
 
     fn flush_pending_scopes(&mut self, m: &mut TermM<'_>) {
         if self.pending_scope_bumps > 0 {
+            if self.saw_skippable_hole {
+                self.hyg_after_skippable_hole = true;
+            }
             let st = m.inner().inner().with_state(|s| s.clone());
             let next = st
                 .next_macro_scope()
@@ -631,6 +688,17 @@ pub(crate) fn try_elab_term(
     let Some(lowered) = lower_term(m, stx, kind, 4)? else {
         return Ok(None);
     };
+    // Lean's `universeConstraintsCheckpoint` runs `processPostponed` at the end of each
+    // application (and pipeline, `∀`, dependent arrow) it elaborates, over every universe
+    // constraint postponed so far: one postponed before the term (an auto-bound binder's
+    // `?u+1 =?= max (?v+1) ?w`) may be solved inside it, before its later arguments are unified
+    // (`eposts : (ε → Pred) × EPosts`'s universe `max (max u ?v) ?w`, Std/WP/Monad/Lemmas.lean).
+    // The native elaborator sees only its own postponed constraints, and processes them at the
+    // term's end.
+    if lowered.term.has_inner_univ_checkpoint() && lean_postponed(m) > 0 {
+        restore_macro_scope(m, lowered.saved_macro_scope);
+        return Ok(None);
+    }
     let arena_res = crate::meta::whnf_shadow::run_arena_elab(
         m.inner_mut(),
         expected_type_q.get(),
@@ -645,6 +713,10 @@ pub(crate) fn try_elab_term(
         return Ok(None);
     };
     let expr = arena.expr;
+    let run_postponed = is_app_kind(kind)
+        || lval::is_pipe_proj(kind)
+        || binders::is_forall(kind)
+        || lowered.has_univ_checkpoint();
     lowered.commit(
         m,
         arena.infos,
@@ -652,13 +724,106 @@ pub(crate) fn try_elab_term(
         arena.skipped_hole_scopes,
         &arena.lctxs,
     )?;
-    // Match `elab_app`'s and `elabBinders`' `universeConstraintsCheckpoint` (only `elabApp`,
-    // `elabForall` and `elabDepArrow` run `processPostponed`, not `elabOp`/`elabTypeAscription`/
-    // `elabParen`/`elabArrow`/`elabAnonymousCtor`/`elabFun`).
-    if is_app_kind(kind) || binders::is_forall(kind) {
+    // Match `elab_app`'s, `elabPipeProj`'s, and `elabBinders`' `universeConstraintsCheckpoint`:
+    // run `processPostponed` whenever the root or any lowered subterm (e.g. an application inside
+    // `fun ... => ...`, as in `Mathlib.Data.Set.Card.le_encard_iff_exists_fin_injective`) would
+    // have entered `elabApp`, `elabPipeProj`, `elabForall`, or `elabDepArrow` in Lean's elaborator.
+    if run_postponed {
         crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
     }
     Ok(Some(expr))
+}
+
+impl Lowered {
+    /// Whether any lowered subterm would run `universeConstraintsCheckpoint` in Lean's elaborator.
+    fn has_univ_checkpoint(&self) -> bool {
+        self.term.has_univ_checkpoint()
+    }
+}
+
+/// The number of universe constraints postponed in `Meta.State` (`getNumPostponed`).
+fn lean_postponed(m: &TermM<'_>) -> usize {
+    use lean_types::lean::meta::basic::StateApi as _;
+    m.inner()
+        .with_state(|s| slean_rt::containers::PersistentArrayExt::size(s.postponed()))
+}
+
+impl LoweredTerm {
+    /// Whether a proper subterm would run `universeConstraintsCheckpoint` (its own `elabApp`,
+    /// `elabPipeProj`, `elabForall` or `elabDepArrow`) before the rest of the term is elaborated.
+    fn has_inner_univ_checkpoint(&self) -> bool {
+        match self {
+            Self::App { f, args, .. } => {
+                f.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
+            }
+            Self::AppNamed {
+                f,
+                named_args,
+                args,
+                ..
+            } => {
+                f.has_univ_checkpoint()
+                    || named_args.iter().any(|(_, t)| t.has_univ_checkpoint())
+                    || args.iter().any(Self::has_univ_checkpoint)
+            }
+            Self::LVals { base, args, .. } => {
+                base.has_univ_checkpoint() || args.iter().any(Self::has_univ_checkpoint)
+            }
+            Self::Forall { binders, body, .. } => {
+                body.has_univ_checkpoint() || binders.iter().any(|b| b.ty().has_univ_checkpoint())
+            }
+            other => other.has_univ_checkpoint(),
+        }
+    }
+
+    fn has_univ_checkpoint(&self) -> bool {
+        match self {
+            Self::App { .. } | Self::AppNamed { .. } | Self::LVals { .. } | Self::Forall { .. } => {
+                true
+            }
+            Self::Paren { inner, .. } => inner.has_univ_checkpoint(),
+            Self::TypeAscription { term, ty, .. } => {
+                term.has_univ_checkpoint() || ty.has_univ_checkpoint()
+            }
+            Self::Arrow { domain, body, .. } => {
+                domain.has_univ_checkpoint() || body.has_univ_checkpoint()
+            }
+            Self::AnonymousCtor { args, .. } => args.iter().any(Self::has_univ_checkpoint),
+            Self::BinOp { f, lhs, rhs, .. } | Self::BinRel { f, lhs, rhs, .. } => {
+                f.has_univ_checkpoint() || lhs.has_univ_checkpoint() || rhs.has_univ_checkpoint()
+            }
+            Self::UnOp { f, arg, .. } => f.has_univ_checkpoint() || arg.has_univ_checkpoint(),
+            Self::Fun { binders, body, .. } => {
+                body.has_univ_checkpoint() || binders.iter().any(|b| b.ty().has_univ_checkpoint())
+            }
+            Self::Let { ty, val, body, .. } => {
+                ty.has_univ_checkpoint() || val.has_univ_checkpoint() || body.has_univ_checkpoint()
+            }
+            Self::StructInst {
+                fields,
+                explicit_ty,
+                ..
+            } => {
+                fields.iter().any(|(_, t)| t.has_univ_checkpoint())
+                    || explicit_ty
+                        .as_deref()
+                        .is_some_and(Self::has_univ_checkpoint)
+            }
+            Self::FVar { .. }
+            | Self::Const { .. }
+            | Self::DotIdent { .. }
+            | Self::NatLit { .. }
+            | Self::StrLit { .. }
+            | Self::CharLit { .. }
+            | Self::Sort { .. }
+            | Self::QuotedName { .. }
+            | Self::Hole { .. }
+            | Self::SyntheticHole { .. }
+            | Self::Prop { .. }
+            | Self::Type0 { .. }
+            | Self::Bound { .. } => false,
+        }
+    }
 }
 
 /// Whether `kind` is an application's (`elabApp`, whose `universeConstraintsCheckpoint`
@@ -738,36 +903,77 @@ impl Lowered {
         if lctx.info_enabled {
             let local_ctx = m.inner().ctx().lctx().clone();
             let scope_lctx = |scope: u32| lctxs.get(scope as usize).cloned();
-            for (before, after, scope) in lctx.macro_infos {
-                crate::elab::info_tree::main::push_info_leaf(
-                    m,
-                    Info::of_macro_expansion_info(MacroExpansionInfo::mk(
-                        scope_lctx(scope).unwrap_or_else(|| local_ctx.clone()),
-                        before,
-                        after,
-                    )),
-                );
-            }
             use lean_types::init::core::SumView;
             use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeApi as _};
             let n = encoded_infos.len();
             let mut children: Vec<Vec<InfoTree>> = (0..n).map(|_| Vec::new()).collect();
             let mut roots: Vec<InfoTree> = Vec::new();
+            let attr =
+                crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
+            let completions = !crate::elab::info_tree::batch::elide_lsp_only_leaves();
             for i in (0..n).rev() {
                 let info = &encoded_infos[i];
                 let (info_idx, parent) = (info.slot, info.parent);
                 let mut my_children = std::mem::take(&mut children[i]);
+                if info.transparent || (!info.head && lctx.transparent_slots.contains(&info_idx)) {
+                    // Its children, in their order, in its place among its parent's.
+                    let siblings = if parent != u32::MAX && (parent as usize) < i {
+                        &mut children[parent as usize]
+                    } else {
+                        &mut roots
+                    };
+                    siblings.extend(my_children);
+                    continue;
+                }
                 my_children.reverse();
-                let tree_opt = if let Some(sub_stx) = lctx.info_stxs.get(info_idx as usize) {
+                // An anonymous constructor's expansion ([`anonymous_ctor_expansion`]): the node's
+                // syntax is what `elabAnonymousCtor` makes (`Ctor args`; `Ctor` for the head).
+                let expansion = if info.expansion {
+                    lctx.info_stxs
+                        .get(info_idx as usize)
+                        .and_then(|stx| anonymous_ctor_expansion(stx, &info.expr))
+                } else {
+                    None
+                };
+                let node_stx = match &expansion {
+                    Some((ident, _)) if info.head => Some(ident.clone()),
+                    Some((_, app)) => Some(app.clone()),
+                    None => lctx.info_stxs.get(info_idx as usize).cloned(),
+                };
+                let tree_opt = if let Some(sub_stx) = node_stx.as_ref() {
                     let et_opt = match &info.expected {
                         Some(t) => LOption::some(t.clone()),
                         None => LOption::none(),
                     };
-                    let elaborator = if get_kind(sub_stx.clone()) == *KIND_HOLE.get() {
-                        ELAB_HOLE_NAME.get().clone()
-                    } else {
-                        Name::anonymous()
-                    };
+                    // Match `elabUsingElabFnsAux` -> `withTermInfoContext'` (`TermElabM.lean`):
+                    // non-binder nodes record the syntax kind's registered term elaborator name
+                    // (so `Info.docString?` finds e.g. `Lean.Elab.Term.elabDepArrow`'s docstring
+                    // on hover in `tests/server_interactive/4078.lean`), and `isDisplayableTerm`
+                    // is `false` (matching `withTermInfoContext'` / `addTermInfo`).
+                    // An identifier's or a head's own node (`elabAppFnId`'s `addTermInfo`) has
+                    // none either.
+                    let macro_slot = lctx.macro_slots.get(&info_idx);
+                    let elaborator =
+                        if info.binder || info.head || lctx.op_slots.contains(&info_idx) {
+                            Name::anonymous()
+                        } else if let Some((decl, _, _)) = macro_slot {
+                            // A macro expansion's: `mkTermInfo decl`.
+                            decl.clone()
+                        } else {
+                            let kind = get_kind(sub_stx.clone());
+                            use lean_types::lean::keyed_decls_attribute::{
+                                AttributeEntryApi as _, OLeanEntryApi as _,
+                            };
+                            let entries = crate::env::keyed_decls_attribute::get_entries(
+                                attr,
+                                lctx.env.clone(),
+                                &kind,
+                            );
+                            match entries.iter().next() {
+                                Some(entry) => entry.to_o_lean_entry().decl_name().clone(),
+                                None => Name::anonymous(),
+                            }
+                        };
                     let lctx_opt = match scope_lctx(info.scope) {
                         Some(l) => LOption::some(l),
                         None => LOption::none(),
@@ -781,27 +987,87 @@ impl Lowered {
                         et_opt,
                         lctx_opt,
                         info.binder,
-                        !info.binder,
+                        false,
                     )?;
                     let mut pa = crate::data::data::persistent_array::empty();
                     for ch in my_children {
                         pa = crate::data::data::persistent_array::push(pa, ch.into_obj());
                     }
+                    if let Some((_, after, scope)) = macro_slot {
+                        // `withMacroExpansion before after`: the expansion's node holds what the
+                        // syntax after elaborated to.
+                        let expansion = InfoTree::node(
+                            Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                                scope_lctx(*scope).unwrap_or_else(|| local_ctx.clone()),
+                                sub_stx.clone(),
+                                after.clone(),
+                            )),
+                            ::lean_obj::retype(pa),
+                        );
+                        pa = crate::data::data::persistent_array::push(
+                            crate::data::data::persistent_array::empty(),
+                            expansion.into_obj(),
+                        );
+                    }
                     let pa = ::lean_obj::retype(pa);
-                    Some(match sum.view() {
+                    let tree = match sum.view() {
                         SumView::Inl { val } => InfoTree::node(val.clone(), pa),
                         SumView::Inr { val } => InfoTree::hole(val.clone()),
                         _ => unreachable!(),
+                    };
+                    Some(match (&expansion, lctx.info_stxs.get(info_idx as usize)) {
+                        // `withMacroExpansion ⟨…⟩ (Ctor args)` around the application's node.
+                        (Some((_, app)), Some(before)) if !info.head => InfoTree::node(
+                            Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                                scope_lctx(info.scope).unwrap_or_else(|| local_ctx.clone()),
+                                before.clone(),
+                                app.clone(),
+                            )),
+                            ::lean_obj::retype(crate::data::data::persistent_array::push(
+                                crate::data::data::persistent_array::empty(),
+                                tree.into_obj(),
+                            )),
+                        ),
+                        _ => tree,
                     })
                 } else {
                     None
                 };
+                // `resolveName`'s `CompletionInfo.id` before an identifier's own node, where the
+                // info tree keeps LSP-only leaves.
+                let completion = (info.head && completions)
+                    .then_some(node_stx.as_ref())
+                    .flatten()
+                    .filter(|stx| matches!(stx.view(), SyntaxView::Ident { .. }))
+                    .map(|stx| {
+                        use lean_types::lean::elab::info_tree::types::{
+                            CompletionInfo, CompletionInfoApi as _,
+                        };
+                        let id = slean_init::core_data::init::prelude::syntax_get_id(stx);
+                        let expected = match &info.expected {
+                            Some(t) => LOption::some(t.clone()),
+                            None => LOption::none(),
+                        };
+                        InfoTree::node(
+                            Info::of_completion_info(CompletionInfo::id(
+                                stx.clone(),
+                                id,
+                                false,
+                                scope_lctx(info.scope).unwrap_or_else(|| local_ctx.clone()),
+                                expected,
+                            )),
+                            ::lean_obj::retype(crate::data::data::persistent_array::empty()),
+                        )
+                    });
                 if let Some(tree) = tree_opt {
-                    if parent != u32::MAX && (parent as usize) < i {
-                        children[parent as usize].push(tree);
+                    let siblings = if parent != u32::MAX && (parent as usize) < i {
+                        &mut children[parent as usize]
                     } else {
-                        roots.push(tree);
-                    }
+                        &mut roots
+                    };
+                    // Built back to front: the completion leaf, pushed after, comes first.
+                    siblings.push(tree);
+                    siblings.extend(completion);
                 }
             }
             for root in roots.into_iter().rev() {
@@ -816,7 +1082,8 @@ impl Lowered {
             let mvar = match &err {
                 ArenaErr::Hole { mvar, .. }
                 | ArenaErr::ImplicitArg { mvar, .. }
-                | ArenaErr::ArgName { mvar, .. } => mvar,
+                | ArenaErr::ArgName { mvar, .. }
+                | ArenaErr::PendingInst { mvar, .. } => mvar,
             };
             let ExprView::Mvar { mvar_id } = mvar.view() else {
                 continue;
@@ -832,6 +1099,18 @@ impl Lowered {
                     tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
                 }
                 ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
+                ArenaErr::PendingInst { slot, .. } => {
+                    use lean_types::lean::elab::term::term_elab_m::{
+                        SyntheticMVarKind, SyntheticMVarKindApi as _,
+                    };
+                    let stx = lctx.info_stxs[slot as usize].clone();
+                    tem::register_synthetic_mvar(
+                        m,
+                        stx,
+                        mvar_id,
+                        SyntheticMVarKind::type_class(LOption::none()),
+                    )?;
+                }
             }
         }
 
@@ -906,9 +1185,14 @@ pub(crate) fn lower_term(
         synthetic_mvars_empty,
         fvar_objs: Vec::new(),
         info_stxs: Vec::new(),
-        macro_infos: Vec::new(),
+        macro_slots: Default::default(),
+        op_slots: Default::default(),
+        transparent_slots: Default::default(),
         node_count: 0,
         pending_scope_bumps: 0,
+        hyg_events: 0,
+        saw_skippable_hole: false,
+        hyg_after_skippable_hole: false,
         binders: Vec::new(),
         binder_scopes: Vec::new(),
         binders_opened: 0,
@@ -918,7 +1202,7 @@ pub(crate) fn lower_term(
         restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
     };
-    if lctx.node_count < min_nodes {
+    if lctx.hyg_after_skippable_hole || lctx.node_count < min_nodes {
         restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
     }
@@ -996,8 +1280,13 @@ fn lower_syntax(
             let expanded = lean_obj::except::try_catch(
                 m,
                 |m| {
-                    tem::with_fresh_macro_scope_r(m, |m| {
-                        crate::elab::util::expand_macro_r(m, ctx.env.clone(), &cur_stx, &cur_kind)
+                    // `elabTerm stx`'s `withRef stx`: the expansion's synthesized syntax takes its
+                    // position from the syntax expanded (not from the root's).
+                    let env = ctx.env.clone();
+                    tem::with_ref(m, &cur_stx, |m| {
+                        tem::with_fresh_macro_scope_r(m, |m| {
+                            crate::elab::util::expand_macro_r(m, env, &cur_stx, &cur_kind)
+                        })
                     })
                     .map(Some)
                 },
@@ -1005,19 +1294,13 @@ fn lower_syntax(
                 |_, _ex| Ok(None),
             )?;
             match expanded {
-                Some(Some((_decl, next_stx))) => {
+                Some(Some((decl, next_stx))) => {
+                    ctx.note_hyg_event();
                     // `elab_term_aux` expands `cur_stx` in one scope, then recurses on `next_stx`
                     // in a fresh scope (`consumed_final_scope` stays false for `next_stx`).
                     consumed_final_scope = false;
                     if ctx.info_enabled {
-                        macro_outer_slots.push(ctx.info_slot(&cur_stx));
-                        let scope = ctx
-                            .binder_scopes
-                            .last()
-                            .copied()
-                            .unwrap_or(slean_meta_arena::elab::NO_SCOPE);
-                        ctx.macro_infos
-                            .push((cur_stx.clone(), next_stx.clone(), scope));
+                        ctx.macro_expansion_info(&cur_stx, decl, &next_stx, &mut macro_outer_slots);
                     }
                     cur_stx = next_stx;
                     if matches!(cur_stx.view(), SyntaxView::Missing) {
@@ -1042,10 +1325,26 @@ fn lower_syntax(
     if !ctx.has_no_custom_term_elab(&cur_kind) {
         return Ok(None);
     }
+    // `f.{u}` elaborated as a term of its own (the root, or a child `elabTerm` elaborates) has
+    // `elabTermAux`'s `TermInfo` around its identifier's.
+    let elab_term_node = depth == 0 || bump_scope;
+    if elab_term_node {
+        explicit_univ_term_info(ctx, &cur_stx, &cur_kind, &mut macro_outer_slots);
+    }
+    // An operator tree `elabTerm` elaborates: the operator elaborator's node (`Op.elabBinOp`)
+    // around the tree's own (`Op.toExprCore`).
+    let op_node = (elab_term_node && ctx.info_enabled && is_op_kind(&cur_kind))
+        .then(|| ctx.info_slot(&cur_stx));
 
     let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
         return Ok(None);
     };
+    if let Some(slot) = op_node {
+        term = LoweredTerm::Paren {
+            inner: Box::new(term),
+            info_idx: slot,
+        };
+    }
     for slot in macro_outer_slots.into_iter().rev() {
         term = LoweredTerm::Paren {
             inner: Box::new(term),
@@ -1072,6 +1371,7 @@ fn lower_op_operand(
     let mut cur_stx = stx.clone();
     let mut cur_kind = get_kind(cur_stx.clone());
     let mut macro_outer_slots: Vec<u32> = Vec::new();
+    let mut is_leaf = false;
     for _ in 0..MAX_MACRO_STEPS {
         if cur_kind == *KIND_BINOP.get()
             || cur_kind == *KIND_BINREL.get()
@@ -1080,7 +1380,8 @@ fn lower_op_operand(
             break;
         }
         // Match Lean's `Op.toTree.go` (`extra.rs:908`): unwrap `(e)` directly when it has no `·`,
-        // avoiding `expandParen`'s macro call and its extra macro scope.
+        // avoiding `expandParen`'s macro call and its extra macro scope; when it has `·`, go
+        // straight to `processLeaf` (`elabTerm`) without expanding in `toTree.go` first.
         if cur_kind == *KIND_PAREN.get() {
             let lparen = arg_at(&cur_stx, 0);
             if get_kind(lparen.clone()) == *KIND_HYGIENIC_LPAREN.get() {
@@ -1094,9 +1395,7 @@ fn lower_op_operand(
                         e.clone(),
                         &LOption::some(info),
                     ) {
-                        if ctx.info_enabled {
-                            macro_outer_slots.push(ctx.info_slot(&cur_stx));
-                        }
+                        // `toTree.go` unwraps the parentheses with no info of their own.
                         cur_stx = e;
                         if matches!(cur_stx.view(), SyntaxView::Missing) {
                             return Ok(None);
@@ -1104,6 +1403,8 @@ fn lower_op_operand(
                         cur_kind = get_kind(cur_stx.clone());
                         continue;
                     }
+                    is_leaf = true;
+                    break;
                 }
             }
         }
@@ -1119,28 +1420,28 @@ fn lower_op_operand(
             &cur_kind,
         );
         if entries.is_nil() {
+            is_leaf = true;
             break;
         }
         ctx.flush_pending_scopes(m);
         let expanded = lean_obj::except::try_catch(
             m,
             |m| {
-                crate::elab::util::expand_macro_r(m, ctx.env.clone(), &cur_stx, &cur_kind).map(Some)
+                // `Op.toTree.go`'s `withRef s`.
+                let env = ctx.env.clone();
+                tem::with_ref(m, &cur_stx, |m| {
+                    crate::elab::util::expand_macro_r(m, env, &cur_stx, &cur_kind)
+                })
+                .map(Some)
             },
             // Non-runtime macro exception -> decline lowering so `elab_term_aux` reports it.
             |_, _ex| Ok(None),
         )?;
         match expanded {
-            Some(Some((_decl, next_stx))) => {
+            Some(Some((decl, next_stx))) => {
+                ctx.note_hyg_event();
                 if ctx.info_enabled {
-                    macro_outer_slots.push(ctx.info_slot(&cur_stx));
-                    let scope = ctx
-                        .binder_scopes
-                        .last()
-                        .copied()
-                        .unwrap_or(slean_meta_arena::elab::NO_SCOPE);
-                    ctx.macro_infos
-                        .push((cur_stx.clone(), next_stx.clone(), scope));
+                    ctx.macro_expansion_info(&cur_stx, decl, &next_stx, &mut macro_outer_slots);
                 }
                 cur_stx = next_stx;
                 if matches!(cur_stx.view(), SyntaxView::Missing) {
@@ -1148,22 +1449,24 @@ fn lower_op_operand(
                 }
                 cur_kind = get_kind(cur_stx.clone());
             }
-            Some(None) => break,
+            Some(None) => {
+                is_leaf = true;
+                break;
+            }
             None => return Ok(None),
         }
     }
-    if !ctx.has_no_custom_term_elab(&cur_kind) {
-        return Ok(None);
-    }
-    let is_nested_op = cur_kind == *KIND_BINOP.get()
-        || cur_kind == *KIND_BINREL.get()
-        || cur_kind == *KIND_UNOP.get()
-        || cur_kind == *KIND_PAREN.get();
-    if !is_nested_op {
-        // Real leaf (`processLeaf` -> `elabTerm`): exactly one macro scope bump.
-        ctx.pending_scope_bumps += 1;
-    }
-    let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
+    let Some(mut term) = (if is_leaf {
+        // Real leaf (`processLeaf` -> `elabTerm`): run `lower_syntax` so `elab_term_aux`'s own
+        // `withFreshMacroScope` + `expandMacroImpl?` (e.g. `typeAscription` or `hasCDot` paren)
+        // consume the exact same macro scopes as Lean.
+        lower_syntax(m, ctx, &cur_stx, Some(&cur_kind), depth, true)?
+    } else {
+        if !ctx.has_no_custom_term_elab(&cur_kind) {
+            return Ok(None);
+        }
+        lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)?
+    }) else {
         return Ok(None);
     };
     for slot in macro_outer_slots.into_iter().rev() {
@@ -1173,6 +1476,68 @@ fn lower_op_operand(
         };
     }
     Ok(Some(term))
+}
+
+/// spec 027 FR34: the `TermInfo` `elabTermAux` gives `f.{u}` when it is elaborated as a term of
+/// its own (not as an application's head, which `elabAppFn` elaborates without `elabTerm`), around
+/// the constant's own at the identifier: an outer slot, as a macro expansion's.
+fn explicit_univ_term_info(
+    ctx: &mut LowerCtx,
+    stx: &Syntax,
+    kind: &Name,
+    outer_slots: &mut Vec<u32>,
+) {
+    if ctx.info_enabled && *kind == *KIND_EXPLICIT_UNIV.get() {
+        outer_slots.push(ctx.info_slot(stx));
+    }
+}
+
+/// `elabAnonymousCtor`'s expansion of `⟨args⟩` (`stx`), for `e` the application it elaborated to
+/// or the constructor itself: the constructor's identifier (`mkCIdentFrom stx ctor (canonical :=
+/// true)`) and the application `Ctor args`, its position `stx`'s (synthetic).
+fn anonymous_ctor_expansion(stx: &Syntax, e: &Expr) -> Option<(Syntax, Syntax)> {
+    let head = crate::data::vocab::expr::get_app_fn(e);
+    let ExprView::Const { decl_name, .. } = head.view() else {
+        return None;
+    };
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(stx, false);
+    let f = Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(stx, decl_name.clone(), true)
+            .into_obj(),
+    );
+    let args: Vec<Syntax> = get_args(&arg_at(stx, 1))
+        .iter()
+        .step_by(2)
+        .cloned()
+        .collect();
+    let arg_node = Syntax::node(
+        info.clone(),
+        name_of(&["null"]),
+        lean_obj::LArray::from_vec(args),
+    );
+    let app = slean_init::core_data::init::prelude::syntax_node2(
+        info,
+        KIND_APP.get().clone(),
+        f.clone(),
+        arg_node,
+    );
+    Some((f, app))
+}
+
+/// A private constant the native lowering leaves to `resolveName`: one read from the exporting
+/// view (`checkPrivateInPublic`: the `backward.privateInPublic` warning, or the name inaccessible
+/// without it) or one of another module (`isInaccessiblePrivateName`'s `import all` check).
+pub(super) fn private_needs_lean(env: &LeanEnvironment, n: &Name) -> bool {
+    crate::core::private_name::is_private_name(n)
+        && (env.is_exporting()
+            || crate::env::environment::get_module_idx_for_q(env, n)
+                .get()
+                .is_some())
+}
+
+/// `binop%`, `binrel%` or `unop%`.
+fn is_op_kind(kind: &Name) -> bool {
+    kind == KIND_BINOP.get() || kind == KIND_BINREL.get() || kind == KIND_UNOP.get()
 }
 
 fn lower_syntax_expanded(
@@ -1256,21 +1621,17 @@ fn lower_syntax_expanded(
             let bump = fn_kind != *KIND_IDENT.get()
                 && fn_kind != *KIND_EXPLICIT_UNIV.get()
                 && fn_kind != *KIND_DOT_IDENT.get()
-                && !lval::is_proj(&fn_kind);
+                && !lval::is_proj(&fn_kind)
+                && !lval::is_bare_pipe_proj(&fn_stx);
             let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, bump)? else {
                 return Ok(None);
             };
-            // Match Lean's `elabAppArgs`: non-explicit calls to recursors / `casesOn` / `recOn` /
-            // `@[elab_as_elim]` declarations must route through `ElabElim` to compute the motive
-            // from the expected type.
-            if ctx.heed_elab_as_elim {
-                if let LoweredTerm::Const { name, .. } = &f {
-                    if crate::elab::app::should_elab_as_elim(
-                        m.inner_mut().inner_mut(),
-                        name.clone(),
-                    )? {
-                        return Ok(None);
-                    }
+            if declines_as_elim(m, ctx, &f)? {
+                return Ok(None);
+            }
+            if lval::is_bare_pipe_proj(&fn_stx) {
+                if let LoweredTerm::LVals { info_idx, .. } = &f {
+                    ctx.transparent_slots.insert(*info_idx);
                 }
             }
             (false, f)
@@ -1278,6 +1639,7 @@ fn lower_syntax_expanded(
         if has_named && matches!(f_lowered, LoweredTerm::LVals { .. }) {
             return Ok(None);
         }
+        let hyg_before = ctx.hyg_events;
         let mut named_args: Vec<(Name, LoweredTerm)> = Vec::new();
         let mut args = Vec::with_capacity(raw_args.len());
         for a in raw_args.iter() {
@@ -1311,8 +1673,17 @@ fn lower_syntax_expanded(
                 let Some(la) = lower_syntax(m, ctx, a, None, depth + 1, true)? else {
                     return Ok(None);
                 };
+                if explicit && matches!(la, LoweredTerm::Hole { .. }) {
+                    ctx.saw_skippable_hole = true;
+                }
                 args.push(la);
             }
+        }
+        // `elabAppArgsAux` elaborates named arguments in parameter order rather than syntax order;
+        // decline when >= 2 arguments include a macro expansion or fresh `_` binder name so `_hyg`
+        // numbering stays identical to Lean.
+        if has_named && raw_args.len() >= 2 && ctx.hyg_events != hyg_before {
+            return Ok(None);
         }
         let info_idx = ctx.info_slot(&cur_stx);
         if !named_args.is_empty() {
@@ -1378,7 +1749,7 @@ fn lower_syntax_expanded(
         let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
             return Ok(None);
         };
-        let info_idx = ctx.info_slot(&cur_stx);
+        let info_idx = ctx.op_slot(&cur_stx);
         return Ok(Some(LoweredTerm::BinOp {
             f: Box::new(f),
             lhs: Box::new(lhs),
@@ -1404,7 +1775,7 @@ fn lower_syntax_expanded(
         let Some(rhs) = lower_op_operand(m, ctx, &rhs_stx, depth + 1)? else {
             return Ok(None);
         };
-        let info_idx = ctx.info_slot(&cur_stx);
+        let info_idx = ctx.op_slot(&cur_stx);
         return Ok(Some(LoweredTerm::BinRel {
             f: Box::new(f),
             lhs: Box::new(lhs),
@@ -1426,7 +1797,7 @@ fn lower_syntax_expanded(
         let Some(arg) = lower_op_operand(m, ctx, &arg_stx, depth + 1)? else {
             return Ok(None);
         };
-        let info_idx = ctx.info_slot(&cur_stx);
+        let info_idx = ctx.op_slot(&cur_stx);
         return Ok(Some(LoweredTerm::UnOp {
             f: Box::new(f),
             arg: Box::new(arg),
@@ -1699,17 +2070,29 @@ fn lower_syntax_expanded(
             };
             levels.push(l);
         }
-        let info_idx = ctx.info_slot(&cur_stx);
         if head_kind == *KIND_IDENT.get() {
-            let Some(LoweredTerm::Const { name, .. }) = lower_ident(m, ctx, &head)? else {
+            // spec 027 FR34: `elabAppFnId` records the constant's `TermInfo` at its identifier
+            // (`fIdent`), not at `f.{u}`: an application's head `f.{u} a` has only that one, and
+            // `f.{u}` as a term of its own also has `elabTermAux`'s around it
+            // ([`explicit_univ_term_info`]).
+            let Some(LoweredTerm::Const { name, info_idx, .. }) = lower_ident(m, ctx, &head)?
+            else {
                 return Ok(None);
             };
-            return Ok(Some(LoweredTerm::Const {
+            ctx.transparent_slots.insert(info_idx);
+            let f = LoweredTerm::Const {
                 name,
                 levels: Some(levels),
                 info_idx,
-            }));
+            };
+            // A term of its own, `f.{u}` is an application with no arguments (and as the head
+            // of one, `@f.{u} a` included, it declines the same way).
+            if declines_as_elim(m, ctx, &f)? {
+                return Ok(None);
+            }
+            return Ok(Some(f));
         }
+        let info_idx = ctx.info_slot(&cur_stx);
         if head_kind == *KIND_DOT_IDENT.get() && !ctx.info_enabled {
             let id = arg_at(&head, 1);
             if get_kind(id.clone()) != *KIND_IDENT.get() {
@@ -1798,10 +2181,35 @@ fn lower_syntax_expanded(
     }
 
     if cur_kind == *KIND_IDENT.get() {
-        return lower_ident(m, ctx, &cur_stx);
+        let Some(f) = lower_ident(m, ctx, &cur_stx)? else {
+            return Ok(None);
+        };
+        // An identifier term is an application with no arguments (`elabIdent` → `elabApp`).
+        if declines_as_elim(m, ctx, &f)? {
+            return Ok(None);
+        }
+        return Ok(Some(f));
     }
 
     Ok(None)
+}
+
+/// spec 027 FR28: whether the head `f` of a non-explicit application, possibly one with no
+/// arguments (an identifier or `f.{u}` as a term of its own), is a recursor, `casesOn`, `recOn`,
+/// `brecOn` or `@[elab_as_elim]` constant that Lean's `elabAppArgs` (`elabAsElim?`,
+/// `src/Lean/Elab/App.lean`) elaborates through `ElabElim`: the motive comes from the expected
+/// type and missing major premises become binders, so `⟨isEmptyElim, isEmptyElim⟩ : α ≃ β`
+/// elaborates `isEmptyElim` to `fun a => isEmptyElim a`, which the compiler lifts to
+/// `_redArg._lam_0`, where a plain application would leave `@isEmptyElim α _ (fun _ => β)`. The
+/// native elaborator then declines.
+fn declines_as_elim(m: &mut TermM<'_>, ctx: &LowerCtx, f: &LoweredTerm) -> TermResult<bool> {
+    if !ctx.heed_elab_as_elim {
+        return Ok(false);
+    }
+    let LoweredTerm::Const { name, .. } = f else {
+        return Ok(false);
+    };
+    crate::elab::app::should_elab_as_elim(m.inner_mut().inner_mut(), name.clone())
 }
 
 fn lower_ident(
@@ -1866,7 +2274,8 @@ fn lower_ident(
         let Some(decl_name) = single else {
             return Ok(None);
         };
-        if crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
+        if private_needs_lean(&ctx.env, &decl_name)
+            || crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
             || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
         {
             return Ok(None);
@@ -1905,7 +2314,8 @@ fn lower_ident(
     }
     let n_fields = head.snd().iter().count();
     let decl_name = head.fst().clone();
-    if crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
+    if private_needs_lean(&ctx.env, &decl_name)
+        || crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
         || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
     {
         return Ok(None);

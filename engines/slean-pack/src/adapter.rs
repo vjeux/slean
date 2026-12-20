@@ -137,8 +137,10 @@ pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
         at += k;
         Ok(s)
     };
+    // A part's constants are a range of the constant table, which its readers take as it is.
+    let consts = pack.consts().map_or(0, |c| c.len());
     let mut out = Vec::new();
-    for _ in 0..n {
+    for id in 0..n {
         let h = take(36)?;
         let (level, version, flags, is_module) = (h[0], h[1], h[2], h[3] != 0);
         let base_addr = u64::from_le_bytes(h[4..12].try_into().expect("8 bytes"));
@@ -151,6 +153,12 @@ pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
         };
         let lean_version = s()?;
         let githash = s()?;
+        if c0 > c1 || c1 > consts {
+            return Err(Error::Pack(PackError::Range {
+                table: SectionKind::Parts,
+                id,
+            }));
+        }
         out.push(PartInfo {
             level,
             version,
@@ -1427,15 +1435,17 @@ type DirListing = (
 static DIR_PACKS_CACHE: std::sync::Mutex<Option<FxHashMap<std::path::PathBuf, DirListing>>> =
     std::sync::Mutex::new(None);
 
-/// Drops the cached package-pack listing for `dir` (spec 017 DEC-13: called right after flushing
-/// or compacting `<Pkg>.package.slean` so subsequent lookups see the new pack immediately).
+/// Drops the cached package-pack listing for `dir` (spec 017 DEC-13: called before and after
+/// compacting `<Pkg>.package.slean` so mapped handles are released before Windows rename and
+/// subsequent lookups see the new pack immediately). Compares normalized path components so mixed
+/// `/` and `\` separators on Windows still match.
 pub fn invalidate_dir(dir: &std::path::Path) {
     if let Some(d) = DIR_PACKS_CACHE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .as_mut()
     {
-        d.remove(dir);
+        d.retain(|k, _| k.components().ne(dir.components()));
     }
 }
 
@@ -1489,4 +1499,40 @@ pub fn package_pack_holding(dir: &std::path::Path, dotted: &str) -> Option<std::
         .into_iter()
         .find(|(_, pack)| module_row_in(pack, dotted).is_some())
         .map(|(p, _)| p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 003 FR18: a part whose constants are no range of the constant table (backwards, or
+    /// past its end) is refused: its readers size the part's arrays by it.
+    #[test]
+    fn a_part_whose_constants_are_no_range_of_the_table_is_refused() {
+        let pack_of = |consts: (u32, u32)| {
+            let part = PartInfo {
+                level: 1,
+                version: 2,
+                flags: 0,
+                base_addr: 0,
+                lean_version: "4.36.0".into(),
+                githash: String::new(),
+                is_module: false,
+                imports: 0,
+                entries: 0,
+                extra: 0,
+                consts,
+                module: 0,
+            };
+            let bytes =
+                crate::write::to_bytes(Profile::Module, "test", &[parts_section(&[part])]).0;
+            Pack::open(std::sync::Arc::new(bytes)).unwrap()
+        };
+        assert_eq!(part_infos(&pack_of((0, 0))).unwrap().len(), 1);
+        assert!(part_infos(&pack_of((1, 0))).is_err(), "backwards");
+        assert!(
+            part_infos(&pack_of((0, 1))).is_err(),
+            "past a table of none"
+        );
+    }
 }

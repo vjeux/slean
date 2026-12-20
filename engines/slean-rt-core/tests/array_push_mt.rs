@@ -17,7 +17,7 @@ unsafe fn leaf(n: usize) -> *mut lean_object {
 /// spec 010 FR53: a multi-threaded array with a count of -1 (an `IO.Ref`'s value taken out of a
 /// shared reference) grows in place, as an exclusive one does, its new element marked
 /// multi-threaded; past its capacity it moves to a larger multi-threaded array with its elements
-/// (none retained again). One that another reference also holds is copied, and stays as it was.
+/// (none retained again) and its linearity mark (as `lean_copy_expand_array` keeps it). One that another reference also holds is copied, and stays as it was.
 /// Before, every push copied a multi-threaded array whole: a session's registries
 /// (`persistentEnvExtensionsRef.modify (·.push ext)`) at each of its modules' registrations.
 #[test]
@@ -39,9 +39,11 @@ fn a_multi_threaded_array_held_alone_grows_in_place() {
             lean_internal_get_rc(second) < 0,
             "the new element is multi-threaded"
         );
-        // no room: a larger array, multi-threaded, its elements moved
+        // no room: a larger array, multi-threaded, its elements moved, its linearity mark kept
+        lean_array_mark_linear_core(b);
         let third = leaf(3);
         let c = lean_array_push(b, third);
+        assert!(lean_array_is_marked_linear(c), "the linearity mark kept");
         assert_eq!(lean_array_size(c), 3);
         assert!(lean_array_capacity(c) > 2);
         assert_eq!(

@@ -215,37 +215,6 @@ fn derived_module_file(root: &Path, path: &str) -> Result<PathBuf, String> {
         })
 }
 
-thread_local! {
-    /// `abi-verify --keep-going`: a port the IR cannot back (a derived line's item that
-    /// instantiates nothing, a declaration with no compiled code, a signature the check refuses)
-    /// is recorded here, and its crate checked on without it, instead of failing the check. Per
-    /// thread: the check runs on one, and tests of it run side by side.
-    static DEFERRED_FAILURES: std::cell::RefCell<Option<Vec<String>>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// `abi-verify --keep-going`: from now on, [`defer`] records the ports the check refuses.
-pub(crate) fn defer_failures() {
-    DEFERRED_FAILURES.with_borrow_mut(|f| *f = Some(Vec::new()));
-}
-
-/// `abi-verify --keep-going`: records `e` among the deferred failures (`Ok`, the caller then skips
-/// the port); without `--keep-going` ([`defer_failures`] not called), `Err(e)`.
-pub(crate) fn defer(e: String) -> Result<(), String> {
-    DEFERRED_FAILURES.with_borrow_mut(|f| match f.as_mut() {
-        Some(failures) => {
-            failures.push(e);
-            Ok(())
-        }
-        None => Err(e),
-    })
-}
-
-/// The failures [`defer`] recorded since the last call, taken.
-pub(crate) fn take_deferred() -> Vec<String> {
-    DEFERRED_FAILURES.with_borrow_mut(|f| f.as_mut().map(std::mem::take).unwrap_or_default())
-}
-
 /// spec 016: the functions a `derived ::lean_types::m::{"Lean.T", ..}` line's items'
 /// instantiation macros write where the table sits (the crate root): each item's
 /// `derived::instantiation` expanded at this crate's runtime (and the line's `in "Lean.M"`, the
@@ -284,18 +253,9 @@ fn instantiated_items(
             continue;
         }
         let err = |e: String| format!("derived {path}: {lean}'s instantiation: {e}");
-        let mac = match lean_abi::derived::instantiation(item) {
-            Ok(Some(mac)) => mac,
-            Ok(None) | Err(_) => {
-                let e = match lean_abi::derived::instantiation(item) {
-                    Err(e) => err(e.to_string()),
-                    _ => err("the item derives no function".into()),
-                };
-                defer(e)?;
-                found.push(lean);
-                continue;
-            }
-        };
+        let mac = lean_abi::derived::instantiation(item)
+            .map_err(|e| err(e.to_string()))?
+            .ok_or_else(|| err("the item derives no function".into()))?;
         let mac: syn::ItemMacro = syn::parse2(mac).map_err(|e| err(e.to_string()))?;
         let m = crate::mbe::parse_macro_rules(mac.mac.tokens).map_err(err)?;
         let expanded = crate::mbe::expand(&m, &input)
@@ -316,12 +276,11 @@ fn instantiated_items(
         }
         found.push(lean);
     }
-    for missing in items.iter().filter(|i| !found.contains(i)) {
-        let e = format!(
+    if let Some(missing) = items.iter().find(|i| !found.contains(i)) {
+        return Err(format!(
             "derived {path}: no #[lean_struct]/#[lean_enum] item \"{missing}\" in {}",
             file.display()
-        );
-        defer(e)?;
+        ));
     }
     Ok(out.fns)
 }
@@ -507,7 +466,7 @@ fn on_default_version(path: &syn::Path) -> bool {
     let Some(name) = path.segments.last().map(|s| s.ident.to_string()) else {
         return true;
     };
-    let default: usize = 35;
+    let default: usize = 36;
     let n = |p: &str| name.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
     if name.starts_with("if_else_") {
         false
@@ -1183,7 +1142,7 @@ fn is_version_gate(path: &syn::Path) -> bool {
 fn version_branch(mac: &syn::Macro) -> Option<proc_macro2::TokenStream> {
     let name = mac.path.segments.last()?.ident.to_string();
     let rest = name.strip_prefix("if_else_")?;
-    let default: usize = 35;
+    let default: usize = 36;
     let v = |p: &str| rest.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
     let then = if let Some(n) = v("ge_4_") {
         default >= n
@@ -1681,6 +1640,7 @@ pub(crate) fn args_from_block(
         via: base.via.clone(),
         ir: base.ir,
         pending: base.pending.clone(),
+        slot: base.slot,
         ..Default::default()
     };
     if sk.symbol != lean_abi::mangle(&a.lean) {
@@ -1865,10 +1825,6 @@ pub(crate) struct Check {
     /// The C entries of the attributed `@[extern]` declarations checked since the last module's
     /// items ([`check_natives`]): the next module's `keep [..]` references them.
     pub native_keep: Vec<String>,
-    /// `--fix-red-arg`: strip `red_arg(void)` from hand-written `#[lean_export]` attributes when
-    /// the target Lean IR has no `_redArg` form (v4.34 and earlier, before ReduceArity's dummy
-    /// void parameter).
-    pub fix_red_arg: bool,
 }
 
 /// spec 016: an attributed crate's module items (`port` blocks and `global` lines abi-gen
@@ -1974,22 +1930,6 @@ pub(crate) fn check_items(
         }
         match actual_skeleton(f, f.args()) {
             Ok(Some(actual)) => {
-                if check.fix_red_arg
-                    && f.attr.is_some()
-                    && f.line > 1
-                    && !f.file.ends_with("src/lib.rs")
-                    && expected.red_arg.is_none()
-                    && actual
-                        .red_arg
-                        .as_ref()
-                        .is_some_and(|(_, ps, _)| ps.len() == 1 && ps[0] == "void")
-                {
-                    let mut a = f.args().clone();
-                    a.red_arg = None;
-                    a.red_arg_boxed = false;
-                    check.fixes.push(((*f).clone(), a));
-                    continue;
-                }
                 let d = abi_differences(&expected, &actual);
                 if !d.is_empty() {
                     check.errors.push(format!(
@@ -2357,6 +2297,8 @@ struct ImportSite {
     line: usize,
     symbol: String,
     passed: Result<Vec<lean_abi::import::Passed>, usize>,
+    /// Marked `#[slot]`: it calls its symbol's slot entry when the symbol has one (spec 016 FR8).
+    slot: bool,
 }
 
 fn is_import_macro(path: &syn::Path) -> bool {
@@ -2394,6 +2336,7 @@ fn import_sites_of(
                     line,
                     symbol: item.symbol.value(),
                     passed,
+                    slot: item.attrs.iter().any(|a| a.path().is_ident("slot")),
                 });
             }
         }
@@ -2440,21 +2383,8 @@ fn walk_imports(
     }
 }
 
-/// spec 016: every `lean_obj::import!` item of the workspace checked against its callee's
-/// IR: the C arguments it passes (a parameter `T` owned, `&T` borrowed, a scalar, `_` erased, a
-/// handle's slots borrowed unless listed `owned`) against the declaration's parameters (a void
-/// one is no C argument): their number, and each one's ownership, so that no import borrows what
-/// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
-/// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
-/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches, among
-/// them every item whose symbol is Lean's mangling (`l_…`) of no declaration of `env`.
-pub(crate) fn check_imports(
-    root: &Path,
-    env: &slean_ir::fileenv::FileEnv,
-    search: &[PathBuf],
-) -> Result<(usize, Vec<String>), String> {
-    use slean_ir::interp::Env as _;
-    use slean_ir::types::IrType;
+/// Every `import!` item of the workspace's crates, and the files that do not parse.
+fn import_sites(root: &Path) -> Result<(Vec<ImportSite>, Vec<String>), String> {
     let mut sites = Vec::new();
     let mut errors = Vec::new();
     let mut crates: Vec<PathBuf> = crate::util::read_crate_dirs(&root)
@@ -2477,6 +2407,79 @@ pub(crate) fn check_imports(
             }
         }
     }
+    Ok((sites, errors))
+}
+
+/// spec 016 FR8: each `#[slot]` import of a symbol a `#[lean_export]` defines names one with a
+/// slot entry (`slot`): without it the import would take the C entry, silently.
+pub(crate) fn check_slots(root: &Path) -> Result<Vec<String>, String> {
+    let (sites, _) = import_sites(root)?;
+    slot_errors(root, &sites)
+}
+
+fn slot_errors(root: &Path, sites: &[ImportSite]) -> Result<Vec<String>, String> {
+    let wanted: std::collections::BTreeMap<&str, &ImportSite> = sites
+        .iter()
+        .filter(|s| s.slot)
+        .map(|s| (s.symbol.as_str(), s))
+        .collect();
+    let mut exports: Vec<(String, bool, PathBuf, usize)> = Vec::new();
+    let mut crates: Vec<PathBuf> = crate::util::read_crate_dirs(&root)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|d| d.join("src").is_dir())
+        .collect();
+    crates.sort();
+    for c in crates {
+        let Ok(src) = scan(&c) else { continue };
+        for f in src.exports() {
+            let a = f.args();
+            if a.pending.is_none() {
+                let line = f.attr.as_ref().map_or(f.line, |((l, _), _)| *l);
+                exports.push((a.symbol(), a.slot, f.file.clone(), line));
+            }
+        }
+    }
+    Ok(slot_mismatches(&wanted, &exports))
+}
+
+/// The `#[slot]` imports (`wanted`: symbol, site) whose symbol's `#[lean_export]` (`exports`:
+/// symbol, has a slot, file, line) has no slot entry.
+fn slot_mismatches(
+    wanted: &std::collections::BTreeMap<&str, &ImportSite>,
+    exports: &[(String, bool, PathBuf, usize)],
+) -> Vec<String> {
+    exports
+        .iter()
+        .filter(|(sym, slot, ..)| !slot && wanted.contains_key(sym.as_str()))
+        .map(|(sym, _, file, line)| {
+            let i = wanted[sym.as_str()];
+            format!(
+                "{}:{}: the #[slot] import of {sym} calls the C entry: its #[lean_export] at {}:{line} has no `slot` (spec 016 FR8)",
+                i.file.display(),
+                i.line,
+                file.display()
+            )
+        })
+        .collect()
+}
+
+/// spec 016: every `lean_obj::import!` item of the workspace checked against its callee's
+/// IR: the C arguments it passes (a parameter `T` owned, `&T` borrowed, a scalar, `_` erased, a
+/// handle's slots borrowed unless listed `owned`) against the declaration's parameters (a void
+/// one is no C argument): their number, and each one's ownership, so that no import borrows what
+/// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
+/// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
+/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches.
+pub(crate) fn check_imports(
+    root: &Path,
+    env: &slean_ir::fileenv::FileEnv,
+    search: &[PathBuf],
+) -> Result<(usize, Vec<String>), String> {
+    use slean_ir::interp::Env as _;
+    use slean_ir::types::IrType;
+    let (sites, mut errors) = import_sites(root)?;
     let needed: std::collections::HashSet<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
     let mut params: HashMap<String, Vec<(IrType, bool)>> = HashMap::new();
     for m in env.module_infos()? {
@@ -2501,17 +2504,6 @@ pub(crate) fn check_imports(
     let mut checked = 0;
     for s in &sites {
         let Some(ps) = params.get(&s.symbol) else {
-            // spec 016 FR16: Lean's mangling (`l_…`, private names included) names a declaration:
-            // one no Lean module declares is a stale import (a `_redArg` form or a lambda the
-            // version no longer compiles), which would otherwise fail only at link time
-            if s.symbol.starts_with("l_") {
-                errors.push(format!(
-                    "{}:{}: import of {}: no Lean module declares it",
-                    s.file.display(),
-                    s.line,
-                    s.symbol
-                ));
-            }
             continue;
         };
         checked += 1;
@@ -2601,6 +2593,37 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016 FR8: a `#[slot]` import of a symbol whose `#[lean_export]` has no `slot` is an
+    /// error naming both sites; one whose export has it, or whose symbol no export defines (a
+    /// runtime C function, an `export!` block's port), is not.
+    #[test]
+    fn a_slot_import_needs_an_export_with_a_slot() {
+        let site = |sym: &str| ImportSite {
+            file: PathBuf::from("a.rs"),
+            line: 3,
+            symbol: sym.into(),
+            passed: Ok(Vec::new()),
+            slot: true,
+        };
+        let (f, g, h) = (site("l_f"), site("l_g"), site("lean_c_fn"));
+        let wanted: std::collections::BTreeMap<&str, &ImportSite> =
+            [("l_f", &f), ("l_g", &g), ("lean_c_fn", &h)]
+                .into_iter()
+                .collect();
+        let exports = vec![
+            ("l_f".to_string(), false, PathBuf::from("b.rs"), 10),
+            ("l_g".to_string(), true, PathBuf::from("b.rs"), 20),
+            ("l_unused".to_string(), false, PathBuf::from("b.rs"), 30),
+        ];
+        let errors = slot_mismatches(&wanted, &exports);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].starts_with("a.rs:3: the #[slot] import of l_f"),
+            "{errors:?}"
+        );
+        assert!(errors[0].contains("b.rs:10"), "{errors:?}");
+    }
 
     /// spec 016: a closed constant (`lean_obj::lean_const!`, lean-obj's exported macro) in its
     /// module's `lean_consts` is scanned from its expansion: the function it defines, with its

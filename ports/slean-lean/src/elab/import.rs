@@ -113,7 +113,7 @@ fn import_modules_kept_core(
     // modules' initializers itself (FR5); else it imports cold
     let in_session = lean_obj::session::bound();
     if in_session && let Some(env) = crate::env::session_base::take(key, &opts)? {
-        return Ok(env);
+        return Ok(noted(env, &opts));
     }
     if !in_session && let Some(env) = frozen_get(key) {
         slean_base::logln!("env-loader", "kept {}", modules_of(&env));
@@ -323,7 +323,7 @@ fn import_modules_kept_core(
     let keep = |r: Result<LeanEnvironment, IoError>| {
         // spec 044 FR17: a session's import is a base for the later sessions' same import
         if lean_obj::session::bound() {
-            return r.map(|env| crate::env::session_base::offer(key, env));
+            return r.map(|env| noted(crate::env::session_base::offer(key, env), &prof_opts));
         }
         if let Ok(env) = &r {
             frozen_put(key, env);
@@ -969,7 +969,7 @@ pub fn print_import_srcs(input: LString, file_name: LOption<LString>) -> Result<
 struct Frozen {
     key: u64,
     env: lean_obj::Shared<LeanEnvironment>,
-    files: Vec<(Box<[u8]>, Option<slean_olean::archive::FileId>)>,
+    files: Vec<Option<slean_olean::archive::FileId>>,
 }
 
 /// The process's kept imports, newest last.
@@ -1073,28 +1073,51 @@ fn hash_value(o: &Obj, h: &mut impl std::hash::Hasher, depth: usize) {
     }
 }
 
-/// The region files of `env`, each with the identity it had when this process read it.
-pub(crate) fn module_files(
-    env: &LeanEnvironment,
-) -> Vec<(Box<[u8]>, Option<slean_olean::archive::FileId>)> {
+/// The identity each region file of `env` had when this process read it, in the order of the
+/// header's regions, whose paths [`stale_file`] reads again (not a copy of each path per kept
+/// import: 55,625 paths of an `import Mathlib` from its loose files).
+pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<slean_olean::archive::FileId>> {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     // the identity each region's file had when this process read it (no `stat`: a one-shot
     // process pays nothing for keeping its import)
     let ids = slean_olean::archive::read_identities()
-        .lock()
+        .read()
         .unwrap_or_else(|e| e.into_inner());
     crate::env::environment::header(env)
         .regions()
         .iter()
         .map(|r| {
-            let p: Box<[u8]> = r.file_path().to_string().as_str().as_bytes().into();
+            let p = r.file_path().to_string();
+            let p = p.as_str().as_bytes();
             // A part built from a pack's rows (spec 017 FR54) has a region named after the pack,
             // which no region read recorded: the pack's identity now, just after it was read.
-            let id = ids.get(&p).copied().or_else(|| file_identity(&p));
-            (p, id)
+            ids.get(&slean_olean::archive::path_key(p))
+                .copied()
+                .or_else(|| file_identity(p))
         })
         .collect()
+}
+
+/// The first region file of `env` that is not the file of the identity `ids` recorded for it
+/// ([`module_files`]; a changed file is another): its path, and whether an identity was
+/// recorded. `None` when every one is.
+pub(crate) fn stale_file(
+    env: &LeanEnvironment,
+    ids: &[Option<slean_olean::archive::FileId>],
+) -> Option<(String, bool)> {
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let header = crate::env::environment::header(env);
+    let regions = header.regions();
+    if regions.len() != ids.len() {
+        return Some((String::new(), false));
+    }
+    regions.iter().zip(ids).find_map(|(r, id)| {
+        let p = r.file_path().to_string();
+        let p = p.as_str();
+        (id.is_none() || file_identity(p.as_bytes()) != *id).then(|| (p.to_string(), id.is_some()))
+    })
 }
 
 /// The identity of the file a region named `p` was read from: `p`'s, else, for a module's part
@@ -1130,10 +1153,7 @@ pub fn frozen_get(key: u64) -> Option<LeanEnvironment> {
     let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
     let k = frozen.iter().position(|f| f.key == key)?;
     // every region's file is the one the import read (a changed file is another)
-    let fresh = frozen[k]
-        .files
-        .iter()
-        .all(|(p, id)| id.is_some() && file_identity(p) == *id);
+    let fresh = stale_file(frozen[k].env.get(), &frozen[k].files).is_none();
     if !fresh {
         frozen.remove(k);
         return None;
@@ -1288,4 +1308,19 @@ pub mod lean_consts {
         let x_1 = 60u32;
         boxed(x_1 as usize)
     } }
+}
+
+/// spec 044 FR27: `env`, a session's import, recorded as the bound session's environment for the
+/// calls compiled code makes back into the interpreter: the code its imports hold, compiled in
+/// any session, then finds their declarations in the session's own environment (a session taking
+/// an import base enters no interpreter while importing, and another session's, the one recorded
+/// last, may lack them).
+fn noted(env: LeanEnvironment, opts: &Options) -> LeanEnvironment {
+    let _ = note_session_env(&env, opts);
+    env
+}
+
+lean_obj::import! {
+    /// slean-ir-capi's: records `env` with `opts` as the bound session's interpreter environment.
+    fn note_session_env(env: &LeanEnvironment, opts: &Options) -> lean_obj::Obj = "slean_ir_note_session_env";
 }

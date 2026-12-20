@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -21,7 +21,11 @@ pub const USAGE: &str =
       and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
       skips it). Then the multi-session memory check (spec 004 FR52): lean-bench's 40-module
       lake-parallel built cold by the `--memcheck` toolchain, lake's in-process sessions on, failing on
-      any memory report and bisecting from its last pass (`--no-memcheck` skips it). Exits 1 on new
+      any memory report and bisecting from its last pass (`--no-memcheck` skips it), and type-checks
+      the workspace for Windows (x86_64-pc-windows-gnullvm, with mingw's C compiler; spec 004 FR57;
+      `--no-windows` skips it), and compiles stdlib's Init/NotationExtra, Std/Sat/AIG/Basic and six
+      more files in rotation twice each, comparing their outputs byte for byte (spec 004 FR59;
+      `--no-determinism` skips it). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -208,6 +212,226 @@ fn bisect_worker(root: &Path) -> Result<(), String> {
         {
             let _ = f.write_all(text.as_bytes());
         }
+    }
+}
+
+/// spec 004 FR59: the stdlib files every cycle compiles twice (vjeux, Dec 19: these two wrote different
+/// `.olean`s from run to run), before its rotating sample.
+const DETERMINISM_FILES: [&str; 2] = ["Init/NotationExtra.lean", "Std/Sat/AIG/Basic.lean"];
+
+/// spec 004 FR59: how many more stdlib files each cycle compiles twice, in rotation.
+const DETERMINISM_SAMPLE: usize = 6;
+
+/// spec 004 FR59: the files a cycle checks: [`DETERMINISM_FILES`], then [`DETERMINISM_SAMPLE`]
+/// consecutive files of `all` (stdlib's sources, sorted) from a place `rotation` picks, so that
+/// successive cycles cover the library.
+fn determinism_files(all: &[String], rotation: u64) -> Vec<String> {
+    let mut files: Vec<String> = DETERMINISM_FILES.iter().map(|s| s.to_string()).collect();
+    if !all.is_empty() {
+        let start = (rotation % all.len() as u64) as usize;
+        for k in 0..DETERMINISM_SAMPLE.min(all.len()) {
+            let f = &all[(start + k) % all.len()];
+            if !files.contains(f) {
+                files.push(f.clone());
+            }
+        }
+    }
+    files
+}
+
+/// spec 004 FR59: the outputs that differ between two runs' output directories, by name (a file one
+/// side lacks differs).
+fn outputs_differ(a: &Path, b: &Path) -> Vec<String> {
+    let names = |d: &Path| -> std::collections::BTreeSet<String> {
+        std::fs::read_dir(d)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.file_name().to_string_lossy().to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let all: std::collections::BTreeSet<String> = names(a).union(&names(b)).cloned().collect();
+    all.into_iter()
+        .filter(|n| std::fs::read(a.join(n)).ok() != std::fs::read(b.join(n)).ok())
+        .collect()
+}
+
+/// spec 004 FR59: each of a cycle's files ([`determinism_files`] of stdlib's Init and Std sources)
+/// compiled twice by the cycle's toolchain, in-process (a runtime and cache directory of its own
+/// each, the session server off), all at once, its outputs (`.olean` and its parts, `.ilean`, `.c`)
+/// compared byte for byte. The files checked, and each that differed with the outputs that did.
+fn determinism_check(root: &Path, rotation: u64) -> Result<(Vec<String>, Vec<String>), String> {
+    let src = root.join("stdlib/src");
+    let lean = root.join("target/slean-toolchain/bin/lean");
+    let mut all = Vec::new();
+    let mut todo = vec![src.join("Init"), src.join("Std")];
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(&d)
+            .map_err(|e| format!("{}: {e}", d.display()))?
+            .flatten()
+        {
+            let p = e.path();
+            if p.is_dir() {
+                todo.push(p);
+            } else if p.extension().is_some_and(|x| x == "lean")
+                && let Ok(rel) = p.strip_prefix(&src)
+            {
+                all.push(rel.to_string_lossy().to_string());
+            }
+        }
+    }
+    all.sort();
+    let files = determinism_files(&all, rotation);
+    let scratch = root.join("target/determinism");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let runs: Vec<Result<(), String>> = std::thread::scope(|s| {
+        let handles: Vec<_> = files
+            .iter()
+            .enumerate()
+            .flat_map(|(i, f)| [(i, f, "a"), (i, f, "b")])
+            .map(|(i, f, side)| {
+                let (lean, src, dir) = (&lean, &src, scratch.join(format!("{i}/{side}")));
+                s.spawn(move || -> Result<(), String> {
+                    std::fs::create_dir_all(dir.join("out"))
+                        .map_err(|e| format!("{}: {e}", dir.display()))?;
+                    let o = Command::new(lean)
+                        .arg(format!("--root={}", src.display()))
+                        .arg("-o")
+                        .arg(dir.join("out/m.olean"))
+                        .arg("-i")
+                        .arg(dir.join("out/m.ilean"))
+                        .arg("-c")
+                        .arg(dir.join("out/m.c"))
+                        .arg(src.join(f))
+                        .env("XDG_RUNTIME_DIR", dir.join("run"))
+                        .env("XDG_CACHE_HOME", dir.join("cache"))
+                        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
+                        .env_remove("LEAN_PATH")
+                        .current_dir(&dir)
+                        .output()
+                        .map_err(|e| format!("{f}: {e}"))?;
+                    if o.status.success() {
+                        Ok(())
+                    } else {
+                        let text = String::from_utf8_lossy(&o.stdout).to_string()
+                            + &String::from_utf8_lossy(&o.stderr);
+                        let first = text.lines().find(|l| l.contains("error")).unwrap_or("");
+                        Err(format!(
+                            "{f} does not compile ({}): {}",
+                            o.status,
+                            first.trim()
+                        ))
+                    }
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().unwrap_or_else(|_| Err("a run panicked".into())))
+            .collect()
+    });
+    if let Some(e) = runs.into_iter().find_map(Result::err) {
+        return Err(e);
+    }
+    let differ = files
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| {
+            let d = scratch.join(i.to_string());
+            let outs = outputs_differ(&d.join("a/out"), &d.join("b/out"));
+            (!outs.is_empty()).then(|| format!("{f} ({})", outs.join(", ")))
+        })
+        .collect();
+    Ok((files, differ))
+}
+
+/// spec 004 FR57: the target the Windows cross-check type-checks for.
+const WINDOWS_TARGET: &str = "x86_64-pc-windows-gnullvm";
+
+/// spec 004 FR57: the workspace type-checked for Windows from this Linux box, so Unix-only code fails
+/// the cycle instead of a release run (Dec 19: sixteen Unix-only errors reached Windows between
+/// releases 1.6.0 and 1.7.0, found by two release runs). mingw's C compiler builds the C `-sys`
+/// crates; the `cplusplus` and `cxxbridge1` build scripts, which need a C++ compiler, are
+/// overridden, since `cargo check` links nothing (runtime's recipe). Its own target directory keeps
+/// the Linux build warm. The errors, each with its location; none when it passed.
+fn windows_check(root: &Path) -> Result<Vec<String>, String> {
+    let o = Command::new("cargo")
+        .args([
+            "check",
+            "--workspace",
+            "--all-targets",
+            "--target",
+            WINDOWS_TARGET,
+            "--keep-going",
+            "--config",
+            "target.x86_64-pc-windows-gnullvm.cplusplus.rustc-link-lib=[]",
+            "--config",
+            "target.x86_64-pc-windows-gnullvm.cxxbridge1.rustc-link-lib=[]",
+        ])
+        .env("CARGO_TARGET_DIR", root.join("target/windows-check"))
+        .env("CC_x86_64_pc_windows_gnullvm", "x86_64-w64-mingw32-gcc")
+        .env("AR_x86_64_pc_windows_gnullvm", "x86_64-w64-mingw32-ar")
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("cargo check --target {WINDOWS_TARGET}: {e}"))?;
+    let text = String::from_utf8_lossy(&o.stderr);
+    let errors = cargo_errors(&text);
+    if errors.is_empty() && !o.status.success() {
+        let tail: Vec<&str> = text.lines().rev().take(8).collect();
+        return Err(tail.into_iter().rev().collect::<Vec<_>>().join(" / "));
+    }
+    Ok(errors)
+}
+
+/// A `cargo check` run's errors, each with the location cargo prints under it: its lines starting
+/// with `error`, less cargo's own summaries of them.
+fn cargo_errors(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        if !l.starts_with("error")
+            || l.starts_with("error: could not compile")
+            || l.starts_with("error: aborting")
+            || l.starts_with("error: build failed")
+        {
+            continue;
+        }
+        let at = lines[i + 1..]
+            .iter()
+            .take(3)
+            .find_map(|n| n.trim_start().strip_prefix("--> "));
+        out.push(match at {
+            Some(at) => format!("{l} ({at})"),
+            None => l.to_string(),
+        });
+    }
+    out
+}
+
+/// spec 004 FR6: a cycle's failures and its tested head, for the next cycle's new failures and its
+/// bisections. A cycle whose Lean tests did not run tested nothing of theirs: it keeps the last
+/// run's failures of theirs and the last tested head, so the next cycle neither calls their old
+/// failures new nor bisects them from a head where they never ran (Dec 19: cycle 333's tests stopped
+/// at the gate's snapshot test, and cycle 334 took 19 older failures for new and bisected them from
+/// cycle 333's head, blaming the first commit of its range for failures it had not caused).
+fn record_failures(state: &mut State, head: &str, failing: Vec<String>, tests_ran: bool) {
+    if tests_ran {
+        state.failing = failing;
+        state.last_tested = Some(head.to_string());
+    } else {
+        let mut kept: Vec<String> = state
+            .failing
+            .iter()
+            .filter(|i| !i.starts_with(SLEAN_TESTS_PREFIX))
+            .cloned()
+            .collect();
+        kept.extend(
+            failing
+                .into_iter()
+                .filter(|i| i.starts_with(SLEAN_TESTS_PREFIX)),
+        );
+        state.failing = kept;
     }
 }
 
@@ -821,6 +1045,62 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    // spec 004 FR59: byte determinism of stdlib files compiled twice by the cycle's toolchain.
+    let determinism = if args.iter().any(|a| a == "--no-determinism") {
+        Ok(String::new())
+    } else {
+        let rotation = u64::from_str_radix(head.get(..8).unwrap_or("0"), 16).unwrap_or(0);
+        match determinism_check(&root, rotation) {
+            Ok((files, differ)) if differ.is_empty() => Ok(format!(
+                "post-merge: {head}: determinism PASS ({} file(s) compiled twice, byte for byte: {})",
+                files.len(),
+                files.join(", ")
+            )),
+            Ok((files, differ)) => Err(format!(
+                "post-merge: {head}: determinism FAIL: {} of {} file(s) compiled twice differ: {}",
+                differ.len(),
+                files.len(),
+                differ.join("; ")
+            )),
+            Err(e) => Err(format!("post-merge: {head}: determinism FAIL: {e}")),
+        }
+    };
+    match &determinism {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
+    // spec 004 FR57: the workspace type-checked for Windows from this box.
+    let windows = if args.iter().any(|a| a == "--no-windows") {
+        Ok(String::new())
+    } else {
+        let t = std::time::Instant::now();
+        let r = windows_check(&root);
+        let secs = t.elapsed().as_secs();
+        match r {
+            Ok(errors) if errors.is_empty() => Ok(format!(
+                "post-merge: {head}: windows check PASS in {secs} s"
+            )),
+            Ok(errors) => Err(format!(
+                "post-merge: {head}: windows check FAIL in {secs} s ({} error(s)): {}",
+                errors.len(),
+                errors
+                    .iter()
+                    .take(12)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            )),
+            Err(e) => Err(format!(
+                "post-merge: {head}: windows check did not run: {e}"
+            )),
+        }
+    };
+    match &windows {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
     let memcheck = if args.iter().any(|a| a == "--no-memcheck") {
         Ok(String::new())
     } else {
@@ -899,8 +1179,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if ok {
         state.last_green = Some(head.clone());
     }
-    state.failing = failing;
-    state.last_tested = Some(head.clone());
+    record_failures(&mut state, &head, failing, tests_ran);
     save(&state);
     if !fresh.is_empty() {
         return Err(format!(
@@ -911,6 +1190,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     perf?;
     canary?;
     memcheck?;
+    windows?;
+    determinism?;
     versions?;
     version_tests?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
@@ -2385,6 +2666,89 @@ mod tests {
         s.last_tested = Some("tested".into());
         assert_eq!(super::bisect_base(&s).as_deref(), Some("tested"));
         assert_eq!(super::bisect_base(&super::State::default()), None);
+    }
+
+    /// spec 004 FR59: a cycle checks the two fixed files first, then six consecutive files from where
+    /// its rotation lands, wrapping around the end, never one twice; with no sources, the two alone.
+    #[test]
+    fn determinism_checks_the_fixed_files_then_a_rotating_sample() {
+        let all: Vec<String> = (0..10).map(|i| format!("Init/F{i}.lean")).collect();
+        let files = super::determinism_files(&all, 7);
+        assert_eq!(&files[..2], &super::DETERMINISM_FILES.map(String::from)[..]);
+        assert_eq!(
+            &files[2..],
+            &[
+                "Init/F7.lean",
+                "Init/F8.lean",
+                "Init/F9.lean",
+                "Init/F0.lean",
+                "Init/F1.lean",
+                "Init/F2.lean"
+            ]
+        );
+        assert_eq!(super::determinism_files(&all, 17), files);
+        assert_eq!(super::determinism_files(&[], 3).len(), 2);
+        let with_fixed = vec![
+            "Init/NotationExtra.lean".to_string(),
+            "Init/X.lean".to_string(),
+        ];
+        assert_eq!(super::determinism_files(&with_fixed, 0).len(), 3);
+    }
+
+    /// spec 004 FR59: two runs' outputs differ where a byte differs or one side lacks a file;
+    /// identical outputs differ nowhere (positive control).
+    #[test]
+    fn determinism_compares_outputs_byte_for_byte() {
+        let d = std::env::temp_dir().join(format!("pm-det-{}", std::process::id()));
+        let (a, b) = (d.join("a"), d.join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        for dir in [&a, &b] {
+            std::fs::write(dir.join("m.olean"), [1u8, 2, 3]).unwrap();
+            std::fs::write(dir.join("m.ilean"), "{}").unwrap();
+        }
+        assert!(super::outputs_differ(&a, &b).is_empty());
+        std::fs::write(b.join("m.olean"), [1u8, 2, 4]).unwrap();
+        std::fs::write(a.join("m.c"), "x").unwrap();
+        assert_eq!(
+            super::outputs_differ(&a, &b),
+            vec!["m.c".to_string(), "m.olean".to_string()]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR57: the Windows check's errors are cargo's `error` lines with their locations;
+    /// warnings and cargo's summaries are not errors, and a clean run has none (positive control).
+    #[test]
+    fn the_windows_check_counts_cargos_errors() {
+        let run = "warning: unused variable: `x`\n  --> a/src/lib.rs:3:9\nerror[E0425]: cannot find function `mmap` in crate `libc`\n    --> engines/slean-olean-abi/src/reader.rs:1517:27\n     |\nerror: could not compile `slean-olean-abi` (lib test) due to 1 previous error\nerror: build failed\n";
+        assert_eq!(
+            super::cargo_errors(run),
+            vec!["error[E0425]: cannot find function `mmap` in crate `libc` (engines/slean-olean-abi/src/reader.rs:1517:27)".to_string()]
+        );
+        assert!(super::cargo_errors("warning: unused\n    Finished `dev` profile\n").is_empty());
+    }
+
+    /// spec 004 FR6: a cycle whose Lean tests did not run keeps the last run's failures of theirs and
+    /// the last tested head (its slean-tests failures are its own); a cycle whose tests ran records
+    /// all its failures and its head (positive control).
+    #[test]
+    fn a_cycle_whose_tests_did_not_run_keeps_their_last_failures() {
+        let p = |i: &str| format!("{}{i}", super::SLEAN_TESTS_PREFIX);
+        let mut s = super::State {
+            last_tested: Some("tested".into()),
+            failing: vec!["tests/elab/old.lean".into(), p("tests/lean/a.lean")],
+            ..Default::default()
+        };
+        super::record_failures(&mut s, "head", vec![p("tests/lean/b.lean")], false);
+        assert_eq!(s.last_tested.as_deref(), Some("tested"));
+        assert_eq!(
+            s.failing,
+            vec!["tests/elab/old.lean".to_string(), p("tests/lean/b.lean")]
+        );
+        super::record_failures(&mut s, "next", vec!["tests/elab/new.lean".into()], true);
+        assert_eq!(s.last_tested.as_deref(), Some("next"));
+        assert_eq!(s.failing, vec!["tests/elab/new.lean".to_string()]);
     }
 
     /// spec 004 FR6: failures from different commits get each their own culprit: a step where

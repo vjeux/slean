@@ -87,7 +87,7 @@ impl MetaTiers {
 
 /// The key Meta's caches file a result under in the current configuration (`configKey`, a
 /// matcher's reduction marked by its `canUnfold` predicate).
-pub(super) fn config_key(ctx: &MetaCtx) -> u64 {
+pub(super) fn config_key(ctx: &MetaCtx<'_>) -> u64 {
     use slean_meta_arena::ArenaCtx as _;
     ctx.config().lean_key() | (ctx.at_matcher as u64) << 23
 }
@@ -95,24 +95,18 @@ pub(super) fn config_key(ctx: &MetaCtx) -> u64 {
 /// Lean's term for `e` (the question's decoder lent to the resolutions' tiers while the engine
 /// runs: a decoded term is its object), `None` for one with the checker's own variables.
 fn lean_term(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
-    let dec = chk
-        .ctx
-        .synth_seed
-        .as_ref()
-        .and_then(|s| s.lean.as_ref())
-        .and_then(|l| l.dec.as_ref());
-    encode(chk, dec, e, memo)
+    encode(chk, e, memo)
 }
 
 /// `checkInferTypeCache e`'s lookup: whether Meta's cache, as the question found it, holds `e`
 /// in the current configuration. A term with the checker's own variables is not there (Meta's
 /// telescopes make fresh ones).
 pub(super) fn lean_infer_cached(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
 ) -> bool {
     let Some(mut t) = chk.ctx.meta_tiers.take() else {
@@ -128,7 +122,7 @@ pub(super) fn lean_infer_cached(
 
 /// `modifyInferTypeCache (·.insert key ty)`: filed with the question's answer.
 pub(super) fn lean_infer_insert(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     ty: ExprId,
 ) {
@@ -148,7 +142,7 @@ pub(super) fn lean_infer_insert(
 /// `checkFunInfoCache`'s lookup: whether Meta's cache, as the question found it, holds `f` with
 /// `n` arguments in the current configuration.
 pub(super) fn lean_fun_info_cached(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: ExprId,
     n: usize,
 ) -> bool {
@@ -167,7 +161,7 @@ pub(super) fn lean_fun_info_cached(
 /// `checkFunInfoCache`'s insertion of Meta's `FunInfo` for `f` with `n` arguments: filed with the
 /// question's answer.
 pub(super) fn lean_fun_info_insert(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: ExprId,
     n: usize,
     info: &slean_meta_arena::funinfo::FullFunInfo,

@@ -151,92 +151,81 @@ pub(crate) fn from_exports(
         let (body, end) = bracketed(&text, open).ok_or("an unclosed export! block")?;
         at = end;
         let stmts = split_items(body, ';');
-        // One module's entry: `None` for the crate's `entry_points`/`natives` blocks.
-        let entry = (|| -> Result<Option<Entry>, String> {
-            let mut fields: HashMap<&str, &str> = HashMap::new();
-            let mut module = None;
-            for stmt in &stmts {
-                let stmt = stmt.as_str();
-                if let Some(rest) = stmt.strip_prefix("module ") {
-                    module = rest
-                        .split_once(" = ")
-                        .map(|(_, n)| n.trim_matches('"').to_string());
-                    continue;
-                }
-                fields.insert(stmt.split([' ', '[']).next().unwrap_or(""), stmt);
+        let mut fields: HashMap<&str, &str> = HashMap::new();
+        let mut module = None;
+        for stmt in &stmts {
+            let stmt = stmt.as_str();
+            if let Some(rest) = stmt.strip_prefix("module ") {
+                module = rest
+                    .split_once(" = ")
+                    .map(|(_, n)| n.trim_matches('"').to_string());
+                continue;
             }
-            // The crate's `entry_points [..]` and `natives` blocks have no module.
-            let Some(module) = module else {
-                return Ok(None);
-            };
-            let list = |key: &str| -> Result<String, String> {
-                let Some(stmt) = fields.get(key) else {
-                    return Ok(String::new());
-                };
-                let open = stmt
-                    .find('[')
-                    .ok_or_else(|| format!("{module}: {key} has no list"))?;
-                Ok(bracketed(stmt, open)
-                    .map(|(l, _)| l.to_string())
-                    .unwrap_or_default())
-            };
-            for k in ["forward", "aliases"] {
-                let items = list(k)?;
-                if !items.trim().is_empty() {
-                    return Err(format!(
-                        "{module}: `{k}` is not empty (a pure-Rust module forwards and aliases nothing): {}",
-                        items.split_whitespace().collect::<Vec<_>>().join(" ")
-                    ));
-                }
-            }
-            let imports: Vec<String> = split_items(&list("imports")?, ';')
-                .iter()
-                .map(|i| name_of(i.split(':').next().unwrap_or("").trim()))
-                .collect::<Result<_, _>>()?;
-            let (runtime, meta) = match fields.get("phases") {
-                Some(p) => {
-                    let r = p
-                        .find("runtime [")
-                        .ok_or_else(|| format!("{module}: phases"))?;
-                    let (rt, after) = bracketed(p, r + "runtime ".len()).ok_or("phases")?;
-                    let m = p[after..].find('[').map(|i| after + i).ok_or("phases")?;
-                    let (mt, _) = bracketed(p, m).ok_or("phases")?;
-                    (phase(rt)?, phase(mt)?)
-                }
-                None => (imports.clone(), Vec::new()),
-            };
-            let Some(steps) = fields.get("init_steps") else {
-                return Err(format!(
-                    "{module}: no init steps (pure Rust runs no compiled initializer)"
-                ));
-            };
-            let r = steps
-                .find("runtime [")
-                .ok_or_else(|| format!("{module}: init_steps"))?;
-            let (rs, after) = bracketed(steps, r + "runtime ".len()).ok_or("init_steps")?;
-            let m = steps[after..]
-                .find('[')
-                .map(|i| after + i)
-                .ok_or("init_steps")?;
-            let (ms, _) = bracketed(steps, m).ok_or("init_steps")?;
-            Ok(Some(Entry {
-                module: module.clone(),
-                runtime: (runtime != imports).then_some(runtime),
-                imports,
-                meta,
-                globals: split_items(&list("globals")?, ','),
-                scalar_globals: split_items(&list("scalar_globals")?, ','),
-                steps: split_items(rs, ','),
-                meta_steps: split_items(ms, ','),
-                extern_boxed: split_items(&list("extern_boxed")?, ';'),
-            }))
-        })();
-        match entry {
-            Ok(Some(e)) => out.push(e),
-            Ok(None) => {}
-            // `--keep-going`: the module is left out of the table and reported.
-            Err(e) => crate::lean_export::defer(e)?,
+            fields.insert(stmt.split([' ', '[']).next().unwrap_or(""), stmt);
         }
+        // The crate's `entry_points [..]` and `natives` blocks have no module.
+        let Some(module) = module else {
+            continue;
+        };
+        let list = |key: &str| -> Result<String, String> {
+            let Some(stmt) = fields.get(key) else {
+                return Ok(String::new());
+            };
+            let open = stmt
+                .find('[')
+                .ok_or_else(|| format!("{module}: {key} has no list"))?;
+            Ok(bracketed(stmt, open)
+                .map(|(l, _)| l.to_string())
+                .unwrap_or_default())
+        };
+        for k in ["forward", "aliases"] {
+            if !list(k)?.trim().is_empty() {
+                return Err(format!(
+                    "{module}: `{k}` is not empty (a pure-Rust module forwards and aliases nothing)"
+                ));
+            }
+        }
+        let imports: Vec<String> = split_items(&list("imports")?, ';')
+            .iter()
+            .map(|i| name_of(i.split(':').next().unwrap_or("").trim()))
+            .collect::<Result<_, _>>()?;
+        let (runtime, meta) = match fields.get("phases") {
+            Some(p) => {
+                let r = p
+                    .find("runtime [")
+                    .ok_or_else(|| format!("{module}: phases"))?;
+                let (rt, after) = bracketed(p, r + "runtime ".len()).ok_or("phases")?;
+                let m = p[after..].find('[').map(|i| after + i).ok_or("phases")?;
+                let (mt, _) = bracketed(p, m).ok_or("phases")?;
+                (phase(rt)?, phase(mt)?)
+            }
+            None => (imports.clone(), Vec::new()),
+        };
+        let Some(steps) = fields.get("init_steps") else {
+            return Err(format!(
+                "{module}: no init steps (pure Rust runs no compiled initializer)"
+            ));
+        };
+        let r = steps
+            .find("runtime [")
+            .ok_or_else(|| format!("{module}: init_steps"))?;
+        let (rs, after) = bracketed(steps, r + "runtime ".len()).ok_or("init_steps")?;
+        let m = steps[after..]
+            .find('[')
+            .map(|i| after + i)
+            .ok_or("init_steps")?;
+        let (ms, _) = bracketed(steps, m).ok_or("init_steps")?;
+        out.push(Entry {
+            module: module.clone(),
+            runtime: (runtime != imports).then_some(runtime),
+            imports,
+            meta,
+            globals: split_items(&list("globals")?, ','),
+            scalar_globals: split_items(&list("scalar_globals")?, ','),
+            steps: split_items(rs, ','),
+            meta_steps: split_items(ms, ','),
+            extern_boxed: split_items(&list("extern_boxed")?, ';'),
+        });
     }
     Ok(out)
 }

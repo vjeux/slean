@@ -907,6 +907,16 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             ));
         }
         eprintln!("abi-verify: {n} import! items match the IR");
+        // spec 016 FR8: a `#[slot]` import's export has its slot entry.
+        let slots = crate::lean_export::check_slots(std::path::Path::new("."))?;
+        if !slots.is_empty() {
+            return Err(format!(
+                "abi-verify: {} #[slot] import(s) of an export without a slot entry (spec 016 FR8):\n  {}",
+                slots.len(),
+                slots.join("\n  ")
+            ));
+        }
+        eprintln!("abi-verify: every #[slot] import's export has its slot entry");
     }
     for dir in crates {
         // Lean <= v4.34 ships no LeanExport package; skip slean-leanexport when absent from IR.
@@ -1502,7 +1512,7 @@ fn write_module_init_table(
 
 /// spec 002 FR29: the initializers the module tables call that pure Rust needs none of (an Init
 /// or Std module no crate swaps whose initializer only computes constants nothing native reads,
-/// `pure_rust_needs_init`), one C symbol a line: a pure-Rust (`xtask slean --no-stock`) link
+/// `pure_rust_needs_init`), one C symbol a line: the pure-Rust link (`xtask slean`)
 /// PROVIDEs each as `slean_noop_module_initializer`. `abi-gen --module-init` writes it and
 /// abi-verify checks it.
 pub(crate) const NOOP_INITIALIZERS: &str = "ports/slean-init/gen/noop-initializers.txt";

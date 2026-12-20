@@ -213,6 +213,13 @@ pub fn run(
         &mut results,
         &mut notes,
     );
+    // Documented differences of listed tests don't block (spec 040 FR88).
+    crate::differences::apply(
+        &crate::deferred::parse(crate::differences::LIST),
+        corpus.name(),
+        &mut results,
+        &mut notes,
+    );
     ctx.save_file_hashes()?;
     Ok(Report {
         corpus: corpus.name().to_string(),

@@ -367,7 +367,7 @@ pub unsafe fn lean_sarray_mark_linear(a: lean_obj_arg) -> lean_obj_res {
 /// `a1` and `a2` are live scalar arrays of one element size (borrowed).
 #[inline(always)]
 pub unsafe fn lean_sarray_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
-    unsafe { a1 == a2 || (lean_sarray_size(a1) == lean_sarray_size(a2) && lean_sarray_eq_cold(a1, a2)) }
+    unsafe { a1 == a2 || (lean_sarray_size(a1) == lean_sarray_size(a2) && lean_sarray_eq_cold(a1, a2) != 0) }
 }
 
 /// # Safety

@@ -169,6 +169,11 @@ impl<V> ByAddr<V> {
         self.current().insert(addr, v);
     }
 
+    /// The map's own room, in bytes (its values' own allocations aside).
+    pub fn footprint(&self) -> usize {
+        self.map.capacity() * (std::mem::size_of::<(usize, V)>() + 1)
+    }
+
     fn drop_stale(&mut self) {
         let stale = std::mem::take(&mut self.map);
         if self.forget {
@@ -264,8 +269,38 @@ mod by_imports_tests {
     }
 }
 
+#[cfg(test)]
+mod interner_tests {
+    use super::*;
+
+    /// spec 015 FR34: a function name has one id, whatever allocation of the name is asked
+    /// (the decoder's, kept, or another's), through the interner's growth from empty to tens of
+    /// thousands of names; `interned` finds an interned name and no other.
+    #[test]
+    fn a_name_has_one_id_through_the_interners_growth() {
+        let names: Vec<Name> = (0..40_000)
+            .map(|k| Name::from_dotted(&format!("Interner.Growth.f{k}")))
+            .collect();
+        let ids: Vec<FnId> = names.iter().map(intern).collect();
+        for (k, n) in names.iter().enumerate() {
+            // Another allocation of the same name: found by its hash, not its address.
+            let again = Name::from_dotted(&format!("Interner.Growth.f{k}"));
+            assert_eq!(intern(&again), ids[k]);
+            assert_eq!(interned(&again), Some(ids[k]));
+            assert_eq!(intern(n), ids[k]);
+            assert_eq!(name_of(ids[k]), *n);
+        }
+        assert_eq!(interned(&Name::from_dotted("Interner.Growth.never")), None);
+    }
+}
+
 struct Interner {
-    ids: FxMap<Name, FnId>,
+    /// The ids by their names' hashes ([`name_hash`]), each entry with its hash: grown from empty,
+    /// the table moves its entries by their kept hashes, no name hashed again. `import Mathlib`
+    /// interns between 2^15 and 2^16 names: rehashing every name's components at each growth cost
+    /// about 1% of its cycles, and tables sized for that up front held 5.9 MB in every process,
+    /// most of them empty for a smaller import.
+    ids: hashbrown::HashTable<(u64, FnId)>,
     names: Vec<Name>,
     /// The ids by [`Name::addr`] of the names in `names`, which keeps them alive: a name passed
     /// again as the same allocation (the decoder shares one per persistent name object) is found
@@ -273,20 +308,33 @@ struct Interner {
     by_addr: FxMap<usize, FnId>,
 }
 
-/// The interner's initial capacity. `import Mathlib` interns between 2^15 and 2^16 names, and
-/// growing to that from empty rehashed every key (each name's components hashed again): about 1%
-/// of its cycles.
-const INTERNER_CAPACITY: usize = 1 << 16;
-
 fn interner() -> &'static RwLock<Interner> {
     static I: OnceLock<RwLock<Interner>> = OnceLock::new();
     I.get_or_init(|| {
+        slean_base::mem::register_footprint("slean-ir's function names", interner_footprint);
         RwLock::new(Interner {
-            ids: FxMap::with_capacity_and_hasher(INTERNER_CAPACITY, Default::default()),
-            names: Vec::with_capacity(INTERNER_CAPACITY),
-            by_addr: FxMap::with_capacity_and_hasher(INTERNER_CAPACITY, Default::default()),
+            ids: hashbrown::HashTable::new(),
+            names: Vec::new(),
+            by_addr: FxMap::default(),
         })
     })
+}
+
+/// A name's hash in the interner ([`FxHasher`] over its components).
+fn name_hash(n: &Name) -> u64 {
+    use std::hash::BuildHasher;
+    std::hash::BuildHasherDefault::<FxHasher>::default().hash_one(n)
+}
+
+/// What the interner holds, in bytes: its tables, and its names' own allocations (shared with the
+/// decoders that made them).
+fn interner_footprint() -> usize {
+    let i = interner().read().unwrap_or_else(|p| p.into_inner());
+    let table = |cap: usize, entry: usize| cap * (entry + 1);
+    table(i.ids.capacity(), std::mem::size_of::<(u64, FnId)>())
+        + i.names.capacity() * std::mem::size_of::<Name>()
+        + table(i.by_addr.capacity(), std::mem::size_of::<(usize, FnId)>())
+        + i.names.iter().map(Name::heap_bytes).sum::<usize>()
 }
 
 /// spec 015 FR34: a slot per function id, written by any thread and read without a lock. Function
@@ -332,30 +380,53 @@ impl<S: Default> FnSlots<S> {
 
 /// The id of a function name.
 pub fn intern(n: &Name) -> FnId {
-    {
+    // One hash for the lookup and the insertion (spec 015 FR34).
+    let hash = {
         let i = interner().read().unwrap();
         if let Some(&id) = i.by_addr.get(&n.addr()) {
             return id;
         }
-        if let Some(&id) = i.ids.get(n) {
+        let hash = name_hash(n);
+        if let Some(id) = i.find(hash, n) {
             return id;
         }
-    }
+        hash
+    };
     let mut i = interner().write().unwrap();
-    let next = i.names.len() as FnId;
-    // One hash for the lookup and the insertion (spec 015 FR34).
-    let id = *i.ids.entry(n.clone()).or_insert(next);
-    if id == next {
-        i.names.push(n.clone());
-        i.by_addr.insert(n.addr(), id);
+    let Interner {
+        ids,
+        names,
+        by_addr,
+    } = &mut *i;
+    let eq = |&(h, id): &(u64, FnId)| h == hash && names[id as usize] == *n;
+    match ids.entry(hash, eq, |&(h, _)| h) {
+        hashbrown::hash_table::Entry::Occupied(e) => e.get().1,
+        hashbrown::hash_table::Entry::Vacant(e) => {
+            let id = names.len() as FnId;
+            e.insert((hash, id));
+            names.push(n.clone());
+            by_addr.insert(n.addr(), id);
+            id
+        }
     }
-    id
+}
+
+impl Interner {
+    /// The id of `n`, whose hash is `hash`, if it was interned.
+    fn find(&self, hash: u64, n: &Name) -> Option<FnId> {
+        self.ids
+            .find(hash, |&(h, id)| h == hash && self.names[id as usize] == *n)
+            .map(|&(_, id)| id)
+    }
 }
 
 /// The id of a function name interned before, without interning it.
 pub fn interned(n: &Name) -> Option<FnId> {
     let i = interner().read().unwrap();
-    i.by_addr.get(&n.addr()).or_else(|| i.ids.get(n)).copied()
+    if let Some(&id) = i.by_addr.get(&n.addr()) {
+        return Some(id);
+    }
+    i.find(name_hash(n), n)
 }
 
 /// The name of a function id.

@@ -242,6 +242,19 @@ fn native_elab_rewrite(
     }
     let saved = calls::mvar_counter(meta(t));
     let kind = syntax::kind(stx);
+    // `elabTermAux` expands a macro at the rule's root (`(e)`, `show … from …`) with
+    // `expandMacroImpl?`, under a fresh macro scope of its own, before it elaborates the
+    // expansion; the lowering starts below that step, so such a rule is left to `elabTerm`.
+    let env = meta(t).env();
+    if !crate::env::keyed_decls_attribute::get_entries(
+        crate::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
+        env,
+        &kind,
+    )
+    .is_nil()
+    {
+        return Ok(None);
+    }
     // `elabTermAux`'s `withFreshMacroScope`: the rule takes one macro scope, current while it is
     // lowered (its macros expand under it); a rule left to Meta gives it back.
     let scope = arena_elab::next_macro_scope(t.inner());

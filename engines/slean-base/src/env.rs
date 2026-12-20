@@ -142,6 +142,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "The session server (spec 044 FR23): its global cells once set up; in a run's `lean`, the server's CPU time while the run ran and its peak memory.",
     ),
     e(
+        "elab-shadow",
+        "A build with the elab-shadow feature (spec 027 FR37): `compared <kind>` for each term the native elaborator answered and the ported elaborator elaborated again.",
+    ),
+    e(
         "held-parts",
         "Each module part file a pack holds that was read in its place (spec 017 FR57: a compiled program reading a pack-only build): the pack that gave it, or why none did.",
     ),
@@ -240,6 +244,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "rc-census",
         "At exit, the reference-count census (spec 010 FR35): releases of thread-shared objects (atomic) against single-threaded last references, their objects' shapes and callers, and what lean_mark_mt marks and for whom.",
+    ),
+    e(
+        "heap-sites",
+        "The live heap by allocation site (spec 010 FR56): Rust's allocations (slean's heap and the C library's) sampled about once per 16 KiB, and the bytes still live reported by call site at each task collection and at exit, on standard error or in the file `heap-sites=<file>` names.",
     ),
     e(
         "fast-kernel-all",

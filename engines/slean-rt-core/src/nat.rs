@@ -6,6 +6,7 @@
 //! them. Semantics follow `src/runtime/object.cpp` and `src/runtime/mpz.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
+use crate::frame::Owned;
 use crate::lean::*;
 use core::cmp::Ordering as Ord;
 use core::ffi::c_char;
@@ -1016,8 +1017,8 @@ pub unsafe extern "C-unwind" fn lean_cstr_to_int(n: *const c_char) -> lean_obj_r
 
 /// # Safety
 /// The runtime's allocator is set up.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_big_int_to_int(n: i32) -> lean_obj_res {
+#[inline(always)]
+unsafe fn big_int_to_int_raw(n: i32) -> lean_obj_res {
     alloc_mpz(&Big::from_i64(n as i64))
 }
 
@@ -1381,4 +1382,19 @@ unsafe extern "C-unwind" {
     pub fn lean_int32_of_big_int(a: b_lean_obj_arg) -> i32;
     pub fn lean_int64_of_big_int(a: b_lean_obj_arg) -> i64;
     pub fn lean_isize_of_big_int(a: b_lean_obj_arg) -> isize;
+}
+
+impl Owned {
+    /// [`lean_big_int_to_int`] (spec 003 FR19).
+    #[inline(always)]
+    pub(crate) fn big_int_to_int(n: i32) -> Owned {
+        // SAFETY: the objects as `lean_big_int_to_int`'s Lean signature declares them (the frame's contract);
+        // owned ones passed on, the result owned.
+        unsafe { Owned::from_raw(big_int_to_int_raw(n)) }
+    }
+}
+
+#[abi(frame)]
+pub fn lean_big_int_to_int(n: i32) -> Owned {
+    Owned::big_int_to_int(n)
 }

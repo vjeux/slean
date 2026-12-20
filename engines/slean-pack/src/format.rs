@@ -206,6 +206,8 @@ pub mod value_kind {
     pub const THUNK: u8 = 3;
     /// A natural of at least 64 bits: the scalars are its little-endian limbs.
     pub const NAT: u8 = 4;
+    /// The last tag of a constructor object (Lean's `LeanMaxCtorTag`).
+    pub const MAX_CTOR_TAG: u8 = 244;
 }
 
 /// One value row, 12 bytes on disk: `{kind u8, tag u8, 0 u16, refs_at u32, scalars_at u32}`. Its

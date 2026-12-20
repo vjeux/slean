@@ -10,8 +10,9 @@
 /// A probe costs a load, two compares and a branch, against hashbrown's group load, tag match
 /// and match loop, on 700 M lookups of a Mathlib check.
 pub struct IdTable {
+    /// A power of two of slots: an index masked with their count less one is in bounds, which the
+    /// compiler sees, so a probe makes no bounds check.
     slots: Vec<[u32; 2]>,
-    mask: usize,
     len: usize,
     /// The slots written since the table was last empty, while they are few ([`IdTable::reset`]
     /// empties only them); `None` once they are many (it empties the whole table).
@@ -35,7 +36,6 @@ impl IdTable {
         let size = size_for(n);
         IdTable {
             slots: vec![[0, 0]; size],
-            mask: size - 1,
             len: 0,
             written: Some(Vec::new()),
         }
@@ -55,27 +55,29 @@ impl IdTable {
         }
     }
 
-    /// The slot a probe for `h32` starts at: the high bits of a multiplicative hash, the best
-    /// mixed of its product.
+    /// The slot a probe for `h32` starts at in a table of `mask + 1` slots: the high bits of a
+    /// multiplicative hash, the best mixed of its product.
     #[inline(always)]
-    fn home(&self, h32: u32) -> usize {
-        ((u64::from(h32).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32) as usize) & self.mask
+    fn home(mask: usize, h32: u32) -> usize {
+        ((u64::from(h32).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32) as usize) & mask
     }
 
     /// The id under `h32` for which `eq` holds, or else the empty slot where its probe ended,
     /// where [`IdTable::insert_at`] puts a new entry under `h32` without probing again.
     #[inline(always)]
     pub fn find_or_vacant(&self, h32: u32, mut eq: impl FnMut(u32) -> bool) -> Result<u32, usize> {
-        let mut i = self.home(h32);
+        let slots = &self.slots[..];
+        let mask = slots.len() - 1;
+        let mut i = Self::home(mask, h32);
         loop {
-            let [id1, h] = self.slots[i];
+            let [id1, h] = slots[i];
             if id1 == 0 {
                 return Err(i);
             }
             if h == h32 && eq(id1 - 1) {
                 return Ok(id1 - 1);
             }
-            i = (i + 1) & self.mask;
+            i = (i + 1) & mask;
         }
     }
 
@@ -99,9 +101,10 @@ impl IdTable {
         if (self.len + 1) * 4 > self.slots.len() * 3 {
             self.grow();
         }
-        let mut i = self.home(h32);
+        let mask = self.slots.len() - 1;
+        let mut i = Self::home(mask, h32);
         while self.slots[i][0] != 0 {
-            i = (i + 1) & self.mask;
+            i = (i + 1) & mask;
         }
         self.write(i, [id + 1, h32]);
         self.len += 1;
@@ -111,7 +114,8 @@ impl IdTable {
     /// back): the entries after it in its run move back over the hole, so that every entry
     /// stays reachable from its home slot.
     pub fn remove(&mut self, h32: u32, id: u32) {
-        let mut i = self.home(h32);
+        let mask = self.slots.len() - 1;
+        let mut i = Self::home(mask, h32);
         loop {
             let [id1, _] = self.slots[i];
             if id1 == 0 {
@@ -121,16 +125,16 @@ impl IdTable {
             if id1 == id + 1 {
                 break;
             }
-            i = (i + 1) & self.mask;
+            i = (i + 1) & mask;
         }
         let mut j = i;
         loop {
-            j = (j + 1) & self.mask;
+            j = (j + 1) & mask;
             let s = self.slots[j];
             if s[0] == 0 {
                 break;
             }
-            let k = self.home(s[1]);
+            let k = Self::home(mask, s[1]);
             // The entry at `j` may fill the hole at `i` when its home is not cyclically in
             // `(i, j]`.
             let movable = if i <= j {
@@ -151,20 +155,20 @@ impl IdTable {
     #[inline(never)]
     fn grow(&mut self) {
         let old = std::mem::take(&mut self.slots);
-        let size = old.len() * 2;
-        self.slots = vec![[0, 0]; size];
-        self.mask = size - 1;
+        let mut slots = vec![[0, 0]; old.len() * 2];
+        let mask = slots.len() - 1;
         // Most of the new table is written below: [`IdTable::reset`] empties it whole.
         self.written = None;
         for s in old {
             if s[0] != 0 {
-                let mut i = self.home(s[1]);
-                while self.slots[i][0] != 0 {
-                    i = (i + 1) & self.mask;
+                let mut i = Self::home(mask, s[1]);
+                while slots[i][0] != 0 {
+                    i = (i + 1) & mask;
                 }
-                self.slots[i] = s;
+                slots[i] = s;
             }
         }
+        self.slots = slots;
     }
 
     /// Empties the table, back to room for `keep` entries if it grew past that: a probe into
@@ -177,7 +181,6 @@ impl IdTable {
         let size = size_for(keep);
         if self.slots.len() > size {
             self.slots = vec![[0, 0]; size];
-            self.mask = size - 1;
         } else {
             match self.written.take() {
                 Some(w) => {
@@ -203,7 +206,6 @@ impl IdTable {
         let size = size_for(keep);
         if self.slots.len() > size {
             self.slots = vec![[0, 0]; size];
-            self.mask = size - 1;
             self.len = 0;
             self.written = Some(Vec::new());
         }

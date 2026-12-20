@@ -1,0 +1,342 @@
+//! spec 004 FR31, spec 035 FR8: the Lean core of a `cargo xtask slean` toolchain, `lib/lean/core.slean`
+//! with no module file beside it (a release's layout), built from the vendored sources by a toolchain
+//! of this tree once and taken from the user's cache after that. A cached core is keyed by what it is
+//! built from: the sources, the Lean version, the library build's definition and the pack format,
+//! not by the binary that built it, so a build whose Rust code alone changed takes it in under a
+//! second; `--library-from-source` (a release's toolchain) builds it again with the new binary.
+
+use std::path::{Path, PathBuf};
+
+/// The core's package pack in a cache entry and in a toolchain's `lib/lean`: raw, so that no
+/// toolchain unpacks it at its first read (spec 017 FR52's in-place unpacking is a compact pack's).
+const PACK: &str = slean_pack::install::CORE;
+
+/// How a toolchain got its core.
+pub(crate) enum Got {
+    /// Linked from the cache entry.
+    Cached(PathBuf),
+    /// Built from the sources by the toolchain, then kept in the cache entry.
+    Built {
+        entry: PathBuf,
+        modules: usize,
+        seconds: f64,
+    },
+}
+
+/// The key of a core built from the vendored sources whose tree digest is `stdlib` (they are
+/// checked against it before any build, `lean_src::vendored`) with C headers whose tree digest is
+/// `headers` (the static archives' ABI): the Lean version, those digests, the pack format and the
+/// CDN's revision (a core, like the CDN's packs, serves every binary of its pack revision: a change
+/// that leaves older packs unreadable bumps one, spec 035 FR22), what the core pack holds
+/// (`release::CORE_PACK_LAYOUT`), and the library build's definition (this module's and
+/// `library_src`'s code).
+fn key_of(stdlib: &str, headers: &str) -> String {
+    let mut h = slean_base::hash::FNV1A_OFFSET;
+    for part in [
+        crate::lean_src::DEFAULT_LEAN_VERSION.as_bytes(),
+        stdlib.as_bytes(),
+        headers.as_bytes(),
+        &slean_pack::format::MAGIC,
+        &slean_pack::format::REVISION.to_le_bytes(),
+        &slean_pack::cdn::REVISION.to_le_bytes(),
+        &crate::release::CORE_PACK_LAYOUT.to_le_bytes(),
+        include_str!("library_src.rs").as_bytes(),
+        include_str!("dev_core.rs").as_bytes(),
+    ] {
+        h = slean_base::hash::fnv1a(h, &(part.len() as u64).to_le_bytes());
+        h = slean_base::hash::fnv1a(h, part);
+    }
+    format!("{h:016x}")
+}
+
+/// The key of the core of `toolchain`: [`key_of`] the vendored sources' digest and the
+/// toolchain's headers' (`include`).
+fn key(toolchain: &Path) -> Result<String, String> {
+    let headers =
+        crate::lean_src::tree_digest(crate::lean_src::files_on_disk(&toolchain.join("include"))?);
+    Ok(key_of(crate::lean_src::STDLIB_DIGEST, &headers))
+}
+
+/// Whether a file of `lib/lean` (relative to it) belongs to the core: its pack, the static archives
+/// users' programs link, and the modules' `.ilean` files. The toolchain's own libraries
+/// (libleanshared, the static runtime) are its binary's, never a cached core's.
+fn of_core(rel: &Path) -> bool {
+    let name = rel.to_string_lossy();
+    name == PACK
+        || crate::library_src::STATIC_ARCHIVES.contains(&name.as_ref())
+        || name.ends_with(".ilean")
+}
+
+/// `from` at `to` (replacing it): with `link`, a hard link (else a copy: another file system, or
+/// Windows, whose read-only files a later build could not remove); without, a copy.
+fn place(from: &Path, to: &Path, link: bool) -> Result<(), String> {
+    if let Some(parent) = to.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    let _ = std::fs::remove_file(to);
+    if !(link && !cfg!(windows) && std::fs::hard_link(from, to).is_ok()) {
+        std::fs::copy(from, to)
+            .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
+    }
+    Ok(())
+}
+
+/// The core's files of `from` (a `lib/lean`, or a cache entry) at the same paths in `to`: linked
+/// (a toolchain taking an entry's) or copied (an entry made of a toolchain's, whose files are links
+/// to the library build's own outputs, which Lake writes again).
+fn transfer(from: &Path, to: &Path, link: bool) -> Result<usize, String> {
+    let mut files = Vec::new();
+    crate::util::walk(from, &mut files);
+    let mut n = 0;
+    for f in &files {
+        let rel = f.strip_prefix(from).map_err(|e| e.to_string())?;
+        if of_core(rel) {
+            place(f, &to.join(rel), link)?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+/// The files under `dir` made read-only (but on Windows, where a toolchain copies them): a cached
+/// core's files are hard links in every toolchain that took them, so a write into one (a pack
+/// written in place) fails rather than change them all.
+fn read_only(dir: &Path) -> Result<(), String> {
+    if cfg!(windows) {
+        return Ok(());
+    }
+    let mut files = Vec::new();
+    crate::util::walk(dir, &mut files);
+    for f in &files {
+        let mut perm = std::fs::metadata(f)
+            .map_err(|e| format!("{}: {e}", f.display()))?
+            .permissions();
+        perm.set_readonly(true);
+        std::fs::set_permissions(f, perm).map_err(|e| format!("{}: {e}", f.display()))?;
+    }
+    Ok(())
+}
+
+/// `lib` (a toolchain's `lib/lean`) without the files a library built from source left there
+/// (`--library-from-source`: each module's `.slean` and `.ilean`, and its marker), which a core
+/// beside them would leave read or stale; the directories they leave empty go too.
+fn without_module_files(lib: &Path) -> Result<(), String> {
+    let mut files = Vec::new();
+    crate::util::walk(lib, &mut files);
+    for f in &files {
+        let name = f
+            .file_name()
+            .map(|n| n.to_string_lossy())
+            .unwrap_or_default();
+        if (name.ends_with(".slean") && name != PACK)
+            || name.ends_with(".ilean")
+            || name == crate::library_src::FROM_SOURCE
+        {
+            std::fs::remove_file(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        }
+    }
+    remove_empty_dirs(lib);
+    Ok(())
+}
+
+/// Removes the empty directories under `dir` (not `dir` itself), deepest first.
+fn remove_empty_dirs(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_dir() && !p.is_symlink() {
+            remove_empty_dirs(&p);
+            // fails, as it should, when the directory still holds a file
+            let _ = std::fs::remove_dir(&p);
+        }
+    }
+}
+
+/// The cache entry of the core keyed `key`, in `cache` (the `dev-core` cache directory).
+fn entry(cache: &Path, key: &str) -> PathBuf {
+    cache.join(format!("{}-{key}", crate::lean_src::DEFAULT_LEAN_VERSION))
+}
+
+/// Installs the Lean core in `toolchain`'s `lib/lean`: from the user's cache when an entry of its key
+/// is there, else built from the vendored sources with the toolchain (in `target/slean-library`),
+/// packed into one raw pack in place of the modules' `.slean` files, and kept in the cache, published
+/// whole (a temporary directory renamed into place: concurrent builds of one key keep the first).
+pub(crate) fn install(toolchain: &Path) -> Result<Got, String> {
+    let cache = slean_base::cache_dir("dev-core")
+        .ok_or("no cache directory for the toolchain's core (XDG_CACHE_HOME, HOME)")?;
+    install_in(toolchain, &cache)
+}
+
+fn install_in(toolchain: &Path, cache: &Path) -> Result<Got, String> {
+    let key = key(toolchain)?;
+    let entry = entry(cache, &key);
+    let lib = toolchain.join("lib/lean");
+    without_module_files(&lib)?;
+    if entry.join(PACK).is_file() {
+        transfer(&entry, &lib, true)?;
+        return Ok(Got::Cached(entry));
+    }
+    let src = crate::lean_src::ensure()?.join("src");
+    let out = crate::util::repo_root().join("target/slean-library/4.36");
+    let b = crate::library_src::build_and_install(toolchain, &src, &out)?;
+    crate::release::core_pack_raw(toolchain)?;
+    // Not a release's library (its per-module `.slean` files are packed): `release build` refuses it.
+    let _ = std::fs::remove_file(lib.join(crate::library_src::FROM_SOURCE));
+    // The modules' directories the packed files leave empty: a toolchain made from the entry has none.
+    remove_empty_dirs(&lib);
+    std::fs::create_dir_all(cache).map_err(|e| format!("{}: {e}", cache.display()))?;
+    let tmp = cache.join(format!(".{key}.tmp.{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    transfer(&lib, &tmp, false)?;
+    read_only(&tmp)?;
+    if std::fs::rename(&tmp, &entry).is_err() {
+        let _ = std::fs::remove_dir_all(&tmp);
+        if !entry.join(PACK).is_file() {
+            return Err(format!("{}: the core could not be kept", entry.display()));
+        }
+    }
+    // The toolchain's core is the entry's, as a later build's is.
+    transfer(&entry, &lib, true)?;
+    Ok(Got::Built {
+        entry,
+        modules: b.modules,
+        seconds: b.seconds,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    /// spec 004 FR31: a cached core is keyed by the vendored sources it is built from and the C
+    /// headers its archives are compiled against (their digests), and by nothing of the binary
+    /// that built it: other sources or headers give another key, the same the same; and a
+    /// toolchain whose key has an entry takes the core from it without a build (this test's
+    /// toolchain has no `lake` to build with).
+    #[test]
+    fn a_core_is_keyed_by_its_sources_and_taken_from_the_cache() {
+        let d = std::env::temp_dir().join(format!("slean-dev-core-hit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (cache, tc) = (d.join("cache"), d.join("tc"));
+        let header = tc.join("include/lean/lean.h");
+        std::fs::create_dir_all(header.parent().unwrap()).unwrap();
+        std::fs::write(&header, "/* lean.h */\n").unwrap();
+        let k = super::key(&tc).unwrap();
+        let stdlib = crate::lean_src::STDLIB_DIGEST;
+        assert_ne!(super::key_of("0000", "h"), super::key_of(stdlib, "h"));
+        assert_ne!(super::key_of(stdlib, "h2"), super::key_of(stdlib, "h"));
+        assert_eq!(super::key_of("0000", "h"), super::key_of("0000", "h"));
+        std::fs::write(&header, "/* lean.h, another ABI */\n").unwrap();
+        assert_ne!(super::key(&tc).unwrap(), k);
+        std::fs::write(&header, "/* lean.h */\n").unwrap();
+        assert_eq!(super::key(&tc).unwrap(), k);
+        let entry = super::entry(&cache, &k);
+        for (rel, text) in [
+            (super::PACK, "pack"),
+            ("libInit.a", "init"),
+            ("Init/Prelude.ilean", "ilean"),
+        ] {
+            let p = entry.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        let got = super::install_in(&tc, &cache).unwrap();
+        assert!(matches!(got, super::Got::Cached(ref e) if *e == entry));
+        let lib = tc.join("lib/lean");
+        assert_eq!(
+            std::fs::read_to_string(lib.join(super::PACK)).unwrap(),
+            "pack"
+        );
+        assert_eq!(
+            std::fs::read_to_string(lib.join("Init/Prelude.ilean")).unwrap(),
+            "ilean"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR31: a cached core is the core's files of `lib/lean` alone (its pack, the static
+    /// archives and the `.ilean` files), never the toolchain's own libraries, copied into the entry
+    /// and made read-only there; a toolchain takes them from the entry at the same paths, as links.
+    #[test]
+    fn a_cached_core_holds_the_cores_files_alone() {
+        let d = std::env::temp_dir().join(format!("slean-dev-core-entry-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("tc/lib/lean");
+        for (rel, text) in [
+            (super::PACK, "pack"),
+            ("libInit.a", "init"),
+            ("libStd.a", "std"),
+            ("Init/Prelude.ilean", "ilean"),
+            ("libleanshared.so", "shared"),
+            ("libslean_rt_static.a", "rt"),
+        ] {
+            let p = lib.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        let entry = d.join("entry");
+        assert_eq!(super::transfer(&lib, &entry, false).unwrap(), 4);
+        assert!(entry.join("Init/Prelude.ilean").is_file());
+        assert!(!entry.join("libleanshared.so").exists());
+        assert!(!entry.join("libslean_rt_static.a").exists());
+        super::read_only(&entry).unwrap();
+        let other = d.join("tc2/lib/lean");
+        assert_eq!(super::transfer(&entry, &other, true).unwrap(), 4);
+        // Linked, so as read-only as the entry: a write into a toolchain's core never reaches it.
+        if cfg!(unix) {
+            let ro = |p: &Path| std::fs::metadata(p).unwrap().permissions().readonly();
+            assert!(ro(&other.join(super::PACK)) && ro(&other.join("Init/Prelude.ilean")));
+        }
+        // The files the entry was copied from (the library build's outputs) stay writable.
+        assert!(
+            !std::fs::metadata(lib.join(super::PACK))
+                .unwrap()
+                .permissions()
+                .readonly()
+        );
+        assert_eq!(
+            std::fs::read_to_string(other.join("Init/Prelude.ilean")).unwrap(),
+            "ilean"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR31: a toolchain whose library was built from source (`--library-from-source`)
+    /// takes a cached core in place of its modules' files: each module's `.slean` and `.ilean` and
+    /// the marker go, with the directories they leave empty; the toolchain's own libraries stay.
+    #[test]
+    fn a_cached_core_replaces_a_library_built_from_source() {
+        let d = std::env::temp_dir().join(format!("slean-dev-core-swap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (cache, tc) = (d.join("cache"), d.join("tc"));
+        let header = tc.join("include/lean/lean.h");
+        std::fs::create_dir_all(header.parent().unwrap()).unwrap();
+        std::fs::write(&header, "/* lean.h */\n").unwrap();
+        let entry = super::entry(&cache, &super::key(&tc).unwrap());
+        std::fs::create_dir_all(&entry).unwrap();
+        std::fs::write(entry.join(super::PACK), "pack").unwrap();
+        let lib = tc.join("lib/lean");
+        for (rel, text) in [
+            ("Init/Prelude.slean", "module"),
+            ("Init/Prelude.ilean", "ilean"),
+            (crate::library_src::FROM_SOURCE, "key"),
+            ("libleanshared.so", "shared"),
+        ] {
+            let p = lib.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        let got = super::install_in(&tc, &cache).unwrap();
+        assert!(matches!(got, super::Got::Cached(_)));
+        assert_eq!(
+            std::fs::read_to_string(lib.join(super::PACK)).unwrap(),
+            "pack"
+        );
+        assert!(!lib.join("Init").exists());
+        assert!(!lib.join(crate::library_src::FROM_SOURCE).exists());
+        assert!(lib.join("libleanshared.so").is_file());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

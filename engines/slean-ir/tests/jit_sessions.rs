@@ -309,3 +309,56 @@ fn compiled_code_runs_in_a_session_that_recorded_no_environment() {
     assert_eq!(v, 90, "session 9's own value");
     drop(jit);
 }
+
+/// spec 044 FR27: compiled code that a session runs whose recorded environment lacks a
+/// declaration the code reads (another module's environment: `Real.termπ._closed_2`, read by a
+/// notation's compiled parser) reads it with an environment that holds it, one another session
+/// recorded, instead of raising `unknown declaration` (which no release build unwinds through
+/// compiled code: a session server aborted with every session it ran); its value is still the
+/// running session's.
+#[test]
+fn compiled_code_reads_a_declaration_its_sessions_environment_lacks() {
+    setup();
+    let env = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    // The environment the code calls back with, gone once compiled (the handle only refers to it).
+    let compiling: Arc<SharedEnv> = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    let f = Name::from_dotted("Test.f");
+    let _ = intern(&f);
+    let mut jit = Jit::new(env.clone(), compiling).expect("a JIT");
+    let compiled = jit
+        .compile_unregistered(std::slice::from_ref(&f))
+        .expect("Test.f compiled");
+    let addr = compiled
+        .iter()
+        .find(|(n, _)| *n == f)
+        .map(|&(_, a)| a)
+        .expect("Test.f's address");
+    // A session records an environment that holds the constant.
+    bind(25);
+    let holder: Arc<dyn Env> = Arc::new(Decls {
+        decls: decls(),
+        codes: Mutex::new(HashMap::new()),
+    });
+    slean_ir::interp::with_interpreter(holder, None, |_| ());
+    // The running session's recorded environment lacks it.
+    bind(29);
+    let mut without = decls();
+    without.remove(&Name::from_dotted("Test.c"));
+    let lacking: Arc<dyn Env> = Arc::new(Decls {
+        decls: without,
+        codes: Mutex::new(HashMap::new()),
+    });
+    slean_ir::interp::with_interpreter(lacking, None, |_| ());
+    // SAFETY: as in `compiled_code_reads_each_sessions_constants`.
+    let f: extern "C" fn(Obj) -> Obj = unsafe { std::mem::transmute(addr) };
+    let v = abi::lean_unbox(f(abi::lean_box(0)));
+    bind(0);
+    assert_eq!(v, 290, "session 29's own value");
+    drop(jit);
+}

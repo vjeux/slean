@@ -53,13 +53,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             let c = self.eval_closed[slot];
             if c.0 == e.0 && c.1 == sub.0 {
-                return Ok(V(c.2));
+                return Ok(V::of_field(c.2));
             }
         } else {
             let slot = open_slot(e, env, sub);
             let c = self.eval_open[slot];
             if c.0 == e.0 && c.1 == env.0 && c.2 == sub.0 {
-                return Ok(V(c.3));
+                return Ok(V::of_field(c.3));
             }
         }
         self.eval_slow(e, n, env, sub)
@@ -313,7 +313,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     f = fnode.app_fn();
                 }
                 let fv = self.eval(f, env, sub)?;
-                let mut vs = [V(0); SPINE];
+                let mut vs = [V::of_field(0); SPINE];
                 for i in 0..k {
                     vs[i] = self.eval(args[k - 1 - i], env, sub)?;
                 }
@@ -383,7 +383,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 Tag::Lam => {
                     // Bind the lambdas of the closure's term at once and evaluate only the
                     // innermost body.
-                    let (sub, env) = (Sub(n.c), EnvId(n.b));
+                    let (sub, env) = (Sub(n.c), EnvId::of_field(n.b));
                     let mut body = ExprId(n.a);
                     let from = i;
                     loop {
@@ -418,7 +418,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let c = self.inst_cache[slot];
         if c.0 == clo.0 && c.1 == x.0 {
             stat!(self.inst_hits);
-            return Ok(V(c.2));
+            return Ok(V::of_field(c.2));
         }
         self.inst_miss(clo, x, slot)
     }
@@ -436,7 +436,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.log(super::region::Undo::Inst(slot as u32));
             return Ok(t);
         }
-        let env = self.push(EnvId(n.b), x);
+        let env = self.push(EnvId::of_field(n.b), x);
         let body = self.ex(ExprId(n.a)).binder_body();
         let r = match n.tag {
             Tag::PiTyped => self.infer(body, env, Sub(n.c), true)?,
@@ -452,10 +452,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn dom(&mut self, clo: V) -> R<V> {
         let n = self.node(clo);
         match n.tag {
-            Tag::Pi | Tag::PiTyped => Ok(V(n.d)),
+            Tag::Pi | Tag::PiTyped => Ok(V::of_field(n.d)),
             _ => {
                 let t = self.ex(ExprId(n.a)).binder_type();
-                self.eval(t, EnvId(n.b), Sub(n.c))
+                self.eval(t, EnvId::of_field(n.b), Sub(n.c))
             }
         }
     }

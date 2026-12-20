@@ -1,0 +1,780 @@
+//! Stage 4c's differential shadow (spec 027 FR37): in a build with the `elab-shadow` feature, every
+//! term the native arena elaborator answers ([`arena_elab::try_elab_term`]) is elaborated again by
+//! the ported elaborator (`elabUsingElabFns`) from the same saved state, and what each leaves is
+//! compared: the term (its metavariables instantiated) or the exception, the metavariables FR28
+//! registers that are still unassigned (synthetic ones with their kinds and syntax, pending ones,
+//! their error contexts), the postponed universe constraints, the auto-bound universe names, the
+//! `let rec`s to lift, the macro scope, the auxiliary declaration name generator, the new messages
+//! and the new info trees. Generated metavariable, universe metavariable, unique and free variable
+//! ids (`_uniq.N`, `?m.N`, `?u.N`, `_fvar.N`) are compared up to one consistent renaming per term
+//! (spec 001 DEC-9), as is a cached hash that only a renamed name below it explains; the name
+//! generator's counter, the metavariable context's internal declarations and the caches are not
+//! compared. The ported elaborator's outcome and state are kept, so a difference is reported where
+//! it happens and does not cascade. A native decline must leave the state untouched; that is
+//! checked too.
+//!
+//! Every difference is one line on standard error, `elab-shadow: MISMATCH <part> at
+//! <file>:<line>:<col> [<kind>] <syntax>: <native> vs <ported>`; `SLEAN_LOG=elab-shadow` also logs
+//! each comparison. Only the shadow build (`cargo xtask slean --elab-shadow`) has this module: the
+//! shipped toolchain runs the native elaborator alone.
+
+use lean_obj::graph::{Node, node};
+use lean_obj::{Obj, Value as _};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
+use lean_types::lean::elab::term::term_elab_m::{
+    TermSavedState, TermSavedStateApi as _, TermStateApi as _,
+};
+use lean_types::lean::expr::{Expr, MVarId};
+use lean_types::lean::meta::basic::{SavedStateApi as _, StateApi as _};
+use lean_types::lean::metavar_context::MetavarContextApi as _;
+use lean_types::monad::TermM;
+use lean_types::prelude::*;
+use slean_rt::containers::PersistentHashMapExt as _;
+use std::collections::HashMap;
+
+use crate::meta::term::TermResult;
+
+/// The pairs of objects a comparison visits at most (a pair it could not finish counts as
+/// different).
+const BUDGET: usize = 20_000_000;
+
+/// The numbers of a generated name `_uniq.N` (`_uniq.N.M` for a child generator's), outermost
+/// first; `None` for any other object.
+fn uniq_path(o: &Obj) -> Option<Vec<u64>> {
+    let mut nums = Vec::new();
+    let mut cur = o.clone();
+    loop {
+        match node(&cur) {
+            // `Name.num p n` (and its cached hash).
+            Node::Ctor {
+                tag: 2,
+                fields: [p, n],
+                ..
+            } => {
+                nums.push(n.unbox()? as u64);
+                cur = p.clone();
+            }
+            // `Name.str .anonymous "_uniq"`.
+            Node::Ctor {
+                tag: 1,
+                fields: [p, s],
+                ..
+            } => {
+                let Node::String(bytes) = node(s) else {
+                    return None;
+                };
+                if p.unbox() != Some(0) || bytes != b"_uniq\0" || nums.is_empty() {
+                    return None;
+                }
+                nums.reverse();
+                return Some(nums);
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// Whether `o` is a name generator (`NameGenerator`: a `_uniq` prefix and a counter), whose
+/// counter DEC-9 does not compare.
+fn is_name_generator(o: &Obj) -> bool {
+    match node(o) {
+        Node::Ctor {
+            tag: 0,
+            fields: [prefix, idx],
+            scalars: [],
+        } => {
+            idx.is_scalar()
+                && (uniq_path(prefix).is_some()
+                    || matches!(node(prefix), Node::Ctor { tag: 1, fields: [p, s], .. }
+                        if p.unbox() == Some(0)
+                            && matches!(node(s), Node::String(b) if b == b"_uniq\0")))
+        }
+        _ => false,
+    }
+}
+
+/// A comparison of two object graphs up to one consistent renaming of generated names.
+#[derive(Default)]
+struct Cmp {
+    a2b: HashMap<Vec<u64>, Vec<u64>>,
+    b2a: HashMap<Vec<u64>, Vec<u64>>,
+    /// Pairs found equal, with whether a renamed name lies below them.
+    seen: HashMap<(usize, usize), bool>,
+    budget: usize,
+}
+
+impl Cmp {
+    fn new() -> Cmp {
+        Cmp {
+            budget: BUDGET,
+            ..Cmp::default()
+        }
+    }
+
+    /// Whether `a` and `b` are the same value up to the renaming (extended as names are met), and
+    /// whether a renamed name lies below them.
+    fn eq(&mut self, a: &Obj, b: &Obj) -> Option<bool> {
+        if a.ptr_eq(b) {
+            return Some(false);
+        }
+        if a.is_scalar() || b.is_scalar() {
+            return None;
+        }
+        if let Some(&r) = self.seen.get(&(a.addr(), b.addr())) {
+            return Some(r);
+        }
+        if self.budget == 0 {
+            return None;
+        }
+        self.budget -= 1;
+        if let (Some(pa), Some(pb)) = (uniq_path(a), uniq_path(b)) {
+            let ok = match (self.a2b.get(&pa), self.b2a.get(&pb)) {
+                (Some(x), _) if *x != pb => false,
+                (_, Some(y)) if *y != pa => false,
+                _ => {
+                    self.a2b.insert(pa.clone(), pb.clone());
+                    self.b2a.insert(pb.clone(), pa.clone());
+                    true
+                }
+            };
+            return ok.then_some(pa != pb);
+        }
+        if is_name_generator(a) && is_name_generator(b) {
+            return Some(true);
+        }
+        let mut renamed = false;
+        let ok = match (node(a), node(b)) {
+            (
+                Node::Ctor {
+                    tag: ta,
+                    fields: fa,
+                    scalars: sa,
+                },
+                Node::Ctor {
+                    tag: tb,
+                    fields: fb,
+                    scalars: sb,
+                },
+            ) => {
+                ta == tb && sa.len() == sb.len() && fa.len() == fb.len() && {
+                    let fields = self.all(fa, fb, &mut renamed);
+                    // A cached hash in the first scalar word may differ where a renamed name
+                    // below explains it.
+                    fields && (sa == sb || (renamed && sa.len() >= 8 && sa[8..] == sb[8..]))
+                }
+            }
+            (Node::Array(fa), Node::Array(fb)) => self.all(fa, fb, &mut renamed),
+            (
+                Node::ScalarArray { elem: ea, data: da },
+                Node::ScalarArray { elem: eb, data: db },
+            ) => ea == eb && da == db,
+            (Node::String(sa), Node::String(sb)) => sa == sb,
+            // A big natural number, by its value.
+            (Node::Opaque(250), Node::Opaque(250)) => {
+                lean_obj::Nat::cast_ref(a) == lean_obj::Nat::cast_ref(b)
+            }
+            (
+                Node::Closure {
+                    fun: ga,
+                    arity: na,
+                    fixed: fa,
+                },
+                Node::Closure {
+                    fun: gb,
+                    arity: nb,
+                    fixed: fb,
+                },
+            ) => ga == gb && na == nb && self.all(fa, fb, &mut renamed),
+            (Node::Thunk(Some(x)), Node::Thunk(Some(y))) | (Node::Ref(x), Node::Ref(y)) => {
+                match self.eq(x, y) {
+                    Some(r) => {
+                        renamed |= r;
+                        true
+                    }
+                    None => false,
+                }
+            }
+            _ => false,
+        };
+        if !ok {
+            return None;
+        }
+        self.seen.insert((a.addr(), b.addr()), renamed);
+        Some(renamed)
+    }
+
+    fn all(&mut self, fa: &[Obj], fb: &[Obj], renamed: &mut bool) -> bool {
+        fa.len() == fb.len()
+            && fa.iter().zip(fb).all(|(x, y)| match self.eq(x, y) {
+                Some(r) => {
+                    *renamed |= r;
+                    true
+                }
+                None => false,
+            })
+    }
+}
+
+/// A short description of `o` for a report.
+fn describe(o: &Obj) -> String {
+    if let Some(p) = uniq_path(o) {
+        return format!("_uniq.{p:?}");
+    }
+    match node(o) {
+        Node::Scalar(raw) => format!("scalar {}", raw >> 1),
+        Node::Ctor {
+            tag,
+            fields,
+            scalars,
+        } => format!("tag {tag} objs {} scalars {:?}", fields.len(), scalars),
+        Node::Array(f) => format!("array of {}", f.len()),
+        Node::ScalarArray { elem, data } => format!("scalar array {elem} x {}", data.len()),
+        Node::String(s) => format!("string {:?}", String::from_utf8_lossy(s)),
+        Node::Closure { arity, fixed, .. } => {
+            format!("closure of arity {arity} with {} fixed", fixed.len())
+        }
+        Node::Thunk(v) => format!(
+            "thunk ({})",
+            if v.is_some() {
+                "computed"
+            } else {
+                "not computed"
+            }
+        ),
+        Node::Ref(_) => "reference".into(),
+        Node::Opaque(t) => format!("object of kind {t}"),
+    }
+}
+
+/// Where `a` and `b` (which differ up to renaming) first differ: the path of field indices and what
+/// is found there. `cmp` holds the renaming the comparison made before.
+fn where_differs(cmp: &Cmp, a: &Obj, b: &Obj, depth: usize) -> String {
+    let differ = |x: &Obj, y: &Obj| {
+        let mut c = Cmp {
+            a2b: cmp.a2b.clone(),
+            b2a: cmp.b2a.clone(),
+            ..Cmp::new()
+        };
+        c.eq(x, y).is_none()
+    };
+    let pair = match (node(a), node(b)) {
+        (
+            Node::Ctor {
+                tag: ta,
+                fields: fa,
+                ..
+            },
+            Node::Ctor {
+                tag: tb,
+                fields: fb,
+                ..
+            },
+        ) if ta == tb && fa.len() == fb.len() && depth > 0 => Some((fa, fb, format!("{ta}"))),
+        (Node::Array(fa), Node::Array(fb)) if fa.len() == fb.len() && depth > 0 => {
+            Some((fa, fb, "array".to_string()))
+        }
+        _ => None,
+    };
+    let Some((fa, fb, label)) = pair else {
+        return format!("[{}] vs [{}]", describe(a), describe(b));
+    };
+    for (i, (x, y)) in fa.iter().zip(fb).enumerate() {
+        if differ(x, y) {
+            return format!("{label}.{i} {}", where_differs(cmp, x, y, depth - 1));
+        }
+    }
+    format!(
+        "[{}] vs [{}] (their fields agree)",
+        describe(a),
+        describe(b)
+    )
+}
+
+/// `text` with generated ids numbered by first appearance, each kind on its own (DEC-9).
+fn normalize_ids(text: &str) -> String {
+    const KINDS: [&str; 4] = ["?m.", "?u.", "_uniq.", "_fvar."];
+    let mut maps: [HashMap<String, usize>; 4] = Default::default();
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    'outer: while !rest.is_empty() {
+        for (k, kind) in KINDS.iter().enumerate() {
+            if let Some(after) = rest.strip_prefix(kind) {
+                let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if !digits.is_empty() {
+                    let n = maps[k].len();
+                    let id = *maps[k].entry(digits.clone()).or_insert(n);
+                    let _ = std::fmt::Write::write_fmt(&mut out, format_args!("{kind}#{id}"));
+                    rest = &after[digits.len()..];
+                    continue 'outer;
+                }
+            }
+        }
+        let c = rest.chars().next().expect("nonempty");
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
+
+/// The elements of a `PersistentArray`, in order.
+fn parray_elems(o: &Obj) -> Vec<Obj> {
+    fn walk(n: &Obj, out: &mut Vec<Obj>) {
+        if let Node::Ctor { tag, fields, .. } = node(n)
+            && let [arr] = fields
+            && let Node::Array(items) = node(arr)
+        {
+            for x in items {
+                if tag == 0 {
+                    walk(x, out);
+                } else {
+                    out.push(x.clone());
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if let Node::Ctor { fields, .. } = node(o)
+        && fields.len() >= 2
+    {
+        walk(&fields[0], &mut out);
+        if let Node::Array(tail) = node(&fields[1]) {
+            out.extend(tail.iter().cloned());
+        }
+    }
+    out
+}
+
+/// The entries of a `Std.TreeMap` (`DTreeMap.Internal.Impl`), in order.
+fn tree_entries(o: &Obj, out: &mut Vec<(Obj, Obj)>) {
+    if let Node::Ctor { fields, .. } = node(o)
+        && let [_size, k, v, l, r] = fields
+    {
+        tree_entries(l, out);
+        out.push((k.clone(), v.clone()));
+        tree_entries(r, out);
+    }
+}
+
+/// The elements of a `List`.
+fn list_elems(o: &Obj) -> Vec<Obj> {
+    let mut out = Vec::new();
+    let mut cur = o.clone();
+    while let Node::Ctor {
+        tag: 1,
+        fields: [h, t],
+        ..
+    } = node(&cur)
+    {
+        out.push(h.clone());
+        cur = t.clone();
+    }
+    out
+}
+
+/// `file:line:col` of `stx`'s start.
+fn pos_text(m: &TermM<'_>, stx: &Syntax) -> String {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let cold = m.inner().inner().ctx().to_cold();
+    match slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false).get() {
+        Some(p) => {
+            let pos = crate::data::data::position::to_position(cold.file_map().clone(), p);
+            use lean_types::lean::data::position::PositionApi as _;
+            format!(
+                "{}:{}",
+                pos.line().to_small().unwrap_or(0),
+                pos.column().to_small().unwrap_or(0)
+            )
+        }
+        None => "?".into(),
+    }
+}
+
+fn kind_text(o: &Obj) -> String {
+    match node(o) {
+        Node::Scalar(raw) => format!("{}", raw >> 1),
+        Node::Ctor { tag, .. } => format!("{tag}"),
+        _ => "?".into(),
+    }
+}
+
+/// What a native or a ported elaboration left, as the comparison reads it.
+struct Snapshot {
+    /// The term, its metavariables instantiated, or the exception's text.
+    outcome: Result<Expr, String>,
+    /// FR28's registrations of metavariables still unassigned: synthetic ones (`position kind`),
+    /// pending ones and error contexts (`position kind`), sorted.
+    synthetic: Vec<String>,
+    pending: usize,
+    error_infos: Vec<String>,
+    level_error_infos: usize,
+    postponed: usize,
+    level_names: Obj,
+    let_recs: usize,
+    macro_scope: Obj,
+    aux_ngen: Obj,
+    messages: Vec<String>,
+    infos: Vec<String>,
+    /// The module's `extraModUses` so far.
+    extra_mod_uses: Vec<String>,
+}
+
+/// The parts of saved state `s` a native decline must leave alone: the metavariable context's
+/// assignments, the term state, the macro scope, the messages and the info trees (not the caches,
+/// the environment's lazily computed extension states, or the generator's counter, DEC-9).
+fn observable(s: &TermSavedState) -> Vec<(&'static str, Obj)> {
+    let meta = s.meta();
+    let core = meta.core().to_state();
+    let mctx = meta.meta().mctx();
+    vec![
+        ("mvar assignments", mctx.e_assignment().as_obj().clone()),
+        (
+            "level mvar assignments",
+            mctx.l_assignment().as_obj().clone(),
+        ),
+        ("delayed assignments", mctx.d_assignment().as_obj().clone()),
+        ("term state", s.elab().as_obj().clone()),
+        ("next macro scope", core.next_macro_scope().as_obj().clone()),
+        ("messages", core.messages().as_obj().clone()),
+        ("info trees", core.info_state().trees().as_obj().clone()),
+    ]
+}
+
+/// The counts of messages and info trees before the elaboration.
+struct Base {
+    messages: usize,
+    infos: usize,
+}
+
+fn base(s: &TermSavedState) -> Base {
+    let core = s.meta().core().to_state();
+    Base {
+        messages: parray_elems(core.messages().unreported().as_obj()).len(),
+        infos: parray_elems(core.info_state().trees().as_obj()).len(),
+    }
+}
+
+impl Snapshot {
+    /// The snapshot of `m`'s state after an elaboration that gave `outcome`. Instantiating the
+    /// term changes the metavariable context, so the state is saved first and put back after.
+    fn take(m: &mut TermM<'_>, outcome: Result<Expr, Obj>, base: &Base) -> TermResult<Snapshot> {
+        let s = crate::elab::term::term_elab_m::save_state(m)?;
+        let meta = s.meta();
+        let core = meta.core().to_state();
+        let ms = meta.meta();
+        let el = s.elab();
+        let mctx = ms.mctx().clone();
+        let unassigned = |id: &Obj| {
+            let id = MVarId::cast_ref(id);
+            mctx.e_assignment().find(id).is_none() && mctx.d_assignment().find(id).is_none()
+        };
+        let mut synth: Vec<(Obj, Obj)> = Vec::new();
+        tree_entries(el.synthetic_m_vars(), &mut synth);
+        let mut synthetic: Vec<String> = synth
+            .iter()
+            .filter(|(k, _)| unassigned(k))
+            .map(|(_, d)| match node(d) {
+                Node::Ctor {
+                    fields: [stx, kind],
+                    ..
+                } => format!("{} {}", pos_text(m, Syntax::cast_ref(stx)), kind_text(kind)),
+                _ => "?".into(),
+            })
+            .collect();
+        synthetic.sort();
+        let pending = list_elems(el.pending_m_vars().as_obj())
+            .iter()
+            .filter(|id| unassigned(id))
+            .count();
+        let mut error_infos: Vec<String> = list_elems(el.mvar_error_infos().as_obj())
+            .iter()
+            .filter_map(|info| match node(info) {
+                Node::Ctor {
+                    fields: [id, r#ref, kind],
+                    ..
+                } if unassigned(id) => Some(format!(
+                    "{} {}",
+                    pos_text(m, Syntax::cast_ref(r#ref)),
+                    kind_text(kind)
+                )),
+                _ => None,
+            })
+            .collect();
+        error_infos.sort();
+        let messages: Vec<String> = parray_elems(core.messages().unreported().as_obj())
+            .iter()
+            .skip(base.messages)
+            .map(|msg| {
+                use lean_types::lean::message::BaseMessageApi as _;
+                let msg = lean_types::lean::message::BaseMessage::<
+                    lean_types::lean::message::MessageData,
+                >::cast_ref(msg);
+                let text = crate::core::rt::imports::message_data_to_string(msg.data().clone());
+                use lean_types::lean::data::position::PositionApi as _;
+                normalize_ids(&format!(
+                    "{:?} {}:{} {}",
+                    msg.severity(),
+                    msg.pos().line().to_small().unwrap_or(0),
+                    msg.pos().column().to_small().unwrap_or(0),
+                    text.as_str()
+                ))
+            })
+            .collect();
+        let ctx = {
+            use lean_types::lean::elab::info_tree::types::{ContextInfo, ContextInfoApi as _};
+            ContextInfo::mk(
+                crate::elab::info_tree::main::command_context_info_save_meta(m.inner()),
+                LOption::none(),
+                lean_obj::LArray::new(),
+            )
+        };
+        let infos: Vec<String> = parray_elems(core.info_state().trees().as_obj())
+            .iter()
+            .skip(base.infos)
+            .map(|t| {
+                let tree = lean_types::lean::elab::info_tree::types::InfoTree::cast_ref(t);
+                match crate::elab::info_tree::main::info_tree_format(
+                    tree.clone(),
+                    LOption::some(ctx.clone()),
+                ) {
+                    Ok(f) => normalize_ids(
+                        slean_init::core_data::init::data::format::basic::pretty(
+                            f,
+                            &lean_obj::Nat::from_u64(120),
+                            lean_obj::Nat::from_u64(0),
+                            lean_obj::Nat::from_u64(0),
+                        )
+                        .as_str(),
+                    ),
+                    Err(_) => "<info tree not formatted>".into(),
+                }
+            })
+            .collect();
+        let snap = Snapshot {
+            outcome: Ok(Expr::from_obj(Obj::boxed(0))),
+            synthetic,
+            pending,
+            error_infos,
+            level_error_infos: list_elems(el.level_m_var_error_infos().as_obj()).len(),
+            postponed: parray_elems(ms.postponed().as_obj()).len(),
+            level_names: el.level_names().as_obj().clone(),
+            let_recs: list_elems(el.let_recs_to_lift().as_obj()).len(),
+            macro_scope: core.next_macro_scope().as_obj().clone(),
+            aux_ngen: core.aux_decl_n_gen().as_obj().clone(),
+            messages,
+            infos,
+            extra_mod_uses: crate::env::extra_mod_uses::local_uses(core.env()),
+        };
+        let outcome = match outcome {
+            Ok(e) => Ok(crate::meta_match::util::instantiate_mvars(m.inner_mut(), e)),
+            Err(ex) => Err(exception_text(&ex)),
+        };
+        crate::elab::term::term_elab_m::saved_state_restore(m, s, true)?;
+        Ok(Snapshot { outcome, ..snap })
+    }
+}
+
+/// An exception's message, as text, its generated ids normalized.
+fn exception_text(ex: &Obj) -> String {
+    let ex = lean_types::lean::exception::Exception::from_obj(ex.clone());
+    let msg = crate::core::rt::imports::exception_to_message_data(ex);
+    normalize_ids(crate::core::rt::imports::message_data_to_string(msg).as_str())
+}
+
+/// `file:line:col` of `stx`'s position, and its source text (the first 160 characters).
+fn locate(m: &TermM<'_>, stx: &Syntax) -> (String, String) {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let cold = m.inner().inner().ctx().to_cold();
+    let at = format!("{}:{}", cold.file_name().as_str(), pos_text(m, stx));
+    let text = crate::data::vocab::syntax::reprint(stx.clone())
+        .get()
+        .map(|s| s.as_str().split_whitespace().collect::<Vec<_>>().join(" "))
+        .unwrap_or_default();
+    (at, text.chars().take(160).collect())
+}
+
+fn report(m: &TermM<'_>, stx: &Syntax, kind: &Name, part: &str, detail: &str) {
+    let (at, text) = locate(m, stx);
+    let kind =
+        slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true);
+    eprintln!(
+        "elab-shadow: MISMATCH {part} at {at} [{}] {text}: {detail}",
+        kind.as_str()
+    );
+}
+
+/// `elabTerm`'s dispatch for a term with no custom elaborator, in the shadow build: the native
+/// elaborator, then the ported one from the same state, compared; the ported one's outcome wins.
+pub(crate) fn shadow_elab_term(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    kind: &Name,
+    expected_type_q: &LOption<Expr>,
+    catch_ex_postpone: bool,
+) -> TermResult<Expr> {
+    let reference = |m: &mut TermM<'_>| {
+        crate::elab::term::term_elab_m::elab_using_elab_fns_with_kind(
+            m,
+            stx.clone(),
+            kind,
+            expected_type_q.clone(),
+            catch_ex_postpone,
+        )
+    };
+    let s0 = crate::elab::term::term_elab_m::save_state(m)?;
+    let trace0 = m.inner().inner().with_state(|st| st.trace_state().clone());
+    let b = base(&s0);
+    let scope0 = s0.meta().core().to_state().next_macro_scope().clone();
+    let native = crate::elab::arena_elab::try_elab_term(m, stx, kind, expected_type_q);
+    if let Ok(None) = native {
+        // A decline leaves the state as it found it (the generator's counter aside, DEC-9).
+        let s1 = crate::elab::term::term_elab_m::save_state(m)?;
+        for ((part, x), (_, y)) in observable(&s0).iter().zip(observable(&s1).iter()) {
+            let mut cmp = Cmp::new();
+            if cmp.eq(x, y).is_none() {
+                let detail = where_differs(&cmp, x, y, 16);
+                report(
+                    m,
+                    stx,
+                    kind,
+                    &format!("{part} after a native decline"),
+                    &format!("the decline changed it: {detail}"),
+                );
+            }
+        }
+        return reference(m);
+    }
+    let native_out = match native {
+        Ok(Some(e)) => Ok(e),
+        Err(ex) => Err(ex.into_obj()),
+        Ok(None) => unreachable!("handled above"),
+    };
+    let native_snap = Snapshot::take(m, native_out, &b)?;
+    crate::elab::term::term_elab_m::saved_state_restore(m, s0, true)?;
+    // `SavedState.restore` never takes the macro scope back (backtracking must not reuse one):
+    // the ported elaborator starts from the scope the native one started from.
+    m.inner_mut().inner_mut().state().update(|st| {
+        st.with_trace_state(trace0)
+            .with_next_macro_scope(scope0.clone())
+    });
+    let r = reference(m);
+    let ref_out = match &r {
+        Ok(e) => Ok(e.clone()),
+        Err(ex) => Err(ex.as_obj().clone()),
+    };
+    let ref_snap = Snapshot::take(m, ref_out, &b)?;
+    slean_base::logln!(
+        "elab-shadow",
+        "compared {} (macro scope {:?}: native {:?}, ported {:?})",
+        slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true)
+            .as_str(),
+        scope0.to_small(),
+        lean_obj::Nat::cast_ref(&native_snap.macro_scope).to_small(),
+        lean_obj::Nat::cast_ref(&ref_snap.macro_scope).to_small()
+    );
+    compare(m, stx, kind, &native_snap, &ref_snap);
+    r
+}
+
+fn compare(m: &TermM<'_>, stx: &Syntax, kind: &Name, a: &Snapshot, b: &Snapshot) {
+    let mut cmp = Cmp::new();
+    match (&a.outcome, &b.outcome) {
+        (Ok(x), Ok(y)) => {
+            if cmp.eq(x.as_obj(), y.as_obj()).is_none() {
+                let detail = where_differs(&cmp, x.as_obj(), y.as_obj(), 40);
+                let shown = |e: &Expr| {
+                    normalize_ids(
+                        crate::core::rt::imports::message_data_to_string(
+                            crate::data::vocab::message_format::of_expr_port(e.clone()),
+                        )
+                        .as_str(),
+                    )
+                };
+                report(
+                    m,
+                    stx,
+                    kind,
+                    "term",
+                    &format!("{} vs {} ({detail})", shown(x), shown(y)),
+                );
+            }
+        }
+        (Err(x), Err(y)) => {
+            if x != y {
+                report(m, stx, kind, "exception", &format!("{x:?} vs {y:?}"));
+            }
+        }
+        (Ok(_), Err(y)) => report(
+            m,
+            stx,
+            kind,
+            "outcome",
+            &format!("the native elaborator answered, the ported one threw {y:?}"),
+        ),
+        (Err(x), Ok(_)) => report(
+            m,
+            stx,
+            kind,
+            "outcome",
+            &format!("the native elaborator threw {x:?}, the ported one answered"),
+        ),
+    }
+    let check = |part: &str, x: String, y: String| {
+        if x != y {
+            report(m, stx, kind, part, &format!("{x} vs {y}"));
+        }
+    };
+    check(
+        "unassigned synthetic mvars",
+        format!("{:?}", a.synthetic),
+        format!("{:?}", b.synthetic),
+    );
+    check(
+        "unassigned pending mvars",
+        a.pending.to_string(),
+        b.pending.to_string(),
+    );
+    check(
+        "unassigned mvar error infos",
+        format!("{:?}", a.error_infos),
+        format!("{:?}", b.error_infos),
+    );
+    check(
+        "level mvar error infos",
+        a.level_error_infos.to_string(),
+        b.level_error_infos.to_string(),
+    );
+    check(
+        "postponed universe constraints",
+        a.postponed.to_string(),
+        b.postponed.to_string(),
+    );
+    check(
+        "let recs to lift",
+        a.let_recs.to_string(),
+        b.let_recs.to_string(),
+    );
+    check(
+        "messages",
+        format!("{:?}", a.messages),
+        format!("{:?}", b.messages),
+    );
+    check("info trees", a.infos.join("\n"), b.infos.join("\n"));
+    check(
+        "extraModUses",
+        format!("{:?}", a.extra_mod_uses),
+        format!("{:?}", b.extra_mod_uses),
+    );
+    for (part, x, y) in [
+        ("level names", &a.level_names, &b.level_names),
+        ("next macro scope", &a.macro_scope, &b.macro_scope),
+        ("aux decl name generator", &a.aux_ngen, &b.aux_ngen),
+    ] {
+        let mut c = Cmp::new();
+        if c.eq(x, y).is_none() {
+            let detail = where_differs(&c, x, y, 8);
+            report(m, stx, kind, part, &detail);
+        }
+    }
+}

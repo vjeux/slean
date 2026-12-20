@@ -111,12 +111,9 @@ fn compute(e: &Expr) -> Summary {
                     self.visit(r#fn);
                     self.visit(arg);
                 }
-                ExprView::Proj {
-                    type_name,
-                    r#struct,
-                    ..
-                } => {
-                    self.constant(type_name, false);
+                ExprView::Proj { r#struct, .. } => {
+                    // spec 036 FR5: on Lean v4.33 `Expr.foldConsts` does not visit a projection's
+                    // structure name (v4.34 does).
                     self.visit(r#struct);
                 }
                 _ => {}
@@ -251,12 +248,9 @@ pub fn fold_impl(
                     let acc = self.visit(r#fn, acc);
                     self.visit(arg, acc)
                 }
-                ExprView::Proj {
-                    type_name,
-                    r#struct,
-                    ..
-                } => {
-                    let acc = self.constant(type_name, acc);
+                ExprView::Proj { r#struct, .. } => {
+                    // spec 036 FR5: on Lean v4.33 `Expr.foldConsts` does not visit a projection's
+                    // structure name (v4.34 does).
                     self.visit(r#struct, acc)
                 }
                 ExprView::Const { decl_name, .. } => self.constant(decl_name, acc),

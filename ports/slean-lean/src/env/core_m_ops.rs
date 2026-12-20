@@ -478,7 +478,7 @@ pub fn log_snapshot_task(
 }
 
 /// `enableRealizationsForConst n` in `CoreM`: the environment's realization context for `n`.
-#[lean_obj::lean_export("Lean.enableRealizationsForConst", boxed, types(ret = "()"))]
+#[lean_obj::lean_export("Lean.enableRealizationsForConst", boxed, slot, types(ret = "()"))]
 pub fn core_enable_realizations_for_const(m: &mut CoreM<'_>, n: Name) -> Result<Obj, Exception> {
     use lean_types::lean::core_m::StateApi;
     let env = m.with_state(|s| s.env().clone());
@@ -1186,7 +1186,7 @@ static S_COMPILER_ENV: lean_obj::LeanLazy<lean_obj::LString> =
 
 /// `compileDecls decls logErrors`: the compiler on the declarations; with `Elab.async`, on a task
 /// over the checked environment, reported as a snapshot.
-#[lean_obj::lean_export("Lean.compileDecls", boxed, types(ret = "()"))]
+#[lean_obj::lean_export("Lean.compileDecls", boxed, slot, types(ret = "()"))]
 pub fn compile_decls(
     m: &mut CoreM<'_>,
     decls: LArray<Name>,
