@@ -141,13 +141,6 @@ pub fn wrapper_main() -> ! {
         }
     }
     let tmp = out.with_extension(format!("tmp.{}", std::process::id()));
-    // The executable just linked (its `-o`), which compiles the bundled programs' shim.
-    let exe_out = expanded
-        .iter()
-        .position(|a| a == "-o")
-        .and_then(|i| expanded.get(i + 1))
-        .map(PathBuf::from)
-        .unwrap_or_default();
     let Some(shared) = shared_args(&expanded, &tmp) else {
         std::process::exit(0);
     };
@@ -157,34 +150,6 @@ pub fn wrapper_main() -> ! {
         let _ = std::fs::remove_file(&tmp);
         eprintln!("{WRAPPER_NAME}: linking {} failed", out.display());
         std::process::exit(code);
-    }
-    // The stock toolchain's bundled programs (lean-beam, ...) need slean's library to define the
-    // compiled-only Lean functions they call: linked into it, compiled from the stock IR.
-    if let Some(base) = std::env::var_os(BUNDLED_ENV) {
-        let args: Vec<String> = shared
-            .iter()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        match bundled_shim_args(&args, &tmp, Path::new(&base), &exe_out) {
-            Ok(None) => {}
-            Ok(Some(relink)) => {
-                let relink: Vec<OsString> = relink.into_iter().map(OsString::from).collect();
-                let code = run(&relink);
-                if code != 0 {
-                    let _ = std::fs::remove_file(&tmp);
-                    eprintln!(
-                        "{WRAPPER_NAME}: linking {} with its bundled shim failed",
-                        out.display()
-                    );
-                    std::process::exit(code);
-                }
-            }
-            Err(e) => {
-                let _ = std::fs::remove_file(&tmp);
-                eprintln!("{WRAPPER_NAME}: the bundled programs' shim: {e}");
-                std::process::exit(1);
-            }
-        }
     }
     // spec 035 FR12: a library that needs static TLS is refused by `dlopen` in a process whose
     // static TLS surplus is smaller than its thread-local block (every process that loads it after
@@ -260,16 +225,6 @@ pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
     Some(v)
 }
 
-/// The linker argument that exports the symbol `from` also as `to` in the shared library being
-/// linked (ELF: `--defsym`; Mach-O: `-alias`, its names with the leading underscore).
-fn alias_arg(from: &str, to: &str) -> String {
-    if cfg!(target_vendor = "apple") {
-        format!("-Wl,-alias,_{from},_{to}")
-    } else {
-        format!("-Wl,--defsym,{to}={from}")
-    }
-}
-
 /// `args` with every `@file` argument replaced by the arguments the file holds, as the C compiler
 /// driver reads them (rustc writes one when a command line is too long for the system): separated
 /// by whitespace, a backslash escaping the next character, quotes grouping.
@@ -326,130 +281,6 @@ pub(crate) fn split_response(text: &str) -> Vec<String> {
         v.push(cur);
     }
     v
-}
-
-/// The variable naming the stock toolchain whose bundled programs slean's library serves.
-pub const BUNDLED_ENV: &str = "SLEAN_INTERNAL_SHARED_BUNDLED";
-/// The name the bundled programs' shim gives its module initializer in slean's library, which
-/// slean's `lean_initialize` runs once Lean is initialized.
-pub const BUNDLED_INIT: &str = "slean_bundled_shim_initialize";
-/// The stock tools slean's own replace (its multi-call binary): not bundled programs.
-const REPLACED_TOOLS: &[&str] = &[
-    "lean",
-    "lake",
-    "leanc",
-    "leanchecker",
-    "leanexport",
-    "leanir",
-];
-
-/// The stock toolchain `base`'s bundled programs: its executables in `bin` but the tools slean
-/// replaces, and the shared libraries one directory down in `lib` but Lean's own (`lib/lean`)
-/// and the C runtime's, that call Lean's functions (they import `l_…` or `initialize_…`
-/// symbols); with those imports.
-pub fn bundled_imports(base: &Path) -> Result<(Vec<PathBuf>, Vec<String>), String> {
-    let mut files = Vec::new();
-    if let Ok(rd) = std::fs::read_dir(base.join("bin")) {
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().into_owned();
-            if !REPLACED_TOOLS.contains(&name.as_str()) && e.path().is_file() {
-                files.push(e.path());
-            }
-        }
-    }
-    if let Ok(rd) = std::fs::read_dir(base.join("lib")) {
-        for d in rd.flatten() {
-            let name = d.file_name();
-            if name == "lean" || name == "glibc" || name == "clang" || !d.path().is_dir() {
-                continue;
-            }
-            for e in std::fs::read_dir(d.path()).into_iter().flatten().flatten() {
-                let ext = if cfg!(target_vendor = "apple") {
-                    "dylib"
-                } else {
-                    "so"
-                };
-                if e.path().extension().is_some_and(|x| x == ext) {
-                    files.push(e.path());
-                }
-            }
-        }
-    }
-    files.sort();
-    let mut programs = Vec::new();
-    let mut imports = std::collections::BTreeSet::new();
-    for f in files {
-        // Not an ELF file (a script, a text file): no imports.
-        let Ok(undefined) = slean_ir::jit::shim::undefined_symbols(&f) else {
-            continue;
-        };
-        let lean: Vec<String> = undefined
-            .into_iter()
-            .filter(|s| s.starts_with("l_") || s.starts_with("initialize_"))
-            .collect();
-        if !lean.is_empty() {
-            programs.push(f);
-            imports.extend(lean);
-        }
-    }
-    Ok((programs, imports.into_iter().collect()))
-}
-
-/// The relink of slean's library (`args`, its link, which wrote `lib`) with the shim of the
-/// functions the stock toolchain `base`'s bundled programs call and it lacks, compiled from the
-/// stock IR into objects beside `lib` by the binary `exe` just linked (`--slean-shim-objects`: the
-/// compiler needs slean's runtime), their initializer exported as [`BUNDLED_INIT`]; `None` when
-/// they lack nothing.
-fn bundled_shim_args(
-    args: &[String],
-    lib: &Path,
-    base: &Path,
-    exe: &Path,
-) -> Result<Option<Vec<String>>, String> {
-    let (programs, _) = bundled_imports(base)?;
-    if programs.is_empty() {
-        return Ok(None);
-    }
-    let dir = lib.with_extension("bundled.d");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let o = Command::new(exe)
-        .arg("--slean-shim-objects")
-        .arg(&dir)
-        .arg("SleanBundledShim")
-        .arg(lib)
-        .arg(base.join("lib").join("lean"))
-        .args(&programs)
-        .stderr(std::process::Stdio::inherit())
-        .output()
-        .map_err(|e| format!("{}: {e}", exe.display()))?;
-    if !o.status.success() {
-        return Err(format!(
-            "{} --slean-shim-objects: {}",
-            exe.display(),
-            o.status
-        ));
-    }
-    let text = String::from_utf8_lossy(&o.stdout);
-    let mut lines = text.lines();
-    let Some(init) = lines.next().and_then(|l| l.strip_prefix("init ")) else {
-        return Ok(None);
-    };
-    let objs: Vec<&str> = lines.filter(|l| !l.is_empty()).collect();
-    let mut v = args.to_vec();
-    v.extend(objs.iter().map(|o| o.to_string()));
-    v.push(alias_arg(init, BUNDLED_INIT));
-    eprintln!(
-        "{WRAPPER_NAME}: the Lean functions {} call and slean lacks: {} objects compiled into {}",
-        programs
-            .iter()
-            .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-            .collect::<Vec<_>>()
-            .join(", "),
-        objs.len(),
-        lib.display()
-    );
-    Ok(Some(v))
 }
 
 /// The toolchain's `lib/lean` given slean's library `lib` in place of stock Lean's: `libleanshared.so`

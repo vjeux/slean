@@ -13,7 +13,7 @@ A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles
 - **Lander `pre-push`:** `cargo fmt --check`, `cargo xtask spec-check`, `cargo xtask unsafe-report --check`, `cargo xtask byname-check`, `cargo xtask env-check`, `cargo xtask global-state --thread-locals`, `cargo xtask abi-verify`, `cargo xtask proof-check`, `cargo check --workspace --all-targets`, parallel `cargo xtask lake-smoke` (`spec 004 FR53`), and parallel `cargo xtask elab-smoke` (`spec 004 FR56`, covering stdlib and Lean elaborator canary files including `Init/Data/List/Basic.lean`, `Init/Grind/Ring/CommSolver.lean`, `Std/Http/Internal/Char.lean`, and `tests/elab/hmul2.lean`).
 - **Continuous post-merge (`cargo xtask oracle post-merge --bisect-async`):** runs ~every 25 minutes (`spec 004 FR55` keeps bisection asynchronous off the main loop), covering `lean-tests`, `slean-tests`, perf/canary bands, continuous multi-session `--memcheck` (`spec 004 FR52`), and `mathlib-modules --strict`.
 - **Continuous cross-platform compile checks:** local Linux `cargo check --workspace --all-targets --target x86_64-pc-windows-gnullvm` plus a lightweight macOS `cargo check --workspace` check on `main` pushes so Unix-only or Linux-only calls never accumulate silently between releases.
-- **Green-cycle branch backporting:** after every green post-merge cycle (`0` new `lean-tests`/`slean-tests`/`--memcheck`/perf/canary regressions), sync that proven-green `main` SHA into every active `lean-4.*` release branch (`cargo xtask sync-engines` or clean 2-parent merge + `cargo xtask abi-verify` + `--no-stock --library-from-source`), keeping every version branch continuously release-ready with zero cut-day merge debt.
+- **Green-cycle branch backporting:** after every green post-merge cycle (`0` new `lean-tests`/`slean-tests`/`--memcheck`/perf/canary regressions), sync that proven-green `main` SHA into every active `lean-4.*` release branch (`cargo xtask sync-engines` or clean 2-parent merge + `cargo xtask abi-verify` + `--library-from-source`), keeping every version branch continuously release-ready with zero cut-day merge debt.
 - **Permanent CDN rule:** NEVER delete or overwrite `pgo-data-*` releases/tags on `vjeux/slean-cdn`.
 
 ---
@@ -25,7 +25,7 @@ Before triggering any release workflow:
 1. **Hold large non-blocker refactors** on `main` until the release SHA is cut (land only release blockers and correctness/safety fixes).
 2. **Verify all 5 pre-cut invariants on `main`:**
    - Latest post-merge cycle has `0` panics, `0` killed clients, `0` `.ilean` diffs, `0` unexplained `lean-tests`/`slean-tests`/Mathlib regressions, and `--memcheck` green.
-   - `cargo xtask slean --no-stock --library-from-source` builds `100%` of vendored `stdlib/` from raw `.lean` sources with zero stock Lean.
+   - `cargo xtask slean --library-from-source` builds `100%` of vendored `stdlib/` from raw `.lean` sources with zero stock Lean.
    - `cargo check --workspace --all-targets --target x86_64-pc-windows-gnullvm` reports `0` errors.
    - **CDN channel bump order (critical):** if `cdn::REVISION` is bumped (e.g. `pk2.1 -> pk2.2`), build and publish the new CDN objects FIRST (`cargo xtask cdn build` then `cargo xtask cdn publish --repo vjeux/slean-cdn`), verify `cargo xtask lake-cdn-check` passes `10/10`, and ONLY THEN land the `cdn::REVISION` bump commit before cutting the release.
    - Record the **full 40-character commit SHA** (`git rev-parse origin/main`). Never pass a short SHA to `release.yml` (`actions/checkout@v7` rejects short SHAs).
@@ -41,7 +41,7 @@ Run all four tracks **in parallel** — never wait for one Lean version or track
 For each supported release branch (`lean-4.35.0`, `lean-4.37.0`, `lean-4.34.1`, `lean-4.33.1`, and future `lean-4.38.*`):
 
 1. Merge the exact `main` cut SHA into the branch (keeping `stdlib/` byte-for-byte identical to that branch's pinned upstream Lean release per `spec 036 FR7`, and zero version conditionals per `DEC-4`).
-2. Verify `cargo check --workspace --all-targets`, `cargo xtask abi-verify`, `cargo xtask spec-check`, `cargo xtask slean --no-stock --library-from-source`, and `cargo xtask oracle lean-tests` against that branch's stock Lean tag.
+2. Verify `cargo check --workspace --all-targets`, `cargo xtask abi-verify`, `cargo xtask spec-check`, `cargo xtask slean --library-from-source`, and `cargo xtask oracle lean-tests` against that branch's stock Lean tag.
 3. Push the branch and record its **full 40-character SHA**.
 
 ### Track B — Trigger All 5 Versions × 5 Platforms in Parallel

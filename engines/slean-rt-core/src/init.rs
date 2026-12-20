@@ -564,7 +564,7 @@ mod stack_tests {
 
 /// spec 002 FR29: the initializer of a module pure Rust needs no initializer of (an Init or Std
 /// module whose initializer only computes constants nothing native reads): a pure-Rust
-/// (`xtask slean --no-stock`) link PROVIDEs each such `initialize_<M>` and
+/// (`xtask slean`) link PROVIDEs each such `initialize_<M>` and
 /// `runtime_initialize_<M>` as this no-op (ports/slean-init/gen/noop-initializers.txt), and so do
 /// the test binaries of the crates below the binary (build_support/test_link.rs).
 #[unsafe(no_mangle)]

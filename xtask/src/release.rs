@@ -114,7 +114,8 @@ struct Assembly {
 fn assembly(toolchain: &Path, platform: Platform) -> Result<Assembly, String> {
     let sleans = links_are_sleans(toolchain);
     let from_source = toolchain
-        .join("lib/lean/.slean-library-from-source")
+        .join("lib/lean")
+        .join(crate::library_src::FROM_SOURCE)
         .is_file();
     if !sleans {
         return Ok(Assembly {
@@ -764,22 +765,8 @@ fn build(args: &Args) -> Result<(), String> {
     let root = util::repo_root();
     let toolchain = match args.value("toolchain") {
         Some(d) => PathBuf::from(d),
-        // The stock release another Lean version's `xtask slean` still builds over (spec 002 FR28):
-        // `--stock`, else elan's (found on Windows too: `USERPROFILE`, `lean.exe`); the default
-        // version's builds over none (`--no-stock`).
-        None => {
-            let base = args
-                .value("stock")
-                .map(PathBuf::from)
-                .or_else(|| official_toolchain(&tag.lean));
-            build_toolchain(
-                &root,
-                profile,
-                &tag.lean,
-                base.as_deref(),
-                args.value("jobs"),
-            )?
-        }
+        // spec 035 DEC-9: built over no stock release, its library built from the sources.
+        None => build_toolchain(&root, profile, &tag.lean, args.value("jobs"))?,
     };
     let stamp = check_toolchain(&toolchain)?;
     // `--stock` only names a release the core is compared with byte for byte when the release is
@@ -1060,7 +1047,6 @@ fn build_toolchain(
     root: &Path,
     profile: &str,
     lean: &str,
-    stock: Option<&Path>,
     jobs: Option<&str>,
 ) -> Result<PathBuf, String> {
     let maps: Vec<(PathBuf, &str)> = cargo_home()
@@ -1082,16 +1068,11 @@ fn build_toolchain(
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
     }
-    // spec 035 FR4, DEC-9, spec 004 FR31: the default Lean version's toolchain is built with nothing
-    // from a stock release (`--no-stock`: slean's own link, headers, sources and libraries) and
-    // carries the library slean builds from Lean's sources, so its release takes nothing from stock
-    // Lean on any platform (the release workflow installs no elan). Another Lean version still
-    // builds over its stock release (`stock`: `--stock`, else elan's).
-    if lean == LEAN_VERSION {
-        cmd.args(["--no-stock", "--library-from-source"]);
-    } else if let Some(s) = stock {
-        cmd.arg("--toolchain-base").arg(s);
-    }
+    // spec 035 FR4, DEC-9, spec 004 FR31: the toolchain takes nothing from a stock release (slean's
+    // own link, headers, sources and libraries) and carries the library slean builds again from
+    // Lean's sources, each module's `.slean`, which the release packs into its core: the release
+    // takes nothing from stock Lean on any platform (the release workflow installs no elan).
+    cmd.arg("--library-from-source");
     if let Some(j) = jobs {
         cmd.args(["--jobs", j]);
     }
@@ -1493,6 +1474,17 @@ pub(crate) struct CorePack {
 /// (FR53) that every module's files come back. With `reference` (a stock release's `lib/lean`),
 /// a core built from source reports which of its modules are the release's byte for byte.
 pub(crate) fn core_pack(stage: &Path, reference: Option<&Path>) -> Result<CorePack, String> {
+    core_pack_as(stage, reference, true)
+}
+
+/// spec 004 FR31: [`core_pack`] for a `cargo xtask slean` toolchain (`stage`): its core written raw,
+/// as a release's is once first read, so that no toolchain built unpacks it again.
+pub(crate) fn core_pack_raw(stage: &Path) -> Result<CorePack, String> {
+    core_pack_as(stage, None, false)
+}
+
+/// [`core_pack`], its pack compact (a release's) or raw.
+fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result<CorePack, String> {
     use slean_pack::raw::Pack;
     use std::sync::Arc;
     let lib_dir = stage.join("lib/lean");
@@ -1540,10 +1532,16 @@ pub(crate) fn core_pack(stage: &Path, reference: Option<&Path>) -> Result<CorePa
         return Err(format!("Lean core pack: {e}"));
     }
     let raw = Pack::open(Arc::new(raw?)).map_err(|e| format!("Lean core pack: {e}"))?;
-    let compact = slean_pack::compact::encode(&raw, slean_pack::compact::RELEASE_LEVEL)
-        .map_err(|e| format!("Lean core pack: {e}"))?;
     let core = lib_dir.join(slean_pack::install::CORE);
-    std::fs::write(&core, &compact).map_err(|e| format!("{}: {e}", core.display()))?;
+    let written = if compact {
+        let compact = slean_pack::compact::encode(&raw, slean_pack::compact::RELEASE_LEVEL)
+            .map_err(|e| format!("Lean core pack: {e}"))?;
+        std::fs::write(&core, &compact).map_err(|e| format!("{}: {e}", core.display()))?;
+        compact.len()
+    } else {
+        std::fs::write(&core, raw.bytes()).map_err(|e| format!("{}: {e}", core.display()))?;
+        raw.bytes().len()
+    };
     // The module files it replaces: the parts of a stock core, or a built core's `.slean`.
     if natives.is_empty() {
         for f in &files {
@@ -1574,7 +1572,7 @@ pub(crate) fn core_pack(stage: &Path, reference: Option<&Path>) -> Result<CorePa
         modules: oleans.len(),
         files: bytes.get(),
         raw: raw.bytes().len() as u64,
-        compact: compact.len() as u64,
+        compact: written as u64,
         identical,
     })
 }
