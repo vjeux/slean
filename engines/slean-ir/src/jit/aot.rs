@@ -973,6 +973,22 @@ fn compile_module_with(
             overlay_decls.get(f).cloned().or_else(|| env.decl(f))
         }))
     };
+    // Pre-simplify dead `inc x; ...; isShared x; dec x` pairs (multi-thread-safe!) BEFORE
+    // interprocedural uniqueness specialization so tree-balancing code (`Std.DTreeMap`) exposes its
+    // true static uniqueness!
+    if executable
+        && crate::opt::rc_opt::pre_simplify_dead_shared_rc(&mut mid_funcs, &summary, &|f: &Name| {
+            overlay_decls.get(f).cloned().or_else(|| env.decl(f))
+        })
+    {
+        for d in &mid_funcs {
+            overlay_decls.insert(d.name().clone(), d.clone());
+        }
+        jit.env = Arc::new(crate::opt::OverlayEnv::new(
+            jit.env.clone(),
+            overlay_decls.clone(),
+        ));
+    }
     // Deliverable 1 (`opt::rc_opt`): interprocedural static uniqueness + `Linkage::Local` `_uniq`
     // specialization for executable modules (original exported symbols keep their exact ABI).
     let uniq_plan = if executable {

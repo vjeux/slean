@@ -770,6 +770,10 @@ struct UniqEnv<'a> {
     /// Variables that are known non-scalar heap objects (created by `Ctor(is_ref)`, `Reuse`,
     /// `Box(U64/USize/Float/F32)`, or scrutinized as a ref `Ctor` in `Case`).
     non_scalar: HashSet<VarId>,
+    /// Variables DEFINITELY known at runtime to hold an immediate tagged scalar (not a heap
+    /// pointer): `Lit(Small)`, nullary `!ci.is_ref()` `Ctor`/`Reuse`, or a `Case` arm matching a
+    /// nullary `!ci.is_ref()` `Ctor`. Never seeded optimistically; intersected at join points.
+    known_scalar: HashSet<VarId>,
     /// Known constructor tag `cidx` for heap `Ctor`/`Reuse` variables or scrutinized `Case` arms.
     known_tags: HashMap<VarId, u32>,
     /// Known object-field count (`ci.size`) for heap `Ctor`/`Reuse` variables or scrutinized `Case` arms.
@@ -797,6 +801,11 @@ struct UniqEnv<'a> {
     /// Definite (all-paths) pending `inc f` whose parent `p` and child `f` are both live and
     /// unmoved. Intersected at join points (positive fact enabling sound `isShared f -> 1`).
     must_pending_inc: HashMap<VarId, (VarId, u32)>,
+    /// Variables proven `non_scalar` that have received `Instr::Inc { x, n >= 1 }` with ZERO
+    /// intervening refcount-decrementing instructions (`Dec`/`Del`/`Reset`/`Reuse`/`Fap`/`Ap`)
+    /// on ALL reaching paths (intersected in `meet_uniq_env`, cleared on every `Dec`/`Del`/
+    /// `Reset`/`Reuse`/`Fap`/`Ap`). Guarantees `m_rc(x) != 1`, so `Expr::IsShared(x) == 1`.
+    must_shared: HashSet<VarId>,
     /// Per-cell bitmask of field slots `k` whose ownership was released by `v_unused = proj[k] p;
     /// dec v_unused` during `ExpandResetReuse` and not yet overwritten by `Set(p, k, _)`. Kept
     /// separate from the recursive `fields_of_tag` invariant so `SetTag(p, _); Set(p, k, _)`
@@ -835,6 +844,9 @@ impl<'a> UniqEnv<'a> {
     /// `dead_slots` into the join point where `Set(slot, k, _)` overwrites it — instead of
     /// prematurely poisoning `fields_of_tag` before the `Set` runs!
     fn consume_for_jmp(&mut self, v: VarId) -> (UniqFact, u64) {
+        if self.known_scalar.contains(&v) {
+            return (UniqFact::SCALAR, 0);
+        }
         if self.pending_parent_inc.contains_key(&v) {
             self.invalidate(v);
             let f = self
@@ -853,6 +865,9 @@ impl<'a> UniqEnv<'a> {
     }
 
     fn consume(&mut self, v: VarId) -> UniqFact {
+        if self.known_scalar.contains(&v) {
+            return UniqFact::SCALAR;
+        }
         if let Some((p, k)) = self.pending_parent_inc.remove(&v) {
             if k < 64 {
                 *self.dead_slots.entry(p).or_insert(0) |= 1u64 << k;
@@ -907,8 +922,9 @@ impl<'a> UniqEnv<'a> {
     /// declaration order using `meet_uniq_env` across all reachable incoming `Jmp`s.
     fn eval_body(
         &mut self,
+        caller: &Name,
         b: &FnBody,
-        call_obs: &mut HashMap<Name, Vec<Option<UniqFact>>>,
+        call_obs: &mut HashMap<Name, Vec<(bool, Vec<UniqFact>)>>,
         ret_acc: &mut Option<UniqFact>,
         jp_incoming: &mut HashMap<JoinPointId, JpIncoming<'a>>,
     ) {
@@ -921,6 +937,7 @@ impl<'a> UniqEnv<'a> {
                 Instr::Vdecl(x, _, e) => match e {
                     Expr::Lit(LitVal::Num(Nat::Small(_)), _) => {
                         self.facts.insert(*x, UniqFact::SCALAR);
+                        self.known_scalar.insert(*x);
                         if let Expr::Lit(LitVal::Num(Nat::Small(n)), _) = e
                             && *n <= 1
                         {
@@ -934,6 +951,7 @@ impl<'a> UniqEnv<'a> {
                     Expr::Ctor(info, args) => {
                         if !info.is_ref() {
                             self.facts.insert(*x, UniqFact::SCALAR);
+                            self.known_scalar.insert(*x);
                             if info.cidx <= 1 {
                                 self.const_u8.insert(*x, info.cidx as u8);
                             }
@@ -948,9 +966,11 @@ impl<'a> UniqEnv<'a> {
                     Expr::Reuse(slot, info, _, args) => {
                         self.written_slots.clear();
                         self.is_shared_of.clear();
+                        self.must_shared.clear();
                         self.invalidate(*slot);
                         if !info.is_ref() {
                             self.facts.insert(*x, UniqFact::SCALAR);
+                            self.known_scalar.insert(*x);
                         } else {
                             let fact = self.eval_ctor_args(info.cidx, args);
                             self.facts.insert(*x, fact);
@@ -962,6 +982,7 @@ impl<'a> UniqEnv<'a> {
                     Expr::Reset(_, p) => {
                         self.written_slots.clear();
                         self.is_shared_of.clear();
+                        self.must_shared.clear();
                         // `p` is consumed; `x` is the reset slot (not a user value).
                         self.invalidate(*p);
                         self.facts.insert(*x, UniqFact::NONE);
@@ -999,13 +1020,15 @@ impl<'a> UniqEnv<'a> {
                         if self.get_fact(*p).is_unique() && self.non_scalar.contains(p) {
                             self.const_u8.insert(*x, 0);
                         } else if self.non_scalar.contains(p)
-                            && let Some(&(parent, _)) = self.must_pending_inc.get(p)
-                            && !self.moved.contains(p)
-                            && !self.moved.contains(&parent)
+                            && (self.must_shared.contains(p)
+                                || (!self.moved.contains(p)
+                                    && self
+                                        .must_pending_inc
+                                        .get(p)
+                                        .is_some_and(|&(parent, _)| !self.moved.contains(&parent))))
                         {
-                            // Both `parent` (live, unmoved on ALL paths) and `p` (live, unmoved,
-                            // `inc`'d once on ALL paths) hold references to heap object `p`, so
-                            // `m_rc(p)` is either 0 (persistent) or >= 2 -> `isShared p == 1`!
+                            // Heap object `p` is guaranteed to have `m_rc(p) != 1` on ALL paths
+                            // (`0` persistent or `>= 2` shared) -> `isShared p == 1`!
                             self.const_u8.insert(*x, 1);
                         }
                         self.is_shared_of.insert(*x, *p);
@@ -1014,6 +1037,7 @@ impl<'a> UniqEnv<'a> {
                     Expr::Fap(f, args) => {
                         self.written_slots.clear();
                         self.is_shared_of.clear();
+                        self.must_shared.clear();
                         if args.is_empty() {
                             // Nullary closed constants are persistent (`m_rc == 0`), so they are
                             // NEVER unique at their own constructor tag, while vacuously satisfying
@@ -1034,14 +1058,11 @@ impl<'a> UniqEnv<'a> {
                                     arg_facts.push(af);
                                 }
                             }
-                            // Record observed arg uniqueness for module callees.
-                            if let Some(obs) = call_obs.get_mut(f) {
-                                for (slot, af) in obs.iter_mut().zip(&arg_facts) {
-                                    *slot = Some(match *slot {
-                                        None => *af,
-                                        Some(prev) => prev.meet(*af),
-                                    });
-                                }
+                            // Record per-call-site observed arg uniqueness for module callees
+                            // (tagged with `f == caller` so mixed unique + shared external callers
+                            // do not poison `_slean_uniq` specialization for the unique callers).
+                            if let Some(sites) = call_obs.get_mut(f) {
+                                sites.push((f == caller, arg_facts));
                             }
                             // Greatest-fixpoint transfer: while iterating, use the callee's
                             // current monotone `ret_facts[f]` directly (once converged, every
@@ -1065,6 +1086,7 @@ impl<'a> UniqEnv<'a> {
                     Expr::Ap(f, args) => {
                         self.written_slots.clear();
                         self.is_shared_of.clear();
+                        self.must_shared.clear();
                         self.invalidate(*f);
                         for a in args {
                             if let Arg::Var(v) = a {
@@ -1075,8 +1097,14 @@ impl<'a> UniqEnv<'a> {
                     }
                 },
                 Instr::Inc { x, n, .. } => {
+                    if self.known_scalar.contains(x) {
+                        continue;
+                    }
                     self.written_slots.clear();
                     self.is_shared_of.clear();
+                    if *n >= 1 && self.non_scalar.contains(x) {
+                        self.must_shared.insert(*x);
+                    }
                     if *n == 1
                         && let Some(&(p, k)) = self.proj_of.get(x)
                         && self.get_fact(p).is_unique()
@@ -1118,8 +1146,12 @@ impl<'a> UniqEnv<'a> {
                     }
                 }
                 Instr::Dec { x, n, .. } => {
+                    if self.known_scalar.contains(x) {
+                        continue;
+                    }
                     self.written_slots.clear();
                     self.is_shared_of.clear();
+                    self.must_shared.clear();
                     if *n == 1
                         && !self.moved.contains(x)
                         && self.pending_parent_inc.remove(x).is_some()
@@ -1156,6 +1188,7 @@ impl<'a> UniqEnv<'a> {
                 Instr::Del(x) => {
                     self.written_slots.clear();
                     self.is_shared_of.clear();
+                    self.must_shared.clear();
                     self.invalidate(*x);
                 }
                 Instr::Set(x, k, a) => {
@@ -1263,7 +1296,7 @@ impl<'a> UniqEnv<'a> {
                         .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))));
                     if let Some(alt) = chosen {
                         let mut child = self.clone();
-                        child.eval_body(alt.body(), call_obs, ret_acc, jp_incoming);
+                        child.eval_body(caller, alt.body(), call_obs, ret_acc, jp_incoming);
                     }
                 } else {
                     let is_obj = x_ty.is_obj();
@@ -1309,8 +1342,12 @@ impl<'a> UniqEnv<'a> {
                                     // scalar, freely duplicable and trivially unique for every field mask.
                                     child.facts.insert(*x, UniqFact::SCALAR);
                                     child.non_scalar.remove(x);
+                                    child.known_scalar.insert(*x);
                                     child.known_tags.remove(x);
                                     child.moved.remove(x);
+                                    child.pending_parent_inc.remove(x);
+                                    child.must_pending_inc.remove(x);
+                                    child.must_shared.remove(x);
                                 }
                             }
                             Alt::Ctor(ci, _) if !is_obj && !ci.is_ref() && ci.cidx <= 255 => {
@@ -1335,7 +1372,7 @@ impl<'a> UniqEnv<'a> {
                             }
                             _ => {}
                         }
-                        child.eval_body(alt.body(), call_obs, ret_acc, jp_incoming);
+                        child.eval_body(caller, alt.body(), call_obs, ret_acc, jp_incoming);
                     }
                 }
             }
@@ -1346,7 +1383,7 @@ impl<'a> UniqEnv<'a> {
         for (j, ps, jb) in deferred_jps.into_iter().rev() {
             if let Some(inc) = jp_incoming.remove(&j) {
                 let mut jenv = enter_jp_env(inc, ps);
-                jenv.eval_body(jb, call_obs, ret_acc, jp_incoming);
+                jenv.eval_body(caller, jb, call_obs, ret_acc, jp_incoming);
             }
         }
     }
@@ -1464,10 +1501,17 @@ pub fn specialize_unique_module(
             vis
         });
 
+    // Precompute which owned object parameters of each module function actually flow into
+    // `Case`/`IsShared`/`Reset`/`Proj` (directly or transitively into a callee's RC-relevant
+    // parameter). External call sites that pass shared (`NONE`) values for non-RC value parameters
+    // or for mixed unique/shared callers won't poison `_slean_uniq` specialization of the unique
+    // call sites!
+    let rc_param_mask = compute_rc_param_masks(funcs);
+
     for _iter in 0..16 {
-        let mut call_obs: HashMap<Name, Vec<Option<UniqFact>>> = candidate_params
-            .iter()
-            .map(|(n, ps)| (n.clone(), vec![None; ps.len()]))
+        let mut call_obs: HashMap<Name, Vec<(bool, Vec<UniqFact>)>> = candidate_params
+            .keys()
+            .map(|n| (n.clone(), Vec::new()))
             .collect();
         let mut next_ret: HashMap<Name, UniqFact> = HashMap::new();
 
@@ -1491,6 +1535,7 @@ pub fn specialize_unique_module(
             let mut env = UniqEnv {
                 facts: HashMap::new(),
                 non_scalar: HashSet::new(),
+                known_scalar: HashSet::new(),
                 known_tags: HashMap::new(),
                 known_sizes: HashMap::new(),
                 is_shared_of: HashMap::new(),
@@ -1502,6 +1547,7 @@ pub fn specialize_unique_module(
                 moved: HashSet::new(),
                 pending_parent_inc: HashMap::new(),
                 must_pending_inc: HashMap::new(),
+                must_shared: HashSet::new(),
                 dead_slots: HashMap::new(),
                 ret_facts: &ret_facts,
                 esc,
@@ -1516,16 +1562,50 @@ pub fn specialize_unique_module(
             }
             let mut ret_acc = None;
             let mut jp_incoming = HashMap::new();
-            env.eval_body(body, &mut call_obs, &mut ret_acc, &mut jp_incoming);
+            env.eval_body(name, body, &mut call_obs, &mut ret_acc, &mut jp_incoming);
             next_ret.insert(name.clone(), ret_acc.unwrap_or(UniqFact::NONE));
         }
 
         let mut changed = false;
         for (name, pfs) in &mut candidate_params {
-            let obs = &call_obs[name];
-            for (cur, o) in pfs.iter_mut().zip(obs) {
+            let sites = &call_obs[name];
+            let rcm = rc_param_mask.get(name);
+            let has_rc_mask = rcm.is_some_and(|m| m.iter().any(|&b| b));
+            // Call-site-sensitive filtering: keep ALL self-recursive calls (`is_self == true`)
+            // plus external calls that pass a unique value on at least one RC-scrutinized param
+            // (so one shared benchmark/call-site such as `benchInsertRandomMissEmptyShared` never
+            // poisons `_slean_uniq` for the unique call sites; Step 4 still verifies every site
+            // individually and leaves shared callers on the original function!).
+            let has_qualifying_ext = has_rc_mask
+                && sites.iter().any(|(is_self, args)| {
+                    !is_self
+                        && rcm.is_some_and(|m| {
+                            args.iter()
+                                .zip(m)
+                                .any(|(af, &is_rc)| is_rc && af.is_unique())
+                        })
+                });
+            let mut met: Vec<Option<UniqFact>> = vec![None; pfs.len()];
+            for (is_self, args) in sites {
+                if !*is_self
+                    && has_qualifying_ext
+                    && !rcm.is_some_and(|m| {
+                        args.iter()
+                            .zip(m)
+                            .any(|(af, &is_rc)| is_rc && af.is_unique())
+                    })
+                {
+                    continue;
+                }
+                for (slot, af) in met.iter_mut().zip(args) {
+                    *slot = Some(match *slot {
+                        None => *af,
+                        Some(prev) => prev.meet(*af),
+                    });
+                }
+            }
+            for (cur, o) in pfs.iter_mut().zip(&met) {
                 let next = o.unwrap_or(UniqFact::NONE);
-                // Only keep uniqueness on owned object parameters (already NONE for others).
                 let next = cur.meet(next);
                 if next != *cur {
                     *cur = next;
@@ -1631,7 +1711,9 @@ pub fn specialize_unique_module(
     for d in funcs {
         let name = d.name();
         if !clone_names.contains_key(name)
-            && !candidate_params.contains_key(name)
+            && candidate_params
+                .get(name)
+                .is_none_or(|pfs| pfs.iter().all(|f| !f.is_useful()))
             && let Some(&rf) = ret_facts.get(name)
             && rf.is_useful()
         {
@@ -1801,6 +1883,84 @@ pub fn specialize_unique_module(
     }
 }
 
+/// Identifies which owned object parameters of each module function actually flow into RC work
+/// (`IsShared`/`Reset`/`Case`/`Proj`/`Del`, or transitively into a module callee's RC-relevant
+/// parameter). Purely an optimization heuristic for call-site-sensitive filtering — Step 4 still
+/// strictly verifies every redirect and every return fact over actual emitted bodies.
+fn compute_rc_param_masks(funcs: &[Arc<Decl>]) -> HashMap<Name, Vec<bool>> {
+    fn collect_direct(b: &FnBody, direct: &mut HashSet<VarId>, calls: &mut Vec<(Name, Vec<Arg>)>) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::IsShared(p) | Expr::Reset(_, p) | Expr::Proj(_, p)) => {
+                    direct.insert(*p);
+                }
+                Instr::Vdecl(_, _, Expr::Fap(f, args)) => {
+                    calls.push((f.clone(), args.clone()));
+                }
+                Instr::Del(x) => {
+                    direct.insert(*x);
+                }
+                Instr::Jdecl(_, _, jb) => collect_direct(jb, direct, calls),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { x, x_ty, alts, .. } = &b.term {
+            if x_ty.is_obj() {
+                direct.insert(*x);
+            }
+            for a in alts {
+                collect_direct(a.body(), direct, calls);
+            }
+        }
+    }
+
+    let mut masks: HashMap<Name, Vec<bool>> = HashMap::new();
+    let mut fn_calls: Vec<(Name, Vec<VarId>, Vec<(Name, Vec<Arg>)>)> = Vec::new();
+    for d in funcs {
+        let Decl::Fdecl {
+            name, params, body, ..
+        } = &**d
+        else {
+            continue;
+        };
+        let mut direct = HashSet::new();
+        let mut calls = Vec::new();
+        collect_direct(body, &mut direct, &mut calls);
+        let mask: Vec<bool> = params
+            .iter()
+            .map(|p| !p.borrow && p.ty.is_obj() && direct.contains(&p.x))
+            .collect();
+        masks.insert(name.clone(), mask);
+        fn_calls.push((name.clone(), params.iter().map(|p| p.x).collect(), calls));
+    }
+    for _ in 0..8 {
+        let mut changed = false;
+        for (name, pvars, calls) in &fn_calls {
+            for (callee_name, args) in calls {
+                let Some(cm) = masks.get(callee_name).cloned() else {
+                    continue;
+                };
+                if let Some(m) = masks.get_mut(name) {
+                    for (ci, &is_rc) in cm.iter().enumerate() {
+                        if is_rc
+                            && let Some(Arg::Var(av)) = args.get(ci)
+                            && let Some(pi) = pvars.iter().position(|pv| pv == av)
+                            && !m[pi]
+                        {
+                            m[pi] = true;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    masks
+}
+
 fn has_rc_opportunity(d: &Decl) -> bool {
     let Decl::Fdecl { body, .. } = d else {
         return false;
@@ -1858,6 +2018,7 @@ fn compute_ret_facts_for(
             let mut env = UniqEnv {
                 facts: init_facts,
                 non_scalar: HashSet::new(),
+                known_scalar: HashSet::new(),
                 known_tags: HashMap::new(),
                 known_sizes: HashMap::new(),
                 is_shared_of: HashMap::new(),
@@ -1869,6 +2030,7 @@ fn compute_ret_facts_for(
                 moved: HashSet::new(),
                 pending_parent_inc: HashMap::new(),
                 must_pending_inc: HashMap::new(),
+                must_shared: HashSet::new(),
                 dead_slots: HashMap::new(),
                 ret_facts: &ret_facts,
                 esc,
@@ -1876,7 +2038,7 @@ fn compute_ret_facts_for(
             };
             let mut acc = None;
             let mut jp_incoming = HashMap::new();
-            env.eval_body(body, &mut dummy_obs, &mut acc, &mut jp_incoming);
+            env.eval_body(name, body, &mut dummy_obs, &mut acc, &mut jp_incoming);
             let nr = acc.unwrap_or(UniqFact::NONE);
             let cur = ret_facts[name];
             let next = cur.meet(nr);
@@ -1909,6 +2071,7 @@ fn meet_uniq_env<'a>(dst: &mut UniqEnv<'a>, src: &UniqEnv<'a>) {
         false
     });
     dst.non_scalar.retain(|k| src.non_scalar.contains(k));
+    dst.known_scalar.retain(|k| src.known_scalar.contains(k));
     dst.known_tags
         .retain(|k, t| src.known_tags.get(k) == Some(t));
     dst.known_sizes
@@ -1931,6 +2094,7 @@ fn meet_uniq_env<'a>(dst: &mut UniqEnv<'a>, src: &UniqEnv<'a>) {
     }
     dst.must_pending_inc
         .retain(|k, v| src.must_pending_inc.get(k) == Some(v));
+    dst.must_shared.retain(|k| src.must_shared.contains(k));
     for (&k, &m) in &src.dead_slots {
         *dst.dead_slots.entry(k).or_insert(0) |= m;
     }
@@ -1945,6 +2109,7 @@ struct JpIncoming<'a> {
     env: UniqEnv<'a>,
     arg_facts: Vec<UniqFact>,
     arg_non_scalar: Vec<bool>,
+    arg_known_scalar: Vec<bool>,
     /// `None` = only `Arg::Erased` seen (neutral for `ExpandResetReuse` dead `◾` arg),
     /// `Some(Some(t))` = consistent known tag `t`, `Some(None)` = unknown/conflicted.
     arg_known_tag: Vec<Option<Option<u32>>>,
@@ -1968,6 +2133,7 @@ fn record_jmp_incoming<'a>(
     }
     let mut arg_facts = Vec::with_capacity(args.len());
     let mut arg_non_scalar = Vec::with_capacity(args.len());
+    let mut arg_known_scalar = Vec::with_capacity(args.len());
     let mut arg_known_tag = Vec::with_capacity(args.len());
     let mut arg_known_size = Vec::with_capacity(args.len());
     let mut arg_not_tags = Vec::with_capacity(args.len());
@@ -1977,6 +2143,7 @@ fn record_jmp_incoming<'a>(
         match a {
             Arg::Var(v) => {
                 arg_non_scalar.push(env.non_scalar.contains(v));
+                arg_known_scalar.push(env.known_scalar.contains(v));
                 arg_known_tag.push(Some(env.known_tags.get(v).copied()));
                 arg_known_size.push(Some(env.known_sizes.get(v).copied()));
                 arg_not_tags.push(env.not_tags.get(v).copied().unwrap_or(0));
@@ -1987,6 +2154,7 @@ fn record_jmp_incoming<'a>(
             }
             Arg::Erased => {
                 arg_non_scalar.push(false);
+                arg_known_scalar.push(false);
                 arg_known_tag.push(None);
                 arg_known_size.push(None);
                 arg_not_tags.push(0);
@@ -2006,6 +2174,7 @@ fn record_jmp_incoming<'a>(
             for i in 0..inc.arg_facts.len().min(arg_facts.len()) {
                 inc.arg_facts[i] = inc.arg_facts[i].meet(arg_facts[i]);
                 inc.arg_non_scalar[i] &= arg_non_scalar[i];
+                inc.arg_known_scalar[i] &= arg_known_scalar[i];
                 inc.arg_known_tag[i] = match (inc.arg_known_tag[i], arg_known_tag[i]) {
                     (None, b) => b,
                     (a, None) => a,
@@ -2032,6 +2201,7 @@ fn record_jmp_incoming<'a>(
                     env: snap,
                     arg_facts,
                     arg_non_scalar,
+                    arg_known_scalar,
                     arg_known_tag,
                     arg_known_size,
                     arg_not_tags,
@@ -2049,6 +2219,7 @@ fn enter_jp_env<'a>(inc: JpIncoming<'a>, ps: &[Param]) -> UniqEnv<'a> {
     for (i, p) in ps.iter().enumerate() {
         jenv.facts.remove(&p.x);
         jenv.non_scalar.remove(&p.x);
+        jenv.known_scalar.remove(&p.x);
         jenv.known_tags.remove(&p.x);
         jenv.known_sizes.remove(&p.x);
         jenv.is_shared_of.remove(&p.x);
@@ -2059,6 +2230,7 @@ fn enter_jp_env<'a>(inc: JpIncoming<'a>, ps: &[Param]) -> UniqEnv<'a> {
         jenv.pending_parent_inc.remove(&p.x);
         jenv.must_pending_inc
             .retain(|&c, &mut (pp, _)| c != p.x && pp != p.x);
+        jenv.must_shared.remove(&p.x);
         jenv.dead_slots.remove(&p.x);
         if let Some(&af) = inc.arg_facts.get(i)
             && af.is_useful()
@@ -2067,6 +2239,9 @@ fn enter_jp_env<'a>(inc: JpIncoming<'a>, ps: &[Param]) -> UniqEnv<'a> {
         }
         if inc.arg_non_scalar.get(i).copied().unwrap_or(false) {
             jenv.non_scalar.insert(p.x);
+        }
+        if inc.arg_known_scalar.get(i).copied().unwrap_or(false) {
+            jenv.known_scalar.insert(p.x);
         }
         if let Some(Some(Some(t))) = inc.arg_known_tag.get(i).copied() {
             jenv.known_tags.insert(p.x, t);
@@ -2117,6 +2292,7 @@ fn redirect_unique_calls(
     let mut env = UniqEnv {
         facts: HashMap::new(),
         non_scalar: HashSet::new(),
+        known_scalar: HashSet::new(),
         known_tags: HashMap::new(),
         known_sizes: HashMap::new(),
         is_shared_of: HashMap::new(),
@@ -2128,6 +2304,7 @@ fn redirect_unique_calls(
         moved: HashSet::new(),
         pending_parent_inc: HashMap::new(),
         must_pending_inc: HashMap::new(),
+        must_shared: HashSet::new(),
         dead_slots: HashMap::new(),
         ret_facts,
         esc,
@@ -2221,7 +2398,14 @@ fn redirect_body<'a>(
                     term: Terminal::Unreachable,
                 };
                 let mut dummy_jps = HashMap::new();
-                env.eval_body(&single, &mut dummy_obs, &mut dummy_ret, &mut dummy_jps);
+                let dummy_name = Name::anonymous();
+                env.eval_body(
+                    &dummy_name,
+                    &single,
+                    &mut dummy_obs,
+                    &mut dummy_ret,
+                    &mut dummy_jps,
+                );
                 instrs.push(other.clone());
             }
         }
@@ -2290,8 +2474,12 @@ fn redirect_body<'a>(
                             } else {
                                 child.facts.insert(*x, UniqFact::SCALAR);
                                 child.non_scalar.remove(x);
+                                child.known_scalar.insert(*x);
                                 child.known_tags.remove(x);
                                 child.moved.remove(x);
+                                child.pending_parent_inc.remove(x);
+                                child.must_pending_inc.remove(x);
+                                child.must_shared.remove(x);
                             }
                         }
                         Alt::Ctor(ci, _) if !is_obj && !ci.is_ref() && ci.cidx <= 255 => {
@@ -2391,6 +2579,48 @@ struct KnownCtor {
 /// 3. Unique `proj[k] p; inc f; dec p` -> `del p` fusion + adjacent `inc`/`dec` cancellation,
 /// 4. Same-layout `del slot; ...; ctor` -> branchless in-place `Reuse` fusion (skipping redundant
 ///    stores of unchanged projected object/scalar fields!).
+/// Pre-pass that folds dead `inc x; ...; isShared x` branches (proven `1` via `must_shared`) and
+/// cancels the exposed balanced `inc x; ...; dec x` pairs (including across all-paths RC-transparent
+/// join points) on every function in `funcs`. Multi-thread-safe and unconditionally sound — running
+/// before `specialize_unique_module` removes Lean's spurious `inc x; isShared x; dec x` blocks in
+/// tree-rebalancing code (`Std.DTreeMap.Internal.Impl.insert`/`erase`) that otherwise hide static
+/// uniqueness of child nodes!
+pub fn pre_simplify_dead_shared_rc(
+    funcs: &mut [Arc<Decl>],
+    esc: &EscapeSummary,
+    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+) -> bool {
+    let empty_ret = HashMap::new();
+    let mut any = false;
+    for d in funcs.iter_mut() {
+        let Decl::Fdecl {
+            name,
+            params,
+            ty,
+            body,
+            info,
+        } = &**d
+        else {
+            continue;
+        };
+        let mut cur = body.clone();
+        let mut env = FoldEnv::new(params, None, &empty_ret, esc, callee);
+        let (b1, folded) = fold_is_shared_and_cases(&cur, &mut env);
+        if folded {
+            cur = sink_inc_and_cancel_pairs(b1);
+            *d = Arc::new(Decl::Fdecl {
+                name: name.clone(),
+                params: params.clone(),
+                ty: ty.clone(),
+                body: cur,
+                info: info.clone(),
+            });
+            any = true;
+        }
+    }
+    any
+}
+
 pub fn optimize_rc(
     decl: &Decl,
     param_facts: Option<&[UniqFact]>,
@@ -2412,9 +2642,20 @@ pub fn optimize_rc(
     let mut cur_body = body.clone();
     let mut ann = RcOptAnnotations::default();
 
+    // Round B0: Pure control-flow jump threading for constant-Bool join-point flags (Lean's
+    // `ExpandResetReuse` pattern: `block_k (slot) (is_shared : u8)` called with `0` on the fast
+    // reuse path and `1` on the slow alloc path). Splitting `block_k` into `jp0` (reuse-only) and
+    // `jp1` (alloc-only) eliminates all repeated `case is_shared` branches and lets Round B
+    // (`thread_and_prune_jps`) inline the 1-use fast reuse path straight into the `isShared == 0`
+    // fall-through! Multi-thread-safe and sound for every function (unique or shared).
+    let (mut next_var, mut next_jp) = recompute_max_ids(params, &cur_body);
+    let split_candidate = split_const_bool_jps(cur_body.clone(), &mut next_var, &mut next_jp);
+    if crate::opt::verify_vars_defined(params, &split_candidate).is_ok() {
+        cur_body = split_candidate;
+    }
+
     // Fixpoint rounds: folding `isShared` -> threading single-use JPs exposes constant `x_12 == 0`
     // inside `block_1`/`block_2`, which folds the reuse `case` and exposes `del` -> `reuse`!
-    let (mut next_var, mut next_jp) = recompute_max_ids(params, &cur_body);
     for _round in 0..8 {
         let mut changed = false;
 
@@ -2482,6 +2723,584 @@ pub fn optimize_rc(
 
 // ----- Round A: `isShared` folding & constant-Case elimination
 
+// ----- Round B0: Pure jump threading for constant-Bool join-point flags (`ExpandResetReuse`) -----
+
+fn count_body_instrs(b: &FnBody) -> usize {
+    let mut n = b.instrs.len() + 1;
+    for i in &b.instrs {
+        if let Instr::Jdecl(_, _, jb) = i {
+            n += count_body_instrs(jb);
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for a in alts {
+            n += count_body_instrs(a.body());
+        }
+    }
+    n
+}
+
+fn body_cases_on_var(b: &FnBody, target: VarId) -> bool {
+    for i in &b.instrs {
+        if let Instr::Jdecl(_, ps, jb) = i
+            && !ps.iter().any(|p| p.x == target)
+            && body_cases_on_var(jb, target)
+        {
+            return true;
+        }
+    }
+    if let Terminal::Case { x, alts, .. } = &b.term {
+        if *x == target {
+            return true;
+        }
+        return alts.iter().any(|a| body_cases_on_var(a.body(), target));
+    }
+    false
+}
+
+/// Checks every `Terminal::Jmp(jp, args)` in `(instrs, term)` and tracks whether argument
+/// `flag_idx` is ALWAYS a known constant `0` or `1` (tracking `seen0`, `seen1`).
+fn check_jp_const_bool_jmps(
+    instrs: &[Instr],
+    term: &Terminal,
+    jp: JoinPointId,
+    flag_idx: usize,
+    consts: &HashMap<VarId, u8>,
+    seen0: &mut bool,
+    seen1: &mut bool,
+) -> bool {
+    let mut local = consts.clone();
+    for i in instrs {
+        match i {
+            Instr::Jdecl(j2, ps, jb) => {
+                if *j2 == jp {
+                    return true;
+                }
+                let mut jconsts = local.clone();
+                for p in ps {
+                    jconsts.remove(&p.x);
+                }
+                if !check_jp_const_bool_jmps(
+                    &jb.instrs, &jb.term, jp, flag_idx, &jconsts, seen0, seen1,
+                ) {
+                    return false;
+                }
+            }
+            Instr::Vdecl(x, _, Expr::Lit(LitVal::Num(Nat::Small(n)), _)) if *n <= 1 => {
+                local.insert(*x, *n as u8);
+            }
+            Instr::Vdecl(x, _, Expr::Ctor(ci, _)) if !ci.is_ref() && ci.cidx <= 1 => {
+                local.insert(*x, ci.cidx as u8);
+            }
+            Instr::Vdecl(x, _, _) => {
+                local.remove(x);
+            }
+            _ => {}
+        }
+    }
+    match term {
+        Terminal::Jmp(j, args) if *j == jp => {
+            let Some(Arg::Var(v)) = args.get(flag_idx) else {
+                return false;
+            };
+            match local.get(v) {
+                Some(0) => {
+                    *seen0 = true;
+                    true
+                }
+                Some(1) => {
+                    *seen1 = true;
+                    true
+                }
+                _ => false,
+            }
+        }
+        Terminal::Case { x, x_ty, alts, .. } => {
+            for a in alts {
+                let mut c = local.clone();
+                if let Alt::Ctor(ci, _) = a
+                    && !x_ty.is_obj()
+                    && !ci.is_ref()
+                    && ci.cidx <= 1
+                {
+                    c.insert(*x, ci.cidx as u8);
+                }
+                if !check_jp_const_bool_jmps(
+                    &a.body().instrs,
+                    &a.body().term,
+                    jp,
+                    flag_idx,
+                    &c,
+                    seen0,
+                    seen1,
+                ) {
+                    return false;
+                }
+            }
+            true
+        }
+        _ => true,
+    }
+}
+
+fn rewrite_split_jp_jmps(
+    instrs: &mut [Instr],
+    term: &mut Terminal,
+    jp: JoinPointId,
+    flag_idx: usize,
+    jp0: JoinPointId,
+    jp1: JoinPointId,
+    consts: &HashMap<VarId, u8>,
+) {
+    let mut local = consts.clone();
+    for i in instrs.iter_mut() {
+        match i {
+            Instr::Jdecl(j2, ps, jb) => {
+                if *j2 == jp {
+                    return;
+                }
+                let mut jconsts = local.clone();
+                for p in ps.iter() {
+                    jconsts.remove(&p.x);
+                }
+                rewrite_split_jp_jmps(
+                    &mut jb.instrs,
+                    &mut jb.term,
+                    jp,
+                    flag_idx,
+                    jp0,
+                    jp1,
+                    &jconsts,
+                );
+            }
+            Instr::Vdecl(x, _, Expr::Lit(LitVal::Num(Nat::Small(n)), _)) if *n <= 1 => {
+                local.insert(*x, *n as u8);
+            }
+            Instr::Vdecl(x, _, Expr::Ctor(ci, _)) if !ci.is_ref() && ci.cidx <= 1 => {
+                local.insert(*x, ci.cidx as u8);
+            }
+            Instr::Vdecl(x, _, _) => {
+                local.remove(x);
+            }
+            _ => {}
+        }
+    }
+    match term {
+        Terminal::Jmp(j, args) if *j == jp => {
+            if let Some(Arg::Var(v)) = args.get(flag_idx).copied() {
+                let target_jp = match local.get(&v) {
+                    Some(0) => jp0,
+                    Some(1) => jp1,
+                    _ => return,
+                };
+                *j = target_jp;
+                args.remove(flag_idx);
+            }
+        }
+        Terminal::Case { x, x_ty, alts, .. } => {
+            for a in alts.iter_mut() {
+                let mut c = local.clone();
+                if let Alt::Ctor(ci, _) = a
+                    && !x_ty.is_obj()
+                    && !ci.is_ref()
+                    && ci.cidx <= 1
+                {
+                    c.insert(*x, ci.cidx as u8);
+                }
+                let ab = match a {
+                    Alt::Ctor(_, ab) | Alt::Default(ab) => ab,
+                };
+                rewrite_split_jp_jmps(&mut ab.instrs, &mut ab.term, jp, flag_idx, jp0, jp1, &c);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn fold_flag_cases_in_body(b: FnBody, flag_var: VarId, val: u8) -> FnBody {
+    let mut instrs = Vec::with_capacity(b.instrs.len());
+    for i in b.instrs {
+        match i {
+            Instr::Jdecl(j, ps, jb) if !ps.iter().any(|p| p.x == flag_var) => {
+                instrs.push(Instr::Jdecl(
+                    j,
+                    ps,
+                    fold_flag_cases_in_body(jb, flag_var, val),
+                ));
+            }
+            other => instrs.push(other),
+        }
+    }
+    match b.term {
+        Terminal::Case { x, alts, .. } if x == flag_var => {
+            let chosen = alts
+                .iter()
+                .find(|a| matches!(a, Alt::Ctor(ci, _) if ci.cidx == u32::from(val)))
+                .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))));
+            if let Some(alt) = chosen {
+                let ab = fold_flag_cases_in_body(alt.body().clone(), flag_var, val);
+                instrs.extend(ab.instrs);
+                FnBody {
+                    instrs,
+                    term: ab.term,
+                }
+            } else {
+                FnBody {
+                    instrs,
+                    term: Terminal::Unreachable,
+                }
+            }
+        }
+        Terminal::Case { tid, x, x_ty, alts } => {
+            let alts = alts
+                .into_iter()
+                .map(|a| match a {
+                    Alt::Ctor(ci, ab) => Alt::Ctor(ci, fold_flag_cases_in_body(ab, flag_var, val)),
+                    Alt::Default(ab) => Alt::Default(fold_flag_cases_in_body(ab, flag_var, val)),
+                })
+                .collect();
+            FnBody {
+                instrs,
+                term: Terminal::Case { tid, x, x_ty, alts },
+            }
+        }
+        other => FnBody {
+            instrs,
+            term: other,
+        },
+    }
+}
+
+fn alpha_rename_jp_body(
+    b: &FnBody,
+    vmap: &HashMap<VarId, VarId>,
+    jmap: &HashMap<JoinPointId, JoinPointId>,
+    next_var: &mut VarId,
+    next_jp: &mut JoinPointId,
+) -> FnBody {
+    let rv = |v: VarId, m: &HashMap<VarId, VarId>| m.get(&v).copied().unwrap_or(v);
+    let ra = |a: &Arg, m: &HashMap<VarId, VarId>| match a {
+        Arg::Var(v) => Arg::Var(rv(*v, m)),
+        Arg::Erased => Arg::Erased,
+    };
+    let mut lv = vmap.clone();
+    let mut lj = jmap.clone();
+    let mut instrs = Vec::with_capacity(b.instrs.len());
+    for i in &b.instrs {
+        match i {
+            Instr::Jdecl(j, ps, jb) => {
+                *next_jp += 1;
+                let nj = *next_jp;
+                lj.insert(*j, nj);
+                let mut jv = lv.clone();
+                let mut nps = Vec::with_capacity(ps.len());
+                for p in ps {
+                    *next_var += 1;
+                    let np = *next_var;
+                    jv.insert(p.x, np);
+                    nps.push(Param {
+                        x: np,
+                        borrow: p.borrow,
+                        ty: p.ty.clone(),
+                    });
+                }
+                let njb = alpha_rename_jp_body(jb, &jv, &lj, next_var, next_jp);
+                instrs.push(Instr::Jdecl(nj, nps, njb));
+            }
+            Instr::Vdecl(x, ty, e) => {
+                let ne = match e {
+                    Expr::Ctor(ci, args) => {
+                        Expr::Ctor(ci.clone(), args.iter().map(|a| ra(a, &lv)).collect())
+                    }
+                    Expr::Reset(n, v) => Expr::Reset(*n, rv(*v, &lv)),
+                    Expr::Reuse(v, ci, u, args) => Expr::Reuse(
+                        rv(*v, &lv),
+                        ci.clone(),
+                        *u,
+                        args.iter().map(|a| ra(a, &lv)).collect(),
+                    ),
+                    Expr::Proj(k, v) => Expr::Proj(*k, rv(*v, &lv)),
+                    Expr::UProj(k, v) => Expr::UProj(*k, rv(*v, &lv)),
+                    Expr::SProj(n, o, v) => Expr::SProj(*n, *o, rv(*v, &lv)),
+                    Expr::Fap(f, args) => {
+                        Expr::Fap(f.clone(), args.iter().map(|a| ra(a, &lv)).collect())
+                    }
+                    Expr::Pap(f, args) => {
+                        Expr::Pap(f.clone(), args.iter().map(|a| ra(a, &lv)).collect())
+                    }
+                    Expr::Ap(f, args) => {
+                        Expr::Ap(rv(*f, &lv), args.iter().map(|a| ra(a, &lv)).collect())
+                    }
+                    Expr::Box(t, v) => Expr::Box(t.clone(), rv(*v, &lv)),
+                    Expr::Unbox(v) => Expr::Unbox(rv(*v, &lv)),
+                    Expr::Lit(l, o) => Expr::Lit(l.clone(), *o),
+                    Expr::IsShared(v) => Expr::IsShared(rv(*v, &lv)),
+                };
+                *next_var += 1;
+                let nx = *next_var;
+                lv.insert(*x, nx);
+                instrs.push(Instr::Vdecl(nx, ty.clone(), ne));
+            }
+            Instr::Set(v, k, a) => instrs.push(Instr::Set(rv(*v, &lv), *k, ra(a, &lv))),
+            Instr::SetTag(v, c) => instrs.push(Instr::SetTag(rv(*v, &lv), *c)),
+            Instr::USet(v, k, w) => instrs.push(Instr::USet(rv(*v, &lv), *k, rv(*w, &lv))),
+            Instr::SSet(v, n, o, w, t) => {
+                instrs.push(Instr::SSet(rv(*v, &lv), *n, *o, rv(*w, &lv), t.clone()))
+            }
+            Instr::Inc {
+                x,
+                n,
+                check,
+                persistent,
+            } => instrs.push(Instr::Inc {
+                x: rv(*x, &lv),
+                n: *n,
+                check: *check,
+                persistent: *persistent,
+            }),
+            Instr::Dec {
+                x,
+                n,
+                check,
+                persistent,
+            } => instrs.push(Instr::Dec {
+                x: rv(*x, &lv),
+                n: *n,
+                check: *check,
+                persistent: *persistent,
+            }),
+            Instr::Del(v) => instrs.push(Instr::Del(rv(*v, &lv))),
+        }
+    }
+    let term = match &b.term {
+        Terminal::Ret(a) => Terminal::Ret(ra(a, &lv)),
+        Terminal::Jmp(j, args) => Terminal::Jmp(
+            lj.get(j).copied().unwrap_or(*j),
+            args.iter().map(|a| ra(a, &lv)).collect(),
+        ),
+        Terminal::Unreachable => Terminal::Unreachable,
+        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+            tid: tid.clone(),
+            x: rv(*x, &lv),
+            x_ty: x_ty.clone(),
+            alts: alts
+                .iter()
+                .map(|a| match a {
+                    Alt::Ctor(ci, ab) => Alt::Ctor(
+                        ci.clone(),
+                        alpha_rename_jp_body(ab, &lv, &lj, next_var, next_jp),
+                    ),
+                    Alt::Default(ab) => {
+                        Alt::Default(alpha_rename_jp_body(ab, &lv, &lj, next_var, next_jp))
+                    }
+                })
+                .collect(),
+        },
+    };
+    FnBody { instrs, term }
+}
+
+fn split_const_bool_jps_rec(
+    mut b: FnBody,
+    consts: &HashMap<VarId, u8>,
+    next_var: &mut VarId,
+    next_jp: &mut JoinPointId,
+    budget: &mut usize,
+) -> FnBody {
+    const MAX_TWO_WAY_SPLIT_JP_SIZE: usize = 320;
+    let mut local_consts = consts.clone();
+    let mut idx = 0usize;
+    while idx < b.instrs.len() {
+        match &b.instrs[idx] {
+            Instr::Vdecl(x, _, Expr::Lit(LitVal::Num(Nat::Small(n)), _)) if *n <= 1 => {
+                local_consts.insert(*x, *n as u8);
+            }
+            Instr::Vdecl(x, _, Expr::Ctor(ci, _)) if !ci.is_ref() && ci.cidx <= 1 => {
+                local_consts.insert(*x, ci.cidx as u8);
+            }
+            Instr::Vdecl(x, _, _) => {
+                local_consts.remove(x);
+            }
+            Instr::Jdecl(j, ps, jb) if *budget > 0 => {
+                let j = *j;
+                let flag_idx_opt = ps
+                    .iter()
+                    .enumerate()
+                    .find(|(_, p)| p.ty == IrType::UInt8 && body_cases_on_var(jb, p.x))
+                    .map(|(i, _)| i);
+                if let Some(flag_idx) = flag_idx_opt
+                    && !body_contains_jmp(jb, j)
+                {
+                    let mut seen0 = false;
+                    let mut seen1 = false;
+                    if check_jp_const_bool_jmps(
+                        &b.instrs[idx + 1..],
+                        &b.term,
+                        j,
+                        flag_idx,
+                        &local_consts,
+                        &mut seen0,
+                        &mut seen1,
+                    ) && (seen0 || seen1)
+                        && (!(seen0 && seen1) || count_body_instrs(jb) <= MAX_TWO_WAY_SPLIT_JP_SIZE)
+                    {
+                        *budget -= 1;
+                        let Instr::Jdecl(_, ps_owned, jb_owned) = b.instrs.remove(idx) else {
+                            unreachable!();
+                        };
+                        let flag_var = ps_owned[flag_idx].x;
+                        let mut ps0 = ps_owned.clone();
+                        ps0.remove(flag_idx);
+
+                        let jp0 = j;
+                        let jp1 = if seen0 && seen1 {
+                            *next_jp += 1;
+                            *next_jp
+                        } else {
+                            j
+                        };
+                        rewrite_split_jp_jmps(
+                            &mut b.instrs[idx..],
+                            &mut b.term,
+                            j,
+                            flag_idx,
+                            jp0,
+                            jp1,
+                            &local_consts,
+                        );
+                        if seen0 && seen1 {
+                            let mut jb0 = fold_flag_cases_in_body(jb_owned.clone(), flag_var, 0);
+                            jb0.instrs.insert(
+                                0,
+                                Instr::Vdecl(
+                                    flag_var,
+                                    IrType::UInt8,
+                                    Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0)),
+                                ),
+                            );
+                            let mut jb1_raw = fold_flag_cases_in_body(jb_owned, flag_var, 1);
+                            jb1_raw.instrs.insert(
+                                0,
+                                Instr::Vdecl(
+                                    flag_var,
+                                    IrType::UInt8,
+                                    Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(1)),
+                                ),
+                            );
+                            let mut vmap = HashMap::new();
+                            let mut ps1 = Vec::with_capacity(ps0.len());
+                            for p in &ps0 {
+                                *next_var += 1;
+                                let np = *next_var;
+                                vmap.insert(p.x, np);
+                                ps1.push(Param {
+                                    x: np,
+                                    borrow: p.borrow,
+                                    ty: p.ty.clone(),
+                                });
+                            }
+                            let jb1 = alpha_rename_jp_body(
+                                &jb1_raw,
+                                &vmap,
+                                &HashMap::new(),
+                                next_var,
+                                next_jp,
+                            );
+                            b.instrs.insert(idx, Instr::Jdecl(jp1, ps1, jb1));
+                            b.instrs.insert(idx, Instr::Jdecl(jp0, ps0, jb0));
+                            continue;
+                        } else {
+                            let val = if seen0 { 0 } else { 1 };
+                            let mut jb_only = fold_flag_cases_in_body(jb_owned, flag_var, val);
+                            jb_only.instrs.insert(
+                                0,
+                                Instr::Vdecl(
+                                    flag_var,
+                                    IrType::UInt8,
+                                    Expr::Lit(
+                                        LitVal::Num(Nat::Small(u64::from(val))),
+                                        LitObj(usize::from(val)),
+                                    ),
+                                ),
+                            );
+                            b.instrs.insert(idx, Instr::Jdecl(j, ps0, jb_only));
+                            continue;
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        idx += 1;
+    }
+
+    let mut rec_consts = consts.clone();
+    let mut instrs = Vec::with_capacity(b.instrs.len());
+    for i in b.instrs {
+        match i {
+            Instr::Jdecl(j, ps, jb) => {
+                let mut jc = rec_consts.clone();
+                for p in &ps {
+                    jc.remove(&p.x);
+                }
+                let jb2 = split_const_bool_jps_rec(jb, &jc, next_var, next_jp, budget);
+                instrs.push(Instr::Jdecl(j, ps, jb2));
+            }
+            Instr::Vdecl(x, ty, e) => {
+                match &e {
+                    Expr::Lit(LitVal::Num(Nat::Small(n)), _) if *n <= 1 => {
+                        rec_consts.insert(x, *n as u8);
+                    }
+                    Expr::Ctor(ci, _) if !ci.is_ref() && ci.cidx <= 1 => {
+                        rec_consts.insert(x, ci.cidx as u8);
+                    }
+                    _ => {
+                        rec_consts.remove(&x);
+                    }
+                }
+                instrs.push(Instr::Vdecl(x, ty, e));
+            }
+            other => instrs.push(other),
+        }
+    }
+    let term = match b.term {
+        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
+            tid,
+            x,
+            x_ty: x_ty.clone(),
+            alts: alts
+                .into_iter()
+                .map(|a| {
+                    let mut c = rec_consts.clone();
+                    if let Alt::Ctor(ci, _) = &a
+                        && !x_ty.is_obj()
+                        && !ci.is_ref()
+                        && ci.cidx <= 1
+                    {
+                        c.insert(x, ci.cidx as u8);
+                    }
+                    match a {
+                        Alt::Ctor(ci, ab) => Alt::Ctor(
+                            ci,
+                            split_const_bool_jps_rec(ab, &c, next_var, next_jp, budget),
+                        ),
+                        Alt::Default(ab) => Alt::Default(split_const_bool_jps_rec(
+                            ab, &c, next_var, next_jp, budget,
+                        )),
+                    }
+                })
+                .collect(),
+        },
+        other => other,
+    };
+    FnBody { instrs, term }
+}
+
+fn split_const_bool_jps(b: FnBody, next_var: &mut VarId, next_jp: &mut JoinPointId) -> FnBody {
+    let mut budget = 4usize;
+    split_const_bool_jps_rec(b, &HashMap::new(), next_var, next_jp, &mut budget)
+}
+
 #[derive(Clone)]
 struct FoldEnv<'a> {
     facts: HashMap<VarId, UniqFact>,
@@ -2493,6 +3312,9 @@ struct FoldEnv<'a> {
     moved: HashSet<VarId>,
     pending_parent_inc: HashMap<VarId, (VarId, u32)>,
     must_pending_inc: HashMap<VarId, (VarId, u32)>,
+    /// Variables proven `non_scalar` that have received `Instr::Inc { x, n >= 1 }` with zero
+    /// intervening refcount-decrementing instructions (`Dec`/`Del`/`Reset`/`Reuse`/`Fap`/`Ap`).
+    must_shared: HashSet<VarId>,
     dead_slots: HashMap<VarId, u64>,
     ret_facts: &'a HashMap<Name, UniqFact>,
     esc: &'a EscapeSummary,
@@ -2525,6 +3347,7 @@ impl<'a> FoldEnv<'a> {
             moved: HashSet::new(),
             pending_parent_inc: HashMap::new(),
             must_pending_inc: HashMap::new(),
+            must_shared: HashSet::new(),
             dead_slots: HashMap::new(),
             ret_facts,
             esc,
@@ -2581,21 +3404,67 @@ impl<'a> FoldEnv<'a> {
     }
 }
 
+fn body_contains_jmp(b: &FnBody, target: JoinPointId) -> bool {
+    for i in &b.instrs {
+        if let Instr::Jdecl(_, _, jb) = i
+            && body_contains_jmp(jb, target)
+        {
+            return true;
+        }
+    }
+    match &b.term {
+        Terminal::Jmp(j, _) => *j == target,
+        Terminal::Case { alts, .. } => alts.iter().any(|a| body_contains_jmp(a.body(), target)),
+        _ => false,
+    }
+}
+
+fn instr_may_dec_rc(i: &Instr) -> bool {
+    match i {
+        Instr::Dec { .. } | Instr::Del(..) => true,
+        Instr::Vdecl(_, _, Expr::Reset(..) | Expr::Reuse(..) | Expr::Fap(..) | Expr::Ap(..)) => {
+            true
+        }
+        Instr::Jdecl(_, _, jb) => body_tail_has_rc_dec(&jb.instrs, &jb.term),
+        _ => false,
+    }
+}
+
+fn body_tail_has_rc_dec(instrs: &[Instr], term: &Terminal) -> bool {
+    if instrs.iter().any(instr_may_dec_rc) {
+        return true;
+    }
+    if let Terminal::Case { alts, .. } = term {
+        return alts
+            .iter()
+            .any(|a| body_tail_has_rc_dec(&a.body().instrs, &a.body().term));
+    }
+    false
+}
+
 fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool) {
     let mut changed = false;
     let mut instrs = Vec::with_capacity(b.instrs.len());
 
-    for instr in &b.instrs {
+    for (idx, instr) in b.instrs.iter().enumerate() {
         match instr {
             Instr::Jdecl(j, ps, jb) => {
                 let mut jenv = env.clone();
                 // Any jump path to `j` may have decremented or moved a parent/child after this
                 // `Jdecl`, so never rely on outer `must_pending_inc` inside `jb`.
                 jenv.must_pending_inc.clear();
+                // Preserve `must_shared` into `jb` ONLY when the entire continuation after this
+                // `Jdecl` contains zero RC-decrementing instructions (`Dec`/`Del`/`Reset`/`Reuse`/
+                // `Fap`/`Ap`) and `jb` does not jump back to `j` itself!
+                if body_tail_has_rc_dec(&b.instrs[idx + 1..], &b.term) || body_contains_jmp(jb, *j)
+                {
+                    jenv.must_shared.clear();
+                }
                 for p in ps {
                     jenv.facts.remove(&p.x);
                     jenv.const_u8.remove(&p.x);
                     jenv.non_scalar.remove(&p.x);
+                    jenv.must_shared.remove(&p.x);
                 }
                 let (jb2, jc) = fold_is_shared_and_cases(jb, &mut jenv);
                 changed |= jc;
@@ -2612,9 +3481,12 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                     ));
                     changed = true;
                 } else if env.non_scalar.contains(p)
-                    && let Some(&(parent, _)) = env.must_pending_inc.get(p)
-                    && !env.moved.contains(p)
-                    && !env.moved.contains(&parent)
+                    && (env.must_shared.contains(p)
+                        || (!env.moved.contains(p)
+                            && env
+                                .must_pending_inc
+                                .get(p)
+                                .is_some_and(|&(parent, _)| !env.moved.contains(&parent))))
                 {
                     env.const_u8.insert(*x, 1);
                     env.facts.insert(*x, UniqFact::SCALAR);
@@ -2654,6 +3526,7 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                         }
                     }
                     Expr::Reuse(slot, ci, _, args) => {
+                        env.must_shared.clear();
                         env.invalidate(*slot);
                         if !ci.is_ref() {
                             env.facts.insert(*x, UniqFact::SCALAR);
@@ -2665,6 +3538,7 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                         }
                     }
                     Expr::Reset(_, p) => {
+                        env.must_shared.clear();
                         env.invalidate(*p);
                         env.facts.insert(*x, UniqFact::NONE);
                     }
@@ -2698,6 +3572,7 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                         }
                     }
                     Expr::Fap(f, args) => {
+                        env.must_shared.clear();
                         if args.is_empty() {
                             let cf = closed_const_fact(f, env.callee);
                             env.facts.insert(*x, cf);
@@ -2723,6 +3598,7 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                         env.non_scalar.insert(*x);
                     }
                     Expr::Ap(f, args) => {
+                        env.must_shared.clear();
                         env.invalidate(*f);
                         for a in args {
                             if let Arg::Var(v) = a {
@@ -2736,6 +3612,9 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                 instrs.push(Instr::Vdecl(*x, ty.clone(), e.clone()));
             }
             Instr::Inc { x, n, .. } => {
+                if *n >= 1 && env.non_scalar.contains(x) {
+                    env.must_shared.insert(*x);
+                }
                 if *n == 1
                     && let Some(&(p, k)) = env.proj_of.get(x)
                     && env.get_fact(p).is_unique()
@@ -2774,6 +3653,7 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                 instrs.push(instr.clone());
             }
             Instr::Dec { x, n, .. } => {
+                env.must_shared.clear();
                 if *n == 1 && !env.moved.contains(x) && env.pending_parent_inc.remove(x).is_some() {
                     // Balanced `v = proj[k] p; inc v; ...; dec v`: no-op cancellation.
                     env.must_pending_inc.remove(x);
@@ -2803,6 +3683,7 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv<'_>) -> (FnBody, bool)
                 instrs.push(instr.clone());
             }
             Instr::Del(x) => {
+                env.must_shared.clear();
                 env.invalidate(*x);
                 instrs.push(instr.clone());
             }
@@ -2938,6 +3819,66 @@ fn fold_ctor_args(env: &mut FoldEnv<'_>, cidx: u32, args: &[Arg]) -> UniqFact {
 
 // ----- Round B: Single-use join-point threading & dead join-point pruning
 
+fn body_mentions_var(b: &FnBody, target: VarId) -> bool {
+    let am = |a: &Arg| matches!(a, Arg::Var(v) if *v == target);
+    for i in &b.instrs {
+        match i {
+            Instr::Jdecl(_, ps, jb) => {
+                if !ps.iter().any(|p| p.x == target) && body_mentions_var(jb, target) {
+                    return true;
+                }
+            }
+            Instr::Vdecl(_, _, e) => {
+                let hit = match e {
+                    Expr::Ctor(_, args) | Expr::Fap(_, args) | Expr::Pap(_, args) => {
+                        args.iter().any(am)
+                    }
+                    Expr::Reuse(v, _, _, args) | Expr::Ap(v, args) => {
+                        *v == target || args.iter().any(am)
+                    }
+                    Expr::Reset(_, v)
+                    | Expr::Proj(_, v)
+                    | Expr::UProj(_, v)
+                    | Expr::SProj(_, _, v)
+                    | Expr::Box(_, v)
+                    | Expr::Unbox(v)
+                    | Expr::IsShared(v) => *v == target,
+                    Expr::Lit(..) => false,
+                };
+                if hit {
+                    return true;
+                }
+            }
+            Instr::Set(v, _, a) => {
+                if *v == target || am(a) {
+                    return true;
+                }
+            }
+            Instr::SetTag(v, _)
+            | Instr::Del(v)
+            | Instr::Inc { x: v, .. }
+            | Instr::Dec { x: v, .. } => {
+                if *v == target {
+                    return true;
+                }
+            }
+            Instr::USet(v, _, w) | Instr::SSet(v, _, _, w, _) => {
+                if *v == target || *w == target {
+                    return true;
+                }
+            }
+        }
+    }
+    match &b.term {
+        Terminal::Ret(a) => am(a),
+        Terminal::Jmp(_, args) => args.iter().any(am),
+        Terminal::Unreachable => false,
+        Terminal::Case { x, alts, .. } => {
+            *x == target || alts.iter().any(|a| body_mentions_var(a.body(), target))
+        }
+    }
+}
+
 fn count_jp_jumps(b: &FnBody, out: &mut HashMap<JoinPointId, usize>) {
     for i in &b.instrs {
         if let Instr::Jdecl(_, _, jb) = i {
@@ -3047,7 +3988,11 @@ fn thread_jps_go(
                 moved.remove(&j)
             };
             match entry {
-                Some((ps, jb, dup)) if !args.contains(&Arg::Erased) => {
+                Some((ps, jb, dup))
+                    if ps.iter().zip(&args).all(|(p, a)| {
+                        !matches!(a, Arg::Erased) || !body_mentions_var(&jb, p.x)
+                    }) =>
+                {
                     *changed = true;
                     let jb_use = if dup {
                         alpha_rename_body(&jb, next_var, next_jp)
@@ -3234,8 +4179,51 @@ fn is_rc_transparent_for(instr: &Instr, target: VarId) -> bool {
         Instr::Inc { .. } | Instr::USet(..) | Instr::SSet(..) | Instr::SetTag(..) => true,
         Instr::Jdecl(..) => true,
         Instr::Del(y) => *y != target,
-        Instr::Dec { .. } | Instr::Set(..) => false,
+        Instr::Set(y, _, _) => *y != target,
+        Instr::Dec { .. } => false,
     }
+}
+
+/// Checks that every execution path through `(instrs, term)` is 100% RC-transparent for `target`
+/// and terminates at `Terminal::Jmp(jp, _)`.
+fn tail_always_jmps_rc_transparent(
+    instrs: &[Instr],
+    term: &Terminal,
+    jp: JoinPointId,
+    target: VarId,
+) -> bool {
+    for i in instrs {
+        // Disallow nested `Jdecl`s in the continuation so no control-flow escape can bypass `jp`.
+        if matches!(i, Instr::Jdecl(..)) || !is_rc_transparent_for(i, target) {
+            return false;
+        }
+    }
+    match term {
+        Terminal::Jmp(j, _) => *j == jp,
+        Terminal::Case { alts, .. } => {
+            !alts.is_empty()
+                && alts.iter().all(|a| {
+                    tail_always_jmps_rc_transparent(&a.body().instrs, &a.body().term, jp, target)
+                })
+        }
+        _ => false,
+    }
+}
+
+/// Finds the index of a leading `Instr::Dec { x: target, n: 1 }` inside `jb` reachable across
+/// ONLY `Jdecl`s and `is_rc_transparent_for(_, target)` instructions.
+fn find_leading_dec_in_jp(jb: &FnBody, target: VarId) -> Option<usize> {
+    for (idx, ins) in jb.instrs.iter().enumerate() {
+        if let Instr::Dec { x, n: 1, .. } = ins
+            && *x == target
+        {
+            return Some(idx);
+        }
+        if !is_rc_transparent_for(ins, target) {
+            return None;
+        }
+    }
+    None
 }
 
 /// Checks whether sinking `Inc { x, n: 1 }` through `b` (up to `depth` nested `Case`s) can cancel
@@ -3291,6 +4279,41 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody) -> FnBody {
                         break 'outer;
                     }
                     if !is_rc_transparent_for(&b.instrs[j], x) {
+                        break;
+                    }
+                }
+            }
+        }
+        if !removed {
+            break;
+        }
+    }
+
+    // 1b. Cancel `Inc { x, n: 1 }; <RC-transparent>; Jdecl(j, ps, jb); <all-paths RC-transparent Jmp(j)>`
+    //     when `jb` starts with a matching `Dec { x, n: 1 }` (and `jb` does not re-enter `j`, and
+    //     `ps` does not shadow `x`). Eliminates dead `inc x; set/ctor; jmp jp { dec x }` pairs left
+    //     behind when `isShared x` folds to `1` inside `jp` (e.g. `Std.DTreeMap.Internal.Impl.insert`).
+    loop {
+        let mut removed = false;
+        let len = b.instrs.len();
+        'jp_outer: for i in 0..len {
+            if let Instr::Inc { x, n: 1, .. } = b.instrs[i] {
+                for k in (i + 1)..len {
+                    if let Instr::Jdecl(j, ps, jb) = &b.instrs[k] {
+                        if !ps.iter().any(|p| p.x == x)
+                            && !body_contains_jmp(jb, *j)
+                            && tail_always_jmps_rc_transparent(&b.instrs[k + 1..], &b.term, *j, x)
+                            && let Some(dec_idx) = find_leading_dec_in_jp(jb, x)
+                        {
+                            if let Instr::Jdecl(_, _, jb_mut) = &mut b.instrs[k] {
+                                jb_mut.instrs.remove(dec_idx);
+                            }
+                            b.instrs.remove(i);
+                            removed = true;
+                            break 'jp_outer;
+                        }
+                    }
+                    if !is_rc_transparent_for(&b.instrs[k], x) {
                         break;
                     }
                 }
@@ -5856,6 +6879,343 @@ mod tests {
             ret[&Name::from_dotted("T.r3_3")].fields_of_tag[0] & 0b01,
             0,
             "R3-3: Set(v1, ...) between Set(x, 0, v1) and Set(x, 1, ...) must clear written_slots[x]"
+        );
+    }
+
+    #[test]
+    fn r4_call_site_sensitive_uniq_known_scalar_must_shared_and_jp_splitting() {
+        let node = CtorInfo {
+            name: Name::from_dotted("Tree.node"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        };
+        let leaf = CtorInfo {
+            name: Name::from_dotted("Tree.leaf"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let bf = CtorInfo {
+            name: Name::from_dotted("Bool.false"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let bt = CtorInfo {
+            name: Name::from_dotted("Bool.true"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+
+        // 1. Call-site-sensitive `_slean_uniq`: `T.f` is called by BOTH a unique caller (`T.u`)
+        //    and a shared caller (`T.s`). `T.f._slean_uniq` must be created, `T.u` redirected, and
+        //    `T.s` kept on original `T.f`!
+        let f = mk_fdecl(
+            "T.f",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::TObject,
+            }],
+            IrType::TObject,
+            FnBody {
+                instrs: Vec::new(),
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Tree"),
+                    x: 1,
+                    x_ty: IrType::TObject,
+                    alts: vec![
+                        Alt::Ctor(
+                            node.clone(),
+                            FnBody {
+                                instrs: vec![
+                                    Instr::Vdecl(2, IrType::UInt8, Expr::IsShared(1)),
+                                    Instr::Jdecl(
+                                        1,
+                                        vec![
+                                            Param {
+                                                x: 3,
+                                                borrow: false,
+                                                ty: IrType::TObject,
+                                            },
+                                            Param {
+                                                x: 4,
+                                                borrow: false,
+                                                ty: IrType::UInt8,
+                                            },
+                                        ],
+                                        FnBody {
+                                            instrs: Vec::new(),
+                                            term: Terminal::Case {
+                                                tid: Name::from_dotted("Bool"),
+                                                x: 4,
+                                                x_ty: IrType::UInt8,
+                                                alts: vec![
+                                                    Alt::Ctor(
+                                                        bf.clone(),
+                                                        FnBody {
+                                                            instrs: Vec::new(),
+                                                            term: Terminal::Ret(Arg::Var(3)),
+                                                        },
+                                                    ),
+                                                    Alt::Ctor(
+                                                        bt.clone(),
+                                                        FnBody {
+                                                            instrs: vec![Instr::Vdecl(
+                                                                5,
+                                                                IrType::TObject,
+                                                                Expr::Ctor(leaf.clone(), vec![]),
+                                                            )],
+                                                            term: Terminal::Ret(Arg::Var(5)),
+                                                        },
+                                                    ),
+                                                ],
+                                            },
+                                        },
+                                    ),
+                                ],
+                                term: Terminal::Case {
+                                    tid: Name::from_dotted("Bool"),
+                                    x: 2,
+                                    x_ty: IrType::UInt8,
+                                    alts: vec![
+                                        Alt::Ctor(
+                                            bf.clone(),
+                                            FnBody {
+                                                instrs: Vec::new(),
+                                                term: Terminal::Jmp(
+                                                    1,
+                                                    vec![Arg::Var(1), Arg::Var(2)],
+                                                ),
+                                            },
+                                        ),
+                                        Alt::Ctor(
+                                            bt.clone(),
+                                            FnBody {
+                                                instrs: vec![Instr::Dec {
+                                                    x: 1,
+                                                    n: 1,
+                                                    check: true,
+                                                    persistent: true,
+                                                }],
+                                                term: Terminal::Jmp(
+                                                    1,
+                                                    vec![Arg::Erased, Arg::Var(2)],
+                                                ),
+                                            },
+                                        ),
+                                    ],
+                                },
+                            },
+                        ),
+                        Alt::Ctor(
+                            leaf.clone(),
+                            FnBody {
+                                // `known_scalar`: `inc[2] 1` on `Tree.leaf` must be a no-op so
+                                // returning `ctor_0[node] 1 1` keeps BOTH slots unique!
+                                instrs: vec![
+                                    Instr::Inc {
+                                        x: 1,
+                                        n: 2,
+                                        check: true,
+                                        persistent: false,
+                                    },
+                                    Instr::Vdecl(
+                                        6,
+                                        IrType::TObject,
+                                        Expr::Ctor(node.clone(), vec![Arg::Var(1), Arg::Var(1)]),
+                                    ),
+                                ],
+                                term: Terminal::Ret(Arg::Var(6)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        );
+        let caller_uniq = mk_fdecl(
+            "T.u",
+            vec![],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![
+                    Instr::Vdecl(1, IrType::TObject, Expr::Ctor(leaf.clone(), vec![])),
+                    Instr::Vdecl(
+                        2,
+                        IrType::TObject,
+                        Expr::Ctor(node.clone(), vec![Arg::Var(1), Arg::Var(1)]),
+                    ),
+                    Instr::Vdecl(
+                        3,
+                        IrType::TObject,
+                        Expr::Fap(Name::from_dotted("T.f"), vec![Arg::Var(2)]),
+                    ),
+                ],
+                term: Terminal::Ret(Arg::Var(3)),
+            },
+        );
+        let caller_shared = mk_fdecl(
+            "T.s",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::TObject,
+            }],
+            IrType::TObject,
+            FnBody {
+                instrs: vec![Instr::Vdecl(
+                    2,
+                    IrType::TObject,
+                    Expr::Fap(Name::from_dotted("T.f"), vec![Arg::Var(1)]),
+                )],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+        );
+        let esc = EscapeSummary::default();
+        let funcs = vec![f.clone(), caller_uniq, caller_shared];
+        let plan = specialize_unique_module(&funcs, &esc, &|_| None);
+        assert!(
+            plan.clones
+                .iter()
+                .any(|c| *c.name() == Name::from_dotted("T.f._slean_uniq")),
+            "mixed unique + shared callers must still specialize T.f._slean_uniq for unique caller T.u"
+        );
+        let u_rw = plan
+            .rewritten
+            .get(&Name::from_dotted("T.u"))
+            .expect("T.u rewritten");
+        let mut u_callees = Vec::new();
+        if let Decl::Fdecl { body, .. } = u_rw {
+            body.callees(&mut u_callees);
+        }
+        assert!(u_callees.contains(&Name::from_dotted("T.f._slean_uniq")));
+        assert!(
+            !plan.rewritten.contains_key(&Name::from_dotted("T.s")),
+            "shared caller T.s MUST stay on original T.f"
+        );
+
+        // 2. Pure jump threading (`split_const_bool_jps`) on original shared `T.f` splits `jp 1`
+        //    on `is_shared` flag `x_4`, eliminating the `case x_4` dispatch while passing SSA check!
+        let (opt_f, _) = optimize_rc(&f, None, &HashMap::new(), &esc, &|_| None);
+        let Decl::Fdecl {
+            params: fp,
+            body: fb,
+            ..
+        } = &opt_f
+        else {
+            panic!("expected Fdecl");
+        };
+        assert!(crate::opt::verify_vars_defined(fp, fb).is_ok());
+        // No `Jdecl` with a `UInt8` flag parameter remains after split + single-use threading!
+        let has_jp = format!("{fb:?}").contains("Jdecl(");
+        assert!(
+            !has_jp,
+            "split_const_bool_jps + single-use threading should fully inline both Bool.false/Bool.true arms: {fb:?}"
+        );
+
+        // 3. `pre_simplify_dead_shared_rc` folds `inc x; jmp jp { isShared x; dec x }` and cancels
+        //    the balanced `inc x` + `dec x` pair!
+        let mut dead_shared = vec![mk_fdecl(
+            "T.dead_shared",
+            vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::TObject,
+            }],
+            IrType::TObject,
+            FnBody {
+                instrs: Vec::new(),
+                term: Terminal::Case {
+                    tid: Name::from_dotted("Tree"),
+                    x: 1,
+                    x_ty: IrType::TObject,
+                    alts: vec![
+                        Alt::Ctor(
+                            node.clone(),
+                            FnBody {
+                                instrs: vec![
+                                    Instr::Inc {
+                                        x: 1,
+                                        n: 1,
+                                        check: true,
+                                        persistent: false,
+                                    },
+                                    Instr::Jdecl(
+                                        1,
+                                        vec![Param {
+                                            x: 2,
+                                            borrow: false,
+                                            ty: IrType::TObject,
+                                        }],
+                                        FnBody {
+                                            instrs: vec![Instr::Vdecl(
+                                                3,
+                                                IrType::UInt8,
+                                                Expr::IsShared(1),
+                                            )],
+                                            term: Terminal::Case {
+                                                tid: Name::from_dotted("Bool"),
+                                                x: 3,
+                                                x_ty: IrType::UInt8,
+                                                alts: vec![
+                                                    Alt::Ctor(
+                                                        bf,
+                                                        FnBody {
+                                                            instrs: Vec::new(),
+                                                            term: Terminal::Ret(Arg::Var(1)),
+                                                        },
+                                                    ),
+                                                    Alt::Ctor(
+                                                        bt,
+                                                        FnBody {
+                                                            instrs: vec![Instr::Dec {
+                                                                x: 1,
+                                                                n: 1,
+                                                                check: true,
+                                                                persistent: false,
+                                                            }],
+                                                            term: Terminal::Ret(Arg::Var(2)),
+                                                        },
+                                                    ),
+                                                ],
+                                            },
+                                        },
+                                    ),
+                                    Instr::Vdecl(
+                                        4,
+                                        IrType::TObject,
+                                        Expr::Ctor(node, vec![Arg::Var(1), Arg::Var(1)]),
+                                    ),
+                                ],
+                                term: Terminal::Jmp(1, vec![Arg::Var(4)]),
+                            },
+                        ),
+                        Alt::Ctor(
+                            leaf,
+                            FnBody {
+                                instrs: Vec::new(),
+                                term: Terminal::Ret(Arg::Var(1)),
+                            },
+                        ),
+                    ],
+                },
+            },
+        )];
+        assert!(pre_simplify_dead_shared_rc(&mut dead_shared, &esc, &|_| {
+            None
+        }));
+        let dbg_str = format!("{:?}", dead_shared[0]);
+        assert!(
+            !dbg_str.contains("IsShared")
+                && !dbg_str.contains("Inc {")
+                && !dbg_str.contains("Dec {"),
+            "must_shared + Jdecl cancellation must eliminate IsShared, Inc, and Dec: {dbg_str}"
         );
     }
 }
