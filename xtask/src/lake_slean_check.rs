@@ -5692,8 +5692,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             built.code, built.out, built.err
         ));
     } else {
-        // the environment's first run runs by itself (and notes the environment), the second
-        // starts its server
+        // the environment's first run runs by itself (its server starting beside it), the second
+        // is served
         let first = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
         let served = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
         let alone = run_in(&ss, &lake, &["env", "lean", "B.lean"], &off)?;

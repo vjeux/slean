@@ -19,8 +19,8 @@
 //! the directory and the environment (every variable but the shell's `PWD`, `OLDPWD`, `SHLVL` and
 //! `_`; and `SLEAN_INTERNAL_NATIVE_IMPORTS`, spec 015 FR21: a session runs no package's native
 //! code, as in a lake worker), so a run only ever runs in a server its own command would have
-//! started. The first run
-//! starts the server under a lock; at most [`MAX_SERVERS`] live in a user's runtime directory, and
+//! started. An environment's first run runs by itself while its server starts beside it (one start
+//! at a time); at most [`MAX_SERVERS`] live in a user's runtime directory, and
 //! a server ends after [`IDLE_S`] seconds without a run. The language server starts one for its
 //! workers ([`ENV`]), which ends with it. Declined, and run by the client itself: an option that
 //! changes the process, plugins or dynamic libraries (on the command line or through the setup
@@ -43,6 +43,11 @@ pub const FLAG: &str = "--slean-session-server";
 /// `--idle <seconds>`: a server started by a run, kept while it is used; without it, the server
 /// ends with the process that started it (the language server).
 pub const IDLE_FLAG: &str = "--idle";
+
+/// `--warm <file>`: a server started beside an environment's first run imports what that run's
+/// file imports once set up ([`warm_up`]), so that the environment's next run finds its imports
+/// built.
+pub const WARM_FLAG: &str = "--warm";
 
 /// spec 042 FR8: whether the process's arguments (its program name first) start the language
 /// server's session server: [`FLAG`] and a socket, without [`IDLE_FLAG`] (a server started by a
@@ -87,17 +92,27 @@ pub const SEEN: Duration = Duration::from_secs(IDLE_S);
 
 /// `lean --slean-session-server <socket> [--idle <seconds>]`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
-    let (socket, idle) = match args {
-        [socket] => (socket, None),
-        [socket, flag, secs] if flag == IDLE_FLAG && secs.parse::<u64>().is_ok() => {
-            (socket, secs.parse().ok().map(Duration::from_secs))
+    let (socket, idle, warm) = match args {
+        [socket] => (socket, None, None),
+        [socket, flag, secs, rest @ ..] if flag == IDLE_FLAG && secs.parse::<u64>().is_ok() => {
+            let warm = match rest {
+                [] => None,
+                [w, file] if w == WARM_FLAG => Some(PathBuf::from(file)),
+                _ => {
+                    eprintln!(
+                        "usage: lean {FLAG} <socket> [{IDLE_FLAG} <seconds> [{WARM_FLAG} <file>]]"
+                    );
+                    return 2;
+                }
+            };
+            (socket, secs.parse().ok().map(Duration::from_secs), warm)
         }
         _ => {
-            eprintln!("usage: lean {FLAG} <socket> [{IDLE_FLAG} <seconds>]");
+            eprintln!("usage: lean {FLAG} <socket> [{IDLE_FLAG} <seconds> [{WARM_FLAG} <file>]]");
             return 2;
         }
     };
-    match serve(Path::new(socket), idle) {
+    match serve(Path::new(socket), idle, warm) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("slean session server: {e}");
@@ -211,8 +226,9 @@ fn ends(server: &Server, idle: Option<Duration>, parent: nix::unistd::Pid) -> bo
 }
 
 /// Serves `socket` until the server is idle for `idle` (`None`: until the process that started it
-/// is gone), or closing with no session left.
-fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
+/// is gone), or closing with no session left; once set up, imports what `warm`'s file imports
+/// ([`warm_up`]) beside its runs.
+fn serve(socket: &Path, idle: Option<Duration>, warm: Option<PathBuf>) -> Result<(), String> {
     let parent = nix::unistd::getppid();
     // The open files a run may hold are the server's limit, which outlives the shell that started
     // it (perf-db: a server started under `ulimit -n 256` kept it for every later run): the soft
@@ -255,6 +271,12 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
         let _ = writeln!(out, "ready");
         let _ = out.flush();
     }
+    if let Some(file) = warm {
+        let counted = Counted::new(server.clone());
+        let _ = std::thread::Builder::new()
+            .name("session-warm".into())
+            .spawn(move || warm_up(&file, counted));
+    }
     loop {
         let mut fds = [PollFd::new(listener.as_fd(), PollFlags::POLLIN)];
         let accept = matches!(poll(&mut fds, PollTimeout::from(1000u16)), Ok(n) if n > 0);
@@ -279,6 +301,50 @@ fn serve(socket: &Path, idle: Option<Duration>) -> Result<(), String> {
     server.remove_socket();
     // The sessions' threads and tasks are done; the process ends without collecting its heap.
     std::process::exit(0)
+}
+
+/// Imports what `file` imports, as a session of its own whose output goes nowhere: `file`'s header
+/// (`parseImports'`'s, `header_len`) copied alone to a directory of its own and run, so that the
+/// parts of the packs it imports are built and kept for the server's later runs (a package
+/// pack's, the Lean core's: seconds a run, the server's first run of an environment otherwise
+/// paid them). Counted among the server's running connections (`counted`) while it runs. Nothing
+/// when the file cannot be read or its header does not parse.
+fn warm_up(file: &Path, counted: Counted) {
+    let Some(name) = file.file_name() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-warm-{}", std::process::id()));
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let copy = dir.join(name);
+    let session = slean_rt::session::Session::new();
+    let null = std::fs::File::options()
+        .read(true)
+        .write(true)
+        .open("/dev/null");
+    let captured = null.is_ok_and(|null| {
+        (0..3).all(|i| {
+            null.try_clone()
+                .map(std::os::fd::OwnedFd::from)
+                .and_then(|fd| session.capture(i, fd))
+                .is_ok()
+        })
+    });
+    if captured {
+        let file = file.to_path_buf();
+        let _ = crate::lake_worker::run_session(&session, move || {
+            let text = std::fs::read_to_string(&file).ok()?;
+            let n = slean_lean::elab::parse_imports_fast::header_len(&text)?;
+            std::fs::write(&copy, &text[..n]).ok()?;
+            Some(slean_rt::startup::run_shell(&[copy
+                .to_string_lossy()
+                .into_owned()]))
+        });
+    }
+    drop(session);
+    let _ = std::fs::remove_dir_all(&dir);
+    drop(counted);
 }
 
 /// Locks `m`, whatever a panic left in it.
@@ -509,15 +575,20 @@ pub fn client(args: &[String]) -> Option<i32> {
     crate::worker_decline::served(args, &cwd).ok()?;
     let sock = socket_path(&cwd)?;
     if UnixStream::connect(&sock).is_err() {
-        // An environment's first run in a while runs by itself, and a later one starts its server:
-        // runs that each have an environment of their own (a checker running each module in its
-        // directory, 64 at once) start none (each started one and ended another's, one at a
-        // time, until the checker killed the runs queued behind them).
+        // An environment's first run in a while runs by itself, its server starting beside it
+        // (the run waits for its socket, not its set-up), so that the next run is served: a
+        // benchmark's second round, a build's second module. A later run whose server could not
+        // start then (another starting, or no room) starts it and waits for it.
         if !seen_recently(&sock) {
             note_used(&sock);
+            let file = args
+                .iter()
+                .find(|a| a.ends_with(".lean"))
+                .map(|f| cwd.join(f));
+            let _ = start(&sock, Wait::Bound(file.as_deref()));
             return None;
         }
-        start(&sock)?;
+        start(&sock, Wait::Ready)?;
     }
     note_used(&sock);
     run_in(&sock, args)
@@ -838,9 +909,20 @@ fn last_used(sock: &Path) -> std::time::SystemTime {
         .unwrap_or(std::time::UNIX_EPOCH)
 }
 
+/// How long [`start`] waits for the server it starts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wait<'a> {
+    /// Until its socket is bound (counted among the directory's servers, `MAX_SERVERS`): its
+    /// set-up goes on by itself, then it imports what the file given imports (`WARM_FLAG`), and
+    /// runs that ask it wait in its socket's backlog.
+    Bound(Option<&'a Path>),
+    /// Until it is set up and takes runs.
+    Ready,
+}
+
 /// Starts the server of `sock` (unless another process just did), detached in a process group of
-/// its own, and waits until it is ready; `None` when it could not start.
-fn start(sock: &Path) -> Option<()> {
+/// its own, and waits for it as `wait` says; `None` when it could not start.
+fn start(sock: &Path, wait: Wait<'_>) -> Option<()> {
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     let lock = std::fs::File::create(sock.with_extension("lock")).ok()?;
@@ -860,11 +942,16 @@ fn start(sock: &Path) -> Option<()> {
     for oldest in to_end(&live, excess)? {
         shut_down(oldest);
     }
-    let mut server = Command::new(std::env::current_exe().ok()?)
+    let mut server = Command::new(std::env::current_exe().ok()?);
+    server
         .arg(FLAG)
         .arg(sock)
         .arg(IDLE_FLAG)
-        .arg(IDLE_S.to_string())
+        .arg(IDLE_S.to_string());
+    if let Wait::Bound(Some(file)) = wait {
+        server.arg(WARM_FLAG).arg(file);
+    }
+    let mut server = server
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -882,6 +969,10 @@ fn start(sock: &Path) -> Option<()> {
     if line.trim() != "bound" {
         // (it found the environment's server listening, which takes the run)
         return UnixStream::connect(sock).is_ok().then_some(());
+    }
+    if let Wait::Bound(_) = wait {
+        // (its `ready` goes to a closed pipe, which it ignores)
+        return Some(());
     }
     line.clear();
     out.read_line(&mut line).ok()?;
@@ -1079,11 +1170,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 044 FR23: an environment's run starts its server only when a run of it was noted
-    /// within [`super::SEEN`]: the first run of an environment runs by itself (a run per module,
-    /// each in its own directory, starts no server).
+    /// spec 044 FR23: an environment's run waits for its server only when a run of it was noted
+    /// within [`super::SEEN`]: the first run of an environment runs by itself, its server
+    /// starting beside it.
     #[test]
-    fn an_environment_s_first_run_starts_no_server() {
+    fn an_environment_s_first_run_waits_for_no_server() {
         let dir = std::env::temp_dir().join(format!("slean-session-seen-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let sock = dir.join("session-0123456789abcdef.sock");

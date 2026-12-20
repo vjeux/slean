@@ -55,13 +55,15 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     result
 }
 
-/// spec 044 FR23: a first run of each of ten environments in one runtime directory starts no
-/// session server (each runs by itself: a checker running each module in its own directory, 64
-/// at once, had every run start a server and end another's, one at a time, its runs queued behind
-/// them killed at 260 s); a second run of each keeps at most two servers live
-/// (`session_server::MAX_SERVERS`): the first two environments start one each, the others (every
-/// server used within the last minute) run by themselves; each run answers. The servers are asked
-/// to end afterwards.
+/// spec 044 FR23: a first run of each of ten environments in one runtime directory runs by itself,
+/// its server starting beside it while there is room: at most two servers live
+/// (`session_server::MAX_SERVERS`), the first two environments' (every server used within the
+/// last minute, the others start none: a checker running each module in its own directory, 64 at
+/// once, had every run start a server and end another's, one at a time, its runs queued behind
+/// them killed at 260 s); a second run of each of the first two is served by the server its first
+/// run started (lean-bench's two rounds of `import Lean` were never served when a first run
+/// started none), the others run by themselves; each run answers. The servers are asked to end
+/// afterwards.
 #[cfg(target_os = "linux")]
 fn session_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     let runtime = std::env::temp_dir().join(format!("slean-ssc-{}", std::process::id()));
@@ -73,9 +75,8 @@ fn session_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     let servers = runtime.join("slean");
     let live = || live_servers(&servers);
     let mut result = Ok(());
-    // the servers live after each environment's run: none after its first; at most two after its
-    // second
-    let expect = |pass: usize, i: usize| if pass == 1 { 0 } else { (i + 1).min(2) };
+    // the servers live after each environment's run: at most two
+    let expect = |pass: usize, i: usize| if pass == 1 { (i + 1).min(2) } else { 2 };
     'runs: for pass in [1, 2] {
         for i in 0..10 {
             let o = Command::new(lean)
@@ -83,12 +84,21 @@ fn session_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
                 .current_dir(&work)
                 .env("XDG_RUNTIME_DIR", &runtime)
                 .env("SESSION_SERVER_CAP_CHECK", i.to_string())
+                .env("SLEAN_LOG", "session-server")
                 .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
                 .env_remove("SLEAN_TUNE")
                 .output()
                 .map_err(|e| format!("{}: {e}", lean.display()))?;
             let out = String::from_utf8_lossy(&o.stdout);
             let n = live().len();
+            let served = String::from_utf8_lossy(&o.stderr).contains("the server used");
+            if served != (pass == 2 && i < 2) {
+                result = Err(format!(
+                    "session server cap: run {pass} of environment {i} {} served",
+                    if served { "was" } else { "was not" }
+                ));
+                break 'runs;
+            }
             if !o.status.success() || !out.contains("42") {
                 result = Err(format!(
                     "session server cap: run {pass} of environment {i}: {}\n{out}{}",
@@ -110,7 +120,7 @@ fn session_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(&runtime);
     result?;
     println!(
-        "ok: first runs of 10 environments started no session server, second runs kept 2 live, every run answered"
+        "ok: first runs of 10 environments ran by themselves and started 2 session servers, the first two's second runs were served, every run answered"
     );
     Ok(())
 }
@@ -218,7 +228,8 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
 }
 
 /// spec 044 FR23, spec 017 FR54: a file whose imports a package pack holds runs as a session of
-/// the session server, twice (after a first run, which runs by itself): the third run reads the
+/// the session server, twice (after a first run, which runs by itself and starts it): the third
+/// run reads the
 /// parts the server built for the second one (kept for the process's later imports) and answers
 /// the same. In a runtime directory of its own, whose servers are asked to end afterwards.
 #[cfg(target_os = "linux")]
@@ -311,7 +322,7 @@ fn session_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> 
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))
     };
-    // the environment's first run runs by itself; the second starts its server
+    // the environment's first run runs by itself (starting its server); the second is served
     let o = run().and_then(|_| {
         let _ = std::fs::remove_file(&log);
         run()
@@ -347,7 +358,7 @@ fn session_server_runs_speculate(_lean: &Path, _dir: &Path) -> Result<(), String
 
 /// spec 044 FR7: what the runtime writes straight to standard error goes to a served run's own: a
 /// file that does not exist, run twice in one environment (the first run by itself, the second a
-/// session of the server it started), prints Lean's error both times. Red first: the served run
+/// session of the server the first started), prints Lean's error both times. Red first: the served run
 /// exited 1 and printed nothing (its error, like its profile under `-Dprofiler=true`, went to the
 /// server's standard error). In a runtime directory of its own, whose servers are asked to end
 /// afterwards.
@@ -541,13 +552,13 @@ fn a_killed_runs_elaboration_stops_and_its_server_stays(
     };
     let servers = format!("{}/slean/session-", runtime.display());
     let result = (|| {
-        // the environment's first run by itself, its second starting the server
+        // the environment's first run by itself (starting the server), its second served
         for _ in 0..2 {
             lean_in("Quick.lean").output().map_err(|e| e.to_string())?;
         }
         let server = *pids_with(&servers)
             .first()
-            .ok_or("the second run started no session server")?;
+            .ok_or("no session server after two runs")?;
         let mut client = lean_in("Omega.lean")
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())

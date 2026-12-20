@@ -161,4 +161,32 @@ mod tests {
             assert_eq!(header(input), expected, "{input:?}");
         }
     }
+
+    /// spec 044 FR23: a file's header ends where `parseImports'` stops (after the whitespace and
+    /// comments that follow it), so that the file cut there imports what the file imports; a
+    /// header that does not parse has no end.
+    #[test]
+    fn a_header_ends_where_its_imports_do() {
+        use slean_lean::elab::parse_imports_fast::header_len;
+        let cases = [
+            (
+                "import Lean\n\ntheorem t : True := trivial\n",
+                Some("import Lean\n\n"),
+            ),
+            (
+                "module\n-- c\npublic import A /- b -/\nimport all B\ndef x := 1",
+                Some("module\n-- c\npublic import A /- b -/\nimport all B\n"),
+            ),
+            ("def x := 1", Some("")),
+            ("import Lean", Some("import Lean")),
+            ("import", None),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(
+                header_len(input).map(|n| &input[..n]),
+                expected,
+                "{input:?}"
+            );
+        }
+    }
 }
