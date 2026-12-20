@@ -627,6 +627,32 @@ impl ElabState {
         Some(idx)
     }
 
+    /// The records from `mid` on moved before those from `start` to `mid` (parents renumbered):
+    /// an operand elaborated after another but whose info comes first, as Lean records it.
+    fn move_infos_before(&mut self, start: usize, mid: usize) {
+        let end = self.infos.len();
+        if !self.record_info || start >= mid || mid >= end {
+            return;
+        }
+        let (a, b) = (mid - start, end - mid);
+        let renumber = |i: u32| -> u32 {
+            let i = i as usize;
+            if i < start || i >= end {
+                i as u32
+            } else if i < mid {
+                (i + b) as u32
+            } else {
+                (i - a) as u32
+            }
+        };
+        for rec in &mut self.infos[start..] {
+            if rec.parent != u32::MAX {
+                rec.parent = renumber(rec.parent);
+            }
+        }
+        self.infos[start..].rotate_left(a);
+    }
+
     /// [`ElabInfoRecord::expansion`]'s application node, entered like [`Self::enter_info`].
     fn enter_expansion(&mut self, info_idx: u32, expected_ty: Option<ExprId>) -> Option<usize> {
         let slot = self.enter_info(info_idx, expected_ty);
@@ -1189,10 +1215,14 @@ fn elab_term_inner<C: ArenaCtx>(
                     (le, re)
                 }
                 (true, false) => {
+                    let start = es.infos.len();
                     let re = elab_term_go(chk, es, rhs, None)?;
+                    let mid = es.infos.len();
                     let rt = infer::infer_type(chk, re)?;
                     let lhs_et = unwrap_concrete(chk, es, rt).or(concrete_et);
                     let le = elab_binop_operand(chk, es, lhs, lhs_et)?;
+                    // `toTree` elaborates the leaves left to right: the info of `lhs` first.
+                    es.move_infos_before(start, mid);
                     (le, re)
                 }
                 (false, false) => {
@@ -1331,6 +1361,14 @@ fn elab_term_inner<C: ArenaCtx>(
                     let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
                     es.record_head(*b_info, c, expected_ty);
                     c
+                }
+                ElabTerm::Bound {
+                    idx,
+                    info_idx: b_info,
+                } => {
+                    let x = es.bound(*idx)?;
+                    es.record_head(*b_info, x, expected_ty);
+                    x
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
@@ -2385,7 +2423,8 @@ fn elab_app_args_core<C: ArenaCtx>(
                         );
                         es.push_inst_mvar(m);
                         es.skipped_hole_scopes += 1;
-                        es.record(info_idx, m, Some(dom_inst));
+                        // `processInstImplicitArg`'s `addTermInfo`: no elaborator.
+                        es.record_head(info_idx, m, Some(dom_inst));
                         f = chk.st.mk_app(f, m);
                         note_arg(chk, es, m, bname);
                         f_type = chk.instantiate_body(body, m);

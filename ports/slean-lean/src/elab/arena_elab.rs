@@ -1334,9 +1334,7 @@ fn lower_op_operand(
                         e.clone(),
                         &LOption::some(info),
                     ) {
-                        if ctx.info_enabled {
-                            macro_outer_slots.push(ctx.info_slot(&cur_stx));
-                        }
+                        // `toTree.go` unwraps the parentheses with no info of their own.
                         cur_stx = e;
                         if matches!(cur_stx.view(), SyntaxView::Missing) {
                             return Ok(None);
