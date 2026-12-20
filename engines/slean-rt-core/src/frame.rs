@@ -319,11 +319,12 @@ impl<'a> Borrowed<'a> {
             let objs =
                 lean_ctor_num_objs(self.0) as usize * core::mem::size_of::<*mut lean_object>();
             let size = crate::object::lean_object_byte_size(self.0);
+            let end = offset.checked_add(core::mem::size_of::<lean_object>() + 1);
             assert!(
-                offset >= objs && offset + core::mem::size_of::<lean_object>() < size,
+                offset >= objs && end.is_some_and(|e| e <= size),
                 "no scalar field at {offset}"
             );
-            lean_ctor_get_uint8(self.0, offset as u32)
+            lean_ctor_get_uint8(self.0, u32::try_from(offset).expect("a scalar offset"))
         }
     }
 
@@ -336,11 +337,12 @@ impl<'a> Borrowed<'a> {
             let objs =
                 lean_ctor_num_objs(self.0) as usize * core::mem::size_of::<*mut lean_object>();
             let size = crate::object::lean_object_byte_size(self.0);
+            let end = offset.checked_add(core::mem::size_of::<lean_object>() + 4);
             assert!(
-                offset >= objs && offset + 4 + core::mem::size_of::<lean_object>() <= size,
+                offset >= objs && end.is_some_and(|e| e <= size),
                 "no scalar field at {offset}"
             );
-            lean_ctor_get_uint32(self.0, offset as u32)
+            lean_ctor_get_uint32(self.0, u32::try_from(offset).expect("a scalar offset"))
         }
     }
 
@@ -412,8 +414,24 @@ impl Owned {
     /// objs.len() + k, _)` is `scalars[k..k + 8]`).
     pub fn ctor(tag: u8, objs: Vec<Owned>, scalars: &[u8]) -> Owned {
         let n = objs.len();
-        // SAFETY: a fresh constructor of `n` object fields, each taking its value's reference, and
-        // `scalars.len()` scalar bytes after them, each written.
+        // `lean_alloc_ctor`'s preconditions (`lean.h`): a constructor's tag, a field count its
+        // header's byte holds, a scalar area Lean's compiler can lay out, a small object
+        assert!(tag <= LeanMaxCtorTag, "constructor tag {tag}");
+        assert!(
+            n <= LEAN_MAX_CTOR_NUM_OBJS as usize,
+            "{n} constructor fields"
+        );
+        assert!(
+            scalars.len() <= LEAN_MAX_CTOR_SCALARS_SIZE as usize,
+            "{} scalar bytes",
+            scalars.len()
+        );
+        assert!(
+            core::mem::size_of::<lean_object>() + 8 * n + scalars.len()
+                <= LEAN_MAX_SMALL_OBJECT_SIZE
+        );
+        // SAFETY: a fresh constructor of `n` object fields (checked above), each taking its value's
+        // reference, and `scalars.len()` scalar bytes after them, each written.
         unsafe {
             let o = lean_alloc_ctor(u32::from(tag), n as u32, scalars.len() as u32);
             for (i, v) in objs.into_iter().enumerate() {

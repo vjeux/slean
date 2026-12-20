@@ -473,6 +473,42 @@ fn arrays_names_and_refs_answer() {
     }
 }
 
+/// spec 003 FR5: a scalar field read through the frame checks its offset without overflowing: an
+/// offset near `usize::MAX` panics rather than reading past the object.
+#[test]
+#[should_panic(expected = "no scalar field")]
+fn a_scalar_offset_near_the_end_of_the_address_space_panics() {
+    let o = slean_rt_core::frame::Owned::ctor(0, vec![], &[1, 2, 3, 4]);
+    let _ = o.borrow().ctor_u8(usize::MAX - 3);
+}
+
+/// spec 003 FR5: the frame's `ctor_u32` checks its offset the same way.
+#[test]
+#[should_panic(expected = "no scalar field")]
+fn a_scalar_u32_offset_near_the_end_of_the_address_space_panics() {
+    let o = slean_rt_core::frame::Owned::ctor(0, vec![], &[1, 2, 3, 4]);
+    let _ = o.borrow().ctor_u32(usize::MAX - 6);
+}
+
+/// spec 003 FR5: a constructor made through the frame has a constructor's tag: a tag of another
+/// kind (an array's) panics rather than forging that kind's header.
+#[test]
+#[should_panic(expected = "constructor tag")]
+fn a_constructor_with_another_kinds_tag_panics() {
+    let _ = slean_rt_core::frame::Owned::ctor(LeanArray, vec![], &[]);
+}
+
+/// spec 003 FR5: a constructor made through the frame has at most the fields its header's byte
+/// counts.
+#[test]
+#[should_panic(expected = "256 constructor fields")]
+fn a_constructor_with_too_many_fields_panics() {
+    let fields = (0..256)
+        .map(|_| slean_rt_core::frame::Owned::boxed(0))
+        .collect();
+    let _ = slean_rt_core::frame::Owned::ctor(0, fields, &[]);
+}
+
 /// A fresh `ByteArray` of `b`.
 fn bytes(b: &[u8]) -> *mut lean_object {
     // SAFETY: a fresh byte array of `b.len()` bytes, all written.
