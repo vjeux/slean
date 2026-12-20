@@ -3760,6 +3760,15 @@ fn elab_fetch_prepare(
     let saved = crate::build::common::adopt_log(jm, r)?;
     let p = field(field(m, 0), 0).clone();
     let dep_hash = crate::build::trace::fields(&dep_trace).3;
+    // spec 043 FR16: the module's trace file, by the name its importers' setups give it.
+    crate::build::cutoff::register(
+        slean_init::core_data::init::data::to_string::name::name_to_string(
+            lean_types::init::prelude::Name::cast_ref(field(m, 1)).clone(),
+            true,
+        )
+        .as_str(),
+        std::path::Path::new(md::trace_file(m.clone()).to_string().as_str()),
+    );
     let check_up_to_date = |jm: &mut crate::build::job_m::JobM<'_>,
                             status: u8|
      -> Result<bool, crate::util::elog::Failed> {
@@ -3790,6 +3799,14 @@ fn elab_fetch_prepare(
                         let arts = compute_artifacts_in(jm, m, is_module, postpone)?;
                         Ok(ElabPlan::Ready(with_ltar(arts, ltar.as_ref())))
                     }
+                } else if !crate::build::common::is_up_to_date(status)
+                    && cut_off_in(jm, m, presetup, &dep_trace, &saved, is_module, postpone)?
+                {
+                    // spec 043 FR16: kept, as an up-to-date module's outputs are.
+                    let arts = cache_output_artifacts_in(jm, m, is_module, restore, postpone)?;
+                    let arts = with_ltar(arts, ltar.as_ref());
+                    write_outputs(jm, m, dep_hash, &arts)?;
+                    Ok(ElabPlan::Ready(arts))
                 } else if crate::build::common::is_cacheable(status) {
                     Ok(ElabPlan::Compile(PostCompile::Cacheable {
                         restore,
@@ -3811,6 +3828,11 @@ fn elab_fetch_prepare(
             } else {
                 Ok(ElabPlan::Compile(PostCompile::Plain))
             }
+        } else if cut_off_in(jm, m, presetup, &dep_trace, &saved, is_module, postpone)? {
+            // spec 043 FR16: kept, as an up-to-date module's outputs are.
+            Ok(ElabPlan::Ready(compute_artifacts_in(
+                jm, m, is_module, postpone,
+            )?))
         } else if crate::build::common::artifact_cache_readable(jm, &p) {
             match fetch_from_cache(jm, m, presetup, saved, true)? {
                 FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
@@ -3836,9 +3858,102 @@ fn elab_fetch_prepare(
     }
 }
 
+/// spec 043 FR16: whether the module whose dependencies' trace changed keeps its outputs (the
+/// cut-off across files, [`crate::build::cutoff`]): when it does, its trace is written for its new
+/// inputs (`dep_trace`) with the saved trace's outputs and log, and its log replayed.
+#[allow(clippy::too_many_arguments)]
+fn cut_off_in(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    presetup: &Obj,
+    dep_trace: &Obj,
+    saved: &Obj,
+    is_module: bool,
+    postpone: bool,
+) -> Result<bool, crate::util::elog::Failed> {
+    use crate::config::module as md;
+    let pc = presetup.ctor().expect("a ModulePreSetup");
+    let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3))
+        .to_string()
+        .as_str()
+        .to_owned();
+    if crate::build::cutoff::xdir(&src).is_none() {
+        return Ok(false);
+    }
+    let Some(c) = saved.ctor().filter(|c| c.tag() == 2) else {
+        return Ok(false);
+    };
+    let data = c.field(0).ctor().expect("a BuildMetadata");
+    let Some(outputs) =
+        LOption::<lean_types::lean::data::json::basic::Json>::cast_ref(data.field(1))
+            .get()
+            .cloned()
+    else {
+        return Ok(false);
+    };
+    if !crate::build::module_misc::check_artifacts_exist(m.clone(), is_module, postpone) {
+        return Ok(false);
+    }
+    let saved_log = data.field(2).clone();
+    let trace_file = md::trace_file(m.clone());
+    let trace = std::path::PathBuf::from(trace_file.to_string().as_str());
+    let setup = std::path::PathBuf::from(md::setup_file(m.clone()).to_string().as_str());
+    let new_meta = crate::build::common::of_build_core(dep_trace, outputs, saved_log.clone());
+    let text =
+        crate::build::common::pretty(&crate::build::common::metadata_to_json(new_meta.clone()));
+    let closure = match crate::build::cutoff::may_cut(&trace, &src, &setup, &text) {
+        Ok(closure) => closure,
+        Err(why) => {
+            slean_base::logln!("incr", "slean incr: {src}: elaborated again: {why}");
+            return Ok(false);
+        }
+    };
+    // Its setup file stays its last build's: the same imports (any change of them is no
+    // cut-off), each artifact named by one of its equal copies.
+    jm.log
+        .io(crate::build::common::write_metadata(trace_file, new_meta))?;
+    crate::build::cutoff::after_cut(&trace, &src, closure);
+    jm.update_action(crate::build::job_m::REPLAY);
+    for e in LArray::<Obj>::cast_ref(&saved_log).iter() {
+        jm.log.push_entry(e.clone());
+    }
+    Ok(true)
+}
+
 /// Slow phase of `recBuildElabArts.fetchCore`: runs [`build_lean_in`] and its post-compile
 /// cache/share actions on a dedicated `lake_workers` runner thread.
 fn elab_run_compile(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    presetup: &Obj,
+    post: PostCompile,
+) -> Result<Obj, crate::util::elog::Failed> {
+    // spec 043 FR14: what the module's importers could read of it before this build, for the
+    // delta of its rebuild.
+    let cut = {
+        use crate::config::module as md;
+        let pc = presetup.ctor().expect("a ModulePreSetup");
+        let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3))
+            .to_string()
+            .as_str()
+            .to_owned();
+        let trace = std::path::PathBuf::from(md::trace_file(m.clone()).to_string().as_str());
+        let setup = std::path::PathBuf::from(md::setup_file(m.clone()).to_string().as_str());
+        crate::build::cutoff::xdir(&src).map(|_| (src, trace, setup))
+    };
+    if let Some((src, trace, _)) = &cut {
+        crate::build::cutoff::before_compile(trace, src);
+    }
+    let r = elab_run_compile_core(jm, m, presetup, post);
+    if r.is_ok()
+        && let Some((src, trace, setup)) = &cut
+    {
+        crate::build::cutoff::after_compile(trace, src, setup);
+    }
+    r
+}
+
+fn elab_run_compile_core(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,

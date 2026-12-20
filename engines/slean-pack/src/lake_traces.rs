@@ -601,10 +601,22 @@ pub fn get(path: &Path) -> Option<Record> {
     let (h, key) = holder(path)?;
     let cell = records_of(path_of(&h), matches!(h, Holder::Package(_)))?;
     let state = cell.lock().unwrap_or_else(|e| e.into_inner());
-    match &*state {
+    let r = match &*state {
         State::Held(r) => r.get(&key).cloned(),
         _ => None,
+    };
+    drop(state);
+    // A record written for a module a package's pack holds (read only) is Lake's file ([`put`]):
+    // read there once it is newer than the pack's (spec 043 FR16: a module whose outputs a build
+    // kept gets a trace of its own, its module still in the package's pack).
+    if matches!(h, Holder::Package(_))
+        && let Ok(meta) = slean_base::observe::metadata(path)
+        && let Ok(m) = meta.modified()
+        && r.as_ref().is_none_or(|r| mtime_of(m) > r.mtime)
+    {
+        return None;
     }
+    r
 }
 
 /// Whether a pack with a slot holds the module of the record at `path`: its record is read there,

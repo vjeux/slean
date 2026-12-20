@@ -1499,6 +1499,8 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Ok(None);
         }
         let n = lean_name(name, &*local, self.names);
+        // spec 043 FR13: the check depends on the constant, whatever the environment holds of it.
+        sink_const(&n);
         let Some(ci) = self.find(&n) else {
             return Ok(None);
         };
@@ -1564,6 +1566,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
     /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
         let n = lean_name(name, &*local, self.names);
+        sink_const(&n);
         let Some(ci) = self.find(&n) else {
             return Err("a value of a constant the environment no longer has".into());
         };
@@ -1588,6 +1591,18 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         self.asked.borrow_mut().push((n.into_obj(), ci));
         Ok(e)
+    }
+}
+
+/// spec 043 FR13: a constant a check loaded, sunk (when the run sinks its reads of its imports'
+/// state) as a read of its whole value: the store keeps an imported constant for the rest of the
+/// session, so its first load in a file stands for every later use.
+fn sink_const(n: &lean_types::init::prelude::Name) {
+    if slean_record::import_reads::on() {
+        slean_record::import_reads::record_imported(
+            slean_record::keyed::name_fp(n),
+            slean_record::ConstPart::Body,
+        );
     }
 }
 
@@ -2468,6 +2483,7 @@ fn bring_base<B: TermsMut>(
             .iter()
             .map(|path| {
                 let n = mk_name(path);
+                sink_const(&n);
                 dec.queue_name(&n);
                 dec.name(&n)
             })

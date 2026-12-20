@@ -21,6 +21,8 @@ slean-kernel = { path = "../../engines/slean-kernel" }
 slean-meta-arena = { path = "../slean-meta-arena" }
 slean-term = { path = "../../engines/slean-term" }
 num-bigint = { workspace = true }
+# spec 043 FR13: the constants a check loads, read of the imports' state (Lake's cut-off across files).
+slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
 
 [dev-dependencies]
 libc = { workspace = true }

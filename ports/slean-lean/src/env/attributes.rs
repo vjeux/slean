@@ -70,6 +70,32 @@ fn prod_fst(o: &Obj) -> &Name {
     Prod::<Name, Obj>::cast_ref(o).fst()
 }
 
+/// Module `m`'s exported entries of `ext` for a lookup of `decl` only: spec 043 FR13, sunk as a
+/// read of that key of the imports' state (a frame records only the file's own entries).
+fn module_entries_at(
+    inst: Inhabited<Obj>,
+    ext: &Ext,
+    env: &LeanEnvironment,
+    m: &lean_types::Nat,
+    decl: &Name,
+) -> LArray<Obj> {
+    crate::env::environment::sink_ext_key(
+        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
+            ext.to_env_extension().as_obj(),
+        ),
+        decl,
+    );
+    slean_record::unrecorded(|| {
+        get_module_entries(
+            inst,
+            ext,
+            env,
+            m,
+            lean_types::lean::environment::OLeanLevel::Exported,
+        )
+    })
+}
+
 /// `TagAttribute.hasTag attr env decl`.
 #[lean_obj::lean_export("Lean.TagAttribute.hasTag", boxed)]
 pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
@@ -78,19 +104,13 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
     let inst = || Inhabited::mk(TreeSet::<Name>::empty().into_obj());
     match get_module_idx_for_q(env, decl).get() {
         Some(m) => {
-            let es = get_module_entries(
-                inst(),
-                ext,
-                env,
-                m,
-                lean_types::lean::environment::OLeanLevel::Exported,
-            );
+            let es = module_entries_at(inst(), ext, env, m, decl);
             bin_search(&es, decl, |o| Name::cast_ref(o)).is_some()
         }
         None => {
             // spec 031 FR99: a read of the key `decl` only (whether the local state holds it), as
             // `TagDeclarationExtension.isTagged` records its reads (slean-env's env_extension).
-            if slean_record::active() {
+            if slean_record::wants_reads() {
                 let name = lean_types::compat::env_ext_name(ext.to_env_extension());
                 slean_record::keyed::read(slean_record::keyed::ext_fp(&name), decl);
             }
@@ -144,13 +164,7 @@ fn param_from_ext_ref(
     let state_inst = || Inhabited::mk(PARAM_STATE_DEFAULT.get().clone());
     match get_module_idx_for_q(env, decl).get() {
         Some(m) => {
-            let es = get_module_entries(
-                state_inst(),
-                ext,
-                env,
-                m,
-                lean_types::lean::environment::OLeanLevel::Exported,
-            );
+            let es = module_entries_at(state_inst(), ext, env, m, decl);
             let found = if preserve_order {
                 es.iter().find(|o| prod_fst(o) == decl)
             } else {
@@ -222,18 +236,12 @@ pub fn get_value(
     let state_inst = || Inhabited::mk(TreeMap::<Name, Obj>::empty().into_obj());
     LOption::from_option(match get_module_idx_for_q(env, decl).get() {
         Some(m) => {
-            let es = get_module_entries(
-                state_inst(),
-                ext,
-                env,
-                m,
-                lean_types::lean::environment::OLeanLevel::Exported,
-            );
+            let es = module_entries_at(state_inst(), ext, env, m, decl);
             bin_search(&es, decl, prod_fst).map(|o| Prod::<Name, Obj>::cast_ref(o).snd().clone())
         }
         None => {
             // spec 031 FR99: a read of the key `decl` only, as `TagAttribute.hasTag` records it.
-            if slean_record::active() {
+            if slean_record::wants_reads() {
                 let name = lean_types::compat::env_ext_name(ext.to_env_extension());
                 slean_record::keyed::read(slean_record::keyed::ext_fp(&name), decl);
             }
@@ -692,7 +700,7 @@ pub fn enum_set_value(
         ))
     } else if {
         // spec 031 FR99: a read of the key `decl` only (whether it has a value already).
-        if slean_record::active() {
+        if slean_record::wants_reads() {
             slean_record::keyed::read(
                 slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(&ee)),
                 &decl,

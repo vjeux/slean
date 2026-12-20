@@ -53,6 +53,9 @@ struct Base {
     /// spec 044 FR26: where a stubbed base's import ended, for the import of the module it was
     /// made for to begin there ([`start_for`]).
     start: Option<Start>,
+    /// spec 043 FR13: what the maker's import read of the imports' state, when it sank its reads
+    /// (`None` otherwise): a session taking the base depends on it as on its own import.
+    reads: Option<std::sync::Arc<slean_record::import_reads::ImportReads>>,
 }
 
 /// spec 044 FR26: where a base's import ended: its walk's state (`ImportState`: for a stubbed
@@ -765,6 +768,7 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         pinned: pinned.then(std::time::Instant::now),
         stubbed,
         start: PIN.with(|p| p.start.lock().unwrap_or_else(|e| e.into_inner()).take()),
+        reads: slean_record::import_reads::snapshot().map(std::sync::Arc::new),
     });
     drop(bases);
     // A pinned base's walk is done now, before the session it is made for asks for it, and so is
@@ -915,7 +919,7 @@ enum Took {
 /// [`Took::Declined`] when the registries differ (the import is then made cold, its initializers
 /// already run in the session).
 fn take_base(key: u64, opts: &lean_types::lean::data::options::Options) -> Result<Took, IoError> {
-    let (env, refresh, registry_then) = {
+    let (env, refresh, registry_then, reads) = {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
         expire_pins(&mut bases);
         let Some(k) = bases.iter().position(|b| b.key == key && !b.stubbed) else {
@@ -935,7 +939,12 @@ fn take_base(key: u64, opts: &lean_types::lean::data::options::Options) -> Resul
         }
         bases[k].used = tick();
         let b = &bases[k];
-        let taken = (b.env.get().clone(), b.lazy.clone(), b.registry);
+        let taken = (
+            b.env.get().clone(),
+            b.lazy.clone(),
+            b.registry,
+            b.reads.clone(),
+        );
         // spec 044 FR26: a pinned base is the one session's it was made for
         if b.pinned.is_some() {
             bases.remove(k);
@@ -976,6 +985,10 @@ fn take_base(key: u64, opts: &lean_types::lean::data::options::Options) -> Resul
         importer()
     );
     USE.with(|u| u.took.store(true, std::sync::atomic::Ordering::Relaxed));
+    // spec 043 FR13: the base's import is the session's: so are its reads.
+    if slean_record::import_reads::on() {
+        slean_record::import_reads::merge(reads.as_deref());
+    }
     Ok(Took::Env(crate::elab::import::fresh_realizations(env)))
 }
 

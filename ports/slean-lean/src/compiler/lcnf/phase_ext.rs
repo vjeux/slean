@@ -60,6 +60,20 @@ fn reads_state<T: Value>(env: &LeanEnvironment, decl_name: &Name, found: &LOptio
         || found.get().is_none()
 }
 
+/// The read of `ext` at `key` a lookup that found `found` made: of the file's own state, as a
+/// frame records it (spec 031 FR99), or of an imported module's entries, sunk as a read of the
+/// imports' state only (spec 043 FR13).
+fn record_key<T: Value>(env: &LeanEnvironment, ext: &Obj, key: &Name, found: &LOption<T>) {
+    if reads_state(env, key, found) {
+        keyed::read_lazy(|| persistent_fp(ext), key);
+    } else if slean_record::import_reads::on() {
+        slean_record::import_reads::sink(slean_record::Read::ExtKey {
+            ext: persistent_fp(ext),
+            key: keyed::name_fp(key),
+        });
+    }
+}
+
 /// A declaration's name (`decl.name`, a field of the `Signature` it extends).
 fn decl_name(decl: &Decl) -> &Name {
     decl.to_signature().name()
@@ -218,16 +232,14 @@ pub fn get_decl_core(
     ext: &Obj,
     decl_name: Name,
 ) -> LOption<Decl> {
-    let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
+    let rec = slean_record::wants_reads().then(|| (env.clone(), decl_name.clone()));
     let found = unrecorded(|| {
         find_entry_native(&env, ext, &decl_name, |xs, k| {
             find_decl_at_sorted_q(pu, xs, k)
         })
     });
-    if let Some((env2, key)) = &rec
-        && reads_state(env2, key, &found)
-    {
-        keyed::read_lazy(|| persistent_fp(ext), key);
+    if let Some((env2, key)) = &rec {
+        record_key(env2, ext, key, &found);
     }
     found
 }
@@ -240,16 +252,14 @@ pub fn get_sig_core(
     ext: &Obj,
     decl_name: Name,
 ) -> LOption<Signature> {
-    let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
+    let rec = slean_record::wants_reads().then(|| (env.clone(), decl_name.clone()));
     let found = unrecorded(|| {
         find_entry_native(&env, ext, &decl_name, |xs, k| {
             find_sig_at_sorted_q(pu, xs, k)
         })
     });
-    if let Some((env2, key)) = &rec
-        && reads_state(env2, key, &found)
-    {
-        keyed::read_lazy(|| persistent_fp(ext), key);
+    if let Some((env2, key)) = &rec {
+        record_key(env2, ext, key, &found);
     }
     found
 }

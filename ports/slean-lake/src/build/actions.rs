@@ -513,6 +513,12 @@ pub fn compile_lean_module(
             if let Some(f) = &natives_env {
                 env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
             }
+            // spec 043 FR13: the run leaves its reads of its imports and its exports in the
+            // module's directory, for the cut-off across files.
+            let native = natives_file.is_some() || loads_native_code(text.as_str());
+            if let Some((var, dir)) = crate::build::cutoff::lean_env(&s(&lean_file), native) {
+                env.push((var, dir));
+            }
             // spec 031 FR105: the run records what it observes of the workspace, for the choice
             // to share the module with the package's other checkouts (a record left by an earlier
             // run removed first).
@@ -630,6 +636,18 @@ pub fn compile_lean_module(
             trim_incr_snapshots(dir);
         }
         ran
+    })
+}
+
+/// spec 043 FR16: whether a module's setup loads native code (`plugins`, `dynlibs`).
+fn loads_native_code(setup_text: &str) -> bool {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(setup_text) else {
+        return true;
+    };
+    ["plugins", "dynlibs"].iter().any(|k| {
+        v.get(*k)
+            .and_then(|a| a.as_array())
+            .is_none_or(|a| !a.is_empty())
     })
 }
 

@@ -34,6 +34,7 @@ mod grammar_gen_init;
 mod grammar_gen_pp;
 mod ide_smoke;
 mod incr_check;
+mod incr_lake;
 mod ir;
 mod ir_skeleton;
 mod kbench;

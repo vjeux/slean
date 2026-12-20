@@ -149,8 +149,9 @@ pub fn read_name(r: &Read, changed: &Changed) -> String {
     }
 }
 
-pub fn conflict(reads: &[(Read, Fp)], changed: &Changed) -> Option<Read> {
-    reads.iter().map(|&(r, _)| r).find(|r| match *r {
+/// Whether the read `r` may see what `changed` lists.
+pub fn conflicts(r: &Read, changed: &Changed) -> bool {
+    match *r {
         Read::Const { name, part } => changed
             .consts
             .get(&name)
@@ -180,7 +181,14 @@ pub fn conflict(reads: &[(Read, Fp)], changed: &Changed) -> Option<Read> {
         | Read::IoFile { .. }
         | Read::Global { .. }
         | Read::Volatile => true,
-    })
+    }
+}
+
+pub fn conflict(reads: &[(Read, Fp)], changed: &Changed) -> Option<Read> {
+    reads
+        .iter()
+        .map(|&(r, _)| r)
+        .find(|r| conflicts(r, changed))
 }
 
 /// Whether the quotation contexts the edited command took instead of the previous run's (`diff`,

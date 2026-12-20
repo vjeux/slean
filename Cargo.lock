@@ -1250,6 +1250,7 @@ dependencies = [
  "slean-kernel",
  "slean-leanobj",
  "slean-meta-arena",
+ "slean-record",
  "slean-rt",
  "slean-term",
  "smallvec",
