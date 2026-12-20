@@ -149,6 +149,14 @@ impl IntoC for () {
 }
 
 /// `Bool`: `0` or `1`.
+impl FromC for bool {
+    /// (a C `bool`, as the raw entries took it: Lean's code passes 0 or 1)
+    type C = bool;
+    unsafe fn from_c(c: bool) -> Self {
+        c
+    }
+}
+
 impl IntoC for bool {
     type C = u8;
     fn into_c(self) -> u8 {
