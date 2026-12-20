@@ -399,6 +399,14 @@ pub enum ElabErrInfo {
         /// The parameter's binder name.
         name: NameId,
     },
+    /// A literal's instance `mkInstMVar` could not synthesize yet, left pending at the literal's
+    /// syntax slot (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`).
+    PendingInst {
+        /// The instance metavariable.
+        mvar: ExprId,
+        /// The literal's syntax slot.
+        slot: u32,
+    },
 }
 
 /// Output of [`elab_term`].
@@ -425,6 +433,9 @@ pub struct ElabState {
     record_info: bool,
     inst_mvars: Vec<ExprId>,
     inst_resolved: Vec<bool>,
+    /// Literals' instances left pending ([`ElabErrInfo::PendingInst`]): not an application's own
+    /// instance arguments, which its end synthesizes.
+    lit_insts: Vec<ExprId>,
     infos: Vec<ElabInfoRecord>,
     info_stack: Vec<u32>,
     errs: Vec<ElabErrInfo>,
@@ -450,6 +461,7 @@ impl ElabState {
             record_info,
             inst_mvars: Vec::new(),
             inst_resolved: Vec::new(),
+            lit_insts: Vec::new(),
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -467,6 +479,7 @@ impl ElabState {
             record_info,
             inst_mvars: Vec::new(),
             inst_resolved: Vec::new(),
+            lit_insts: Vec::new(),
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
@@ -485,9 +498,9 @@ impl ElabState {
         std::mem::take(&mut self.errs)
             .into_iter()
             .filter_map(|err| match err {
-                ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ArgName { mvar, .. } => {
-                    (inst(chk, mvar) == mvar).then_some(err)
-                }
+                ElabErrInfo::Hole { mvar, .. }
+                | ElabErrInfo::ArgName { mvar, .. }
+                | ElabErrInfo::PendingInst { mvar, .. } => (inst(chk, mvar) == mvar).then_some(err),
                 ElabErrInfo::ImplicitArg { mvar, slot, app } => {
                     (inst(chk, mvar) == mvar).then(|| ElabErrInfo::ImplicitArg {
                         mvar,
@@ -499,10 +512,13 @@ impl ElabState {
             .collect()
     }
 
-    /// The instance metavariables the elaboration made, emptied.
+    /// The instance metavariables the elaboration made, the literals' still pending included,
+    /// emptied.
     pub fn take_inst_mvars(&mut self) -> Vec<ExprId> {
         self.inst_resolved.clear();
-        std::mem::take(&mut self.inst_mvars)
+        let mut all = std::mem::take(&mut self.inst_mvars);
+        all.append(&mut self.lit_insts);
+        all
     }
 
     /// The `_` holes taken as instance arguments ([`ElabOut::skipped_hole_scopes`]).
@@ -532,6 +548,12 @@ impl ElabState {
     /// for those queued after).
     pub(crate) fn inst_mvar_count(&self) -> usize {
         self.inst_mvars.len()
+    }
+
+    /// The literals' instances left pending so far (where [`synthesize_lit_insts`] starts for
+    /// those left after).
+    pub(crate) fn lit_inst_count(&self) -> usize {
+        self.lit_insts.len()
     }
 
     /// Records an error context Lean's elaborator registers ([`ElabErrInfo`]).
@@ -921,7 +943,7 @@ fn elab_term_inner<C: ArenaCtx>(
             )
         }
         ElabTerm::NatLit { val, info_idx } => {
-            let e = elab_nat_lit(chk, es, *val, expected_ty)?;
+            let e = elab_nat_lit(chk, es, *val, expected_ty, *info_idx)?;
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
@@ -1494,6 +1516,7 @@ fn elab_nat_lit<C: ArenaCtx>(
     es: &mut ElabState,
     val: u64,
     expected_ty: Option<ExprId>,
+    info_idx: u32,
 ) -> R<ExprId> {
     if chk.find_or_load_const(es.names.of_nat).is_none()
         || chk.find_or_load_const(es.names.of_nat_of_nat).is_none()
@@ -1526,17 +1549,34 @@ fn elab_nat_lit<C: ArenaCtx>(
         lctx,
         0,
     );
-    es.push_inst_mvar(inst_mvar);
-    if !chk.st.expr(inst_ty).has_mvar()
-        && C::synth_pending(chk, inst_mvar)?
-        && unassigned_target_mvar(chk, inst_mvar).is_none()
+    // `mkInstMVar`: synthesized at once when its type has no expression metavariables left
+    // (`synthesizeInstMVarCore`, whose search takes universe metavariables and fails outright
+    // when there is no instance), else left
+    // pending (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`) for Lean's next
+    // `synthesizeSyntheticMVars`. Neither an enclosing application's end (its
+    // `synthesizeAppInstMVars` takes only its own instance arguments) nor this term's end
+    // synthesizes it: what elaborates on may abstract it over the context first, as `wlog`'s
+    // revert does (Mathlib's `RiemannMapping`: the hypothesis it then depends on stays).
+    let inst_ty_i = inst(chk, inst_ty);
+    if chk.st.expr(inst_ty_i).has_expr_mvar() {
+        es.lit_insts.push(inst_mvar);
+        es.errs.push(ElabErrInfo::PendingInst {
+            mvar: inst_mvar,
+            slot: info_idx,
+        });
+    } else if !C::synth_pending(chk, inst_mvar)? || unassigned_target_mvar(chk, inst_mvar).is_some()
     {
-        if let Some(slot) = es.inst_resolved.last_mut() {
-            *slot = true;
-        }
+        return decline("elab_nat_lit: no OfNat instance");
     }
     let of_nat_fn = chk.st.mk_const(es.names.of_nat_of_nat, us);
-    Ok(chk.st.mk_apps(of_nat_fn, &[ty, lit, inst_mvar]))
+    let r = chk.st.mk_apps(of_nat_fn, &[ty, lit, inst_mvar]);
+    // `registerMVarErrorImplicitArgInfo mvar.mvarId! stx r`.
+    es.errs.push(ElabErrInfo::ImplicitArg {
+        mvar: inst_mvar,
+        slot: info_idx,
+        app: r,
+    });
+    Ok(r)
 }
 
 /// Mints a fresh natural metavariable of type `Sort ?u` (`mkFreshTypeMVar`).
@@ -2513,6 +2553,25 @@ pub(crate) fn synthesize_inst_mvars_fixpoint<C: ArenaCtx>(
     for i in from..es.inst_mvars.len() {
         if !es.inst_resolved[i] {
             return decline("synthesize_inst_mvars: instance synthesis did not resolve mvar");
+        }
+    }
+    Ok(())
+}
+
+/// A `withSynthesize` point for the literals' instances left pending since `from`
+/// ([`ElabState::lit_inst_count`]): each synthesized, declining when one stays unassigned.
+pub(crate) fn synthesize_lit_insts<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    from: usize,
+) -> R<()> {
+    for i in from..es.lit_insts.len() {
+        let m = es.lit_insts[i];
+        if let Some(target) = unassigned_target_mvar(chk, m) {
+            C::synth_pending(chk, target)?;
+        }
+        if unassigned_target_mvar(chk, m).is_some() {
+            return decline("synthesize_lit_insts: a literal's instance left unassigned");
         }
     }
     Ok(())

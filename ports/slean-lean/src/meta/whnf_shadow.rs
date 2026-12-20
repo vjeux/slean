@@ -4164,6 +4164,9 @@ pub(crate) enum ArenaErr {
     ImplicitArg { mvar: Expr, slot: u32, app: Expr },
     /// `registerMVarArgName mvar name`.
     ArgName { mvar: Expr, name: Name },
+    /// `registerSyntheticMVar stx[slot] mvar (.typeClass none)`: a literal's instance left
+    /// pending.
+    PendingInst { mvar: Expr, slot: u32 },
 }
 
 /// A `TermInfo` of a native elaboration ([`ArenaElab`]): its syntax slot, its parent record
@@ -4363,6 +4366,10 @@ fn encode_errs(
             ElabErrInfo::ArgName { mvar, name } => ArenaErr::ArgName {
                 mvar: encode(chk, Some(dec), mvar, memo)?,
                 name: chk.ctx.name_obj(&chk.st, name),
+            },
+            ElabErrInfo::PendingInst { mvar, slot } => ArenaErr::PendingInst {
+                mvar: encode(chk, Some(dec), mvar, memo)?,
+                slot,
             },
         });
     }

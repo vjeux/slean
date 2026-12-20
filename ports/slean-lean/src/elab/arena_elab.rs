@@ -855,7 +855,8 @@ impl Lowered {
             let mvar = match &err {
                 ArenaErr::Hole { mvar, .. }
                 | ArenaErr::ImplicitArg { mvar, .. }
-                | ArenaErr::ArgName { mvar, .. } => mvar,
+                | ArenaErr::ArgName { mvar, .. }
+                | ArenaErr::PendingInst { mvar, .. } => mvar,
             };
             let ExprView::Mvar { mvar_id } = mvar.view() else {
                 continue;
@@ -871,6 +872,18 @@ impl Lowered {
                     tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
                 }
                 ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
+                ArenaErr::PendingInst { slot, .. } => {
+                    use lean_types::lean::elab::term::term_elab_m::{
+                        SyntheticMVarKind, SyntheticMVarKindApi as _,
+                    };
+                    let stx = lctx.info_stxs[slot as usize].clone();
+                    tem::register_synthetic_mvar(
+                        m,
+                        stx,
+                        mvar_id,
+                        SyntheticMVarKind::type_class(LOption::none()),
+                    )?;
+                }
             }
         }
 
