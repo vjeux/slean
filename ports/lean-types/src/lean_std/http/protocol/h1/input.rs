@@ -15,6 +15,7 @@ pub enum LineKind {
 
 #[lean_obj::lean_struct("Std.Http.Protocol.H1.LineScan")]
 #[derive(LeanRepr, LeanInhabited)]
+#[lean(borrowed(Repr))]
 #[lean(default =<LineScan as LineScanApi>:: mk (LineKind::RequestLine, lean_obj::Nat::from_u64 (0), false, lean_obj::Nat::from_u64 (0), Phase::Opaque, lean_obj::Nat::from_u64 (0), lean_obj::Nat::from_u64 (0)))]
 pub struct LineScan {
     #[lean(scalar = u8)]

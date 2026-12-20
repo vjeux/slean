@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_enum("Std.Http.Protocol.H1.Writer.State")]
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
-#[lean(skip(BEq), skip(Repr), skip(Inhabited), skip(Elim))]
+#[lean(skip(Inhabited), skip(Elim))]
 #[lean(default =<State as StateApi>:: pending ())]
 pub enum State {
     Pending,

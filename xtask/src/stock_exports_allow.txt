@@ -755,13 +755,6 @@ l_Std_Http_Header_instBEqValue  # computed by the executable's or plugin's shim 
 l_Std_Http_Header_instHashableValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
 l_Std_Http_Header_instInhabitedValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
 l_Std_Http_Header_instReprValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
-l_Std_Http_Method_all  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
-l_Std_Http_Method_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
-l_Std_Http_Method_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
-l_Std_Http_instBEqMethod  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
-l_Std_Http_instInhabitedMethod  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
-l_Std_Http_instInhabitedMethod_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
-l_Std_Http_instReprMethod  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
 l_Std_Http_Request_instEncodeV11Head  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Request
 l_Std_Http_Request_instInhabitedHead  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Request
 l_Std_Http_Request_instInhabitedHead_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Request
@@ -885,10 +878,6 @@ l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_c
 l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_originHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
 l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_resourceSpecificHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
 l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_validatingHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
-l_Std_Http_Protocol_H1_Writer_instBEqState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Writer
-l_Std_Http_Protocol_H1_Writer_instInhabitedState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Writer
-l_Std_Http_Protocol_H1_Writer_instInhabitedState_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Writer
-l_Std_Http_Protocol_H1_Writer_instReprState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Writer
 l_Std_Http_Server_instImpl_00___x40_Std_Http_Server_Connection_3058719504____hygCtx___hyg_8_  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Server.Connection
 l_Std_Http_Server_instToStringRemoteAddr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Server.Connection
 l_Std_Http_Server_instTypeNameRemoteAddr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Server.Connection

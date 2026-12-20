@@ -19799,6 +19799,7 @@ lean_obj::lean_module_init! {
             "Std.Http.Protocol.H1.Reader",
             "Std.Http.Protocol.H1.Writer",
             "Std.Http.Protocol.H1.Redirect",
+            "Std.Http.Protocol.H1.Rules",
             "Std.Http.Protocol.H1.Encode",
             "Std.Http.Server.Handler",
             "Std.Http.Test.Helpers",
