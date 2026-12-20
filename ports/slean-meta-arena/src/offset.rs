@@ -245,7 +245,6 @@ fn eval_nat_core<C: ArenaCtx>(
     let pow = |chk: &mut Checker<'_, C>, over: &mut bool, b: ExprId, n: ExprId| {
         let n = eval_nat_core(chk, n, over)?;
         if n > BigUint::from(C::exponent_threshold(chk)) {
-            C::warn_exponent(chk, &n.to_u64_digits());
             *over = true;
             return None;
         }
