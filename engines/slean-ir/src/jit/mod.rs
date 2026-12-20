@@ -3671,22 +3671,13 @@ impl Translator<'_, '_> {
             Expr::Reset(n, x) => {
                 let o = self.get(*x);
                 if self.jit.rc_ann.branchless_resets.contains(&dest) {
-                    let skip_mask = self
-                        .jit
-                        .rc_ann
-                        .reset_skip_fields
-                        .get(&dest)
-                        .copied()
-                        .unwrap_or(0);
+                    // Clear each field slot before releasing its old value (spec 015 FR45).
                     for k in 0..*n {
-                        if k < 64 && (skip_mask & (1u64 << k)) != 0 {
-                            continue;
-                        }
                         let off = (8 + 8 * k) as i32;
                         let fld = self.b.ins().load(types::I64, NOTRAP, o, off);
-                        self.dec(fld, true);
                         let boxed0 = self.b.ins().iconst(types::I64, 1);
                         self.b.ins().store(NOTRAP, boxed0, o, off);
+                        self.dec(fld, true);
                     }
                     return Ok(o);
                 }
