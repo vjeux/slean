@@ -1651,6 +1651,19 @@ pub fn default_step<C: SimpHost>(
     }
 }
 
+/// `rewrite? e s erased tag rflOnly` as a call's entry point (a tactic's code rewriting with a
+/// theorem tree of its own): [`rewrite`] over the host's extra tree, whose index is
+/// [`SimpHost::simp_tree_count`] (past the call's theorem sets), both its sides that tree.
+pub fn rewrite_extra<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    rfl_only: bool,
+) -> R<Option<Res>> {
+    let i = C::simp_tree_count(chk);
+    rewrite(chk, s, e, i, false, rfl_only)
+}
+
 /// `Simp.dsimp e` as a call's entry point (`dsimpMainCore`'s `dsimp e`): [`dsimp`]'s term, with no
 /// proof.
 pub fn dsimp_main<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {

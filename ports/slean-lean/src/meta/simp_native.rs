@@ -122,6 +122,9 @@ impl Before {
 /// What the engine reads of the call's Lean side ([`SimpHost`]).
 pub(crate) struct SimpSeed {
     trees: Vec<SimpTheorems>,
+    /// A step's own theorem tree and erased set (`rewrite? e s erased`), past `trees`
+    /// ([`slean_meta_arena::simp::rewrite_extra`]).
+    extra_tree: Option<(Obj, Obj)>,
     simprocs: lean_obj::LArray<Simprocs>,
     simprocs_on: bool,
     congr: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
@@ -320,6 +323,20 @@ fn seed<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut 
 }
 
 /// Runs `f` on the tree `d`, with what the session decoded of it before.
+/// The tree the engine's `i`th theorem set gives (`post`'s side, else `pre`'s), or a step's own
+/// tree past them ([`SimpSeed::extra_tree`]).
+fn tree_at(s: &SimpSeed, i: usize, post: bool) -> Obj {
+    match s.trees.get(i) {
+        Some(t) => if post { t.post() } else { t.pre() }.as_obj().clone(),
+        None => s
+            .extra_tree
+            .as_ref()
+            .expect("the step's own tree")
+            .0
+            .clone(),
+    }
+}
+
 fn with_tree<T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     d: Obj,
@@ -576,9 +593,8 @@ impl SimpHost for MetaCtx<'_> {
         overlay: Option<&slean_meta_arena::discr::Overlay>,
     ) -> slean_kernel::R<Vec<(SimpCand, u32)>> {
         use slean_meta_arena::discr::MergedValue;
-        let t = seed(chk).trees[i].clone();
-        let d = if post { t.post() } else { t.pre() };
-        let cands = with_tree(chk, d.as_obj().clone(), |chk, t| match overlay {
+        let d = tree_at(seed(chk), i, post);
+        let cands = with_tree(chk, d, |chk, t| match overlay {
             Some(overlay) => {
                 let mut m = slean_meta_arena::discr::Merged { base: t, overlay };
                 slean_meta_arena::discr::get_match_with_extra(chk, &mut m, e)
@@ -614,9 +630,8 @@ impl SimpHost for MetaCtx<'_> {
         overlay: Option<&slean_meta_arena::discr::Overlay>,
     ) -> slean_kernel::R<(Vec<SimpCand>, u32)> {
         use slean_meta_arena::discr::MergedValue;
-        let t = seed(chk).trees[i].clone();
-        let d = if post { t.post() } else { t.pre() };
-        let (cands, n) = with_tree(chk, d.as_obj().clone(), |chk, t| match overlay {
+        let d = tree_at(seed(chk), i, post);
+        let (cands, n) = with_tree(chk, d, |chk, t| match overlay {
             Some(overlay) => {
                 let mut m = slean_meta_arena::discr::Merged { base: t, overlay };
                 slean_meta_arena::discr::get_match_liberal(chk, &mut m, e)
@@ -720,10 +735,20 @@ impl SimpHost for MetaCtx<'_> {
             return b;
         }
         let origin = s.origins[o.0 as usize].clone();
-        let b = crate::simp::simp_theorems::simp_theorems_array_is_erased(
-            &lean_obj::LArray::new().push(s.trees[i].clone()),
-            &origin,
-        );
+        let b = match s.trees.get(i) {
+            Some(t) => crate::simp::simp_theorems::simp_theorems_array_is_erased(
+                &lean_obj::LArray::new().push(t.clone()),
+                &origin,
+            ),
+            None => {
+                use slean_rt::containers::PersistentHashSetExt as _;
+                let erased = &s.extra_tree.as_ref().expect("the step's own tree").1;
+                lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Origin>::cast_ref(
+                    erased,
+                )
+                .contains(&origin)
+            }
+        };
         s.erased.insert((i, o.0), b);
         b
     }
@@ -1555,6 +1580,13 @@ pub(crate) enum Op {
     },
     /// `Simp.dischargeRfl e`
     DischargeRfl,
+    /// `Simp.rewrite? e s erased tag rflOnly`: the tree `s`, the erased set `erased` (`tag` names
+    /// only debug traces).
+    Rewrite {
+        tree: Obj,
+        erased: Obj,
+        rfl_only: bool,
+    },
 }
 
 /// What the engine answered: a call's result, or a step's.
@@ -1715,6 +1747,14 @@ fn run_op(
             engine::simp_match_discrs(chk, s, id, *prefix, *ndiscrs, *arity).map(Answer::OptResult)
         }
         Op::DischargeRfl => engine::discharge_rfl(chk, s, id).map(Answer::OptExpr),
+        Op::Rewrite {
+            tree,
+            erased,
+            rfl_only,
+        } => {
+            seed(chk).extra_tree = Some((tree.clone(), erased.clone()));
+            engine::rewrite_extra(chk, s, id, *rfl_only).map(Answer::OptResult)
+        }
     }
 }
 
@@ -2032,6 +2072,7 @@ fn run(
     }));
     mctx_new.simp = Some(Box::new(SimpSeed {
         trees: ctx.simp_theorems().iter().cloned().collect(),
+        extra_tree: None,
         simprocs,
         simprocs_on,
         congr: ctx.congr_theorems().clone(),
@@ -2533,6 +2574,7 @@ fn run(
                     Entry::Op(Op::SimpMatchCore(_)) => " (a step: simpMatchCore)",
                     Entry::Op(Op::SimpMatchDiscrs { .. }) => " (a step: simpMatchDiscrs?)",
                     Entry::Op(Op::DischargeRfl) => " (a step: dischargeRfl)",
+                    Entry::Op(Op::Rewrite { .. }) => " (a step: rewrite?)",
                     Entry::Simp | Entry::Dsimp => "",
                 };
                 let why = match &out {

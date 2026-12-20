@@ -625,6 +625,16 @@ pub fn rewrite_q(
     tag: &str,
     rfl_only: bool,
 ) -> R<Option<SimpResult>> {
+    // A tactic's code (`norm_cast`'s squash step, `Simp.rewrite?`'s callers) is answered by the
+    // native engine (spec 027 FR27); this port's loop takes its own steps.
+    let op = crate::meta::whnf_shadow::simp_native::Op::Rewrite {
+        tree: s.as_obj().clone(),
+        erased: erased.clone(),
+        rfl_only,
+    };
+    if let Some(r) = exports::native_step::<lean_types::Option<SimpResult>>(m, e, op)? {
+        return Ok(r.get().cloned());
+    }
     if m.simp_ctx().config().index() {
         rewrite_using_index_q(m, e, s, erased, tag, rfl_only)
     } else {
@@ -2093,7 +2103,7 @@ pub mod exports {
     }
     /// The native engine's answer to the step `op` a tactic's code takes at `e` (spec 027 FR27),
     /// unless this port's loop takes it (its own steps) or the engine declines it.
-    fn native_step<T: Value>(
+    pub(super) fn native_step<T: Value>(
         m: &mut SimpM<'_>,
         e: &Expr,
         op: crate::meta::whnf_shadow::simp_native::Op,
