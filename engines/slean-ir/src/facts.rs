@@ -571,6 +571,10 @@ const WIDEN_AFTER: usize = 3;
 struct Analysis<'a> {
     vars: HashMap<VarId, Range>,
     lits: HashMap<VarId, u128>,
+    /// The function whose self tail calls are recorded in `back` (the loop's back edges).
+    self_name: Option<&'a Name>,
+    /// The hull of each parameter's arguments in the self tail calls (`None`: none seen).
+    back: Option<Vec<Range>>,
     /// Each join point's parameters and the hull of the arguments of the jumps seen to it (`None`:
     /// no jump yet).
     jps: HashMap<JoinPointId, (Vec<VarId>, Vec<Option<Range>>)>,
@@ -628,12 +632,26 @@ impl Analysis<'_> {
     }
 
     fn body(&mut self, b: &FnBody) {
-        for i in &b.instrs {
+        for (k, i) in b.instrs.iter().enumerate() {
             match i {
                 Instr::Vdecl(x, ty, e) => {
                     let r = self.expr(e);
                     if let Expr::Lit(LitVal::Num(Nat::Small(n)), _) = e {
                         self.lits.insert(*x, *n as u128);
+                    }
+                    // A self tail call, as the native lowering finds it: a jump back to the
+                    // function's start with these arguments.
+                    if let (Some(me), Expr::Fap(c, ys)) = (self.self_name, e)
+                        && k + 1 == b.instrs.len()
+                        && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
+                        && !ys.is_empty()
+                        && c == me
+                    {
+                        let args: Vec<Range> = ys.iter().map(|a| self.arg(a)).collect();
+                        self.back = Some(match self.back.take() {
+                            None => args,
+                            Some(old) => old.iter().zip(&args).map(|(o, a)| o.hull(*a)).collect(),
+                        });
                     }
                     self.set(*x, ty, r);
                 }
@@ -698,9 +716,23 @@ pub fn analyze(
     body: &FnBody,
     ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
 ) -> FnRanges {
+    run(params, param_ranges, body, ret_of, None).0
+}
+
+/// [`analyze`], and the hull of the arguments of the self tail calls of the function `self_name`
+/// (`None` when it makes none).
+fn run(
+    params: &[Param],
+    param_ranges: &[Range],
+    body: &FnBody,
+    ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
+    self_name: Option<&Name>,
+) -> (FnRanges, Option<Vec<Range>>) {
     let mut a = Analysis {
         vars: HashMap::new(),
         lits: HashMap::new(),
+        self_name,
+        back: None,
         jps: HashMap::new(),
         grew: HashMap::new(),
         changed: true,
@@ -713,6 +745,7 @@ pub fn analyze(
     while a.changed && rounds < 64 {
         a.changed = false;
         a.vars.clear();
+        a.back = None;
         for (i, p) in params.iter().enumerate() {
             let r = param_ranges.get(i).copied().unwrap_or(Range::ANY);
             a.set(p.x, &p.ty, r);
@@ -723,12 +756,127 @@ pub fn analyze(
     if a.changed {
         // Never seen: a body whose join points keep growing past the widening's bound. Nothing is
         // assumed.
-        return FnRanges::default();
+        return (FnRanges::default(), None);
     }
-    FnRanges {
-        vars: a.vars,
-        lits: a.lits,
+    (
+        FnRanges {
+            vars: a.vars,
+            lits: a.lits,
+        },
+        a.back,
+    )
+}
+
+/// The most IR instructions a function [`loop_guards`] versions may have (its body is compiled
+/// twice).
+const LOOP_MAX_INSTRS: usize = 256;
+
+/// spec 047 FR7: the ranges a self-recursive function's parameters keep around its loop (its
+/// self tail calls, which the native lowering compiles as jumps back to its start): for each
+/// parameter, `Some(r)` when every self tail call passes a small number in `r` whenever the
+/// parameters are in their ranges (the least such ranges, from the self tail calls' arguments,
+/// widened), `None` for a parameter no such range holds. `None` when the function makes no self
+/// tail call, keeps no parameter small, or is too large to compile twice. `own` are the ranges its
+/// kernel type gives its parameters.
+pub fn loop_guards(
+    name: &Name,
+    params: &[Param],
+    own: &[Range],
+    body: &FnBody,
+    ret_of: &dyn Fn(&Name, &[Range]) -> Option<Range>,
+) -> Option<Vec<Option<Range>>> {
+    if count_instrs(body) > LOOP_MAX_INSTRS {
+        return None;
     }
+    let n = params.len();
+    let base = |i: usize| own.get(i).copied().unwrap_or(Range::ANY);
+    let mut r: Vec<Option<Range>> = vec![None; n];
+    let mut grew = vec![0usize; n];
+    for _ in 0..4 * (WIDEN_AFTER + 1) {
+        let pr: Vec<Range> = (0..n)
+            .map(|i| r[i].map_or(base(i), |x| x.meet(base(i))))
+            .collect();
+        let back = run(params, &pr, body, ret_of, Some(name)).1?;
+        let mut changed = false;
+        for i in 0..n {
+            let new = match r[i] {
+                None => back[i],
+                Some(old) => old.hull(back[i]),
+            };
+            if r[i] != Some(new) {
+                grew[i] += 1;
+                r[i] = Some(if grew[i] > WIDEN_AFTER {
+                    Range::ANY
+                } else {
+                    new
+                });
+                changed = true;
+            }
+        }
+        if !changed {
+            let guards: Vec<Option<Range>> = params
+                .iter()
+                .zip(&r)
+                .map(|(p, x)| {
+                    x.filter(|x| x.small() && matches!(p.ty, IrType::Object | IrType::TObject))
+                })
+                .collect();
+            return guards.iter().any(Option::is_some).then_some(guards);
+        }
+    }
+    None
+}
+
+/// The number of instructions of a body, its join points' and alternatives' included.
+fn count_instrs(b: &FnBody) -> usize {
+    let mut n = b.instrs.len();
+    for i in &b.instrs {
+        if let Instr::Jdecl(_, _, v) = i {
+            n += count_instrs(v);
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        n += alts.iter().map(|a| count_instrs(a.body())).sum::<usize>();
+    }
+    n
+}
+
+/// The `Nat` primitives the native lowering compiles inline (`jit/ops.rs`).
+const INLINE_NAT_OPS: &[&str] = &[
+    "Nat.add",
+    "Nat.sub",
+    "Nat.mul",
+    "Nat.div",
+    "Nat.mod",
+    "Nat.decEq",
+    "Nat.decLt",
+    "Nat.decLe",
+];
+
+/// The `Nat` primitives of a body whose two operands `r` knows small: the tag tests the native
+/// lowering leaves out.
+pub fn small_nat_ops(b: &FnBody, r: &FnRanges) -> usize {
+    let mut n = 0;
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(_, _, Expr::Fap(f, ys))
+                if ys.len() == 2
+                    && INLINE_NAT_OPS.contains(&f.to_string().as_str())
+                    && ys.iter().all(|a| r.arg(a).small()) =>
+            {
+                n += 1
+            }
+            Instr::Jdecl(_, _, v) => n += small_nat_ops(v, r),
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        n += alts
+            .iter()
+            .map(|a| small_nat_ops(a.body(), r))
+            .sum::<usize>();
+    }
+    n
 }
 
 #[cfg(test)]
@@ -1030,6 +1178,71 @@ mod tests {
         assert_eq!(r.get(10), Range { lo: 0, hi: 255 });
         assert_eq!(r.get(11), Range::ANY);
         assert_eq!(r.get(13), Range { lo: 0, hi: 255 });
+    }
+
+    /// spec 047 FR7: a loop compiled as self tail calls keeps an accumulator taken modulo a
+    /// literal in range, whatever it started from, so the accumulator is guarded; a counter grows
+    /// and a parameter passed on unchanged can be anything, so neither is.
+    #[test]
+    fn loops_keep_their_accumulators_in_range() {
+        // loop (acc i n) := if i < n then loop ((acc * 7 + i % 1000) % 1000003) (i + 1) n
+        //   else acc
+        let f = Name::from_dotted("Test.loop");
+        let call = Instr::Vdecl(
+            20,
+            IrType::TObject,
+            Expr::Fap(f.clone(), vec![Arg::Var(16), Arg::Var(18), Arg::Var(3)]),
+        );
+        let step = FnBody {
+            instrs: vec![
+                lit(10, 7),
+                fap(11, "Nat.mul", &[1, 10]),
+                lit(12, 1000),
+                fap(13, "Nat.mod", &[2, 12]),
+                fap(14, "Nat.add", &[11, 13]),
+                lit(15, 1000003),
+                fap(16, "Nat.mod", &[14, 15]),
+                lit(17, 1),
+                fap(18, "Nat.add", &[2, 17]),
+                call,
+            ],
+            term: Terminal::Ret(Arg::Var(20)),
+        };
+        let body = FnBody {
+            instrs: vec![Instr::Vdecl(
+                4,
+                IrType::UInt8,
+                Expr::Fap(
+                    Name::from_dotted("Nat.decLt"),
+                    vec![Arg::Var(2), Arg::Var(3)],
+                ),
+            )],
+            term: Terminal::Case {
+                tid: Name::from_dotted("Bool"),
+                x: 4,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    crate::types::Alt::Default(FnBody {
+                        instrs: vec![],
+                        term: Terminal::Ret(Arg::Var(1)),
+                    }),
+                    crate::types::Alt::Default(step),
+                ],
+            },
+        };
+        let params = [param(1), param(2), param(3)];
+        let guards = loop_guards(&f, &params, &[], &body, &none).expect("guards");
+        assert_eq!(guards, vec![Some(Range { lo: 0, hi: 1000002 }), None, None]);
+        let fast = analyze(
+            &params,
+            &[Range { lo: 0, hi: 1000002 }, Range::ANY, Range::ANY],
+            &body,
+            &none,
+        );
+        let slow = analyze(&params, &[], &body, &none);
+        // In range, `acc * 7`, the sum and the remainder need no tag test.
+        assert!(small_nat_ops(&body, &fast) > small_nat_ops(&body, &slow));
+        assert_eq!(fast.get(14), Range { lo: 0, hi: 7001013 });
     }
 
     /// spec 047 FR1: a call's result takes the range its callee's type gives it, from the

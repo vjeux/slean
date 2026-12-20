@@ -353,3 +353,132 @@ fn object_code_depends_on_the_facts_it_read() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 047 FR7: a loop whose accumulator its self tail calls keep below 1000003 runs in its copy
+/// compiled with that range once the accumulator is in it, and gives the same results whatever it
+/// starts from: in range at once, or out of range (a big number, then the plain copy until its
+/// first self tail call brings it in).
+#[test]
+fn a_loop_runs_its_in_range_copy_with_the_same_results() {
+    setup();
+    // loop (acc i n) := if i < n then loop ((acc * 7 + i % 1000) % 1000003) (i + 1) n else acc
+    let f = Name::from_dotted("Test.loop");
+    let n3 = |x: u32| Param {
+        x,
+        borrow: false,
+        ty: IrType::TObject,
+    };
+    let step = FnBody {
+        instrs: vec![
+            lit(10, 7),
+            op(11, "Nat.mul", 1, 10),
+            lit(12, 1000),
+            op(13, "Nat.mod", 2, 12),
+            op(14, "Nat.add", 11, 13),
+            lit(15, 1000003),
+            op(16, "Nat.mod", 14, 15),
+            lit(17, 1),
+            op(18, "Nat.add", 2, 17),
+            Instr::Vdecl(
+                20,
+                IrType::TObject,
+                Expr::Fap(f.clone(), vec![Arg::Var(16), Arg::Var(18), Arg::Var(3)]),
+            ),
+        ],
+        term: Terminal::Ret(Arg::Var(20)),
+    };
+    let body = FnBody {
+        instrs: vec![Instr::Vdecl(
+            4,
+            IrType::UInt8,
+            Expr::Fap(
+                Name::from_dotted("Nat.decLt"),
+                vec![Arg::Var(2), Arg::Var(3)],
+            ),
+        )],
+        term: Terminal::Case {
+            tid: Name::from_dotted("Bool"),
+            x: 4,
+            x_ty: IrType::UInt8,
+            alts: vec![
+                slean_ir::types::Alt::Ctor(
+                    slean_ir::types::CtorInfo {
+                        name: Name::from_dotted("Bool.false"),
+                        cidx: 0,
+                        size: 0,
+                        usize: 0,
+                        ssize: 0,
+                    },
+                    FnBody {
+                        instrs: vec![],
+                        term: Terminal::Ret(Arg::Var(1)),
+                    },
+                ),
+                slean_ir::types::Alt::Default(step),
+            ],
+        },
+    };
+    let mut decls = decls();
+    let lt = Name::from_dotted("Nat.decLt");
+    decls.extend([
+        nat_extern("mul"),
+        // A comparison returns a `UInt8`.
+        (
+            lt.clone(),
+            Arc::new(Decl::Extern {
+                name: lt,
+                params: vec![param(1), param(2)],
+                ty: IrType::UInt8,
+                ext: vec![ExternEntry::Standard(
+                    Name::from_dotted("all"),
+                    "lean_nat_dec_lt".into(),
+                )],
+            }),
+        ),
+        (
+            f.clone(),
+            Arc::new(Decl::Fdecl {
+                name: f.clone(),
+                params: vec![n3(1), n3(2), n3(3)],
+                ty: IrType::TObject,
+                body,
+                info: info(20),
+            }),
+        ),
+    ]);
+    let env = Arc::new(Decls {
+        decls,
+        facts: HashMap::new(),
+    });
+    let _ = intern(&f);
+    let mut jit = Jit::new(env.clone(), env.clone()).expect("a JIT");
+    let compiled = jit
+        .compile_unregistered(std::slice::from_ref(&f))
+        .expect("compiled");
+    let addr = compiled
+        .iter()
+        .find(|(m, _)| *m == f)
+        .expect("its address")
+        .1;
+    // SAFETY: three owned objects in, one out.
+    let run: extern "C" fn(Obj, Obj, Obj) -> Obj = unsafe { std::mem::transmute(addr) };
+    let reference = |mut acc: u128, n: u128| {
+        for i in 0..n {
+            acc = (acc * 7 + i % 1000) % 1000003;
+        }
+        acc
+    };
+    for (start, n) in [(5usize, 10_000usize), (1_000_002, 3), (0, 0)] {
+        let r = run(abi::lean_box(start), abi::lean_box(0), abi::lean_box(n));
+        assert_eq!(
+            abi::lean_unbox(r) as u128,
+            reference(start as u128, n as u128),
+            "from {start}, {n} steps"
+        );
+    }
+    // A big accumulator: the plain copy's first step brings it in range.
+    let r = run(big(), abi::lean_box(0), abi::lean_box(100));
+    let start = 1180591620717411303424u128;
+    assert_eq!(abi::lean_unbox(r) as u128, reference(start, 100));
+    drop(jit);
+}

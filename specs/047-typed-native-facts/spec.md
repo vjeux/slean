@@ -24,6 +24,7 @@ Nothing Lean code can see changes: the IR, the `.olean` files and LCNF stay byte
 - **FR4 — A false proof never makes code unsafe.** The bounds FR1 reads hold in every program whose proofs are true. Code FR3 compiles without a tag test MUST produce only scalars, so that a value a false proof (`sorry`, an unsafe cast) lets exceed its type's bound gives a wrong number (DIFFERENCES.md), never a pointer, a freed object or a crash.
 - **FR5 — Division by zero stays defined.** A divisor that only a type says is nonzero MUST keep the zero test (branch-free), so that `x / 0 = 0` and `x % 0 = x` hold even under a false proof.
 - **FR6 — Object code is rebuilt when facts change.** An AOT object MUST count as stale once the facts of any declaration its compilation read change, its own module's declarations included: a type's bound can change while the IR stays the same.
+- **FR7 — Loops run a copy that knows their ranges.** A function whose IR makes self tail calls (compiled as jumps back to its start: a loop) MUST, when the ranges its parameters keep around the loop (the least ranges containing every self tail call's arguments whenever the parameters are in them, widened) keep some parameter small and let more `Nat` primitives skip the tag test than its plain compilation does, and when it has at most 256 IR instructions, be compiled twice: a copy compiled with those ranges, whose self tail calls jump to its own start, and the plain copy, whose self tail calls jump back to a guard at the function's start that sends a run to the copy whose ranges its parameters are in (each guarded parameter a scalar in its range). A run entering with parameters out of range (a big number, or a bound a false proof broke) runs the plain copy. Both copies count their runs as the loop's (spec 015 FR12).
 
 ## Verification plan
 
@@ -35,6 +36,7 @@ Nothing Lean code can see changes: the IR, the `.olean` files and LCNF stay byte
 | FR4 | slean-ir `typed_bounds_drop_the_tests_of_small_numbers` (a big number where the type says below 256 gives a scalar) | integration |
 | FR5 | slean-ir `a_divisor_only_a_type_says_is_nonzero_keeps_its_zero_test` | integration |
 | FR6 | slean-ir `object_code_depends_on_the_facts_it_read` | integration |
+| FR7 | slean-ir `facts::tests::loops_keep_their_accumulators_in_range` (an accumulator taken modulo a literal is guarded, a counter and a parameter passed on are not), `a_loop_runs_its_in_range_copy_with_the_same_results` (the loop's results from inside and outside its ranges, a big number included); `oracle lean-tests` with `SLEAN_TUNE=jit-threshold=1` | unit, integration |
 
 ## Decision log
 
@@ -48,5 +50,5 @@ Bounds from types are only as true as the program's proofs, and Lean compiles co
 
 ## Open questions
 
-- **OQ1 — Loops are functions.** `for` loops compile to recursive auxiliary functions (`…loop._at_….spec_0._redArg`), whose parameters have no kernel constant and so no facts: an accumulator kept below 256 by `Fin.add` is any value at the next iteration's entry.
+- **OQ1 — Loops across functions.** FR7 covers a loop that is one function's self tail calls; a loop through mutually recursive functions, or one whose step is a non-tail call, keeps no facts across its iterations.
 - **OQ2 — Branches.** In the branch where `Nat.decLt x c` is true, `x < c`; FR2 does not refine ranges by branch conditions yet, so a loop counter below a small bound is not known small.

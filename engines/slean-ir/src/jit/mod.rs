@@ -1626,7 +1626,7 @@ impl Jit {
             .counts_runs
             .then(|| &*Box::leak(Box::new(std::sync::atomic::AtomicU32::new(0))));
         {
-            let ranges = ranges_of(&*self.env, name, params, body);
+            let (ranges, versions) = ranges_of(&*self.env, name, params, body);
             let b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
             let mut t = Translator {
                 jit: self,
@@ -1639,6 +1639,7 @@ impl Jit {
                 defs: HashMap::new(),
                 facts: Facts::default(),
                 ranges,
+                versions,
             };
             let r = t.function(body);
             let Translator { mut b, .. } = t;
@@ -1935,25 +1936,34 @@ struct Translator<'a, 'b> {
     facts: Facts,
     /// spec 047 FR3: the ranges of the function's natural numbers.
     ranges: crate::facts::FnRanges,
+    /// spec 047 FR7: a self-recursive function's loop compiled twice: the guards that send each
+    /// iteration to the copy whose parameters are in their loop ranges, and that copy's ranges.
+    versions: Option<(Vec<Option<crate::facts::Range>>, crate::facts::FnRanges)>,
 }
 
-/// spec 047 FR3: the ranges of the natural numbers of the function `name` (parameters `params`,
-/// body `body`) of `env`, with the facts its declarations' kernel types give.
+/// spec 047 FR3, FR7: the ranges of the natural numbers of the function `name` (parameters
+/// `params`, body `body`) of `env`, with the facts its declarations' kernel types give; and, for a
+/// self-recursive function whose loop keeps parameters small, the guards of its second copy and
+/// that copy's ranges, when the copy leaves out more tag tests.
+#[allow(clippy::type_complexity)]
 fn ranges_of(
     env: &dyn JitEnv,
     name: &Name,
     params: &[Param],
     body: &FnBody,
-) -> crate::facts::FnRanges {
+) -> (
+    crate::facts::FnRanges,
+    Option<(Vec<Option<crate::facts::Range>>, crate::facts::FnRanges)>,
+) {
+    use crate::facts::{self, Range};
     let own = env
         .facts(name)
         .filter(|f| f.params.len() == params.len())
         .map(|f| f.param_ranges())
         .unwrap_or_default();
     // Each callee's facts once (the analysis visits a call once per round).
-    let seen =
-        std::cell::RefCell::new(HashMap::<Name, Option<Arc<crate::facts::DeclFacts>>>::new());
-    let ret_of = |f: &Name, args: &[crate::facts::Range]| {
+    let seen = std::cell::RefCell::new(HashMap::<Name, Option<Arc<facts::DeclFacts>>>::new());
+    let ret_of = |f: &Name, args: &[Range]| {
         let d = seen
             .borrow_mut()
             .entry(f.clone())
@@ -1962,7 +1972,17 @@ fn ranges_of(
         d.filter(|d| d.params.len() == args.len())
             .map(|d| d.ret_range(args))
     };
-    crate::facts::analyze(params, &own, body, &ret_of)
+    let slow = facts::analyze(params, &own, body, &ret_of);
+    let versions = facts::loop_guards(name, params, &own, body, &ret_of).and_then(|guards| {
+        let base = |i: usize| own.get(i).copied().unwrap_or(Range::ANY);
+        let pr: Vec<Range> = (0..params.len())
+            .map(|i| guards[i].map_or(base(i), |g| g.meet(base(i))))
+            .collect();
+        let fast = facts::analyze(params, &pr, body, &ret_of);
+        (facts::small_nat_ops(body, &fast) > facts::small_nat_ops(body, &slow))
+            .then_some((guards, fast))
+    });
+    (slow, versions)
 }
 
 /// Join points in scope: their block and parameters.
@@ -2246,6 +2266,29 @@ impl Translator<'_, '_> {
         self.b.ins().jump(header, &[]);
         self.b.switch_to_block(header);
         self.header = Some(header);
+        let Some((guards, fast)) = self.versions.take() else {
+            return self.loop_body(body);
+        };
+        // spec 047 FR7: the parameters in their loop ranges run the copy compiled with them,
+        // whose self tail calls stay in it (they keep the parameters in range); any other run
+        // starts in the plain copy, whose self tail calls come back to the guards.
+        let fast_header = self.b.create_block();
+        let slow_header = self.b.create_block();
+        let ok = self.loop_guard(&guards);
+        self.b.ins().brif(ok, fast_header, &[], slow_header, &[]);
+        self.b.switch_to_block(fast_header);
+        self.header = Some(fast_header);
+        let slow = std::mem::replace(&mut self.ranges, fast);
+        self.loop_body(body)?;
+        self.ranges = slow;
+        self.b.switch_to_block(slow_header);
+        self.header = Some(header);
+        self.loop_body(body)
+    }
+
+    /// The function's body from the current block, the start of a loop run (spec 015 FR12: a run
+    /// counted).
+    fn loop_body(&mut self, body: &FnBody) -> Result<(), String> {
         if let Some(counter) = self.jit.counter {
             self.count_run(counter);
         }
@@ -2256,6 +2299,35 @@ impl Translator<'_, '_> {
             self.body(b, scope, facts, &mut work)?;
         }
         Ok(())
+    }
+
+    /// spec 047 FR7: whether each guarded parameter is a scalar in its range (`box(lo) <= v <=
+    /// box(hi)` on the tagged value, its tag bit set), as one boolean.
+    fn loop_guard(&mut self, guards: &[Option<crate::facts::Range>]) -> ir::Value {
+        use ir::condcodes::IntCC;
+        let params = self.params.clone();
+        let mut ok = self.b.ins().iconst(types::I8, 1);
+        for (p, g) in params.iter().zip(guards) {
+            let Some(g) = g else { continue };
+            let v = self.get(p.x);
+            let tag = self.b.ins().band_imm_u(v, 1);
+            let tag = self.b.ins().icmp_imm_u(IntCC::NotEqual, tag, 0);
+            ok = self.b.ins().band(ok, tag);
+            let hi =
+                self.b
+                    .ins()
+                    .icmp_imm_u(IntCC::UnsignedLessThanOrEqual, v, (2 * g.hi + 1) as i64);
+            ok = self.b.ins().band(ok, hi);
+            if g.lo > 0 {
+                let lo = self.b.ins().icmp_imm_u(
+                    IntCC::UnsignedGreaterThanOrEqual,
+                    v,
+                    (2 * g.lo + 1) as i64,
+                );
+                ok = self.b.ins().band(ok, lo);
+            }
+        }
+        ok
     }
 
     /// spec 015 FR12: counts a run (a call, or a loop iteration: the header is where self tail
