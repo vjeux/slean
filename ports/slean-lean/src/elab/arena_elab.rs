@@ -1473,6 +1473,17 @@ fn anonymous_ctor_expansion(stx: &Syntax, e: &Expr) -> Option<(Syntax, Syntax)> 
     Some((f, app))
 }
 
+/// A private constant the native lowering leaves to `resolveName`: one read from the exporting
+/// view (`checkPrivateInPublic`: the `backward.privateInPublic` warning, or the name inaccessible
+/// without it) or one of another module (`isInaccessiblePrivateName`'s `import all` check).
+pub(super) fn private_needs_lean(env: &LeanEnvironment, n: &Name) -> bool {
+    crate::core::private_name::is_private_name(n)
+        && (env.is_exporting()
+            || crate::env::environment::get_module_idx_for_q(env, n)
+                .get()
+                .is_some())
+}
+
 /// `binop%`, `binrel%` or `unop%`.
 fn is_op_kind(kind: &Name) -> bool {
     kind == KIND_BINOP.get() || kind == KIND_BINREL.get() || kind == KIND_UNOP.get()
@@ -2206,7 +2217,8 @@ fn lower_ident(
         let Some(decl_name) = single else {
             return Ok(None);
         };
-        if crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
+        if private_needs_lean(&ctx.env, &decl_name)
+            || crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
             || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
         {
             return Ok(None);
@@ -2245,7 +2257,8 @@ fn lower_ident(
     }
     let n_fields = head.snd().iter().count();
     let decl_name = head.fst().clone();
-    if crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
+    if private_needs_lean(&ctx.env, &decl_name)
+        || crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
         || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
     {
         return Ok(None);

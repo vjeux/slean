@@ -463,6 +463,8 @@ pub(crate) fn lval_target(
             .map(|p| p.fst().clone())
             .collect();
             match candidates.as_slice() {
+                // A private method `resolveName` checks (`checkPrivateInPublic`).
+                [c] if super::private_needs_lean(env, c) => ObjLookup::Decline,
                 [c] => method(env, c.clone(), s.clone()),
                 // The other namespaces of a structure's resolution order (Lean computes and caches
                 // it in the environment).
