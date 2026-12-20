@@ -283,7 +283,7 @@ pub enum SimpTrace {
 
 /// A candidate of a discrimination tree: the host's theorem, or a local hypothesis's theorem the
 /// engine added (its index among [`Simp`]'s).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimpCand {
     /// The host's theorem.
     Thm(ThmRef),
@@ -373,6 +373,20 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         e: ExprId,
         overlay: Option<&crate::discr::Overlay>,
     ) -> R<Vec<(SimpCand, u32)>>;
+
+    /// `getMatchLiberal` on tree `i`'s `post` (or `pre`) discrimination tree (`index := false`),
+    /// at the simp index configuration, with `overlay`'s paths: the candidates, in Lean's order,
+    /// and the number of `e`'s arguments.
+    fn simp_candidates_liberal(
+        chk: &mut Checker<'_, Self>,
+        i: usize,
+        post: bool,
+        e: ExprId,
+        overlay: Option<&crate::discr::Overlay>,
+    ) -> R<(Vec<SimpCand>, u32)>;
+
+    /// `recordTheoremWithBadKeys thm` of the host's theorem `t`, under `diagnostics`.
+    fn simp_record_bad_keys(chk: &mut Checker<'_, Self>, t: ThmRef);
 
     /// A candidate's data.
     fn simp_thm(chk: &mut Checker<'_, Self>, t: ThmRef) -> R<SimpThm>;
@@ -721,9 +735,6 @@ impl Simp {
         let c = &self.cfg;
         if c.ground {
             return Err("simp: ground");
-        }
-        if !c.index {
-            return Err("simp: index := false");
         }
         Ok(())
     }
@@ -3473,6 +3484,9 @@ fn rewrite<C: SimpHost>(
     post: bool,
     rfl_only: bool,
 ) -> R<Option<Res>> {
+    if !s.cfg.index {
+        return rewrite_no_index(chk, s, e, i, post, rfl_only);
+    }
     let index_cfg = s.index_cfg;
     // `withNewLemmas` added the local hypotheses' theorems to the first tree's `post` side.
     let overlay = (i == 0 && post && !s.overlay.is_empty()).then(|| s.overlay.clone());
@@ -3516,6 +3530,96 @@ fn rewrite<C: SimpHost>(
             }
             return Ok(Some(r));
         }
+    }
+    Ok(None)
+}
+
+/// `rewrite?`'s `rewriteNoIndex?` (`index := false`): each theorem under `e`'s root key
+/// (`getMatchLiberal`), by priority, tried on `e` with the arguments it has past the theorem's
+/// left-hand side as extra arguments; under `diagnostics`, the theorem that rewrites recorded
+/// when the index would not have found it (`diagnoseWhenNoIndex`).
+fn rewrite_no_index<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    i: usize,
+    post: bool,
+    rfl_only: bool,
+) -> R<Option<Res>> {
+    let index_cfg = s.index_cfg;
+    let overlay = (i == 0 && post && !s.overlay.is_empty()).then(|| s.overlay.clone());
+    let (candidates, num_args) = with_cfg(chk, index_cfg, |chk| {
+        C::simp_candidates_liberal(chk, i, post, e, overlay.as_ref())
+    })?;
+    if candidates.is_empty() {
+        return Ok(None);
+    }
+    let mut cands: Vec<(SimpThm, SimpCand)> = Vec::with_capacity(candidates.len());
+    for c in candidates {
+        let thm = match c {
+            SimpCand::Thm(t) => C::simp_thm(chk, t)?,
+            SimpCand::Local(j) => s.local_thms[j as usize].1.clone(),
+        };
+        cands.push((thm, c));
+    }
+    // `insertionSort fun e₁ e₂ => e₁.priority > e₂.priority` (stable).
+    for j in 1..cands.len() {
+        let mut k = j;
+        while k > 0 && cands[k].0.priority > cands[k - 1].0.priority {
+            cands.swap(k, k - 1);
+            k -= 1;
+        }
+    }
+    let use_backward = C::simp_use_backward_defeq(chk);
+    for (thm, cand) in cands {
+        C::simp_check_system(chk, 0)?;
+        if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
+            continue;
+        }
+        if rfl_only && !(thm.rfl || (use_backward && thm.backward_rfl)) {
+            continue;
+        }
+        let named = s.traces.rewrite || s.traces.unify || s.traces.discharge;
+        let r = crate::with_new_mctx_depth(chk, |chk| {
+            let val = thm_value(chk, &thm)?;
+            let ty = crate::infer::infer_type(chk, val)?;
+            let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty, named)?;
+            let ty = inst(chk, ty);
+            let ty = chk.whnf(ty)?;
+            let Some((_, lhs, _)) = eq_q(chk, ty) else {
+                return decline("simp: a simp theorem that is not an equation");
+            };
+            let lhs_args = spine(chk, lhs).1.len() as u32;
+            let extra = num_args.saturating_sub(lhs_args) as usize;
+            // `e.appArg!` past `e`'s arguments (its `reduceDT` form had more): Lean's panic.
+            if extra > spine(chk, e).1.len() {
+                return decline("simp: index := false: extra arguments past the term's");
+            }
+            try_theorem_core(chk, s, lhs, &xs, &bis, val, ty, e, &thm, extra)
+        })?;
+        let Some(r) = r else {
+            continue;
+        };
+        if s.traces.backward_defeq && rfl_only && !thm.rfl && thm.backward_rfl {
+            let e = inst(chk, e);
+            let origin = thm.origin;
+            C::simp_trace(chk, SimpTrace::BackwardDefEq { origin, e });
+        }
+        // `diagnoseWhenNoIndex thm`
+        if s.diag {
+            let indexed = with_cfg(chk, index_cfg, |chk| {
+                C::simp_candidates(chk, i, post, e, overlay.as_ref())
+            })?;
+            if !indexed.iter().any(|&(c, _)| c == cand) {
+                match cand {
+                    SimpCand::Thm(t) => C::simp_record_bad_keys(chk, t),
+                    SimpCand::Local(_) => {
+                        return decline("simp: a local hypothesis's theorem the index misses");
+                    }
+                }
+            }
+        }
+        return Ok(Some(r));
     }
     Ok(None)
 }

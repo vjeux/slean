@@ -173,6 +173,8 @@ struct SeedDiag {
     tried: Vec<OriginRef>,
     /// `recordCongrTheorem`'s.
     congr: Vec<NameId>,
+    /// `recordTheoremWithBadKeys`'s.
+    bad_keys: Vec<ThmRef>,
 }
 
 impl SimpSeed {
@@ -600,6 +602,48 @@ impl SimpHost for MetaCtx<'_> {
                 MergedValue::Overlay(j) => (SimpCand::Local(j), k),
             })
             .collect())
+    }
+
+    fn simp_candidates_liberal(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        i: usize,
+        post: bool,
+        e: ExprId,
+        overlay: Option<&slean_meta_arena::discr::Overlay>,
+    ) -> slean_kernel::R<(Vec<SimpCand>, u32)> {
+        use slean_meta_arena::discr::MergedValue;
+        let t = seed(chk).trees[i].clone();
+        let d = if post { t.post() } else { t.pre() };
+        let (cands, n) = with_tree(chk, d.as_obj().clone(), |chk, t| match overlay {
+            Some(overlay) => {
+                let mut m = slean_meta_arena::discr::Merged { base: t, overlay };
+                slean_meta_arena::discr::get_match_liberal(chk, &mut m, e)
+            }
+            None => slean_meta_arena::discr::get_match_liberal(chk, t, e)
+                .map(|(cs, n)| (cs.into_iter().map(MergedValue::Base).collect(), n)),
+        })?;
+        let s = seed(chk);
+        let cands = cands
+            .into_iter()
+            .map(|v| match v {
+                MergedValue::Base(o) => {
+                    let k = s.thms.len() as u32;
+                    let id = *s.thm_index.entry(o.addr()).or_insert_with(|| {
+                        s.thms.push(<SimpTheorem as Value>::from_obj(o.clone()));
+                        k
+                    });
+                    SimpCand::Thm(ThmRef(id))
+                }
+                MergedValue::Overlay(j) => SimpCand::Local(j),
+            })
+            .collect();
+        Ok((cands, n))
+    }
+
+    fn simp_record_bad_keys(chk: &mut slean_meta_arena::Checker<'_, Self>, t: ThmRef) {
+        if let Some(d) = &mut seed(chk).diag {
+            d.bad_keys.push(t);
+        }
     }
 
     fn simp_thm(
@@ -1508,6 +1552,8 @@ struct Diag {
     unfolds: Vec<(Name, u64)>,
     /// The instances the nested type class searches used.
     instances: Vec<Name>,
+    /// The theorems the index would not have found (`index := false`).
+    bad_keys: Vec<SimpTheorem>,
 }
 
 /// The engine's answer to the `Simp.main` call `simp e` of `sm`, from the state as it is; `None`:
@@ -1632,6 +1678,9 @@ pub(crate) fn apply(
         }
         for n in d.congr {
             crate::simp::types::record_congr_theorem(sm, n)?;
+        }
+        for t in d.bad_keys {
+            crate::simp::types::record_theorem_with_bad_keys(sm, t)?;
         }
         let m = sm.meta_m();
         for (n, count) in d.unfolds {
@@ -2413,26 +2462,36 @@ fn promoted(
     let used = origins_of(chk, s, &refs)?;
     let diag = match seed(chk).diag.take() {
         None => None,
-        Some(d) => Some(Box::new(Diag {
-            used: origins_of(chk, s, &d.used)?,
-            tried: origins_of(chk, s, &d.tried)?,
-            congr: d
-                .congr
-                .iter()
-                .map(|&n| chk.ctx.name_obj(&chk.st, n))
-                .collect(),
-            unfolds: chk
-                .unfolds
-                .take()
-                .unwrap_or_default()
-                .into_iter()
-                .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
-                .collect(),
-            instances: std::mem::take(&mut *chk.ctx.diag_instances.borrow_mut())
-                .into_iter()
-                .map(|n| chk.ctx.name_obj(&chk.st, n))
-                .collect(),
-        })),
+        Some(d) => {
+            let bad_keys: Vec<SimpTheorem> = {
+                let thms = &seed(chk).thms;
+                d.bad_keys
+                    .iter()
+                    .map(|t| thms[t.0 as usize].clone())
+                    .collect()
+            };
+            Some(Box::new(Diag {
+                bad_keys,
+                used: origins_of(chk, s, &d.used)?,
+                tried: origins_of(chk, s, &d.tried)?,
+                congr: d
+                    .congr
+                    .iter()
+                    .map(|&n| chk.ctx.name_obj(&chk.st, n))
+                    .collect(),
+                unfolds: chk
+                    .unfolds
+                    .take()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
+                    .collect(),
+                instances: std::mem::take(&mut *chk.ctx.diag_instances.borrow_mut())
+                    .into_iter()
+                    .map(|n| chk.ctx.name_obj(&chk.st, n))
+                    .collect(),
+            }))
+        }
     };
     let traces = match seed(chk).trace.take() {
         None => None,
