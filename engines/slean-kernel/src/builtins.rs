@@ -21,8 +21,13 @@ pub struct Builtins {
     /// literal's type, and what the kernel's `Nat` rules read.
     pub nat: bool,
     /// `String : Type`, an inductive type without universe parameters, parameters or indices: a
-    /// string literal's type.
+    /// string literal's type for Meta's checker (tc.rs), which types literals by `String`'s name
+    /// as Lean's Meta does.
     pub string: bool,
+    /// Besides `string`: `String` is Lean 4.38's structure `String.ofByteArray (b : ByteArray) (h
+    /// : ByteArray.IsValidUTF8 b)` over the built-in `ByteArray` and `ByteArray.IsValidUTF8`
+    /// (spec 014 FR64): the kernel types a string literal only then.
+    pub string_literal: bool,
     /// `ByteArray : Type`, an inductive type without universe parameters, parameters or indices:
     /// a byte-array literal's type.
     pub byte_array: bool,
@@ -167,7 +172,8 @@ impl Builtins {
                         && matches!(view(t2), ExprView::Pi(_, hm, r, _)
                             if is_valid_eq(hm) && is_app(r, valid, &[], &|x| is_bvar(x, 2)))))
             });
-        let string_ok = byte_array_ok
+        let string_ok = plain_type(n.string).is_some();
+        let string_literal = byte_array_ok
             && valid_ok
             && plain_type(n.string).is_some_and(|cs| cs == [n.string_of_byte_array])
             && ctor(n.string_of_byte_array, n.string, &|t| {
@@ -222,6 +228,7 @@ impl Builtins {
         Builtins {
             nat: nat_ok,
             string: string_ok,
+            string_literal,
             byte_array: byte_array_ok,
             byte_array_expand,
             byte_array_size,
