@@ -39,6 +39,18 @@ pub(crate) mod prelude {
         m.result(r)
     }
 
+    /// Calls the exported formatter `f` on `stx` from a FmtM body: how a formatter is passed where
+    /// Lean passes a `Fmt` value (`&|m, stx| call_fmt(m, fmt_x, stx)`).
+    pub(crate) fn call_fmt(
+        m: &mut FmtM<'_>,
+        f: fn(Syntax, &Context, State) -> Obj,
+        stx: Syntax,
+    ) -> R<TaggedDoc> {
+        let st = m.take_state();
+        let r = f(stx, m.ctx(), st);
+        m.finish(r)
+    }
+
     /// `throw .partialFormatter` unless `ok`: a quotation pattern that does not match.
     pub(crate) fn check(ok: bool) -> R<()> {
         if ok { Ok(()) } else { Err(partial_formatter()) }
