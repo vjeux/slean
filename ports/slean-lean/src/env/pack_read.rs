@@ -258,6 +258,94 @@ fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
     Some(arr)
 }
 
+/// spec 017 FR59: the entries built alone from deferred entries ([`deferred_entry`]), by their
+/// marker's address and position.
+fn single_table() -> &'static std::sync::Mutex<HashMap<(usize, u32), lean_obj::Persistent<Obj>>> {
+    static T: std::sync::OnceLock<
+        std::sync::Mutex<HashMap<(usize, u32), lean_obj::Persistent<Obj>>>,
+    > = std::sync::OnceLock::new();
+    T.get_or_init(Default::default)
+}
+
+/// spec 017 FR59: the entry of the entries the deferred marker `entries` stands for (a module's IR
+/// declarations, sorted by name) at which `cmp` (that entry's name, field 0, against the name
+/// looked up) is `Equal`, found by a binary search that builds only the names it compares, and
+/// built alone: the interpreter's lookup of one declaration built every declaration of its
+/// module. `None` when `entries` is not a deferred marker, its entries were built already (read
+/// them), or its pack cannot be read; `Some(None)` when no entry has the name.
+pub fn deferred_entry(
+    entries: &LArray<Obj>,
+    cmp: impl Fn(&Name) -> std::cmp::Ordering,
+) -> Option<Option<Obj>> {
+    if !entries.is_empty() || !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) {
+        return None;
+    }
+    let key = entries.as_obj().addr();
+    let (path, id, row) = {
+        let t = deferred_table().read().unwrap_or_else(|e| e.into_inner());
+        let d = t.get(&key)?;
+        (d.path.clone(), d.id, d.row)
+    };
+    if built_table()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(&key)
+    {
+        return None;
+    }
+    let held = DEFERRED_OPEN.with(|o| {
+        if let Some(p) = o.borrow().get(&id) {
+            return Some(p.clone());
+        }
+        let p = Rc::new(PackMat::load_local(&path).ok()?);
+        if p.pack.content_id != id {
+            return None;
+        }
+        o.borrow_mut().insert(id, p.clone());
+        Some(p)
+    })?;
+    // Built outside the heartbeats of the elaboration that reads it, as the import builds.
+    let heartbeats = slean_rt::alloc::get_num_heartbeats();
+    let found = held.with(|b| {
+        let values = b.pack.values()?;
+        let arr = values.get(row)?;
+        let (mut lo, mut hi) = (0usize, arr.len());
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let Ref::Value(d) = arr.field(mid)? else {
+                return Err(bad("an IR entry that is not a value".to_string()));
+            };
+            let name = Name::from_obj(b.obj(values.get(d)?.field(0)?)?);
+            match cmp(&name) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => {
+                    let at = (key, mid as u32);
+                    if let Some(p) = single_table()
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get(&at)
+                    {
+                        return Ok(Some(p.to_owned()));
+                    }
+                    let decl = b.value(d)?;
+                    decl.mark_persistent();
+                    if let Some(p) = lean_obj::Persistent::of(&decl) {
+                        single_table()
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .insert(at, p);
+                    }
+                    return Ok(Some(decl));
+                }
+            }
+        }
+        Ok(None)
+    });
+    slean_rt::alloc::set_heartbeats(heartbeats);
+    found.ok()
+}
+
 /// A memo table: this thread's own ([`Lazy`]), or shared by the threads building a large closure
 /// ahead ([`Shared`]).
 enum Table<T: lean_obj::Value> {

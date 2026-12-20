@@ -677,6 +677,28 @@ pub fn get_module_ir_entries(
     // spec 017 FR59: a pack-held module's IR declarations, built when first read.
     crate::env::pack_read::deferred_entries(&entries).unwrap_or(entries)
 }
+
+/// spec 017 FR59: [`get_module_ir_entries`]'s entries as imported: a pack-held module's deferred
+/// marker left as it is (the interpreter's lookup of one declaration builds it alone,
+/// `pack_read::deferred_entry`).
+pub fn imported_module_ir_entries(
+    inst: Inhabited<Obj>,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    m: &Nat,
+) -> LArray<Obj> {
+    let exts = env.base().private().ir_base_exts();
+    let idx = ext
+        .to_env_extension()
+        .idx()
+        .to_u64()
+        .and_then(|i| usize::try_from(i).ok());
+    let state = match idx.and_then(|i| exts.get(i)) {
+        Some(s) => s.clone(),
+        None => get_state_impl_panic(&default_persistent_state(&inst)),
+    };
+    imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()))
+}
 /// `PersistentEnvExtension.getState ext env asyncMode asyncDecl genRecorded`: the state part of
 /// `EnvExtension.getState` (recorded there).
 pub fn persistent_get_state(

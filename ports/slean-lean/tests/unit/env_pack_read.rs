@@ -383,6 +383,54 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR59: the interpreter's lookup of one IR declaration of a pack-held module builds it
+/// alone, by a binary search over the module's deferred entries (`Nat.add`, an `extern` of
+/// `Init.Prelude`), and finds no declaration of a name the module lacks; the module's entries,
+/// built whole later, still hold it.
+#[test]
+fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-one-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if core_pack(&dir).is_none() {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    }
+    let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
+        .expect("the pack holds it")
+        .expect("its IR parts");
+    let Some(last) = ir.iter().last() else {
+        eprintln!("skipped: no IR parts in the stock toolchain");
+        return;
+    };
+    let marker = last
+        .fst()
+        .entries()
+        .iter()
+        .map(|e| e.snd().clone())
+        .find(|e| slean_lean::env::pack_read::is_deferred_marker(e))
+        .expect("the IR declarations deferred");
+    let field0 = |d: &lean_obj::Obj| Name::from_obj(d.ctor().expect("a Decl").field(0).clone());
+    let look = |n: &Name| {
+        slean_lean::env::pack_read::deferred_entry(&marker, |m| {
+            slean_rt::containers::name::quick_cmp(m, n)
+        })
+    };
+    let add = look(&name("Nat.add"))
+        .expect("a deferred marker")
+        .expect("Init.Prelude declares Nat.add");
+    assert!(field0(&add) == name("Nat.add"), "the declaration looked up");
+    assert!(
+        look(&name("Nat.noSuchDeclaration"))
+            .expect("a deferred marker")
+            .is_none()
+    );
+    let all = slean_lean::env::pack_read::deferred_entries(&marker).expect("built");
+    assert!(all.iter().any(|d| field0(d) == name("Nat.add")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module
 /// pack of the one region `saveModuleData` would write, read back as `readModuleData` reads the
 /// file: the same constants under the same names.
