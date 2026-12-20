@@ -213,9 +213,22 @@ pub fn init_fn_std_gen_ref() -> Result<Obj, IoError> {
     let seed =
         crate::core_data::init::data::byte_array::extra::byte_array_to_uint64_le_bang(&bytes);
     let state = mk_std_gen(&Nat::from_u64(seed));
-    Ok(lean_obj::monad::LeanRef::<Obj>::alloc(state.into_obj())
+    let r = lean_obj::monad::LeanRef::<Obj>::alloc(state.into_obj())
         .as_obj()
-        .clone())
+        .clone();
+    // spec 044 FR11: a session's generator is seeded as a fresh `lean` seeds it, never copied from
+    // the process's (every session would draw the same numbers)
+    slean_rt_core::session::fresh_per_session(lean_obj::ffi::as_raw(&r), fresh_std_gen);
+    Ok(r)
+}
+
+/// spec 044 FR11: a generator seeded as `IO.stdGenRef`'s initializer seeds it, from 8 random
+/// bytes (owned; seed 0 if the system has no randomness to give).
+fn fresh_std_gen() -> *mut lean_obj::ffi::lean_object {
+    let seed = lean_types::externs::init::system::io::get_random_bytes(8)
+        .map(|b| crate::core_data::init::data::byte_array::extra::byte_array_to_uint64_le_bang(&b))
+        .unwrap_or(0);
+    lean_obj::ffi::into_raw(mk_std_gen(&Nat::from_u64(seed)))
 }
 
 /// `IO.stdGenRef`'s reference.

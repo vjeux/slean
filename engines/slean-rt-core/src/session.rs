@@ -32,6 +32,9 @@ static TRACKING: AtomicBool = AtomicBool::new(false);
 /// The cells created while [`TRACKING`], one reference held to each ([`note_pristine`]).
 static PRISTINE: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+/// spec 044 FR11: the global cells whose session cells start from a fresh value of their own, by
+/// the global cell's address, with the function making that value ([`fresh_per_session`]).
+static FRESH: Mutex<Vec<(usize, fn() -> *mut lean_object)>> = Mutex::new(Vec::new());
 /// How many sessions were freed.
 static FREED: AtomicU64 = AtomicU64::new(0);
 
@@ -375,14 +378,23 @@ impl Session {
         if let Some(&c) = cells.get(&(r as usize)) {
             return c as *mut lean_object;
         }
+        // spec 044 FR11: a cell whose initializer draws what each session must draw again starts
+        // from a value of its own
+        let fresh = lock(&FRESH)
+            .iter()
+            .find(|(g, _)| *g == r as usize)
+            .map(|&(_, f)| f);
         // SAFETY: `r` is a global cell, multi-threaded and alive for good, which no session writes;
-        // its value is read with a new reference, which the new cell takes. The new cell is
-        // multi-threaded: the session's tasks share it.
+        // its value is read with a new reference (or a fresh owned value is made), which the new
+        // cell takes. The new cell is multi-threaded: the session's tasks share it.
         let c = unsafe {
             // read with no session bound: the global cell's own value
-            let v = {
-                let _unbound = Bound::new(None);
-                crate::object::lean_st_ref_get(r)
+            let v = match fresh {
+                Some(f) => f(),
+                None => {
+                    let _unbound = Bound::new(None);
+                    crate::object::lean_st_ref_get(r)
+                }
             };
             let c = crate::object::lean_st_mk_ref(v);
             crate::object::lean_mark_mt(c);
@@ -815,6 +827,16 @@ pub fn env_var(name: &str) -> Option<Option<String>> {
     })
 }
 
+/// spec 044 FR11: a session's own cell for the global cell `r` starts from `fresh()` (an owned
+/// value), never from the value `r` holds: `r`'s initializer draws something each session draws
+/// again, as a fresh process would (`IO.stdGenRef`'s seed, from `IO.getRandomBytes`). Registering
+/// `r` again replaces its function.
+pub fn fresh_per_session(r: *mut lean_object, fresh: fn() -> *mut lean_object) {
+    let mut v = lock(&FRESH);
+    v.retain(|(g, _)| *g != r as usize);
+    v.push((r as usize, fresh));
+}
+
 /// spec 044 FR8: the bound session's own current directory, once it set one; `None` when no
 /// session is bound or it still shares the process's.
 pub fn current_dir() -> Option<std::path::PathBuf> {
@@ -1145,6 +1167,51 @@ mod tests {
         .unwrap();
         assert_eq!(b.run(&read_env), Ok(Some("beta".into())));
         assert_eq!(read_env(), None);
+    }
+
+    /// spec 044 FR11: a global cell registered with [`fresh_per_session`] gives each session a
+    /// cell of its own from a fresh value (as `IO.stdGenRef`'s seed, drawn again per session),
+    /// while the global cell keeps its value and an unregistered cell's sessions copy it.
+    #[test]
+    fn sessions_seed_their_own_generator() {
+        use std::sync::atomic::AtomicUsize;
+        static DRAWS: AtomicUsize = AtomicUsize::new(100);
+        fn fresh() -> *mut lean_object {
+            lean_box(DRAWS.fetch_add(1, Ordering::Relaxed))
+        }
+        // SAFETY: two new global cells, multi-threaded and kept for good, holding scalars; each
+        // read returns a scalar (no reference to release).
+        let (seeded, plain) = unsafe {
+            let a = crate::object::lean_st_mk_ref(lean_box(7));
+            crate::object::lean_mark_mt(a);
+            let b = crate::object::lean_st_mk_ref(lean_box(9));
+            crate::object::lean_mark_mt(b);
+            (a, b)
+        };
+        fresh_per_session(seeded, fresh);
+        let (s1, s2) = (Session::new(), Session::new());
+        // the value of the session's own cell for `r` (read with no session bound: the cell's own)
+        let read = |s: &Arc<Session>, r: *mut lean_object| {
+            let c = s.cell(r);
+            // SAFETY: `c` is a cell the session holds, holding a scalar (no reference to release).
+            lean_unbox(unsafe { crate::object::lean_st_ref_get(c) })
+        };
+        let (a1, a2) = (read(&s1, seeded), read(&s2, seeded));
+        assert!(
+            a1 >= 100 && a2 >= 100 && a1 != a2,
+            "each session draws its own: {a1} {a2}"
+        );
+        assert_eq!(read(&s1, seeded), a1, "a session keeps the cell it drew");
+        assert_eq!(
+            (read(&s1, plain), read(&s2, plain)),
+            (9, 9),
+            "others copy the global value"
+        );
+        // SAFETY: the global cell, read with no session bound: a scalar.
+        assert_eq!(
+            lean_unbox(unsafe { crate::object::lean_st_ref_get(seeded) }),
+            7
+        );
     }
 
     /// spec 044 FR8: a session's `IO.Process.setCurrentDir` moves only its own current directory:

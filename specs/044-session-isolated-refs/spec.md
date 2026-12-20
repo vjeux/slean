@@ -63,7 +63,7 @@ This spec replaces the fork with a **session**. Every module's run is a session 
 | FR8 | `sessions_read_their_own_environment`, `sessions_observe_independently`, `a_session_s_environment_lists_its_overrides`, `a_session_s_temporary_directory_is_its_environment_s`; `sessions_resolve_relative_paths_in_their_own_directory` | unit |
 | FR9 | `an_interrupt_cancels_only_its_session`; `xtask slean-format-check` (a served run killed while it elaborates, `omega` proofs or a `decide` the native engines' `whnf` reduces, stops at its next check, its server serving the next run); TODO: `heartbeats_and_cancellation_stay_in_their_session` | unit |
 | FR10 | `a_panic_ends_only_its_session`, `an_exit_ends_its_session_without_unwinding`; `xtask lake-slean-check` (its step 88: a module whose `#eval` exits with 3 ends its session with 3, its output what it printed before, and the worker runs the next module); `xtask ide-smoke` (its editor session's step "lsp: a header change restarts the worker") | unit, integration |
-| FR11 | TODO: `sessions_seed_their_own_generator` | unit |
+| FR11 | `sessions_seed_their_own_generator` | unit |
 | FR12 | TODO: `native_plugins_run_in_a_subprocess`; `xtask global-state` | unit, CI |
 | FR13 | `xtask global-state`; `an_unclassified_static_fails_the_gate`; `a_stale_entry_fails_the_gate`; `the_thread_class_is_a_thread_locals_only`; `the_process_class_is_a_globals_only` | unit, CI |
 | FR14 | `xtask global-state`; `an_unrouted_os_call_fails_the_gate` | unit, CI |

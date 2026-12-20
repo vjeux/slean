@@ -2663,6 +2663,7 @@ slean-rt-core	rc_census	SITES	lock	process	the reference-count census (SLEAN_LOG
 slean-rt-core	rc_census	TOTALS	static	process	the reference-count census's totals, read only for a log
 slean-rt-core	rc_census::Symbols::shared	S	once	process	the executable's function symbols, loaded once for the censuses' reports (SLEAN_LOG=rc-census, heap-sites), read only for a log
 slean-rt-core	session	ENABLED	atomic	immutable	whether the process runs sessions, set once before them (enable)
+slean-rt-core	session	FRESH	lock	immutable	the global cells whose session cells start from a fresh value (spec 044 FR11: IO.stdGenRef), registered by their initializers before any session
 slean-rt-core	session	FREED	atomic	process	how many sessions were freed, a count
 slean-rt-core	session	NEXT_ID	atomic	process	a counter giving each session its id, which is never reused
 slean-rt-core	session	PRISTINE	lock	immutable	the global cells the pristine phase created (spec 044 FR2), fixed once it ends
