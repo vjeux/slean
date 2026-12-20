@@ -1628,6 +1628,8 @@ impl Jit {
                 params: params.clone(),
                 header: None,
                 callees: HashMap::new(),
+                defs: HashMap::new(),
+                facts: Facts::default(),
             };
             let r = t.function(body);
             let Translator { mut b, .. } = t;
@@ -1918,15 +1920,79 @@ struct Translator<'a, 'b> {
     /// The block a self tail call jumps to.
     header: Option<ir::Block>,
     callees: HashMap<Name, Callee>,
+    /// The definitions of the function's variables that versioning reads (spec 015 FR46).
+    defs: HashMap<VarId, NatDef>,
+    /// What the code being emitted knows of its variables (the block's [`Facts`]).
+    facts: Facts,
 }
 
 /// Join points in scope: their block and parameters.
 type JpScope = HashMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 
-/// spec 015 FR42: the variables whose constructor the code knows where it runs (Lean's RC pass's
-/// `ctorInfo`, `ExplicitRC.addDec`), with that constructor's number of object fields: one a heap
-/// constructor made (`ctor`, `reuse`), and a `case`'s discriminant in its constructor's alternative.
-type Known = HashMap<VarId, u32>;
+/// What the code knows of its variables where it runs: a block's, inherited by the blocks it
+/// queues.
+#[derive(Clone, Default)]
+struct Facts {
+    /// spec 015 FR42: the variables whose constructor is known (Lean's RC pass's `ctorInfo`,
+    /// `ExplicitRC.addDec`), with that constructor's number of object fields: one a heap
+    /// constructor made (`ctor`, `reuse`), and a `case`'s discriminant in its constructor's
+    /// alternative.
+    ctors: HashMap<VarId, u32>,
+    /// spec 015 FR46: the variables known to be small natural numbers, each with its headroom
+    /// `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
+    small: HashMap<VarId, u64>,
+}
+
+/// spec 015 FR46: a variable's definition, as loop versioning reads it.
+#[derive(Clone, Copy)]
+enum NatDef {
+    /// A natural number literal below 2^62.
+    Lit(u64),
+    /// `Nat.add a b`.
+    Add(VarId, VarId),
+    /// `Nat.decLe x y` or `Nat.decLt x y`: whether `x` is at most (below) `y`.
+    Below(VarId),
+}
+
+/// spec 015 FR46: the operations on natural numbers that what is known of small ones simplifies.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NatOp {
+    Add,
+    DecLe,
+    DecLt,
+    DecEq,
+    ByteGet,
+}
+
+/// The [`NatOp`] a call of `f` is, if any.
+fn nat_op(f: &Name) -> Option<NatOp> {
+    static OPS: std::sync::OnceLock<[(FnId, NatOp); 5]> = std::sync::OnceLock::new();
+    let ops = OPS.get_or_init(|| {
+        [
+            ("Nat.add", NatOp::Add),
+            ("Nat.decLe", NatOp::DecLe),
+            ("Nat.decLt", NatOp::DecLt),
+            ("Nat.decEq", NatOp::DecEq),
+            ("ByteArray.get!", NatOp::ByteGet),
+        ]
+        .map(|(n, o)| (intern(&Name::from_dotted(n)), o))
+    });
+    let id = intern(f);
+    ops.iter().find(|(i, _)| *i == id).map(|(_, o)| *o)
+}
+
+/// The [`NatDef`] of a variable bound to `e`, if any.
+fn nat_def(e: &Expr) -> Option<NatDef> {
+    match e {
+        Expr::Lit(LitVal::Num(n), _) => n.to_u64().filter(|&k| k < 1 << 62).map(NatDef::Lit),
+        Expr::Fap(f, ys) => match (nat_op(f)?, ys.as_slice()) {
+            (NatOp::Add, [Arg::Var(a), Arg::Var(b)]) => Some(NatDef::Add(*a, *b)),
+            (NatOp::DecLe | NatOp::DecLt, [Arg::Var(x), _]) => Some(NatDef::Below(*x)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
 
 pub(crate) const NOTRAP: MemFlagsData = MemFlagsData::trusted();
 
@@ -1951,8 +2017,11 @@ impl Translator<'_, '_> {
     fn declare_vars(&mut self, b: &FnBody) {
         for i in &b.instrs {
             match i {
-                Instr::Vdecl(x, t, _) => {
+                Instr::Vdecl(x, t, e) => {
                     self.var(*x, t);
+                    if let Some(d) = nat_def(e) {
+                        self.defs.insert(*x, d);
+                    }
                 }
                 Instr::Jdecl(_, xs, v) => {
                     for p in xs {
@@ -2141,11 +2210,11 @@ impl Translator<'_, '_> {
         if let Some(counter) = self.jit.counter {
             self.count_run(counter);
         }
-        let mut work: Vec<(ir::Block, &FnBody, JpScope, Known)> = Vec::new();
-        self.body(body, JpScope::new(), Known::new(), &mut work)?;
-        while let Some((blk, b, scope, known)) = work.pop() {
+        let mut work: Vec<(ir::Block, &FnBody, JpScope, Facts)> = Vec::new();
+        self.body(body, JpScope::new(), Facts::default(), &mut work)?;
+        while let Some((blk, b, scope, facts)) = work.pop() {
             self.b.switch_to_block(blk);
-            self.body(b, scope, known, &mut work)?;
+            self.body(b, scope, facts, &mut work)?;
         }
         Ok(())
     }
@@ -2221,9 +2290,10 @@ impl Translator<'_, '_> {
         &mut self,
         b: &'f FnBody,
         mut scope: JpScope,
-        mut known: Known,
-        work: &mut Vec<(ir::Block, &'f FnBody, JpScope, Known)>,
+        facts: Facts,
+        work: &mut Vec<(ir::Block, &'f FnBody, JpScope, Facts)>,
     ) -> Result<(), String> {
+        self.facts = facts;
         for (k, instr) in b.instrs.iter().enumerate() {
             match instr {
                 Instr::Vdecl(x, t, e) => {
@@ -2253,17 +2323,21 @@ impl Translator<'_, '_> {
                         self.set(*x, v);
                         continue;
                     }
+                    if let Some(v) = self.small_nat_op(*x, e) {
+                        self.set(*x, v);
+                        continue;
+                    }
                     let v = self.expr(e, t)?;
                     self.set(*x, v);
                     if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
                         && i.is_ref()
                     {
-                        known.insert(*x, i.size);
+                        self.facts.ctors.insert(*x, i.size);
                     }
                 }
                 Instr::Jdecl(j, xs, v) => {
                     let blk = self.b.create_block();
-                    work.push((blk, v, scope.clone(), known.clone()));
+                    work.push((blk, v, scope.clone(), self.facts.clone()));
                     scope.insert(*j, (blk, xs.iter().map(|p| p.x).collect()));
                 }
                 Instr::Set(x, i, y) => {
@@ -2273,7 +2347,7 @@ impl Translator<'_, '_> {
                 }
                 Instr::SetTag(x, c) => {
                     // Another constructor of the type, whose object fields may be others.
-                    known.remove(x);
+                    self.facts.ctors.remove(x);
                     let o = self.get(*x);
                     let v = self.b.ins().iconst(types::I8, *c as i64);
                     self.b.ins().store(NOTRAP, v, o, 7);
@@ -2288,6 +2362,8 @@ impl Translator<'_, '_> {
                     let v = self.get(*y);
                     self.b.ins().store(NOTRAP, v, o, (8 + 8 * i + off) as i32);
                 }
+                // spec 015 FR46: a small number has no reference count.
+                Instr::Inc { x, .. } if self.facts.small.contains_key(x) => {}
                 Instr::Inc { x, n, check, .. } => {
                     let o = self.get(*x);
                     self.inc(o, *n, *check);
@@ -2308,7 +2384,9 @@ impl Translator<'_, '_> {
                         self.b.ins().jump(ok, &[]);
                         self.b.switch_to_block(ok);
                     }
-                    match known.get(x) {
+                    match self.facts.ctors.get(x) {
+                        // spec 015 FR46: a small number has no reference count.
+                        _ if self.facts.small.contains_key(x) => {}
                         Some(&objs) if *n == 1 && self.jit.inline_rc => {
                             let o = self.get(*x);
                             self.dec_ref_known(o, objs);
@@ -2355,17 +2433,20 @@ impl Translator<'_, '_> {
                 let v = self.get(*x);
                 // What an alternative knows of the discriminant: its constructor (an object's).
                 let object = cl_ty(x_ty) == types::I64 && !x_ty.is_scalar();
-                let known_in = |a: &Alt| {
-                    let mut k = known.clone();
-                    if let Alt::Ctor(i, _) = a
-                        && object
-                        && i.is_ref()
-                    {
-                        k.insert(*x, i.size);
-                    }
-                    k
-                };
-                let tag = if cl_ty(x_ty) == types::I64 && !x_ty.is_scalar() {
+                let facts_in: Vec<Facts> = alts
+                    .iter()
+                    .map(|a| {
+                        let mut f = self.facts.clone();
+                        if let Alt::Ctor(i, _) = a
+                            && object
+                            && i.is_ref()
+                        {
+                            f.ctors.insert(*x, i.size);
+                        }
+                        f
+                    })
+                    .collect();
+                let tag = if object {
                     self.obj_tag(v)
                 } else if cl_ty(x_ty) == types::I64 {
                     v
@@ -2377,51 +2458,69 @@ impl Translator<'_, '_> {
                 // alternative is its default when it has none (`ensureHasDefault`). Its code trusts
                 // the IR's tags as C's does: no check of a tag beyond the alternatives, no table
                 // for two of them.
-                if let [Alt::Ctor(i, _), other] = alts.as_slice() {
-                    let first = self.b.create_block();
-                    let second = self.b.create_block();
+                let blocks: Vec<ir::Block> = alts.iter().map(|_| self.b.create_block()).collect();
+                if let [Alt::Ctor(i, _), _] = alts.as_slice() {
                     let is = self.b.ins().icmp_imm_u(IntCC::Equal, tag, i.cidx as i64);
-                    self.b.ins().brif(is, first, &[], second, &[]);
-                    work.push((first, alts[0].body(), scope.clone(), known_in(&alts[0])));
-                    work.push((second, other.body(), scope.clone(), known_in(other)));
-                    return Ok(());
-                }
-                let last_is_default =
-                    alts.len() >= 2 && !alts.iter().any(|a| matches!(a, Alt::Default(_)));
-                let mut sw = Switch::new();
-                let mut default = None;
-                for (k, a) in alts.iter().enumerate() {
-                    let blk = self.b.create_block();
-                    match a {
-                        Alt::Ctor(..) if last_is_default && k + 1 == alts.len() => {
-                            default = Some(blk);
-                        }
-                        Alt::Ctor(i, _) => {
-                            if !sw.entries().contains_key(&(i.cidx as u128)) {
-                                sw.set_entry(i.cidx as u128, blk);
-                            }
-                        }
-                        Alt::Default(_) => {
-                            if default.is_none() {
+                    self.b.ins().brif(is, blocks[0], &[], blocks[1], &[]);
+                } else {
+                    let last_is_default =
+                        alts.len() >= 2 && !alts.iter().any(|a| matches!(a, Alt::Default(_)));
+                    let mut sw = Switch::new();
+                    let mut default = None;
+                    for (k, (a, &blk)) in alts.iter().zip(&blocks).enumerate() {
+                        match a {
+                            Alt::Ctor(..) if last_is_default && k + 1 == alts.len() => {
                                 default = Some(blk);
                             }
+                            Alt::Ctor(i, _) => {
+                                if !sw.entries().contains_key(&(i.cidx as u128)) {
+                                    sw.set_entry(i.cidx as u128, blk);
+                                }
+                            }
+                            Alt::Default(_) => {
+                                if default.is_none() {
+                                    default = Some(blk);
+                                }
+                            }
                         }
                     }
-                    work.push((blk, a.body(), scope.clone(), known_in(a)));
-                }
-                let (otherwise, incomplete) = match default {
-                    Some(d) => (d, false),
-                    None => {
-                        let blk = self.b.create_block();
-                        self.b.set_cold_block(blk);
-                        (blk, true)
+                    let (otherwise, incomplete) = match default {
+                        Some(d) => (d, false),
+                        None => {
+                            let blk = self.b.create_block();
+                            self.b.set_cold_block(blk);
+                            (blk, true)
+                        }
+                    };
+                    sw.emit(&mut self.b, tag, otherwise);
+                    if incomplete {
+                        self.b.switch_to_block(otherwise);
+                        self.panic_unreachable("slean_ir_rt_incomplete_case", "incomplete case")?;
+                        self.b.ins().trap(ir::TrapCode::unwrap_user(1));
                     }
-                };
-                sw.emit(&mut self.b, tag, otherwise);
-                if incomplete {
-                    self.b.switch_to_block(otherwise);
-                    self.panic_unreachable("slean_ir_rt_incomplete_case", "incomplete case")?;
-                    self.b.ins().trap(ir::TrapCode::unwrap_user(1));
+                }
+                let version = self.versioned_sum(*x, x_ty);
+                for ((a, blk), f) in alts.iter().zip(blocks).zip(facts_in) {
+                    match version {
+                        // spec 015 FR46: where `a + k` is at most (below) a bound, the
+                        // alternative runs in a version knowing `a` small with headroom `k` when
+                        // that sum is small, in the general one otherwise.
+                        Some((sum, base, k)) if matches!(a, Alt::Ctor(i, _) if i.cidx == 1) => {
+                            self.b.switch_to_block(blk);
+                            let sv = self.get(sum);
+                            let small = self.b.ins().band_imm_u(sv, 1);
+                            let known = self.b.create_block();
+                            let general = self.b.create_block();
+                            self.b.ins().brif(small, known, &[], general, &[]);
+                            let mut kf = f.clone();
+                            kf.small.insert(sum, 0);
+                            let h = kf.small.get(&base).copied().unwrap_or(0).max(k);
+                            kf.small.insert(base, h);
+                            work.push((known, a.body(), scope.clone(), kf));
+                            work.push((general, a.body(), scope.clone(), f));
+                        }
+                        _ => work.push((blk, a.body(), scope.clone(), f)),
+                    }
                 }
             }
             Terminal::Unreachable => {
@@ -2488,6 +2587,82 @@ impl Translator<'_, '_> {
         }
         let cold = self.c_func("lean_dec_ref_cold", &[types::I64], types::INVALID);
         emit_dec(&mut self.b, o, check, cold);
+    }
+
+    /// spec 015 FR46: for a `case` on `c`, a `Bool` saying that `a + k` is at most (below) a
+    /// bound (`k` a literal), the sum, `a` and `k`. None where compiled code charges the
+    /// interpreter's boxing (a library's object), whose calls of the operations count.
+    fn versioned_sum(&self, c: VarId, ty: &IrType) -> Option<(VarId, VarId, u64)> {
+        if self.jit.charges_interpreter_boxing() || *ty != IrType::UInt8 {
+            return None;
+        }
+        let NatDef::Below(sum) = *self.defs.get(&c)? else {
+            return None;
+        };
+        let NatDef::Add(a, b) = *self.defs.get(&sum)? else {
+            return None;
+        };
+        match (self.defs.get(&a), self.defs.get(&b)) {
+            (_, Some(NatDef::Lit(k))) => Some((sum, a, *k)),
+            (Some(NatDef::Lit(k)), _) => Some((sum, b, *k)),
+            _ => None,
+        }
+    }
+
+    /// spec 015 FR46: `x := e` computed from what is known of small numbers, if it can be: a
+    /// sum with a literal within an operand's headroom is one addition of the boxed forms (its
+    /// result small, with the headroom left), a byte read at a small index only checks the
+    /// bounds, and a comparison of two small numbers compares their boxed forms.
+    fn small_nat_op(&mut self, x: VarId, e: &Expr) -> Option<ir::Value> {
+        let Expr::Fap(f, ys) = e else {
+            return None;
+        };
+        let op = nat_op(f)?;
+        if self.jit.charges_interpreter_boxing() {
+            return None;
+        }
+        let small = |t: &Self, a: &Arg| match a {
+            Arg::Var(v) => t.facts.small.get(v).copied(),
+            Arg::Erased => None,
+        };
+        let lit = |t: &Self, a: &Arg| match a {
+            Arg::Var(v) => match t.defs.get(v) {
+                Some(NatDef::Lit(k)) => Some(*k),
+                _ => None,
+            },
+            Arg::Erased => None,
+        };
+        match (op, ys.as_slice()) {
+            (NatOp::Add, [a, b]) => {
+                let (base, k, h) = match (small(self, a), lit(self, b)) {
+                    (Some(h), Some(k)) if k <= h => (a, k, h),
+                    _ => match (lit(self, a), small(self, b)) {
+                        (Some(k), Some(h)) if k <= h => (b, k, h),
+                        _ => return None,
+                    },
+                };
+                let v = self.arg(base);
+                let r = self.b.ins().iadd_imm_s(v, 2 * k as i64);
+                self.facts.small.insert(x, h - k);
+                Some(r)
+            }
+            (NatOp::ByteGet, [arr, i]) if small(self, i).is_some() => {
+                let (a, i) = (self.arg(arr), self.arg(i));
+                Some(self.byte_array_get_small(a, i))
+            }
+            (NatOp::DecLe | NatOp::DecLt | NatOp::DecEq, [a, b])
+                if small(self, a).is_some() && small(self, b).is_some() =>
+            {
+                let cc = match op {
+                    NatOp::DecLe => IntCC::UnsignedLessThanOrEqual,
+                    NatOp::DecLt => IntCC::UnsignedLessThan,
+                    _ => IntCC::Equal,
+                };
+                let (a, b) = (self.arg(a), self.arg(b));
+                Some(self.b.ins().icmp(cc, a, b))
+            }
+            _ => None,
+        }
     }
 
     /// spec 015 FR42: `lean_dec_ref_known(o, objs)`, a heap object whose constructor has `objs`

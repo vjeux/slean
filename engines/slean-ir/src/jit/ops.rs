@@ -582,6 +582,28 @@ impl Translator<'_, '_> {
         r
     }
 
+    /// spec 015 FR46: `lean_byte_array_get` at an index known to be a small number: the bounds
+    /// check alone.
+    pub(super) fn byte_array_get_small(&mut self, a: ir::Value, i: ir::Value) -> ir::Value {
+        let idx = self.b.ins().ushr_imm_u(i, 1);
+        let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
+        let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
+        let ok = self.b.create_block();
+        let out = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I8);
+        self.b.set_cold_block(out);
+        self.b.ins().brif(inb, ok, &[], out, &[]);
+        self.b.switch_to_block(ok);
+        let v = self.byte_elem(a, idx);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(out);
+        let zero = self.b.ins().iconst(types::I8, 0);
+        self.b.ins().jump(join, &[zero.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
     /// `lean_ensure_exclusive_array`.
     fn ensure_exclusive_array(&mut self, a: ir::Value) -> ir::Value {
         let excl = self.is_exclusive(a);

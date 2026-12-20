@@ -18,6 +18,10 @@ are `lean --run X.lean` of Lean v4.36.0 (stdout and stderr together). A test wit
 - `byte_array_ops.lean`: `lean.h`'s byte-array accessors, which compiled code inlines
   (`lean_byte_array_get`, `_fget`, `_uget`, `_size`): in bounds, out of bounds and at an index past
   the small numbers (spec 015 FR44).
+- `nat_loop_versions.lean`: a loop whose test is `i + 4 ≤ n`, whose body compiled code runs in a
+  version knowing `i` small where `i + 4` is, and in the general one where it is not (spec 015
+  FR46): small indices, reads past the end, a sum crossing `LEAN_MAX_SMALL_NAT` during the loop,
+  and indices past it from the start.
 - `nat_add_edges.lean`: `Nat` addition at the edge of the small numbers, which compiled code adds
   on their boxed forms: sums that stay small, sums just past `LEAN_MAX_SMALL_NAT` and sums with big
   numbers (spec 015 FR43).
