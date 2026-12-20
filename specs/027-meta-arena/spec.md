@@ -135,6 +135,7 @@ agrees everywhere, keeping every outcome but not Lean's `?m.N`/`_uniq.N` numberi
 | FR28 | `oracle slean-tests` (tests/lean/elab/native_unop_leaf_type.lean: a native unary operator takes its function's type arguments from the operand's type, not from the expected type) | integration |
 | FR28 | `oracle slean-tests` (tests/lean/elab/native_explicit_univ_holes.lean: the universe metavariables of a constant's explicit universe holes are numbered right to left, as Lean's elabExplicitUnivs does) | integration |
 | FR28 | `a_postponed_constraint_above_its_other_side_is_unsatisfiable` (slean-meta-arena level.rs: a postponed universe constraint no assignment satisfies is recognized, so a native elaboration that leaves one declines) | unit |
+| FR20 | `oracle slean-tests` (tests/lean/meta/native_nondep_let_check_assignment.lean: the native checkAssignment ignores a nondependent let's value when it narrows a metavariable's context, as findLocalDeclDependsOn's generalizeNondepLet does: a do block's join point stays in scope of a default instance) | integration |
 
 ## Decision log
 

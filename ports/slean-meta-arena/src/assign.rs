@@ -428,7 +428,13 @@ fn local_decl_depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, erase
         return false;
     };
     let mut stack: Vec<ExprId> = vec![d.ty];
-    stack.extend(d.value);
+    // `generalizeNondepLet := true`, the default both callers keep (`CheckAssignment.checkMVar`
+    // and `MkBinding.collectForwardDeps`): a nondependent `let`'s value is ignored, as the binder
+    // it becomes is a `fun`/`∀`. A `do` block's join point `__do_jp` is one, whose value (the
+    // continuation) mentions the block's earlier variables.
+    if !C::is_nondep_let(chk, x) {
+        stack.extend(d.value);
+    }
     let mut seen = crate::LazySeen::new();
     while let Some(y) = stack.pop() {
         if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.first(y) {
