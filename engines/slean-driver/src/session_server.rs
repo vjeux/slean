@@ -320,9 +320,13 @@ fn serve(socket: &Path, idle: Option<Duration>, warm: Option<PathBuf>) -> Result
 /// (`parseImports'`'s, `header_len`) copied alone to a directory of its own and run, so that the
 /// parts of the packs it imports are built and kept for the server's later runs (a package
 /// pack's, the Lean core's: seconds a run, the server's first run of an environment otherwise
-/// paid them). Counted among the server's running connections (`counted`) while it runs. Nothing
-/// when the file cannot be read or its header does not parse.
+/// paid them). It begins once the run that started the server ended ([`starter_ended`]), which
+/// imports the same modules meanwhile: both imports at once held twice the memory (the canary's
+/// whole-tree measure of big-proof, +55%). Counted among the server's running connections
+/// (`counted`) while it waits and runs. Nothing when the file cannot be read or its header does
+/// not parse.
 fn warm_up(file: &Path, counted: Counted) {
+    starter_ended();
     let Some(name) = file.file_name() else {
         return;
     };
@@ -359,6 +363,24 @@ fn warm_up(file: &Path, counted: Counted) {
     drop(session);
     let _ = std::fs::remove_dir_all(&dir);
     drop(counted);
+}
+
+/// Waits until the run that started this server ended: it keeps the reading end of the server's
+/// standard output, a pipe, open until it exits ([`start`]). At once when standard output is no
+/// pipe.
+fn starter_ended() {
+    use std::os::unix::fs::FileTypeExt;
+    let stdout = std::io::stdout();
+    let piped = std::fs::metadata("/proc/self/fd/1").is_ok_and(|m| m.file_type().is_fifo());
+    while piped {
+        // a pipe's writing end reports an error once its reading end is closed
+        let mut fds = [PollFd::new(stdout.as_fd(), PollFlags::empty())];
+        match poll(&mut fds, PollTimeout::NONE) {
+            Err(nix::errno::Errno::EINTR) => continue,
+            Ok(_) if fds[0].revents().is_none_or(|r| r.is_empty()) => continue,
+            _ => return,
+        }
+    }
 }
 
 /// Locks `m`, whatever a panic left in it.
@@ -961,8 +983,8 @@ fn last_used(sock: &Path) -> std::time::SystemTime {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Wait<'a> {
     /// Until its socket is bound (counted among the directory's servers, `MAX_SERVERS`): its
-    /// set-up goes on by itself, then it imports what the file given imports (`WARM_FLAG`), and
-    /// runs that ask it wait in its socket's backlog.
+    /// set-up goes on by itself, then, once this process exited, it imports what the file given
+    /// imports (`WARM_FLAG`); runs that ask it wait in its socket's backlog.
     Bound(Option<&'a Path>),
     /// Until it is set up and takes runs.
     Ready,
@@ -1019,7 +1041,9 @@ fn start(sock: &Path, wait: Wait<'_>) -> Option<()> {
         return UnixStream::connect(sock).is_ok().then_some(());
     }
     if let Wait::Bound(_) = wait {
-        // (its `ready` goes to a closed pipe, which it ignores)
+        // The pipe stays open until this process exits: the server's warm-up waits for that
+        // (`starter_ended`). Its `ready` stays in the pipe.
+        std::mem::forget(out.into_inner());
         return Some(());
     }
     line.clear();
