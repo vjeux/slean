@@ -1090,7 +1090,12 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
         let sp = sym as RawLean;
         let name = lean_obj::ffi::borrow::<LString>(&sp).as_str().to_string();
         let p = abi::lookup_symbol(&name);
-        if p.is_null() {
+        // spec 015 FR4, spec 044 OQ1: in a process running sessions, a package module's
+        // initializer in an ahead-of-time library would set its `[init]` values and its
+        // initialized flag in the library's variables, for every session: the module counts as
+        // having none, so each session runs its `[init]` declarations itself (`runInitAttrForMod`'s
+        // interpreted path, which keeps each session's values), calling the library's code for them.
+        if p.is_null() || (abi::session_hooks().is_some() && abi::in_aot_library(p as usize)) {
             return abi::lean_io_result_mk_ok(abi::lean_box(0));
         }
         let f =
@@ -1108,7 +1113,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 8] {
+pub fn entry_points() -> [*const (); 10] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -1119,6 +1124,8 @@ pub fn entry_points() -> [*const (); 8] {
         slean_ir::jit::aot::slean_aot_resolve as *const (),
         slean_ir::interp::slean_ir_rt_stack_escape as *const (),
         slean_ir::interp::slean_ir_add_heartbeats as *const (),
+        slean_ir::interp::slean_aot_session_const as *const (),
+        &raw const slean_ir::abi::slean_aot_sessions as *const (),
     ]
 }
 

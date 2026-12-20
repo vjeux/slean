@@ -445,7 +445,11 @@ fn serve_client(conn: UnixStream, counted: Counted) {
     let status = run(&conn, args, &sock, server, &orphaned);
     answer(&conn, status);
     *lock(&server.active) = Instant::now();
-    if anon_rss_mib().is_some_and(|mib| mib > budget_mib()) {
+    // (spec 015 FR4, spec 044 OQ1: an ahead-of-time library retired because a module of it was
+    // rebuilt since it was loaded: the next runs start a server that loads the updated library)
+    if anon_rss_mib().is_some_and(|mib| mib > budget_mib())
+        || slean_ir::jit::aot::retired_a_library()
+    {
         server.close();
     }
     if orphaned.load(Ordering::Acquire) {

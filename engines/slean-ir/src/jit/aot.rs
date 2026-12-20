@@ -59,6 +59,9 @@ pub struct Unit {
     /// The once-guarded function building them, declared at the first literal ([`Jit::literals_once`]):
     /// its result variable, its once-cell and the function.
     lits_once: Option<(DataId, DataId, FuncId)>,
+    /// spec 015 FR4, spec 044 OQ1: whether a constant's value may be a session's, by
+    /// declaration ([`Jit::session_dependent`]).
+    session_dependent: HashMap<FnId, bool>,
     /// Whether the reference `lean` runs a function natively, by symbol (see
     /// [`Jit::reference_native`]).
     reference_native: HashMap<String, bool>,
@@ -313,6 +316,80 @@ impl Jit {
     /// own libraries, which the compiling process has loaded), so that its interpreter calls it
     /// through the boxed wrapper; the declarations of the packages being compiled (and Lake's,
     /// which `lean` does not link) it interprets.
+    /// spec 015 FR4, spec 044 OQ1: whether object code reads the package constant `f` through the
+    /// bound session in a process running sessions, where no package module's initializer runs
+    /// (each session runs the `[init]` declarations itself): another module's (its variable,
+    /// which that module's initializer sets, stays unset there), or this module's when its value
+    /// may be a session's ([`Jit::session_dependent`]; the others are computed by their once-cell
+    /// at their first use, the same for every session).
+    pub(super) fn read_in_session(&mut self, f: &Name) -> bool {
+        let Some(d) = self.env.decl(f) else {
+            return true;
+        };
+        if !self.c_name(&d).starts_with(PACKAGE_SYMBOL_PREFIX) {
+            return false;
+        }
+        if self.unit().consts.contains_key(&intern(f)) {
+            self.session_dependent(f)
+        } else {
+            true
+        }
+    }
+
+    /// spec 015 FR4, spec 044 OQ1: whether the value of constant `f` may differ between the
+    /// sessions of one process: a package's `[init]` declaration (each session runs it), or a
+    /// package constant computed from such a value, from a package function's result (which may
+    /// read one), or by applying a closure. A constant built only from literals, constructors,
+    /// Lean's own functions, partial applications and constants that are not is the same in every
+    /// session, so its module's once-cell may keep it; Lean's own constants are the process's.
+    pub(super) fn session_dependent(&mut self, f: &Name) -> bool {
+        let id = intern(f);
+        if let Some(&r) = self.unit().session_dependent.get(&id) {
+            return r;
+        }
+        // (a constant cannot depend on itself; the provisional answer is the safe one)
+        self.unit().session_dependent.insert(id, true);
+        let r = match self.env.decl(f) {
+            None => true,
+            Some(d) if !self.c_name(&d).starts_with(PACKAGE_SYMBOL_PREFIX) => false,
+            Some(d) => {
+                self.env.regular_init_fn_name(f).is_some()
+                    || match &*d {
+                        Decl::Fdecl { body, .. } => self.body_session_dependent(body),
+                        Decl::Extern { .. } => true,
+                    }
+            }
+        };
+        self.unit().session_dependent.insert(id, r);
+        r
+    }
+
+    /// Whether the body of a constant reads a value [`Jit::session_dependent`] says may be a
+    /// session's.
+    fn body_session_dependent(&mut self, b: &FnBody) -> bool {
+        for i in &b.instrs {
+            let dependent = match i {
+                Instr::Vdecl(_, _, Expr::Fap(g, ys)) => match self.env.decl(g) {
+                    None => true,
+                    Some(_) if ys.is_empty() => self.session_dependent(g),
+                    Some(d) => self.c_name(&d).starts_with(PACKAGE_SYMBOL_PREFIX),
+                },
+                Instr::Vdecl(_, _, Expr::Ap(..)) => true,
+                Instr::Jdecl(_, _, jb) => self.body_session_dependent(jb),
+                _ => false,
+            };
+            if dependent {
+                return true;
+            }
+        }
+        match &b.term {
+            Terminal::Case { alts, .. } => {
+                alts.iter().any(|a| self.body_session_dependent(a.body()))
+            }
+            _ => false,
+        }
+    }
+
     pub(super) fn reference_native(&mut self, decl: &Decl) -> bool {
         if matches!(decl, Decl::Extern { .. }) {
             return true;
@@ -364,6 +441,47 @@ impl Translator<'_, '_> {
     /// constants (computed then, at module initialization, or on first use for closed terms),
     /// else the variable of the module that defines it (initialized before this one).
     pub(super) fn aot_constant(&mut self, f: &Name, t: &IrType) -> Result<ir::Value, String> {
+        if !self.jit.executable() && self.jit.read_in_session(f) {
+            return self.session_constant(f, t);
+        }
+        self.aot_constant_variable(f, t)
+    }
+
+    /// spec 015 FR4, spec 044 OQ1: a package constant read through the bound session in a process
+    /// running sessions ([`Jit::read_in_session`]): there (`slean_aot_sessions`, a load and a
+    /// branch) the session's value (`slean_aot_session_const`), since the module initializers that
+    /// set the variables do not run there; elsewhere its module's variable.
+    fn session_constant(&mut self, f: &Name, t: &IrType) -> Result<ir::Value, String> {
+        let ty = cl_ty(t);
+        let flag = self
+            .jit
+            .declare_data("slean_aot_sessions", Linkage::Import, 1, false)?;
+        let addr = self.data_addr(flag);
+        let on = self.b.ins().load(types::I8, NOTRAP, addr, 0);
+        let session = self.b.create_block();
+        let variable = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, ty);
+        self.b.ins().brif(on, session, &[], variable, &[]);
+        self.b.switch_to_block(session);
+        let name = self.jit.cstring(&f.to_string_escaped(true))?;
+        let np = self.data_addr(name);
+        let bits = self
+            .c_call("slean_aot_session_const", &[types::I64], types::I64, &[np])
+            .unwrap();
+        let v = self.of_slot_bits(bits, ty);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(variable);
+        let v = self.aot_constant_variable(f, t)?;
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        Ok(r)
+    }
+
+    /// The value of constant `f` in object code from its variable: this module's (through its
+    /// once-cell when it has one), another module's of the library (through a lazy slot) or
+    /// Lean's own.
+    fn aot_constant_variable(&mut self, f: &Name, t: &IrType) -> Result<ir::Value, String> {
         let ty = cl_ty(t);
         let id = intern(f);
         if let Some(c) = self.jit.unit().consts.get(&id).cloned() {
@@ -670,6 +788,7 @@ fn compile_module_with(
             lit_values: Vec::new(),
             lits_once: None,
             reference_native: HashMap::new(),
+            session_dependent: HashMap::new(),
             lazy: HashMap::new(),
             unwind: Vec::new(),
             #[cfg(windows)]
@@ -2372,6 +2491,17 @@ static LAZY: std::sync::Mutex<Option<Lazy>> = std::sync::Mutex::new(None);
 static REGISTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Some library with an imported member is undecided.
 static PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// spec 015 FR4, spec 044 OQ1: a process running sessions retired a library it had loaded
+/// ([`note_import`]).
+static RETIRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 015 FR4, spec 044 OQ1: whether this process, running sessions, retired an ahead-of-time
+/// library it had loaded because a module of it was rebuilt since: a long-lived process (the
+/// session server) should end, so that the next runs start one that loads the library the next
+/// update links.
+pub fn retired_a_library() -> bool {
+    RETIRED.load(std::sync::atomic::Ordering::Acquire)
+}
 
 /// At startup: notes the Lean library directories of `search_path` that have an ahead-of-time
 /// library (one `stat` each). Nothing is read or loaded unless modules from them are imported.
@@ -2397,6 +2527,33 @@ pub fn register(search_path: &[PathBuf]) {
         libs: Vec::new(),
     });
     REGISTERED.store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// spec 015 FR4, spec 044 OQ1: notes, in a process running sessions, the Lean library directories
+/// of a session's search path (a module build's, in `lake build`'s own process, whose environment
+/// may lack them) that have an ahead-of-time library, beside those noted before, whose decisions
+/// and libraries stay.
+pub fn note_search_path(search_path: &[PathBuf]) {
+    let mut g = LAZY.lock().unwrap();
+    let lazy = g.get_or_insert_with(Lazy::default);
+    for d in search_path {
+        if lazy.dirs.iter().any(|e| &e.lib_dir == d) {
+            continue;
+        }
+        let Some(m) = manifest_for_lib_dir(d) else {
+            continue;
+        };
+        if m.is_file() {
+            lazy.dirs.push(LazyDir {
+                lib_dir: d.clone(),
+                key: DirKey::new(d),
+                slean_dir: m.parent().unwrap().to_path_buf(),
+                index: None,
+                overlay: None,
+            });
+            REGISTERED.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
 }
 
 /// Whether the bytes of a path spell it as its components do: no empty and no `.` components,
@@ -2515,17 +2672,45 @@ pub fn note_import(olean: &Path) {
     let current = std::fs::read_to_string(olean.with_extension("ir.hash"))
         .map(|s| s.trim().to_string())
         .or_else(|_| ir_hash(olean));
+    // spec 015 FR4, spec 044 OQ1: in a process running sessions, a loaded library holding an older
+    // version of the module (its base, or its overlay, whose objects interpose on the base's), the
+    // module rebuilt since it was loaded, is retired, whichever library the module is now
+    // attributed to.
+    let stale: Vec<PathBuf> = if crate::abi::session_hooks().is_some() {
+        [index.as_ref(), overlay.as_ref()]
+            .into_iter()
+            .flatten()
+            .filter(|ix| {
+                ix.members
+                    .get(&module)
+                    .is_some_and(|h| current.as_deref().ok() != Some(h.as_str()))
+            })
+            .map(|ix| ix.lib.clone())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let attributed = attribute(
+        &module,
+        current.as_deref().ok(),
+        index.as_ref(),
+        overlay.as_ref(),
+    );
+    for lib in stale {
+        if let Some(l) = lazy
+            .libs
+            .iter_mut()
+            .find(|l| l.lib == lib && l.loaded == Some(true))
+        {
+            retire(l, &format!("{module} changed since the library was built"));
+        }
+    }
     let Some(Member {
         lib,
         compiler,
         fresh,
         overlay: is_overlay,
-    }) = attribute(
-        &module,
-        current.ok().as_deref(),
-        index.as_ref(),
-        overlay.as_ref(),
-    )
+    }) = attributed
     else {
         // Not a member: the libraries cannot refer to it.
         return;
@@ -2553,16 +2738,38 @@ pub fn note_import(olean: &Path) {
         // Imported after its library was loaded (a later `importModules` in the same process):
         // the library cannot be unloaded.
         Some(true) => {
-            if let Err(why) = fresh
-                && let Some(t) = slean_base::log("aot")
-            {
-                t.write(&format!(
-                    "slean: warning: {} was loaded before an import found that {why}\n",
-                    entry.lib.display()
-                ));
+            if let Err(why) = fresh {
+                if crate::abi::session_hooks().is_some() {
+                    retire(entry, &why);
+                } else if let Some(t) = slean_base::log("aot") {
+                    t.write(&format!(
+                        "slean: warning: {} was loaded before an import found that {why}\n",
+                        entry.lib.display()
+                    ));
+                }
             }
         }
         Some(false) => {}
+    }
+}
+
+/// spec 015 FR4, spec 044 OQ1: in a process running sessions, the loaded library `l`, one of whose
+/// modules was rebuilt since it was loaded (by this `lake build`, or by one beside the session
+/// server, `why`): no later lookup takes its code, whose functions may call the module's old
+/// version ([`crate::abi::retire_native_object`], the interpreter's lookups of it forgotten); what
+/// found it before keeps it, current for its own imports.
+fn retire(l: &mut LazyLib, why: &str) {
+    l.loaded = Some(false);
+    RETIRED.store(true, std::sync::atomic::Ordering::Release);
+    if crate::abi::retire_native_object(&l.lib) {
+        let file = std::fs::canonicalize(&l.lib).unwrap_or_else(|_| l.lib.clone());
+        crate::interp::forget_natives_in(&file);
+    }
+    if let Some(t) = slean_base::log("aot") {
+        t.write(&format!(
+            "slean: retired: {} was loaded before an import found that {why}\n",
+            l.lib.display()
+        ));
     }
 }
 
