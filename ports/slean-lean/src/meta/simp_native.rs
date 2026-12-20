@@ -2112,7 +2112,7 @@ fn run(
         synth_memo,
         meta_locals,
         ..
-    } = &mut persist;
+    } = &mut *persist;
     let mut mctx_new = new_meta_ctx(m, pdec);
     let diag_on = mctx_new.diag_on;
     let traces = simp_traces(m.inner());

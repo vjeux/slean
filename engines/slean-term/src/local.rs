@@ -297,16 +297,16 @@ impl<'a> Local<'a> {
     pub fn into_parts(mut self) -> LocalParts {
         LocalParts {
             names: std::mem::take(&mut self.names),
-            name_idx: std::mem::take(&mut self.name_idx),
+            name_idx: std::mem::replace(&mut self.name_idx, IdTable::spent()),
             strs: std::mem::take(&mut self.strs),
             str_idx: std::mem::take(&mut self.str_idx),
             levels: std::mem::take(&mut self.levels),
-            level_idx: std::mem::take(&mut self.level_idx),
+            level_idx: std::mem::replace(&mut self.level_idx, IdTable::spent()),
             lists: std::mem::take(&mut self.lists),
-            list_idx: std::mem::take(&mut self.list_idx),
+            list_idx: std::mem::replace(&mut self.list_idx, IdTable::spent()),
             exprs: std::mem::take(&mut self.exprs),
             colds: std::mem::take(&mut self.colds),
-            expr_idx: std::mem::take(&mut self.expr_idx),
+            expr_idx: std::mem::replace(&mut self.expr_idx, IdTable::spent()),
             nats: std::mem::take(&mut self.nats),
             nat_idx: std::mem::take(&mut self.nat_idx),
             mdatas: std::mem::take(&mut self.mdatas),
@@ -324,16 +324,16 @@ impl<'a> Local<'a> {
         Local {
             base,
             names: std::mem::take(&mut parts.names),
-            name_idx: std::mem::take(&mut parts.name_idx),
+            name_idx: std::mem::replace(&mut parts.name_idx, IdTable::spent()),
             strs: std::mem::take(&mut parts.strs),
             str_idx: std::mem::take(&mut parts.str_idx),
             levels: std::mem::take(&mut parts.levels),
-            level_idx: std::mem::take(&mut parts.level_idx),
+            level_idx: std::mem::replace(&mut parts.level_idx, IdTable::spent()),
             lists: std::mem::take(&mut parts.lists),
-            list_idx: std::mem::take(&mut parts.list_idx),
+            list_idx: std::mem::replace(&mut parts.list_idx, IdTable::spent()),
             exprs: std::mem::take(&mut parts.exprs),
             colds: std::mem::take(&mut parts.colds),
-            expr_idx: std::mem::take(&mut parts.expr_idx),
+            expr_idx: std::mem::replace(&mut parts.expr_idx, IdTable::spent()),
             nats: std::mem::take(&mut parts.nats),
             nat_idx: std::mem::take(&mut parts.nat_idx),
             mdatas: std::mem::take(&mut parts.mdatas),
@@ -693,6 +693,27 @@ mod tests {
         l.clear();
         assert_eq!(l.num_local_levels(), 0);
         assert_eq!(l.num_local_exprs(), 0);
+    }
+
+    /// spec 027 FR39: an overlay handed from one question to the next through its parts keeps its
+    /// terms (the same ids found again), and the tables left behind in the value it leaves hold
+    /// no slots (nothing allocated for them).
+    #[test]
+    fn an_overlay_handed_over_through_its_parts_keeps_its_terms() {
+        let base = Store::new().freeze();
+        let mut l = base.local();
+        let u = l.mk_name_from_dotted("u.v");
+        let p = l.mk_param(u);
+        let ls = l.intern_levels(&[p]);
+        let e = l.mk_sort(p);
+        let parts = l.into_parts();
+        let mut l = Local::from_parts(&base, parts);
+        assert_eq!(l.mk_name_from_dotted("u.v"), u);
+        assert_eq!(l.mk_param(u), p);
+        assert_eq!(l.intern_levels(&[p]), ls);
+        assert_eq!(l.mk_sort(p), e);
+        assert_eq!(l.num_local_exprs(), 1);
+        assert_eq!(IdTable::spent().slot_room(), 0);
     }
 
     /// spec 014 FR19: an overlay reused for one declaration after another gives back the room a
