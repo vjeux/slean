@@ -7,6 +7,7 @@
 
 pub mod lcnf {
     pub mod alpha_eqv;
+    pub mod arena;
     pub mod aux_decl_cache;
     pub mod base_types;
     pub mod basic;
